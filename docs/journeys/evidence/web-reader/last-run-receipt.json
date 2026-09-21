@@ -1,14 +1,14 @@
 {
   "journey": "web-reader-92",
-  "startedAt": "2026-09-20T19:14:19.128Z",
-  "database": "knowscroll_test_e1c0f0b520d75bba",
-  "apiPort": 51588,
-  "faultProxyPort": 51616,
-  "webPort": 51617,
+  "startedAt": "2026-09-21T11:33:56.124Z",
+  "database": "knowscroll_test_a5b9cbbc20818a9c",
+  "apiPort": 52050,
+  "faultProxyPort": 52081,
+  "webPort": 52082,
   "devAuthProxySmokeCheck": "passed (unauthenticated /v1/session via proxy returned 200)",
   "playwright": {
     "result": "passed"
   },
-  "finishedAt": "2026-09-20T19:14:56.621Z",
+  "finishedAt": "2026-09-21T11:34:43.615Z",
   "databaseDropped": true
 }
