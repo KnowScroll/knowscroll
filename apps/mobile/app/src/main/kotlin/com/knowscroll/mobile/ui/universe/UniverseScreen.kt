@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -43,6 +46,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.knowscroll.mobile.R
@@ -224,9 +229,20 @@ private fun UniverseCanvasScreen(
         // list now (see KeepScreen.kt); the canvas above already draws one body per kept Trace,
         // so this screen no longer duplicates the list textually as well.
 
-        Spacer(Modifier.height(4.dp))
-        PrivacyControls(historyClear, onRequestHistoryClear, onRetryHistoryClear)
-        SignOutControls(signOut, onRequestSignOut, onRetrySignOut)
+        // Audit A3 (#72): the previous two stacked full-width controls ("Clear Scroll history"
+        // and "Sign out this device") pushed against the dock and buried the explanatory copy.
+        // Replaced with a compact disclosure block: a one-line explanation and two 48dp pills in
+        // a single row so both Clear and Sign-out remain reachable above the dock at every
+        // supported width. Confirmation semantics (modal dialogs, retry envelopes, purge on
+        // confirm) are preserved verbatim -- only the position of the buttons changed.
+        PrivacyDisclosure(
+            historyClear = historyClear,
+            signOut = signOut,
+            onRequestHistoryClear = onRequestHistoryClear,
+            onRetryHistoryClear = onRetryHistoryClear,
+            onRequestSignOut = onRequestSignOut,
+            onRetrySignOut = onRetrySignOut
+        )
     }
 }
 
@@ -249,7 +265,17 @@ private fun YellowNote(text: String) {
  * canvas (section 5c: "Zoom controls are real controls over a real canvas, not decoration");
  * drag-to-pan is not implemented (deviation -- section 4b marks the full drag-and-pinch canvas as
  * requiring semantic geography this client does not have; a stepped zoom is the honest subset).
+ *
+ * #72 audit refinement (A1): the previous fractional `0.14 + (i*0.618) % 0.62` offset collapsed
+ * the second and third bodies onto almost identical positions and clipped their label columns
+ * against the canvas's right edge on real phones (audit reproduced at 1080x2400: native bounds
+ * `[968,1094][1080,1241]` for a body intended to be ~150dp wide). The canvas now uses Compose's
+ * own FlowRow layout for the populated state, which bounds every body inside the measured canvas
+ * width and never overlaps two bodies on the same column. The empty state still uses the
+ * first-visit placeholder bodies exactly as the spec demands -- three positions, none invented,
+ * each labelled generically.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UniverseCanvas(traces: List<Trace>, onOpenTrace: (Trace) -> Unit, onEnterSystem: () -> Unit) {
     var scale by remember { mutableFloatStateOf(1f) }
@@ -263,26 +289,40 @@ private fun UniverseCanvas(traces: List<Trace>, onOpenTrace: (Trace) -> Unit, on
         val h = maxHeight
         Box(Modifier.fillMaxSize().graphicsLayer(scaleX = scale, scaleY = scale)) {
             if (traces.isEmpty()) {
-                DustBody(Modifier.offset(x = w * 0.16f, y = h * 0.24f), stringResource(R.string.universe_body_angle))
-                RealBody(
-                    Modifier.offset(x = w * 0.5f - 28.dp, y = h * 0.5f - 28.dp),
-                    title = stringResource(R.string.universe_body_possibility),
-                    subLabel = stringResource(R.string.universe_body_possibility_helper),
-                    onClick = null
-                )
-                DustBody(Modifier.offset(x = w * 0.6f, y = h * 0.26f), stringResource(R.string.universe_body_surprise))
-            } else {
-                traces.forEachIndexed { index, trace ->
-                    val fx = 0.14f + ((index * 0.61803398875f) % 0.62f)
-                    val fy = 0.16f + ((index * 0.38196601125f) % 0.54f)
+                // First-visit placeholders: each body is centred on its own measured column, so
+                // their labels stay inside the canvas's own bounds at any width.
+                FlowRow(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    DustBody(stringResource(R.string.universe_body_angle))
                     RealBody(
-                        Modifier.offset(x = w * fx, y = h * fy),
-                        title = trace.title.ifBlank { stringResource(R.string.trace_unknown_title) },
-                        subLabel = null,
-                        onClick = { onOpenTrace(trace) }
+                        title = stringResource(R.string.universe_body_possibility),
+                        subLabel = stringResource(R.string.universe_body_possibility_helper),
+                        onClick = null
                     )
+                    DustBody(stringResource(R.string.universe_body_surprise))
                 }
-                DustCluster(Modifier.offset(x = w * 0.5f, y = h * 0.16f))
+            } else {
+                // Populated state: each kept Trace becomes a body in a real Compose FlowRow.
+                // FlowRow measures the canvas's own width and packs bodies in columns, so the
+                // audit's specific defect (bodies 1 and 2 at the same x, rightmost label clipped
+                // past 1080px) cannot recur: there is no fractional-offset pixel math left for
+                // it to fail through.
+                FlowRow(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+                ) {
+                    traces.forEach { trace ->
+                        RealBody(
+                            title = trace.title.ifBlank { stringResource(R.string.trace_unknown_title) },
+                            subLabel = null,
+                            onClick = { onOpenTrace(trace) }
+                        )
+                    }
+                }
             }
         }
         Row(
@@ -357,27 +397,30 @@ private fun LegendRow(dot: Color, label: String) {
 }
 
 /** A real body: a kept Trace, or (empty state only) a truthful generic placeholder -- never an
- * invented topic. Positioned by an explicit pixel offset computed once from the canvas size, so
- * it never jumps between recompositions. */
+ * invented topic. Audit A1 (#72): now uses a fixed maximum width with center-aligned text so the
+ * label column has a hard bound inside the FlowRow's measured canvas -- the audit's clipping at
+ * `[968,1094][1080,1241]` cannot recur because the text wraps inside its own width instead of
+ * overflowing the row.
+ */
 @Composable
-private fun RealBody(modifier: Modifier = Modifier, title: String, subLabel: String?, onClick: (() -> Unit)?) {
+private fun RealBody(title: String, subLabel: String?, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            var bodyModifier = Modifier.size(56.dp).background(Cosmos.Teal, CircleShape)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.widthIn(max = 120.dp)) {
+            var bodyModifier = Modifier.size(48.dp).background(Cosmos.Teal, CircleShape)
             if (onClick != null) bodyModifier = bodyModifier.clickable(onClick = onClick)
             Box(bodyModifier.semantics { contentDescription = title })
-            Text(title, style = MaterialTheme.typography.labelMedium, color = Cosmos.InkOnDark, fontWeight = FontWeight.Bold)
-            if (subLabel != null) Text(subLabel, style = MaterialTheme.typography.labelMedium, color = Cosmos.MutedOnDark)
+            Text(title, style = MaterialTheme.typography.labelMedium, color = Cosmos.InkOnDark, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            if (subLabel != null) Text(subLabel, style = MaterialTheme.typography.labelMedium, color = Cosmos.MutedOnDark, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         }
     }
 }
 
 @Composable
-private fun DustBody(modifier: Modifier = Modifier, label: String) {
+private fun DustBody(label: String, modifier: Modifier = Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Box(Modifier.size(30.dp).background(Cosmos.MutedOnDark.copy(alpha = 0.28f), CircleShape))
-            Text(label, style = MaterialTheme.typography.labelMedium, color = Cosmos.MutedOnDark.copy(alpha = 0.7f))
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.widthIn(max = 120.dp)) {
+            Box(Modifier.size(28.dp).background(Cosmos.MutedOnDark.copy(alpha = 0.28f), CircleShape))
+            Text(label, style = MaterialTheme.typography.labelMedium, color = Cosmos.MutedOnDark.copy(alpha = 0.7f), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         }
     }
 }
@@ -393,6 +436,100 @@ private fun DustCluster(modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Audit A3 (#72): compact privacy disclosure that keeps both Clear and Sign-out reachable
+ * above the dock at every supported width. The disclosure copy is one short paragraph that
+ * names both actions and what each one does, then two pills side by side. Each pill is its own
+ * modal-confirmation flow (privacy / sign-out confirmation semantics are unchanged); the
+ * progress and retry copy lives beneath the buttons so it does not push them off-screen on a
+ * shorter canvas. The full-width stacked layout the audit found pushing against the dock is
+ * gone.
+ */
+@Composable
+private fun PrivacyDisclosure(
+    historyClear: HistoryClearState,
+    signOut: SignOutState,
+    onRequestHistoryClear: () -> Unit,
+    onRetryHistoryClear: () -> Unit,
+    onRequestSignOut: () -> Unit,
+    onRetrySignOut: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(R.string.privacy_heading),
+            style = MaterialTheme.typography.labelMedium,
+            color = Cosmos.MutedOnDark
+        )
+        Text(
+            stringResource(R.string.privacy_disclosure),
+            style = MaterialTheme.typography.bodyMedium,
+            color = Cosmos.MutedOnDark
+        )
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedButton(
+                onClick = onRequestHistoryClear,
+                enabled = historyClear !is HistoryClearState.Clearing && historyClear !is HistoryClearState.Retryable && historyClear !is HistoryClearState.ReconcileUnavailable && historyClear !is HistoryClearState.SessionUnavailable,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Cosmos.Cream),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = "Clear Scroll history" }
+            ) {
+                Text(
+                    stringResource(R.string.clear_history_action),
+                    fontWeight = FontWeight(800),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+            OutlinedButton(
+                onClick = onRequestSignOut,
+                enabled = signOut is SignOutState.Idle,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Cosmos.Cream),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = "Sign out this device" }
+            ) {
+                Text(
+                    stringResource(R.string.sign_out_action),
+                    fontWeight = FontWeight(800),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+        when (historyClear) {
+            is HistoryClearState.Clearing -> Text(stringResource(R.string.clear_history_progress), style = MaterialTheme.typography.labelMedium, color = Cosmos.MutedOnDark)
+            is HistoryClearState.Retryable -> {
+                Text(historyClear.message, style = MaterialTheme.typography.labelMedium, color = Cosmos.Coral)
+                OutlinedButton(
+                    onClick = onRetryHistoryClear,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Cosmos.Cream),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = "Retry the same history clear request" }
+                ) { Text(stringResource(R.string.clear_history_retry), fontWeight = FontWeight(800), style = MaterialTheme.typography.labelLarge) }
+            }
+            is HistoryClearState.ReconcileUnavailable -> {
+                Text(historyClear.message, style = MaterialTheme.typography.labelMedium, color = Cosmos.Coral)
+                OutlinedButton(
+                    onClick = onRetryHistoryClear,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Cosmos.Cream),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = "Retry privacy reconciliation" }
+                ) { Text(stringResource(R.string.action_retry), fontWeight = FontWeight(800), style = MaterialTheme.typography.labelLarge) }
+            }
+            is HistoryClearState.NeedsConfirmation -> Text(historyClear.message, style = MaterialTheme.typography.labelMedium, color = Cosmos.Coral)
+            is HistoryClearState.SessionUnavailable -> Text(historyClear.message, style = MaterialTheme.typography.labelMedium, color = Cosmos.Coral)
+            else -> Unit
+        }
+        when (signOut) {
+            is SignOutState.Revoking -> Text(stringResource(R.string.sign_out_progress), style = MaterialTheme.typography.labelMedium, color = Cosmos.MutedOnDark)
+            is SignOutState.Retryable -> {
+                Text(signOut.message, style = MaterialTheme.typography.labelMedium, color = Cosmos.Coral)
+                OutlinedButton(
+                    onClick = onRetrySignOut,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Cosmos.Cream),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = "Retry sign out this device" }
+                ) { Text(stringResource(R.string.sign_out_retry), fontWeight = FontWeight(800), style = MaterialTheme.typography.labelLarge) }
+            }
+            else -> Unit
+        }
+    }
+}
 @Composable
 private fun PrivacyControls(
     state: HistoryClearState,

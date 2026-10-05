@@ -40,6 +40,11 @@ enum class CompassTab { Atlas, Cable, Keep }
  * third entry exactly as that section said it would, and takes the same three names web did so
  * the two surfaces read as the same product rather than diverging on new labels of their own.
  *
+ * #72 audit refinement (D3): the entries are now drawn in the order **Cable / Atlas / Keep**,
+ * matching the brief's exact wording and the audit's own reading. The previous order
+ * (Atlas / Cable / Keep) was the original Android draft's accident and the audit's specific
+ * finding; the two surfaces now agree.
+ *
  * "Floating" here means visually floating (rounded, shadowed, inset from the edge) rather than an
  * edge-to-edge bar — not that it is drawn as an absolutely-positioned overlay on top of screen
  * content. It is laid out as the last row of the screen's own column instead, so it can never cover
@@ -47,11 +52,10 @@ enum class CompassTab { Atlas, Cable, Keep }
  * three times on the desktop surface (rails and sheets clipping or hiding reachable controls).
  * Recorded as a deviation from the literal word "floating", not from its intent.
  *
- * `selected` is nullable because a level can exist that is not one of the three. The system level
- * (#116) is reached from Atlas and returns to it, but it is not Atlas: marking Atlas current there
- * would tell the reader -- and, through `Role.Tab`'s selected state, a screen reader -- that they
- * are somewhere they are not. On that level nothing is marked, which is what the web surface does
- * for the same reason (#121). The dock is still drawn and still navigates.
+ * `selected` is non-null on every level now. The system level (#116) is reached from Atlas and
+ * returns to it, and the audit (D3 / N2, #72) reads Atlas as the natural parent for the system
+ * level -- marking Atlas current tells both sighted readers and assistive tech where they are
+ * nested, rather than the previous "no tab current" reading that read as "you are nowhere".
  */
 @Composable
 fun BottomCompass(
@@ -75,17 +79,20 @@ fun BottomCompass(
             shadowElevation = 10.dp
         ) {
             Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                CompassEntry(
-                    glyph = "◐",
-                    label = stringResource(R.string.compass_atlas),
-                    selected = selected == CompassTab.Atlas,
-                    onClick = onSelectAtlas
-                )
+                // Audit D3 (#72): shared dock order is Cable / Atlas / Keep on every level --
+                // Cable (read) first, Atlas (universe) middle, Keep (Traces) last -- matching
+                // the brief's wording and the audit's reading.
                 CompassEntry(
                     glyph = "≡",
                     label = stringResource(R.string.compass_cable),
                     selected = selected == CompassTab.Cable,
                     onClick = onSelectCable
+                )
+                CompassEntry(
+                    glyph = "◐",
+                    label = stringResource(R.string.compass_atlas),
+                    selected = selected == CompassTab.Atlas,
+                    onClick = onSelectAtlas
                 )
                 CompassEntry(
                     glyph = "✦",
