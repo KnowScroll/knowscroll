@@ -29,4 +29,88 @@ class AtlasCameraTest {
         assertEquals(atlasLayout(listOf("a", "b", "c")), atlasLayout(listOf("c", "a", "b")))
         assertEquals(100, atlasLayout((1..100).map { it.toString() }).map { it.id }.toSet().size)
     }
+
+    @Test
+    fun stableLayoutIsOrderIndependent() {
+        val a = stableLayout(listOf("a", "b", "c"))
+        val b = stableLayout(listOf("c", "a", "b"))
+        assertEquals(a.map { it.id to it.x to it.y }, b.map { it.id to it.x to it.y })
+    }
+
+    @Test
+    fun addingIdsNeverShiftsExistingBodies() {
+        // Adding a body "between" the existing set alphabetically used to push every later body
+        // outward (the index-based layout's "move the ring" failure mode). The hash-based layout
+        // keeps every previously-placed body exactly where it was.
+        val before = stableLayout(listOf("alpha", "gamma"))
+        val after = stableLayout(listOf("alpha", "beta", "gamma"))
+        val alphaBefore = before.first { it.id == "alpha" }
+        val gammaBefore = before.first { it.id == "gamma" }
+        val alphaAfter = after.first { it.id == "alpha" }
+        val gammaAfter = after.first { it.id == "gamma" }
+        assertEquals(alphaBefore.x, alphaAfter.x, 0.0001f)
+        assertEquals(alphaBefore.y, alphaAfter.y, 0.0001f)
+        assertEquals(gammaBefore.x, gammaAfter.x, 0.0001f)
+        assertEquals(gammaBefore.y, gammaAfter.y, 0.0001f)
+    }
+
+    @Test
+    fun stableLayoutGrowsWithoutCollisions() {
+        // A hundred IDs map to a hundred distinct points and every pair is at least minSpacing
+        // apart (modulo a small float tolerance for the collision pass).
+        val points = stableLayout((1..100).map { "world-$it" })
+        assertEquals(100, points.size)
+        val set = points.map { it.id }.toSet()
+        assertEquals(100, set.size)
+        val minSpacing = 70f
+        for (i in points.indices) {
+            for (j in i + 1 until points.size) {
+                val dx = points[i].x - points[j].x
+                val dy = points[i].y - points[j].y
+                val d = kotlin.math.sqrt(dx * dx + dy * dy)
+                assertTrue("collision: ${points[i].id} vs ${points[j].id} (d=$d)", d >= minSpacing - 0.01f)
+            }
+        }
+    }
+
+    @Test
+    fun stableLayoutIsDeterministicAcrossRuns() {
+        val first = stableLayout((1..20).map { "world-$it" })
+        val second = stableLayout((1..20).map { "world-$it" })
+        val third = stableLayout((1..20).map { "world-$it" })
+        assertEquals(first, second)
+        assertEquals(second, third)
+    }
+
+    @Test
+    fun stableHashIsStableAcrossCalls() {
+        // FNV-1a is the contract; checking it produces a stable 64-bit value lets us assert the
+        // placement will not silently change between runs of the same JVM.
+        assertEquals(stableHash("world-42"), stableHash("world-42"))
+        assertNotEquals(stableHash("world-42"), stableHash("world-43"))
+    }
+
+    @Test
+    fun emptyAndSingletonStableLayoutBehave() {
+        assertEquals(emptyList<AtlasPoint>(), stableLayout(emptyList()))
+        val solo = stableLayout(listOf("solo"))
+        assertEquals(1, solo.size)
+        assertEquals("solo", solo[0].id)
+        assertEquals(0f, solo[0].x, 0.001f)
+        assertEquals(0f, solo[0].y, 0.001f)
+    }
+
+    @Test
+    fun clampToBoundsKeepsCameraInsideTheLayoutFootprint() {
+        val points = stableLayout(listOf("a", "b", "c", "d"))
+        val camera = AtlasCamera(100000f, -100000f, 90f)
+        val clamped = clampToBounds(camera, points)
+        assertEquals(3.2f, clamped.zoom, 0.0001f)
+        val minX = points.minOf { it.x }
+        val maxX = points.maxOf { it.x }
+        assertTrue(clamped.x in (minX - 180f)..(maxX + 180f))
+        val minY = points.minOf { it.y }
+        val maxY = points.maxOf { it.y }
+        assertTrue(clamped.y in (minY - 180f)..(maxY + 180f))
+    }
 }
