@@ -67,6 +67,7 @@ import { useOuterStop, useOuterStopState } from './outer/outer-stop';
 import type { OuterFriends } from './outer/use-outer-friends';
 import type { VoyagePlanet } from './voyage-control';
 import { CommonSky, SearchSky, type SearchAnswer } from './search-sky';
+import { ShipHandleContext } from './ship-handle';
 import { NAME_LEAST, nameOpacity } from './screen-effects';
 import { SceneEffects, StageEffects, useScreenEffects, type ScreenEffects } from './screen-layers';
 import { StationLayer } from './station-layer';
@@ -199,6 +200,8 @@ export function VoyageStage({
   // What the ship stands on at the ground: the controller says it, since the land under the ship changes between renders.
   const [stands, setStands] = useState<Stands>(NOWHERE);
   const fallIn = useContext(FallInContext);
+  // Your own Universe in the new look answers a tap on the ship with its sheet and offers "Recentre" when it is loose.
+  const shipHandle = useContext(ShipHandleContext);
   // What the edges of the sky, the veils and the shades read: told by the controller, written without a render.
   const effects = useScreenEffects();
   const inputs: VoyageInputs = {
@@ -226,6 +229,9 @@ export function VoyageStage({
     ...(outer === null ? {} : { outer, clampOuterPan }),
     onStands: setStands,
     ...(fallIn ? { fallIn } : {}),
+    ...(shipHandle
+      ? { onShipTapped: shipHandle.onTapped, onShipLoose: shipHandle.onLoose, recentreRun: shipHandle.recentre }
+      : {}),
   };
   const [controller] = useState(() => createVoyageController(inputs));
   // Before `SpaceView`'s own effects: under reduced motion it redraws its one still frame there, and that frame must
@@ -721,8 +727,10 @@ function VoyageOverlay({
       (box) => [box.id, box],
     ),
   );
-  // A friend's Universe answering "What we have in common": the shared systems, which the sky rings under the names.
-  const common = search?.shows === 'common' ? new Set(search.lit ?? []) : undefined;
+  // A friend's Universe: the systems you share are ringed under the names from the start, and read out as shared. Only
+  // "What we have in common" dims the rest of the sky and the names of the systems that are not shared.
+  const ringed = search?.shows === 'common' || search?.shows === 'rings' ? new Set(search.lit ?? []) : undefined;
+  const dims = search?.shows === 'common';
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <SceneEffects effects={effects} size={size} stop={stop} visitor={visitor} desktop={desktop} />
@@ -738,7 +746,7 @@ function VoyageOverlay({
           testID={ground ? 'voyage-ground-press' : 'voyage-globe-press'}
         />
       ) : null}
-      {common ? <CommonSky shared={[...common]} anchors={stars} size={size} /> : null}
+      {ringed ? <CommonSky shared={[...ringed]} anchors={stars} size={size} dim={dims} /> : null}
       {stations.length > 0 ? (
         <StationLayer anchors={stations} looks={stationLooks} reducedMotion={reducedMotion} />
       ) : null}
@@ -762,11 +770,11 @@ function VoyageOverlay({
         const kind = anchor.kind === 'station' || anchor.kind === 'landmark' ? undefined : anchor.kind;
         const name = names.get(anchor.id);
         // Common: the names of systems you do not share drop to 0.4; those you share are announced as such.
-        const shared = anchor.kind === 'system' && common?.has(anchor.id) === true;
-        const unshared = anchor.kind === 'system' && common !== undefined && !shared;
+        const shared = anchor.kind === 'system' && ringed?.has(anchor.id) === true;
+        const unshared = dims && anchor.kind === 'system' && !shared;
         return (
           <View key={anchor.id} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-            {name === undefined ? null : shared || unshared ? (
+            {name === undefined ? null : dims && (shared || unshared) ? (
               // While "What we have in common" is on, each system's name has a wrapper that says how much light it keeps.
               <View
                 pointerEvents="none"
@@ -811,7 +819,7 @@ function VoyageOverlay({
           </View>
         );
       })}
-      {search && common === undefined ? <SearchSky answer={search} anchors={stars} size={size} /> : null}
+      {search && ringed === undefined ? <SearchSky answer={search} anchors={stars} size={size} /> : null}
     </View>
   );
 }

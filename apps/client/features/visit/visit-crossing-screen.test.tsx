@@ -10,6 +10,7 @@ import { defaultDevicePreferences, type DevicePreferences } from '../account/dev
 import type { CrossingFrame } from '../universe/crossing/crossing-frame';
 import type * as FallIn from '../universe/voyage/fall-in';
 import { FrameRateFigure as MockFrameRateFigure } from '../universe/frame-rate/frame-rate-readout';
+import { currentNote, homeNoteAsked, resetNotes } from '../universe/universe-note';
 import { markCrossingSeen } from './crossing-seen';
 import { VisitScreen } from './visit-screen';
 
@@ -709,6 +710,95 @@ describe('with the new look on: the crossing to a friend', () => {
     });
   });
 
+  describe('the words: a guest, and home', () => {
+    beforeEach(() => resetNotes());
+    afterEach(() => resetNotes());
+
+    it('tells a guest that looking changes nothing of the friend’s, once the film is over and not while it plays', async () => {
+      const server = visitServer();
+      mockScope = server.scope;
+      await render(tree('fixture.ravi', NEW_LOOK));
+      await settle();
+      await lay();
+      await play(3);
+      expect(currentNote()).toBeNull();
+      await play(5);
+      expect(screen.queryByTestId('visit-crossing-film')).toBeNull();
+      expect(currentNote()?.text).toBe(
+        'You are a guest here. You can look, but nothing you do changes Ravi fixture’s universe.',
+      );
+    });
+
+    it('tells it after a skip too, and under reduced motion once the cut is over', async () => {
+      const server = visitServer();
+      mockScope = server.scope;
+      const first = await render(tree('fixture.ravi', NEW_LOOK));
+      await settle();
+      await lay();
+      await play(1);
+      expect(currentNote()).toBeNull();
+      await fireEvent.press(screen.getByTestId('visit-crossing-skip'));
+      await play(1);
+      expect(currentNote()?.text).toBe(
+        'You are a guest here. You can look, but nothing you do changes Ravi fixture’s universe.',
+      );
+      await first.unmount();
+      resetNotes();
+      await render(tree('fixture.ravi', NEW_LOOK, true));
+      await settle();
+      await lay();
+      await play(0.04);
+      expect(currentNote()).toBeNull();
+      await play(0.5);
+      expect(currentNote()?.text).toBe(
+        'You are a guest here. You can look, but nothing you do changes Ravi fixture’s universe.',
+      );
+    });
+
+    it('tells it once: not again when the screen is drawn again', async () => {
+      const server = visitServer();
+      mockScope = server.scope;
+      const rendered = await render(tree('fixture.ravi', NEW_LOOK));
+      await settle();
+      await lay();
+      await play(8);
+      const told = currentNote();
+      expect(told).not.toBeNull();
+      await rendered.rerender(tree('fixture.ravi', NEW_LOOK));
+      await settle();
+      expect(currentNote()).toBe(told);
+    });
+
+    it('asks your Universe for "Home." when the film home ends, and when a cut does', async () => {
+      const server = visitServer();
+      mockScope = server.scope;
+      await render(tree('fixture.ravi', NEW_LOOK));
+      await settle();
+      await lay();
+      await play(9);
+      expect(homeNoteAsked()).toBe(false);
+      await fireEvent.press(screen.getByRole('button', { name: 'Leave this visit' }));
+      await play(3);
+      expect(homeNoteAsked()).toBe(false);
+      await play(1.5);
+      expect(mockDismissTo).toHaveBeenCalledWith('/universe');
+      expect(homeNoteAsked()).toBe(true);
+    });
+
+    it('asks for it after a cut home too, which has no fall', async () => {
+      const server = visitServer();
+      mockScope = server.scope;
+      await render(tree('fixture.ravi', NEW_LOOK, true));
+      await settle();
+      await lay();
+      await play(0.5);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Leave this visit' }));
+      await play(0.5);
+      expect(mockDismissTo).toHaveBeenCalledWith('/universe');
+      expect(homeNoteAsked()).toBe(true);
+    });
+  });
+
   describe('the frame-rate readout', () => {
     it('is given the film’s frames when it is on, and nothing when it is off', async () => {
       const server = visitServer();
@@ -758,6 +848,18 @@ describe('with the switch off: no film, ever, and Leave as it always was', () =>
     expect(mockScope.storage.get('universe.crossing-seen.v1')).toBeUndefined();
     await rendered.unmount();
     server.scope.end();
+  });
+
+  it('says nothing to a guest and asks for nothing at home: the words are the new look’s', async () => {
+    resetNotes();
+    const server = visitServer();
+    mockScope = server.scope;
+    await render(tree('fixture.ravi'));
+    await screen.findByRole('button', { name: 'Leave this visit' });
+    await play(9);
+    expect(currentNote()).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Leave this visit' }));
+    expect(homeNoteAsked()).toBe(false);
   });
 
   it('plays none under reduced motion either, nor with the frame-rate readout on', async () => {

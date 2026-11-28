@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureAccount, fixtureId, sceneFixture } from '../features/universe/universe.fixture';
 import { emptyInbox, isInboxPath } from './empty-inbox';
-import { shot, VOYAGE_READS } from './voyage-fixture';
+import { keepNoteLines, notesSeen, shot, VOYAGE_READS } from './voyage-fixture';
 
 /**
  * A friend's universe (U06) in the production export, over an authored HTTP fixture (the friend and their
@@ -242,13 +242,20 @@ test('a friend’s universe in the new look: “What we have in common” marks 
   const plain = page.getByRole('button', { name: 'Machine learning, a system', exact: true });
   await expect(plain).toBeVisible({ timeout: 60_000 });
 
-  // It is off when you arrive: the chip says what it does, and nothing is dimmed or marked.
+  // It is off when you arrive: the chip says what it does, and nothing is dimmed. The systems you share are ringed from the
+  // start, and read out as shared, as a guest's sky has them.
   const off = inCommon(page);
   await expect(off).toBeVisible({ timeout: 30_000 });
   await expect(off).toHaveAttribute('aria-pressed', 'false');
   await expect(off).toContainText('What we have in common');
   await expect(page.getByTestId('voyage-common-sky')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /you have this too/ })).toHaveCount(0);
+  await expect(page.getByTestId('voyage-common-rings')).toHaveCount(1);
+  for (const shared of [fixtureId(220), fixtureId(230)])
+    await expect(page.getByTestId(`voyage-common-ring-${shared}`)).toHaveCount(1);
+  for (const unshared of [fixtureId(200), fixtureId(210)])
+    await expect(page.getByTestId(`voyage-common-ring-${unshared}`)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /you have this too/ })).toHaveCount(2);
+  await expect(page.locator('[data-testid^="voyage-name-"]')).toHaveCount(0);
   // react-native-web ignores `hitSlop`: the pill itself is the 48 px target.
   expect((await off.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   await shot(page, 'visit-common-off-390x844');
@@ -261,6 +268,7 @@ test('a friend’s universe in the new look: “What we have in common” marks 
   await expect(on).toHaveAttribute('aria-pressed', 'true');
   await expect(on).toContainText('Showing what you share');
   await expect(page.getByTestId('voyage-common-sky')).toBeVisible();
+  await expect(page.getByTestId('voyage-common-rings')).toHaveCount(0);
   // Exactly the shared systems are ringed, and the names of the others keep 0.4 of their light.
   for (const shared of [fixtureId(220), fixtureId(230)]) {
     await expect(page.getByTestId(`voyage-common-ring-${shared}`)).toHaveCount(1);
@@ -284,12 +292,13 @@ test('a friend’s universe in the new look: “What we have in common” marks 
   await shot(page, 'visit-common-on-390x844');
   await expectNoSeriousViolations(page);
 
-  // Off again: everything is as it was.
+  // Off again: the dim and the dimmed names go, the rings stay.
   await on.click();
   await expect(inCommon(page)).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('voyage-common-sky')).toHaveCount(0);
+  await expect(page.getByTestId('voyage-common-rings')).toHaveCount(1);
   await expect(page.locator('[data-testid^="voyage-name-"]')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /you have this too/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /you have this too/ })).toHaveCount(2);
 
   // Switched on, a shared system still opens as one; below the whole universe the chip is not there.
   await inCommon(page).click();
@@ -297,6 +306,7 @@ test('a friend’s universe in the new look: “What we have in common” marks 
   await expect(page.getByRole('button', { name: 'Orbit, a planet', exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(inCommon(page)).toHaveCount(0);
   await expect(page.getByTestId('voyage-common-sky')).toHaveCount(0);
+  await expect(page.getByTestId('voyage-common-rings')).toHaveCount(0);
 
   // Knowing your own names took one read of your own map, as the Universe tab makes it (the sky, then its three systems
   // whole), and looking sent nothing else: no write, no second read.
@@ -337,6 +347,7 @@ test('a friend with none of your names: the chip says so plainly and dims nothin
   await expect(inCommon(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(inCommon(page)).toContainText('Nothing in common yet');
   await expect(page.getByTestId('voyage-common-sky')).toHaveCount(0);
+  await expect(page.getByTestId('voyage-common-rings')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /you have this too/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^(Machine learning|Baking), a system$/ })).toHaveCount(2);
 });
@@ -369,7 +380,87 @@ test('with the switch off the old map has no chip and the visit reads nothing of
   await expect(page.getByTestId('visit-in-common')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /What we have in common|Showing what you share/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /you have this too/ })).toHaveCount(0);
+  // The new look's words are not there either: no heading of the friend's, no rings, no note line.
+  await expect(page.getByTestId('visit-heading')).toHaveCount(0);
+  await expect(page.getByTestId('voyage-common-rings')).toHaveCount(0);
+  await expect(page.getByTestId('universe-note-line')).toHaveCount(0);
   expect(paths.filter((path) => path.startsWith('/v1/universe/'))).toEqual([]);
+});
+
+const GUEST_NOTE = 'You are a guest here. You can look, but nothing you do changes Ravi fixture’s universe.';
+
+test('a friend’s universe in the new look: a heading with their name, a guest’s note once, the rings from the start', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(keepNoteLines);
+  const paths: string[] = [];
+  await openVisit(page, { width: 390, height: 844 }, { trial: true, own: true, systems: sharedWithMe, paths });
+  await expect(page.getByRole('button', { name: 'Machine learning, a system', exact: true })).toBeVisible({
+    timeout: 60_000,
+  });
+  // The heading names the friend's universe, under the visitor bar's own h1; their universe is not yours.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 2, name: 'Ravi fixture’s universe', exact: true })).toHaveCount(1);
+  await expect(page.getByText('Your universe', { exact: true })).toHaveCount(0);
+  // The note says looking changes nothing of theirs, once the crossing is over, in the region that was there before it.
+  await expect(page.getByTestId('universe-note')).toHaveText(GUEST_NOTE);
+  await expect(page.getByTestId('universe-note-line')).toHaveAttribute('aria-live', 'polite');
+  // The rings stand from the start: the two shared systems, no dim, the chip still off.
+  await expect(inCommon(page)).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('voyage-common-rings')).toHaveCount(1);
+  await expect(page.locator('[data-testid^="voyage-common-ring-"]')).toHaveCount(2);
+  await expect(page.getByTestId('voyage-common-sky')).toHaveCount(0);
+  await shot(page, 'words-guest-390x844');
+  await expectNoSeriousViolations(page);
+  await expect(page.getByTestId('universe-note')).toHaveCount(0, { timeout: 15_000 });
+  expect(await notesSeen(page)).toEqual([GUEST_NOTE]);
+  // Looking sent no write.
+  expect(
+    paths.filter(
+      (path) =>
+        path.startsWith('/v1/') &&
+        path !== '/v1/social/visits/read' &&
+        path !== '/v1/privacy/recording/read' &&
+        !VOYAGE_READS.has(path),
+    ),
+  ).toEqual([]);
+});
+
+test('coming home from a friend’s universe says where you last landed, and nothing when you have not landed anywhere', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(keepNoteLines);
+  await openVisit(page, { width: 390, height: 844 }, { trial: true, own: true });
+  // Nothing landed yet: the Universe says nothing on the way home.
+  await page.getByTestId('visit-leave').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Your universe', exact: true })).toBeVisible({
+    timeout: 60_000,
+  });
+  await page.waitForTimeout(1500);
+  expect((await notesSeen(page)).filter((note) => note.startsWith('Home.'))).toEqual([]);
+
+  // Land at a star, then visit and come home: where you last landed is said.
+  await page.getByRole('button', { name: 'CI system 0, a system', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'CI system 0', exact: true })).toBeVisible();
+  await page.goto('/visit/fixture.ravi');
+  await expect(page.getByTestId('visitor-bar')).toBeVisible({ timeout: 60_000 });
+  await page.getByTestId('visit-leave').click();
+  await expect(page.getByTestId('universe-note')).toHaveText('Home. You last landed at CI system 0.', {
+    timeout: 60_000,
+  });
+  await shot(page, 'words-home-390x844');
+});
+
+test('with the switch off coming home says nothing', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(keepNoteLines);
+  await openVisit(page, { width: 390, height: 844 }, { own: true });
+  await page.getByTestId('visit-leave').click();
+  await page.waitForTimeout(1500);
+  expect(await notesSeen(page)).toEqual([]);
+  await expect(page.getByTestId('universe-note-line')).toHaveCount(0);
 });
 
 /**
