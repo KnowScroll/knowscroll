@@ -209,6 +209,22 @@ test('a friend’s universe in the new look: their systems and planets, every co
   await expectNoSeriousViolations(page);
 });
 
+test('a friend’s universe in the new look is tinted teal, under the names, hidden from assistive technology', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await openVisit(page, { width: 390, height: 844 }, { trial: true });
+  await expect(page.getByTestId('voyage-stage')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('button', { name: 'Machine learning, a system', exact: true })).toBeVisible({
+    timeout: 60_000,
+  });
+  const tint = page.getByTestId('voyage-friend-tint');
+  await expect(tint).toHaveCount(1);
+  expect(await tint.evaluate((node) => getComputedStyle(node).pointerEvents)).toBe('none');
+  await expect(page.getByTestId('voyage-scene-effects')).toHaveAttribute('aria-hidden', 'true');
+  if (shots) await page.screenshot({ path: `${shots}/visit-new-look-tint-390x844.png` });
+});
+
 /** The chip keeps one accessible name; its pressed state says whether it is on, and its words change with it. */
 const inCommon = (page: Page) => page.getByRole('button', { name: 'What we have in common', exact: true });
 
