@@ -165,7 +165,12 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
   // ends on the plain empty screen only where that is what follows it; the new look's empty sky follows it directly.
   const gated = (screenNode: ReactNode) => (
     <View style={styles.sky} {...printedSurface()}>
-      <FirstOpenGate scope={scope} enabled={opening} endsOnEmpty={emptyNow && !emptySkyWanted} empty={<EmptyUniverseScreen over />}>
+      <FirstOpenGate
+        scope={scope}
+        enabled={opening}
+        endsOnEmpty={emptyNow && !emptySkyWanted}
+        empty={<EmptyUniverseScreen over />}
+      >
         {screenNode}
       </FirstOpenGate>
     </View>
