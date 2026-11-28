@@ -160,10 +160,12 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
   // The first open (D-114) plays once in the account's life, where 3D can be drawn and motion is welcome.
   const opening =
     !reducedMotion && state.detail !== 'low' && breakpoint !== 'desktop' && canDrawSpace() && !lowMemoryDevice();
-  // The Universe is its authored sky with cream controls over it: the same in both appearances (#666).
+  const emptySkyWanted = trial.on && state.detail !== 'low' && canDrawSpace() && !lowMemoryDevice();
+  // The Universe is its authored sky with cream controls over it: the same in both appearances (#666). The first open
+  // ends on the plain empty screen only where that is what follows it; the new look's empty sky follows it directly.
   const gated = (screenNode: ReactNode) => (
     <View style={styles.sky} {...printedSurface()}>
-      <FirstOpenGate scope={scope} enabled={opening} endsOnEmpty={emptyNow} empty={<EmptyUniverseScreen over />}>
+      <FirstOpenGate scope={scope} enabled={opening} endsOnEmpty={emptyNow && !emptySkyWanted} empty={<EmptyUniverseScreen over />}>
         {screenNode}
       </FirstOpenGate>
     </View>
@@ -172,7 +174,6 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
   // Simple drawing is not chosen; every other device keeps the plain empty screen. Once it is up a dust read that starts
   // again (the screen came back to the front) does not take it down for a skeleton.
   const settled = state.dust.status !== 'idle' && state.dust.status !== 'loading';
-  const emptySkyWanted = trial.on && state.detail !== 'low' && canDrawSpace() && !lowMemoryDevice();
   if (settled && emptySkyWanted && !emptySkyUp) setEmptySkyUp(true);
   const emptySky = read.status === 'empty' && !dust && emptySkyWanted && (settled || emptySkyUp);
   if (read.status === 'empty' && !dust && !emptySky)

@@ -245,7 +245,7 @@ export function UniverseSurface({
   useEffect(() => {
     const was = latelyWas.current;
     latelyWas.current = state.lately;
-    if (ownNotes && !was && state.lately) showNote(LATELY_NOTE);
+    if (ownNotes && !was && state.lately) showNote(LATELY_NOTE, 'own');
   }, [ownNotes, state.lately]);
   // The film home asked for "Home." (a friend's screen asks, this one answers once its map is in hand): where you last
   // landed, when that place is still here, else nothing.
@@ -255,7 +255,7 @@ export function UniverseSurface({
     if (!ownNotes || !homeAsked || !mapKnown) return;
     const text = homeNote(lastLandedLabel(state.lastPlace, session.places()));
     answerHomeNote();
-    if (text !== null) showNote(text);
+    if (text !== null) showNote(text, 'own');
   }, [ownNotes, homeAsked, mapKnown, state.lastPlace, session]);
   // The ship (Round 7.3): a tap opens its sheet, and a ship let go in empty sky is offered back by "Recentre". Your own
   // Universe only: a friend's map keeps no last place, so a sheet there could not say where you last landed.
@@ -812,7 +812,7 @@ export function UniverseSurface({
               {/* The new look's note line stands over the chips, one line, and takes no room while it has nothing to say. */}
               {voyage ? (
                 <View pointerEvents="box-none">
-                  <NoteLine reducedMotion={state.reducedMotion} />
+                  <NoteLine reducedMotion={state.reducedMotion} owner={visitor ? 'visit' : 'own'} />
                   {chipsSlot}
                 </View>
               ) : (

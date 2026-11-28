@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { space, spacing } from '@knowscroll/design-tokens';
 import { Text } from '@knowscroll/ui';
-import { currentNote, NOTE_FADE_MS, subscribeNote } from '../universe-note';
+import { currentNote, NOTE_FADE_MS, subscribeNote, type NoteOwner } from '../universe-note';
 
 /** The prototype's mono line is laid over the sky with a black halo, so it reads over pale land too. */
 const HALO = { textShadowColor: '#000', textShadowRadius: 6, textShadowOffset: { width: 0, height: 0 } } as const;
@@ -13,8 +13,10 @@ const HALO = { textShadowColor: '#000', textShadowRadius: 6, textShadowOffset: {
  * region, mounted empty and kept, so a screen reader says each note once as it arrives and never again. With reduced
  * motion there is no fade: it is there, and then gone. The new look only: the screen draws none with the switch off.
  */
-export function NoteLine({ reducedMotion }: { readonly reducedMotion: boolean }) {
-  const note = useSyncExternalStore(subscribeNote, currentNote, currentNote);
+export function NoteLine({ reducedMotion, owner }: { readonly reducedMotion: boolean; readonly owner: NoteOwner }) {
+  const standing = useSyncExternalStore(subscribeNote, currentNote, currentNote);
+  // A note raised by the other Universe (a guest's note after Leave, Lately just before a visit) is not this line's.
+  const note = standing?.owner === owner ? standing : null;
   const [opacity] = useState(() => new Animated.Value(reducedMotion ? 1 : 0));
   const id = note?.id;
   const ending = note?.ending === true;

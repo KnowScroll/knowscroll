@@ -242,7 +242,7 @@ function Visit({
     const text = guestNote(ownerName);
     if (text === null) return;
     guestTold.current = true;
-    showNote(text);
+    showNote(text, 'visit');
   }, [trial.on, crossedOver, ownerName]);
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/friends'));
 

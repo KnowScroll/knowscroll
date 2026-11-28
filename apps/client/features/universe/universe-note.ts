@@ -48,10 +48,17 @@ export function lastLandedLabel(
   return lastPlace === undefined ? undefined : places.find((place) => place.id === lastPlace.id)?.label;
 }
 
+/**
+ * Whose note it is: your own Universe's, or a friend's you are visiting. The store outlives the screens (a note stands
+ * five seconds, and Leave or a visit can come sooner), so each line shows only its own Universe's notes.
+ */
+export type NoteOwner = 'own' | 'visit';
+
 /** The note on show: a new `id` for each, so a repeat of the same words is still a new note. */
 export interface Note {
   readonly id: number;
   readonly text: string;
+  readonly owner: NoteOwner;
   /** In its last {@link NOTE_FADE_MS}: where there is motion the line fades it out. Under reduced motion it is simply there until it is gone. */
   readonly ending: boolean;
 }
@@ -68,9 +75,9 @@ const notify = () => {
 };
 
 /** Puts a note on the line for {@link NOTE_MS}, in place of the one standing. */
-export function showNote(text: string): void {
+export function showNote(text: string, owner: NoteOwner): void {
   runs += 1;
-  const note: Note = { id: runs, text, ending: false };
+  const note: Note = { id: runs, text, owner, ending: false };
   current = note;
   clearTimeout(noteTimer);
   clearTimeout(endingTimer);

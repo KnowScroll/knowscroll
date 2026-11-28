@@ -15,7 +15,7 @@ const line = () => screen.getByTestId('universe-note-line', { includeHiddenEleme
 
 describe('the note line', () => {
   it('is a polite live region that is there before any note and takes no touch', async () => {
-    await render(<NoteLine reducedMotion />);
+    await render(<NoteLine reducedMotion owner="own" />);
     expect(line()).toHaveProp('role', 'status');
     expect(line()).toHaveProp('aria-live', 'polite');
     expect(line()).toHaveProp('pointerEvents', 'none');
@@ -23,10 +23,10 @@ describe('the note line', () => {
   });
 
   it('says a note inside that same region, and with reduced motion it is there and then gone: no fade', async () => {
-    await render(<NoteLine reducedMotion />);
+    await render(<NoteLine reducedMotion owner="own" />);
     const region = line();
     await act(() => {
-      showNote('Lately: a note.');
+      showNote('Lately: a note.', 'own');
     });
     expect(screen.getByTestId('universe-note')).toHaveTextContent('Lately: a note.');
     expect(line()).toBe(region);
@@ -37,9 +37,9 @@ describe('the note line', () => {
   });
 
   it('fades out, and is gone once it has', async () => {
-    await render(<NoteLine reducedMotion={false} />);
+    await render(<NoteLine reducedMotion={false} owner="own" />);
     await act(() => {
-      showNote('A note');
+      showNote('A note', 'own');
     });
     expect(screen.getByTestId('universe-note')).toBeOnTheScreen();
     await act(() => {
@@ -49,14 +49,29 @@ describe('the note line', () => {
   });
 
   it('shows what is left of a note standing when it mounts, and nothing of one that has gone', async () => {
-    showNote('Standing');
-    await render(<NoteLine reducedMotion />);
+    showNote('Standing', 'own');
+    await render(<NoteLine reducedMotion owner="own" />);
     expect(screen.getByTestId('universe-note')).toHaveTextContent('Standing');
     await act(() => {
       jest.advanceTimersByTime(NOTE_MS);
     });
-    await render(<NoteLine reducedMotion />);
+    await render(<NoteLine reducedMotion owner="own" />);
     expect(line()).toBeOnTheScreen();
     expect(screen.queryByTestId('universe-note')).toBeNull();
+  });
+
+  it('never shows the other Universe’s note: a guest’s note after Leave, or Lately just before a visit', async () => {
+    showNote('You are a guest here.', 'visit');
+    await render(<NoteLine reducedMotion owner="own" />);
+    expect(screen.queryByTestId('universe-note')).toBeNull();
+    await act(() => {
+      showNote('Lately: a note.', 'own');
+    });
+    expect(screen.getByTestId('universe-note')).toHaveTextContent('Lately: a note.');
+    await render(<NoteLine reducedMotion owner="visit" />);
+    expect(screen.queryByTestId('universe-note')).toBeNull();
+    await act(() => {
+      jest.advanceTimersByTime(NOTE_MS);
+    });
   });
 });

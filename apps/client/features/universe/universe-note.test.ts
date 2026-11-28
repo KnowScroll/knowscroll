@@ -68,7 +68,7 @@ describe('the note line’s store', () => {
   it('shows a note for five seconds, then lets it go', () => {
     const heard = jest.fn();
     subscribeNote(heard);
-    showNote('A note');
+    showNote('A note', 'own');
     expect(currentNote()).toMatchObject({ text: 'A note' });
     jest.advanceTimersByTime(NOTE_MS - 1);
     expect(currentNote()).not.toBeNull();
@@ -79,7 +79,7 @@ describe('the note line’s store', () => {
   });
 
   it('spends the last fifth of a second ending, where a line with motion fades it out', () => {
-    showNote('A note');
+    showNote('A note', 'own');
     expect(currentNote()!.ending).toBe(false);
     jest.advanceTimersByTime(NOTE_MS - NOTE_FADE_MS - 1);
     expect(currentNote()!.ending).toBe(false);
@@ -90,17 +90,17 @@ describe('the note line’s store', () => {
   });
 
   it('does not end a note a newer one took the place of', () => {
-    showNote('First');
+    showNote('First', 'own');
     jest.advanceTimersByTime(NOTE_MS - NOTE_FADE_MS - 100);
-    showNote('Second');
+    showNote('Second', 'own');
     jest.advanceTimersByTime(200);
     expect(currentNote()).toMatchObject({ text: 'Second', ending: false });
   });
 
   it('is five seconds from the last note: a new one takes the place of the one standing and starts its own five', () => {
-    showNote('First');
+    showNote('First', 'own');
     jest.advanceTimersByTime(3000);
-    showNote('Second');
+    showNote('Second', 'own');
     jest.advanceTimersByTime(3000);
     expect(currentNote()).toMatchObject({ text: 'Second' });
     jest.advanceTimersByTime(2000);
@@ -108,16 +108,16 @@ describe('the note line’s store', () => {
   });
 
   it('gives the same words again a new note, so a screen reader says them again', () => {
-    showNote('Same');
+    showNote('Same', 'own');
     const first = currentNote();
-    showNote('Same');
+    showNote('Same', 'own');
     expect(currentNote()).not.toBe(first);
     expect(currentNote()!.id).not.toBe(first!.id);
   });
 
   it('can be taken away at once, and tells nobody when there was nothing to take', () => {
     const heard = jest.fn();
-    showNote('A note');
+    showNote('A note', 'own');
     subscribeNote(heard);
     clearNote();
     expect(currentNote()).toBeNull();
@@ -130,7 +130,7 @@ describe('the note line’s store', () => {
   it('stops telling a screen that has stopped listening', () => {
     const heard = jest.fn();
     subscribeNote(heard)();
-    showNote('A note');
+    showNote('A note', 'own');
     expect(heard).not.toHaveBeenCalled();
   });
 });
