@@ -68,8 +68,7 @@ const THRUST_GONE = 0.01;
 const ENTRY_PEAK = 0.55;
 
 /** A place as a flight remembers it: its stop, star and planet (a region's ground is its planet's). */
-const placeKeyOf = (target: VoyageTarget): string =>
-  `${target.stop}|${target.systemId ?? ''}|${target.planetId ?? ''}`;
+const placeKeyOf = (target: VoyageTarget): string => `${target.stop}|${target.systemId ?? ''}|${target.planetId ?? ''}`;
 
 /** The whole universe as a target: what the outer layer is placed on, whichever of its two stops the camera is at. */
 const UNIVERSE_TARGET: VoyageTarget = { stop: 'universe', systemId: null, planetId: null, regionId: null };
