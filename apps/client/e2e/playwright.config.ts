@@ -39,6 +39,7 @@ export default defineConfig({
         'universe-collection-smoke.spec.ts',
         'universe-system-finds-smoke.spec.ts',
         'universe-voyage-smoke.spec.ts',
+        'universe-empty-sky-smoke.spec.ts',
         'universe-outer-smoke.spec.ts',
         'universe-rail-smoke.spec.ts',
         'universe-maps-smoke.spec.ts',

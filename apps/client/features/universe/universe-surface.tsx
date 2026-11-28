@@ -15,6 +15,7 @@ import { collectionViewOf } from './collection/collection-view';
 import { OrbitDial } from './dial/orbit-dial';
 import { FrameRateFigure } from './frame-rate/frame-rate-readout';
 import { SimpleUniverse } from './simple/simple-universe';
+import { EmptySky } from './empty-sky/empty-sky';
 import { UniverseBackdrop } from './universe-backdrop';
 import { PlanetCard, RegionCard, SystemCard } from './universe-cards';
 import { UniverseHeader } from './universe-header';
@@ -103,6 +104,7 @@ export function UniverseSurface({
   scope,
   voyage = false,
   onFriend,
+  emptySky,
 }: {
   readonly session: UniverseMapSession;
   readonly state: UniverseViewState;
@@ -125,6 +127,11 @@ export function UniverseSurface({
   readonly voyage?: boolean;
   /** A tap on a friend's universe at the outer stop (or its row in the list): the visit route. Own universe only. */
   readonly onFriend?: (handle: string) => void;
+  /**
+   * The new look on an account with no place and no dust: the sky draws a sleeping core and three sparks instead of the
+   * plain empty screen, which `fallback` is, for when 3D cannot be drawn. Search, Lately and the list are not offered.
+   */
+  readonly emptySky?: { readonly fallback: ReactNode };
 }) {
   const { breakpoint } = useDisplay();
   const insets = useSafeAreaInsets();
@@ -141,7 +148,7 @@ export function UniverseSurface({
   const atOuter = outer !== null && outerState.on && view.kind === 'universe';
   const outerFriends = useOuterFriends(scope, atOuter);
   const places = session.places();
-  const panel = wide && (state.overlay === 'outline' || state.overlay === 'search');
+  const panel = wide && !emptySky && (state.overlay === 'outline' || state.overlay === 'search');
   const settings = wide && state.overlay === 'settings';
   const surface = useRef<ComponentRef<typeof View>>(null);
   const focused = places.find((place) => place.id === state.focusId);
@@ -159,16 +166,18 @@ export function UniverseSurface({
   const [refusedPlanetId, setRefusedPlanetId] = useState<string | null>(null);
   // Why 3D cannot be drawn, if it cannot: the tab is then the Simple lists, by itself (D-111).
   const [unavailable, setUnavailable] = useState<SpaceFailure | null>(() => (lowMemoryDevice() ? 'low-memory' : null));
-  const searching = state.overlay === 'search';
+  const searching = state.overlay === 'search' && !emptySky;
   const controls = wide ? (
     <View style={styles.desktopControls}>
-      <SpaceChip
-        label="Browse"
-        icon="search"
-        variant="solid"
-        testID="universe-browse"
-        onPress={() => session.showOverlay('outline')}
-      />
+      {emptySky ? null : (
+        <SpaceChip
+          label="Browse"
+          icon="search"
+          variant="solid"
+          testID="universe-browse"
+          onPress={() => session.showOverlay('outline')}
+        />
+      )}
       <SpaceChip
         label="Settings"
         variant="solid"
@@ -636,6 +645,10 @@ export function UniverseSurface({
             {...(searchAnswer ? { search: searchAnswer } : {})}
             {...(outer !== null ? { outerFriends, onFriend: outer.onFriend } : {})}
           />
+          {/* The empty universe's core and sparks, over the sky and under the header and the rest of the chrome. */}
+          {emptySky && !simple ? (
+            <EmptySky reducedMotion={state.reducedMotion} bottomInset={bottomInset} hidden={atOuter} />
+          ) : null}
           {/* The new look's stage dims the sky itself, so the matched systems can shine through the dim. */}
           {searching && !wide && !voyage ? (
             <View pointerEvents="none" testID="universe-search-dim" style={styles.searchDim} />
@@ -717,7 +730,9 @@ export function UniverseSurface({
               />
             </View>
           ) : null}
-          {wide && !mapOpen ? <KeyHints globe={globe} voyage={voyage} map={mapOffered} outer={atOuter} /> : null}
+          {wide && !mapOpen && !emptySky ? (
+            <KeyHints globe={globe} voyage={voyage} map={mapOffered} outer={atOuter} />
+          ) : null}
           {mapOpen && mapPlanet ? (
             <View style={StyleSheet.absoluteFill} testID="universe-maps">
               {regionOfMap ? (
@@ -755,6 +770,8 @@ export function UniverseSurface({
     </View>
   );
 
+  // No 3D to draw the empty sky on: the plain empty screen, as the new look's switch being off would show.
+  if (emptySky && simpleDrawing) return <>{emptySky.fallback}</>;
   return (
     <View ref={surface} style={styles.ground} testID="universe-screen" role="main">
       {stage}

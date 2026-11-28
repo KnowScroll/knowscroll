@@ -92,6 +92,8 @@ export interface VoyageOptions {
   readonly dust?: number;
   /** Eight more systems, close together on a grid, so their groups meet on screen (a crowded sky). */
   readonly crowded?: boolean;
+  /** An account that has read nothing: the geography is empty and no dust gathers (the empty universe). */
+  readonly empty?: boolean;
 }
 
 /**
@@ -203,9 +205,11 @@ export async function shot(page: Page, name: string): Promise<void> {
 export async function openVoyage(page: Page, paths: string[], options: VoyageOptions = {}): Promise<void> {
   // Three systems, and a planet with four formed regions.
   const world =
-    options.crowded === true
-      ? sceneFixture(5, options.dust ?? 0, 3, 8, { columns: 3, spacing: 330 })
-      : sceneFixture(5, options.dust ?? 0, 3, 2);
+    options.empty === true
+      ? sceneFixture(0, 0)
+      : options.crowded === true
+        ? sceneFixture(5, options.dust ?? 0, 3, 8, { columns: 3, spacing: 330 })
+        : sceneFixture(5, options.dust ?? 0, 3, 2);
   if (options.landmarks === true) {
     const earned = { revision: 1, earnedAt: '2026-11-01T00:00:00.000Z', topicId: 'earth.seasons' };
     world.collection.landmarks = [
