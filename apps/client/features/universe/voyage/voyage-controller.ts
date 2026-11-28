@@ -90,7 +90,7 @@ const REGION_SIZE = 30;
  * `berth` (+30, −24 beside a sun some 40 pt across on a phone) puts it, tilted the same way. Its size follows the sun's,
  * within the prototype's 15 to 44 points.
  */
-const BERTH = { right: 1.55, up: 1.2, size: 0.6, smallest: 15, largest: 44, heading: 0.56 } as const;
+const BERTH = { right: 1.55, up: 1.2, size: 0.75, smallest: 15, largest: 44, heading: 0.56 } as const;
 /** How far above a region's name point the ship stands, in points. */
 const REGION_RISE = 22;
 /** ... and under this: nearer than that the globe fills the view, and the ship parks instead. */
