@@ -393,7 +393,8 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       const landing = leaving !== null && leaving.stop !== 'ground' && control.target.stop === 'ground';
       const launching =
         leaving?.stop === 'ground' && control.target.stop === 'planet' && leaving.planetId === control.target.planetId;
-      entry = flight !== null && (landing || launching) ? ENTRY_PEAK * Math.sin(Math.PI * Math.min(1, Math.max(0, q))) : 0;
+      entry =
+        flight !== null && (landing || launching) ? ENTRY_PEAK * Math.sin(Math.PI * Math.min(1, Math.max(0, q))) : 0;
 
       // The planet and star the camera is at, or the ones a flight still under way is leaving.
       const planetId = control.target.planetId ?? flight?.from.planetId ?? null;
