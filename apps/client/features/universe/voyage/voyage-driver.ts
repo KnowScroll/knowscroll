@@ -388,11 +388,12 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       const wanted = flight !== null && !control.reducedMotion ? Math.min(1, rate * THRUST_GAIN) : 0;
       thrust += (wanted - thrust) * Math.min(1, dt * THRUST_RATE);
       if (thrust < THRUST_GONE && wanted === 0) thrust = 0;
-      // The pale veil peaks halfway down to the ground or up from it; a hop from one region to another has none.
-      entry =
-        leaving !== null && flight !== null && (leaving.stop === 'ground') !== (control.target.stop === 'ground')
-          ? ENTRY_PEAK * Math.sin(Math.PI * Math.min(1, Math.max(0, q)))
-          : 0;
+      // The pale veil peaks halfway down to the ground, or up from it to the same planet's globe (the prototype's land and
+      // launch); a hop between regions, or a climb from the ground straight to a star, has none.
+      const landing = leaving !== null && leaving.stop !== 'ground' && control.target.stop === 'ground';
+      const launching =
+        leaving?.stop === 'ground' && control.target.stop === 'planet' && leaving.planetId === control.target.planetId;
+      entry = flight !== null && (landing || launching) ? ENTRY_PEAK * Math.sin(Math.PI * Math.min(1, Math.max(0, q))) : 0;
 
       // The planet and star the camera is at, or the ones a flight still under way is leaving.
       const planetId = control.target.planetId ?? flight?.from.planetId ?? null;

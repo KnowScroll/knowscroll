@@ -91,6 +91,13 @@ const REGION_SIZE = 30;
  * within the prototype's 15 to 44 points.
  */
 const BERTH = { right: 1.55, up: 1.2, size: 0.75, smallest: 15, largest: 44, heading: 0.56 } as const;
+/** The corners round the sun the berth tries, in order: (right, up) as signs; mirrored to the left, the ship tilts left. */
+const BERTH_CORNERS: readonly (readonly [number, number])[] = [
+  [1, 1],
+  [-1, 1],
+  [1, -1],
+  [-1, -1],
+];
 /** How far above a region's name point the ship stands, in points. */
 const REGION_RISE = 22;
 /** ... and under this: nearer than that the globe fills the view, and the ship parks instead. */
@@ -292,15 +299,20 @@ export function homeOf(
   const globe = frame.globe;
   const region = anchors.find((anchor) => anchor.kind === 'region' && anchor.visible && anchor.id === regionId);
   if (region) return { x: region.x, y: region.y - REGION_RISE, size: REGION_SIZE, heading: 0 };
-  // At a star the ship berths beside its sun, up and to the right of it, sized by the sun (the prototype's `berth`).
+  // At a star the ship berths beside its sun, sized by it (the prototype's `berth`): up and to the right of it, or at the
+  // first of the other three corners round it that no planet or station on screen is passing through. The home spring
+  // glides it from one to the next, so a planet going by moves it aside, never under a finger.
   const sun = frame.sun;
-  if (sun !== undefined && sun !== null && sun.radiusPx > 0)
-    return {
-      x: sun.x + sun.radiusPx * BERTH.right,
-      y: sun.y - sun.radiusPx * BERTH.up,
-      size: Math.min(BERTH.largest, Math.max(BERTH.smallest, sun.radiusPx * BERTH.size)),
-      heading: BERTH.heading,
-    };
+  if (sun !== undefined && sun !== null && sun.radiusPx > 0) {
+    const avoid = avoidOf(anchors);
+    const size = Math.min(BERTH.largest, Math.max(BERTH.smallest, sun.radiusPx * BERTH.size));
+    for (const [side, rise] of BERTH_CORNERS) {
+      const x = sun.x + sun.radiusPx * BERTH.right * side;
+      const y = sun.y - sun.radiusPx * BERTH.up * rise;
+      if (avoid.every((disc) => Math.hypot(disc.x - x, disc.y - y) >= disc.r + size / 2))
+        return { x, y, size, heading: BERTH.heading * side };
+    }
+  }
   if (globe !== null && globe.radiusPx > ORBIT_FROM_PX && globe.radiusPx < ORBIT_TO_PX) {
     const angle = seconds * ORBIT_RATE;
     return {

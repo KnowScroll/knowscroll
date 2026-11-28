@@ -13,14 +13,8 @@ export function smoothStep(from: number, to: number, value: number): number {
   return share * share * (3 - 2 * share);
 }
 
-/** The dark of the sky (`SKY_CLEAR`), as every veil and shade over it is made. */
-export const SKY_DARK = { red: 2, green: 3, blue: 8 } as const;
-/** The same dark as a colour. */
+/** The dark of the sky (`SKY_CLEAR`), which every veil and shade over it is made of. */
 export const SKY_DARK_HEX = '#020308';
-
-/** An `rgba` of the sky's dark. */
-export const darkOf = (alpha: number): string =>
-  `rgba(${String(SKY_DARK.red)},${String(SKY_DARK.green)},${String(SKY_DARK.blue)},${String(alpha)})`;
 
 /**
  * The edges of the sky close in with speed. A radial gradient over the whole stage, ship included: clear out to

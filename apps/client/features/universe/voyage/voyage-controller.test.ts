@@ -104,6 +104,10 @@ describe('where the ship parks', () => {
     expect(home.size).toBeGreaterThanOrEqual(15);
     expect(home.size).toBeLessThanOrEqual(44);
     expect(homeOf({ size, globe: null, sun }, [], null, 1.4)).toEqual(home);
+    // A planet passing through the berth moves the ship to the next corner round the sun, tilted the other way.
+    const passing = homeOf({ size, globe: null, sun }, [anchor('p', 'planet', home.x, home.y)], null, 0);
+    expect(passing.x).toBeLessThan(sun.x - sun.radiusPx);
+    expect(passing.heading).toBeLessThan(0);
     // A far smaller sun keeps the ship at its smallest; with no sun it waits low in the sky as ever.
     expect(homeOf({ size, globe: null, sun: { ...sun, radiusPx: 4 } }, [], null, 0).size).toBe(15);
     expect(homeOf({ size, globe: null, sun: null }, [], null, 0)).toMatchObject({ x: 195, y: 844 * 0.675 });

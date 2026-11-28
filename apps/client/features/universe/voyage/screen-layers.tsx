@@ -8,7 +8,7 @@
  * veil of landing, the shades behind the chrome and a friend's tint ({@link SceneEffects}, drawn inside the overlay).
  * None takes a touch and none is read out.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { Stop as LadderStop } from './ladder';
@@ -129,6 +129,9 @@ function useEase(on: boolean, ms: number): Animated.Value {
  * Over the whole stage, ship included, and under the rail and the flight line: the edges of the sky closing in with
  * speed (none under reduced motion, where there is no flight and so no thrust), and the dark veil over a cut.
  */
+/** React's ids carry colons, which an SVG `url(#…)` reference does not take. */
+const svgId = (raw: string): string => raw.replaceAll(/[^a-zA-Z0-9]/g, '');
+
 export function StageEffects({
   effects,
   size,
@@ -141,6 +144,8 @@ export function StageEffects({
   readonly reducedMotion: boolean;
 }) {
   const vignette = vignetteOf(size, desktop);
+  // An id of its own: your Universe's stage stays mounted under a friend's on the web, and two SVG ids alike collide.
+  const gradient = `voyage-vignette-${svgId(useId())}`;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} {...HIDDEN} testID="voyage-effects">
       {reducedMotion ? null : (
@@ -152,7 +157,7 @@ export function StageEffects({
           <Svg width={size.width} height={size.height}>
             <Defs>
               <RadialGradient
-                id="voyage-vignette-gradient"
+                id={gradient}
                 cx={vignette.centreX}
                 cy={vignette.centreY}
                 r={vignette.outerRadius}
@@ -163,7 +168,7 @@ export function StageEffects({
                 <Stop offset={1} stopColor={SKY_DARK_HEX} stopOpacity={VIGNETTE.alpha} />
               </RadialGradient>
             </Defs>
-            <Rect x={0} y={0} width={size.width} height={size.height} fill="url(#voyage-vignette-gradient)" />
+            <Rect x={0} y={0} width={size.width} height={size.height} fill={`url(#${gradient})`} />
           </Svg>
         </Animated.View>
       )}
@@ -195,6 +200,7 @@ export function SceneEffects({
 }) {
   const shade = useEase(shadedAt(stop), SHADES.easeMs);
   const middle = middleOf(size, desktop);
+  const ids = `voyage-scene-${svgId(useId())}`;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} {...HIDDEN} testID="voyage-scene-effects">
       {visitor ? (
@@ -202,7 +208,7 @@ export function SceneEffects({
           <Svg width={size.width} height={size.height}>
             <Defs>
               <RadialGradient
-                id="voyage-tint-gradient"
+                id={`${ids}-tint`}
                 cx={middle.x}
                 cy={middle.y}
                 r={tintRadius(size)}
@@ -212,7 +218,7 @@ export function SceneEffects({
                 <Stop offset={1} stopColor={FRIEND_TINT.colour} stopOpacity={FRIEND_TINT.edge} />
               </RadialGradient>
             </Defs>
-            <Rect x={0} y={0} width={size.width} height={size.height} fill="url(#voyage-tint-gradient)" />
+            <Rect x={0} y={0} width={size.width} height={size.height} fill={`url(#${ids}-tint)`} />
           </Svg>
         </View>
       ) : null}
@@ -220,7 +226,7 @@ export function SceneEffects({
         <Svg width={size.width} height={size.height}>
           <Defs>
             <LinearGradient
-              id="voyage-shade-top"
+              id={`${ids}-top`}
               x1={0}
               y1={0}
               x2={0}
@@ -231,7 +237,7 @@ export function SceneEffects({
               <Stop offset={1} stopColor={SKY_DARK_HEX} stopOpacity={0} />
             </LinearGradient>
             <LinearGradient
-              id="voyage-shade-bottom"
+              id={`${ids}-bottom`}
               x1={0}
               y1={size.height - SHADES.bottom.height}
               x2={0}
@@ -242,13 +248,13 @@ export function SceneEffects({
               <Stop offset={1} stopColor={SKY_DARK_HEX} stopOpacity={SHADES.bottom.alpha} />
             </LinearGradient>
           </Defs>
-          <Rect x={0} y={0} width={size.width} height={SHADES.top.height} fill="url(#voyage-shade-top)" />
+          <Rect x={0} y={0} width={size.width} height={SHADES.top.height} fill={`url(#${ids}-top)`} />
           <Rect
             x={0}
             y={size.height - SHADES.bottom.height}
             width={size.width}
             height={SHADES.bottom.height}
-            fill="url(#voyage-shade-bottom)"
+            fill={`url(#${ids}-bottom)`}
           />
         </Svg>
       </Animated.View>

@@ -652,7 +652,7 @@ describe('what a flight tells the screen', () => {
     expect(r.last().thrust).toBe(0);
   });
 
-  it('draws the pale veil only going down to the ground or up from it', () => {
+  it('draws the pale veil only going down to the ground or up from it to its planet: not climbing to a star', () => {
     const r = rig(target('planet', base.id, PLANET));
     r.control.planet = voyagePlanet;
     r.step();
@@ -661,6 +661,16 @@ describe('what a flight tells the screen', () => {
     r.settle();
     expect(Math.max(...r.frames.map((frame) => frame.entry ?? 0))).toBeGreaterThan(0.4);
     expect(r.last().entry).toBe(0);
+    const veiled = (r: ReturnType<typeof rig>, to: VoyageTarget) => {
+      const from = r.frames.length;
+      r.control.target = to;
+      r.step();
+      r.settle();
+      return Math.max(...r.frames.slice(from).map((frame) => frame.entry ?? 0));
+    };
+    expect(veiled(r, target('planet', base.id, PLANET))).toBeGreaterThan(0.4);
+    veiled(r, target('ground', base.id, PLANET));
+    expect(veiled(r, target('star', base.id))).toBe(0);
     const between = rig(target('star', base.id));
     between.step();
     between.control.target = target('star', second.id);
