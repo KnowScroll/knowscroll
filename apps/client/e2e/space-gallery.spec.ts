@@ -292,6 +292,8 @@ test.describe('the maps of a planet', () => {
     await open(page, 'map=1&regions=4');
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.getByTestId('map-regions')).toBeVisible();
+    // The resize lays the page out again: measure once the drawing is back on screen, not in between.
+    await expect(page.getByTestId('flat-planet')).toBeVisible();
     const drawing = (await page.getByTestId('flat-planet').boundingBox())!;
     const list = (await page.getByTestId('map-regions').boundingBox())!;
     expect(list.x).toBeGreaterThanOrEqual(drawing.x + drawing.width);
