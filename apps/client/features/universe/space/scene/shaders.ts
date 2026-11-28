@@ -77,6 +77,73 @@ void main(){ vec2 p = gl_PointCoord - .5; float c = cos(vTurn), s = sin(vTurn);
   vec2 q = vec2(c * p.x + s * p.y, (-s * p.x + c * p.y) * 2.2); float a = pow(smoothstep(.5, 0.0, length(q)), 1.5);
   gl_FragColor = vec4(vC * a * opacity, 1.0); }`;
 
+/**
+ * The trial look's star boxes (`sky-boxes.ts`, `voyage/star-boxes.ts`). A star at rest is a point sprite, one vertex; a
+ * star seen while the camera moves fast is one quad drawn from its head to the point it was at `uTau` seconds ago (a
+ * round-capped line as wide as the star), four vertices from the same shader. The wrap, the fades and the streak are
+ * all here, per vertex; the CPU gives only the camera. The maths is mirrored by `voyage/star-boxes.ts`, which is tested.
+ *
+ * `uCam` is the camera in the box lattice's frame and `uVel` its velocity (mock units, world axes). The star is wrapped
+ * in the lattice's own axes into the cube centred half a side ahead of the camera (`inside`), so it is a real place and the
+ * sky holds still as the view turns; its place relative to the camera is then turned into view space (`viewMatrix`) and
+ * scaled by `uInv` (scene units a mock unit stands for) into the camera's own projection. `uView` is the view's size in layout points, which star sizes and streak lengths are measured in. As a
+ * point (`STAR_POINT`) the star is the geometry's `position`; as a quad it is the instance's `aStar`, and `position` is the
+ * quad's corner.
+ */
+export const STAR_BOX_VERTEX = /* glsl */ `
+#ifndef STAR_POINT
+attribute vec3 aStar;
+#endif
+attribute float aSize;
+uniform float uSide; uniform float uWeight; uniform vec3 uCam; uniform vec3 uVel; uniform float uTau; uniform float uInv; uniform vec2 uView; uniform float pr;
+varying vec2 vAt; varying float vLen; varying float vRad; varying float vAlpha;
+vec2 toPoints(vec3 p){ vec4 c = projectionMatrix * vec4(p * uInv, 1.0); return c.xy / c.w * .5 * uView; }
+void main(){
+#ifdef STAR_POINT
+  vec3 aStar = position;
+#endif
+  float L = uSide; mat3 turn = mat3(viewMatrix);
+  vec3 fwd = -vec3(turn[0][2], turn[1][2], turn[2][2]);
+  vec3 inside = mod(aStar - uCam - fwd * (.5 * L) + .5 * L, L) - .5 * L;
+  vec3 e = turn * (fwd * (.5 * L) + inside);
+  float dz = -e.z; vec2 d = e.xy;
+  vec3 edge = 1.0 - smoothstep(.4 * L, .5 * L, abs(inside));
+  float fade = smoothstep(.015 * L, .1 * L, dz) * (1.0 - smoothstep(.72 * L, L, dz)) * edge.x * edge.y * edge.z;
+  if (uWeight * fade < .002) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float size = aSize * clamp(.55 + .105 * L / dz, .6, 1.7);
+  float rad = max(.5 * size, .75 / pr);
+  vAlpha = uWeight * fade * .9 * min(1.0, size / (2.0 * rad));
+  vec3 head = vec3(d, -dz); vec2 h = toPoints(head);
+#ifdef STAR_POINT
+  vAt = vec2(0.0); vLen = 0.0; vRad = rad;
+  gl_PointSize = 2.0 * rad * pr; gl_Position = vec4(h / (.5 * uView), 0.0, 1.0);
+#else
+  vec2 tail = h;
+  if (uTau > 0.0) {
+    vec3 past = head + turn * uVel * uTau; if (-past.z <= 1.0) past.z = head.z;
+    vec2 t = toPoints(past); float reach = length(t - h); if (reach > 1.6 && reach < 400.0) tail = t; }
+  vec2 line = tail - h; float len = length(line); vec2 dir = len > 1e-3 ? line / len : vec2(1.0, 0.0);
+  float along = mix(-rad, len + rad, position.x); float across = position.y * rad;
+  vec2 at = h + dir * along + vec2(-dir.y, dir.x) * across;
+  vAt = vec2(along, across); vLen = len; vRad = rad;
+  gl_Position = vec4(at / (.5 * uView), 0.0, 1.0);
+#endif
+}`;
+
+/**
+ * The distance from the fragment to the star's line, in star widths, drawn solid with a soft rim, as the prototype's
+ * stars and strokes are (the shells' soft glow would blur a star one pixel wide to nothing): a dot where the line has no
+ * length (a point sprite is that dot, from its own coordinate).
+ */
+export const STAR_BOX_FRAGMENT = /* glsl */ `varying vec2 vAt; varying float vLen; varying float vRad; varying float vAlpha;
+void main(){
+#ifdef STAR_POINT
+  float d = length(gl_PointCoord - .5);
+#else
+  float d = length(vec2(vAt.x - clamp(vAt.x, 0.0, vLen), vAt.y)) / (2.0 * vRad);
+#endif
+  float a = 1.0 - smoothstep(.3, .5, d); gl_FragColor = vec4(vec3(1.0, .99, .95) * a * vAlpha, 1.0); }`;
+
 /** Cartoon nebula: crisp candy dots with a shine, spiralling inward along arms. */
 export const NEBULA_VERTEX = /* glsl */ `attribute float aRho; attribute float aArm; attribute float aJit; attribute float aSize; attribute float aH; attribute vec3 aCol;
 uniform float time; uniform float R; uniform float pr; uniform float arms; varying vec3 vC; varying float vA;

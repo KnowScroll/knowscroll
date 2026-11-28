@@ -21,6 +21,7 @@ import { createPlanetCloseUp } from './planet-close-up';
 import { createShipLayer } from './ship-layer';
 import { createSkyBend } from './sky-bend';
 import { createStandApart } from './stand-apart-scene';
+import { createStarBoxes } from './star-boxes';
 import {
   chainOf,
   focalOf,
@@ -109,6 +110,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   const shipLayer = createShipLayer();
   const skyBend = createSkyBend();
   const standApart = createStandApart();
+  const starBoxes = createStarBoxes();
   /** The scene the driver was last attached to, and the one whose globe program has been compiled. */
   let attachedTo: BuiltSpace | null = null;
   let compiledFor: BuiltSpace | null = null;
@@ -422,6 +424,17 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       space.showOnly(alone);
       // Stations and forming dust stand clear of the suns and of each other, in the frame the camera is posed for.
       standApart.apply(space, camera, size);
+      // The stars of the sky are wrapped round the camera and streak as it moves fast: each frame they are told where it is.
+      starBoxes.drive(space, {
+        camera: vec(cameraPosition),
+        focus,
+        distance,
+        flying: flight !== null,
+        dt,
+        size,
+        reducedMotion: control.reducedMotion,
+        universe: control.universeFocus,
+      });
       return camera;
     },
     render(renderer, size) {

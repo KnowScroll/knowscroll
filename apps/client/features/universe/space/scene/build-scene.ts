@@ -13,6 +13,7 @@ import { makePlanet, type BuiltPlanet, type PlanetHandover } from './planet';
 import { makeShip, makeStation } from './props';
 import { makeRocket, type Rocket, type RocketPose } from './rocket';
 import { addSky, splitSky } from './sky';
+import type { StarBoxes, StarBoxFrame } from './sky-boxes';
 import { makeSun, type BuiltSun } from './sun';
 
 /** A point of the scene that a label or tap target follows. */
@@ -76,6 +77,11 @@ export interface BuiltSpace {
    * The view must then draw that layer itself; a view that never asks keeps the plain stars drawn with everything else.
    */
   readonly splitSky: () => void;
+  /**
+   * Sets the star boxes a split sky draws (`voyage/star-boxes.ts` works the frame out). Before the sky is split, as on the
+   * shipping map, it does nothing: the three fixed shells have no frame.
+   */
+  readonly driveStars: (frame: StarBoxFrame) => void;
   /** Pulses a warm glow around one system (picked on the Far level) or one planet (picked on the desktop), or none. */
   readonly highlight: (id: string | null) => void;
   /** What a camera script ("Enter a system", "Enter a planet") reads of the scene and changes in it. */
@@ -376,6 +382,8 @@ export function buildSpace(
   // The stars are shells around the middle of the map; for a map larger than they are, they travel with the camera.
   const skyGroup = new THREE.Group();
   scene.add(skyGroup);
+  /** The boxes of stars the sky has once it is split; null for the shipping map. */
+  let starBoxes: StarBoxes | null = null;
   addSky(skyGroup, 'sky', context, new THREE.Vector3(...definition.camera.position));
 
   /** The system, station and dust ticks that pose the scene, by what owns them. */
@@ -659,7 +667,10 @@ export function buildSpace(
       if (far !== undefined) far.object.visible = systemId === null;
     },
     splitSky() {
-      splitSky(skyGroup, context);
+      starBoxes = splitSky(skyGroup, context);
+    },
+    driveStars(frame) {
+      starBoxes?.set(frame);
     },
     showStations(visible) {
       stationsDrawn = visible;
