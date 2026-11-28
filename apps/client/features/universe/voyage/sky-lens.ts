@@ -125,8 +125,8 @@ function circleRound(circles: readonly Circle[]): Circle {
 const overlap = (a: Circle, b: Circle): boolean => Math.hypot(a.x - b.x, a.y - b.y) < a.radius + b.radius;
 
 /**
- * Lenses whose groups overlap on screen become one lens, so no part of the sky is bent twice (the owner, 28 November:
- * crowded systems "as in a galaxy" must not make the bends overlap). While two groups' circles overlap they join, and a
+ * Lenses whose groups overlap on screen become one lens, so no part of the sky is bent twice where systems crowd
+ * together, as they will in a galaxy. While two groups' circles overlap they join, and a
  * joined group's circle round its members may meet another, which joins too. Whether groups join is a matter of where
  * they are, never of how strong: so a group fading out at another stop stays joined until it is gone.
  *

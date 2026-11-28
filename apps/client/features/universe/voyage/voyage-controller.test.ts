@@ -587,6 +587,37 @@ describe('the fingers on the stage', () => {
     }
   });
 
+  it('a key held down does not take back a ship a star has just taken from it', () => {
+    jest.useFakeTimers();
+    try {
+      const { controller, calls, lines } = stage();
+      const frame = () =>
+        mockControl!.afterFrame?.({
+          dt: 1 / 30,
+          flying: false,
+          globe: null,
+          size: { width: 390, height: 844 },
+          programs: 0,
+        });
+      frame();
+      // Pressed toward the star until it takes the ship...
+      for (let press = 0; press < 8 && !lines.includes('ship held → taken by star'); press++) {
+        controller.key('w');
+        for (let step = 0; step < 4; step++) frame();
+      }
+      for (let step = 0; step < 60 && !lines.includes('ship held → taken by star'); step++) frame();
+      expect(lines).toContain('ship held → taken by star');
+      // ... then W, still down, repeats every frame while the ship falls in: none of it takes the ship back.
+      for (let step = 0; step < 60 && calls.length === 0; step++) {
+        expect(controller.key('w')).toBe(false);
+        frame();
+      }
+      expect(calls).toEqual(['focus star']);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('a star takes a ship held near it from the keys, and their rest then drops nothing', () => {
     jest.useFakeTimers();
     try {
@@ -600,9 +631,10 @@ describe('the fingers on the stage', () => {
           programs: 0,
         });
       frame();
-      // Eight presses of W take the ship most of the way to the star, well inside its ring.
-      for (let press = 0; press < 8; press++) {
-        expect(controller.key(press % 2 === 0 ? 'w' : 'W')).toBe(true);
+      // Presses of W take the ship most of the way to the star, well inside its ring, until the star takes it.
+      expect(controller.key('w')).toBe(true);
+      for (let press = 1; press < 8; press++) {
+        controller.key(press % 2 === 0 ? 'w' : 'W');
         for (let step = 0; step < 4; step++) frame();
       }
       for (let step = 0; step < 60 && calls.length === 0; step++) frame();
@@ -690,7 +722,8 @@ describe('the fingers on the stage', () => {
     it('leave nothing behind when the stage goes: no let-go after it', () => {
       const { controller, calls, frame, pressW } = keysStage();
       frame();
-      pressW(8);
+      // Into the star's ring but not yet taken: the keys' rest would drop the ship there, and it would be drawn in.
+      pressW(3);
       controller.dispose();
       jest.advanceTimersByTime(2000);
       for (let step = 0; step < 30; step++) frame();

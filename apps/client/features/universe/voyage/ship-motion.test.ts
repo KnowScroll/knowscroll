@@ -267,8 +267,10 @@ describe('the pull of a body', () => {
       expect(takenFromFinger(holdAt({ x: 205, y: 380 }, 2, room), true)).toBeNull();
     });
 
-    it('takes it at once under reduced motion', () => {
-      expect(takenFromFinger(holdAt({ x: 140, y: 380 }, FRAME, sun, true), true)).toBe('sun');
+    it('never takes a held ship under reduced motion, where letting it go near the body goes at once', () => {
+      const held = holdAt({ x: 140, y: 380 }, 2, sun, true);
+      expect(takenFromFinger(held, true)).toBeNull();
+      expect(releaseShip(held, [sun], true).goTo).toBe('sun');
     });
   });
 

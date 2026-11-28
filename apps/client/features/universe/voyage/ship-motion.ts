@@ -221,8 +221,7 @@ const within = (point: Point, bounds: ShipBounds): Point => ({
 /**
  * How long a held ship must stay well inside a body's fall ring (within its catch) before the body takes it from the
  * finger, in seconds; nearer the ring's edge it takes longer (`dwell`). Long enough that a ship dragged across a star is
- * not snatched in passing (the owner, 28 November: "as spaceship reaches more close the spaceship gets pulled in"). The
- * prototype never takes a held ship; this is beyond it.
+ * not snatched in passing. The prototype never takes a held ship; this is beyond it.
  */
 export const HOLD_CAPTURE_SECONDS = 0.25;
 
@@ -357,7 +356,9 @@ function stepOnce(
   }
   x += velocity.vx * dt;
   y += velocity.vy * dt;
-  if (input.drag !== null && candidate !== null) {
+  // Reduced motion has no moment to wait through, and a still frame cannot show one: a held ship is never taken there,
+  // and letting it go near a body goes at once (`releaseShip`).
+  if (input.drag !== null && candidate !== null && !snap) {
     // Held inside a body's fall ring, the ship is the body's after a moment; out of it, the moment starts again.
     const body = input.targets.find((target) => target.id === candidate);
     const pull = body === undefined ? PLACE_PULL : pullOfTarget(body);
@@ -367,8 +368,7 @@ function stepOnce(
       // a ring in passing is not taken, and one held well inside it is, in a quarter of a second.
       const depth = Math.min(1, (pull.fall - gap) / Math.max(1, pull.fall - pull.capture));
       dwell = (state.candidate === candidate ? state.dwell : 0) + dt * depth;
-      // Reduced motion has no moment to wait through: inside the ring is taken.
-      if (snap || dwell >= HOLD_CAPTURE_SECONDS) taken = candidate;
+      if (dwell >= HOLD_CAPTURE_SECONDS) taken = candidate;
     }
   }
 
