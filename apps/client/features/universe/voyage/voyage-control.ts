@@ -113,4 +113,15 @@ export interface VoyageFrame {
    * land is there.
    */
   readonly regionAt?: (x: number, y: number) => string | null;
+  /**
+   * How fast the camera is falling toward or climbing away from what it looks at, eased: 0 at rest, 1 at full speed
+   * (the prototype's `thrust`, from the change of the log of the camera's distance). The screen closes in the edges of
+   * the sky with it. Always 0 under reduced motion.
+   */
+  readonly thrust?: number;
+  /**
+   * The pale veil of landing on a planet's ground or lifting off it, 0 to its peak in the middle of such a flight (the
+   * prototype's `entry`); 0 for every other flight and at rest.
+   */
+  readonly entry?: number;
 }
