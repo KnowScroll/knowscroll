@@ -6,12 +6,17 @@ import { crossingFrame, type CrossingDirection } from '../universe/crossing/cros
 import { CrossingStage } from '../universe/crossing/crossing-stage';
 import { advanceClock, startClock } from '../universe/space/frame-clock';
 import { useFlightRecorder, useFrameTimeRecorder } from '../universe/frame-rate/frame-rate-readout';
+import { ARRIVAL_FLASH, decayEasing } from '../universe/voyage/screen-effects';
 
 /** The seed of your own bubble: the film draws yours and the friend's from a seed each (the friend's from their handle). */
 const YOURS = 'you';
 
-/** The white of the arrival fades over what is under it for this long (the prototype's flash: about 0.3 s). */
-const ARRIVAL_MS = 300;
+/**
+ * The white of the arrival lets go of what is under it as the prototype's flash does: it decays as `0.03^t`, half gone in
+ * 0.2 s and nothing left after about 1.3 s, a long soft tail rather than a 300 ms line.
+ */
+const ARRIVAL_MS = ARRIVAL_FLASH.seconds * 1000;
+const ARRIVAL_EASING = decayEasing(ARRIVAL_FLASH.base, ARRIVAL_FLASH.seconds);
 const NATIVE = Platform.OS !== 'web';
 
 /** The black the film opens on and the cut is made of. */
@@ -185,7 +190,12 @@ const HIDDEN = {
 function Arrival({ onDone }: { readonly onDone: () => void }) {
   const [opacity] = useState(() => new Animated.Value(1));
   useEffect(() => {
-    const fade = Animated.timing(opacity, { toValue: 0, duration: ARRIVAL_MS, useNativeDriver: NATIVE });
+    const fade = Animated.timing(opacity, {
+      toValue: 0,
+      duration: ARRIVAL_MS,
+      easing: ARRIVAL_EASING,
+      useNativeDriver: NATIVE,
+    });
     fade.start(({ finished }) => {
       if (finished) onDone();
     });
