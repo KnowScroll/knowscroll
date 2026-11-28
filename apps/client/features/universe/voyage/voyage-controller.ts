@@ -465,11 +465,6 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         else takenFromTouch = true;
         held = null;
         tell(`ship held → taken by ${nameOf(taken)}`);
-        // Reduced motion has no fall to watch: it goes at once.
-        if (inputs.reducedMotion) {
-          ship = landShip(ship);
-          go(taken, 'taken →');
-        }
       }
       const reached = away ? null : arrival(ship, targets, bounds);
       if (reached !== null) {
@@ -783,8 +778,9 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
   /** Moves the ship one key step, taking it if it is free to take, and lets it go once the keys rest. */
   const flyShipBy = (dx: number, dy: number): boolean => {
     const at = drawn(ship);
-    // Not while a pinch has the view or the ship is hidden (a flight), and not while a finger holds it.
-    if (pinch.pinching() || !pickShip(ship, at.x, at.y)) return false;
+    // Not while a pinch has the view or the ship is hidden (a flight), not while a finger holds it, and not while a body
+    // draws it in: a key held down repeats, and would take back a ship the body has just taken.
+    if (pinch.pinching() || ship.falling !== null || !pickShip(ship, at.x, at.y)) return false;
     if (!keyHeld && held !== null) return false;
     const from = held ?? { x: ship.x, y: ship.y };
     const { width, height } = inputs.size;

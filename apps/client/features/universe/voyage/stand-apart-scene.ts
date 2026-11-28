@@ -16,8 +16,8 @@ import { stationSize } from './station-look';
 
 /**
  * What a station keeps clear of at its own system: the whole group, out to its farthest planet's orbit (as `sky-bend.ts`
- * measures it), so it stands in open space off its system, never among its planets ("separate and not around a sun",
- * the owner, 28 November). `'sun'` clears only the sun's disc. Every other sun's disc is cleared either way.
+ * measures it), so it stands in open space off its system, never among its planets. `'sun'` clears only the sun's
+ * disc. Every other sun's disc is cleared either way.
  */
 export const STATION_CLEARS: StationClears = 'group';
 

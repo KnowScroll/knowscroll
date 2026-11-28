@@ -561,8 +561,9 @@ float over it.
     the room. A fall ends where it is when a flight, a pinch or a turn takes the view, and a body past the edge of
     the ship's room is reached at that edge. While held, the place it would go to
     glows, faint at the edge of a pull and full where letting go would go there. A ship held inside a body's fall ring
-    is taken from the hand after a moment (a quarter of a second near the body, longer toward the ring's edge, at once
-    under reduced motion), drawn in and flown to, as if let go; the rest of that touch leaves it be. The springs step at most 1/120 s, so
+    is taken from the hand after a moment (a quarter of a second near the body, longer toward the ring's edge; never
+    under reduced motion, where letting go near it goes at once), drawn in and flown to, as if let go; the rest of that
+    touch leaves it be. The springs step at most 1/120 s, so
     the ship moves the same at any frame rate, and it is told where places are as each frame is projected
     (`SpaceView`'s `onAnchors`), not after React shows them. A finger that moves less than 6 pt is a tap (it calls the
     ship home), and a second finger lets go of the ship and pinches. W A S D fly the ship from the keyboard (22 pt a
