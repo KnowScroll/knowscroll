@@ -30,7 +30,7 @@ import {
   type PlacedChain,
   type ViewSize,
 } from './voyage-chains';
-import type { UniverseOnScreen, VoyageControl, VoyagePlanet } from './voyage-control';
+import type { GlobeOnScreen, UniverseOnScreen, VoyageControl, VoyagePlanet } from './voyage-control';
 import { fieldOfView, heldOffset, placeCamera, vec, viewDirection } from './voyage-view';
 
 /** How fast the camera eases back to its stop after a pinch lets go of it without moving a stop (per second). */
@@ -244,6 +244,29 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
     };
   };
 
+  const sunPoint = new THREE.Vector3();
+  const sunEdge = new THREE.Vector3();
+  const cameraRight = new THREE.Vector3();
+  /** The sun of the star the camera is at, on screen as the camera was just posed; null anywhere but a star stop. */
+  const sunOnScreen = (space: BuiltSpace, size: ViewSize): GlobeOnScreen | null => {
+    const { stop, systemId } = control.target;
+    if (stop !== 'star' || systemId === null) return null;
+    const anchor = space.anchors.find((candidate) => candidate.kind === 'system' && candidate.id === systemId);
+    if (anchor === undefined) return null;
+    cameraRight.setFromMatrixColumn(space.camera.matrixWorld, 0);
+    anchor.object.getWorldPosition(sunPoint);
+    sunEdge.copy(sunPoint).addScaledVector(cameraRight, anchor.radius);
+    sunPoint.project(space.camera);
+    sunEdge.project(space.camera);
+    if (sunPoint.z >= 1) return null;
+    const x = (sunPoint.x * 0.5 + 0.5) * size.width;
+    return {
+      x,
+      y: (-sunPoint.y * 0.5 + 0.5) * size.height,
+      radiusPx: Math.abs((sunEdge.x * 0.5 + 0.5) * size.width - x),
+    };
+  };
+
   /**
    * Starts the fall the screen asked for, if it is a new one: a flight to the stop the camera is at, from `fromScale`
    * times its distance. It may come on the first frame (the stage mounted under the film's last moments, or after it).
@@ -438,6 +461,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
           flying: flight !== null,
           falling: flight?.fall === true,
           globe: closeUp.onScreen(),
+          sun: space === null ? null : sunOnScreen(space, size),
           universe,
           size,
           programs,

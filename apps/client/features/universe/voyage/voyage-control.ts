@@ -98,6 +98,8 @@ export interface VoyageFrame {
   readonly falling?: boolean;
   /** Where the planet's globe is on screen, when it is drawn. */
   readonly globe: GlobeOnScreen | null;
+  /** Where the sun of the star the camera is at is on screen, at a star stop; absent or null anywhere else. */
+  readonly sun?: GlobeOnScreen | null;
   /**
    * Where the whole universe is on screen, when the camera is at or going to the universe or the outer stop, or a flight
    * is leaving one of them; null from a star in (and absent where nothing asks for it).

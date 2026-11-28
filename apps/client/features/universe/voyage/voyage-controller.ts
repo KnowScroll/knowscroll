@@ -85,6 +85,12 @@ const PARKED_SIZE = 32;
 const ORBIT_SIZE = 26;
 /** The ship's size standing on a region, in points. */
 const REGION_SIZE = 30;
+/**
+ * Where the ship berths at a star, in radii of its sun on screen: up and to the right of it, about where the prototype's
+ * `berth` (+30, −24 beside a sun some 40 pt across on a phone) puts it, tilted the same way. Its size follows the sun's,
+ * within the prototype's 15 to 44 points.
+ */
+const BERTH = { right: 1.55, up: 1.2, size: 0.6, smallest: 15, largest: 44, heading: 0.56 } as const;
 /** How far above a region's name point the ship stands, in points. */
 const REGION_RISE = 22;
 /** ... and under this: nearer than that the globe fills the view, and the ship parks instead. */
@@ -274,7 +280,7 @@ const avoidOf = (anchors: readonly SpaceAnchor[]) =>
  * the ground it is always landed, and `groundHome` says where.)
  */
 export function homeOf(
-  frame: Pick<VoyageFrame, 'globe' | 'size'>,
+  frame: Pick<VoyageFrame, 'globe' | 'size' | 'sun'>,
   anchors: readonly SpaceAnchor[],
   regionId: string | null,
   seconds: number,
@@ -286,6 +292,15 @@ export function homeOf(
   const globe = frame.globe;
   const region = anchors.find((anchor) => anchor.kind === 'region' && anchor.visible && anchor.id === regionId);
   if (region) return { x: region.x, y: region.y - REGION_RISE, size: REGION_SIZE, heading: 0 };
+  // At a star the ship berths beside its sun, up and to the right of it, sized by the sun (the prototype's `berth`).
+  const sun = frame.sun;
+  if (sun !== undefined && sun !== null && sun.radiusPx > 0)
+    return {
+      x: sun.x + sun.radiusPx * BERTH.right,
+      y: sun.y - sun.radiusPx * BERTH.up,
+      size: Math.min(BERTH.largest, Math.max(BERTH.smallest, sun.radiusPx * BERTH.size)),
+      heading: BERTH.heading,
+    };
   if (globe !== null && globe.radiusPx > ORBIT_FROM_PX && globe.radiusPx < ORBIT_TO_PX) {
     const angle = seconds * ORBIT_RATE;
     return {
