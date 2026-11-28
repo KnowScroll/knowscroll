@@ -161,6 +161,16 @@ export interface VoyageInputs {
   /** Told when a flight starts and when it lands, so the screen can say where it is going. */
   readonly onFlying?: (flying: boolean) => void;
   /**
+   * Every frame: how hard the edges of the sky close in (`thrust`) and how strong the pale veil of landing or lifting off
+   * is (`entry`), both 0 to 1 (`VoyageFrame`). Called from the frame loop: it must not set React state.
+   */
+  readonly onMotion?: (motion: { readonly thrust: number; readonly entry: number }) => void;
+  /**
+   * A cut where a flight would have been: a skipped flight (`'skip'`) or a change of place under reduced motion
+   * (`'cut'`). The screen softens it with a dark veil that lifts.
+   */
+  readonly onCut?: (kind: 'skip' | 'cut') => void;
+  /**
    * Told what the ship stands on whenever that changes, on the ground: the opened region under it, and where its pill
    * goes (`ground-home.ts`). Nothing at every other stop, and while the ship is held, flying or hidden.
    */
@@ -477,6 +487,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         go(reached, 'drawn in →');
       }
       control.lean = leanOf(ship.lean, frame.dt);
+      inputs.onMotion?.({ thrust: frame.thrust ?? 0, entry: frame.entry ?? 0 });
       tellUniverse(frame.universe ?? null);
       // A fall into the stop (a friend's Universe after the crossing film) is timed as a flight of its own, and the
       // screen says nothing of it: the film has just said where you are going.
@@ -821,6 +832,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         // The field starts from where it was drawn at rest each time the stop is entered.
         if (next.target.stop === 'outer') fieldPan = NO_PAN;
         legs.asked(next.target, performance.now());
+        if (next.reducedMotion) next.onCut?.('cut');
       }
       inputs = next;
       control.target = next.target;
@@ -905,6 +917,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     },
     skip() {
       control.skips += 1;
+      inputs.onCut?.('skip');
     },
     dispose() {
       // A stage that has gone holds nothing: no body takes, and no key's rest drops, a ship it held.
