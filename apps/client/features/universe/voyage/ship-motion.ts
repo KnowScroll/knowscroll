@@ -74,6 +74,8 @@ export interface ShipState {
    * (in full within the catch, nothing at the ring's edge); 0 when it is not in the ring.
    */
   readonly dwell: number;
+  /** Where the hand that holds the ship took it (the finger, or the keys' point); null while it is not held. */
+  readonly heldFrom: Point | null;
   /** The ship is on the ground (`ShipInput.ground`): landed, lifting only while it is held (`ship-ground.ts`). */
   readonly ground: boolean;
   /** How far a ground ship is lifted, 0 (landed) to 1, linear in time; the look eases it (`liftedOf`). 0 off the ground. */
@@ -224,6 +226,12 @@ const within = (point: Point, bounds: ShipBounds): Point => ({
  * not snatched in passing. The prototype never takes a held ship; this is beyond it.
  */
 export const HOLD_CAPTURE_SECONDS = 0.25;
+/**
+ * A body takes a held ship only once the hand has moved this much nearer it than where the hold began, in points. A
+ * ship parked inside a ring (beside its star, near a planet) can be picked up and carried away without being taken, and
+ * the pull's own bend, which draws a still-held ship a little in, does not count.
+ */
+export const CAPTURE_APPROACH = 16;
 
 /** A ship falling toward a body past the edge of its room has arrived once it is this near that edge, in points. */
 const ARRIVED_AT_EDGE = 10;
@@ -245,6 +253,7 @@ export function initialShip(home: ShipHome): ShipState {
     pullStrength: 0,
     falling: null,
     dwell: 0,
+    heldFrom: null,
     ground: false,
     lift: 0,
   };
@@ -363,7 +372,12 @@ function stepOnce(
     const body = input.targets.find((target) => target.id === candidate);
     const pull = body === undefined ? PLACE_PULL : pullOfTarget(body);
     const gap = body === undefined ? Infinity : Math.hypot(body.x - x, body.y - y);
-    if (pull.fall > 0 && gap < pull.fall) {
+    const hand = input.drag;
+    const from = state.heldFrom ?? hand;
+    const carriedNearer =
+      body !== undefined &&
+      Math.hypot(body.x - hand.x, body.y - hand.y) < Math.hypot(body.x - from.x, body.y - from.y) - CAPTURE_APPROACH;
+    if (pull.fall > 0 && gap < pull.fall && carriedNearer) {
       // The moment runs from nothing at the ring's edge to full speed at the catch, so a ship dragged across the edge of
       // a ring in passing is not taken, and one held well inside it is, in a quarter of a second.
       const depth = Math.min(1, (pull.fall - gap) / Math.max(1, pull.fall - pull.capture));
@@ -431,6 +445,7 @@ function stepOnce(
     pullStrength: taken === null ? pullStrength : 1,
     falling: taken ?? falling,
     dwell: taken === null ? dwell : 0,
+    heldFrom: input.drag === null ? null : (state.heldFrom ?? input.drag),
     ground: onGround,
     lift,
   };
