@@ -616,3 +616,69 @@ describe('stations and dust stand apart from the suns', () => {
     expect(object.position.toArray()).toEqual(built);
   });
 });
+
+describe('what a flight tells the screen', () => {
+  /** How many frames a flight to `to` takes from where the rig is. */
+  const flightFrames = (r: ReturnType<typeof rig>, to: VoyageTarget) => {
+    r.control.target = to;
+    r.step();
+    return r.settle().length;
+  };
+
+  it('flies back to a place it has flown to before in about 0.55 of the time', () => {
+    const r = rig(target('universe', null));
+    r.step();
+    const first = flightFrames(r, target('star', base.id));
+    flightFrames(r, target('universe', null));
+    const again = flightFrames(r, target('star', base.id));
+    expect(again / first).toBeGreaterThan(0.45);
+    expect(again / first).toBeLessThan(0.65);
+  });
+
+  it('closes in the edges of the sky in a flight, and never at rest or under reduced motion', () => {
+    const r = rig(target('universe', null));
+    r.step();
+    expect(r.last().thrust).toBe(0);
+    r.control.target = target('star', base.id);
+    r.step();
+    r.settle();
+    const thrusts = r.frames.map((frame) => frame.thrust ?? 0);
+    expect(Math.max(...thrusts)).toBeGreaterThan(0.3);
+    for (let i = 0; i < 60; i++) r.step();
+    expect(r.last().thrust).toBe(0);
+    r.control.reducedMotion = true;
+    r.control.target = target('universe', null);
+    r.step();
+    expect(r.last().thrust).toBe(0);
+  });
+
+  it('draws the pale veil only going down to the ground or up from it', () => {
+    const r = rig(target('planet', base.id, PLANET));
+    r.control.planet = voyagePlanet;
+    r.step();
+    r.control.target = target('ground', base.id, PLANET);
+    r.step();
+    r.settle();
+    expect(Math.max(...r.frames.map((frame) => frame.entry ?? 0))).toBeGreaterThan(0.4);
+    expect(r.last().entry).toBe(0);
+    const between = rig(target('star', base.id));
+    between.step();
+    between.control.target = target('star', second.id);
+    between.step();
+    between.settle();
+    expect(Math.max(...between.frames.map((frame) => frame.entry ?? 0))).toBe(0);
+  });
+
+  it('says where the sun of the star is at a star stop, and nowhere else', () => {
+    const r = rig(target('star', base.id));
+    r.step();
+    const sun = r.last().sun;
+    expect(sun).not.toBeNull();
+    expect(sun!.radiusPx).toBeGreaterThan(5);
+    expect(sun!.x).toBeGreaterThan(0);
+    expect(sun!.x).toBeLessThan(size.width);
+    const universe = rig(target('universe', null));
+    universe.step();
+    expect(universe.last().sun).toBeNull();
+  });
+});

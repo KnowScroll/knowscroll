@@ -96,6 +96,19 @@ describe('where the ship parks', () => {
     expect(home).toMatchObject({ x: 120, y: 378 });
   });
 
+  it('berths beside its sun at a star, up and to the right of it and sized by it, whatever the bob', () => {
+    const sun = { x: 195, y: 420, radiusPx: 30 };
+    const home = homeOf({ size, globe: null, sun }, [], null, 0.7);
+    expect(home.x).toBeGreaterThan(sun.x + sun.radiusPx);
+    expect(home.y).toBeLessThan(sun.y - sun.radiusPx * 0.5);
+    expect(home.size).toBeGreaterThanOrEqual(15);
+    expect(home.size).toBeLessThanOrEqual(44);
+    expect(homeOf({ size, globe: null, sun }, [], null, 1.4)).toEqual(home);
+    // A far smaller sun keeps the ship at its smallest; with no sun it waits low in the sky as ever.
+    expect(homeOf({ size, globe: null, sun: { ...sun, radiusPx: 4 } }, [], null, 0).size).toBe(15);
+    expect(homeOf({ size, globe: null, sun: null }, [], null, 0)).toMatchObject({ x: 195, y: 844 * 0.675 });
+  });
+
   it('circles a globe seen from orbit', () => {
     const home = homeOf({ size, globe: { x: 195, y: 350, radiusPx: 140 } }, [], null, 0);
     expect(home.x).toBeCloseTo(195 + 140 * 1.34);

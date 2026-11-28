@@ -263,6 +263,11 @@ test.describe('on a phone', () => {
     await expect(page.getByTestId('visitor-bar')).toHaveCount(0);
     await expect(page.getByTestId('visit-crossing')).toHaveCount(0, { timeout: 30_000 });
 
+    // And your own Universe falls in as you arrive, as theirs did: the readout times it as a fall.
+    await expect(page.getByTestId('universe-frame-rate').filter({ hasText: /fall · / })).toHaveCount(1, {
+      timeout: 30_000,
+    });
+
     // Home is your universe, not out among the friends, and the friends' field is not left half shown.
     await expect(heading(page, 'Your universe')).toBeVisible({ timeout: 30_000 });
     await landed(page);
