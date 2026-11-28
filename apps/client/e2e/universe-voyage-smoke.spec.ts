@@ -1,11 +1,14 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { tapOrbitingTarget } from './orbiting-target';
 import {
   flightLines,
   frameLine,
   frameStamps,
+  keepNoteLines,
   landed,
   MEMBER_ROOM_ID,
+  notesSeen,
   openVoyage,
   OUTSIDER_ROOM_ID,
   programCounts,
@@ -1041,4 +1044,196 @@ test('a room’s station stands clear of every sun, at the whole universe and at
   // eslint-disable-next-line no-console -- the numbers go in the pull request
   console.log(line);
   await testInfo.attach('station-gaps', { body: line, contentType: 'text/plain' });
+});
+
+/**
+ * The new look's words (Round 7.3, MV 2.3 and 2.6): the note line over the chips, the ship's sheet and "Recentre". Each is
+ * the new look's own, so each has its twin with the switch off. The note stands five seconds, so what it said is read from a
+ * record kept as it appeared, never caught while it stands.
+ */
+const LATELY_NOTE = 'Lately: stars with nothing new for a month go calm and grey.';
+
+async function seriousViolations(page: Page) {
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+    .analyze();
+  return results.violations
+    .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
+    .map((violation) => ({ rule: violation.id, nodes: violation.nodes.map((node) => node.target.join(' ')) }));
+}
+
+/** Where the ship stands before anything has moved it: the middle of the stage, 0.675 of the way down (`SHIP_LAYOUT`). */
+async function parkedShip(page: Page) {
+  const stage = (await page.getByTestId('voyage-stage').boundingBox())!;
+  return { x: stage.x + stage.width / 2, y: stage.y + stage.height * 0.675 };
+}
+
+test.describe('the note line', () => {
+  test('says what Lately does when it is turned on, once, in a live region that was there before it, and nothing when it is turned off', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await page.addInitScript(keepNoteLines);
+    const paths: string[] = [];
+    await openVoyage(page, paths, { calm: true });
+    await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+      timeout: 60_000,
+    });
+    // The region is mounted empty, polite, and takes no touch.
+    const region = page.getByTestId('universe-note-line');
+    await expect(region).toBeAttached();
+    await expect(region).toHaveAttribute('aria-live', 'polite');
+    expect(await region.evaluate((node) => getComputedStyle(node).pointerEvents)).toBe('none');
+    await expect(page.getByTestId('universe-note')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Lately', exact: true }).click();
+    await expect(page.getByTestId('universe-note')).toHaveText(LATELY_NOTE);
+    // Inside the region that was already there, one line above the chips.
+    await expect(region.getByTestId('universe-note')).toHaveCount(1);
+    const note = (await page.getByTestId('universe-note').boundingBox())!;
+    const chip = (await page.getByTestId('universe-list').boundingBox())!;
+    expect(note.y + note.height).toBeLessThanOrEqual(chip.y);
+    await shot(page, 'words-lately-note-390x844');
+    expect(await seriousViolations(page)).toEqual([]);
+    // Reduced motion: it is there, and then it is gone, five seconds on.
+    await expect(page.getByTestId('universe-note')).toHaveCount(0, { timeout: 15_000 });
+    expect(await notesSeen(page)).toEqual([LATELY_NOTE]);
+
+    // Turned off, it says nothing; turned on again, it says it again.
+    await page.getByRole('button', { name: 'Lately', exact: true }).click();
+    await page.waitForTimeout(1000);
+    await expect(page.getByTestId('universe-note')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Lately', exact: true }).click();
+    await expect(page.getByTestId('universe-note')).toHaveText(LATELY_NOTE);
+    // Looking writes nothing.
+    expect(paths.filter((path) => !VOYAGE_READS.has(path))).toEqual([]);
+  });
+
+  test('is not there with the switch off', async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.addInitScript(keepNoteLines);
+    await openVoyage(page, [], { trial: false, calm: true });
+    await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+      timeout: 60_000,
+    });
+    await page.getByRole('button', { name: 'Lately', exact: true }).click();
+    await page.waitForTimeout(1000);
+    await expect(page.getByTestId('universe-note-line')).toHaveCount(0);
+    expect(await notesSeen(page)).toEqual([]);
+  });
+});
+
+test.describe('the ship’s sheet and Recentre', () => {
+  test('a tap on the ship opens "Your ship", which says where it last landed and goes back there; Close puts it away', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const paths: string[] = [];
+    // Reduced motion: the ship stands exactly where the layout parks it, so a tap finds it.
+    await openVoyage(page, paths, { calm: true });
+    const system = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
+    await expect(system).toBeVisible({ timeout: 60_000 });
+    await landed(page);
+    const sheet = page.getByRole('dialog', { name: 'Your ship' });
+    await expect(sheet).toHaveCount(0);
+    const at = await parkedShip(page);
+    await page.mouse.click(at.x, at.y);
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByTestId('universe-ship-title')).toHaveText('You have not landed anywhere yet');
+    await expect(page.getByRole('button', { name: 'Go back there' })).toHaveCount(0);
+    await shot(page, 'words-ship-sheet-nowhere-390x844');
+    expect(await seriousViolations(page)).toEqual([]);
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toHaveCount(0);
+    // Tapped again it opens again (a second tap while it is open is the screen tests'; the sheet stands over the ship here).
+    await page.mouse.click(at.x, at.y);
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toHaveCount(0);
+
+    // Landing somewhere is what "last landed" says.
+    await system.click();
+    await expect(page.getByRole('heading', { level: 1, name: 'CI system 0', exact: true })).toBeVisible();
+    await landed(page);
+    await page.getByRole('button', { name: 'Back to Universe', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Your universe', exact: true })).toBeVisible();
+    await landed(page);
+    await page.mouse.click(at.x, at.y);
+    await expect(sheet.getByTestId('universe-ship-title')).toHaveText('You last landed at CI system 0');
+    await shot(page, 'words-ship-sheet-landed-390x844');
+    await sheet.getByRole('button', { name: 'Go back there' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'CI system 0', exact: true })).toBeVisible();
+    await expect(sheet).toHaveCount(0);
+    expect(paths.filter((path) => !VOYAGE_READS.has(path))).toEqual([]);
+  });
+
+  test('a ship let go in empty sky is offered back by "Recentre", which puts it home and goes away', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await openVoyage(page, [], {});
+    await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+      timeout: 60_000,
+    });
+    await landed(page);
+    // The readout's touch line lasts only while the keys hold the ship: record every line it shows.
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      (window as unknown as { ksTouchLines: string[] }).ksTouchLines = seen;
+      const readout = document.querySelector('[data-testid="universe-frame-rate"]');
+      if (readout !== null)
+        new MutationObserver(() => seen.push(readout.textContent ?? '')).observe(readout, {
+          subtree: true,
+          childList: true,
+          characterData: true,
+        });
+    });
+    const recentre = page.getByRole('button', { name: 'Recentre the ship', exact: true });
+    await expect(recentre).toHaveCount(0);
+    await page.getByTestId('voyage-stage').focus();
+    // Down, into the empty sky under the stars: the keys let it go there once they rest.
+    for (let press = 0; press < 3; press++) await page.keyboard.press('s');
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          (window as unknown as { ksTouchLines: string[] }).ksTouchLines.some((line) =>
+            /ship let go in empty sky → stays/.test(line),
+          ),
+        ),
+      )
+      .toBe(true);
+    await expect(recentre).toBeVisible();
+    await expect(recentre).toHaveText('Recentre');
+    expect((await recentre.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await shot(page, 'words-recentre-390x844');
+    // The page's own target-size finding on the stars' buttons beside the rail's pill is not this chip's: scan the chip.
+    const chipScan = await new AxeBuilder({ page })
+      .include('[data-testid="universe-recentre"]')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+      .analyze();
+    expect(chipScan.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+    // Pressed, it puts the ship home and is gone.
+    await recentre.click();
+    await expect(recentre).toHaveCount(0);
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          (window as unknown as { ksTouchLines: string[] }).ksTouchLines.some((line) =>
+            /ship → home: Recentre/.test(line),
+          ),
+        ),
+      )
+      .toBe(true);
+  });
+
+  test('with the switch off a tap on the ship opens nothing and there is no Recentre', async ({ page }) => {
+    test.setTimeout(180_000);
+    await openVoyage(page, [], { trial: false, calm: true });
+    await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+      timeout: 60_000,
+    });
+    await page.mouse.click(195, 570);
+    await expect(page.getByRole('dialog', { name: 'Your ship' })).toHaveCount(0);
+    await expect(page.getByTestId('universe-recentre')).toHaveCount(0);
+  });
 });
