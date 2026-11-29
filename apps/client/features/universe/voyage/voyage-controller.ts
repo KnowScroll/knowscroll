@@ -206,6 +206,18 @@ export interface VoyageInputs {
   readonly clampOuterPan?: (pan: Point) => Point;
   /** A fall into the stop to make (a friend's Universe after the crossing film): each id falls once. */
   readonly fallIn?: FallIn | null;
+  /**
+   * A tap on the ship (a touch that took it and let it go with the hand not moved). Given, the ship stays where it is
+   * and the screen answers with its sheet; absent, a tap calls the ship home, as it did.
+   */
+  readonly onShipTapped?: () => void;
+  /**
+   * Told when the ship becomes loose (let go in empty sky: `ShipState.free`, not held, not falling) and when it stops
+   * being, on change only. Called from the frame loop and from touches: it may set React state, never every frame.
+   */
+  readonly onShipLoose?: (loose: boolean) => void;
+  /** Counts presses of "Recentre": the ship is called home each time this changes. */
+  readonly recentreRun?: number;
 }
 
 /** The nearest visible anchor of one of `kinds` to a point on screen. */
@@ -382,6 +394,12 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     heading: 0,
   });
   let held: { x: number; y: number } | null = null;
+  /** Whether the ship was loose when the hand last took it: a tap that moves nothing leaves it as it was found. */
+  let looseWhenTaken = false;
+  /** The screen was last told the ship is loose ({@link VoyageInputs.onShipLoose}). */
+  let looseTold = false;
+  /** The press of "Recentre" last answered. */
+  let recentreSeen = first.recentreRun;
   /** A body took the ship from the finger holding it: until that finger lifts, its moves neither take nor drop the ship. */
   let takenFromTouch = false;
   let seconds = 0;
@@ -508,6 +526,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         ship = landShip(ship);
         go(reached, 'drawn in →');
       }
+      tellLoose();
       control.lean = leanOf(ship.lean, frame.dt);
       inputs.onMotion?.({ thrust: frame.thrust ?? 0, entry: frame.entry ?? 0 });
       tellUniverse(frame.universe ?? null);
@@ -553,6 +572,22 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     if (same) return;
     stands = next;
     inputs.onStands?.(next);
+  };
+
+  /** Tells the screen the ship is loose, or not, when that has changed. Loose is `free`, which a hand and a fall also set, less both. */
+  const tellLoose = () => {
+    const loose = ship.free && ship.falling === null && held === null;
+    if (loose === looseTold) return;
+    looseTold = loose;
+    inputs.onShipLoose?.(loose);
+  };
+
+  /** Calls the ship home, wherever a hand or a fall had left it. */
+  const callShipHome = () => {
+    held = null;
+    parked = false;
+    ship = recentreShip(ship);
+    tellLoose();
   };
 
   /** The line last told through `onGesture`. */
@@ -675,6 +710,15 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
   const letGoOfShip = (moved: boolean) => {
     held = null;
     if (!moved) {
+      if (inputs.onShipTapped) {
+        // The screen answers with the ship's sheet, and the ship stays: a ship that was parked is not left loose by the
+        // hand that took it for a moment, and one that was loose is still.
+        ship = { ...ship, free: looseWhenTaken, candidate: null, pullStrength: 0 };
+        tell('ship tapped → its sheet');
+        tellLoose();
+        inputs.onShipTapped();
+        return;
+      }
       parked = false;
       ship = recentreShip(ship);
       tell('ship tapped → home');
@@ -692,6 +736,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         `ship let go ${Math.round(Math.hypot(reach.x - ship.x, reach.y - ship.y))} pt from ${nameOf(reach.id)} (needs < ${Math.round(letGoReach(reach))}) → stays`,
       );
     else tell('ship let go in empty sky → stays');
+    tellLoose();
   };
 
   let gesturedAt = Number.NEGATIVE_INFINITY;
@@ -703,6 +748,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         // A finger takes the ship from the keys: it is the finger's to let go now.
         stopKeys();
         takenFromTouch = false;
+        looseWhenTaken = ship.free;
         held = gesture.at;
         tell('ship held');
         return;
@@ -720,9 +766,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
           takenFromTouch = false;
           return;
         }
-        held = null;
-        parked = false;
-        ship = recentreShip(ship);
+        callShipHome();
         tell('ship → home: a second finger came');
         return;
       case 'turn-begin':
@@ -746,9 +790,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         // Two fingers take the view from the keys: the ship they held goes home, with no drop.
         if (keyHeld) {
           stopKeys();
-          held = null;
-          parked = false;
-          ship = recentreShip(ship);
+          callShipHome();
         }
         // A pinch a finger landed again on carries on toward the place it was going to.
         if (!gesture.resumes) pinchDescent = descentOf(inputs.view, anchors, gesture.between.x, gesture.between.y);
@@ -858,6 +900,14 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         if (next.reducedMotion) next.onCut?.('cut');
       }
       inputs = next;
+      tellLoose();
+      if (next.recentreRun !== recentreSeen) {
+        // "Recentre" was pressed: whatever has the ship, it goes home.
+        recentreSeen = next.recentreRun;
+        stopKeys();
+        callShipHome();
+        tell('ship → home: Recentre');
+      }
       control.target = next.target;
       control.turn = next.turn;
       control.planet = next.planet;
@@ -949,6 +999,11 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       clearTimeout(wheelTimer);
       wheelTimer = undefined;
       wheelResting = false;
+      // The ship it left loose is not loose on the next stage: the screen takes the chip away with it.
+      if (looseTold) {
+        looseTold = false;
+        inputs.onShipLoose?.(false);
+      }
     },
   };
 }

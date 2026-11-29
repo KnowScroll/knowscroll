@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
@@ -13,6 +13,7 @@ import { createCrossingDirector, handedOver } from '../universe/crossing/crossin
 import { crossingSeconds } from '../universe/crossing/crossing-frame';
 import { requestHomeFall } from '../universe/crossing/home-fall';
 import { FrameRateReadout } from '../universe/frame-rate/frame-rate-readout';
+import { guestNote, requestHomeNote, showNote } from '../universe/universe-note';
 import { UniverseBackdrop } from '../universe/universe-backdrop';
 import { indexUniverse } from '../universe/universe-layout';
 import { UniverseSurface } from '../universe/universe-surface';
@@ -99,6 +100,15 @@ function SignedInVisit({ scope, handle }: { readonly scope: AccountScope; readon
   // Once the film hands over, the camera falls into their Universe from far out, under the white of the arrival. Kept
   // after it, so a stage that mounts later (the read came after the film) falls in on its first frame.
   const handedOverRun = useSyncExternalStore(director.subscribe, () => handedOver(director.getState()), noFall);
+  // The crossing out is over (finished, skipped or cut): what is under it can now be seen, and the guest's note is said.
+  const crossedOver = useSyncExternalStore(
+    director.subscribe,
+    () => {
+      const crossing = director.getState();
+      return crossing.runs > 0 && crossing.direction === 'out' && crossing.mode !== 'film' && crossing.mode !== 'cut';
+    },
+    () => false,
+  );
   const fallIn = useMemo(
     () => (handedOverRun === null ? null : { id: handedOverRun, fromScale: CROSSING_FALL_SCALE, again: seenBefore }),
     [handedOverRun, seenBefore],
@@ -117,8 +127,9 @@ function SignedInVisit({ scope, handle }: { readonly scope: AccountScope; readon
     (end: CrossingEnd) => {
       // Home ends on your own Universe (the visit is left, not stacked over); going out ends where the visit already is, which the film was drawn over.
       if (end.direction === 'home') {
-        // Your Universe falls in as you arrive, as theirs did; a cut (reduced motion) arrives with no fall.
+        // Your Universe falls in as you arrive, as theirs did; a cut (reduced motion) arrives with no fall. Either says "Home."
         if (!end.cut) requestHomeFall();
+        requestHomeNote();
         router.dismissTo('/universe');
       }
       // Seen means the friend's universe was reached: a film that ended over a "not shared" screen leaves the long one to come.
@@ -141,7 +152,7 @@ function SignedInVisit({ scope, handle }: { readonly scope: AccountScope; readon
           visit={sessions.visit}
           map={sessions.map}
           ownLabels={ownLabels}
-          {...(withFilm ? { onLeaveToUniverse: leaveHome } : {})}
+          {...(withFilm ? { onLeaveToUniverse: leaveHome, crossedOver } : {})}
         />
       ) : (
         <QuietGround label="Opening this universe" />
@@ -166,6 +177,7 @@ function Visit({
   map,
   ownLabels,
   onLeaveToUniverse,
+  crossedOver = false,
 }: {
   readonly visit: VisitSession;
   readonly map: VisitMapSession;
@@ -173,6 +185,8 @@ function Visit({
   readonly ownLabels: readonly string[] | undefined;
   /** The new look's Leave: plays the film home and lands on your Universe. Absent: Leave goes back, as it always did. */
   readonly onLeaveToUniverse?: () => void;
+  /** The new look's crossing in is over, so the map is in view: the guest's note can be said. Never true with no film. */
+  readonly crossedOver?: boolean;
 }) {
   // The Universe's new look on trial (a switch on this device) draws a friend's Universe too.
   const trial = useUniverseTrial();
@@ -220,6 +234,16 @@ function Visit({
     [ready, ownLabels],
   );
   const [commonOn, setCommonOn] = useState(false);
+  // A guest is told once, when the friend's Universe is in view: that looking changes nothing of theirs.
+  const guestTold = useRef(false);
+  const ownerName = ready?.owner.displayName;
+  useEffect(() => {
+    if (!trial.on || !crossedOver || guestTold.current) return;
+    const text = guestNote(ownerName);
+    if (text === null) return;
+    guestTold.current = true;
+    showNote(text, 'visit');
+  }, [trial.on, crossedOver, ownerName]);
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/friends'));
 
   if (state.status === 'loading' || state.status === 'ended') return <QuietGround label="Opening this universe" />;

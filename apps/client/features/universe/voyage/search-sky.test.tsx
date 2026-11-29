@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react-native';
 import type { SpaceAnchor } from '../space/space-surface';
-import { litAnchors, ringOf, SearchSky } from './search-sky';
+import { CommonSky, litAnchors, ringOf, SearchSky } from './search-sky';
 
 const anchor = (id: string, over: Partial<SpaceAnchor> = {}): SpaceAnchor => ({
   id,
@@ -73,5 +73,32 @@ describe('the sky’s answer to a search', () => {
     await render(<SearchSky answer={{ lit: ['a'] }} anchors={[anchor('a')]} size={SIZE} />);
     expect(find('voyage-search-sky')).toHaveProp('pointerEvents', 'none');
     expect(find('voyage-search-sky')).toHaveProp('aria-hidden', true);
+  });
+});
+
+describe('the sky of a friend’s Universe', () => {
+  const anchors = [anchor('a'), anchor('b', { x: 50 })];
+
+  it('dims the rest of the sky round the shared systems and rings each, once "What we have in common" is on', async () => {
+    await render(<CommonSky shared={['a']} anchors={anchors} size={SIZE} />);
+    expect(find('voyage-common-sky')).not.toBeNull();
+    expect(find('voyage-common-rings')).toBeNull();
+    expect(find('voyage-common-ring-a')).not.toBeNull();
+    expect(find('voyage-common-ring-b')).toBeNull();
+  });
+
+  it('only rings them, dimming nothing, before it is asked: a guest’s sky from the start', async () => {
+    await render(<CommonSky shared={['a']} anchors={anchors} size={SIZE} dim={false} />);
+    expect(find('voyage-common-sky')).toBeNull();
+    expect(find('voyage-common-rings')).not.toBeNull();
+    expect(find('voyage-common-ring-a')).not.toBeNull();
+    expect(find('voyage-common-ring-b')).toBeNull();
+    expect(find('voyage-common-rings')).toHaveProp('pointerEvents', 'none');
+    expect(find('voyage-common-rings')).toHaveProp('aria-hidden', true);
+  });
+
+  it('draws nothing at all when no system is shared', async () => {
+    await render(<CommonSky shared={[]} anchors={anchors} size={SIZE} dim={false} />);
+    expect(find('voyage-common-rings')).toBeNull();
   });
 });

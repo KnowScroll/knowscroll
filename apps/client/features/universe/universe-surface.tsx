@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ComponentRef,
+  type ReactNode,
+} from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NO_COLLECTION, type AccountScope } from '@knowscroll/client-core';
@@ -15,6 +24,7 @@ import { collectionViewOf } from './collection/collection-view';
 import { OrbitDial } from './dial/orbit-dial';
 import { FrameRateFigure } from './frame-rate/frame-rate-readout';
 import { SimpleUniverse } from './simple/simple-universe';
+import { EmptySky } from './empty-sky/empty-sky';
 import { UniverseBackdrop } from './universe-backdrop';
 import { PlanetCard, RegionCard, SystemCard } from './universe-cards';
 import { UniverseHeader } from './universe-header';
@@ -26,13 +36,25 @@ import { sameSystems } from './universe-search';
 import { SpaceChip } from './space-chip';
 import { SystemFindsSheet } from './system-finds-sheet';
 import { UniverseStage } from './universe-stage';
+import {
+  answerHomeNote,
+  homeNote,
+  homeNoteAsked,
+  lastLandedLabel,
+  LATELY_NOTE,
+  showNote,
+  subscribeNote,
+} from './universe-note';
 import { AllFriendsChip, AllFriendsSheet } from './voyage/outer/all-friends-list';
 import { friendsLine } from './voyage/outer/outer-copy';
 import { useOuterStop, useOuterStopState } from './voyage/outer/outer-stop';
 import { useOuterFriends } from './voyage/outer/use-outer-friends';
+import { NoteLine } from './voyage/note-line';
 import { PlanetMapScreen } from './voyage/maps/planet-map-screen';
 import { RegionMapScreen } from './voyage/maps/region-map-screen';
 import { returnOffered, returnTarget, type ReturnTarget } from './voyage/return-chip';
+import { ShipHandleContext, type ShipHandle } from './voyage/ship-handle';
+import { ShipSheet } from './voyage/ship-sheet';
 import { captionBelowGlobe } from './voyage/voyage-chains';
 import { globePlacement } from './planet/planet-globe';
 import { paletteOf } from './planet/planet-palette';
@@ -103,6 +125,7 @@ export function UniverseSurface({
   scope,
   voyage = false,
   onFriend,
+  emptySky,
 }: {
   readonly session: UniverseMapSession;
   readonly state: UniverseViewState;
@@ -125,6 +148,11 @@ export function UniverseSurface({
   readonly voyage?: boolean;
   /** A tap on a friend's universe at the outer stop (or its row in the list): the visit route. Own universe only. */
   readonly onFriend?: (handle: string) => void;
+  /**
+   * The new look on an account with no place and no dust: the sky draws a sleeping core and three sparks instead of the
+   * plain empty screen, which `fallback` is, for when 3D cannot be drawn. Search, Lately and the list are not offered.
+   */
+  readonly emptySky?: { readonly fallback: ReactNode };
 }) {
   const { breakpoint } = useDisplay();
   const insets = useSafeAreaInsets();
@@ -141,7 +169,7 @@ export function UniverseSurface({
   const atOuter = outer !== null && outerState.on && view.kind === 'universe';
   const outerFriends = useOuterFriends(scope, atOuter);
   const places = session.places();
-  const panel = wide && (state.overlay === 'outline' || state.overlay === 'search');
+  const panel = wide && !emptySky && (state.overlay === 'outline' || state.overlay === 'search');
   const settings = wide && state.overlay === 'settings';
   const surface = useRef<ComponentRef<typeof View>>(null);
   const focused = places.find((place) => place.id === state.focusId);
@@ -159,16 +187,18 @@ export function UniverseSurface({
   const [refusedPlanetId, setRefusedPlanetId] = useState<string | null>(null);
   // Why 3D cannot be drawn, if it cannot: the tab is then the Simple lists, by itself (D-111).
   const [unavailable, setUnavailable] = useState<SpaceFailure | null>(() => (lowMemoryDevice() ? 'low-memory' : null));
-  const searching = state.overlay === 'search';
+  const searching = state.overlay === 'search' && !emptySky;
   const controls = wide ? (
     <View style={styles.desktopControls}>
-      <SpaceChip
-        label="Browse"
-        icon="search"
-        variant="solid"
-        testID="universe-browse"
-        onPress={() => session.showOverlay('outline')}
-      />
+      {emptySky ? null : (
+        <SpaceChip
+          label="Browse"
+          icon="search"
+          variant="solid"
+          testID="universe-browse"
+          onPress={() => session.showOverlay('outline')}
+        />
+      )}
       <SpaceChip
         label="Settings"
         variant="solid"
@@ -184,17 +214,19 @@ export function UniverseSurface({
     (next: readonly string[] | null) => setLitSystems((current) => (sameSystems(current, next) ? current : next)),
     [],
   );
-  // On a friend's whole-universe stop the sky can show the systems you share instead; with none shared there is nothing to show.
+  // On a friend's whole-universe stop the sky rings the systems you share from the start, and "What we have in common"
+  // dims the rest; with none shared there is nothing to show.
   const commonOf = visitor?.inCommon;
-  const shared = voyage && commonOf?.on === true && view.kind === 'universe' ? commonOf.shared : undefined;
+  const shared = voyage && view.kind === 'universe' ? commonOf?.shared : undefined;
+  const sharedOn = commonOf?.on === true;
   const searchAnswer = useMemo(
     () =>
       voyage && searching && !wide
         ? { lit: litSystems }
         : shared && shared.length > 0
-          ? { lit: shared, shows: 'common' as const }
+          ? { lit: shared, shows: sharedOn ? ('common' as const) : ('rings' as const) }
           : undefined,
-    [voyage, searching, wide, litSystems, shared],
+    [voyage, searching, wide, litSystems, shared, sharedOn],
   );
   // A planet in view: what its globe and map are drawn from, which also gives the plain list its order.
   const looks = looksOfState(state);
@@ -207,6 +239,44 @@ export function UniverseSurface({
     if (!on) setUnavailable(null);
     session.setSimple(on);
   };
+  // The new look's note line (Round 7.3): Lately turned on, and "Home." after the crossing home. Only on your own Universe.
+  const ownNotes = voyage && !visitor;
+  const latelyWas = useRef(state.lately);
+  useEffect(() => {
+    const was = latelyWas.current;
+    latelyWas.current = state.lately;
+    if (ownNotes && !was && state.lately) showNote(LATELY_NOTE, 'own');
+  }, [ownNotes, state.lately]);
+  // The film home asked for "Home." (a friend's screen asks, this one answers once its map is in hand): where you last
+  // landed, when that place is still here, else nothing.
+  const homeAsked = useSyncExternalStore(subscribeNote, homeNoteAsked, homeNoteAsked);
+  const mapKnown = state.read.status !== 'idle' && state.read.status !== 'loading';
+  useEffect(() => {
+    if (!ownNotes || !homeAsked || !mapKnown) return;
+    const text = homeNote(lastLandedLabel(state.lastPlace, session.places()));
+    answerHomeNote();
+    if (text !== null) showNote(text, 'own');
+  }, [ownNotes, homeAsked, mapKnown, state.lastPlace, session]);
+  // The ship (Round 7.3): a tap opens its sheet, and a ship let go in empty sky is offered back by "Recentre". Your own
+  // Universe only: a friend's map keeps no last place, so a sheet there could not say where you last landed.
+  // The sheet is about where the ship last landed: it belongs to the view it was opened in, so a step to another place, a
+  // card, a map or a search puts it away.
+  const viewKey = `${String(state.focusId)}|${String(state.landed)}|${String(state.overlay)}|${String(state.selectedId)}`;
+  const [shipSheetAt, setShipSheetAt] = useState<string | null>(null);
+  const shipSheetOpen = shipSheetAt === viewKey;
+  const [shipLoose, setShipLoose] = useState(false);
+  const [recentreRun, setRecentreRun] = useState(0);
+  const shipHandle = useMemo<ShipHandle | null>(
+    () =>
+      ownNotes && !simple
+        ? {
+            onTapped: () => setShipSheetAt((at) => (at === viewKey ? null : viewKey)),
+            onLoose: setShipLoose,
+            recentre: recentreRun,
+          }
+        : null,
+    [ownNotes, simple, recentreRun, viewKey],
+  );
   // The new look's maps of the planet (Round 7.3): only on the person's own landed planet, with 3D drawn.
   const trialMaps = voyage && !visitor && !simple;
   const mapPlanet = trialMaps && view.kind === 'planet' && view.landed ? view.planet : undefined;
@@ -394,6 +464,11 @@ export function UniverseSurface({
       />
     ) : (
       <View style={styles.headerStack}>
+        {voyage && visitor && shown.kind === 'universe' ? (
+          <Text variant="heading" heading={2} color={space.label} testID="visit-heading">
+            {`${visitor.ownerName}’s universe`}
+          </Text>
+        ) : null}
         <UniverseHeader
           session={session}
           state={state}
@@ -493,10 +568,36 @@ export function UniverseSurface({
     if (!voyage) return shown.kind === 'universe';
     return returnOffered(shown, target);
   };
+  // A ship let go in empty sky is offered back: the ghost chip, shown only while it is loose.
+  const recentreChip =
+    shipHandle !== null && shipLoose ? (
+      <SpaceChip
+        testID="universe-recentre"
+        glass
+        label="Recentre"
+        accessibilityLabel="Recentre the ship"
+        onPress={() => setRecentreRun((run) => run + 1)}
+      />
+    ) : null;
+  // "Your ship": where it last landed, when that place is still on the map, and the way back there.
+  const landedAt = lastLandedLabel(state.lastPlace, places);
+  const shipSheet =
+    shipHandle !== null && shipSheetOpen && !card && !sheet && !searching ? (
+      <ShipSheet
+        place={landedAt}
+        onGoBack={() => {
+          // Already at the place it last landed: there is nowhere to go, and the sheet only closes.
+          session.focusLast();
+          setShipSheetAt(null);
+        }}
+        onClose={() => setShipSheetAt(null)}
+      />
+    ) : null;
   const chipsOf = (shown: UniverseView): ReactNode =>
     // Past the rim there is one chip, the way to every friend: nothing of your own universe is a place to go from here.
     atOuter && shown.kind === 'universe' ? (
       <View style={styles.chips}>
+        {recentreChip}
         <AllFriendsChip
           count={outerFriends.friends.length}
           status={outerFriends.status}
@@ -504,7 +605,7 @@ export function UniverseSurface({
           onPress={outer.store.openList}
         />
       </View>
-    ) : !card && !sheet && !searching ? (
+    ) : !card && !sheet && !searching && !shipSheet ? (
       <View style={styles.chips}>
         {voyage && shown.kind === 'universe' ? commonOf?.chip : null}
         {mapOffered && shown.kind === 'planet' && shown.landed ? (
@@ -524,6 +625,7 @@ export function UniverseSurface({
             onPress={() => session.focus(returnTo.id)}
           />
         ) : null}
+        {recentreChip}
         {findsOf(shown) ? (
           <SpaceChip
             testID="universe-system-finds-open"
@@ -559,6 +661,16 @@ export function UniverseSurface({
   const landmarkCard = landmarkOf(view);
   // The screen being left stays on screen, fading, under the destination's chrome as it rises (design: "Rules for all of them").
   const leaving = step?.from;
+
+  const chipsSlot = (
+    <ChromeSlot
+      player={animation.player}
+      now={chips}
+      was={chrome?.chipsOut && leaving ? chipsOf(leaving) : undefined}
+      into={chrome?.chipsIn}
+      out={chrome?.chipsOut}
+    />
+  );
 
   const stage = simple ? (
     <View style={styles.stageHost}>
@@ -611,31 +723,37 @@ export function UniverseSurface({
         />
       ) : (
         <>
-          <UniverseStage
-            session={session}
-            state={state}
-            index={index}
-            landmarksByPlanet={collection.byPlanet}
-            {...(regionCard && !panel && cardTopInStack !== undefined
-              ? { coveredBottom: bottomStackHeight - cardTopInStack }
-              : {})}
-            onSearch={openSearch}
-            onDust={() => setDustNote(true)}
-            stations={stations}
-            onStation={onStation}
-            visitor={visitor !== undefined}
-            onRefused={setRefusedPlanetId}
-            onUnavailable={setUnavailable}
-            pickPlanets={wide && visitor === undefined}
-            animation={animation}
-            onSize={setStageSize}
-            voyage={voyage}
-            desktop={wide}
-            {...(mapOffered ? { onMap: openMap } : {})}
-            mapOpen={mapOpen}
-            {...(searchAnswer ? { search: searchAnswer } : {})}
-            {...(outer !== null ? { outerFriends, onFriend: outer.onFriend } : {})}
-          />
+          <ShipHandleContext.Provider value={shipHandle}>
+            <UniverseStage
+              session={session}
+              state={state}
+              index={index}
+              landmarksByPlanet={collection.byPlanet}
+              {...(regionCard && !panel && cardTopInStack !== undefined
+                ? { coveredBottom: bottomStackHeight - cardTopInStack }
+                : {})}
+              onSearch={openSearch}
+              onDust={() => setDustNote(true)}
+              stations={stations}
+              onStation={onStation}
+              visitor={visitor !== undefined}
+              onRefused={setRefusedPlanetId}
+              onUnavailable={setUnavailable}
+              pickPlanets={wide && visitor === undefined}
+              animation={animation}
+              onSize={setStageSize}
+              voyage={voyage}
+              desktop={wide}
+              {...(mapOffered ? { onMap: openMap } : {})}
+              mapOpen={mapOpen}
+              {...(searchAnswer ? { search: searchAnswer } : {})}
+              {...(outer !== null ? { outerFriends, onFriend: outer.onFriend } : {})}
+            />
+          </ShipHandleContext.Provider>
+          {/* The empty universe's core and sparks, over the sky and under the header and the rest of the chrome. */}
+          {emptySky && !simple ? (
+            <EmptySky reducedMotion={state.reducedMotion} bottomInset={bottomInset} hidden={atOuter} />
+          ) : null}
           {/* The new look's stage dims the sky itself, so the matched systems can shine through the dim. */}
           {searching && !wide && !voyage ? (
             <View pointerEvents="none" testID="universe-search-dim" style={styles.searchDim} />
@@ -683,6 +801,7 @@ export function UniverseSurface({
                 <View onLayout={(event) => setCardTopInStack(event.nativeEvent.layout.y)}>{card}</View>
               )}
               {visitor?.footer}
+              {shipSheet}
               <ChromeSlot
                 player={animation.player}
                 now={landmarkCard}
@@ -690,13 +809,15 @@ export function UniverseSurface({
                 into={chrome?.chipsIn}
                 out={chrome?.chipsOut}
               />
-              <ChromeSlot
-                player={animation.player}
-                now={chips}
-                was={chrome?.chipsOut && leaving ? chipsOf(leaving) : undefined}
-                into={chrome?.chipsIn}
-                out={chrome?.chipsOut}
-              />
+              {/* The new look's note line stands over the chips, one line, and takes no room while it has nothing to say. */}
+              {voyage ? (
+                <View pointerEvents="box-none">
+                  <NoteLine reducedMotion={state.reducedMotion} owner={visitor ? 'visit' : 'own'} />
+                  {chipsSlot}
+                </View>
+              ) : (
+                chipsSlot
+              )}
             </View>
           )}
           {/* The search card opens over the same corner; the keys + and - still zoom while it is open. The new look has
@@ -717,7 +838,9 @@ export function UniverseSurface({
               />
             </View>
           ) : null}
-          {wide && !mapOpen ? <KeyHints globe={globe} voyage={voyage} map={mapOffered} outer={atOuter} /> : null}
+          {wide && !mapOpen && !emptySky ? (
+            <KeyHints globe={globe} voyage={voyage} map={mapOffered} outer={atOuter} />
+          ) : null}
           {mapOpen && mapPlanet ? (
             <View style={StyleSheet.absoluteFill} testID="universe-maps">
               {regionOfMap ? (
@@ -755,6 +878,8 @@ export function UniverseSurface({
     </View>
   );
 
+  // No 3D to draw the empty sky on: the plain empty screen, as the new look's switch being off would show.
+  if (emptySky && simpleDrawing) return <>{emptySky.fallback}</>;
   return (
     <View ref={surface} style={styles.ground} testID="universe-screen" role="main">
       {stage}

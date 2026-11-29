@@ -92,6 +92,8 @@ export interface VoyageOptions {
   readonly dust?: number;
   /** Eight more systems, close together on a grid, so their groups meet on screen (a crowded sky). */
   readonly crowded?: boolean;
+  /** An account that has read nothing: the geography is empty and no dust gathers (the empty universe). */
+  readonly empty?: boolean;
 }
 
 /**
@@ -170,6 +172,24 @@ function keepFlightLines(): void {
 export const flightLines = (page: Page): Promise<string[]> =>
   page.evaluate(() => [...(window as unknown as { __ksFlightLines: string[] }).__ksFlightLines]);
 
+/**
+ * Keeps every note the note line shows, as it appears. A note stands five seconds, and the browser draws in software, so a
+ * test reads what was said afterwards instead of trying to catch it while it stands. Add it with `page.addInitScript`
+ * before the page is opened.
+ */
+export function keepNoteLines(): void {
+  const notes: string[] = [];
+  (window as unknown as { __ksNotes: string[] }).__ksNotes = notes;
+  new MutationObserver(() => {
+    const text = document.querySelector('[data-testid="universe-note"]')?.textContent ?? '';
+    if (text !== '' && notes[notes.length - 1] !== text) notes.push(text);
+  }).observe(document, { subtree: true, childList: true, characterData: true });
+}
+
+/** The notes the note line has shown so far, in order (see {@link keepNoteLines}). */
+export const notesSeen = (page: Page): Promise<string[]> =>
+  page.evaluate(() => [...((window as unknown as { __ksNotes?: string[] }).__ksNotes ?? [])]);
+
 /** The frame stamps recorded so far (see {@link VoyageOptions.stamps}). */
 export const frameStamps = (page: Page): Promise<number[]> =>
   page.evaluate(() => [...(window as unknown as { __ksFrames: number[] }).__ksFrames]);
@@ -203,9 +223,11 @@ export async function shot(page: Page, name: string): Promise<void> {
 export async function openVoyage(page: Page, paths: string[], options: VoyageOptions = {}): Promise<void> {
   // Three systems, and a planet with four formed regions.
   const world =
-    options.crowded === true
-      ? sceneFixture(5, options.dust ?? 0, 3, 8, { columns: 3, spacing: 330 })
-      : sceneFixture(5, options.dust ?? 0, 3, 2);
+    options.empty === true
+      ? sceneFixture(0, 0)
+      : options.crowded === true
+        ? sceneFixture(5, options.dust ?? 0, 3, 8, { columns: 3, spacing: 330 })
+        : sceneFixture(5, options.dust ?? 0, 3, 2);
   if (options.landmarks === true) {
     const earned = { revision: 1, earnedAt: '2026-11-01T00:00:00.000Z', topicId: 'earth.seasons' };
     world.collection.landmarks = [

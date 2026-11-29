@@ -73,6 +73,8 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
     router = useRouter(),
     { focus: focusParam } = useLocalSearchParams<{ focus?: string }>();
   const [foreground, setForeground] = useState(false);
+  // The new look's empty sky has been shown once: see below.
+  const [emptySkyUp, setEmptySkyUp] = useState(false);
   const stations = useRoomStationsOnMap(scope);
   const trial = useUniverseTrial();
   // Made once for this screen; given to the tree only with the switch on. Nothing in it is stored.
@@ -158,22 +160,29 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
   // The first open (D-114) plays once in the account's life, where 3D can be drawn and motion is welcome.
   const opening =
     !reducedMotion && state.detail !== 'low' && breakpoint !== 'desktop' && canDrawSpace() && !lowMemoryDevice();
-  // The Universe is its authored sky with cream controls over it: the same in both appearances (#666).
+  const emptySkyWanted = trial.on && state.detail !== 'low' && canDrawSpace() && !lowMemoryDevice();
+  // The Universe is its authored sky with cream controls over it: the same in both appearances (#666). The first open
+  // ends on the plain empty screen only where that is what follows it; the new look's empty sky follows it directly.
   const gated = (screenNode: ReactNode) => (
     <View style={styles.sky} {...printedSurface()}>
-      <FirstOpenGate scope={scope} enabled={opening} endsOnEmpty={emptyNow} empty={<EmptyUniverseScreen over />}>
+      <FirstOpenGate
+        scope={scope}
+        enabled={opening}
+        endsOnEmpty={emptyNow && !emptySkyWanted}
+        empty={<EmptyUniverseScreen over />}
+      >
         {screenNode}
       </FirstOpenGate>
     </View>
   );
-  if (read.status === 'empty' && !dust)
-    return gated(
-      state.dust.status === 'idle' || state.dust.status === 'loading' ? (
-        <QuietGround label="Looking at your universe" />
-      ) : (
-        <EmptyUniverseScreen />
-      ),
-    );
+  // The new look draws an empty universe as its own sky, with a sleeping core and three sparks, where 3D can be drawn and
+  // Simple drawing is not chosen; every other device keeps the plain empty screen. Once it is up a dust read that starts
+  // again (the screen came back to the front) does not take it down for a skeleton.
+  const settled = state.dust.status !== 'idle' && state.dust.status !== 'loading';
+  if (settled && emptySkyWanted && !emptySkyUp) setEmptySkyUp(true);
+  const emptySky = read.status === 'empty' && !dust && emptySkyWanted && (settled || emptySkyUp);
+  if (read.status === 'empty' && !dust && !emptySky)
+    return gated(settled ? <EmptyUniverseScreen /> : <QuietGround label="Looking at your universe" />);
   if (!snapshot && read.status !== 'empty')
     return gated(<Unavailable session={session} state={state} onExplore={() => router.navigate('/explore')} />);
   return gated(
@@ -191,6 +200,7 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
             scope={scope}
             voyage={trial.on}
             onFriend={(handle) => router.push(`/visit/${encodeURIComponent(handle)}`)}
+            {...(emptySky ? { emptySky: { fallback: <EmptyUniverseScreen /> } } : {})}
           />
           <FormationPresentation session={session} />
         </FrameRateReadout>
