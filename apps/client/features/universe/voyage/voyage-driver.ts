@@ -178,6 +178,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   const chainPoint = new THREE.Vector3();
   const placesOf = (space: BuiltSpace): ChainPlaces => ({
     universeFocus: control.universeFocus,
+    ...(control.wholeReach === undefined ? {} : { wholeReach: control.wholeReach }),
     systemFocus: control.systemFocus,
     planetAt: (planetId) => {
       const body = bodyAt(space, planetId, chainPoint);
@@ -236,7 +237,8 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
     if (sighting === null) return null;
     const { point, restDistance, distance, focal } = sighting;
     const centre = universeCentre.set(...point).project(space.camera);
-    const reach = Math.max(control.universeFocus.halfWidth, control.universeFocus.halfDepth);
+    // All of it, forming clouds included: the bubble the outer layer draws round your universe must hold everything in it.
+    const reach = control.wholeReach ?? Math.max(control.universeFocus.halfWidth, control.universeFocus.halfDepth);
     return {
       x: (centre.x * 0.5 + 0.5) * size.width,
       y: (-centre.y * 0.5 + 0.5) * size.height,

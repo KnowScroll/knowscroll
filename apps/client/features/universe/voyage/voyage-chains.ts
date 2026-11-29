@@ -7,6 +7,7 @@
 import { distanceOf, FIELD_OF_VIEW, rigPose, type RigFocus, type Vec3 } from '../space/camera-rig';
 import type { Chain } from './flight';
 import { STOPS, type VoyageTarget } from './ladder';
+import { homeRadiusFor } from './outer/friend-field';
 
 /** A width and a height, in layout points. */
 export interface ViewSize {
@@ -37,6 +38,11 @@ const GROUND_DIAGONALS = 0.54;
  * on the same link: it is only a distance, as the ground is.
  */
 export const OUTER_SCALE = 3.3;
+/**
+ * At the outer stop your whole universe, forming clouds included, takes at most this share of the bubble the outer
+ * layer may draw round it, so nothing of it is drawn outside the bubble or over a friend's.
+ */
+const OUTER_FILL = 0.9;
 /** Each link of a chain is at least this much farther than the one before it. */
 const LINK_GROWTH = 1.25;
 
@@ -98,9 +104,23 @@ export interface PlacedChain {
 /** What a chain needs to know of the scene: where the whole universe, a star and a planet are. */
 export interface ChainPlaces {
   readonly universeFocus: Extract<RigFocus, { kind: 'universe' }>;
+  /** How far anything of the universe is drawn from the focus's centre (`UniverseSpace.wholeReach`); absent, the focus's own reach. */
+  readonly wholeReach?: number;
   readonly systemFocus: (systemId: string) => Extract<RigFocus, { kind: 'system' }> | undefined;
   /** A planet's position now (it orbits) and its radius, in scene units; undefined for one the scene does not hold. */
   readonly planetAt: (planetId: string) => { readonly position: Vec3; readonly radius: number } | undefined;
+}
+
+/**
+ * How far the outer stop stands from the whole universe: {@link OUTER_SCALE} times its own stop, as the prototype does,
+ * or farther when that would draw your universe wider than its bubble. A wide screen frames the universe's own stop
+ * from nearer (it fits the width), so on a desktop 3.3 times that left the suns and clouds outside the bubble.
+ */
+export function outerDistance(universeDistance: number, places: ChainPlaces, size: ViewSize): number {
+  const focus = places.universeFocus;
+  const reach = places.wholeReach ?? Math.max(focus.halfWidth, focus.halfDepth);
+  const fits = (reach * focalOf(size)) / (homeRadiusFor(size) * OUTER_FILL);
+  return Math.max(universeDistance * OUTER_SCALE, fits);
 }
 
 /** Makes every link farther than the one before, so the focus never has to move along a link of no length. */
@@ -127,7 +147,8 @@ export function chainOf(target: VoyageTarget, places: ChainPlaces, size: ViewSiz
     return {
       ids: [UNIVERSE_ID],
       chain: [universeLink],
-      stopDistance: universeLink.distance * (target.stop === 'outer' ? OUTER_SCALE : 1),
+      stopDistance:
+        target.stop === 'outer' ? outerDistance(universeLink.distance, places, size) : universeLink.distance,
       planetRadius: null,
     };
   const system = rigPose({ focus: systemFocus, frame: CENTRED, ...size });

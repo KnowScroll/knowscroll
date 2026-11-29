@@ -164,6 +164,8 @@ export interface VoyageInputs {
   /** The screen is on the product's desktop layout: the ship parks lower and may go nearer the edges. Default: a phone. */
   readonly desktop?: boolean;
   readonly universeFocus: Extract<RigFocus, { kind: 'universe' }>;
+  /** See `VoyageControl.wholeReach`. */
+  readonly wholeReach?: number;
   readonly systemFocus: (systemId: string) => Extract<RigFocus, { kind: 'system' }> | undefined;
   /** Opens a room: what a tap on its station does, and what letting the ship go over it does. */
   readonly onStation?: (id: string) => void;
@@ -437,6 +439,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     siblings: first.siblings,
     reducedMotion: first.reducedMotion,
     universeFocus: first.universeFocus,
+    ...(first.wholeReach === undefined ? {} : { wholeReach: first.wholeReach }),
     systemFocus: first.systemFocus,
     lean: { x: 0, y: 0 },
     zoom: null,
@@ -914,6 +917,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       control.siblings = next.siblings;
       control.reducedMotion = next.reducedMotion;
       control.universeFocus = next.universeFocus;
+      control.wholeReach = next.wholeReach;
       control.systemFocus = next.systemFocus;
       control.fallIn = next.fallIn ?? null;
     },

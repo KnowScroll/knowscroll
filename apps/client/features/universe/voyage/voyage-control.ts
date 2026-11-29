@@ -53,6 +53,8 @@ export interface VoyageControl {
   reducedMotion: boolean;
   /** What the whole-universe stop looks at, as the map's rig takes it. */
   universeFocus: Extract<RigFocus, { kind: 'universe' }>;
+  /** How far anything of the universe is drawn from its focus's centre, forming clouds included (`UniverseSpace.wholeReach`); absent, the focus's own reach. */
+  wholeReach?: number;
   /** What a star's stop looks at, as the map's rig takes it; undefined for a star the map does not hold. */
   systemFocus: (systemId: string) => Extract<RigFocus, { kind: 'system' }> | undefined;
   /** How far the view leans with the ship, in layout points (0, 0 when it does not). */

@@ -142,6 +142,25 @@ const outerOrbitOf = (system: SpaceSystemDefinition): number => {
   return outer;
 };
 
+/** A station's body and its name's first letters, past its position, in scene units. */
+const STATION_REACH = 1;
+
+/** See {@link UniverseSpace.wholeReach}. A loop, as in `universeBounds`, so thousands of places never spread into one call. */
+function wholeReachOf(
+  bounds: { center: { x: number; z: number }; halfWidth: number; halfDepth: number },
+  systems: readonly SpaceSystemDefinition[],
+  stations: readonly SpaceStationDefinition[],
+  dust: readonly SpaceDustDefinition[],
+): number {
+  const from = (position: { readonly x: number; readonly z: number }) =>
+    Math.hypot(position.x - bounds.center.x, position.z - bounds.center.z);
+  let reach = Math.max(bounds.halfWidth, bounds.halfDepth);
+  for (const system of systems) reach = Math.max(reach, from(system.position) + outerOrbitOf(system) + 1);
+  for (const station of stations) reach = Math.max(reach, from(station.position) + STATION_REACH);
+  for (const cloud of dust) reach = Math.max(reach, from(cloud.position) + cloud.radius);
+  return reach;
+}
+
 /** Where a station sits around its system, on the lower side so its name never meets the system's own. */
 function placeStation(station: RoomStation, system: SpaceSystemDefinition, lately: boolean): SpaceStationDefinition {
   const hex = station.room.roomId.replaceAll('-', '');
@@ -249,6 +268,12 @@ export interface UniverseSpaceInput {
 export interface UniverseSpace {
   readonly definition: SpaceDefinition;
   readonly universeFocus: Extract<RigFocus, { kind: 'universe' }>;
+  /**
+   * How far from the universe focus's centre, in scene units across the ground plane, anything of the universe is drawn:
+   * every system's outer orbit, every station and every forming cloud. The clouds sit past the focus's edges on purpose
+   * (`placeDust`), so this is wider than the focus. The voyage's outer stop fits this inside your universe's bubble.
+   */
+  readonly wholeReach: number;
   /** The focus of a System view, by system id. */
   readonly systemFocus: (systemId: string) => Extract<RigFocus, { kind: 'system' }> | undefined;
 }
@@ -263,13 +288,14 @@ export function layOutUniverse(input: UniverseSpaceInput): UniverseSpace {
     return home === undefined ? [] : [placeStation(station, home, lately)];
   });
   const bounds = universeBounds(systems, input.dustCueIds.length === 1);
+  const dust = placeDust(input.dustCueIds, systems.length > 0, bounds);
   const shipPlanetId = lately ? undefined : shipPlanetOf(index, input.lastPlaceId);
   return {
     definition: {
       camera: { position: [0, 22, 46], target: [0, 0, 2], drift: 0.9, fogRange: [46, 105] },
       systems,
       stations,
-      dust: placeDust(input.dustCueIds, systems.length > 0, bounds),
+      dust,
       ...(shipPlanetId === undefined ? {} : { shipPlanetId }),
     },
     universeFocus: {
@@ -278,6 +304,7 @@ export function layOutUniverse(input: UniverseSpaceInput): UniverseSpace {
       halfWidth: bounds.halfWidth,
       halfDepth: bounds.halfDepth,
     },
+    wholeReach: wholeReachOf(bounds, systems, stations, dust),
     systemFocus(systemId) {
       const system = byId.get(systemId);
       if (system === undefined) return undefined;

@@ -210,6 +210,18 @@ describe('laying out the universe for the space views', () => {
       ).toBeGreaterThan(Math.max(universeFocus.halfWidth, universeFocus.halfDepth));
     expect(space.definition.dust!.map((cloud) => cloud.id)).toEqual([fixtureId(2), fixtureId(3)]);
   });
+
+  it('reaches past every orbit and every cloud, which sit outside the focus, so the outer stop can hold all of it', () => {
+    const space = layOutUniverse(input({ dustCueIds: [fixtureId(3), fixtureId(2)] }));
+    const { universeFocus, wholeReach } = space;
+    const from = (position: { x: number; z: number }) =>
+      Math.hypot(position.x - universeFocus.center.x, position.z - universeFocus.center.z);
+    expect(wholeReach).toBeGreaterThan(Math.max(universeFocus.halfWidth, universeFocus.halfDepth));
+    for (const cloud of space.definition.dust!)
+      expect(wholeReach).toBeGreaterThanOrEqual(from(cloud.position) + cloud.radius);
+    for (const system of space.definition.systems) expect(wholeReach).toBeGreaterThan(from(system.position));
+    expect(layOutUniverse(input({})).wholeReach).toBeLessThan(wholeReach);
+  });
 });
 
 describe('laying out a map at scale (D-417)', () => {
