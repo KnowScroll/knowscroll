@@ -27,6 +27,20 @@ describe('the scene part of standing apart', () => {
     expect(distanceFromSun('group')).toBeGreaterThan(sunOnly);
   });
 
+  it('moves nothing at strength 0 (past your universe’s rim), and half as far at a half', () => {
+    const placed = (strength: number) => {
+      const space = buildSpace(scene, size.width / size.height, 1);
+      space.poseAt(0);
+      createStandApart('group').apply(space, pose, size, strength);
+      return space.anchors.find((anchor) => anchor.kind === 'station')!.object.position.clone();
+    };
+    const built = { x: 0, y: 0.6, z: 2.4 };
+    expect(placed(0).toArray()).toEqual([built.x, built.y, built.z]);
+    const full = placed(1);
+    const half = placed(0.5);
+    expect(half.distanceTo(full)).toBeCloseTo(full.distanceTo(placed(0)) / 2, 5);
+  });
+
   it('leaves a station that is in open space where the scene built it', () => {
     const space = buildSpace(
       { ...scene, stations: [{ ...scene.stations![0]!, position: { x: 30, y: 0.6, z: 0 } }] },

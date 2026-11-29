@@ -38,9 +38,10 @@ interface Mover {
 export interface StandApartScene {
   /**
    * Puts the camera at `pose` (the renderer does so again, to the same pose, once the driver has returned it) and moves
-   * the stations and dust of `space` apart for it.
+   * the stations and dust of `space` apart for it. `strength` (0 to 1, default 1) scales every move: past your universe's
+   * rim it eases to 0, so the stop beyond it shows each thing where it was built, all inside your universe's bubble.
    */
-  apply(space: BuiltSpace, pose: CameraPose, size: FrameSize): void;
+  apply(space: BuiltSpace, pose: CameraPose, size: FrameSize, strength?: number): void;
 }
 
 /** True when `object` and every parent it hangs from are drawn. */
@@ -69,7 +70,7 @@ export function createStandApart(stationClears: StationClears = STATION_CLEARS):
   };
 
   return {
-    apply(space, pose, size) {
+    apply(space, pose, size, strength = 1) {
       const camera = space.camera;
       space.setCamera(pose);
       camera.updateMatrixWorld();
@@ -127,7 +128,7 @@ export function createStandApart(stationClears: StationClears = STATION_CLEARS):
           if (at !== null) dust.push({ ...at, object, base: baseOf(object) });
         }
       }
-      if (stations.length === 0 && dust.length === 0) return;
+      if ((stations.length === 0 && dust.length === 0) || strength <= 0) return;
 
       const offsets = standApart({ suns, stations, dust, stationClears, view: size });
       const move = (movers: readonly Mover[], by: readonly Offset[]): void =>
@@ -136,8 +137,8 @@ export function createStandApart(stationClears: StationClears = STATION_CLEARS):
           // Screen y runs down; the camera's up runs up.
           object.position
             .copy(base)
-            .addScaledVector(right, x * unitsPerPoint)
-            .addScaledVector(up, -y * unitsPerPoint);
+            .addScaledVector(right, x * unitsPerPoint * strength)
+            .addScaledVector(up, -y * unitsPerPoint * strength);
         });
       move(stations, offsets.stations);
       move(dust, offsets.dust);

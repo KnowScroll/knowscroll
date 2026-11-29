@@ -448,8 +448,12 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       const keptAlone = leaving !== null && leaving.stop !== 'universe' && q < 0.4 ? leaving.systemId : null;
       const alone = control.target.stop !== 'universe' && q > 0.6 ? control.target.systemId : keptAlone;
       space.showOnly(alone);
-      // Stations and forming dust stand clear of the suns and of each other, in the frame the camera is posed for.
-      standApart.apply(space, camera, size);
+      // Stations and forming dust stand clear of the suns and of each other, in the frame the camera is posed for. Past
+      // the rim, as the friends' field comes in, they ease back to where they were built: pushed apart there, a cloud
+      // would leave your universe's bubble.
+      const pastRim =
+        sighting === null ? 0 : smooth(FIELD_GONE_AT, FIELD_FULL_AT, sighting.distance / sighting.restDistance);
+      standApart.apply(space, camera, size, 1 - pastRim);
       // The stars of the sky are wrapped round the camera and streak as it moves fast: each frame they are told where it is.
       starBoxes.drive(space, {
         camera: vec(cameraPosition),
