@@ -230,6 +230,14 @@ describe('the pull of a body', () => {
     }
   });
 
+  it('snaps to its spot under reduced motion even in a still frame that took no time', () => {
+    const away = { ...initialShip(HOME), x: 40, y: 90 };
+    const placed = stepShip(away, { ...BASE, reducedMotion: true }, 0);
+    expect(placed).toMatchObject({ x: HOME.x, y: HOME.y });
+    // With motion, no time is no step at all.
+    expect(stepShip(away, BASE, 0)).toBe(away);
+  });
+
   describe('taking a held ship', () => {
     /**
      * A ship picked up 80 pt to the left of `at`, carried there by the finger and held near `target`, stepped at 60 frames

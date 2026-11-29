@@ -11,6 +11,7 @@ import { useDocumentTitle } from '../../platform/document-title';
 import { FeedbackSheet } from '../feedback/feedback-sheet';
 import { createCrossingDirector, handedOver } from '../universe/crossing/crossing-director';
 import { crossingSeconds } from '../universe/crossing/crossing-frame';
+import { requestHomeFall } from '../universe/crossing/home-fall';
 import { FrameRateReadout } from '../universe/frame-rate/frame-rate-readout';
 import { UniverseBackdrop } from '../universe/universe-backdrop';
 import { indexUniverse } from '../universe/universe-layout';
@@ -115,7 +116,11 @@ function SignedInVisit({ scope, handle }: { readonly scope: AccountScope; readon
   const onEnd = useCallback(
     (end: CrossingEnd) => {
       // Home ends on your own Universe (the visit is left, not stacked over); going out ends where the visit already is, which the film was drawn over.
-      if (end.direction === 'home') router.dismissTo('/universe');
+      if (end.direction === 'home') {
+        // Your Universe falls in as you arrive, as theirs did; a cut (reduced motion) arrives with no fall.
+        if (!end.cut) requestHomeFall();
+        router.dismissTo('/universe');
+      }
       // Seen means the friend's universe was reached: a film that ended over a "not shared" screen leaves the long one to come.
       else if (!end.cut && visit?.getState().status === 'ready') markCrossingSeen(scope, handle);
     },

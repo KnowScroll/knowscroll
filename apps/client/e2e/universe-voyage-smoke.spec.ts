@@ -372,12 +372,77 @@ test('the landmarks earned on a planet stand on its globe as pennants, never as 
   await shot(page, 'voyage-pennants');
 });
 
+/**
+ * The new look's screen effects (#811): the edges of the sky closing in, the veils of a cut and of landing, the shades
+ * behind the chrome. They are layers over the canvas, hidden from assistive technology and never a touch's target; at
+ * rest they show nothing but the shades; and with the switch off they are not in the page at all. What they look like in
+ * a flight is looked at in frames, never waited for here.
+ */
+const hiddenLayer = (page: Page, testID: string) => page.getByTestId(testID);
+const opacityOf = (locator: Locator) => locator.evaluate((node) => Number(getComputedStyle(node).opacity));
+
+test('the new look has its screen layers, hidden from assistive technology, and at rest only the shades show', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await openVoyage(page, []);
+  await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+    timeout: 60_000,
+  });
+  for (const id of ['voyage-effects', 'voyage-scene-effects']) {
+    const layer = hiddenLayer(page, id);
+    await expect(layer).toHaveCount(1);
+    await expect(layer).toHaveAttribute('aria-hidden', 'true');
+    expect(await layer.evaluate((node) => getComputedStyle(node).pointerEvents)).toBe('none');
+  }
+  // Nothing in them is a button, a link or a tab stop.
+  await expect(page.getByTestId('voyage-effects').locator('button, a, [tabindex]')).toHaveCount(0);
+  await expect(page.getByTestId('voyage-scene-effects').locator('button, a, [tabindex]')).toHaveCount(0);
+  // At rest at the whole universe: no thrust, no veil of a cut or of landing; the shades are in.
+  expect(await opacityOf(page.getByTestId('voyage-vignette'))).toBe(0);
+  expect(await opacityOf(page.getByTestId('voyage-cut-veil'))).toBe(0);
+  expect(await opacityOf(page.getByTestId('voyage-pale-veil'))).toBe(0);
+  await expect.poll(() => opacityOf(page.getByTestId('voyage-shades'))).toBe(1);
+  // Your own Universe is not tinted.
+  await expect(page.getByTestId('voyage-friend-tint')).toHaveCount(0);
+});
+
+test('under reduced motion the edges of the sky never close in: there is no vignette to show', async ({ page }) => {
+  test.setTimeout(180_000);
+  await openVoyage(page, [], { calm: true });
+  await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(page.getByTestId('voyage-vignette')).toHaveCount(0);
+  await expect(page.getByTestId('voyage-effects')).toHaveCount(1);
+});
+
+test('the shades come in at a star and go at the planet, easing, and the names go on being buttons', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await openVoyage(page, [], { calm: true });
+  const system = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
+  await expect(system).toBeVisible({ timeout: 60_000 });
+  await expect.poll(() => opacityOf(page.getByTestId('voyage-shades'))).toBe(1);
+  await system.click();
+  const planet = page.getByRole('button', { name: 'CI planet 2, a planet', exact: true });
+  await expect(planet).toBeVisible({ timeout: 30_000 });
+  await expect.poll(() => opacityOf(page.getByTestId('voyage-shades'))).toBe(1);
+  await planet.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'CI planet 2', exact: true })).toBeVisible();
+  await expect.poll(() => opacityOf(page.getByTestId('voyage-shades'))).toBe(0);
+});
+
 test('with the trial switch off the Universe is the one that ships', async ({ page }) => {
   await openVoyage(page, [], { trial: false });
   await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
     timeout: 60_000,
   });
   await expect(page.getByTestId('voyage-stage')).toHaveCount(0);
+  // None of the new look's screen layers is in the page.
+  for (const id of ['voyage-effects', 'voyage-scene-effects', 'voyage-vignette', 'voyage-shades', 'voyage-pale-veil'])
+    await expect(page.getByTestId(id)).toHaveCount(0);
   // Search has its one magnifier, at the whole universe, as it always had.
   await expect(page.getByRole('button', { name: 'Search your universe', exact: true })).toBeVisible();
 });

@@ -85,6 +85,19 @@ const PARKED_SIZE = 32;
 const ORBIT_SIZE = 26;
 /** The ship's size standing on a region, in points. */
 const REGION_SIZE = 30;
+/**
+ * Where the ship berths at a star, in radii of its sun on screen: up and to the right of it, about where the prototype's
+ * `berth` (+30, −24 beside a sun some 40 pt across on a phone) puts it, tilted the same way. Its size follows the sun's,
+ * within the prototype's 15 to 44 points.
+ */
+const BERTH = { right: 1.55, up: 1.2, size: 0.75, smallest: 15, largest: 44, heading: 0.56 } as const;
+/** The corners round the sun the berth tries, in order: (right, up) as signs; mirrored to the left, the ship tilts left. */
+const BERTH_CORNERS: readonly (readonly [number, number])[] = [
+  [1, 1],
+  [-1, 1],
+  [1, -1],
+  [-1, -1],
+];
 /** How far above a region's name point the ship stands, in points. */
 const REGION_RISE = 22;
 /** ... and under this: nearer than that the globe fills the view, and the ship parks instead. */
@@ -160,6 +173,16 @@ export interface VoyageInputs {
   readonly onFlight?: (leg: FlightLeg) => void;
   /** Told when a flight starts and when it lands, so the screen can say where it is going. */
   readonly onFlying?: (flying: boolean) => void;
+  /**
+   * Every frame: how hard the edges of the sky close in (`thrust`) and how strong the pale veil of landing or lifting off
+   * is (`entry`), both 0 to 1 (`VoyageFrame`). Called from the frame loop: it must not set React state.
+   */
+  readonly onMotion?: (motion: { readonly thrust: number; readonly entry: number }) => void;
+  /**
+   * A cut where a flight would have been: a skipped flight (`'skip'`) or a change of place under reduced motion
+   * (`'cut'`). The screen softens it with a dark veil that lifts.
+   */
+  readonly onCut?: (kind: 'skip' | 'cut') => void;
   /**
    * Told what the ship stands on whenever that changes, on the ground: the opened region under it, and where its pill
    * goes (`ground-home.ts`). Nothing at every other stop, and while the ship is held, flying or hidden.
@@ -264,7 +287,7 @@ const avoidOf = (anchors: readonly SpaceAnchor[]) =>
  * the ground it is always landed, and `groundHome` says where.)
  */
 export function homeOf(
-  frame: Pick<VoyageFrame, 'globe' | 'size'>,
+  frame: Pick<VoyageFrame, 'globe' | 'size' | 'sun'>,
   anchors: readonly SpaceAnchor[],
   regionId: string | null,
   seconds: number,
@@ -276,6 +299,20 @@ export function homeOf(
   const globe = frame.globe;
   const region = anchors.find((anchor) => anchor.kind === 'region' && anchor.visible && anchor.id === regionId);
   if (region) return { x: region.x, y: region.y - REGION_RISE, size: REGION_SIZE, heading: 0 };
+  // At a star the ship berths beside its sun, sized by it (the prototype's `berth`): up and to the right of it, or at the
+  // first of the other three corners round it that no planet or station on screen is passing through. The home spring
+  // glides it from one to the next, so a planet going by moves it aside, never under a finger.
+  const sun = frame.sun;
+  if (sun !== undefined && sun !== null && sun.radiusPx > 0) {
+    const avoid = avoidOf(anchors);
+    const size = Math.min(BERTH.largest, Math.max(BERTH.smallest, sun.radiusPx * BERTH.size));
+    for (const [side, rise] of BERTH_CORNERS) {
+      const x = sun.x + sun.radiusPx * BERTH.right * side;
+      const y = sun.y - sun.radiusPx * BERTH.up * rise;
+      if (avoid.every((disc) => Math.hypot(disc.x - x, disc.y - y) >= disc.r + size / 2))
+        return { x, y, size, heading: BERTH.heading * side };
+    }
+  }
   if (globe !== null && globe.radiusPx > ORBIT_FROM_PX && globe.radiusPx < ORBIT_TO_PX) {
     const angle = seconds * ORBIT_RATE;
     return {
@@ -472,6 +509,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         go(reached, 'drawn in →');
       }
       control.lean = leanOf(ship.lean, frame.dt);
+      inputs.onMotion?.({ thrust: frame.thrust ?? 0, entry: frame.entry ?? 0 });
       tellUniverse(frame.universe ?? null);
       // A fall into the stop (a friend's Universe after the crossing film) is timed as a flight of its own, and the
       // screen says nothing of it: the film has just said where you are going.
@@ -817,6 +855,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         // The field starts from where it was drawn at rest each time the stop is entered.
         if (next.target.stop === 'outer') fieldPan = NO_PAN;
         legs.asked(next.target, performance.now());
+        if (next.reducedMotion) next.onCut?.('cut');
       }
       inputs = next;
       control.target = next.target;
@@ -901,6 +940,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     },
     skip() {
       control.skips += 1;
+      inputs.onCut?.('skip');
     },
     dispose() {
       // A stage that has gone holds nothing: no body takes, and no key's rest drops, a ship it held.

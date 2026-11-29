@@ -67,6 +67,8 @@ import { useOuterStop, useOuterStopState } from './outer/outer-stop';
 import type { OuterFriends } from './outer/use-outer-friends';
 import type { VoyagePlanet } from './voyage-control';
 import { CommonSky, SearchSky, type SearchAnswer } from './search-sky';
+import { NAME_LEAST, nameOpacity } from './screen-effects';
+import { SceneEffects, StageEffects, useScreenEffects, type ScreenEffects } from './screen-layers';
 import { StationLayer } from './station-layer';
 import { stationLookOf, stationSize, type StationLook } from './station-look';
 import { labelPoints } from './world-texture';
@@ -197,6 +199,8 @@ export function VoyageStage({
   // What the ship stands on at the ground: the controller says it, since the land under the ship changes between renders.
   const [stands, setStands] = useState<Stands>(NOWHERE);
   const fallIn = useContext(FallInContext);
+  // What the edges of the sky, the veils and the shades read: told by the controller, written without a render.
+  const effects = useScreenEffects();
   const inputs: VoyageInputs = {
     session,
     view,
@@ -217,6 +221,8 @@ export function VoyageStage({
     ...(recordFlight ? { onFlight: recordFlight } : {}),
     ...(recordGesture ? { onGesture: recordGesture } : {}),
     onFlying: setFlying,
+    onMotion: effects.onMotion,
+    onCut: effects.onCut,
     ...(outer === null ? {} : { outer, clampOuterPan }),
     onStands: setStands,
     ...(fallIn ? { fallIn } : {}),
@@ -280,6 +286,10 @@ export function VoyageStage({
             ...(sun?.visible === true ? [squareAround(sun, SUN_CLEARANCE)] : []),
           ]}
           size={size}
+          effects={effects}
+          stop={stop}
+          visitor={visitor}
+          desktop={desktop}
           focusId={focusId}
           hereId={hereId}
           hereAt={hereAt}
@@ -322,6 +332,7 @@ export function VoyageStage({
       rail,
       desktop,
       visitor,
+      effects,
     ],
   );
 
@@ -382,6 +393,8 @@ export function VoyageStage({
           reducedMotion={state.reducedMotion}
         />
       ) : null}
+      {/* Over the sky and the ship, under the rail and the flight line: the edges closing in, the veil over a cut. */}
+      <StageEffects effects={effects} size={size} desktop={desktop} reducedMotion={state.reducedMotion} />
       {/* Under the flight's skip target: a tap anywhere during a flight skips it, the rail's included. */}
       <LevelRail
         stops={rail}
@@ -628,6 +641,10 @@ function VoyageOverlay({
   keepOff,
   calm,
   size,
+  effects,
+  stop,
+  visitor,
+  desktop,
   focusId,
   hereId,
   hereAt,
@@ -651,6 +668,11 @@ function VoyageOverlay({
   /** With Lately on, the stars and planets that are quiet: their names dim to 0.7. */
   readonly calm: ReadonlySet<string>;
   readonly size: { readonly width: number; readonly height: number };
+  /** What the layers under the names read (`SceneEffects`). */
+  readonly effects: ScreenEffects;
+  readonly stop: Stop;
+  readonly visitor: boolean;
+  readonly desktop: boolean;
   readonly focusId: string | null;
   /** The region the ship stands on, named "you are here" under it; null above the ground. */
   readonly hereId: string | null;
@@ -680,8 +702,11 @@ function VoyageOverlay({
   const shown = anchors.filter((anchor) => anchor.visible && anchor.kind !== 'landmark');
   const pennants = anchors.filter((anchor) => anchor.visible && anchor.kind === 'landmark');
   const stations = shown.filter((anchor) => anchor.kind === 'station');
+  // A name fades in with the size of what it names, never pops; one too faint to see is not drawn (nor does it keep another
+  // off), and its button stays.
+  const fades = new Map(shown.map((anchor) => [anchor.id, nameOpacity(anchor.kind, anchor.radiusPx)]));
   const names = placeNames(
-    shown.filter((anchor) => written.includes(anchor.kind)),
+    shown.filter((anchor) => written.includes(anchor.kind) && (fades.get(anchor.id) ?? 1) >= NAME_LEAST),
     size,
     focusId,
     hereId,
@@ -700,6 +725,7 @@ function VoyageOverlay({
   const common = search?.shows === 'common' ? new Set(search.lit ?? []) : undefined;
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+      <SceneEffects effects={effects} size={size} stop={stop} visitor={visitor} desktop={desktop} />
       {/* Under every name, so a name always wins. It is neither named nor a tab stop: the region's name is the button a keyboard and a screen reader reach (and the chip "Map of …" on the ground), and it answers the sea and land not reached the same way, so it never tells a person which land is closed. */}
       {onBare ? (
         <Pressable
@@ -747,7 +773,13 @@ function VoyageOverlay({
                 testID={`voyage-name-${anchor.id}`}
                 style={[StyleSheet.absoluteFill, unshared ? UNSHARED_NAME : null]}
               >
-                <MapLabel label={name} text={writtenName(anchor, hereId)} variant="plain" calm={calm.has(anchor.id)} />
+                <MapLabel
+                  label={name}
+                  text={writtenName(anchor, hereId)}
+                  variant="plain"
+                  calm={calm.has(anchor.id)}
+                  fade={fades.get(anchor.id) ?? 1}
+                />
               </View>
             ) : (
               <MapLabel
@@ -757,6 +789,7 @@ function VoyageOverlay({
                   anchor.id === hereId ? 'here' : anchor.kind === 'region' ? (ground ? 'ground' : 'land') : 'plain'
                 }
                 calm={calm.has(anchor.id)}
+                fade={fades.get(anchor.id) ?? 1}
               />
             )}
             <BodyTarget

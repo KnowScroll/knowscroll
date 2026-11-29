@@ -21,6 +21,7 @@ import { createPlanetCloseUp } from './planet-close-up';
 import { createShipLayer } from './ship-layer';
 import { createSkyBend } from './sky-bend';
 import { createStandApart } from './stand-apart-scene';
+import { createStarBoxes } from './star-boxes';
 import {
   chainOf,
   focalOf,
@@ -30,7 +31,7 @@ import {
   type PlacedChain,
   type ViewSize,
 } from './voyage-chains';
-import type { UniverseOnScreen, VoyageControl, VoyagePlanet } from './voyage-control';
+import type { GlobeOnScreen, UniverseOnScreen, VoyageControl, VoyagePlanet } from './voyage-control';
 import { fieldOfView, heldOffset, placeCamera, vec, viewDirection } from './voyage-view';
 
 /** How fast the camera eases back to its stop after a pinch lets go of it without moving a stop (per second). */
@@ -56,6 +57,19 @@ const HURRY_RATE = 8;
 const CATCH_UP_RATE = 10;
 /** The camera has caught up with the fingers once its zoom is within this share of theirs. */
 const CAUGHT_UP = 0.01;
+
+/**
+ * The edges of the sky close in with the speed of the camera's fall or climb (the prototype's `thrust`): full at a
+ * change of the log of its distance of 2 a second, eased at 5 a second, and dropped once this faint at rest.
+ */
+const THRUST_GAIN = 0.5;
+const THRUST_RATE = 5;
+const THRUST_GONE = 0.01;
+/** The pale veil of landing and lifting off at its peak, halfway (the prototype's `0.55 · sin(πq)`). */
+const ENTRY_PEAK = 0.55;
+
+/** A place as a flight remembers it: its stop, star and planet (a region's ground is its planet's). */
+const placeKeyOf = (target: VoyageTarget): string => `${target.stop}|${target.systemId ?? ''}|${target.planetId ?? ''}`;
 
 /** The whole universe as a target: what the outer layer is placed on, whichever of its two stops the camera is at. */
 const UNIVERSE_TARGET: VoyageTarget = { stop: 'universe', systemId: null, planetId: null, regionId: null };
@@ -95,6 +109,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   const shipLayer = createShipLayer();
   const skyBend = createSkyBend();
   const standApart = createStandApart();
+  const starBoxes = createStarBoxes();
   /** The scene the driver was last attached to, and the one whose globe program has been compiled. */
   let attachedTo: BuiltSpace | null = null;
   let compiledFor: BuiltSpace | null = null;
@@ -120,6 +135,17 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
    * so the flight that starts then is known to be a pinch's by this.
    */
   let pinchedLastFrame = false;
+  /**
+   * The places flown to in this session, by stop, star and planet (a region's ground counts as its planet's): a flight
+   * back to one is quicker (the prototype's `seen`).
+   */
+  const flownTo = new Set<string>();
+  /** The camera's distance in the last frame, for how fast it changes ({@link thrust}). */
+  let lastDistance: number | null = null;
+  /** How fast the camera's distance changes, eased (the prototype's `thrust`); 0 at rest. */
+  let thrust = 0;
+  /** The pale veil of a flight down to a planet's ground or up from it, as of the last frame. */
+  let entry = 0;
   /** {@link VoyageControl.skips} as last seen: a larger count ends the flight under way. */
   let skipsSeen = 0;
   /** The {@link VoyageControl.fallIn} id last made (or passed over under reduced motion): each falls once. */
@@ -184,6 +210,9 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
     }
     const from = chainOf(leaving, places, size);
     const to = chainOf(next, places, size);
+    const place = placeKeyOf(next);
+    const again = flownTo.has(place);
+    flownTo.add(place);
     flight = {
       plan: planFlight({
         fromDistance: station.distance,
@@ -194,6 +223,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
         toChain: to.chain,
         touchesGround: next.stop === 'ground' || leaving.stop === 'ground',
         fast: pinched,
+        again,
       }),
       elapsed: null,
       from: leaving,
@@ -212,6 +242,29 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       y: (-centre.y * 0.5 + 0.5) * size.height,
       radiusPx: (reach * focal) / Math.max(distance, 1e-6),
       fade: smooth(FIELD_GONE_AT, FIELD_FULL_AT, distance / restDistance),
+    };
+  };
+
+  const sunPoint = new THREE.Vector3();
+  const sunEdge = new THREE.Vector3();
+  const cameraRight = new THREE.Vector3();
+  /** The sun of the star the camera is at, on screen as the camera was just posed; null anywhere but a star stop. */
+  const sunOnScreen = (space: BuiltSpace, size: ViewSize): GlobeOnScreen | null => {
+    const { stop, systemId } = control.target;
+    if (stop !== 'star' || systemId === null) return null;
+    const anchor = space.anchors.find((candidate) => candidate.kind === 'system' && candidate.id === systemId);
+    if (anchor === undefined) return null;
+    cameraRight.setFromMatrixColumn(space.camera.matrixWorld, 0);
+    anchor.object.getWorldPosition(sunPoint);
+    sunEdge.copy(sunPoint).addScaledVector(cameraRight, anchor.radius);
+    sunPoint.project(space.camera);
+    sunEdge.project(space.camera);
+    if (sunPoint.z >= 1) return null;
+    const x = (sunPoint.x * 0.5 + 0.5) * size.width;
+    return {
+      x,
+      y: (-sunPoint.y * 0.5 + 0.5) * size.height,
+      radiusPx: Math.abs((sunEdge.x * 0.5 + 0.5) * size.width - x),
     };
   };
 
@@ -329,6 +382,19 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
             : here;
       }
       station = { ids: target.ids, focus, distance };
+      // The edges of the sky close in as the camera's distance changes fast: only in a flight, never under reduced motion.
+      const rate = lastDistance === null || dt === 0 ? 0 : Math.abs(Math.log(distance / lastDistance)) / dt;
+      lastDistance = distance;
+      const wanted = flight !== null && !control.reducedMotion ? Math.min(1, rate * THRUST_GAIN) : 0;
+      thrust += (wanted - thrust) * Math.min(1, dt * THRUST_RATE);
+      if (thrust < THRUST_GONE && wanted === 0) thrust = 0;
+      // The pale veil peaks halfway down to the ground, or up from it to the same planet's globe (the prototype's land and
+      // launch); a hop between regions, or a climb from the ground straight to a star, has none.
+      const landing = leaving !== null && leaving.stop !== 'ground' && control.target.stop === 'ground';
+      const launching =
+        leaving?.stop === 'ground' && control.target.stop === 'planet' && leaving.planetId === control.target.planetId;
+      entry =
+        flight !== null && (landing || launching) ? ENTRY_PEAK * Math.sin(Math.PI * Math.min(1, Math.max(0, q))) : 0;
 
       // The planet and star the camera is at, or the ones a flight still under way is leaving.
       const planetId = control.target.planetId ?? flight?.from.planetId ?? null;
@@ -382,6 +448,17 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       space.showOnly(alone);
       // Stations and forming dust stand clear of the suns and of each other, in the frame the camera is posed for.
       standApart.apply(space, camera, size);
+      // The stars of the sky are wrapped round the camera and streak as it moves fast: each frame they are told where it is.
+      starBoxes.drive(space, {
+        camera: vec(cameraPosition),
+        focus,
+        distance,
+        flying: flight !== null,
+        dt,
+        size,
+        reducedMotion: control.reducedMotion,
+        universe: control.universeFocus,
+      });
       return camera;
     },
     render(renderer, size) {
@@ -398,9 +475,12 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
           flying: flight !== null,
           falling: flight?.fall === true,
           globe: closeUp.onScreen(),
+          sun: space === null ? null : sunOnScreen(space, size),
           universe,
           size,
           programs,
+          thrust,
+          entry,
           ...(space === null ? {} : { regionAt: (x, y) => closeUp.regionAt(space, size, worldPlanet(), x, y) }),
         }) ?? null;
       // Too faint to see: the same threshold as `HIDDEN_ALPHA` in `ship-layer.ts`, which the layer also checks.

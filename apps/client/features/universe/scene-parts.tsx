@@ -99,6 +99,7 @@ export function MapLabel({
   text,
   variant = 'plain',
   calm,
+  fade = 1,
 }: {
   readonly label: PlacedLabel;
   readonly text: string;
@@ -108,6 +109,8 @@ export function MapLabel({
    */
   readonly variant?: 'plain' | 'pill' | 'selected' | 'here' | 'land' | 'ground';
   readonly calm?: boolean;
+  /** How much of its light the name keeps, 0 to 1: the new look fades a name in with the size of what it names. */
+  readonly fade?: number;
 }) {
   const pill = variant !== 'plain' && variant !== 'land' && variant !== 'ground';
   return (
@@ -119,6 +122,7 @@ export function MapLabel({
         pill ? styles.pill : null,
         variant === 'selected' ? styles.selectedPill : null,
         variant === 'here' ? styles.herePill : null,
+        fade < 1 ? { opacity: fade } : null,
       ]}
     >
       {variant === 'here' ? <View style={styles.hereDot} /> : null}

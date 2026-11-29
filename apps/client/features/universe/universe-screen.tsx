@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
@@ -12,6 +12,7 @@ import { useRoomStationsOnMap } from '../rooms/use-room-stations';
 import { ScreenFrame } from '../shell/screen-frame';
 import { useDocumentTitle } from '../../platform/document-title';
 import { FirstOpenGate } from './animation/first-open';
+import { HOME_FALL_SCALE, homeFallRequested, subscribeHomeFall } from './crossing/home-fall';
 import { EmptyUniverseScreen } from './empty-universe-screen';
 import { FormationNotice, FormationPresentation } from './formation-presentation';
 import { lowMemoryDevice } from './space/low-memory-device';
@@ -22,6 +23,7 @@ import { FrameRateReadout } from './frame-rate/frame-rate-readout';
 import { UniverseSurface } from './universe-surface';
 import { useUniverseTrial } from './universe-trial';
 import { escapeOneStop } from './voyage/ladder';
+import { FallInContext } from './voyage/fall-in';
 import { createOuterStop, OuterStopContext, type OuterStop } from './voyage/outer/outer-stop';
 import { useUniverseBack } from './use-universe-back';
 import { useUniverseSession } from './use-universe-session';
@@ -112,6 +114,12 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
     [session, outerHere],
   );
   useUniverseBack(backSession, foreground, trial.on);
+  // Home from a friend's Universe by the film: the new look's stage falls into where you are, as theirs did on the way out.
+  const homeFallRun = useSyncExternalStore(subscribeHomeFall, homeFallRequested, noHomeFall);
+  const homeFall = useMemo(
+    () => (trial.on && homeFallRun !== null ? { id: homeFallRun, fromScale: HOME_FALL_SCALE, again: false } : null),
+    [trial.on, homeFallRun],
+  );
   const { read } = state;
   const { snapshot, sky, loadedSystemIds } = read;
   // The map is its sky (every system) and the loaded systems' places (D-417); it is rebuilt only when one of them changes,
@@ -170,24 +178,29 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
     return gated(<Unavailable session={session} state={state} onExplore={() => router.navigate('/explore')} />);
   return gated(
     <OuterStopContext value={outerHere}>
-      <FrameRateReadout on={trial.frameRate} placed={trial.on}>
-        <UniverseSurface
-          session={session}
-          state={state}
-          index={index}
-          status={statusOf(state)}
-          stations={stations}
-          onStation={(roomId) => router.push(roomHref(roomId))}
-          notice={<FormationNotice session={session} />}
-          scope={scope}
-          voyage={trial.on}
-          onFriend={(handle) => router.push(`/visit/${encodeURIComponent(handle)}`)}
-        />
-        <FormationPresentation session={session} />
-      </FrameRateReadout>
+      <FallInContext value={homeFall}>
+        <FrameRateReadout on={trial.frameRate} placed={trial.on}>
+          <UniverseSurface
+            session={session}
+            state={state}
+            index={index}
+            status={statusOf(state)}
+            stations={stations}
+            onStation={(roomId) => router.push(roomHref(roomId))}
+            notice={<FormationNotice session={session} />}
+            scope={scope}
+            voyage={trial.on}
+            onFriend={(handle) => router.push(`/visit/${encodeURIComponent(handle)}`)}
+          />
+          <FormationPresentation session={session} />
+        </FrameRateReadout>
+      </FallInContext>
     </OuterStopContext>,
   );
 }
+
+/** No fall asked for, for a server render. */
+const noHomeFall = (): null => null;
 
 /** A cheap first look at whether the opening's 3D scene can run at all; the claim itself waits for its real WebGL context (D-114). */
 const canDrawSpace = (): boolean => Platform.OS !== 'web' || typeof WebGL2RenderingContext !== 'undefined';

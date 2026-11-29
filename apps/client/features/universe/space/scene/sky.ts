@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { seededRandom, TAU } from '../paint';
 import { additive, type SceneContext } from './context';
+import { addStarBoxes, type StarBoxes } from './sky-boxes';
 import { SMUDGE_FRAGMENT, SMUDGE_VERTEX, STAR_FRAGMENT, STAR_VERTEX } from './shaders';
 
 interface StarShell {
@@ -10,6 +11,9 @@ interface StarShell {
   readonly maxSize: number;
   readonly brightness: number;
 }
+
+/** The name of the three shells: a view that splits the sky replaces them with the star boxes ({@link splitSky}). */
+const STAR_SHELL = 'star-shell';
 
 /** The name of the few near motes: they float among the bodies, so a view that splits the sky off leaves them with the bodies. */
 const NEAR_MOTES = 'near-motes';
@@ -92,7 +96,9 @@ export function addSky(
         colour: [red * brightness, green * brightness, blue * brightness],
       };
     });
-    scene.add(starPoints(samples, random, uniforms({})));
+    const shellPoints = starPoints(samples, random, uniforms({}));
+    shellPoints.name = STAR_SHELL;
+    scene.add(shellPoints);
   }
 
   const motes = Array.from({ length: 46 }, (): StarSample => {
@@ -113,7 +119,7 @@ export function addSky(
 }
 
 /**
- * The three.js layer of the background: the star shells and the deep field. A view that bends the sky
+ * The three.js layer of the background: the star boxes and the deep field. A view that bends the sky
  * ({@link splitSky}) draws this layer alone, apart from everything else; the shipping map never moves them off layer 0.
  */
 export const BACKGROUND_LAYER = 1;
@@ -127,13 +133,25 @@ const DEEP_FIELD = { count: 40000, distance: 1000, minSize: 1.1, maxSize: 2, bri
 /** The deep field's far smudges: faint soft ovals, a few to a score of points long, which a bend stretches into arcs. */
 const SMUDGES = { count: 12000, distance: 1000, minSize: 7, maxSize: 22, brightness: 0.36 } as const;
 
+/** The boxes each split sky holds, so asking again changes nothing. */
+const boxesOf = new WeakMap<THREE.Object3D, StarBoxes>();
+
 /**
- * Puts the star shells `group` holds ({@link addSky}; not the near motes, which float among the bodies) on {@link BACKGROUND_LAYER}, and adds the deep field there
- * too: the sky becomes drawable alone, so a view can bend it without touching the bodies in front of it. It does not
- * change how the stars are drawn. Calling it again changes nothing.
+ * Splits the sky of `group` for a view that bends it ({@link addSky}'s): the three shells are replaced by the trial
+ * look's five wrapped star boxes (`sky-boxes.ts`), which are drawn on {@link BACKGROUND_LAYER} with the deep field and its
+ * smudges, so the sky becomes drawable alone and a view can bend it without touching the bodies in front of it. The near
+ * motes, which float among the bodies, stay with them. Returns what sets the boxes each frame; calling it again changes
+ * nothing and returns the same.
  */
-export function splitSky(group: THREE.Object3D, context: SceneContext): void {
-  if (group.getObjectByName('deep-field') !== undefined) return;
+export function splitSky(group: THREE.Object3D, context: SceneContext): StarBoxes {
+  const split = boxesOf.get(group);
+  if (split !== undefined) return split;
+  for (const shell of group.children.filter((child) => child.name === STAR_SHELL)) {
+    group.remove(shell);
+    disposeStars(shell as THREE.Points);
+  }
+  const boxes = addStarBoxes(group, context, BACKGROUND_LAYER);
+  boxesOf.set(group, boxes);
   const random = seededRandom('deep-field');
   const deep = starPoints(
     Array.from({ length: DEEP_FIELD.count }, (): StarSample => {
@@ -181,4 +199,11 @@ export function splitSky(group: THREE.Object3D, context: SceneContext): void {
   smudges.name = 'deep-smudges';
   group.add(smudges);
   for (const object of group.children) if (object.name !== NEAR_MOTES) object.layers.set(BACKGROUND_LAYER);
+  return boxes;
+}
+
+/** Frees a shell taken out of the sky. */
+function disposeStars(points: THREE.Points): void {
+  points.geometry.dispose();
+  (points.material as THREE.Material).dispose();
 }

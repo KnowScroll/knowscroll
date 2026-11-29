@@ -283,16 +283,18 @@ function leanTarget(at: Point, input: ShipInput): Point {
 }
 
 /**
- * Advances the ship by `dt` seconds (at most {@link MAX_STEP_SECONDS}; no time at all returns `state` itself), in
- * steps of at most {@link MAX_SUBSTEP_SECONDS}. While held it follows the finger on a soft spring, its goal bent toward
+ * Advances the ship by `dt` seconds (at most {@link MAX_STEP_SECONDS}; no time at all returns `state` itself, except
+ * under reduced motion, which snaps), in steps of at most {@link MAX_SUBSTEP_SECONDS}. While held it follows the finger on a soft spring, its goal bent toward
  * the places that pull it (`ship-gravity.ts`); let go near a body it is drawn in; at rest it glides home; let go in
  * empty sky it drifts to a stop and stays. The view leans with a free ship and the ship is carried back by the lean
  * step, so it does not slide on screen. Reduced motion snaps and does not lean.
  */
 export function stepShip(state: ShipState, input: ShipInput, dtSeconds: number): ShipState {
   const dt = clamp(dtSeconds, 0, MAX_STEP_SECONDS);
-  if (dt === 0) return state;
+  // Reduced motion snaps, so it needs no time: its still frames come with none, and the ship must still be put where it
+  // belongs in each (its spot at a new stop, under the finger).
   if (input.reducedMotion) return stepOnce(state, input, dt);
+  if (dt === 0) return state;
   const steps = Math.ceil(dt / MAX_SUBSTEP_SECONDS - 1e-9);
   const places = input.drag === null ? null : placesOf(input.targets);
   let ship = state;
