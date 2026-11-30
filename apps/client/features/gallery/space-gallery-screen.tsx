@@ -40,7 +40,7 @@ function readoutText(stats: SpaceGalleryStats, reducedMotion: boolean): string {
 export function SpaceGalleryScreen() {
   // The Android emulator lane turns system animations off, which reads as reduced motion. `?motion=full`
   // draws the moving scene there anyway (developer gallery only).
-  const { motion, scene } = useLocalSearchParams<{ motion?: string; scene?: string }>();
+  const { motion, scene, birth } = useLocalSearchParams<{ motion?: string; scene?: string; birth?: string }>();
   return (
     <DisplayProvider value={motion === 'full' ? { reducedMotion: false } : {}}>
       {scene === 'maps' ? (
@@ -61,7 +61,7 @@ export function SpaceGalleryScreen() {
       ) : scene === 'voyage' ? (
         // The Round 7.3 stage over the sample universe (#811), full screen: it needs no scroll, so the marker sits on a plain view.
         <View testID={spaceGalleryMarker} style={styles.voyage}>
-          <VoyageGalleryPage />
+          <VoyageGalleryPage birth={birth === '1'} />
         </View>
       ) : (
         <SpaceGalleryPage universe={scene === 'universe'} />

@@ -9,6 +9,8 @@ import type { SpaceFailure } from '../universe/space/space-surface';
 import { indexUniverse, viewFor, type Size } from '../universe/universe-layout';
 import { VoyageStage } from '../universe/voyage/voyage-stage';
 import { createVisitMapSession, type VisitMapSession } from '../visit/visit-map-session';
+import { createSkyBirth, SkyBirthContext } from '../universe/voyage/birth/sky-birth';
+import { createBirthRehearsal, EMPTY_SAMPLE, type RehearsalPhase } from './birth-rehearsal';
 import { sampleScene, type SampleScene } from './sample-universe';
 
 /** What the stage's station and dust buttons do here: nothing, the sample has no rooms or forming places to open. */
@@ -20,11 +22,16 @@ const noop = (): void => {};
  * friend's-universe one (pure and local, over descriptors); it cannot land on a planet, which the flow does not need.
  * The stage fills the screen, as it does on the tab, with the heading and caption laid over it.
  */
-export function VoyageGalleryPage() {
+export function VoyageGalleryPage({ birth = false }: { readonly birth?: boolean } = {}) {
   useDocumentTitle('Voyage · KnowScroll');
   const insets = useSafeAreaInsets();
   const { reducedMotion } = useDisplay();
-  const [scene] = useState(sampleScene);
+  const [sample] = useState(sampleScene);
+  // `&birth=1` rehearses a first star's birth: the page starts on an empty universe (`birth-rehearsal.ts`).
+  const [rehearsal] = useState(() => (birth ? createBirthRehearsal(sample) : null));
+  const [scene, setScene] = useState<SampleScene>(rehearsal === null ? sample : EMPTY_SAMPLE);
+  const [phase, setPhase] = useState<RehearsalPhase | null>(null);
+  const skyBirth = useMemo(() => (rehearsal === null ? null : createSkyBirth(rehearsal.formation)), [rehearsal]);
   // The session is made and filled before the first render, so the stage's first frame already has the sample places.
   // The initialiser touches only the session it makes, so running it twice (StrictMode) is harmless.
   const [session] = useState(() => {
@@ -33,6 +40,17 @@ export function VoyageGalleryPage() {
     made.setDescriptors(scene.descriptors, scene.looks);
     return made;
   });
+  useEffect(() => {
+    if (rehearsal === null || skyBirth === null) return;
+    return rehearsal.run(
+      skyBirth,
+      (next) => {
+        session.setDescriptors(next.descriptors, next.looks);
+        setScene(next);
+      },
+      setPhase,
+    );
+  }, [rehearsal, skyBirth, session]);
   const [failure, setFailure] = useState<SpaceFailure>();
   // The page is the only holder of the session, so leaving it drops the session with it; only its foreground is kept honest.
   useEffect(() => {
@@ -44,7 +62,9 @@ export function VoyageGalleryPage() {
     <View style={styles.page}>
       {/* The readout is always on here: the emulator's screenshots carry the frame rate. */}
       <FrameRateReadout on>
-        <VoyageGalleryStage session={session} scene={scene} onUnavailable={setFailure} />
+        <SkyBirthContext value={skyBirth}>
+          <VoyageGalleryStage session={session} scene={scene} onUnavailable={setFailure} />
+        </SkyBirthContext>
       </FrameRateReadout>
       <View pointerEvents="none" style={[styles.words, { top: insets.top + spacing[3] }]}>
         <Text variant="heading" heading={1} color={space.label}>
@@ -53,6 +73,11 @@ export function VoyageGalleryPage() {
         <Text variant="label" color={space.label2}>
           Labelled sample places, not yours. Tap a system to fly there; drag the ship to a place.
         </Text>
+        {phase === null ? null : (
+          <Text variant="label" color={space.label2} testID="voyage-birth-phase">
+            {phase}
+          </Text>
+        )}
         {failure === undefined ? null : (
           <Text variant="label" color={space.label2} testID="ks-voyage-failure">
             {`Simple lists shown (${failure})`}
