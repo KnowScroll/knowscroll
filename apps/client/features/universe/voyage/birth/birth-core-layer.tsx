@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { coreRadius, type StageSize } from '../../empty-sky/empty-sky-layout';
 import type { BirthHolder } from './birth-holder';
 import { CoreBurst } from './core-burst';
@@ -19,5 +20,14 @@ export function BirthCoreLayer({ holder, size }: { readonly holder: BirthHolder;
   const radius = core.first
     ? coreRadius(size)
     : Math.min(CORE_LARGEST, Math.max(CORE_SMALLEST, core.sunPx * CORE_PER_SUN));
-  return <CoreBurst centre={{ x: core.x, y: core.y }} radius={radius} t={core.t} />;
+  // The burst's picture reaches about ten radii each way: held inside the stage, it never widens the page.
+  return (
+    <View pointerEvents="none" style={styles.clip}>
+      <CoreBurst centre={{ x: core.x, y: core.y }} radius={radius} t={core.t} />
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({
+  clip: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, overflow: 'hidden' },
+});
