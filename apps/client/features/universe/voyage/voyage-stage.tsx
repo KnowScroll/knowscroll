@@ -47,7 +47,7 @@ import {
 } from '../scene-parts';
 import { layOutUniverse, looksById, looksOfState } from '../space/space-model';
 import type { SpaceAnchor, SpaceFailure } from '../space/space-surface';
-import { CROWDED_TARGET, separateTargets } from '../space/separate-targets';
+import { CROWDED_TARGET } from '../space/separate-targets';
 import { Unavailable } from '../space/space-stage';
 import { SpaceView, type SpaceOverlayInfo } from '../space/space-view';
 import { INITIAL_FRAME } from '../universe-camera';
@@ -55,8 +55,8 @@ import { placeLabels, type LabelRequest, type UniverseView } from '../universe-l
 import type { UniverseMapSession } from '../universe-session';
 import { calmNames } from './calm-names';
 import { STOPS, targetOf, type Stop } from './ladder';
-import { goToStop, railOf } from './rail-stops';
-import { LevelRail, railBoxes } from './level-rail';
+import { goToStop, placeTargets, railOf, type Box } from './rail-stops';
+import { LevelRail, railBoxes, railTargets } from './level-rail';
 import { NOWHERE, type Stands } from './ground-home';
 import { GROUND_SIZE, shipBoxOf } from './ship-ground';
 import { createVoyageController, type VoyageController, type VoyageInputs } from './voyage-controller';
@@ -259,6 +259,7 @@ export function VoyageStage({
     [stop, outer, visitor],
   );
   const railMarks = useMemo(() => railBoxes(rail, size, desktop), [rail, size, desktop]);
+  const railHits = useMemo(() => railTargets(rail, size, desktop), [rail, size, desktop]);
   /** The place the camera is at: its name wins a crowded spot. */
   const focusId = inputs.target.regionId ?? inputs.target.planetId ?? inputs.target.systemId;
   /** On the ground, the opened region the ship stands on: its name is a "you are here" pill under the ship. */
@@ -269,10 +270,11 @@ export function VoyageStage({
   // any of those does; the driver does not read it.
   // The pennants are not in the planet's key (they do not repaint its texture) but a still frame must show a new one.
   const pennantsDrawn = planet?.landmarks.map((landmark) => `${landmark.key}:${landmark.tier}`).join(',') ?? '';
-  // Past the rim it also changes with the field's pan and with the friends' count, for the same reason.
-  const panKey = useFieldPanKey(controller, state.reducedMotion);
+  // Past the rim it also changes with the field's pan and with the friends' count, for the same reason; and with each move
+  // of the hand on the ship, each press of a ship key and each call home, which only the controller sees.
+  const stillKey = useStillKey(controller, state.reducedMotion);
   const friendsKey = outer === null ? '' : `${String(friends?.length ?? 0)}:${outerFriends?.status ?? ''}`;
-  const redraw = `${inputs.target.stop}|${inputs.target.planetId ?? ''}|${inputs.target.regionId ?? ''}|${planet?.key ?? ''}|${pennantsDrawn}|${String(inputs.turn.x)},${String(inputs.turn.y)}|${panKey}|${friendsKey}`;
+  const redraw = `${inputs.target.stop}|${inputs.target.planetId ?? ''}|${inputs.target.regionId ?? ''}|${planet?.key ?? ''}|${pennantsDrawn}|${String(inputs.turn.x)},${String(inputs.turn.y)}|${stillKey}|${friendsKey}`;
   const camera = useMemo(
     () => ({
       focus: (systemId === null ? undefined : space.systemFocus(systemId)) ?? space.universeFocus,
@@ -304,6 +306,7 @@ export function VoyageStage({
             ...railBoxes(rail, size, desktop),
             ...(sun?.visible === true ? [squareAround(sun, SUN_CLEARANCE)] : []),
           ]}
+          railHits={railHits}
           size={size}
           effects={effects}
           stop={stop}
@@ -349,6 +352,7 @@ export function VoyageStage({
       state.lately,
       index,
       rail,
+      railHits,
       desktop,
       visitor,
       effects,
@@ -446,13 +450,16 @@ const namedAt = (stop: Stop, systemId: string | null, birth: BirthHolder | null)
 };
 
 /**
- * The field's pan as a string, to change the still frame's `redraw` under reduced motion, where there is no loop to draw
- * it: empty otherwise, so a drag never re-renders the stage while the loop is drawing it anyway.
+ * What only the controller moves, as a string, to change the still frame's `redraw` under reduced motion, where there is
+ * no loop to draw it: the field's pan, and how many times the ship was moved by a hand or a key, let go or called home
+ * (the controller moves the ship in a frame, and a still frame is drawn only when something asks). Empty with motion, so
+ * a drag never re-renders the stage while the loop is drawing it anyway.
  */
-function useFieldPanKey(controller: VoyageController, reducedMotion: boolean): string {
+function useStillKey(controller: VoyageController, reducedMotion: boolean): string {
   return useSyncExternalStore(controller.subscribe, () => {
+    if (!reducedMotion) return '';
     const pan = controller.fieldPan();
-    return reducedMotion ? `${String(pan.x)},${String(pan.y)}` : '';
+    return `${String(pan.x)},${String(pan.y)}|${String(controller.stillRedraws())}`;
   });
 }
 
@@ -655,13 +662,11 @@ export function placeNames(
 const writtenName = (anchor: SpaceAnchor, hereId: string | null): string =>
   anchor.id === hereId ? `${anchor.name} · you are here` : captioned(anchor);
 
-/** A box on screen, in layout points. */
-type Box = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
-
 function VoyageOverlay({
   anchors,
   written,
   keepOff,
+  railHits,
   calm,
   size,
   effects,
@@ -688,6 +693,8 @@ function VoyageOverlay({
   readonly written: readonly SpaceAnchor['kind'][];
   /** Where no name may sit, beside the header and the chips: a star's sun. */
   readonly keepOff: readonly Box[];
+  /** The rail's buttons: no place's tap target stands under one (`placeTargets`). */
+  readonly railHits: readonly Box[];
   /** With Lately on, the stars and planets that are quiet: their names dim to 0.7. */
   readonly calm: ReadonlySet<string>;
   readonly size: { readonly width: number; readonly height: number };
@@ -738,11 +745,14 @@ function VoyageOverlay({
     // A name is kept off the stations' pictures too, which are larger than the bodies they stand beside.
     [...keepOff, ...stations.map(stationBox)],
   );
-  // Bodies orbit and pass close: crowded targets shrink and step apart so each stays a target of its own.
+  // Bodies orbit and pass close: crowded targets shrink and step apart so each stays a target of its own, and a view that
+  // leans a star toward the right edge never leaves its button under the rail's: the hit area steps aside, the star stays.
   const targets = new Map(
-    separateTargets(shown.map((anchor) => ({ id: anchor.id, x: anchor.x, y: anchor.y, size: target.comfortable }))).map(
-      (box) => [box.id, box],
-    ),
+    placeTargets(
+      shown.map((anchor) => ({ id: anchor.id, x: anchor.x, y: anchor.y, size: target.comfortable })),
+      railHits,
+      size,
+    ).map((box) => [box.id, box]),
   );
   // A friend's Universe: the systems you share are ringed under the names from the start, and read out as shared. Only
   // "What we have in common" dims the rest of the sky and the names of the systems that are not shared.

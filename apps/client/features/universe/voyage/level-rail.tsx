@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@knowscroll/ui';
-import type { RailStop } from './rail-stops';
+import type { Box, RailStop } from './rail-stops';
 
 /** The rail's place: at the right edge, a third of the way down a phone, three tenths on a desktop (the prototype's). */
 const RAIL_RIGHT = 8;
@@ -32,7 +32,7 @@ export function railBoxes(
   stops: readonly RailStop[],
   size: { readonly width: number; readonly height: number },
   desktop: boolean,
-): { readonly x: number; readonly y: number; readonly width: number; readonly height: number }[] {
+): Box[] {
   const top = railTop(size.height, desktop);
   return stops.map((stop, row) => {
     const width = stop.current ? stop.name.length * NAME_LETTER + PILL_EXTRA : DOT_MARK;
@@ -42,6 +42,23 @@ export function railBoxes(
       width,
       height: MARK_HEIGHT,
     };
+  });
+}
+
+/**
+ * The boxes the rail's buttons answer touches in: a row of {@link STOP_TARGET} per stop, as wide as the stop's mark (the
+ * current one's pill) and at least that wide. No place's own tap target may sit under one (`placeTargets`), or a screen
+ * reader's finger finds two buttons for one spot and an accessibility scan reports the overlap.
+ */
+export function railTargets(
+  stops: readonly RailStop[],
+  size: { readonly width: number; readonly height: number },
+  desktop: boolean,
+): Box[] {
+  const top = railTop(size.height, desktop);
+  return railBoxes(stops, size, desktop).map((mark, row) => {
+    const width = Math.max(STOP_TARGET, mark.width);
+    return { x: size.width - RAIL_RIGHT - width, y: top + row * STOP_TARGET, width, height: STOP_TARGET };
   });
 }
 
