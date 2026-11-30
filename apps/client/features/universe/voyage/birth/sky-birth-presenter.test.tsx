@@ -57,9 +57,7 @@ it('a new star is born in the sky: no card, one shown after the whole birth, the
 it('a tap before the full duration skips: one skipped, the place is drawn whole, and the story never comes back', async () => {
   const { h, store, view } = await told();
   await waitFor(() => expect(store.getState().play).not.toBeNull());
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('universe-birth-skip'));
-  });
+  await fireEvent.press(screen.getByTestId('universe-birth-skip'));
   await waitFor(() => expect(acks(h)).toEqual(['skipped']));
   expect(store.getState().play).toBeNull();
   expect(screen.queryByTestId('universe-birth')).toBeNull();
@@ -76,7 +74,7 @@ it('a tap once the full duration has passed is shown, and goes to the planet at 
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 2500 - (performance.now() - started)));
   });
-  fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
   await waitFor(() => expect(acks(h)).toEqual(['shown']));
   await waitFor(() => expect(h.session.getState().focusId).toBe(id(12)));
 }, 8000);
@@ -92,7 +90,7 @@ it('a planet alone grows in and is shown after the full duration', async () => {
 it('leaving the screen mid-birth sends skipped once and ends the birth', async () => {
   const { h, store } = await told();
   await waitFor(() => expect(store.getState().play).not.toBeNull());
-  await act(async () => {
+  await act(() => {
     h.session.setForeground(false);
   });
   await waitFor(() => expect(acks(h)).toEqual(['skipped']));

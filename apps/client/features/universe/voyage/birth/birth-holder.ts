@@ -45,7 +45,15 @@ export interface BirthHolder {
   readonly subscribe: (listener: () => void) => () => void;
   /** A place is held now: the stage can play its birth. */
   readonly holds: (id: string) => boolean;
+  /**
+   * A place drawn too small (or not at all) at the last frame to be named, tapped or reached by the ship. The scene's
+   * anchors report only their own object's visibility, not a hidden system's round its sun.
+   */
+  readonly unnamed: (id: string) => boolean;
 }
+
+/** A growing place is named, tapped and reached once it is drawn this big. */
+const NAMED_FROM = 0.6;
 
 export function createBirthHolder(): BirthHolder {
   let state: HoldState = NO_HOLD;
@@ -54,6 +62,8 @@ export function createBirthHolder(): BirthHolder {
   let core: CoreOnScreen | null = null;
   /** Ids the driver was last told to scale, so one that leaves the list is put back to 1 once. */
   let scaled = new Set<string>();
+  /** The scales handed to the driver at the last frame. */
+  let lastScales = new Map<string, number>();
   /** The star held over the empty universe: its core is drawn as the empty sky's, the size the person just saw. */
   let firstStar: string | null = null;
   const listeners = new Set<() => void>();
@@ -80,6 +90,7 @@ export function createBirthHolder(): BirthHolder {
       for (const id of ids) grow.push([id, scaleOf(state, play, id, now)]);
       for (const id of scaled) if (!ids.has(id)) grow.push([id, 1]);
       scaled = ids;
+      lastScales = new Map(grow);
       const at = coreOf(state, play, last?.stars ?? new Set(), now);
       if (at !== null && state.fromEmpty) firstStar = at.systemId;
       return { grow, core: at === null ? null : { ...at, first: at.systemId === firstStar } };
@@ -104,5 +115,6 @@ export function createBirthHolder(): BirthHolder {
       return () => listeners.delete(listener);
     },
     holds: (id) => state.held.has(id),
+    unnamed: (id) => state.held.has(id) || (lastScales.get(id) ?? 1) < NAMED_FROM,
   };
 }
