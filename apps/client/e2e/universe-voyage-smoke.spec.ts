@@ -1433,14 +1433,23 @@ test.describe('the places beside the rail', () => {
         const boxes = (selector: string) =>
           [...document.querySelectorAll<HTMLElement>(selector)].map((node) => {
             const box = node.getBoundingClientRect();
-            return { id: node.dataset['testid'] ?? '', left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+            return {
+              id: node.dataset['testid'] ?? '',
+              left: box.left,
+              right: box.right,
+              top: box.top,
+              bottom: box.bottom,
+            };
           });
         const rail = boxes('[data-testid^="voyage-rail-"]');
         return boxes('[data-testid^="voyage-system-"], [data-testid^="voyage-station-"], [data-testid^="voyage-dust-"]')
           .filter((place) =>
             rail.some(
               (stop) =>
-                place.left < stop.right && place.right > stop.left && place.top < stop.bottom && place.bottom > stop.top,
+                place.left < stop.right &&
+                place.right > stop.left &&
+                place.top < stop.bottom &&
+                place.bottom > stop.top,
             ),
           )
           .map((place) => place.id);
