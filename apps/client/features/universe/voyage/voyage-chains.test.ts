@@ -4,6 +4,7 @@ import {
   CAPTION_BELOW_GLOBE,
   chainOf,
   focalOf,
+  GLOBE_NAMED_FROM_PX,
   globeHold,
   increasing,
   OUTER_SCALE,
@@ -152,6 +153,7 @@ describe('the distances of a planet', () => {
 describe('the globe held for its caption on a short phone', () => {
   const phone = { width: 320, height: 490 };
   const { radiusPx: usual, centreY: centre } = globeHold(phone);
+  const least = Math.min(usual, Math.max(0.6 * usual, GLOBE_NAMED_FROM_PX + 4));
 
   it('is the usual size and place with no room given, or room enough, and the 390 x 844 phone never changes', () => {
     expect(globeHold(size).radiusPx).toBeCloseTo(0.36 * Math.min(size.width, 0.62 * size.height));
@@ -164,10 +166,10 @@ describe('the globe held for its caption on a short phone', () => {
     expect(globeHold(phone, tight).radiusPx).toBeCloseTo(usual);
     expect(globeHold(phone, tight).centreY).toBeCloseTo(centre - 20);
     const low = { top: centre - 30, bottom: centre + 40 };
-    expect(globeHold(phone, low).radiusPx).toBeCloseTo(Math.max(0.6 * usual, 40));
+    expect(globeHold(phone, low).radiusPx).toBeCloseTo(least);
     expect(globeHold(phone, low).centreY).toBeCloseTo(centre);
     const radiusPx = (focalOf(phone) * 0.5) / planetDistances(0.5, phone, low).planet;
-    expect(radiusPx).toBeCloseTo(Math.max(0.6 * usual, 40));
+    expect(radiusPx).toBeCloseTo(least);
   });
 
   it('changes continuously as the room narrows: no size it shrinks to and then grows back from', () => {
@@ -180,14 +182,18 @@ describe('the globe held for its caption on a short phone', () => {
     }
   });
 
-  it('is raised, never above the header, when not even 0.6 of its size fits under its usual centre', () => {
-    const held = globeHold(phone, { top: 60, bottom: centre + 10 });
-    expect(held.radiusPx).toBeGreaterThanOrEqual(0.6 * usual - 1e-9);
+  it('is never so small that its regions lose their names', () => {
+    expect(globeHold(phone, { top: 60, bottom: 90 }).radiusPx).toBeGreaterThanOrEqual(GLOBE_NAMED_FROM_PX);
+    expect(globeHold(phone, { top: 200, bottom: 210 }).radiusPx).toBeGreaterThanOrEqual(GLOBE_NAMED_FROM_PX);
+  });
+
+  it('is raised, never above the header, when the least globe does not fit under its usual centre', () => {
+    const held = globeHold(phone, { top: 20, bottom: centre + 10 });
+    expect(held.radiusPx).toBeGreaterThanOrEqual(least - 1e-9);
     expect(held.centreY + held.radiusPx).toBeLessThanOrEqual(centre + 10 + 1e-9);
-    expect(held.centreY - held.radiusPx).toBeGreaterThanOrEqual(60 - 1e-9);
-    expect(globeHold(phone, { top: 60, bottom: 90 }).centreY - globeHold(phone, { top: 60, bottom: 90 }).radiusPx).toBe(
-      60,
-    );
+    expect(held.centreY - held.radiusPx).toBeGreaterThanOrEqual(20 - 1e-9);
+    const cramped = globeHold(phone, { top: 60, bottom: 90 });
+    expect(cramped.centreY - cramped.radiusPx).toBe(60);
   });
 });
 
