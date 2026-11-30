@@ -71,6 +71,7 @@ import { ShipHandleContext } from './ship-handle';
 import { NAME_LEAST, nameOpacity } from './screen-effects';
 import { BirthCoreLayer } from './birth/birth-core-layer';
 import type { BirthHolder } from './birth/birth-holder';
+import { nameBands, StageRoomContext, type StageRoom } from './stage-room';
 import { useBirthHold } from './birth/use-birth-hold';
 import { SceneEffects, StageEffects, useScreenEffects, type ScreenEffects } from './screen-layers';
 import { StationLayer } from './station-layer';
@@ -208,6 +209,9 @@ export function VoyageStage({
   // What the edges of the sky, the veils and the shades read: told by the controller, written without a render.
   const effects = useScreenEffects();
   const here = targetOf(view, outerOn);
+  // Where the surface's header and bottom stack leave the stage free: names keep out of the rest, and on a short phone
+  // the planet's globe is held small enough for its caption (`stage-room.ts`).
+  const room = useContext(StageRoomContext);
   // New stars and planets are held back for the formation story's birth in the sky, in your own Universe with motion.
   const birth = useBirthHold(
     state.read,
@@ -244,6 +248,7 @@ export function VoyageStage({
       ? { onShipTapped: shipHandle.onTapped, onShipLoose: shipHandle.onLoose, recentreRun: shipHandle.recentre }
       : {}),
     birth,
+    globeBottom: room?.globeBottom ?? null,
   };
   const [controller] = useState(() => createVoyageController(inputs));
   // Before `SpaceView`'s own effects: under reduced motion it redraws its one still frame there, and that frame must
@@ -302,6 +307,7 @@ export function VoyageStage({
           anchors={named}
           calm={calmNames(named, index, state.lately)}
           written={STOPS[stop].written}
+          room={room}
           keepOff={[
             ...railBoxes(rail, size, desktop),
             ...(sun?.visible === true ? [squareAround(sun, SUN_CLEARANCE)] : []),
@@ -357,6 +363,7 @@ export function VoyageStage({
       visitor,
       effects,
       birth,
+      room,
     ],
   );
 
@@ -623,8 +630,9 @@ export function placeNames(
   hereAt: Point | null,
   ground: boolean,
   keepOff: readonly Box[],
+  room: StageRoom | null = null,
 ) {
-  const bands = size.width >= DESKTOP_WIDTH ? LABEL_BANDS.desktop : LABEL_BANDS.phone;
+  const bands = nameBands(size.width >= DESKTOP_WIDTH ? LABEL_BANDS.desktop : LABEL_BANDS.phone, size.height, room);
   const here = hereId === null ? undefined : anchors.find((anchor) => anchor.id === hereId);
   const requests: LabelRequest[] = anchors.map((anchor) => ({
     id: anchor.id,
@@ -666,6 +674,7 @@ function VoyageOverlay({
   anchors,
   written,
   keepOff,
+  room,
   railHits,
   calm,
   size,
@@ -693,6 +702,8 @@ function VoyageOverlay({
   readonly written: readonly SpaceAnchor['kind'][];
   /** Where no name may sit, beside the header and the chips: a star's sun. */
   readonly keepOff: readonly Box[];
+  /** What the screen's chrome leaves of the stage, as the surface measured it; null where none was told. */
+  readonly room: StageRoom | null;
   /** The rail's buttons: no place's tap target stands under one (`placeTargets`). */
   readonly railHits: readonly Box[];
   /** With Lately on, the stars and planets that are quiet: their names dim to 0.7. */
@@ -744,6 +755,7 @@ function VoyageOverlay({
     ground,
     // A name is kept off the stations' pictures too, which are larger than the bodies they stand beside.
     [...keepOff, ...stations.map(stationBox)],
+    room,
   );
   // Bodies orbit and pass close: crowded targets shrink and step apart so each stays a target of its own, and a view that
   // leans a star toward the right edge never leaves its button under the rail's: the hit area steps aside, the star stays.

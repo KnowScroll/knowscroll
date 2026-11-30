@@ -242,6 +242,8 @@ export interface VoyageInputs {
   readonly recentreRun?: number;
   /** The stage's hold on new places for a birth in the sky (`birth/birth-holder.ts`); absent where none is told there. */
   readonly birth?: BirthHolder | null;
+  /** The lowest a globe seen from orbit may reach ({@link VoyageControl.globeBottom}). */
+  readonly globeBottom?: number | null;
 }
 
 /** The nearest visible anchor of one of `kinds` to a point on screen. */
@@ -481,6 +483,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     skips: 0,
     fallIn: first.fallIn ?? null,
     birth: first.birth ?? null,
+    globeBottom: first.globeBottom ?? null,
     afterFrame: (frame): DrawnShip => {
       regionAtLast = frame.regionAt;
       globeLast = frame.globe;
@@ -984,6 +987,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       control.systemFocus = next.systemFocus;
       control.fallIn = next.fallIn ?? null;
       control.birth = next.birth ?? null;
+      control.globeBottom = next.globeBottom ?? null;
     },
     setAnchors(next) {
       anchors = next;

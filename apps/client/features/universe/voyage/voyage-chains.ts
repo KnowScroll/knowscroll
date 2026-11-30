@@ -62,13 +62,33 @@ export const focalOf = (size: { readonly height: number }, fieldOfView = FIELD_O
  * globe is {@link ORBIT_RADIUS_SHARE} of the short side across in radius; on the ground, seen through the ground's
  * longer lens, it is larger than the screen.
  */
-export function planetDistances(radius: number, size: ViewSize): { readonly planet: number; readonly ground: number } {
+export function planetDistances(
+  radius: number,
+  size: ViewSize,
+  globeBottom: number | null = null,
+): { readonly planet: number; readonly ground: number } {
   const short = Math.min(size.width, SHORT_SIDE_OF_HEIGHT * size.height);
   const ground = Math.max(GROUND_SHORT_SIDES * short, GROUND_DIAGONALS * Math.hypot(size.width, size.height));
   return {
-    planet: (focalOf(size) * radius) / (ORBIT_RADIUS_SHARE * short),
+    planet: (focalOf(size) * radius) / globeRadiusPx(size, globeBottom),
     ground: (focalOf(size, GROUND_FIELD_OF_VIEW) * radius) / ground,
   };
+}
+
+/** A globe from orbit is never held smaller than this share of its usual size, whatever room the chips leave. */
+const GLOBE_LEAST_SHARE = 0.6;
+
+/**
+ * How big, in radius on screen, the camera holds a planet's globe from orbit: {@link ORBIT_RADIUS_SHARE} of `WMIN`, or
+ * less where its edge would reach below `globeBottom` (the screen's own room under it, from the top: on a short phone
+ * the chips leave the caption too little room under a globe of the usual size). Never under {@link GLOBE_LEAST_SHARE}
+ * of the usual size. The centre stays at the stop's `heldAt`.
+ */
+export function globeRadiusPx(size: ViewSize, globeBottom: number | null = null): number {
+  const usual = ORBIT_RADIUS_SHARE * Math.min(size.width, SHORT_SIDE_OF_HEIGHT * size.height);
+  if (globeBottom === null) return usual;
+  const room = globeBottom - STOPS.planet.heldAt * size.height;
+  return Math.max(GLOBE_LEAST_SHARE * usual, Math.min(usual, room));
 }
 
 /**
@@ -109,6 +129,8 @@ export interface ChainPlaces {
   readonly systemFocus: (systemId: string) => Extract<RigFocus, { kind: 'system' }> | undefined;
   /** A planet's position now (it orbits) and its radius, in scene units; undefined for one the scene does not hold. */
   readonly planetAt: (planetId: string) => { readonly position: Vec3; readonly radius: number } | undefined;
+  /** The lowest a globe seen from orbit may reach on screen (`globeRadiusPx`); absent or null, its usual size. */
+  readonly globeBottom?: number | null;
 }
 
 /**
@@ -161,7 +183,7 @@ export function chainOf(target: VoyageTarget, places: ChainPlaces, size: ViewSiz
       stopDistance: systemLink.distance,
       planetRadius: null,
     };
-  const distances = planetDistances(planet.radius, size);
+  const distances = planetDistances(planet.radius, size, places.globeBottom ?? null);
   const chain = increasing([{ distance: distances.planet, point: planet.position }, systemLink, universeLink]);
   return {
     ids: [target.planetId, target.systemId, UNIVERSE_ID],

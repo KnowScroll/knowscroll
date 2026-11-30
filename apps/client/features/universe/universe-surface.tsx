@@ -58,7 +58,8 @@ import { RegionMapScreen } from './voyage/maps/region-map-screen';
 import { returnOffered, returnTarget, type ReturnTarget } from './voyage/return-chip';
 import { ShipHandleContext, type ShipHandle } from './voyage/ship-handle';
 import { ShipSheet } from './voyage/ship-sheet';
-import { captionBelowGlobe } from './voyage/voyage-chains';
+import { CAPTION_BELOW_GLOBE, captionBelowGlobe } from './voyage/voyage-chains';
+import { StageRoomContext } from './voyage/stage-room';
 import { globePlacement } from './planet/planet-globe';
 import { paletteOf } from './planet/planet-palette';
 import { planPlanet } from './planet/planet-plan';
@@ -203,6 +204,8 @@ export function UniverseSurface({
   // Where the open card's top edge stands, from the bottom of the stage, once the card and the stack under it are drawn.
   const [bottomStackHeight, setBottomStackHeight] = useState(0);
   const [captionHeight, setCaptionHeight] = useState(0);
+  // Where the header's block ends, for the stage's names (`StageRoomContext`).
+  const [topHeight, setTopHeight] = useState(0);
   const [cardTopInStack, setCardTopInStack] = useState<number | undefined>(undefined);
   const [refusedPlanetId, setRefusedPlanetId] = useState<string | null>(null);
   // Why 3D cannot be drawn, if it cannot: the tab is then the Simple lists, by itself (D-111).
@@ -539,6 +542,20 @@ export function UniverseSurface({
     voyage && !wide ? captionBelowGlobe(stageSize) : 0,
   );
   const captionTop = Math.min(usualCaptionTop, stageSize.height - bottomStackHeight - CAPTION_GAP - captionHeight);
+  // On a short phone the chips can leave the caption no room under a globe of the usual size: the caption then stands on
+  // them, and the camera holds the globe small enough to stay clear of it (`globeRadiusPx`), easing as the chips change.
+  const captionRaised =
+    voyage &&
+    !wide &&
+    view.kind === 'planet' &&
+    !view.landed &&
+    captionHeight > 0 &&
+    captionTop < usualCaptionTop - 0.5;
+  const globeBottom = captionRaised ? captionTop - CAPTION_BELOW_GLOBE : null;
+  const room = useMemo(
+    () => (voyage ? { top: topHeight, bottom: stageSize.height - bottomStackHeight, globeBottom } : null),
+    [voyage, topHeight, stageSize.height, bottomStackHeight, globeBottom],
+  );
   const captionOf = (shown: UniverseView): ReactNode =>
     shown.kind === 'planet' && !shown.landed && !simple ? (
       <View
@@ -656,7 +673,11 @@ export function UniverseSurface({
           session.focusLast();
           setShipSheetAt(null);
         }}
-        onClose={() => setShipSheetAt(null)}
+        onClose={() => {
+          setShipSheetAt(null);
+          // The keyboard goes back to the stage, where the ship is (and where `Y` opened the sheet).
+          focusStage();
+        }}
       />
     ) : null;
   const chipsOf = (shown: UniverseView): ReactNode =>
@@ -792,33 +813,35 @@ export function UniverseSurface({
         />
       ) : (
         <>
-          <ShipHandleContext.Provider value={shipHandle}>
-            <UniverseStage
-              session={session}
-              state={state}
-              index={index}
-              landmarksByPlanet={collection.byPlanet}
-              {...(regionCard && !panel && cardTopInStack !== undefined
-                ? { coveredBottom: bottomStackHeight - cardTopInStack }
-                : {})}
-              onSearch={openSearch}
-              onDust={() => setDustNote(true)}
-              stations={stations}
-              onStation={onStation}
-              visitor={visitor !== undefined}
-              onRefused={setRefusedPlanetId}
-              onUnavailable={setUnavailable}
-              pickPlanets={wide && visitor === undefined}
-              animation={animation}
-              onSize={setStageSize}
-              voyage={voyage}
-              desktop={wide}
-              {...(mapOffered ? { onMap: openMap } : {})}
-              mapOpen={mapOpen}
-              {...(searchAnswer ? { search: searchAnswer } : {})}
-              {...(outer !== null ? { outerFriends, onFriend: openFriendCard } : {})}
-            />
-          </ShipHandleContext.Provider>
+          <StageRoomContext value={room}>
+            <ShipHandleContext.Provider value={shipHandle}>
+              <UniverseStage
+                session={session}
+                state={state}
+                index={index}
+                landmarksByPlanet={collection.byPlanet}
+                {...(regionCard && !panel && cardTopInStack !== undefined
+                  ? { coveredBottom: bottomStackHeight - cardTopInStack }
+                  : {})}
+                onSearch={openSearch}
+                onDust={() => setDustNote(true)}
+                stations={stations}
+                onStation={onStation}
+                visitor={visitor !== undefined}
+                onRefused={setRefusedPlanetId}
+                onUnavailable={setUnavailable}
+                pickPlanets={wide && visitor === undefined}
+                animation={animation}
+                onSize={setStageSize}
+                voyage={voyage}
+                desktop={wide}
+                {...(mapOffered ? { onMap: openMap } : {})}
+                mapOpen={mapOpen}
+                {...(searchAnswer ? { search: searchAnswer } : {})}
+                {...(outer !== null ? { outerFriends, onFriend: openFriendCard } : {})}
+              />
+            </ShipHandleContext.Provider>
+          </StageRoomContext>
           {/* A tap outside a friend's card puts it away. Out of the tab order and of assistive technology: Escape and Close do
           the same, and the card holds the keyboard. */}
           {friendSheet ? (
@@ -848,7 +871,11 @@ export function UniverseSurface({
             <View pointerEvents="none" testID="universe-search-dim" style={styles.searchDim} />
           ) : null}
           {mapOpen ? null : (
-            <View pointerEvents="box-none" style={[styles.top, { paddingTop: insets.top + spacing[3] }]}>
+            <View
+              pointerEvents="box-none"
+              style={[styles.top, { paddingTop: insets.top + spacing[3] }]}
+              onLayout={(event) => setTopHeight(event.nativeEvent.layout.height)}
+            >
               {visitor?.bar}
               <ChromeSlot
                 player={animation.player}
@@ -930,7 +957,7 @@ export function UniverseSurface({
             </View>
           ) : null}
           {wide && !mapOpen && !emptySky ? (
-            <KeyHints globe={globe} voyage={voyage} map={mapOffered} outer={atOuter} />
+            <KeyHints globe={globe} voyage={voyage} map={mapOffered} outer={atOuter} ownShip={shipHandle !== null} />
           ) : null}
           {mapOpen && mapPlanet ? (
             <View style={StyleSheet.absoluteFill} testID="universe-maps">
@@ -1114,7 +1141,20 @@ function DustNote({ onClose }: { onClose: () => void }) {
   );
 }
 
-function KeyHints({ globe, voyage, map, outer }: { globe: boolean; voyage: boolean; map: boolean; outer: boolean }) {
+function KeyHints({
+  globe,
+  voyage,
+  map,
+  outer,
+  ownShip,
+}: {
+  globe: boolean;
+  voyage: boolean;
+  map: boolean;
+  outer: boolean;
+  /** Your own ship, whose sheet `Y` opens; a friend's Universe has none. */
+  ownShip: boolean;
+}) {
   const hint = (keys: string, action: string) => (
     <View key={action} style={styles.hint}>
       <Text variant="metaS" color={space.label} style={styles.key}>
@@ -1146,6 +1186,7 @@ function KeyHints({ globe, voyage, map, outer }: { globe: boolean; voyage: boole
         </Text>
         {hint('← → ↑ ↓', 'turn')}
         {hint('W A S D', 'fly the ship')}
+        {ownShip ? hint('Y', 'your ship') : null}
         {hint('+ −', 'one stop')}
         {map ? hint('M', 'map of the planet') : null}
         {hint('/', 'search')}

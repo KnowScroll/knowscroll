@@ -36,6 +36,11 @@ import { fieldOfView, heldOffset, placeCamera, vec, viewDirection } from './voya
 
 /** How fast the camera eases back to its stop after a pinch lets go of it without moving a stop (per second). */
 const ZOOM_RELAX_RATE = 6;
+/**
+ * How fast the camera at rest follows a change of its stop's own distance (the room under a planet's globe changing
+ * as chips come and go, or the screen turning), per second: it eases there, never jumps.
+ */
+const ROOM_EASE_RATE = 4;
 /** A pinch never takes the camera nearer a planet's centre than this many of its radii. */
 const NEAREST_RADII = 1.15;
 /** Pinched in to this share of its stop's distance, the camera aims wholly at the place under the fingers (1 / 1.4, the step). */
@@ -142,6 +147,8 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   const flownTo = new Set<string>();
   /** The camera's distance in the last frame, for how fast it changes ({@link thrust}). */
   let lastDistance: number | null = null;
+  /** The stop's distance the camera stands at, at rest, eased toward the target's ({@link ROOM_EASE_RATE}); null in a flight. */
+  let restDistance: number | null = null;
   /** How fast the camera's distance changes, eased (the prototype's `thrust`); 0 at rest. */
   let thrust = 0;
   /** The pale veil of a flight down to a planet's ground or up from it, as of the last frame. */
@@ -184,6 +191,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       const body = bodyAt(space, planetId, chainPoint);
       return body && { position: vec(body.position), radius: body.radius };
     },
+    globeBottom: control.globeBottom ?? null,
   });
 
   /** The point a pinch in turns the camera toward: a star's (from the whole universe) or a planet's (from its star). */
@@ -405,10 +413,15 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
         distance = frame.distance;
         q = frame.q;
         if (frame.done) flight = null;
+        restDistance = null;
       } else {
         hurry = 1;
+        // A change of the stop's own distance while the camera rests there is eased; arriving (a flight, a skip, a cut) it
+        // stands at the stop at once.
+        if (control.reducedMotion || restDistance === null) restDistance = target.stopDistance;
+        else restDistance += (target.stopDistance - restDistance) * Math.min(1, dt * ROOM_EASE_RATE);
         // At rest the camera looks at the place itself: on the ground too, the planet's centre, from nearer.
-        distance = Math.max(target.stopDistance * zoom, (target.planetRadius ?? 0) * NEAREST_RADII);
+        distance = Math.max(restDistance * zoom, (target.planetRadius ?? 0) * NEAREST_RADII);
         const here = target.chain[0]!.point;
         focus =
           aim > 0 && aimPoint !== null

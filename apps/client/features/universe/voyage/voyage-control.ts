@@ -56,6 +56,12 @@ export interface VoyageControl {
   universeFocus: Extract<RigFocus, { kind: 'universe' }>;
   /** How far anything of the universe is drawn from its focus's centre, forming clouds included (`UniverseSpace.wholeReach`); absent, the focus's own reach. */
   wholeReach?: number;
+  /**
+   * The lowest a planet's globe seen from orbit may reach on screen, in layout points from the top: a short phone's chips
+   * leave its caption no room under a globe of the usual size, so the camera holds a smaller one (`globeRadiusPx`).
+   * Absent or null, the usual size.
+   */
+  globeBottom?: number | null;
   /** What a star's stop looks at, as the map's rig takes it; undefined for a star the map does not hold. */
   systemFocus: (systemId: string) => Extract<RigFocus, { kind: 'system' }> | undefined;
   /** How far the view leans with the ship, in layout points (0, 0 when it does not). */

@@ -189,6 +189,37 @@ describe('the voyage driver camera', () => {
   });
 });
 
+describe('the room under a globe changing at rest', () => {
+  const planetId = () => base.planets[0]!.id;
+  const restAfter = (r: ReturnType<typeof rig>, steps: number) => {
+    let distance = 0;
+    for (let n = 0; n < steps; n += 1) distance = r.step();
+    return distance;
+  };
+
+  it('eases the camera back to hold a smaller globe, never jumping, and holds it there', () => {
+    const r = rig(target('planet', base.id, planetId()));
+    const before = restAfter(r, 3);
+    r.control.globeBottom = 0.415 * size.height + 40;
+    const first = r.step();
+    const settled = restAfter(r, 120);
+    expect(settled).toBeGreaterThan(before * 1.2);
+    expect(first).toBeGreaterThan(before);
+    expect(first - before).toBeLessThan((settled - before) * 0.5);
+    expect(r.step()).toBeCloseTo(settled);
+  });
+
+  it('cuts to it under reduced motion, where there is no ease', () => {
+    const r = rig(target('planet', base.id, planetId()));
+    r.control.reducedMotion = true;
+    const before = restAfter(r, 3);
+    r.control.globeBottom = 0.415 * size.height + 40;
+    const first = r.step();
+    expect(first).toBeGreaterThan(before * 1.2);
+    expect(r.step()).toBeCloseTo(first);
+  });
+});
+
 describe('where the whole universe is on screen', () => {
   it('is reported with the field not yet in at the universe stop, and wholly in at the outer stop', () => {
     const r = rig(target('universe', null));

@@ -4,6 +4,7 @@ import {
   CAPTION_BELOW_GLOBE,
   chainOf,
   focalOf,
+  globeRadiusPx,
   increasing,
   OUTER_SCALE,
   peakOf,
@@ -145,6 +146,28 @@ describe('the distances of a planet', () => {
     expect(big.planet).toBeCloseTo(2 * small.planet);
     expect(big.ground).toBeCloseTo(2 * small.ground);
     expect(small.ground).toBeLessThan(small.planet);
+  });
+});
+
+describe('the globe held smaller on a short phone', () => {
+  const phone = { width: 320, height: 490 };
+  const usual = globeRadiusPx(phone);
+
+  it('is the usual size with no room given, or room enough, and the 390 x 844 phone never changes', () => {
+    expect(globeRadiusPx(size)).toBeCloseTo(0.36 * Math.min(size.width, 0.62 * size.height));
+    expect(globeRadiusPx(phone, 0.415 * phone.height + usual + 40)).toBe(usual);
+    expect(planetDistances(0.5, size, null).planet).toBe(planetDistances(0.5, size).planet);
+  });
+
+  it('keeps its edge at the lowest point given, its centre where the stop holds it', () => {
+    const bottom = 0.415 * phone.height + usual - 20;
+    expect(globeRadiusPx(phone, bottom)).toBeCloseTo(usual - 20);
+    const radiusPx = (focalOf(phone) * 0.5) / planetDistances(0.5, phone, bottom).planet;
+    expect(radiusPx).toBeCloseTo(usual - 20);
+  });
+
+  it('is never held under 0.6 of its usual size, however little room the chips leave', () => {
+    expect(globeRadiusPx(phone, 0)).toBeCloseTo(0.6 * usual);
   });
 });
 
