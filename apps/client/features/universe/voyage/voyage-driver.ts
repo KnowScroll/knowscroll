@@ -487,7 +487,11 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       // A new star or planet held back for its birth in the sky, growing in, or being born (`birth/`): after `showOnly`,
       // which sets what is drawn afresh.
       const birth = control.birth?.frame(performance.now()) ?? null;
-      if (birth !== null) for (const [id, scale] of birth.grow) space.grow(id, scale);
+      if (birth !== null) {
+        const far = new Set<string>();
+        for (const [id, scale] of birth.grow) if (space.grow(id, scale) === 'far' && scale < 1) far.add(id);
+        control.birth?.placeFar(far);
+      }
       coreWanted = birth?.core ?? null;
       // Stations and forming dust stand clear of the suns and of each other, in the frame the camera is posed for. Past
       // the rim, as the friends' field comes in, they ease back to where they were built: pushed apart there, a cloud

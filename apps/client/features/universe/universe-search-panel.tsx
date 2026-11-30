@@ -4,7 +4,7 @@ import type { RoomStation } from '@knowscroll/contracts';
 import { borderWidth, content, radius, space, spacing, target } from '@knowscroll/design-tokens';
 import { Button, Icon, IconButton, Text } from '@knowscroll/ui';
 import { nameWithTruth } from './universe-lists';
-import { KIND_WORD, searchRoomsOf, searchUniverse, systemsOfResults, type SearchResult } from './universe-search';
+import { kindWord, searchRoomsOf, searchUniverse, systemsOfResults, type SearchResult } from './universe-search';
 import type { UniverseMapSession } from './universe-session';
 
 /** The yellow under the letters that matched. */
@@ -26,6 +26,7 @@ export function UniverseSearchPanel({
   embedded = false,
   onLit,
   closeOnEscape = false,
+  star = false,
 }: {
   readonly children?: ReactNode;
   /** Browse supplies its own Close control and the unfiltered outline. */
@@ -46,6 +47,8 @@ export function UniverseSearchPanel({
    * Escape never hears it from here; the new look asks for it so that Escape closes search wherever the focus is.
    */
   readonly closeOnEscape?: boolean;
+  /** The new look: a system is a star in the words of a result and in what can be found. */
+  readonly star?: boolean;
 }) {
   const subject = owner === undefined ? 'your universe' : `${owner}’s universe`;
   const [query, setQuery] = useState('');
@@ -127,6 +130,7 @@ export function UniverseSearchPanel({
                     <ResultRow
                       key={`${result.kind}-${result.id}`}
                       result={result}
+                      star={star}
                       lit={position === lit}
                       onPress={() => choose(result)}
                     />
@@ -147,11 +151,13 @@ export function UniverseSearchPanel({
                 Choosing a result flies you there. Back returns you to where you were looking.
               </Text>
               <View style={styles.kinds}>
-                {['Systems', 'Planets', ...(owner === undefined ? ['Regions', 'Rooms'] : [])].map((kind) => (
-                  <Text key={kind} variant="ui">
-                    {kind}
-                  </Text>
-                ))}
+                {[star ? 'Stars' : 'Systems', 'Planets', ...(owner === undefined ? ['Regions', 'Rooms'] : [])].map(
+                  (kind) => (
+                    <Text key={kind} variant="ui">
+                      {kind}
+                    </Text>
+                  ),
+                )}
               </View>
             </View>
           )}
@@ -168,10 +174,12 @@ export function UniverseSearchPanel({
 
 function ResultRow({
   result,
+  star,
   lit,
   onPress,
 }: {
   readonly result: SearchResult;
+  readonly star: boolean;
   readonly lit: boolean;
   readonly onPress: () => void;
 }) {
@@ -182,7 +190,7 @@ function ResultRow({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={nameWithTruth(
-          `${result.name}, ${KIND_WORD[result.kind].toLowerCase()}${where}`,
+          `${result.name}, ${kindWord(result.kind, star).toLowerCase()}${where}`,
           result.hypothetical,
         )}
         onPress={onPress}
@@ -194,7 +202,7 @@ function ResultRow({
           {result.name.slice(to)}
         </Text>
         <Text variant="label" color={content.ink2} numberOfLines={1}>
-          {[KIND_WORD[result.kind], ...result.trail].join(' · ')}
+          {[kindWord(result.kind, star), ...result.trail].join(' · ')}
         </Text>
       </Pressable>
     </View>

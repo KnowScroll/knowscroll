@@ -22,6 +22,8 @@ export function UniverseHeader({
   onSearch,
   visitor,
   systemFacts,
+  starLine,
+  universeLine,
   desktop = false,
   voyage = false,
   outer,
@@ -33,8 +35,12 @@ export function UniverseHeader({
   readonly onSearch: () => void;
   /** A friend's universe (U06): their name, and none of the controls that mean something only for your own map. */
   readonly visitor?: { readonly ownerName: string };
-  /** On the desktop a system says what it holds: "3 planets · 1 room" (D02). */
+  /** On the desktop a system says what it holds: "3 planets · 1 room" (D02). Not used in the new look, which gives `starLine`. */
   readonly systemFacts?: string;
+  /** The new look's mono line under a star's name (`starLine`), on a phone as on the desktop. */
+  readonly starLine?: string;
+  /** The new look's mono line under "Your universe" (`universeLine`): "All of it · 7 stars". */
+  readonly universeLine?: string;
   /** Desktop Browse carries search, and Settings carries the Lately preference. */
   readonly desktop?: boolean;
   /** This device is trying the new look: the Back pill climbs one stop at a time, from the ground to the planet's globe first. */
@@ -116,7 +122,19 @@ export function UniverseHeader({
             />
           ) : null}
         </View>
-        {state.absent ? (
+        {universeLine !== undefined ? (
+          // What it is, then, after a long absence, that nothing moved: the two hang together under the title.
+          <View style={styles.block}>
+            <Text variant="label" color={space.label2} testID="universe-line">
+              {universeLine}
+            </Text>
+            {state.absent ? (
+              <Text variant="body" color={space.label2}>
+                Everything is where you left it.
+              </Text>
+            ) : null}
+          </View>
+        ) : state.absent ? (
           <Text variant="body" color={space.label2} style={styles.subtitle}>
             Everything is where you left it.
           </Text>
@@ -139,7 +157,8 @@ export function UniverseHeader({
     view.kind === 'system'
       ? undefined
       : session.places().find((place) => place.id === (view.kind === 'planet' ? view.planet.parentId : ''));
-  const universeName = visitor ? `${visitor.ownerName}’s universe` : 'Universe';
+  // The new look names your own map as the screen's title does; a friend's keeps their name.
+  const universeName = visitor ? `${visitor.ownerName}’s universe` : voyage ? OWN_UNIVERSE_NAME : 'Universe';
   const toGlobe = voyage && climbsToGlobe(view);
   // The new look searches from every stop: a small dark-glass circle at the right end of the Back row.
   const miniSearch =
@@ -189,8 +208,12 @@ export function UniverseHeader({
           <Text variant="displayL" heading={1} color={space.label} style={styles.name}>
             {title}
           </Text>
-          <Text variant="label" color={space.label2}>
-            {systemFacts === undefined ? 'A system' : `A system · ${systemFacts}`}
+          <Text variant="label" color={space.label2} testID="universe-star-line">
+            {voyage && starLine !== undefined
+              ? starLine
+              : systemFacts === undefined
+                ? 'A system'
+                : `A system · ${systemFacts}`}
           </Text>
           {view.system.truthStatus === 'hypothetical' ? <Tag label="Hypothetical" variant="hypothetical" /> : null}
         </View>

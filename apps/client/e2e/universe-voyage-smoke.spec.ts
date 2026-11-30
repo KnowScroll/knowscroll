@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { fixtureAccount, fixtureId } from '../features/universe/universe.fixture';
 import { tapOrbitingTarget } from './orbiting-target';
 import {
   flightLines,
@@ -101,8 +102,8 @@ test('flies from the whole universe to a star, a planet and its ground, and clim
   await page.waitForTimeout(3500);
   flights.push(`up to the planet: ${await flightFrom(page, from)}`);
   await page.getByRole('button', { name: 'Back to CI system 0', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Back to Universe', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Universe', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Back to Your universe', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to Your universe', exact: true }).click();
   await expect(system).toBeVisible({ timeout: 30_000 });
 
   // No flight rebuilds the scene: a rebuild frees every shader program and links it again, a stall mid-flight.
@@ -159,7 +160,7 @@ test('Escape on the ground climbs one stop, to the planet’s globe, as the Back
   await expect(page.getByRole('button', { name: 'Back to CI system 0', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'CI planet 2', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Back to Universe', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Back to Your universe', exact: true })).toBeVisible();
 });
 
 /** Ways the new look cannot draw, each prepared before the page loads; every one must end in the plain lists (D-111). */
@@ -315,7 +316,7 @@ test.describe('on a touch screen', () => {
     // Closing them climbs one stop, back to the whole universe.
     await landed(page);
     await pinch(page, { x: 195, y: 422 }, 220, 60);
-    await expect(page.getByRole('button', { name: 'Back to Universe', exact: true })).toHaveCount(0, {
+    await expect(page.getByRole('button', { name: 'Back to Your universe', exact: true })).toHaveCount(0, {
       timeout: 30_000,
     });
     await expect(system).toBeVisible({ timeout: 30_000 });
@@ -350,7 +351,7 @@ test.describe('on a touch screen', () => {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(220 - step * 20) });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await cdp.detach();
-    await expect(page.getByRole('button', { name: 'Back to Universe', exact: true })).toHaveCount(0, {
+    await expect(page.getByRole('button', { name: 'Back to Your universe', exact: true })).toHaveCount(0, {
       timeout: 30_000,
     });
     await expect(page.getByTestId('universe-frame-rate')).toContainText('→ out', { timeout: 10_000 });
@@ -490,12 +491,12 @@ test('the List view chip has a glass fill, and Return waits for a planet you hav
   // Back, Back: the star does not offer the planet you just left, and the whole universe does.
   await page.getByRole('button', { name: 'Back to CI planet 2', exact: true }).click();
   await page.getByRole('button', { name: 'Back to CI system 0', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Back to Universe', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Back to Your universe', exact: true })).toBeVisible();
   await expect(page.getByTestId('universe-list')).toBeVisible();
   await page.waitForTimeout(800);
   await shot(page, 'leftovers-5-star-after-back');
   expect.soft(await page.getByTestId('universe-return').count()).toBe(0);
-  await page.getByRole('button', { name: 'Back to Universe', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Your universe', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Return to CI planet 2', exact: true })).toBeVisible();
   await shot(page, 'leftovers-6-universe-return');
 });
@@ -518,6 +519,128 @@ test('Lately dims the written names of quiet systems to 0.7, and they are whole 
   expect.soft(await colourOf(name)).toBe('rgba(255, 251, 240, 0.72)');
   await page.getByRole('button', { name: 'Lately', exact: true }).click();
   await expect.poll(() => colourOf(name)).toBe(cream);
+});
+
+test('the new look calls a system a star in its header lines, its List view and its search', async ({ page }) => {
+  test.setTimeout(240_000);
+  await openVoyage(page, [], { calm: true, size: { width: 390, height: 844 } });
+  const system = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
+  await expect(system).toBeVisible({ timeout: 60_000 });
+  // The whole universe says what it is; the count is the stars on the map.
+  await expect(page.getByTestId('universe-line')).toHaveText(/^All of it · \d+ stars$/);
+  await shot(page, 'words-1-universe');
+  await system.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'CI system 0', exact: true })).toBeVisible();
+  await expect(page.getByTestId('universe-star-line')).toHaveText(/^A star · \d+ planets?( · \d+ rooms?)?$/);
+  await shot(page, 'words-2-star');
+  // Back names your own map as the title does.
+  await expect(page.getByTestId('universe-up')).toHaveText('Your universe');
+  await page.getByRole('button', { name: 'Back to Your universe', exact: true }).click();
+  await expect(page.getByTestId('universe-line')).toBeVisible();
+
+  // The List view: the wheel, the filter and the position all say star.
+  await page.getByRole('button', { name: 'List view', exact: true }).click();
+  await expect(page.getByTestId('universe-dial')).toBeVisible();
+  await shot(page, 'words-3-list-at-rest');
+  await expect(page.getByRole('button', { name: /^CI system 0, choose another star/ })).toBeVisible();
+  await page.getByTestId('dial-system-pill').click();
+  await expect(page.getByTestId('dial-system-facts')).toContainText(/^Star \d+ of \d+/);
+  await expect(page.getByRole('button', { name: /^CI system 0, a star, \d+ planets?$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Filter stars', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Search stars', exact: true })).toBeVisible();
+  await expect(page.getByText(/^System \d+ of /)).toHaveCount(0);
+  await shot(page, 'words-4-list-wheel');
+  await page.getByRole('button', { name: 'Search stars', exact: true }).click();
+  await expect(page.getByLabel('Search your stars')).toBeVisible();
+  await page.getByLabel('Search your stars').fill('zzz');
+  await expect(page.getByText('No star has that name.')).toBeVisible();
+  await shot(page, 'words-5-list-search');
+});
+
+/**
+ * "While you were away" (#811): the Universe was last on show three weeks ago, with the ship at CI system 0, and every
+ * star is quiet. The stored view is seeded before the page loads, in the account's own storage keys.
+ */
+const seedAway = (page: Page, days: number) =>
+  page.addInitScript(
+    ([key, placeId, ago]) =>
+      window.localStorage.setItem(
+        key as string,
+        JSON.stringify({
+          focusId: null,
+          landed: false,
+          frame: { x: 0, y: 0, scale: 1 },
+          lately: false,
+          simple: false,
+          lastPlace: { id: placeId, label: 'CI system 0', kind: 'system' },
+          seenAt: Date.now() - (ago as number) * 24 * 60 * 60 * 1000,
+        }),
+      ),
+    [
+      `ks.scope.${fixtureAccount.accountId}:${String(fixtureAccount.privacyEpoch)}.universe.view.v1`,
+      fixtureId(10),
+      days,
+    ],
+  );
+
+test('a return after three weeks opens "While you were away", and Carry on where I was goes to the ship’s star', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await seedAway(page, 21);
+  await openVoyage(page, [], { calm: true, quiet: true, size: { width: 390, height: 844 } });
+  const card = page.getByTestId('universe-away-card');
+  await expect(card).toBeVisible({ timeout: 60_000 });
+  await expect(card).toHaveAttribute('role', 'dialog');
+  await expect(card.getByText('While you were away', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('universe-away-title')).toHaveText('It has been three weeks');
+  await expect(page.getByTestId('universe-away-line')).toHaveText(/ (is|are) quiet now$/);
+  await expect(card.getByText(/^(Their|Its) light is calm, not gone$/)).toBeVisible();
+  // It was three days framing everything and two weeks greeting: the older line stays.
+  await expect(page.getByText('Everything is where you left it.')).toBeVisible();
+  await expect(card).toBeFocused();
+  await shot(page, 'away-1-card-phone');
+  for (const name of ['Close', 'Carry on where I was']) {
+    const box = await card.getByRole('button', { name, exact: true }).boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(48);
+  }
+  // Escape puts only the card away: the person is still at the whole universe, and the way back to the ship is a chip.
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await expect(page.getByTestId('universe-line')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Return to CI system 0', exact: true })).toBeVisible();
+  // A reload is the same return, and the card is not offered twice.
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+    timeout: 60_000,
+  });
+  await page.waitForTimeout(1500);
+  await expect(card).toHaveCount(0);
+});
+
+test('Carry on where I was flies to the star the ship last landed at, and the card is the new look’s only', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await seedAway(page, 30);
+  await openVoyage(page, [], { calm: true, quiet: true, size: { width: 1440, height: 900 } });
+  await expect(page.getByTestId('universe-away-card')).toBeVisible({ timeout: 60_000 });
+  await shot(page, 'away-2-card-desktop');
+  await page.getByRole('button', { name: 'Carry on where I was', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'CI system 0', exact: true })).toBeVisible();
+  await expect(page.getByTestId('universe-away-card')).toHaveCount(0);
+});
+
+test('with the switch off there is no "While you were away"', async ({ page }) => {
+  test.setTimeout(240_000);
+  await seedAway(page, 21);
+  await openVoyage(page, [], { calm: true, quiet: true, trial: false });
+  await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+    timeout: 60_000,
+  });
+  await page.waitForTimeout(1500);
+  await expect(page.getByTestId('universe-away-card')).toHaveCount(0);
+  await expect(page.getByText('While you were away')).toHaveCount(0);
 });
 
 test('with the trial switch off the List view chip is still a bare ghost and Lately is as it was', async ({ page }) => {
@@ -559,7 +682,10 @@ test('the search circle opens search at a star, a planet and its ground, and Esc
   await page.getByRole('button', { name: 'CI system 0, a system', exact: true }).click();
 
   const stops: readonly (readonly [string, () => Promise<void>])[] = [
-    ['a star', async () => expect(page.getByRole('button', { name: 'Back to Universe', exact: true })).toBeVisible()],
+    [
+      'a star',
+      async () => expect(page.getByRole('button', { name: 'Back to Your universe', exact: true })).toBeVisible(),
+    ],
     [
       'a planet',
       async () => {
@@ -655,7 +781,7 @@ test('typing lights the systems that hold a match, dims the rest, and choosing a
   // From the planet, search for a system and fly to it.
   await searchCircle(page).click();
   await searchField(page).fill('system 0');
-  await page.getByRole('button', { name: /^CI system 0, system/ }).click();
+  await page.getByRole('button', { name: /^CI system 0, star/ }).click();
   await landed(page);
   await expect(page.getByRole('heading', { level: 1, name: 'CI system 0', exact: true })).toBeVisible();
 });
@@ -1155,7 +1281,7 @@ test.describe('the ship’s sheet and Recentre', () => {
     await system.click();
     await expect(page.getByRole('heading', { level: 1, name: 'CI system 0', exact: true })).toBeVisible();
     await landed(page);
-    await page.getByRole('button', { name: 'Back to Universe', exact: true }).click();
+    await page.getByRole('button', { name: 'Back to Your universe', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Your universe', exact: true })).toBeVisible();
     await landed(page);
     await page.mouse.click(at.x, at.y);

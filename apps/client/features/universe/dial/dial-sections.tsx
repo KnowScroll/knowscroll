@@ -3,7 +3,7 @@ import type { SceneLook } from '@knowscroll/scene-core';
 import { borderWidth, content, radius, space, spacing, target } from '@knowscroll/design-tokens';
 import { Button, Icon, IconButton, Text } from '@knowscroll/ui';
 import type { UniverseIndex } from '../universe-layout';
-import { countOf, nameWithTruth } from '../universe-lists';
+import { countOf } from '../universe-lists';
 import type { UniverseMapSession } from '../universe-session';
 import { PlanetDisc, SunDisc } from './dial-art';
 import { DIAL_FILTERS, type DialSystem } from './dial-model';
@@ -22,7 +22,7 @@ export function DialTop({
   readonly title: string;
 }) {
   if (dial.searching) {
-    const label = dial.searching === 'systems' ? 'Search your systems' : 'Search your planets';
+    const label = dial.searching === 'systems' ? dial.words.searchField : 'Search your planets';
     return (
       <View style={styles.bar}>
         <View style={styles.field}>
@@ -63,7 +63,7 @@ export function DialTop({
       <View style={styles.tools}>
         <IconButton
           icon="search"
-          label={dial.open ? 'Search systems' : 'Search planets'}
+          label={dial.open ? dial.words.searchButton : 'Search planets'}
           variant="onSpace"
           onPress={dial.startSearch}
           testID="dial-search"
@@ -71,7 +71,7 @@ export function DialTop({
         {dial.open ? (
           <IconButton
             icon="filter"
-            label="Filter systems"
+            label={dial.words.filterButton}
             variant="onSpace"
             onPress={dial.toggleFilters}
             pressed={dial.filtersShown}
@@ -110,7 +110,7 @@ export function SystemWheel({ dial }: { readonly dial: OrbitDialState }) {
   return (
     <Wheel
       testID="dial-systems"
-      label="Systems"
+      label={dial.words.wheel}
       count={shown.length}
       chosen={dial.systemAt}
       gap={open ? 132 : 92}
@@ -123,10 +123,7 @@ export function SystemWheel({ dial }: { readonly dial: OrbitDialState }) {
         return (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={nameWithTruth(
-              `${entry.name}, a system, ${countOf(entry.planetCount, 'planet')}`,
-              entry.hypothetical,
-            )}
+            accessibilityLabel={dial.words.entry(entry.name, entry.planetCount, entry.hypothetical)}
             aria-current={chosen ? 'true' : undefined}
             onPress={() => dial.chooseSystem(entry.id)}
             style={[styles.sunItem, { height: open ? 150 : 74, opacity: Math.max(0.4, 1 - distance * 0.3) }]}
@@ -159,7 +156,7 @@ export function SystemPill({ dial, system }: { readonly dial: OrbitDialState; re
       <Pressable
         testID="dial-system-pill"
         accessibilityRole="button"
-        accessibilityLabel={nameWithTruth(`${system.name}, choose another system`, system.hypothetical)}
+        accessibilityLabel={dial.words.chooseAnother(system.name, system.hypothetical)}
         onPress={dial.openWheel}
         style={styles.systemPill}
       >
@@ -172,7 +169,7 @@ export function SystemPill({ dial, system }: { readonly dial: OrbitDialState; re
   );
 }
 
-/** O1 and O2: "System 4 of 7", its name large, what it holds, and its planets faded under it. */
+/** O1 and O2: "System 4 of 7" ("Star 4 of 7" in the new look), its name large, what it holds, and its planets faded under it. */
 export function WheelFacts({
   dial,
   system,
@@ -188,8 +185,8 @@ export function WheelFacts({
       <View style={styles.facts} testID="dial-system-facts">
         <Text variant="label" color={space.label2}>
           {matched
-            ? `${dial.systemAt + 1} of ${dial.shown.length} systems match`
-            : `System ${dial.systemAt + 1} of ${dial.shown.length}`}
+            ? dial.words.matches(dial.systemAt + 1, dial.shown.length)
+            : dial.words.position(dial.systemAt + 1, dial.shown.length)}
         </Text>
         <MatchedName
           name={system.name}
@@ -210,7 +207,7 @@ export function WheelFacts({
             ? 'Turning · let go to choose'
             : matched
               ? 'Tap to choose · swipe for the next match'
-              : 'Tap a system to choose · turn for the next'}
+              : dial.words.tapHint}
         </Hint>
       </View>
       <View style={styles.faded} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">

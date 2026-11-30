@@ -41,12 +41,19 @@ jest.mock('expo-router', () => {
   };
 });
 jest.mock('expo-status-bar', () => ({ setStatusBarStyle: jest.fn() }));
+// The new look ("Try the new Universe") is off unless a test turns it on; its stage loads the same stand-in for the GPU.
+let mockTrialOn = false;
+jest.mock('../universe-trial', () => ({ useUniverseTrial: () => ({ on: mockTrialOn, frameRate: false }) }));
+jest.mock('../voyage/voyage-loader', () => ({
+  loadVoyageRenderer: () => () => jest.requireActual<typeof FakeGpu>('../space/fake-space-gpu').fakeGpu.load(),
+}));
 
 /** Frames the test hands out by hand, so an animation is walked at stamps it chooses, as `requestAnimationFrame` would. */
 let waiting: ((nowMs: number) => void)[] = [];
 let stamp = 10_000;
 beforeEach(() => {
   resetFakeGpu();
+  mockTrialOn = false;
   waiting = [];
   stamp = 10_000;
   jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((callback) => {
@@ -369,6 +376,25 @@ describe('the first open', () => {
     await settle(() => expect(screen.queryByTestId('first-open')).toBeNull());
     expect(fakeGpu.renderers).toHaveLength(2);
     expect(sky.disposed).toBe(false);
+    expect(screen.getByText('Your universe starts quiet.')).toBeOnTheScreen();
+    await view.unmount();
+  });
+
+  it('with the new look on, ends on the empty universe’s own sky, never the plain screen and its link', async () => {
+    mockTrialOn = true;
+    const h = universeHarness(0);
+    h.firstOpen(true);
+    mockScope = h.scope;
+    const view = await render(withMotion);
+    await settle(() => expect(screen.getByTestId('first-open')).toBeOnTheScreen());
+    await playFor(19.5, 100);
+    await settle(() => expect(fakeGpu.renderers).toHaveLength(2));
+    // The plain screen is never raised over the film's last picture: the sky follows it directly.
+    expect(screen.queryByRole('link', { name: 'Go to Explore' })).toBeNull();
+    await playFor(2.2, 100);
+    await settle(() => expect(screen.queryByTestId('first-open')).toBeNull());
+    expect(screen.getByTestId('universe-empty-sky')).toBeOnTheScreen();
+    expect(screen.queryByRole('link', { name: 'Go to Explore' })).toBeNull();
     expect(screen.getByText('Your universe starts quiet.')).toBeOnTheScreen();
     await view.unmount();
   });

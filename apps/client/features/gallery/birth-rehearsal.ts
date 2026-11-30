@@ -4,7 +4,7 @@
  * planets) arrives, and a story for it is "read" and "claimed" by this script instead of a server. The stage, its hold
  * and the driver are the Universe's own; only the story's source is authored here. Nothing is sent anywhere.
  */
-import type { FormationPresentationState } from '@knowscroll/client-core';
+import type { FormationPresentationState, UniverseSceneState } from '@knowscroll/client-core';
 import type { FormationPresentationFact } from '@knowscroll/contracts';
 import { BIRTH_SECONDS } from '../universe/voyage/birth/birth-curve';
 import type { FormationSource, SkyBirthStore } from '../universe/voyage/birth/sky-birth';
@@ -27,6 +27,20 @@ export interface BirthRehearsal {
     show: (scene: SampleScene) => void,
     phase: (phase: RehearsalPhase) => void,
   ) => () => void;
+}
+
+/**
+ * The geography a stage reads to tell a new place from an old one (`use-birth-hold.ts`), for the sample places shown: a
+ * friend's-map session, which the gallery draws with, keeps none. Only what that reading needs is filled in.
+ */
+export function rehearsedGeography(scene: SampleScene): UniverseSceneState['geography'] {
+  const objects = scene.descriptors.map((descriptor) => ({
+    id: descriptor.objectId,
+    kind: descriptor.kind,
+    parent: { id: descriptor.parentId ?? '' },
+  }));
+  // Authored for the gallery: the stage reads `objects` alone (ids, kinds and parents).
+  return { objects } as unknown as UniverseSceneState['geography'];
 }
 
 export const EMPTY_SAMPLE: SampleScene = { descriptors: [], looks: [], stations: [] };

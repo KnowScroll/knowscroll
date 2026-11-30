@@ -27,6 +27,10 @@ async function header(
     desktop?: boolean;
     visitor?: boolean;
     outer?: { line: string; onLeave: () => void };
+    starLine?: string;
+    universeLine?: string;
+    systemFacts?: string;
+    absent?: boolean;
   } = {},
 ) {
   const onSearch = jest.fn();
@@ -34,7 +38,7 @@ async function header(
     <DisplayProvider value={{ width: extra.desktop ? 1280 : 390, textScale: 1, reducedMotion: true }}>
       <UniverseHeader
         session={session}
-        state={state}
+        state={extra.absent ? { ...state, absent: true } : state}
         view={view}
         hasPlaces
         onSearch={onSearch}
@@ -42,6 +46,9 @@ async function header(
         {...(extra.desktop ? { desktop: true } : {})}
         {...(extra.visitor ? { visitor: { ownerName: 'Ada' } } : {})}
         {...(extra.outer ? { outer: extra.outer } : {})}
+        {...(extra.starLine ? { starLine: extra.starLine } : {})}
+        {...(extra.universeLine ? { universeLine: extra.universeLine } : {})}
+        {...(extra.systemFacts ? { systemFacts: extra.systemFacts } : {})}
       />
     </DisplayProvider>,
   );
@@ -110,7 +117,7 @@ describe('the outer stop', () => {
   it('is not drawn at a star, whatever it is handed', async () => {
     await header(views[0]![1], { voyage: true, outer: { line: '2 friends', onLeave: jest.fn() } });
     expect(screen.queryByText('Beyond your universe')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Back to Universe' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Back to Your universe' })).toBeOnTheScreen();
   });
 });
 
@@ -127,4 +134,54 @@ describe('the Lately chip’s fill', () => {
       else expect(chip).not.toHaveStyle({ backgroundColor: 'rgba(10,20,28,0.55)' });
     },
   );
+});
+
+describe('the lines of a star and of the whole universe in the new look', () => {
+  const star = views[0]![1];
+
+  it('names the way back "Your universe" at a star, and a friend’s keeps their name; the old look says "Universe"', async () => {
+    await header(star, { voyage: true });
+    expect(screen.getByRole('button', { name: 'Back to Your universe' })).toBeOnTheScreen();
+    expect(screen.getByTestId('universe-up')).toHaveTextContent('Your universe');
+    await screen.unmount();
+    await header(star, { voyage: true, visitor: true });
+    expect(screen.getByRole('button', { name: 'Back to Ada’s universe' })).toBeOnTheScreen();
+    await screen.unmount();
+    await header(star);
+    expect(screen.getByRole('button', { name: 'Back to Universe' })).toBeOnTheScreen();
+  });
+
+  it('says what the star holds on a phone and on the desktop, and not what the old look said', async () => {
+    await header(star, { voyage: true, starLine: 'A star · 3 planets · 1 room' });
+    expect(screen.getByTestId('universe-star-line')).toHaveTextContent('A star · 3 planets · 1 room');
+    await screen.unmount();
+    await header(star, { voyage: true, desktop: true, starLine: 'A star · no planets yet', systemFacts: '0 planets' });
+    expect(screen.getByTestId('universe-star-line')).toHaveTextContent('A star · no planets yet');
+  });
+
+  it('keeps "A system" and the desktop’s counts with the switch off, whatever line it is handed', async () => {
+    await header(star, { starLine: 'A star · 3 planets' });
+    expect(screen.getByTestId('universe-star-line')).toHaveTextContent('A system');
+    await screen.unmount();
+    await header(star, { desktop: true, systemFacts: '3 planets · 1 room', starLine: 'A star · 3 planets' });
+    expect(screen.getByTestId('universe-star-line')).toHaveTextContent('A system · 3 planets · 1 room');
+  });
+
+  it('puts "All of it · N stars" under "Your universe", and the absence line under that', async () => {
+    await header({ kind: 'universe' }, { voyage: true, universeLine: 'All of it · 7 stars' });
+    expect(screen.getByTestId('universe-line')).toHaveTextContent('All of it · 7 stars');
+    expect(screen.queryByText('Everything is where you left it.')).toBeNull();
+    await screen.unmount();
+    await header({ kind: 'universe' }, { voyage: true, universeLine: 'All of it · 7 stars', absent: true });
+    const tree = screen.toJSON() as unknown;
+    const text = JSON.stringify(tree);
+    expect(text.indexOf('Your universe')).toBeLessThan(text.indexOf('All of it · 7 stars'));
+    expect(text.indexOf('All of it · 7 stars')).toBeLessThan(text.indexOf('Everything is where you left it.'));
+  });
+
+  it('is as it was with the switch off: the absence line alone, and no count of stars', async () => {
+    await header({ kind: 'universe' }, { absent: true });
+    expect(screen.getByText('Everything is where you left it.')).toBeOnTheScreen();
+    expect(screen.queryByTestId('universe-line')).toBeNull();
+  });
 });

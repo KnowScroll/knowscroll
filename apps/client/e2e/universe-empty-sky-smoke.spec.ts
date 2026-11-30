@@ -29,6 +29,25 @@ async function skyIsUp(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'A spark', exact: true })).toHaveCount(3, { timeout: 60_000 });
 }
 
+test('while dust gathers the core stirs, and a tap on it says the dust’s own sentence', async ({ page }) => {
+  test.setTimeout(180_000);
+  const paths: string[] = [];
+  await openVoyage(page, paths, { empty: true, dust: 1 });
+  await skyIsUp(page);
+  await expect(page.getByTestId('universe-empty-dust')).toHaveCount(1);
+  await expect(page.getByTestId('universe-empty-dust')).toHaveAttribute('aria-hidden', 'true');
+  await page.waitForTimeout(1500);
+  await shot(page, 'empty-sky-dust');
+  // The dust is the stage's own named button, under the core, which takes no touch.
+  const core = await page.getByTestId('universe-empty-core').boundingBox();
+  expect(core).not.toBeNull();
+  await page.mouse.click(core!.x + core!.width / 2, core!.y + core!.height / 2);
+  await expect(page.getByTestId('universe-dust-note')).toBeVisible();
+  await expect(page.getByText('Your universe starts quiet.', { exact: true })).toHaveCount(0);
+  await shot(page, 'empty-sky-dust-note');
+  expect(paths.filter((path) => !VOYAGE_READS.has(path))).toEqual([]);
+});
+
 for (const [name, size] of [
   ['a phone', { width: 390, height: 844 }],
   ['a short phone', { width: 375, height: 667 }],
@@ -49,8 +68,9 @@ for (const [name, size] of [
       await expect(page.getByRole('heading', { level: 1, name: 'Your universe', exact: true })).toBeVisible();
       await expect(page.getByText('Your universe starts quiet.', { exact: true })).toBeVisible();
       await expect(page.getByText('It takes shape from what you watch and read.', { exact: true })).toBeVisible();
-      // The words an owner decision is still pending on, and the plain screen's button, are not here.
-      await expect(page.getByText(/sparks are drifting|something is stirring|tap one/i)).toHaveCount(0);
+      // The nudge to the sparks is here; "Something is stirring" and the plain screen's button are not.
+      await expect(page.getByText('Three sparks are drifting nearby: tap one.', { exact: true })).toBeVisible();
+      await expect(page.getByText(/something is stirring/i)).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Go to Explore' })).toHaveCount(0);
       // The core: a picture. No name, no count, no button, out of reach of assistive technology.
       const core = page.getByTestId('universe-empty-core');
@@ -89,8 +109,9 @@ for (const [name, size] of [
       await expect(sheet.getByText('A spark', { exact: true })).toBeVisible();
       await expect(sheet.getByText(SPARK_LINE, { exact: true })).toBeVisible();
       await expect(sheet.getByRole('button', { name: 'Open', exact: true })).toBeVisible();
-      // The sheet is where the words were: those two sentences go while it is open.
+      // The sheet is where the words were: those sentences go while it is open.
       await expect(page.getByText('Your universe starts quiet.', { exact: true })).toHaveCount(0);
+      await expect(page.getByText('Three sparks are drifting nearby: tap one.', { exact: true })).toHaveCount(0);
       await shot(page, `empty-sky-sheet-${String(size.width)}`);
       // Nothing has been sent before Open, and the sheet writes nothing.
       await page.waitForTimeout(500);

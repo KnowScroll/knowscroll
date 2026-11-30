@@ -57,7 +57,7 @@ it('a new star is born in the sky: no card, one shown after the whole birth, the
 it('a tap before the full duration skips: one skipped, the place is drawn whole, and the story never comes back', async () => {
   const { h, store, view } = await told();
   await waitFor(() => expect(store.getState().play).not.toBeNull());
-  await fireEvent.press(screen.getByTestId('universe-birth-skip'));
+  await fireEvent.press(screen.getByTestId('universe-birth-skip', { includeHiddenElements: true }));
   await waitFor(() => expect(acks(h)).toEqual(['skipped']));
   expect(store.getState().play).toBeNull();
   expect(screen.queryByTestId('universe-birth')).toBeNull();

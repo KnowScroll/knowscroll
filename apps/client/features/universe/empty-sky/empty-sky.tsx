@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { highlightRing, layout, space, spacing, target } from '@knowscroll/design-tokens';
 import { Text, useFocusRing } from '@knowscroll/ui';
 import { CORE_COLOURS, seamOpacity, seamPath } from './core-look';
+import { SPECK_PERIOD_MS, SPECKS, speckColour, speckFrames, speckRadius, speckStill } from './core-dust';
 import {
   coreCentre,
   coreRadius,
@@ -17,9 +18,13 @@ import {
 import { DRIFT_PERIOD_MS, driftFrames, SPARK_PHASES, sparkPoints, type Keyframes } from './spark-drift';
 import { SparkSheet } from './spark-sheet';
 
-/** The words under the sky: the same two sentences as the plain empty screen, nothing about sparks and nothing counted. */
+/**
+ * The words under the sky. The first two are the plain empty screen's own (the first-open film's seam shows them too);
+ * the third points at the sparks, and says nothing counted that is not on screen: there are always three.
+ */
 export const EMPTY_TITLE = 'Your universe starts quiet.';
 export const EMPTY_LINE = 'It takes shape from what you watch and read.';
+export const EMPTY_NUDGE = 'Three sparks are drifting nearby: tap one.';
 /** What each spark is called for a screen reader. The three are alike: none has a title yet. */
 export const SPARK_NAME = 'A spark';
 
@@ -143,6 +148,76 @@ function Core({
   );
 }
 
+/** The warm glow round a core where dust gathers (the prototype's `energy` glow), at its peak opacity. */
+const STIRRING_GLOW = 0.1;
+
+/**
+ * Dust drifting into the core once it has begun to gather (`core-dust.ts`): specks on five arms, falling in and fading,
+ * and a faint warm glow. Only a picture, hidden from assistive technology; under reduced motion the specks stand still.
+ */
+function Stirring({
+  centre,
+  radius,
+  clock,
+}: {
+  readonly centre: Point;
+  readonly radius: number;
+  readonly clock: Animated.Value | null;
+}) {
+  const reach = radius * 8;
+  const dot = speckRadius(radius);
+  const specks = useMemo(
+    () =>
+      Array.from({ length: SPECKS }, (_, index) => ({
+        index,
+        x: speckFrames(index, radius, 'x'),
+        y: speckFrames(index, radius, 'y'),
+        opacity: speckFrames(index, radius, 'opacity'),
+        still: speckStill(index, radius),
+      })),
+    [radius],
+  );
+  return (
+    <View
+      pointerEvents="none"
+      {...HIDDEN}
+      testID="universe-empty-dust"
+      style={[styles.picture, { left: centre.x - reach, top: centre.y - reach, width: reach * 2, height: reach * 2 }]}
+    >
+      <Svg width={reach * 2} height={reach * 2} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <RadialGradient id="core-stirring" cx="50%" cy="50%" r="50%">
+            <Stop offset="0%" stopColor={CORE_COLOURS.seam} stopOpacity={STIRRING_GLOW} />
+            <Stop offset="100%" stopColor={CORE_COLOURS.seam} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Circle cx={reach} cy={reach} r={radius * 2.9} fill="url(#core-stirring)" />
+      </Svg>
+      {specks.map((speck) => (
+        <Animated.View
+          key={speck.index}
+          style={[
+            styles.speck,
+            {
+              left: reach - dot,
+              top: reach - dot,
+              width: dot * 2,
+              height: dot * 2,
+              borderRadius: dot,
+              backgroundColor: speckColour(speck.index),
+              opacity: follow(clock, speck.opacity, speck.still.opacity),
+              transform: [
+                { translateX: follow(clock, speck.x, speck.still.x) },
+                { translateY: follow(clock, speck.y, speck.still.y) },
+              ],
+            },
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
 /** The picture of a spark is a square this many glyph radii a side, so its glow is never cut flat at the edge. */
 const SPARK_BOX = 9;
 
@@ -248,9 +323,21 @@ export function EmptySky({
   reducedMotion,
   bottomInset,
   hidden = false,
+  stirring = false,
+  quiet = false,
+  onSparkOpen,
   onExplore,
 }: {
   readonly reducedMotion: boolean;
+  /** Dust has begun to gather (a dust cue, no star yet): the core stirs. Never says how much. */
+  readonly stirring?: boolean;
+  /**
+   * Something of the screen's own stands where the sentences are (the dust's note, your ship's sheet): the sentences step
+   * aside for it, and an open spark's sheet closes, so two sheets never stack.
+   */
+  readonly quiet?: boolean;
+  /** A spark's sheet opened: the screen puts its own sheet away. */
+  readonly onSparkOpen?: () => void;
   /** How far up from the stage's bottom the words stand: clear of the tab bar. */
   readonly bottomInset: number;
   /** The camera is past the rim, among other universes: the core and sparks are not there. */
@@ -262,6 +349,7 @@ export function EmptySky({
   const [size, setSize] = useState<StageSize | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const clock = useClock(DRIFT_PERIOD_MS, !reducedMotion && !hidden && size !== null);
+  const dustClock = useClock(SPECK_PERIOD_MS, stirring && !reducedMotion && !hidden && size !== null);
   const buttons = useRef<(ComponentRef<typeof Pressable> | null)[]>([]);
   const measure = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -269,6 +357,12 @@ export function EmptySky({
       setSize((now) => (now?.width === width && now.height === height ? now : { width, height }));
   }, []);
   const homes = useMemo(() => (size === null ? [] : sparkHomes(size)), [size]);
+  // The screen's own sheet came up over the sky: a spark's sheet goes, so the two never stack.
+  const [quietBefore, setQuietBefore] = useState(quiet);
+  if (quiet !== quietBefore) {
+    setQuietBefore(quiet);
+    if (quiet) setOpen(null);
+  }
   const close = () => {
     const was = open;
     setOpen(null);
@@ -286,6 +380,7 @@ export function EmptySky({
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill} onLayout={measure} testID="universe-empty-sky">
       {size === null ? null : (
         <>
+          {stirring ? <Stirring centre={coreCentre(size)} radius={coreRadius(size)} clock={dustClock} /> : null}
           <Core centre={coreCentre(size)} radius={coreRadius(size)} clock={clock} />
           {homes.slice(0, SPARK_COUNT).map((home, index) => (
             <Spark
@@ -294,7 +389,10 @@ export function EmptySky({
               home={home}
               clock={clock}
               selected={open === index}
-              onPress={() => setOpen(index)}
+              onPress={() => {
+                setOpen(index);
+                onSparkOpen?.();
+              }}
               buttonRef={(node) => {
                 buttons.current[index] = node;
               }}
@@ -303,13 +401,16 @@ export function EmptySky({
         </>
       )}
       <View pointerEvents="box-none" style={[styles.words, { paddingBottom: bottomInset }]}>
-        {open === null ? (
+        {quiet && open === null ? null : open === null ? (
           <View pointerEvents="none" testID="universe-empty-words" style={styles.sentences}>
             <Text variant="heading" heading={2} color={space.label} align="center">
               {EMPTY_TITLE}
             </Text>
             <Text variant="bodyS" color={space.label2} align="center">
               {EMPTY_LINE}
+            </Text>
+            <Text variant="bodyS" color={space.label2} align="center">
+              {EMPTY_NUDGE}
             </Text>
           </View>
         ) : (
@@ -322,6 +423,7 @@ export function EmptySky({
 
 const styles = StyleSheet.create({
   picture: { position: 'absolute' },
+  speck: { position: 'absolute' },
   sentences: { gap: spacing[2], alignItems: 'center' },
   target: { position: 'absolute' },
   words: {

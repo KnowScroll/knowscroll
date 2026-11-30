@@ -100,13 +100,15 @@ export function SkyBirthPresenter({
   const top = width >= DESKTOP_WIDTH ? height * LINE_TOP.desktopShare : LINE_TOP.phone;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none" testID="universe-birth">
-      {/* Anywhere on the screen is the skip, as a flight's is; never a tab stop (the chip below is the keyboard's). */}
+      {/* Anywhere on the screen is the skip, as a flight's is: for a finger only. The chip below is the keyboard's and a
+      screen reader's, so this layer is neither a tab stop nor a second button read out. */}
       <Pressable
         style={StyleSheet.absoluteFill}
         focusable={false}
         tabIndex={-1}
-        accessibilityRole="button"
-        accessibilityLabel={line}
+        aria-hidden
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
         onPress={finish}
         testID="universe-birth-skip"
       />

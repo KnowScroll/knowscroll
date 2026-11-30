@@ -69,10 +69,11 @@ export interface BuiltSpace {
   /**
    * Draws a system (its sun with its planets round it) or one planet at `scale` of its built size, about its own
    * centre, and not at all at 0, so its anchor, name and tap target go with it. 1 is as built. It must be called after
-   * {@link BuiltSpace.showOnly}, which sets what is drawn afresh. Only the trial look's birth of a star calls it
-   * (`voyage/birth/`); the shipping map never does.
+   * {@link BuiltSpace.showOnly}, which sets what is drawn afresh. Says whether it could: `far` for a place of the map that
+   * is drawn only as a point of the far field (a map at scale), which cannot be grown or hidden. Only the trial look's
+   * birth of a star calls it (`voyage/birth/`); the shipping map never does.
    */
-  readonly grow: (id: string, scale: number) => void;
+  readonly grow: (id: string, scale: number) => 'drawn' | 'far' | 'absent';
   /**
    * Draws the stations' own meshes, or not (shown by default). A station's anchor, its name and its tap target do not
    * change: only what three.js draws does, for a view that draws the stations itself (the trial look, `voyage/`).
@@ -680,7 +681,10 @@ export function buildSpace(
     grow(id, scale) {
       const system = live.get(id)?.build.built.object;
       const object = system ?? bodyOf(id)?.object;
-      if (object === undefined) return;
+      if (object === undefined)
+        return systemsById.has(id) || definition.systems.some((one) => one.planets.some((planet) => planet.id === id))
+          ? 'far'
+          : 'absent';
       // A scale of exactly 0 makes a singular matrix; hidden is what 0 means.
       object.scale.setScalar(Math.max(scale, GROW_SMALLEST));
       if (scale <= GROW_SMALLEST) {
@@ -688,6 +692,7 @@ export function buildSpace(
         if (system === undefined) grownOut.add(id);
       } else if (grownOut.delete(id)) object.visible = true;
       // A system's own visibility is `showOnly`'s, set afresh every frame before this is called.
+      return 'drawn';
     },
     splitSky() {
       starBoxes = splitSky(skyGroup, context);

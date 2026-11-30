@@ -26,10 +26,12 @@ export interface BirthPlay {
 }
 
 export interface HoldState {
-  /** The ids of every star and planet in the scene last drawn; null before the first. */
+  /** The ids of every star and planet seen at the last look; null before the first. */
   readonly drawn: ReadonlySet<string> | null;
-  /** How many stars that scene had. */
+  /** How many stars there were. */
   readonly drawnStars: number;
+  /** The stars whose planets were read at the last look. */
+  readonly loaded: ReadonlySet<string>;
   /** The places held back, each with when it was first held (ms). */
   readonly held: ReadonlyMap<string, number>;
   /** The places let go, each with when (ms): they grow in over {@link RELEASE_GROW_MS}. */
@@ -43,11 +45,24 @@ export interface HoldState {
 export const NO_HOLD: HoldState = {
   drawn: null,
   drawnStars: 0,
+  loaded: new Set(),
   held: new Map(),
   growing: new Map(),
   played: new Set(),
   fromEmpty: false,
 };
+
+/**
+ * The places of the map, as the person's universe holds them (never what a scene happens to have built): every star,
+ * and the planets of the stars whose planets are read. On a large map a star's planets are read only when it is near,
+ * so they arrive late without being new.
+ */
+export interface Bodies {
+  readonly stars: readonly string[];
+  readonly planets: readonly { readonly id: string; readonly star: string }[];
+  /** The stars whose planets are read now. */
+  readonly loaded: ReadonlySet<string>;
+}
 
 /** Nothing is held longer than this: a story whose read or claim takes longer is shown as the card. */
 export const HOLD_CAP_MS = 4000;
@@ -72,26 +87,35 @@ export function birthOf(fact: FormationPresentationFact): {
 }
 
 /**
- * The scene now draws `ids` (every star and planet), `stars` of them stars. Places not in the scene drawn before are
- * held when `holding` (the trial look, own universe, motion welcome); places that left the scene are forgotten.
+ * The map now holds `bodies`. A star never seen before is held, and so is a planet that appears in a star whose planets
+ * were already read, or in a star held now: either is a place the person's universe has just gained. A planet that comes
+ * with its star's planets being read is not new. Nothing is held at the first look, or where `holding` is off; places
+ * that left the map are forgotten.
  */
-export function withBodies(
-  state: HoldState,
-  bodies: { readonly ids: readonly string[]; readonly stars: number },
-  now: number,
-  holding: boolean,
-): HoldState {
-  const ids = new Set(bodies.ids);
+export function withBodies(state: HoldState, bodies: Bodies, now: number, holding: boolean): HoldState {
+  const ids = new Set([...bodies.stars, ...bodies.planets.map((planet) => planet.id)]);
   const held = new Map([...state.held].filter(([id]) => ids.has(id)));
   const growing = new Map([...state.growing].filter(([id]) => ids.has(id)));
   let fromEmpty = held.size > 0 && state.fromEmpty;
-  if (state.drawn !== null && holding)
-    for (const id of ids)
-      if (!state.drawn.has(id) && !state.played.has(id) && !held.has(id)) {
-        if (held.size === 0) fromEmpty = state.drawnStars === 0;
-        held.set(id, now);
-      }
-  return { drawn: ids, drawnStars: bodies.stars, held, growing, played: state.played, fromEmpty };
+  const hold = (id: string) => {
+    if (held.size === 0) fromEmpty = state.drawnStars === 0;
+    held.set(id, now);
+  };
+  const fresh = (id: string) => state.drawn !== null && !state.drawn.has(id) && !state.played.has(id) && !held.has(id);
+  if (state.drawn !== null && holding) {
+    for (const star of bodies.stars) if (fresh(star)) hold(star);
+    for (const planet of bodies.planets)
+      if (fresh(planet.id) && (state.loaded.has(planet.star) || held.has(planet.star))) hold(planet.id);
+  }
+  return {
+    drawn: ids,
+    drawnStars: bodies.stars.length,
+    loaded: bodies.loaded,
+    held,
+    growing,
+    played: state.played,
+    fromEmpty,
+  };
 }
 
 /**

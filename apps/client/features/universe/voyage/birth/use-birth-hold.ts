@@ -1,8 +1,8 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { FormationPresentationFact } from '@knowscroll/contracts';
-import type { SpaceDefinition } from '../../space/space-definition';
+import type { UniverseSceneState } from '@knowscroll/client-core';
 import type { Stop } from '../ladder';
-import { birthOf } from './birth-hold';
+import { birthOf, type Bodies } from './birth-hold';
 import { createBirthHolder, type BirthHolder } from './birth-holder';
 import { SkyBirthContext, type SkyBirthState } from './sky-birth';
 
@@ -24,6 +24,24 @@ export function canPlayAt(fact: FormationPresentationFact, holds: (id: string) =
   return holds(birth.planetId) && (place.stop === 'universe' || (place.stop === 'star' && place.systemId === star));
 }
 
+/**
+ * The places of the map as the person's universe holds them: every star (the sky's on a large map, where the geography
+ * holds the loaded stars only), and the planets of the stars whose planets are read. Null while the map is being read.
+ */
+export function bodiesOf(
+  geography: UniverseSceneState['geography'],
+  sky: UniverseSceneState['sky'],
+  loadedSystemIds: UniverseSceneState['loadedSystemIds'],
+): Bodies | null {
+  if (geography === undefined) return null;
+  const own = geography.objects.filter((object) => object.kind === 'system').map((object) => object.id);
+  const stars = sky === undefined ? own : sky.systems.map((system) => system.descriptor.objectId);
+  const planets = geography.objects
+    .filter((object) => object.kind === 'planet')
+    .map((object) => ({ id: object.id, star: object.parent.id }));
+  return { stars, planets, loaded: new Set(sky === undefined ? own : (loadedSystemIds ?? [])) };
+}
+
 const NOTHING = (): (() => void) => () => undefined;
 
 /**
@@ -31,7 +49,7 @@ const NOTHING = (): (() => void) => () => undefined;
  * the switch off, Simple drawing, reduced motion, a friend's Universe). The holder is told what the scene holds on each
  * render, before the driver's next frame, and the screen's store asks it whether a story can be played.
  */
-export function useBirthHold(definition: SpaceDefinition, place: Place, holding: boolean): BirthHolder | null {
+export function useBirthHold(read: UniverseSceneState, place: Place, holding: boolean): BirthHolder | null {
   const skyBirth = useContext(SkyBirthContext);
   const [holder] = useState(createBirthHolder);
   const idle = useRef<SkyBirthState | null>(null);
@@ -40,18 +58,16 @@ export function useBirthHold(definition: SpaceDefinition, place: Place, holding:
     () => skyBirth?.getState() ?? idle.current,
     () => skyBirth?.getState() ?? idle.current,
   );
-  const bodies = useMemo(() => {
-    const stars = new Set(definition.systems.map((system) => system.id));
-    const ids = definition.systems.flatMap((system) => [system.id, ...system.planets.map((planet) => planet.id)]);
-    return { ids, stars };
-  }, [definition]);
+  const bodies = useMemo(
+    () => bodiesOf(read.geography, read.sky, read.loadedSystemIds),
+    [read.geography, read.sky, read.loadedSystemIds],
+  );
   const fact = state?.formation.fact;
   const mode = fact === undefined || skyBirth === null ? null : skyBirth.modeOf(fact.transitionId);
   useLayoutEffect(() => {
     if (skyBirth === null || state === null) return;
     holder.sync({
-      ids: bodies.ids,
-      stars: bodies.stars,
+      bodies,
       holding,
       status: state.formation.status,
       mode,
