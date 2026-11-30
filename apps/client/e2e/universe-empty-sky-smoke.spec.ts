@@ -49,8 +49,9 @@ for (const [name, size] of [
       await expect(page.getByRole('heading', { level: 1, name: 'Your universe', exact: true })).toBeVisible();
       await expect(page.getByText('Your universe starts quiet.', { exact: true })).toBeVisible();
       await expect(page.getByText('It takes shape from what you watch and read.', { exact: true })).toBeVisible();
-      // The words an owner decision is still pending on, and the plain screen's button, are not here.
-      await expect(page.getByText(/sparks are drifting|something is stirring|tap one/i)).toHaveCount(0);
+      // The nudge to the sparks is here; "Something is stirring" and the plain screen's button are not.
+      await expect(page.getByText('Three sparks are drifting nearby: tap one.', { exact: true })).toBeVisible();
+      await expect(page.getByText(/something is stirring/i)).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Go to Explore' })).toHaveCount(0);
       // The core: a picture. No name, no count, no button, out of reach of assistive technology.
       const core = page.getByTestId('universe-empty-core');
@@ -89,8 +90,9 @@ for (const [name, size] of [
       await expect(sheet.getByText('A spark', { exact: true })).toBeVisible();
       await expect(sheet.getByText(SPARK_LINE, { exact: true })).toBeVisible();
       await expect(sheet.getByRole('button', { name: 'Open', exact: true })).toBeVisible();
-      // The sheet is where the words were: those two sentences go while it is open.
+      // The sheet is where the words were: those sentences go while it is open.
       await expect(page.getByText('Your universe starts quiet.', { exact: true })).toHaveCount(0);
+      await expect(page.getByText('Three sparks are drifting nearby: tap one.', { exact: true })).toHaveCount(0);
       await shot(page, `empty-sky-sheet-${String(size.width)}`);
       // Nothing has been sent before Open, and the sheet writes nothing.
       await page.waitForTimeout(500);

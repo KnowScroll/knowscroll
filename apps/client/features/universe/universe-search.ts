@@ -25,12 +25,16 @@ export interface SearchResult {
 export const SEARCH_LIMIT = 12;
 const KIND_ORDER: Record<SearchKind, number> = { system: 0, planet: 1, region: 2, room: 3 };
 /** The one word each kind shows in a result's path. */
-export const KIND_WORD: Record<SearchKind, string> = {
+const KIND_WORD: Record<SearchKind, string> = {
   system: 'System',
   planet: 'Planet',
   region: 'Region',
   room: 'Room',
 };
+
+/** The word for a kind in a result's path: the new look calls a system a star. */
+export const kindWord = (kind: SearchKind, star: boolean): string =>
+  star && kind === 'system' ? 'Star' : KIND_WORD[kind];
 
 /** The stations of a map as search reads them. */
 export const searchRoomsOf = (stations: readonly RoomStation[]): readonly SearchRoom[] =>

@@ -670,14 +670,15 @@ float over it.
     distance, and your friends' universes stand round yours as bubbles with their names (5 to 10 on screen, the rest
     reached by panning the field with a drag, the arrows or the ship's lean) among seven unnamed decorative ones, which
     are no button, no count and not in the accessibility tree. The header says "Beyond your universe" and "14 friends";
-    each friend on screen is a button "Ravi’s universe" that opens `/visit/<handle>` (the film is the visit's own); the
-    one chip, "All friends (14)", opens a list of every friend. A pinch spreading, a wheel notch in, `+`, the Back pill
+    each friend on screen is a button "Ravi’s universe" that opens a small card ("Another universe", the name, Visit), and
+    Visit opens `/visit/<handle>` (the film is the visit's own); the one chip, "All friends (14)", opens a list of every
+    friend, whose rows go straight to the visit. A pinch spreading, a wheel notch in, `+`, the Back pill
     "Your universe", Escape or the browser's Back come back (the list closes first); the stop is never kept: it is
     dropped when the tab blurs, so Leave on a visit lands on your own universe. The roster is the Friends list's own
     paged read, started when the flight out starts and dropped on leaving; "14 friends" is the order the roster gives
     (oldest profile first, the owner's leaning A). With the switch off, and on a friend's Universe, none of it exists
     and `-` and the wheel do what they did. Covered by `e2e/universe-outer-smoke.spec.ts` (390 x 844 and 1440 x 900,
-    the wheel, `-`, a pinch by CDP, the three ways back, a visit, the list, the accessibility scan).
+    the wheel, `-`, a pinch by CDP, the three ways back, a visit through the card, the list, the accessibility scan).
   - **Maps of the planet** (`voyage/maps/`, `features/universe/README.md`, "The maps of a planet"; behind the switch only).
     At the ground of your own planet a chip "Map of <planet>", the `M` key and a tap on bare ground open map 1, the
     whole planet as a flat drawing of the ground's own world with its formed regions named and the list of them under

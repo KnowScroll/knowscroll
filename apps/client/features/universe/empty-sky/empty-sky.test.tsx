@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Animated } from 'react-native';
-import { EMPTY_LINE, EMPTY_TITLE, EmptySky, SPARK_NAME } from './empty-sky';
+import { EMPTY_LINE, EMPTY_NUDGE, EMPTY_TITLE, EmptySky, SPARK_NAME } from './empty-sky';
 import { SPARK_KICKER, SPARK_LINE } from './spark-sheet';
 
 const mockNavigate = jest.fn();
@@ -21,13 +21,15 @@ beforeEach(() => mockNavigate.mockReset());
 afterEach(() => jest.restoreAllMocks());
 
 describe('the empty sky', () => {
-  it('says the two quiet sentences, and nothing else: no sparks sentence, no stirring, no count', async () => {
+  it('says the two quiet sentences and the one nudge, and nothing else: no stirring, no count', async () => {
     await stand();
     expect(screen.getByText('Your universe starts quiet.')).toBeOnTheScreen();
     expect(screen.getByText('It takes shape from what you watch and read.')).toBeOnTheScreen();
     expect(EMPTY_TITLE).toBe('Your universe starts quiet.');
     expect(EMPTY_LINE).toBe('It takes shape from what you watch and read.');
-    expect(screen.queryByText(/sparks are drifting|stirring|tap one/i)).toBeNull();
+    expect(screen.getByText('Three sparks are drifting nearby: tap one.')).toBeOnTheScreen();
+    expect(EMPTY_NUDGE).toBe('Three sparks are drifting nearby: tap one.');
+    expect(screen.queryByText(/stirring/i)).toBeNull();
     expect(screen.queryByText(/\d/)).toBeNull();
   });
 

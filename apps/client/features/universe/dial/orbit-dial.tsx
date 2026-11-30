@@ -28,6 +28,7 @@ export function OrbitDial({
   top,
   bottom,
   onSimple,
+  star = false,
 }: {
   readonly session: UniverseMapSession;
   readonly state: UniverseViewState;
@@ -42,9 +43,11 @@ export function OrbitDial({
   readonly bottom: number;
   /** Turns Simple drawing on, from the dial's own chip. */
   readonly onSimple: () => void;
+  /** The new look: the dial calls a system a star. */
+  readonly star?: boolean;
 }) {
   const visitor = owner !== undefined;
-  const dial = useOrbitDial({ session, state, index, looks, stations, visitor });
+  const dial = useOrbitDial({ session, state, index, looks, stations, visitor, star });
   const { system } = dial;
   const hasPlanets = system !== undefined && system.planets.length > 0;
   return (
@@ -124,7 +127,7 @@ function NoSystem({ dial }: { readonly dial: OrbitDialState }) {
   return (
     <View style={styles.none}>
       <Text variant="body" color={space.label}>
-        {dial.systemMatches ? 'No system has that name.' : 'No systems here yet.'}
+        {dial.systemMatches ? dial.words.noMatch : dial.words.noneYet}
       </Text>
       {dial.filter !== 'all' ? <Button label="Show all" variant="space" onPress={() => dial.setFilter('all')} /> : null}
     </View>
