@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { createAccountScope, memoryStore, type AccountScope } from '@knowscroll/client-core';
+import type { AccountScope } from '@knowscroll/client-core';
 import { FormationNotice, FormationPresentation } from './formation-presentation';
-import { createUniverseViewSession } from './universe-session';
-import { COLLECTION_READS, fixtureAccount, fixtureId as id, sceneFixture } from './universe.fixture';
+import { formationFixture, pathCalls } from './formation-presentation.fixture';
+import { COLLECTION_READS, fixtureId as id } from './universe.fixture';
 // Native UUID stub is replaced only in these authored HTTP/component fixtures.
 jest.mock('../../platform/command-id', () => {
   let n = 40000;
@@ -10,112 +10,7 @@ jest.mock('../../platform/command-id', () => {
 });
 const scopes: AccountScope[] = [];
 afterEach(() => scopes.splice(0).forEach((s) => s.end()));
-function fixture(reducedMotion = true, available = true) {
-  const world = sceneFixture(),
-    recordedAt = new Date().toISOString();
-  const calls: { path: string; body: Record<string, unknown>; at: number }[] = [];
-  let next = 1000,
-    failClaim = false;
-  let sceneGate: Promise<void> | undefined;
-  const fact = {
-    transitionId: id(9000),
-    recordedAt,
-    geography: { revision: 1, structureRevision: 1, activityRevision: 0 },
-    targets: [
-      {
-        objectId: id(12),
-        parentId: id(10),
-        kind: 'planet',
-        objectRevision: 1,
-        label: 'CI planet 2',
-        truthStatus: 'factual',
-      },
-    ],
-    sequence: { kind: 'planet', planetId: id(12), durationMs: 2400 },
-  };
-  let watermark = 40;
-  const scope = createAccountScope({
-    account: fixtureAccount,
-    store: memoryStore(),
-    authorization: () => undefined,
-    baseUrl: 'https://formation-ui.fixture.test',
-    fetch: async (request) => {
-      const path = new URL(request.url).pathname,
-        body = (await request.json()) as Record<string, unknown>;
-      calls.push({ path, body, at: performance.now() });
-      let value: unknown;
-      if (path.endsWith('/formation/read'))
-        value = {
-          ...body,
-          scope: { universeId: fixtureAccount.universeId, privacyEpoch: 1, personalWatermark: watermark },
-          recordedAt: new Date().toISOString(),
-          currentGeography: { revision: 3, structureRevision: 3, activityRevision: 0 },
-          sceneRevision: 7,
-          ...(available
-            ? {
-                status: 'available',
-                fact,
-                eligibility: { status: 'claimable', until: new Date(Date.parse(recordedAt) + 300000).toISOString() },
-              }
-            : { status: 'unavailable', reason: 'temporarily_unavailable' }),
-        };
-      else if (path.endsWith('/formation/claim')) {
-        if (failClaim) throw new TypeError('Authored lost claim acknowledgement');
-        const claimedAt = new Date().toISOString(),
-          expiresAt = new Date(Date.parse(claimedAt) + 30000).toISOString();
-        value = {
-          version: body.version,
-          scope: { universeId: fixtureAccount.universeId, privacyEpoch: 1, personalWatermark: (watermark = 41) },
-          receipt: {
-            commandId: body.commandId,
-            transitionId: body.transitionId,
-            attemptNonce: body.attemptNonce,
-            recordedAt: claimedAt,
-            outcome: 'claimed',
-            claim: { claimId: id(950), claimedAt, expiresAt },
-          },
-          replayed: false,
-          current: { status: 'active', observedAt: claimedAt, claimId: id(950), expiresAt },
-        };
-      } else if (path.endsWith('/formation/acknowledge'))
-        value = {
-          ...body,
-          scope: { universeId: fixtureAccount.universeId, privacyEpoch: 1, personalWatermark: (watermark = 42) },
-          recordedAt: new Date().toISOString(),
-          replayed: false,
-          requestedDisposition: body.disposition,
-          outcome: 'recorded',
-        };
-      else {
-        await sceneGate;
-        const reply = world.reply(path, body) as Record<string, unknown>;
-        value = {
-          ...reply,
-          ...('personalWatermark' in reply ? { personalWatermark: watermark } : {}),
-          ...(reply.scope
-            ? { scope: { ...(reply.scope as Record<string, unknown>), personalWatermark: watermark } }
-            : {}),
-        };
-      }
-      return new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } });
-    },
-  });
-  scopes.push(scope);
-  const session = createUniverseViewSession(scope, () => id(next++));
-  session.configure({ detail: 'full', reducedMotion });
-  return {
-    scope,
-    session,
-    calls,
-    failClaim: (value: boolean) => {
-      failClaim = value;
-    },
-    gateScene: (value: Promise<void>) => {
-      sceneGate = value;
-    },
-  };
-}
-const pathCalls = (h: ReturnType<typeof fixture>, suffix: string) => h.calls.filter((c) => c.path.endsWith(suffix));
+const fixture = (reducedMotion = true, available = true) => formationFixture(scopes, { reducedMotion, available });
 it('claims before mounting a reduced-motion final still and caption, then shown and Done focus the actual target without encounter evidence', async () => {
   const h = fixture();
   h.session.setForeground(true);
