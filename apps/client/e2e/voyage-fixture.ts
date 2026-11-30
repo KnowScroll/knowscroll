@@ -92,7 +92,7 @@ export interface VoyageOptions {
   readonly dust?: number;
   /** Eight more systems, close together on a grid, so their groups meet on screen (a crowded sky). */
   readonly crowded?: boolean;
-  /** An account that has read nothing: the geography is empty and no dust gathers (the empty universe). */
+  /** An account that has read nothing: the geography is empty (the empty universe); dust gathers only if `dust` says so. */
   readonly empty?: boolean;
 }
 
@@ -224,7 +224,7 @@ export async function openVoyage(page: Page, paths: string[], options: VoyageOpt
   // Three systems, and a planet with four formed regions.
   const world =
     options.empty === true
-      ? sceneFixture(0, 0)
+      ? sceneFixture(0, options.dust ?? 0)
       : options.crowded === true
         ? sceneFixture(5, options.dust ?? 0, 3, 8, { columns: 3, spacing: 330 })
         : sceneFixture(5, options.dust ?? 0, 3, 2);

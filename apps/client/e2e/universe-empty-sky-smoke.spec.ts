@@ -29,6 +29,25 @@ async function skyIsUp(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'A spark', exact: true })).toHaveCount(3, { timeout: 60_000 });
 }
 
+test('while dust gathers the core stirs, and a tap on it says the dust’s own sentence', async ({ page }) => {
+  test.setTimeout(180_000);
+  const paths: string[] = [];
+  await openVoyage(page, paths, { empty: true, dust: 1 });
+  await skyIsUp(page);
+  await expect(page.getByTestId('universe-empty-dust')).toHaveCount(1);
+  await expect(page.getByTestId('universe-empty-dust')).toHaveAttribute('aria-hidden', 'true');
+  await page.waitForTimeout(1500);
+  await shot(page, 'empty-sky-dust');
+  // The dust is the stage's own named button, under the core, which takes no touch.
+  const core = await page.getByTestId('universe-empty-core').boundingBox();
+  expect(core).not.toBeNull();
+  await page.mouse.click(core!.x + core!.width / 2, core!.y + core!.height / 2);
+  await expect(page.getByTestId('universe-dust-note')).toBeVisible();
+  await expect(page.getByText('Your universe starts quiet.', { exact: true })).toHaveCount(0);
+  await shot(page, 'empty-sky-dust-note');
+  expect(paths.filter((path) => !VOYAGE_READS.has(path))).toEqual([]);
+});
+
 for (const [name, size] of [
   ['a phone', { width: 390, height: 844 }],
   ['a short phone', { width: 375, height: 667 }],
