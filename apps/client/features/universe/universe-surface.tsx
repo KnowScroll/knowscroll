@@ -8,7 +8,7 @@ import {
   type ComponentRef,
   type ReactNode,
 } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NO_COLLECTION, type AccountScope } from '@knowscroll/client-core';
 import type { RoomStation } from '@knowscroll/contracts';
@@ -881,7 +881,10 @@ export function UniverseSurface({
             <View
               pointerEvents="box-none"
               style={[styles.top, { paddingTop: insets.top + spacing[3] }]}
-              onLayout={(event) => setTopHeight(event.nativeEvent.layout.height)}
+              // Measured for the new look's stage only: the shipping look renders exactly as it always has.
+              {...(voyage
+                ? { onLayout: (event: LayoutChangeEvent) => setTopHeight(event.nativeEvent.layout.height) }
+                : {})}
             >
               {visitor?.bar}
               <ChromeSlot
