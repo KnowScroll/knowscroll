@@ -12,6 +12,7 @@ import {
   type DialFilter,
   type DialSystem,
 } from './dial-model';
+import { dialWords } from './dial-words';
 
 export type DialSearch = 'systems' | 'planets' | null;
 
@@ -27,8 +28,10 @@ export function useOrbitDial(input: {
   readonly looks: readonly SceneLook[] | undefined;
   readonly stations: readonly RoomStation[] | undefined;
   readonly visitor: boolean;
+  /** The new look: a system is a star in every word the dial says. */
+  readonly star: boolean;
 }) {
-  const { session, state, index, looks, stations, visitor } = input;
+  const { session, state, index, looks, stations, visitor, star } = input;
   const places = session.places();
   const all = useMemo(
     () =>
@@ -82,6 +85,7 @@ export function useOrbitDial(input: {
   );
 
   return {
+    words: dialWords(star),
     all,
     shown,
     system,

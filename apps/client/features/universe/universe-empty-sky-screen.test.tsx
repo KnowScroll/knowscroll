@@ -85,7 +85,8 @@ describe('with the switch on', () => {
     // None of search, Lately and the list is offered over nothing.
     for (const name of ['Search your universe', 'Lately', 'List view'])
       expect(screen.queryByRole('button', { name })).toBeNull();
-    expect(screen.queryByText(/stirring|tap one|drifting/i)).toBeNull();
+    expect(screen.getByText('Three sparks are drifting nearby: tap one.')).toBeOnTheScreen();
+    expect(screen.queryByText(/stirring/i)).toBeNull();
     expect(h.calls.length).toBeGreaterThan(0);
     expect(h.calls.every(universeRead)).toBe(true);
     await act(() => h.scope.end());

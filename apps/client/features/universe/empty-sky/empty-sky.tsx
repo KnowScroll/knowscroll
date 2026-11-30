@@ -17,9 +17,13 @@ import {
 import { DRIFT_PERIOD_MS, driftFrames, SPARK_PHASES, sparkPoints, type Keyframes } from './spark-drift';
 import { SparkSheet } from './spark-sheet';
 
-/** The words under the sky: the same two sentences as the plain empty screen, nothing about sparks and nothing counted. */
+/**
+ * The words under the sky. The first two are the plain empty screen's own (the first-open film's seam shows them too);
+ * the third points at the sparks, and says nothing counted that is not on screen: there are always three.
+ */
 export const EMPTY_TITLE = 'Your universe starts quiet.';
 export const EMPTY_LINE = 'It takes shape from what you watch and read.';
+export const EMPTY_NUDGE = 'Three sparks are drifting nearby: tap one.';
 /** What each spark is called for a screen reader. The three are alike: none has a title yet. */
 export const SPARK_NAME = 'A spark';
 
@@ -310,6 +314,9 @@ export function EmptySky({
             </Text>
             <Text variant="bodyS" color={space.label2} align="center">
               {EMPTY_LINE}
+            </Text>
+            <Text variant="bodyS" color={space.label2} align="center">
+              {EMPTY_NUDGE}
             </Text>
           </View>
         ) : (

@@ -128,7 +128,7 @@ describe('Return to the planet you left', () => {
     expect(screen.queryByRole('button', { name: 'Return to CI planet 2' })).toBeNull();
     // The other chips of the stop are still there.
     expect(screen.getByTestId('universe-list')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Back to Universe' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to Your universe' }));
     expect(screen.getByRole('button', { name: 'Return to CI planet 2' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Return to CI planet 2' }));
     expect(screen.getByRole('header', { name: 'CI planet 2' })).toBeOnTheScreen();
@@ -199,6 +199,40 @@ describe('one planet whose world cannot be drawn', () => {
     await waitFor(() => expect(screen.getByRole('header', { name: 'CI planet 3' })).toBeOnTheScreen());
     expect(screen.queryByTestId('universe-simple')).toBeNull();
     expect(screen.getByTestId('voyage-stage')).toBeOnTheScreen();
+    await close();
+  });
+});
+
+describe('what the List view and the star’s header call a system', () => {
+  it('says star in the new look: the dial, the position, the header line and the way back', async () => {
+    const { close } = await open(true);
+    expect(screen.getByTestId('universe-line')).toHaveTextContent('All of it · 1 star');
+    await fireEvent.press(screen.getByTestId('universe-list'));
+    expect(screen.getByTestId('universe-dial')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('dial-system-pill'));
+    expect(screen.getByTestId('dial-system-facts')).toHaveTextContent(/^Star 1 of 1/);
+    expect(screen.getByRole('button', { name: 'CI system 0, a star, 2 planets' })).toBeOnTheScreen();
+    expect(screen.getByRole('togglebutton', { name: 'Filter stars' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'CI system 0, a star, 2 planets' }));
+    await fireEvent.press(screen.getByTestId('dial-close'));
+    await fireEvent.press(screen.getByRole('button', SYSTEM));
+    expect(screen.getByTestId('universe-star-line')).toHaveTextContent(/^A star · 2 planets/);
+    expect(screen.getByTestId('universe-up')).toHaveTextContent('Your universe');
+    await close();
+  });
+
+  it('says system as ever with the switch off, and has no count of stars', async () => {
+    const { close } = await open(false);
+    expect(screen.queryByTestId('universe-line')).toBeNull();
+    await fireEvent.press(screen.getByTestId('universe-list'));
+    await fireEvent.press(screen.getByTestId('dial-system-pill'));
+    expect(screen.getByTestId('dial-system-facts')).toHaveTextContent(/^System 1 of 1/);
+    expect(screen.getByRole('button', { name: 'CI system 0, a system, 2 planets' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'CI system 0, a system, 2 planets' }));
+    await fireEvent.press(screen.getByTestId('dial-close'));
+    await fireEvent.press(screen.getByRole('button', SYSTEM));
+    expect(screen.getByTestId('universe-star-line')).toHaveTextContent('A system');
+    expect(screen.getByRole('button', { name: 'Back to Universe' })).toBeOnTheScreen();
     await close();
   });
 });

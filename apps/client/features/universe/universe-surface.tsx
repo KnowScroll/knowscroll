@@ -8,7 +8,7 @@ import {
   type ComponentRef,
   type ReactNode,
 } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NO_COLLECTION, type AccountScope } from '@knowscroll/client-core';
 import type { RoomStation } from '@knowscroll/contracts';
@@ -27,8 +27,10 @@ import { SimpleUniverse } from './simple/simple-universe';
 import { EmptySky } from './empty-sky/empty-sky';
 import { UniverseBackdrop } from './universe-backdrop';
 import { PlanetCard, RegionCard, SystemCard } from './universe-cards';
+import { useAwayCard } from './universe-away-card';
 import { UniverseHeader } from './universe-header';
 import { isQuiet, planetCountOf, viewFor, type Size, type UniverseIndex, type UniverseView } from './universe-layout';
+import { starLine, universeLine } from './universe-lines';
 import { countOf } from './universe-lists';
 import { UniversePanel, UniverseSettings } from './universe-panel';
 import { UniverseSearchPanel } from './universe-search-panel';
@@ -46,6 +48,7 @@ import {
   subscribeNote,
 } from './universe-note';
 import { AllFriendsChip, AllFriendsSheet } from './voyage/outer/all-friends-list';
+import { FriendSheet } from './voyage/outer/friend-sheet';
 import { friendsLine } from './voyage/outer/outer-copy';
 import { useOuterStop, useOuterStopState } from './voyage/outer/outer-stop';
 import { useOuterFriends } from './voyage/outer/use-outer-friends';
@@ -168,10 +171,27 @@ export function UniverseSurface({
   const outerState = useOuterStopState(outer?.store ?? null);
   const atOuter = outer !== null && outerState.on && view.kind === 'universe';
   const outerFriends = useOuterFriends(scope, atOuter);
+  // A tap on a friend's bubble opens their card (the visit is its one action); the list's rows go straight to the visit.
+  const [friendCard, setFriendCard] = useState<string | null>(null);
+  const cardFriend =
+    atOuter && !outerState.listOpen && friendCard !== null
+      ? outerFriends.friends.find((friend) => friend.handle === friendCard)
+      : undefined;
+  if (friendCard !== null && cardFriend === undefined) setFriendCard(null);
   const places = session.places();
   const panel = wide && !emptySky && (state.overlay === 'outline' || state.overlay === 'search');
   const settings = wide && state.overlay === 'settings';
   const surface = useRef<ComponentRef<typeof View>>(null);
+  // Gives the keyboard to a control of this screen by its test id, once the drawing that held it has gone.
+  const focusInSurface = (testId: string) => {
+    if (Platform.OS !== 'web') return;
+    requestAnimationFrame(() =>
+      (surface.current as unknown as HTMLElement | null)
+        ?.querySelector<HTMLElement>(`[data-testid="${testId}"]`)
+        ?.focus(),
+    );
+  };
+  const focusStage = () => focusInSurface('voyage-stage');
   const focused = places.find((place) => place.id === state.focusId);
   const picked = state.selectedId ? places.find((place) => place.id === state.selectedId) : undefined;
   // Landmarks, the Orbit and the next Part are the person's own: a friend's universe is given none (D-214).
@@ -453,6 +473,19 @@ export function UniverseSurface({
   const globeLandmarkOf = (shown: UniverseView): ReactNode =>
     landmarkAllowed && onGlobe(shown) ? landmarkCardOf(true) : null;
 
+  // The new look's mono lines (Round 7.3). Real counts only, never what is left; a friend's whole universe has none.
+  const starLineOf = (shown: UniverseView): string | undefined =>
+    shown.kind === 'system'
+      ? starLine({
+          planets: planetCountOf(index, shown.system.objectId),
+          ...(stationsOfOwn
+            ? { rooms: stationsOfOwn.filter((s) => s.placement.systemId === shown.system.objectId).length }
+            : {}),
+          quiet: !visitor && state.lately && isQuiet(shown.system),
+        })
+      : undefined;
+  const universeLineOf = (shown: UniverseView): string | undefined =>
+    shown.kind === 'universe' && !visitor && !atOuter ? universeLine(index.systems.length) : undefined;
   const headerOf = (shown: UniverseView): ReactNode =>
     searching && !wide ? (
       <UniverseSearchPanel
@@ -460,7 +493,7 @@ export function UniverseSurface({
         {...(visitor ? { owner: visitor.ownerName } : {})}
         {...(stationsOfOwn ? { stations: stationsOfOwn } : {})}
         {...(onStation ? { onStation } : {})}
-        {...(voyage ? { onLit: keepLit, closeOnEscape: true } : {})}
+        {...(voyage ? { onLit: keepLit, closeOnEscape: true, star: true } : {})}
       />
     ) : (
       <View style={styles.headerStack}>
@@ -477,6 +510,7 @@ export function UniverseSurface({
           onSearch={openSearch}
           {...(visitor ? { visitor: { ownerName: visitor.ownerName } } : {})}
           {...(systemFacts ? { systemFacts } : {})}
+          {...(voyage ? { starLine: starLineOf(shown), universeLine: universeLineOf(shown) } : {})}
           desktop={wide}
           voyage={voyage}
           {...(atOuter
@@ -581,8 +615,40 @@ export function UniverseSurface({
     ) : null;
   // "Your ship": where it last landed, when that place is still on the map, and the way back there.
   const landedAt = lastLandedLabel(state.lastPlace, places);
+  // "While you were away": the new look's card for a return after two weeks or more, on your own universe in 3D only.
+  const awayCard = useAwayCard({
+    scope: ownNotes ? scope : undefined,
+    index,
+    allowed: ownNotes && !simple && !emptySky,
+    atUniverse: view.kind === 'universe',
+    clear: !card && !sheet && !searching && !atOuter && !panel && !settings,
+    carryOnTo: returnTo && returnTo.id !== state.focusId ? returnTo.id : undefined,
+    onCarryOn: (placeId) => void session.focus(placeId),
+    onClosed: () => focusStage(),
+  });
+  const openFriendCard = (handle: string) => {
+    if (outer === null) return;
+    // A friend the list does not hold (the read is changing) has no name to show: the tap is the visit, as it was.
+    if (outerFriends.friends.some((friend) => friend.handle === handle)) setFriendCard(handle);
+    else outer.onFriend(handle);
+  };
+  const closeFriendCard = (restoreTo?: string) => {
+    setFriendCard(null);
+    if (restoreTo !== undefined) focusInSurface(`outer-friend-${restoreTo}`);
+  };
+  const friendSheet =
+    outer !== null && cardFriend !== undefined ? (
+      <FriendSheet
+        name={cardFriend.name}
+        onVisit={() => {
+          setFriendCard(null);
+          outer.onFriend(cardFriend.handle);
+        }}
+        onClose={() => closeFriendCard(cardFriend.handle)}
+      />
+    ) : null;
   const shipSheet =
-    shipHandle !== null && shipSheetOpen && !card && !sheet && !searching ? (
+    shipHandle !== null && shipSheetOpen && !card && !sheet && !searching && awayCard === null && !friendSheet ? (
       <ShipSheet
         place={landedAt}
         onGoBack={() => {
@@ -596,16 +662,18 @@ export function UniverseSurface({
   const chipsOf = (shown: UniverseView): ReactNode =>
     // Past the rim there is one chip, the way to every friend: nothing of your own universe is a place to go from here.
     atOuter && shown.kind === 'universe' ? (
-      <View style={styles.chips}>
-        {recentreChip}
-        <AllFriendsChip
-          count={outerFriends.friends.length}
-          status={outerFriends.status}
-          complete={outerFriends.complete}
-          onPress={outer.store.openList}
-        />
-      </View>
-    ) : !card && !sheet && !searching && !shipSheet ? (
+      friendSheet ? null : (
+        <View style={styles.chips}>
+          {recentreChip}
+          <AllFriendsChip
+            count={outerFriends.friends.length}
+            status={outerFriends.status}
+            complete={outerFriends.complete}
+            onPress={outer.store.openList}
+          />
+        </View>
+      )
+    ) : !card && !sheet && !searching && !shipSheet && awayCard === null ? (
       <View style={styles.chips}>
         {voyage && shown.kind === 'universe' ? commonOf?.chip : null}
         {mapOffered && shown.kind === 'planet' && shown.landed ? (
@@ -720,6 +788,7 @@ export function UniverseSurface({
           top={insets.top + spacing[3]}
           bottom={bottomInset}
           onSimple={() => turnSimple(true)}
+          star={voyage}
         />
       ) : (
         <>
@@ -747,9 +816,22 @@ export function UniverseSurface({
               {...(mapOffered ? { onMap: openMap } : {})}
               mapOpen={mapOpen}
               {...(searchAnswer ? { search: searchAnswer } : {})}
-              {...(outer !== null ? { outerFriends, onFriend: outer.onFriend } : {})}
+              {...(outer !== null ? { outerFriends, onFriend: openFriendCard } : {})}
             />
           </ShipHandleContext.Provider>
+          {/* A tap outside a friend's card puts it away. Out of the tab order and of assistive technology: Escape and Close do
+          the same, and the card holds the keyboard. */}
+          {friendSheet ? (
+            <Pressable
+              testID="outer-friend-scrim"
+              style={StyleSheet.absoluteFill}
+              focusable={false}
+              tabIndex={-1}
+              aria-hidden
+              importantForAccessibility="no-hide-descendants"
+              onPress={() => closeFriendCard(cardFriend?.handle)}
+            />
+          ) : null}
           {/* The empty universe's core and sparks, over the sky and under the header and the rest of the chrome. */}
           {emptySky && !simple ? (
             <EmptySky reducedMotion={state.reducedMotion} bottomInset={bottomInset} hidden={atOuter} />
@@ -802,6 +884,8 @@ export function UniverseSurface({
               )}
               {visitor?.footer}
               {shipSheet}
+              {friendSheet}
+              {awayCard}
               <ChromeSlot
                 player={animation.player}
                 now={landmarkCard}
