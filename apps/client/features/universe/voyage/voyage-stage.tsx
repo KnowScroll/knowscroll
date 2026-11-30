@@ -210,7 +210,7 @@ export function VoyageStage({
   const here = targetOf(view, outerOn);
   // New stars and planets are held back for the formation story's birth in the sky, in your own Universe with motion.
   const birth = useBirthHold(
-    space.definition,
+    state.read,
     { stop: here.stop, systemId: here.systemId },
     !state.reducedMotion && !visitor,
   );

@@ -5,12 +5,21 @@
  * reads (`subscribe`, `core`). No React and no three.js: both sides may import it.
  */
 import type { FormationPresentationState } from '@knowscroll/client-core';
-import { coreOf, grownIds, NO_HOLD, scaleOf, settle, withBodies, type BirthPlay, type HoldState } from './birth-hold';
+import {
+  coreOf,
+  grownIds,
+  NO_HOLD,
+  scaleOf,
+  settle,
+  withBodies,
+  type BirthPlay,
+  type Bodies,
+  type HoldState,
+} from './birth-hold';
 
 export interface BirthSync {
-  /** Every star and planet the scene draws now. */
-  readonly ids: readonly string[];
-  readonly stars: ReadonlySet<string>;
+  /** The places of the map as the person's universe holds them; null while it is still being read. */
+  readonly bodies: Bodies | null;
   /** New places may be held: the trial look, the person's own universe, motion welcome. */
   readonly holding: boolean;
   readonly status: FormationPresentationState['status'];
@@ -43,8 +52,10 @@ export interface BirthHolder {
   readonly placeCore: (core: CoreOnScreen | null) => void;
   readonly core: () => CoreOnScreen | null;
   readonly subscribe: (listener: () => void) => () => void;
-  /** A place is held now: the stage can play its birth. */
+  /** A place is held now, out of sight: the stage can play its birth. */
   readonly holds: (id: string) => boolean;
+  /** The driver could not hide these held places this frame: the scene draws them only as far-field points. */
+  readonly placeFar: (ids: ReadonlySet<string>) => void;
   /**
    * A place drawn too small (or not at all) at the last frame to be named, tapped or reached by the ship. The scene's
    * anchors report only their own object's visibility, not a hidden system's round its sun.
@@ -59,6 +70,9 @@ export function createBirthHolder(): BirthHolder {
   let state: HoldState = NO_HOLD;
   let last: BirthSync | null = null;
   let idsKey = '';
+  let stars: ReadonlySet<string> = new Set();
+  /** Held places the scene could not hide (a star drawn only as a point of the far field): their story is the card. */
+  let far: ReadonlySet<string> = new Set();
   let core: CoreOnScreen | null = null;
   /** Ids the driver was last told to scale, so one that leaves the list is put back to 1 once. */
   let scaled = new Set<string>();
@@ -74,10 +88,14 @@ export function createBirthHolder(): BirthHolder {
   return {
     sync(input) {
       const now = performance.now();
-      const key = input.ids.join(',');
-      if (key !== idsKey || state.drawn === null) {
-        idsKey = key;
-        state = withBodies(state, { ids: input.ids, stars: input.stars.size }, now, input.holding);
+      const bodies = input.bodies;
+      if (bodies !== null) {
+        const key = `${bodies.stars.join(',')}|${bodies.planets.map((planet) => planet.id).join(',')}|${[...bodies.loaded].join(',')}`;
+        if (key !== idsKey || state.drawn === null) {
+          idsKey = key;
+          stars = new Set(bodies.stars);
+          state = withBodies(state, bodies, now, input.holding);
+        }
       }
       last = input;
       step(now);
@@ -91,7 +109,7 @@ export function createBirthHolder(): BirthHolder {
       for (const id of scaled) if (!ids.has(id)) grow.push([id, 1]);
       scaled = ids;
       lastScales = new Map(grow);
-      const at = coreOf(state, play, last?.stars ?? new Set(), now);
+      const at = coreOf(state, play, stars, now);
       if (at !== null && state.fromEmpty) firstStar = at.systemId;
       return { grow, core: at === null ? null : { ...at, first: at.systemId === firstStar } };
     },
@@ -114,7 +132,10 @@ export function createBirthHolder(): BirthHolder {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    holds: (id) => state.held.has(id),
+    holds: (id) => state.held.has(id) && !far.has(id),
+    placeFar(ids) {
+      far = ids;
+    },
     unnamed: (id) => state.held.has(id) || (lastScales.get(id) ?? 1) < NAMED_FROM,
   };
 }

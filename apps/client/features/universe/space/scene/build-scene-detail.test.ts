@@ -276,3 +276,23 @@ describe('a map at scale', () => {
     space.dispose();
   });
 });
+
+describe('growing a place (the trial look’s birth of a star)', () => {
+  it('grows and hides a system built in full, says a far-field one cannot be, and knows no stranger', () => {
+    const definition = scaleDefinition(400, 1);
+    const space = buildSpace(definition, phone, 1, painted);
+    const near = [...space.detail][0]!;
+    const far = definition.systems.find((system) => !space.detail.has(system.id))!;
+    space.showOnly(null);
+    expect(space.grow(near, 0)).toBe('drawn');
+    expect(groupOf(space, near).visible).toBe(false);
+    space.showOnly(null);
+    expect(space.grow(near, 0.5)).toBe('drawn');
+    expect(groupOf(space, near).visible).toBe(true);
+    expect(groupOf(space, near).scale.x).toBeCloseTo(0.5, 5);
+    expect(space.grow(far.id, 0)).toBe('far');
+    expect(space.grow(far.planets[0]!.id, 0)).toBe('far');
+    expect(space.grow('nowhere', 0)).toBe('absent');
+    space.dispose();
+  });
+});

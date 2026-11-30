@@ -10,7 +10,7 @@ import { indexUniverse, viewFor, type Size } from '../universe/universe-layout';
 import { VoyageStage } from '../universe/voyage/voyage-stage';
 import { createVisitMapSession, type VisitMapSession } from '../visit/visit-map-session';
 import { createSkyBirth, SkyBirthContext } from '../universe/voyage/birth/sky-birth';
-import { createBirthRehearsal, EMPTY_SAMPLE, type RehearsalPhase } from './birth-rehearsal';
+import { createBirthRehearsal, EMPTY_SAMPLE, rehearsedGeography, type RehearsalPhase } from './birth-rehearsal';
 import { sampleScene, type SampleScene } from './sample-universe';
 
 /** What the stage's station and dust buttons do here: nothing, the sample has no rooms or forming places to open. */
@@ -63,7 +63,12 @@ export function VoyageGalleryPage({ birth = false }: { readonly birth?: boolean 
       {/* The readout is always on here: the emulator's screenshots carry the frame rate. */}
       <FrameRateReadout on>
         <SkyBirthContext value={skyBirth}>
-          <VoyageGalleryStage session={session} scene={scene} onUnavailable={setFailure} />
+          <VoyageGalleryStage
+            session={session}
+            scene={scene}
+            rehearsing={rehearsal !== null}
+            onUnavailable={setFailure}
+          />
         </SkyBirthContext>
       </FrameRateReadout>
       <View pointerEvents="none" style={[styles.words, { top: insets.top + spacing[3] }]}>
@@ -92,13 +97,22 @@ export function VoyageGalleryPage({ birth = false }: { readonly birth?: boolean 
 function VoyageGalleryStage({
   session,
   scene,
+  rehearsing,
   onUnavailable,
 }: {
   readonly session: VisitMapSession;
   readonly scene: SampleScene;
+  /** The page rehearses a birth: the stage is given the shown places' geography. */
+  readonly rehearsing: boolean;
   readonly onUnavailable: (reason: SpaceFailure) => void;
 }) {
-  const state = useSyncExternalStore(session.subscribe, session.getState, session.getState);
+  const shown = useSyncExternalStore(session.subscribe, session.getState, session.getState);
+  // The birth's rehearsal: the stage tells a new place from an old one by the geography, which a friend's map keeps none of.
+  const geography = useMemo(() => (rehearsing ? rehearsedGeography(scene) : undefined), [rehearsing, scene]);
+  const state = useMemo(
+    () => (geography === undefined ? shown : { ...shown, read: { ...shown.read, geography } }),
+    [shown, geography],
+  );
   const index = useMemo(() => indexUniverse(scene.descriptors, []), [scene]);
   const view = viewFor(index, state.focusId, state.landed);
   const [size, setSize] = useState<Size>({ width: 390, height: 640 });
