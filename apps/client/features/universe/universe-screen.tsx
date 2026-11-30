@@ -25,6 +25,7 @@ import { useUniverseTrial } from './universe-trial';
 import { escapeOneStop } from './voyage/ladder';
 import { FallInContext } from './voyage/fall-in';
 import { createOuterStop, OuterStopContext, type OuterStop } from './voyage/outer/outer-stop';
+import { createSkyBirth, SkyBirthContext } from './voyage/birth/sky-birth';
 import { useUniverseBack } from './use-universe-back';
 import { useUniverseSession } from './use-universe-session';
 import type { UniverseViewSession } from './universe-session';
@@ -80,6 +81,8 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
   // Made once for this screen; given to the tree only with the switch on. Nothing in it is stored.
   const [outer] = useState(() => createOuterStop());
   const outerHere = trial.on ? outer : null;
+  // The formation story told as a birth in the sky (`voyage/birth/`): the new look where 3D is drawn and motion welcome.
+  const skyBirth = useMemo(() => createSkyBirth(session.formation), [session]);
   useDocumentTitle('Universe · KnowScroll');
   useFocusEffect(
     useCallback(() => {
@@ -161,6 +164,7 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
   const opening =
     !reducedMotion && state.detail !== 'low' && breakpoint !== 'desktop' && canDrawSpace() && !lowMemoryDevice();
   const emptySkyWanted = trial.on && state.detail !== 'low' && canDrawSpace() && !lowMemoryDevice();
+  const skyBirthHere = emptySkyWanted && !reducedMotion ? skyBirth : null;
   // The Universe is its authored sky with cream controls over it: the same in both appearances (#666). The first open
   // ends on the plain empty screen only where that is what follows it; the new look's empty sky follows it directly.
   const gated = (screenNode: ReactNode) => (
@@ -187,24 +191,26 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
     return gated(<Unavailable session={session} state={state} onExplore={() => router.navigate('/explore')} />);
   return gated(
     <OuterStopContext value={outerHere}>
-      <FallInContext value={homeFall}>
-        <FrameRateReadout on={trial.frameRate} placed={trial.on}>
-          <UniverseSurface
-            session={session}
-            state={state}
-            index={index}
-            status={statusOf(state)}
-            stations={stations}
-            onStation={(roomId) => router.push(roomHref(roomId))}
-            notice={<FormationNotice session={session} />}
-            scope={scope}
-            voyage={trial.on}
-            onFriend={(handle) => router.push(`/visit/${encodeURIComponent(handle)}`)}
-            {...(emptySky ? { emptySky: { fallback: <EmptyUniverseScreen /> } } : {})}
-          />
-          <FormationPresentation session={session} />
-        </FrameRateReadout>
-      </FallInContext>
+      <SkyBirthContext value={skyBirthHere}>
+        <FallInContext value={homeFall}>
+          <FrameRateReadout on={trial.frameRate} placed={trial.on}>
+            <UniverseSurface
+              session={session}
+              state={state}
+              index={index}
+              status={statusOf(state)}
+              stations={stations}
+              onStation={(roomId) => router.push(roomHref(roomId))}
+              notice={<FormationNotice session={session} />}
+              scope={scope}
+              voyage={trial.on}
+              onFriend={(handle) => router.push(`/visit/${encodeURIComponent(handle)}`)}
+              {...(emptySky ? { emptySky: { fallback: <EmptyUniverseScreen /> } } : {})}
+            />
+            <FormationPresentation session={session} />
+          </FrameRateReadout>
+        </FallInContext>
+      </SkyBirthContext>
     </OuterStopContext>,
   );
 }

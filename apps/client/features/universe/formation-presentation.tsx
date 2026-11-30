@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { Modal, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Ellipse, G, Line } from 'react-native-svg';
@@ -11,14 +11,27 @@ import { PlanetGlyph, StarGlyph } from './universe-bodies';
 import { SpaceChip } from './space-chip';
 import { UniverseBackdrop } from './universe-backdrop';
 import type { UniverseViewSession } from './universe-session';
+import { SkyBirthContext } from './voyage/birth/sky-birth';
+import { SkyBirthPresenter } from './voyage/birth/sky-birth-presenter';
 
 /** Only a confirmed current claim can mount a surface. Pending/absent service is not a story. */
 export function FormationPresentation({ session }: { session: UniverseViewSession }) {
   const controller = session.formation;
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
-  if (state.fact)
-    return <FormationSurface key={state.fact.transitionId} session={session} state={state} fact={state.fact} />;
-  return null;
+  // The trial look tells it as a birth in the sky where its stage can (`voyage/birth/`), chosen once per story.
+  const skyBirth = useContext(SkyBirthContext);
+  if (!state.fact) return null;
+  if (skyBirth?.modeFor(state.fact) === 'sky')
+    return (
+      <SkyBirthPresenter
+        key={state.fact.transitionId}
+        session={session}
+        state={state}
+        fact={state.fact}
+        store={skyBirth}
+      />
+    );
+  return <FormationSurface key={state.fact.transitionId} session={session} state={state} fact={state.fact} />;
 }
 
 /**

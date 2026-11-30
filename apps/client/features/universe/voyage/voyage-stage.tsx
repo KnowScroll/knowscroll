@@ -69,6 +69,8 @@ import type { VoyagePlanet } from './voyage-control';
 import { CommonSky, SearchSky, type SearchAnswer } from './search-sky';
 import { ShipHandleContext } from './ship-handle';
 import { NAME_LEAST, nameOpacity } from './screen-effects';
+import { BirthCoreLayer } from './birth/birth-core-layer';
+import { useBirthHold } from './birth/use-birth-hold';
 import { SceneEffects, StageEffects, useScreenEffects, type ScreenEffects } from './screen-layers';
 import { StationLayer } from './station-layer';
 import { stationLookOf, stationSize, type StationLook } from './station-look';
@@ -204,10 +206,17 @@ export function VoyageStage({
   const shipHandle = useContext(ShipHandleContext);
   // What the edges of the sky, the veils and the shades read: told by the controller, written without a render.
   const effects = useScreenEffects();
+  const here = targetOf(view, outerOn);
+  // New stars and planets are held back for the formation story's birth in the sky, in your own Universe with motion.
+  const birth = useBirthHold(
+    space.definition,
+    { stop: here.stop, systemId: here.systemId },
+    !state.reducedMotion && !visitor,
+  );
   const inputs: VoyageInputs = {
     session,
     view,
-    target: targetOf(view, outerOn),
+    target: here,
     size,
     turn: { x: state.frame.x, y: state.frame.y },
     planet,
@@ -233,6 +242,7 @@ export function VoyageStage({
     ...(shipHandle
       ? { onShipTapped: shipHandle.onTapped, onShipLoose: shipHandle.onLoose, recentreRun: shipHandle.recentre }
       : {}),
+    birth,
   };
   const [controller] = useState(() => createVoyageController(inputs));
   // Before `SpaceView`'s own effects: under reduced motion it redraws its one still frame there, and that frame must
@@ -389,6 +399,7 @@ export function VoyageStage({
         onAnchors={shipAnchors}
         {...(recordFrame ? { onFrameTime: recordFrame } : {})}
       />
+      {birth !== null ? <BirthCoreLayer holder={birth} size={size} /> : null}
       {outer !== null && outerFriends !== undefined && onFriend !== undefined ? (
         <OuterField
           source={controller}

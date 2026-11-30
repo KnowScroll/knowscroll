@@ -247,6 +247,42 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
     };
   };
 
+  /** The star whose core the stage draws this frame (`birth/`), and the birth's time; null for none. */
+  let coreWanted: { readonly systemId: string; readonly t: number; readonly first: boolean } | null = null;
+  const corePoint = new THREE.Vector3();
+  const coreEdge = new THREE.Vector3();
+  const coreRight = new THREE.Vector3();
+  /** Where the held or opening star's sun stands on screen, and its size there at full growth; null off screen. */
+  const placeCore = (space: BuiltSpace, size: ViewSize) => {
+    const holder = control.birth;
+    if (holder === undefined || holder === null) return;
+    const wanted = coreWanted;
+    const anchor =
+      wanted === null
+        ? undefined
+        : space.anchors.find((candidate) => candidate.kind === 'system' && candidate.id === wanted.systemId);
+    if (wanted === null || anchor === undefined) {
+      holder.placeCore(null);
+      return;
+    }
+    coreRight.setFromMatrixColumn(space.camera.matrixWorld, 0);
+    anchor.object.getWorldPosition(corePoint);
+    coreEdge.copy(corePoint).addScaledVector(coreRight, anchor.radius);
+    corePoint.project(space.camera);
+    coreEdge.project(space.camera);
+    if (corePoint.z >= 1) {
+      holder.placeCore(null);
+      return;
+    }
+    const x = (corePoint.x * 0.5 + 0.5) * size.width;
+    holder.placeCore({
+      x,
+      y: (-corePoint.y * 0.5 + 0.5) * size.height,
+      sunPx: Math.abs((coreEdge.x * 0.5 + 0.5) * size.width - x),
+      t: wanted.t,
+      first: wanted.first,
+    });
+  };
   const sunPoint = new THREE.Vector3();
   const sunEdge = new THREE.Vector3();
   const cameraRight = new THREE.Vector3();
@@ -448,6 +484,11 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       const keptAlone = leaving !== null && leaving.stop !== 'universe' && q < 0.4 ? leaving.systemId : null;
       const alone = control.target.stop !== 'universe' && q > 0.6 ? control.target.systemId : keptAlone;
       space.showOnly(alone);
+      // A new star or planet held back for its birth in the sky, growing in, or being born (`birth/`): after `showOnly`,
+      // which sets what is drawn afresh.
+      const birth = control.birth?.frame(performance.now()) ?? null;
+      if (birth !== null) for (const [id, scale] of birth.grow) space.grow(id, scale);
+      coreWanted = birth?.core ?? null;
       // Stations and forming dust stand clear of the suns and of each other, in the frame the camera is posed for. Past
       // the rim, as the friends' field comes in, they ease back to where they were built: pushed apart there, a cloud
       // would leave your universe's bubble.
@@ -475,6 +516,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       const programs = renderer.info.programs?.length ?? 0;
       const universe = attachedTo === null ? null : universeOnScreen(attachedTo, size);
       const space = attachedTo;
+      if (space !== null) placeCore(space, size);
       const ship =
         control.afterFrame?.({
           dt: lastDt,

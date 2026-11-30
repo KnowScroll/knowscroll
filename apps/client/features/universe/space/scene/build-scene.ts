@@ -67,6 +67,13 @@ export interface BuiltSpace {
   /** Shows one system alone (a System view), or everything (`null`). */
   readonly showOnly: (systemId: string | null) => void;
   /**
+   * Draws a system (its sun with its planets round it) or one planet at `scale` of its built size, about its own
+   * centre, and not at all at 0, so its anchor, name and tap target go with it. 1 is as built. It must be called after
+   * {@link BuiltSpace.showOnly}, which sets what is drawn afresh. Only the trial look's birth of a star calls it
+   * (`voyage/birth/`); the shipping map never does.
+   */
+  readonly grow: (id: string, scale: number) => void;
+  /**
    * Draws the stations' own meshes, or not (shown by default). A station's anchor, its name and its tap target do not
    * change: only what three.js draws does, for a view that draws the stations itself (the trial look, `voyage/`).
    */
@@ -127,6 +134,8 @@ export interface SceneScripting {
 
 /** How bright the flat haze under a system's sun is. */
 const HALO_STRENGTH = 0.6;
+/** The least scale `grow` sets: at or under it the body is hidden. */
+const GROW_SMALLEST = 1e-3;
 /** The haze under a sun reaches this many times its system's outermost orbit (at least 1), in scene units. */
 export const HALO_REACH = 2.2;
 
@@ -397,6 +406,8 @@ export function buildSpace(
   let only: string | null = null;
   /** Whether the stations' meshes are drawn; kept here so a system built again later follows it. */
   let stationsDrawn = true;
+  /** The planets `grow` hid, so it can show them again: nothing else hides a planet that is not the camera's. */
+  const grownOut = new Set<string>();
   let heightPx = 640;
   let fov: number = FIELD_OF_VIEW;
   let places = placesOf(definition);
@@ -665,6 +676,18 @@ export function buildSpace(
       for (const [id, objects] of belongings)
         for (const object of objects) object.visible = systemId === null || id === systemId;
       if (far !== undefined) far.object.visible = systemId === null;
+    },
+    grow(id, scale) {
+      const system = live.get(id)?.build.built.object;
+      const object = system ?? bodyOf(id)?.object;
+      if (object === undefined) return;
+      // A scale of exactly 0 makes a singular matrix; hidden is what 0 means.
+      object.scale.setScalar(Math.max(scale, GROW_SMALLEST));
+      if (scale <= GROW_SMALLEST) {
+        object.visible = false;
+        if (system === undefined) grownOut.add(id);
+      } else if (grownOut.delete(id)) object.visible = true;
+      // A system's own visibility is `showOnly`'s, set afresh every frame before this is called.
     },
     splitSky() {
       starBoxes = splitSky(skyGroup, context);
