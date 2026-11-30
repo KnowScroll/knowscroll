@@ -279,7 +279,10 @@ export function VoyageStage({
   // of the hand on the ship, each press of a ship key and each call home, which only the controller sees.
   const stillKey = useStillKey(controller, state.reducedMotion);
   const friendsKey = outer === null ? '' : `${String(friends?.length ?? 0)}:${outerFriends?.status ?? ''}`;
-  const redraw = `${inputs.target.stop}|${inputs.target.planetId ?? ''}|${inputs.target.regionId ?? ''}|${planet?.key ?? ''}|${pennantsDrawn}|${String(inputs.turn.x)},${String(inputs.turn.y)}|${stillKey}|${friendsKey}`;
+  // Under reduced motion the short phone's globe band, measured after a stop's still frame, needs a frame of its own.
+  const roomKey =
+    state.reducedMotion && room?.globeRoom ? `${String(room.globeRoom.top)},${String(room.globeRoom.bottom)}` : '';
+  const redraw = `${roomKey}|${inputs.target.stop}|${inputs.target.planetId ?? ''}|${inputs.target.regionId ?? ''}|${planet?.key ?? ''}|${pennantsDrawn}|${String(inputs.turn.x)},${String(inputs.turn.y)}|${stillKey}|${friendsKey}`;
   const camera = useMemo(
     () => ({
       focus: (systemId === null ? undefined : space.systemFocus(systemId)) ?? space.universeFocus,

@@ -209,6 +209,36 @@ describe('the room under a globe changing at rest', () => {
     expect(r.step()).toBeCloseTo(settled);
   });
 
+  const globeY = (r: ReturnType<typeof rig>) => {
+    const point = r.built.script.planet(planetId())!.object.getWorldPosition(new THREE.Vector3());
+    return (-point.project(r.built.camera).y * 0.5 + 0.5) * size.height;
+  };
+
+  it('opens on a planet with the globe already raised and held: no drift up after the first frame', () => {
+    const r = rig(target('planet', base.id, planetId()));
+    r.control.globeRoom = { top: 100, bottom: 0.415 * size.height - 20 };
+    r.step();
+    const first = globeY(r);
+    restAfter(r, 60);
+    expect(first).toBeLessThan(0.415 * size.height - 40);
+    expect(Math.abs(globeY(r) - first)).toBeLessThan(2);
+  });
+
+  it('eases into a room that changed during the flight once it lands, never jumping on arrival', () => {
+    const r = rig(target('star', base.id));
+    restAfter(r, 3);
+    r.control.target = target('planet', base.id, planetId());
+    r.step();
+    expect(r.last().flying).toBe(true);
+    r.control.globeRoom = { top: 0.415 * size.height - 30, bottom: 0.415 * size.height + 40 };
+    const flown = r.settle();
+    const landed = flown[flown.length - 1]!;
+    const next = r.step();
+    const settled = restAfter(r, 120);
+    expect(settled).toBeGreaterThan(landed * 1.2);
+    expect(next - landed).toBeLessThan((settled - landed) * 0.5);
+  });
+
   it('cuts to it under reduced motion, where there is no ease', () => {
     const r = rig(target('planet', base.id, planetId()));
     r.control.reducedMotion = true;
