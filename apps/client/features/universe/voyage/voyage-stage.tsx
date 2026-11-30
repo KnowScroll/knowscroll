@@ -218,6 +218,7 @@ export function VoyageStage({
     reducedMotion: state.reducedMotion,
     desktop,
     universeFocus: space.universeFocus,
+    wholeReach: space.wholeReach,
     systemFocus: space.systemFocus,
     ...(onStation ? { onStation } : {}),
     ...(onMap ? { onMap } : {}),
@@ -246,6 +247,7 @@ export function VoyageStage({
     () => railOf(stop, { otherUniverses: outer !== null, ground: !visitor }),
     [stop, outer, visitor],
   );
+  const railMarks = useMemo(() => railBoxes(rail, size, desktop), [rail, size, desktop]);
   /** The place the camera is at: its name wins a crowded spot. */
   const focusId = inputs.target.regionId ?? inputs.target.planetId ?? inputs.target.systemId;
   /** On the ground, the opened region the ship stands on: its name is a "you are here" pill under the ship. */
@@ -397,6 +399,7 @@ export function VoyageStage({
           atStop={stop === 'outer'}
           viewport={size}
           reducedMotion={state.reducedMotion}
+          keepOff={railMarks}
         />
       ) : null}
       {/* Over the sky and the ship, under the rail and the flight line: the edges closing in, the veil over a cut. */}

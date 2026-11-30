@@ -41,6 +41,21 @@ export interface Rect {
   readonly bottom: number;
 }
 
+/** A box on screen in px, as the level rail gives its marks. */
+export interface ScreenBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Whether a disc of radius `r` round (x, y) reaches into a box. */
+const discMeets = (x: number, y: number, r: number, box: ScreenBox): boolean =>
+  Math.hypot(
+    x - Math.max(box.x, Math.min(x, box.x + box.width)),
+    y - Math.max(box.y, Math.min(y, box.y + box.height)),
+  ) < r;
+
 /** The fewest friends the screen keeps in view (when there are that many): the owner's "5 to 10 at a time". */
 export const LEAST_IN_VIEW = 5;
 /** At most this many friends are drawn (and given a button) at a time. */
@@ -169,6 +184,11 @@ export interface FieldInput {
   readonly pan: Point;
   /** Overrides the stage's bands (a screen that lets go of its chips here). */
   readonly bands?: Bands;
+  /**
+   * What else is drawn over the field (the level rail's marks): a friend whose bubble or initial would sit on one is left
+   * out of view until a pan moves it clear, and an unnamed universe is not drawn there.
+   */
+  readonly keepOff?: readonly ScreenBox[];
 }
 
 export interface FieldLayout {
@@ -184,6 +204,9 @@ export interface FieldLayout {
 
 /** The most room your own bubble takes: the first ring less a friend's bubble and a gap, so it never meets a friend. */
 const homeRadiusCap = (cell: number): number => RING * cell - spotRadiusOf(cell) - 14;
+
+/** The most room your own bubble takes on a screen, in px: what the outer stop's camera fits your whole universe inside. */
+export const homeRadiusFor = (viewport: Viewport): number => homeRadiusCap(cellOf(viewport));
 
 const frac = (value: number): number => value - Math.floor(value);
 const PHI = (1 + Math.sqrt(5)) / 2;
@@ -276,11 +299,23 @@ export function layoutField(friends: readonly OuterFriend[], input: FieldInput):
       seed: friend.handle,
     };
   });
+  const keepOff = input.keepOff ?? [];
+  const clear = (spot: FriendSpot): boolean =>
+    keepOff.every(
+      (box) =>
+        !discMeets(spot.x, spot.y, spot.radius, box) &&
+        !discMeets(spot.x, spot.y - spot.radius - INITIAL_GAP, INITIAL_DISC / 2, box),
+    );
   const pick = (within: Rect): FriendSpot[] => {
     const middle = { x: (within.left + within.right) / 2, y: (within.top + within.bottom) / 2 };
     return spots
       .filter(
-        (spot) => spot.x >= within.left && spot.x <= within.right && spot.y >= within.top && spot.y <= within.bottom,
+        (spot) =>
+          spot.x >= within.left &&
+          spot.x <= within.right &&
+          spot.y >= within.top &&
+          spot.y <= within.bottom &&
+          clear(spot),
       )
       .sort(
         (a, b) =>
@@ -306,7 +341,9 @@ export function layoutField(friends: readonly OuterFriend[], input: FieldInput):
       x - offset.radius < band.right &&
       y + offset.radius > band.top &&
       y - offset.radius < band.bottom;
-    if (!onFriend && onScreen) decorations.push({ id: offset.id, x, y, radius: offset.radius, seed: offset.id });
+    const underMark = keepOff.some((box) => discMeets(x, y, offset.radius, box));
+    if (!onFriend && onScreen && !underMark)
+      decorations.push({ id: offset.id, x, y, radius: offset.radius, seed: offset.id });
   }
   return { cell, band, home, friends: shown, decorations };
 }

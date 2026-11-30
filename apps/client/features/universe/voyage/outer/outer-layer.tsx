@@ -28,6 +28,7 @@ import {
   type DecorationSpot,
   type FriendSpot,
   type Point,
+  type ScreenBox,
   type Viewport,
 } from './friend-field';
 import type { OuterFriend } from './friend-order';
@@ -147,6 +148,8 @@ export interface OuterLayerProps {
   /** Friend buttons are mounted only while true, so a half-made pinch or a flight never starts a film. */
   readonly buttonsLive: boolean;
   readonly reducedMotion: boolean;
+  /** What else is drawn over the field (the level rail's marks): friends, the unnamed universes and every name keep off it. */
+  readonly keepOff?: readonly ScreenBox[];
   /** A tap on a friend's universe (or Enter on its button): the handle to cross to. */
   readonly onCross: (handle: string) => void;
   /** Where the read of the friends has got to; the line under the title says it. Default `ready`. */
@@ -175,6 +178,7 @@ function blockersOf(
   decorations: readonly DecorationSpot[],
   title: { top: number; height: number },
   width: number,
+  keepOff: readonly ScreenBox[],
 ) {
   const box = (x: number, y: number, half: number) => ({ x: x - half, y: y - half, width: half * 2, height: half * 2 });
   return [
@@ -185,6 +189,7 @@ function blockersOf(
       box(spot.x, spot.y - spot.radius - DISC_GAP, DISC / 2),
     ]),
     { x: 0, y: title.top, width, height: title.height },
+    ...keepOff,
   ];
 }
 
@@ -252,6 +257,7 @@ export function OuterLayer({
   titleTop,
   words = true,
   onBubbles,
+  keepOff,
 }: OuterLayerProps) {
   const layout = useMemo(
     () =>
@@ -262,8 +268,9 @@ export function OuterLayer({
             universe: { x: universe.x, y: universe.y, radiusPx: universe.radiusPx },
             pan,
             ...(bands === undefined ? {} : { bands }),
+            ...(keepOff === undefined ? {} : { keepOff }),
           }),
-    [universe, friends, viewport, pan, bands],
+    [universe, friends, viewport, pan, bands, keepOff],
   );
   const fade = universe === null ? 0 : reducedMotion ? (universe.fade > 0 ? 1 : 0) : universe.fade;
   const top = titleTop ?? (layout === null ? 0 : layout.band.top - 14);
@@ -275,9 +282,10 @@ export function OuterLayer({
       layout.decorations,
       { top, height: TITLE_ROOM + 14 },
       viewport.width,
+      keepOff ?? [],
     );
     return namesOf(layout.home, layout.friends, blockers, viewport);
-  }, [layout, top, viewport]);
+  }, [layout, top, viewport, keepOff]);
   useEffect(() => {
     onBubbles?.(layout === null ? [] : bubbleDiscs(layout));
   }, [layout, onBubbles]);

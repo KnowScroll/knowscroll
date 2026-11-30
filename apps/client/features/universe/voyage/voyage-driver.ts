@@ -178,6 +178,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   const chainPoint = new THREE.Vector3();
   const placesOf = (space: BuiltSpace): ChainPlaces => ({
     universeFocus: control.universeFocus,
+    ...(control.wholeReach === undefined ? {} : { wholeReach: control.wholeReach }),
     systemFocus: control.systemFocus,
     planetAt: (planetId) => {
       const body = bodyAt(space, planetId, chainPoint);
@@ -236,7 +237,8 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
     if (sighting === null) return null;
     const { point, restDistance, distance, focal } = sighting;
     const centre = universeCentre.set(...point).project(space.camera);
-    const reach = Math.max(control.universeFocus.halfWidth, control.universeFocus.halfDepth);
+    // All of it, forming clouds included: the bubble the outer layer draws round your universe must hold everything in it.
+    const reach = control.wholeReach ?? Math.max(control.universeFocus.halfWidth, control.universeFocus.halfDepth);
     return {
       x: (centre.x * 0.5 + 0.5) * size.width,
       y: (-centre.y * 0.5 + 0.5) * size.height,
@@ -446,8 +448,12 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       const keptAlone = leaving !== null && leaving.stop !== 'universe' && q < 0.4 ? leaving.systemId : null;
       const alone = control.target.stop !== 'universe' && q > 0.6 ? control.target.systemId : keptAlone;
       space.showOnly(alone);
-      // Stations and forming dust stand clear of the suns and of each other, in the frame the camera is posed for.
-      standApart.apply(space, camera, size);
+      // Stations and forming dust stand clear of the suns and of each other, in the frame the camera is posed for. Past
+      // the rim, as the friends' field comes in, they ease back to where they were built: pushed apart there, a cloud
+      // would leave your universe's bubble.
+      const pastRim =
+        sighting === null ? 0 : smooth(FIELD_GONE_AT, FIELD_FULL_AT, sighting.distance / sighting.restDistance);
+      standApart.apply(space, camera, size, 1 - pastRim);
       // The stars of the sky are wrapped round the camera and streak as it moves fast: each frame they are told where it is.
       starBoxes.drive(space, {
         camera: vec(cameraPosition),

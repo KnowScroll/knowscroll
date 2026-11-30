@@ -217,6 +217,26 @@ describe('the places of the outer stop', () => {
     expect(layoutField([], PHONE).friends).toHaveLength(0);
   });
 
+  it('leaves out a friend or an unnamed universe that would sit on a mark of the rail, until a pan moves it clear', () => {
+    const open = layoutField(friends(6), PHONE);
+    const target = open.friends[0]!;
+    const mark = { x: target.x - 5, y: target.y - 5, width: 10, height: 10 };
+    const kept = layoutField(friends(6), { ...PHONE, keepOff: [mark] });
+    expect(kept.friends.map((spot) => spot.handle)).not.toContain(target.handle);
+    expect(kept.friends).toHaveLength(open.friends.length - 1);
+    const panned = layoutField(friends(6), { ...PHONE, keepOff: [mark], pan: { x: 60, y: 0 } });
+    expect(panned.friends.map((spot) => spot.handle)).toContain(target.handle);
+    // Its initial, above the bubble, counts too.
+    const initial = { x: target.x - 2, y: target.y - target.radius - 14, width: 4, height: 4 };
+    expect(layoutField(friends(6), { ...PHONE, keepOff: [initial] }).friends.map((spot) => spot.handle)).not.toContain(
+      target.handle,
+    );
+    const decoration = open.decorations[0]!;
+    const dot = { x: decoration.x - 2, y: decoration.y - 2, width: 4, height: 4 };
+    const bare = layoutField(friends(6), { ...PHONE, keepOff: [dot] });
+    expect(bare.decorations.map((spot) => spot.id)).not.toContain(decoration.id);
+  });
+
   it('draws nothing for an empty list and does not throw for a viewport smaller than its bands', () => {
     expect(layoutField([], inputOf(200, 200)).friends).toEqual([]);
     expect(layoutField(friends(5), inputOf(200, 200)).friends.length).toBeLessThanOrEqual(5);

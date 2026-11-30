@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { UniverseOnScreen } from '../voyage-control';
-import type { Disc, Point, Viewport } from './friend-field';
+import type { Disc, Point, ScreenBox, Viewport } from './friend-field';
 import type { OuterFriend } from './friend-order';
 import type { OuterStatus } from './outer-copy';
 import { OuterLayer } from './outer-layer';
@@ -32,6 +32,7 @@ export function OuterField({
   atStop,
   viewport,
   reducedMotion,
+  keepOff,
 }: {
   readonly source: UniverseSource;
   readonly friends: readonly OuterFriend[];
@@ -42,6 +43,8 @@ export function OuterField({
   readonly atStop: boolean;
   readonly viewport: Viewport;
   readonly reducedMotion: boolean;
+  /** The level rail's marks: the field keeps its friends, its unnamed universes and its names off them. */
+  readonly keepOff?: readonly ScreenBox[];
 }) {
   const universe = useSyncExternalStore(source.subscribe, source.universe, source.universe);
   if (universe === null) return null;
@@ -58,6 +61,7 @@ export function OuterField({
       onRetry={onRetry}
       onBubbles={source.setObstacles}
       words={false}
+      {...(keepOff === undefined ? {} : { keepOff })}
     />
   );
 }

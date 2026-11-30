@@ -13,6 +13,7 @@ import {
   type ViewSize,
 } from './voyage-chains';
 import type { VoyageTarget } from './ladder';
+import { homeRadiusFor } from './outer/friend-field';
 
 const size: ViewSize = { width: 390, height: 844 };
 
@@ -74,6 +75,21 @@ describe('the chain of the outer stop', () => {
     expect(outer.chain).toEqual(universe.chain);
     expect(outer.stopDistance).toBeCloseTo(universe.chain[0]!.distance * 3.3, 9);
     expect(universe.stopDistance).toBe(universe.chain[0]!.distance);
+  });
+
+  it('stands farther on a wide screen, so the whole universe fits the bubble drawn round it', () => {
+    const reach = 22;
+    const whole: ChainPlaces = { ...places, wholeReach: reach };
+    const desktop: ViewSize = { width: 1440, height: 900 };
+    for (const view of [size, desktop, { width: 1012, height: 1046 }, { width: 320, height: 568 }]) {
+      const outer = chainOf(at('outer', null), whole, view).stopDistance;
+      const own = chainOf(at('universe', null), whole, view).stopDistance;
+      expect(outer).toBeGreaterThanOrEqual(own * OUTER_SCALE - 1e-9);
+      expect((reach * focalOf(view)) / outer).toBeLessThanOrEqual(homeRadiusFor(view) * 0.9 + 1e-9);
+    }
+    // 3.3 times the universe's own stop drew it wider than its bubble on a desktop: the fault this rule mends.
+    const scaled = chainOf(at('universe', null), whole, desktop).stopDistance * OUTER_SCALE;
+    expect((reach * focalOf(desktop)) / scaled).toBeGreaterThan(homeRadiusFor(desktop));
   });
 
   it('holds the universe and the stop beyond it on one chain, so a flight between them climbs no peak', () => {
