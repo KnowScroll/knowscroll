@@ -155,6 +155,35 @@ describe('with the switch on', () => {
     await view.unmount();
   });
 
+  it('keeps the sky up while the map is read again (the tab back in front): its core, sparks and words never blink out', async () => {
+    const h = universeHarness(0);
+    mockScope = h.scope;
+    const view = await render(calm(<UniverseScreen />));
+    await skyIsUp();
+    const sky = screen.getByTestId('universe-empty-sky');
+    let release!: () => void;
+    h.gate(
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+    const again = h.scope.queryClient.invalidateQueries({ queryKey: h.scope.queryKey() });
+    await waitFor(() => expect(h.calls.length).toBeGreaterThan(0));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('Drawing…')).toBeNull();
+    expect(screen.getByTestId('universe-empty-sky')).toBe(sky);
+    expect(screen.getByText('Your universe starts quiet.')).toBeOnTheScreen();
+    await act(async () => {
+      release();
+      await again;
+    });
+    expect(screen.getByTestId('universe-empty-sky')).toBe(sky);
+    await act(() => h.scope.end());
+    await view.unmount();
+  });
+
   it('has a sleeping core, not a stirring one, while no dust gathers', async () => {
     const h = universeHarness(0);
     mockScope = h.scope;
