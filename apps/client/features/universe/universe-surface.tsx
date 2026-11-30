@@ -834,7 +834,13 @@ export function UniverseSurface({
           ) : null}
           {/* The empty universe's core and sparks, over the sky and under the header and the rest of the chrome. */}
           {emptySky && !simple ? (
-            <EmptySky reducedMotion={state.reducedMotion} bottomInset={bottomInset} hidden={atOuter} />
+            <EmptySky
+              reducedMotion={state.reducedMotion}
+              bottomInset={bottomInset}
+              hidden={atOuter}
+              stirring={state.dust.cues.length > 0}
+              quiet={card !== null}
+            />
           ) : null}
           {/* The new look's stage dims the sky itself, so the matched systems can shine through the dim. */}
           {searching && !wide && !voyage ? (

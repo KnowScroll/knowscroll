@@ -138,13 +138,29 @@ describe('with the switch on', () => {
     await view.unmount();
   });
 
-  it('leaves dust alone: one cue draws the surface with its cloud and no sparks, as before', async () => {
+  it('keeps the sky while dust gathers: the core stirs, the sparks stay, and a tap on the dust still says its sentence', async () => {
     const h = universeHarness(0, 1);
     mockScope = h.scope;
     const view = await render(calm(<UniverseScreen />));
-    await screen.findByRole('button', { name: 'Search your universe' });
-    expect(screen.queryByRole('button', { name: 'A spark' })).toBeNull();
+    await skyIsUp();
+    expect(screen.getByTestId('universe-empty-dust', { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.getAllByRole('button', { name: 'A spark' })).toHaveLength(3);
+    expect(screen.getByText('Your universe starts quiet.')).toBeOnTheScreen();
+    // The dust is the stage's own named button, under the core, which takes no touch.
+    await fireEvent.press(await screen.findByRole('button', { name: /^Dust/ }));
+    expect(await screen.findByTestId('universe-dust-note')).toBeOnTheScreen();
     expect(screen.queryByText('Your universe starts quiet.')).toBeNull();
+    expect(h.calls.every(universeRead)).toBe(true);
+    await act(() => h.scope.end());
+    await view.unmount();
+  });
+
+  it('has a sleeping core, not a stirring one, while no dust gathers', async () => {
+    const h = universeHarness(0);
+    mockScope = h.scope;
+    const view = await render(calm(<UniverseScreen />));
+    await skyIsUp();
+    expect(screen.queryByTestId('universe-empty-dust', { includeHiddenElements: true })).toBeNull();
     await act(() => h.scope.end());
     await view.unmount();
   });

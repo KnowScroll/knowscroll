@@ -184,7 +184,8 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
   // again (the screen came back to the front) does not take it down for a skeleton.
   const settled = state.dust.status !== 'idle' && state.dust.status !== 'loading';
   if (settled && emptySkyWanted && !emptySkyUp) setEmptySkyUp(true);
-  const emptySky = read.status === 'empty' && !dust && emptySkyWanted && (settled || emptySkyUp);
+  // Dust that has begun to gather keeps the sky: its core stirs (`EmptySky`'s `stirring`) until the first star is born.
+  const emptySky = read.status === 'empty' && emptySkyWanted && (settled || emptySkyUp);
   if (read.status === 'empty' && !dust && !emptySky)
     return gated(settled ? <EmptyUniverseScreen /> : <QuietGround label="Looking at your universe" />);
   if (!snapshot && read.status !== 'empty')
