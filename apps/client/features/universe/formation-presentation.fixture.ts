@@ -4,7 +4,7 @@
  */
 import { createAccountScope, memoryStore, type AccountScope } from '@knowscroll/client-core';
 import { createUniverseViewSession } from './universe-session';
-import { COLLECTION_READS, fixtureAccount, fixtureId as id, sceneFixture } from './universe.fixture';
+import { fixtureAccount, fixtureId as id, sceneFixture } from './universe.fixture';
 
 export interface FormationFixtureOptions {
   readonly reducedMotion?: boolean;
