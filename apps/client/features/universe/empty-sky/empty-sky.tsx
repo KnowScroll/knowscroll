@@ -325,13 +325,19 @@ export function EmptySky({
   hidden = false,
   stirring = false,
   quiet = false,
+  onSparkOpen,
   onExplore,
 }: {
   readonly reducedMotion: boolean;
   /** Dust has begun to gather (a dust cue, no star yet): the core stirs. Never says how much. */
   readonly stirring?: boolean;
-  /** Something of the screen's own stands where the sentences are (the dust's note): they step aside for it. */
+  /**
+   * Something of the screen's own stands where the sentences are (the dust's note, your ship's sheet): the sentences step
+   * aside for it, and an open spark's sheet closes, so two sheets never stack.
+   */
   readonly quiet?: boolean;
+  /** A spark's sheet opened: the screen puts its own sheet away. */
+  readonly onSparkOpen?: () => void;
   /** How far up from the stage's bottom the words stand: clear of the tab bar. */
   readonly bottomInset: number;
   /** The camera is past the rim, among other universes: the core and sparks are not there. */
@@ -351,6 +357,12 @@ export function EmptySky({
       setSize((now) => (now?.width === width && now.height === height ? now : { width, height }));
   }, []);
   const homes = useMemo(() => (size === null ? [] : sparkHomes(size)), [size]);
+  // The screen's own sheet came up over the sky: a spark's sheet goes, so the two never stack.
+  const [quietBefore, setQuietBefore] = useState(quiet);
+  if (quiet !== quietBefore) {
+    setQuietBefore(quiet);
+    if (quiet) setOpen(null);
+  }
   const close = () => {
     const was = open;
     setOpen(null);
@@ -377,7 +389,10 @@ export function EmptySky({
               home={home}
               clock={clock}
               selected={open === index}
-              onPress={() => setOpen(index)}
+              onPress={() => {
+                setOpen(index);
+                onSparkOpen?.();
+              }}
               buttonRef={(node) => {
                 buttons.current[index] = node;
               }}

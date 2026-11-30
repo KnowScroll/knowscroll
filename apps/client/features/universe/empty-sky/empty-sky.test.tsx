@@ -87,6 +87,27 @@ describe('the empty sky', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
+  it('never stacks two sheets: a spark tells the screen to put its own away, and the screen’s own puts a spark’s away', async () => {
+    const onSparkOpen = jest.fn();
+    const view = await stand({ onSparkOpen });
+    await fireEvent.press(screen.getAllByRole('button', { name: SPARK_NAME })[0]!);
+    expect(onSparkOpen).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(SPARK_LINE)).toBeOnTheScreen();
+    await view.rerender(<EmptySky reducedMotion bottomInset={96} onSparkOpen={onSparkOpen} quiet />);
+    expect(screen.queryByText(SPARK_LINE)).toBeNull();
+    expect(screen.queryByText(EMPTY_TITLE)).toBeNull();
+    await view.rerender(<EmptySky reducedMotion bottomInset={96} onSparkOpen={onSparkOpen} />);
+    expect(screen.queryByText(SPARK_LINE)).toBeNull();
+    expect(screen.getByText(EMPTY_TITLE)).toBeOnTheScreen();
+  });
+
+  it('stirs while dust gathers: specks falling into the core, a picture only', async () => {
+    await stand({ stirring: true });
+    const dust = screen.getByTestId('universe-empty-dust', hidden);
+    expect(dust.props['aria-hidden']).toBe(true);
+    expect(dust.props.pointerEvents).toBe('none');
+  });
+
   it('is not there past the rim, among other universes', async () => {
     await render(<EmptySky reducedMotion bottomInset={96} hidden />);
     expect(screen.queryByTestId('universe-empty-sky')).toBeNull();

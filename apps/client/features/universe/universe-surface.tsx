@@ -839,7 +839,8 @@ export function UniverseSurface({
               bottomInset={bottomInset}
               hidden={atOuter}
               stirring={state.dust.cues.length > 0}
-              quiet={card !== null}
+              quiet={card !== null || shipSheet !== null}
+              onSparkOpen={() => setShipSheetAt(null)}
             />
           ) : null}
           {/* The new look's stage dims the sky itself, so the matched systems can shine through the dim. */}
