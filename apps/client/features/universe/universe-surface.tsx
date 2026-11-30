@@ -553,7 +553,14 @@ export function UniverseSurface({
     captionTop < usualCaptionTop - 0.5;
   const globeBottom = captionRaised ? captionTop - CAPTION_BELOW_GLOBE : null;
   const room = useMemo(
-    () => (voyage ? { top: topHeight, bottom: stageSize.height - bottomStackHeight, globeBottom } : null),
+    () =>
+      voyage
+        ? {
+            top: topHeight,
+            bottom: stageSize.height - bottomStackHeight,
+            globeRoom: globeBottom === null ? null : { top: topHeight, bottom: globeBottom },
+          }
+        : null,
     [voyage, topHeight, stageSize.height, bottomStackHeight, globeBottom],
   );
   const captionOf = (shown: UniverseView): ReactNode =>

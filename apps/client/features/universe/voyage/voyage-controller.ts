@@ -16,6 +16,7 @@ import { createFlightLegs } from './flight-legs';
 import type { Disc, Point } from './outer/friend-field';
 import type { OuterStop } from './outer/outer-stop';
 import type { BirthHolder } from './birth/birth-holder';
+import type { GlobeRoom } from './voyage-chains';
 import { createPinchGesture, PINCH_STEP } from './pinch-gesture';
 import { groundHome, NOWHERE, standsOf, type Stands } from './ground-home';
 import { climbOneStop, targetKey, type VoyageTarget } from './ladder';
@@ -242,8 +243,8 @@ export interface VoyageInputs {
   readonly recentreRun?: number;
   /** The stage's hold on new places for a birth in the sky (`birth/birth-holder.ts`); absent where none is told there. */
   readonly birth?: BirthHolder | null;
-  /** The lowest a globe seen from orbit may reach ({@link VoyageControl.globeBottom}). */
-  readonly globeBottom?: number | null;
+  /** The band a globe seen from orbit must keep within ({@link VoyageControl.globeRoom}). */
+  readonly globeRoom?: GlobeRoom | null;
 }
 
 /** The nearest visible anchor of one of `kinds` to a point on screen. */
@@ -483,7 +484,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     skips: 0,
     fallIn: first.fallIn ?? null,
     birth: first.birth ?? null,
-    globeBottom: first.globeBottom ?? null,
+    globeRoom: first.globeRoom ?? null,
     afterFrame: (frame): DrawnShip => {
       regionAtLast = frame.regionAt;
       globeLast = frame.globe;
@@ -987,7 +988,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       control.systemFocus = next.systemFocus;
       control.fallIn = next.fallIn ?? null;
       control.birth = next.birth ?? null;
-      control.globeBottom = next.globeBottom ?? null;
+      control.globeRoom = next.globeRoom ?? null;
     },
     setAnchors(next) {
       anchors = next;

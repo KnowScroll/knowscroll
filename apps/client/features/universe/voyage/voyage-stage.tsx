@@ -248,7 +248,7 @@ export function VoyageStage({
       ? { onShipTapped: shipHandle.onTapped, onShipLoose: shipHandle.onLoose, recentreRun: shipHandle.recentre }
       : {}),
     birth,
-    globeBottom: room?.globeBottom ?? null,
+    globeRoom: room?.globeRoom ?? null,
   };
   const [controller] = useState(() => createVoyageController(inputs));
   // Before `SpaceView`'s own effects: under reduced motion it redraws its one still frame there, and that frame must

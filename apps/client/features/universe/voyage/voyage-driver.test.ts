@@ -200,7 +200,7 @@ describe('the room under a globe changing at rest', () => {
   it('eases the camera back to hold a smaller globe, never jumping, and holds it there', () => {
     const r = rig(target('planet', base.id, planetId()));
     const before = restAfter(r, 3);
-    r.control.globeBottom = 0.415 * size.height + 40;
+    r.control.globeRoom = { top: 0.415 * size.height - 30, bottom: 0.415 * size.height + 40 };
     const first = r.step();
     const settled = restAfter(r, 120);
     expect(settled).toBeGreaterThan(before * 1.2);
@@ -213,7 +213,7 @@ describe('the room under a globe changing at rest', () => {
     const r = rig(target('planet', base.id, planetId()));
     r.control.reducedMotion = true;
     const before = restAfter(r, 3);
-    r.control.globeBottom = 0.415 * size.height + 40;
+    r.control.globeRoom = { top: 0.415 * size.height - 30, bottom: 0.415 * size.height + 40 };
     const first = r.step();
     expect(first).toBeGreaterThan(before * 1.2);
     expect(r.step()).toBeCloseTo(first);

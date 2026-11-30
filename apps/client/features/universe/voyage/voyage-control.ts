@@ -7,6 +7,7 @@ import type { Chart, GlobeWorld } from '@knowscroll/scene-core';
 import type { PlanetPalette } from '../planet/planet-palette';
 import type { RigFocus } from '../space/camera-rig';
 import type { VoyageTarget } from './ladder';
+import type { GlobeRoom } from './voyage-chains';
 import type { LandmarkPoint } from './landmark-points';
 import type { DrawnShip } from './ship-motion';
 import type { LabelPoint } from './world-texture';
@@ -57,11 +58,11 @@ export interface VoyageControl {
   /** How far anything of the universe is drawn from its focus's centre, forming clouds included (`UniverseSpace.wholeReach`); absent, the focus's own reach. */
   wholeReach?: number;
   /**
-   * The lowest a planet's globe seen from orbit may reach on screen, in layout points from the top: a short phone's chips
-   * leave its caption no room under a globe of the usual size, so the camera holds a smaller one (`globeRadiusPx`).
-   * Absent or null, the usual size.
+   * The band of the screen a planet's globe seen from orbit must keep within: a short phone's chips leave its caption no
+   * room under a globe of the usual size, so the camera holds a smaller one, and raises it if it must (`globeHold`).
+   * Absent or null, its usual size and place.
    */
-  globeBottom?: number | null;
+  globeRoom?: GlobeRoom | null;
   /** What a star's stop looks at, as the map's rig takes it; undefined for a star the map does not hold. */
   systemFocus: (systemId: string) => Extract<RigFocus, { kind: 'system' }> | undefined;
   /** How far the view leans with the ship, in layout points (0, 0 when it does not). */

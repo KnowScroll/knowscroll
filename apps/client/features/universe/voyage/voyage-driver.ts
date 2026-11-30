@@ -16,7 +16,7 @@ import { smooth } from '../space/paint';
 import type { BuiltSpace } from '../space/scene/build-scene';
 import type { SpaceCameraDriver } from '../space/space-renderer';
 import { flightAt, planFlight, type FlightPlan } from './flight';
-import { targetKey, type Stop, type VoyageTarget } from './ladder';
+import { STOPS, targetKey, type Stop, type VoyageTarget } from './ladder';
 import { createPlanetCloseUp } from './planet-close-up';
 import { createShipLayer } from './ship-layer';
 import { createSkyBend } from './sky-bend';
@@ -30,6 +30,7 @@ import {
   type ChainPlaces,
   type PlacedChain,
   type ViewSize,
+  globeHold,
 } from './voyage-chains';
 import type { GlobeOnScreen, UniverseOnScreen, VoyageControl, VoyagePlanet } from './voyage-control';
 import { fieldOfView, heldOffset, placeCamera, vec, viewDirection } from './voyage-view';
@@ -149,6 +150,8 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   let lastDistance: number | null = null;
   /** The stop's distance the camera stands at, at rest, eased toward the target's ({@link ROOM_EASE_RATE}); null in a flight. */
   let restDistance: number | null = null;
+  /** How far up the globe at its stop is raised from its `heldAt`, in layout points, eased (`globeHold`). */
+  let lift = 0;
   /** How fast the camera's distance changes, eased (the prototype's `thrust`); 0 at rest. */
   let thrust = 0;
   /** The pale veil of a flight down to a planet's ground or up from it, as of the last frame. */
@@ -191,7 +194,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       const body = bodyAt(space, planetId, chainPoint);
       return body && { position: vec(body.position), radius: body.radius };
     },
-    globeBottom: control.globeBottom ?? null,
+    globeRoom: control.globeRoom ?? null,
   });
 
   /** The point a pinch in turns the camera toward: a star's (from the whole universe) or a planet's (from its star). */
@@ -463,13 +466,19 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       const groundDistance = planet === undefined ? null : planetDistances(planet.radius, size).ground;
       const fov = fieldOfView(planetChain, groundDistance, distance);
       const focal = focalOf(size, fov);
+      // On a short phone the globe at its stop may be raised as well as held smaller (`globeHold`), eased as the distance is.
+      const wantLift =
+        control.target.stop === 'planet'
+          ? STOPS.planet.heldAt * size.height - globeHold(size, control.globeRoom ?? null).centreY
+          : 0;
+      lift = control.reducedMotion ? wantLift : lift + (wantLift - lift) * Math.min(1, dt * ROOM_EASE_RATE);
       const camera = placeCamera(
         {
           focus,
           direction,
           distance,
           lean: control.lean,
-          held: heldOffset(leaving?.stop ?? null, control.target.stop, q, size.height),
+          held: heldOffset(leaving?.stop ?? null, control.target.stop, q, size.height) + lift,
           fov,
           focal,
         },

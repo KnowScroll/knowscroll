@@ -4,6 +4,7 @@
  * Through a context, so `universe-stage.tsx`, between the two, need not carry it.
  */
 import { createContext } from 'react';
+import type { GlobeRoom } from './voyage-chains';
 
 export interface StageRoom {
   /** Where the header's block ends (its last line, the status and the readout under it); 0 before it is measured. */
@@ -11,10 +12,10 @@ export interface StageRoom {
   /** Where the bottom stack begins (chips, notes, a card or an open sheet); the stage's height before it is measured. */
   readonly bottom: number;
   /**
-   * The lowest a planet's globe seen from orbit may reach, when its caption has to stand higher than its usual place
-   * under the globe (the chips leave it too little room); null when the caption stands where it always does.
+   * The band a planet's globe seen from orbit must keep within, when its caption has to stand higher than its usual
+   * place under the globe (the chips leave it too little room); null when the caption stands where it always does.
    */
-  readonly globeBottom: number | null;
+  readonly globeRoom: GlobeRoom | null;
 }
 
 export const StageRoomContext = createContext<StageRoom | null>(null);
