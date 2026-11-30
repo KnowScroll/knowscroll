@@ -11,6 +11,7 @@ import { SpaceSimpleLists } from '../universe/space/space-simple-lists';
 import type { SpaceChoice, SpaceFailure } from '../universe/space/space-surface';
 import { SpaceView } from '../universe/space/space-view';
 import { SpaceGalleryRecorder, type SpaceGalleryStats } from './space-gallery-recorder';
+import { BirthGalleryPage } from './birth-gallery-page';
 import { CrossingGalleryPage } from './crossing-gallery-page';
 import { MapsGalleryPage } from './maps-gallery-page';
 import { OuterGalleryPage } from './outer-gallery-page';
@@ -57,6 +58,11 @@ export function SpaceGalleryScreen() {
         // The crossing to a friend's Universe (#811): one still frame at a film time, or the film playing, full screen.
         <View testID={spaceGalleryMarker} style={styles.voyage}>
           <CrossingGalleryPage />
+        </View>
+      ) : scene === 'birth' ? (
+        // The drawing of a star being born (#811): one still at a birth time, or the birth playing, over a dark sky.
+        <View testID={spaceGalleryMarker} style={styles.voyage}>
+          <BirthGalleryPage />
         </View>
       ) : scene === 'voyage' ? (
         // The Round 7.3 stage over the sample universe (#811), full screen: it needs no scroll, so the marker sits on a plain view.
