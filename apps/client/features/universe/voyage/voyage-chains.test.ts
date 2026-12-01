@@ -276,3 +276,81 @@ describe('the caption under a globe', () => {
     expect((focalOf(phone) * 0.5) / planetDistances(0.5, phone).planet).toBeCloseTo(0.36 * 390);
   });
 });
+
+describe('the chain of a universe whose stars have groups (#871)', () => {
+  // CI fixture: s1 and s2 in clusters c1 and c2 of one supercluster S, and s3 in c3 of another supercluster T.
+  const spots = new Map([
+    ['S', { x: 0, z: 0, radius: 220 }],
+    ['T', { x: 480, z: 0, radius: 220 }],
+    ['c1', { x: 0, z: 0, radius: 36 }],
+    ['c2', { x: 82, z: 0, radius: 36 }],
+    ['c3', { x: 480, z: 0, radius: 36 }],
+  ]);
+  const member = new Map([
+    ['s1', { cluster: 'c1', supercluster: 'S' }],
+    ['s2', { cluster: 'c2', supercluster: 'S' }],
+    ['s3', { cluster: 'c3', supercluster: 'T' }],
+  ]);
+  const grouped: ChainPlaces = {
+    ...places,
+    systemFocus: (id) =>
+      ['s1', 's2', 's3'].includes(id)
+        ? { kind: 'system', systemId: id, center: { x: id === 's1' ? 0 : id === 's2' ? 82 : 480, z: 0 }, radius: 4 }
+        : undefined,
+    groups: {
+      of: (id) => member.get(id),
+      superclusterOf: (id) => (id === 'c3' ? 'T' : id.startsWith('c') ? 'S' : undefined),
+      spot: (id) => spots.get(id),
+    },
+  };
+  const group = (stop: 'supercluster' | 'cluster', groupId: string): VoyageTarget => ({
+    stop,
+    groupId,
+    systemId: null,
+    planetId: null,
+    regionId: null,
+  });
+
+  it('climbs from a star through its cluster and supercluster to the universe, each link farther', () => {
+    const { ids, chain, stopDistance } = chainOf(at('planet', 's1', 'p1'), grouped, size);
+    expect(ids).toEqual(['p1', 's1', 'c1', 'S', UNIVERSE_ID]);
+    for (let link = 1; link < chain.length; link++)
+      expect(chain[link]!.distance).toBeGreaterThan(chain[link - 1]!.distance);
+    expect(stopDistance).toBe(chain[0]!.distance);
+  });
+
+  it('stands at a cluster and a supercluster at their own links, looking at their centres', () => {
+    const cluster = chainOf(group('cluster', 'c2'), grouped, size);
+    expect(cluster.ids).toEqual(['c2', 'S', UNIVERSE_ID]);
+    expect(cluster.stopDistance).toBe(cluster.chain[0]!.distance);
+    expect(cluster.chain[0]!.point[0]).toBeCloseTo(82);
+    const supercluster = chainOf(group('supercluster', 'T'), grouped, size);
+    expect(supercluster.ids).toEqual(['T', UNIVERSE_ID]);
+    expect(supercluster.chain[0]!.point[0]).toBeCloseTo(480);
+    expect(supercluster.stopDistance).toBeGreaterThan(cluster.stopDistance);
+  });
+
+  it('stands as far from every cluster, whatever it holds (size never shows how much was read)', () => {
+    expect(chainOf(group('cluster', 'c1'), grouped, size).stopDistance).toBeCloseTo(
+      chainOf(group('cluster', 'c3'), grouped, size).stopDistance,
+    );
+  });
+
+  it('flies between two stars by the group they share', () => {
+    const s1 = chainOf(at('star', 's1'), grouped, size);
+    const s2 = chainOf(at('star', 's2'), grouped, size);
+    const s3 = chainOf(at('star', 's3'), grouped, size);
+    // Same supercluster: the flight climbs to it; different superclusters: to the universe.
+    expect(peakOf(s1, s2)).toBe(s2.chain[s2.ids.indexOf('S')]!.distance);
+    expect(peakOf(s1, s3)).toBe(s3.chain[s3.ids.indexOf(UNIVERSE_ID)]!.distance);
+  });
+
+  it('keeps a star no group holds yet, and a universe with no groups, as they were', () => {
+    expect(
+      chainOf(at('star', 's1'), { ...grouped, groups: { ...grouped.groups!, of: () => undefined } }, size).ids,
+    ).toEqual(['s1', UNIVERSE_ID]);
+    expect(chainOf(at('star', 's1'), places, size).ids).toEqual(['s1', UNIVERSE_ID]);
+    // A group the read no longer holds falls back to the whole universe rather than to nothing.
+    expect(chainOf(group('cluster', 'gone'), grouped, size).ids).toEqual([UNIVERSE_ID]);
+  });
+});

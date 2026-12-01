@@ -17,8 +17,20 @@ import type { UniverseMapSession, UniverseViewSession } from '../universe-sessio
  * `outer/outer-stop.ts`, so `stopOf` and `targetOf` say it only when told the flag is set. `web` is the same kind of
  * stop, between `outer` and `universe`: your universe as the whole web (`web/`), with "You are here" where your stars
  * are. It is for your own universe with at least one star, and it is no place either.
+ *
+ * `supercluster` and `cluster` (#871) stand between `web` and `star` for a universe whose stars have groups (the
+ * server's `universe-place-groups.v1`). They are device-only like `web`: the stored camera still says "the whole
+ * universe", and which group is in view is a {@link GroupStop} held beside the outer flags. For such a universe they
+ * take the place of `universe` ("First stars"), which leaves the ladder; its distance stays the reference the web, the
+ * outer stop and the fades are measured from. A universe without groups keeps `universe`, as before.
  */
-export type Stop = 'outer' | 'web' | 'universe' | 'star' | 'planet' | 'ground';
+export type Stop = 'outer' | 'web' | 'supercluster' | 'cluster' | 'universe' | 'star' | 'planet' | 'ground';
+
+/** Which supercluster or cluster the camera is at, by the group's id from the groups read. Never stored. */
+export interface GroupStop {
+  readonly level: 'supercluster' | 'cluster';
+  readonly id: string;
+}
 
 /** What a stop shows, wherever it is drawn. */
 export interface StopSpec {
@@ -42,6 +54,10 @@ export const STOPS: Readonly<Record<Stop, StopSpec>> = {
   outer: { heldAt: 0.486, names: [], written: [] },
   // Nor here: your universe is the web, and "You are here" is the web layer's own button.
   web: { heldAt: 0.455, names: [], written: [] },
+  // A supercluster's clusters are the groups layer's own buttons, so nothing of the scene is named from this far.
+  supercluster: { heldAt: 0.455, names: [], written: [] },
+  // A cluster names its stars as the universe stop does.
+  cluster: { heldAt: 0.455, names: ['system', 'station', 'dust'], written: ['system'] },
   universe: { heldAt: 0.455, names: ['system', 'station', 'dust'], written: ['system'] },
   star: { heldAt: 0.5, names: ['planet', 'station', 'dust'], written: ['planet', 'station'] },
   planet: { heldAt: 0.415, names: ['region', 'landmark'], written: ['region'] },
@@ -51,6 +67,8 @@ export const STOPS: Readonly<Record<Stop, StopSpec>> = {
 /** Where the person is going: a stop of the ladder and the places that make it. */
 export interface VoyageTarget {
   readonly stop: Stop;
+  /** The supercluster or cluster in view at those stops (its id); absent or null at every other stop. */
+  readonly groupId?: string | null;
   /** The star the place is at or in; null for the whole universe. */
   readonly systemId: string | null;
   /** The planet the place is at or in; null at a star or the whole universe. */
@@ -65,17 +83,25 @@ export interface VoyageTarget {
  * whole universe is `outer` instead when `outer` says the person has gone past its rim, or `web` when `web` says they are at
  * the whole web (`outer` wins): neither is stored anywhere.
  */
-export function stopOf(view: UniverseView, outer = false, web = false): Stop {
-  if (view.kind === 'universe') return outer ? 'outer' : web ? 'web' : 'universe';
+export function stopOf(view: UniverseView, outer = false, web = false, group: GroupStop | null = null): Stop {
+  if (view.kind === 'universe') return outer ? 'outer' : web ? 'web' : (group?.level ?? 'universe');
   if (view.kind === 'system') return 'star';
   return view.landed ? 'ground' : 'planet';
 }
 
-/** Where a view of the map is on the ladder: the stop, and the star, planet and region that make it. */
-export function targetOf(view: UniverseView, outer = false, web = false): VoyageTarget {
-  if (view.kind === 'universe')
-    return { stop: stopOf(view, outer, web), systemId: null, planetId: null, regionId: null };
-  if (view.kind === 'system') return { stop: 'star', systemId: view.system.objectId, planetId: null, regionId: null };
+/**
+ * Where a view of the map is on the ladder: the stop, and the group, star, planet and region that make it. `group` is
+ * the supercluster or cluster in view for a universe with groups (the caller falls back to the home supercluster), and
+ * null for one without.
+ */
+export function targetOf(view: UniverseView, outer = false, web = false, group: GroupStop | null = null): VoyageTarget {
+  if (view.kind === 'universe') {
+    const stop = stopOf(view, outer, web, group);
+    const groupId = stop === 'supercluster' || stop === 'cluster' ? group?.id : undefined;
+    return { stop, ...(groupId === undefined ? {} : { groupId }), systemId: null, planetId: null, regionId: null };
+  }
+  if (view.kind === 'system')
+    return { stop: 'star', systemId: view.system.objectId, planetId: null, regionId: null };
   return {
     stop: stopOf(view),
     systemId: view.planet.parentId,
@@ -89,7 +115,9 @@ export function targetOf(view: UniverseView, outer = false, web = false): Voyage
  * caller notice "the target changed" without comparing four fields.
  */
 export function targetKey(target: VoyageTarget): string {
-  return `${target.stop}|${target.systemId ?? ''}|${target.planetId ?? ''}|${target.regionId ?? ''}`;
+  const place = `${target.stop}|${target.systemId ?? ''}|${target.planetId ?? ''}|${target.regionId ?? ''}`;
+  // Only a supercluster or cluster stop has a group; every other key is as it always was.
+  return target.groupId ? `${place}|${target.groupId}` : place;
 }
 
 /**

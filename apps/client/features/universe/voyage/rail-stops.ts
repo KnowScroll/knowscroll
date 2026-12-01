@@ -17,12 +17,15 @@ export interface RailStop {
 }
 
 /**
- * The prototype's names for the stops. A level above a star (a galaxy) is one more row here, between Universe and Star.
- * Where there is a web stop (your own Universe, with a star), "Universe" is the web and your stars are "First stars".
+ * The prototype's names for the stops. Where there is a web stop (your own Universe, with a star), "Universe" is the web
+ * and your stars are "First stars"; where your stars have groups (#871), the supercluster and the cluster take the place
+ * of "First stars".
  */
 const NAMES: Readonly<Record<Stop, string>> = {
   outer: 'Other universes',
   web: 'Universe',
+  supercluster: 'Supercluster',
+  cluster: 'Cluster',
   universe: 'Universe',
   star: 'Star',
   planet: 'Planet',
@@ -30,7 +33,7 @@ const NAMES: Readonly<Record<Stop, string>> = {
 };
 const FIRST_STARS = 'First stars';
 
-const ORDER: readonly Stop[] = ['outer', 'web', 'universe', 'star', 'planet', 'ground'];
+const ORDER: readonly Stop[] = ['outer', 'web', 'supercluster', 'cluster', 'universe', 'star', 'planet', 'ground'];
 
 /** What the screen allows beyond the ladder itself. */
 export interface RailReach {
@@ -40,6 +43,8 @@ export interface RailReach {
   readonly ground: boolean;
   /** Your own Universe has a web stop (3D, at least one star): the whole web is "Universe" and your stars are "First stars". */
   readonly web?: boolean;
+  /** Your stars have groups (#871): the supercluster and the cluster stand where "First stars" was. */
+  readonly groups?: boolean;
 }
 
 /**
@@ -56,8 +61,13 @@ export function railOf(at: Stop, reach: RailReach): RailStop[] {
         return reach.otherUniverses;
       case 'web':
         return reach.web === true;
+      case 'supercluster':
+        return reach.groups === true;
+      case 'cluster':
+        // Like a star: listed once you are in one.
+        return reach.groups === true && depth >= ORDER.indexOf('cluster');
       case 'universe':
-        return true;
+        return reach.groups !== true;
       case 'star':
         return depth >= ORDER.indexOf('star');
       case 'planet':
@@ -79,6 +89,11 @@ export interface OuterSwitch {
   readonly leave: () => void;
   /** Out to the web stop; absent where the screen has none. */
   readonly enterWeb?: () => void;
+  /**
+   * To the supercluster or the cluster of where you are (the star you are at or in, else the group in view); absent where
+   * your stars have no groups.
+   */
+  readonly enterGroup?: (level: 'supercluster' | 'cluster') => void;
 }
 
 /**
@@ -105,6 +120,13 @@ export function goToStop(
       if (outer?.enterWeb === undefined) return false;
       climbToUniverse(session, view);
       outer.enterWeb();
+      return true;
+    }
+    case 'supercluster':
+    case 'cluster': {
+      if (outer?.enterGroup === undefined) return false;
+      climbToUniverse(session, view);
+      outer.enterGroup(stop);
       return true;
     }
     case 'universe':

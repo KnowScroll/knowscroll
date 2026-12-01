@@ -171,6 +171,18 @@ export interface ChainPlaces {
    * there is no web, as it was.
    */
   readonly web?: boolean;
+  /** Your stars' superclusters and clusters (#871), where they have groups; absent, the chain goes from a star to the universe. */
+  readonly groups?: GroupChains;
+}
+
+/** What a chain needs to know of your groups: which a star is in, and where each is (`voyage/groups/group-layout.ts`). */
+export interface GroupChains {
+  /** The cluster a star is in and that cluster's supercluster; undefined for a star no group holds yet. */
+  readonly of: (systemId: string) => { readonly cluster: string; readonly supercluster: string } | undefined;
+  /** The supercluster a cluster is in. */
+  readonly superclusterOf: (clusterId: string) => string | undefined;
+  /** A group's centre on the ground and its nominal radius, in scene units; undefined for an id no group has. */
+  readonly spot: (groupId: string) => { readonly x: number; readonly z: number; readonly radius: number } | undefined;
 }
 
 /** The web's radius in scene units: {@link WEB_SPAN} times the reach of the stars (and clouds) it holds. */
@@ -226,6 +238,31 @@ const CENTRED = { x: 0, y: 0, scale: 1 } as const;
 export function chainOf(target: VoyageTarget, places: ChainPlaces, size: ViewSize): PlacedChain {
   const universe = rigPose({ focus: places.universeFocus, frame: CENTRED, ...size });
   const universeLink = { distance: distanceOf(universe), point: universe.target };
+  /** A group's link: its nominal radius framed like a small universe, so a group of one star stands as far as one of eight. */
+  const groupLink = (groupId: string) => {
+    const spot = places.groups?.spot(groupId);
+    if (spot === undefined) return undefined;
+    const focus = { kind: 'universe' as const, center: spot, halfWidth: spot.radius, halfDepth: spot.radius };
+    const pose = rigPose({ focus, frame: CENTRED, ...size });
+    return { id: groupId, link: { distance: distanceOf(pose), point: pose.target } };
+  };
+  /** The links above a star, or above a cluster: its cluster (if asked), its supercluster, then the universe. */
+  const above = (clusterId: string, withCluster: boolean) => {
+    const cluster = groupLink(clusterId);
+    const supercluster = groupLink(places.groups?.superclusterOf(clusterId) ?? '');
+    const links = [...(withCluster && cluster ? [cluster] : []), ...(supercluster ? [supercluster] : [])];
+    return { ids: links.map((entry) => entry.id), chain: links.map((entry) => entry.link) };
+  };
+  if ((target.stop === 'supercluster' || target.stop === 'cluster') && target.groupId) {
+    const groups =
+      target.stop === 'cluster'
+        ? above(target.groupId, true)
+        : { ids: [target.groupId], chain: [groupLink(target.groupId)?.link].filter((link) => link !== undefined) };
+    if (groups.chain.length > 0) {
+      const chain = increasing([...groups.chain, universeLink]);
+      return { ids: [...groups.ids, UNIVERSE_ID], chain, stopDistance: chain[0]!.distance, planetRadius: null };
+    }
+  }
   const systemFocus = target.systemId === null ? undefined : places.systemFocus(target.systemId);
   if (
     target.stop === 'outer' ||
@@ -247,18 +284,26 @@ export function chainOf(target: VoyageTarget, places: ChainPlaces, size: ViewSiz
     };
   const system = rigPose({ focus: systemFocus, frame: CENTRED, ...size });
   const systemLink = { distance: distanceOf(system) * STAR_DISTANCE_SCALE, point: system.target };
+  // A grouped star sits in its cluster and supercluster, so a flight between stars of two groups climbs to the group they share.
+  const membership = places.groups?.of(target.systemId);
+  const groups = membership === undefined ? { ids: [], chain: [] } : above(membership.cluster, true);
   const planet = target.planetId === null ? undefined : places.planetAt(target.planetId);
   if (target.stop === 'star' || planet === undefined || target.planetId === null)
     return {
-      ids: [target.systemId, UNIVERSE_ID],
-      chain: increasing([systemLink, universeLink]),
+      ids: [target.systemId, ...groups.ids, UNIVERSE_ID],
+      chain: increasing([systemLink, ...groups.chain, universeLink]),
       stopDistance: systemLink.distance,
       planetRadius: null,
     };
   const distances = planetDistances(planet.radius, size, places.globeRoom ?? null);
-  const chain = increasing([{ distance: distances.planet, point: planet.position }, systemLink, universeLink]);
+  const chain = increasing([
+    { distance: distances.planet, point: planet.position },
+    systemLink,
+    ...groups.chain,
+    universeLink,
+  ]);
   return {
-    ids: [target.planetId, target.systemId, UNIVERSE_ID],
+    ids: [target.planetId, target.systemId, ...groups.ids, UNIVERSE_ID],
     chain,
     stopDistance: target.stop === 'ground' ? distances.ground : chain[0]!.distance,
     planetRadius: planet.radius,
