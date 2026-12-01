@@ -1,5 +1,5 @@
 import type { UniverseView } from '../universe-layout';
-import { goToStop, railOf, type OuterSwitch } from './rail-stops';
+import { goToStop, placeTargets, railOf, standClearOf, type Box, type OuterSwitch } from './rail-stops';
 
 const OWN = { otherUniverses: true, ground: true };
 const FRIEND = { otherUniverses: false, ground: false };
@@ -87,5 +87,56 @@ describe('going to a stop', () => {
     expect(session.focus).toHaveBeenLastCalledWith('pla');
     goToStop(session, views.planet, 'planet', 'ground', null);
     expect(session.land).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a target kept clear of the rail', () => {
+  const room = { width: 390, height: 844 };
+  /** A column of two rows at the right edge, 44 tall each, the lower one a wide pill. */
+  const rail: Box[] = [
+    { x: 338, y: 278, width: 44, height: 44 },
+    { x: 270, y: 322, width: 112, height: 44 },
+  ];
+  const overlaps = (at: { x: number; y: number }, size: number, box: Box) =>
+    at.x - size / 2 < box.x + box.width &&
+    at.x + size / 2 > box.x &&
+    at.y - size / 2 < box.y + box.height &&
+    at.y + size / 2 > box.y;
+
+  it('stays where it is when it overlaps none of the boxes', () => {
+    const at = { x: 100, y: 300 };
+    expect(standClearOf(at, 48, rail, room)).toBe(at);
+  });
+
+  it('steps to the nearest side of the rail, leaving no overlap, and no further than that', () => {
+    const at = { x: 330, y: 290 };
+    const moved = standClearOf(at, 48, rail, room);
+    for (const box of rail) expect(overlaps(moved, 48, box)).toBe(false);
+    // The nearest way off: left of the dot's box (338 - 24 - 1) is cut off by the pill's; above the column is nearer.
+    expect(Math.hypot(moved.x - at.x, moved.y - at.y)).toBeLessThan(48);
+    expect(moved.x).toBeLessThanOrEqual(at.x);
+  });
+
+  it('never moves a target off the stage, and leaves one that fits nowhere where it is', () => {
+    const wall: Box[] = [{ x: -10, y: -10, width: 410, height: 864 }];
+    const at = { x: 200, y: 400 };
+    expect(standClearOf(at, 48, wall, room)).toBe(at);
+    const moved = standClearOf({ x: 380, y: 300 }, 48, rail, room);
+    expect(moved.x).toBeGreaterThanOrEqual(24);
+    expect(moved.x).toBeLessThanOrEqual(room.width - 24);
+  });
+
+  it('keeps every place of a crowd off the rail and every target at least its floor, in the same order', () => {
+    const crowd = [
+      { id: 'a', x: 345, y: 300, size: 48 },
+      { id: 'b', x: 330, y: 340, size: 48 },
+      { id: 'c', x: 120, y: 300, size: 48 },
+    ];
+    const placed = placeTargets(crowd, rail, room);
+    expect(placed.map((box) => box.id)).toEqual(['a', 'b', 'c']);
+    for (const box of placed) for (const mark of rail) expect(overlaps(box, box.size, mark)).toBe(false);
+    for (const box of placed) expect(box.size).toBeGreaterThanOrEqual(24);
+    // A place nowhere near it is not touched.
+    expect(placed[2]).toEqual(crowd[2]);
   });
 });

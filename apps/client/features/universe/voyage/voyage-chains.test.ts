@@ -4,6 +4,8 @@ import {
   CAPTION_BELOW_GLOBE,
   chainOf,
   focalOf,
+  GLOBE_NAMED_FROM_PX,
+  globeHold,
   increasing,
   OUTER_SCALE,
   peakOf,
@@ -145,6 +147,53 @@ describe('the distances of a planet', () => {
     expect(big.planet).toBeCloseTo(2 * small.planet);
     expect(big.ground).toBeCloseTo(2 * small.ground);
     expect(small.ground).toBeLessThan(small.planet);
+  });
+});
+
+describe('the globe held for its caption on a short phone', () => {
+  const phone = { width: 320, height: 490 };
+  const { radiusPx: usual, centreY: centre } = globeHold(phone);
+  const least = Math.min(usual, Math.max(0.6 * usual, GLOBE_NAMED_FROM_PX + 4));
+
+  it('is the usual size and place with no room given, or room enough, and the 390 x 844 phone never changes', () => {
+    expect(globeHold(size).radiusPx).toBeCloseTo(0.36 * Math.min(size.width, 0.62 * size.height));
+    expect(globeHold(phone, { top: 60, bottom: centre + usual + 40 })).toEqual({ radiusPx: usual, centreY: centre });
+    expect(planetDistances(0.5, size, null).planet).toBe(planetDistances(0.5, size).planet);
+  });
+
+  it('is the largest globe that fits under the header, raised only as far as it must be', () => {
+    const tight = { top: 60, bottom: centre + usual - 20 };
+    expect(globeHold(phone, tight).radiusPx).toBeCloseTo(usual);
+    expect(globeHold(phone, tight).centreY).toBeCloseTo(centre - 20);
+    const low = { top: centre - 30, bottom: centre + 40 };
+    expect(globeHold(phone, low).radiusPx).toBeCloseTo(least);
+    expect(globeHold(phone, low).centreY).toBeCloseTo(centre);
+    const radiusPx = (focalOf(phone) * 0.5) / planetDistances(0.5, phone, low).planet;
+    expect(radiusPx).toBeCloseTo(least);
+  });
+
+  it('changes continuously as the room narrows: no size it shrinks to and then grows back from', () => {
+    let last = globeHold(phone, { top: 60, bottom: centre + usual }).radiusPx;
+    for (let bottom = centre + usual; bottom > 60; bottom -= 2) {
+      const now = globeHold(phone, { top: 60, bottom }).radiusPx;
+      expect(now).toBeLessThanOrEqual(last + 1e-9);
+      expect(last - now).toBeLessThanOrEqual(2 + 1e-9);
+      last = now;
+    }
+  });
+
+  it('is never so small that its regions lose their names', () => {
+    expect(globeHold(phone, { top: 60, bottom: 90 }).radiusPx).toBeGreaterThanOrEqual(GLOBE_NAMED_FROM_PX);
+    expect(globeHold(phone, { top: 200, bottom: 210 }).radiusPx).toBeGreaterThanOrEqual(GLOBE_NAMED_FROM_PX);
+  });
+
+  it('is raised, never above the header, when the least globe does not fit under its usual centre', () => {
+    const held = globeHold(phone, { top: 20, bottom: centre + 10 });
+    expect(held.radiusPx).toBeGreaterThanOrEqual(least - 1e-9);
+    expect(held.centreY + held.radiusPx).toBeLessThanOrEqual(centre + 10 + 1e-9);
+    expect(held.centreY - held.radiusPx).toBeGreaterThanOrEqual(20 - 1e-9);
+    const cramped = globeHold(phone, { top: 60, bottom: 90 });
+    expect(cramped.centreY - cramped.radiusPx).toBe(60);
   });
 });
 

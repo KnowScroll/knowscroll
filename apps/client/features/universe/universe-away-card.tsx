@@ -121,7 +121,9 @@ export function useAwayCard({
   const line = quietLine(names);
   const offered = allowed && away !== undefined && line !== undefined && !done;
   const open = offered && atUniverse && clear;
-  if (!atUniverse && !done) setDone(true);
+  // Leaving the whole universe puts the card away for good; only where there is a card to put away, so a screen with
+  // none (the shipping look, a friend's) never renders twice for it.
+  if (away !== undefined && !atUniverse && !done) setDone(true);
   useEffect(() => {
     if (open && scope !== undefined && away !== undefined) markAwayShown(scope, away, Date.now());
   }, [open, scope, away]);

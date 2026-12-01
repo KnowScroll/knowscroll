@@ -1332,12 +1332,8 @@ test.describe('the ship’s sheet and Recentre', () => {
     await expect(recentre).toHaveText('Recentre');
     expect((await recentre.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await shot(page, 'words-recentre-390x844');
-    // The page's own target-size finding on the stars' buttons beside the rail's pill is not this chip's: scan the chip.
-    const chipScan = await new AxeBuilder({ page })
-      .include('[data-testid="universe-recentre"]')
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-      .analyze();
-    expect(chipScan.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+    // The whole page, the stars' buttons beside the rail's pill included: no place's button sits under the rail.
+    expect(await seriousViolations(page)).toEqual([]);
     // Pressed, it puts the ship home and is gone.
     await recentre.click();
     await expect(recentre).toHaveCount(0);
@@ -1361,5 +1357,129 @@ test.describe('the ship’s sheet and Recentre', () => {
     await page.mouse.click(195, 570);
     await expect(page.getByRole('dialog', { name: 'Your ship' })).toHaveCount(0);
     await expect(page.getByTestId('universe-recentre')).toHaveCount(0);
+  });
+});
+
+/** A square of the page's picture round a point, as the bytes of a PNG: two of them differ when anything in it moved. */
+const lookAt = (page: Page, at: { x: number; y: number }, half = 20): Promise<Buffer> =>
+  page.screenshot({ clip: { x: at.x - half, y: at.y - half, width: 2 * half, height: 2 * half } });
+
+test.describe('the ship with reduced motion', () => {
+  test('a drag, and the keys, move the ship on screen, and a ship let go in empty sky stays where it was put', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await openVoyage(page, [], { calm: true });
+    await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+      timeout: 60_000,
+    });
+    await landed(page);
+    const home = await parkedShip(page);
+    // Empty sky, down and to the left, inside the room the ship may go in and above the notice at the bottom.
+    const there = { x: home.x - 110, y: home.y + 25 };
+    const homeBefore = await lookAt(page, home);
+    const thereBefore = await lookAt(page, there);
+    await shot(page, 'musts-drag-1-before');
+
+    await page.mouse.move(home.x, home.y);
+    await page.mouse.down();
+    await page.mouse.move(there.x, there.y, { steps: 8 });
+    // The hand has not let go: the ship is already under it, in the still frame.
+    expect((await lookAt(page, there)).equals(thereBefore)).toBe(false);
+    expect((await lookAt(page, home)).equals(homeBefore)).toBe(false);
+    await shot(page, 'musts-drag-2-held');
+    await page.mouse.up();
+    // Let go in empty sky it stays: where the hand put it, offered back by "Recentre".
+    const recentre = page.getByRole('button', { name: 'Recentre the ship', exact: true });
+    await expect(recentre).toBeVisible();
+    const placed = await lookAt(page, there);
+    expect(placed.equals(thereBefore)).toBe(false);
+    await shot(page, 'musts-drag-3-let-go');
+
+    // Recentre draws the still frame again with the ship home.
+    await recentre.click();
+    await expect(recentre).toHaveCount(0);
+    expect((await lookAt(page, there)).equals(thereBefore)).toBe(true);
+    expect((await lookAt(page, home)).equals(homeBefore)).toBe(true);
+    await shot(page, 'musts-drag-4-recentred');
+
+    // A key moves it a fixed step a press (22 points), in the same still frame.
+    await page.getByTestId('voyage-stage').focus();
+    const right = { x: home.x + 3 * 22, y: home.y };
+    const rightBefore = await lookAt(page, right);
+    for (let press = 0; press < 3; press++) await page.keyboard.press('d');
+    expect((await lookAt(page, home)).equals(homeBefore)).toBe(false);
+    expect((await lookAt(page, right)).equals(rightBefore)).toBe(false);
+    await shot(page, 'musts-keys-1-after-d');
+  });
+});
+
+test.describe('the places beside the rail', () => {
+  test('no place’s button is under the rail’s dots, however the view is turned, and the page is clean', async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    await openVoyage(page, [], { calm: true, crowded: true });
+    await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+      timeout: 60_000,
+    });
+    await landed(page);
+    await page.getByTestId('voyage-stage').focus();
+    let overlapsSeen = 0;
+    for (const key of ['ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowDown', 'ArrowDown', 'ArrowRight']) {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(300);
+      const under = await page.evaluate(() => {
+        const boxes = (selector: string) =>
+          [...document.querySelectorAll<HTMLElement>(selector)].map((node) => {
+            const box = node.getBoundingClientRect();
+            return {
+              id: node.dataset['testid'] ?? '',
+              left: box.left,
+              right: box.right,
+              top: box.top,
+              bottom: box.bottom,
+            };
+          });
+        const rail = boxes('[data-testid^="voyage-rail-"]');
+        return boxes('[data-testid^="voyage-system-"], [data-testid^="voyage-station-"], [data-testid^="voyage-dust-"]')
+          .filter((place) =>
+            rail.some(
+              (stop) =>
+                place.left < stop.right &&
+                place.right > stop.left &&
+                place.top < stop.bottom &&
+                place.bottom > stop.top,
+            ),
+          )
+          .map((place) => place.id);
+      });
+      expect(under).toEqual([]);
+      overlapsSeen += under.length;
+    }
+    expect(overlapsSeen).toBe(0);
+    expect(await seriousViolations(page)).toEqual([]);
+    await shot(page, 'musts-rail-turned-390x844');
+  });
+});
+
+test.describe('the ship’s key', () => {
+  test('Y on the focused stage opens "Your ship", as a tap on the ship does', async ({ page }) => {
+    test.setTimeout(180_000);
+    await openVoyage(page, [], { size: { width: 1440, height: 900 } });
+    await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+      timeout: 60_000,
+    });
+    await landed(page);
+    const sheet = page.getByRole('dialog', { name: 'Your ship' });
+    await expect(sheet).toHaveCount(0);
+    await page.getByTestId('voyage-stage').focus();
+    await page.keyboard.press('y');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByTestId('universe-ship-title')).toHaveText('You have not landed anywhere yet');
+    await shot(page, 'musts-key-y-sheet-1440x900');
+    expect(await seriousViolations(page)).toEqual([]);
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toHaveCount(0);
   });
 });

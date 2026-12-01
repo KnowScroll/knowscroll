@@ -185,10 +185,14 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
   const settled = state.dust.status !== 'idle' && state.dust.status !== 'loading';
   if (settled && emptySkyWanted && !emptySkyUp) setEmptySkyUp(true);
   // Dust that has begun to gather keeps the sky: its core stirs (`EmptySky`'s `stirring`) until the first star is born.
-  const emptySky = read.status === 'empty' && emptySkyWanted && (settled || emptySkyUp);
+  // Every read of the map starts `loading`: a sky that was up stays up through it while the map still has no star (the tab
+  // back in front after Explore), so its core, sparks and words do not blink out, and the first star the stage holds back
+  // for its birth is born where they were.
+  const readingAgain = emptySkyUp && read.status === 'loading' && index.systems.length === 0;
+  const emptySky = (read.status === 'empty' || readingAgain) && emptySkyWanted && (settled || emptySkyUp);
   if (read.status === 'empty' && !dust && !emptySky)
     return gated(settled ? <EmptyUniverseScreen /> : <QuietGround label="Looking at your universe" />);
-  if (!snapshot && read.status !== 'empty')
+  if (!snapshot && read.status !== 'empty' && !emptySky)
     return gated(<Unavailable session={session} state={state} onExplore={() => router.navigate('/explore')} />);
   return gated(
     <OuterStopContext value={outerHere}>
@@ -199,7 +203,7 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
               session={session}
               state={state}
               index={index}
-              status={statusOf(state)}
+              status={emptySky ? undefined : statusOf(state)}
               stations={stations}
               onStation={(roomId) => router.push(roomHref(roomId))}
               notice={<FormationNotice session={session} />}

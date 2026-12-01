@@ -12,7 +12,7 @@ import type { SpaceAnchor } from '../space/space-surface';
 import { wrapAngle } from './flight';
 import { createGlobe, localPointOf } from './globe';
 import { bandPointOf, regionAtBand } from './ground-hit';
-import type { ViewSize } from './voyage-chains';
+import { GLOBE_NAMED_FROM_PX, type ViewSize } from './voyage-chains';
 import type { GlobeOnScreen, VoyageControl, VoyagePlanet } from './voyage-control';
 import {
   BAND_WIDTH,
@@ -67,7 +67,7 @@ const LIGHT_FROM_PX = 200;
 /** ... and is full at this one. */
 const LIGHT_TO_PX = 430;
 /** The regions of a globe are named from this on-screen radius (pixels); the controller parks the ship from the same one. */
-const NAMED_FROM_PX = 90;
+const NAMED_FROM_PX = GLOBE_NAMED_FROM_PX;
 /** A region's name point is shown while its surface faces the camera at least this much (cosine of the angle). */
 const FACING_LEAST = 0.25;
 /** The sun starts to shrink away once the globe shows this much (its opacity), and is gone when it is whole. */

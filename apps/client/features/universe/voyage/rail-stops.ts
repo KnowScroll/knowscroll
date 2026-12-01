@@ -3,6 +3,7 @@
  * can reach from here (the design prototype's `rail`, `Universe.dc.html`). Pure: which stops it lists, and what going
  * to one asks of the session. The picture is `level-rail.tsx`.
  */
+import { separateTargets, type TargetBox } from '../space/separate-targets';
 import type { UniverseView } from '../universe-layout';
 import type { UniverseMapSession } from '../universe-session';
 import type { Stop } from './ladder';
@@ -106,4 +107,65 @@ function climbToUniverse(session: Pick<UniverseMapSession, 'up'>, view: Universe
   let moved = false;
   for (let level = 0; level < levels; level += 1) moved = session.up() || moved;
   return moved;
+}
+
+/** A box on screen, in layout points. */
+export interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** A target keeps this much clear of a box it has been moved off, so the two edges never touch. */
+const CLEAR_GAP = 1;
+
+/**
+ * Where a square target of side `size` centred on `at` may stand so that it overlaps none of `boxes`, and stays inside
+ * a stage of `room`: where it already is, else the nearest spot beside, above or below a box. A target that fits
+ * nowhere stays where it is. Only the target's hit area moves; the place it is for is drawn where it was.
+ */
+export function standClearOf(
+  at: { readonly x: number; readonly y: number },
+  size: number,
+  boxes: readonly Box[],
+  room: { readonly width: number; readonly height: number },
+): { readonly x: number; readonly y: number } {
+  const half = size / 2;
+  const hits = (x: number, y: number) =>
+    boxes.some(
+      (box) => x - half < box.x + box.width && x + half > box.x && y - half < box.y + box.height && y + half > box.y,
+    );
+  if (!hits(at.x, at.y)) return at;
+  let best: { x: number; y: number } | null = null;
+  let bestMove = Infinity;
+  const consider = (x: number, y: number) => {
+    if (x < half || x > room.width - half || y < half || y > room.height - half || hits(x, y)) return;
+    const move = Math.hypot(x - at.x, y - at.y);
+    if (move >= bestMove) return;
+    best = { x, y };
+    bestMove = move;
+  };
+  for (const box of boxes) {
+    consider(box.x - half - CLEAR_GAP, at.y);
+    consider(box.x + box.width + half + CLEAR_GAP, at.y);
+    consider(at.x, box.y - half - CLEAR_GAP);
+    consider(at.x, box.y + box.height + half + CLEAR_GAP);
+  }
+  return best ?? at;
+}
+
+/**
+ * The tap targets of the places on screen: kept from covering each other (`separateTargets`) and from standing under
+ * the rail's buttons (`rail`: the boxes its dots and the current stop's pill answer touches in), which sit over the
+ * names at the right edge. The rail wins a spot they both want, so the targets are moved off it last.
+ */
+export function placeTargets(
+  targets: readonly TargetBox[],
+  rail: readonly Box[],
+  room: { readonly width: number; readonly height: number },
+): readonly TargetBox[] {
+  const offRail = (boxes: readonly TargetBox[]): TargetBox[] =>
+    boxes.map((box) => ({ ...box, ...standClearOf(box, box.size, rail, room) }));
+  return offRail(separateTargets(offRail(separateTargets(targets))));
 }

@@ -69,7 +69,7 @@ const shipAt = { id: 0, ...SHIP };
 /** Empty sky, far from the one star. */
 const EMPTY = { x: 60, y: 700 };
 
-function ship(options: { handled?: boolean } = {}) {
+function ship(options: { handled?: boolean; reducedMotion?: boolean } = {}) {
   const calls: string[] = [];
   const session = {
     focus: (id: string) => {
@@ -90,7 +90,7 @@ function ship(options: { handled?: boolean } = {}) {
     turn: { x: 0, y: 0 },
     planet: null,
     siblings: [],
-    reducedMotion: false,
+    reducedMotion: options.reducedMotion === true,
     universeFocus: {} as VoyageInputs['universeFocus'],
     systemFocus: () => undefined,
     onGesture: (line) => lines.push(line),
@@ -123,13 +123,16 @@ function ship(options: { handled?: boolean } = {}) {
       granted = false;
     }
   };
-  /** Draws `count` frames and says where the ship was drawn in the last. */
-  const frames = (count: number) => {
+  /**
+   * Draws `count` frames and says where the ship was drawn in the last. With reduced motion a frame is the still one, which
+   * comes with no time; `flying` is a flight's frames, in which the ship is hidden.
+   */
+  const frames = (count: number, flying = false) => {
     let drawnShip: { readonly x: number; readonly y: number } | null | undefined;
     for (let step = 0; step < count; step++)
       drawnShip = mockControl!.afterFrame?.({
-        dt: 1 / 30,
-        flying: false,
+        dt: options.reducedMotion === true ? 0 : 1 / 30,
+        flying,
         globe: null,
         size: { width: 390, height: 844 },
         programs: 0,
@@ -240,5 +243,161 @@ describe('a ship let go in empty sky', () => {
     flyOut();
     controller.sync({ ...first, target: { stop: 'star', systemId: 'star', planetId: null, regionId: null } });
     expect(told.loose).toEqual([true, false]);
+  });
+});
+
+/** The ship was drawn within half a point of (`x`, `y`): a parked ship stands at 0.675 of the height, 569.7, and bobs a little with motion. */
+function sits(drawnShip: { readonly x: number; readonly y: number } | null | undefined, x: number, y: number) {
+  expect(drawnShip).not.toBeNull();
+  expect(drawnShip!.x).toBeCloseTo(x, 0);
+  expect(drawnShip!.y).toBeCloseTo(y, 0);
+}
+
+describe('with reduced motion', () => {
+  it('draws the ship under the hand after each move, and asks for the still frame each time', () => {
+    const { controller, told, lines, fingers, frames } = ship({ reducedMotion: true });
+    let heard = 0;
+    controller.subscribe(() => (heard += 1));
+    frames(1);
+    expect(controller.stillRedraws()).toBe(0);
+    fingers('start', [shipAt]);
+    expect(controller.stillRedraws()).toBe(1);
+    fingers('move', [{ id: 0, x: 120, y: 600 }]);
+    expect(controller.stillRedraws()).toBe(2);
+    // No spring, no capture and no waiting: the ship is where the hand is, in the very next frame, which has no time.
+    sits(frames(1), 120, 600);
+    fingers('move', [{ id: 0, x: 90, y: 560 }]);
+    sits(frames(1), 90, 560);
+    expect(controller.stillRedraws()).toBe(3);
+    fingers('end', []);
+    expect(controller.stillRedraws()).toBe(4);
+    expect(heard).toBe(4);
+    // Let go in empty sky it stays where it was put, and is loose.
+    expect(lines.at(-1)).toBe('ship let go in empty sky → stays');
+    sits(frames(1), 90, 560);
+    expect(told.loose).toEqual([true]);
+  });
+
+  it('asks for nothing with motion on: the frame loop draws every frame', () => {
+    const { controller, fingers, frames } = ship();
+    let heard = 0;
+    controller.subscribe(() => (heard += 1));
+    frames(2);
+    fingers('start', [shipAt]);
+    fingers('move', [{ id: 0, x: 120, y: 600 }]);
+    frames(3);
+    fingers('end', []);
+    controller.key('d');
+    expect(controller.stillRedraws()).toBe(0);
+    expect(heard).toBe(0);
+    controller.dispose();
+  });
+
+  it('lets go near a place at once, never taking the ship from the hand on the way', () => {
+    const { controller, calls, fingers, frames } = ship({ reducedMotion: true });
+    frames(1);
+    fingers('start', [shipAt]);
+    fingers('move', [{ id: 0, x: star.x, y: star.y }]);
+    for (let held = 0; held < 20; held++) frames(1);
+    // Held on the star, as long as the hand likes, it is still the hand's.
+    expect(calls).toEqual([]);
+    fingers('end', []);
+    expect(calls).toEqual(['focus star']);
+    expect(controller.stillRedraws()).toBeGreaterThan(0);
+  });
+
+  it('moves a fixed step a press with a ship key, never past where the ship can go, and lets go once the keys rest', () => {
+    jest.useFakeTimers();
+    try {
+      const { controller, told, frames } = ship({ reducedMotion: true });
+      frames(1);
+      for (let press = 0; press < 3; press++) expect(controller.key('d')).toBe(true);
+      expect(controller.stillRedraws()).toBe(3);
+      sits(frames(1), SHIP.x + 66, SHIP.y);
+      expect(controller.key('s')).toBe(true);
+      sits(frames(1), SHIP.x + 66, SHIP.y + 22);
+      expect(told.loose).toEqual([]);
+      // The keys rest: the ship is let go where it is, loose, and drawn again as it is.
+      jest.advanceTimersByTime(800);
+      expect(told.loose).toEqual([true]);
+      expect(controller.stillRedraws()).toBe(5);
+      sits(frames(1), SHIP.x + 66, SHIP.y + 22);
+      // At the edge of the room it stops there: the next key does not first spend its step coming back.
+      for (let press = 0; press < 30; press++) controller.key('a');
+      expect(frames(1)!.x).toBeCloseTo(26, 0);
+      controller.key('d');
+      expect(frames(1)!.x).toBeCloseTo(48, 0);
+      controller.dispose();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('draws the ship home again when "Recentre" is pressed', () => {
+    const { controller, first, told, frames, flyOut } = ship({ reducedMotion: true });
+    frames(1);
+    flyOut();
+    expect(told.loose).toEqual([true]);
+    sits(frames(1), EMPTY.x, 640);
+    const before = controller.stillRedraws();
+    controller.sync({ ...first, recentreRun: 1 });
+    expect(controller.stillRedraws()).toBeGreaterThan(before);
+    sits(frames(1), SHIP.x, SHIP.y);
+    expect(told.loose).toEqual([true, false]);
+  });
+});
+
+describe('the key for the ship’s sheet', () => {
+  it('opens the sheet as a tap on the ship does, and leaves the ship where it is', () => {
+    const { controller, told, lines, frames } = ship();
+    frames(2);
+    expect(controller.key('y')).toBe(true);
+    expect(controller.key('Y')).toBe(true);
+    expect(told.tapped).toBe(2);
+    expect(lines.at(-1)).toBe('ship key → its sheet');
+    // Not carried, not loosened, and no part of the ship's own flying.
+    expect(told.loose).toEqual([]);
+    sits(frames(10), SHIP.x, SHIP.y);
+    controller.dispose();
+  });
+
+  it('leaves a loose ship loose', () => {
+    const { controller, told, frames, flyOut } = ship();
+    frames(2);
+    flyOut();
+    expect(controller.key('y')).toBe(true);
+    expect(told.tapped).toBe(1);
+    expect(told.loose).toEqual([true]);
+  });
+
+  it('does nothing, and says it did nothing, where a tap calls the ship home', () => {
+    const { controller, told, lines, frames } = ship({ handled: false });
+    frames(2);
+    expect(controller.key('y')).toBe(false);
+    expect(told.tapped).toBe(0);
+    expect(lines).toEqual([]);
+  });
+
+  it('does nothing while a finger or the keys hold the ship, or a flight has hidden it', () => {
+    jest.useFakeTimers();
+    try {
+      const { controller, told, fingers, frames } = ship();
+      frames(2);
+      fingers('start', [shipAt]);
+      frames(2);
+      expect(controller.key('y')).toBe(false);
+      fingers('end', []);
+      frames(30);
+      told.tapped = 0;
+      expect(controller.key('d')).toBe(true);
+      expect(controller.key('y')).toBe(false);
+      jest.advanceTimersByTime(800);
+      frames(30, true);
+      expect(controller.key('y')).toBe(false);
+      expect(told.tapped).toBe(0);
+      controller.dispose();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

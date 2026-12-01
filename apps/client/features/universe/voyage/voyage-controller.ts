@@ -16,6 +16,7 @@ import { createFlightLegs } from './flight-legs';
 import type { Disc, Point } from './outer/friend-field';
 import type { OuterStop } from './outer/outer-stop';
 import type { BirthHolder } from './birth/birth-holder';
+import type { GlobeRoom } from './voyage-chains';
 import { createPinchGesture, PINCH_STEP } from './pinch-gesture';
 import { groundHome, NOWHERE, standsOf, type Stands } from './ground-home';
 import { climbOneStop, targetKey, type VoyageTarget } from './ladder';
@@ -33,6 +34,7 @@ import {
   stepShip,
   takenFromFinger,
   type DrawnShip,
+  type ShipBounds,
   type ShipHome,
   type ShipTarget,
   recentreShip,
@@ -55,6 +57,18 @@ export const SHIP_LAYOUT = {
 
 /** The ship's layout: the desktop's when the screen is on the product's desktop layout. */
 export const shipLayoutOf = (desktop: boolean) => (desktop ? SHIP_LAYOUT.desktop : SHIP_LAYOUT.phone);
+
+/** The room the ship may go in on a stage of `size`: the layout's margins, the top never taking more than a quarter of its height and the bottom 30 per cent. */
+export const shipBoundsOf = (size: Size, desktop: boolean): ShipBounds => {
+  const { margins } = shipLayoutOf(desktop);
+  return {
+    left: margins.side,
+    right: size.width - margins.side,
+    top: Math.min(margins.top, size.height * 0.25),
+    bottom: size.height - Math.min(margins.bottom, size.height * 0.3),
+  };
+};
+
 /** A wheel moves one stop, then waits this long before it moves another (the prototype's 260 ms `settle` timer). */
 const WHEEL_REST_MS = 260;
 /**
@@ -74,7 +88,13 @@ const SHIP_KEYS: Readonly<Record<string, readonly [number, number]>> = {
 const AFTER_GESTURE_MS = 350;
 /** The key that opens the map of the whole planet, at the ground. */
 const MAP_KEY = 'm';
-/** Each press moves the ship this far, in points; a held key repeats. */
+/** The key that opens "Your ship", as a tap on the ship does (your own Universe only). */
+const SHIP_SHEET_KEY = 'y';
+/**
+ * Each press moves the ship this far, in points; a held key repeats. With reduced motion there is no spring to carry the
+ * ship, so this is the whole move: two thirds of the ship's own length (`PARKED_SIZE`), enough to be seen in a still frame
+ * and fine enough to aim, and a held key (some 30 repeats a second) still crosses a phone in a second or two.
+ */
 const SHIP_KEY_STEP = 22;
 /** The ship flown by keys is let go this long after the last of them, as a lifted finger lets it go. */
 const SHIP_KEY_LET_GO_MS = 700;
@@ -223,6 +243,8 @@ export interface VoyageInputs {
   readonly recentreRun?: number;
   /** The stage's hold on new places for a birth in the sky (`birth/birth-holder.ts`); absent where none is told there. */
   readonly birth?: BirthHolder | null;
+  /** The band a globe seen from orbit must keep within ({@link VoyageControl.globeRoom}). */
+  readonly globeRoom?: GlobeRoom | null;
 }
 
 /** The nearest visible anchor of one of `kinds` to a point on screen. */
@@ -365,7 +387,12 @@ export interface VoyageController {
   readonly universe: () => UniverseOnScreen | null;
   /** How far the friends' field has been moved (a screen offset, in points); 0, 0 anywhere but the outer stop. */
   readonly fieldPan: () => Point;
-  /** Calls `listener` when {@link universe} changes by a visible amount, or the field is moved; returns the way to stop. */
+  /**
+   * How many times the ship was moved, let go or called home outside a frame with reduced motion, where no loop draws it:
+   * the stage draws its still frame again when this changes. Always 0 with motion, which draws every frame.
+   */
+  readonly stillRedraws: () => number;
+  /** Calls `listener` when {@link universe} changes by a visible amount, the field is moved or {@link stillRedraws} changes; returns the way to stop. */
   readonly subscribe: (listener: () => void) => () => void;
   /** The discs the friends' bubbles take on screen: the parked ship keeps off them. Pass `[]` once they are gone. */
   readonly setObstacles: (circles: readonly Disc[]) => void;
@@ -427,6 +454,14 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
   const notify = () => {
     for (const listener of [...listeners]) listener();
   };
+  /** See {@link VoyageController.stillRedraws}. */
+  let stillRedraws = 0;
+  /** With reduced motion, asks for the still frame to be drawn again, after the ship was moved where no frame sees it. */
+  const redrawStill = () => {
+    if (!inputs.reducedMotion) return;
+    stillRedraws += 1;
+    notify();
+  };
   const atOuterStop = () => inputs.view.kind === 'universe' && inputs.outer?.getState().on === true;
   const clampField = (pan: Point): Point => inputs.clampOuterPan?.(pan) ?? pan;
   /** The last frame was in a fall into the stop. */
@@ -449,6 +484,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     skips: 0,
     fallIn: first.fallIn ?? null,
     birth: first.birth ?? null,
+    globeRoom: first.globeRoom ?? null,
     afterFrame: (frame): DrawnShip => {
       regionAtLast = frame.regionAt;
       globeLast = frame.globe;
@@ -458,12 +494,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       const desktop = inputs.desktop === true;
       const layout = shipLayoutOf(desktop);
       const targets = shipTargets(anchors);
-      const bounds = {
-        left: layout.margins.side,
-        right: width - layout.margins.side,
-        top: Math.min(layout.margins.top, height * 0.25),
-        bottom: height - Math.min(layout.margins.bottom, height * 0.3),
-      };
+      const bounds = shipBoundsOf(frame.size, desktop);
       // A pinch moves the camera under the ship, so it goes, as it does for a flight (the prototype's `zoomBusy`).
       const away = frame.flying || pinch.pinching();
       // On the ground the ship is always landed: it stands over its region while that is on screen, else at its spot.
@@ -595,6 +626,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     parked = false;
     ship = recentreShip(ship);
     tellLoose();
+    redrawStill();
   };
 
   /** The line last told through `onGesture`. */
@@ -715,6 +747,10 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
 
   /** Letting go of the held ship: a tap calls it home, a drop near a place goes there, anywhere else it stays. */
   const letGoOfShip = (moved: boolean) => {
+    letGo(moved);
+    redrawStill();
+  };
+  const letGo = (moved: boolean) => {
     held = null;
     if (!moved) {
       if (inputs.onShipTapped) {
@@ -758,9 +794,13 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         looseWhenTaken = ship.free;
         held = gesture.at;
         tell('ship held');
+        redrawStill();
         return;
       case 'ship-move':
-        if (!takenFromTouch) held = gesture.at;
+        if (!takenFromTouch) {
+          held = gesture.at;
+          redrawStill();
+        }
         return;
       case 'ship-let-go':
         // The finger that a body took the ship from lifts: the ship is already on its way, and stays so.
@@ -875,8 +915,18 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       x: Math.min(width, Math.max(0, from.x + dx * SHIP_KEY_STEP)),
       y: Math.min(height, Math.max(0, from.y + dy * SHIP_KEY_STEP)),
     };
+    // With reduced motion the ship is drawn where the key put it, so it may not be put past where it can go: the next key
+    // would otherwise first spend its step coming back.
+    if (inputs.reducedMotion) {
+      const room = shipBoundsOf(inputs.size, inputs.desktop === true);
+      held = {
+        x: Math.min(room.right, Math.max(room.left, held.x)),
+        y: Math.min(room.bottom, Math.max(room.top, held.y)),
+      };
+    }
     if (!keyHeld) tell('ship flown by keys');
     keyHeld = true;
+    redrawStill();
     clearTimeout(keyTimer);
     keyTimer = setTimeout(() => {
       keyTimer = undefined;
@@ -884,6 +934,19 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       keyHeld = false;
       letGoOfShip(true);
     }, SHIP_KEY_LET_GO_MS);
+    return true;
+  };
+  /**
+   * The key that does what a tap on the ship does in your own Universe: open its sheet. Only where the screen has one (a
+   * friend's Universe has none, and a tap there calls the ship home), and only while the ship is there to be tapped: not
+   * hidden by a flight or a pinch, not held by a finger or by the keys, not falling into a place.
+   */
+  const openShipSheet = (): boolean => {
+    const at = drawn(ship);
+    if (inputs.onShipTapped === undefined || pinch.pinching() || ship.falling !== null || held !== null) return false;
+    if (!pickShip(ship, at.x, at.y)) return false;
+    tell('ship key → its sheet');
+    inputs.onShipTapped();
     return true;
   };
   return {
@@ -925,6 +988,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       control.systemFocus = next.systemFocus;
       control.fallIn = next.fallIn ?? null;
       control.birth = next.birth ?? null;
+      control.globeRoom = next.globeRoom ?? null;
     },
     setAnchors(next) {
       anchors = next;
@@ -968,6 +1032,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         inputs.onMap();
         return true;
       }
+      if (name.toLowerCase() === SHIP_SHEET_KEY) return openShipSheet();
       const shipKey = name.length === 1 ? SHIP_KEYS[name.toLowerCase()] : undefined;
       if (shipKey !== undefined) return flyShipBy(shipKey[0], shipKey[1]);
       const action = Object.hasOwn(actions, name) ? actions[name] : undefined;
@@ -976,6 +1041,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     },
     universe: () => (universeTold !== null && universeTold.fade > 0 ? universeTold : null),
     fieldPan: () => (inputs.target.stop === 'outer' ? fieldPan : NO_PAN),
+    stillRedraws: () => stillRedraws,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => void listeners.delete(listener);

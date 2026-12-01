@@ -62,13 +62,57 @@ export const focalOf = (size: { readonly height: number }, fieldOfView = FIELD_O
  * globe is {@link ORBIT_RADIUS_SHARE} of the short side across in radius; on the ground, seen through the ground's
  * longer lens, it is larger than the screen.
  */
-export function planetDistances(radius: number, size: ViewSize): { readonly planet: number; readonly ground: number } {
+export function planetDistances(
+  radius: number,
+  size: ViewSize,
+  room: GlobeRoom | null = null,
+): { readonly planet: number; readonly ground: number } {
   const short = Math.min(size.width, SHORT_SIDE_OF_HEIGHT * size.height);
   const ground = Math.max(GROUND_SHORT_SIDES * short, GROUND_DIAGONALS * Math.hypot(size.width, size.height));
   return {
-    planet: (focalOf(size) * radius) / (ORBIT_RADIUS_SHARE * short),
+    planet: (focalOf(size) * radius) / globeHold(size, room).radiusPx,
     ground: (focalOf(size, GROUND_FIELD_OF_VIEW) * radius) / ground,
   };
+}
+
+/** The band of the screen a globe seen from orbit must keep within, from the top, in layout points. */
+export interface GlobeRoom {
+  /** Where the header's block ends. */
+  readonly top: number;
+  /** The lowest its edge may reach: its caption stands under it. */
+  readonly bottom: number;
+}
+
+/** A globe from orbit is never held smaller than this share of its usual size, whatever room the chips leave ... */
+const GLOBE_LEAST_SHARE = 0.6;
+/**
+ * The on-screen radius from which a globe's regions are named and can be tapped (`planet-close-up.ts` reads it too). A
+ * globe held small for its caption never goes under it, with a little to spare, or its regions would vanish.
+ */
+export const GLOBE_NAMED_FROM_PX = 90;
+const GLOBE_NAMED_SPARE_PX = 4;
+
+/**
+ * How the camera holds a planet's globe from orbit: its radius on screen and the height of its centre. Usually
+ * {@link ORBIT_RADIUS_SHARE} of `WMIN`, centred at the stop's `heldAt`. Where its edge would reach below `room.bottom`
+ * (a short phone, whose chips leave the caption too little room under a globe of the usual size), it is the largest globe
+ * that fits between the header and that edge, raised from its usual centre only as far as it must be, and never under
+ * {@link GLOBE_LEAST_SHARE} of the usual size nor so small its regions lose their names (then it may still meet the
+ * caption). As the room narrows the globe changes
+ * continuously, so the camera's ease never sees a jump.
+ */
+export function globeHold(
+  size: ViewSize,
+  room: GlobeRoom | null = null,
+): { readonly radiusPx: number; readonly centreY: number } {
+  const usual = ORBIT_RADIUS_SHARE * Math.min(size.width, SHORT_SIDE_OF_HEIGHT * size.height);
+  const centre = STOPS.planet.heldAt * size.height;
+  if (room === null || centre + usual <= room.bottom) return { radiusPx: usual, centreY: centre };
+  const fits = Math.max(room.bottom - centre, (room.bottom - room.top) / 2);
+  const least = Math.min(usual, Math.max(GLOBE_LEAST_SHARE * usual, GLOBE_NAMED_FROM_PX + GLOBE_NAMED_SPARE_PX));
+  const radiusPx = Math.max(least, Math.min(usual, fits));
+  // Raised as far as the edge asks, never above the header's line, and never lowered below its usual centre.
+  return { radiusPx, centreY: Math.min(centre, Math.max(room.top + radiusPx, room.bottom - radiusPx)) };
 }
 
 /**
@@ -109,6 +153,8 @@ export interface ChainPlaces {
   readonly systemFocus: (systemId: string) => Extract<RigFocus, { kind: 'system' }> | undefined;
   /** A planet's position now (it orbits) and its radius, in scene units; undefined for one the scene does not hold. */
   readonly planetAt: (planetId: string) => { readonly position: Vec3; readonly radius: number } | undefined;
+  /** The band a globe seen from orbit must keep within (`globeHold`); absent or null, its usual size and place. */
+  readonly globeRoom?: GlobeRoom | null;
 }
 
 /**
@@ -161,7 +207,7 @@ export function chainOf(target: VoyageTarget, places: ChainPlaces, size: ViewSiz
       stopDistance: systemLink.distance,
       planetRadius: null,
     };
-  const distances = planetDistances(planet.radius, size);
+  const distances = planetDistances(planet.radius, size, places.globeRoom ?? null);
   const chain = increasing([{ distance: distances.planet, point: planet.position }, systemLink, universeLink]);
   return {
     ids: [target.planetId, target.systemId, UNIVERSE_ID],
