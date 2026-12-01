@@ -10,6 +10,7 @@ import type { VoyageTarget } from './ladder';
 import type { LandmarkPoint } from './landmark-points';
 import type { DrawnShip } from './ship-motion';
 import type { LabelPoint } from './world-texture';
+import type { BirthHolder } from './birth/birth-holder';
 
 /** The planet the camera is at or going to, ready to be drawn as one world. */
 export interface VoyagePlanet {
@@ -70,6 +71,11 @@ export interface VoyageControl {
   skips: number;
   /** A fall into the stop to make, once per id; absent or null for none. Under reduced motion there is no fall. */
   fallIn?: FallIn | null;
+  /**
+   * New stars and planets held back for a birth in the sky, and the birth under way (`birth/`): asked every frame how
+   * big each place is drawn, and told where the core was drawn. Absent or null where no story is told in the sky.
+   */
+  birth?: BirthHolder | null;
   /** Called after each frame drawn: the screen moves the ship with the frame and says where to draw it, if anywhere. */
   afterFrame?: (frame: VoyageFrame) => DrawnShip | null;
 }

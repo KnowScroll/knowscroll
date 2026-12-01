@@ -69,3 +69,24 @@ describe('Escape typed in the field', () => {
     expect(unasked.back).not.toHaveBeenCalled();
   });
 });
+
+describe('what the search card calls a system', () => {
+  it('says star in what can be found and in a result, in the new look, and system otherwise', async () => {
+    const field = await open(fakeSession(), { star: true });
+    expect(screen.getByText('Stars')).toBeOnTheScreen();
+    expect(screen.queryByText('Systems')).toBeNull();
+    await fireEvent.changeText(field, 'economics');
+    expect(screen.getByRole('button', { name: 'Economics, star' })).toBeOnTheScreen();
+    expect(screen.getByText('Star')).toBeOnTheScreen();
+    // A planet is a planet, in its star.
+    await fireEvent.changeText(field, 'inference');
+    expect(screen.getByRole('button', { name: 'Inference, planet, in Machine learning' })).toBeOnTheScreen();
+
+    await screen.unmount();
+    const old = await open(fakeSession(), {});
+    expect(screen.getByText('Systems')).toBeOnTheScreen();
+    await fireEvent.changeText(old, 'economics');
+    expect(screen.getByRole('button', { name: 'Economics, system' })).toBeOnTheScreen();
+    expect(screen.getByText('System')).toBeOnTheScreen();
+  });
+});

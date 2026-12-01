@@ -195,10 +195,49 @@ test.describe('on a phone', () => {
     // Coming back lands on your universe, not out among the friends: the visit left the stop.
     await expect(heading(page, 'Your universe')).toBeVisible();
 
-    // A button on the field goes there too, and the address stays the visit's.
+    // A button on the field opens that friend's card, and crosses nowhere by itself.
     await goOut(page);
     const first = (await handlesOf(page))[0]!;
-    await page.getByTestId(`outer-friend-${first}`).click();
+    const bubble = page.getByTestId(`outer-friend-${first}`);
+    const card = page.getByTestId('outer-friend-sheet');
+    await bubble.click();
+    await expect(card).toBeVisible();
+    await expect(card).toHaveAttribute('role', 'dialog');
+    await expect(page.getByTestId('outer-friend-name')).toHaveText(`Friend ${first.replace('friend', '')}`);
+    await expect(card.getByText('Another universe', { exact: true })).toBeVisible();
+    // The card holds the keyboard, and nothing about the friend's shares is claimed.
+    await expect(card).toBeFocused();
+    await expect(card.getByText(/share/i)).toHaveCount(0);
+    await page.waitForTimeout(800);
+    await expect(page).toHaveURL(/\/universe$/);
+    await shot(page, 'outer-phone-friend-card');
+    // The close button is 48 points or more, and puts the card away; the keyboard goes back to the bubble.
+    const closeBox = await page.getByTestId('outer-friend-close').boundingBox();
+    expect(closeBox!.width).toBeGreaterThanOrEqual(48);
+    expect(closeBox!.height).toBeGreaterThanOrEqual(48);
+    const visitBox = await page.getByRole('button', { name: 'Visit', exact: true }).boundingBox();
+    expect(visitBox!.height).toBeGreaterThanOrEqual(48);
+    await page.getByTestId('outer-friend-close').click();
+    await expect(card).toHaveCount(0);
+    await expect(bubble).toBeFocused();
+    // Enter on the bubble opens it, and Escape closes the card only: the person is still past the rim.
+    await page.keyboard.press('Enter');
+    await expect(card).toBeVisible();
+    await expect(card).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
+    await expect(heading(page, 'Beyond your universe')).toBeVisible();
+    await expect(bubble).toBeFocused();
+    // A tap outside puts it away too, and moves nothing.
+    await bubble.click();
+    await expect(card).toBeVisible();
+    await page.getByTestId('outer-friend-scrim').click({ position: { x: 195, y: 300 } });
+    await expect(card).toHaveCount(0);
+    await expect(heading(page, 'Beyond your universe')).toBeVisible();
+    await expect(page).toHaveURL(/\/universe$/);
+    // Visit does what the tap did: the visit route, and the address stays the visit's.
+    await bubble.click();
+    await page.getByRole('button', { name: 'Visit', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/visit/${first}$`));
     await page.waitForTimeout(1500);
     await expect(page).toHaveURL(new RegExp(`/visit/${first}$`));
@@ -238,8 +277,9 @@ test.describe('on a phone', () => {
     await goOut(page);
     const first = (await handlesOf(page))[0]!;
 
-    // A friend's universe is a visit: the crossing film plays over it, and a tap skips it.
+    // A friend's universe is a visit: a tap opens their card, Visit crosses, the film plays over it, and a tap skips it.
     await page.getByTestId(`outer-friend-${first}`).click();
+    await page.getByRole('button', { name: 'Visit', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/visit/${first}$`));
     await expect(page.getByTestId('visit-crossing-film')).toBeVisible({ timeout: 60_000 });
     await page.mouse.click(195, 420);
@@ -324,6 +364,13 @@ test.describe('on a phone', () => {
       expect(tree.split(`${name!}`).length - 1, name!).toBe(1);
     await page.getByRole('button', { name: 'All friends (14)', exact: true }).click();
     await expect(page.getByTestId('outer-friends-sheet')).toBeVisible();
+    await page.waitForTimeout(600);
+    expect(await seriousViolations(page)).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('outer-friends-sheet')).toHaveCount(0);
+    // A friend's card, open over the field, has none either.
+    await friendButtons(page).first().click();
+    await expect(page.getByTestId('outer-friend-sheet')).toBeVisible();
     await page.waitForTimeout(600);
     expect(await seriousViolations(page)).toEqual([]);
   });
@@ -447,6 +494,31 @@ test.describe('on a desktop', () => {
     await page.waitForTimeout(800);
     expect(await seriousViolations(page)).toEqual([]);
   });
+
+  test('a friend’s bubble opens their card, which the pointer, Escape and Close put away, and Visit goes there', async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    await openOuter(page, { size });
+    await goOut(page);
+    const first = (await handlesOf(page))[0]!;
+    const bubble = page.getByTestId(`outer-friend-${first}`);
+    const card = page.getByTestId('outer-friend-sheet');
+    await bubble.click();
+    await expect(card).toBeVisible();
+    await expect(page.getByTestId('outer-friend-name')).toHaveText(`Friend ${first.replace('friend', '')}`);
+    await shot(page, 'outer-desktop-friend-card');
+    expect(await seriousViolations(page)).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
+    await expect(heading(page, 'Beyond your universe')).toBeVisible();
+    await bubble.click();
+    await page.getByTestId('outer-friend-scrim').click({ position: { x: 300, y: 450 } });
+    await expect(card).toHaveCount(0);
+    await bubble.click();
+    await page.getByRole('button', { name: 'Visit', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/visit/${first}$`));
+  });
 });
 
 test.describe('by a pinch on a touch screen', () => {
@@ -542,7 +614,7 @@ test.describe('with the switch off', () => {
     await page.getByRole('button', { name: 'CI system 0, a system', exact: true }).click();
     await expect(heading(page, 'CI system 0')).toBeVisible();
     await landed(page);
-    await page.getByRole('button', { name: 'Back to Universe', exact: true }).click();
+    await page.getByRole('button', { name: 'Back to Your universe', exact: true }).click();
     await expect(heading(page, 'Your universe')).toBeVisible();
     await expect(page.getByRole('button', { name: /^All friends/ })).toHaveCount(0);
   });

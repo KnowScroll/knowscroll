@@ -211,6 +211,29 @@ test.describe('the crossing', () => {
   });
 });
 
+/** The drawing of a star being born (#811): SVG over a dark sky, one still at a birth time. */
+test.describe('the birth of a star', () => {
+  test('draws the burst at 0.6 s, 1.3 s and 2.0 s, hidden from assistive technology', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const t of ['0.6', '1.3', '2.0']) {
+      await page.goto(`/gallery-space?scene=birth&t=${t}&r=88`);
+      // The page says it has put the still on the screen; no wait is for a moment inside an animation.
+      await expect(page.getByTestId('ks-birth-ready')).toHaveAttribute(
+        'aria-label',
+        `drawn t ${Number(t).toFixed(3)}`,
+        {
+          timeout: 30_000,
+        },
+      );
+      const burst = page.getByTestId('universe-core-burst');
+      await expect(burst).toBeAttached();
+      await expect(burst).toHaveAttribute('aria-hidden', 'true');
+      await expect(burst.locator('svg')).toHaveCount(1);
+      await page.screenshot({ path: testInfo.outputPath(`birth-t${t}.png`) });
+    }
+  });
+});
+
 /** The two maps of a planet (#811): SVG over labelled sample data, nothing to draw with WebGL. */
 test.describe('the maps of a planet', () => {
   const open = async (page: Page, query: string): Promise<void> => {

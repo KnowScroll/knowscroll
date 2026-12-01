@@ -15,6 +15,7 @@ import { bareTapOf } from './bare-tap';
 import { createFlightLegs } from './flight-legs';
 import type { Disc, Point } from './outer/friend-field';
 import type { OuterStop } from './outer/outer-stop';
+import type { BirthHolder } from './birth/birth-holder';
 import { createPinchGesture, PINCH_STEP } from './pinch-gesture';
 import { groundHome, NOWHERE, standsOf, type Stands } from './ground-home';
 import { climbOneStop, targetKey, type VoyageTarget } from './ladder';
@@ -220,6 +221,8 @@ export interface VoyageInputs {
   readonly onShipLoose?: (loose: boolean) => void;
   /** Counts presses of "Recentre": the ship is called home each time this changes. */
   readonly recentreRun?: number;
+  /** The stage's hold on new places for a birth in the sky (`birth/birth-holder.ts`); absent where none is told there. */
+  readonly birth?: BirthHolder | null;
 }
 
 /** The nearest visible anchor of one of `kinds` to a point on screen. */
@@ -445,6 +448,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     zoom: null,
     skips: 0,
     fallIn: first.fallIn ?? null,
+    birth: first.birth ?? null,
     afterFrame: (frame): DrawnShip => {
       regionAtLast = frame.regionAt;
       globeLast = frame.globe;
@@ -920,6 +924,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       control.wholeReach = next.wholeReach;
       control.systemFocus = next.systemFocus;
       control.fallIn = next.fallIn ?? null;
+      control.birth = next.birth ?? null;
     },
     setAnchors(next) {
       anchors = next;

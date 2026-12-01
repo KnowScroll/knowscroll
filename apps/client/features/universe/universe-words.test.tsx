@@ -128,7 +128,7 @@ describe('the note line: coming home from a friend’s Universe', () => {
   it('says where you last landed, once, when the film home asks for it', async () => {
     const { close } = await open(true);
     await fireEvent.press(screen.getByRole('button', SYSTEM));
-    await fireEvent.press(screen.getByRole('button', { name: 'Back to Universe' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to Your universe' }));
     expect(note()).toBeNull();
     await act(() => {
       requestHomeNote();
@@ -249,7 +249,7 @@ describe('a tap on the ship', () => {
     await fireEvent.press(screen.getByRole('button', SYSTEM));
     await fireEvent.press(screen.getByRole('button', PLANET));
     await fireEvent.press(screen.getByRole('button', { name: 'Back to CI system 0' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Back to Universe' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to Your universe' }));
     expect(screen.getByRole('header', { name: 'Your universe' })).toBeOnTheScreen();
     await tapShip();
     expect(screen.getByTestId('universe-ship-title')).toHaveTextContent('You last landed at CI planet 2');

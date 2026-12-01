@@ -69,6 +69,9 @@ import type { VoyagePlanet } from './voyage-control';
 import { CommonSky, SearchSky, type SearchAnswer } from './search-sky';
 import { ShipHandleContext } from './ship-handle';
 import { NAME_LEAST, nameOpacity } from './screen-effects';
+import { BirthCoreLayer } from './birth/birth-core-layer';
+import type { BirthHolder } from './birth/birth-holder';
+import { useBirthHold } from './birth/use-birth-hold';
 import { SceneEffects, StageEffects, useScreenEffects, type ScreenEffects } from './screen-layers';
 import { StationLayer } from './station-layer';
 import { stationLookOf, stationSize, type StationLook } from './station-look';
@@ -204,10 +207,17 @@ export function VoyageStage({
   const shipHandle = useContext(ShipHandleContext);
   // What the edges of the sky, the veils and the shades read: told by the controller, written without a render.
   const effects = useScreenEffects();
+  const here = targetOf(view, outerOn);
+  // New stars and planets are held back for the formation story's birth in the sky, in your own Universe with motion.
+  const birth = useBirthHold(
+    state.read,
+    { stop: here.stop, systemId: here.systemId },
+    !state.reducedMotion && !visitor,
+  );
   const inputs: VoyageInputs = {
     session,
     view,
-    target: targetOf(view, outerOn),
+    target: here,
     size,
     turn: { x: state.frame.x, y: state.frame.y },
     planet,
@@ -233,6 +243,7 @@ export function VoyageStage({
     ...(shipHandle
       ? { onShipTapped: shipHandle.onTapped, onShipLoose: shipHandle.onLoose, recentreRun: shipHandle.recentre }
       : {}),
+    birth,
   };
   const [controller] = useState(() => createVoyageController(inputs));
   // Before `SpaceView`'s own effects: under reduced motion it redraws its one still frame there, and that frame must
@@ -273,8 +284,8 @@ export function VoyageStage({
   // The ship and the gestures reach what this stop names, told as each frame is projected rather than after React has
   // shown it: a list a few frames old catches the ship where a place was, above all while the view leans.
   const shipAnchors = useCallback(
-    (anchors: readonly SpaceAnchor[]) => controller.setAnchors(anchors.filter(namedAt(stop, systemId))),
-    [controller, stop, systemId],
+    (anchors: readonly SpaceAnchor[]) => controller.setAnchors(anchors.filter(namedAt(stop, systemId, birth))),
+    [controller, stop, systemId, birth],
   );
   const overlay = useCallback(
     (info: SpaceOverlayInfo) => {
@@ -283,7 +294,7 @@ export function VoyageStage({
       // anchor, off screen and many times the screen's size, would keep every region's name off the globe.
       const sun =
         stop === 'star' ? info.anchors.find((anchor) => anchor.kind === 'system' && anchor.id === systemId) : undefined;
-      const named = info.anchors.filter(namedAt(stop, systemId));
+      const named = info.anchors.filter(namedAt(stop, systemId, birth));
       return (
         <VoyageOverlay
           anchors={named}
@@ -341,6 +352,7 @@ export function VoyageStage({
       desktop,
       visitor,
       effects,
+      birth,
     ],
   );
 
@@ -389,6 +401,7 @@ export function VoyageStage({
         onAnchors={shipAnchors}
         {...(recordFrame ? { onFrameTime: recordFrame } : {})}
       />
+      {birth !== null ? <BirthCoreLayer holder={birth} size={size} /> : null}
       {outer !== null && outerFriends !== undefined && onFriend !== undefined ? (
         <OuterField
           source={controller}
@@ -426,9 +439,10 @@ const ownAt =
     stop === 'universe' || anchor.kind === 'dust' || anchor.systemId === systemId;
 
 /** What a stop names: its kinds of place, of the star you are at. */
-const namedAt = (stop: Stop, systemId: string | null) => {
+const namedAt = (stop: Stop, systemId: string | null, birth: BirthHolder | null) => {
   const own = ownAt(stop, systemId);
-  return (anchor: SpaceAnchor): boolean => STOPS[stop].names.includes(anchor.kind) && own(anchor);
+  return (anchor: SpaceAnchor): boolean =>
+    STOPS[stop].names.includes(anchor.kind) && own(anchor) && birth?.unnamed(anchor.id) !== true;
 };
 
 /**
