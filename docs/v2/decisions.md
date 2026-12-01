@@ -5487,3 +5487,20 @@ Confirmed by: `propose.test.ts` (the second repair and its causation, reservatio
 - **Not here.** Where grouped stars sit on screen, and the supercluster and cluster stops of the Universe (the next wave, behind the trial switch). Galaxies wait for a star with six topics and a promotion rule.
 
 Confirmed by: `geography/domain/groups.test.ts` (release 1's six stars group as above in all 720 orders; every order and batching groups the same and moves nothing; the mean refuses a chain; ties and thresholds; an unscored pair; the name checks), `geography/application/groups.test.ts` (a model name only for the very group asked about; first-star names; nothing grouped twice; a rename refused on a clash), `geography/application/role.test.ts` (a context with no groups asks exactly the items it asked before; groups items last, names only; the model-facing hash names the role version), `geography/domain/dry-run.test.ts`, `content/domain/library/closeness.test.ts` (every pair of library systems scored once), the catalogue equivalence and migration tests (the seeded scores equal `SYSTEM_CLOSENESS`; set once), `tests/integration/modules/place-groups.test.ts` (on PostgreSQL: grouping as stars form, renames only on a gain, refused names, a star from before grouped on the next run with one model call and none after, the set-once triggers), `cartographer-formation.test.ts` (Clear and erasure remove the groups), the contracts, API and client-core tests of the read, and the simulation lab's I6 (every star grouped after each drain, no star or cluster moves, no rename without a gain, no group in a visit copy; the lab's Cartographer fixture names every group it is asked about).
+
+## D-447 · 2026-12-02 · A group name the code would refuse earns the Cartographer's one repair (#871, #873)
+
+**Amends** D-446, which said a refused name simply falls back to the first star's name. That entry was written before #873's last commits; this records what #873 merged. The owner's "yes" on #871 covers it.
+
+- **Why.** Before merging, a real MiniMax-M3.1-Flash request with the `cartographer3` instructions and a `groups` context came back wrong twice. It put `groupNames` inside `operations`, and one name ran to 34 characters. Both were refused. A refused name on the first grouping run would have stayed the first star's name until the group next gained a star, so it was worth the model's one repair. After the instructions showed the exact top-level shape, three real answers in three passed every check (operator probe, not product evidence).
+- **The rule.** The role's validation (`groupNamesFault`) refuses:
+  - a `groupNames` key the context did not ask about, or one named twice (`group_key`);
+  - a name `groupNameIssue` refuses against the asked groups' star names, the other proposed names and the asked groups' current names (`group_name`).
+
+  Each has a plain hint, so the model gets the harness's one repair. An answer with no `groupNames` stays valid.
+- **The cost.**
+  - A refused name costs a second model call.
+  - If the repair is also refused, the whole answer is refused and the rules apply alone. Formation is untouched, but the model's own label and route additions in that answer are lost, and the groups take their first star's name (a new group) or keep their name (an older one).
+  - The settle still checks every name against all of the person's groups and stars.
+
+Confirmed by: `geography/application/role.test.ts` (a refused name or an unasked key gets the repair codes; good names pass), `tests/integration/modules/place-groups.test.ts` (a name for a group the run did not ask about earns the repair, and the rules form the planet).
