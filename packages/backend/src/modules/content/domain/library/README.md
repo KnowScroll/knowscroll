@@ -39,6 +39,8 @@ It lives in `domain/` because the catalogue's import and its seed are pure funct
   decides it (shape, facet, candidate pages and the passage pool, near-duplicates, identity). The words a brief or a section may not name are `quiz`,
   `quizzes` and `interactive`: document v3 has no place for them; a diagram, chart or picture may be named now. A code recipe key, unit or asset never
   starts with the prefix (`generated.test.ts`).
+- `closeness.ts`: `SYSTEM_CLOSENESS`, how close two systems' subjects are (0 to 1, one score per pair of systems, set once and the same for everyone), the
+  authoring source of `content.system_closeness`. `closeness.test.ts` checks every pair of the plan has exactly one.
 - `index.ts`: assembles the systems and the `RECIPES` record. `../../production/topics.ts` is a thin
   index over it.
 - `library.test.ts`: the plan's acceptance rules (50 to 60 recipes, at least 22 interactive over all
@@ -122,6 +124,10 @@ v3; the revisions already published keep theirs, and play awards nothing for a r
 - Every system has a `sceneFamily` and a planet may override it (`terraced.v1`, `ridged.v1` or
   `archipelago.v1`). The Scene projection draws from it, and a drawn object never changes family, so
   set it once when the system or planet is added. Earth's assignments are fixed by a test.
+- A new system needs its closeness scores (#871). `closeness.ts` holds `SYSTEM_CLOSENESS`: one score from 0 to 1 (at most three decimals) for every
+  pair of systems, ids sorted within the pair, and `closeness.test.ts` fails until the new system has one with each other system. The scores are reviewed in the
+  pull request that adds the system, and `content catalogue sync` stores them in the release that adds it (a pair with no score, or a score that differs from a
+  stored one, refuses the release). A stored pair never changes, so choose them once.
 - A series order must come from the briefs: declare it only where one recipe builds on the one before
   it, and say why in a comment. A recipe is in at most one series, and is the source of at most one
   related move (the model holds one related slot per source revision). Related moves point to a

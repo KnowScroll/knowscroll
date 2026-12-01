@@ -1,3 +1,4 @@
+import { closenessKey } from '../library/closeness.js';
 import type { HazeFamilyName, SceneFamilyName } from '../library/plan.js';
 import {
   CONCEPT_CATALOGUE_VERSION,
@@ -101,6 +102,11 @@ export interface CatalogueSnapshot {
   readonly sceneFamilyOf: (id: string) => SceneFamilyName | undefined;
   /** The haze family of a system; `undefined` for an id the catalogue does not hold. */
   readonly hazeOf: (systemId: string) => HazeFamilyName | undefined;
+  /**
+   * How close two systems are, 0 to 1, the same whichever way round they are asked for and for everyone (#871). `undefined` when this
+   * release holds no score for the pair: an id the catalogue does not hold, a pair of one system, or a pair a later release brought.
+   */
+  readonly closeness: (systemA: string, systemB: string) => number | undefined;
 }
 
 const phrase = (id: string) => id.replaceAll('-', ' ');
@@ -264,6 +270,8 @@ export function makeSnapshot(rows: ReleaseRows, hash: JsonHash): CatalogueSnapsh
     return topic !== undefined && topic.kind === 'topic' && found?.topic.id === topicId ? found.facet : undefined;
   };
 
+  const scores = new Map(rows.closeness.map((row) => [closenessKey(row.systemA, row.systemB), row.score]));
+
   const snapshot: CatalogueSnapshot = {
     releaseId: rows.releaseId,
     digest: rows.digest,
@@ -324,6 +332,7 @@ export function makeSnapshot(rows: ReleaseRows, hash: JsonHash): CatalogueSnapsh
       const concept = concepts.get(systemId);
       return concept?.kind === 'system' ? (concept.haze ?? undefined) : undefined;
     },
+    closeness: (systemA, systemB) => scores.get(closenessKey(systemA, systemB)),
   };
   return snapshot;
 }

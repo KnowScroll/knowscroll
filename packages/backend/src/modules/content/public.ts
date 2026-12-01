@@ -268,7 +268,10 @@ export function fixtureSnapshot(
     add(concept.id, concept.parent === null ? 'system' : 'topic', concept.parent, visible, retired);
     for (const facet of concept.facets ?? []) add(facet, 'facet', concept.id, false, retired);
   }
-  return makeSnapshot({ releaseId, digest: canonicalSha256(concepts), nodes, revisions }, canonicalSha256);
+  return makeSnapshot(
+    { releaseId, digest: canonicalSha256(concepts), nodes, revisions, closeness: [] },
+    canonicalSha256,
+  );
 }
 /** A `Catalogue` that always answers one snapshot: for a test that needs no database. */
 export const staticCatalogue = (snapshot: CatalogueSnapshot): Catalogue => ({

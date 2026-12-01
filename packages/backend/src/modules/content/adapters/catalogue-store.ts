@@ -6,7 +6,8 @@ import type { Catalogue } from '../application/catalogue.js';
 import { readWithheldTopics } from './topic-candidates.js';
 import { planRelease, type ReleaseChange, type ReleasePlan, type ReleaseSummary } from '../domain/catalogue/release.js';
 import { makeSnapshot, type CatalogueSnapshot } from '../domain/catalogue/snapshot.js';
-import type { NodeKind, NodeRow, ReleaseRows, RevisionRow } from '../domain/catalogue/types.js';
+import type { ClosenessRow, NodeKind, NodeRow, ReleaseRows, RevisionRow } from '../domain/catalogue/types.js';
+import type { SystemCloseness } from '../domain/library/closeness.js';
 import type { HazeFamilyName, SceneFamilyName } from '../domain/library/plan.js';
 
 type Queryable = Kysely<Database> | Transaction<Database>;
@@ -107,7 +108,21 @@ async function readRows(db: Queryable, releaseId: number, digest: string): Promi
     sceneFamily: row.scene_family as SceneFamilyName | null,
     haze: row.haze as HazeFamilyName | null,
   });
-  return { releaseId, digest, nodes, revisions: [...newest.rows, ...earlier.rows].map(toRevision) };
+  // A score is read with its release like a node is: the pairs introduced up to it, never one a later release brought.
+  const closenessRows = await db
+    .selectFrom('content.system_closeness')
+    .select(['system_a', 'system_b', 'score', 'introduced_in'])
+    .where('introduced_in', '<=', releaseId)
+    .orderBy('system_a')
+    .orderBy('system_b')
+    .execute();
+  const closeness = closenessRows.map((row): ClosenessRow => ({
+    systemA: row.system_a,
+    systemB: row.system_b,
+    score: Number(row.score),
+    introducedIn: row.introduced_in,
+  }));
+  return { releaseId, digest, nodes, revisions: [...newest.rows, ...earlier.rows].map(toRevision), closeness };
 }
 
 async function loadRelease(db: Queryable, releaseId: number, digest: string, madeAt: Date): Promise<Loaded> {
@@ -220,9 +235,13 @@ const chunks = <T>(rows: readonly T[]): T[][] =>
  * What a release of `changes` would be, from the current catalogue, written nowhere: the dry run of {@link appendRelease}.
  * The plan is judged against the release the pointer names at the moment of the read.
  */
-export async function planNextRelease(db: Queryable, changes: readonly ReleaseChange[]): Promise<ReleasePlan> {
+export async function planNextRelease(
+  db: Queryable,
+  changes: readonly ReleaseChange[],
+  closeness?: readonly SystemCloseness[],
+): Promise<ReleasePlan> {
   const { rows } = await currentLoaded(db);
-  return planRelease(rows, changes, catalogueHash);
+  return planRelease(rows, changes, catalogueHash, { closeness });
 }
 
 /**
@@ -231,13 +250,17 @@ export async function planNextRelease(db: Queryable, changes: readonly ReleaseCh
  * release and nothing is written), inserts the release row, the new nodes and revisions and the visibility and retirement
  * updates, and moves the pointer forward from the release it read. Shared tables only; no model, no network, no personal root.
  * A release with no change is not made, so running the same import twice is one release.
+ *
+ * `closeness`, the authored scores between systems (#871), is given by the plan import: a system the release adds is then stored with
+ * its score to every other system, in the same transaction, and a missing or changed score refuses the whole release.
  */
 export async function appendRelease(
   db: Kysely<Database>,
   changes: readonly ReleaseChange[],
   source: ReleaseSource,
+  closeness?: readonly SystemCloseness[],
 ): Promise<AppendOutcome> {
-  return withTransaction(db, 'content.concept-release', (trx) => appendReleaseIn(trx, changes, source));
+  return withTransaction(db, 'content.concept-release', (trx) => appendReleaseIn(trx, changes, source, closeness));
 }
 
 /**
@@ -250,6 +273,7 @@ export async function appendReleaseIn(
   trx: Transaction<Database>,
   changes: readonly ReleaseChange[],
   source: ReleaseSource,
+  closeness?: readonly SystemCloseness[],
 ): Promise<AppendOutcome> {
   await sql`select pg_advisory_xact_lock(hashtextextended('content.concept-releases', 0))`.execute(trx);
   // The owner approves each topic that grew (D-422): a release that would make one servable first is refused whole, whoever asks.
@@ -262,7 +286,7 @@ export async function appendReleaseIn(
     if (refusals.length > 0) return { kind: 'refused', refusals };
   }
   const { rows } = await currentLoaded(trx);
-  const plan = planRelease(rows, changes, catalogueHash);
+  const plan = planRelease(rows, changes, catalogueHash, { closeness });
   if (plan.kind === 'refused') return { kind: 'refused', refusals: plan.refusals };
   if (plan.kind === 'unchanged') return { kind: 'unchanged' };
   await trx
@@ -306,6 +330,18 @@ export async function appendReleaseIn(
           planet_facets: revision.planetFacets,
           scene_family: revision.sceneFamily,
           haze: revision.haze,
+        })),
+      )
+      .execute();
+  for (const part of chunks(plan.newCloseness))
+    await trx
+      .insertInto('content.system_closeness')
+      .values(
+        part.map((pair) => ({
+          system_a: pair.systemA,
+          system_b: pair.systemB,
+          score: pair.score.toFixed(3),
+          introduced_in: pair.introducedIn,
         })),
       )
       .execute();

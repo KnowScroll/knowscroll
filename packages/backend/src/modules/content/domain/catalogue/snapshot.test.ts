@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { canonicalSha256 } from '@knowscroll/scroll-model';
+import { SYSTEM_CLOSENESS } from '../library/closeness.js';
 import { RELEASE_1_COUNTS, RELEASE_1_DIGEST, RELEASE_1_PLAN } from './release-1.fixture.js';
 import { nodesOfPlan } from './plan-import.js';
 import { planRelease, type ReleasePlan } from './release.js';
 import { seedRelease, seedSnapshot } from './seed.js';
-import { makeSnapshot, type CatalogueSnapshot } from './snapshot.js';
+import { digestOfRows, makeSnapshot, type CatalogueSnapshot } from './snapshot.js';
 import type { ReleaseRows } from './types.js';
 
 /** The catalogue as it was when it was a constant derived from the plan: the shapes every consumer read before D-419. */
@@ -375,5 +376,35 @@ describe('what a revision does to the certificates decided against the old wordi
     const after = view(rows);
     for (const facet of seeded.concept('earth.tides')!.facets)
       expect(after.acceptsMeaning('earth.tides', facet.id, seeded.meaningSha256('earth.tides', facet.id)!)).toBe(true);
+  });
+});
+
+describe('the closeness of two stars (#871)', () => {
+  it('holds the first release’s fifteen scores, the same whichever way round a pair is asked, and leaves the digest as it was', () => {
+    expect(seedRows.closeness).toHaveLength(15);
+    for (const { a, b, score } of SYSTEM_CLOSENESS) {
+      expect(seeded.closeness(a, b)).toBe(score);
+      expect(seeded.closeness(b, a)).toBe(score);
+    }
+    expect(seeded.closeness('earth', 'space')).toBe(0.6);
+    expect(seeded.digest).toBe(RELEASE_1_DIGEST);
+  });
+
+  it('says nothing for an id the catalogue does not hold, a topic, or a star with itself', () => {
+    expect(seeded.closeness('earth', 'jupiter')).toBeUndefined();
+    expect(seeded.closeness('jupiter', 'earth')).toBeUndefined();
+    expect(seeded.closeness('earth', 'earth.tides')).toBeUndefined();
+    expect(seeded.closeness('earth', 'earth')).toBeUndefined();
+  });
+
+  it('holds a pair only in the release that brought it: the scores are rows of the release, never of the digest', () => {
+    const rows: ReleaseRows = {
+      ...seedRows,
+      releaseId: 2,
+      closeness: [...seedRows.closeness, { systemA: 'earth', systemB: 'zeta', score: 0.5, introducedIn: 2 }],
+    };
+    expect(view(rows).closeness('zeta', 'earth')).toBe(0.5);
+    expect(seeded.closeness('zeta', 'earth')).toBeUndefined();
+    expect(digestOfRows(rows, canonicalSha256)).toBe(RELEASE_1_DIGEST);
   });
 });

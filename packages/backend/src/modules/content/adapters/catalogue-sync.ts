@@ -5,6 +5,7 @@ import { nodesOfPlan } from '../domain/catalogue/plan-import.js';
 import type { RefusalCode, ReleaseChange, ReleaseSummary } from '../domain/catalogue/release.js';
 import { CATALOGUE_LIMITS } from '../domain/catalogue/types.js';
 import { topicsNowServable } from '../domain/catalogue/visibility.js';
+import { SYSTEM_CLOSENESS, type SystemCloseness } from '../domain/library/closeness.js';
 import { LIBRARY_SYSTEMS } from '../domain/library/index.js';
 import type { LibrarySystem } from '../domain/library/plan.js';
 import { appendRelease, planNextRelease, readCatalogueIn, type AppendOutcome } from './catalogue-store.js';
@@ -99,13 +100,17 @@ export async function showServableTopics(db: Kysely<Database>): Promise<AppendOu
  * and looks are compared with the current release: what already matches is left alone, so running it twice is one release
  * and a plan that matches the catalogue makes none. A new topic is added, a changed meaning is a new revision (it keeps earlier
  * certificates valid only where the plan declares `sameMeaningAs`), a changed silhouette or haze of an existing node is refused, and a node the plan no longer
- * names is reported, never retired. Any refusal writes nothing. Shared content only: no provider, no personal root, no network.
- * `plan` is the library plan to import; the operator command passes none and gets the plan in code, a test passes a frozen one.
+ * names is reported, never retired. A system the plan adds is stored with its closeness score to every other system, from `closeness`,
+ * in the same release (#871); a pair with no score, or a score that differs from the stored one, is refused. Any refusal writes nothing.
+ * Shared content only: no provider, no personal root, no network.
+ * `plan` is the library plan to import and `closeness` its scores; the operator command passes neither and gets the code's,
+ * a test passes frozen ones.
  */
 export async function syncCatalogue(
   db: Kysely<Database>,
   options: { readonly dryRun: boolean },
   plan: readonly LibrarySystem[] = LIBRARY_SYSTEMS,
+  closeness: readonly SystemCloseness[] = SYSTEM_CLOSENESS,
 ): Promise<CatalogueSyncSummary> {
   const before = await readCatalogueIn(db);
   const difference = changesToMatch(before, nodesOfPlan(plan));
@@ -127,7 +132,7 @@ export async function syncCatalogue(
   if (options.dryRun) {
     // The first release of the import stands for it: the rest are checked as each is made.
     const chunks = releaseChunks(difference.changes);
-    const plan = await planNextRelease(db, chunks[0] ?? []);
+    const plan = await planNextRelease(db, chunks[0] ?? [], closeness);
     const servable = topicsNowServable(before, await readReleasedCoverage(db, before), await readWithheldTopics(db));
     if (plan.kind === 'refused')
       return done({ plan: 'refused', refusals: plan.refusals, nowServable: servable.length });
@@ -143,8 +148,10 @@ export async function syncCatalogue(
   let planSummary: ReleaseSummary | undefined;
   let planReleaseId: number | undefined;
   let releasesMade = 0;
-  for (const chunk of releaseChunks(difference.changes)) {
-    const imported = await appendRelease(db, chunk, 'plan');
+  // A plan with nothing to add is still checked against the stored scores, so a score that drifted from its stored value is refused.
+  const chunks = releaseChunks(difference.changes);
+  for (const chunk of chunks.length === 0 ? [[]] : chunks) {
+    const imported = await appendRelease(db, chunk, 'plan', closeness);
     if (imported.kind === 'refused') return done({ plan: 'refused', refusals: imported.refusals, nowServable: 0 });
     if (imported.kind === 'appended') {
       planSummary = sum(planSummary ?? ZERO, imported.summary);

@@ -375,3 +375,8 @@ A take refused with `asset_conflict` on an asset that is not withdrawn no longer
 number is part of the job's identity and is never reused), so a recipe has room for three counted takes and up to three refused ones. The new
 constraint is `NOT VALID` and only widens the range, so no row is scanned or rewritten. Additive for older processes, which write only takes 1 to
 3 and count every take. The code (`MAX_TAKES_PER_RECIPE` = 3 counted, `MAX_TAKE_NUMBER` = 6) bounds paid production on both sides.
+
+0127 adds `content.system_closeness` (#871): how close two catalogue systems are, `score` 0 to 1 with three decimals, one row per pair
+(`system_a` sorts before `system_b`), with the release that introduced it, seeded with the fifteen pairs of release 1's six stars. Set once:
+triggers refuse an update or a delete and an insert at or below the release the pointer names (the catalogue's own functions from 0117), and a
+third refuses a pair that is not of two systems. The scores are outside the release digest. Additive for older processes, which never read it.

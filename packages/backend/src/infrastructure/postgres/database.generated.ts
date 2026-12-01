@@ -23,6 +23,8 @@ export type JsonPrimitive = boolean | number | string | null;
 
 export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
+export type Numeric = ColumnType<string, number | string, number | string>;
+
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export interface ComposerBuffers {
@@ -392,6 +394,14 @@ export interface ContentSeriesUnits {
   part: number;
   series_id: string;
   series_revision: number;
+}
+
+export interface ContentSystemCloseness {
+  created_at: Generated<Timestamp>;
+  introduced_in: number;
+  score: Numeric;
+  system_a: string;
+  system_b: string;
 }
 
 export interface ContentTopicCandidates {
@@ -875,6 +885,14 @@ export interface GeographyDeltas {
   universe_id: string;
 }
 
+export interface GeographyGroupMembers {
+  cluster_id: string;
+  joined_order: number;
+  privacy_epoch: number;
+  system_id: string;
+  universe_id: string;
+}
+
 export interface GeographyObjects {
   id: string;
   last_support_at: Timestamp | null;
@@ -884,6 +902,18 @@ export interface GeographyObjects {
   quiet_check_at: Timestamp | null;
   semantic_key: string;
   support_refs: Json;
+  universe_id: string;
+}
+
+export interface GeographyPlaceGroups {
+  formed_order: number;
+  group_key: string;
+  id: string;
+  level: string;
+  name: string;
+  name_source: string;
+  privacy_epoch: number;
+  supercluster_id: string | null;
   universe_id: string;
 }
 
@@ -2682,6 +2712,7 @@ export interface DB {
   "content.revision_reviews": ContentRevisionReviews;
   "content.scroll_production_runs": ContentScrollProductionRuns;
   "content.series_units": ContentSeriesUnits;
+  "content.system_closeness": ContentSystemCloseness;
   "content.topic_candidates": ContentTopicCandidates;
   "content.topic_proposals": ContentTopicProposals;
   "content.topic_seed_sources": ContentTopicSeedSources;
@@ -2719,7 +2750,9 @@ export interface DB {
   "experience.sessions": ExperienceSessions;
   "feedback.reports": FeedbackReports;
   "geography.deltas": GeographyDeltas;
+  "geography.group_members": GeographyGroupMembers;
   "geography.objects": GeographyObjects;
+  "geography.place_groups": GeographyPlaceGroups;
   "geography.relations": GeographyRelations;
   "geography.runs": GeographyRuns;
   "geography.state": GeographyState;

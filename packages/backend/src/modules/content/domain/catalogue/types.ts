@@ -58,13 +58,27 @@ export interface RevisionRow {
   readonly haze: HazeFamilyName | null;
 }
 
-/** Everything a snapshot is built from: the nodes and revisions up to one release. */
+/** How close two systems are (`content.system_closeness`): set once, outside the release digest, and the same for everyone. */
+export interface ClosenessRow {
+  /** The system whose id sorts first. */
+  readonly systemA: string;
+  /** The system whose id sorts second. */
+  readonly systemB: string;
+  /** 0 to 1, at most three decimals. */
+  readonly score: number;
+  /** The release that brought the pair. */
+  readonly introducedIn: number;
+}
+
+/** Everything a snapshot is built from: the nodes, revisions and closeness scores up to one release. */
 export interface ReleaseRows {
   readonly releaseId: number;
   readonly digest: string;
   readonly nodes: readonly NodeRow[];
   /** Every revision up to the release of every node. Only the newest of each node and the wordings it is compatible with are read. */
   readonly revisions: readonly RevisionRow[];
+  /** Every pair of systems scored up to the release. Not part of the digest: the digest is what coverage mappings recorded. */
+  readonly closeness: readonly ClosenessRow[];
 }
 
 /**
