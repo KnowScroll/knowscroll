@@ -23,5 +23,13 @@ export function derivedRouteId(mac: Mac, secret: string, keyA: string, keyB: str
   return uuidOf(mac(secret, `route|${[keyA, keyB].sort().join('|')}`));
 }
 
+/**
+ * The id a new supercluster or cluster gets (#871): an HMAC of the secret and the group's key (its level and founding star), so
+ * the run that names a group and the apply that stores it derive the same id, and the id names nothing without the secret.
+ */
+export function derivedGroupId(mac: Mac, secret: string, key: string): string {
+  return uuidOf(mac(secret, `group|${key}`));
+}
+
 /** The semantic key of the route between two planets: the sorted pair, as it is stored. */
 export const routeKey = (keyA: string, keyB: string) => [keyA, keyB].sort().join('|');

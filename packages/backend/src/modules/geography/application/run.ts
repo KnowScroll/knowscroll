@@ -25,6 +25,7 @@ import { cartographerRole, geographyContextHashes, modelContextItems } from './r
 import { continueCartography, ensureCartography } from './request.js';
 import { applyProposal, commitEvaluation, deferEvaluated } from './apply.js';
 import { evaluationOf, nothingTrusted } from './context.js';
+import { contextCatalogue, prepareNaming, settleRunGroups } from './groups.js';
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /** The state once a run is done: nobody holds it, and the person's next run waits its interval. */
 const idleAfterRun = (p: Pick<GeographyPorts, 'now'>, state: GeographyState): GeographyState => ({
@@ -257,6 +258,8 @@ async function settleUnadmitted(
       // Nothing is due: the topics were evaluated, so record what it found and clear what it saw.
       more = (await commitEvaluation(p, scope, context.facts, evaluationOf(context), { clearDirty: true })).more;
     }
+    // No model answered, so any group this run formed takes its first star's name.
+    if (context && rules) await settleRunGroups(p, scope, context, undefined);
     await p.store.finishUnadmitted(scope, purpose.businessRunId, purpose.claimId, settlement);
     const updated = await p.store.state(scope),
       idle = idleAfterRun(p, updated);
@@ -404,6 +407,9 @@ async function settleRun(p: CartographerPorts, cap: RecordingScopeTx, answer: Mo
     // An unusable answer with nothing due: the evaluation is complete, so its topics are recorded and cleared.
     more = (await commitEvaluation(p, scope, context.facts, evaluationOf(context), { clearDirty: true })).more;
   }
+  // Every star the person has, including one this run formed, is grouped now; the model's names are used where code accepts them.
+  if (p.enabled())
+    await settleRunGroups(p, scope, context, outcome.kind === 'proposed' ? outcome.output.groupNames : undefined);
   // A valid answer that concluded nothing needs changing was used, so it is completed, not cancelled.
   if (!closed) await closeLedger(outcome.kind === 'proposed' && reason === 'no_changes' ? 'completed' : 'cancelled');
   await p.store.writeRun(scope, {
@@ -496,6 +502,10 @@ export function makeRunCartographer(p: CartographerPorts): RunCartographer {
           return undefined;
         }
         context = prepared.context;
+        // The groups this run's stars would form or join, frozen with the context so the model is asked about them (#871).
+        const catalogue = await contextCatalogue(p, context);
+        const naming = catalogue && (await prepareNaming(p, scope, context.facts, catalogue));
+        if (naming) context = { ...context, naming };
       }
       if (
         !context ||
@@ -572,8 +582,8 @@ export function makeRunCartographer(p: CartographerPorts): RunCartographer {
       claimId: run.claimId!,
     };
     // Formation is the rules' decision. A model only chooses labels and routes for places that are
-    // due, so with none due a reading-triggered run makes no call.
-    if (modelOptional && !placesDue(c.facts)) {
+    // due, and names groups of stars that formed or gained a star, so with neither a reading-triggered run makes no call.
+    if (modelOptional && !placesDue(c.facts) && !c.naming?.groups.length) {
       // Nothing trusted among the topics evaluated is a problem only when nothing is trusted anywhere the reader has been.
       await settleUnadmitted(
         p,

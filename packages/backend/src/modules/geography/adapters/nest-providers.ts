@@ -58,6 +58,7 @@ import {
   READ_OWN_DELTAS,
   READ_OWN_EMERGING,
   READ_OWN_PLACE_CONCEPTS,
+  READ_OWN_PLACE_GROUPS,
   PUBLISH_GEOGRAPHY_DELTA,
   READ_OWN_REGION_CONSTRAINT,
   READ_OWN_SYSTEM_TOPIC,
@@ -68,6 +69,7 @@ import { makeRequestCartography, makeGeographyMaterialChange } from '../applicat
 import { makeReadGeography, makeReadDeltas } from '../application/read.js';
 import { makeReadOwnEmerging } from '../application/emerging.js';
 import { makeReadOwnPlaceConcepts } from '../application/place-concepts.js';
+import { makeReadOwnPlaceGroups } from '../application/place-groups.js';
 import {
   makeRunCartographer,
   makePublishDelta,
@@ -386,6 +388,11 @@ export function geographyProviders(t: { readonly withPersonalScope: symbol; read
       provide: READ_OWN_PLACE_CONCEPTS,
       inject: [GEOGRAPHY_PORTS],
       useFactory: (p: GeographyPorts) => makeReadOwnPlaceConcepts(p),
+    },
+    {
+      provide: READ_OWN_PLACE_GROUPS,
+      inject: [GEOGRAPHY_PORTS],
+      useFactory: (p: GeographyPorts) => makeReadOwnPlaceGroups(p),
     },
     {
       provide: PUBLISH_GEOGRAPHY_DELTA,

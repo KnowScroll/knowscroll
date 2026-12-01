@@ -595,6 +595,84 @@ export const geographyStore: GeographyStore = {
     ).rows;
     return rows.map((r) => UniverseDeltaSchema.parse(r.payload));
   },
+  async systems(scope) {
+    const { tx, u, e } = owner(scope);
+    // The order a system formed in is the revision of the delta that created it; a place keeps that transition for ever.
+    const rows = (
+      await sql<{ id: string; semantic_key: string; system_id: string; label: string }>`select o.id,o.semantic_key,
+        o.payload->>'conceptId' as system_id,o.payload->>'label' as label
+      from geography.objects o
+      left join geography.deltas d on d.universe_id=o.universe_id and d.privacy_epoch=o.privacy_epoch
+        and d.transition_id=case when o.payload->>'originTransitionId' ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+          then (o.payload->>'originTransitionId')::uuid end
+      where o.universe_id=${u}::uuid and o.privacy_epoch=${e} and o.payload->>'kind'='system' and o.payload->>'truthStatus'='factual'
+      order by d.revision asc nulls first,o.semantic_key limit 1001`.execute(tx)
+    ).rows;
+    return rows.map((row) => ({ id: row.id, key: row.semantic_key, systemId: row.system_id, label: row.label }));
+  },
+  async grouping(scope) {
+    const { tx, u, e } = owner(scope);
+    const groups = (
+      await sql<{
+        id: string;
+        group_key: string;
+        level: 'cluster' | 'supercluster';
+        supercluster_id: string | null;
+        formed_order: number;
+        name: string;
+        name_source: 'model' | 'first_star';
+      }>`select id,group_key,level,supercluster_id,formed_order,name,name_source from geography.place_groups
+      where universe_id=${u}::uuid and privacy_epoch=${e} order by formed_order`.execute(tx)
+    ).rows;
+    const members = (
+      await sql<{ system_id: string; cluster_id: string; joined_order: number }>`select system_id,cluster_id,joined_order
+      from geography.group_members where universe_id=${u}::uuid and privacy_epoch=${e} order by joined_order`.execute(tx)
+    ).rows;
+    return {
+      groups: groups.map((row) => ({
+        id: row.id,
+        key: row.group_key,
+        level: row.level,
+        ...(row.supercluster_id === null ? {} : { superclusterId: row.supercluster_id }),
+        formedOrder: row.formed_order,
+        name: row.name,
+        nameSource: row.name_source,
+      })),
+      members: members.map((row) => ({
+        systemObjectId: row.system_id,
+        clusterId: row.cluster_id,
+        joinedOrder: row.joined_order,
+      })),
+    };
+  },
+  async planetNames(scope, systemKeys) {
+    if (!systemKeys.length) return new Map();
+    const { tx, u, e } = owner(scope);
+    const rows = (
+      await sql<{ parent_key: string; label: string }>`select payload->>'parentKey' as parent_key,payload->>'label' as label
+      from geography.objects where universe_id=${u}::uuid and privacy_epoch=${e} and payload->>'kind'='planet'
+        and payload->>'truthStatus'='factual' and payload->>'parentKey'=any(${[...systemKeys]}::text[])
+      order by parent_key,label limit 1001`.execute(tx)
+    ).rows;
+    const names = new Map<string, string[]>();
+    for (const row of rows) names.set(row.parent_key, [...(names.get(row.parent_key) ?? []), row.label]);
+    return names;
+  },
+  async saveGroups(scope, writes) {
+    const { tx, u, e } = owner(scope);
+    // Superclusters come first in `formed`, so a cluster's supercluster exists when the cluster is inserted.
+    for (const group of writes.formed)
+      await sql`insert into geography.place_groups(universe_id,privacy_epoch,id,group_key,level,supercluster_id,formed_order,name,name_source)
+        values(${u}::uuid,${e},${group.id}::uuid,${group.key},${group.level},${group.superclusterId ?? null}::uuid,${group.formedOrder},${group.name},${group.nameSource})`.execute(
+        tx,
+      );
+    for (const group of writes.renamed)
+      await sql`update geography.place_groups set name=${group.name},name_source=${group.nameSource}
+        where universe_id=${u}::uuid and privacy_epoch=${e} and id=${group.id}::uuid`.execute(tx);
+    for (const member of writes.members)
+      await sql`insert into geography.group_members(universe_id,privacy_epoch,system_id,cluster_id,joined_order)
+        values(${u}::uuid,${e},${member.systemObjectId}::uuid,${member.clusterId}::uuid,${member.joinedOrder})`.execute(tx);
+  },
   async saveObject(scope, o, refs) {
     const { tx, u, e } = owner(scope);
     await sql`insert into geography.objects(universe_id,privacy_epoch,id,semantic_key,payload,support_refs) values(${u}::uuid,${e},${o.id}::uuid,${o.key},${JSON.stringify(o)}::jsonb,${JSON.stringify(refs)}::jsonb)

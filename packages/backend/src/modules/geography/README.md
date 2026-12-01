@@ -3,7 +3,7 @@
 Geography owns the places in a person's universe: systems, their organising stars, planets, regions
 and routes. It decides when reading is enough to form one, records every change as an immutable
 delta, and offers the unlabelled dust cues that come before a system. Scene projection, rendering,
-navigation and sharing belong to other modules. Decisions: D-033, D-038, D-052, D-104, D-105, D-409, D-416. Tracker: #237, #467, #674.
+navigation and sharing belong to other modules. It also groups a person's stars into clusters and superclusters. Decisions: D-033, D-038, D-052, D-104, D-105, D-409, D-416, D-446. Tracker: #237, #467, #674, #871.
 
 A `runtime-verified` mark that names a day and a run folder (`journeys-v3`, `dev-check-N`, `fidelity-v3`, `room-journey`, `mod-steps`) was seen on dev on that day. The folders are on the coordinator's machine, not in the repository; `docs/v2/design/fidelity-v3.md` records what the screens looked like.
 
@@ -46,7 +46,7 @@ only watched Reels forms a system and a planet. A Reel and its Scroll twin are o
    frozen when the run starts, so a run that waited sees everything that arrived while it waited. More dirty topics than one
    run takes stay dirty, and the settled run starts the next one, paced (see What a frozen context holds).
 3. Formation is the rules' decision (D-038), so a model has something to choose only when a place is
-   due. With none due, a reading-triggered run asks no model: it applies any activity change by the
+   due, or a star waits for its groups to be named (D-446). With neither, a reading-triggered run asks no model: it applies any activity change by the
    rules, or settles `insufficient/no_changes`, with no ledger run. An explicit request
    (`REQUEST_CARTOGRAPHY`) asks the model even then. That is a latent operator path: nothing in the
    product calls it yet, and the mark is read from the person's latest desired source when the run is
@@ -220,6 +220,9 @@ even without a new observation. A proposal of at most 32 operations and 60 KiB i
 Labels are neutral: the model chooses between the canonical label and the catalogue meaning, never
 a mastery or belief claim. A place that went quiet keeps its ID, label and origin.
 
+Beside the operations, the model may name the groups of stars the context asks about (`groupNames`, D-446). These are the
+only free-text names it writes. They are never operations, and code checks each one at settle (see Superclusters and clusters).
+
 ## Dust cues
 
 `ReadOwnEmerging` (`POST /v1/universe/emerging/read`, contract `universe-emerging.v1`) lists one
@@ -238,6 +241,34 @@ planet (D-084, D-089). A topic is a public catalogue id, so the answer adds noth
 which the snapshot already says. It is a read of the same stored places (no write, no cartography request, no model); it
 holds nothing from play and `play` never imports this module (D-180). _Implemented; runtime-verified on dev (2 Nov, fidelity-v3: the waiting landmark names its planet and stands on it once formed) and locally
 (`tests/integration/modules/play.test.ts`)._
+
+## Superclusters and clusters (#871, D-446)
+
+Code groups a person's stars, once; the Cartographer's model only names the groups. _Implemented; integration tests on
+PostgreSQL (`place-groups.test.ts`); planned for runtime verification on dev._
+
+- **Grouping** (`domain/groups.ts`, pure). In the order the person's stars formed, a star joins the cluster whose stars are
+  closest to it on average (the catalogue's closeness scores, `Catalogue.closeness`, set once per pair of stars, Content README),
+  when that mean is at least `GROUPING.clusterCloseness` (0.5). Otherwise it founds a cluster, which joins the supercluster
+  whose stars are closest to that star on average, when at least `GROUPING.superclusterCloseness` (0.3), or founds one. Ties go
+  to the older group; an unscored pair counts 0. A star never changes cluster and a cluster never changes supercluster. A
+  group's key is its level and its founding star's system (`cluster:earth`); its id is an HMAC of the place secret and the key.
+- **When** (`application/groups.ts`). The transaction that settles a run (`settleRun`, `settleUnadmitted`) groups every star
+  no group holds, after the apply: a star formed by the run is grouped with it, and a star that formed before grouping existed
+  is grouped on the person's next run. The quiet settle never groups. Grouping never refuses, so it never holds a place back.
+- **Names.** At claim, `prepareNaming` freezes into the context (`naming`, not part of the facts) the groups the run's stars
+  would form or join, at most 16: each with its stars' names, its planets' names (at most 12) and its current name. They go to
+  the model as `groups` items, last, so a context without them asks exactly what it asked before. The model answers
+  `groupNames` beside `operations` (never an operation, never in a delta). A name is used only for the very group the run asked
+  about, with the same stars, and only when `groupNameIssue` accepts it: 2 to 32 characters, at most four words, plain
+  letters, no digits, no word that states an amount or mastery, and not another group's or any star's name. Otherwise a new
+  group takes its first star's name (`name_source = first_star`) and an older group keeps its own. A name changes only when its
+  group gains a star.
+- **The model call.** A reading-triggered run with no place due asks the model when a star waits for its groups (once per
+  person after this release, then only when a star forms). The dry run reports it (`groupsToName`).
+- **The read.** `ReadOwnPlaceGroups` (`POST /v1/universe/places/groups/read`, contract `universe-place-groups.v1`): the
+  superclusters, the clusters with their supercluster, and each grouped star's system id with its cluster, each list in the
+  order it formed. Read-only. A friend's universe has none: the visit carries no groups.
 
 ## A system's topic (#697, D-403)
 
@@ -258,6 +289,7 @@ tests in `application/system-topic.test.ts`._
 | `RUN_CARTOGRAPHER`, `PUBLISH_GEOGRAPHY_DELTA`     | Worker consumers                                                                                                                                                                                          |
 | `READ_OWN_GEOGRAPHY`, `READ_OWN_DELTAS`           | Snapshot and catch-up reads                                                                                                                                                                               |
 | `READ_OWN_EMERGING`                               | Dust cues                                                                                                                                                                                                 |
+| `READ_OWN_PLACE_GROUPS`                           | The person's superclusters and clusters (#871)                                                                                                                                                            |
 | `READ_GEOGRAPHY_SCENE_INPUT`, `GEOGRAPHY_APPLIED` | Scenes' input and the same-transaction hook; Social reads the same input to draw the list a friend may visit (D-047), and Rooms to place a room's station beside a system of the caller's own map (D-051) |
 | `READ_GEOGRAPHY_CHANGED_SYSTEMS`                  | The systems with a place or route stamped after a revision: what a Scenes projection looks at again (D-417)                                                                                              |
 | `READ_OWN_REGION_CONSTRAINT`                      | Exact region authority for region encounters (U04)                                                                                                                                                        |
@@ -290,6 +322,8 @@ stranded: reading after the switch is on starts a new run. A run that older code
 | `geography.objects` | Places with stable semantic key and UUID, support references (at most 20 cited), retained structure, `last_support_at` and `quiet_check_at` (per-place quiet time, D-416) |
 | `geography.relations` | Routes and retained aliases, withdrawn rows stay |
 | `geography.deltas` | Immutable applied changes with their input hash and the run that made them (none for a quiet settle) |
+| `geography.place_groups` | A person's superclusters and clusters: key, level, a cluster's supercluster, the order formed, name and where the name came from (#871). Only the name may change |
+| `geography.group_members` | Each grouped star's cluster and the order it joined, set once (#871) |
 
 Jobs: `geography.cartograph` (20 minute expiry, three retries with 30 s backoff, concurrency 1) and
 `geography.publish-delta` (3 minute expiry, three retries with 10 s backoff). Both keep 7 days queued
@@ -430,7 +464,7 @@ and a reader with places due names the same places the run forms.
 
 ## Erasure
 
-Full erasure deletes deltas, relations, objects, state (and with it the place secret) and runs across all epochs, and the payloads of
+Full erasure deletes group memberships, groups, deltas, relations, objects, state (and with it the place secret) and runs across all epochs, and the payloads of
 the three universe-bearing queues (`cartograph`, `publish-delta`, `settle-quiet`) in every state. Scenes erases first. A selective Clear removes the same stores. Personal
 Context erases the dirty set with its other tables. The dust read has no store of its own.
 

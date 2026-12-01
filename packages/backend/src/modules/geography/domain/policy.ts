@@ -34,6 +34,14 @@ export const GeographyProposalSchema = z.strictObject({
       ]),
     )
     .max(MAX_PROPOSAL_OPERATIONS),
+  /**
+   * Names for the groups of stars the context's `groups` items ask about (#871, D-446), each by the group's key. They are not
+   * operations: no delta carries them, and code checks each at settle and uses another name for any it refuses.
+   */
+  groupNames: z
+    .array(z.strictObject({ key: Ref, name: Label }))
+    .max(64)
+    .optional(),
 });
 export type GeographyProposal = z.infer<typeof GeographyProposalSchema>;
 export type PlaceKind = 'system' | 'star' | 'planet' | 'region';

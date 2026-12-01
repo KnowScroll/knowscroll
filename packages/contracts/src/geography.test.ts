@@ -8,6 +8,8 @@ import {
   GeographyRevisionsSchema,
   GeographyRouteSchema,
   GeographySnapshotSchema,
+  PlaceGroupsSchema,
+  ReadPlaceGroupsSchema,
   ReadEmergingUniverseSchema,
   ReadGeographySchema,
   ReadUniverseDeltasSchema,
@@ -411,5 +413,59 @@ describe('the map-at-scale Geography read (D-417)', () => {
       GeographySnapshotSchema.safeParse({ ...ready, page: { ...page, routes: many.slice(0, GEOGRAPHY_LIMITS.routes) } })
         .success,
     ).toBe(true);
+  });
+});
+
+describe("the person's place groups (#871)", () => {
+  const groups = {
+    version: 'universe-place-groups.v1',
+    ...scope,
+    geography,
+    superclusters: [{ id: uuid(30), name: 'Living things' }],
+    clusters: [{ id: uuid(31), name: 'Seasons and weather', superclusterId: uuid(30) }],
+    stars: [{ systemId: uuid(32), clusterId: uuid(31) }],
+  };
+
+  it('parses a valid answer and an empty one ("no groups yet")', () => {
+    expect(PlaceGroupsSchema.parse(groups)).toEqual(groups);
+    expect(PlaceGroupsSchema.parse({ ...groups, superclusters: [], clusters: [], stars: [] }).stars).toEqual([]);
+  });
+
+  it('refuses a cluster naming an unknown supercluster and a star naming an unknown cluster', () => {
+    expect(
+      PlaceGroupsSchema.safeParse({
+        ...groups,
+        clusters: [{ id: uuid(31), name: 'Seasons and weather', superclusterId: uuid(99) }],
+      }).success,
+    ).toBe(false);
+    expect(
+      PlaceGroupsSchema.safeParse({ ...groups, stars: [{ systemId: uuid(32), clusterId: uuid(99) }] }).success,
+    ).toBe(false);
+  });
+
+  it('refuses a repeated id in any list', () => {
+    const cluster = groups.clusters[0];
+    expect(
+      PlaceGroupsSchema.safeParse({ ...groups, superclusters: [...groups.superclusters, ...groups.superclusters] })
+        .success,
+    ).toBe(false);
+    expect(PlaceGroupsSchema.safeParse({ ...groups, clusters: [cluster, cluster] }).success).toBe(false);
+    expect(PlaceGroupsSchema.safeParse({ ...groups, stars: [...groups.stars, ...groups.stars] }).success).toBe(false);
+  });
+
+  it('is strict: an extra field is refused at the top and inside each list', () => {
+    for (const change of [
+      { score: 1 },
+      { superclusters: [{ ...groups.superclusters[0], topicId: 'earth' }] },
+      { clusters: [{ ...groups.clusters[0], size: 1 }] },
+      { stars: [{ ...groups.stars[0], label: 'Seasons' }] },
+      { version: 'universe-place-groups.v2' },
+    ])
+      expect(PlaceGroupsSchema.safeParse({ ...groups, ...change }).success).toBe(false);
+  });
+
+  it('takes no input, so a caller cannot name an account', () => {
+    expect(ReadPlaceGroupsSchema.parse({})).toEqual({});
+    expect(ReadPlaceGroupsSchema.safeParse({ accountId: uuid(1) }).success).toBe(false);
   });
 });

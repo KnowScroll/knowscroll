@@ -31,6 +31,11 @@ export interface Catalogue {
   retired(id: string): boolean;
   /** Whether a recorded meaning identity of a facet still stands: the current wording, or one a revision declared the same. */
   acceptsMeaning(topicId: string, facetId: string, sha256: string): boolean;
+  /**
+   * How close two systems' subjects are, from 0 to 1, as this release scores them (#871): set once per pair, the same for
+   * everyone, and outside the release digest. A pair the release does not score is 0, so it never groups.
+   */
+  closeness(systemA: string, systemB: string): number;
 }
 
 export function catalogueOf(
@@ -39,6 +44,7 @@ export function catalogueOf(
     readonly releaseId?: number;
     readonly retired?: ReadonlySet<string>;
     readonly acceptsMeaning?: Catalogue['acceptsMeaning'];
+    readonly closeness?: Catalogue['closeness'];
   } = {},
 ): Catalogue {
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
@@ -55,5 +61,6 @@ export function catalogueOf(
     rank: (id) => rank.get(id) ?? Number.MAX_SAFE_INTEGER,
     retired: (id) => retired.has(id),
     acceptsMeaning: options.acceptsMeaning ?? (() => false),
+    closeness: options.closeness ?? (() => 0),
   };
 }

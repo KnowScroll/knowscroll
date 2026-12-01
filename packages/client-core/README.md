@@ -309,6 +309,16 @@ has no label, topic or count, and the read never forms anything. Nothing is cach
 the Universe view session reads again on foreground and when the geography revision changes.
 Status: implemented, CI-verified.
 
+## The groups read (#871)
+
+`readPlaceGroups(scope, signal?)` (`universe-groups.ts`) calls `POST /v1/universe/places/groups/read` and returns `ready` with
+the person's own superclusters, clusters and stars (which cluster each star is in, and each group's name), or a typed
+`unavailable` reason (`network`, `authority`, `invalid`, `temporarily_unavailable`). The reply must name this universe and
+epoch and hold together (every cluster in a known supercluster, every star in a known cluster, no repeated id), or it is
+`invalid`. An empty answer is `ready`: no groups yet. Nothing is cached, retried or written here; the caller lays out from
+the answer and drops it with its scope. A friend's visit has no such read. *Implemented; unit-tested
+(`universe-groups.test.ts`).*
+
 ## The collection read (S-4, D-214 to D-216)
 
 `readCollection(scope, signal?)` (`universe-collection.ts`) reads the person's landmarks and this week's Orbit from `play`, the

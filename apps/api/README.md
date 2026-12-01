@@ -91,7 +91,7 @@ sign-in link for a disposable test account, D-007; `content import-editorial --f
 | `src/http/visibility.controller.ts` | `GET/POST /v1/social/visibility`, `GET/POST /v1/social/presence/preference`, `GET/POST /v1/social/read-receipts` (the SEEN switch, D-150) and `POST /v1/social/visits/read` over `VISIBILITY_USE_CASES`: private/no-store, every answer parsed again and bound to the caller's account and epoch (and a visit answer to the person asked for). A refused visit is the one `unavailable` snapshot, never a problem that says why (D-047) |
 | `src/realtime/scope.gateway.ts` | Socket.IO on `/socket.io`: authenticated connections (native: the bearer token in `auth.token`; web: the session cookie, only from `KS_PUBLIC_ORIGIN`); `subscribe_scope` joins first, then checks session validity and current access and leaves when refused (error ack on failure); every relayed hint re-authorised per socket (session and access, cache ≤ 30 s): `scope_revoked` for a dropped subscription, a disconnect for an invalid session; `revokeAccountSockets` notices disconnect an account's sockets; after a relay reconnect every socket is closed and must authenticate again; the things a client says over a socket are `presence_heartbeat`, answered `{ ok: true }` whether or not availability is shared, stored only for a person who chose to show it, and ignored when it follows the last by less than 10 s on one socket, and `room_typing` (a member of a room is typing in a discussion), answered `{ ok: true }` whatever happened, recorded only as a discussion and a ten-second hold that holds back an AI turn (D-165), never relayed or shown, and ignored when it follows the last by less than 3 s on one socket; no other socket commands |
 | `src/http/supply.controller.ts` | Scoped create/read/list/cancel/retry adapters: immutable command receipts, current private request status and exhaustive sanitised refusal mapping |
-| `src/http/geography.controller.ts` | Current own-world snapshot/catch-up reads; admitted caller authority only, no Cartographer request or transition acknowledgement |
+| `src/http/geography.controller.ts` | Current own-world snapshot/catch-up, place-concept and place-group reads; admitted caller authority only, no Cartographer request or transition acknowledgement |
 | `src/http/observations.controller.ts` | Legacy `POST /v1/observations/batch` and versioned `POST /v1/observations/recording-batch` (stored, not projected), plus the dev-only evidence diagnostics read (world allow-list; 404 elsewhere) |
 | `src/modules/*.ts` | Feature wiring: identity (read ports, sign-in use cases and the mail sender chosen by configuration, the operator use case), content (read ports, the document renderer, the import use case), experience and evidence (intake) providers bound to this app's tokens |
 | `src/queues.ts` | The backend's `releaseQueues` (applied by `migrate.js`) |
@@ -179,6 +179,10 @@ return their immutable command receipts; GET returns current status and schedule
 retry. A ready result identifies available content without activating it. Unknown and foreign
 requests both answer `NOT_FOUND`; refusals disclose no private request body or backend detail.
 These routes do not authorize production or wait for a provider.
+
+`POST /v1/universe/places/groups/read` serves the person's own superclusters and clusters (`PlaceGroupsSchema`, #871) from the
+admitted caller alone, as `places/concepts/read` serves planet topics: no input, a refusal answers `UNIVERSE_UNAVAILABLE`, and
+the read never forms, moves or names anything.
 
 Geography's read-only `POST /v1/universe/geography/read` and
 `POST /v1/universe/geography/deltas/read` use the existing strict bounded snapshot/cursor and

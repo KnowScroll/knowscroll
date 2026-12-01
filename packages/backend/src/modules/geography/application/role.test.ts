@@ -93,7 +93,38 @@ describe('what the Cartographer is asked', () => {
     const { instructions, version } = cartographerRole(twoUnits);
     expect(instructions).toContain('{"version":"cartographer-proposal.v1","operations":[');
     expect(instructions).toContain('"version" is required and must be exactly cartographer-proposal.v1');
-    expect(version).toBe('cartographer2');
+    // Version 3 (#871) also asks for names of groups of stars.
+    expect(version).toBe('cartographer3');
+  });
+
+  it('asks a context with no groups to name exactly what it asked before, and lists groups last when there are some', () => {
+    const before = cartographyContextItems(twoUnits);
+    expect(before.some((item) => item.kind === 'groups')).toBe(false);
+    const naming = {
+      groups: [
+        {
+          key: 'cluster:earth',
+          level: 'cluster' as const,
+          stars: ['earth', 'space'],
+          starNames: ['Earth', 'Space'],
+          planetNames: ['Seasons'],
+          name: 'Earth',
+        },
+        { key: 'supercluster:earth', level: 'supercluster' as const, stars: ['earth'], starNames: ['Earth'], planetNames: [] },
+      ],
+    };
+    const items = cartographyContextItems({ ...twoUnits, naming });
+    expect(items.slice(0, before.length)).toEqual(before);
+    const groups = items.slice(before.length);
+    expect(groups.map((item) => item.kind)).toEqual(['groups']);
+    // Names only: the model never sees which systems (catalogue ids) are inside, nor anything read.
+    expect(JSON.parse(groups[0]!.text)).toEqual([
+      { key: 'cluster:earth', level: 'cluster', name: 'Earth', planetNames: ['Seasons'], starNames: ['Earth', 'Space'] },
+      { key: 'supercluster:earth', level: 'supercluster', planetNames: [], starNames: ['Earth'] },
+    ]);
+    const { instructions } = cartographerRole(twoUnits);
+    expect(instructions).toContain('"groupNames":[{"key":...,"name":...}]');
+    expect(instructions).toContain('Never say how much, how well or how long the person read');
   });
 
   it('asks the model only for what it adds, because code applies every due operation anyway', () => {

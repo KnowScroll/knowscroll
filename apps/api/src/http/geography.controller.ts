@@ -7,10 +7,12 @@ import {
   READ_OWN_DELTAS,
   READ_OWN_EMERGING,
   READ_OWN_PLACE_CONCEPTS,
+  READ_OWN_PLACE_GROUPS,
   type ReadOwnGeography,
   type ReadOwnDeltas,
   type ReadOwnEmerging,
   type ReadOwnPlaceConcepts,
+  type ReadOwnPlaceGroups,
 } from '@knowscroll/backend/modules/geography';
 import { READ_SYSTEM_FINDS, type SystemFindsResult } from '@knowscroll/backend/modules/experience';
 import { authorityOf } from './callers.js';
@@ -32,6 +34,7 @@ export class GeographyController {
     @Inject(READ_OWN_DELTAS) private readonly readDeltas: ReadOwnDeltas,
     @Inject(READ_OWN_EMERGING) private readonly readEmerging: ReadOwnEmerging,
     @Inject(READ_OWN_PLACE_CONCEPTS) private readonly readPlaceConcepts: ReadOwnPlaceConcepts,
+    @Inject(READ_OWN_PLACE_GROUPS) private readonly readPlaceGroups: ReadOwnPlaceGroups,
     @Inject(READ_SYSTEM_FINDS)
     private readonly readSystemFinds: (
       authority: ReturnType<typeof authorityOf>,
@@ -72,6 +75,16 @@ export class GeographyController {
       const result = await this.readPlaceConcepts(authorityOf(admittedCaller(request)), input);
       if (result.kind === 'refused') throw problem(refusalProblems[result.reason]);
       return result.concepts;
+    });
+  }
+
+  /** The person's own superclusters and clusters (#871): a read, never a command; a friend's visit has none. */
+  @Implement(apiContract.geography.placeGroups)
+  placeGroupsRoute(@Req() request: Request) {
+    return implement(apiContract.geography.placeGroups).handler(async ({ input }) => {
+      const result = await this.readPlaceGroups(authorityOf(admittedCaller(request)), input);
+      if (result.kind === 'refused') throw problem(refusalProblems[result.reason]);
+      return result.groups;
     });
   }
 
