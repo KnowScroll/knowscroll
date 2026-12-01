@@ -9,6 +9,7 @@ import {
   SUPERCLUSTER_PITCH,
   SUPERCLUSTER_RADIUS,
   placeGroups,
+  SPARE_CENTRE,
   spareStarPoint,
   spiralPoint,
   type GroundPoint,
@@ -176,10 +177,10 @@ describe('placing a groups read', () => {
     expect([...placed.stars.keys()]).toEqual(['x']);
   });
 
-  it('places an empty read: nothing, with the first supercluster slot spare', () => {
+  it('places an empty read: nothing', () => {
     const placed = placeGroups({ superclusters: [], clusters: [], stars: [] });
     expect(placed.stars.size).toBe(0);
-    expect(placed.spareCentre).toEqual({ x: 0, z: 0 });
+    expect(placed.superclusters.size).toBe(0);
   });
 });
 
@@ -274,28 +275,29 @@ describe('append-only (a property over seeded random readings)', () => {
 });
 
 describe('stars the read does not hold yet', () => {
-  it('sit in the next free supercluster slot, inside its radius, where no group can be', () => {
+  const ids = Array.from({ length: 40 }, (_, n) => `late-${String(n)}`);
+
+  it('are parked where no group can ever be: farther out than the farthest of a thousand superclusters', () => {
+    const farthest = SUPERCLUSTER_PITCH * Math.sqrt(1000) + SUPERCLUSTER_RADIUS;
+    for (const id of ids) expect(distance(spareStarPoint(id), { x: 0, z: 0 })).toBeGreaterThan(farthest);
     const placed = placeGroups(FULL);
-    expect(placed.spareCentre).toEqual(spiralPoint(3, SUPERCLUSTER_PITCH));
     for (const spot of placed.superclusters.values())
-      expect(distance(placed.spareCentre, spot)).toBeGreaterThanOrEqual(2 * SUPERCLUSTER_RADIUS);
-    let closest = Infinity;
-    // Spare stars are the few that formed since the read; a supercluster's worth of them still fits the slot.
-    for (let ordinal = 0; ordinal < SUPERCLUSTER_CAPACITY * CLUSTER_CAPACITY; ordinal++) {
-      const spare = spareStarPoint(placed, ordinal);
-      expect(distance(spare, placed.spareCentre) + STAR_REACH).toBeLessThanOrEqual(SUPERCLUSTER_RADIUS);
-      for (const star of placed.stars.values()) closest = Math.min(closest, distance(spare, star));
-    }
-    expect(closest).toBeGreaterThanOrEqual(10);
+      expect(distance(SPARE_CENTRE, spot)).toBeGreaterThan(2 * SUPERCLUSTER_RADIUS);
   });
 
-  it('keep 10 apart from each other, and the first sits at the slot’s centre', () => {
-    const placed = placeGroups(reading([[5]]));
-    expect(spareStarPoint(placed, 0)).toEqual(placed.spareCentre);
-    let closest = Infinity;
-    for (let a = 0; a < 200; a++)
-      for (let b = a + 1; b < 200; b++)
-        closest = Math.min(closest, distance(spareStarPoint(placed, a), spareStarPoint(placed, b)));
-    expect(closest).toBeGreaterThanOrEqual(10);
+  it('are a function of the star alone: the same wherever the read stands, so grouping one moves no other', () => {
+    const before = new Map(ids.map((id) => [id, spareStarPoint(id)]));
+    // A star joining the read, and a supercluster forming, change nothing of any parked star.
+    placeGroups(reading([[5], [3], [2]]));
+    for (const id of ids.slice(1)) expect(spareStarPoint(id)).toEqual(before.get(id));
+    expect(spareStarPoint(ids[0]!)).toEqual(before.get(ids[0]!));
+  });
+
+  it('keep clear of each other, all but the rare pair that shares a slot', () => {
+    const points = ids.map(spareStarPoint);
+    let close = 0;
+    for (let a = 0; a < points.length; a++)
+      for (let b = a + 1; b < points.length; b++) if (distance(points[a]!, points[b]!) < 10) close += 1;
+    expect(close).toBeLessThanOrEqual(1);
   });
 });

@@ -53,13 +53,13 @@ export function UniverseHeader({
    * universe, never a friend's.
    */
   readonly outer?: { readonly line: string; readonly onLeave: () => void };
+  /** The name the Back pill carries from a star, for a universe with groups (#871): the star's cluster, where Back lands. */
+  readonly starBack?: string;
   /**
    * The person is at a supercluster or a cluster of their own universe (#871): the group's name is the title, with "A
    * supercluster" or "A cluster" under it (never a count of what was read), and the Back pill goes one stop out, named for
    * where it goes.
    */
-  /** The name the Back pill carries from a star, for a universe with groups (#871): the star's cluster, where Back lands. */
-  readonly starBack?: string;
   readonly group?: {
     readonly name: string;
     readonly level: 'supercluster' | 'cluster';

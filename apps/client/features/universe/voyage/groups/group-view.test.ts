@@ -10,6 +10,7 @@ import {
   outwardOfGroup,
   sameGroups,
   specsOf,
+  superclusterAt,
   superclusterInView,
   superclusterOfGroup,
   systemOfPlace,
@@ -83,6 +84,15 @@ describe('the group in view', () => {
     expect(groupInView(groups, { level: 'cluster', id: 'zzz' }, 's3')).toEqual({ level: 'supercluster', id: 'T' });
     expect(groupInView(groups, { level: 'supercluster', id: 'c2' }, 's1')).toEqual({ level: 'supercluster', id: 'S' });
     expect(groupInView(groups, null, 's1')).toEqual({ level: 'supercluster', id: 'S' });
+  });
+
+  it('finds the supercluster the camera is in: the target’s, else the one in view at the web and beyond', () => {
+    const inView = { level: 'cluster', id: 'c3' } as const;
+    expect(superclusterAt(groups, { stop: 'cluster', systemId: null, groupId: 'c2' }, inView)).toBe('S');
+    expect(superclusterAt(groups, { stop: 'web', systemId: null }, inView)).toBe('T');
+    expect(superclusterAt(groups, { stop: 'star', systemId: 's1' }, inView)).toBe('S');
+    // A star the read lacks: the one in view.
+    expect(superclusterAt(groups, { stop: 'star', systemId: 'late' }, inView)).toBe('T');
   });
 
   it('finds the supercluster in view for a target: the star’s, or the group’s own, or a cluster’s parent', () => {

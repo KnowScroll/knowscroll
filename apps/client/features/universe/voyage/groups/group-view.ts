@@ -186,3 +186,15 @@ export function superclusterInView(
   if (target.groupId === undefined || target.groupId === null) return undefined;
   return groups.levels.get(target.groupId) === 'cluster' ? groups.parentOf.get(target.groupId) : target.groupId;
 }
+
+/**
+ * The supercluster the camera is in, for drawing and naming: that of the star or group it is at (`superclusterInView`), else,
+ * at the web and beyond, the one in view (`inView`, the group the person was last at or their home).
+ */
+export function superclusterAt(
+  groups: GroupIndex,
+  target: { readonly groupId?: string | null | undefined; readonly stop: string; readonly systemId: string | null },
+  inView: GroupStop,
+): string {
+  return superclusterInView(groups, target) ?? superclusterOfGroup(groups, inView).id;
+}

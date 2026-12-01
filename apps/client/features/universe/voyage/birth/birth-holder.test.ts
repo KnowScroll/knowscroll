@@ -116,6 +116,27 @@ describe('where a birth can be seen when the stars have groups (#871)', () => {
     expect(canPlayAt(starFact, holds(['s9']), at('cluster', 'S9'), groups)).toBe(false);
   });
 
+  it('waits for a star the read does not hold yet while it may, and gives it the card once the wait is over', () => {
+    const late = {
+      ...starFact,
+      targets: [target('s10', 'u', 'system'), target('k10', 's10', 'star')],
+      sequence: { kind: 'planet', planetId: 'p10', newSystem: { systemId: 's10', starId: 'k10' }, durationMs: 2400 },
+    } as FormationPresentationFact;
+    expect(canPlayAt(late, holds(['s10']), at('cluster', 'c9'), groups, true)).toBe('wait');
+    expect(canPlayAt(late, holds(['s10']), at('supercluster', 'S9'), groups, true)).toBe('wait');
+    expect(canPlayAt(late, holds(['s10']), at('cluster', 'c9'), groups, false)).toBe(false);
+    // A star the read holds is never waited for, and a star in another group is not played.
+    expect(canPlayAt(starFact, holds(['s9']), at('cluster', 'c9'), groups, true)).toBe(true);
+    expect(canPlayAt(starFact, holds(['s9']), at('cluster', 'c0'), groups, true)).toBe(false);
+    // A planet of a star the read lacks waits too.
+    const orphan = {
+      ...planetFact,
+      targets: [target('p3', 's77', 'planet')],
+      sequence: { kind: 'planet', planetId: 'p3', durationMs: 2400 },
+    } as FormationPresentationFact;
+    expect(canPlayAt(orphan, holds(['p3']), at('cluster', 'c0'), groups, true)).toBe('wait');
+  });
+
   it('does not play a star the read does not hold yet: it would stand at a spare spot out of sight', () => {
     const late = {
       ...starFact,

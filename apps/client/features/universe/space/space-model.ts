@@ -309,16 +309,16 @@ export interface UniverseSpace {
 /**
  * Moves each system to its place in a groups read. Only `position` changes: the planets keep the angles and bands the
  * server's anchors gave them, which are relative to their own star. A system the read does not hold (a star formed since
- * the read) takes the next spare spot, in the order of the systems, so two of them never meet.
+ * the read) is parked at a spot of its own far from every group (`spareStarPoint`), which depends on that star alone, so
+ * nothing parked moves when another star is grouped.
  */
 function groupedPositions(
   systems: readonly SpaceSystemDefinition[],
   groups: GroupPlacement,
 ): readonly SpaceSystemDefinition[] {
   if (groups.stars.size === 0) return systems;
-  let spare = 0;
   return systems.map((system) => {
-    const spot = groups.stars.get(system.id) ?? spareStarPoint(groups, spare++);
+    const spot = groups.stars.get(system.id) ?? spareStarPoint(system.id);
     return { ...system, position: { x: spot.x, z: spot.z } };
   });
 }
@@ -334,13 +334,16 @@ export function layOutUniverse(input: UniverseSpaceInput): UniverseSpace {
     return home === undefined ? [] : [placeStation(station, home, lately)];
   });
   const loneDust = input.dustCueIds.length === 1;
+  const grouped = groups !== undefined && groups.stars.size > 0;
+  // Stars the read does not hold yet are parked out of sight and out of the frame: they neither widen the bounds nor move the
+  // dust, and the frame does not jump when the read places them.
+  const framed = grouped ? systems.filter((system) => groups.stars.has(system.id)) : systems;
+  const framedIds = new Set(framed.map((system) => system.id));
+  const framedStations = grouped ? stations.filter((station) => framedIds.has(station.systemId)) : stations;
   // Dust belongs to no group: it stays where it was drawn (past the stars), the frame alone is wider for a grouped universe.
-  const starBounds = universeBounds(systems, loneDust);
-  const dust = placeDust(input.dustCueIds, systems.length > 0, starBounds);
-  const bounds =
-    groups !== undefined && groups.stars.size > 0
-      ? universeBounds(systems, loneDust, [...groups.superclusters.values()])
-      : starBounds;
+  const starBounds = universeBounds(framed, loneDust);
+  const dust = placeDust(input.dustCueIds, framed.length > 0, starBounds);
+  const bounds = grouped ? universeBounds(framed, loneDust, [...groups.superclusters.values()]) : starBounds;
   const shipPlanetId = lately ? undefined : shipPlanetOf(index, input.lastPlaceId);
   return {
     definition: {
@@ -356,7 +359,7 @@ export function layOutUniverse(input: UniverseSpaceInput): UniverseSpace {
       halfWidth: bounds.halfWidth,
       halfDepth: bounds.halfDepth,
     },
-    wholeReach: wholeReachOf(bounds, systems, stations, dust),
+    wholeReach: wholeReachOf(bounds, framed, framedStations, dust),
     systemFocus(systemId) {
       const system = byId.get(systemId);
       if (system === undefined) return undefined;

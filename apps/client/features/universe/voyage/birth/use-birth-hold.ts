@@ -17,10 +17,14 @@ interface Place {
 
 /**
  * Whether the star `systemId` is inside the group the camera is at, as the groups read says (#871): at a cluster stop, in
- * that cluster; at a supercluster stop, in it. A star the read does not hold yet is in none, so its birth waits for the read
- * (the stage adopts a new read before it shows the star) rather than playing where the star cannot be seen.
+ * that cluster; at a supercluster stop, in it. `'unknown'` is a star the read does not hold yet: it stands at a spare spot
+ * out of sight until the read comes, so its birth is neither played nor given up, it waits (see {@link canPlayAt}).
  */
-function inGroupInView(groups: GroupIndex | null, place: Place, systemId: string | null | undefined): boolean {
+function inGroupInView(
+  groups: GroupIndex | null,
+  place: Place,
+  systemId: string | null | undefined,
+): 'in' | 'out' | 'unknown' {
   if (
     groups === null ||
     systemId === null ||
@@ -28,39 +32,40 @@ function inGroupInView(groups: GroupIndex | null, place: Place, systemId: string
     place.groupId === null ||
     place.groupId === undefined
   )
-    return false;
+    return 'out';
   const own = groups.starIn.get(systemId);
-  if (own === undefined) return false;
-  return place.stop === 'cluster' ? own.cluster === place.groupId : own.supercluster === place.groupId;
+  if (own === undefined) return 'unknown';
+  return (place.stop === 'cluster' ? own.cluster : own.supercluster) === place.groupId ? 'in' : 'out';
 }
 
 /**
  * Whether the birth of `fact` can be seen from `place` with what the stage holds: a new star at the whole universe, where
  * every star is framed, or at the cluster or supercluster it is in (#871); a planet alone there or at its own star. Anything
- * else is the card.
+ * else is the card. A star the groups read does not hold yet is `'wait'` while `waiting` (its read is on the way, and the
+ * choice is made once per story), and the card once the wait is over.
  */
 export function canPlayAt(
   fact: FormationPresentationFact,
   holds: (id: string) => boolean,
   place: Place,
   groups: GroupIndex | null = null,
-): boolean {
+  waiting = false,
+): boolean | 'wait' {
   const birth = birthOf(fact);
   if (birth === null) return false;
   const atGroup = place.stop === 'cluster' || place.stop === 'supercluster';
-  if (birth.kind === 'star')
-    return (
-      birth.systemId !== null &&
-      holds(birth.systemId) &&
-      (place.stop === 'universe' || (atGroup && inGroupInView(groups, place, birth.systemId)))
-    );
+  const seen = (systemId: string | null | undefined): boolean | 'wait' => {
+    const where = inGroupInView(groups, place, systemId);
+    return where === 'in' ? true : where === 'unknown' && waiting ? 'wait' : false;
+  };
+  if (birth.kind === 'star') {
+    if (birth.systemId === null || !holds(birth.systemId)) return false;
+    return place.stop === 'universe' ? true : atGroup ? seen(birth.systemId) : false;
+  }
+  if (!holds(birth.planetId)) return false;
   const star = fact.targets.find((target) => target.objectId === birth.planetId)?.parentId;
-  return (
-    holds(birth.planetId) &&
-    (place.stop === 'universe' ||
-      (atGroup && inGroupInView(groups, place, star)) ||
-      (place.stop === 'star' && place.systemId === star))
-  );
+  if (place.stop === 'universe' || (place.stop === 'star' && place.systemId === star)) return true;
+  return atGroup ? seen(star) : false;
 }
 
 /**
@@ -80,6 +85,9 @@ export function bodiesOf(
     .map((object) => ({ id: object.id, star: object.parent.id }));
   return { stars, planets, loaded: new Set(sky === undefined ? own : (loadedSystemIds ?? [])) };
 }
+
+/** How long a new star the groups read lacks waits for the read before its story is told as the card. */
+export const GROUP_READ_WAIT_MS = 4000;
 
 const NOTHING = (): (() => void) => () => undefined;
 
@@ -118,6 +126,8 @@ export function useBirthHold(
       play: state.play,
     });
   });
+  const firstAsked = useRef(new Map<string, number>());
+  const waitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const where = useRef({ place, groups });
   useLayoutEffect(() => {
     where.current = { place, groups };
@@ -125,9 +135,27 @@ export function useBirthHold(
   useEffect(() => {
     if (skyBirth === null) return;
     skyBirth.setStage({
-      canPlay: (candidate) => holding && canPlayAt(candidate, holder.holds, where.current.place, where.current.groups),
+      canPlay: (candidate) => {
+        if (!holding) return false;
+        // A star the groups read lacks waits for the read, for a while; its first asking starts the clock.
+        const asked = firstAsked.current.get(candidate.transitionId) ?? Date.now();
+        firstAsked.current.set(candidate.transitionId, asked);
+        const waiting = Date.now() - asked < GROUP_READ_WAIT_MS;
+        const answer = canPlayAt(candidate, holder.holds, where.current.place, where.current.groups, waiting);
+        if (answer === 'wait') {
+          clearTimeout(waitTimer.current);
+          waitTimer.current = setTimeout(skyBirth.reconsider, GROUP_READ_WAIT_MS - (Date.now() - asked) + 1);
+        }
+        return answer;
+      },
     });
     return () => skyBirth.setStage(null);
   }, [skyBirth, holder, holding]);
+  // A new read of the groups may hold the star the birth is waiting for: the story is asked about again.
+  const groupsKey = groups;
+  useEffect(() => {
+    if (skyBirth !== null) skyBirth.reconsider();
+  }, [skyBirth, groupsKey]);
+  useEffect(() => () => clearTimeout(waitTimer.current), []);
   return skyBirth === null ? null : holder;
 }

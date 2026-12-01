@@ -128,4 +128,21 @@ describe('reading the groups on the device', () => {
     await whole.rerender({ scope, ids: ['a'], frontRuns: 2 });
     expect(mockRead.mock.calls.length).toBe(before);
   });
+
+  it('sends one read when the screen comes to the front while the mount read is still on its way, and none more for an empty answer until the next return', async () => {
+    let answer: (read: PlaceGroupsRead) => void = () => {};
+    mockRead.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    const scope = scopeOf();
+    const { result, rerender } = await hook({ scope, ids: ['a'], frontRuns: 0 });
+    await waitFor(() => expect(mockRead).toHaveBeenCalledTimes(1));
+    // The focus effect bumps the count right after the first render: nothing is aborted, nothing is sent again.
+    await rerender({ scope, ids: ['a'], frontRuns: 1 });
+    expect(mockRead).toHaveBeenCalledTimes(1);
+    expect(mockRead.mock.calls[0]![1]!.aborted).toBe(false);
+    await act(() => {
+      answer(readOf());
+    });
+    expect(result.current).toBeNull();
+    expect(mockRead).toHaveBeenCalledTimes(1);
+  });
 });

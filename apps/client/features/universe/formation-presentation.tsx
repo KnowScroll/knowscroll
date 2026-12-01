@@ -14,14 +14,21 @@ import type { UniverseViewSession } from './universe-session';
 import { SkyBirthContext } from './voyage/birth/sky-birth';
 import { SkyBirthPresenter } from './voyage/birth/sky-birth-presenter';
 
+const noStore = (): (() => void) => () => undefined;
+const noState = (): null => null;
+
 /** Only a confirmed current claim can mount a surface. Pending/absent service is not a story. */
 export function FormationPresentation({ session }: { session: UniverseViewSession }) {
   const controller = session.formation;
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
   // The trial look tells it as a birth in the sky where its stage can (`voyage/birth/`), chosen once per story.
   const skyBirth = useContext(SkyBirthContext);
+  // Asked again when the stage's answer changes (it may have said "wait" for a group read that was on its way).
+  useSyncExternalStore(skyBirth?.subscribe ?? noStore, skyBirth?.getState ?? noState, skyBirth?.getState ?? noState);
   if (!state.fact) return null;
-  if (skyBirth?.modeFor(state.fact) === 'sky')
+  const mode = skyBirth?.modeFor(state.fact);
+  if (mode === 'pending') return null;
+  if (skyBirth !== null && mode === 'sky')
     return (
       <SkyBirthPresenter
         key={state.fact.transitionId}

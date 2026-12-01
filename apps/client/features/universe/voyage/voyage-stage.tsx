@@ -246,13 +246,15 @@ export function VoyageStage({
   // What the edges of the sky, the veils and the shades read: told by the controller, written without a render.
   const effects = useScreenEffects();
   const here = targetOf(view, outerOn, webOn, inView);
-  // At a star or below, Back must land in the star's cluster: remember it as the person goes in (a star restored from memory too).
-  const starCluster =
-    groupsOn && groups !== null && here.systemId !== null ? clusterOfStar(groups.groups, here.systemId) : undefined;
-  const keptCluster = starCluster?.id;
+  // At a star or below, Back must land in the star's cluster: remember it as the person goes in (a star restored from memory
+  // too). A star the read does not hold has none, so the cluster of the star before it is forgotten, not carried to it.
+  const atGroupedStar = groupsOn && groups !== null && here.systemId !== null;
+  const starCluster = atGroupedStar ? clusterOfStar(groups.groups, here.systemId) : undefined;
+  const keptCluster = starCluster?.id ?? null;
   useEffect(() => {
-    if (outer !== null && keptCluster !== undefined) outer.keepGroup({ level: 'cluster', id: keptCluster });
-  }, [outer, keptCluster]);
+    if (outer !== null && atGroupedStar)
+      outer.keepGroup(keptCluster === null ? null : { level: 'cluster', id: keptCluster });
+  }, [outer, atGroupedStar, keptCluster]);
   // What the camera, the driver and the buttons read of the groups; one object until the read or the group in view changes.
   const viewLevel = inView?.level;
   const viewId = inView?.id;

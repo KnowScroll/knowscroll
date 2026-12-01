@@ -55,6 +55,16 @@ async function boxOf(locator: Locator): Promise<{ x: number; y: number; width: n
   return box;
 }
 
+/**
+ * One step in by the key, once the screen says there is somewhere to go: a step in goes to what is named on screen (the
+ * cluster nearest the middle, the star nearest it), and a frame after landing may not have told where those are yet, which a
+ * slow software renderer makes long. The wait is on the button that names the place, never on a moment inside a flight.
+ */
+async function stepIn(page: Page, named: Locator): Promise<void> {
+  await expect(named).toBeVisible();
+  await press(page, '+');
+}
+
 /** Where a stop is: the rail's current stop, once the flight there has landed. */
 async function at(page: Page, stop: string): Promise<void> {
   await expect(current(page)).toHaveAttribute('aria-label', `Go to ${stop}`, { timeout: 30_000 });
@@ -138,10 +148,10 @@ for (const [label, size] of [
     test('-/+ step the same way, and Escape comes down a stop at a time', async ({ page }) => {
       test.setTimeout(300_000);
       await open(page, size);
-      await press(page, '+');
+      await stepIn(page, groupButton(page, 'CI cluster B1', 'cluster'));
       await at(page, 'Cluster');
       await expect(heading(page, 'CI cluster B1')).toBeVisible();
-      await press(page, '+');
+      await stepIn(page, star(page, 3));
       await at(page, 'Star');
       await press(page, '-');
       await at(page, 'Cluster');
@@ -154,7 +164,7 @@ for (const [label, size] of [
       await press(page, '+');
       await at(page, 'Supercluster');
       await expect(heading(page, 'CI supercluster B')).toBeVisible();
-      await press(page, '+');
+      await stepIn(page, groupButton(page, 'CI cluster B1', 'cluster'));
       await at(page, 'Cluster');
       await press(page, 'Escape');
       await at(page, 'Supercluster');
@@ -230,9 +240,9 @@ for (const [label, size] of [
       await expect(heading(page, 'CI supercluster B')).toBeVisible();
       await at(page, 'Supercluster');
       // A star visited and left behind in the session's camera history is not "something open": the next Escape climbs.
-      await press(page, '+');
+      await stepIn(page, groupButton(page, 'CI cluster B1', 'cluster'));
       await at(page, 'Cluster');
-      await press(page, '+');
+      await stepIn(page, star(page, 3));
       await at(page, 'Star');
       await press(page, 'Escape');
       await at(page, 'Cluster');

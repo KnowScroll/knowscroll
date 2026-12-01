@@ -39,8 +39,6 @@ export interface GroupPlacement {
   readonly clusters: ReadonlyMap<string, GroupSpot>;
   /** By the star's system id. */
   readonly stars: ReadonlyMap<string, GroundPoint>;
-  /** The centre of the next free supercluster slot: where stars the read does not hold yet are placed. */
-  readonly spareCentre: GroundPoint;
 }
 
 /**
@@ -144,17 +142,31 @@ export function placeGroups(groups: GroupsShape): GroupPlacement {
     superclusters,
     clusters,
     stars,
-    spareCentre: spiralPoint(groups.superclusters.length, SUPERCLUSTER_PITCH),
   };
 }
 
 /**
- * Where the `ordinal`-th star the read does not hold sits (a star formed since the read): on the star spiral round the
- * centre of the next free supercluster slot, the one the next supercluster to form would take. Such stars are the few
- * formed since the read; up to a full supercluster's worth (`SUPERCLUSTER_CAPACITY * CLUSTER_CAPACITY`) the spiral stays
- * inside the slot's radius, and a slot's neighbours are further than twice that radius away, so such a star can collide
- * with no group. Once the read is made again the star has its own group.
+ * Where stars the read does not hold yet are parked (a star formed since the read), a constant far from every supercluster:
+ * a supercluster's centre is at most `SUPERCLUSTER_PITCH * sqrt(1000)` (the server holds at most a thousand groups) from the
+ * origin, 15,200 or so, and this is 20,000 out, so no supercluster ever takes it however many form.
  */
-export function spareStarPoint(placement: GroupPlacement, ordinal: number): GroundPoint {
-  return offset(placement.spareCentre, ordinal, STAR_PITCH);
+export const SPARE_CENTRE: GroundPoint = { x: 20_000, z: 0 };
+/** How many places the parking spiral has; a star's own id picks one, so two stars share one only by a rare collision. */
+const SPARE_SLOTS = 1024;
+
+/** A number from a string, the same on every device: FNV-1a. */
+function hashOf(text: string): number {
+  let hash = 0x811c9dc5;
+  for (let at = 0; at < text.length; at += 1) hash = Math.imul(hash ^ text.charCodeAt(at), 0x01000193) >>> 0;
+  return hash;
+}
+
+/**
+ * Where the star `systemId` is parked while the read does not hold it. A function of the star alone: another star joining the
+ * read (or a supercluster forming) moves no other parked star, and the star is where it was until its own group places it.
+ * Parked stars are out of sight and out of the frame (`layOutUniverse` leaves them out of its bounds); this is only so two
+ * of them are not drawn on one spot.
+ */
+export function spareStarPoint(systemId: string): GroundPoint {
+  return offset(SPARE_CENTRE, hashOf(systemId) % SPARE_SLOTS, STAR_PITCH);
 }

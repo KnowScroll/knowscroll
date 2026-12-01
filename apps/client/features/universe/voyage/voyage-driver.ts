@@ -18,7 +18,7 @@ import type { SpaceCameraDriver } from '../space/space-renderer';
 import { flightAt, planFlight, type FlightPlan } from './flight';
 import { createGroupLayer, type GroupState } from './groups/group-layer';
 import { SUPERCLUSTER_RADIUS } from './groups/group-layout';
-import { chainsOf, specsOf, superclusterInView, superclusterOfGroup } from './groups/group-view';
+import { chainsOf, specsOf, superclusterAt, superclusterOfGroup } from './groups/group-view';
 import { STOPS, targetKey, type Stop, type VoyageTarget } from './ladder';
 import { createPlanetCloseUp } from './planet-close-up';
 import { createShipLayer } from './ship-layer';
@@ -464,7 +464,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
     const { placement, index } = groups;
     const wide = stops.some((stop) => stop === 'web' || stop === 'supercluster');
     const near = stops.some((stop) => stop === 'supercluster' || stop === 'cluster');
-    const inside = superclusterInView(index, control.target) ?? superclusterOfGroup(index, groups.inView).id;
+    const inside = superclusterAt(index, control.target, groups.inView);
     const found = (ids: Iterable<string>, spots: ReadonlyMap<string, { x: number; z: number; radius: number }>) => {
       const result: GroupOnScreen[] = [];
       for (const id of ids) {
@@ -713,8 +713,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       if (groups === null) groupLayer.hide();
       else {
         // The supercluster you are in is whole, the others dim; all of it thins out as the camera comes down to a star.
-        const inside =
-          superclusterInView(groups.index, control.target) ?? superclusterOfGroup(groups.index, groups.inView).id;
+        const inside = superclusterAt(groups.index, control.target, groups.inView);
         const clusterAt = clusterStopDistance(size);
         groupLayer.show({
           space,

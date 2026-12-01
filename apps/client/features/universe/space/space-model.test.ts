@@ -523,7 +523,7 @@ describe('laying out with and without a groups read (#871)', () => {
     });
   });
 
-  it('puts a star the read does not hold in the next free supercluster slot, each one at its own spare spot', () => {
+  it('parks a star the read does not hold at a spot of its own, far from every group, and outside the frame', () => {
     const groups = groupsOf([system.objectId]);
     const late = descriptor(130, 'system', fixtureId(1), 0, 0);
     const lateStar = descriptor(131, 'star', late.objectId, 0, 0);
@@ -534,12 +534,22 @@ describe('laying out with and without a groups read (#871)', () => {
     });
     const at = (id: string) => space.definition.systems.find((placed) => placed.id === id)!.position;
     expect(at(system.objectId)).toEqual(groups.stars.get(system.objectId));
-    const spares = [systemB, systemC, late].map((placed) => at(placed.objectId));
-    expect(spares.map((_, n) => spareStarPoint(groups, n))).toEqual(spares);
-    for (const spare of spares)
-      expect(Math.hypot(spare.x - groups.spareCentre.x, spare.z - groups.spareCentre.z)).toBeLessThan(
-        SUPERCLUSTER_RADIUS,
-      );
+    for (const parked of [systemB, systemC, late]) expect(at(parked.objectId)).toEqual(spareStarPoint(parked.objectId));
+    // Parked stars do not widen the frame: it is the supercluster's disc, as with no parked star at all.
+    const alone = layOutUniverse({ ...several(), groups }).universeFocus;
+    expect(space.universeFocus).toEqual(alone);
+    expect(space.wholeReach).toBeLessThan(SUPERCLUSTER_RADIUS * 2);
+  });
+
+  it('moves no other parked star when one of them is grouped, and none of the frame', () => {
+    const before = layOutUniverse({ ...several(), groups: groupsOf([system.objectId]) });
+    const after = layOutUniverse({ ...several(), groups: groupsOf([system.objectId, systemB.objectId]) });
+    const at = (space: typeof before, id: string) =>
+      space.definition.systems.find((placed) => placed.id === id)!.position;
+    // C stays parked where it was while B goes into its cluster.
+    expect(at(after, systemC.objectId)).toEqual(at(before, systemC.objectId));
+    expect(at(after, systemB.objectId)).not.toEqual(at(before, systemB.objectId));
+    expect(after.universeFocus.halfWidth).toBeGreaterThanOrEqual(SUPERCLUSTER_RADIUS - 1e-6);
   });
 
   it('leaves every grouped system where it was when a star joins the read', () => {

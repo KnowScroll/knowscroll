@@ -44,7 +44,7 @@ export function readWanted(input: {
   readonly systems: number;
   readonly key: string;
   readonly lastKey: string | null;
-  /** The read in hand lacks at least one of the map's systems (or there is none). */
+  /** A read is in hand and lacks at least one of the map's systems (an empty read lacks them all: the server may group them later). */
   readonly lacking: boolean;
   /** How many times the screen has come to the front, and how many there had been at the last read. */
   readonly runs: number;
@@ -92,13 +92,14 @@ export function useReadPlaceGroups(
   const [adopted, setAdopted] = useState<Kept | null>(null);
   // Only what was read for this scope counts: an earlier account's groups are gone at once, not an effect later.
   const forScope = (kept: Kept | null): GroupsRead | null => (kept?.scope === scope && enabled ? kept.read : null);
-  const received_ = forScope(received);
-  const adopted_ = forScope(adopted);
+  const readHere = forScope(received);
+  const adoptedHere = forScope(adopted);
   const heldIds = useMemo(
-    () => new Set(received_ === null ? [] : received_.stars.map((star) => star.systemId)),
-    [received_],
+    () => new Set(readHere === null ? [] : readHere.stars.map((star) => star.systemId)),
+    [readHere],
   );
-  const lacking = systemIds.some((id) => !heldIds.has(id));
+  // Only a read in hand can lack a star: with none, the mount read is the one on its way, and a return must not send another.
+  const lacking = readHere !== null && systemIds.some((id) => !heldIds.has(id));
   const lastRead = useRef<{ scope: AccountScope; key: string; runs: number } | null>(null);
   /** The read in flight. A new read replaces it; only a scope that goes, or a screen that goes, takes it back unanswered. */
   const inFlight = useRef<AbortController | null>(null);
@@ -112,6 +113,8 @@ export function useReadPlaceGroups(
     [scope, enabled],
   );
   useEffect(() => {
+    // A return while the read is still on its way is answered by that read: it is counted, and sends nothing more.
+    if (lastRead.current?.scope === scope && inFlight.current !== null) lastRead.current.runs = frontRuns;
     const last = lastRead.current?.scope === scope ? lastRead.current : null;
     const asked = {
       enabled,
@@ -139,10 +142,10 @@ export function useReadPlaceGroups(
       }));
     });
   }, [scope, enabled, systems, key, lacking, frontRuns]);
-  const next = adoptedRead(received_, adopted_, storyOpen);
+  const next = adoptedRead(readHere, adoptedHere, storyOpen);
   // What was handed on is remembered across renders (a story that ends hands the held read on), adjusted while rendering as
   // React asks for a value worked out from the last render's: it settles in one more render.
-  if (next !== adopted_) setAdopted(next === null ? null : { scope, read: next });
+  if (next !== adoptedHere) setAdopted(next === null ? null : { scope, read: next });
   const shown = next;
   return useMemo(() => {
     const groups = indexGroups(shown);
