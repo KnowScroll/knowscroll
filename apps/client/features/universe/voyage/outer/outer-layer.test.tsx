@@ -141,3 +141,18 @@ describe('the outer layer', () => {
     expect(told.mock.calls.at(-1)).toEqual([[]]);
   });
 });
+
+describe('the outer layer where the 3D web is your bubble', () => {
+  it('draws the friends and the name under your bubble, and no rim or web of its own for it', async () => {
+    // Your bubble's rim is a gradient of its own (`outer-rim-…`); the friends' are `outer-halo-…`.
+    await render(<OuterLayer {...base()} />);
+    expect(JSON.stringify(screen.toJSON())).toContain('outer-rim-');
+    await screen.unmount();
+    await render(<OuterLayer {...base({ ownBubble: false })} />);
+    expect(JSON.stringify(screen.toJSON())).not.toContain('outer-rim-');
+    expect(JSON.stringify(screen.toJSON())).toContain('outer-halo-');
+    expect(screen.getByTestId('outer-drawing', hidden)).toBeOnTheScreen();
+    expect(screen.getAllByRole('button').length).toBeGreaterThan(0);
+    expect(screen.getByText('Your universe', hidden)).toBeOnTheScreen();
+  });
+});

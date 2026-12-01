@@ -38,16 +38,17 @@ for (const size of [
     const system = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
     await expect(system).toBeVisible({ timeout: 60_000 });
     await landed(page);
-    expect(await listed(page)).toEqual(['Go to Other universes', 'Go to Universe']);
-    await expect(current(page)).toHaveAttribute('aria-label', 'Go to Universe');
-    await expect(current(page)).toContainText('Universe');
+    // Your own universe has the whole web as a stop above your first stars ("Universe" is the web).
+    expect(await listed(page)).toEqual(['Go to Other universes', 'Go to Universe', 'Go to First stars']);
+    await expect(current(page)).toHaveAttribute('aria-label', 'Go to First stars');
+    await expect(current(page)).toContainText('First stars');
     expect(await seriousViolations(page)).toEqual([]);
     await shot(page, `rail-${String(size.width)}-1-universe`);
 
     await system.click();
     await expect(current(page)).toHaveAttribute('aria-label', 'Go to Star', { timeout: 30_000 });
     await landed(page);
-    expect(await listed(page)).toEqual(['Go to Other universes', 'Go to Universe', 'Go to Star']);
+    expect(await listed(page)).toEqual(['Go to Other universes', 'Go to Universe', 'Go to First stars', 'Go to Star']);
 
     const planet = page.getByRole('button', { name: 'CI planet 2, a planet', exact: true });
     await tapOrbitingTarget(planet);
@@ -57,6 +58,7 @@ for (const size of [
     expect(await listed(page)).toEqual([
       'Go to Other universes',
       'Go to Universe',
+      'Go to First stars',
       'Go to Star',
       'Go to Planet',
       'Go to Ground',
@@ -73,10 +75,11 @@ for (const size of [
     await stop(page, 'Star').click();
     await expect(page.getByRole('heading', { name: 'CI system 0' })).toBeVisible({ timeout: 30_000 });
     await landed(page);
-    await stop(page, 'Universe').click();
+    await stop(page, 'First stars').click();
     await expect(page.getByRole('heading', { name: 'Your universe' })).toBeVisible({ timeout: 30_000 });
+    await expect(current(page)).toHaveAttribute('aria-label', 'Go to First stars', { timeout: 30_000 });
     await landed(page);
-    expect(await listed(page)).toEqual(['Go to Other universes', 'Go to Universe']);
+    expect(await listed(page)).toEqual(['Go to Other universes', 'Go to Universe', 'Go to First stars']);
     await shot(page, `rail-${String(size.width)}-3-universe-again`);
 
     // Looking around writes nothing.
@@ -90,9 +93,9 @@ test('with reduced motion the rail goes to a stop at once', async ({ page }) => 
   await expect(system).toBeVisible({ timeout: 60_000 });
   await system.click();
   await expect(current(page)).toHaveAttribute('aria-label', 'Go to Star', { timeout: 30_000 });
-  await stop(page, 'Universe').click();
+  await stop(page, 'First stars').click();
   await expect(page.getByRole('heading', { name: 'Your universe' })).toBeVisible({ timeout: 30_000 });
-  await expect(current(page)).toHaveAttribute('aria-label', 'Go to Universe');
+  await expect(current(page)).toHaveAttribute('aria-label', 'Go to First stars');
 });
 
 test('with the switch off there is no rail', async ({ page }) => {

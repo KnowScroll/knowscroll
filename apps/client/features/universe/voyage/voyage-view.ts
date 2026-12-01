@@ -70,7 +70,9 @@ const toPlanet = new THREE.Vector3();
  */
 export function viewDirection(input: ViewInput, out: THREE.Vector3): THREE.Vector3 {
   const direction = orbitDirection(
-    input.stop === 'star' || input.stop === 'universe' || input.stop === 'outer' ? input.turnX : 0,
+    input.stop === 'star' || input.stop === 'universe' || input.stop === 'web' || input.stop === 'outer'
+      ? input.turnX
+      : 0,
     out,
   );
   const chain = input.planetChain;

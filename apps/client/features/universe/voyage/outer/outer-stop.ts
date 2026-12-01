@@ -1,48 +1,81 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 
 /**
- * Whether the person is at the outer stop (past the rim of their universe, among their friends'), and whether the list
- * of every friend is open over it. A device-only flag held in memory for one signed-in Universe screen: nothing about it
- * is stored, not in the stored camera, not in the scene-return key, not in the session. It is made once per screen
- * (`createOuterStop`) and handed down by {@link OuterStopContext}; a friend's Universe and the gallery have no provider,
- * so there is no outer stop there at all, and with the trial off the provider holds null.
+ * Where the person is above the universe stop: past the rim among their friends' universes (the outer stop), or at the
+ * whole web (the web stop, between the two; `web/`), and whether the list of every friend is open over the outer stop.
+ * A device-only flag held in memory for one signed-in Universe screen: nothing about it is stored, not in the stored
+ * camera, not in the scene-return key, not in the session. It is made once per screen (`createOuterStop`) and handed
+ * down by {@link OuterStopContext}; a friend's Universe and the gallery have no provider, so there is no outer stop or
+ * web stop there at all, and with the trial off the provider holds null.
  */
 export interface OuterStopState {
+  /** At the outer stop. Never true together with `web`. */
   readonly on: boolean;
+  /** At the web stop: only where {@link OuterStopState.webAllowed}. */
+  readonly web: boolean;
   /** The list of every friend is open. Never true while `on` is false. */
   readonly listOpen: boolean;
+  /**
+   * This Universe has a web stop: the stage draws it (3D, your own Universe) and there is at least one star. The stage
+   * says so ({@link OuterStop.allowWeb}); until it does, and wherever it never does, the outer stop is the first stop
+   * out, as it was.
+   */
+  readonly webAllowed: boolean;
 }
 
 export interface OuterStop {
   /** The same object until something changes, so a React subscription never renders for nothing. */
   readonly getState: () => OuterStopState;
-  /** Go past the rim. */
+  /** Go past the rim, from wherever the person is. */
   readonly enter: () => void;
-  /** Come back to the universe; closes the list with it. */
+  /** Go out to the web (nothing where there is no web stop). */
+  readonly enterWeb: () => void;
+  /** Come back to the universe, from either stop; closes the list with it. */
   readonly leave: () => void;
+  /** One stop back toward the universe: from the outer stop to the web where there is one, from the web to the universe. */
+  readonly down: () => void;
+  /** Tells the store whether this Universe has a web stop; losing it while at the web leaves it. */
+  readonly allowWeb: (allowed: boolean) => void;
   readonly openList: () => void;
   readonly closeList: () => void;
   /** Calls `listener` after each change; returns the way to stop. */
   readonly subscribe: (listener: () => void) => () => void;
 }
 
-const AWAY: OuterStopState = { on: false, listOpen: false };
+const AWAY: OuterStopState = { on: false, web: false, listOpen: false, webAllowed: false };
 
 /** Makes the flag of one screen: at rest, not past the rim, no list. */
 export function createOuterStop(): OuterStop {
   let state = AWAY;
   const listeners = new Set<() => void>();
-  const set = (next: OuterStopState) => {
-    if (next.on === state.on && next.listOpen === state.listOpen) return;
-    state = next;
+  const set = (next: Partial<OuterStopState>) => {
+    const merged = { ...state, ...next };
+    if (
+      merged.on === state.on &&
+      merged.web === state.web &&
+      merged.listOpen === state.listOpen &&
+      merged.webAllowed === state.webAllowed
+    )
+      return;
+    state = merged;
     for (const listener of [...listeners]) listener();
   };
   return {
     getState: () => state,
-    enter: () => set({ on: true, listOpen: false }),
-    leave: () => set(AWAY),
-    openList: () => set(state.on ? { on: true, listOpen: true } : state),
-    closeList: () => set({ on: state.on, listOpen: false }),
+    enter: () => set({ on: true, web: false, listOpen: false }),
+    enterWeb: () => {
+      if (state.webAllowed) set({ on: false, web: true, listOpen: false });
+    },
+    leave: () => set({ on: false, web: false, listOpen: false }),
+    down: () => {
+      if (state.on) set({ on: false, web: state.webAllowed, listOpen: false });
+      else set({ web: false });
+    },
+    allowWeb: (allowed) => set(allowed ? { webAllowed: true } : { webAllowed: false, web: false }),
+    openList: () => {
+      if (state.on) set({ listOpen: true });
+    },
+    closeList: () => set({ listOpen: false }),
     subscribe: (listener) => {
       listeners.add(listener);
       return () => void listeners.delete(listener);

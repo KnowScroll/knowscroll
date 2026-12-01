@@ -526,8 +526,13 @@ test('the new look calls a system a star in its header lines, its List view and 
   await openVoyage(page, [], { calm: true, size: { width: 390, height: 844 } });
   const system = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
   await expect(system).toBeVisible({ timeout: 60_000 });
-  // The whole universe says what it is; the count is the stars on the map.
+  // Your first stars say what they are, and the whole universe above them (the web stop) says the count: the stars on the map.
+  await expect(page.getByTestId('universe-line')).toHaveText('Your first stars');
+  await page.getByTestId('voyage-stage').focus();
+  await page.keyboard.press('-');
   await expect(page.getByTestId('universe-line')).toHaveText(/^All of it · \d+ stars$/);
+  await page.keyboard.press('+');
+  await expect(page.getByTestId('universe-line')).toHaveText('Your first stars');
   await shot(page, 'words-1-universe');
   await system.click();
   await expect(page.getByRole('heading', { level: 1, name: 'CI system 0', exact: true })).toBeVisible();

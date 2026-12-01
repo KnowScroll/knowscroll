@@ -163,7 +163,10 @@ const moved = (told: UniverseOnScreen, next: UniverseOnScreen): boolean =>
   Math.hypot(next.x - told.x, next.y - told.y) >= UNIVERSE_MOVED ||
   Math.abs(next.radiusPx - told.radiusPx) >= UNIVERSE_MOVED ||
   Math.abs(next.fade - told.fade) >= FADE_MOVED ||
-  (next.fade === 1) !== (told.fade === 1);
+  (next.fade === 1) !== (told.fade === 1) ||
+  Math.abs((next.web ?? 0) - (told.web ?? 0)) >= FADE_MOVED ||
+  Math.abs((next.bodies ?? 1) - (told.bodies ?? 1)) >= FADE_MOVED ||
+  ((next.web ?? 0) === 1) !== ((told.web ?? 0) === 1);
 /** The ship is present enough to be named under (and so to be standing anywhere) above this share. */
 const PRESENT_VIS = 0.9;
 /** A pill that has moved less than this, in points, has not moved. */
@@ -222,6 +225,11 @@ export interface VoyageInputs {
    * a wheel in, `+` or `=` come back. Absent (a friend's Universe, the trial off), every one is as it was.
    */
   readonly outer?: OuterStop | null;
+  /**
+   * Your own Universe has a web stop (3D, at least one star): the web is drawn between the universe stop and the outer stop
+   * (`web/`), and the outer stop is measured from it. Absent or false, none of it.
+   */
+  readonly web?: boolean;
   /**
    * Holds a pan of the friends' field (a screen offset, in points) where the screen still shows enough friends; the
    * identity when absent. Read each time the field is moved.
@@ -385,6 +393,13 @@ export interface VoyageController {
   key(name: string): boolean;
   /** Where the whole universe was last reported on screen, once the friends' field has any of it in (`fade` above 0); else null. */
   readonly universe: () => UniverseOnScreen | null;
+  /** The same report once the web has any of it in (`web` above 0: the web stop's layer, "You are here"); else null. */
+  readonly web: () => UniverseOnScreen | null;
+  /**
+   * How much of your stars' bodies is drawn, 0 to 1: 1 from the universe stop in, and less as the camera climbs to the
+   * web, where they are gone (`web/web-look.ts`). The names, buttons and the ship's targets of a body follow it.
+   */
+  readonly bodies: () => number;
   /** How far the friends' field has been moved (a screen offset, in points); 0, 0 anywhere but the outer stop. */
   readonly fieldPan: () => Point;
   /**
@@ -463,6 +478,11 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     notify();
   };
   const atOuterStop = () => inputs.view.kind === 'universe' && inputs.outer?.getState().on === true;
+  /** At the outer stop or the web stop: above the universe stop, where a pinch in or a notch in comes down, never to a star. */
+  const atBeyond = () => {
+    const state = inputs.outer?.getState();
+    return inputs.view.kind === 'universe' && state !== undefined && (state.on || state.web);
+  };
   const clampField = (pan: Point): Point => inputs.clampOuterPan?.(pan) ?? pan;
   /** The last frame was in a fall into the stop. */
   let fell = false;
@@ -478,6 +498,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     reducedMotion: first.reducedMotion,
     universeFocus: first.universeFocus,
     ...(first.wholeReach === undefined ? {} : { wholeReach: first.wholeReach }),
+    web: first.web === true,
     systemFocus: first.systemFocus,
     lean: { x: 0, y: 0 },
     zoom: null,
@@ -699,30 +720,45 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
    */
   const tellUniverse = (next: UniverseOnScreen | null) => {
     const told = universeTold;
-    const out = next === null || next.fade <= 0;
-    if (out ? told === null || told.fade <= 0 : told !== null && told.fade > 0 && !moved(told, next)) return;
+    const out = next === null || (next.fade <= 0 && (next.web ?? 0) <= 0);
+    const toldOut = told === null || (told.fade <= 0 && (told.web ?? 0) <= 0);
+    if (out ? toldOut : !toldOut && !moved(told, next)) return;
     universeTold = next;
     notify();
   };
 
-  /** One stop out: past the rim at the whole universe when this screen has an outer stop, up the ladder anywhere else. Returns whether it moved. */
+  /**
+   * One stop out: at the whole universe, to the web where this screen has one and else past the rim; from the web past the
+   * rim; up the ladder anywhere else. Returns whether it moved.
+   */
   const stepOut = (): boolean => {
     const outer = inputs.outer;
     if (!outer || inputs.view.kind !== 'universe') return climbOneStop(inputs.session, inputs.view);
-    if (outer.getState().on) {
+    const at = outer.getState();
+    if (at.on) {
       tell('beyond your universe · nothing is farther out');
       return false;
     }
     fieldPan = NO_PAN;
+    if (at.webAllowed && !at.web) {
+      outer.enterWeb();
+      tell('out to your whole universe');
+      return true;
+    }
     outer.enter();
     tell('out past your universe');
     return true;
   };
-  /** One stop in: back from the outer stop, never to a star; anywhere else toward what is under a point. Returns whether it moved. */
+  /**
+   * One stop in: from the outer stop to the web (or, with none, your first stars), from the web to your first stars, never
+   * to a star; anywhere else toward what is under a point. Returns whether it moved.
+   */
   const stepIn = (towards: () => boolean): boolean => {
-    if (!atOuterStop()) return towards();
-    inputs.outer!.leave();
-    tell('back to your universe');
+    if (!atBeyond()) return towards();
+    const outer = inputs.outer!;
+    const toWeb = outer.getState().on && outer.getState().webAllowed;
+    outer.down();
+    tell(toWeb ? 'back to your whole universe' : 'back to your first stars');
     return true;
   };
 
@@ -985,6 +1021,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       control.reducedMotion = next.reducedMotion;
       control.universeFocus = next.universeFocus;
       control.wholeReach = next.wholeReach;
+      control.web = next.web === true;
       control.systemFocus = next.systemFocus;
       control.fallIn = next.fallIn ?? null;
       control.birth = next.birth ?? null;
@@ -1040,6 +1077,8 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       return action !== undefined;
     },
     universe: () => (universeTold !== null && universeTold.fade > 0 ? universeTold : null),
+    web: () => (universeTold !== null && (universeTold.web ?? 0) > 0 ? universeTold : null),
+    bodies: () => universeTold?.bodies ?? 1,
     fieldPan: () => (inputs.target.stop === 'outer' ? fieldPan : NO_PAN),
     stillRedraws: () => stillRedraws,
     subscribe: (listener) => {

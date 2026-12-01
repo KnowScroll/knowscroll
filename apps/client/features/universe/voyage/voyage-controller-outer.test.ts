@@ -14,7 +14,7 @@ jest.mock('./voyage-loader', () => ({
 }));
 
 const size = { width: 390, height: 844 };
-const at = (stop: 'universe' | 'outer') => ({ stop, systemId: null, planetId: null, regionId: null }) as const;
+const at = (stop: 'universe' | 'web' | 'outer') => ({ stop, systemId: null, planetId: null, regionId: null }) as const;
 
 /** A session that records where it was sent, and every turn of the stored camera. */
 function recordingSession() {
@@ -49,7 +49,7 @@ function stageOf(
   const inputs = (): VoyageInputs => ({
     session,
     view: { kind: 'universe' },
-    target: at(outer?.getState().on === true ? 'outer' : 'universe'),
+    target: at(outer?.getState().on === true ? 'outer' : outer?.getState().web === true ? 'web' : 'universe'),
     size,
     turn: { x: 0, y: 0 },
     planet: null,
@@ -442,5 +442,101 @@ describe('what the layer is told of the universe', () => {
     stage.frame({ universe: universe({ fade: 0, x: 300 }) });
     stage.frame({ universe: null });
     expect(heard.mock.calls.length).toBe(before);
+  });
+});
+
+/** A stage on an account with a star: the screen's stage has told the store that the web stop exists. */
+function stageWithWeb(options: Parameters<typeof stageOf>[0] = {}) {
+  const outer = createOuterStop();
+  outer.allowWeb(true);
+  return stageOf({ ...options, outer });
+}
+
+describe('the web stop above your first stars', () => {
+  it('is the first stop out: a pinch out let go, a wheel notch out and - go to the web, and none adds a step to Back', () => {
+    const ways = [
+      (s: ReturnType<typeof stageOf>) => pinchOut(fingersOn(s.controller)),
+      (s: ReturnType<typeof stageOf>) => s.controller.wheel(100),
+      (s: ReturnType<typeof stageOf>) => expect(s.controller.key('-')).toBe(true),
+    ];
+    for (const out of ways) {
+      const stage = stageWithWeb();
+      out(stage);
+      expect(stage.outer!.getState()).toMatchObject({ on: false, web: true });
+      expect(stage.calls).toEqual([]);
+    }
+  });
+
+  it('is followed by the outer stop on a second step out, and nothing is farther', () => {
+    const stage = stageWithWeb();
+    stage.controller.key('-');
+    stage.rerender();
+    stage.controller.key('-');
+    expect(stage.outer!.getState()).toMatchObject({ on: true, web: false });
+    stage.rerender();
+    stage.controller.wheel(100);
+    expect(stage.lines.at(-1)).toBe('beyond your universe · nothing is farther out');
+    expect(stage.calls).toEqual([]);
+  });
+
+  it('comes down a stop at a time on a pinch in, a wheel notch in, + and =: the outer stop to the web, the web to your first stars, never to a star', () => {
+    const ways = [
+      (s: ReturnType<typeof stageOf>) => pinchIn(fingersOn(s.controller)),
+      (s: ReturnType<typeof stageOf>) => s.controller.wheel(-100),
+      (s: ReturnType<typeof stageOf>) => expect(s.controller.key('+')).toBe(true),
+      (s: ReturnType<typeof stageOf>) => expect(s.controller.key('=')).toBe(true),
+    ];
+    for (const down of ways) {
+      const stage = stageWithWeb();
+      stage.outer!.enter();
+      stage.rerender();
+      down(stage);
+      expect(stage.outer!.getState()).toMatchObject({ on: false, web: true });
+      stage.rerender();
+      // A wheel notch rests for a moment before the next is heard.
+      jest.advanceTimersByTime(400);
+      down(stage);
+      expect(stage.outer!.getState()).toMatchObject({ on: false, web: false });
+      expect(stage.calls).toEqual([]);
+    }
+  });
+
+  it('turns the view with a drag and the arrows at the web, as at your stars: the field is only the outer stop’s', () => {
+    const stage = stageWithWeb();
+    stage.outer!.enterWeb();
+    stage.rerender();
+    stage.controller.key('ArrowLeft');
+    expect(stage.calls).toEqual(['camera']);
+    expect(stage.controller.fieldPan()).toEqual({ x: 0, y: 0 });
+  });
+
+  it('is not there on a screen whose stage has not said it has one: the first stop out is the outer stop, as it was', () => {
+    const stage = stageOf();
+    stage.controller.key('-');
+    expect(stage.outer!.getState()).toMatchObject({ on: true, web: false });
+  });
+
+  it('tells the web layer where the knot is only while any of the web is in, and the bodies’ share always', () => {
+    const stage = stageWithWeb();
+    const heard = jest.fn();
+    stage.controller.subscribe(heard);
+    expect(stage.controller.web()).toBeNull();
+    expect(stage.controller.bodies()).toBe(1);
+    const seen = { x: 195, y: 384, radiusPx: 168, fade: 0 };
+    stage.frame({ universe: { ...seen, web: 0.5, bodies: 0.4 } });
+    expect(stage.controller.web()).toMatchObject({ web: 0.5, bodies: 0.4 });
+    expect(stage.controller.bodies()).toBe(0.4);
+    // The friends' field is not in yet: its own report stays null.
+    expect(stage.controller.universe()).toBeNull();
+    expect(heard).toHaveBeenCalledTimes(1);
+    // The same again is not told again; a visible change is.
+    stage.frame({ universe: { ...seen, web: 0.5, bodies: 0.4 } });
+    expect(heard).toHaveBeenCalledTimes(1);
+    stage.frame({ universe: { ...seen, web: 0.7, bodies: 0.2 } });
+    expect(heard).toHaveBeenCalledTimes(2);
+    stage.frame({ universe: { ...seen, web: 1, bodies: 0 } });
+    stage.frame({ universe: { ...seen, web: 0, bodies: 1 } });
+    expect(stage.controller.web()).toBeNull();
+    expect(stage.controller.bodies()).toBe(1);
   });
 });

@@ -41,22 +41,27 @@ function statusOf(state: ReturnType<typeof useUniverseSession>['state']): string
 }
 
 /**
- * The Back of the new look with an outer stop: the list of every friend first, then the stop, then the session's own. The
+ * The Back of the new look with an outer stop: the list of every friend first, then the stops above your universe a stop at
+ * a time (the outer stop, then the web), then the session's own. The
  * web's history marker (`use-universe-back.web.ts`) follows `canBack`, so browser Back leaves the stop too. With the
  * switch off none of this is made: the session is handed on as it is.
  */
 function backWithOuter(session: UniverseViewSession, outer: OuterStop): UniverseViewSession {
-  const leaveFirst = (): boolean => {
-    const { on, listOpen } = outer.getState();
+  // One stop at a time: the list, then the outer stop down to the web (where there is one), then the web down to your stars.
+  const stepBack = (): boolean => {
+    const { on, web, listOpen } = outer.getState();
     if (listOpen) outer.closeList();
-    else if (on) outer.leave();
-    return on;
+    else if (on || web) outer.down();
+    return on || web;
   };
   return {
     ...session,
-    canBack: () => outer.getState().on || session.canBack(),
-    back: () => leaveFirst() || session.back(),
-    escape: () => leaveFirst() || escapeOneStop(session),
+    canBack: () => {
+      const { on, web } = outer.getState();
+      return on || web || session.canBack();
+    },
+    back: () => stepBack() || session.back(),
+    escape: () => stepBack() || escapeOneStop(session),
     subscribe: (listener) => {
       const stopSession = session.subscribe(listener);
       const stopOuter = outer.subscribe(listener);

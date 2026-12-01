@@ -130,7 +130,7 @@ describe('with the switch on', () => {
       store.openList();
     });
     expect(backs().back()).toBe(true);
-    expect(store.getState()).toEqual({ on: true, listOpen: false });
+    expect(store.getState()).toEqual({ on: true, web: false, listOpen: false, webAllowed: false });
     expect(backs().back()).toBe(true);
     expect(store.getState().on).toBe(false);
     expect(mockSessionCalls).toEqual([]);
@@ -146,13 +146,50 @@ describe('with the switch on', () => {
       store.openList();
     });
     expect(backs().escape()).toBe(true);
-    expect(store.getState()).toEqual({ on: true, listOpen: false });
+    expect(store.getState()).toEqual({ on: true, web: false, listOpen: false, webAllowed: false });
     expect(backs().escape()).toBe(true);
     expect(store.getState().on).toBe(false);
     expect(mockSessionCalls).toEqual([]);
     backs().escape();
     // `escapeOneStop` on a map with nothing open hands it to the session's own Escape.
     expect(mockSessionCalls).toEqual(['escape']);
+  });
+
+  it('goes back a stop at a time where there is a web stop: the list, the outer stop to the web, the web to your first stars, then the session', async () => {
+    await render(calm(<SignedInUniverse scope={scope} />));
+    const store = mockSeen.store!;
+    await act(() => {
+      store.allowWeb(true);
+      store.enter();
+      store.openList();
+    });
+    expect(backs().back()).toBe(true);
+    expect(store.getState()).toMatchObject({ on: true, listOpen: false });
+    expect(backs().back()).toBe(true);
+    // One stop down: the web, which can still go back, so the browser's marker stays.
+    expect(store.getState()).toMatchObject({ on: false, web: true });
+    expect(backs().canBack()).toBe(true);
+    expect(backs().escape()).toBe(true);
+    expect(store.getState()).toMatchObject({ on: false, web: false });
+    expect(backs().canBack()).toBe(false);
+    expect(mockSessionCalls).toEqual([]);
+    backs().back();
+    expect(mockSessionCalls).toEqual(['back']);
+  });
+
+  it('drops the web too when anything moves to a place, and keeps what the stage said', async () => {
+    const view = await render(calm(<SignedInUniverse scope={scope} />));
+    const store = mockSeen.store!;
+    await act(() => {
+      store.allowWeb(true);
+      store.enterWeb();
+    });
+    expect(store.getState().web).toBe(true);
+    mockState = stateAt('some-system');
+    await view.rerender(calm(<SignedInUniverse scope={scope} />));
+    expect(store.getState().web).toBe(false);
+    // What the stage said stays: the web stop is still there to go to.
+    expect(store.getState().webAllowed).toBe(true);
   });
 
   it('tells the web history marker of both changes: the session’s and the stop’s', async () => {

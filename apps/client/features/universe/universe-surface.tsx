@@ -30,7 +30,7 @@ import { PlanetCard, RegionCard, SystemCard } from './universe-cards';
 import { useAwayCard } from './universe-away-card';
 import { UniverseHeader } from './universe-header';
 import { isQuiet, planetCountOf, viewFor, type Size, type UniverseIndex, type UniverseView } from './universe-layout';
-import { starLine, universeLine } from './universe-lines';
+import { FIRST_STARS_LINE, starLine, universeLine } from './universe-lines';
 import { countOf } from './universe-lists';
 import { UniversePanel, UniverseSettings } from './universe-panel';
 import { UniverseSearchPanel } from './universe-search-panel';
@@ -171,6 +171,8 @@ export function UniverseSurface({
     voyage && !visitor && outerStore !== null && onFriend !== undefined ? { store: outerStore, onFriend } : null;
   const outerState = useOuterStopState(outer?.store ?? null);
   const atOuter = outer !== null && outerState.on && view.kind === 'universe';
+  // Your universe as the whole web, between your first stars and the outer stop (`voyage/web/`): the stage says it has one.
+  const atWeb = outer !== null && outerState.web && view.kind === 'universe';
   const outerFriends = useOuterFriends(scope, atOuter);
   // A tap on a friend's bubble opens their card (the visit is its one action); the list's rows go straight to the visit.
   const [friendCard, setFriendCard] = useState<string | null>(null);
@@ -258,6 +260,10 @@ export function UniverseSurface({
   // The whole tab is the two plain lists: by the setting, because 3D failed, or for one planet whose world cannot be drawn.
   const simpleDrawing = state.detail === 'low' || unavailable !== null;
   const simple = simpleDrawing || (view.kind === 'planet' && refusedPlanetId === view.planet.objectId);
+  // Whether your Universe has a web stop is worked out here as the stage works it out (your own, 3D drawn, a star on the
+  // map), not read from the store the stage fills in an effect, so no frame of a mount says "All of it" for a stop that is
+  // about to be "Your first stars".
+  const hasWeb = outer !== null && !simpleDrawing && !emptySky && index.systems.length > 0;
   const turnSimple = (on: boolean) => {
     if (!on) setUnavailable(null);
     session.setSimple(on);
@@ -488,7 +494,11 @@ export function UniverseSurface({
         })
       : undefined;
   const universeLineOf = (shown: UniverseView): string | undefined =>
-    shown.kind === 'universe' && !visitor && !atOuter ? universeLine(index.systems.length) : undefined;
+    shown.kind === 'universe' && !visitor && !atOuter
+      ? hasWeb && !atWeb
+        ? FIRST_STARS_LINE
+        : universeLine(index.systems.length)
+      : undefined;
   const headerOf = (shown: UniverseView): ReactNode =>
     searching && !wide ? (
       <UniverseSearchPanel
@@ -520,7 +530,7 @@ export function UniverseSurface({
             ? {
                 outer: {
                   line: friendsLine(outerFriends.friends.length, outerFriends.status),
-                  onLeave: outer.store.leave,
+                  onLeave: outer.store.down,
                 },
               }
             : {})}
@@ -967,7 +977,14 @@ export function UniverseSurface({
             </View>
           ) : null}
           {wide && !mapOpen && !emptySky ? (
-            <KeyHints globe={globe} voyage={voyage} map={mapOffered} outer={atOuter} ownShip={shipHandle !== null} />
+            <KeyHints
+              globe={globe}
+              voyage={voyage}
+              map={mapOffered}
+              outer={atOuter}
+              oneStop={hasWeb}
+              ownShip={shipHandle !== null}
+            />
           ) : null}
           {mapOpen && mapPlanet ? (
             <View style={StyleSheet.absoluteFill} testID="universe-maps">
@@ -1156,12 +1173,15 @@ function KeyHints({
   voyage,
   map,
   outer,
+  oneStop,
   ownShip,
 }: {
   globe: boolean;
   voyage: boolean;
   map: boolean;
   outer: boolean;
+  /** Past the rim, + and Esc come down one stop (to the web) rather than all the way to your universe. */
+  oneStop: boolean;
   /** Your own ship, whose sheet `Y` opens; a friend's Universe has none. */
   ownShip: boolean;
 }) {
@@ -1181,8 +1201,8 @@ function KeyHints({
     return (
       <View pointerEvents="none" style={[styles.hints, styles.voyageHints]} testID="universe-key-hints">
         {hint('← → ↑ ↓', 'look round')}
-        {hint('+', 'back to your universe')}
-        {hint('Esc', 'back to your universe')}
+        {hint('+', oneStop ? 'back one stop' : 'back to your universe')}
+        {hint('Esc', oneStop ? 'back one stop' : 'back to your universe')}
       </View>
     );
   if (voyage)

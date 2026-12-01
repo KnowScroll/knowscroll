@@ -64,11 +64,13 @@ import { FallInContext } from './fall-in';
 import { clampPan, type Point } from './outer/friend-field';
 import { OuterField } from './outer/outer-field';
 import { useOuterStop, useOuterStopState } from './outer/outer-stop';
+import { WebHere } from './web/web-here';
+import { BODIES_NAMED_FROM, BODIES_NAMED_FULL } from './web/web-look';
 import type { OuterFriends } from './outer/use-outer-friends';
 import type { VoyagePlanet } from './voyage-control';
 import { CommonSky, SearchSky, type SearchAnswer } from './search-sky';
 import { ShipHandleContext } from './ship-handle';
-import { NAME_LEAST, nameOpacity } from './screen-effects';
+import { NAME_LEAST, nameOpacity, smoothStep } from './screen-effects';
 import { BirthCoreLayer } from './birth/birth-core-layer';
 import type { BirthHolder } from './birth/birth-holder';
 import { nameBands, StageRoomContext, type StageRoom } from './stage-room';
@@ -185,7 +187,17 @@ export function VoyageStage({
   // The outer stop belongs to the person's own signed-in Universe: a friend's has none, and nor has the trial off.
   const outerStore = useOuterStop();
   const outer = visitor || outerStore === null ? null : outerStore;
-  const outerOn = useOuterStopState(outer).on;
+  const outerState = useOuterStopState(outer);
+  const outerOn = outerState.on;
+  const webOn = outerState.web;
+  // Your own Universe has a web stop while it has a star: the web is drawn, and the outer stop is measured from it. The
+  // store is told, and tells the header, the rail and Back; it is not told that a stage that goes has none.
+  const hasWeb = outer !== null && index.systems.length > 0;
+  useEffect(() => outer?.allowWeb(hasWeb), [outer, hasWeb]);
+  useEffect(() => () => outer?.allowWeb(false), [outer]);
+  // Worked out here, in the render, and not read back from the store the effect above fills: the first frame of a mount has the
+  // web stop, the rail's three dots and the web's distances.
+  const webAllowed = hasWeb;
   const friends = outerFriends?.friends;
   const width = size.width;
   const height = size.height;
@@ -208,7 +220,7 @@ export function VoyageStage({
   const shipHandle = useContext(ShipHandleContext);
   // What the edges of the sky, the veils and the shades read: told by the controller, written without a render.
   const effects = useScreenEffects();
-  const here = targetOf(view, outerOn);
+  const here = targetOf(view, outerOn, webOn);
   // Where the surface's header and bottom stack leave the stage free: names keep out of the rest, and on a short phone
   // the planet's globe is held small enough for its caption (`stage-room.ts`).
   const room = useContext(StageRoomContext);
@@ -242,6 +254,7 @@ export function VoyageStage({
     onMotion: effects.onMotion,
     onCut: effects.onCut,
     ...(outer === null ? {} : { outer, clampOuterPan }),
+    ...(webAllowed ? { web: true } : {}),
     onStands: setStands,
     ...(fallIn ? { fallIn } : {}),
     ...(shipHandle
@@ -260,8 +273,8 @@ export function VoyageStage({
   const systemId = inputs.target.systemId;
   const stop = inputs.target.stop;
   const rail = useMemo(
-    () => railOf(stop, { otherUniverses: outer !== null, ground: !visitor }),
-    [stop, outer, visitor],
+    () => railOf(stop, { otherUniverses: outer !== null, ground: !visitor, web: webAllowed }),
+    [stop, outer, visitor, webAllowed],
   );
   const railMarks = useMemo(() => railBoxes(rail, size, desktop), [rail, size, desktop]);
   const railHits = useMemo(() => railTargets(rail, size, desktop), [rail, size, desktop]);
@@ -282,7 +295,7 @@ export function VoyageStage({
   // Under reduced motion the short phone's globe band, measured after a stop's still frame, needs a frame of its own.
   const roomKey =
     state.reducedMotion && room?.globeRoom ? `${String(room.globeRoom.top)},${String(room.globeRoom.bottom)}` : '';
-  const redraw = `${roomKey}|${inputs.target.stop}|${inputs.target.planetId ?? ''}|${inputs.target.regionId ?? ''}|${planet?.key ?? ''}|${pennantsDrawn}|${String(inputs.turn.x)},${String(inputs.turn.y)}|${stillKey}|${friendsKey}`;
+  const redraw = `${roomKey}|${inputs.target.stop}|${inputs.target.planetId ?? ''}|${inputs.target.regionId ?? ''}|${planet?.key ?? ''}|${pennantsDrawn}|${String(inputs.turn.x)},${String(inputs.turn.y)}|${stillKey}|${friendsKey}|${webAllowed ? 'web' : ''}`;
   const camera = useMemo(
     () => ({
       focus: (systemId === null ? undefined : space.systemFocus(systemId)) ?? space.universeFocus,
@@ -294,7 +307,11 @@ export function VoyageStage({
   // The ship and the gestures reach what this stop names, told as each frame is projected rather than after React has
   // shown it: a list a few frames old catches the ship where a place was, above all while the view leans.
   const shipAnchors = useCallback(
-    (anchors: readonly SpaceAnchor[]) => controller.setAnchors(anchors.filter(namedAt(stop, systemId, birth))),
+    (anchors: readonly SpaceAnchor[]) =>
+      // Stars' bodies shrinking away toward the web are too small to be named, tapped or pulled at the ship.
+      controller.setAnchors(
+        controller.bodies() < BODIES_NAMED_FROM ? [] : anchors.filter(namedAt(stop, systemId, birth)),
+      ),
     [controller, stop, systemId, birth],
   );
   const overlay = useCallback(
@@ -304,9 +321,11 @@ export function VoyageStage({
       // anchor, off screen and many times the screen's size, would keep every region's name off the globe.
       const sun =
         stop === 'star' ? info.anchors.find((anchor) => anchor.kind === 'system' && anchor.id === systemId) : undefined;
-      const named = info.anchors.filter(namedAt(stop, systemId, birth));
+      const bodies = controller.bodies();
+      const named = bodies < BODIES_NAMED_FROM ? [] : info.anchors.filter(namedAt(stop, systemId, birth));
       return (
         <VoyageOverlay
+          bodies={bodies}
           anchors={named}
           calm={calmNames(named, index, state.lately)}
           written={STOPS[stop].written}
@@ -371,6 +390,11 @@ export function VoyageStage({
   );
 
   const stage = useRef<ComponentRef<typeof View>>(null);
+  // The button "You are here" goes with the web stop it stands in: the keyboard goes back to the stage, as when the ship's sheet closes.
+  const focusStage = () => {
+    if (Platform.OS !== 'web') return;
+    requestAnimationFrame(() => (stage.current as unknown as HTMLElement | null)?.focus?.());
+  };
   // The web's wheel: one notch is one stop.
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -427,6 +451,20 @@ export function VoyageStage({
           viewport={size}
           reducedMotion={state.reducedMotion}
           keepOff={railMarks}
+          webDrawn={webAllowed}
+        />
+      ) : null}
+      {webAllowed ? (
+        <WebHere
+          source={controller}
+          atStop={stop === 'web'}
+          viewport={size}
+          keepOff={railHits}
+          reducedMotion={state.reducedMotion}
+          onHere={() => {
+            outer.leave();
+            focusStage();
+          }}
         />
       ) : null}
       {/* Over the sky and the ship, under the rail and the flight line: the edges closing in, the veil over a cut. */}
@@ -438,7 +476,11 @@ export function VoyageStage({
         desktop={desktop}
         onGo={(to) => void goToStop(session, view, stop, to, outer)}
       />
-      <FlightLine to={flying ? destinationOf(view, visitor, outerOn) : null} size={size} onSkip={controller.skip} />
+      <FlightLine
+        to={flying ? destinationOf(view, visitor, outerOn, webOn, webAllowed) : null}
+        size={size}
+        onSkip={controller.skip}
+      />
     </View>
   );
 }
@@ -474,9 +516,17 @@ function useStillKey(controller: VoyageController, reducedMotion: boolean): stri
 }
 
 /** Where a flight to `view` goes, as the flight line says it. A visitor's whole universe is their friend's, not theirs. */
-const destinationOf = (view: UniverseView, visitor: boolean, outer: boolean): string => {
+const destinationOf = (view: UniverseView, visitor: boolean, outer: boolean, web: boolean, hasWeb: boolean): string => {
   if (view.kind === 'universe')
-    return visitor ? 'the whole universe' : outer ? 'beyond your universe' : 'your universe';
+    return visitor
+      ? 'the whole universe'
+      : outer
+        ? 'beyond your universe'
+        : web
+          ? 'your whole universe'
+          : hasWeb
+            ? 'your first stars'
+            : 'your universe';
   if (view.kind === 'system') return view.system.label;
   return view.selectedRegion?.label ?? view.planet.label;
 };
@@ -674,6 +724,7 @@ const writtenName = (anchor: SpaceAnchor, hereId: string | null): string =>
   anchor.id === hereId ? `${anchor.name} · you are here` : captioned(anchor);
 
 function VoyageOverlay({
+  bodies = 1,
   anchors,
   written,
   keepOff,
@@ -700,6 +751,8 @@ function VoyageOverlay({
   landmarks,
   pennantScale,
 }: {
+  /** How much of the stars' bodies is drawn, 0 to 1 (`web/web-look.ts`): 1 anywhere but between your first stars and the web. */
+  readonly bodies?: number;
   readonly anchors: readonly SpaceAnchor[];
   /** The kinds whose names are written beside them at this stop; the others are named for a screen reader only. */
   readonly written: readonly SpaceAnchor['kind'][];
@@ -748,7 +801,10 @@ function VoyageOverlay({
   const stations = shown.filter((anchor) => anchor.kind === 'station');
   // A name fades in with the size of what it names, never pops; one too faint to see is not drawn (nor does it keep another
   // off), and its button stays.
-  const fades = new Map(shown.map((anchor) => [anchor.id, nameOpacity(anchor.kind, anchor.radiusPx)]));
+  // As the camera climbs to the web and the bodies shrink away, names (and the stations' pictures) go with them: a name is
+  // never full size beside a sun that is not.
+  const kept = smoothStep(BODIES_NAMED_FROM, BODIES_NAMED_FULL, bodies);
+  const fades = new Map(shown.map((anchor) => [anchor.id, nameOpacity(anchor.kind, anchor.radiusPx) * kept]));
   const names = placeNames(
     shown.filter((anchor) => written.includes(anchor.kind) && (fades.get(anchor.id) ?? 1) >= NAME_LEAST),
     size,
@@ -790,7 +846,9 @@ function VoyageOverlay({
       ) : null}
       {ringed ? <CommonSky shared={[...ringed]} anchors={stars} size={size} dim={dims} /> : null}
       {stations.length > 0 ? (
-        <StationLayer anchors={stations} looks={stationLooks} reducedMotion={reducedMotion} />
+        <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, kept < 1 ? { opacity: kept } : null]}>
+          <StationLayer anchors={stations} looks={stationLooks} reducedMotion={reducedMotion} />
+        </View>
       ) : null}
       {pennants.length > 0 ? <Pennants anchors={pennants} landmarks={landmarks} scale={pennantScale} /> : null}
       {shown.map((anchor) => {

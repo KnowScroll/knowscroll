@@ -1,8 +1,9 @@
 import type { UniverseView } from '../universe-layout';
-import { goToStop, placeTargets, railOf, standClearOf, type Box, type OuterSwitch } from './rail-stops';
+import { goToStop, placeTargets, railOf, standClearOf, type Box, type OuterSwitch, type RailReach } from './rail-stops';
 
-const OWN = { otherUniverses: true, ground: true };
-const FRIEND = { otherUniverses: false, ground: false };
+const OWN: RailReach = { otherUniverses: true, ground: true };
+const FRIEND: RailReach = { otherUniverses: false, ground: false };
+const OWN_WEB: RailReach = { otherUniverses: true, ground: true, web: true };
 const names = (at: Parameters<typeof railOf>[0], reach = OWN) => railOf(at, reach).map((stop) => stop.name);
 
 describe('the stops the rail lists', () => {
@@ -32,6 +33,70 @@ describe('the stops the rail lists', () => {
       ['Other universes', true],
       ['Universe', false],
     ]);
+  });
+});
+
+describe('the stops the rail lists where there is a web stop', () => {
+  it('puts the web between other universes and your first stars: "Universe" is the web, and your stars are "First stars"', () => {
+    expect(names('universe', OWN_WEB)).toEqual(['Other universes', 'Universe', 'First stars']);
+    expect(railOf('universe', OWN_WEB).find((stop) => stop.current)?.stop).toBe('universe');
+    expect(names('web', OWN_WEB)).toEqual(['Other universes', 'Universe', 'First stars']);
+    expect(railOf('web', OWN_WEB).find((stop) => stop.current)?.stop).toBe('web');
+    expect(railOf('outer', OWN_WEB).find((stop) => stop.current)?.stop).toBe('outer');
+  });
+
+  it('lists the star, planet and ground below it as before', () => {
+    expect(names('star', OWN_WEB)).toEqual(['Other universes', 'Universe', 'First stars', 'Star']);
+    expect(names('ground', OWN_WEB)).toEqual([
+      'Other universes',
+      'Universe',
+      'First stars',
+      'Star',
+      'Planet',
+      'Ground',
+    ]);
+  });
+
+  it('is never listed, and never renames your stars, where there is none: a friend’s universe, or no star', () => {
+    expect(names('universe', FRIEND)).toEqual(['Universe']);
+    expect(names('universe', OWN)).toEqual(['Other universes', 'Universe']);
+    expect(names('universe', { ...OWN, web: false })).toEqual(['Other universes', 'Universe']);
+  });
+});
+
+describe('going to the web stop', () => {
+  const sessionOf = () => ({ focus: jest.fn(() => true), land: jest.fn(() => true), up: jest.fn(() => true) });
+  const switchOf = () => ({ enter: jest.fn(), leave: jest.fn(), enterWeb: jest.fn() });
+  const universe = { kind: 'universe' } as UniverseView;
+  const planet = { objectId: 'pla', parentId: 'sys' } as never;
+
+  it('climbs to the whole universe and goes out to the web, from anywhere on your own map', () => {
+    const session = sessionOf();
+    const outer = switchOf();
+    expect(goToStop(session, { kind: 'planet', planet, landed: false }, 'planet', 'web', outer)).toBe(true);
+    expect(session.up).toHaveBeenCalledTimes(2);
+    expect(outer.enterWeb).toHaveBeenCalledTimes(1);
+    expect(outer.enter).not.toHaveBeenCalled();
+  });
+
+  it('goes to the web from the outer stop too, and to your first stars from either stop above them', () => {
+    const outer = switchOf();
+    expect(goToStop(sessionOf(), universe, 'outer', 'web', outer)).toBe(true);
+    expect(outer.enterWeb).toHaveBeenCalledTimes(1);
+    expect(goToStop(sessionOf(), universe, 'web', 'universe', outer)).toBe(true);
+    expect(goToStop(sessionOf(), universe, 'outer', 'universe', outer)).toBe(true);
+    expect(outer.leave).toHaveBeenCalledTimes(2);
+  });
+
+  it('goes past the rim from the web', () => {
+    const outer = switchOf();
+    expect(goToStop(sessionOf(), universe, 'web', 'outer', outer)).toBe(true);
+    expect(outer.enter).toHaveBeenCalledTimes(1);
+  });
+
+  it('is nowhere to go on a screen that has none', () => {
+    expect(goToStop(sessionOf(), universe, 'universe', 'web', null)).toBe(false);
+    expect(goToStop(sessionOf(), universe, 'universe', 'web', { enter: jest.fn(), leave: jest.fn() })).toBe(false);
   });
 });
 
