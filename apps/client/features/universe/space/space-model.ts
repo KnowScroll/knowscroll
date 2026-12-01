@@ -11,6 +11,7 @@ import type {
   SpaceSystemDefinition,
 } from './space-definition';
 import { isQuiet, type UniverseIndex } from '../universe-layout';
+import { spareStarPoint, type GroupPlacement } from '../voyage/groups/group-layout';
 
 /**
  * What the Universe's space views draw, worked out from the places the server projected. Pure: no
@@ -21,6 +22,9 @@ import { isQuiet, type UniverseIndex } from '../universe-layout';
  * The *look* (planet type, hue, rings, moon, system haze) is the server's, given once (D-102, D-103).
  * This file only places and sizes; it never picks a look. A place the server has not given a look
  * to (a friend's visit, a world not backfilled yet) is drawn with the plain look at the bottom.
+ *
+ * One exception to "every position is an anchor": given a groups placement (`voyage/groups/`, #871), a system's position is
+ * its place in its cluster instead. Only the position moves; the descriptors, and so the planets, stay the server's.
  */
 
 /** Scene units between two lattice slots (the projector's slots are 300 world units apart). */
@@ -262,6 +266,12 @@ export interface UniverseSpaceInput {
   /** The Lately lens: quiet places draw calm, and the ship is not shown. */
   readonly lately: boolean;
   readonly lastPlaceId: string | undefined;
+  /**
+   * Where a groups read puts each grouped star (`voyage/groups/group-layout.ts`, #871). When given, it replaces each
+   * system's position, so stations, dust, bounds and the reach follow; when absent, or when it holds no star yet ("no groups
+   * yet"), every system stays at the server's lattice slot, exactly as before groups existed.
+   */
+  readonly groups?: GroupPlacement;
 }
 
 /** What the space views need beyond the definition: where to aim the camera. */
@@ -278,10 +288,28 @@ export interface UniverseSpace {
   readonly systemFocus: (systemId: string) => Extract<RigFocus, { kind: 'system' }> | undefined;
 }
 
+/**
+ * Moves each system to its place in a groups read. Only `position` changes: the planets keep the angles and bands the
+ * server's anchors gave them, which are relative to their own star. A system the read does not hold (a star formed since
+ * the read) takes the next spare spot, in the order of the systems, so two of them never meet.
+ */
+function groupedPositions(
+  systems: readonly SpaceSystemDefinition[],
+  groups: GroupPlacement,
+): readonly SpaceSystemDefinition[] {
+  if (groups.stars.size === 0) return systems;
+  let spare = 0;
+  return systems.map((system) => {
+    const spot = groups.stars.get(system.id) ?? spareStarPoint(groups, spare++);
+    return { ...system, position: { x: spot.x, z: spot.z } };
+  });
+}
+
 /** Lays out the whole universe in scene units, for the Overview, Far and every System view. */
 export function layOutUniverse(input: UniverseSpaceInput): UniverseSpace {
-  const { index, looks, lately } = input;
-  const systems = index.systems.map((system) => placeSystem(system, index, lately, looks));
+  const { index, looks, lately, groups } = input;
+  const placed = index.systems.map((system) => placeSystem(system, index, lately, looks));
+  const systems = groups === undefined ? placed : groupedPositions(placed, groups);
   const byId = new Map(systems.map((system) => [system.id, system]));
   const stations = input.stations.flatMap((station) => {
     const home = byId.get(station.placement.systemId);
