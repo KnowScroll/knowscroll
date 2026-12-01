@@ -130,12 +130,16 @@ describe('Superclusters and clusters (real PostgreSQL CI fixtures)', () => {
     ]);
 
     // Reading more under a grouped star forms a planet; no group gains a star, so nothing is asked and nothing is renamed.
+    // A name for a group the run did not ask about is refused: the model gets its one repair, gives it again, and the rules
+    // alone form the planet.
     await world.observe(person, await world.fixture(undefined, EARTH.topic, [EARTH.facets[0]]));
     const planet = await cartograph(person, (asked) => {
       expect(asked).toEqual([]);
       return [{ key: 'cluster:earth', name: 'Renamed for nothing' }];
     });
-    expect(planet.calls).toHaveLength(1);
+    expect(planet.calls).toHaveLength(2);
+    const map = await world.snapshot(person);
+    expect(map.status === 'ready' && map.page.objects.some((place) => place.kind === 'planet')).toBe(true);
     const { superclusters, clusters, stars } = await groupsOf(person);
     expect({ superclusters, clusters, stars }).toEqual({
       superclusters: groups.superclusters,
