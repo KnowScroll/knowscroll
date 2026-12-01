@@ -135,7 +135,7 @@ describe('what the Cartographer is asked', () => {
       { key: 'supercluster:earth', level: 'supercluster', planetNames: [], starNames: ['Earth'] },
     ]);
     const { instructions } = cartographerRole(twoUnits);
-    expect(instructions).toContain('"groupNames":[{"key":...,"name":...}]');
+    expect(instructions).toContain('a top-level "groupNames" array beside "operations", never inside it');
     expect(instructions).toContain('Never say how much, how well or how long the person read');
   });
 
@@ -271,6 +271,44 @@ describe('what the Cartographer is asked', () => {
       );
       expect(modelContextSha256).not.toBe(hashOf({ bundleRef: 'geography:run-1', items: before }));
     });
+  });
+
+  it('gives one repair to a group name code would refuse, or a key it did not ask about, and passes good names', () => {
+    const naming = {
+      groups: [
+        { key: 'cluster:earth', level: 'cluster' as const, stars: ['earth'], starNames: ['Earth'], planetNames: [] },
+        {
+          key: 'supercluster:earth',
+          level: 'supercluster' as const,
+          stars: ['earth'],
+          starNames: ['Earth'],
+          planetNames: [],
+        },
+      ],
+    };
+    const schema = cartographerRole({ ...twoUnits, naming }).outputSchema;
+    const answer = (groupNames: { key: string; name: string }[]) =>
+      schema.safeParse({ version: 'cartographer-proposal.v1', operations: [], groupNames });
+    const codeOf = (result: ReturnType<typeof answer>) =>
+      result.success ? undefined : (result.error.issues[0] as { params?: { safeCode?: string } }).params?.safeCode;
+    expect(
+      answer([
+        { key: 'cluster:earth', name: 'The living planet' },
+        { key: 'supercluster:earth', name: 'The natural world' },
+      ]).success,
+    ).toBe(true);
+    // A real model's answer during the build ran past the length: refused, so it gets its one repair.
+    expect(codeOf(answer([{ key: 'cluster:earth', name: 'Machine intelligence and computing' }]))).toBe('group_name');
+    expect(codeOf(answer([{ key: 'cluster:earth', name: 'Earth' }]))).toBe('group_name');
+    expect(codeOf(answer([{ key: 'cluster:space', name: 'The night sky' }]))).toBe('group_key');
+    expect(
+      codeOf(
+        answer([
+          { key: 'cluster:earth', name: 'The living planet' },
+          { key: 'cluster:earth', name: 'Another name' },
+        ]),
+      ),
+    ).toBe('group_key');
   });
 
   it('gives every rule its own short plain hint', () => {
