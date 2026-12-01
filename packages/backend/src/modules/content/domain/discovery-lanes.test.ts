@@ -46,7 +46,7 @@ function invented(
     sceneFamily: concept.parent === null ? 'terraced.v1' : null,
     haze: concept.parent === null ? 'teal' : null,
   }));
-  return makeSnapshot({ releaseId, digest: 'invented', nodes, revisions }, canonicalSha256);
+  return makeSnapshot({ releaseId, digest: 'invented', nodes, revisions, closeness: [] }, canonicalSha256);
 }
 
 describe('the lanes of a retrieval (D-420)', () => {

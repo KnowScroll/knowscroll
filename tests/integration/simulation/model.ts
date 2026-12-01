@@ -59,7 +59,32 @@ export interface EncounterRecord {
   qualification?: 'qualified' | 'not_qualified' | 'unknown';
 }
 
-/** What the lab saw of Geography after one drain, to date the first system and planet and check I2. */
+/** One group of a person's stars (a cluster or a supercluster) as the lab read it after a drain. */
+export interface GroupView {
+  readonly id: string;
+  readonly level: 'cluster' | 'supercluster';
+  /** A cluster's supercluster; absent for a supercluster. */
+  readonly superclusterId?: string;
+  readonly name: string;
+  /** The stars the group holds: a cluster's members, or all the members of a supercluster's clusters. */
+  readonly stars: number;
+}
+
+/** What the lab read of a person's superclusters and clusters after one drain, to check I6. */
+export interface GroupsSnapshot {
+  /** Each grouped star (the Geography id of its system) and the cluster that holds it. */
+  readonly stars: readonly { readonly systemId: string; readonly clusterId: string }[];
+  readonly groups: readonly GroupView[];
+  /**
+   * Places where the person's stored visit copy (`social.visit_systems`, `social.visit_planets`) holds a group's name or id.
+   * Empty when the person has published nothing, which no persona of the lab does today.
+   */
+  readonly visitLeaks: readonly { readonly kind: 'name' | 'id'; readonly value: string; readonly table: string }[];
+}
+
+export const NO_GROUPS: GroupsSnapshot = { stars: [], groups: [], visitLeaks: [] };
+
+/** What the lab saw of Geography after one drain, to date the first system and planet and check I2 and I6. */
 export interface FormationPoint {
   readonly encounter: number;
   readonly systems: number;
@@ -71,4 +96,6 @@ export interface FormationPoint {
   readonly references: number;
   /** Geography runs that settled `insufficient`, by outcome, in total, after the drain. */
   readonly insufficientOutcomes: Readonly<Record<string, number>>;
+  /** The person's groups after the drain. */
+  readonly groups: GroupsSnapshot;
 }

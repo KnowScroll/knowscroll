@@ -4,7 +4,15 @@ import { textCapabilities } from '../support/scroll.js';
 import { setRecording } from '../support/recording-person.js';
 import type { FixturePerson } from '../support/fixtures.js';
 import { addReports, emptyReport, type DrainReport } from './drain.js';
-import type { EncounterRecord, FormationPoint, MoveKind, MoveRecord, OfferView, Format } from './model.js';
+import type {
+  EncounterRecord,
+  FormationPoint,
+  GroupsSnapshot,
+  MoveKind,
+  MoveRecord,
+  OfferView,
+  Format,
+} from './model.js';
 import type { PersonaMemory, PersonaSpec, StepContext } from './persona.js';
 import { activatedMsAgo, reelReading, scrollReading, type ReadingKind } from './reading.js';
 import type { Rng } from './rng.js';
@@ -462,7 +470,60 @@ export class PersonaRun {
       trustedSupports: row.supports,
       references: row.references,
       insufficientOutcomes: Object.fromEntries(outcomes.rows.map((entry) => [entry.outcome, entry.n])),
+      groups: await this.readGroups(),
     });
+  }
+
+  /** The person's groups, and anywhere their stored visit copy holds a group's name or id (I6). */
+  private async readGroups(): Promise<GroupsSnapshot> {
+    const db = this.world.geo.database.db;
+    const u = this.person.universeId;
+    const members = await sql<{ system_id: string; cluster_id: string }>`
+      select system_id, cluster_id from geography.group_members
+      where universe_id = ${u}::uuid order by joined_order`.execute(db);
+    const groups = await sql<{
+      id: string;
+      level: 'cluster' | 'supercluster';
+      supercluster_id: string | null;
+      name: string;
+    }>`select id, level, supercluster_id, name from geography.place_groups
+      where universe_id = ${u}::uuid order by formed_order`.execute(db);
+    const inCluster = new Map<string, number>();
+    for (const member of members.rows) inCluster.set(member.cluster_id, (inCluster.get(member.cluster_id) ?? 0) + 1);
+    const clusterCount = (superclusterId: string) =>
+      groups.rows
+        .filter((group) => group.supercluster_id === superclusterId)
+        .reduce((total, group) => total + (inCluster.get(group.id) ?? 0), 0);
+    // A visit copy holds labels and ids of systems and planets; a group's name or id there would show a visitor the owner's grouping.
+    const leaks = await sql<{ kind: 'name' | 'id'; value: string; table: string }>`
+      select 'name' kind, g.name value, 'visit_systems' "table"
+        from geography.place_groups g join social.visit_systems v on v.universe_id = g.universe_id and lower(v.label) = lower(g.name)
+        where g.universe_id = ${u}::uuid
+      union all
+      select 'name', g.name, 'visit_planets'
+        from geography.place_groups g join social.visit_planets v on v.universe_id = g.universe_id and lower(v.label) = lower(g.name)
+        where g.universe_id = ${u}::uuid
+      union all
+      select 'id', g.id::text, 'visit_systems'
+        from geography.place_groups g join social.visit_systems v on v.universe_id = g.universe_id
+          and g.id in (v.system_id, v.public_system_id)
+        where g.universe_id = ${u}::uuid
+      union all
+      select 'id', g.id::text, 'visit_planets'
+        from geography.place_groups g join social.visit_planets v on v.universe_id = g.universe_id
+          and g.id in (v.planet_id, v.system_id, v.public_planet_id)
+        where g.universe_id = ${u}::uuid`.execute(db);
+    return {
+      stars: members.rows.map((row) => ({ systemId: row.system_id, clusterId: row.cluster_id })),
+      groups: groups.rows.map((row) => ({
+        id: row.id,
+        level: row.level,
+        ...(row.supercluster_id === null ? {} : { superclusterId: row.supercluster_id }),
+        name: row.name,
+        stars: row.level === 'cluster' ? (inCluster.get(row.id) ?? 0) : clusterCount(row.id),
+      })),
+      visitLeaks: leaks.rows,
+    };
   }
 
   /** Reads the evidence rules' answer for each encounter the person reported. */

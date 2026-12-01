@@ -5,7 +5,8 @@ import { EXPORT_LIST_LIMIT, boundedSection, exportReading } from '../../../infra
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import { deleteJobPayloads, deleteClearJobPayloads } from '../../../infrastructure/jobs/erasure.js';
 import { cartographyQueue, publishDeltaQueue, settleQuietQueue } from '../events.js';
-const tables = ['deltas', 'relations', 'objects', 'state', 'runs'] as const;
+// Memberships and groups go before the places they name.
+const tables = ['group_members', 'place_groups', 'deltas', 'relations', 'objects', 'state', 'runs'] as const;
 export const geographyErasure = declareErasure({
   module: 'geography',
   tables: tables.map((table) => ({ schema: 'geography', table, ownerColumn: 'universe_id' })),
@@ -45,20 +46,29 @@ export const geographyErasure = declareErasure({
       return { module: 'geography', status: 'completed', removed };
     },
   },
-  /** The places of the universe as the person sees them: a kind and a name, never IDs, support or routes. */
+  /**
+   * The places of the universe as the person sees them, a kind and a name, and their superclusters and clusters, a level and a
+   * name. Never IDs, support, routes or which cluster holds which star.
+   */
   export: (declaration) =>
     exportReading(
       declaration,
-      ['geography.objects'],
-      'Runs, relations, deltas, state and queue jobs are internal bookkeeping behind the places listed.',
+      ['geography.objects', 'geography.place_groups'],
+      'Runs, relations, deltas, state, the stars each cluster holds and queue jobs are internal bookkeeping behind the places and groups listed.',
       async (scope) => {
-        const rows = await sql<{ kind: string; label: string }>`
+        const places = await sql<{ kind: string; label: string }>`
           select payload ->> 'kind' as kind, payload ->> 'label' as label
           from geography.objects
           where universe_id = ${scope.authority.universeId}::uuid and payload ? 'label'
           order by id
           limit ${EXPORT_LIST_LIMIT + 1}`.execute(transactionOf(scope));
-        return { places: boundedSection(rows.rows) };
+        const groups = await sql<{ level: string; name: string }>`
+          select level, name
+          from geography.place_groups
+          where universe_id = ${scope.authority.universeId}::uuid
+          order by privacy_epoch, formed_order
+          limit ${EXPORT_LIST_LIMIT + 1}`.execute(transactionOf(scope));
+        return { places: boundedSection(places.rows), groups: boundedSection(groups.rows) };
       },
     ),
 });

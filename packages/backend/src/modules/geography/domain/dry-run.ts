@@ -12,8 +12,8 @@ import { activityChanges } from './quiet.js';
  *   frozen, or nothing is due.
  * - `applies_rules`: the rules apply what is due with no model call: only activity changes, or a context too
  *   large for one model request.
- * - `calls_model`: places are due and the context fits one request, so the run asks the model. Code then applies
- *   everything due.
+ * - `calls_model`: places are due, or groups of stars wait for a name (#871), and the context fits one request, so the run
+ *   asks the model. Code then applies everything due and groups every star no group holds.
  */
 export type GeographyDryRunAction =
   'not_runnable' | 'recording_paused' | 'would_fail' | 'stops' | 'applies_rules' | 'calls_model';
@@ -47,6 +47,8 @@ export interface GeographyPreparedFacts {
   readonly contextBytes: number;
   /** How many items one model request would hold, or `too_large` when the context does not fit one. */
   readonly modelItems: number | 'too_large';
+  /** Superclusters and clusters the run would ask the model to name (#871): those its stars would form or join. */
+  readonly groupsToName: number;
 }
 
 /** The facts the report is made from. */
@@ -94,6 +96,8 @@ export interface GeographyDryRunReport {
   readonly activityChanges: { readonly toQuiet: number; readonly toActive: number };
   readonly contextBytes: number | null;
   readonly modelItems: number | null;
+  /** Superclusters and clusters the run would ask the model to name. */
+  readonly groupsToName: number | null;
 }
 
 const DUE_KIND = {
@@ -108,7 +112,10 @@ const stops = (outcome: string): Pick<GeographyDryRunReport, 'action' | 'wouldRe
   wouldRecord: { status: 'insufficient', outcome },
 });
 
-/** The order `makeRunCartographer` decides in: the gate, the switch, a fault, no context, due places, activity, nothing. */
+/**
+ * The order `makeRunCartographer` decides in: the gate, the switch, a fault, no context, due places or groups to name,
+ * activity, nothing.
+ */
 function decide(
   facts: GeographyDryRunFacts,
   dueTotal: number,
@@ -119,9 +126,12 @@ function decide(
   if (facts.failureCode !== undefined) return { action: 'would_fail', wouldRecord: null };
   if (facts.refusal !== undefined) return stops(facts.refusal);
   const modelItems = facts.prepared?.modelItems;
-  if (dueTotal > 0 && modelItems === 'too_large')
-    return { action: 'applies_rules', wouldRecord: { status: 'accepted', outcome: 'applied_by_rules_context_limit' } };
-  if (dueTotal > 0) return { action: 'calls_model', wouldRecord: { status: 'accepted', outcome: null } };
+  const modelWanted = dueTotal > 0 || (facts.prepared?.groupsToName ?? 0) > 0;
+  if (modelWanted && modelItems === 'too_large')
+    return dueTotal + activityTotal > 0
+      ? { action: 'applies_rules', wouldRecord: { status: 'accepted', outcome: 'applied_by_rules_context_limit' } }
+      : stops('context_limit');
+  if (modelWanted) return { action: 'calls_model', wouldRecord: { status: 'accepted', outcome: null } };
   if (activityTotal > 0)
     return { action: 'applies_rules', wouldRecord: { status: 'accepted', outcome: 'applied_by_rules' } };
   return stops(facts.prepared?.nothingTrusted ? 'no_trusted_support' : 'no_changes');
@@ -163,5 +173,6 @@ export function shapeGeographyDryRun(facts: GeographyDryRunFacts): GeographyDryR
     },
     contextBytes: prepared?.contextBytes ?? null,
     modelItems: typeof prepared?.modelItems === 'number' ? prepared.modelItems : null,
+    groupsToName: prepared?.groupsToName ?? null,
   };
 }

@@ -9,6 +9,7 @@ import {
 import { shapeGeographyDryRun, type GeographyDryRunFacts, type GeographyDryRunReport } from '../domain/dry-run.js';
 import { evaluationOf, nothingTrusted, prepareGeography, type PreparationPorts } from './context.js';
 import type { GeographyPorts } from './ports.js';
+import { contextCatalogue, prepareNaming, withNaming } from './groups.js';
 import { modelContextItems } from './role.js';
 
 /**
@@ -51,7 +52,8 @@ async function recordingGate(
  * What a Cartographer run would do for one universe now, without doing it (D-411). It enters the
  * universe's personal scope (the root lock a read takes), freezes a context exactly as the run does
  * (`prepareGeography`: the same dirty topics, trusted read and facts, plus the topics of the places a quiet settle would look
- * at by the clock), applies the same pure rules (`dueCreations`, `activityChanges`) and rolls back. The scope is read-only, so the run cannot
+ * at by the clock), asks the same question about groups (`prepareNaming`), applies the same pure rules (`dueCreations`,
+ * `activityChanges`) and rolls back. The scope is read-only, so the run cannot
  * write; it enqueues nothing and calls no model.
  *
  * Output: counts and codes only (`shapeGeographyDryRun`); the outcome is the code a real run records. A fault the
@@ -79,7 +81,11 @@ export function makeGeographyDryRun(p: GeographyDryRunPorts): GeographyDryRun {
         // What a run takes (the dirty topics) and what the quiet settle would take (the places due by this clock).
         const prepared = await prepareGeography(p, gate.cap, { kind: 'dirty', alsoDueBy: p.now() }, { readOnly: true });
         if (prepared.kind === 'unavailable') return { ...stored, refusal: prepared.reason };
-        const { context } = prepared;
+        const catalogue = await contextCatalogue(p, prepared.context);
+        const context = withNaming(
+          prepared.context,
+          catalogue && (await prepareNaming(p, scope, prepared.context.facts, catalogue)),
+        );
         const items = modelContextItems(context);
         return {
           ...stored,
@@ -92,6 +98,7 @@ export function makeGeographyDryRun(p: GeographyDryRunPorts): GeographyDryRun {
             nothingTrusted: nothingTrusted(context),
             contextBytes: new TextEncoder().encode(JSON.stringify(context)).byteLength,
             modelItems: items === undefined ? ('too_large' as const) : items.length,
+            groupsToName: context.naming?.groups.length ?? 0,
           },
         };
       } catch (error) {

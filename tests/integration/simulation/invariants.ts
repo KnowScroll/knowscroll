@@ -5,11 +5,11 @@ import { planSnapshot } from '@knowscroll/backend/modules/content';
 /** The catalogue of the library plan (release 1), which the lab's database seeds. */
 const CONCEPTS = planSnapshot().all();
 import { unsettledJobs } from './collect.js';
-import type { FormationPoint } from './model.js';
+import { NO_GROUPS, type FormationPoint, type GroupView } from './model.js';
 import type { PersonaResult } from './run.js';
 import type { SimWorld } from './world.js';
 
-export type InvariantId = 'I1' | 'I2' | 'I3' | 'I4' | 'I5';
+export type InvariantId = 'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6';
 
 export const INVARIANTS: Readonly<Record<InvariantId, { readonly name: string; readonly statement: string }>> = {
   I1: {
@@ -36,6 +36,11 @@ export const INVARIANTS: Readonly<Record<InvariantId, { readonly name: string; r
     name: 'bounded cost',
     statement:
       'Composer decisions per move, and Geography and Planner runs per activity change, stay within the stated bounds.',
+  },
+  I6: {
+    name: 'groups',
+    statement:
+      "Once a drain has settled, every system of the person is in exactly one cluster; a star never changes cluster and a cluster never changes supercluster; a group's name changes only when its star count grew; and the person's stored visit copy holds none of their group names or ids.",
   },
 };
 
@@ -75,6 +80,7 @@ export async function evaluate(
     ...workCompletes(result, results),
     ...onlyRealEncounters(world, result),
     ...boundedCost(world, result),
+    ...groupViolations(result.run.spec.id, result.run.formation),
   ];
 }
 
@@ -256,6 +262,7 @@ export function settledOutcomeViolations(persona: string, points: readonly Forma
     trustedSupports: 0,
     references: 0,
     insufficientOutcomes: {},
+    groups: NO_GROUPS,
   };
   for (const [index, after] of points.entries()) {
     const before = index === 0 ? start : points[index - 1]!;
@@ -500,5 +507,84 @@ function boundedCost(world: SimWorld, result: PersonaResult): Violation[] {
     activityChanges,
     'planner_runs_unbounded',
   );
+  return violations;
+}
+
+// --- I6 -----------------------------------------------------------------------------------------------------------
+
+/**
+ * A person's superclusters and clusters, judged over the formation points the lab took after each drain (D-446). Grouping is set
+ * once, in the transaction that settles the run that formed the star, so a settled drain leaves no star ungrouped and nothing
+ * already grouped may move. A group's name is replaced only when the group gains a star.
+ */
+export function groupViolations(persona: string, points: readonly FormationPoint[]): Violation[] {
+  const violations: Violation[] = [];
+  for (const [index, after] of points.entries()) {
+    const grouped = after.groups.stars.length;
+    if (grouped !== after.systems)
+      violations.push({
+        invariant: 'I6',
+        code: 'star_not_grouped',
+        persona,
+        message: `${persona}: after encounter ${String(after.encounter)} the person has ${String(after.systems)} system(s) and ${String(grouped)} grouped star(s), once the drain had settled.`,
+        detail: { encounter: after.encounter, systems: after.systems, grouped },
+      });
+    for (const leak of after.groups.visitLeaks)
+      violations.push({
+        invariant: 'I6',
+        code: 'groups_in_visit',
+        persona,
+        message: `${persona}: after encounter ${String(after.encounter)} the stored visit copy (${leak.table}) holds a group's ${leak.kind}.`,
+        detail: { encounter: after.encounter, kind: leak.kind, table: leak.table },
+      });
+    if (index === 0) continue;
+    const before = points[index - 1]!;
+    const clusterBefore = new Map(before.groups.stars.map((star) => [star.systemId, star.clusterId]));
+    for (const star of after.groups.stars) {
+      const was = clusterBefore.get(star.systemId);
+      if (was === undefined || was === star.clusterId) continue;
+      violations.push({
+        invariant: 'I6',
+        code: 'star_moved',
+        persona,
+        message: `${persona}: after encounter ${String(after.encounter)} star ${star.systemId} is in cluster ${star.clusterId}, it was in ${was} after encounter ${String(before.encounter)}.`,
+        detail: { encounter: after.encounter, systemId: star.systemId, from: was, to: star.clusterId },
+      });
+    }
+    const groupBefore = new Map<string, GroupView>(before.groups.groups.map((group) => [group.id, group]));
+    for (const group of after.groups.groups) {
+      const was = groupBefore.get(group.id);
+      if (was === undefined) continue;
+      if (group.level === 'cluster' && was.superclusterId !== group.superclusterId)
+        violations.push({
+          invariant: 'I6',
+          code: 'cluster_moved',
+          persona,
+          message: `${persona}: after encounter ${String(after.encounter)} cluster ${group.id} is in supercluster ${String(group.superclusterId)}, it was in ${String(was.superclusterId)} after encounter ${String(before.encounter)}.`,
+          detail: {
+            encounter: after.encounter,
+            clusterId: group.id,
+            from: was.superclusterId,
+            to: group.superclusterId,
+          },
+        });
+      if (group.name !== was.name && group.stars <= was.stars)
+        violations.push({
+          invariant: 'I6',
+          code: 'renamed_without_gain',
+          persona,
+          message: `${persona}: after encounter ${String(after.encounter)} ${group.level} ${group.id} was renamed from "${was.name}" to "${group.name}" although it holds ${String(group.stars)} star(s), not more than the ${String(was.stars)} it held after encounter ${String(before.encounter)}.`,
+          detail: {
+            encounter: after.encounter,
+            groupId: group.id,
+            level: group.level,
+            from: was.name,
+            to: group.name,
+            starsBefore: was.stars,
+            starsAfter: group.stars,
+          },
+        });
+    }
+  }
   return violations;
 }

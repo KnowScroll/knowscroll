@@ -6,6 +6,7 @@ import type {
   EmergingUniverse,
   GeographySnapshot,
   PlaceConcepts,
+  PlaceGroups,
   SystemFinds,
   UniverseDeltas,
 } from '@knowscroll/contracts';
@@ -15,6 +16,7 @@ import type {
   ReadOwnDeltas,
   ReadOwnEmerging,
   ReadOwnPlaceConcepts,
+  ReadOwnPlaceGroups,
 } from '@knowscroll/backend/modules/geography';
 import type { Caller } from './callers.js';
 import { scopeGuard } from './scope-guard.js';
@@ -58,6 +60,19 @@ const concepts: PlaceConcepts = {
   version: 'universe-place-concepts.v1',
   planets: [{ id: '0199a000-0000-7000-8000-000000000004', topicId: 'seasons' }],
 };
+const groups: PlaceGroups = {
+  ...base,
+  version: 'universe-place-groups.v1',
+  superclusters: [{ id: '0199a000-0000-7000-8000-000000000008', name: 'Living things' }],
+  clusters: [
+    {
+      id: '0199a000-0000-7000-8000-000000000009',
+      name: 'Seasons and weather',
+      superclusterId: '0199a000-0000-7000-8000-000000000008',
+    },
+  ],
+  stars: [{ systemId: '0199a000-0000-7000-8000-00000000000a', clusterId: '0199a000-0000-7000-8000-000000000009' }],
+};
 const systemId = '0199a000-0000-7000-8000-000000000005';
 const findsInput = {
   version: 'universe-system-finds.v1' as const,
@@ -96,20 +111,22 @@ function wired() {
   const changes = vi.fn<ReadOwnDeltas>(() => Promise.resolve({ kind: 'read', deltas }));
   const gathering = vi.fn<ReadOwnEmerging>(() => Promise.resolve({ kind: 'read', emerging }));
   const places = vi.fn<ReadOwnPlaceConcepts>(() => Promise.resolve({ kind: 'read', concepts }));
+  const grouping = vi.fn<ReadOwnPlaceGroups>(() => Promise.resolve({ kind: 'read', groups }));
   const finds = findsOf({ kind: 'read', finds: systemFinds });
   return {
-    controller: new GeographyController(read, changes, gathering, places, finds),
+    controller: new GeographyController(read, changes, gathering, places, grouping, finds),
     read,
     changes,
     gathering,
     places,
+    grouping,
     finds,
   };
 }
 
 describe('Geography guarded read-only HTTP adapter', () => {
   it('uses only admitted authority and returns the independent backend snapshots unchanged', async () => {
-    const { controller, read, changes, gathering, places } = wired();
+    const { controller, read, changes, gathering, places, grouping } = wired();
     const request = await admittedRequest();
     expect(await call(controller.readRoute(request), input)).toEqual(snapshot);
     expect(read).toHaveBeenCalledExactlyOnceWith(authority, input);
@@ -121,6 +138,8 @@ describe('Geography guarded read-only HTTP adapter', () => {
     expect(gathering).toHaveBeenCalledExactlyOnceWith(authority, {});
     expect(await call(controller.placeConceptsRoute(request), {})).toEqual(concepts);
     expect(places).toHaveBeenCalledExactlyOnceWith(authority, {});
+    expect(await call(controller.placeGroupsRoute(request), {})).toEqual(groups);
+    expect(grouping).toHaveBeenCalledExactlyOnceWith(authority, {});
   });
 
   it('serves a system’s Reels and Scrolls from the admitted authority, unchanged (#697)', async () => {
@@ -134,11 +153,13 @@ describe('Geography guarded read-only HTTP adapter', () => {
     const changes: ReadOwnDeltas = () => Promise.resolve({ kind: 'refused', reason: 'scope_refused' });
     const gathering: ReadOwnEmerging = () => Promise.resolve({ kind: 'refused', reason: 'scope_refused' });
     const places: ReadOwnPlaceConcepts = () => Promise.resolve({ kind: 'refused', reason: 'scope_refused' });
+    const grouping: ReadOwnPlaceGroups = () => Promise.resolve({ kind: 'refused', reason: 'scope_refused' });
     const controller = new GeographyController(
       read,
       changes,
       gathering,
       places,
+      grouping,
       findsOf({ kind: 'refused', code: 'UNIVERSE_UNAVAILABLE' }),
     );
     const request = await admittedRequest();
@@ -147,6 +168,10 @@ describe('Geography guarded read-only HTTP adapter', () => {
       data: {},
     });
     await expect(call(controller.placeConceptsRoute(request), {})).rejects.toMatchObject({
+      code: 'UNIVERSE_UNAVAILABLE',
+      data: {},
+    });
+    await expect(call(controller.placeGroupsRoute(request), {})).rejects.toMatchObject({
       code: 'UNIVERSE_UNAVAILABLE',
       data: {},
     });
@@ -164,6 +189,7 @@ describe('Geography guarded read-only HTTP adapter', () => {
       changes,
       gathering,
       places,
+      grouping,
       findsOf({ kind: 'refused', code: 'UNIVERSE_UNAVAILABLE' }),
     );
     await expect(call(refused.readRoute(request), input)).rejects.toMatchObject({
@@ -173,26 +199,32 @@ describe('Geography guarded read-only HTTP adapter', () => {
   });
 
   it('refuses unguarded calls before either backend read', async () => {
-    const { controller, read, changes, gathering, places } = wired();
+    const { controller, read, changes, gathering, places, grouping } = wired();
     const request = {} as unknown as Request;
     await expect(call(controller.readRoute(request), input)).rejects.toThrow('without the scope guard');
     await expect(call(controller.deltasRoute(request), deltaInput)).rejects.toThrow('without the scope guard');
     await expect(call(controller.emergingRoute(request), {})).rejects.toThrow('without the scope guard');
     await expect(call(controller.placeConceptsRoute(request), {})).rejects.toThrow('without the scope guard');
+    await expect(call(controller.placeGroupsRoute(request), {})).rejects.toThrow('without the scope guard');
     expect(places).not.toHaveBeenCalled();
+    expect(grouping).not.toHaveBeenCalled();
     expect(read).not.toHaveBeenCalled();
     expect(changes).not.toHaveBeenCalled();
     expect(gathering).not.toHaveBeenCalled();
   });
 
   it('refuses caller authority, commands and oversized windows before dispatch', async () => {
-    const { controller, read, changes, gathering } = wired();
+    const { controller, read, changes, gathering, grouping } = wired();
     const request = await admittedRequest();
     await expect(
       call(controller.emergingRoute(request), { accountId } as unknown as Record<string, never>),
     ).rejects.toMatchObject({
       code: 'BAD_REQUEST',
     });
+    await expect(
+      call(controller.placeGroupsRoute(request), { accountId } as unknown as Record<string, never>),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    expect(grouping).not.toHaveBeenCalled();
     for (const value of [
       { ...input, accountId },
       { ...input, commandId: universeId },
@@ -212,8 +244,8 @@ describe('Geography guarded read-only HTTP adapter', () => {
   it('validates backend output instead of serving malformed geography', async () => {
     const read: ReadOwnGeography = () =>
       Promise.resolve({ kind: 'read', snapshot: { ...snapshot, universeId: 'bad' } });
-    const { changes, gathering, places, finds } = wired();
-    const controller = new GeographyController(read, changes, gathering, places, finds);
+    const { changes, gathering, places, grouping, finds } = wired();
+    const controller = new GeographyController(read, changes, gathering, places, grouping, finds);
     await expect(call(controller.readRoute(await admittedRequest()), input)).rejects.toMatchObject({
       code: 'INTERNAL_SERVER_ERROR',
     });

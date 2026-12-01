@@ -1133,6 +1133,46 @@ describe('durable selective Clear', () => {
             support_refs: JSON.stringify([]),
           })
           .execute();
+        // Authored erasure-only groups (#871): a supercluster, a cluster in it, and the fixture system as its star.
+        const superclusterId = randomUUID(),
+          clusterId = randomUUID();
+        await tx
+          .insertInto('geography.place_groups')
+          .values([
+            {
+              universe_id: person.universeId,
+              privacy_epoch: 1,
+              id: superclusterId,
+              group_key: 'supercluster:ci-erasure',
+              level: 'supercluster',
+              supercluster_id: null,
+              formed_order: 1,
+              name: 'Erasure fixture supercluster',
+              name_source: 'first_star',
+            },
+            {
+              universe_id: person.universeId,
+              privacy_epoch: 1,
+              id: clusterId,
+              group_key: 'cluster:ci-erasure',
+              level: 'cluster',
+              supercluster_id: superclusterId,
+              formed_order: 2,
+              name: 'Erasure fixture cluster',
+              name_source: 'first_star',
+            },
+          ])
+          .execute();
+        await tx
+          .insertInto('geography.group_members')
+          .values({
+            universe_id: person.universeId,
+            privacy_epoch: 1,
+            system_id: geographyObjectId,
+            cluster_id: clusterId,
+            joined_order: 1,
+          })
+          .execute();
         await tx
           .insertInto('geography.relations')
           .values({

@@ -283,6 +283,8 @@ describe('Cartographer formation from reading (real PostgreSQL CI fixtures)', ()
       'geography.runs',
       'geography.objects',
       'geography.deltas',
+      'geography.place_groups',
+      'geography.group_members',
     ] as const;
     const rowsOf = async () =>
       Object.fromEntries(
@@ -313,6 +315,9 @@ describe('Cartographer formation from reading (real PostgreSQL CI fixtures)', ()
       'geography.runs',
       'geography.objects',
       'geography.deltas',
+      // The star the run formed was grouped (#871), and Clear erases its groups with it.
+      'geography.place_groups',
+      'geography.group_members',
       'personal_context.coverage_dirty_topics',
     ] as const)
       expect(before[store]).toBeGreaterThan(0);

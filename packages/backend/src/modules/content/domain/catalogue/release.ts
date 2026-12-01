@@ -1,8 +1,10 @@
+import { closenessKey, isClosenessScore, type SystemCloseness } from '../library/closeness.js';
 import type { NodeDraft } from './plan-import.js';
 import { digestOfRows } from './snapshot.js';
 import {
   CATALOGUE_LIMITS,
   FORMATION_DEFAULTS,
+  type ClosenessRow,
   type JsonHash,
   type NodeRow,
   type ReleaseRows,
@@ -33,6 +35,8 @@ export type ReleaseChange =
 /**
  * Why code refused a change. Codes only: a refusal never carries the text it refused. `not_approved` is made by the store, which holds the approval the owner
  * gives a topic that grew (D-422): a change that would make such a topic servable before then is refused whole, like any other.
+ * The closeness codes are about a plan's scores (#871): a new system with no score to another system, an authored score that differs
+ * from the one already stored for a pair, and a score the table does not accept.
  */
 export const REFUSAL_CODES = [
   'id_shape',
@@ -58,6 +62,9 @@ export const REFUSAL_CODES = [
   'already_servable',
   'merge_unsupported',
   'too_many_changes',
+  'closeness_missing',
+  'closeness_changed',
+  'closeness_score',
 ] as const;
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
 
@@ -94,6 +101,8 @@ export type ReleasePlan =
       readonly digest: string;
       readonly newNodes: readonly NodeRow[];
       readonly newRevisions: readonly RevisionRow[];
+      /** The pairs the systems this release adds bring; empty unless the release was planned with the authored scores. */
+      readonly newCloseness: readonly ClosenessRow[];
       readonly updates: readonly NodeUpdate[];
       readonly summary: ReleaseSummary;
       /** The rows of the whole new release, for building its snapshot. */
@@ -185,6 +194,46 @@ function textRefusal(draft: NodeDraft): RefusalCode | undefined {
 }
 
 /**
+ * The scores a release brings (#871): every system it adds is scored against every other live system, from the authored list. A pair
+ * the list does not hold refuses the release, so a star is never added without its scores; an authored score that differs from one already
+ * stored refuses it too, as a changed haze does, because a pair is set once. Pairs the release does not touch are left as they are.
+ */
+function closenessOfRelease(
+  stored: readonly ClosenessRow[],
+  authored: readonly SystemCloseness[],
+  systems: readonly string[],
+  added: readonly string[],
+  releaseId: number,
+  refuse: (code: RefusalCode, nodeId: string) => void,
+): ClosenessRow[] {
+  const scores = new Map<string, number>();
+  for (const pair of authored) {
+    if (isClosenessScore(pair.score)) scores.set(closenessKey(pair.a, pair.b), pair.score);
+    else refuse('closeness_score', pair.a);
+  }
+  for (const row of stored) {
+    const score = scores.get(closenessKey(row.systemA, row.systemB));
+    if (score !== undefined && score !== row.score) refuse('closeness_changed', row.systemA);
+  }
+  const rows = new Map<string, ClosenessRow>();
+  for (const system of added)
+    for (const other of systems) {
+      const key = closenessKey(system, other);
+      if (other === system || rows.has(key)) continue;
+      const score = scores.get(key);
+      if (score === undefined) refuse('closeness_missing', system);
+      else
+        rows.set(key, {
+          systemA: system < other ? system : other,
+          systemB: system < other ? other : system,
+          score,
+          introducedIn: releaseId,
+        });
+    }
+  return [...rows.values()].sort((x, y) => (x.systemA + x.systemB).localeCompare(y.systemA + y.systemB));
+}
+
+/**
  * Plans the next release from the rows of the current one and a list of changes. Admission is by code: ids have the plan's
  * shape and sit under their parent, a parent exists and is of the right kind, a normalised id and a normalised label are unique
  * across the whole catalogue for systems and for topics, and among the facets of one topic for facets, a meaning is inside its bounds, a topic has two to sixteen facets, a node keeps its identity, place,
@@ -193,12 +242,15 @@ function textRefusal(draft: NodeDraft): RefusalCode | undefined {
  *
  * `visibleOnAdd` makes every topic added by this release servable at once. Only the first release (the seed, which is the
  * catalogue as it was before it was data) uses it; every later topic waits for released supply.
+ *
+ * `closeness` is the authored list of scores between systems (#871). The plan import passes it, and then a system the release adds
+ * must have a score to every other system; without it (a topic growing under a system, a visibility step) no score is checked or added.
  */
 export function planRelease(
   base: ReleaseRows,
   changes: readonly ReleaseChange[],
   hash: JsonHash,
-  options: { readonly visibleOnAdd?: boolean } = {},
+  options: { readonly visibleOnAdd?: boolean; readonly closeness?: readonly SystemCloseness[] } = {},
 ): ReleasePlan {
   if (changes.length > CATALOGUE_LIMITS.nodesPerRelease)
     return { kind: 'refused', refusals: [{ code: 'too_many_changes', nodeId: '' }] };
@@ -396,6 +448,20 @@ export function planRelease(
       refuse('topic_facet_count', topicId);
   }
 
+  const newCloseness =
+    options.closeness === undefined
+      ? []
+      : closenessOfRelease(
+          base.closeness,
+          options.closeness,
+          [...nodes.values()]
+            .filter((node) => node.kind === 'system' && !isRetired(node.nodeId))
+            .map((node) => node.nodeId),
+          newNodes.filter((node) => node.kind === 'system').map((node) => node.nodeId),
+          releaseId,
+          refuse,
+        );
+
   if (refusals.length > 0) return { kind: 'refused', refusals };
   if (newNodes.length === 0 && newRevisions.length === 0 && updates.size === 0) return { kind: 'unchanged' };
 
@@ -409,7 +475,7 @@ export function planRelease(
     };
   });
   const revisions = [...base.revisions, ...newRevisions];
-  const resulting = { releaseId, nodes: updated, revisions };
+  const resulting = { releaseId, nodes: updated, revisions, closeness: [...base.closeness, ...newCloseness] };
   const digest = digestOfRows(resulting, hash);
   return {
     kind: 'release',
@@ -417,6 +483,7 @@ export function planRelease(
     digest,
     newNodes,
     newRevisions,
+    newCloseness,
     updates: [...updates.values()],
     summary: counts,
     rows: { ...resulting, digest },

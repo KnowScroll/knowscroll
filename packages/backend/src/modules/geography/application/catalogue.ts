@@ -62,6 +62,7 @@ export function pinCatalogue(snapshot: CatalogueSnapshot): Catalogue {
     },
     retired: (id) => snapshot.concept(id)?.retired ?? false,
     acceptsMeaning: (topicId, facetId, sha256) => snapshot.acceptsMeaning(topicId, facetId, sha256),
+    closeness: (systemA, systemB) => snapshot.closeness(systemA, systemB) ?? 0,
   };
   pinned.set(snapshot, catalogue);
   return catalogue;

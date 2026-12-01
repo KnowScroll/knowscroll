@@ -24,6 +24,7 @@ import {
   RELEASE_1_PLAN,
 } from '../../../packages/backend/src/modules/content/domain/catalogue/release-1.fixture.js';
 import { seedSnapshot } from '../../../packages/backend/src/modules/content/domain/catalogue/seed.js';
+import { SYSTEM_CLOSENESS } from '../../../packages/backend/src/modules/content/domain/library/closeness.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { signal } from '../support/fixture-model.js';
 import { seedPerson } from '../support/fixtures.js';
@@ -136,6 +137,25 @@ describe('The topic catalogue as data (labelled CI fixtures, real PostgreSQL)', 
       }
     });
 
+    it('holds the closeness scores of the library plan, every pair introduced in release 1, as the snapshot reads them', async () => {
+      const rows = await db()
+        .selectFrom('content.system_closeness')
+        .select(['system_a', 'system_b', 'score', 'introduced_in'])
+        .orderBy('system_a')
+        .orderBy('system_b')
+        .execute();
+      expect(rows.map((row) => ({ a: row.system_a, b: row.system_b, score: Number(row.score) }))).toEqual(
+        [...SYSTEM_CLOSENESS].sort((x, y) => `${x.a} ${x.b}`.localeCompare(`${y.a} ${y.b}`)),
+      );
+      expect(rows.every((row) => row.introduced_in === 1)).toBe(true);
+      const stored = await readCatalogueIn(db());
+      for (const { a, b, score } of SYSTEM_CLOSENESS) {
+        expect(stored.closeness(a, b)).toBe(score);
+        expect(stored.closeness(b, a)).toBe(score);
+        expect(releaseOne().closeness(a, b)).toBe(score);
+      }
+    });
+
     it('is what `content catalogue sync` finds in that plan: nothing to import, nothing to make servable, nothing missing', async () => {
       const dry = await syncCatalogue(db(), { dryRun: true }, RELEASE_1_PLAN);
       expect(dry).toMatchObject({
@@ -175,6 +195,33 @@ describe('The topic catalogue as data (labelled CI fixtures, real PostgreSQL)', 
       await refused(sql`update content.concept_nodes set visible_in = null where node_id = 'earth.tides'`);
       await refused(sql`delete from content.concept_nodes where node_id = 'earth.tides.coasts'`);
       await expect(sql`update content.concept_current set release_id = 0`.execute(db())).rejects.toBeDefined();
+    });
+
+    it('refuses to change or delete a closeness score, to add one at or below the release the pointer names, or one that is not between two systems', async () => {
+      await refused(
+        sql`update content.system_closeness set score = 0.5 where system_a = 'earth' and system_b = 'space'`,
+      );
+      await refused(sql`delete from content.system_closeness where system_a = 'earth' and system_b = 'space'`);
+      await refused(sql`delete from content.system_closeness`);
+      await refused(
+        sql`insert into content.system_closeness (system_a, system_b, score, introduced_in) values ('a-star', 'earth', 0.5, 1)`,
+      );
+      await expect(
+        sql`insert into content.system_closeness (system_a, system_b, score, introduced_in) values ('earth', 'earth.tides', 0.5, 2)`.execute(
+          db(),
+        ),
+      ).rejects.toMatchObject({ message: expect.stringContaining('CONTENT_CLOSENESS_NOT_SYSTEMS') as string });
+      await expect(
+        sql`insert into content.system_closeness (system_a, system_b, score, introduced_in) values ('earth', 'space', 1.5, 2)`.execute(
+          db(),
+        ),
+      ).rejects.toBeDefined();
+      await expect(
+        sql`insert into content.system_closeness (system_a, system_b, score, introduced_in) values ('space', 'earth', 0.5, 2)`.execute(
+          db(),
+        ),
+      ).rejects.toMatchObject({ message: expect.stringContaining('system_closeness_order_check') as string });
+      expect((await db().selectFrom('content.system_closeness').select('score').execute()).length).toBe(15);
     });
 
     it('refuses a node or a revision introduced at or below the release the pointer names, and a show or a retirement it has already passed', async () => {

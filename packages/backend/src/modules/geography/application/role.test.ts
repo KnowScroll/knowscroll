@@ -93,7 +93,50 @@ describe('what the Cartographer is asked', () => {
     const { instructions, version } = cartographerRole(twoUnits);
     expect(instructions).toContain('{"version":"cartographer-proposal.v1","operations":[');
     expect(instructions).toContain('"version" is required and must be exactly cartographer-proposal.v1');
-    expect(version).toBe('cartographer2');
+    // Version 3 (#871) also asks for names of groups of stars.
+    expect(version).toBe('cartographer3');
+  });
+
+  it('asks a context with no groups to name exactly what it asked before, and lists groups last when there are some', () => {
+    const before = cartographyContextItems(twoUnits);
+    expect(before.some((item) => item.kind === 'groups')).toBe(false);
+    const naming = {
+      groups: [
+        {
+          key: 'cluster:earth',
+          level: 'cluster' as const,
+          stars: ['earth', 'space'],
+          starNames: ['Earth', 'Space'],
+          planetNames: ['Seasons'],
+          name: 'Earth',
+        },
+        {
+          key: 'supercluster:earth',
+          level: 'supercluster' as const,
+          stars: ['earth'],
+          starNames: ['Earth'],
+          planetNames: [],
+        },
+      ],
+    };
+    const items = cartographyContextItems({ ...twoUnits, naming });
+    expect(items.slice(0, before.length)).toEqual(before);
+    const groups = items.slice(before.length);
+    expect(groups.map((item) => item.kind)).toEqual(['groups']);
+    // Names only: the model never sees which systems (catalogue ids) are inside, nor anything read.
+    expect(JSON.parse(groups[0]!.text)).toEqual([
+      {
+        key: 'cluster:earth',
+        level: 'cluster',
+        name: 'Earth',
+        planetNames: ['Seasons'],
+        starNames: ['Earth', 'Space'],
+      },
+      { key: 'supercluster:earth', level: 'supercluster', planetNames: [], starNames: ['Earth'] },
+    ]);
+    const { instructions } = cartographerRole(twoUnits);
+    expect(instructions).toContain('a top-level "groupNames" array beside "operations", never inside it');
+    expect(instructions).toContain('Never say how much, how well or how long the person read');
   });
 
   it('asks the model only for what it adds, because code applies every due operation anyway', () => {
@@ -216,12 +259,56 @@ describe('what the Cartographer is asked', () => {
       expect(hashes.modelContextSha256).toContain('geography:run-1');
     });
 
-    it('hashes a context that fits exactly as it did before, so a run claimed earlier stays readable', () => {
+    it('hashes what the harness checks, with the role version inside the items, so a run claimed earlier retires', () => {
       const items = cartographyContextItems(twoUnits);
-      expect(geographyContextHashes(twoUnits, 'run-1', hashOf).modelContextSha256).toBe(
-        hashOf({ bundleRef: 'geography:run-1', items }),
+      const { modelContextSha256 } = geographyContextHashes(twoUnits, 'run-1', hashOf);
+      // The harness refuses a run unless the recorded hash is the hash of exactly `{ bundleRef, items }`.
+      expect(modelContextSha256).toBe(hashOf({ bundleRef: 'geography:run-1', items }));
+      expect(JSON.parse(items[0]!.text)).toMatchObject({ role: 'cartographer3' });
+      // What a run claimed under `cartographer2` recorded had no role in its policy item: it no longer matches.
+      const before = items.map((item, index) =>
+        index === 0 ? { ...item, text: JSON.stringify({ ...JSON.parse(item.text), role: undefined }) } : item,
       );
+      expect(modelContextSha256).not.toBe(hashOf({ bundleRef: 'geography:run-1', items: before }));
     });
+  });
+
+  it('gives one repair to a group name code would refuse, or a key it did not ask about, and passes good names', () => {
+    const naming = {
+      groups: [
+        { key: 'cluster:earth', level: 'cluster' as const, stars: ['earth'], starNames: ['Earth'], planetNames: [] },
+        {
+          key: 'supercluster:earth',
+          level: 'supercluster' as const,
+          stars: ['earth'],
+          starNames: ['Earth'],
+          planetNames: [],
+        },
+      ],
+    };
+    const schema = cartographerRole({ ...twoUnits, naming }).outputSchema;
+    const answer = (groupNames: { key: string; name: string }[]) =>
+      schema.safeParse({ version: 'cartographer-proposal.v1', operations: [], groupNames });
+    const codeOf = (result: ReturnType<typeof answer>) =>
+      result.success ? undefined : (result.error.issues[0] as { params?: { safeCode?: string } }).params?.safeCode;
+    expect(
+      answer([
+        { key: 'cluster:earth', name: 'The living planet' },
+        { key: 'supercluster:earth', name: 'The natural world' },
+      ]).success,
+    ).toBe(true);
+    // A real model's answer during the build ran past the length: refused, so it gets its one repair.
+    expect(codeOf(answer([{ key: 'cluster:earth', name: 'Machine intelligence and computing' }]))).toBe('group_name');
+    expect(codeOf(answer([{ key: 'cluster:earth', name: 'Earth' }]))).toBe('group_name');
+    expect(codeOf(answer([{ key: 'cluster:space', name: 'The night sky' }]))).toBe('group_key');
+    expect(
+      codeOf(
+        answer([
+          { key: 'cluster:earth', name: 'The living planet' },
+          { key: 'cluster:earth', name: 'Another name' },
+        ]),
+      ),
+    ).toBe('group_key');
   });
 
   it('gives every rule its own short plain hint', () => {

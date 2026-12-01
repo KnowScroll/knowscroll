@@ -62,6 +62,7 @@ const prepared = (
   nothingTrusted: false,
   contextBytes: 4096,
   modelItems: 9,
+  groupsToName: 0,
   ...over,
 });
 const facts = (over: Partial<GeographyDryRunFacts> = {}): GeographyDryRunFacts => ({

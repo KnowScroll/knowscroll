@@ -173,4 +173,6 @@ export const migrationRegistry: readonly { readonly name: string; readonly sha25
   { name: '0124_recipe_v3_plan', sha256: '5a8b8f61f96c1af48e301e804c4ca300b37ac30371f33c97397ba3dcde87f165' },
   { name: '0125_old_scroll_cleanup_guard', sha256: '021280e4c841648d27febcc2ad9b451cf54bfb660d809036b65d7203d660515e' },
   { name: '0126_production_take_numbers', sha256: '119ea76364aba439a09b0d44ab0557499726c225b75d5686b717eb26de40e3dc' },
+  { name: '0127_system_closeness', sha256: '58d8bd1ce96eae13076b05c67834c0ed4ab2d11e5f29323472d4e998513399e7' },
+  { name: '0128_place_groups', sha256: '3a0df36e0d23956369ccf7145a4c4c5fc28ee1d005dff0e57f37942e7866117f' },
 ];

@@ -85,6 +85,7 @@ cause the lab read from the stored decision or job.
 | I3 | No job handler throws while the lab drains, not even one that a retry then recovers; no job anywhere in the database is left unfinished or dead-lettered, whatever its payload names (only the production queues, which the lab never runs, and pg-boss's own bookkeeping are excluded); no Planner or Cartographer run is held queued; every drain settles. |
 | I4 | Evidence exists only for exposures the person activated and reported; Personal Context counts qualified units only under topics the person qualified; offers, buffers and demand create no exposure; a pause creates none; another person's step never changes a row of this person's rows in the evidence, Personal Context, Geography, Scenes, Composer, Experience, Planner and Supply tables (a fingerprint of every such table before and after each step, taken only once the neighbour has nothing waiting for a worker); and a reading qualifies exactly when it should (a full read does, a skim, a half-read and an idle tab do not), and a qualified reading holds a coverage reference exactly when it proved its facet (a Reel left at 85-95% qualifies and holds none). |
 | I5 | Composer decisions per move, and Geography and Planner runs per activity change (an encounter, a Like or a Save), stay within `config.bounds`. |
+| I6 | A person's superclusters and clusters (#871, D-446), judged per persona over the formation points taken after each drain. Every system the person has is in exactly one cluster once the drain has settled (`star_not_grouped`); a star never changes cluster (`star_moved`) and a cluster never changes supercluster (`cluster_moved`); a group's name changes only when its star count grew between two points (`renamed_without_gain`); and the person's stored visit copy (`social.visit_systems`, `social.visit_planets`) holds none of their group names or ids (`groups_in_visit`). No persona publishes anything to visitors, so no visit copy exists in the lab today and `groups_in_visit` cannot fire until a persona does; the check reads the stored tables, so it judges one the day it appears. |
 
 I2's thresholds (two units under a system, three Scrolls over two facets for a planet) mirror Geography's formation
 policy (`FORMATION` in `invariants.ts`). When slice 2.1 makes them catalogue data, change them there in the same pull
@@ -143,7 +144,7 @@ readers, on a library of this shape, with a worker that drains cleanly, and it m
 It does not prove:
 
 - **Real model quality.** The Planner and the Cartographer are answered by a labelled fixture that builds a valid
-  reply from the frozen context (the Cartographer's is an empty proposal, so the rules alone decide what forms). Jev is
+  reply from the frozen context (the Cartographer's names the groups it is asked about and proposes nothing else, so the rules alone decide what forms). Jev is
   off (the worker config the lab passes sets `jevEnabled: false`). No provider is called and no money is spent.
 - **Real people.** Personas are bench patterns of attention, not measured behaviour. A pass says nothing about how people
   read.
@@ -173,6 +174,13 @@ What the lab does not take from the product, so a pass is read for what it cover
   real: the Planner, Cartographer and buffer consumers are built from the worker's own factories
   (`plannerWorkerProviders`, `cartographerWorkerProviders`, `composerBufferWorkerProviders`), on the recording-aware
   harness with the real owner check of every role.
+- **The Cartographer's group names.** The fixture reads the run's frozen context (`geography.runs.context`, the run that
+  `geography.state` holds active) and names each group the run asks about (`world.ts`, `fixtureGroupName`): "Fixture", a word
+  for the level (`Cluster` or `Super`), the letters of the group's key, and the count of its stars spelled out, for example
+  "Fixture Cluster Space Two". Letters only, so the code's checks accept it, one per group, and another name when the group
+  gains a star, the one case in which the code lets a name change. It is a CI fixture, never model output; no name here says
+  anything about meaning. Clear is not exercised by the lab: that Clear erases the groups is covered by
+  `tests/integration/modules/cartographer-formation.test.ts`.
 - **Worker configuration** the lab passes instead of reading an environment: the Planner and the Cartographer are switched
   on (`plannerEnabled`, `cartographerEnabled`), Jev is off, and Create's daily caps are dev's (10 for people, 5 for the Planner, and 10 a day for stored recipes' growth).
 - **Evidence projections** come from `scrollUseCases`, the composition the other integration tests share, not from the

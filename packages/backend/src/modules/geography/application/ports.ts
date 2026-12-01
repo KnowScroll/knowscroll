@@ -12,7 +12,10 @@ import type {
   ReadEmergingUniverse,
   PlaceConcepts,
   ReadPlaceConcepts,
+  PlaceGroups,
+  ReadPlaceGroups,
 } from '@knowscroll/contracts';
+import type { GroupNaming } from '../domain/groups.js';
 import type {
   WithPersonalScope,
   PersonalScopeTx,
@@ -150,6 +153,11 @@ export interface GeographyContext {
   readonly base: GeographyRevisions;
   /** Absent in a context frozen before incremental evaluation, which held every topic the person had reached. */
   readonly evaluated?: EvaluationScope;
+  /**
+   * The groups this run asks the model to name (#871, D-446). Not part of the facts: formation never reads it, and the apply's
+   * re-check compares facts alone. Absent when no star waits for a group, and in contexts frozen before grouping existed.
+   */
+  readonly naming?: GroupNaming;
 }
 /**
  * Why no frozen context could be prepared. Each is recorded as the run's outcome (`geography.runs.outcome`)
@@ -186,6 +194,36 @@ export interface StructureCounts {
 export interface StoredPlace {
   readonly place: Place;
   readonly lastSupportAt: string | undefined;
+}
+/** One of the person's stars, as grouping reads it. The store lists them in the order they formed. */
+export interface StoredSystem {
+  /** The system's id on the map. */
+  readonly id: string;
+  readonly key: string;
+  /** The system's catalogue id. */
+  readonly systemId: string;
+  readonly label: string;
+}
+/** A stored supercluster or cluster (#871). `superclusterId` is set on a cluster only. */
+export interface StoredGroup {
+  readonly id: string;
+  readonly key: string;
+  readonly level: 'cluster' | 'supercluster';
+  readonly superclusterId?: string;
+  readonly formedOrder: number;
+  readonly name: string;
+  readonly nameSource: 'model' | 'first_star';
+}
+/** A star's cluster, set once. */
+export interface StoredMember {
+  readonly systemObjectId: string;
+  readonly clusterId: string;
+  readonly joinedOrder: number;
+}
+/** A universe's groups in the order they formed and its memberships in the order they were made. */
+export interface StoredGrouping {
+  readonly groups: readonly StoredGroup[];
+  readonly members: readonly StoredMember[];
 }
 export interface GeographyRunHeader {
   readonly recording?: { readonly accountId: string; readonly source: GeographySource };
@@ -255,6 +293,26 @@ export interface GeographyStore {
    * or erased; without it a universe that has none answers undefined and nothing is written.
    */
   placeSecret(scope: PersonalScopeTx, create: boolean): Promise<string | undefined>;
+  /**
+   * The universe's factual systems in the order they formed: by the revision of the delta that created each (a system with
+   * none first), then by semantic key, so the systems one delta created keep the order a run predicted for them.
+   */
+  systems(scope: PersonalScopeTx): Promise<readonly StoredSystem[]>;
+  /** Whether any of the universe's factual systems is in no cluster yet: one bounded query, before grouping reads anything else. */
+  hasUngroupedStars(scope: PersonalScopeTx): Promise<boolean>;
+  /** The universe's superclusters, clusters and memberships (#871). */
+  grouping(scope: PersonalScopeTx): Promise<StoredGrouping>;
+  /** The labels of the factual planets of these systems (by semantic key), each system's in label order. */
+  planetNames(scope: PersonalScopeTx, systemKeys: readonly string[]): Promise<ReadonlyMap<string, readonly string[]>>;
+  /** Inserts new groups (superclusters before the clusters that name them), renames groups and inserts memberships. */
+  saveGroups(
+    scope: PersonalScopeTx,
+    writes: {
+      readonly formed: readonly StoredGroup[];
+      readonly renamed: readonly Pick<StoredGroup, 'id' | 'name' | 'nameSource'>[];
+      readonly members: readonly StoredMember[];
+    },
+  ): Promise<void>;
   /** Writes when each place was last supported and when it next needs a look, by semantic key. */
   saveSchedule(scope: PersonalScopeTx, schedules: readonly PlaceSchedule[]): Promise<void>;
   /** Moves the next look of these places (by id) to `at`, for places a settle could not decide. */
@@ -413,6 +471,14 @@ export type ReadOwnPlaceConcepts = (
   query: ReadPlaceConcepts,
 ) => Promise<
   | { readonly kind: 'read'; readonly concepts: PlaceConcepts }
+  | { readonly kind: 'refused'; readonly reason: 'scope_refused' }
+>;
+/** Own superclusters and clusters (#871, D-446). Read-only: it never wakes a run, calls a model or writes. */
+export type ReadOwnPlaceGroups = (
+  authority: PersonalAuthority,
+  query: ReadPlaceGroups,
+) => Promise<
+  | { readonly kind: 'read'; readonly groups: PlaceGroups }
   | { readonly kind: 'refused'; readonly reason: 'scope_refused' }
 >;
 export type ReadOwnEmerging = (

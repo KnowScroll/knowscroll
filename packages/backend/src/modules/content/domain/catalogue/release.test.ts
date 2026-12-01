@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { canonicalSha256 } from '@knowscroll/scroll-model';
+import { SYSTEM_CLOSENESS, type SystemCloseness } from '../library/closeness.js';
 import type { HazeFamilyName, LibrarySystem } from '../library/plan.js';
 import { RELEASE_1_COUNTS, RELEASE_1_PLAN } from './release-1.fixture.js';
 import { changesToMatch } from './diff.js';
@@ -355,4 +356,54 @@ describe('a catalogue of ten thousand topics', () => {
     ]);
     expect(snapshot.concept('earth.topic-77')?.facets).toHaveLength(3);
   }, 60_000);
+});
+
+describe('a star added by the plan import brings its closeness scores (#871)', () => {
+  const star = draft('aviation', 'system', null, { label: 'Aviation' });
+  // 'aviation' sorts before every star of release 1, so it is the first of each pair.
+  const sixPairs = (score: number): SystemCloseness[] =>
+    RELEASE_1_PLAN.map((system) => ({ a: 'aviation', b: system.id, score }));
+  const withScores = (authored: readonly SystemCloseness[], changes: readonly ReleaseChange[] = [add(star)]) =>
+    planRelease(seedRows, changes, canonicalSha256, { closeness: authored });
+
+  it('stores a pair for every other star, in the release that adds it, and leaves the digest as the nodes alone make it', () => {
+    const result = withScores([...SYSTEM_CLOSENESS, ...sixPairs(0.3)]);
+    if (result.kind !== 'release') throw new Error(`expected a release, got ${result.kind}`);
+    expect(result.newCloseness).toHaveLength(RELEASE_1_COUNTS.systems);
+    expect(result.newCloseness.every((pair) => pair.introducedIn === 2 && pair.systemA < pair.systemB)).toBe(true);
+    expect(result.rows.closeness).toHaveLength(15 + RELEASE_1_COUNTS.systems);
+    const after = makeSnapshot(result.rows, canonicalSha256);
+    expect(after.closeness('earth', 'aviation')).toBe(0.3);
+    expect(after.closeness('earth', 'space')).toBe(0.6);
+    // The digest is made of the nodes alone: the same release planned without scores has the same one.
+    const unscored = plan([add(star)]);
+    if (unscored.kind !== 'release') throw new Error(`expected a release, got ${unscored.kind}`);
+    expect(result.digest).toBe(unscored.digest);
+  });
+
+  it('refuses a new star with a missing pair, and writes nothing', () => {
+    const missing = [...SYSTEM_CLOSENESS, ...sixPairs(0.3).slice(1)];
+    const result = withScores(missing);
+    expect(refusedWith(result)).toEqual(['closeness_missing']);
+    expect(result).toMatchObject({ refusals: [{ nodeId: 'aviation' }] });
+  });
+
+  it('refuses a score that differs from the one stored for a pair, as a changed haze is refused', () => {
+    const changed = SYSTEM_CLOSENESS.map((pair) =>
+      pair.a === 'earth' && pair.b === 'space' ? { ...pair, score: 0.61 } : pair,
+    );
+    expect(refusedWith(withScores([...changed, ...sixPairs(0.3)]))).toEqual(['closeness_changed']);
+    expect(refusedWith(withScores(changed, []))).toEqual(['closeness_changed']);
+  });
+
+  it('refuses a score the table would not take', () => {
+    expect(refusedWith(withScores([...SYSTEM_CLOSENESS, ...sixPairs(1.5)]))).toContain('closeness_score');
+  });
+
+  it('adds no pair when the release adds no star, or when no scores were given (a topic growing, a visibility step)', () => {
+    const topic = withScores(SYSTEM_CLOSENESS, topicWithFacets('earth.volcanoes', 'earth').map(add));
+    expect(topic).toMatchObject({ kind: 'release', newCloseness: [] });
+    const unscored = plan([add(star)]);
+    expect(unscored).toMatchObject({ kind: 'release', newCloseness: [] });
+  });
 });
