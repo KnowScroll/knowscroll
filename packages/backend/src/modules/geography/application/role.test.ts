@@ -259,12 +259,17 @@ describe('what the Cartographer is asked', () => {
       expect(hashes.modelContextSha256).toContain('geography:run-1');
     });
 
-    it('hashes the role version with the items, so a run claimed under an earlier version retires instead of sending', () => {
+    it('hashes what the harness checks, with the role version inside the items, so a run claimed earlier retires', () => {
       const items = cartographyContextItems(twoUnits);
       const { modelContextSha256 } = geographyContextHashes(twoUnits, 'run-1', hashOf);
-      expect(modelContextSha256).toBe(hashOf({ bundleRef: 'geography:run-1', role: 'cartographer3', items }));
-      // What a run claimed under `cartographer2` recorded: it no longer matches, so its next claim retires it.
-      expect(modelContextSha256).not.toBe(hashOf({ bundleRef: 'geography:run-1', items }));
+      // The harness refuses a run unless the recorded hash is the hash of exactly `{ bundleRef, items }`.
+      expect(modelContextSha256).toBe(hashOf({ bundleRef: 'geography:run-1', items }));
+      expect(JSON.parse(items[0]!.text)).toMatchObject({ role: 'cartographer3' });
+      // What a run claimed under `cartographer2` recorded had no role in its policy item: it no longer matches.
+      const before = items.map((item, index) =>
+        index === 0 ? { ...item, text: JSON.stringify({ ...JSON.parse(item.text), role: undefined }) } : item,
+      );
+      expect(modelContextSha256).not.toBe(hashOf({ bundleRef: 'geography:run-1', items: before }));
     });
   });
 

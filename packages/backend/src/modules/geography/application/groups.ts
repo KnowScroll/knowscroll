@@ -1,6 +1,7 @@
 import type { PersonalScopeTx } from '../../identity/public.js';
 import type { Catalogue } from '../domain/catalogue.js';
 import { pinCatalogue } from './catalogue.js';
+import { modelContextItems } from './role.js';
 import { requiredChanges } from '../domain/formation.js';
 import {
   GROUPING,
@@ -247,11 +248,15 @@ export async function settleRunGroups(
 }
 
 /**
- * The context with the groups a run asks to name, while it still fits a frozen context's bound
- * (`EVALUATION.contextBytes`); otherwise the context as it was, and the groups take their first star's name at settle.
+ * The context with the groups a run asks to name, while it still fits a frozen context's bound (`EVALUATION.contextBytes`)
+ * and one model request (`modelContextItems`); otherwise the context as it was, and the groups take their first star's name at
+ * settle. Naming never costs a run the model's say on the places that are due.
  */
 export function withNaming(context: GeographyContext, naming: GroupNaming | undefined): GeographyContext {
   if (naming === undefined) return context;
   const named = { ...context, naming };
-  return new TextEncoder().encode(JSON.stringify(named)).byteLength <= EVALUATION.contextBytes ? named : context;
+  const fits =
+    new TextEncoder().encode(JSON.stringify(named)).byteLength <= EVALUATION.contextBytes &&
+    modelContextItems(named) !== undefined;
+  return fits ? named : context;
 }

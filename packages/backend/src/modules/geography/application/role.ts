@@ -27,8 +27,9 @@ const SAFE_HINTS = {
 
 /**
  * The role's version, which the ledger records on every run and attempt. Version 3 also asks for the names of groups of
- * stars (D-446). It is part of the model-facing hash, so a run claimed under an earlier version retires at its next claim
- * (`stale/context_changed`) instead of asking a ledger run opened under the old version, which would refuse it.
+ * stars (D-446). The policy item carries it, so it is part of the model-facing hash: a run claimed under an earlier version
+ * retires at its next claim (`stale/context_changed`) instead of asking a ledger run opened under the old version, which
+ * would refuse it. It must be inside the items: the harness checks the hash of exactly `{ bundleRef, items }`.
  */
 const CARTOGRAPHER_ROLE_VERSION = 'cartographer3';
 
@@ -106,6 +107,7 @@ function contextItems(c: GeographyContext): ContextItem[] {
       kind: 'prepared',
       text: prepared({
         version: c.version,
+        role: CARTOGRAPHER_ROLE_VERSION,
         base: c.base,
         pcRevision: c.pcRevision,
         completeness: 'not_asserted',
@@ -171,17 +173,13 @@ export function modelContextItems(c: GeographyContext): readonly ContextItem[] |
 }
 
 /**
- * The two hashes a run records when it is claimed. The model-facing hash covers the role's version and the items, whether
- * or not they fit one request, so a context that is too large for a model is still hashed, and a run claimed under another
- * version of the role no longer matches.
+ * The two hashes a run records when it is claimed. The model-facing hash covers the items whether or not they fit one
+ * request, so a context that is too large for a model is still hashed. It is the hash the harness checks before it sends
+ * (`{ bundleRef, items }`); the policy item names the role's version, so a run claimed under another version no longer matches.
  */
 export function geographyContextHashes(context: GeographyContext, runId: string, hash: (value: unknown) => string) {
   return {
     contextSha256: hash(context),
-    modelContextSha256: hash({
-      bundleRef: `geography:${runId}`,
-      role: CARTOGRAPHER_ROLE_VERSION,
-      items: contextItems(context),
-    }),
+    modelContextSha256: hash({ bundleRef: `geography:${runId}`, items: contextItems(context) }),
   };
 }
