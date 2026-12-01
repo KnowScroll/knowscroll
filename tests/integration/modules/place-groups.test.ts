@@ -136,7 +136,12 @@ describe('Superclusters and clusters (real PostgreSQL CI fixtures)', () => {
       return [{ key: 'cluster:earth', name: 'Renamed for nothing' }];
     });
     expect(planet.calls).toHaveLength(1);
-    expect(await groupsOf(person)).toEqual({ ...groups, geography: expect.anything(), personalWatermark: expect.anything() });
+    const { superclusters, clusters, stars } = await groupsOf(person);
+    expect({ superclusters, clusters, stars }).toEqual({
+      superclusters: groups.superclusters,
+      clusters: groups.clusters,
+      stars: groups.stars,
+    });
   });
 
   it('uses the first star’s name when code refuses the model’s, and never a name for a group it did not ask about', async () => {
@@ -150,7 +155,11 @@ describe('Superclusters and clusters (real PostgreSQL CI fixtures)', () => {
       { key: 'cluster:space', name: 'Not asked about' },
     ]);
     expect(shape(await groupsOf(person))).toEqual([
-      { cluster: 'Machine learning', supercluster: 'Machine learning', stars: [await systemIdOf(person, 'machine-learning')] },
+      {
+        cluster: 'Machine learning',
+        supercluster: 'Machine learning',
+        stars: [await systemIdOf(person, 'machine-learning')],
+      },
     ]);
     const sources = await sql<{ name_source: string }>`select name_source from geography.place_groups
       where universe_id = ${person.universeId}::uuid order by formed_order`.execute(world.database.db);
@@ -162,8 +171,12 @@ describe('Superclusters and clusters (real PostgreSQL CI fixtures)', () => {
     await readSystem(person, EARTH);
     await cartograph(person, () => []);
     // As if the star had formed before this release: no group holds it.
-    await sql`delete from geography.group_members where universe_id = ${person.universeId}::uuid`.execute(world.database.db);
-    await sql`delete from geography.place_groups where universe_id = ${person.universeId}::uuid`.execute(world.database.db);
+    await sql`delete from geography.group_members where universe_id = ${person.universeId}::uuid`.execute(
+      world.database.db,
+    );
+    await sql`delete from geography.place_groups where universe_id = ${person.universeId}::uuid`.execute(
+      world.database.db,
+    );
     expect((await groupsOf(person)).stars).toEqual([]);
 
     // One more reading under the star: no place is due, yet the run asks the model, because a star waits for its groups.

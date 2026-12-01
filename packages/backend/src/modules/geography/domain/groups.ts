@@ -212,7 +212,8 @@ export function groupNameIssue(
   if (name.length < GROUP_NAME.minChars || name.length > GROUP_NAME.maxChars || !PLAIN_NAME.test(name)) return 'shape';
   const words = name.split(' ');
   if (words.length > GROUP_NAME.maxWords) return 'shape';
-  if (words.some((word) => REFUSED_WORDS.has(word.toLocaleLowerCase('en').replace(/[^\p{L}]/gu, '')))) return 'refused_word';
+  if (words.some((word) => REFUSED_WORDS.has(word.toLocaleLowerCase('en').replace(/[^\p{L}]/gu, ''))))
+    return 'refused_word';
   const key = comparable(name);
   if ([...taken.groupNames, ...taken.starNames].some((other) => comparable(other) === key)) return 'clash';
   return undefined;

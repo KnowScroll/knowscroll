@@ -41,7 +41,11 @@ describe('planGroups', () => {
     expect(shape(plan.grouping)).toEqual({
       clusters: [
         { key: 'cluster:earth', in: 'supercluster:earth', stars: ['earth', 'space'] },
-        { key: 'cluster:machine-learning', in: 'supercluster:machine-learning', stars: ['machine-learning', 'computing'] },
+        {
+          key: 'cluster:machine-learning',
+          in: 'supercluster:machine-learning',
+          stars: ['machine-learning', 'computing'],
+        },
         { key: 'cluster:human-body', in: 'supercluster:earth', stars: ['human-body'] },
         { key: 'cluster:history', in: 'supercluster:history', stars: ['history'] },
       ],
@@ -133,7 +137,15 @@ describe('groupNameIssue', () => {
   });
 
   it('refuses digits, symbols, long names and stray spaces', () => {
-    for (const name of ['Top 10 ideas', 'Space!', 'A', 'One two three four five', ' Night sky', 'Night  sky', 'x'.repeat(33)])
+    for (const name of [
+      'Top 10 ideas',
+      'Space!',
+      'A',
+      'One two three four five',
+      ' Night sky',
+      'Night  sky',
+      'x'.repeat(33),
+    ])
       expect(groupNameIssue(name, taken)).toBe('shape');
   });
 

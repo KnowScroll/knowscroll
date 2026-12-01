@@ -625,8 +625,14 @@ export const geographyStore: GeographyStore = {
       where universe_id=${u}::uuid and privacy_epoch=${e} order by formed_order`.execute(tx)
     ).rows;
     const members = (
-      await sql<{ system_id: string; cluster_id: string; joined_order: number }>`select system_id,cluster_id,joined_order
-      from geography.group_members where universe_id=${u}::uuid and privacy_epoch=${e} order by joined_order`.execute(tx)
+      await sql<{
+        system_id: string;
+        cluster_id: string;
+        joined_order: number;
+      }>`select system_id,cluster_id,joined_order
+      from geography.group_members where universe_id=${u}::uuid and privacy_epoch=${e} order by joined_order`.execute(
+        tx,
+      )
     ).rows;
     return {
       groups: groups.map((row) => ({
@@ -649,7 +655,10 @@ export const geographyStore: GeographyStore = {
     if (!systemKeys.length) return new Map();
     const { tx, u, e } = owner(scope);
     const rows = (
-      await sql<{ parent_key: string; label: string }>`select payload->>'parentKey' as parent_key,payload->>'label' as label
+      await sql<{
+        parent_key: string;
+        label: string;
+      }>`select payload->>'parentKey' as parent_key,payload->>'label' as label
       from geography.objects where universe_id=${u}::uuid and privacy_epoch=${e} and payload->>'kind'='planet'
         and payload->>'truthStatus'='factual' and payload->>'parentKey'=any(${[...systemKeys]}::text[])
       order by parent_key,label limit 1001`.execute(tx)
@@ -671,7 +680,9 @@ export const geographyStore: GeographyStore = {
         where universe_id=${u}::uuid and privacy_epoch=${e} and id=${group.id}::uuid`.execute(tx);
     for (const member of writes.members)
       await sql`insert into geography.group_members(universe_id,privacy_epoch,system_id,cluster_id,joined_order)
-        values(${u}::uuid,${e},${member.systemObjectId}::uuid,${member.clusterId}::uuid,${member.joinedOrder})`.execute(tx);
+        values(${u}::uuid,${e},${member.systemObjectId}::uuid,${member.clusterId}::uuid,${member.joinedOrder})`.execute(
+        tx,
+      );
   },
   async saveObject(scope, o, refs) {
     const { tx, u, e } = owner(scope);

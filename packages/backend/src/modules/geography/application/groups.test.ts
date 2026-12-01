@@ -7,7 +7,8 @@ import { settleGroups } from './groups.js';
 
 /** CI fixture: three systems with authored closeness; nothing here is a person's reading or a model's output. */
 const catalogue = catalogueOf([], {
-  closeness: (a, b) => ({ 'earth|space': 0.6, 'earth|history': 0.1, 'history|space': 0.1 })[[a, b].sort().join('|')] ?? 0,
+  closeness: (a, b) =>
+    ({ 'earth|space': 0.6, 'earth|history': 0.1, 'history|space': 0.1 })[[a, b].sort().join('|')] ?? 0,
 });
 const system = (n: number, systemId: string, label: string): StoredSystem => ({
   id: `00000000-0000-4000-8000-00000000000${n}`,

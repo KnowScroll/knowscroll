@@ -110,7 +110,13 @@ describe('what the Cartographer is asked', () => {
           planetNames: ['Seasons'],
           name: 'Earth',
         },
-        { key: 'supercluster:earth', level: 'supercluster' as const, stars: ['earth'], starNames: ['Earth'], planetNames: [] },
+        {
+          key: 'supercluster:earth',
+          level: 'supercluster' as const,
+          stars: ['earth'],
+          starNames: ['Earth'],
+          planetNames: [],
+        },
       ],
     };
     const items = cartographyContextItems({ ...twoUnits, naming });
@@ -119,7 +125,13 @@ describe('what the Cartographer is asked', () => {
     expect(groups.map((item) => item.kind)).toEqual(['groups']);
     // Names only: the model never sees which systems (catalogue ids) are inside, nor anything read.
     expect(JSON.parse(groups[0]!.text)).toEqual([
-      { key: 'cluster:earth', level: 'cluster', name: 'Earth', planetNames: ['Seasons'], starNames: ['Earth', 'Space'] },
+      {
+        key: 'cluster:earth',
+        level: 'cluster',
+        name: 'Earth',
+        planetNames: ['Seasons'],
+        starNames: ['Earth', 'Space'],
+      },
       { key: 'supercluster:earth', level: 'supercluster', planetNames: [], starNames: ['Earth'] },
     ]);
     const { instructions } = cartographerRole(twoUnits);
