@@ -27,11 +27,15 @@ import {
   focalOf,
   peakOf,
   planetDistances,
+  webRadiusOf,
   type ChainPlaces,
   type PlacedChain,
   type ViewSize,
   globeHold,
 } from './voyage-chains';
+import { drawBodies } from './web/web-bodies';
+import { createWebLayer } from './web/web-layer';
+import { webLookAt, type WebLook } from './web/web-look';
 import type { GlobeOnScreen, UniverseOnScreen, VoyageControl, VoyagePlanet } from './voyage-control';
 import { fieldOfView, heldOffset, placeCamera, vec, viewDirection } from './voyage-view';
 
@@ -79,22 +83,32 @@ const ENTRY_PEAK = 0.55;
 /** A place as a flight remembers it: its stop, star and planet (a region's ground is its planet's). */
 const placeKeyOf = (target: VoyageTarget): string => `${target.stop}|${target.systemId ?? ''}|${target.planetId ?? ''}`;
 
-/** The whole universe as a target: what the outer layer is placed on, whichever of its two stops the camera is at. */
+/** The whole universe as a target: what the outer layer is placed on, whichever of its stops the camera is at. */
 const UNIVERSE_TARGET: VoyageTarget = { stop: 'universe', systemId: null, planetId: null, regionId: null };
+/** The web stop as a target: where the friends' field is measured from when the screen has a web stop. */
+const WEB_TARGET: VoyageTarget = { stop: 'web', systemId: null, planetId: null, regionId: null };
 /** The friends' field is fully in from this many times the universe stop's distance ... */
 const FIELD_FULL_AT = 2.1;
 /** ... and gone at this many (the prototype's `smooth(1.15, 2.1, d / d0)`). */
 const FIELD_GONE_AT = 1.15;
-/** The stops that look at the whole universe: the friends' field is drawn over either. */
-const seesUniverse = (stop: Stop | null): boolean => stop === 'universe' || stop === 'outer';
+/** The stops that look at the whole universe: the friends' field is drawn over any of them. */
+const seesUniverse = (stop: Stop | null): boolean => stop === 'universe' || stop === 'web' || stop === 'outer';
 
 /** What the last pose says of the whole universe, so the frame after it can say where it is on screen. */
 interface UniverseSighting {
   readonly point: Vec3;
-  /** The distance of the universe's own stop, and the camera's distance now. */
+  /**
+   * The distance the friends' field is measured from (the universe's own stop; with a web stop, that stop), the distance of
+   * the universe's own stop, and the camera's distance now.
+   */
   readonly restDistance: number;
+  readonly universeRest: number;
   readonly distance: number;
   readonly focal: number;
+  /** How far anything of the universe (the web, with a web stop) is drawn from `point`, in scene units. */
+  readonly reach: number;
+  /** What is drawn of the web and of the bodies; null where the screen has no web stop. */
+  readonly look: WebLook | null;
 }
 
 /** A flight under way: its plan, how far through it is (seconds of flight, which a pinch can hurry) and the target it leaves. */
@@ -118,6 +132,9 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   const skyBend = createSkyBend();
   const standApart = createStandApart();
   const starBoxes = createStarBoxes();
+  const webLayer = createWebLayer();
+  /** The stars' bodies were drawn smaller than built in the last frame: the next frame that wants them whole puts them back. */
+  let bodiesShrunk = false;
   /** The scene the driver was last attached to, and the one whose globe program has been compiled. */
   let attachedTo: BuiltSpace | null = null;
   let compiledFor: BuiltSpace | null = null;
@@ -199,6 +216,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       return body && { position: vec(body.position), radius: body.radius };
     },
     globeRoom: control.globeRoom ?? null,
+    ...(control.web === true ? { web: true } : {}),
   });
 
   /** The point a pinch in turns the camera toward: a star's (from the whole universe) or a planet's (from its star). */
@@ -250,15 +268,14 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   /** The universe's centre on screen as the camera was just posed (`space.camera` is up to date by `render`), with its size and fade. */
   const universeOnScreen = (space: BuiltSpace, size: ViewSize): UniverseOnScreen | null => {
     if (sighting === null) return null;
-    const { point, restDistance, distance, focal } = sighting;
+    const { point, restDistance, distance, focal, reach, look } = sighting;
     const centre = universeCentre.set(...point).project(space.camera);
-    // All of it, forming clouds included: the bubble the outer layer draws round your universe must hold everything in it.
-    const reach = control.wholeReach ?? Math.max(control.universeFocus.halfWidth, control.universeFocus.halfDepth);
     return {
       x: (centre.x * 0.5 + 0.5) * size.width,
       y: (-centre.y * 0.5 + 0.5) * size.height,
       radiusPx: (reach * focal) / Math.max(distance, 1e-6),
       fade: smooth(FIELD_GONE_AT, FIELD_FULL_AT, distance / restDistance),
+      ...(look === null ? {} : { web: look.web, bodies: look.bodies }),
     };
   };
 
@@ -496,11 +513,35 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
         cameraPosition,
       );
 
-      // The whole universe is placed on screen when the camera is at it or past it, or a flight leaves one of the two.
-      if (seesUniverse(control.target.stop) || seesUniverse(leaving?.stop ?? null)) {
-        const universe = chainOf(UNIVERSE_TARGET, places, size);
-        sighting = { point: universe.chain[0]!.point, restDistance: universe.stopDistance, distance, focal };
-      } else sighting = null;
+      // With a web stop, how much of the web and of the stars' bodies is drawn follows the camera's distance (`web/web-look.ts`).
+      const universe =
+        control.web === true || seesUniverse(control.target.stop) || seesUniverse(leaving?.stop ?? null)
+          ? chainOf(UNIVERSE_TARGET, places, size)
+          : null;
+      const webRest = control.web === true && universe !== null ? chainOf(WEB_TARGET, places, size).stopDistance : null;
+      const look =
+        universe === null || webRest === null
+          ? null
+          : webLookAt(distance / universe.stopDistance, webRest / universe.stopDistance);
+      // The whole universe is placed on screen when the camera is at it or past it, or a flight leaves one of them, and
+      // while any of the web is drawn.
+      if (
+        universe !== null &&
+        (seesUniverse(control.target.stop) || seesUniverse(leaving?.stop ?? null) || (look !== null && look.web > 0))
+      )
+        sighting = {
+          point: universe.chain[0]!.point,
+          restDistance: webRest ?? universe.stopDistance,
+          universeRest: universe.stopDistance,
+          distance,
+          focal,
+          reach:
+            look === null
+              ? (control.wholeReach ?? Math.max(control.universeFocus.halfWidth, control.universeFocus.halfDepth))
+              : webRadiusOf(places),
+          look,
+        };
+      else sighting = null;
 
       // The globe: drawn over the painted planet once it is big enough to read, nearer the ground lit less and less.
       const world = planet === undefined ? null : worldPlanet();
@@ -517,6 +558,23 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       const keptAlone = leaving !== null && leaving.stop !== 'universe' && q < 0.4 ? leaving.systemId : null;
       const alone = control.target.stop !== 'universe' && q > 0.6 ? control.target.systemId : keptAlone;
       space.showOnly(alone);
+      // With a web stop the bodies of your stars shrink away as the camera climbs to the web, which is drawn in their place.
+      const bodies = look === null ? 1 : look.bodies;
+      if (bodies < 1 || bodiesShrunk) {
+        drawBodies(space, bodies);
+        bodiesShrunk = bodies < 1;
+      }
+      if (look !== null && universe !== null)
+        webLayer.show({
+          space,
+          centre: universe.chain[0]!.point,
+          radius: webRadiusOf(places),
+          share: look.web,
+          radiusPx: (webRadiusOf(places) * focal) / Math.max(distance, 1e-6),
+          time: t,
+          reducedMotion: control.reducedMotion,
+        });
+      else webLayer.hide();
       // A new star or planet held back for its birth in the sky, growing in, or being born (`birth/`): after `showOnly`,
       // which sets what is drawn afresh.
       const birth = control.birth?.frame(performance.now()) ?? null;
@@ -530,7 +588,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       // the rim, as the friends' field comes in, they ease back to where they were built: pushed apart there, a cloud
       // would leave your universe's bubble.
       const pastRim =
-        sighting === null ? 0 : smooth(FIELD_GONE_AT, FIELD_FULL_AT, sighting.distance / sighting.restDistance);
+        sighting === null ? 0 : smooth(FIELD_GONE_AT, FIELD_FULL_AT, sighting.distance / sighting.universeRest);
       standApart.apply(space, camera, size, 1 - pastRim);
       // The stars of the sky are wrapped round the camera and streak as it moves fast: each frame they are told where it is.
       starBoxes.drive(space, {
@@ -587,6 +645,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       closeUp.dispose();
       shipLayer.dispose();
       skyBend.dispose();
+      webLayer.dispose();
     },
   };
 }

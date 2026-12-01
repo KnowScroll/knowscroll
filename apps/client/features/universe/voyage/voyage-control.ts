@@ -58,6 +58,11 @@ export interface VoyageControl {
   /** How far anything of the universe is drawn from its focus's centre, forming clouds included (`UniverseSpace.wholeReach`); absent, the focus's own reach. */
   wholeReach?: number;
   /**
+   * Your own Universe has a web stop (3D, at least one star): the driver draws the whole web (`web/`), the outer stop is
+   * measured from it, and the universe's report carries the web's and the bodies' shares. Absent or false, none of it.
+   */
+  web?: boolean;
+  /**
    * The band of the screen a planet's globe seen from orbit must keep within: a short phone's chips leave its caption no
    * room under a globe of the usual size, so the camera holds a smaller one, and raises it if it must (`globeHold`).
    * Absent or null, its usual size and place.
@@ -101,6 +106,14 @@ export interface GlobeOnScreen {
  */
 export interface UniverseOnScreen extends GlobeOnScreen {
   readonly fade: number;
+  /**
+   * Where there is a web stop: how much of the web is drawn, 0 to 1 (`web/web-look.ts`): all of it from the web stop out,
+   * thinning as the camera comes in, gone at the universe stop. With it `x` and `y` are where your stars' knot is, and
+   * `radiusPx` the web's radius. Absent where there is no web.
+   */
+  readonly web?: number;
+  /** Where there is a web stop: how much of the stars' bodies is drawn, 0 to 1; 1 from the universe stop in. Absent where there is no web. */
+  readonly bodies?: number;
 }
 
 /** What the screen learns after each frame. */

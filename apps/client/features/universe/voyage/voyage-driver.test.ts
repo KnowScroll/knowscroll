@@ -10,6 +10,7 @@ import type { VoyageTarget } from './ladder';
 import { chainOf, type ChainPlaces } from './voyage-chains';
 import type { VoyageControl, VoyageFrame, VoyagePlanet } from './voyage-control';
 import { createVoyageDriver } from './voyage-driver';
+import { NO_SYSTEM } from './web/web-bodies';
 import { labelPoints } from './world-texture';
 
 const size = { width: 390, height: 844 };
@@ -48,7 +49,7 @@ const target = (stop: VoyageTarget['stop'], systemId: string | null, planetId: s
 });
 
 /** A driver over a real scene, stepped frame by frame at 30 a second. */
-function rig(initial: VoyageTarget, scene: SpaceDefinition = definition) {
+function rig(initial: VoyageTarget, scene: SpaceDefinition = definition, options: { web?: boolean } = {}) {
   const built = buildSpace(scene, size.width / size.height, 1);
   const showOnly: (string | null)[] = [];
   const space: BuiltSpace = {
@@ -73,6 +74,7 @@ function rig(initial: VoyageTarget, scene: SpaceDefinition = definition) {
     lean: { x: 0, y: 0 },
     zoom: null,
     skips: 0,
+    ...(options.web === true ? { web: true } : {}),
     afterFrame: (frame) => {
       frames.push(frame);
       return null;
@@ -751,5 +753,121 @@ describe('what a flight tells the screen', () => {
     const universe = rig(target('universe', null));
     universe.step();
     expect(universe.last().sun).toBeNull();
+  });
+});
+
+describe('the web stop (your universe as the whole web)', () => {
+  const webRig = (initial: VoyageTarget) => rig(initial, definition, { web: true });
+  const webObject = (r: ReturnType<typeof rig>) => r.built.scene.getObjectByName('universe-web');
+  const hidden = (r: ReturnType<typeof rig>) => r.showOnly[r.showOnly.length - 1] === NO_SYSTEM;
+
+  it('draws nothing of it at your first stars, where the bodies are as built and the universe is reported as ever', () => {
+    const r = webRig(target('universe', null));
+    r.step();
+    expect(r.last().universe).toMatchObject({ fade: 0, web: 0, bodies: 1 });
+    expect(webObject(r)?.visible ?? false).toBe(false);
+    expect(hidden(r)).toBe(false);
+  });
+
+  it('draws the whole web at the web stop, in the scene, with no star’s body and none of the friends', () => {
+    const r = webRig(target('web', null));
+    r.step();
+    r.step();
+    expect(r.last().universe).toMatchObject({ fade: 0, web: 1, bodies: 0 });
+    expect(webObject(r)?.visible).toBe(true);
+    expect(hidden(r)).toBe(true);
+    // The web is a unit ball scaled to its radius and centred on the stars' knot.
+    const group = webObject(r)!;
+    expect(group.scale.x).toBeGreaterThan(16);
+    expect(group.position.x).toBeCloseTo(7, 5);
+    expect(Math.abs(group.position.z + 4.5)).toBeLessThan(12);
+  });
+
+  it('reports the knot where your stars are, at the middle of the stop, and the web as wide as it fits', () => {
+    const r = webRig(target('web', null));
+    r.step();
+    const universe = r.last().universe!;
+    expect(universe.x).toBeCloseTo(size.width / 2, 0);
+    expect(universe.y).toBeCloseTo(size.height * 0.455, 0);
+    expect(universe.radiusPx).toBeGreaterThan(0.3 * size.width);
+    expect(universe.radiusPx).toBeLessThanOrEqual(0.5 * size.width);
+  });
+
+  it('measures the friends’ field from the web: not in at the web stop, wholly in at the outer stop, the web a third as big', () => {
+    const r = webRig(target('web', null));
+    r.step();
+    const near = r.last().universe!;
+    expect(near.fade).toBe(0);
+    r.control.target = target('outer', null);
+    r.settle();
+    r.step();
+    const far = r.last().universe!;
+    expect(far.fade).toBe(1);
+    expect(far.web).toBe(1);
+    expect(far.radiusPx).toBeCloseTo(near.radiusPx / 3.3, 0);
+    expect(webObject(r)?.visible).toBe(true);
+    expect(hidden(r)).toBe(true);
+  });
+
+  it('dives from the web to your stars: the web thins and is gone, the bodies grow back whole, each steadily', () => {
+    const r = webRig(target('web', null));
+    r.step();
+    r.control.target = target('universe', null);
+    const webs: number[] = [];
+    const bodies: number[] = [];
+    for (let i = 0; i < 12 * 30; i += 1) {
+      r.step();
+      const universe = r.last().universe;
+      webs.push(universe?.web ?? 0);
+      bodies.push(universe?.bodies ?? 1);
+      if (!r.last().flying) break;
+    }
+    expect(r.last().flying).toBe(false);
+    expect(webs[0]!).toBeGreaterThan(0.9);
+    expect(webs[webs.length - 1]).toBe(0);
+    expect(bodies[0]!).toBeLessThan(0.1);
+    expect(bodies[bodies.length - 1]).toBe(1);
+    for (let i = 1; i < webs.length; i += 1) {
+      expect(webs[i]!).toBeLessThanOrEqual(webs[i - 1]! + 1e-9);
+      expect(bodies[i]!).toBeGreaterThanOrEqual(bodies[i - 1]! - 1e-9);
+    }
+    // Landed at your stars: nothing hidden, the web out of the scene's sight, as before.
+    r.step();
+    expect(hidden(r)).toBe(false);
+    expect(webObject(r)?.visible).toBe(false);
+    expect(r.last().universe).toMatchObject({ fade: 0, web: 0, bodies: 1 });
+  });
+
+  it('shows the web live as a pinch spreads the camera out from your stars', () => {
+    const r = webRig(target('universe', null));
+    r.step();
+    r.control.zoom = { scale: 2.2, toward: null };
+    r.step();
+    r.step();
+    expect(r.last().universe!.web).toBeGreaterThan(0.5);
+    expect(r.last().universe!.bodies).toBeLessThan(0.5);
+    expect(webObject(r)?.visible).toBe(true);
+  });
+
+  it('is nowhere without a web stop: no web in the scene, the universe stop as it was, a friend’s universe untouched', () => {
+    const r = rig(target('universe', null));
+    r.step();
+    expect(webObject(r)).toBeUndefined();
+    expect(r.last().universe).toMatchObject({ fade: 0 });
+    expect(r.last().universe).not.toHaveProperty('web');
+    r.control.target = target('outer', null);
+    r.settle();
+    r.step();
+    expect(webObject(r)).toBeUndefined();
+    expect(r.showOnly.every((id) => id !== NO_SYSTEM)).toBe(true);
+    expect(r.last().universe).not.toHaveProperty('web');
+  });
+
+  it('puts the web back in the scene when the driver is attached to a new one, and frees it with the driver', () => {
+    const r = webRig(target('web', null));
+    r.step();
+    const first = webObject(r)!;
+    r.driver.dispose();
+    expect(first.parent).toBeNull();
   });
 });

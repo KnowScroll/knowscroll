@@ -52,6 +52,42 @@ describe('the outer stop', () => {
   });
 });
 
+describe('the web stop', () => {
+  it('is a row of the ladder between the outer stop and the universe that names nothing, held where the universe is', () => {
+    expect(STOPS.web).toEqual({ heldAt: STOPS.universe.heldAt, names: [], written: [] });
+  });
+
+  it('is the whole universe seen as the web: only a universe view with the flag set is at it, and the outer stop wins', () => {
+    expect(stopOf({ kind: 'universe' }, false, true)).toBe('web');
+    expect(stopOf({ kind: 'universe' }, true, true)).toBe('outer');
+    expect(stopOf({ kind: 'universe' }, false, false)).toBe('universe');
+    expect(targetOf({ kind: 'universe' }, false, true)).toEqual({
+      stop: 'web',
+      systemId: null,
+      planetId: null,
+      regionId: null,
+    });
+  });
+
+  it('is never the stop of a place: a flag left set does not move a star, a planet or the ground', () => {
+    const views = [
+      { kind: 'system', system: descriptor },
+      { kind: 'planet', planet: descriptor, landed: false },
+      { kind: 'planet', planet: descriptor, landed: true },
+    ] as const;
+    for (const view of views) {
+      expect(stopOf(view, false, true)).toBe(stopOf(view));
+      expect(targetOf(view, false, true)).toEqual(targetOf(view));
+    }
+  });
+
+  it('has a key of its own, so the driver starts a flight between it and your stars, and between it and the outer stop', () => {
+    const key = (outer: boolean, web: boolean) => targetKey(targetOf({ kind: 'universe' }, outer, web));
+    expect(key(false, true)).toBe('web|||');
+    expect(new Set([key(false, false), key(false, true), key(true, false)]).size).toBe(3);
+  });
+});
+
 describe('the key of a target', () => {
   it('is the four parts joined by bars, with a missing part empty', () => {
     expect(targetKey({ stop: 'universe', systemId: null, planetId: null, regionId: null })).toBe('universe|||');

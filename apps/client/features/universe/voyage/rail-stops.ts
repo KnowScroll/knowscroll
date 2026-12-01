@@ -16,16 +16,21 @@ export interface RailStop {
   readonly current: boolean;
 }
 
-/** The prototype's names for the stops. A level above a star (a galaxy) is one more row here, between Universe and Star. */
+/**
+ * The prototype's names for the stops. A level above a star (a galaxy) is one more row here, between Universe and Star.
+ * Where there is a web stop (your own Universe, with a star), "Universe" is the web and your stars are "First stars".
+ */
 const NAMES: Readonly<Record<Stop, string>> = {
   outer: 'Other universes',
+  web: 'Universe',
   universe: 'Universe',
   star: 'Star',
   planet: 'Planet',
   ground: 'Ground',
 };
+const FIRST_STARS = 'First stars';
 
-const ORDER: readonly Stop[] = ['outer', 'universe', 'star', 'planet', 'ground'];
+const ORDER: readonly Stop[] = ['outer', 'web', 'universe', 'star', 'planet', 'ground'];
 
 /** What the screen allows beyond the ladder itself. */
 export interface RailReach {
@@ -33,10 +38,13 @@ export interface RailReach {
   readonly otherUniverses: boolean;
   /** A planet you are at can be landed on: your own; a visitor never lands on a friend's planet. */
   readonly ground: boolean;
+  /** Your own Universe has a web stop (3D, at least one star): the whole web is "Universe" and your stars are "First stars". */
+  readonly web?: boolean;
 }
 
 /**
- * The stops the rail lists at `at`: other universes (your own Universe only) and the whole universe always; the star
+ * The stops the rail lists at `at`: other universes (your own Universe only), the web where it has one, and the whole
+ * universe (your stars, where there is a web) always; the star
  * once you are at it or below; the planet once you are at it or below; the ground once you are at a planet you may land
  * on, or on it. Nothing above a star until there are levels there to go to.
  */
@@ -46,6 +54,8 @@ export function railOf(at: Stop, reach: RailReach): RailStop[] {
     switch (stop) {
       case 'outer':
         return reach.otherUniverses;
+      case 'web':
+        return reach.web === true;
       case 'universe':
         return true;
       case 'star':
@@ -56,13 +66,19 @@ export function railOf(at: Stop, reach: RailReach): RailStop[] {
         return at === 'ground' || (at === 'planet' && reach.ground);
     }
   };
-  return ORDER.filter(listed).map((stop) => ({ stop, name: NAMES[stop], current: stop === at }));
+  return ORDER.filter(listed).map((stop) => ({
+    stop,
+    name: stop === 'universe' && reach.web === true ? FIRST_STARS : NAMES[stop],
+    current: stop === at,
+  }));
 }
 
 /** The outer stop's own switch, as the rail needs it. */
 export interface OuterSwitch {
   readonly enter: () => void;
   readonly leave: () => void;
+  /** Out to the web stop; absent where the screen has none. */
+  readonly enterWeb?: () => void;
 }
 
 /**
@@ -85,8 +101,14 @@ export function goToStop(
       outer.enter();
       return true;
     }
+    case 'web': {
+      if (outer?.enterWeb === undefined) return false;
+      climbToUniverse(session, view);
+      outer.enterWeb();
+      return true;
+    }
     case 'universe':
-      if (at === 'outer') {
+      if (at === 'outer' || at === 'web') {
         outer?.leave();
         return outer !== null;
       }

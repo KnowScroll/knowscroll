@@ -47,7 +47,8 @@ export function UniverseHeader({
   readonly voyage?: boolean;
   /**
    * The person is past the rim of their universe, among their friends' (the outer stop): the title, the line under it
-   * ("14 friends") and the Back pill that returns. Only for the whole universe, never a friend's.
+   * ("14 friends") and the Back pill that returns: one stop down, to the web where there is one. Only for the whole
+   * universe, never a friend's.
    */
   readonly outer?: { readonly line: string; readonly onLeave: () => void };
 }) {

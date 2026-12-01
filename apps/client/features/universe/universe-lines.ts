@@ -21,3 +21,6 @@ export function starLine(facts: {
 /** The mono line under "Your universe" in the new look: "All of it · 7 stars". Nothing to say before the first star has formed. */
 export const universeLine = (stars: number): string | undefined =>
   stars > 0 ? `All of it · ${countOf(stars, 'star')}` : undefined;
+
+/** The mono line under "Your universe" at your first stars, where there is a web stop above them: the whole web is "All of it". */
+export const FIRST_STARS_LINE = 'Your first stars';

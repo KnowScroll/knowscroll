@@ -43,6 +43,16 @@ export const OUTER_SCALE = 3.3;
  * layer may draw round it, so nothing of it is drawn outside the bubble or over a friend's.
  */
 const OUTER_FILL = 0.9;
+/**
+ * Your universe as the whole web (`web/`): its radius is this many times the reach of your stars, so your stars are one
+ * knot of a web many times wider than they are. Only where the screen has a web stop (`ChainPlaces.web`).
+ */
+export const WEB_SPAN = 6;
+/** At the web stop the web's radius on screen is this share of the width, at most this share of the height (the mock's). */
+const WEB_WIDTH_SHARE = 0.43;
+const WEB_HEIGHT_SHARE = 0.36;
+/** The web stop is never nearer than this many times the universe stop's distance. */
+const WEB_LEAST_SCALE = 2;
 /** Each link of a chain is at least this much farther than the one before it. */
 const LINK_GROWTH = 1.25;
 
@@ -155,14 +165,42 @@ export interface ChainPlaces {
   readonly planetAt: (planetId: string) => { readonly position: Vec3; readonly radius: number } | undefined;
   /** The band a globe seen from orbit must keep within (`globeHold`); absent or null, its usual size and place. */
   readonly globeRoom?: GlobeRoom | null;
+  /**
+   * This Universe has a web stop (your own, 3D, at least one star): the web stands between the universe stop and the outer
+   * stop, and the outer stop is measured from it. Absent or false, the outer stop is measured from the universe stop and
+   * there is no web, as it was.
+   */
+  readonly web?: boolean;
+}
+
+/** The web's radius in scene units: {@link WEB_SPAN} times the reach of the stars (and clouds) it holds. */
+export function webRadiusOf(places: ChainPlaces): number {
+  const focus = places.universeFocus;
+  return WEB_SPAN * (places.wholeReach ?? Math.max(focus.halfWidth, focus.halfDepth));
+}
+
+/**
+ * How far the web stop stands from the whole universe: far enough that the web takes {@link WEB_WIDTH_SHARE} of the
+ * width (at most {@link WEB_HEIGHT_SHARE} of the height) as its radius, and never under {@link WEB_LEAST_SCALE} times
+ * the universe stop's own distance.
+ */
+export function webDistance(universeDistance: number, places: ChainPlaces, size: ViewSize): number {
+  const radiusPx = Math.min(WEB_WIDTH_SHARE * size.width, WEB_HEIGHT_SHARE * size.height);
+  return Math.max(universeDistance * WEB_LEAST_SCALE, (webRadiusOf(places) * focalOf(size)) / radiusPx);
 }
 
 /**
  * How far the outer stop stands from the whole universe: {@link OUTER_SCALE} times its own stop, as the prototype does,
  * or farther when that would draw your universe wider than its bubble. A wide screen frames the universe's own stop
- * from nearer (it fits the width), so on a desktop 3.3 times that left the suns and clouds outside the bubble.
+ * from nearer (it fits the width), so on a desktop 3.3 times that left the suns and clouds outside the bubble. Where
+ * there is a web stop (`places.web`) the same is measured from the web stop, and the bubble holds the web.
  */
 export function outerDistance(universeDistance: number, places: ChainPlaces, size: ViewSize): number {
+  if (places.web === true) {
+    // The web is what the outer stop looks at: its bubble holds the web, and it stands the usual multiple beyond the web stop.
+    const fitsWeb = (webRadiusOf(places) * focalOf(size)) / (homeRadiusFor(size) * OUTER_FILL);
+    return Math.max(webDistance(universeDistance, places, size) * OUTER_SCALE, fitsWeb);
+  }
   const focus = places.universeFocus;
   const reach = places.wholeReach ?? Math.max(focus.halfWidth, focus.halfDepth);
   const fits = (reach * focalOf(size)) / (homeRadiusFor(size) * OUTER_FILL);
@@ -189,12 +227,22 @@ export function chainOf(target: VoyageTarget, places: ChainPlaces, size: ViewSiz
   const universe = rigPose({ focus: places.universeFocus, frame: CENTRED, ...size });
   const universeLink = { distance: distanceOf(universe), point: universe.target };
   const systemFocus = target.systemId === null ? undefined : places.systemFocus(target.systemId);
-  if (target.stop === 'outer' || target.stop === 'universe' || systemFocus === undefined || target.systemId === null)
+  if (
+    target.stop === 'outer' ||
+    target.stop === 'web' ||
+    target.stop === 'universe' ||
+    systemFocus === undefined ||
+    target.systemId === null
+  )
     return {
       ids: [UNIVERSE_ID],
       chain: [universeLink],
       stopDistance:
-        target.stop === 'outer' ? outerDistance(universeLink.distance, places, size) : universeLink.distance,
+        target.stop === 'outer'
+          ? outerDistance(universeLink.distance, places, size)
+          : target.stop === 'web' && places.web === true
+            ? webDistance(universeLink.distance, places, size)
+            : universeLink.distance,
       planetRadius: null,
     };
   const system = rigPose({ focus: systemFocus, frame: CENTRED, ...size });

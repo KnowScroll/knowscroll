@@ -33,6 +33,7 @@ export function OuterField({
   viewport,
   reducedMotion,
   keepOff,
+  webDrawn = false,
 }: {
   readonly source: UniverseSource;
   readonly friends: readonly OuterFriend[];
@@ -45,6 +46,8 @@ export function OuterField({
   readonly reducedMotion: boolean;
   /** The level rail's marks: the field keeps its friends, its unnamed universes and its names off them. */
   readonly keepOff?: readonly ScreenBox[];
+  /** The 3D web is your bubble (the voyage's web stop): the layer draws neither a web nor a rim of its own for it. */
+  readonly webDrawn?: boolean;
 }) {
   const universe = useSyncExternalStore(source.subscribe, source.universe, source.universe);
   if (universe === null) return null;
@@ -61,6 +64,7 @@ export function OuterField({
       onRetry={onRetry}
       onBubbles={source.setObstacles}
       words={false}
+      ownBubble={!webDrawn}
       {...(keepOff === undefined ? {} : { keepOff })}
     />
   );

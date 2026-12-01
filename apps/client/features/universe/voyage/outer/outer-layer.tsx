@@ -158,6 +158,11 @@ export interface OuterLayerProps {
   readonly onRetry?: () => void;
   /** Draw a web for your own bubble. Off when the real stars already make one (the lead's call from frames). Default on. */
   readonly ownWeb?: boolean;
+  /**
+   * Draw your own bubble at all, its rim included. Off where the 3D web is your bubble, rim and all (the voyage's web stop,
+   * `web/`), so the layer only draws the friends round it and the name under it. Default on.
+   */
+  readonly ownBubble?: boolean;
   /** The stage's bands, when this screen lets go of its chips here. */
   readonly bands?: Bands;
   /** The title's top, in px. Default: 14 above the free band's top, as the prototype hangs it. */
@@ -253,6 +258,7 @@ export function OuterLayer({
   status = 'ready',
   onRetry,
   ownWeb = true,
+  ownBubble = true,
   bands,
   titleTop,
   words = true,
@@ -302,7 +308,7 @@ export function OuterLayer({
           {layout.decorations.map((spot) => (
             <Bubble key={spot.id} x={spot.x} y={spot.y} radius={spot.radius} seed={spot.seed} cool every={2} />
           ))}
-          <OwnBubble x={home.x} y={home.y} radius={home.radius} web={ownWeb} />
+          {ownBubble ? <OwnBubble x={home.x} y={home.y} radius={home.radius} web={ownWeb} /> : null}
           {layout.friends.map((spot) => (
             <Bubble
               key={spot.handle}

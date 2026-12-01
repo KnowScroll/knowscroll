@@ -5,7 +5,8 @@ import { landed, openVoyage, shot, VOYAGE_READS } from './voyage-fixture';
 
 /**
  * The Universe's outer stop (#811, Round 7.3), in a real browser over authored HTTP fixtures: past the rim of your
- * universe your friends' universes stand round it. It is reached by a pinch, a wheel notch or `-`, left by the Back pill,
+ * universe your friends' universes stand round it. It is the second stop out (the first is the web, which
+ * `universe-web-smoke.spec.ts` covers): reached by a pinch, a wheel notch or `-` twice, left a stop at a time by the Back pill,
  * Escape or the browser's Back, and a friend's button is a visit. Nothing about it is stored, and with "Try the new
  * Universe" off the Universe does what it always did. The roster read is the Friends list's own, answered here.
  */
@@ -71,8 +72,22 @@ async function onStage(page: Page): Promise<void> {
   await stageOf(page).focus();
 }
 
-/** Goes past the rim by the key, and waits for the field. */
+const current = (page: Page) => page.getByRole('toolbar', { name: /^Where you are/ }).locator('[aria-current="true"]');
+/** Says which stop the rail has current ("First stars" is your stars, "Universe" the web above them). */
+const atStop = (page: Page, name: string) => expect(current(page)).toHaveAttribute('aria-label', `Go to ${name}`);
+
+/** One stop out from your first stars, to the web: the stop below the outer stop. */
+async function goToWeb(page: Page): Promise<void> {
+  await onStage(page);
+  await page.keyboard.press('-');
+  await atStop(page, 'Universe');
+  await landed(page);
+}
+
+/** Goes past the rim by the key (to the web first, when the person is at their stars), and waits for the field. */
 async function goOut(page: Page): Promise<void> {
+  await onStage(page);
+  if ((await current(page).getAttribute('aria-label')) === 'Go to First stars') await goToWeb(page);
   await onStage(page);
   await page.keyboard.press('-');
   await expect(heading(page, 'Beyond your universe')).toBeVisible();
@@ -115,6 +130,11 @@ test.describe('on a phone', () => {
     expect(roster).toEqual([]);
 
     await page.mouse.move(195, 422);
+    // The first notch is the web, which reads no friend; the second is past the rim.
+    await page.mouse.wheel(0, 120);
+    await atStop(page, 'Universe');
+    await landed(page);
+    expect(roster).toEqual([]);
     await page.mouse.wheel(0, 120);
     await expect(heading(page, 'Beyond your universe')).toBeVisible();
     await landed(page);
@@ -139,23 +159,32 @@ test.describe('on a phone', () => {
     await page.waitForTimeout(500);
     await expect(heading(page, 'Beyond your universe')).toBeVisible();
 
-    // The Back pill comes back to your universe, and the friends go with the flight.
+    // The Back pill comes back to your universe, as the whole web (one stop down), and the friends go with the flight.
     await page.getByRole('button', { name: 'Back to Your universe', exact: true }).click();
+    await atStop(page, 'Universe');
     await expect(heading(page, 'Your universe')).toBeVisible();
     await landed(page);
     await expect(friendButtons(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^All friends/ })).toHaveCount(0);
 
-    // Escape leaves too.
+    // Escape comes down a stop too: out and in again, from the web to your first stars.
     await goOut(page);
     await page.keyboard.press('Escape');
-    await expect(heading(page, 'Your universe')).toBeVisible();
+    await atStop(page, 'Universe');
+    await landed(page);
+    await page.keyboard.press('Escape');
+    await atStop(page, 'First stars');
     await landed(page);
 
-    // And so does the browser's Back, which stays on the Universe.
+    // And so does the browser's Back, a stop at a time, which stays on the Universe.
     await goOut(page);
     await page.goBack();
+    await atStop(page, 'Universe');
     await expect(heading(page, 'Your universe')).toBeVisible();
+    await expect(page).toHaveURL(/\/universe$/);
+    await landed(page);
+    await page.goBack();
+    await atStop(page, 'First stars');
     await expect(page).toHaveURL(/\/universe$/);
     await landed(page);
     expect(paths.filter((path) => !VOYAGE_READS.has(path))).toEqual([]);
@@ -398,6 +427,9 @@ test.describe('on a phone', () => {
     });
     await onStage(page);
     await page.keyboard.press('-');
+    await atStop(page, 'Universe');
+    await landed(page);
+    await page.keyboard.press('-');
     await expect(page.getByTestId('outer-line')).toContainText(/Couldn’t load your friends|You are offline/, {
       timeout: 30_000,
     });
@@ -416,11 +448,7 @@ test.describe('on a desktop', () => {
   }) => {
     test.setTimeout(240_000);
     await openOuter(page, { size, friends: 40 });
-    await onStage(page);
-    await page.keyboard.press('-');
-    await expect(heading(page, 'Beyond your universe')).toBeVisible();
-    await landed(page);
-    await expect(friendButtons(page).first()).toBeVisible({ timeout: 30_000 });
+    await goOut(page);
     await expect(page.getByTestId('outer-line')).toHaveText('40 friends');
     await expect(page.getByRole('button', { name: 'All friends (40)', exact: true })).toBeVisible();
     await shot(page, 'outer-desktop-stop');
@@ -428,7 +456,7 @@ test.describe('on a desktop', () => {
     // The keys say what they do here, and only that.
     const hints = page.getByTestId('universe-key-hints');
     await expect(hints).toContainText('look round');
-    await expect(hints).toContainText('back to your universe');
+    await expect(hints).toContainText('back one stop');
     await expect(hints).not.toContainText('fly the ship');
 
     // Looking right slides the field left: a friend's button moves the other way by the press (60 points).
@@ -471,9 +499,9 @@ test.describe('on a desktop', () => {
     }
     await shot(page, 'outer-desktop-panned');
 
-    // Escape leaves, and the field is at rest the next time.
+    // Escape comes down to the web, and the field is at rest the next time.
     await page.keyboard.press('Escape');
-    await expect(heading(page, 'Your universe')).toBeVisible();
+    await atStop(page, 'Universe');
     await landed(page);
     await page.mouse.move(720, 450);
     await page.mouse.wheel(0, 120);
@@ -484,6 +512,7 @@ test.describe('on a desktop', () => {
     expect(again.x).toBeCloseTo(at.x, 0);
     await onStage(page);
     await page.keyboard.press('+');
+    await atStop(page, 'Universe');
     await expect(heading(page, 'Your universe')).toBeVisible();
   });
 
@@ -549,6 +578,10 @@ test.describe('by a pinch on a touch screen', () => {
   }) => {
     test.setTimeout(240_000);
     await openOuter(page, { size });
+    // The first closing is the web; the second is past the rim.
+    await pinch(page, 220, 60);
+    await atStop(page, 'Universe');
+    await landed(page);
     await pinch(page, 220, 60);
     await expect(heading(page, 'Beyond your universe')).toBeVisible({ timeout: 30_000 });
     await landed(page);
@@ -558,7 +591,7 @@ test.describe('by a pinch on a touch screen', () => {
     await page.waitForTimeout(800);
     await expect(heading(page, 'Beyond your universe')).toBeVisible();
     await pinch(page, 60, 220);
-    await expect(heading(page, 'Your universe')).toBeVisible({ timeout: 30_000 });
+    await atStop(page, 'Universe');
     await landed(page);
     await expect(friendButtons(page)).toHaveCount(0);
     expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
@@ -570,6 +603,8 @@ test.describe('with reduced motion', () => {
     test.setTimeout(180_000);
     await openOuter(page, { size: { width: 390, height: 844 }, calm: true });
     await onStage(page);
+    await page.keyboard.press('-');
+    await atStop(page, 'Universe');
     await page.keyboard.press('-');
     await expect(heading(page, 'Beyond your universe')).toBeVisible();
     await expect(friendButtons(page).first()).toBeVisible({ timeout: 30_000 });
@@ -608,8 +643,14 @@ test.describe('with the switch off', () => {
     test.setTimeout(180_000);
     await openOuter(page, { size: { width: 390, height: 844 } });
     await goOut(page);
-    // Back to your universe, then into a star by its name: the flag is not left set under it.
+    // Back to your universe a stop at a time (the web, then your first stars), then into a star by its name: the flag is not
+    // left set under it.
     await page.getByRole('button', { name: 'Back to Your universe', exact: true }).click();
+    await atStop(page, 'Universe');
+    await landed(page);
+    await onStage(page);
+    await page.keyboard.press('Escape');
+    await atStop(page, 'First stars');
     await landed(page);
     await page.getByRole('button', { name: 'CI system 0, a system', exact: true }).click();
     await expect(heading(page, 'CI system 0')).toBeVisible();

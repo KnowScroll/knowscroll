@@ -11,6 +11,9 @@ import {
   peakOf,
   planetDistances,
   UNIVERSE_ID,
+  WEB_SPAN,
+  webDistance,
+  webRadiusOf,
   type ChainPlaces,
   type ViewSize,
 } from './voyage-chains';
@@ -99,6 +102,65 @@ describe('the chain of the outer stop', () => {
     const outer = chainOf(at('outer', null), places, size);
     expect(peakOf(universe, outer)).toBeNull();
     expect(peakOf(outer, universe)).toBeNull();
+  });
+});
+
+describe('the chain of the web stop', () => {
+  const reach = 22;
+  const withWeb: ChainPlaces = { ...places, wholeReach: reach, web: true };
+  const phone: ViewSize = size;
+  const desktop: ViewSize = { width: 1440, height: 900 };
+  const views = [phone, desktop, { width: 1012, height: 1046 }, { width: 320, height: 568 }];
+
+  it('is the universe’s own link, farther out, between the universe stop and the outer stop', () => {
+    for (const view of views) {
+      const universe = chainOf(at('universe', null), withWeb, view);
+      const web = chainOf(at('web', null), withWeb, view);
+      const outer = chainOf(at('outer', null), withWeb, view);
+      expect(web.ids).toEqual(universe.ids);
+      expect(web.chain).toEqual(universe.chain);
+      expect(web.stopDistance).toBeGreaterThanOrEqual(universe.stopDistance * 2 - 1e-9);
+      expect(outer.stopDistance).toBeGreaterThanOrEqual(web.stopDistance * OUTER_SCALE - 1e-9);
+      expect(peakOf(universe, web)).toBeNull();
+      expect(peakOf(web, outer)).toBeNull();
+    }
+  });
+
+  it('is a web many times as wide as the stars, filling most of the width of a phone at the web stop', () => {
+    expect(webRadiusOf(withWeb)).toBe(WEB_SPAN * reach);
+    expect(WEB_SPAN).toBeGreaterThanOrEqual(4);
+    const distance = chainOf(at('web', null), withWeb, phone).stopDistance;
+    const radiusPx = (webRadiusOf(withWeb) * focalOf(phone)) / distance;
+    expect(radiusPx).toBeGreaterThan(0.3 * phone.width);
+    expect(radiusPx).toBeLessThanOrEqual(0.5 * phone.width);
+    // A wide screen is held by its height, so the web is not wider than the stage is tall.
+    const wide = (webRadiusOf(withWeb) * focalOf(desktop)) / chainOf(at('web', null), withWeb, desktop).stopDistance;
+    expect(wide).toBeLessThanOrEqual(0.36 * desktop.height + 1e-9);
+  });
+
+  it('measures the outer stop from the web: the web fits the bubble drawn round it, and the universe is no longer the thing it holds', () => {
+    for (const view of views) {
+      const outer = chainOf(at('outer', null), withWeb, view).stopDistance;
+      expect((webRadiusOf(withWeb) * focalOf(view)) / outer).toBeLessThanOrEqual(homeRadiusFor(view) * 0.9 + 1e-9);
+    }
+  });
+
+  it('changes nothing where there is no web stop: the web target is the universe’s, and the outer stop as it was', () => {
+    const plain: ChainPlaces = { ...places, wholeReach: reach };
+    for (const view of views) {
+      expect(chainOf(at('web', null), plain, view).stopDistance).toBe(
+        chainOf(at('universe', null), plain, view).stopDistance,
+      );
+      const own = chainOf(at('universe', null), plain, view).stopDistance;
+      expect(chainOf(at('outer', null), plain, view).stopDistance).toBe(
+        Math.max(own * OUTER_SCALE, (reach * focalOf(view)) / (homeRadiusFor(view) * 0.9)),
+      );
+    }
+  });
+
+  it('never stands nearer than twice the universe stop', () => {
+    const near: ChainPlaces = { ...withWeb, wholeReach: 0.01 };
+    expect(webDistance(10, near, phone)).toBe(20);
   });
 });
 

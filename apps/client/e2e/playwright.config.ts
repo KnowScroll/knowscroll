@@ -42,6 +42,7 @@ export default defineConfig({
         'universe-empty-sky-smoke.spec.ts',
         'universe-outer-smoke.spec.ts',
         'universe-rail-smoke.spec.ts',
+        'universe-web-smoke.spec.ts',
         'universe-maps-smoke.spec.ts',
         'a11y-smoke.spec.ts',
         'talk-smoke.spec.ts',

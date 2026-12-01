@@ -206,7 +206,8 @@ describe('one planet whose world cannot be drawn', () => {
 describe('what the List view and the star’s header call a system', () => {
   it('says star in the new look: the dial, the position, the header line and the way back', async () => {
     const { close } = await open(true);
-    expect(screen.getByTestId('universe-line')).toHaveTextContent('All of it · 1 star');
+    // Your stars are "Your first stars" now that the whole web is a stop above them (it says "All of it · 1 star" there).
+    expect(screen.getByTestId('universe-line')).toHaveTextContent('Your first stars');
     await fireEvent.press(screen.getByTestId('universe-list'));
     expect(screen.getByTestId('universe-dial')).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId('dial-system-pill'));
