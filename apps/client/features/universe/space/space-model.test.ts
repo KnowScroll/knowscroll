@@ -568,6 +568,35 @@ describe('laying out with and without a groups read (#871)', () => {
       expect(Math.abs(placed.position.z - universeFocus.center.z)).toBeLessThanOrEqual(universeFocus.halfDepth);
       expect(space.systemFocus(placed.id)!.center).toEqual(placed.position);
     }
-    expect(space.wholeReach).toBeGreaterThan(Math.max(universeFocus.halfWidth, universeFocus.halfDepth));
+    // The widest thing is a supercluster's nominal disc, which the frame holds exactly.
+    expect(space.wholeReach).toBeGreaterThanOrEqual(Math.max(universeFocus.halfWidth, universeFocus.halfDepth) - 1e-6);
+  });
+
+  it('frames the whole universe at least as wide as every supercluster it holds, however few stars they have', () => {
+    const groups = groupsOf([system.objectId]);
+    const { universeFocus } = layOutUniverse({ ...several(), groups });
+    const disc = groups.superclusters.get('super')!;
+    expect(universeFocus.center.x - universeFocus.halfWidth).toBeLessThanOrEqual(disc.x - disc.radius + 1e-6);
+    expect(universeFocus.center.x + universeFocus.halfWidth).toBeGreaterThanOrEqual(disc.x + disc.radius - 1e-6);
+    expect(universeFocus.center.z - universeFocus.halfDepth).toBeLessThanOrEqual(disc.z - disc.radius + 1e-6);
+    expect(universeFocus.center.z + universeFocus.halfDepth).toBeGreaterThanOrEqual(disc.z + disc.radius - 1e-6);
+  });
+
+  it('keeps forming dust beside the stars, not out at the rim of the wider frame', () => {
+    const grouped = layOutUniverse({
+      ...several(),
+      dustCueIds: [fixtureId(900), fixtureId(901)],
+      groups: groupsOf([system.objectId, systemB.objectId, systemC.objectId]),
+    }).definition;
+    expect(grouped.dust).toHaveLength(2);
+    for (const cloud of grouped.dust!) {
+      const nearest = Math.min(
+        ...grouped.systems.map((placed) =>
+          Math.hypot(placed.position.x - cloud.position.x, placed.position.z - cloud.position.z),
+        ),
+      );
+      // The same rule as without groups: a few units past the stars' own bounds (the supercluster's disc is not its measure).
+      expect(nearest).toBeLessThan(30);
+    }
   });
 });

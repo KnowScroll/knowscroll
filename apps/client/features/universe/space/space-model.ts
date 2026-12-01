@@ -193,10 +193,22 @@ function placeStation(station: RoomStation, system: SpaceSystemDefinition, latel
 /** Half the area framed around the single dust cloud of U01 Emerging, in scene units (its radius is 4.6). */
 const LONE_DUST_FRAME = 3.4;
 
-/** The centre and half extents of everything the whole-universe views must fit. */
+/** A disc on the ground a grouped universe's frame must also hold: a supercluster's nominal reach. */
+interface Disc {
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+}
+
+/**
+ * The centre and half extents of everything the whole-universe views must fit. `discs` are the superclusters of a grouped
+ * universe (#871): their nominal radii are held too, so the whole universe is always at least as wide as the supercluster
+ * the camera stands in, whatever few stars it holds, and the web and the outer stop stand farther out than every group stop.
+ */
 function universeBounds(
   systems: readonly SpaceSystemDefinition[],
   loneDust: boolean,
+  discs: readonly Disc[] = [],
 ): {
   center: { x: number; z: number };
   halfWidth: number;
@@ -218,6 +230,12 @@ function universeBounds(
     right = Math.max(right, system.position.x + reach);
     near = Math.min(near, system.position.z - reach);
     far = Math.max(far, system.position.z + reach);
+  }
+  for (const disc of discs) {
+    left = Math.min(left, disc.x - disc.radius);
+    right = Math.max(right, disc.x + disc.radius);
+    near = Math.min(near, disc.z - disc.radius);
+    far = Math.max(far, disc.z + disc.radius);
   }
   return {
     center: { x: (left + right) / 2, z: (near + far) / 2 },
@@ -315,8 +333,14 @@ export function layOutUniverse(input: UniverseSpaceInput): UniverseSpace {
     const home = byId.get(station.placement.systemId);
     return home === undefined ? [] : [placeStation(station, home, lately)];
   });
-  const bounds = universeBounds(systems, input.dustCueIds.length === 1);
-  const dust = placeDust(input.dustCueIds, systems.length > 0, bounds);
+  const loneDust = input.dustCueIds.length === 1;
+  // Dust belongs to no group: it stays where it was drawn (past the stars), the frame alone is wider for a grouped universe.
+  const starBounds = universeBounds(systems, loneDust);
+  const dust = placeDust(input.dustCueIds, systems.length > 0, starBounds);
+  const bounds =
+    groups !== undefined && groups.stars.size > 0
+      ? universeBounds(systems, loneDust, [...groups.superclusters.values()])
+      : starBounds;
   const shipPlanetId = lately ? undefined : shipPlanetOf(index, input.lastPlaceId);
   return {
     definition: {

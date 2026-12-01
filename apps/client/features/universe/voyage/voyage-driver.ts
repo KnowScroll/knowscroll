@@ -16,6 +16,9 @@ import { smooth } from '../space/paint';
 import type { BuiltSpace } from '../space/scene/build-scene';
 import type { SpaceCameraDriver } from '../space/space-renderer';
 import { flightAt, planFlight, type FlightPlan } from './flight';
+import { createGroupLayer, type GroupState } from './groups/group-layer';
+import { SUPERCLUSTER_RADIUS } from './groups/group-layout';
+import { chainsOf, specsOf, superclusterInView, superclusterOfGroup } from './groups/group-view';
 import { STOPS, targetKey, type Stop, type VoyageTarget } from './ladder';
 import { createPlanetCloseUp } from './planet-close-up';
 import { createShipLayer } from './ship-layer';
@@ -24,11 +27,14 @@ import { createStandApart } from './stand-apart-scene';
 import { createStarBoxes } from './star-boxes';
 import {
   chainOf,
+  clusterStopDistance,
   focalOf,
   peakOf,
   planetDistances,
+  superclusterStopDistance,
   webRadiusOf,
   type ChainPlaces,
+  type GroupChains,
   type PlacedChain,
   type ViewSize,
   globeHold,
@@ -36,7 +42,15 @@ import {
 import { drawBodies } from './web/web-bodies';
 import { createWebLayer } from './web/web-layer';
 import { webLookAt, type WebLook } from './web/web-look';
-import type { GlobeOnScreen, UniverseOnScreen, VoyageControl, VoyagePlanet } from './voyage-control';
+import type {
+  GlobeOnScreen,
+  GroupOnScreen,
+  GroupsOnScreen,
+  UniverseOnScreen,
+  VoyageControl,
+  VoyageGroups,
+  VoyagePlanet,
+} from './voyage-control';
 import { fieldOfView, heldOffset, placeCamera, vec, viewDirection } from './voyage-view';
 
 /** How fast the camera eases back to its stop after a pinch lets go of it without moving a stop (per second). */
@@ -81,7 +95,8 @@ const THRUST_GONE = 0.01;
 const ENTRY_PEAK = 0.55;
 
 /** A place as a flight remembers it: its stop, star and planet (a region's ground is its planet's). */
-const placeKeyOf = (target: VoyageTarget): string => `${target.stop}|${target.systemId ?? ''}|${target.planetId ?? ''}`;
+const placeKeyOf = (target: VoyageTarget): string =>
+  `${target.stop}|${target.groupId ?? ''}|${target.systemId ?? ''}|${target.planetId ?? ''}`;
 
 /** The whole universe as a target: what the outer layer is placed on, whichever of its stops the camera is at. */
 const UNIVERSE_TARGET: VoyageTarget = { stop: 'universe', systemId: null, planetId: null, regionId: null };
@@ -93,6 +108,16 @@ const FIELD_FULL_AT = 2.1;
 const FIELD_GONE_AT = 1.15;
 /** The stops that look at the whole universe: the friends' field is drawn over any of them. */
 const seesUniverse = (stop: Stop | null): boolean => stop === 'universe' || stop === 'web' || stop === 'outer';
+
+/** The stops where the groups' centres are named and tapped: the web (superclusters) and the group stops themselves. */
+const showsGroups = (stop: Stop | null): boolean => stop === 'web' || stop === 'supercluster' || stop === 'cluster';
+
+/**
+ * The drawn supercluster fades out between these shares of a cluster stop's distance, so it is gone by the time the camera
+ * is down at a star (a star stands at a fifth of a cluster's distance or less) and whole from a cluster stop out.
+ */
+const GROUP_GONE_AT = 0.25;
+const GROUP_WHOLE_AT = 0.9;
 
 /** What the last pose says of the whole universe, so the frame after it can say where it is on screen. */
 interface UniverseSighting {
@@ -133,6 +158,12 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   const standApart = createStandApart();
   const starBoxes = createStarBoxes();
   const webLayer = createWebLayer();
+  const groupLayer = createGroupLayer();
+  /** The groups the layer was last made from. */
+  let groupsDrawn: VoyageGroups | null = null;
+  /** The groups the chains were last made from, and the chains: by identity, so a frame makes none. */
+  let chainsSource: VoyageGroups | null = null;
+  let chainsMade: GroupChains | undefined;
   /** The stars' bodies were drawn smaller than built in the last frame: the next frame that wants them whole puts them back. */
   let bodiesShrunk = false;
   /** The scene the driver was last attached to, and the one whose globe program has been compiled. */
@@ -207,6 +238,18 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
     return { id: planetId, position: body.object.getWorldPosition(into), radius: body.radius };
   };
   const chainPoint = new THREE.Vector3();
+  const chainsFor = (groups: VoyageGroups | null | undefined): GroupChains | undefined => {
+    if (groups === null || groups === undefined) return undefined;
+    if (chainsSource !== groups || chainsMade === undefined) {
+      chainsSource = groups;
+      chainsMade = chainsOf(groups.index, groups.placement);
+    }
+    return chainsMade;
+  };
+  const groupPlaces = (): { groups?: GroupChains } => {
+    const chains = chainsFor(control.placeGroups);
+    return chains === undefined ? {} : { groups: chains };
+  };
   const placesOf = (space: BuiltSpace): ChainPlaces => ({
     universeFocus: control.universeFocus,
     ...(control.wholeReach === undefined ? {} : { wholeReach: control.wholeReach }),
@@ -217,6 +260,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
     },
     globeRoom: control.globeRoom ?? null,
     ...(control.web === true ? { web: true } : {}),
+    ...groupPlaces(),
   });
 
   /** The point a pinch in turns the camera toward: a star's (from the whole universe) or a planet's (from its star). */
@@ -224,6 +268,13 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
     if (placeId === null) return null;
     if (places.systemFocus(placeId) !== undefined)
       return chainOf({ stop: 'star', systemId: placeId, planetId: null, regionId: null }, places, size).chain[0]!.point;
+    // A pinch in at a supercluster goes to the cluster under the fingers.
+    if (places.groups?.spot(placeId) !== undefined)
+      return chainOf(
+        { stop: 'cluster', groupId: placeId, systemId: null, planetId: null, regionId: null },
+        places,
+        size,
+      ).chain[0]!.point;
     return places.planetAt(placeId)?.position ?? null;
   };
 
@@ -238,7 +289,11 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
     currentKey = key;
     const leaving = arrived;
     arrived = next;
-    if (station === null || leaving === null || control.reducedMotion) {
+    // A ladder that is read again before the person has gone anywhere (an account's groups arriving, so the whole universe
+    // becomes its home supercluster) is a cut, not a journey: nothing was flown to yet.
+    const rereadHome =
+      leaving?.stop === 'universe' && (next.stop === 'supercluster' || next.stop === 'cluster') && flownTo.size === 0;
+    if (station === null || leaving === null || control.reducedMotion || rereadHome) {
       flight = null;
       return true;
     }
@@ -365,6 +420,71 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
     };
   };
 
+  /**
+   * Makes the supercluster layer from the groups the screen has now, in `space` (attach, and again whenever the groups change:
+   * a cluster that formed is a new field, one that did not is kept).
+   */
+  const syncGroups = (space: BuiltSpace) => {
+    groupsDrawn = control.placeGroups ?? null;
+    groupLayer.attach(space, groupsDrawn === null ? [] : specsOf(groupsDrawn.index, groupsDrawn.placement));
+  };
+  const centreInView = new THREE.Vector3();
+  const edgeInView = new THREE.Vector3();
+  const rightInView = new THREE.Vector3();
+  /** A group's centre on the ground on screen, with its nominal radius there; null when it is behind the camera. */
+  const discOnScreen = (
+    space: BuiltSpace,
+    id: string,
+    spot: { readonly x: number; readonly z: number; readonly radius: number },
+    size: ViewSize,
+  ): GroupOnScreen | null => {
+    rightInView.setFromMatrixColumn(space.camera.matrixWorld, 0);
+    centreInView.set(spot.x, 0, spot.z);
+    edgeInView.copy(centreInView).addScaledVector(rightInView, spot.radius);
+    centreInView.project(space.camera);
+    edgeInView.project(space.camera);
+    if (centreInView.z >= 1) return null;
+    const x = (centreInView.x * 0.5 + 0.5) * size.width;
+    return {
+      id,
+      x,
+      y: (-centreInView.y * 0.5 + 0.5) * size.height,
+      radiusPx: Math.abs((edgeInView.x * 0.5 + 0.5) * size.width - x),
+    };
+  };
+  /**
+   * The groups' centres on screen while a group stop is in play (the camera is at the web, a supercluster or a cluster, or a
+   * flight leaves one of them): every supercluster while the web or a supercluster is, and the clusters of the supercluster
+   * in view while a supercluster or a cluster is. The screen draws named buttons there; nothing is raycast.
+   */
+  const groupsOnScreen = (space: BuiltSpace, size: ViewSize): GroupsOnScreen | null => {
+    const groups = control.placeGroups;
+    const stops = [control.target.stop, flight?.from.stop ?? null];
+    if (groups === null || groups === undefined || !stops.some(showsGroups)) return null;
+    const { placement, index } = groups;
+    const wide = stops.some((stop) => stop === 'web' || stop === 'supercluster');
+    const near = stops.some((stop) => stop === 'supercluster' || stop === 'cluster');
+    const inside = superclusterInView(index, control.target) ?? superclusterOfGroup(index, groups.inView).id;
+    const found = (ids: Iterable<string>, spots: ReadonlyMap<string, { x: number; z: number; radius: number }>) => {
+      const result: GroupOnScreen[] = [];
+      for (const id of ids) {
+        const spot = spots.get(id);
+        const at = spot === undefined ? null : discOnScreen(space, id, spot, size);
+        if (at !== null) result.push(at);
+      }
+      return result;
+    };
+    return {
+      superclusters: wide
+        ? found(
+            index.read.superclusters.map((group) => group.id),
+            placement.superclusters,
+          )
+        : [],
+      clusters: near ? found(index.clustersIn.get(inside) ?? [], placement.clusters) : [],
+    };
+  };
+
   return {
     attach(space) {
       attachedTo = space;
@@ -373,6 +493,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       closeUp.attach(space);
       skyBend.attach(space);
       webLayer.attach(space, control.web === true);
+      syncGroups(space);
     },
     drawScene(renderer, space, size) {
       const { stop, systemId, planetId } = control.target;
@@ -565,11 +686,21 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
         drawBodies(space, bodies);
         bodiesShrunk = bodies < 1;
       }
+      /** Where "You are here" glows, for an account with groups: the supercluster in view, not the middle of the frame. */
+      const glowOffsetOf = (): { glowOffset?: Vec3 } => {
+        const groups = control.placeGroups;
+        if (groups === null || groups === undefined || universe === null) return {};
+        const home = groups.placement.superclusters.get(superclusterOfGroup(groups.index, groups.inView).id);
+        if (home === undefined) return {};
+        const centre = universe.chain[0]!.point;
+        return { glowOffset: [home.x - centre[0], 0, home.z - centre[2]] };
+      };
       if (look !== null && universe !== null)
         webLayer.show({
           space,
           centre: universe.chain[0]!.point,
           radius: webRadiusOf(places),
+          ...glowOffsetOf(),
           share: look.web,
           radiusPx: (webRadiusOf(places) * focal) / Math.max(distance, 1e-6),
           cameraRadii: distance / webRadiusOf(places),
@@ -577,6 +708,25 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
           reducedMotion: control.reducedMotion,
         });
       else webLayer.hide();
+      if (control.placeGroups !== groupsDrawn) syncGroups(space);
+      const groups = control.placeGroups ?? null;
+      if (groups === null) groupLayer.hide();
+      else {
+        // The supercluster you are in is whole, the others dim; all of it thins out as the camera comes down to a star.
+        const inside =
+          superclusterInView(groups.index, control.target) ?? superclusterOfGroup(groups.index, groups.inView).id;
+        const clusterAt = clusterStopDistance(size);
+        groupLayer.show({
+          space,
+          cameraAt: vec(cameraPosition),
+          stateOf: (id): GroupState => (id === inside ? 'full' : 'dim'),
+          keep: smooth(GROUP_GONE_AT * clusterAt, GROUP_WHOLE_AT * clusterAt, distance),
+          // A phone stands farther from a supercluster, in its radii, than a desktop does: the layer measures in that.
+          stopRadii: superclusterStopDistance(size) / SUPERCLUSTER_RADIUS,
+          time: t,
+          reducedMotion: control.reducedMotion,
+        });
+      }
       // A new star or planet held back for its birth in the sky, growing in, or being born (`birth/`): after `showOnly`,
       // which sets what is drawn afresh.
       const birth = control.birth?.frame(performance.now()) ?? null;
@@ -610,10 +760,12 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
         compiledFor = attachedTo;
         closeUp.compile(renderer, attachedTo);
         webLayer.compile(renderer, attachedTo);
+        groupLayer.compile(renderer, attachedTo);
       }
       const programs = renderer.info.programs?.length ?? 0;
       const universe = attachedTo === null ? null : universeOnScreen(attachedTo, size);
       const space = attachedTo;
+      const groupsSeen = space === null ? null : groupsOnScreen(space, size);
       if (space !== null) placeCore(space, size);
       const ship =
         control.afterFrame?.({
@@ -623,6 +775,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
           globe: closeUp.onScreen(),
           sun: space === null ? null : sunOnScreen(space, size),
           universe,
+          groups: groupsSeen,
           size,
           programs,
           thrust,
@@ -649,6 +802,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       shipLayer.dispose();
       skyBend.dispose();
       webLayer.dispose();
+      groupLayer.dispose();
     },
   };
 }

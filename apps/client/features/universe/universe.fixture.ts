@@ -296,6 +296,15 @@ export function sceneFixture(
     finds: { assetId: string; assetRevision: number; kind: 'reel' | 'scroll'; title: string }[];
     away: boolean;
   } = { finds: [], away: false };
+  /**
+   * What the groups read answers with (#871): no groups, as the server answers an account whose stars are not grouped yet,
+   * until a test sets some (CI fixtures only: the names are labelled so, never product data).
+   */
+  const groups: {
+    superclusters: { id: string; name: string }[];
+    clusters: { id: string; name: string; superclusterId: string }[];
+    stars: { systemId: string; clusterId: string }[];
+  } = { superclusters: [], clusters: [], stars: [] };
   return {
     /** The map changed: the scene moves on one revision, in every system and every chunk, and a refresh reads it all again. */
     bump() {
@@ -308,6 +317,7 @@ export function sceneFixture(
     stations,
     collection,
     systemFinds,
+    groups,
     reply(path: string, body: Record<string, unknown>) {
       const selection = { kind: 'universe' as const };
       if (path === '/v1/universe/system/finds/read')
@@ -325,6 +335,15 @@ export function sceneFixture(
       if (path === '/v1/play/landmarks/read') return { landmarks: collection.landmarks };
       if (path === '/v1/play/orbit/read') return { orbit: collection.orbit };
       if (path === '/v1/experience/resume/read') return { resume: collection.resume };
+      if (path === '/v1/universe/places/groups/read')
+        return {
+          version: 'universe-place-groups.v1',
+          universeId: fixtureAccount.universeId,
+          privacyEpoch: 1,
+          personalWatermark: 40,
+          geography,
+          ...groups,
+        };
       if (path === '/v1/universe/places/concepts/read')
         return {
           version: 'universe-place-concepts.v1',

@@ -73,6 +73,11 @@ export interface WebFrame {
   readonly space: BuiltSpace;
   readonly centre: Vec3;
   readonly radius: number;
+  /**
+   * Where the warm glow of "You are here" stands, as an offset from `centre` in scene units; absent, at the centre. A universe
+   * whose stars have groups (#871) puts it on the supercluster the person is in.
+   */
+  readonly glowOffset?: Vec3;
   /** How much of the web is drawn, 0 to 1 (`web-look.ts`). */
   readonly share: number;
   /** How wide the web's radius is on screen, in layout points: a far, small web keeps fewer points and dims, as a small bubble does. */
@@ -225,6 +230,9 @@ export function createWebLayer(): WebLayer {
       // The group's scale is the web's radius, so the sprites are sized in shares of it (a sprite's scale is its width).
       halo.scale.setScalar(2 * WEB_HALO_RADIUS);
       glow.scale.setScalar(2 * HERE_GLOW_RADIUS);
+      // The glow is a child of the group, which is scaled by the web's radius: its offset is in shares of it.
+      const offset = frame.glowOffset ?? [0, 0, 0];
+      glow.position.set(offset[0] / frame.radius, offset[1] / frame.radius, offset[2] / frame.radius);
       // Thinning: only the points whose rank is under the share are drawn, and the rim and the glow fade with it.
       points.material.uniforms['uKeep']!.value = share * keptAt(frame.radiusPx);
       points.material.uniforms['uAlpha']!.value = ALPHA_FAR + (ALPHA_NEAR - ALPHA_FAR) * detailAt(frame.radiusPx);

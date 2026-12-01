@@ -6,12 +6,25 @@
 import type { Chart, GlobeWorld } from '@knowscroll/scene-core';
 import type { PlanetPalette } from '../planet/planet-palette';
 import type { RigFocus } from '../space/camera-rig';
-import type { VoyageTarget } from './ladder';
+import type { GroupStop, VoyageTarget } from './ladder';
+import type { GroupPlacement } from './groups/group-layout';
+import type { GroupIndex } from './groups/group-view';
 import type { GlobeRoom } from './voyage-chains';
 import type { LandmarkPoint } from './landmark-points';
 import type { DrawnShip } from './ship-motion';
 import type { LabelPoint } from './world-texture';
 import type { BirthHolder } from './birth/birth-holder';
+
+/**
+ * An account's groups as the camera reads them (#871): which star is in which cluster, where each group sits, and the group
+ * in view (the one the person is at, else was last at, else their home supercluster), which the web and a flight from a star
+ * measure from. Absent or null for an account with no groups, where none of it is drawn.
+ */
+export interface VoyageGroups {
+  readonly index: GroupIndex;
+  readonly placement: GroupPlacement;
+  readonly inView: GroupStop;
+}
 
 /** The planet the camera is at or going to, ready to be drawn as one world. */
 export interface VoyagePlanet {
@@ -62,6 +75,8 @@ export interface VoyageControl {
    * measured from it, and the universe's report carries the web's and the bodies' shares. Absent or false, none of it.
    */
   web?: boolean;
+  /** The account's superclusters and clusters: the driver draws the supercluster layer and the chains pass through them. */
+  placeGroups?: VoyageGroups | null;
   /**
    * The band of the screen a planet's globe seen from orbit must keep within: a short phone's chips leave its caption no
    * room under a globe of the usual size, so the camera holds a smaller one, and raises it if it must (`globeHold`).
@@ -116,6 +131,24 @@ export interface UniverseOnScreen extends GlobeOnScreen {
   readonly bodies?: number;
 }
 
+/** Where a supercluster or a cluster's centre was drawn on screen, in layout points, and how wide its nominal radius is there. */
+export interface GroupOnScreen {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly radiusPx: number;
+}
+
+/**
+ * The centres of the groups the camera is at or between, as the last frame drew them: every supercluster while the web or a
+ * supercluster is in play, and the clusters of the supercluster in view while a supercluster or a cluster is. Null when
+ * no group stop is in play (a friend's Universe, a star or below).
+ */
+export interface GroupsOnScreen {
+  readonly superclusters: readonly GroupOnScreen[];
+  readonly clusters: readonly GroupOnScreen[];
+}
+
 /** What the screen learns after each frame. */
 export interface VoyageFrame {
   /** Seconds since the last frame, at most 0.1. */
@@ -133,6 +166,8 @@ export interface VoyageFrame {
    * is leaving one of them; null from a star in (and absent where nothing asks for it).
    */
   readonly universe?: UniverseOnScreen | null;
+  /** Where the groups' centres are on screen (see {@link GroupsOnScreen}); absent or null where no group stop is in play. */
+  readonly groups?: GroupsOnScreen | null;
   /** The size of the view, in layout points. */
   readonly size: { readonly width: number; readonly height: number };
   /** How many shader programs three.js holds now, for the frame-rate readout: a rise during a flight is a link. */

@@ -54,8 +54,9 @@ export const STOPS: Readonly<Record<Stop, StopSpec>> = {
   outer: { heldAt: 0.486, names: [], written: [] },
   // Nor here: your universe is the web, and "You are here" is the web layer's own button.
   web: { heldAt: 0.455, names: [], written: [] },
-  // A supercluster's clusters are the groups layer's own buttons, so nothing of the scene is named from this far.
-  supercluster: { heldAt: 0.455, names: [], written: [] },
+  // A supercluster's clusters are the groups layer's own buttons, so no star is named from this far. Forming dust is no group's:
+  // it stays a button wherever it is on screen, as at the universe stop.
+  supercluster: { heldAt: 0.455, names: ['dust'], written: [] },
   // A cluster names its stars as the universe stop does.
   cluster: { heldAt: 0.455, names: ['system', 'station', 'dust'], written: ['system'] },
   universe: { heldAt: 0.455, names: ['system', 'station', 'dust'], written: ['system'] },
@@ -100,8 +101,7 @@ export function targetOf(view: UniverseView, outer = false, web = false, group: 
     const groupId = stop === 'supercluster' || stop === 'cluster' ? group?.id : undefined;
     return { stop, ...(groupId === undefined ? {} : { groupId }), systemId: null, planetId: null, regionId: null };
   }
-  if (view.kind === 'system')
-    return { stop: 'star', systemId: view.system.objectId, planetId: null, regionId: null };
+  if (view.kind === 'system') return { stop: 'star', systemId: view.system.objectId, planetId: null, regionId: null };
   return {
     stop: stopOf(view),
     systemId: view.planet.parentId,

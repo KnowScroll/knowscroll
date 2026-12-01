@@ -102,7 +102,7 @@ export const SHADES = {
 } as const;
 
 /** The stops that have shades: the star and everything outside it. */
-const SHADED: ReadonlySet<Stop> = new Set<Stop>(['star', 'universe', 'web', 'outer']);
+const SHADED: ReadonlySet<Stop> = new Set<Stop>(['star', 'cluster', 'supercluster', 'universe', 'web', 'outer']);
 
 /** Whether this stop has the shades. */
 export const shadedAt = (stop: Stop): boolean => SHADED.has(stop);

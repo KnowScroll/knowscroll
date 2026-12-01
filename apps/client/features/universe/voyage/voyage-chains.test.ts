@@ -1,17 +1,22 @@
 import type { Vec3 } from '../space/camera-rig';
+import { webLookAt } from './web/web-look';
 import {
   captionBelowGlobe,
   CAPTION_BELOW_GLOBE,
   chainOf,
+  clusterStopDistance,
+  superclusterStopDistance,
   focalOf,
   GLOBE_NAMED_FROM_PX,
   globeHold,
   increasing,
   OUTER_SCALE,
+  outerDistance,
   peakOf,
   planetDistances,
   UNIVERSE_ID,
   WEB_SPAN,
+  WEB_SPAN_WITH_GROUPS,
   webDistance,
   webRadiusOf,
   type ChainPlaces,
@@ -352,5 +357,69 @@ describe('the chain of a universe whose stars have groups (#871)', () => {
     expect(chainOf(at('star', 's1'), places, size).ids).toEqual(['s1', UNIVERSE_ID]);
     // A group the read no longer holds falls back to the whole universe rather than to nothing.
     expect(chainOf(group('cluster', 'gone'), grouped, size).ids).toEqual([UNIVERSE_ID]);
+  });
+});
+
+describe('the stops of a thin grouped universe (#871)', () => {
+  // One supercluster holding one cluster holding one star: the universe's frame holds the supercluster's nominal disc (the
+  // layout's rule), so the whole universe is never narrower than the group the camera stands in.
+  const thin: ChainPlaces = {
+    universeFocus: { kind: 'universe', center: { x: 0, z: 0 }, halfWidth: 220, halfDepth: 220 },
+    wholeReach: 221,
+    web: true,
+    systemFocus: (id) =>
+      id === 's1' ? { kind: 'system', systemId: id, center: { x: 0, z: 0 }, radius: 4 } : undefined,
+    planetAt: () => undefined,
+    groups: {
+      of: (id) => (id === 's1' ? { cluster: 'c1', supercluster: 'S' } : undefined),
+      superclusterOf: (id) => (id === 'c1' ? 'S' : undefined),
+      spot: (id) => (id === 'S' ? { x: 0, z: 0, radius: 220 } : id === 'c1' ? { x: 0, z: 0, radius: 36 } : undefined),
+    },
+  };
+  const group = (stop: 'supercluster' | 'cluster', groupId: string): VoyageTarget => ({
+    stop,
+    groupId,
+    systemId: null,
+    planetId: null,
+    regionId: null,
+  });
+
+  it('stands cluster, then supercluster, then the web, then past the rim, each farther', () => {
+    const cluster = chainOf(group('cluster', 'c1'), thin, size).stopDistance;
+    const supercluster = chainOf(group('supercluster', 'S'), thin, size).stopDistance;
+    const universe = chainOf(at('universe', null), thin, size).stopDistance;
+    const web = chainOf(at('web', null), thin, size).stopDistance;
+    const outer = chainOf(at('outer', null), thin, size).stopDistance;
+    expect(cluster).toBeLessThan(supercluster);
+    expect(supercluster).toBeLessThanOrEqual(universe);
+    expect(universe).toBeLessThan(web);
+    expect(web).toBeLessThan(outer);
+    expect(outer).toBeCloseTo(outerDistance(universe, thin, size), 6);
+  });
+
+  it('draws every star whole at both group stops and none of the web', () => {
+    const universe = chainOf(at('universe', null), thin, size).stopDistance;
+    const web = chainOf(at('web', null), thin, size).stopDistance;
+    for (const stop of [group('cluster', 'c1'), group('supercluster', 'S')]) {
+      const look = webLookAt(chainOf(stop, thin, size).stopDistance / universe, web / universe);
+      expect(look.bodies).toBe(1);
+      expect(look.web).toBe(0);
+    }
+  });
+
+  it('has a web WEB_SPAN_WITH_GROUPS times the reach, where an account without groups has WEB_SPAN times it', () => {
+    expect(webRadiusOf(thin)).toBe(WEB_SPAN_WITH_GROUPS * 221);
+    const { groups, ...plain } = thin;
+    expect(groups).toBeDefined();
+    expect(webRadiusOf(plain)).toBe(WEB_SPAN * 221);
+  });
+
+  it('stands a supercluster where its chain puts the camera, the same for every supercluster', () => {
+    expect(superclusterStopDistance(size)).toBeCloseTo(chainOf(group('supercluster', 'S'), thin, size).stopDistance, 6);
+    expect(superclusterStopDistance(size)).toBeGreaterThan(clusterStopDistance(size));
+  });
+
+  it('stands a cluster where the camera is when the supercluster layer is whole', () => {
+    expect(clusterStopDistance(size)).toBeCloseTo(chainOf(group('cluster', 'c1'), thin, size).stopDistance, 6);
   });
 });

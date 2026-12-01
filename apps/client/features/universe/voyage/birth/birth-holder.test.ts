@@ -1,6 +1,7 @@
 import type { FormationPresentationFact } from '@knowscroll/contracts';
 import type { Bodies } from './birth-hold';
 import { createBirthHolder, type BirthSync } from './birth-holder';
+import { indexGroups } from '../groups/group-view';
 import { canPlayAt } from './use-birth-hold';
 
 const bodies = (stars: readonly string[], planets: readonly (readonly [string, string])[] = []): Bodies => ({
@@ -83,5 +84,58 @@ describe('where a birth can be seen', () => {
   it('never plays a still (a story with no planet)', () => {
     const still = { ...planetFact, sequence: { kind: 'final_still' } } as FormationPresentationFact;
     expect(canPlayAt(still, holds(['p2']), { stop: 'universe', systemId: null })).toBe(false);
+  });
+});
+
+describe('where a birth can be seen when the stars have groups (#871)', () => {
+  const holds = (ids: readonly string[]) => (id: string) => ids.includes(id);
+  // s9 is the new star, in cluster c9 of supercluster S9; s0 is in c0 of S0; p2 is a planet of s0.
+  const groups = indexGroups({
+    superclusters: [
+      { id: 'S0', name: 'Old' },
+      { id: 'S9', name: 'New' },
+    ],
+    clusters: [
+      { id: 'c0', name: 'Old cluster', superclusterId: 'S0' },
+      { id: 'c9', name: 'New cluster', superclusterId: 'S9' },
+    ],
+    stars: [
+      { systemId: 's0', clusterId: 'c0' },
+      { systemId: 's9', clusterId: 'c9' },
+    ],
+  });
+  const at = (stop: 'cluster' | 'supercluster', groupId: string) => ({ stop, systemId: null, groupId });
+
+  it('plays a new star at the cluster or supercluster it is in, and nowhere else', () => {
+    expect(canPlayAt(starFact, holds(['s9']), at('cluster', 'c9'), groups)).toBe(true);
+    expect(canPlayAt(starFact, holds(['s9']), at('supercluster', 'S9'), groups)).toBe(true);
+    expect(canPlayAt(starFact, holds(['s9']), at('cluster', 'c0'), groups)).toBe(false);
+    expect(canPlayAt(starFact, holds(['s9']), at('supercluster', 'S0'), groups)).toBe(false);
+    // A cluster id at a supercluster stop (or the other way round) is not a match.
+    expect(canPlayAt(starFact, holds(['s9']), at('supercluster', 'c9'), groups)).toBe(false);
+    expect(canPlayAt(starFact, holds(['s9']), at('cluster', 'S9'), groups)).toBe(false);
+  });
+
+  it('does not play a star the read does not hold yet: it would stand at a spare spot out of sight', () => {
+    const late = {
+      ...starFact,
+      targets: [target('s10', 'u', 'system'), target('k10', 's10', 'star')],
+    } as FormationPresentationFact;
+    const lateFact = {
+      ...late,
+      sequence: { kind: 'planet', planetId: 'p10', newSystem: { systemId: 's10', starId: 'k10' }, durationMs: 2400 },
+    } as FormationPresentationFact;
+    expect(canPlayAt(lateFact, holds(['s10']), at('cluster', 'c9'), groups)).toBe(false);
+    expect(canPlayAt(starFact, holds(['s9']), at('cluster', 'c9'), null)).toBe(false);
+  });
+
+  it('plays a planet at the cluster or supercluster of its star', () => {
+    expect(canPlayAt(planetFact, holds(['p2']), at('cluster', 'c0'), groups)).toBe(true);
+    expect(canPlayAt(planetFact, holds(['p2']), at('supercluster', 'S0'), groups)).toBe(true);
+    expect(canPlayAt(planetFact, holds(['p2']), at('cluster', 'c9'), groups)).toBe(false);
+  });
+
+  it('still plays at the whole universe, which an account without groups is at', () => {
+    expect(canPlayAt(starFact, holds(['s9']), { stop: 'universe', systemId: null }, null)).toBe(true);
   });
 });

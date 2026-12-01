@@ -7,6 +7,7 @@
 import { distanceOf, FIELD_OF_VIEW, rigPose, type RigFocus, type Vec3 } from '../space/camera-rig';
 import type { Chain } from './flight';
 import { STOPS, type VoyageTarget } from './ladder';
+import { CLUSTER_RADIUS, SUPERCLUSTER_RADIUS } from './groups/group-layout';
 import { homeRadiusFor } from './outer/friend-field';
 
 /** A width and a height, in layout points. */
@@ -48,6 +49,12 @@ const OUTER_FILL = 0.9;
  * knot of a web many times wider than they are. Only where the screen has a web stop (`ChainPlaces.web`).
  */
 export const WEB_SPAN = 6;
+/**
+ * The same for a universe whose stars have groups (#871): its reach already holds the superclusters' nominal discs, which
+ * are many times wider than a few stars, so the web is this many times that. Smaller than {@link WEB_SPAN} so the
+ * superclusters at the web stop stand far enough apart on screen to be named and tapped one by one.
+ */
+export const WEB_SPAN_WITH_GROUPS = 3;
 /** At the web stop the web's radius on screen is this share of the width, at most this share of the height (the mock's). */
 const WEB_WIDTH_SHARE = 0.43;
 const WEB_HEIGHT_SHARE = 0.36;
@@ -188,7 +195,8 @@ export interface GroupChains {
 /** The web's radius in scene units: {@link WEB_SPAN} times the reach of the stars (and clouds) it holds. */
 export function webRadiusOf(places: ChainPlaces): number {
   const focus = places.universeFocus;
-  return WEB_SPAN * (places.wholeReach ?? Math.max(focus.halfWidth, focus.halfDepth));
+  const span = places.groups === undefined ? WEB_SPAN : WEB_SPAN_WITH_GROUPS;
+  return span * (places.wholeReach ?? Math.max(focus.halfWidth, focus.halfDepth));
 }
 
 /**
@@ -230,6 +238,24 @@ export function increasing(chain: Chain): Chain {
 }
 
 const CENTRED = { x: 0, y: 0, scale: 1 } as const;
+
+/**
+ * How far a cluster's stop stands from its centre: the nominal radius of a cluster (`CLUSTER_RADIUS`, the same for every
+ * cluster) framed like a small universe. The drawn supercluster fades out as the camera comes in from here to a star.
+ */
+export function clusterStopDistance(size: ViewSize): number {
+  return groupStopDistance(CLUSTER_RADIUS, size);
+}
+
+/** How far a supercluster's stop stands from its centre, the same for every supercluster: its nominal radius framed. */
+export function superclusterStopDistance(size: ViewSize): number {
+  return groupStopDistance(SUPERCLUSTER_RADIUS, size);
+}
+
+function groupStopDistance(radius: number, size: ViewSize): number {
+  const focus = { kind: 'universe' as const, center: { x: 0, z: 0 }, halfWidth: radius, halfDepth: radius };
+  return distanceOf(rigPose({ focus, frame: CENTRED, ...size }));
+}
 
 /**
  * The chain of a target: its planet (if any), its star (if any) and the whole universe, with how far from the first the

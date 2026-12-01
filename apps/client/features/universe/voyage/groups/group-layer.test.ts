@@ -11,6 +11,7 @@ import {
   NEAR_FROM,
   NEAR_FULL,
   POINT_SIZE,
+  REFERENCE_DEPTH,
   TURN_RATE,
   createGroupLayer,
   fadeAt,
@@ -124,6 +125,26 @@ describe('the superclusters layer', () => {
       ['uFarGone', FAR_GONE],
     ] as const)
       expect(uniform(space, 'science', name)).toBe(value);
+    layer.dispose();
+  });
+
+  it('measures the far fade in the radii the camera stands at its stop, so a phone sees what a desktop does', () => {
+    const space = spaceOf();
+    const layer = createGroupLayer();
+    layer.attach(space, specs);
+    // A phone frames a supercluster from three times as many radii as the layer was made for: the whole scale moves out with it.
+    layer.show(frameOf(space, { stopRadii: REFERENCE_DEPTH * 3 }));
+    expect(uniform(space, 'science', 'uFarFrom')).toBeCloseTo(FAR_FROM * 3);
+    expect(uniform(space, 'science', 'uFarGone')).toBeCloseTo(FAR_GONE * 3);
+    // A point's size is its distance in radii, as it was.
+    expect(uniform(space, 'science', 'uReferenceDepth')).toBe(REFERENCE_DEPTH);
+    // Whole at the stop, and still there twice as far again as the far share starts; gone past three times as far.
+    expect(fadeAt(REFERENCE_DEPTH * 3, REFERENCE_DEPTH * 3)).toBe(1);
+    expect(fadeAt(FAR_GONE * 3 * 1.01, REFERENCE_DEPTH * 3)).toBe(0);
+    // Left out, as before.
+    layer.show(frameOf(space));
+    expect(uniform(space, 'science', 'uFarFrom')).toBe(FAR_FROM);
+    expect(fadeAt(FAR_GONE * 2)).toBe(0);
     layer.dispose();
   });
 

@@ -27,6 +27,8 @@ export function UniverseHeader({
   desktop = false,
   voyage = false,
   outer,
+  group,
+  starBack,
 }: {
   readonly session: UniverseMapSession;
   readonly state: UniverseViewState;
@@ -51,6 +53,19 @@ export function UniverseHeader({
    * universe, never a friend's.
    */
   readonly outer?: { readonly line: string; readonly onLeave: () => void };
+  /**
+   * The person is at a supercluster or a cluster of their own universe (#871): the group's name is the title, with "A
+   * supercluster" or "A cluster" under it (never a count of what was read), and the Back pill goes one stop out, named for
+   * where it goes.
+   */
+  /** The name the Back pill carries from a star, for a universe with groups (#871): the star's cluster, where Back lands. */
+  readonly starBack?: string;
+  readonly group?: {
+    readonly name: string;
+    readonly level: 'supercluster' | 'cluster';
+    readonly backLabel: string;
+    readonly onBack: () => void;
+  };
 }) {
   const router = useRouter();
   const initial = useAccountInitial();
@@ -104,6 +119,48 @@ export function UniverseHeader({
           <Text variant="label" color={space.label2} aria-live="polite" testID="outer-line">
             {outer.line}
           </Text>
+        </View>
+      </View>
+    );
+  if (view.kind === 'universe' && group)
+    return (
+      <View style={styles.root}>
+        <View style={styles.row}>
+          <View style={[styles.actions, styles.back]}>
+            <SpaceChip
+              testID="universe-up"
+              variant="solid"
+              icon="back"
+              label={group.backLabel}
+              accessibilityLabel={`Back to ${group.backLabel}`}
+              onPress={group.onBack}
+            />
+          </View>
+          <View style={styles.actions}>
+            {hasPlaces && !desktop ? lens : null}
+            {hasPlaces && !desktop ? (
+              <IconButton
+                icon="search"
+                label="Search your universe"
+                variant="onSpaceDark"
+                onPress={onSearch}
+                testID="universe-search"
+              />
+            ) : null}
+          </View>
+        </View>
+        <View style={styles.block}>
+          <Text variant="heading" heading={1} color={space.label}>
+            {group.name}
+          </Text>
+          <Text variant="label" color={space.label2} testID="universe-group-line">
+            {group.level === 'supercluster' ? 'A supercluster' : 'A cluster'}
+          </Text>
+          {state.absent ? (
+            <Text variant="body" color={space.label2}>
+              Everything is where you left it.
+            </Text>
+          ) : null}
         </View>
       </View>
     );
@@ -174,7 +231,7 @@ export function UniverseHeader({
     ) : null;
   const backLabel =
     view.kind === 'system'
-      ? universeName
+      ? (starBack ?? universeName)
       : view.selectedRegion || toGlobe
         ? view.planet.label
         : (parent?.label ?? universeName);

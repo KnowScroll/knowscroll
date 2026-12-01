@@ -1,4 +1,5 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
+import type { GroupStop } from '../ladder';
 
 /**
  * Where the person is above the universe stop: past the rim among their friends' universes (the outer stop), or at the
@@ -21,6 +22,19 @@ export interface OuterStopState {
    * out, as it was.
    */
   readonly webAllowed: boolean;
+  /**
+   * The supercluster or cluster the person was last at (#871), for a universe whose stars have groups. It is kept while the
+   * person is at a star or below, so Back from a star comes down in its cluster; at the whole universe it is the stop,
+   * unless `on` or `web` says the person is farther out. Null until the person has been at one; the stage then falls
+   * back to the supercluster of the star they were last at.
+   */
+  readonly group: GroupStop | null;
+  /**
+   * This Universe draws the group levels (#871): the stage says so ({@link OuterStop.allowGroups}) when the account has groups
+   * and 3D is drawn. Back and Escape read it, so no group stop is ever Back's while the stage is not drawing one (Simple
+   * drawing, a drawing that failed, a read that has not come).
+   */
+  readonly groupsOn: boolean;
 }
 
 export interface OuterStop {
@@ -34,15 +48,29 @@ export interface OuterStop {
   readonly leave: () => void;
   /** One stop back toward the universe: from the outer stop to the web where there is one, from the web to the universe. */
   readonly down: () => void;
+  /** At this supercluster or cluster, from the web or a star: leaves the outer and web stops and closes the list. */
+  readonly enterGroup: (group: GroupStop) => void;
+  /** Remembers the cluster of the star the person is going to, so Back from it comes down there. Moves no stop. */
+  readonly keepGroup: (group: GroupStop | null) => void;
   /** Tells the store whether this Universe has a web stop; losing it while at the web leaves it. */
   readonly allowWeb: (allowed: boolean) => void;
+  /** Tells the store whether this Universe draws the group levels. Moves no stop. */
+  readonly allowGroups: (on: boolean) => void;
   readonly openList: () => void;
   readonly closeList: () => void;
   /** Calls `listener` after each change; returns the way to stop. */
   readonly subscribe: (listener: () => void) => () => void;
 }
 
-const AWAY: OuterStopState = { on: false, web: false, listOpen: false, webAllowed: false };
+const AWAY: OuterStopState = {
+  on: false,
+  web: false,
+  listOpen: false,
+  webAllowed: false,
+  group: null,
+  groupsOn: false,
+};
+const sameGroup = (a: GroupStop | null, b: GroupStop | null) => a?.level === b?.level && a?.id === b?.id;
 
 /** Makes the flag of one screen: at rest, not past the rim, no list. */
 export function createOuterStop(): OuterStop {
@@ -54,7 +82,9 @@ export function createOuterStop(): OuterStop {
       merged.on === state.on &&
       merged.web === state.web &&
       merged.listOpen === state.listOpen &&
-      merged.webAllowed === state.webAllowed
+      merged.webAllowed === state.webAllowed &&
+      merged.groupsOn === state.groupsOn &&
+      sameGroup(merged.group, state.group)
     )
       return;
     state = merged;
@@ -71,7 +101,10 @@ export function createOuterStop(): OuterStop {
       if (state.on) set({ on: false, web: state.webAllowed, listOpen: false });
       else set({ web: false });
     },
+    enterGroup: (group) => set({ on: false, web: false, listOpen: false, group }),
+    keepGroup: (group) => set({ group }),
     allowWeb: (allowed) => set(allowed ? { webAllowed: true } : { webAllowed: false, web: false }),
+    allowGroups: (on) => set({ groupsOn: on }),
     openList: () => {
       if (state.on) set({ listOpen: true });
     },

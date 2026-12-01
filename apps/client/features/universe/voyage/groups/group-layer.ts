@@ -62,9 +62,19 @@ export const FAR_GONE = 6;
 export const ALPHA_FULL = 0.85;
 export const ALPHA_DIM = 0.3;
 
+/**
+ * The constants above hold for a camera that stands {@link REFERENCE_DEPTH} radii of the supercluster from it at its stop,
+ * which the layer was made for. A phone frames a supercluster from farther in radii than a desktop does (a narrow screen fits
+ * the width), so the driver says how many (`GroupsFrame.stopRadii`) and the far fade is measured in that: whole at the stop,
+ * thinning from a half as far again, gone at twice as far again. A point's size still goes with its distance in radii, as a
+ * point's does.
+ */
+
 /** A mirror of the shader's rule for one point, `depth` radii of the supercluster from the camera: 0 to 1. */
-export const fadeAt = (depth: number): number =>
-  smooth(NEAR_FROM, NEAR_FULL, depth) * (1 - smooth(FAR_FROM, FAR_GONE, depth));
+export const fadeAt = (depth: number, stopRadii: number = REFERENCE_DEPTH): number => {
+  const scale = stopRadii / REFERENCE_DEPTH;
+  return smooth(NEAR_FROM, NEAR_FULL, depth) * (1 - smooth(FAR_FROM * scale, FAR_GONE * scale, depth));
+};
 
 /** How a supercluster is shown: whole, dim (one you are not in) or not at all. */
 export type GroupState = 'full' | 'dim' | 'hidden';
@@ -89,6 +99,8 @@ export interface GroupsFrame {
   readonly stateOf: (id: string) => GroupState;
   /** The share of the points drawn, 0 to 1, by rank: a far or small supercluster may keep fewer. 1 when left out. */
   readonly keep?: number;
+  /** How many radii of a supercluster the camera stands from it at its stop (see {@link fadeAt}); left out, the layer's own. */
+  readonly stopRadii?: number;
   /** Scene time, in seconds, for the turn. */
   readonly time: number;
   /** Motion is not welcome: nothing turns. */
@@ -275,6 +287,7 @@ export function createGroupLayer(): GroupLayer {
     show(frame) {
       moveInto(frame.space);
       const keep = frame.keep ?? 1;
+      const scale = (frame.stopRadii ?? REFERENCE_DEPTH) / REFERENCE_DEPTH;
       const pixelRatio = cappedPixelRatio(frame.space.pixelRatio.value);
       for (const { spec, points } of built.values()) {
         const state = frame.stateOf(spec.id);
@@ -284,7 +297,7 @@ export function createGroupLayer(): GroupLayer {
           frame.cameraAt[2] - spec.centre[2],
         );
         // Every point is within one radius of the centre, so the nearest is `away - radius` off: if even that one is gone, so are all.
-        const gone = (away - spec.radius) / spec.radius >= FAR_GONE;
+        const gone = (away - spec.radius) / spec.radius >= FAR_GONE * scale;
         if (state === 'hidden' || gone || keep <= 0) {
           points.visible = false;
           continue;
@@ -292,6 +305,8 @@ export function createGroupLayer(): GroupLayer {
         points.visible = true;
         const uniforms = points.material.uniforms;
         uniforms['uKeep']!.value = keep;
+        uniforms['uFarFrom']!.value = FAR_FROM * scale;
+        uniforms['uFarGone']!.value = FAR_GONE * scale;
         uniforms['uTurn']!.value = frame.reducedMotion ? 0 : frame.time * TURN_RATE;
         uniforms['uAlpha']!.value = state === 'full' ? ALPHA_FULL : ALPHA_DIM;
         // The cap: the scene's pixel ratio is already held to the drawing buffer's, and is held to it again here.
