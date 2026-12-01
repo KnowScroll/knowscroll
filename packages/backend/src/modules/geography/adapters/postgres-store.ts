@@ -605,10 +605,21 @@ export const geographyStore: GeographyStore = {
       left join geography.deltas d on d.universe_id=o.universe_id and d.privacy_epoch=o.privacy_epoch
         and d.transition_id=case when o.payload->>'originTransitionId' ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
           then (o.payload->>'originTransitionId')::uuid end
-      where o.universe_id=${u}::uuid and o.privacy_epoch=${e} and o.payload->>'kind'='system' and o.payload->>'truthStatus'='factual'
+      where o.universe_id=${u}::uuid and o.privacy_epoch=${e} and o.semantic_key like 'system:%:factual'
       order by d.revision asc nulls first,o.semantic_key limit 1001`.execute(tx)
     ).rows;
     return rows.map((row) => ({ id: row.id, key: row.semantic_key, systemId: row.system_id, label: row.label }));
+  },
+  async hasUngroupedStars(scope) {
+    const { tx, u, e } = owner(scope);
+    const row = (
+      await sql<{ waiting: boolean }>`select exists(select 1 from geography.objects o
+        where o.universe_id=${u}::uuid and o.privacy_epoch=${e} and o.semantic_key like 'system:%:factual'
+          and not exists(select 1 from geography.group_members m where m.universe_id=o.universe_id and m.system_id=o.id)) as waiting`.execute(
+        tx,
+      )
+    ).rows[0]!;
+    return row.waiting;
   },
   async grouping(scope) {
     const { tx, u, e } = owner(scope);

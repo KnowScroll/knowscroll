@@ -380,3 +380,8 @@ constraint is `NOT VALID` and only widens the range, so no row is scanned or rew
 (`system_a` sorts before `system_b`), with the release that introduced it, seeded with the fifteen pairs of release 1's six stars. Set once:
 triggers refuse an update or a delete and an insert at or below the release the pointer names (the catalogue's own functions from 0117), and a
 third refuses a pair that is not of two systems. The scores are outside the release digest. Additive for older processes, which never read it.
+
+0128 adds `geography.place_groups` and `geography.group_members` (#871, D-446): a person's superclusters and clusters, and each grouped
+star's cluster. Personal, erased with the universe and on Clear, before the places they name. Set once: a membership is never updated, and a
+group's key, level, supercluster and order are never changed (triggers); only its name and `name_source` may change, when the group gains a star.
+Additive for older processes, which never read them; a star an older process forms is grouped by the next run of this release.

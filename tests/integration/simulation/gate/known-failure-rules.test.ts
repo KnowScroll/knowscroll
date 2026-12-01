@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { settledOutcomeViolations, thrownBy, type Violation } from '../invariants.js';
-import type { FormationPoint } from '../model.js';
+import { groupViolations, settledOutcomeViolations, thrownBy, type Violation } from '../invariants.js';
+import { NO_GROUPS, type FormationPoint, type GroupView, type GroupsSnapshot } from '../model.js';
 import type { PersonaResult } from '../run.js';
 import { KNOWN_FAILURES, explainedBy, explains, type KnownFailure } from '../known-failures.js';
 
@@ -88,6 +88,7 @@ describe('known failure rules', () => {
       trustedSupports,
       references,
       insufficientOutcomes,
+      groups: NO_GROUPS,
     });
     const codes = (points: FormationPoint[]) => settledOutcomeViolations('a-reader', points).map((entry) => entry.code);
     // Healthy: nothing due, and no support yet while there are no references (also in the step the first one arrives).
@@ -113,6 +114,71 @@ describe('known failure rules', () => {
       ]);
     // The same outcomes are not blamed on someone who held no support when the step began.
     expect(codes([point(1, 0, 0, {}), point(2, 1, 1, { no_trusted_support: 1 })])).toEqual([]);
+  });
+
+  it("judges a person's groups over consecutive points (I6)", () => {
+    const cluster = (id: string, superclusterId: string, name: string, stars: number): GroupView => ({
+      id,
+      level: 'cluster',
+      superclusterId,
+      name,
+      stars,
+    });
+    const supercluster = (id: string, name: string, stars: number): GroupView => ({
+      id,
+      level: 'supercluster',
+      name,
+      stars,
+    });
+    const point = (encounter: number, systems: number, groups: Partial<GroupsSnapshot>): FormationPoint => ({
+      encounter,
+      systems,
+      planets: 0,
+      regions: 0,
+      trustedSupports: 0,
+      references: 0,
+      insufficientOutcomes: {},
+      groups: { ...NO_GROUPS, ...groups },
+    });
+    const codes = (points: FormationPoint[]) => groupViolations('a-reader', points).map((entry) => entry.code);
+    const one = point(1, 1, {
+      stars: [{ systemId: 's1', clusterId: 'c1' }],
+      groups: [supercluster('u1', 'Fixture Super A One', 1), cluster('c1', 'u1', 'Fixture Cluster A One', 1)],
+    });
+    // A star that joins a cluster renames it; nothing else changes.
+    const two = point(2, 2, {
+      stars: [
+        { systemId: 's1', clusterId: 'c1' },
+        { systemId: 's2', clusterId: 'c1' },
+      ],
+      groups: [supercluster('u1', 'Fixture Super A Two', 2), cluster('c1', 'u1', 'Fixture Cluster A Two', 2)],
+    });
+    expect(codes([point(1, 0, {}), one, two])).toEqual([]);
+    // A system with no cluster once the drain settled.
+    expect(codes([point(1, 2, one.groups)])).toEqual(['star_not_grouped']);
+    // A star in another cluster, a cluster in another supercluster.
+    const moved = point(2, 1, {
+      stars: [{ systemId: 's1', clusterId: 'c2' }],
+      groups: [
+        supercluster('u1', 'Fixture Super A One', 1),
+        supercluster('u2', 'Fixture Super B One', 0),
+        cluster('c1', 'u2', 'Fixture Cluster A One', 1),
+        cluster('c2', 'u1', 'Fixture Cluster B One', 0),
+      ],
+    });
+    expect(codes([one, moved]).sort()).toEqual(['cluster_moved', 'star_moved']);
+    // A name that changes with no star more.
+    const renamed = point(2, 1, {
+      stars: one.groups.stars,
+      groups: [supercluster('u1', 'Fixture Super A One', 1), cluster('c1', 'u1', 'Fixture Cluster Other', 1)],
+    });
+    expect(codes([one, renamed])).toEqual(['renamed_without_gain']);
+    // The visit copy holding a group's name.
+    const leaked = point(1, 1, {
+      ...one.groups,
+      visitLeaks: [{ kind: 'name', value: 'Fixture Cluster A One', table: 'visit_systems' }],
+    });
+    expect(codes([leaked])).toEqual(['groups_in_visit']);
   });
 
   it('keeps every entry narrow: a world-level job failure is never explained', () => {

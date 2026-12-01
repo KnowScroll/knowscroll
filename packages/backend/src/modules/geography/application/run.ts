@@ -25,7 +25,7 @@ import { cartographerRole, geographyContextHashes, modelContextItems } from './r
 import { continueCartography, ensureCartography } from './request.js';
 import { applyProposal, commitEvaluation, deferEvaluated } from './apply.js';
 import { evaluationOf, nothingTrusted } from './context.js';
-import { contextCatalogue, prepareNaming, settleRunGroups } from './groups.js';
+import { contextCatalogue, prepareNaming, settleRunGroups, withNaming } from './groups.js';
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /** The state once a run is done: nobody holds it, and the person's next run waits its interval. */
 const idleAfterRun = (p: Pick<GeographyPorts, 'now'>, state: GeographyState): GeographyState => ({
@@ -504,8 +504,7 @@ export function makeRunCartographer(p: CartographerPorts): RunCartographer {
         context = prepared.context;
         // The groups this run's stars would form or join, frozen with the context so the model is asked about them (#871).
         const catalogue = await contextCatalogue(p, context);
-        const naming = catalogue && (await prepareNaming(p, scope, context.facts, catalogue));
-        if (naming) context = { ...context, naming };
+        context = withNaming(context, catalogue && (await prepareNaming(p, scope, context.facts, catalogue)));
       }
       if (
         !context ||

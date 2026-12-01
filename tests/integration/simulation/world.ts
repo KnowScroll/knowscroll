@@ -40,6 +40,7 @@ import {
   GEOGRAPHY_PORTS,
   cartographerWorkerProviders,
   geographyProviders,
+  type GeographyContext,
 } from '@knowscroll/backend/modules/geography/nest-providers';
 import { REFRESH_VISIT_PUBLICATION, type RefreshVisitPublication } from '@knowscroll/backend/modules/social';
 import { visitRefreshProviders } from '@knowscroll/backend/modules/social/nest-providers';
@@ -98,11 +99,45 @@ const ENQUEUE = Symbol('sim.enqueueJob');
 const WORKER_CONFIG = Symbol('sim.workerConfig');
 const LOG = Symbol('sim.logEvent');
 
-/** The Cartographer's fixture reply: a valid, empty proposal, so the rules alone decide what forms. */
-const EMPTY_PROPOSAL: FixtureScenario = {
-  kind: 'success',
-  text: JSON.stringify({ version: 'cartographer-proposal.v1', operations: [] }),
-};
+/** The Cartographer's fixture reply when no group is asked about: a valid, empty proposal, so the rules alone decide what forms. */
+const EMPTY_PROPOSAL = { version: 'cartographer-proposal.v1', operations: [] } as const;
+
+/** Spelled counts for a fixture group name (letters only: a name has no digits). */
+const COUNT_WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
+
+/**
+ * The fixture's name for one group it is asked about. CI fixture, never model output: letters only, so it passes the code's
+ * checks (2 to 32 characters, at most four words, no digits, none of the refused words), and made of a word for the group's level, the
+ * letters of its key and the count of its stars, so each group has its own name and a group that gains a star gets another, which
+ * is the one case in which the code lets a name change.
+ */
+export function fixtureGroupName(group: { readonly key: string; readonly stars: readonly string[] }): string {
+  const [level = '', founder = ''] = group.key.split(':');
+  // "Supercluster" would leave too few letters of the key for the name to stay within 32 characters.
+  const levelWord = level === 'supercluster' ? 'Super' : 'Cluster';
+  const letters = founder.replace(/[^a-z]/gu, '');
+  const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+  const count = COUNT_WORDS[group.stars.length] ?? 'More';
+  // The count word is at most 5 letters; the key's letters take what is left of the 32 characters.
+  const word = capital(letters.slice(0, 32 - `Fixture ${levelWord} `.length - 1 - 5));
+  const name = `Fixture ${levelWord} ${word} ${count}`;
+  if (word === '' || name.length > 32 || !/^[A-Za-z]+(?: [A-Za-z]+){3}$/u.test(name))
+    throw new Error(`SIM_FIXTURE_GROUP_NAME_INVALID ${group.key}`);
+  return name;
+}
+
+/** The reply to a Cartographer request: one fixture name for each group the run's frozen context asks about, and nothing else. */
+export function cartographerReply(
+  asked: readonly { readonly key: string; readonly stars: readonly string[] }[],
+): FixtureScenario {
+  const groupNames = asked.map((group) => ({ key: group.key, name: fixtureGroupName(group) }));
+  if (new Set(groupNames.map((entry) => entry.name)).size !== groupNames.length)
+    throw new Error('SIM_FIXTURE_GROUP_NAME_CLASH');
+  return {
+    kind: 'success',
+    text: JSON.stringify(groupNames.length > 0 ? { ...EMPTY_PROPOSAL, groupNames } : EMPTY_PROPOSAL),
+  };
+}
 
 export async function simulationWorld(name: string, config: SimConfig): Promise<SimWorld> {
   const geo = await geographyWorld(name, {
@@ -200,10 +235,25 @@ export async function simulationWorld(name: string, config: SimConfig): Promise<
   ) as PrepareBuffer;
 
   // --- the Cartographer, composed from the worker's providers ------------------------------------
+  // The model is asked inside the run the worker claims, and answers from that run's frozen context (as the Planner's does),
+  // so it names exactly the groups the run asked about.
+  let cartographerUniverse: string | undefined;
   const cartographerModel = fixtureModel(
-    () => {
+    async () => {
       calls.cartographer += 1;
-      return EMPTY_PROPOSAL;
+      const universeId = cartographerUniverse;
+      if (universeId === undefined) throw new Error('SIM_CARTOGRAPHER_UNIVERSE_UNKNOWN');
+      const run = await database.db
+        .selectFrom('geography.state')
+        .innerJoin('geography.runs', (join) =>
+          join
+            .onRef('geography.runs.id', '=', 'geography.state.active_run_id')
+            .onRef('geography.runs.universe_id', '=', 'geography.state.universe_id'),
+        )
+        .select('geography.runs.context')
+        .where('geography.state.universe_id', '=', universeId)
+        .executeTakeFirstOrThrow();
+      return cartographerReply((run.context as unknown as GeographyContext).naming?.groups ?? []);
     },
     { label: 'simulation-cartographer-fixture' },
   );
@@ -266,6 +316,7 @@ export async function simulationWorld(name: string, config: SimConfig): Promise<
       await runPlanner(payload, delivery.signal);
     }),
     jobConsumer(cartographyQueue, async (payload, delivery) => {
+      cartographerUniverse = payload.universeId;
       await runCartographer(payload, delivery.signal);
     }),
     jobConsumer(publishDeltaQueue, async (payload) => {

@@ -23,7 +23,7 @@ export const SYSTEM_CLOSENESS: readonly SystemCloseness[] = Object.freeze([
   { a: 'computing', b: 'human-body', score: 0.1 },
   { a: 'computing', b: 'machine-learning', score: 0.9 },
   { a: 'computing', b: 'space', score: 0.25 },
-  { a: 'earth', b: 'history', score: 0.35 },
+  { a: 'earth', b: 'history', score: 0.2 },
   { a: 'earth', b: 'human-body', score: 0.45 },
   { a: 'earth', b: 'machine-learning', score: 0.1 },
   { a: 'earth', b: 'space', score: 0.6 },
@@ -31,7 +31,7 @@ export const SYSTEM_CLOSENESS: readonly SystemCloseness[] = Object.freeze([
   { a: 'history', b: 'machine-learning', score: 0.05 },
   { a: 'history', b: 'space', score: 0.2 },
   { a: 'human-body', b: 'machine-learning', score: 0.25 },
-  { a: 'human-body', b: 'space', score: 0.25 },
+  { a: 'human-body', b: 'space', score: 0.3 },
   { a: 'machine-learning', b: 'space', score: 0.15 },
 ]);
 

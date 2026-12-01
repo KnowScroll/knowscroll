@@ -25,11 +25,18 @@ const SAFE_HINTS = {
   no_effect: 'Propose only changes; do not repeat the current label or activity.',
 } as const satisfies Record<string, string>;
 
+/**
+ * The role's version, which the ledger records on every run and attempt. Version 3 also asks for the names of groups of
+ * stars (D-446). It is part of the model-facing hash, so a run claimed under an earlier version retires at its next claim
+ * (`stale/context_changed`) instead of asking a ledger run opened under the old version, which would refuse it.
+ */
+const CARTOGRAPHER_ROLE_VERSION = 'cartographer3';
+
 /** Stable personal role. Its schema/semantic checks are still proposals, never apply authority. */
 export function cartographerRole(c: GeographyContext): ReasoningRole<GeographyProposal> {
   return {
     id: 'geography.cartographer',
-    version: 'cartographer3',
+    version: CARTOGRAPHER_ROLE_VERSION,
     maxOutputTokens: 8192,
     // Runs because the person read, not because they asked: it stops at the background share of the budgets.
     budgetClass: 'background',
@@ -164,13 +171,17 @@ export function modelContextItems(c: GeographyContext): readonly ContextItem[] |
 }
 
 /**
- * The two hashes a run records when it is claimed. The model-facing hash covers the items whether or
- * not they fit one request, so a context that is too large for a model is still hashed (and a context
- * that fits hashes as it always did).
+ * The two hashes a run records when it is claimed. The model-facing hash covers the role's version and the items, whether
+ * or not they fit one request, so a context that is too large for a model is still hashed, and a run claimed under another
+ * version of the role no longer matches.
  */
 export function geographyContextHashes(context: GeographyContext, runId: string, hash: (value: unknown) => string) {
   return {
     contextSha256: hash(context),
-    modelContextSha256: hash({ bundleRef: `geography:${runId}`, items: contextItems(context) }),
+    modelContextSha256: hash({
+      bundleRef: `geography:${runId}`,
+      role: CARTOGRAPHER_ROLE_VERSION,
+      items: contextItems(context),
+    }),
   };
 }

@@ -298,6 +298,8 @@ export interface GeographyStore {
    * none first), then by semantic key, so the systems one delta created keep the order a run predicted for them.
    */
   systems(scope: PersonalScopeTx): Promise<readonly StoredSystem[]>;
+  /** Whether any of the universe's factual systems is in no cluster yet: one bounded query, before grouping reads anything else. */
+  hasUngroupedStars(scope: PersonalScopeTx): Promise<boolean>;
   /** The universe's superclusters, clusters and memberships (#871). */
   grouping(scope: PersonalScopeTx): Promise<StoredGrouping>;
   /** The labels of the factual planets of these systems (by semantic key), each system's in label order. */

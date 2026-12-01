@@ -9,7 +9,7 @@ import {
 import { shapeGeographyDryRun, type GeographyDryRunFacts, type GeographyDryRunReport } from '../domain/dry-run.js';
 import { evaluationOf, nothingTrusted, prepareGeography, type PreparationPorts } from './context.js';
 import type { GeographyPorts } from './ports.js';
-import { contextCatalogue, prepareNaming } from './groups.js';
+import { contextCatalogue, prepareNaming, withNaming } from './groups.js';
 import { modelContextItems } from './role.js';
 
 /**
@@ -82,8 +82,10 @@ export function makeGeographyDryRun(p: GeographyDryRunPorts): GeographyDryRun {
         const prepared = await prepareGeography(p, gate.cap, { kind: 'dirty', alsoDueBy: p.now() }, { readOnly: true });
         if (prepared.kind === 'unavailable') return { ...stored, refusal: prepared.reason };
         const catalogue = await contextCatalogue(p, prepared.context);
-        const naming = catalogue && (await prepareNaming(p, scope, prepared.context.facts, catalogue));
-        const context = naming ? { ...prepared.context, naming } : prepared.context;
+        const context = withNaming(
+          prepared.context,
+          catalogue && (await prepareNaming(p, scope, prepared.context.facts, catalogue)),
+        );
         const items = modelContextItems(context);
         return {
           ...stored,
@@ -96,7 +98,7 @@ export function makeGeographyDryRun(p: GeographyDryRunPorts): GeographyDryRun {
             nothingTrusted: nothingTrusted(context),
             contextBytes: new TextEncoder().encode(JSON.stringify(context)).byteLength,
             modelItems: items === undefined ? ('too_large' as const) : items.length,
-            groupsToName: naming?.groups.length ?? 0,
+            groupsToName: context.naming?.groups.length ?? 0,
           },
         };
       } catch (error) {

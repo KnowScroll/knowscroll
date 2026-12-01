@@ -41,7 +41,8 @@ only watched Reels forms a system and a planet. A Reel and its Scroll twin are o
    newest dirty topics (at most 16, `EVALUATION.topicsPerRun`), the newest few support keys of each facet of each
    (`READ_COVERAGE_INPUTS`), their exact trusted supports (`READ_TRUSTED_COVERAGE`, which checks Evidence and Content under the
    person's root), the stored places of those topics found by key, and the identities the rules may form. Nothing else is read:
-   not the catalogue, not the rest of the person's history. A reader whose dirty set is empty gets a context with nothing in it;
+   not the catalogue, not the rest of the person's history. The one exception is grouping (D-446): one query asks whether any
+   of the person's stars waits for a group, and only when one does, or a star is due, are their stars and groups read. A reader whose dirty set is empty gets a context with nothing in it;
    a reader with no coverage reference at all settles the run as `no_support_yet` before any coverage is read. The context is
    frozen when the run starts, so a run that waited sees everything that arrived while it waited. More dirty topics than one
    run takes stay dirty, and the settled run starts the next one, paced (see What a frozen context holds).
@@ -250,8 +251,9 @@ PostgreSQL (`place-groups.test.ts`); planned for runtime verification on dev._
 - **Grouping** (`domain/groups.ts`, pure). In the order the person's stars formed, a star joins the cluster whose stars are
   closest to it on average (the catalogue's closeness scores, `Catalogue.closeness`, set once per pair of stars, Content README),
   when that mean is at least `GROUPING.clusterCloseness` (0.5). Otherwise it founds a cluster, which joins the supercluster
-  whose stars are closest to that star on average, when at least `GROUPING.superclusterCloseness` (0.3), or founds one. Ties go
-  to the older group; an unscored pair counts 0. A star never changes cluster and a cluster never changes supercluster. A
+  whose stars are closest to that star on average, when at least `GROUPING.superclusterCloseness` (0.28), or founds one. Ties go
+  to the older group; an unscored pair counts 0; means are compared in whole thousandths. Release 1's six stars group the same
+  way in every order they can form. A star never changes cluster and a cluster never changes supercluster. A
   group's key is its level and its founding star's system (`cluster:earth`); its id is an HMAC of the place secret and the key.
 - **When** (`application/groups.ts`). The transaction that settles a run (`settleRun`, `settleUnadmitted`) groups every star
   no group holds, after the apply: a star formed by the run is grouped with it, and a star that formed before grouping existed
@@ -376,8 +378,8 @@ Two protocols share the use case, chosen by the request's `version`:
 - A missing provider refuses before any model attempt exists. With nothing retained, the rules are
   applied or the run is released as `insufficient/provider_unavailable`; reading never strands.
   An unknown attempt is the only state that holds a run for an operator.
-- A run claimed before a deploy that changed the model-facing context (D-052 added the `due` items)
-  no longer hashes the way it was recorded and could never send. The next claim retires it
+- A run claimed before a deploy that changed the model-facing context (D-052 added the `due` items) or the role's version
+  (D-446: `cartographer3`, which the model-facing hash names) no longer hashes the way it was recorded and could never send. The next claim retires it
   (`stale/context_changed`) when accounting shows no live attempt, and starts a successor. A run with
   an attempt in flight is left to the ledger's recovery.
 

@@ -7,8 +7,11 @@
 export const GROUPING = {
   /** A new star joins the cluster whose stars are closest to it on average, when that mean closeness is at least this. */
   clusterCloseness: 0.5,
-  /** A new cluster joins the supercluster whose stars are closest to its first star on average, when at least this. */
-  superclusterCloseness: 0.3,
+  /**
+   * A new cluster joins the supercluster whose stars are closest to its first star on average, when at least this. It sits
+   * between the scores of release 1's stars (0.25 and 0.30), so their groups are the same in whatever order they form.
+   */
+  superclusterCloseness: 0.28,
   /** At most this many groups are offered to the model for a name in one run; any others take their first star's name. */
   namesPerRun: 16,
   /** At most this many of a group's planet names are shown to the model. */
@@ -45,7 +48,8 @@ export interface GroupPlan {
   readonly touched: readonly TouchedGroup[];
 }
 
-const mean = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+/** Scores are compared in whole thousandths (the catalogue holds three decimals), so no rounding decides a mean at a threshold. */
+const thousandths = (score: number) => Math.round(score * 1000);
 
 /** The group whose stars are closest to `systemId` on average, when that is at least `threshold`; the older one on a tie. */
 function closest<T>(
@@ -55,18 +59,16 @@ function closest<T>(
   closeness: Closeness,
   threshold: number,
 ): T | undefined {
-  let best: T | undefined;
-  let bestScore = -1;
+  // A mean is compared as a fraction (total over count), never divided.
+  let best: { readonly group: T; readonly total: number; readonly count: number } | undefined;
   for (const group of groups) {
     const stars = starsOf(group);
     if (!stars.length) continue;
-    const score = mean(stars.map((star) => closeness(systemId, star)));
-    if (score > bestScore) {
-      best = group;
-      bestScore = score;
-    }
+    const total = stars.reduce((sum, star) => sum + thousandths(closeness(systemId, star)), 0);
+    if (best === undefined || total * best.count > best.total * stars.length)
+      best = { group, total, count: stars.length };
   }
-  return best !== undefined && bestScore >= threshold ? best : undefined;
+  return best !== undefined && best.total >= thousandths(threshold) * best.count ? best.group : undefined;
 }
 
 /**

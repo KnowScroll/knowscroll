@@ -43,7 +43,7 @@ insert into content.system_closeness (system_a, system_b, score, introduced_in) 
   ('computing', 'human-body', 0.100, 1),
   ('computing', 'machine-learning', 0.900, 1),
   ('computing', 'space', 0.250, 1),
-  ('earth', 'history', 0.350, 1),
+  ('earth', 'history', 0.200, 1),
   ('earth', 'human-body', 0.450, 1),
   ('earth', 'machine-learning', 0.100, 1),
   ('earth', 'space', 0.600, 1),
@@ -51,7 +51,7 @@ insert into content.system_closeness (system_a, system_b, score, introduced_in) 
   ('history', 'machine-learning', 0.050, 1),
   ('history', 'space', 0.200, 1),
   ('human-body', 'machine-learning', 0.250, 1),
-  ('human-body', 'space', 0.250, 1),
+  ('human-body', 'space', 0.300, 1),
   ('machine-learning', 'space', 0.150, 1);
 
 -- A pair is set once. The trigger functions are the catalogue's own (0117): the same refusal for a changed or deleted row, and for

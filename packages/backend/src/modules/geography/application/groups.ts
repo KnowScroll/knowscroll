@@ -11,6 +11,7 @@ import {
   type ProposedGroupName,
   type TouchedGroup,
 } from '../domain/groups.js';
+import { EVALUATION } from '../domain/evaluation.js';
 import { derivedGroupId } from '../domain/ids.js';
 import type { FormationFacts } from '../domain/policy.js';
 import type { GeographyContext, GeographyPorts, StoredGroup, StoredGrouping, StoredSystem } from './ports.js';
@@ -53,10 +54,13 @@ export async function prepareNaming(
   facts: FormationFacts,
   catalogue: Catalogue,
 ): Promise<GroupNaming | undefined> {
+  const required = requiredChanges(facts).operations;
+  // The common case, a run that forms no star for a person whose stars are all grouped, reads nothing more.
+  if (!required.some((operation) => operation.kind === 'create_system') && !(await p.store.hasUngroupedStars(scope)))
+    return undefined;
   const systems = await p.store.systems(scope);
   const stored = await p.store.grouping(scope);
   const grouping = groupingOf(systems, stored);
-  const required = requiredChanges(facts).operations;
   const candidate = (key: string) => facts.candidates.find((slot) => slot.key === key);
   const due = required
     .flatMap((operation) => {
@@ -236,7 +240,18 @@ export async function settleRunGroups(
   context: GeographyContext,
   proposed: readonly ProposedGroupName[] | undefined,
 ): Promise<void> {
+  if (!(await p.store.hasUngroupedStars(scope))) return;
   const catalogue = await contextCatalogue(p, context);
   if (catalogue === undefined || !(await p.ownerActive(scope))) return;
   await settleGroups(p, scope, catalogue, context.naming, proposed);
+}
+
+/**
+ * The context with the groups a run asks to name, while it still fits a frozen context's bound
+ * (`EVALUATION.contextBytes`); otherwise the context as it was, and the groups take their first star's name at settle.
+ */
+export function withNaming(context: GeographyContext, naming: GroupNaming | undefined): GeographyContext {
+  if (naming === undefined) return context;
+  const named = { ...context, naming };
+  return new TextEncoder().encode(JSON.stringify(named)).byteLength <= EVALUATION.contextBytes ? named : context;
 }

@@ -259,11 +259,12 @@ describe('what the Cartographer is asked', () => {
       expect(hashes.modelContextSha256).toContain('geography:run-1');
     });
 
-    it('hashes a context that fits exactly as it did before, so a run claimed earlier stays readable', () => {
+    it('hashes the role version with the items, so a run claimed under an earlier version retires instead of sending', () => {
       const items = cartographyContextItems(twoUnits);
-      expect(geographyContextHashes(twoUnits, 'run-1', hashOf).modelContextSha256).toBe(
-        hashOf({ bundleRef: 'geography:run-1', items }),
-      );
+      const { modelContextSha256 } = geographyContextHashes(twoUnits, 'run-1', hashOf);
+      expect(modelContextSha256).toBe(hashOf({ bundleRef: 'geography:run-1', role: 'cartographer3', items }));
+      // What a run claimed under `cartographer2` recorded: it no longer matches, so its next claim retires it.
+      expect(modelContextSha256).not.toBe(hashOf({ bundleRef: 'geography:run-1', items }));
     });
   });
 

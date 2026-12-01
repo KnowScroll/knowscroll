@@ -8,7 +8,7 @@ const SCORES: Record<string, number> = {
   'computing|human-body': 0.1,
   'computing|machine-learning': 0.9,
   'computing|space': 0.25,
-  'earth|history': 0.35,
+  'earth|history': 0.2,
   'earth|human-body': 0.45,
   'earth|machine-learning': 0.1,
   'earth|space': 0.6,
@@ -16,12 +16,18 @@ const SCORES: Record<string, number> = {
   'history|machine-learning': 0.05,
   'history|space': 0.2,
   'human-body|machine-learning': 0.25,
-  'human-body|space': 0.25,
+  'human-body|space': 0.3,
   'machine-learning|space': 0.15,
 };
 const closeness: Closeness = (a, b) => SCORES[[a, b].sort().join('|')] ?? 0;
 const SIX = ['earth', 'space', 'machine-learning', 'human-body', 'computing', 'history'];
 const empty: Grouping = { superclusters: [], clusters: [], stars: [] };
+const permutations = (items: readonly string[]): string[][] =>
+  items.length <= 1
+    ? [[...items]]
+    : items.flatMap((item, index) =>
+        permutations([...items.slice(0, index), ...items.slice(index + 1)]).map((rest) => [item, ...rest]),
+      );
 
 /** Each cluster's stars and each supercluster's clusters, as plain lists. */
 function shape(grouping: Grouping) {
@@ -36,8 +42,28 @@ function shape(grouping: Grouping) {
 }
 
 describe('planGroups', () => {
-  it('groups the six stars of release 1 the way their subjects sit together', () => {
+  it('groups the six stars of release 1 the same way in every order they can form', () => {
     const plan = planGroups(empty, SIX, closeness);
+    const groupsOf = (grouping: Grouping) =>
+      grouping.superclusters
+        .map((supercluster) =>
+          grouping.clusters
+            .filter((cluster) => cluster.superclusterKey === supercluster.key)
+            .map((cluster) =>
+              grouping.stars
+                .filter((star) => star.clusterKey === cluster.key)
+                .map((star) => star.systemId)
+                .sort()
+                .join('+'),
+            )
+            .sort()
+            .join(' | '),
+        )
+        .sort();
+    const seen = new Set(
+      permutations(SIX).map((order) => JSON.stringify(groupsOf(planGroups(empty, order, closeness).grouping))),
+    );
+    expect([...seen]).toEqual([JSON.stringify(['computing+machine-learning', 'earth+space | human-body', 'history'])]);
     expect(shape(plan.grouping)).toEqual({
       clusters: [
         { key: 'cluster:earth', in: 'supercluster:earth', stars: ['earth', 'space'] },
@@ -106,12 +132,6 @@ describe('planGroups', () => {
   });
 
   it('never moves a star, whatever order the six arrive in and however they are batched (every order, every split)', () => {
-    const permutations = (items: readonly string[]): string[][] =>
-      items.length <= 1
-        ? [[...items]]
-        : items.flatMap((item, index) =>
-            permutations([...items.slice(0, index), ...items.slice(index + 1)]).map((rest) => [item, ...rest]),
-          );
     for (const order of permutations(SIX))
       for (let split = 0; split <= order.length; split += 1) {
         const first = planGroups(empty, order.slice(0, split), closeness).grouping;
