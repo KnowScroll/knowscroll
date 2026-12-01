@@ -145,6 +145,8 @@ test.describe('on a phone', () => {
     await landed(page);
     await expect(system(page)).toBeVisible();
     await expect(here(page)).toHaveCount(0);
+    // The button went with the stop it stood in: the keyboard is back on the stage, so a key still reaches it.
+    await expect(stageOf(page)).toBeFocused();
     await expect(page.getByTestId('universe-line')).toHaveText('Your first stars');
   });
 

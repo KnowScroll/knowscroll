@@ -195,7 +195,9 @@ export function VoyageStage({
   const hasWeb = outer !== null && index.systems.length > 0;
   useEffect(() => outer?.allowWeb(hasWeb), [outer, hasWeb]);
   useEffect(() => () => outer?.allowWeb(false), [outer]);
-  const webAllowed = hasWeb && outerState.webAllowed;
+  // Worked out here, in the render, and not read back from the store the effect above fills: the first frame of a mount has the
+  // web stop, the rail's three dots and the web's distances.
+  const webAllowed = hasWeb;
   const friends = outerFriends?.friends;
   const width = size.width;
   const height = size.height;
@@ -293,7 +295,7 @@ export function VoyageStage({
   // Under reduced motion the short phone's globe band, measured after a stop's still frame, needs a frame of its own.
   const roomKey =
     state.reducedMotion && room?.globeRoom ? `${String(room.globeRoom.top)},${String(room.globeRoom.bottom)}` : '';
-  const redraw = `${roomKey}|${inputs.target.stop}|${inputs.target.planetId ?? ''}|${inputs.target.regionId ?? ''}|${planet?.key ?? ''}|${pennantsDrawn}|${String(inputs.turn.x)},${String(inputs.turn.y)}|${stillKey}|${friendsKey}`;
+  const redraw = `${roomKey}|${inputs.target.stop}|${inputs.target.planetId ?? ''}|${inputs.target.regionId ?? ''}|${planet?.key ?? ''}|${pennantsDrawn}|${String(inputs.turn.x)},${String(inputs.turn.y)}|${stillKey}|${friendsKey}|${webAllowed ? 'web' : ''}`;
   const camera = useMemo(
     () => ({
       focus: (systemId === null ? undefined : space.systemFocus(systemId)) ?? space.universeFocus,
@@ -388,6 +390,11 @@ export function VoyageStage({
   );
 
   const stage = useRef<ComponentRef<typeof View>>(null);
+  // The button "You are here" goes with the web stop it stands in: the keyboard goes back to the stage, as when the ship's sheet closes.
+  const focusStage = () => {
+    if (Platform.OS !== 'web') return;
+    requestAnimationFrame(() => (stage.current as unknown as HTMLElement | null)?.focus?.());
+  };
   // The web's wheel: one notch is one stop.
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -454,7 +461,10 @@ export function VoyageStage({
           viewport={size}
           keepOff={railHits}
           reducedMotion={state.reducedMotion}
-          onHere={outer.leave}
+          onHere={() => {
+            outer.leave();
+            focusStage();
+          }}
         />
       ) : null}
       {/* Over the sky and the ship, under the rail and the flight line: the edges closing in, the veil over a cut. */}

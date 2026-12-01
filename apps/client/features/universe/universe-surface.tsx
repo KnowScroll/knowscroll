@@ -173,7 +173,6 @@ export function UniverseSurface({
   const atOuter = outer !== null && outerState.on && view.kind === 'universe';
   // Your universe as the whole web, between your first stars and the outer stop (`voyage/web/`): the stage says it has one.
   const atWeb = outer !== null && outerState.web && view.kind === 'universe';
-  const hasWeb = outer !== null && outerState.webAllowed;
   const outerFriends = useOuterFriends(scope, atOuter);
   // A tap on a friend's bubble opens their card (the visit is its one action); the list's rows go straight to the visit.
   const [friendCard, setFriendCard] = useState<string | null>(null);
@@ -261,6 +260,10 @@ export function UniverseSurface({
   // The whole tab is the two plain lists: by the setting, because 3D failed, or for one planet whose world cannot be drawn.
   const simpleDrawing = state.detail === 'low' || unavailable !== null;
   const simple = simpleDrawing || (view.kind === 'planet' && refusedPlanetId === view.planet.objectId);
+  // Whether your Universe has a web stop is worked out here as the stage works it out (your own, 3D drawn, a star on the
+  // map), not read from the store the stage fills in an effect, so no frame of a mount says "All of it" for a stop that is
+  // about to be "Your first stars".
+  const hasWeb = outer !== null && !simpleDrawing && !emptySky && index.systems.length > 0;
   const turnSimple = (on: boolean) => {
     if (!on) setUnavailable(null);
     session.setSimple(on);

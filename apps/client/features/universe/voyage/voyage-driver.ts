@@ -372,6 +372,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       space.showStations(false);
       closeUp.attach(space);
       skyBend.attach(space);
+      webLayer.attach(space, control.web === true);
     },
     drawScene(renderer, space, size) {
       const { stop, systemId, planetId } = control.target;
@@ -571,6 +572,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
           radius: webRadiusOf(places),
           share: look.web,
           radiusPx: (webRadiusOf(places) * focal) / Math.max(distance, 1e-6),
+          cameraRadii: distance / webRadiusOf(places),
           time: t,
           reducedMotion: control.reducedMotion,
         });
@@ -607,6 +609,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       if (attachedTo !== null && compiledFor !== attachedTo) {
         compiledFor = attachedTo;
         closeUp.compile(renderer, attachedTo);
+        webLayer.compile(renderer, attachedTo);
       }
       const programs = renderer.info.programs?.length ?? 0;
       const universe = attachedTo === null ? null : universeOnScreen(attachedTo, size);

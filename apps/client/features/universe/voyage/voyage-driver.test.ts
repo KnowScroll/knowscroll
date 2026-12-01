@@ -870,4 +870,32 @@ describe('the web stop (your universe as the whole web)', () => {
     r.driver.dispose();
     expect(first.parent).toBeNull();
   });
+
+  it('builds the web when the driver is attached, not on the first frame it shows, and has its programs linked at once', () => {
+    const r = webRig(target('universe', null));
+    // Before any frame: it is in the scene, empty (no light, no point kept), and the first render asks for its programs.
+    const group = webObject(r)!;
+    expect(group).toBeDefined();
+    expect(group.visible).toBe(true);
+    r.step();
+    expect(group.visible).toBe(false);
+    const compiled = r.compileAsync.mock.calls.map((call) => (call as unknown[])[0]);
+    expect(compiled).toContain(group);
+    // Without a web stop none is built at all.
+    expect(webObject(rig(target('universe', null)))).toBeUndefined();
+  });
+
+  it('moves into a scene built again when the driver is attached to it, so the new scene takes its programs first', () => {
+    const r = webRig(target('web', null));
+    r.step();
+    const group = webObject(r)!;
+    const next = buildSpace(definition, size.width / size.height, 1);
+    expect(group.parent).toBe(r.built.scene);
+    r.driver.attach(next);
+    expect(group.parent).toBe(next.scene);
+    expect(next.scene.getObjectByName('universe-web')).toBe(group);
+    expect(r.built.scene.getObjectByName('universe-web')).toBeUndefined();
+    // Visible for the new scene's `compile`, and still empty until the next frame poses it.
+    expect(group.visible).toBe(true);
+  });
 });
