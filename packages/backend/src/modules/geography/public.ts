@@ -9,6 +9,7 @@ export type {
   ReadOwnDeltas,
   ReadOwnEmerging,
   ReadOwnPlaceConcepts,
+  ReadOwnPlaceGroups,
   PublishGeographyDelta,
 } from './application/ports.js';
 export { CartographyJobSchema, type CartographyJob, cartographyQueue, publishDeltaQueue } from './events.js';
@@ -21,6 +22,7 @@ export const READ_OWN_GEOGRAPHY = Symbol('geography.readOwn');
 export const READ_OWN_DELTAS = Symbol('geography.readDeltas');
 export const READ_OWN_EMERGING = Symbol('geography.readEmerging');
 export const READ_OWN_PLACE_CONCEPTS = Symbol('geography.readPlaceConcepts');
+export const READ_OWN_PLACE_GROUPS = Symbol('geography.readPlaceGroups');
 export const PUBLISH_GEOGRAPHY_DELTA = Symbol('geography.publishDelta');
 export const SETTLE_QUIET = Symbol('geography.settleQuiet');
 export const SWEEP_QUIET = Symbol('geography.sweepQuiet');

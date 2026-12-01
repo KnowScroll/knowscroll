@@ -426,6 +426,58 @@ export const readPlaceConceptsContract = oc
   .input(ReadPlaceConceptsSchema)
   .output(PlaceConceptsSchema);
 
+/** No input: everything is derived from the authenticated own scope. */
+export const ReadPlaceGroupsSchema = z.strictObject({});
+
+/** A universe holds at most 1000 places (the Cartographer's structure bound), so no list of groups is longer. */
+export const PLACE_GROUPS_LIMIT = 1000;
+const GroupName = z.string().min(1).max(160);
+
+/**
+ * The person's own superclusters and clusters (#871, D-446): which cluster each of their stars is in, and the groups' names.
+ * Grouping is set once: a star never changes cluster and a cluster never changes supercluster, so a client may lay them out
+ * from this read and keep them where they are. Every list is in the order its items formed (a star in the order it joined),
+ * which is the order to place them in. A name is the Cartographer's, written from the names of the group's stars and planets,
+ * or the group's first star's label when there was none; it changes only when its group gains a star. A star that formed
+ * before grouping existed is absent until the person's next Cartographer run groups it, so an empty answer means "no groups
+ * yet", never an error. A friend's universe has no such read (the visit carries none). The read never forms, moves or changes
+ * a place.
+ */
+export const PlaceGroupsSchema = z
+  .strictObject({
+    version: z.literal('universe-place-groups.v1'),
+    ...ScopeFields,
+    /** The geography this was read against. */
+    geography: GeographyRevisionsSchema,
+    superclusters: z.array(z.strictObject({ id: UuidSchema, name: GroupName })).max(PLACE_GROUPS_LIMIT),
+    clusters: z
+      .array(z.strictObject({ id: UuidSchema, name: GroupName, superclusterId: UuidSchema }))
+      .max(PLACE_GROUPS_LIMIT),
+    /** `systemId` is the star's system on the map (the geography object id the map and the sky name it by). */
+    stars: z.array(z.strictObject({ systemId: UuidSchema, clusterId: UuidSchema })).max(PLACE_GROUPS_LIMIT),
+  })
+  .superRefine((groups, ctx) => {
+    const superclusters = new Set(groups.superclusters.map((group) => group.id));
+    const clusters = new Set(groups.clusters.map((group) => group.id));
+    const stars = new Set(groups.stars.map((star) => star.systemId));
+    if (
+      superclusters.size !== groups.superclusters.length ||
+      clusters.size !== groups.clusters.length ||
+      stars.size !== groups.stars.length ||
+      groups.clusters.some((cluster) => !superclusters.has(cluster.superclusterId)) ||
+      groups.stars.some((star) => !clusters.has(star.clusterId))
+    )
+      ctx.addIssue({ code: 'custom', message: 'Invalid place groups.' });
+  });
+export type ReadPlaceGroups = z.infer<typeof ReadPlaceGroupsSchema>;
+export type PlaceGroups = z.infer<typeof PlaceGroupsSchema>;
+
+/** Read-only: the person's superclusters and clusters. Never a command. */
+export const readPlaceGroupsContract = oc
+  .route({ method: 'POST', path: '/v1/universe/places/groups/read', successStatus: 200 })
+  .input(ReadPlaceGroupsSchema)
+  .output(PlaceGroupsSchema);
+
 /** The most Reels and Scrolls one system finds read returns (#697). */
 export const SYSTEM_FINDS_LIMIT = 12;
 

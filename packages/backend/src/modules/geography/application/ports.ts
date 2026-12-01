@@ -12,6 +12,8 @@ import type {
   ReadEmergingUniverse,
   PlaceConcepts,
   ReadPlaceConcepts,
+  PlaceGroups,
+  ReadPlaceGroups,
 } from '@knowscroll/contracts';
 import type {
   WithPersonalScope,
@@ -413,6 +415,14 @@ export type ReadOwnPlaceConcepts = (
   query: ReadPlaceConcepts,
 ) => Promise<
   | { readonly kind: 'read'; readonly concepts: PlaceConcepts }
+  | { readonly kind: 'refused'; readonly reason: 'scope_refused' }
+>;
+/** Own superclusters and clusters (#871, D-446). Read-only: it never wakes a run, calls a model or writes. */
+export type ReadOwnPlaceGroups = (
+  authority: PersonalAuthority,
+  query: ReadPlaceGroups,
+) => Promise<
+  | { readonly kind: 'read'; readonly groups: PlaceGroups }
   | { readonly kind: 'refused'; readonly reason: 'scope_refused' }
 >;
 export type ReadOwnEmerging = (

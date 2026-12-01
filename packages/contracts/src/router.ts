@@ -20,6 +20,7 @@ import {
   readEmergingUniverseContract,
   readGeographyContract,
   readPlaceConceptsContract,
+  readPlaceGroupsContract,
   readSystemFindsContract,
   readUniverseDeltasContract,
 } from './geography.js';
@@ -83,6 +84,7 @@ export const apiContract: {
     deltas: typeof readUniverseDeltasContract;
     emerging: typeof readEmergingUniverseContract;
     placeConcepts: typeof readPlaceConceptsContract;
+    placeGroups: typeof readPlaceGroupsContract;
     systemFinds: typeof readSystemFindsContract;
   };
   media: { grant: typeof mediaGrantContract };
@@ -146,6 +148,7 @@ export const apiContract: {
     deltas: readUniverseDeltasContract,
     emerging: readEmergingUniverseContract,
     placeConcepts: readPlaceConceptsContract,
+    placeGroups: readPlaceGroupsContract,
     systemFinds: readSystemFindsContract,
   },
   media: { grant: mediaGrantContract },
