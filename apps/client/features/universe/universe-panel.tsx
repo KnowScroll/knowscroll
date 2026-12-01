@@ -66,6 +66,7 @@ export function UniversePanel({
   card,
   collection,
   onStation,
+  star = false,
 }: {
   readonly session: UniverseMapSession;
   readonly state: UniverseViewState;
@@ -76,6 +77,8 @@ export function UniversePanel({
   readonly card: ReactNode;
   readonly collection?: ReactNode;
   readonly onStation?: (roomId: string) => void;
+  /** The new look: a system is a star in every word of Browse, its search and its outline. */
+  readonly star?: boolean;
 }) {
   const listed = useMemo(
     () => listUniverse(index, owner === undefined ? (stations ?? []) : [], state.youWereHere, state.lately),
@@ -88,6 +91,7 @@ export function UniversePanel({
         {...(owner ? { owner } : {})}
         {...(owner === undefined && stations ? { stations } : {})}
         {...(onStation ? { onStation } : {})}
+        star={star}
         embedded
       >
         <View>
@@ -97,6 +101,7 @@ export function UniversePanel({
             session={session}
             listed={listed}
             visitor={owner !== undefined}
+            star={star}
             pickedId={state.selectedId}
             onSystem={(id) => session.focus(id)}
             {...(onStation ? { onStation } : {})}

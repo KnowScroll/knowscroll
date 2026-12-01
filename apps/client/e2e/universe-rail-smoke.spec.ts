@@ -35,7 +35,7 @@ for (const size of [
     test.setTimeout(240_000);
     const paths: string[] = [];
     await openVoyage(page, paths, { size, rooms: true });
-    const system = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
+    const system = page.getByRole('button', { name: 'CI system 0, a star', exact: true });
     await expect(system).toBeVisible({ timeout: 60_000 });
     await landed(page);
     // Your own universe has the whole web as a stop above your first stars ("Universe" is the web).
@@ -89,7 +89,7 @@ for (const size of [
 test('with reduced motion the rail goes to a stop at once', async ({ page }) => {
   test.setTimeout(180_000);
   await openVoyage(page, [], { calm: true });
-  const system = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
+  const system = page.getByRole('button', { name: 'CI system 0, a star', exact: true });
   await expect(system).toBeVisible({ timeout: 60_000 });
   await system.click();
   await expect(current(page)).toHaveAttribute('aria-label', 'Go to Star', { timeout: 30_000 });

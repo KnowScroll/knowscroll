@@ -49,6 +49,19 @@ describe('where Back goes at the whole universe', () => {
     expect(backStepOf(rest, groups, supercluster, false)).toEqual({ kind: 'web' });
   });
 
+  it('lets the session close what is open over the web before Back leaves it, with or without groups', () => {
+    for (const [at, inView] of [
+      [groups, supercluster],
+      [null, null],
+    ] as const) {
+      const web = { ...rest, web: true };
+      expect(backStepOf(web, at, inView, true)).toEqual({ kind: 'none' });
+      expect(hasBackStep(backStepOf(web, at, inView, true))).toBe(false);
+    }
+    // With nothing open the web comes down as it did.
+    expect(backStepOf({ ...rest, web: true }, null, null, false)).toEqual({ kind: 'down' });
+  });
+
   it('terminates: following Back from a cluster reaches the web in two steps and stops there', () => {
     const first = backStepOf(rest, groups, cluster);
     expect(first).toEqual({ kind: 'group', group: supercluster });

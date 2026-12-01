@@ -28,6 +28,11 @@ export interface SkyBendFrame {
   readonly reducedMotion: boolean;
   /** Where the planet's globe was drawn this frame, if it was: a planet alone at its stop bends round it. */
   readonly globe: GlobeOnScreen | null;
+  /**
+   * How much of a place is drawn, 0 to 1 (a star or planet held back for its birth, or growing in): a place bends the sky
+   * and widens its star's group only as far as it shows. Absent, every place is whole.
+   */
+  readonly shown?: (id: string) => number;
 }
 
 export interface SkyBend {
@@ -83,19 +88,30 @@ export function createSkyBend(): SkyBend {
         continue;
       }
       if (!drawn(anchor.object)) continue;
+      const own = frame.shown?.(anchor.id) ?? 1;
+      if (own <= 0) continue;
       anchor.object.getWorldPosition(point);
       if (anchor.kind === 'system') {
         // The group reaches as far as its farthest planet's orbit, measured at the sun's depth; a star alone, its glow.
         sunPoint.copy(point);
-        let reach = 0;
+        let orbit = 0;
+        let withheld = false;
         for (const other of space.anchors)
-          if (other.kind === 'planet' && other.systemId === anchor.systemId)
-            reach = Math.max(reach, other.object.getWorldPosition(edge).distanceTo(sunPoint));
+          if (other.kind === 'planet' && other.systemId === anchor.systemId) {
+            // A planet held back for its birth, in a star that is shown, is not in the group yet: it reaches as far as it
+            // shows. Where the star itself is growing, the planets' positions already carry its growth.
+            const share = own < 1 ? 1 : (frame.shown?.(other.id) ?? 1);
+            if (share < 1) withheld = true;
+            orbit = Math.max(orbit, share * other.object.getWorldPosition(edge).distanceTo(sunPoint));
+          }
         point.copy(sunPoint);
-        const at = project(camera, reach > 0 ? reach : HALO_REACH, frame.size);
+        // A growing planet never takes the group below the star's own glow, so the lens never narrows as one is let go.
+        const glow = HALO_REACH * own;
+        const reach = orbit > 0 ? (withheld ? Math.max(orbit, glow) : orbit) : glow;
+        const at = project(camera, reach, frame.size);
         if (at !== null) masses.push({ id: anchor.id, kind: 'system', systemId: anchor.systemId, ...at });
       } else {
-        const at = project(camera, anchor.radius, frame.size);
+        const at = project(camera, anchor.radius * own, frame.size);
         if (at !== null) masses.push({ id: anchor.id, kind: 'planet', systemId: anchor.systemId, ...at });
       }
     }

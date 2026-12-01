@@ -501,13 +501,25 @@ describe('the web stop above your first stars', () => {
     }
   });
 
-  it('turns the view with a drag and the arrows at the web, as at your stars: the field is only the outer stop’s', () => {
+  it('turns the stored camera with neither the arrows nor a drag at the web: a turn made out there would still be there at your first stars', () => {
     const stage = stageWithWeb();
     stage.outer!.enterWeb();
     stage.rerender();
+    for (const arrow of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'])
+      expect(stage.controller.key(arrow)).toBe(true);
+    const fingers = fingersOn(stage.controller);
+    fingers('start', [{ id: 0, x: 300, y: 300 }]);
+    fingers('move', [{ id: 0, x: 220, y: 280 }]);
+    fingers('end', []);
+    expect(stage.calls).toEqual([]);
+    // The web has no field to move either: that is the outer stop's.
+    expect(stage.controller.fieldPan()).toEqual({ x: 0, y: 0 });
+  });
+
+  it('still turns the stored camera at your first stars, where the web is above it', () => {
+    const stage = stageWithWeb();
     stage.controller.key('ArrowLeft');
     expect(stage.calls).toEqual(['camera']);
-    expect(stage.controller.fieldPan()).toEqual({ x: 0, y: 0 });
   });
 
   it('is not there on a screen whose stage has not said it has one: the first stop out is the outer stop, as it was', () => {

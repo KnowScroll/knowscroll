@@ -28,6 +28,7 @@ import { groupInView, systemOfPlace, type GroupIndex } from './voyage/groups/gro
 import { PlaceGroupsContext, useReadPlaceGroups } from './voyage/groups/use-place-groups';
 import { FallInContext } from './voyage/fall-in';
 import { createOuterStop, OuterStopContext, type OuterStop } from './voyage/outer/outer-stop';
+import { createOverStop, OverStopContext, type OverStop } from './voyage/over-stop';
 import { createSkyBirth, SkyBirthContext } from './voyage/birth/sky-birth';
 import { useUniverseBack } from './use-universe-back';
 import { useUniverseSession } from './use-universe-session';
@@ -63,7 +64,12 @@ type GroupsAt = () => { readonly groups: GroupIndex; readonly inView: GroupStop 
  * web's history marker (`use-universe-back.web.ts`) follows `canBack`, so browser Back leaves the stop too. With the
  * switch off none of this is made: the session is handed on as it is.
  */
-function backWithOuter(session: UniverseViewSession, outer: OuterStop, groupsAt: GroupsAt): UniverseViewSession {
+function backWithOuter(
+  session: UniverseViewSession,
+  outer: OuterStop,
+  groupsAt: GroupsAt,
+  overStop: OverStop,
+): UniverseViewSession {
   // The step Back takes now. A group stop is the whole universe's: at a star or below Back is the session's own.
   const stepOf = (): BackStep => {
     const at = session.getState().focusId === null ? groupsAt() : null;
@@ -71,6 +77,8 @@ function backWithOuter(session: UniverseViewSession, outer: OuterStop, groupsAt:
   };
   // One stop at a time: the list, then the outer stop down to the web (where there is one), then the web down to your stars.
   const stepBack = (): boolean => {
+    // The web is reachable with the ship's sheet open over it, which the surface holds: it is put away before the stop is left.
+    if (outer.getState().web && overStop.close()) return true;
     const step = stepOf();
     switch (step.kind) {
       case 'closeList':
@@ -115,12 +123,17 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
     { focus: focusParam } = useLocalSearchParams<{ focus?: string }>();
   const [foreground, setForeground] = useState(false);
   const [frontRuns, setFrontRuns] = useState(0);
-  // The new look's empty sky has been shown once: see below.
-  const [emptySkyUp, setEmptySkyUp] = useState(false);
+  // The new look's empty sky has been shown once, for this scope: see below. It is kept as the scope it was shown for, so a
+  // new account or a new privacy epoch (each is a scope of its own) starts without it, and the next scope's own read decides
+  // what shows.
+  const [emptySkyFor, setEmptySkyFor] = useState<AccountScope | null>(null);
+  const emptySkyUp = emptySkyFor === scope;
   const stations = useRoomStationsOnMap(scope);
   const trial = useUniverseTrial();
   // Made once for this screen; given to the tree only with the switch on. Nothing in it is stored.
   const [outer] = useState(() => createOuterStop());
+  // What the surface can put away at the web stop when Back comes (`voyage/over-stop.ts`).
+  const [overStop] = useState(createOverStop);
   const outerHere = trial.on ? outer : null;
   // The formation story told as a birth in the sky (`voyage/birth/`): the new look where 3D is drawn and motion welcome.
   const skyBirth = useMemo(() => createSkyBirth(session.formation), [session]);
@@ -187,8 +200,8 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
             groups: placeGroups.groups,
             inView: groupInView(placeGroups.groups, outerHere.getState().group, lastSystemId),
           };
-    return backWithOuter(session, outerHere, groupsAt);
-  }, [session, outerHere, placeGroups, lastSystemId]);
+    return backWithOuter(session, outerHere, groupsAt, overStop);
+  }, [session, outerHere, placeGroups, lastSystemId, overStop]);
   useUniverseBack(backSession, foreground, trial.on);
   // Home from a friend's Universe by the film: the new look's stage falls into where you are, as theirs did on the way out.
   const homeFallRun = useSyncExternalStore(subscribeHomeFall, homeFallRequested, noHomeFall);
@@ -246,7 +259,7 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
   // Simple drawing is not chosen; every other device keeps the plain empty screen. Once it is up a dust read that starts
   // again (the screen came back to the front) does not take it down for a skeleton.
   const settled = state.dust.status !== 'idle' && state.dust.status !== 'loading';
-  if (settled && emptySkyWanted && !emptySkyUp) setEmptySkyUp(true);
+  if (settled && emptySkyWanted && !emptySkyUp) setEmptySkyFor(scope);
   // Dust that has begun to gather keeps the sky: its core stirs (`EmptySky`'s `stirring`) until the first star is born.
   // Every read of the map starts `loading`: a sky that was up stays up through it while the map still has no star (the tab
   // back in front after Explore), so its core, sparks and words do not blink out, and the first star the stage holds back
@@ -259,28 +272,30 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
     return gated(<Unavailable session={session} state={state} onExplore={() => router.navigate('/explore')} />);
   return gated(
     <OuterStopContext value={outerHere}>
-      <PlaceGroupsContext value={trial.on ? placeGroups : null}>
-        <SkyBirthContext value={skyBirthHere}>
-          <FallInContext value={homeFall}>
-            <FrameRateReadout on={trial.frameRate} placed={trial.on}>
-              <UniverseSurface
-                session={session}
-                state={state}
-                index={index}
-                status={emptySky ? undefined : statusOf(state)}
-                stations={stations}
-                onStation={(roomId) => router.push(roomHref(roomId))}
-                notice={<FormationNotice session={session} />}
-                scope={scope}
-                voyage={trial.on}
-                onFriend={(handle) => router.push(`/visit/${encodeURIComponent(handle)}`)}
-                {...(emptySky ? { emptySky: { fallback: <EmptyUniverseScreen /> } } : {})}
-              />
-              <FormationPresentation session={session} />
-            </FrameRateReadout>
-          </FallInContext>
-        </SkyBirthContext>
-      </PlaceGroupsContext>
+      <OverStopContext value={outerHere === null ? null : overStop}>
+        <PlaceGroupsContext value={trial.on ? placeGroups : null}>
+          <SkyBirthContext value={skyBirthHere}>
+            <FallInContext value={homeFall}>
+              <FrameRateReadout on={trial.frameRate} placed={trial.on}>
+                <UniverseSurface
+                  session={session}
+                  state={state}
+                  index={index}
+                  status={emptySky ? undefined : statusOf(state)}
+                  stations={stations}
+                  onStation={(roomId) => router.push(roomHref(roomId))}
+                  notice={<FormationNotice session={session} />}
+                  scope={scope}
+                  voyage={trial.on}
+                  onFriend={(handle) => router.push(`/visit/${encodeURIComponent(handle)}`)}
+                  {...(emptySky ? { emptySky: { fallback: <EmptyUniverseScreen /> } } : {})}
+                />
+                <FormationPresentation session={session} />
+              </FrameRateReadout>
+            </FallInContext>
+          </SkyBirthContext>
+        </PlaceGroupsContext>
+      </OverStopContext>
     </OuterStopContext>,
   );
 }

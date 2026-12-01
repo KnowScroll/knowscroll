@@ -61,7 +61,9 @@ async function openOuter(
       });
     return route.fulfill({ status: 404, json: {} });
   });
-  await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+  // With the switch off the old map's button says "a system": only the new look says "a star".
+  const kind = options.trial === false ? 'a system' : 'a star';
+  await expect(page.getByRole('button', { name: `CI system 0, ${kind}`, exact: true })).toBeVisible({
     timeout: 60_000,
   });
   return { roster, paths };
@@ -319,7 +321,7 @@ test.describe('on a phone', () => {
     await expect(page.getByTestId('universe-frame-rate').filter({ hasText: /fall · / })).toHaveCount(1, {
       timeout: 30_000,
     });
-    await expect(page.getByRole('button', { name: 'Machine learning, a system', exact: true })).toBeVisible({
+    await expect(page.getByRole('button', { name: 'Machine learning, a star', exact: true })).toBeVisible({
       timeout: 30_000,
     });
     await expect(page.getByTestId('visitor-bar')).toBeVisible();
@@ -346,7 +348,7 @@ test.describe('on a phone', () => {
     await expect(page.getByTestId('outer-drawing')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^All friends/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Back to Your universe', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'CI system 0, a star', exact: true })).toBeVisible();
     expect(new URL(page.url()).pathname).toBe(new URL(universeUrl).pathname);
     await shot(page, 'outer-roundtrip-home');
 
@@ -422,7 +424,7 @@ test.describe('on a phone', () => {
         },
       });
     });
-    await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+    await expect(page.getByRole('button', { name: 'CI system 0, a star', exact: true })).toBeVisible({
       timeout: 60_000,
     });
     await onStage(page);
@@ -652,7 +654,7 @@ test.describe('with the switch off', () => {
     await page.keyboard.press('Escape');
     await atStop(page, 'First stars');
     await landed(page);
-    await page.getByRole('button', { name: 'CI system 0, a system', exact: true }).click();
+    await page.getByRole('button', { name: 'CI system 0, a star', exact: true }).click();
     await expect(heading(page, 'CI system 0')).toBeVisible();
     await landed(page);
     await page.getByRole('button', { name: 'Back to Your universe', exact: true }).click();

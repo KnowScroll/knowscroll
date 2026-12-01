@@ -77,16 +77,26 @@ function CardFrame({
 }
 
 /** A system picked on the far map: its name and the way in. It carries no counts or scores. */
-export function SystemCard({ session, place }: { session: UniverseMapSession; place: UniversePlace }) {
+export function SystemCard({
+  session,
+  place,
+  star = false,
+}: {
+  session: UniverseMapSession;
+  place: UniversePlace;
+  /** The new look: a system is a star in the card's words. */
+  star?: boolean;
+}) {
+  const noun = star ? 'star' : 'system';
   return (
     <CardFrame
       testID="universe-system-card"
-      eyebrow="A system"
+      eyebrow={`A ${noun}`}
       title={place.label}
       onClose={() => session.select(null)}
     >
       <View style={styles.actions}>
-        <Button label="Open system" variant="ink" onPress={() => session.focus(place.id)} />
+        <Button label={`Open ${noun}`} variant="ink" onPress={() => session.focus(place.id)} />
         <Button label="Close" variant="ghost" onPress={() => session.select(null)} />
       </View>
     </CardFrame>
