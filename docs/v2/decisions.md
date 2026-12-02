@@ -5504,3 +5504,17 @@ Confirmed by: `geography/domain/groups.test.ts` (release 1's six stars group as 
   - The settle still checks every name against all of the person's groups and stars.
 
 Confirmed by: `geography/application/role.test.ts` (a refused name or an unasked key gets the repair codes; good names pass), `tests/integration/modules/place-groups.test.ts` (a name for a group the run did not ask about earns the repair, and the rules form the planet).
+
+## D-448 · 2026-12-02 · The supercluster and cluster stops show the whole structure, with your groups lit on it; the scenery is dim and never named, tapped or counted, and the ladder never skips these two levels (#871, #874)
+
+**Amends** D-446 on what is drawn, and, for these two stops only, the "no example ones" of the 1 December ladder. The owner, 2 December, in the session chat (recorded on #806): "yes the suggestioin looks good because we want the shape to be looking and right if we dont have 6 solar system we skip the galaxy level but never the cluster and super cluster level".
+
+- **Why.** Real superclusters get their shape from sheer numbers: one filament is thousands of galaxies. A person has a handful of stars, one or two to a group. Drawn only from what the person holds, a supercluster was a soft cloud round one knot (round 1 of #874). The mock draws the whole structure and puts the person's clusters on it.
+- **The rule.**
+  - A supercluster is drawn as the mock's structure: threads with clumps strung along them, draining toward one dense knot, seeded from its id alone and the same points whatever it holds. The person's clusters light the clumps at their places (the layout's six, the first at the middle). A one-star group is a whole supercluster with its cluster at the central knot.
+  - A cluster's stop shows small smudges round the person's stars: other galaxies that travel with it.
+  - Scenery is dim and never named, tapped, counted or reached, and none stands where a cluster's stars could. Nothing drawn shows how much was read.
+  - The ladder: the galaxy level is skipped until there are six solar systems for a galaxy (galaxies stay a later project). The cluster and supercluster levels are never skipped.
+- **Known gap.** An account whose stars formed before #873 is grouped at its next Cartographer run (the Geography README), so until then it keeps the old ladder. So does an account whose groups read has failed or not yet come back. Whether to group existing stars at once is the owner's question.
+
+Confirmed by: `apps/client/features/universe/voyage/groups/group-field.test.ts` (the same points for no cluster, one and six; lit clumps only where clusters stand; no scenery clump on a cluster's place; smudges off the stars) and `group-layer.test.ts` (a cluster opens at its stop).
