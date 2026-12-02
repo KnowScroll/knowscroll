@@ -42,7 +42,7 @@ test('flies from the whole universe to a star, a planet and its ground, and clim
   const paths: string[] = [];
   await openVoyage(page, paths, { stamps: true, programs: true });
   await expect(page.getByTestId('voyage-stage')).toBeVisible({ timeout: 60_000 });
-  const system = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
+  const system = page.getByRole('button', { name: 'CI system 0, a star', exact: true });
   await expect(system).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('universe-simple')).toHaveCount(0);
   await page.waitForTimeout(2500);
@@ -121,7 +121,7 @@ test('flies from the whole universe to a star, a planet and its ground, and clim
 test('a flight says where it is going while it flies, and the line goes when it lands', async ({ page }) => {
   test.setTimeout(180_000);
   await openVoyage(page, [], { flightLines: true });
-  const system = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
+  const system = page.getByRole('button', { name: 'CI system 0, a star', exact: true });
   await expect(system).toBeVisible({ timeout: 60_000 });
   await system.click();
   // What the line said is kept as it appears, so the test never has to catch a moment inside the flight. (Skipping a
@@ -134,7 +134,7 @@ test('a flight says where it is going while it flies, and the line goes when it 
 test('with reduced motion every stop is drawn at once, and the globe’s regions are still there', async ({ page }) => {
   test.setTimeout(180_000);
   await openVoyage(page, [], { calm: true });
-  await page.getByRole('button', { name: 'CI system 0, a system', exact: true }).click({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'CI system 0, a star', exact: true }).click({ timeout: 60_000 });
   const planet = page.getByRole('button', { name: 'CI planet 2, a planet', exact: true });
   await expect(planet).toBeVisible({ timeout: 30_000 });
   await planet.click();
@@ -151,7 +151,7 @@ test('with reduced motion every stop is drawn at once, and the globe’s regions
 test('Escape on the ground climbs one stop, to the planet’s globe, as the Back pill does', async ({ page }) => {
   test.setTimeout(180_000);
   await openVoyage(page, [], { calm: true });
-  await page.getByRole('button', { name: 'CI system 0, a system', exact: true }).click({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'CI system 0, a star', exact: true }).click({ timeout: 60_000 });
   await page.getByRole('button', { name: 'CI planet 2, a planet', exact: true }).click({ timeout: 30_000 });
   await page.getByTestId('voyage-stage').focus();
   await page.keyboard.press('+');
@@ -192,7 +192,7 @@ for (const [why, prepare] of NO_3D)
 test('with the trial on, a lost WebGL context at a star swaps in the plain lists of that star', async ({ page }) => {
   test.setTimeout(120_000);
   await openVoyage(page, [], { calm: true });
-  await page.getByRole('button', { name: 'CI system 0, a system', exact: true }).click({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'CI system 0, a star', exact: true }).click({ timeout: 60_000 });
   await expect(page.getByRole('button', { name: 'CI planet 2, a planet', exact: true })).toBeVisible({
     timeout: 30_000,
   });
@@ -241,7 +241,7 @@ test('looks the same in Light and in Dark, at every stop and in the region card 
       .poll(() => page.evaluate(() => document.documentElement.getAttribute('data-ks-appearance')))
       .toBe(appearance);
     const stops: string[][] = [];
-    const system = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
+    const system = page.getByRole('button', { name: 'CI system 0, a star', exact: true });
     await expect(system).toBeVisible({ timeout: 60_000 });
     stops.push(await universeColours(page));
     await system.click();
@@ -293,7 +293,7 @@ test.describe('on a touch screen', () => {
     const stage = page.getByTestId('voyage-stage');
     // The browser leaves every touch on the stage to the Universe: no page zoom, no scroll, no pull to refresh.
     await expect(stage).toHaveCSS('touch-action', 'none');
-    const system = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
+    const system = page.getByRole('button', { name: 'CI system 0, a star', exact: true });
     await expect(system).toBeVisible({ timeout: 60_000 });
 
     // Two fingers that rest on a system without spreading are no tap on it: the camera stays where it is.
@@ -326,7 +326,7 @@ test.describe('on a touch screen', () => {
   test('fingers that come down during a flight are heard to the end of the touch', async ({ page }) => {
     test.setTimeout(180_000);
     await openVoyage(page, []);
-    const system = page.getByRole('button', { name: 'CI system 2, a system', exact: true });
+    const system = page.getByRole('button', { name: 'CI system 2, a star', exact: true });
     await expect(system).toBeVisible({ timeout: 60_000 });
     // A browser sends the rest of a touch to the element it began on, so the flight's tap target must be there before
     // the flight and outlive it: had it gone on landing, fingers put down mid-flight would never be heard again.
@@ -361,7 +361,7 @@ test.describe('on a touch screen', () => {
 test('the landmarks earned on a planet stand on its globe as pennants, never as places to tap', async ({ page }) => {
   test.setTimeout(180_000);
   await openVoyage(page, [], { landmarks: true, calm: true });
-  await page.getByRole('button', { name: 'CI system 0, a system', exact: true }).click({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'CI system 0, a star', exact: true }).click({ timeout: 60_000 });
   await page.getByRole('button', { name: 'CI planet 2, a planet', exact: true }).click({ timeout: 30_000 });
   const pennants = page.getByTestId('voyage-pennants');
   // The gold one and the plain one, standing where the old globe put them, on the side the camera faces.
@@ -390,7 +390,7 @@ test('the new look has its screen layers, hidden from assistive technology, and 
 }) => {
   test.setTimeout(180_000);
   await openVoyage(page, []);
-  await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+  await expect(page.getByRole('button', { name: 'CI system 0, a star', exact: true })).toBeVisible({
     timeout: 60_000,
   });
   for (const id of ['voyage-effects', 'voyage-scene-effects']) {
@@ -414,7 +414,7 @@ test('the new look has its screen layers, hidden from assistive technology, and 
 test('under reduced motion the edges of the sky never close in: there is no vignette to show', async ({ page }) => {
   test.setTimeout(180_000);
   await openVoyage(page, [], { calm: true });
-  await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+  await expect(page.getByRole('button', { name: 'CI system 0, a star', exact: true })).toBeVisible({
     timeout: 60_000,
   });
   await expect(page.getByTestId('voyage-vignette')).toHaveCount(0);
@@ -426,7 +426,7 @@ test('the shades come in at a star and go at the planet, easing, and the names g
 }) => {
   test.setTimeout(180_000);
   await openVoyage(page, [], { calm: true });
-  const system = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
+  const system = page.getByRole('button', { name: 'CI system 0, a star', exact: true });
   await expect(system).toBeVisible({ timeout: 60_000 });
   await expect.poll(() => opacityOf(page.getByTestId('voyage-shades'))).toBe(1);
   await system.click();
@@ -463,7 +463,7 @@ const backgroundOf = (locator: Locator) => locator.evaluate((node) => getCompute
 test('the List view chip has a glass fill, and Return waits for a planet you have left', async ({ page }) => {
   test.setTimeout(240_000);
   await openVoyage(page, [], { calm: true });
-  const system = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
+  const system = page.getByRole('button', { name: 'CI system 0, a star', exact: true });
   await expect(system).toBeVisible({ timeout: 60_000 });
   const list = page.getByTestId('universe-list');
   expect.soft(await backgroundOf(list)).toBe(GLASS);
@@ -506,7 +506,7 @@ test('Lately dims the written names of quiet systems to 0.7, and they are whole 
 }) => {
   test.setTimeout(240_000);
   await openVoyage(page, [], { calm: true, quiet: true });
-  await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+  await expect(page.getByRole('button', { name: 'CI system 0, a star', exact: true })).toBeVisible({
     timeout: 60_000,
   });
   const name = page.getByText('CI system 0', { exact: true });
@@ -524,8 +524,10 @@ test('Lately dims the written names of quiet systems to 0.7, and they are whole 
 test('the new look calls a system a star in its header lines, its List view and its search', async ({ page }) => {
   test.setTimeout(240_000);
   await openVoyage(page, [], { calm: true, size: { width: 390, height: 844 } });
-  const system = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
+  const system = page.getByRole('button', { name: 'CI system 0, a star', exact: true });
   await expect(system).toBeVisible({ timeout: 60_000 });
+  // The place's button says star to a screen reader too, and nothing is still called a system.
+  await expect(page.getByRole('button', { name: /, a system(,|$)/ })).toHaveCount(0);
   // Your first stars say what they are, and the whole universe above them (the web stop) says the count: the stars on the map.
   await expect(page.getByTestId('universe-line')).toHaveText('Your first stars');
   await page.getByTestId('voyage-stage').focus();
@@ -616,7 +618,7 @@ test('a return after three weeks opens "While you were away", and Carry on where
   await expect(page.getByRole('button', { name: 'Return to CI system 0', exact: true })).toBeVisible();
   // A reload is the same return, and the card is not offered twice.
   await page.reload();
-  await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+  await expect(page.getByRole('button', { name: 'CI system 0, a star', exact: true })).toBeVisible({
     timeout: 60_000,
   });
   await page.waitForTimeout(1500);
@@ -675,7 +677,7 @@ const ringIds = async (page: Page): Promise<string[]> =>
   (await rings(page).evaluateAll((all) => all.map((ring) => ring.getAttribute('data-testid') ?? ''))).sort();
 /** The id behind a system's button: `voyage-system-<id>`. */
 const systemId = async (page: Page, name: string): Promise<string> => {
-  const testId = await page.getByRole('button', { name: `${name}, a system`, exact: true }).getAttribute('data-testid');
+  const testId = await page.getByRole('button', { name: `${name}, a star`, exact: true }).getAttribute('data-testid');
   return (testId ?? '').replace(/^voyage-system-/, '');
 };
 
@@ -684,7 +686,7 @@ test('the search circle opens search at a star, a planet and its ground, and Esc
   await openVoyage(page, [], { calm: true });
   // At the whole universe the magnifier is the header's, as it was.
   await expect(searchCircle(page)).toBeVisible({ timeout: 60_000 });
-  await page.getByRole('button', { name: 'CI system 0, a system', exact: true }).click();
+  await page.getByRole('button', { name: 'CI system 0, a star', exact: true }).click();
 
   const stops: readonly (readonly [string, () => Promise<void>])[] = [
     [
@@ -732,7 +734,7 @@ test('typing lights the systems that hold a match, dims the rest, and choosing a
 }) => {
   test.setTimeout(240_000);
   await openVoyage(page, [], { calm: true });
-  await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+  await expect(page.getByRole('button', { name: 'CI system 0, a star', exact: true })).toBeVisible({
     timeout: 60_000,
   });
   const ids = {
@@ -794,11 +796,11 @@ test('typing lights the systems that hold a match, dims the rest, and choosing a
 test('the sky answers a search made at a star: its own star is ringed when it matches', async ({ page }) => {
   test.setTimeout(240_000);
   await openVoyage(page, [], { calm: true });
-  await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+  await expect(page.getByRole('button', { name: 'CI system 0, a star', exact: true })).toBeVisible({
     timeout: 60_000,
   });
   const first = await systemId(page, 'CI system 0');
-  await page.getByRole('button', { name: 'CI system 0, a system', exact: true }).click();
+  await page.getByRole('button', { name: 'CI system 0, a star', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'CI system 0', exact: true })).toBeVisible();
   // `/` opens search from the stage, at any stop.
   await page.getByTestId('voyage-stage').focus();
@@ -918,7 +920,7 @@ async function visitAllStops(
   atPlanet: () => Promise<void>,
 ): Promise<void> {
   await openVoyage(page, [], { size, flightLines: true });
-  const system = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
+  const system = page.getByRole('button', { name: 'CI system 0, a star', exact: true });
   await expect(system).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('universe-frame-rate')).toBeVisible();
   await expectReadoutClear(page, size, 'whole universe');
@@ -971,7 +973,7 @@ test.describe('a desktop, 1440 x 900', () => {
   }) => {
     test.setTimeout(180_000);
     await openVoyage(page, [], { size, flightLines: true });
-    await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+    await expect(page.getByRole('button', { name: 'CI system 0, a star', exact: true })).toBeVisible({
       timeout: 60_000,
     });
     const hints = page.getByTestId('universe-key-hints');
@@ -1036,7 +1038,7 @@ test.describe('a desktop, 1440 x 900', () => {
   }) => {
     const narrow = { width: 1024, height: 768 };
     await openVoyage(page, [], { size: narrow });
-    await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+    await expect(page.getByRole('button', { name: 'CI system 0, a star', exact: true })).toBeVisible({
       timeout: 60_000,
     });
     const hints = await boxOf(page.getByTestId('universe-key-hints'));
@@ -1077,7 +1079,7 @@ test('a room’s station is drawn flat over the canvas, its named button stays, 
 
   // At the star the stations are as large as the design draws them: the member's room wears its seven lights (three
   // lit), the outsider's room none.
-  await page.getByRole('button', { name: 'CI system 0, a system', exact: true }).click();
+  await page.getByRole('button', { name: 'CI system 0, a star', exact: true }).click();
   await expect(page.getByRole('button', { name: 'CI planet 2, a planet', exact: true })).toBeVisible({
     timeout: 30_000,
   });
@@ -1151,7 +1153,7 @@ test('a room’s station stands clear of every sun, at the whole universe and at
   test.setTimeout(180_000);
   // Reduced motion: each stop is one still frame, which has to be right as well.
   await openVoyage(page, [], { rooms: true, dust: 3, calm: true });
-  const systems = page.getByRole('button', { name: /^CI system \d, a system$/ });
+  const systems = page.getByRole('button', { name: /^CI system \d, a star$/ });
   await expect(systems.first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId(`voyage-station-drawn-${MEMBER_ROOM_ID}`)).toBeAttached();
   await landed(page);
@@ -1161,7 +1163,7 @@ test('a room’s station stands clear of every sun, at the whole universe and at
   for (const station of await stationCircles(page)) for (const sun of suns) gaps.push(gapBetween(station, sun));
   for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(CLEAR_BY);
 
-  await page.getByRole('button', { name: 'CI system 0, a system', exact: true }).click();
+  await page.getByRole('button', { name: 'CI system 0, a star', exact: true }).click();
   await expect(page.getByRole('button', { name: 'CI planet 2, a planet', exact: true })).toBeVisible({
     timeout: 30_000,
   });
@@ -1207,7 +1209,7 @@ test.describe('the note line', () => {
     await page.addInitScript(keepNoteLines);
     const paths: string[] = [];
     await openVoyage(page, paths, { calm: true });
-    await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+    await expect(page.getByRole('button', { name: 'CI system 0, a star', exact: true })).toBeVisible({
       timeout: 60_000,
     });
     // The region is mounted empty, polite, and takes no touch.
@@ -1262,7 +1264,7 @@ test.describe('the ship’s sheet and Recentre', () => {
     const paths: string[] = [];
     // Reduced motion: the ship stands exactly where the layout parks it, so a tap finds it.
     await openVoyage(page, paths, { calm: true });
-    const system = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
+    const system = page.getByRole('button', { name: 'CI system 0, a star', exact: true });
     await expect(system).toBeVisible({ timeout: 60_000 });
     await landed(page);
     const sheet = page.getByRole('dialog', { name: 'Your ship' });
@@ -1303,7 +1305,7 @@ test.describe('the ship’s sheet and Recentre', () => {
   }) => {
     test.setTimeout(180_000);
     await openVoyage(page, [], {});
-    await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+    await expect(page.getByRole('button', { name: 'CI system 0, a star', exact: true })).toBeVisible({
       timeout: 60_000,
     });
     await landed(page);
@@ -1375,7 +1377,7 @@ test.describe('the ship with reduced motion', () => {
   }) => {
     test.setTimeout(180_000);
     await openVoyage(page, [], { calm: true });
-    await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+    await expect(page.getByRole('button', { name: 'CI system 0, a star', exact: true })).toBeVisible({
       timeout: 60_000,
     });
     await landed(page);
@@ -1425,7 +1427,7 @@ test.describe('the places beside the rail', () => {
   }) => {
     test.setTimeout(240_000);
     await openVoyage(page, [], { calm: true, crowded: true });
-    await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+    await expect(page.getByRole('button', { name: 'CI system 0, a star', exact: true })).toBeVisible({
       timeout: 60_000,
     });
     await landed(page);
@@ -1472,7 +1474,7 @@ test.describe('the ship’s key', () => {
   test('Y on the focused stage opens "Your ship", as a tap on the ship does', async ({ page }) => {
     test.setTimeout(180_000);
     await openVoyage(page, [], { size: { width: 1440, height: 900 } });
-    await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
+    await expect(page.getByRole('button', { name: 'CI system 0, a star', exact: true })).toBeVisible({
       timeout: 60_000,
     });
     await landed(page);

@@ -70,16 +70,21 @@ beforeEach(() => {
   Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
 });
 
-const screenWith = (trial: boolean) => (
-  <DevicePreferencesProvider initial={{ ...defaultDevicePreferences, universeTrial: trial }}>
-    <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
-      <UniverseScreen />
-    </DisplayProvider>
-  </DevicePreferencesProvider>
-);
+/** Whether the screen last made had the new look: it names a system a star (D1, 30 November), the old look keeps its word. */
+let newLook = false;
+const screenWith = (trial: boolean) => {
+  newLook = trial;
+  return (
+    <DevicePreferencesProvider initial={{ ...defaultDevicePreferences, universeTrial: trial }}>
+      <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+        <UniverseScreen />
+      </DisplayProvider>
+    </DevicePreferencesProvider>
+  );
+};
 
 const DAY = 24 * 60 * 60 * 1000;
-const SYSTEM = { name: 'CI system 0, a system' } as const;
+const system = () => ({ name: `CI system 0, a ${newLook ? 'star' : 'system'}` });
 const CARD = 'universe-away-card';
 
 /** A harness whose first system is quiet and whose stored view says the Universe was last on show `days` ago, at that system. */
@@ -102,7 +107,7 @@ function returning(days: number, options: { quiet?: boolean } = {}) {
 async function open(trial: boolean, harness: ReturnType<typeof universeHarness>) {
   mockScope = harness.scope;
   const view = await render(screenWith(trial));
-  await waitFor(() => expect(screen.getByRole('button', SYSTEM)).toBeOnTheScreen());
+  await waitFor(() => expect(screen.getByRole('button', system())).toBeOnTheScreen());
   return {
     close: async () => {
       await act(() => harness.scope.end());
@@ -136,7 +141,7 @@ describe('While you were away', () => {
     await screen.unmount();
     mockScope = harness.scope;
     await render(screenWith(true));
-    await waitFor(() => expect(screen.getByRole('button', SYSTEM)).toBeOnTheScreen());
+    await waitFor(() => expect(screen.getByRole('button', system())).toBeOnTheScreen());
     expect(screen.queryByTestId(CARD)).toBeNull();
     await first.close();
   });
@@ -165,7 +170,7 @@ describe('While you were away', () => {
   it('leaves for good when the person goes into a star by hand', async () => {
     const { close } = await open(true, returning(21));
     await waitFor(() => expect(screen.getByTestId(CARD)).toBeOnTheScreen());
-    await fireEvent.press(screen.getByRole('button', SYSTEM));
+    await fireEvent.press(screen.getByRole('button', system()));
     expect(screen.queryByTestId(CARD)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Back to Your universe' }));
     expect(screen.queryByTestId(CARD)).toBeNull();

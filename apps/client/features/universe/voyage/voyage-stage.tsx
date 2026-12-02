@@ -964,7 +964,13 @@ function VoyageOverlay({
             />
           );
         // Stations and pennants are not bodies: a station is a room, a pennant is never in this list (`Pennants`).
-        const kind = anchor.kind === 'station' || anchor.kind === 'landmark' ? undefined : anchor.kind;
+        // The new look calls a system a star in every word (D1, 30 November), so a screen reader hears "a star".
+        const kind =
+          anchor.kind === 'station' || anchor.kind === 'landmark'
+            ? undefined
+            : anchor.kind === 'system'
+              ? 'star'
+              : anchor.kind;
         const name = names.get(anchor.id);
         // Common: the names of systems you do not share drop to 0.4; those you share are announced as such.
         const shared = anchor.kind === 'system' && ringed?.has(anchor.id) === true;
@@ -1006,7 +1012,7 @@ function VoyageOverlay({
                 anchor.kind === 'station'
                   ? `${anchor.name}, a room`
                   : shared
-                    ? `${anchor.name}, ${KIND_PHRASE.system}, you have this too`
+                    ? `${anchor.name}, ${KIND_PHRASE.star}, you have this too`
                     : anchor.name
               }
               {...(kind && !shared ? { kind } : {})}
@@ -1016,7 +1022,7 @@ function VoyageOverlay({
           </View>
         );
       })}
-      {search && ringed === undefined ? <SearchSky answer={search} anchors={stars} size={size} /> : null}
+      {search && ringed === undefined ? <SearchSky answer={search} anchors={stars} size={size} scale={bodies} /> : null}
     </View>
   );
 }

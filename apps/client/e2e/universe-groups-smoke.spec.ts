@@ -21,7 +21,7 @@ const groupButton = (page: Page, name: string, level: 'supercluster' | 'cluster'
 const hereButton = (page: Page, name: string) =>
   page.getByRole('button', { name: `You are here: ${name}`, exact: true });
 const star = (page: Page, n: number) =>
-  page.getByRole('button', { name: `CI system ${String(n)}, a system`, exact: true });
+  page.getByRole('button', { name: `CI system ${String(n)}, a star`, exact: true });
 const backTo = (page: Page, name: string) => page.getByRole('button', { name: `Back to ${name}`, exact: true });
 
 /** Opens the Universe with the trial on and the groups read answered; waits for the home supercluster's header. */

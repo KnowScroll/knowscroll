@@ -204,4 +204,32 @@ describe('a target kept clear of the rail', () => {
     // A place nowhere near it is not touched.
     expect(placed[2]).toEqual(crowd[2]);
   });
+
+  it('never moves a target off the rail onto another target', () => {
+    // Two places at the rail's edge: the first, moved off the dot's box, would stand on the second.
+    const pair = [
+      { id: 'a', x: 347, y: 305, size: 48 },
+      { id: 'b', x: 326, y: 309, size: 48 },
+    ];
+    const placed = placeTargets(pair, rail, room);
+    for (const box of placed) for (const mark of rail) expect(overlaps(box, box.size, mark)).toBe(false);
+    const [first, second] = placed as [(typeof placed)[number], (typeof placed)[number]];
+    const reach = (first.size + second.size) / 2;
+    expect(Math.max(Math.abs(first.x - second.x), Math.abs(first.y - second.y))).toBeGreaterThanOrEqual(reach);
+    for (const box of placed) {
+      expect(box.x).toBeGreaterThanOrEqual(box.size / 2);
+      expect(box.x).toBeLessThanOrEqual(room.width - box.size / 2);
+    }
+  });
+
+  it('keeps a target clear of the boxes it is told to avoid, and falls back to the rail alone where nothing else fits', () => {
+    const at = { x: 330, y: 290 };
+    const beside: Box = { x: 280, y: 266, width: 48, height: 48 };
+    const moved = standClearOf(at, 48, rail, room, [beside]);
+    for (const box of [...rail, beside]) expect(overlaps(moved, 48, box)).toBe(false);
+    // Boxes everywhere it could stand: it still leaves the rail.
+    const crowded: Box[] = [{ x: 0, y: 0, width: 390, height: 844 }];
+    const fallback = standClearOf(at, 48, rail, room, crowded);
+    for (const box of rail) expect(overlaps(fallback, 48, box)).toBe(false);
+  });
 });

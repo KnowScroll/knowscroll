@@ -13,7 +13,7 @@
 import { createContext } from 'react';
 import type { FormationPresentationFact } from '@knowscroll/contracts';
 import type { FormationPresentationState } from '@knowscroll/client-core';
-import type { BirthPlay } from './birth-hold';
+import { NO_HELD, type BirthPlay } from './birth-hold';
 
 /** The session's formation story, as far as the stage needs to follow it. */
 export interface FormationSource {
@@ -35,6 +35,11 @@ export interface SkyBirthState {
   readonly decided: number;
   /** The story as the session holds it. */
   readonly formation: FormationPresentationState;
+  /**
+   * The places the stage holds back for a birth: out of sight, so not yet counted in the header's lines. The same set
+   * until it changes.
+   */
+  readonly held: ReadonlySet<string>;
 }
 
 export interface SkyBirthStore {
@@ -45,6 +50,8 @@ export interface SkyBirthStore {
   readonly reconsider: () => void;
   /** What was decided for this story, if anything yet. */
   readonly modeOf: (transitionId: string) => BirthMode | null;
+  /** The stage tells which places it holds back, and with none when it goes. */
+  readonly setHeld: (held: ReadonlySet<string>) => void;
   readonly play: (play: BirthPlay) => void;
   /** The birth of this story is over (shown, skipped or unmounted). */
   readonly end: (transitionId: string) => void;
@@ -55,7 +62,7 @@ export interface SkyBirthStore {
 export function createSkyBirth(formation: FormationSource): SkyBirthStore {
   let stage: SkyBirthStage | null = null;
   const modes = new Map<string, BirthMode>();
-  let state: SkyBirthState = { play: null, decided: 0, formation: formation.getState() };
+  let state: SkyBirthState = { play: null, decided: 0, formation: formation.getState(), held: NO_HELD };
   const listeners = new Set<() => void>();
   const publish = (next: SkyBirthState) => {
     state = next;
@@ -86,6 +93,9 @@ export function createSkyBirth(formation: FormationSource): SkyBirthStore {
     },
     reconsider: () => publish({ ...state, decided: state.decided + 1 }),
     modeOf: (transitionId) => modes.get(transitionId) ?? null,
+    setHeld(held) {
+      if (held !== state.held) publish({ ...state, held });
+    },
     play(play) {
       if (state.play?.transitionId === play.transitionId) return;
       publish({ ...state, play });

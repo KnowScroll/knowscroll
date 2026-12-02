@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -47,6 +48,8 @@ import {
   showNote,
   subscribeNote,
 } from './universe-note';
+import { planetsShown, starsShown, useHeldPlaces } from './voyage/birth/held-places';
+import { OverStopContext } from './voyage/over-stop';
 import { AllFriendsChip, AllFriendsSheet } from './voyage/outer/all-friends-list';
 import { FriendSheet } from './voyage/outer/friend-sheet';
 import { friendsLine, OWN_UNIVERSE_NAME } from './voyage/outer/outer-copy';
@@ -172,6 +175,8 @@ export function UniverseSurface({
   // Desktop navigation overlays the map; it never reserves a column.
   const wide = breakpoint === 'desktop';
   const view = viewFor(index, state.focusId, state.landed);
+  // The places the stage holds back for a birth in the sky are not counted in the header until they show.
+  const held = useHeldPlaces();
   // The outer stop: past the rim among your friends' universes. Only the person's own signed-in Universe has one, and only
   // in the new look; the screen gives no store otherwise.
   const outerStore = useOuterStop();
@@ -423,7 +428,7 @@ export function UniverseSurface({
       hereRegion={hereRegionName(index, state.youWereHere, picked.id)}
     />
   ) : picked?.kind === 'system' && !searching ? (
-    <SystemCard session={session} place={picked} />
+    <SystemCard session={session} place={picked} star={voyage} />
   ) : dustNote && view.kind === 'universe' && state.dust.cues.length > 0 ? (
     <DustNote onClose={() => setDustNote(false)} />
   ) : null;
@@ -505,7 +510,7 @@ export function UniverseSurface({
   const starLineOf = (shown: UniverseView): string | undefined =>
     shown.kind === 'system'
       ? starLine({
-          planets: planetCountOf(index, shown.system.objectId),
+          planets: planetsShown(index, shown.system.objectId, held),
           ...(stationsOfOwn
             ? { rooms: stationsOfOwn.filter((s) => s.placement.systemId === shown.system.objectId).length }
             : {}),
@@ -516,7 +521,7 @@ export function UniverseSurface({
     shown.kind === 'universe' && !visitor && !atOuter
       ? hasWeb && !atWeb
         ? FIRST_STARS_LINE
-        : universeLine(index.systems.length)
+        : universeLine(starsShown(index, held))
       : undefined;
   const headerOf = (shown: UniverseView): ReactNode =>
     searching && !wide ? (
@@ -736,6 +741,18 @@ export function UniverseSurface({
         }}
       />
     ) : null;
+  // Back and Escape at the web stop put the ship's sheet away before they leave the stop (the screen asks, `voyage/over-stop.ts`).
+  const overStop = useContext(OverStopContext);
+  useEffect(() => {
+    if (overStop === null) return;
+    overStop.set(() => {
+      if (shipSheet === null) return false;
+      setShipSheetAt(null);
+      focusStage();
+      return true;
+    });
+    return () => overStop.set(null);
+  });
   const chipsOf = (shown: UniverseView): ReactNode =>
     // Past the rim there is one chip, the way to every friend: nothing of your own universe is a place to go from here.
     atOuter && shown.kind === 'universe' ? (
@@ -1076,6 +1093,7 @@ export function UniverseSurface({
           {...(visitor ? { owner: visitor.ownerName } : {})}
           card={card}
           collection={collectionPanel}
+          star={voyage}
           {...(onStation ? { onStation } : {})}
         />
       ) : null}

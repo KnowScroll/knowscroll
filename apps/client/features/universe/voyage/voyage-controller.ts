@@ -498,6 +498,8 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     notify();
   };
   const atOuterStop = () => inputs.view.kind === 'universe' && inputs.outer?.getState().on === true;
+  /** At the web stop: like the outer stop, a turn made here is not stored, but there is no field to move either. */
+  const atWebStop = () => inputs.view.kind === 'universe' && inputs.outer?.getState().web === true;
   /** At the outer stop or the web stop: above the universe stop, where a pinch in or a notch in comes down, never to a star. */
   const atBeyond = () => {
     const state = inputs.outer?.getState();
@@ -926,11 +928,13 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         }
         return;
       case 'turn':
-        // Past the rim a drag moves the field with the finger, and nothing is stored.
+        // Past the rim a drag moves the field with the finger, and nothing is stored. At the web there is no field: a turn
+        // made out there would still be there at your first stars, so it is not made.
         if (atOuterStop()) {
           moveField({ x: startPan.x + gesture.dx, y: startPan.y + gesture.dy });
           return;
         }
+        if (atWebStop()) return;
         inputs.session.camera({ x: startTurn.x - gesture.dx, y: startTurn.y - gesture.dy, scale: 1 });
         return;
       case 'pinch-begin':
@@ -1124,9 +1128,14 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         session.camera({ ...control.turn, scale: 1 });
       };
       // Past the rim the arrows look round: ← slides the field right, as the drag that turns the view elsewhere does. They
-      // move the field, not the stored camera.
+      // move the field, not the stored camera. At the web they turn nothing: the web has no field, and the stored camera is
+      // the view of your first stars.
       const lookBy = (dx: number, dy: number) =>
-        atOuterStop() ? moveField({ x: fieldPan.x - dx, y: fieldPan.y - dy }) : turnBy(dx, dy);
+        atOuterStop()
+          ? moveField({ x: fieldPan.x - dx, y: fieldPan.y - dy })
+          : atWebStop()
+            ? undefined
+            : turnBy(dx, dy);
       const down = () => stepIn(() => descend(session, view, anchors, at.x, at.y), at);
       const actions: Readonly<Record<string, () => void>> = {
         ArrowLeft: () => lookBy(-KEY_PAN, 0),

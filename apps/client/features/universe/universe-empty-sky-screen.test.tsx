@@ -184,6 +184,33 @@ describe('with the switch on', () => {
     await view.unmount();
   });
 
+  it('does not carry the sky over to the next account: a new scope with stars still being read shows no sleeping sky', async () => {
+    const first = universeHarness(0);
+    mockScope = first.scope;
+    const view = await render(calm(<UniverseScreen />));
+    await skyIsUp();
+    // Another account (or a new privacy epoch) takes the screen, its own map still being read.
+    const second = universeHarness(3);
+    let release!: () => void;
+    second.gate(
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+    mockScope = second.scope;
+    await view.rerender(calm(<UniverseScreen />));
+    expect(screen.queryByTestId('universe-empty-sky')).toBeNull();
+    expect(screen.queryByText('Your universe starts quiet.')).toBeNull();
+    await act(() => {
+      release();
+    });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'CI system 0, a star' })).toBeOnTheScreen());
+    expect(screen.queryByTestId('universe-empty-sky')).toBeNull();
+    await act(() => first.scope.end());
+    await act(() => second.scope.end());
+    await view.unmount();
+  });
+
   it('has a sleeping core, not a stirring one, while no dust gathers', async () => {
     const h = universeHarness(0);
     mockScope = h.scope;
