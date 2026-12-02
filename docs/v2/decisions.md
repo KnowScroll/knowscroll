@@ -5518,3 +5518,13 @@ Confirmed by: `geography/application/role.test.ts` (a refused name or an unasked
 - **Known gap.** An account whose stars formed before #873 is grouped at its next Cartographer run (the Geography README), so until then it keeps the old ladder. So does an account whose groups read has failed or not yet come back. Whether to group existing stars at once is the owner's question.
 
 Confirmed by: `apps/client/features/universe/voyage/groups/group-field.test.ts` (the same points for no cluster, one and six; lit clumps only where clusters stand; no scenery clump on a cluster's place; smudges off the stars) and `group-layer.test.ts` (a cluster opens at its stop).
+
+## D-449 · 2026-12-02 · Stars that formed before grouping existed are grouped at once by an operator backfill (#871)
+
+**Extends** D-446, which grouped such stars only at the person's next Cartographer run. Until then their Universe has no supercluster or cluster stop, and D-448 says those levels are never skipped. The owner, 2 December, asked whether to group everyone's existing stars at once: "Yes, backfill now".
+
+- **The rule.** `geography backfill-groups [--dry-run] [--limit <1-1000>]` (operator) finds universes with a star that no group holds, the store's own definition (`hasUngroupedStars`), and sends one `geography.backfill-groups` job for each, oldest id first. The worker runs `settleGroups` with no model and no names, under the person's personal root lock, after rechecking the epoch and that the owner is active. Every new group takes its first star's name until it gains a star; the model names it then, as it does any group. Nothing already grouped moves, and a second run groups nothing.
+- **What it does not do.** It calls no model, starts no run and advances no revision, as the Cartographer's settle advances none for the groups it writes: a Universe shows the groups the next time it reads them. It does not check the Cartographer switch, since the operator asked for the grouping. A backfilled group's `formed_order` follows one settle (every supercluster, then every cluster); its id, members and name are those a run would give.
+- **Privacy.** The jobs and the logs name only a universe, an epoch and counts. The queue's payloads are erased with the person's other geography jobs, on deletion and on Clear.
+
+Confirmed by: `tests/integration/modules/place-groups-backfill.test.ts` (a person's waiting stars are grouped as `settleGroups` would group them, every name `first_star`; a second job changes nothing; an inactive owner or an old epoch is skipped; the sender's limit, `more` and dry run), `apps/worker/src/geography-operator.test.ts` (the command's arguments).

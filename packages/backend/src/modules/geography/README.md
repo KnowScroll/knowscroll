@@ -257,7 +257,8 @@ PostgreSQL (`place-groups.test.ts`); planned for runtime verification on dev._
   group's key is its level and its founding star's system (`cluster:earth`); its id is an HMAC of the place secret and the key.
 - **When** (`application/groups.ts`). The transaction that settles a run (`settleRun`, `settleUnadmitted`) groups every star
   no group holds, after the apply: a star formed by the run is grouped with it, and a star that formed before grouping existed
-  is grouped on the person's next run. The quiet settle never groups. Grouping never refuses, so it never holds a place back.
+  is grouped on the person's next run, or at once by the operator's backfill (below). The quiet settle never groups. Grouping
+  never refuses, so it never holds a place back.
 - **Names.** At claim, `prepareNaming` freezes into the context (`naming`, not part of the facts) the groups the run's stars
   would form or join, at most 16: each with its stars' names, its planets' names (at most 12) and its current name. They go to
   the model as `groups` items, last, so a context without them asks exactly what it asked before. The model answers
@@ -301,6 +302,7 @@ tests in `application/system-topic.test.ts`._
 | `READ_GEOGRAPHY_CHANGED_SYSTEMS`                  | The systems with a place or route stamped after a revision: what a Scenes projection looks at again (D-417)                                                                                              |
 | `READ_OWN_REGION_CONSTRAINT`                      | Exact region authority for region encounters (U04)                                                                                                                                                        |
 | `SWEEP_QUIET`, `SETTLE_QUIET`                     | Worker consumers of the quiet sweep and its per-universe settle (D-104)                                                                                                                                   |
+| `BACKFILL_GROUPS`                                 | Worker consumer of the operator's backfill of groups for stars that formed before grouping existed (#871)                                                                                                 |
 
 Dependencies point inward: `adapters/` (Postgres, Nest wiring) use `application/` (run, apply,
 context, reads), which uses `domain/` (policy, formation, emerging). Geography reads Personal
@@ -437,6 +439,25 @@ Two protocols share the use case, chosen by the request's `version`:
   tokens and the first answer validates (the repair is the exception). Runs are paced 30 seconds
   apart. The shared reasoning budgets (60 requests and 600,000 tokens per person per UTC day) and the
   failure brake bound spend; a refused call applies the rules and closes its ledger run.
+
+## Operator: grouping existing stars at once (#871, D-446)
+
+A person whose stars formed before grouping existed is grouped on their next Cartographer run, which needs new reading. So that
+the Universe has its supercluster and cluster stops for everyone at once, `geography backfill-groups [--dry-run] [--limit <1-1000>]`
+(worker operator command, `apps/worker/src/geography-operator.ts`) groups every person's existing stars by the same code.
+It sends one `geography.backfill-groups` job (`{v: 1, universeId, privacyEpoch}`) for each universe that has a star no group holds
+(`adapters/send-backfill-groups.ts`: the store's own definition of a star, `hasUngroupedStars`), oldest universe id first, at most
+`--limit` (default 100) per run, and prints one JSON line `{command, dryRun, found, queued, more}`; run it again while it says
+`"more":true`, once the worker has run the jobs it sent (a `--dry-run` whose `found` has fallen says so): run again too soon,
+it finds the same first universes and sends their jobs twice, which group nothing the second time. The job (`application/backfill-groups.ts`) enters the person's scope as a system actor, skips unless the owner is
+active and a star waits, reads the current catalogue release and calls `settleGroups` with no model and no names: each new group
+takes its first star's name, `name_source` `first_star`, until it gains a star and a run's model names it, as for any group.
+Nothing already grouped moves, the job advances no revision and sends no notice (the groups a run writes advance none either:
+a Universe reads them when it opens), and a second job groups nothing. It calls no model, waits on no network and starts no run.
+It names only ids and counts in its logs (`geography.groups_backfilled`, a count). It does not read `KS_CARTOGRAPHER_ENABLED`: the
+switch governs the Cartographer's model runs and quiet settles, and an operator who runs this command asked for the grouping. Like the Cartographer's settle it writes
+the groups of the stars the person has at that moment, so a star formed after it is grouped by the run that forms it.
+Status: **implemented**, covered by `place-groups-backfill.test.ts` and `geography-operator.test.ts`.
 
 ## Operator: the reconciliation
 

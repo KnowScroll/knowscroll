@@ -24,6 +24,7 @@ deletion), `content.produce-answer` (content; the production job of an ask order
 scheduled every ten minutes: deletes the Quick answers whose day is over, D-255) and
 `geography.sweep-quiet` (geography; scheduled every 15 minutes: hands each universe with a place due to go quiet to
 `geography.settle-quiet`, one universe per job, rules only, no model; D-104) and
+`geography.backfill-groups` (geography; sent by the operator's `geography backfill-groups`: groups one universe's existing stars by code, no model; #871) and
 `operator.watchdog` (operator; scheduled hourly: evaluates the code-only health rules over `ops.watchdog` and logs a
 `watchdog.alert` warning for each that fires; reads only, names no person, repairs nothing; D-411). A job
 that calls the reasoning harness declares `expireInSeconds` above what one delivery can take (see

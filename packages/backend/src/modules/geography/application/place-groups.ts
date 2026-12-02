@@ -7,7 +7,7 @@ import type { GeographyPorts, ReadOwnPlaceGroups } from './ports.js';
  *
  * Authority: the caller's current personal scope and an active owner. Side effects: none. It reads the stored groups and the
  * system ids they name; it never wakes a run, calls a model, or forms, moves or renames anything. A star that formed before
- * grouping existed is absent until the person's next Cartographer run, so an empty answer is a normal answer.
+ * grouping existed is absent until the person's next Cartographer run or the operator's backfill, so an empty answer is a normal answer.
  */
 export function makeReadOwnPlaceGroups(
   p: Pick<GeographyPorts, 'withScope' | 'ownerActive' | 'store'>,

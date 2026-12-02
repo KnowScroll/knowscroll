@@ -72,6 +72,28 @@ export const publishDeltaQueue = defineQueue({
   consumer: { localConcurrency: 1, pollingIntervalSeconds: 1 },
 });
 
+export const BackfillGroupsJobSchema = z.strictObject(Scope);
+export type BackfillGroupsJob = z.infer<typeof BackfillGroupsJobSchema>;
+/**
+ * Sent by the operator command for a person whose stars formed before grouping existed (#871, D-446): their groups would
+ * otherwise wait for a Cartographer run, which needs new reading. Rules only, so no model and no run.
+ */
+export const backfillGroupsQueue = defineQueue({
+  name: 'geography.backfill-groups',
+  purpose: 'Group the stars of one person that no group holds yet, by code alone; no model, no run, no supply.',
+  payload: BackfillGroupsJobSchema,
+  policy: {
+    expireInSeconds: 120,
+    retryLimit: 3,
+    retryDelaySeconds: 10,
+    retryBackoff: true,
+    retentionSeconds: 7 * 86400,
+    deleteAfterSeconds: 2 * 86400,
+    deadLetter: true,
+  },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 1 },
+});
+
 /** Payload of the scheduled scan: nothing to name, it finds the work itself. */
 export const SweepQuietJobSchema = z.strictObject({ v: z.literal(1) });
 /**

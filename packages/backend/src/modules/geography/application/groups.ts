@@ -115,12 +115,14 @@ const sameStars = (a: readonly string[], b: readonly string[]) =>
 /**
  * Groups every star of the person that no group holds yet, in the order they formed, and names the groups that formed or
  * gained a star (#871, D-446). Runs in the transaction that settles a Cartographer run, after its apply, so a star formed by
- * the run is grouped with it and a star that formed before grouping existed is grouped on the person's next run.
+ * the run is grouped with it and a star that formed before grouping existed is grouped on the person's next run, or at once by
+ * the operator's backfill.
  *
  * A group's name is the model's when the run asked for it (`naming`), the group ended the run with exactly the stars it was
  * asked about, and code accepts the name (`groupNameIssue`). Otherwise a new group takes its first star's name and a group that
  * gained a star keeps the name it had. Nothing already grouped moves. Reads the person's systems and groups under the held root;
- * writes groups, memberships and renames. Never refuses: a run's places never wait on their groups.
+ * writes groups, memberships and renames. Never refuses: a run's places never wait on their groups. Returns how many stars
+ * it grouped (none when no star waited). The operator's backfill calls it with no model and no names (`makeBackfillGroups`).
  */
 export async function settleGroups(
   p: Pick<GeographyPorts, 'store' | 'mac'>,
@@ -128,12 +130,12 @@ export async function settleGroups(
   catalogue: Catalogue,
   naming: GroupNaming | undefined,
   proposed: readonly ProposedGroupName[] | undefined,
-): Promise<void> {
+): Promise<number> {
   const systems = await p.store.systems(scope);
   const stored = await p.store.grouping(scope);
   const grouping = groupingOf(systems, stored);
   const waiting = ungroupedOf(systems, grouping);
-  if (!waiting.length) return;
+  if (!waiting.length) return 0;
   const plan = planGroups(
     grouping,
     waiting.map((system) => system.systemId),
@@ -176,6 +178,7 @@ export async function settleGroups(
     return { systemObjectId: idOfSystem.get(star.systemId)!, clusterId: idOf(star.clusterKey), joinedOrder };
   });
   await p.store.saveGroups(scope, { formed, renamed, members });
+  return members.length;
 }
 
 /**

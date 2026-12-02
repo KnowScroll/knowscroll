@@ -26,6 +26,8 @@ import {
   PUBLISH_GEOGRAPHY_DELTA,
   SETTLE_QUIET,
   SWEEP_QUIET,
+  BACKFILL_GROUPS,
+  backfillGroupsQueue,
   cartographyQueue,
   publishDeltaQueue,
   settleQuietQueue,
@@ -35,6 +37,7 @@ import {
   type PublishGeographyDelta,
   type SettleQuiet,
   type SweepQuiet,
+  type BackfillGroups,
 } from '@knowscroll/backend/modules/geography';
 import type { PlannerMaterialChange } from '@knowscroll/backend/modules/planner';
 import { identityScopeOwnerProviders } from '@knowscroll/backend/modules/identity/nest-providers';
@@ -348,6 +351,7 @@ export const jobWiring: Provider[] = [
       PUBLISH_GEOGRAPHY_DELTA,
       SETTLE_QUIET,
       SWEEP_QUIET,
+      BACKFILL_GROUPS,
       RESOLVE_CONTENT_REQUEST,
       ANSWER_QUICK_ANSWER,
       PURGE_QUICK_ANSWERS,
@@ -391,6 +395,7 @@ export const jobWiring: Provider[] = [
       publishDelta: PublishGeographyDelta,
       settleQuiet: SettleQuiet,
       sweepQuiet: SweepQuiet,
+      backfillGroups: BackfillGroups,
       resolveRequest: ResolveRequest,
       answerQuickAnswer: AnswerQuickAnswerUseCase,
       purgeQuickAnswers: PurgeQuickAnswers,
@@ -493,6 +498,11 @@ export const jobWiring: Provider[] = [
       jobConsumer(settleQuietQueue, async (payload) => {
         const { outcome, changed } = await settleQuiet(payload);
         logEvent('geography.quiet_settled', { outcome, count: changed });
+      }),
+      // Stars that formed before groups existed are grouped at once, by code alone, when the operator asks (#871).
+      jobConsumer(backfillGroupsQueue, async (payload) => {
+        const { grouped } = await backfillGroups(payload);
+        logEvent('geography.groups_backfilled', { count: grouped });
       }),
       jobConsumer(resolveSupplyQueue, async (payload, delivery) => {
         await resolveRequest(payload, delivery);

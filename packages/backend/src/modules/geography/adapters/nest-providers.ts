@@ -64,6 +64,7 @@ import {
   READ_OWN_SYSTEM_TOPIC,
   SETTLE_QUIET,
   SWEEP_QUIET,
+  BACKFILL_GROUPS,
 } from '../public.js';
 import { makeRequestCartography, makeGeographyMaterialChange } from '../application/request.js';
 import { makeReadGeography, makeReadDeltas } from '../application/read.js';
@@ -87,6 +88,7 @@ import { geographyStore, readRegionPlace } from './postgres-store.js';
 import { makeReadOwnRegionConstraint } from '../application/region-constraint.js';
 import { makeReadOwnSystemTopic } from '../application/system-topic.js';
 import { makeSettleQuiet, makeSweepQuiet } from '../application/quiet.js';
+import { makeBackfillGroups } from '../application/backfill-groups.js';
 import { quietSweepStore } from './quiet-store.js';
 export const GEOGRAPHY_PORTS = Symbol('geography.ports');
 const key = (commandId: string, input: unknown) => ({
@@ -399,6 +401,12 @@ export function geographyProviders(t: { readonly withPersonalScope: symbol; read
       inject: [GEOGRAPHY_PORTS],
       useFactory: (p: GeographyPorts) => makePublishDelta(p),
     },
+    // The operator's one-off grouping of stars that formed before groups existed: rules only, no model, so no harness (#871).
+    {
+      provide: BACKFILL_GROUPS,
+      inject: [GEOGRAPHY_PORTS],
+      useFactory: (p: GeographyPorts) => makeBackfillGroups(p),
+    },
   ];
 }
 /** The Cartographer worker role. `KS_CARTOGRAPHER_ENABLED` is its only switch (D-038). */
@@ -441,6 +449,8 @@ export function quietSweepProviders(t: {
 export { makeRunCartographer } from '../application/run.js';
 export { makeSettleQuiet, makeSweepQuiet } from '../application/quiet.js';
 export { quietSweepStore } from './quiet-store.js';
+export { makeBackfillGroups } from '../application/backfill-groups.js';
+export { sendBackfillGroups, type BackfillGroupsSent } from './send-backfill-groups.js';
 export function makeCheckGeographyRecordingRun(p: Pick<GeographyPorts, 'store' | 'now'>) {
   return makeOwnerCheck({ ...p, hash: canonicalSha256 });
 }
