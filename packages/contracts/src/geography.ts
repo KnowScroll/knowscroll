@@ -439,9 +439,9 @@ const GroupName = z.string().min(1).max(160);
  * from this read and keep them where they are. Every list is in the order its items formed (a star in the order it joined),
  * which is the order to place them in. A name is the Cartographer's, written from the names of the group's stars and planets,
  * or the group's first star's label when there was none; it changes only when its group gains a star. A star that formed
- * before grouping existed is absent until the person's next Cartographer run groups it, so an empty answer means "no groups
- * yet", never an error. A friend's universe has no such read (the visit carries none). The read never forms, moves or changes
- * a place.
+ * before grouping existed is absent until the person's next Cartographer run, or the operator's backfill, groups it, so an
+ * empty answer means "no groups yet", never an error. A friend's universe has no such read (the visit carries none). The read
+ * never forms, moves or changes a place.
  */
 export const PlaceGroupsSchema = z
   .strictObject({

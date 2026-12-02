@@ -1,5 +1,10 @@
 import { backfillLooksQueue, projectSceneQueue } from '@knowscroll/backend/modules/scenes';
-import { cartographyQueue, publishDeltaQueue, settleQuietQueue } from '@knowscroll/backend/modules/geography';
+import {
+  backfillGroupsQueue,
+  cartographyQueue,
+  publishDeltaQueue,
+  settleQuietQueue,
+} from '@knowscroll/backend/modules/geography';
 import { answerQuickAnswerQueue, resolveSupplyQueue } from '@knowscroll/backend/modules/supply';
 import {
   checkLibrarySupportQueue,
@@ -68,6 +73,7 @@ export const testQueues = queueRegistry([
   cartographyQueue,
   publishDeltaQueue,
   settleQuietQueue,
+  backfillGroupsQueue,
   resolveSupplyQueue,
   answerQuickAnswerQueue,
   produceScrollQueue,

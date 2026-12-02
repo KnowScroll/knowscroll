@@ -1,7 +1,13 @@
 import { parseArgs } from 'node:util';
-import { ConfigurationError, readWorkerOperatorConfig } from '@knowscroll/backend/infrastructure/config';
+import {
+  ConfigurationError,
+  readContentOperatorConfig,
+  readWorkerOperatorConfig,
+} from '@knowscroll/backend/infrastructure/config';
+import { createBoss } from '@knowscroll/backend/infrastructure/jobs';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import { createDatabase, type Database } from '@knowscroll/backend/infrastructure/postgres';
+import { sendBackfillGroups } from '@knowscroll/backend/modules/geography/nest-providers';
 import { reconcileCoverageDirty } from '@knowscroll/backend/modules/personal-context/nest-providers';
 
 type Print = (result: Record<string, unknown>) => void;
@@ -70,6 +76,78 @@ export async function reconcileCoverageCommand(
   } catch (error) {
     if (error instanceof ConfigurationError) logEvent('config.invalid', { problems: error.problems });
     else logEvent('process.crashed', { reasonCode: 'reconcile_coverage_failed', error });
+    return 1;
+  }
+}
+
+export const BACKFILL_GROUPS_USAGE = 'usage: operator.js geography backfill-groups [--dry-run] [--limit <1-1000>]';
+
+const DEFAULT_LIMIT = 100;
+const MAX_LIMIT = 1000;
+
+/** The options of `geography backfill-groups`, or `undefined` for anything else: an unknown option, a stray word, a limit that is not a whole number from 1 to 1000. */
+export function parseBackfillGroupsArgs(
+  argv: readonly string[],
+): { readonly dryRun: boolean; readonly limit: number } | undefined {
+  let args;
+  try {
+    args = parseArgs({
+      args: [...argv],
+      options: { 'dry-run': { type: 'boolean', default: false }, limit: { type: 'string' } },
+      allowPositionals: true,
+      strict: true,
+    });
+  } catch {
+    return undefined;
+  }
+  if (args.positionals.length !== 2 || args.positionals[0] !== 'geography' || args.positionals[1] !== 'backfill-groups')
+    return undefined;
+  const limit = args.values.limit === undefined ? DEFAULT_LIMIT : Number(args.values.limit);
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) return undefined;
+  return { dryRun: args.values['dry-run'] === true, limit };
+}
+
+/**
+ * `geography backfill-groups [--dry-run] [--limit <1-1000>]` (#871, D-446): groups the stars that formed before grouping
+ * existed, at once, instead of at each person's next Cartographer run, which needs new reading. It sends one
+ * `geography.backfill-groups` job for each universe that has a star no group holds, at most `--limit` (default 100) per run,
+ * oldest first, and prints one JSON line `{command, dryRun, found, queued, more}`. The worker groups under each universe's
+ * lock by the same code a run uses: no model, no run, and a new group takes its first star's name until it gains a star.
+ * Running it again is harmless: a universe whose stars are all grouped is no longer found. Run it again while it says
+ * `"more":true`. Shared database and pg-boss only; its jobs name only universe IDs and epochs. Exit 0 done, 2 bad usage,
+ * 1 failure.
+ */
+export async function backfillGroupsCommand(
+  argv: readonly string[],
+  print: Print,
+  logEvent: LogEvent,
+): Promise<number> {
+  const options = parseBackfillGroupsArgs(argv);
+  if (options === undefined) {
+    print({ result: 'usage', usage: BACKFILL_GROUPS_USAGE });
+    return 2;
+  }
+  try {
+    const config = readContentOperatorConfig(process.env);
+    const database = createDatabase<Database>(config.database, {
+      onIdleClientError: (error) => logEvent('database.idle_client_error', { error }),
+    });
+    try {
+      const boss = createBoss(config.database, 'producer', { onError: () => undefined, onWarning: () => undefined });
+      await boss.start();
+      try {
+        const sent = await sendBackfillGroups(database.db, boss, options);
+        print({ command: 'geography backfill-groups', dryRun: options.dryRun, ...sent });
+        return 0;
+      } finally {
+        await boss.stop({ graceful: true, timeout: 5000 });
+      }
+    } finally {
+      await database.close();
+    }
+  } catch (error) {
+    if (error instanceof ConfigurationError) logEvent('config.invalid', { problems: error.problems });
+    else logEvent('process.crashed', { reasonCode: 'geography_backfill_groups_failed', error });
     return 1;
   }
 }

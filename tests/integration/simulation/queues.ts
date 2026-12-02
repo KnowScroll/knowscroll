@@ -41,6 +41,7 @@ export const NOT_DRAINED: Readonly<Record<string, string>> = {
   'geography.sweep-quiet': 'scheduled: places go quiet after 30 days, which the lab does not wait for',
   'geography.settle-quiet': 'scheduled: places go quiet after 30 days, which the lab does not wait for',
   'scenes.backfill-looks': 'one-off backfill after a deploy',
+  'geography.backfill-groups': 'one-off backfill after a deploy',
   'scenes.expire-formation': 'formation presentations are made by a person opening the map, not by reading',
   'scenes.recover-formation': 'formation presentations are made by a person opening the map, not by reading',
   'scenarios.suggest-draft': "scenarios are a person's own what-if asks",

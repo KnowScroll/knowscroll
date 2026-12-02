@@ -188,6 +188,14 @@ a projected system, planet or region without one (at most `--limit`, default 100
 `scenes.backfill-looks` consumer inserts the missing rows under that universe's lock. No slot, seed, family or anchor
 moves, no provider is called, and running it again assigns nothing. It needs only `KS_WORLD` and `DATABASE_URL`.
 
+`node dist/operator.js geography backfill-groups [--dry-run] [--limit <1-1000>]` (`src/geography-operator.ts`, #871, D-446) groups
+the stars that formed before grouping existed, at once, instead of at each person's next Cartographer run. It sends one
+`geography.backfill-groups` job for each universe that has a star no group holds (at most `--limit`, default 100, oldest first;
+it prints one JSON line `{command, dryRun, found, queued, more}`), and the `geography.backfill-groups` consumer groups them under
+that universe's lock by the same code a run uses: no model, no run, and each new group takes its first star's name until it
+gains a star. Nothing already grouped moves, no provider is called, and running it again groups nothing. It needs only `KS_WORLD`
+and `DATABASE_URL`; exit 0 done, 2 bad usage, 1 failure.
+
 `node dist/operator.js composer replay-policy --since <ISO date> [--limit <1-20000>] [--intent-weight <0-1>]
 [--recent-topic-penalty <0-1>] [--sweep]` (`src/composer-operator.ts`, D-190) re-runs the retained vertical Composer decisions
 recorded since a date under `composer-policy.v0`, v1 and v2 and prints counts and shares only: first offers that stay on the

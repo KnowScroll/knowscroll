@@ -310,6 +310,8 @@ export const diagnosticCatalogue = {
   'geography.quiet_swept': { severity: 'info', module: 'geography', fields: ['count'] },
   // One universe's settle: what it did (a code) and how many places changed activity. No person, no place.
   'geography.quiet_settled': { severity: 'info', module: 'geography', fields: ['outcome', 'count'] },
+  // The operator's backfill of groups for one universe (#871): how many stars it grouped. No person, no star, no group name.
+  'geography.groups_backfilled': { severity: 'info', module: 'geography', fields: ['count'] },
   // The night's room items (D-176) failed for one room: its slug and the sanitised error. The other rooms are still drafted and the job retries.
   'rooms.rituals_room_failed': { severity: 'warn', module: 'rooms', fields: ['context', 'error'] },
   'rooms.feed_room_failed': { severity: 'warn', module: 'rooms', fields: ['context', 'error'] },

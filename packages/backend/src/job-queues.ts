@@ -1,6 +1,12 @@
 import { backfillLooksQueue, expireFormationQueue, recoverFormationQueue } from './modules/scenes/events.js';
 import { projectSceneQueue } from './modules/scenes/public.js';
-import { cartographyQueue, publishDeltaQueue, settleQuietQueue, sweepQuietQueue } from './modules/geography/public.js';
+import {
+  backfillGroupsQueue,
+  cartographyQueue,
+  publishDeltaQueue,
+  settleQuietQueue,
+  sweepQuietQueue,
+} from './modules/geography/public.js';
 import {
   answerQuickAnswerQueue,
   briefGapQueue,
@@ -67,6 +73,7 @@ export const releaseQueues = queueRegistry([
   publishDeltaQueue,
   sweepQuietQueue,
   settleQuietQueue,
+  backfillGroupsQueue,
   resolveSupplyQueue,
   answerQuickAnswerQueue,
   purgeQuickAnswersQueue,

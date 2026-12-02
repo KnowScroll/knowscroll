@@ -189,6 +189,12 @@ stderr. Exit 0 done, 2 refused or not applicable, 1 failure. Steps: `docs/v2/ope
 only `KS_WORLD` and `DATABASE_URL`, calls no provider and moves no slot, seed, family or anchor. Run it once after the
 release that adds the table is on the world, with `--dry-run` first; run it again while it reports `"more":true`. Run it from the world's worker tree as the other operator commands are (`docs/v2/operations/environments.md`).
 
+`geography backfill-groups [--dry-run] [--limit <1-1000>]` groups the stars that formed before grouping existed, at once (#871, D-446): one
+`geography.backfill-groups` job for each universe that has a star no group holds, which the worker runs under that universe's lock
+by the code a Cartographer run uses, with no model and no run (a new group takes its first star's name until it gains a star). Needs
+only `KS_WORLD` and `DATABASE_URL`, calls no provider and moves nothing already grouped. Run it once after the release that adds the
+groups is on the world, with `--dry-run` first; run it again while it reports `"more":true`. Run it from the world's worker tree as the other operator commands are (`docs/v2/operations/environments.md`).
+
 ## Migrate (`node dist/migrate.js` in the `api/` tree)
 
 | Variable | Default | Meaning |

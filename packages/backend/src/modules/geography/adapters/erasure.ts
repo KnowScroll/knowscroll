@@ -4,14 +4,14 @@ import { declareErasure } from '../../../infrastructure/erasure/declaration.js';
 import { EXPORT_LIST_LIMIT, boundedSection, exportReading } from '../../../infrastructure/erasure/registry.js';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import { deleteJobPayloads, deleteClearJobPayloads } from '../../../infrastructure/jobs/erasure.js';
-import { cartographyQueue, publishDeltaQueue, settleQuietQueue } from '../events.js';
+import { backfillGroupsQueue, cartographyQueue, publishDeltaQueue, settleQuietQueue } from '../events.js';
 // Memberships and groups go before the places they name.
 const tables = ['group_members', 'place_groups', 'deltas', 'relations', 'objects', 'state', 'runs'] as const;
 export const geographyErasure = declareErasure({
   module: 'geography',
   tables: tables.map((table) => ({ schema: 'geography', table, ownerColumn: 'universe_id' })),
   accountColumns: [{ schema: 'geography', table: 'runs', column: 'recording_account_id' }],
-  nonRowStores: [cartographyQueue, publishDeltaQueue, settleQuietQueue].map((q) => ({
+  nonRowStores: [cartographyQueue, publishDeltaQueue, settleQuietQueue, backfillGroupsQueue].map((q) => ({
     name: `pgboss/${q.name}`,
     description: 'All queued, active, settled and dead-lettered private geography IDs.',
   })),
@@ -24,7 +24,12 @@ export const geographyErasure = declareErasure({
         );
       removed += Number(r.numAffectedRows ?? 0);
     }
-    removed += await deleteJobPayloads(scope, [cartographyQueue.name, publishDeltaQueue.name, settleQuietQueue.name]);
+    removed += await deleteJobPayloads(scope, [
+      cartographyQueue.name,
+      publishDeltaQueue.name,
+      settleQuietQueue.name,
+      backfillGroupsQueue.name,
+    ]);
     return { module: 'geography', status: 'completed', removed };
   },
   clear: {
@@ -42,6 +47,7 @@ export const geographyErasure = declareErasure({
         cartographyQueue.name,
         publishDeltaQueue.name,
         settleQuietQueue.name,
+        backfillGroupsQueue.name,
       ]);
       return { module: 'geography', status: 'completed', removed };
     },
