@@ -2,7 +2,7 @@ import type * as React from 'react';
 import type * as FakeGpu from './space/fake-space-gpu';
 import type * as SceneCore from '@knowscroll/scene-core';
 import { type EffectCallback } from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import type { AccountScope } from '@knowscroll/client-core';
 import { DisplayProvider } from '@knowscroll/ui';
@@ -70,21 +70,26 @@ beforeEach(() => {
   Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
 });
 
-const screenWith = (trial: boolean) => (
-  <DevicePreferencesProvider initial={{ ...defaultDevicePreferences, universeTrial: trial }}>
-    <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
-      <UniverseScreen />
-    </DisplayProvider>
-  </DevicePreferencesProvider>
-);
+/** Whether the screen last made had the new look: it names a system a star (D1, 30 November), the old look keeps its word. */
+let newLook = false;
+const screenWith = (trial: boolean) => {
+  newLook = trial;
+  return (
+    <DevicePreferencesProvider initial={{ ...defaultDevicePreferences, universeTrial: trial }}>
+      <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+        <UniverseScreen />
+      </DisplayProvider>
+    </DevicePreferencesProvider>
+  );
+};
 
-const SYSTEM = { name: 'CI system 0, a system' } as const;
+const system = () => ({ name: `CI system 0, a ${newLook ? 'star' : 'system'}` });
 const PLANET = { name: 'CI planet 2, a planet' } as const;
 
 async function open(trial: boolean, harness = universeHarness()) {
   mockScope = harness.scope;
   const view = await render(screenWith(trial));
-  await waitFor(() => expect(screen.getByRole('button', SYSTEM)).toBeOnTheScreen());
+  await waitFor(() => expect(screen.getByRole('button', system())).toBeOnTheScreen());
   return {
     harness,
     close: async () => {
@@ -98,7 +103,7 @@ describe('the List view chip', () => {
   it('has a dark glass fill in the new look, so it reads over pale land', async () => {
     const { close } = await open(true);
     expect(screen.getByTestId('universe-list')).toHaveStyle({ backgroundColor: 'rgba(10,20,28,0.55)' });
-    await fireEvent.press(screen.getByRole('button', SYSTEM));
+    await fireEvent.press(screen.getByRole('button', system()));
     await fireEvent.press(screen.getByRole('button', PLANET));
     expect(screen.getByTestId('universe-list')).toHaveStyle({ backgroundColor: 'rgba(10,20,28,0.55)' });
     await close();
@@ -106,7 +111,7 @@ describe('the List view chip', () => {
 
   it('is the ghost chip it was with the switch off: a hairline, no fill', async () => {
     const { close } = await open(false);
-    for (const step of [null, SYSTEM, PLANET]) {
+    for (const step of [null, system(), PLANET]) {
       if (step) await fireEvent.press(screen.getByRole('button', step));
       const chip = screen.getByTestId('universe-list');
       expect(chip).not.toHaveStyle({ backgroundColor: 'rgba(10,20,28,0.55)' });
@@ -119,7 +124,7 @@ describe('the List view chip', () => {
 describe('Return to the planet you left', () => {
   it('is not offered at its star after Back, and is at the whole universe, in the new look', async () => {
     const { close } = await open(true);
-    await fireEvent.press(screen.getByRole('button', SYSTEM));
+    await fireEvent.press(screen.getByRole('button', system()));
     await fireEvent.press(screen.getByRole('button', PLANET));
     // On the globe the ship is where you are: no chip.
     expect(screen.queryByTestId('universe-return')).toBeNull();
@@ -137,7 +142,7 @@ describe('Return to the planet you left', () => {
 
   it('is as it was with the switch off: only at the whole universe', async () => {
     const { close } = await open(false);
-    await fireEvent.press(screen.getByRole('button', SYSTEM));
+    await fireEvent.press(screen.getByRole('button', system()));
     await fireEvent.press(screen.getByRole('button', PLANET));
     await fireEvent.press(screen.getByRole('button', { name: 'Back to CI system 0' }));
     expect(screen.queryByTestId('universe-return')).toBeNull();
@@ -183,7 +188,7 @@ describe('one planet whose world cannot be drawn', () => {
     for (const trial of [true, false]) {
       mockRefuse = true;
       const { close } = await open(trial);
-      await fireEvent.press(screen.getByRole('button', SYSTEM));
+      await fireEvent.press(screen.getByRole('button', system()));
       await fireEvent.press(screen.getByRole('button', PLANET));
       await waitFor(() => expect(screen.getByTestId('universe-simple')).toBeOnTheScreen());
       expect(screen.queryByTestId('universe-dial')).toBeNull();
@@ -194,7 +199,7 @@ describe('one planet whose world cannot be drawn', () => {
   it('leaves a planet that draws alone in the new look', async () => {
     mockRefuse = true;
     const { close } = await open(true);
-    await fireEvent.press(screen.getByRole('button', SYSTEM));
+    await fireEvent.press(screen.getByRole('button', system()));
     await fireEvent.press(screen.getByRole('button', { name: 'CI planet 3, a planet' }));
     await waitFor(() => expect(screen.getByRole('header', { name: 'CI planet 3' })).toBeOnTheScreen());
     expect(screen.queryByTestId('universe-simple')).toBeNull();
@@ -216,7 +221,7 @@ describe('what the List view and the star’s header call a system', () => {
     expect(screen.getByRole('togglebutton', { name: 'Filter stars' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'CI system 0, a star, 2 planets' }));
     await fireEvent.press(screen.getByTestId('dial-close'));
-    await fireEvent.press(screen.getByRole('button', SYSTEM));
+    await fireEvent.press(screen.getByRole('button', system()));
     expect(screen.getByTestId('universe-star-line')).toHaveTextContent(/^A star · 2 planets/);
     expect(screen.getByTestId('universe-up')).toHaveTextContent('Your universe');
     await close();
@@ -231,9 +236,71 @@ describe('what the List view and the star’s header call a system', () => {
     expect(screen.getByRole('button', { name: 'CI system 0, a system, 2 planets' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'CI system 0, a system, 2 planets' }));
     await fireEvent.press(screen.getByTestId('dial-close'));
-    await fireEvent.press(screen.getByRole('button', SYSTEM));
+    await fireEvent.press(screen.getByRole('button', system()));
     expect(screen.getByTestId('universe-star-line')).toHaveTextContent('A system');
     expect(screen.getByRole('button', { name: 'Back to Universe' })).toBeOnTheScreen();
+    await close();
+  });
+});
+
+describe('what the place buttons call a system', () => {
+  it('says "a star" to a screen reader in the new look, and "a system" with the switch off', async () => {
+    const stars = await open(true);
+    expect(screen.getByRole('button', { name: 'CI system 0, a star' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'CI system 0, a system' })).toBeNull();
+    await stars.close();
+    const systems = await open(false);
+    expect(screen.getByRole('button', { name: 'CI system 0, a system' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'CI system 0, a star' })).toBeNull();
+    await systems.close();
+  });
+});
+
+describe('what the desktop Browse panel calls a system', () => {
+  async function browse(trial: boolean) {
+    const harness = universeHarness();
+    mockScope = harness.scope;
+    const view = await render(
+      <DevicePreferencesProvider initial={{ ...defaultDevicePreferences, universeTrial: trial }}>
+        <DisplayProvider value={{ width: 1440, textScale: 1, reducedMotion: true }}>
+          <UniverseScreen />
+        </DisplayProvider>
+      </DevicePreferencesProvider>,
+    );
+    await fireEvent.press(await screen.findByRole('button', { name: 'Browse' }));
+    return {
+      panel: await screen.findByTestId('universe-panel'),
+      close: async () => {
+        await act(() => harness.scope.end());
+        await view.unmount();
+      },
+    };
+  }
+
+  it('says star in the new look: the outline’s button for a system', async () => {
+    const { panel, close } = await browse(true);
+    expect(within(panel).getByRole('button', { name: 'CI system 0, star' })).toBeOnTheScreen();
+    expect(within(panel).queryByRole('button', { name: 'CI system 0, system' })).toBeNull();
+    await close();
+  });
+
+  it('says star in the new look in what Browse’s search finds, and system with the switch off', async () => {
+    for (const [trial, word] of [
+      [true, 'star'],
+      [false, 'system'],
+    ] as const) {
+      const { panel, close } = await browse(trial);
+      await fireEvent.changeText(within(panel).getByRole('searchbox', { name: 'Search your universe' }), 'CI system 0');
+      // The result row: its name and its kind in the path under it.
+      expect(await within(panel).findByRole('button', { name: new RegExp(`^CI system 0, ${word}`) })).toBeOnTheScreen();
+      expect(within(panel).getByText(word === 'star' ? 'Star' : 'System')).toBeOnTheScreen();
+      await close();
+    }
+  });
+
+  it('says system as ever with the switch off', async () => {
+    const { panel, close } = await browse(false);
+    expect(within(panel).getByRole('button', { name: 'CI system 0, system' })).toBeOnTheScreen();
     await close();
   });
 });

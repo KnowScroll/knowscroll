@@ -17,7 +17,8 @@ const rail = (page: Page) => page.getByRole('toolbar', { name: /^Where you are/ 
 const current = (page: Page) => rail(page).locator('[aria-current="true"]');
 const stopButton = (page: Page, name: string) => rail(page).getByRole('button', { name: `Go to ${name}`, exact: true });
 const here = (page: Page) => page.getByRole('button', { name: 'You are here: your first stars', exact: true });
-const system = (page: Page) => page.getByRole('button', { name: 'CI system 0, a system', exact: true });
+const system = (page: Page) => page.getByRole('button', { name: 'CI system 0, a star', exact: true });
+const oldSystem = (page: Page) => page.getByRole('button', { name: 'CI system 0, a system', exact: true });
 const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
 const friendButtons = (page: Page) => page.locator('[data-testid^="outer-friend-"]');
 
@@ -55,7 +56,8 @@ async function open(
       });
     return route.fulfill({ status: 404, json: {} });
   });
-  await expect(system(page)).toBeVisible({ timeout: 60_000 });
+  // With the switch off the old map's button says "a system": only the new look says "a star".
+  await expect(options.trial === false ? oldSystem(page) : system(page)).toBeVisible({ timeout: 60_000 });
   await landed(page);
 }
 
@@ -126,7 +128,7 @@ test.describe('on a phone', () => {
     // "You are here" is the web stop's: past it, the words are gone too and your universe is a bubble named "Your universe".
     await expect(page.getByText('You are here', { exact: true })).toHaveCount(0);
     await expect(system(page)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /, a system$/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /, a star$/ })).toHaveCount(0);
     // Your bubble is named under it, in the drawing; the Back pill is "Your universe" too.
     await expect(page.getByTestId('outer-drawing').getByText('Your universe', { exact: true })).toBeVisible();
     await shot(page, '2-outer-phone');
@@ -228,6 +230,34 @@ test.describe('on a phone', () => {
   });
 });
 
+test.describe('with something open over the web', () => {
+  test('Escape puts the ship’s sheet away first, and only the next one leaves the web', async ({ page }) => {
+    test.setTimeout(300_000);
+    await open(page, { size: { width: 1440, height: 900 }, calm: true });
+    await stepOut(page);
+    await expect(current(page)).toHaveAttribute('aria-label', 'Go to Universe');
+    await landed(page);
+    const sheet = page.getByRole('dialog', { name: 'Your ship' });
+    await onStage(page);
+    await page.keyboard.press('y');
+    await expect(sheet).toBeVisible();
+    // Escape with the focus in the sheet puts only the sheet away.
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await expect(current(page)).toHaveAttribute('aria-label', 'Go to Universe');
+    // With the focus back on the stage the sheet is put away first as well, and the next Escape leaves the web.
+    await onStage(page);
+    await page.keyboard.press('y');
+    await expect(sheet).toBeVisible();
+    await onStage(page);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await expect(current(page)).toHaveAttribute('aria-label', 'Go to Universe');
+    await page.keyboard.press('Escape');
+    await expect(current(page)).toHaveAttribute('aria-label', 'Go to First stars');
+  });
+});
+
 test.describe('by a pinch on a touch screen', () => {
   test.use({ hasTouch: true, isMobile: true });
   const size = { width: 390, height: 844 };
@@ -257,7 +287,7 @@ test.describe('by a pinch on a touch screen', () => {
     test.setTimeout(240_000);
     await open(page, { size });
     const folder = process.env['KS_UNIVERSE_SHOTS'];
-    const named = (): Promise<number> => page.getByRole('button', { name: /, a system$/ }).count();
+    const named = (): Promise<number> => page.getByRole('button', { name: /, a star$/ }).count();
     expect(await named()).toBeGreaterThan(0);
     // The camera held at 1.35, 1.6 and 1.9 times as far from your stars as their stop: the web comes in as the stars shrink.
     const held: Record<string, number> = {};

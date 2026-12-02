@@ -75,6 +75,11 @@ export interface BuiltSpace {
    */
   readonly grow: (id: string, scale: number) => 'drawn' | 'far' | 'absent';
   /**
+   * Draws the far field's points (a map at scale) at `scale` of their size, 1 as built, so they shrink away with the suns
+   * built in full when `grow` does. Only the trial look's web calls it; a map that is drawn whole has no far field.
+   */
+  readonly scaleFar: (scale: number) => void;
+  /**
    * Draws the stations' own meshes, or not (shown by default). A station's anchor, its name and its tap target do not
    * change: only what three.js draws does, for a view that draws the stations itself (the trial look, `voyage/`).
    */
@@ -414,6 +419,8 @@ export function buildSpace(
   let places = placesOf(definition);
   let systemsById = new Map(definition.systems.map((system) => [system.id, system]));
   let far: FarField | undefined;
+  /** How big the far field's points are drawn (`scaleFar`), kept for the field a changed definition builds anew. */
+  let farShare = 1;
   let scaled = !drawsEverything(definition.systems.length);
 
   const shownNow = (id: string): boolean => only === null || only === id;
@@ -512,6 +519,7 @@ export function buildSpace(
       context,
     );
     far.setView(heightPx, fov);
+    far.setShare(farShare);
     far.object.visible = only === null;
     scene.add(far.object);
     far.hide(new Set(live.keys()));
@@ -693,6 +701,10 @@ export function buildSpace(
       } else if (grownOut.delete(id)) object.visible = true;
       // A system's own visibility is `showOnly`'s, set afresh every frame before this is called.
       return 'drawn';
+    },
+    scaleFar(scale) {
+      farShare = scale;
+      far?.setShare(scale);
     },
     splitSky() {
       starBoxes = splitSky(skyGroup, context);

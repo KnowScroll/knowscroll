@@ -193,7 +193,7 @@ test('a friend’s universe in the new look: their systems and planets, every co
   test.setTimeout(180_000);
   await openVisit(page, { width: 390, height: 844 }, { trial: true });
   await expect(page.getByTestId('voyage-stage')).toBeVisible({ timeout: 60_000 });
-  const system = page.getByRole('button', { name: 'Machine learning, a system', exact: true });
+  const system = page.getByRole('button', { name: 'Machine learning, a star', exact: true });
   await expect(system).toBeVisible({ timeout: 60_000 });
   await system.click();
   const planet = page.getByRole('button', { name: 'Inference, a planet', exact: true });
@@ -215,7 +215,7 @@ test('a friend’s universe in the new look is tinted teal, under the names, hid
   test.setTimeout(180_000);
   await openVisit(page, { width: 390, height: 844 }, { trial: true });
   await expect(page.getByTestId('voyage-stage')).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole('button', { name: 'Machine learning, a system', exact: true })).toBeVisible({
+  await expect(page.getByRole('button', { name: 'Machine learning, a star', exact: true })).toBeVisible({
     timeout: 60_000,
   });
   const tint = page.getByTestId('voyage-friend-tint');
@@ -239,7 +239,7 @@ test('a friend’s universe in the new look: “What we have in common” marks 
   const paths: string[] = [];
   await openVisit(page, { width: 390, height: 844 }, { trial: true, own: true, systems: sharedWithMe, paths });
   await expect(page.getByTestId('voyage-stage')).toBeVisible({ timeout: 60_000 });
-  const plain = page.getByRole('button', { name: 'Machine learning, a system', exact: true });
+  const plain = page.getByRole('button', { name: 'Machine learning, a star', exact: true });
   await expect(plain).toBeVisible({ timeout: 60_000 });
 
   // It is off when you arrive: the chip says what it does, and nothing is dimmed. The systems you share are ringed from the
@@ -280,13 +280,9 @@ test('a friend’s universe in the new look: “What we have in common” marks 
   }
   await expect(page.locator('[data-testid^="voyage-common-ring-"]')).toHaveCount(2);
   // The shared systems say so; the others do not. The canvas stays hidden: these buttons are how a screen reader knows.
-  await expect(
-    page.getByRole('button', { name: 'ci SYSTEM 0, a system, you have this too', exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Cí system 2, a system, you have this too', exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole('button', { name: /^(Machine learning|Baking), a system$/ })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'ci SYSTEM 0, a star, you have this too', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cí system 2, a star, you have this too', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(Machine learning|Baking), a star$/ })).toHaveCount(2);
   await expect(page.getByRole('button', { name: /you have this too/ })).toHaveCount(2);
   await expect(page.locator('canvas').first()).toHaveAttribute('aria-hidden', 'true');
   await shot(page, 'visit-common-on-390x844');
@@ -302,7 +298,7 @@ test('a friend’s universe in the new look: “What we have in common” marks 
 
   // Switched on, a shared system still opens as one; below the whole universe the chip is not there.
   await inCommon(page).click();
-  await page.getByRole('button', { name: 'ci SYSTEM 0, a system, you have this too', exact: true }).click();
+  await page.getByRole('button', { name: 'ci SYSTEM 0, a star, you have this too', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Orbit, a planet', exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(inCommon(page)).toHaveCount(0);
   await expect(page.getByTestId('voyage-common-sky')).toHaveCount(0);
@@ -325,7 +321,7 @@ test('a friend’s universe in the new look: “What we have in common” marks 
 test('a friend’s universe in the new look at a desktop width: the chip and the dim', async ({ page }) => {
   test.setTimeout(180_000);
   await openVisit(page, { width: 1440, height: 900 }, { trial: true, own: true, systems: sharedWithMe });
-  await expect(page.getByRole('button', { name: 'Machine learning, a system', exact: true })).toBeVisible({
+  await expect(page.getByRole('button', { name: 'Machine learning, a star', exact: true })).toBeVisible({
     timeout: 60_000,
   });
   await inCommon(page).click();
@@ -340,7 +336,7 @@ test('a friend’s universe in the new look at a desktop width: the chip and the
 test('a friend with none of your names: the chip says so plainly and dims nothing', async ({ page }) => {
   test.setTimeout(180_000);
   await openVisit(page, { width: 390, height: 844 }, { trial: true, own: true });
-  await expect(page.getByRole('button', { name: 'Machine learning, a system', exact: true })).toBeVisible({
+  await expect(page.getByRole('button', { name: 'Machine learning, a star', exact: true })).toBeVisible({
     timeout: 60_000,
   });
   await inCommon(page).click();
@@ -349,7 +345,7 @@ test('a friend with none of your names: the chip says so plainly and dims nothin
   await expect(page.getByTestId('voyage-common-sky')).toHaveCount(0);
   await expect(page.getByTestId('voyage-common-rings')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /you have this too/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^(Machine learning|Baking), a system$/ })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: /^(Machine learning|Baking), a star$/ })).toHaveCount(2);
 });
 
 test('no chip when your own universe is not in hand to compare with', async ({ page }) => {
@@ -357,7 +353,7 @@ test('no chip when your own universe is not in hand to compare with', async ({ p
   // The own reads are not answered (404): nothing to compare, so no chip.
   const answered: string[] = [];
   await openVisit(page, { width: 390, height: 844 }, { trial: true, systems: sharedWithMe, answered });
-  await expect(page.getByRole('button', { name: 'Machine learning, a system', exact: true })).toBeVisible({
+  await expect(page.getByRole('button', { name: 'Machine learning, a star', exact: true })).toBeVisible({
     timeout: 60_000,
   });
   // The refusal of your own map has come back, and the screen has drawn since: still no chip.
@@ -396,7 +392,7 @@ test('a friend’s universe in the new look: a heading with their name, a guest�
   await page.addInitScript(keepNoteLines);
   const paths: string[] = [];
   await openVisit(page, { width: 390, height: 844 }, { trial: true, own: true, systems: sharedWithMe, paths });
-  await expect(page.getByRole('button', { name: 'Machine learning, a system', exact: true })).toBeVisible({
+  await expect(page.getByRole('button', { name: 'Machine learning, a star', exact: true })).toBeVisible({
     timeout: 60_000,
   });
   // The heading names the friend's universe, under the visitor bar's own h1; their universe is not yours.
@@ -442,7 +438,7 @@ test('coming home from a friend’s universe says where you last landed, and not
   expect((await notesSeen(page)).filter((note) => note.startsWith('Home.'))).toEqual([]);
 
   // Land at a star, then visit and come home: where you last landed is said.
-  await page.getByRole('button', { name: 'CI system 0, a system', exact: true }).click();
+  await page.getByRole('button', { name: 'CI system 0, a star', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'CI system 0', exact: true })).toBeVisible();
   await page.goto('/visit/fixture.ravi');
   await expect(page.getByTestId('visitor-bar')).toBeVisible({ timeout: 60_000 });
@@ -497,14 +493,14 @@ test('a friend’s universe in the new look looks the same in Light and in Dark 
       .poll(() => page.evaluate(() => document.documentElement.getAttribute('data-ks-appearance')))
       .toBe(appearance);
     const stops: string[][] = [];
-    await expect(page.getByRole('button', { name: 'Machine learning, a system', exact: true })).toBeVisible({
+    await expect(page.getByRole('button', { name: 'Machine learning, a star', exact: true })).toBeVisible({
       timeout: 60_000,
     });
     // The whole universe with the chip on (the chip, the dim and the rings are all painted), then a star, then its planet.
     await inCommon(page).click();
     await expect(inCommon(page)).toContainText('Showing what you share');
     stops.push(await paintedColours(page));
-    await page.getByRole('button', { name: 'ci SYSTEM 0, a system, you have this too', exact: true }).click();
+    await page.getByRole('button', { name: 'ci SYSTEM 0, a star, you have this too', exact: true }).click();
     const planet = page.getByRole('button', { name: 'Orbit, a planet', exact: true });
     await expect(planet).toBeVisible({ timeout: 30_000 });
     stops.push(await paintedColours(page));
@@ -527,7 +523,7 @@ test('a friend’s universe in the new look looks the same in Light and in Dark 
  */
 const film = (page: Page) => page.getByTestId('visit-crossing-film');
 const announced = (page: Page) => page.getByTestId('visit-crossing-announcement');
-const mapSystem = (page: Page) => page.getByRole('button', { name: 'Machine learning, a system', exact: true });
+const mapSystem = (page: Page) => page.getByRole('button', { name: 'Machine learning, a star', exact: true });
 /** The film's frame, taken at once (a screenshot after a wait would show a later moment). */
 const frameShot = async (page: Page, name: string) => {
   const folder = process.env['KS_UNIVERSE_SHOTS'];

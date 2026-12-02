@@ -20,6 +20,8 @@ export interface FarField {
   readonly object: THREE.Points;
   /** Draws the point of every system except those in `detail`, which are drawn in full. */
   readonly hide: (detail: ReadonlySet<string>) => void;
+  /** Draws every point at `share` of its size, 1 as built: the trial look's web shrinks the suns away, and these with them. */
+  readonly setShare: (share: number) => void;
   /** Pixels one scene unit spans at distance one, from the height of the view and its field of view. */
   readonly setView: (heightPx: number, fovDegrees: number) => void;
   readonly dispose: () => void;
@@ -58,6 +60,7 @@ export function makeFarField(systems: readonly FarSystem[], context: SceneContex
     pr: context.pixelRatio,
     k: { value: 640 / (2 * Math.tan((38 / 2) * (Math.PI / 180))) },
     worldSize: { value: WORLD_SIZE },
+    share: { value: 1 },
     fogR: { value: context.fog },
   };
   const object = new THREE.Points(
@@ -82,6 +85,9 @@ export function makeFarField(systems: readonly FarSystem[], context: SceneContex
       }
       hidden = new Set(detail);
       shown.needsUpdate = true;
+    },
+    setShare(share) {
+      uniforms.share.value = share;
     },
     setView(heightPx, fovDegrees) {
       uniforms.k.value = Math.max(heightPx, 1) / (2 * Math.tan((fovDegrees / 2) * (Math.PI / 180)));

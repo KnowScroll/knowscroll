@@ -25,6 +25,7 @@ export function SystemSections({
   pickedId,
   onStation,
   onSystem,
+  star = false,
 }: {
   readonly session: UniverseMapSession;
   readonly listed: ListedUniverse;
@@ -36,6 +37,8 @@ export function SystemSections({
   readonly onStation?: (roomId: string) => void;
   /** Where a system's name can be pressed because the map shows the result (the desktop panel); the Simple view has none. */
   readonly onSystem?: (systemId: string) => void;
+  /** The new look: a system is a star in the words of the list. */
+  readonly star?: boolean;
 }) {
   const shown = listed.systems.slice(0, LISTED_SYSTEM_LIMIT);
   return (
@@ -47,6 +50,7 @@ export function SystemSections({
               {onSystem ? (
                 <SystemButton
                   name={system.name}
+                  star={star}
                   hypothetical={system.hypothetical}
                   onPress={() => onSystem(system.id)}
                 />
@@ -127,7 +131,7 @@ export function SystemSections({
       {listed.systems.length > shown.length ? (
         <View testID="simple-systems-more" style={styles.label}>
           <Text variant="uiS" color={SIMPLE.ink2}>
-            {`Showing ${shown.length} of ${countOf(listed.systems.length, 'system')}. Search to find the rest.`}
+            {`Showing ${shown.length} of ${countOf(listed.systems.length, star ? 'star' : 'system')}. Search to find the rest.`}
           </Text>
         </View>
       ) : null}
@@ -162,10 +166,12 @@ export function SystemSections({
 /** The outline is a keyboard navigation surface as well as a screen-reader list. */
 function SystemButton({
   name,
+  star,
   hypothetical,
   onPress,
 }: {
   readonly name: string;
+  readonly star: boolean;
   readonly hypothetical: boolean;
   readonly onPress: () => void;
 }) {
@@ -173,7 +179,7 @@ function SystemButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={nameWithTruth(`${name}, system`, hypothetical)}
+      accessibilityLabel={nameWithTruth(`${name}, ${star ? 'star' : 'system'}`, hypothetical)}
       onPress={onPress}
       {...focus.props}
       style={[styles.systemName, focus.style]}

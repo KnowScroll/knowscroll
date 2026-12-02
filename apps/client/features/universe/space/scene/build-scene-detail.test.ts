@@ -296,3 +296,28 @@ describe('growing a place (the trial look’s birth of a star)', () => {
     space.dispose();
   });
 });
+
+describe('drawing the far field smaller (the trial look’s web)', () => {
+  const shareOf = (space: ReturnType<typeof buildSpace>): number =>
+    ((farPoints(space)!.material as THREE.ShaderMaterial).uniforms['share']!.value as number) ?? NaN;
+
+  it('draws the points at the share it is told, and keeps it for the field a changed definition builds again', () => {
+    const definition = scaleDefinition(400, 1);
+    const space = buildSpace(definition, phone, 1, painted);
+    expect(shareOf(space)).toBe(1);
+    space.scaleFar(0.4);
+    expect(shareOf(space)).toBe(0.4);
+    space.update({ ...definition, systems: definition.systems.slice(0, 399) });
+    expect(shareOf(space)).toBe(0.4);
+    space.scaleFar(1);
+    expect(shareOf(space)).toBe(1);
+    space.dispose();
+  });
+
+  it('has nothing to draw smaller on a map drawn whole', () => {
+    const space = buildSpace(scaleDefinition(6, 2), phone, 1, painted);
+    expect(() => space.scaleFar(0.2)).not.toThrow();
+    expect(farPoints(space)).toBeUndefined();
+    space.dispose();
+  });
+});

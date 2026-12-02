@@ -41,8 +41,16 @@ export function ShipSheet({
       style={styles.sheet}
       {...(Platform.OS === 'web'
         ? {
-            onKeyDown: (event: { nativeEvent: { key?: string } }) => {
-              if (event.nativeEvent.key === 'Escape') onClose();
+            onKeyDown: (event: {
+              nativeEvent: { key?: string };
+              preventDefault?: () => void;
+              stopPropagation?: () => void;
+            }) => {
+              if (event.nativeEvent.key !== 'Escape') return;
+              // The sheet takes the key: it must not go on to climb a stop (or leave the web) as well.
+              event.preventDefault?.();
+              event.stopPropagation?.();
+              onClose();
             },
           }
         : {})}
