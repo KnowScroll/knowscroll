@@ -717,9 +717,23 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
         // The supercluster you are in is whole, the others dim; all of it thins out as the camera comes down to a star.
         const inside = superclusterAt(groups.index, control.target, groups.inView);
         const clusterAt = clusterStopDistance(size);
-        // The cluster the camera is at or coming to opens: its scenery comes in and the clump over its stars fades.
-        const cluster = clusterAtTarget(groups.index, groups.placement, control.target);
+        // The cluster the camera is at, coming to or leaving opens by how near the camera is: its scenery comes in and the
+        // clump over its stars fades. A flight out of a cluster has its target set at once, so the cluster it leaves is
+        // asked too, and the more open of the two is drawn: it closes as the camera climbs, as it opened coming in.
         const cameraAt = vec(cameraPosition);
+        const openOf = (place: VoyageTarget | undefined) => {
+          const cluster = place === undefined ? undefined : clusterAtTarget(groups.index, groups.placement, place);
+          if (cluster === undefined) return undefined;
+          const away = Math.hypot(
+            cameraAt[0] - cluster.centre[0],
+            cameraAt[1] - cluster.centre[1],
+            cameraAt[2] - cluster.centre[2],
+          );
+          return { superclusterId: cluster.superclusterId, slot: cluster.slot, openness: openness(away, clusterAt) };
+        };
+        const open = [openOf(control.target), openOf(flight?.from)]
+          .filter((candidate) => candidate !== undefined)
+          .sort((a, b) => b.openness - a.openness)[0];
         groupLayer.show({
           space,
           cameraAt,
@@ -731,22 +745,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
           stopScale: stopScaleOf((SUPERCLUSTER_RADIUS * focalOf(size)) / superclusterStopDistance(size)),
           // The superclusters are seen at the web stop, each its shape, and thin out only past it.
           ...(webRest === null ? {} : { webRadii: webRest / SUPERCLUSTER_RADIUS }),
-          ...(cluster === undefined
-            ? {}
-            : {
-                open: {
-                  superclusterId: cluster.superclusterId,
-                  slot: cluster.slot,
-                  openness: openness(
-                    Math.hypot(
-                      cameraAt[0] - cluster.centre[0],
-                      cameraAt[1] - cluster.centre[1],
-                      cameraAt[2] - cluster.centre[2],
-                    ),
-                    clusterAt,
-                  ),
-                },
-              }),
+          ...(open === undefined ? {} : { open }),
         });
       }
       // A new star or planet held back for its birth in the sky, growing in, or being born (`birth/`): after `showOnly`,

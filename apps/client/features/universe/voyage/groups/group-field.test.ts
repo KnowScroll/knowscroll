@@ -134,10 +134,15 @@ describe('a supercluster drawn as points', () => {
         [place.x, 0, place.z].map((value) => Math.round(value * 1e6) / 1e6),
       );
     }
-    // A lit clump glows wider than a scenery clump, so it covers its stars.
-    const sceneryGlows = indices(two, (at) => isGlow(two)(at) && !isSmudge(two)(at) && two.mine[at] === 0);
-    const widestScenery = Math.max(...sceneryGlows.map((at) => two.sizes[at]!));
-    for (const at of litGlows) expect(two.sizes[at]!).toBeGreaterThan(widestScenery * 0.9);
+    // Lit, a clump glows over a full cluster's stars, and never narrower than the same clump unlit, whatever the shape.
+    for (const id of Object.values(idsOfEveryShape())) {
+      const lit = groupField(id, placesOf(SUPERCLUSTER_CAPACITY));
+      const unlit = groupField(id, []);
+      for (const at of indices(lit, (point) => lit.glows[point] === 1 && lit.mine[point] === 1)) {
+        expect(lit.sizes[at]! * SUPERCLUSTER_RADIUS).toBeGreaterThan(CLUSTER_RADIUS * 0.8);
+        expect(lit.sizes[at]!).toBeGreaterThanOrEqual(unlit.sizes[at]!);
+      }
+    }
   });
 
   it('never stands a scenery clump where a cluster’s stars could be', () => {
