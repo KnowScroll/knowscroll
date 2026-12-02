@@ -443,7 +443,8 @@ the Universe has its supercluster and cluster stops for everyone at once, `geogr
 It sends one `geography.backfill-groups` job (`{v: 1, universeId, privacyEpoch}`) for each universe that has a star no group holds
 (`adapters/send-backfill-groups.ts`: the store's own definition of a star, `hasUngroupedStars`), oldest universe id first, at most
 `--limit` (default 100) per run, and prints one JSON line `{command, dryRun, found, queued, more}`; run it again while it says
-`"more":true`. The job (`application/backfill-groups.ts`) enters the person's scope as a system actor, skips unless the owner is
+`"more":true`, once the worker has run the jobs it sent (a `--dry-run` whose `found` has fallen says so): run again too soon,
+it finds the same first universes and sends their jobs twice, which group nothing the second time. The job (`application/backfill-groups.ts`) enters the person's scope as a system actor, skips unless the owner is
 active and a star waits, reads the current catalogue release and calls `settleGroups` with no model and no names: each new group
 takes its first star's name, `name_source` `first_star`, until it gains a star and a run's model names it, as for any group.
 Nothing already grouped moves, the job advances no revision and sends no notice (the groups a run writes advance none either:
