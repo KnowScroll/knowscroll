@@ -27,12 +27,14 @@ import { groupField, NO_SLOT, type ClusterPlace, type GroupField } from './group
 
 /**
  * A thread's dot is this many layout points wide (times its size) when the camera stands at the supercluster's stop
- * (`GroupsFrame.stopRadii`), twice as wide twice as near, held between {@link SIZE_LEAST} and {@link SIZE_MOST}.
+ * (`GroupsFrame.stopRadii`), and grows only by the square root of how much nearer the camera is (the mock's
+ * `sqrt(cam.D / dz)`), held between {@link SIZE_LEAST} and {@link SIZE_MOST} (the mock's 2.4 of radius): a crisp speck
+ * the camera comes near stays a speck, never a disc.
  */
 export const POINT_SIZE = 1.5;
 export const REFERENCE_DEPTH = 2;
 export const SIZE_LEAST = 0.8;
-export const SIZE_MOST = 6;
+export const SIZE_MOST = 4.5;
 /**
  * A glow's width at the supercluster's stop: its radius (in radii of the supercluster) times this many layout points, on
  * any screen (a phone's stop shows a supercluster about this wide in radius), and wider as the camera comes nearer.
@@ -78,10 +80,16 @@ export const farOf = (stopRadii: number, webRadii?: number): { readonly from: nu
 export const ALPHA_FULL = 0.85;
 export const ALPHA_DIM = 0.3;
 /** A scenery clump's glow and dots, and yours: scenery is dim (the owner's rule), yours is lit. */
-export const GLOW_SCENERY = 0.22;
+export const GLOW_SCENERY = 0.25;
 export const GLOW_MINE = 0.9;
 export const GLOW_SMUDGE = 0.65;
-export const DOT_SCENERY = 0.8;
+export const DOT_SCENERY = 0.85;
+/**
+ * A clump's dots, and a lit clump's: lighter than a thread's, because twenty of them overlap in a few pixels and the light
+ * adds up; at full light a clump blows out to white, where the mock's keep their cream and rose.
+ */
+export const DOT_CLUMP = 0.5;
+export const DOT_MINE = 0.8;
 /** At a cluster's stop, the rest of the structure keeps this share of its light. */
 export const FIELD_AT_CLUSTER = 0.3;
 /**
@@ -204,6 +212,8 @@ const VERTEX = /* glsl */ `
   uniform float uGlowScenery;
   uniform float uGlowMine;
   uniform float uDotScenery;
+  uniform float uDotClump;
+  uniform float uDotMine;
   varying vec3 vColour;
   varying float vAlpha;
   varying float vGlow;
@@ -221,7 +231,7 @@ const VERTEX = /* glsl */ `
     float shown = aSmudge > 0.5
       ? isOpen * uOpen
       : mix(1.0, uFieldAtCluster, uOpen) * (1.0 - isOpen * uOpen);
-    float dotSize = clamp(uSize * aSize * sqrt(uStopScale) * uStopRadii / depth, uSizeLeast, uSizeMost);
+    float dotSize = clamp(uSize * aSize * sqrt(uStopScale * uStopRadii / depth), uSizeLeast, uSizeMost);
     float wide = 2.0 * aSize * uGlowScale * uStopScale * uStopRadii / depth;
     float most = uGlowMost * uStopScale;
     float glowSize = min(wide, most);
@@ -230,7 +240,8 @@ const VERTEX = /* glsl */ `
       ? uGlowSmudge
       : mix(uGlowScenery, uGlowMine, aMine) * smoothstep(uNearFull, uGlowNearFull, depth);
     glowLight *= 1.0 - smoothstep(most * 0.5, most, wide);
-    float light = aGlow > 0.5 ? glowLight : mix(uDotScenery, 1.0, aMine);
+    float clumpDot = aThread > 0.5 || aSmudge > 0.5 ? uDotScenery : mix(uDotClump, uDotMine, aMine);
+    float light = aGlow > 0.5 ? glowLight : clumpDot;
     vAlpha = fade * shown * light;
     gl_PointSize = (aGlow > 0.5 ? glowSize : dotSize) * kept * step(0.002, vAlpha);
     vColour = aColour;
@@ -244,10 +255,11 @@ const FRAGMENT = /* glsl */ `
   uniform float uAlpha;
   void main() {
     float edge = length(gl_PointCoord - vec2(0.5)) * 2.0;
-    // A dot is a soft round dot; a glow falls off gently and is gone before its square's edge.
+    // A dot is a crisp speck, as the mock fills each one (a hard edge, smoothed over the last fraction of a pixel). A glow
+    // is the mock's knot glow: a third of its light at 0.45 of its radius, none at its edge.
     float soft = vGlow > 0.5
-      ? exp(-edge * edge * 9.0) * (1.0 - smoothstep(0.8, 1.0, edge))
-      : 1.0 - smoothstep(0.0, 1.0, edge);
+      ? (edge < 0.45 ? mix(1.0, 0.33, edge / 0.45) : mix(0.33, 0.0, (edge - 0.45) / 0.55)) * step(edge, 1.0)
+      : 1.0 - smoothstep(0.7, 1.0, edge);
     float alpha = uAlpha * vAlpha * soft;
     if (alpha < 0.004) discard;
     gl_FragColor = vec4(vColour, alpha);
@@ -303,6 +315,8 @@ function build(spec: GroupSpec): Built {
       uGlowScenery: { value: GLOW_SCENERY },
       uGlowMine: { value: GLOW_MINE },
       uDotScenery: { value: DOT_SCENERY },
+      uDotClump: { value: DOT_CLUMP },
+      uDotMine: { value: DOT_MINE },
       uAlpha: { value: ALPHA_FULL },
     },
     transparent: true,

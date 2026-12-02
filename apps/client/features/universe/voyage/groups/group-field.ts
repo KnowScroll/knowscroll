@@ -96,11 +96,17 @@ const THREAD_SPREAD = 0.012;
 const CLUMPS_MAIN = 7;
 const CLUMPS_PLUME = 5;
 const CLUMPS_FORK = 3;
-/** The glow of a clump of size 1, as a radius in shares of the supercluster's (the mock's sprite: 0.42 of 2.5 cluster radii of 14). */
-const CLUMP_GLOW = 0.075;
-/** The spread of a clump's dots for a clump of size 1, and how many it has. */
-const CLUMP_SPREAD = 0.022;
-export const CLUMP_DOTS = 14;
+/**
+ * The glow of a clump of size 1, as a radius in shares of the supercluster's: the mock's knot sprite is 2.5 of its cluster
+ * radii (a fourteenth of a supercluster's) across, its glow 0.42 of that.
+ */
+const CLUMP_GLOW = 0.063;
+/**
+ * A clump is the mock's knot: 20 crisp dots packed tight round its glow (the mock's `|gauss| * 0.17` of the sprite, about
+ * 0.012 of a supercluster's radius out on average, which a spread of 0.011 on each axis gives).
+ */
+const CLUMP_SPREAD = 0.011;
+export const CLUMP_DOTS = 20;
 /** The size of the clump at each cluster place, and of the middle knot (the mock's 1.7 for shape 0, 2.1 for the others). */
 const PLACE_CLUMP = 1.45;
 const CENTRE_CLUMP: readonly number[] = [1.7, 2.1, 2.1, 2.1];
@@ -454,7 +460,7 @@ export function groupField(id: string, clusters: readonly ClusterPlace[]): Group
           point[2] + threadGaussian() * spread,
         ],
         paletteColour(palette),
-        0.5 + threadRandom() * 0.7,
+        0.7 + threadRandom() * 0.7,
         { thread: true },
       );
     }
@@ -506,7 +512,8 @@ export function groupField(id: string, clusters: readonly ClusterPlace[]): Group
           smudge.at[2] + along[2] * long + across[2] * short,
         ],
         paletteColour(SMUDGE_DOT_UNITS),
-        0.8 + smudgeRandom() * 0.8,
+        // Fine specks: they are seen only up close, at their cluster's stop.
+        0.35 + smudgeRandom() * 0.35,
         kind,
       );
     }

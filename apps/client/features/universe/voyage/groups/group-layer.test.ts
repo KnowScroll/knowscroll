@@ -5,6 +5,10 @@ import { groupField } from './group-field';
 import {
   ALPHA_DIM,
   ALPHA_FULL,
+  DOT_CLUMP,
+  DOT_MINE,
+  DOT_SCENERY,
+  SIZE_MOST,
   FAR_FROM,
   FAR_GONE,
   GLOW_MOST,
@@ -228,6 +232,21 @@ describe('the superclusters layer', () => {
     expect(uniform(space, 'science', 'uOpen')).toBe(0.7);
     expect(uniform(space, 'history', 'uOpenSlot')).toBe(closed);
     expect(uniform(space, 'history', 'uOpen')).toBe(0);
+    layer.dispose();
+  });
+
+  it('draws a clump’s crisp dots lighter than a thread’s, so twenty in a few pixels keep their colour, and caps a dot as a speck', () => {
+    expect(DOT_CLUMP).toBeLessThan(DOT_SCENERY);
+    expect(DOT_MINE).toBeGreaterThan(DOT_CLUMP);
+    // The mock's largest speck is 2.4 points of radius.
+    expect(SIZE_MOST).toBeLessThanOrEqual(4.8);
+    const space = spaceOf();
+    const layer = createGroupLayer();
+    layer.attach(space, specs);
+    layer.show(frameOf(space));
+    expect(uniform(space, 'science', 'uDotClump')).toBe(DOT_CLUMP);
+    expect(uniform(space, 'science', 'uDotMine')).toBe(DOT_MINE);
+    expect(uniform(space, 'science', 'uSizeMost')).toBe(SIZE_MOST);
     layer.dispose();
   });
 
