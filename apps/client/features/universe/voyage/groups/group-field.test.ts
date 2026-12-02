@@ -134,7 +134,9 @@ describe('a supercluster drawn as points', () => {
         [place.x, 0, place.z].map((value) => Math.round(value * 1e6) / 1e6),
       );
     }
-    // Lit, a clump glows over a full cluster's stars, and never narrower than the same clump unlit, whatever the shape.
+  });
+
+  it('glows a lit clump over a full cluster’s stars, never narrower than the same clump unlit, whatever the shape', () => {
     for (const id of Object.values(idsOfEveryShape())) {
       const lit = groupField(id, placesOf(SUPERCLUSTER_CAPACITY));
       const unlit = groupField(id, []);

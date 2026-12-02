@@ -124,6 +124,9 @@ for (const [label, size] of [
       await expect(star(page, 3)).toBeVisible();
       const target = await boxOf(star(page, 3));
       expect(target.width).toBeGreaterThanOrEqual(48);
+      // And writes its star's name, on a phone too, however small its sun (the owner, 2 December: "Yes, write them"). A name
+      // too faint to see is not drawn at all, so before this a phone had no such text.
+      await expect(page.getByText('CI system 3', { exact: true })).toBeVisible();
       await shot(page, `groups-2-cluster-${label.replace(/\W+/g, '-')}`);
       await page.waitForTimeout(600);
       expect(await seriousViolations(page)).toEqual([]);

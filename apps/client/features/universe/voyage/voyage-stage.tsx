@@ -898,7 +898,10 @@ function VoyageOverlay({
   // As the camera climbs to the web and the bodies shrink away, names (and the stations' pictures) go with them: a name is
   // never full size beside a sun that is not.
   const kept = smoothStep(BODIES_NAMED_FROM, BODIES_NAMED_FULL, bodies);
-  const fades = new Map(shown.map((anchor) => [anchor.id, nameOpacity(anchor.kind, anchor.radiusPx) * kept]));
+  const smallStars = STOPS[stop].smallStarsNamed === true;
+  const fades = new Map(
+    shown.map((anchor) => [anchor.id, nameOpacity(anchor.kind, anchor.radiusPx, smallStars) * kept]),
+  );
   const names = placeNames(
     shown.filter((anchor) => written.includes(anchor.kind) && (fades.get(anchor.id) ?? 1) >= NAME_LEAST),
     size,

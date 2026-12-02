@@ -117,15 +117,24 @@ export const tintRadius = (size: { readonly width: number; readonly height: numb
 /** A name fainter than this is not drawn (its button stays): the prototype's cut-off. */
 export const NAME_LEAST = 0.03;
 
+/** Where a stop names its stars however small (`StopSpec.smallStarsNamed`), a star's name comes in from this many points across to this. */
+export const SMALL_STAR_NAME_FROM = 2;
+export const SMALL_STAR_NAME_FULL = 4;
+
 /**
  * How much of its light a place's name has, from the size of what it names on screen (the prototype's windows, which
- * are in diameters). A planet's name comes in from 9 to 13 points across. A star's comes in from 8 to 13 and goes out
- * again from 58 to 80, when the camera is on it and the star names its planets instead. Anything else, 1: a region's
- * name is not sized by a body (the globe does not say how far round it is).
+ * are in diameters). A planet's name comes in from 9 to 13 points across. A star's comes in from 8 to 13 (from 2 to 4 at
+ * a stop that names its stars however small, `smallStars`) and goes out again from 58 to 80, when the camera is on it
+ * and the star names its planets instead. Anything else, 1: a region's name is not sized by a body (the globe does not
+ * say how far round it is).
  */
-export function nameOpacity(kind: SpaceAnchor['kind'], radiusPx: number): number {
+export function nameOpacity(kind: SpaceAnchor['kind'], radiusPx: number, smallStars = false): number {
   const across = radiusPx * 2;
   if (kind === 'planet') return smoothStep(9, 13, across);
-  if (kind === 'system') return smoothStep(8, 13, across) * (1 - smoothStep(58, 80, across));
+  if (kind === 'system')
+    return (
+      (smallStars ? smoothStep(SMALL_STAR_NAME_FROM, SMALL_STAR_NAME_FULL, across) : smoothStep(8, 13, across)) *
+      (1 - smoothStep(58, 80, across))
+    );
   return 1;
 }
