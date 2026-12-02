@@ -336,7 +336,12 @@ function split(total: number, weights: readonly number[]): number[] {
   });
 }
 
-/** Every place the structure runs a thread through: the six slots, then any cluster past them (the layout keeps its spiral). */
+/**
+ * Every place the structure runs a thread through: the six slots, then any cluster past them (the layout keeps its spiral).
+ * Past the six the layout is not proven for: the eighth cluster's place is at the ball's edge and later ones beyond it, so
+ * their threads stop short and their clumps are drawn on the edge, off their stars. A catalogue that makes such groups
+ * needs a new layout version first (`SUPERCLUSTER_CAPACITY`).
+ */
 function placesOf(clusters: readonly ClusterPlace[]): Triple[] {
   const beyond = clusters.slice(CLUSTER_SLOTS.length);
   return [...CLUSTER_SLOTS, ...beyond].map((place) => [place.x, 0, place.z] as const);
@@ -461,7 +466,9 @@ export function groupField(id: string, clusters: readonly ClusterPlace[]): Group
   for (const clump of clumps) {
     const yours = clump.slot !== NO_SLOT && isMine(clump.slot);
     const kind = { mine: yours, ...(clump.slot === NO_SLOT ? {} : { slot: clump.slot }) };
-    put(clump.at, yours ? MINE_GLOW_UNIT : CLUMP_UNITS[0]!, yours ? MINE_GLOW_RADIUS : CLUMP_GLOW * clump.size, {
+    // Lit, a clump is never narrower than the scenery clump it would be (the middle knot of a wall, plume or fan is wider).
+    const glow = CLUMP_GLOW * clump.size;
+    put(clump.at, yours ? MINE_GLOW_UNIT : CLUMP_UNITS[0]!, yours ? Math.max(MINE_GLOW_RADIUS, glow) : glow, {
       ...kind,
       glow: true,
     });

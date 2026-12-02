@@ -970,6 +970,24 @@ describe('the supercluster and cluster stops (#871)', () => {
     expect(layerOf(r, 'S').material.uniforms['uAlpha']!.value).toBe(ALPHA_DIM);
   });
 
+  it('opens the cluster the camera is at, and closes it as the camera climbs out rather than on the flight’s first frame', () => {
+    const r = rig(at('cluster', 'c1'), definition, { web: true });
+    r.control.placeGroups = groupsAt({ level: 'cluster', id: 'c1' });
+    frameGroups(r);
+    r.settle();
+    const uniforms = () => layerOf(r, 'S').material.uniforms;
+    // c1 is the first cluster of S, at its middle: slot 0, whole at its stop.
+    expect(uniforms()['uOpenSlot']!.value).toBe(0);
+    expect(uniforms()['uOpen']!.value).toBeCloseTo(1, 3);
+    // Back to the supercluster: the target is S at once, but the camera is still at the cluster.
+    r.control.target = at('supercluster', 'S');
+    r.step();
+    expect(uniforms()['uOpenSlot']!.value).toBe(0);
+    expect(uniforms()['uOpen']!.value).toBeGreaterThan(0.9);
+    r.settle();
+    expect(uniforms()['uOpen']!.value).toBe(0);
+  });
+
   it('draws none without groups, and frees what it drew with the driver', () => {
     const r = rig(target('universe', null), definition, { web: true });
     r.step();
