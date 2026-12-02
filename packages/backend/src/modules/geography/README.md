@@ -3,7 +3,7 @@
 Geography owns the places in a person's universe: systems, their organising stars, planets, regions
 and routes. It decides when reading is enough to form one, records every change as an immutable
 delta, and offers the unlabelled dust cues that come before a system. Scene projection, rendering,
-navigation and sharing belong to other modules. It also groups a person's stars into clusters and superclusters. Decisions: D-033, D-038, D-052, D-104, D-105, D-409, D-416, D-446. Tracker: #237, #467, #674, #871.
+navigation and sharing belong to other modules. It also groups a person's stars into clusters and superclusters. Decisions: D-033, D-038, D-052, D-104, D-105, D-409, D-416, D-446, D-447. Tracker: #237, #467, #674, #871.
 
 A `runtime-verified` mark that names a day and a run folder (`journeys-v3`, `dev-check-N`, `fidelity-v3`, `room-journey`, `mod-steps`) was seen on dev on that day. The folders are on the coordinator's machine, not in the repository; `docs/v2/design/fidelity-v3.md` records what the screens looked like.
 
@@ -267,6 +267,11 @@ PostgreSQL (`place-groups.test.ts`); planned for runtime verification on dev._
   letters, no digits, no word that states an amount or mastery, and not another group's or any star's name. Otherwise a new
   group takes its first star's name (`name_source = first_star`) and an older group keeps its own. A name changes only when its
   group gains a star.
+- **A refused name gets the one repair** (D-447). The role's own check (`groupNamesFault` in `application/role.ts`) refuses
+  a key the run did not ask about, a key named twice, and a name `groupNameIssue` refuses, so the model is asked once more
+  with a plain hint (`group_key`, `group_name`). That costs a second model call. If the repaired answer is still refused, the
+  whole answer is: the rules apply alone, the places still form, the model's own label and route additions in that answer
+  are lost, and the groups take the names above. The settle checks every name again against all of the person's groups.
 - **The model call.** A reading-triggered run with no place due asks the model when a star waits for its groups (once per
   person after this release, then only when a star forms). The dry run reports it (`groupsToName`).
 - **The read.** `ReadOwnPlaceGroups` (`POST /v1/universe/places/groups/read`, contract `universe-place-groups.v1`): the
