@@ -5487,3 +5487,34 @@ Confirmed by: `propose.test.ts` (the second repair and its causation, reservatio
 - **Not here.** Where grouped stars sit on screen, and the supercluster and cluster stops of the Universe (the next wave, behind the trial switch). Galaxies wait for a star with six topics and a promotion rule.
 
 Confirmed by: `geography/domain/groups.test.ts` (release 1's six stars group as above in all 720 orders; every order and batching groups the same and moves nothing; the mean refuses a chain; ties and thresholds; an unscored pair; the name checks), `geography/application/groups.test.ts` (a model name only for the very group asked about; first-star names; nothing grouped twice; a rename refused on a clash), `geography/application/role.test.ts` (a context with no groups asks exactly the items it asked before; groups items last, names only; the model-facing hash names the role version), `geography/domain/dry-run.test.ts`, `content/domain/library/closeness.test.ts` (every pair of library systems scored once), the catalogue equivalence and migration tests (the seeded scores equal `SYSTEM_CLOSENESS`; set once), `tests/integration/modules/place-groups.test.ts` (on PostgreSQL: grouping as stars form, renames only on a gain, refused names, a star from before grouped on the next run with one model call and none after, the set-once triggers), `cartographer-formation.test.ts` (Clear and erasure remove the groups), the contracts, API and client-core tests of the read, and the simulation lab's I6 (every star grouped after each drain, no star or cluster moves, no rename without a gain, no group in a visit copy; the lab's Cartographer fixture names every group it is asked about).
+
+## D-447 · 2026-12-02 · A group name the code would refuse earns the Cartographer's one repair (#871, #873)
+
+**Amends** D-446, which said a refused name simply falls back to the first star's name. That entry was written before #873's last commits; this records what #873 merged. The owner's "yes" on #871 covers it.
+
+- **Why.** Before merging, a real MiniMax-M3.1-Flash request with the `cartographer3` instructions and a `groups` context came back wrong twice. It put `groupNames` inside `operations`, and one name ran to 34 characters. Both were refused. A refused name on the first grouping run would have stayed the first star's name until the group next gained a star, so it was worth the model's one repair. After the instructions showed the exact top-level shape, three real answers in three passed every check (operator probe, not product evidence).
+- **The rule.** The role's validation (`groupNamesFault`) refuses:
+  - a `groupNames` key the context did not ask about, or one named twice (`group_key`);
+  - a name `groupNameIssue` refuses against the asked groups' star names, the other proposed names and the asked groups' current names (`group_name`).
+
+  Each has a plain hint, so the model gets the harness's one repair. An answer with no `groupNames` stays valid.
+- **The cost.**
+  - A refused name costs a second model call.
+  - If the repair is also refused, the whole answer is refused and the rules apply alone. Formation is untouched, but the model's own label and route additions in that answer are lost, and the groups take their first star's name (a new group) or keep their name (an older one).
+  - The settle still checks every name against all of the person's groups and stars.
+
+Confirmed by: `geography/application/role.test.ts` (a refused name or an unasked key gets the repair codes; good names pass), `tests/integration/modules/place-groups.test.ts` (a name for a group the run did not ask about earns the repair, and the rules form the planet).
+
+## D-448 · 2026-12-02 · The supercluster and cluster stops show the whole structure, with your groups lit on it; the scenery is dim and never named, tapped or counted, and the ladder never skips these two levels (#871, #874)
+
+**Extends** D-446, which grouped the stars on the server and left the stops to the next wave, and, for these two stops only, sets aside the 1 December plan to draw no example places (galaxies included). The owner, 2 December, in the session chat (recorded on #806): "yes the suggestioin looks good because we want the shape to be looking and right if we dont have 6 solar system we skip the galaxy level but never the cluster and super cluster level".
+
+- **Why.** Real superclusters get their shape from sheer numbers: one filament is thousands of galaxies. A person has a handful of stars, one or two to a group. Drawn only from what the person holds, a supercluster was a soft cloud round one knot (round 1 of #874). The mock draws the whole structure and puts the person's clusters on it.
+- **The rule.**
+  - A supercluster is drawn as the mock's structure: threads with clumps strung along them, draining toward one dense knot, seeded from its id alone and the same points whatever it holds. The person's clusters light the clumps at their places (the layout's six, the first at the middle). A one-star group is a whole supercluster with its cluster at the central knot.
+  - A cluster's stop shows small smudges round the person's stars: other galaxies that travel with it.
+  - Scenery is dim and never named, tapped, counted or reached, and no scenery clump stands where a cluster's stars could (the threads do run through every cluster place). The scenery shows nothing of how much was read; the lit clumps are the person's clusters.
+  - The ladder: the galaxy level is skipped until there are six solar systems for a galaxy (galaxies stay a later project). The cluster and supercluster levels are never skipped.
+- **Known gap.** An account whose stars formed before #873 is grouped at its next Cartographer run (the Geography README), so until then it keeps the old ladder. So does an account whose groups read has failed or not yet come back. Whether to group existing stars at once is the owner's question.
+
+Confirmed by: `apps/client/features/universe/voyage/groups/group-field.test.ts` (the same points for no cluster, one and six; lit clumps only where clusters stand; no scenery clump on a cluster's place; smudges off the stars) and `group-layer.test.ts` (a cluster opens at its stop).
