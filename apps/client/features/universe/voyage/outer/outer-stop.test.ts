@@ -5,13 +5,27 @@ describe('the outer stop flag', () => {
     const outer = createOuterStop();
     const heard = jest.fn();
     outer.subscribe(heard);
-    expect(outer.getState()).toEqual({ on: false, web: false, listOpen: false, webAllowed: false });
+    expect(outer.getState()).toEqual({
+      on: false,
+      web: false,
+      listOpen: false,
+      webAllowed: false,
+      group: null,
+      groupsOn: false,
+    });
     outer.leave();
     outer.closeList();
     expect(heard).not.toHaveBeenCalled();
     outer.enter();
     outer.enter();
-    expect(outer.getState()).toEqual({ on: true, web: false, listOpen: false, webAllowed: false });
+    expect(outer.getState()).toEqual({
+      on: true,
+      web: false,
+      listOpen: false,
+      webAllowed: false,
+      group: null,
+      groupsOn: false,
+    });
     expect(heard).toHaveBeenCalledTimes(1);
     outer.leave();
     expect(outer.getState().on).toBe(false);
@@ -35,12 +49,33 @@ describe('the outer stop flag', () => {
     expect(outer.getState().listOpen).toBe(false);
     outer.enter();
     outer.openList();
-    expect(outer.getState()).toEqual({ on: true, web: false, listOpen: true, webAllowed: false });
+    expect(outer.getState()).toEqual({
+      on: true,
+      web: false,
+      listOpen: true,
+      webAllowed: false,
+      group: null,
+      groupsOn: false,
+    });
     outer.closeList();
-    expect(outer.getState()).toEqual({ on: true, web: false, listOpen: false, webAllowed: false });
+    expect(outer.getState()).toEqual({
+      on: true,
+      web: false,
+      listOpen: false,
+      webAllowed: false,
+      group: null,
+      groupsOn: false,
+    });
     outer.openList();
     outer.leave();
-    expect(outer.getState()).toEqual({ on: false, web: false, listOpen: false, webAllowed: false });
+    expect(outer.getState()).toEqual({
+      on: false,
+      web: false,
+      listOpen: false,
+      webAllowed: false,
+      group: null,
+      groupsOn: false,
+    });
     outer.enter();
     expect(outer.getState().listOpen).toBe(false);
   });
@@ -61,9 +96,23 @@ describe('the outer stop flag', () => {
       expect(outer.getState().web).toBe(false);
       outer.allowWeb(true);
       outer.enterWeb();
-      expect(outer.getState()).toEqual({ on: false, web: true, listOpen: false, webAllowed: true });
+      expect(outer.getState()).toEqual({
+        on: false,
+        web: true,
+        listOpen: false,
+        webAllowed: true,
+        group: null,
+        groupsOn: false,
+      });
       outer.leave();
-      expect(outer.getState()).toEqual({ on: false, web: false, listOpen: false, webAllowed: true });
+      expect(outer.getState()).toEqual({
+        on: false,
+        web: false,
+        listOpen: false,
+        webAllowed: true,
+        group: null,
+        groupsOn: false,
+      });
     });
 
     it('is one stop below the outer stop, and the outer stop is never both', () => {
@@ -74,9 +123,23 @@ describe('the outer stop flag', () => {
       expect(outer.getState()).toMatchObject({ on: true, web: false });
       outer.openList();
       outer.down();
-      expect(outer.getState()).toEqual({ on: false, web: true, listOpen: false, webAllowed: true });
+      expect(outer.getState()).toEqual({
+        on: false,
+        web: true,
+        listOpen: false,
+        webAllowed: true,
+        group: null,
+        groupsOn: false,
+      });
       outer.down();
-      expect(outer.getState()).toEqual({ on: false, web: false, listOpen: false, webAllowed: true });
+      expect(outer.getState()).toEqual({
+        on: false,
+        web: false,
+        listOpen: false,
+        webAllowed: true,
+        group: null,
+        groupsOn: false,
+      });
       outer.down();
       expect(outer.getState().web).toBe(false);
     });
@@ -97,8 +160,59 @@ describe('the outer stop flag', () => {
       outer.allowWeb(true);
       expect(heard).not.toHaveBeenCalled();
       outer.allowWeb(false);
-      expect(outer.getState()).toEqual({ on: false, web: false, listOpen: false, webAllowed: false });
+      expect(outer.getState()).toEqual({
+        on: false,
+        web: false,
+        listOpen: false,
+        webAllowed: false,
+        group: null,
+        groupsOn: false,
+      });
       expect(heard).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('the supercluster and cluster stops (#871)', () => {
+    const supercluster = { level: 'supercluster', id: 'S' } as const;
+    const cluster = { level: 'cluster', id: 'c1' } as const;
+
+    it('enters a group from the web or the outer stop, leaving both and closing the list', () => {
+      const outer = createOuterStop();
+      outer.allowWeb(true);
+      outer.enter();
+      outer.openList();
+      outer.enterGroup(supercluster);
+      expect(outer.getState()).toMatchObject({ on: false, web: false, listOpen: false, group: supercluster });
+      outer.enterWeb();
+      outer.enterGroup(cluster);
+      expect(outer.getState()).toMatchObject({ on: false, web: false, group: cluster });
+    });
+
+    it('keeps a group as the person goes to a star, moving no stop, and says nothing when it is the same one', () => {
+      const outer = createOuterStop();
+      outer.allowWeb(true);
+      outer.enterWeb();
+      const heard = jest.fn();
+      outer.subscribe(heard);
+      outer.keepGroup(cluster);
+      expect(outer.getState()).toMatchObject({ web: true, group: cluster });
+      outer.keepGroup({ ...cluster });
+      expect(heard).toHaveBeenCalledTimes(1);
+      outer.keepGroup(null);
+      expect(outer.getState().group).toBeNull();
+    });
+
+    it('says whether the stage draws the group levels, and leaves the stop where it is', () => {
+      const outer = createOuterStop();
+      outer.enterGroup(cluster);
+      outer.allowGroups(true);
+      expect(outer.getState()).toMatchObject({ groupsOn: true, group: cluster });
+      const heard = jest.fn();
+      outer.subscribe(heard);
+      outer.allowGroups(true);
+      expect(heard).not.toHaveBeenCalled();
+      outer.allowGroups(false);
+      expect(outer.getState()).toMatchObject({ groupsOn: false, group: cluster });
     });
   });
 });

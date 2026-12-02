@@ -11,6 +11,7 @@ import type {
   SpaceSystemDefinition,
 } from './space-definition';
 import { isQuiet, type UniverseIndex } from '../universe-layout';
+import { spareStarPoint, type GroupPlacement } from '../voyage/groups/group-layout';
 
 /**
  * What the Universe's space views draw, worked out from the places the server projected. Pure: no
@@ -21,6 +22,9 @@ import { isQuiet, type UniverseIndex } from '../universe-layout';
  * The *look* (planet type, hue, rings, moon, system haze) is the server's, given once (D-102, D-103).
  * This file only places and sizes; it never picks a look. A place the server has not given a look
  * to (a friend's visit, a world not backfilled yet) is drawn with the plain look at the bottom.
+ *
+ * One exception to "every position is an anchor": given a groups placement (`voyage/groups/`, #871), a system's position is
+ * its place in its cluster instead. Only the position moves; the descriptors, and so the planets, stay the server's.
  */
 
 /** Scene units between two lattice slots (the projector's slots are 300 world units apart). */
@@ -189,10 +193,22 @@ function placeStation(station: RoomStation, system: SpaceSystemDefinition, latel
 /** Half the area framed around the single dust cloud of U01 Emerging, in scene units (its radius is 4.6). */
 const LONE_DUST_FRAME = 3.4;
 
-/** The centre and half extents of everything the whole-universe views must fit. */
+/** A disc on the ground a grouped universe's frame must also hold: a supercluster's nominal reach. */
+interface Disc {
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+}
+
+/**
+ * The centre and half extents of everything the whole-universe views must fit. `discs` are the superclusters of a grouped
+ * universe (#871): their nominal radii are held too, so the whole universe is always at least as wide as the supercluster
+ * the camera stands in, whatever few stars it holds, and the web and the outer stop stand farther out than every group stop.
+ */
 function universeBounds(
   systems: readonly SpaceSystemDefinition[],
   loneDust: boolean,
+  discs: readonly Disc[] = [],
 ): {
   center: { x: number; z: number };
   halfWidth: number;
@@ -214,6 +230,12 @@ function universeBounds(
     right = Math.max(right, system.position.x + reach);
     near = Math.min(near, system.position.z - reach);
     far = Math.max(far, system.position.z + reach);
+  }
+  for (const disc of discs) {
+    left = Math.min(left, disc.x - disc.radius);
+    right = Math.max(right, disc.x + disc.radius);
+    near = Math.min(near, disc.z - disc.radius);
+    far = Math.max(far, disc.z + disc.radius);
   }
   return {
     center: { x: (left + right) / 2, z: (near + far) / 2 },
@@ -262,6 +284,12 @@ export interface UniverseSpaceInput {
   /** The Lately lens: quiet places draw calm, and the ship is not shown. */
   readonly lately: boolean;
   readonly lastPlaceId: string | undefined;
+  /**
+   * Where a groups read puts each grouped star (`voyage/groups/group-layout.ts`, #871). When given, it replaces each
+   * system's position, so stations, dust, bounds and the reach follow; when absent, or when it holds no star yet ("no groups
+   * yet"), every system stays at the server's lattice slot, exactly as before groups existed.
+   */
+  readonly groups?: GroupPlacement;
 }
 
 /** What the space views need beyond the definition: where to aim the camera. */
@@ -278,17 +306,44 @@ export interface UniverseSpace {
   readonly systemFocus: (systemId: string) => Extract<RigFocus, { kind: 'system' }> | undefined;
 }
 
+/**
+ * Moves each system to its place in a groups read. Only `position` changes: the planets keep the angles and bands the
+ * server's anchors gave them, which are relative to their own star. A system the read does not hold (a star formed since
+ * the read) is parked at a spot of its own far from every group (`spareStarPoint`), which depends on that star alone, so
+ * nothing parked moves when another star is grouped.
+ */
+function groupedPositions(
+  systems: readonly SpaceSystemDefinition[],
+  groups: GroupPlacement,
+): readonly SpaceSystemDefinition[] {
+  if (groups.stars.size === 0) return systems;
+  return systems.map((system) => {
+    const spot = groups.stars.get(system.id) ?? spareStarPoint(system.id);
+    return { ...system, position: { x: spot.x, z: spot.z } };
+  });
+}
+
 /** Lays out the whole universe in scene units, for the Overview, Far and every System view. */
 export function layOutUniverse(input: UniverseSpaceInput): UniverseSpace {
-  const { index, looks, lately } = input;
-  const systems = index.systems.map((system) => placeSystem(system, index, lately, looks));
+  const { index, looks, lately, groups } = input;
+  const placed = index.systems.map((system) => placeSystem(system, index, lately, looks));
+  const systems = groups === undefined ? placed : groupedPositions(placed, groups);
   const byId = new Map(systems.map((system) => [system.id, system]));
   const stations = input.stations.flatMap((station) => {
     const home = byId.get(station.placement.systemId);
     return home === undefined ? [] : [placeStation(station, home, lately)];
   });
-  const bounds = universeBounds(systems, input.dustCueIds.length === 1);
-  const dust = placeDust(input.dustCueIds, systems.length > 0, bounds);
+  const loneDust = input.dustCueIds.length === 1;
+  const grouped = groups !== undefined && groups.stars.size > 0;
+  // Stars the read does not hold yet are parked out of sight and out of the frame: they neither widen the bounds nor move the
+  // dust, and the frame does not jump when the read places them.
+  const framed = grouped ? systems.filter((system) => groups.stars.has(system.id)) : systems;
+  const framedIds = new Set(framed.map((system) => system.id));
+  const framedStations = grouped ? stations.filter((station) => framedIds.has(station.systemId)) : stations;
+  // Dust belongs to no group: it stays where it was drawn (past the stars), the frame alone is wider for a grouped universe.
+  const starBounds = universeBounds(framed, loneDust);
+  const dust = placeDust(input.dustCueIds, framed.length > 0, starBounds);
+  const bounds = grouped ? universeBounds(framed, loneDust, [...groups.superclusters.values()]) : starBounds;
   const shipPlanetId = lately ? undefined : shipPlanetOf(index, input.lastPlaceId);
   return {
     definition: {
@@ -304,7 +359,7 @@ export function layOutUniverse(input: UniverseSpaceInput): UniverseSpace {
       halfWidth: bounds.halfWidth,
       halfDepth: bounds.halfDepth,
     },
-    wholeReach: wholeReachOf(bounds, systems, stations, dust),
+    wholeReach: wholeReachOf(bounds, framed, framedStations, dust),
     systemFocus(systemId) {
       const system = byId.get(systemId);
       if (system === undefined) return undefined;

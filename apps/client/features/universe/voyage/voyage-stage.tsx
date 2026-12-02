@@ -54,8 +54,18 @@ import { INITIAL_FRAME } from '../universe-camera';
 import { placeLabels, type LabelRequest, type UniverseView } from '../universe-layout';
 import type { UniverseMapSession } from '../universe-session';
 import { calmNames } from './calm-names';
-import { STOPS, targetOf, type Stop } from './ladder';
-import { goToStop, placeTargets, railOf, type Box } from './rail-stops';
+import { GroupNames } from './groups/group-names';
+import {
+  clusterOfStar,
+  groupForRail,
+  groupInView,
+  nameOfGroup,
+  superclusterOfGroup,
+  systemOfPlace,
+} from './groups/group-view';
+import { usePlaceGroups } from './groups/use-place-groups';
+import { STOPS, targetOf, type GroupStop, type Stop } from './ladder';
+import { goToStop, placeTargets, railOf, type Box, type OuterSwitch } from './rail-stops';
 import { LevelRail, railBoxes, railTargets } from './level-rail';
 import { NOWHERE, type Stands } from './ground-home';
 import { GROUND_SIZE, shipBoxOf } from './ship-ground';
@@ -67,13 +77,13 @@ import { useOuterStop, useOuterStopState } from './outer/outer-stop';
 import { WebHere } from './web/web-here';
 import { BODIES_NAMED_FROM, BODIES_NAMED_FULL } from './web/web-look';
 import type { OuterFriends } from './outer/use-outer-friends';
-import type { VoyagePlanet } from './voyage-control';
+import type { VoyageGroups, VoyagePlanet } from './voyage-control';
 import { CommonSky, SearchSky, type SearchAnswer } from './search-sky';
 import { ShipHandleContext } from './ship-handle';
 import { NAME_LEAST, nameOpacity, smoothStep } from './screen-effects';
 import { BirthCoreLayer } from './birth/birth-core-layer';
 import type { BirthHolder } from './birth/birth-holder';
-import { nameBands, StageRoomContext, type StageRoom } from './stage-room';
+import { DESKTOP_WIDTH, LABEL_BANDS, nameBands, StageRoomContext, type StageRoom } from './stage-room';
 import { useBirthHold } from './birth/use-birth-hold';
 import { SceneEffects, StageEffects, useScreenEffects, type ScreenEffects } from './screen-layers';
 import { StationLayer } from './station-layer';
@@ -159,6 +169,11 @@ export function VoyageStage({
   readonly onMap?: () => void;
 }) {
   const looks = looksOfState(state);
+  // Your own Universe's superclusters and clusters (#871), when the screen has read them: placed on the ground by the layout
+  // below, and the ladder's `supercluster` and `cluster` stops stand in place of the whole universe. A friend's Universe is
+  // given none.
+  const groupsHere = usePlaceGroups();
+  const groups = visitor ? null : groupsHere;
   // No last place: it only parks the scene's own rocket, which the voyage never shows (its ship is the driver's). Every
   // flight records a new last place, and a new layout rebuilds the whole scene, freeing its shader programs to be
   // linked again mid-flight: a stall of a few hundred milliseconds on the first flight to each place.
@@ -171,8 +186,9 @@ export function VoyageStage({
         dustCueIds: state.dust.cues.map((cue) => cue.id),
         lately: state.lately,
         lastPlaceId: undefined,
+        ...(groups === null ? {} : { groups: groups.placement }),
       }),
-    [index, looks, stations, state.dust.cues, state.lately],
+    [index, looks, stations, state.dust.cues, state.lately, groups],
   );
   const planet = usePlanetSurface(session, state, index, view, visitor, landmarksByPlanet, onRefused);
   // What each room's station is drawn from, by room id. The scene's laid-out stations carry the accent, the sky and what is
@@ -198,6 +214,15 @@ export function VoyageStage({
   // Worked out here, in the render, and not read back from the store the effect above fills: the first frame of a mount has the
   // web stop, the rail's three dots and the web's distances.
   const webAllowed = hasWeb;
+  // Your own Universe has group stops while the read holds a star and a web stop is drawn: the store is told (Back reads it).
+  const groupsOn = hasWeb && groups !== null;
+  useEffect(() => outer?.allowGroups(groupsOn), [outer, groupsOn]);
+  useEffect(() => () => outer?.allowGroups(false), [outer]);
+  // The group in view: the one the person was last at while the read holds it, else the supercluster of the star they were
+  // last at (the Universe keeps that as the last place), else of the newest star. Without groups, none: the universe stop.
+  const lastSystemId = systemOfPlace(index.byId, state.lastPlace?.id);
+  const inView: GroupStop | null =
+    groupsOn && groups !== null ? groupInView(groups.groups, outerState.group, lastSystemId) : null;
   const friends = outerFriends?.friends;
   const width = size.width;
   const height = size.height;
@@ -220,15 +245,35 @@ export function VoyageStage({
   const shipHandle = useContext(ShipHandleContext);
   // What the edges of the sky, the veils and the shades read: told by the controller, written without a render.
   const effects = useScreenEffects();
-  const here = targetOf(view, outerOn, webOn);
+  const here = targetOf(view, outerOn, webOn, inView);
+  // At a star or below, Back must land in the star's cluster: remember it as the person goes in (a star restored from memory
+  // too). A star the read does not hold has none, so the cluster of the star before it is forgotten, not carried to it.
+  const atGroupedStar = groupsOn && groups !== null && here.systemId !== null;
+  const starCluster = atGroupedStar ? clusterOfStar(groups.groups, here.systemId) : undefined;
+  const keptCluster = starCluster?.id ?? null;
+  useEffect(() => {
+    if (outer !== null && atGroupedStar)
+      outer.keepGroup(keptCluster === null ? null : { level: 'cluster', id: keptCluster });
+  }, [outer, atGroupedStar, keptCluster]);
+  // What the camera, the driver and the buttons read of the groups; one object until the read or the group in view changes.
+  const viewLevel = inView?.level;
+  const viewId = inView?.id;
+  const voyageGroups = useMemo<VoyageGroups | null>(
+    () =>
+      groups === null || viewLevel === undefined || viewId === undefined
+        ? null
+        : { index: groups.groups, placement: groups.placement, inView: { level: viewLevel, id: viewId } },
+    [groups, viewLevel, viewId],
+  );
   // Where the surface's header and bottom stack leave the stage free: names keep out of the rest, and on a short phone
   // the planet's globe is held small enough for its caption (`stage-room.ts`).
   const room = useContext(StageRoomContext);
   // New stars and planets are held back for the formation story's birth in the sky, in your own Universe with motion.
   const birth = useBirthHold(
     state.read,
-    { stop: here.stop, systemId: here.systemId },
+    { stop: here.stop, systemId: here.systemId, groupId: here.groupId ?? null },
     !state.reducedMotion && !visitor,
+    groupsOn && groups !== null ? groups.groups : null,
   );
   const inputs: VoyageInputs = {
     session,
@@ -262,6 +307,7 @@ export function VoyageStage({
       : {}),
     birth,
     globeRoom: room?.globeRoom ?? null,
+    ...(groupsOn ? { placeGroups: voyageGroups } : {}),
   };
   const [controller] = useState(() => createVoyageController(inputs));
   // Before `SpaceView`'s own effects: under reduced motion it redraws its one still frame there, and that frame must
@@ -273,9 +319,23 @@ export function VoyageStage({
   const systemId = inputs.target.systemId;
   const stop = inputs.target.stop;
   const rail = useMemo(
-    () => railOf(stop, { otherUniverses: outer !== null, ground: !visitor, web: webAllowed }),
-    [stop, outer, visitor, webAllowed],
+    () => railOf(stop, { otherUniverses: outer !== null, ground: !visitor, web: webAllowed, groups: groupsOn }),
+    [stop, outer, visitor, webAllowed, groupsOn],
   );
+  // The rail's switch: with groups, "Supercluster" and "Cluster" go to those of where the person is (the star in view, else
+  // the group in view). Without, none, as the rail was.
+  const railSwitch = useMemo<OuterSwitch | null>(() => {
+    if (outer === null) return null;
+    const base = { enter: outer.enter, leave: outer.leave, enterWeb: outer.enterWeb };
+    if (!groupsOn || groups === null || inView === null) return base;
+    return {
+      ...base,
+      enterGroup: (level) => {
+        const group = groupForRail(groups.groups, level, { systemId, group: inView });
+        if (group !== null) outer.enterGroup(group);
+      },
+    };
+  }, [outer, groupsOn, groups, inView, systemId]);
   const railMarks = useMemo(() => railBoxes(rail, size, desktop), [rail, size, desktop]);
   const railHits = useMemo(() => railTargets(rail, size, desktop), [rail, size, desktop]);
   /** The place the camera is at: its name wins a crowded spot. */
@@ -295,7 +355,7 @@ export function VoyageStage({
   // Under reduced motion the short phone's globe band, measured after a stop's still frame, needs a frame of its own.
   const roomKey =
     state.reducedMotion && room?.globeRoom ? `${String(room.globeRoom.top)},${String(room.globeRoom.bottom)}` : '';
-  const redraw = `${roomKey}|${inputs.target.stop}|${inputs.target.planetId ?? ''}|${inputs.target.regionId ?? ''}|${planet?.key ?? ''}|${pennantsDrawn}|${String(inputs.turn.x)},${String(inputs.turn.y)}|${stillKey}|${friendsKey}|${webAllowed ? 'web' : ''}`;
+  const redraw = `${roomKey}|${inputs.target.stop}|${inputs.target.groupId ?? ''}|${inputs.target.planetId ?? ''}|${inputs.target.regionId ?? ''}|${planet?.key ?? ''}|${pennantsDrawn}|${String(inputs.turn.x)},${String(inputs.turn.y)}|${stillKey}|${friendsKey}|${webAllowed ? 'web' : ''}`;
   const camera = useMemo(
     () => ({
       focus: (systemId === null ? undefined : space.systemFocus(systemId)) ?? space.universeFocus,
@@ -454,7 +514,7 @@ export function VoyageStage({
           webDrawn={webAllowed}
         />
       ) : null}
-      {webAllowed ? (
+      {webAllowed && !groupsOn ? (
         <WebHere
           source={controller}
           atStop={stop === 'web'}
@@ -467,6 +527,23 @@ export function VoyageStage({
           }}
         />
       ) : null}
+      {/* With groups, the web names each supercluster (the one you are in is "You are here") and a supercluster its clusters. */}
+      {groupsOn && groups !== null && inView !== null && outer !== null ? (
+        <GroupNames
+          source={controller}
+          stop={stop}
+          flying={flying}
+          viewport={size}
+          keepOff={railHits}
+          room={room}
+          nameOf={(id) => nameOfGroup(groups.groups, id)}
+          hereId={superclusterOfGroup(groups.groups, inView).id}
+          onGroup={(id, level) => {
+            outer.enterGroup({ level, id });
+            focusStage();
+          }}
+        />
+      ) : null}
       {/* Over the sky and the ship, under the rail and the flight line: the edges closing in, the veil over a cut. */}
       <StageEffects effects={effects} size={size} desktop={desktop} reducedMotion={state.reducedMotion} />
       {/* Under the flight's skip target: a tap anywhere during a flight skips it, the rail's included. */}
@@ -474,10 +551,21 @@ export function VoyageStage({
         stops={rail}
         height={size.height}
         desktop={desktop}
-        onGo={(to) => void goToStop(session, view, stop, to, outer)}
+        onGo={(to) => void goToStop(session, view, stop, to, railSwitch)}
       />
       <FlightLine
-        to={flying ? destinationOf(view, visitor, outerOn, webOn, webAllowed) : null}
+        to={
+          flying
+            ? destinationOf(
+                view,
+                visitor,
+                outerOn,
+                webOn,
+                webAllowed,
+                groups === null || inView === null ? null : (nameOfGroup(groups.groups, inView.id) ?? null),
+              )
+            : null
+        }
         size={size}
         onSkip={controller.skip}
       />
@@ -492,7 +580,14 @@ export function VoyageStage({
 const ownAt =
   (stop: Stop, systemId: string | null) =>
   (anchor: SpaceAnchor): boolean =>
-    stop === 'universe' || anchor.kind === 'dust' || anchor.systemId === systemId;
+    atWholeUniverse(stop) || anchor.kind === 'dust' || anchor.systemId === systemId;
+
+/**
+ * The stops where every star of the sky is drawn and the person is not at one: the whole universe, and (#871) the cluster
+ * and the supercluster that take its place for an account with groups. Search rings every star there, and a cluster names its
+ * stars as the universe stop did.
+ */
+const atWholeUniverse = (stop: Stop): boolean => stop === 'universe' || stop === 'cluster' || stop === 'supercluster';
 
 /** What a stop names: its kinds of place, of the star you are at. */
 const namedAt = (stop: Stop, systemId: string | null, birth: BirthHolder | null) => {
@@ -516,7 +611,14 @@ function useStillKey(controller: VoyageController, reducedMotion: boolean): stri
 }
 
 /** Where a flight to `view` goes, as the flight line says it. A visitor's whole universe is their friend's, not theirs. */
-const destinationOf = (view: UniverseView, visitor: boolean, outer: boolean, web: boolean, hasWeb: boolean): string => {
+const destinationOf = (
+  view: UniverseView,
+  visitor: boolean,
+  outer: boolean,
+  web: boolean,
+  hasWeb: boolean,
+  group: string | null,
+): string => {
   if (view.kind === 'universe')
     return visitor
       ? 'the whole universe'
@@ -524,9 +626,11 @@ const destinationOf = (view: UniverseView, visitor: boolean, outer: boolean, web
         ? 'beyond your universe'
         : web
           ? 'your whole universe'
-          : hasWeb
-            ? 'your first stars'
-            : 'your universe';
+          : group !== null
+            ? group
+            : hasWeb
+              ? 'your first stars'
+              : 'your universe';
   if (view.kind === 'system') return view.system.label;
   return view.selectedRegion?.label ?? view.planet.label;
 };
@@ -652,16 +756,6 @@ const squareAround = (anchor: SpaceAnchor, share: number) => {
 /** A place's name, with what its station says on the map ("6 of 7 · Reel live"), as the old map shows it. */
 const captioned = (anchor: SpaceAnchor): string =>
   anchor.mapCaption === undefined ? anchor.name : `${anchor.name} · ${anchor.mapCaption}`;
-
-/**
- * Where names may not sit, as the prototype keeps them (its label pass, `top` and `bot`): clear of the header and of the
- * chips and caption at the bottom. On a desktop (the prototype's `W >= 900`) the bands are narrower.
- */
-const LABEL_BANDS = {
-  phone: { top: 150, bottom: 196 },
-  desktop: { top: 64, bottom: 46 },
-} as const;
-const DESKTOP_WIDTH = 900;
 
 /** The square a station's picture covers. */
 const stationBox = (anchor: SpaceAnchor): Box => {
@@ -867,7 +961,13 @@ function VoyageOverlay({
             />
           );
         // Stations and pennants are not bodies: a station is a room, a pennant is never in this list (`Pennants`).
-        const kind = anchor.kind === 'station' || anchor.kind === 'landmark' ? undefined : anchor.kind;
+        // The new look calls a system a star in every word (D1, 30 November), so a screen reader hears "a star".
+        const kind =
+          anchor.kind === 'station' || anchor.kind === 'landmark'
+            ? undefined
+            : anchor.kind === 'system'
+              ? 'star'
+              : anchor.kind;
         const name = names.get(anchor.id);
         // Common: the names of systems you do not share drop to 0.4; those you share are announced as such.
         const shared = anchor.kind === 'system' && ringed?.has(anchor.id) === true;
@@ -909,7 +1009,7 @@ function VoyageOverlay({
                 anchor.kind === 'station'
                   ? `${anchor.name}, a room`
                   : shared
-                    ? `${anchor.name}, ${KIND_PHRASE.system}, you have this too`
+                    ? `${anchor.name}, ${KIND_PHRASE.star}, you have this too`
                     : anchor.name
               }
               {...(kind && !shared ? { kind } : {})}
@@ -919,7 +1019,7 @@ function VoyageOverlay({
           </View>
         );
       })}
-      {search && ringed === undefined ? <SearchSky answer={search} anchors={stars} size={size} /> : null}
+      {search && ringed === undefined ? <SearchSky answer={search} anchors={stars} size={size} scale={bodies} /> : null}
     </View>
   );
 }

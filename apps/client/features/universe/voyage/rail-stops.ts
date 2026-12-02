@@ -17,12 +17,15 @@ export interface RailStop {
 }
 
 /**
- * The prototype's names for the stops. A level above a star (a galaxy) is one more row here, between Universe and Star.
- * Where there is a web stop (your own Universe, with a star), "Universe" is the web and your stars are "First stars".
+ * The prototype's names for the stops. Where there is a web stop (your own Universe, with a star), "Universe" is the web
+ * and your stars are "First stars"; where your stars have groups (#871), the supercluster and the cluster take the place
+ * of "First stars".
  */
 const NAMES: Readonly<Record<Stop, string>> = {
   outer: 'Other universes',
   web: 'Universe',
+  supercluster: 'Supercluster',
+  cluster: 'Cluster',
   universe: 'Universe',
   star: 'Star',
   planet: 'Planet',
@@ -30,7 +33,7 @@ const NAMES: Readonly<Record<Stop, string>> = {
 };
 const FIRST_STARS = 'First stars';
 
-const ORDER: readonly Stop[] = ['outer', 'web', 'universe', 'star', 'planet', 'ground'];
+const ORDER: readonly Stop[] = ['outer', 'web', 'supercluster', 'cluster', 'universe', 'star', 'planet', 'ground'];
 
 /** What the screen allows beyond the ladder itself. */
 export interface RailReach {
@@ -40,6 +43,8 @@ export interface RailReach {
   readonly ground: boolean;
   /** Your own Universe has a web stop (3D, at least one star): the whole web is "Universe" and your stars are "First stars". */
   readonly web?: boolean;
+  /** Your stars have groups (#871): the supercluster and the cluster stand where "First stars" was. */
+  readonly groups?: boolean;
 }
 
 /**
@@ -56,8 +61,13 @@ export function railOf(at: Stop, reach: RailReach): RailStop[] {
         return reach.otherUniverses;
       case 'web':
         return reach.web === true;
+      case 'supercluster':
+        return reach.groups === true;
+      case 'cluster':
+        // Like a star: listed once you are in one.
+        return reach.groups === true && depth >= ORDER.indexOf('cluster');
       case 'universe':
-        return true;
+        return reach.groups !== true;
       case 'star':
         return depth >= ORDER.indexOf('star');
       case 'planet':
@@ -79,6 +89,11 @@ export interface OuterSwitch {
   readonly leave: () => void;
   /** Out to the web stop; absent where the screen has none. */
   readonly enterWeb?: () => void;
+  /**
+   * To the supercluster or the cluster of where you are (the star you are at or in, else the group in view); absent where
+   * your stars have no groups.
+   */
+  readonly enterGroup?: (level: 'supercluster' | 'cluster') => void;
 }
 
 /**
@@ -105,6 +120,13 @@ export function goToStop(
       if (outer?.enterWeb === undefined) return false;
       climbToUniverse(session, view);
       outer.enterWeb();
+      return true;
+    }
+    case 'supercluster':
+    case 'cluster': {
+      if (outer?.enterGroup === undefined) return false;
+      climbToUniverse(session, view);
+      outer.enterGroup(stop);
       return true;
     }
     case 'universe':
@@ -146,36 +168,56 @@ const CLEAR_GAP = 1;
  * Where a square target of side `size` centred on `at` may stand so that it overlaps none of `boxes`, and stays inside
  * a stage of `room`: where it already is, else the nearest spot beside, above or below a box. A target that fits
  * nowhere stays where it is. Only the target's hit area moves; the place it is for is drawn where it was.
+ *
+ * `avoid` are boxes it is not asked to leave but must not be moved onto, such as another place's target: a spot clear of
+ * them as well is chosen when there is one, and only when there is none the nearest spot clear of `boxes` alone.
  */
 export function standClearOf(
   at: { readonly x: number; readonly y: number },
   size: number,
   boxes: readonly Box[],
   room: { readonly width: number; readonly height: number },
+  avoid: readonly Box[] = [],
 ): { readonly x: number; readonly y: number } {
   const half = size / 2;
-  const hits = (x: number, y: number) =>
-    boxes.some(
+  const overlaps = (list: readonly Box[], x: number, y: number) =>
+    list.some(
       (box) => x - half < box.x + box.width && x + half > box.x && y - half < box.y + box.height && y + half > box.y,
     );
-  if (!hits(at.x, at.y)) return at;
-  let best: { x: number; y: number } | null = null;
-  let bestMove = Infinity;
-  const consider = (x: number, y: number) => {
-    if (x < half || x > room.width - half || y < half || y > room.height - half || hits(x, y)) return;
-    const move = Math.hypot(x - at.x, y - at.y);
-    if (move >= bestMove) return;
-    best = { x, y };
-    bestMove = move;
+  if (!overlaps(boxes, at.x, at.y)) return at;
+  const nearest = (clear: (x: number, y: number) => boolean): { x: number; y: number } | null => {
+    let best: { x: number; y: number } | null = null;
+    let bestMove = Infinity;
+    const consider = (x: number, y: number) => {
+      if (x < half || x > room.width - half || y < half || y > room.height - half || !clear(x, y)) return;
+      const move = Math.hypot(x - at.x, y - at.y);
+      if (move >= bestMove) return;
+      best = { x, y };
+      bestMove = move;
+    };
+    // A spot beside a neighbour counts too: the spots beside the rail's boxes may all be taken by it.
+    for (const box of [...boxes, ...avoid]) {
+      consider(box.x - half - CLEAR_GAP, at.y);
+      consider(box.x + box.width + half + CLEAR_GAP, at.y);
+      consider(at.x, box.y - half - CLEAR_GAP);
+      consider(at.x, box.y + box.height + half + CLEAR_GAP);
+    }
+    return best;
   };
-  for (const box of boxes) {
-    consider(box.x - half - CLEAR_GAP, at.y);
-    consider(box.x + box.width + half + CLEAR_GAP, at.y);
-    consider(at.x, box.y - half - CLEAR_GAP);
-    consider(at.x, box.y + box.height + half + CLEAR_GAP);
-  }
-  return best ?? at;
+  return (
+    nearest((x, y) => !overlaps(boxes, x, y) && !overlaps(avoid, x, y)) ??
+    nearest((x, y) => !overlaps(boxes, x, y)) ??
+    at
+  );
 }
+
+/** The square a target covers. */
+const squareOf = (box: TargetBox): Box => ({
+  x: box.x - box.size / 2,
+  y: box.y - box.size / 2,
+  width: box.size,
+  height: box.size,
+});
 
 /**
  * The tap targets of the places on screen: kept from covering each other (`separateTargets`) and from standing under
@@ -189,5 +231,14 @@ export function placeTargets(
 ): readonly TargetBox[] {
   const offRail = (boxes: readonly TargetBox[]): TargetBox[] =>
     boxes.map((box) => ({ ...box, ...standClearOf(box, box.size, rail, room) }));
-  return offRail(separateTargets(offRail(separateTargets(targets))));
+  // The last move off the rail looks at the neighbours too: it must not put a target on one the passes had just set apart.
+  const offRailBesideOthers = (boxes: readonly TargetBox[]): TargetBox[] => {
+    const placed = boxes.map((box) => ({ ...box }));
+    placed.forEach((box, at) => {
+      const others = placed.filter((_, other) => other !== at).map(squareOf);
+      Object.assign(box, standClearOf(box, box.size, rail, room, others));
+    });
+    return placed;
+  };
+  return offRailBesideOthers(separateTargets(offRail(separateTargets(targets))));
 }

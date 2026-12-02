@@ -117,14 +117,36 @@ export interface PlacedLabel {
 const overlaps = (a: PlacedLabel, b: { x: number; y: number; width: number; height: number }) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
+/** A slid label still runs at least this many points past its anchor on both sides, so it reads as that place's name. */
+export const SLIDE_REACH = 8;
+/** A slid label is tried every this many points along, nearest the centred spot first. */
+const SLIDE_STEP = 4;
+
+/** Where a label `width` wide may slide along under or over `anchorX` and stay on a screen `boundsWidth` wide. */
+function slideSpots(anchorX: number, width: number, boundsWidth: number): number[] {
+  const least = Math.max(0, anchorX + SLIDE_REACH - width);
+  const most = Math.min(boundsWidth - width, anchorX - SLIDE_REACH);
+  if (most < least) return [];
+  const spots: number[] = [];
+  for (let x = least; x < most; x += SLIDE_STEP) spots.push(x);
+  spots.push(most);
+  const centred = anchorX - width / 2;
+  return spots.sort((a, b) => Math.abs(a - centred) - Math.abs(b - centred));
+}
+
 /**
  * Labels never overlap each other or a blocker (a body or control). A label that finds no free
  * spot (below, above, right, left of its anchor) is left out; its body keeps its accessible name.
+ * With `slide`, a label that fits none of those may also slide along under or over its anchor,
+ * nearest the centred spot first, still running {@link SLIDE_REACH} past it on both sides (a wide
+ * name beside the rail on a phone). The old look never asks for it, so it places its labels exactly
+ * as it did.
  */
 export function placeLabels(
   requests: readonly LabelRequest[],
   bounds: Size,
   blockers: readonly { x: number; y: number; width: number; height: number }[] = [],
+  options: { readonly slide?: boolean } = {},
 ): readonly PlacedLabel[] {
   const placed: PlacedLabel[] = [];
   const ordered = requests
@@ -132,11 +154,16 @@ export function placeLabels(
     .sort((a, b) => b.request.priority - a.request.priority || a.order - b.order);
   for (const { request } of ordered) {
     const { anchor, clearance, width, height } = request;
+    const below = anchor.y + clearance;
+    const above = anchor.y - clearance - height;
     const candidates = [
-      { x: anchor.x - width / 2, y: anchor.y + clearance },
-      { x: anchor.x - width / 2, y: anchor.y - clearance - height },
+      { x: anchor.x - width / 2, y: below },
+      { x: anchor.x - width / 2, y: above },
       { x: anchor.x + clearance, y: anchor.y - height / 2 },
       { x: anchor.x - clearance - width, y: anchor.y - height / 2 },
+      ...(options.slide === true
+        ? [below, above].flatMap((y) => slideSpots(anchor.x, width, bounds.width).map((x) => ({ x, y })))
+        : []),
     ];
     const spot = candidates.find((candidate) => {
       const box = { id: request.id, ...candidate, width, height };

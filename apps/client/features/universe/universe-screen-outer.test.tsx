@@ -1,5 +1,6 @@
 import type * as React from 'react';
 import type * as OuterStopModule from './voyage/outer/outer-stop';
+import type * as OverStopModule from './voyage/over-stop';
 import { type EffectCallback } from 'react';
 import { act, render } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -7,6 +8,7 @@ import { DisplayProvider } from '@knowscroll/ui';
 import type { AccountScope } from '@knowscroll/client-core';
 import { SignedInUniverse } from './universe-screen';
 import type { OuterStop } from './voyage/outer/outer-stop';
+import type { OverStop } from './voyage/over-stop';
 
 /**
  * What the Universe screen does for the outer stop (#811): makes its flag once, gives it to the tree only with the trial
@@ -18,14 +20,18 @@ jest.mock('./universe-trial', () => ({ useUniverseTrial: () => ({ on: mockTrialO
 
 const mockSeen: {
   store: OuterStop | null;
+  overStop: OverStop | null;
   surface: Record<string, unknown>;
   back: Record<string, (...args: never[]) => unknown> | null;
   focus: EffectCallback | null;
-} = { store: null, surface: {}, back: null, focus: null };
+} = { store: null, overStop: null, surface: {}, back: null, focus: null };
 
 jest.mock('./universe-surface', () => ({
   UniverseSurface: (props: Record<string, unknown>) => {
     mockSeen.store = jest.requireActual<typeof OuterStopModule>('./voyage/outer/outer-stop').useOuterStop();
+    mockSeen.overStop = jest
+      .requireActual<typeof React>('react')
+      .useContext(jest.requireActual<typeof OverStopModule>('./voyage/over-stop').OverStopContext);
     mockSeen.surface = props;
     return null;
   },
@@ -65,7 +71,7 @@ const mockSession = {
   getState: () => mockState,
   places: () => [],
   focus: jest.fn(),
-  formation: { getState: () => ({ fact: undefined }) },
+  formation: { getState: () => ({ fact: undefined }), subscribe: () => () => undefined },
 };
 let mockState: Record<string, unknown> = {};
 const stateAt = (focusId: string | null) => ({
@@ -89,6 +95,7 @@ beforeEach(() => {
   mockTrialOn = true;
   mockState = stateAt(null);
   mockSeen.store = null;
+  mockSeen.overStop = null;
   mockSeen.back = null;
   mockSeen.focus = null;
   mockSessionCalls.length = 0;
@@ -130,7 +137,14 @@ describe('with the switch on', () => {
       store.openList();
     });
     expect(backs().back()).toBe(true);
-    expect(store.getState()).toEqual({ on: true, web: false, listOpen: false, webAllowed: false });
+    expect(store.getState()).toEqual({
+      on: true,
+      web: false,
+      listOpen: false,
+      webAllowed: false,
+      group: null,
+      groupsOn: false,
+    });
     expect(backs().back()).toBe(true);
     expect(store.getState().on).toBe(false);
     expect(mockSessionCalls).toEqual([]);
@@ -146,7 +160,14 @@ describe('with the switch on', () => {
       store.openList();
     });
     expect(backs().escape()).toBe(true);
-    expect(store.getState()).toEqual({ on: true, web: false, listOpen: false, webAllowed: false });
+    expect(store.getState()).toEqual({
+      on: true,
+      web: false,
+      listOpen: false,
+      webAllowed: false,
+      group: null,
+      groupsOn: false,
+    });
     expect(backs().escape()).toBe(true);
     expect(store.getState().on).toBe(false);
     expect(mockSessionCalls).toEqual([]);
@@ -175,6 +196,51 @@ describe('with the switch on', () => {
     expect(mockSessionCalls).toEqual([]);
     backs().back();
     expect(mockSessionCalls).toEqual(['back']);
+  });
+
+  it('closes what is open over the web before Escape and Back leave it: a card or a pick takes the first press, the stop the second', async () => {
+    mockState = { ...stateAt(null), selectedId: 'some-system' };
+    await render(calm(<SignedInUniverse scope={scope} />));
+    const store = mockSeen.store!;
+    await act(() => {
+      store.allowWeb(true);
+      store.enterWeb();
+    });
+    expect(backs().escape()).toBe(true);
+    expect(mockSessionCalls).toEqual(['escape']);
+    expect(store.getState()).toMatchObject({ on: false, web: true });
+    expect(backs().back()).toBe(true);
+    expect(mockSessionCalls).toEqual(['escape', 'back']);
+    expect(store.getState()).toMatchObject({ on: false, web: true });
+    // Closed: the next press leaves the stop, and the session is not asked.
+    mockState = stateAt(null);
+    expect(backs().escape()).toBe(true);
+    expect(store.getState()).toMatchObject({ on: false, web: false });
+    expect(mockSessionCalls).toEqual(['escape', 'back']);
+  });
+
+  it('puts away the sheet the surface keeps before Escape and Back leave the web, and only there', async () => {
+    await render(calm(<SignedInUniverse scope={scope} />));
+    const store = mockSeen.store!;
+    const closeSheet = jest.fn(() => true);
+    mockSeen.overStop!.set(closeSheet);
+    // At your first stars the surface is not asked: the ship's sheet keeps its own Escape there.
+    expect(backs().escape()).toBe(true);
+    expect(closeSheet).not.toHaveBeenCalled();
+    await act(() => {
+      store.allowWeb(true);
+      store.enterWeb();
+    });
+    expect(backs().escape()).toBe(true);
+    expect(backs().back()).toBe(true);
+    expect(closeSheet).toHaveBeenCalledTimes(2);
+    expect(store.getState()).toMatchObject({ on: false, web: true });
+    // Nothing left to put away: the stop is left, and the session is not asked.
+    closeSheet.mockReturnValue(false);
+    mockSessionCalls.length = 0;
+    expect(backs().escape()).toBe(true);
+    expect(store.getState()).toMatchObject({ on: false, web: false });
+    expect(mockSessionCalls).toEqual([]);
   });
 
   it('drops the web too when anything moves to a place, and keeps what the stage said', async () => {

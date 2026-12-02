@@ -22,9 +22,13 @@ import { descriptorsOf, routesOf, skyOf } from './universe-places';
 import { FrameRateReadout } from './frame-rate/frame-rate-readout';
 import { UniverseSurface } from './universe-surface';
 import { useUniverseTrial } from './universe-trial';
-import { escapeOneStop } from './voyage/ladder';
+import { escapeOneStop, type GroupStop } from './voyage/ladder';
+import { backStepOf, hasBackStep, type BackStep } from './voyage/groups/group-back';
+import { groupInView, systemOfPlace, type GroupIndex } from './voyage/groups/group-view';
+import { PlaceGroupsContext, useReadPlaceGroups } from './voyage/groups/use-place-groups';
 import { FallInContext } from './voyage/fall-in';
 import { createOuterStop, OuterStopContext, type OuterStop } from './voyage/outer/outer-stop';
+import { createOverStop, OverStopContext, type OverStop } from './voyage/over-stop';
 import { createSkyBirth, SkyBirthContext } from './voyage/birth/sky-birth';
 import { useUniverseBack } from './use-universe-back';
 import { useUniverseSession } from './use-universe-session';
@@ -41,25 +45,64 @@ function statusOf(state: ReturnType<typeof useUniverseSession>['state']): string
 }
 
 /**
+ * Something the session's own Back and Escape close before they climb: a formation story, a sheet, a card or a pick. The
+ * camera history is not one: it only remembers a place the person has left (Back from a star pushes the star), and a stop out
+ * of a group is not a step back to it.
+ */
+function somethingOpen(session: UniverseViewSession): boolean {
+  const { overlay, selectedId } = session.getState();
+  return Boolean(session.formation.getState().fact) || overlay !== null || selectedId !== null;
+}
+
+/** Where the person's groups stand for Back: the groups read and the group in view, or null where there are none. */
+type GroupsAt = () => { readonly groups: GroupIndex; readonly inView: GroupStop } | null;
+
+/**
  * The Back of the new look with an outer stop: the list of every friend first, then the stops above your universe a stop at
- * a time (the outer stop, then the web), then the session's own. The
+ * a time (the outer stop, then the web), then the session's own. With groups (#871) a cluster goes out to its supercluster
+ * and a supercluster to the web, where Back ends (`voyage/groups/group-back.ts`). The
  * web's history marker (`use-universe-back.web.ts`) follows `canBack`, so browser Back leaves the stop too. With the
  * switch off none of this is made: the session is handed on as it is.
  */
-function backWithOuter(session: UniverseViewSession, outer: OuterStop): UniverseViewSession {
+function backWithOuter(
+  session: UniverseViewSession,
+  outer: OuterStop,
+  groupsAt: GroupsAt,
+  overStop: OverStop,
+): UniverseViewSession {
+  // The step Back takes now. A group stop is the whole universe's: at a star or below Back is the session's own.
+  const stepOf = (): BackStep => {
+    const at = session.getState().focusId === null ? groupsAt() : null;
+    return backStepOf(outer.getState(), at?.groups ?? null, at?.inView ?? null, somethingOpen(session));
+  };
   // One stop at a time: the list, then the outer stop down to the web (where there is one), then the web down to your stars.
   const stepBack = (): boolean => {
-    const { on, web, listOpen } = outer.getState();
-    if (listOpen) outer.closeList();
-    else if (on || web) outer.down();
-    return on || web;
+    // The web is reachable with the ship's sheet open over it, which the surface holds: it is put away before the stop is left.
+    if (outer.getState().web && overStop.close()) return true;
+    const step = stepOf();
+    switch (step.kind) {
+      case 'closeList':
+        outer.closeList();
+        return true;
+      case 'down':
+        outer.down();
+        return true;
+      case 'group':
+        outer.enterGroup(step.group);
+        return true;
+      case 'web':
+        outer.enterWeb();
+        return true;
+      case 'outer':
+        outer.enter();
+        return true;
+      case 'none':
+        return false;
+    }
   };
   return {
     ...session,
-    canBack: () => {
-      const { on, web } = outer.getState();
-      return on || web || session.canBack();
-    },
+    canBack: () => hasBackStep(stepOf()) || session.canBack(),
     back: () => stepBack() || session.back(),
     escape: () => stepBack() || escapeOneStop(session),
     subscribe: (listener) => {
@@ -79,12 +122,18 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
     router = useRouter(),
     { focus: focusParam } = useLocalSearchParams<{ focus?: string }>();
   const [foreground, setForeground] = useState(false);
-  // The new look's empty sky has been shown once: see below.
-  const [emptySkyUp, setEmptySkyUp] = useState(false);
+  const [frontRuns, setFrontRuns] = useState(0);
+  // The new look's empty sky has been shown once, for this scope: see below. It is kept as the scope it was shown for, so a
+  // new account or a new privacy epoch (each is a scope of its own) starts without it, and the next scope's own read decides
+  // what shows.
+  const [emptySkyFor, setEmptySkyFor] = useState<AccountScope | null>(null);
+  const emptySkyUp = emptySkyFor === scope;
   const stations = useRoomStationsOnMap(scope);
   const trial = useUniverseTrial();
   // Made once for this screen; given to the tree only with the switch on. Nothing in it is stored.
   const [outer] = useState(() => createOuterStop());
+  // What the surface can put away at the web stop when Back comes (`voyage/over-stop.ts`).
+  const [overStop] = useState(createOverStop);
   const outerHere = trial.on ? outer : null;
   // The formation story told as a birth in the sky (`voyage/birth/`): the new look where 3D is drawn and motion welcome.
   const skyBirth = useMemo(() => createSkyBirth(session.formation), [session]);
@@ -95,6 +144,8 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
       const hold = (value: boolean) => {
         session.setForeground(value);
         setForeground(value);
+        // Each time the screen comes to the front the groups may be read again, if the read in hand lacks a star.
+        if (value) setFrontRuns((runs) => runs + 1);
       };
       // The app goes to the background: the person is no longer past the rim.
       const active = (value: boolean) => {
@@ -118,18 +169,6 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
   useEffect(() => {
     if (state.focusId !== null) outer.leave();
   }, [state.focusId, outer]);
-  // The new look's Escape climbs from the ground to the globe, as its Back pill does; with the switch off it is as ever.
-  const backSession = useMemo(
-    () => (outerHere === null ? session : backWithOuter(session, outerHere)),
-    [session, outerHere],
-  );
-  useUniverseBack(backSession, foreground, trial.on);
-  // Home from a friend's Universe by the film: the new look's stage falls into where you are, as theirs did on the way out.
-  const homeFallRun = useSyncExternalStore(subscribeHomeFall, homeFallRequested, noHomeFall);
-  const homeFall = useMemo(
-    () => (trial.on && homeFallRun !== null ? { id: homeFallRun, fromScale: HOME_FALL_SCALE, again: false } : null),
-    [trial.on, homeFallRun],
-  );
   const { read } = state;
   const { snapshot, sky, loadedSystemIds } = read;
   // The map is its sky (every system) and the loaded systems' places (D-417); it is rebuilt only when one of them changes,
@@ -138,6 +177,38 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
     const held: UniverseSceneState = { status: 'ready', active: true, snapshot, sky, loadedSystemIds };
     return indexUniverse(descriptorsOf(held), routesOf(held), skyOf(held));
   }, [snapshot, sky, loadedSystemIds]);
+  // The groups (#871): read for your own Universe in the new look, where 3D is drawn; handed down to the stage and the header.
+  // A story being told holds back the first groups an account ever has, so the ladder does not move mid-birth.
+  const storyOpen = useSyncExternalStore(
+    session.formation.subscribe,
+    () => Boolean(session.formation.getState().fact),
+    () => false,
+  );
+  const systemIds = useMemo(() => index.systems.map((system) => system.objectId), [index]);
+  const groupsWanted = trial.on && state.detail !== 'low' && canDrawSpace() && !lowMemoryDevice();
+  const placeGroups = useReadPlaceGroups(scope, groupsWanted, systemIds, storyOpen, frontRuns);
+  // The group in view, asked for when Back is: the store's own while the read holds it, else the home supercluster. Made new
+  // with the read and with the star last visited, which are all it needs of the screen.
+  const lastSystemId = systemOfPlace(index.byId, state.lastPlace?.id);
+  // The new look's Escape climbs from the ground to the globe, as its Back pill does; with the switch off it is as ever.
+  const backSession = useMemo(() => {
+    if (outerHere === null) return session;
+    const groupsAt: GroupsAt = () =>
+      placeGroups === null
+        ? null
+        : {
+            groups: placeGroups.groups,
+            inView: groupInView(placeGroups.groups, outerHere.getState().group, lastSystemId),
+          };
+    return backWithOuter(session, outerHere, groupsAt, overStop);
+  }, [session, outerHere, placeGroups, lastSystemId, overStop]);
+  useUniverseBack(backSession, foreground, trial.on);
+  // Home from a friend's Universe by the film: the new look's stage falls into where you are, as theirs did on the way out.
+  const homeFallRun = useSyncExternalStore(subscribeHomeFall, homeFallRequested, noHomeFall);
+  const homeFall = useMemo(
+    () => (trial.on && homeFallRun !== null ? { id: homeFallRun, fromScale: HOME_FALL_SCALE, again: false } : null),
+    [trial.on, homeFallRun],
+  );
   // `?focus=last` puts the ship at the last place once, when the map first has something to fly to.
   const flown = useRef(false);
   useEffect(() => {
@@ -188,7 +259,7 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
   // Simple drawing is not chosen; every other device keeps the plain empty screen. Once it is up a dust read that starts
   // again (the screen came back to the front) does not take it down for a skeleton.
   const settled = state.dust.status !== 'idle' && state.dust.status !== 'loading';
-  if (settled && emptySkyWanted && !emptySkyUp) setEmptySkyUp(true);
+  if (settled && emptySkyWanted && !emptySkyUp) setEmptySkyFor(scope);
   // Dust that has begun to gather keeps the sky: its core stirs (`EmptySky`'s `stirring`) until the first star is born.
   // Every read of the map starts `loading`: a sky that was up stays up through it while the map still has no star (the tab
   // back in front after Explore), so its core, sparks and words do not blink out, and the first star the stage holds back
@@ -201,26 +272,30 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
     return gated(<Unavailable session={session} state={state} onExplore={() => router.navigate('/explore')} />);
   return gated(
     <OuterStopContext value={outerHere}>
-      <SkyBirthContext value={skyBirthHere}>
-        <FallInContext value={homeFall}>
-          <FrameRateReadout on={trial.frameRate} placed={trial.on}>
-            <UniverseSurface
-              session={session}
-              state={state}
-              index={index}
-              status={emptySky ? undefined : statusOf(state)}
-              stations={stations}
-              onStation={(roomId) => router.push(roomHref(roomId))}
-              notice={<FormationNotice session={session} />}
-              scope={scope}
-              voyage={trial.on}
-              onFriend={(handle) => router.push(`/visit/${encodeURIComponent(handle)}`)}
-              {...(emptySky ? { emptySky: { fallback: <EmptyUniverseScreen /> } } : {})}
-            />
-            <FormationPresentation session={session} />
-          </FrameRateReadout>
-        </FallInContext>
-      </SkyBirthContext>
+      <OverStopContext value={outerHere === null ? null : overStop}>
+        <PlaceGroupsContext value={trial.on ? placeGroups : null}>
+          <SkyBirthContext value={skyBirthHere}>
+            <FallInContext value={homeFall}>
+              <FrameRateReadout on={trial.frameRate} placed={trial.on}>
+                <UniverseSurface
+                  session={session}
+                  state={state}
+                  index={index}
+                  status={emptySky ? undefined : statusOf(state)}
+                  stations={stations}
+                  onStation={(roomId) => router.push(roomHref(roomId))}
+                  notice={<FormationNotice session={session} />}
+                  scope={scope}
+                  voyage={trial.on}
+                  onFriend={(handle) => router.push(`/visit/${encodeURIComponent(handle)}`)}
+                  {...(emptySky ? { emptySky: { fallback: <EmptyUniverseScreen /> } } : {})}
+                />
+                <FormationPresentation session={session} />
+              </FrameRateReadout>
+            </FallInContext>
+          </SkyBirthContext>
+        </PlaceGroupsContext>
+      </OverStopContext>
     </OuterStopContext>,
   );
 }

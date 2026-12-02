@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -47,10 +48,20 @@ import {
   showNote,
   subscribeNote,
 } from './universe-note';
+import { planetsShown, starsShown, useHeldPlaces } from './voyage/birth/held-places';
+import { OverStopContext } from './voyage/over-stop';
 import { AllFriendsChip, AllFriendsSheet } from './voyage/outer/all-friends-list';
 import { FriendSheet } from './voyage/outer/friend-sheet';
-import { friendsLine } from './voyage/outer/outer-copy';
+import { friendsLine, OWN_UNIVERSE_NAME } from './voyage/outer/outer-copy';
 import { useOuterStop, useOuterStopState } from './voyage/outer/outer-stop';
+import {
+  groupInView,
+  nameOfGroup,
+  outwardOfGroup,
+  superclusterOfGroup,
+  systemOfPlace,
+} from './voyage/groups/group-view';
+import { usePlaceGroups } from './voyage/groups/use-place-groups';
 import { useOuterFriends } from './voyage/outer/use-outer-friends';
 import { NoteLine } from './voyage/note-line';
 import { PlanetMapScreen } from './voyage/maps/planet-map-screen';
@@ -164,6 +175,8 @@ export function UniverseSurface({
   // Desktop navigation overlays the map; it never reserves a column.
   const wide = breakpoint === 'desktop';
   const view = viewFor(index, state.focusId, state.landed);
+  // The places the stage holds back for a birth in the sky are not counted in the header until they show.
+  const held = useHeldPlaces();
   // The outer stop: past the rim among your friends' universes. Only the person's own signed-in Universe has one, and only
   // in the new look; the screen gives no store otherwise.
   const outerStore = useOuterStop();
@@ -264,6 +277,17 @@ export function UniverseSurface({
   // map), not read from the store the stage fills in an effect, so no frame of a mount says "All of it" for a stop that is
   // about to be "Your first stars".
   const hasWeb = outer !== null && !simpleDrawing && !emptySky && index.systems.length > 0;
+  // Your stars have groups (#871), and the stage that draws them is up: the group in view is the stop at the whole universe.
+  const groupsRead = usePlaceGroups();
+  const groupStop =
+    hasWeb && groupsRead !== null && view.kind === 'universe' && !outerState.on && !outerState.web
+      ? groupInView(groupsRead.groups, outerState.group, systemOfPlace(index.byId, state.lastPlace?.id))
+      : null;
+  // From a star of a universe with groups, Back lands in the star's cluster and is named for it (#871).
+  const starBackName =
+    hasWeb && groupsRead !== null && view.kind === 'system'
+      ? nameOfGroup(groupsRead.groups, groupsRead.groups.starIn.get(view.system.objectId)?.cluster ?? '')
+      : undefined;
   const turnSimple = (on: boolean) => {
     if (!on) setUnavailable(null);
     session.setSimple(on);
@@ -404,7 +428,7 @@ export function UniverseSurface({
       hereRegion={hereRegionName(index, state.youWereHere, picked.id)}
     />
   ) : picked?.kind === 'system' && !searching ? (
-    <SystemCard session={session} place={picked} />
+    <SystemCard session={session} place={picked} star={voyage} />
   ) : dustNote && view.kind === 'universe' && state.dust.cues.length > 0 ? (
     <DustNote onClose={() => setDustNote(false)} />
   ) : null;
@@ -486,7 +510,7 @@ export function UniverseSurface({
   const starLineOf = (shown: UniverseView): string | undefined =>
     shown.kind === 'system'
       ? starLine({
-          planets: planetCountOf(index, shown.system.objectId),
+          planets: planetsShown(index, shown.system.objectId, held),
           ...(stationsOfOwn
             ? { rooms: stationsOfOwn.filter((s) => s.placement.systemId === shown.system.objectId).length }
             : {}),
@@ -497,7 +521,7 @@ export function UniverseSurface({
     shown.kind === 'universe' && !visitor && !atOuter
       ? hasWeb && !atWeb
         ? FIRST_STARS_LINE
-        : universeLine(index.systems.length)
+        : universeLine(starsShown(index, held))
       : undefined;
   const headerOf = (shown: UniverseView): ReactNode =>
     searching && !wide ? (
@@ -531,6 +555,26 @@ export function UniverseSurface({
                 outer: {
                   line: friendsLine(outerFriends.friends.length, outerFriends.status),
                   onLeave: outer.store.down,
+                },
+              }
+            : {})}
+          {...(starBackName !== undefined && shown.kind === 'system' ? { starBack: starBackName } : {})}
+          {...(groupStop !== null && groupsRead !== null && outer !== null && shown.kind === 'universe'
+            ? {
+                group: {
+                  name: nameOfGroup(groupsRead.groups, groupStop.id) ?? '',
+                  level: groupStop.level,
+                  // A cluster goes out to its supercluster; a supercluster to the web, the universe as a whole.
+                  backLabel:
+                    outwardOfGroup(groupsRead.groups, groupStop) === null
+                      ? OWN_UNIVERSE_NAME
+                      : (nameOfGroup(groupsRead.groups, superclusterOfGroup(groupsRead.groups, groupStop).id) ??
+                        OWN_UNIVERSE_NAME),
+                  onBack: () => {
+                    const above = outwardOfGroup(groupsRead.groups, groupStop);
+                    if (above === null) outer.store.enterWeb();
+                    else outer.store.enterGroup(above);
+                  },
                 },
               }
             : {})}
@@ -697,6 +741,18 @@ export function UniverseSurface({
         }}
       />
     ) : null;
+  // Back and Escape at the web stop put the ship's sheet away before they leave the stop (the screen asks, `voyage/over-stop.ts`).
+  const overStop = useContext(OverStopContext);
+  useEffect(() => {
+    if (overStop === null) return;
+    overStop.set(() => {
+      if (shipSheet === null) return false;
+      setShipSheetAt(null);
+      focusStage();
+      return true;
+    });
+    return () => overStop.set(null);
+  });
   const chipsOf = (shown: UniverseView): ReactNode =>
     // Past the rim there is one chip, the way to every friend: nothing of your own universe is a place to go from here.
     atOuter && shown.kind === 'universe' ? (
@@ -1037,6 +1093,7 @@ export function UniverseSurface({
           {...(visitor ? { owner: visitor.ownerName } : {})}
           card={card}
           collection={collectionPanel}
+          star={voyage}
           {...(onStation ? { onStation } : {})}
         />
       ) : null}

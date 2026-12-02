@@ -162,12 +162,12 @@ void main(){ float d = length(gl_PointCoord - .5); if (d > .5) discard; float a 
  * `worldSize` the width of a point in world units; a hidden point (its system is drawn in full) leaves the clip volume.
  */
 export const FAR_VERTEX = /* glsl */ `attribute vec3 aInner; attribute vec3 aOuter; attribute float aCalm; attribute float aOn;
-uniform float pr; uniform float k; uniform float worldSize; uniform vec2 fogR;
+uniform float pr; uniform float k; uniform float worldSize; uniform float share; uniform vec2 fogR;
 varying vec3 vI; varying vec3 vO; varying float vCalm; varying float vFog;
 void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vec4 mv = viewMatrix * w; vI = aInner; vO = aOuter; vCalm = aCalm;
   vFog = smoothstep(fogR.x, fogR.y, length(cameraPosition - w.xyz));
   float s = worldSize * k * pr / max(-mv.z, 0.1);
-  gl_PointSize = clamp(s, 2.0 * pr, 72.0 * pr);
+  gl_PointSize = clamp(s, 2.0 * pr, 72.0 * pr) * share;
   gl_Position = aOn > 0.5 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); }`;
 
 export const FAR_FRAGMENT = /* glsl */ `varying vec3 vI; varying vec3 vO; varying float vCalm; varying float vFog;

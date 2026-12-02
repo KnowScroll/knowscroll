@@ -4,6 +4,9 @@ import { paletteOf } from '../planet/planet-palette';
 import { buildSpace, type BuiltSpace } from '../space/scene/build-scene';
 import { SAMPLE_SPACE, type SpaceDefinition } from '../space/space-definition';
 import { projectAnchors } from '../space/space-anchors';
+import { ALPHA_DIM, ALPHA_FULL } from './groups/group-layer';
+import { placeGroups } from './groups/group-layout';
+import { indexGroups, type GroupsRead } from './groups/group-view';
 import { STAND_APART_GAP } from './stand-apart';
 import { stationSize } from './station-look';
 import type { VoyageTarget } from './ladder';
@@ -897,5 +900,136 @@ describe('the web stop (your universe as the whole web)', () => {
     expect(r.built.scene.getObjectByName('universe-web')).toBeUndefined();
     // Visible for the new scene's `compile`, and still empty until the next frame poses it.
     expect(group.visible).toBe(true);
+  });
+});
+
+describe('the supercluster and cluster stops (#871)', () => {
+  // "sample-system" is in cluster c1 of supercluster S, and "second-system" in c2 of T.
+  const read: GroupsRead = {
+    superclusters: [
+      { id: 'S', name: 'Sciences' },
+      { id: 'T', name: 'Computing' },
+    ],
+    clusters: [
+      { id: 'c1', name: 'Earth', superclusterId: 'S' },
+      { id: 'c2', name: 'Machines', superclusterId: 'T' },
+    ],
+    stars: [
+      { systemId: base.id, clusterId: 'c1' },
+      { systemId: second.id, clusterId: 'c2' },
+    ],
+  };
+  const groupsAt = (inView: { level: 'supercluster' | 'cluster'; id: string }) => ({
+    index: indexGroups(read)!,
+    placement: placeGroups(read),
+    inView,
+  });
+  /**
+   * As `layOutUniverse` frames a grouped universe (`space-model.ts`): the whole-universe frame, which the web and the outer
+   * stop are measured from, also holds each supercluster's nominal disc.
+   */
+  const frameGroups = (r: ReturnType<typeof rig>) => {
+    const discs = [...placeGroups(read).superclusters.values()];
+    const focus = r.control.universeFocus;
+    const left = Math.min(focus.center.x - focus.halfWidth, ...discs.map((disc) => disc.x - disc.radius));
+    const right = Math.max(focus.center.x + focus.halfWidth, ...discs.map((disc) => disc.x + disc.radius));
+    const near = Math.min(focus.center.z - focus.halfDepth, ...discs.map((disc) => disc.z - disc.radius));
+    const far = Math.max(focus.center.z + focus.halfDepth, ...discs.map((disc) => disc.z + disc.radius));
+    r.control.universeFocus = {
+      kind: 'universe',
+      center: { x: (left + right) / 2, z: (near + far) / 2 },
+      halfWidth: (right - left) / 2,
+      halfDepth: (far - near) / 2,
+    };
+  };
+  const at = (stop: 'supercluster' | 'cluster', groupId: string): VoyageTarget => ({
+    stop,
+    groupId,
+    systemId: null,
+    planetId: null,
+    regionId: null,
+  });
+  const layerOf = (r: ReturnType<typeof rig>, id: string) =>
+    r.built.scene.getObjectByName(`universe-group:${id}`) as unknown as THREE.Points<
+      THREE.BufferGeometry,
+      THREE.ShaderMaterial
+    >;
+
+  it('draws a layer for each supercluster once the screen has groups, shows the one you are in whole and the others dim', () => {
+    const r = rig(at('supercluster', 'S'), definition, { web: true });
+    r.control.placeGroups = groupsAt({ level: 'supercluster', id: 'S' });
+    frameGroups(r);
+    r.step();
+    expect(layerOf(r, 'S').visible).toBe(true);
+    expect(layerOf(r, 'S').material.uniforms['uAlpha']!.value).toBe(ALPHA_FULL);
+    expect(layerOf(r, 'T').material.uniforms['uAlpha']!.value).toBe(ALPHA_DIM);
+    // Standing at a cluster of T, T is the one whole.
+    r.control.target = at('cluster', 'c2');
+    r.step();
+    expect(layerOf(r, 'T').material.uniforms['uAlpha']!.value).toBe(ALPHA_FULL);
+    expect(layerOf(r, 'S').material.uniforms['uAlpha']!.value).toBe(ALPHA_DIM);
+  });
+
+  it('opens the cluster the camera is at, and closes it as the camera climbs out rather than on the flight’s first frame', () => {
+    const r = rig(at('cluster', 'c1'), definition, { web: true });
+    r.control.placeGroups = groupsAt({ level: 'cluster', id: 'c1' });
+    frameGroups(r);
+    r.settle();
+    const uniforms = () => layerOf(r, 'S').material.uniforms;
+    // c1 is the first cluster of S, at its middle: slot 0, whole at its stop.
+    expect(uniforms()['uOpenSlot']!.value).toBe(0);
+    expect(uniforms()['uOpen']!.value).toBeCloseTo(1, 3);
+    // Back to the supercluster: the target is S at once, but the camera is still at the cluster.
+    r.control.target = at('supercluster', 'S');
+    r.step();
+    expect(uniforms()['uOpenSlot']!.value).toBe(0);
+    expect(uniforms()['uOpen']!.value).toBeGreaterThan(0.9);
+    r.settle();
+    expect(uniforms()['uOpen']!.value).toBe(0);
+  });
+
+  it('draws none without groups, and frees what it drew with the driver', () => {
+    const r = rig(target('universe', null), definition, { web: true });
+    r.step();
+    expect(layerOf(r, 'S')).toBeUndefined();
+    r.control.placeGroups = groupsAt({ level: 'supercluster', id: 'S' });
+    frameGroups(r);
+    r.control.target = at('supercluster', 'S');
+    r.step();
+    expect(layerOf(r, 'S')).toBeDefined();
+    r.driver.dispose();
+    expect(layerOf(r, 'S')).toBeUndefined();
+  });
+
+  it('tells the screen where the centres are: the superclusters at the web, the clusters of the one in view at a supercluster, none at a star', () => {
+    const r = rig(target('web', null), definition, { web: true });
+    r.control.placeGroups = groupsAt({ level: 'supercluster', id: 'S' });
+    frameGroups(r);
+    r.step();
+    expect(r.last().groups?.superclusters.map((group) => group.id)).toEqual(['S', 'T']);
+    expect(r.last().groups?.clusters).toEqual([]);
+    r.control.target = at('supercluster', 'S');
+    r.settle();
+    expect(r.last().groups?.clusters.map((group) => group.id)).toEqual(['c1']);
+    for (const group of [...r.last().groups!.superclusters, ...r.last().groups!.clusters])
+      expect([group.x, group.y, group.radiusPx].every(Number.isFinite)).toBe(true);
+    r.control.target = target('star', base.id);
+    r.settle();
+    r.step();
+    expect(r.last().groups ?? null).toBeNull();
+  });
+
+  it('cuts to the home supercluster when the groups arrive before the person has gone anywhere, and flies from there on', () => {
+    const r = rig(target('universe', null), definition, { web: true });
+    r.step();
+    r.control.placeGroups = groupsAt({ level: 'supercluster', id: 'S' });
+    frameGroups(r);
+    r.control.target = at('supercluster', 'S');
+    r.step();
+    expect(r.last().flying).toBe(false);
+    // Having been somewhere is having gone: the next change of place is a flight.
+    r.control.target = at('cluster', 'c1');
+    r.step();
+    expect(r.last().flying).toBe(true);
   });
 });

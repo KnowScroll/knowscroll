@@ -8,6 +8,7 @@ import type { FormationPresentationState } from '@knowscroll/client-core';
 import {
   coreOf,
   grownIds,
+  NO_HELD,
   NO_HOLD,
   scaleOf,
   settle,
@@ -56,6 +57,15 @@ export interface BirthHolder {
   readonly holds: (id: string) => boolean;
   /** The driver could not hide these held places this frame: the scene draws them only as far-field points. */
   readonly placeFar: (ids: ReadonlySet<string>) => void;
+  /** The places held back now, out of sight: what is not yet to be counted or reached. The same set until it changes. */
+  readonly held: () => ReadonlySet<string>;
+  /** Told the held places whenever they change (a place is held, let go or played), and with none when the stage goes. */
+  readonly subscribeHeld: (listener: (held: ReadonlySet<string>) => void) => () => void;
+  /**
+   * How much of `id` is drawn as of the last frame, 0 to 1: 0 while it is held, 1 for a place no birth touches. What a
+   * place does to the sky's bend is weighed by it, so a place the person cannot see yet bends nothing.
+   */
+  readonly shown: (id: string) => number;
   /**
    * A place drawn too small (or not at all) at the last frame to be named, tapped or reached by the ship. The scene's
    * anchors report only their own object's visibility, not a hidden system's round its sun.
@@ -81,6 +91,14 @@ export function createBirthHolder(): BirthHolder {
   /** The star held over the empty universe: its core is drawn as the empty sky's, the size the person just saw. */
   let firstStar: string | null = null;
   const listeners = new Set<() => void>();
+  const heldListeners = new Set<(held: ReadonlySet<string>) => void>();
+  let heldNow: ReadonlySet<string> = NO_HELD;
+  /** Tells the readers of the held places, when the set of them is not what they were last told. */
+  const announceHeld = () => {
+    if (state.held.size === heldNow.size && [...state.held.keys()].every((id) => heldNow.has(id))) return;
+    heldNow = state.held.size === 0 ? NO_HELD : new Set(state.held.keys());
+    for (const listener of [...heldListeners]) listener(heldNow);
+  };
   const step = (now: number) => {
     if (last === null) return;
     state = settle(state, { status: last.status, mode: last.mode }, last.play, now);
@@ -99,9 +117,11 @@ export function createBirthHolder(): BirthHolder {
       }
       last = input;
       step(now);
+      announceHeld();
     },
     frame(now) {
       step(now);
+      announceHeld();
       const play = last?.play ?? null;
       const ids = new Set(grownIds(state, play));
       const grow: (readonly [string, number])[] = [];
@@ -132,6 +152,13 @@ export function createBirthHolder(): BirthHolder {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    held: () => heldNow,
+    subscribeHeld(listener) {
+      heldListeners.add(listener);
+      listener(heldNow);
+      return () => void heldListeners.delete(listener);
+    },
+    shown: (id) => (state.held.has(id) ? 0 : (lastScales.get(id) ?? 1)),
     holds: (id) => state.held.has(id) && !far.has(id),
     placeFar(ids) {
       far = ids;
