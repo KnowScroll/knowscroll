@@ -19,7 +19,9 @@ import type { BirthHolder } from './birth/birth-holder';
 import type { GlobeRoom } from './voyage-chains';
 import { createPinchGesture, PINCH_STEP } from './pinch-gesture';
 import { groundHome, NOWHERE, standsOf, type Stands } from './ground-home';
-import { climbOneStop, targetKey, type VoyageTarget } from './ladder';
+import { clusterToStepIn, groupsMoved } from './groups/group-screen';
+import { nameOfGroup, outwardOfGroup, superclusterOfGroup } from './groups/group-view';
+import { climbOneStop, targetKey, type GroupStop, type VoyageTarget } from './ladder';
 import { PLACE_PULL, pullOf } from './ship-gravity';
 import { footOf } from './ship-ground';
 import {
@@ -41,7 +43,15 @@ import {
   type ShipState,
 } from './ship-motion';
 import { createStageTouches, type Finger, type StageGesture } from './stage-touches';
-import type { FallIn, UniverseOnScreen, VoyageControl, VoyageFrame, VoyagePlanet } from './voyage-control';
+import type {
+  FallIn,
+  GroupsOnScreen,
+  UniverseOnScreen,
+  VoyageControl,
+  VoyageFrame,
+  VoyageGroups,
+  VoyagePlanet,
+} from './voyage-control';
 import { loadVoyageRenderer } from './voyage-loader';
 
 /** A drag has to move this far before it turns the view; a shorter press is a tap on whatever is under it. */
@@ -253,6 +263,12 @@ export interface VoyageInputs {
   readonly birth?: BirthHolder | null;
   /** The band a globe seen from orbit must keep within ({@link VoyageControl.globeRoom}). */
   readonly globeRoom?: GlobeRoom | null;
+  /**
+   * The account's superclusters and clusters (#871), and the group in view. Where given, a step out from a cluster goes to its
+   * supercluster and from a supercluster to the web, and a step in from the web goes to the home supercluster, from a
+   * supercluster to the cluster nearest the middle of the screen (or the pinch). Absent or null: every step is as it was.
+   */
+  readonly placeGroups?: VoyageGroups | null;
 }
 
 /** The nearest visible anchor of one of `kinds` to a point on screen. */
@@ -395,6 +411,8 @@ export interface VoyageController {
   readonly universe: () => UniverseOnScreen | null;
   /** The same report once the web has any of it in (`web` above 0: the web stop's layer, "You are here"); else null. */
   readonly web: () => UniverseOnScreen | null;
+  /** Where the groups' centres were last drawn, while a group stop is in play (the named buttons stand there); else null. */
+  readonly groups: () => GroupsOnScreen | null;
   /**
    * How much of your stars' bodies is drawn, 0 to 1: 1 from the universe stop in, and less as the camera climbs to the
    * web, where they are gone (`web/web-look.ts`). The names, buttons and the ship's targets of a body follow it.
@@ -465,6 +483,8 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
   let carriedLean: Point | null = null;
   /** The universe's place as last told to {@link VoyageController.subscribe}, and who is listening. */
   let universeTold: UniverseOnScreen | null = null;
+  /** The groups' centres as last told. */
+  let groupsTold: GroupsOnScreen | null = null;
   const listeners = new Set<() => void>();
   const notify = () => {
     for (const listener of [...listeners]) listener();
@@ -506,6 +526,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     fallIn: first.fallIn ?? null,
     birth: first.birth ?? null,
     globeRoom: first.globeRoom ?? null,
+    placeGroups: first.placeGroups ?? null,
     afterFrame: (frame): DrawnShip => {
       regionAtLast = frame.regionAt;
       globeLast = frame.globe;
@@ -589,6 +610,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       control.lean = leanOf(ship.lean, frame.dt);
       inputs.onMotion?.({ thrust: frame.thrust ?? 0, entry: frame.entry ?? 0 });
       tellUniverse(frame.universe ?? null);
+      tellGroups(frame.groups ?? null);
       // A fall into the stop (a friend's Universe after the crossing film) is timed as a flight of its own, and the
       // screen says nothing of it: the film has just said where you are going.
       const falling = frame.falling === true;
@@ -727,9 +749,23 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     notify();
   };
 
+  /** Says where the groups' centres are on screen to the buttons, when they moved visibly or came or went. */
+  const tellGroups = (next: GroupsOnScreen | null) => {
+    if (!groupsMoved(groupsTold, next)) return;
+    groupsTold = next;
+    notify();
+  };
+
+  /** The group the camera is at now (a supercluster or cluster stop), from the target; null at every other stop. */
+  const groupAtStop = (): GroupStop | null => {
+    const { stop, groupId } = inputs.target;
+    return (stop === 'supercluster' || stop === 'cluster') && groupId ? { level: stop, id: groupId } : null;
+  };
+
   /**
-   * One stop out: at the whole universe, to the web where this screen has one and else past the rim; from the web past the
-   * rim; up the ladder anywhere else. Returns whether it moved.
+   * One stop out: at the whole universe, a cluster goes to its supercluster and a supercluster to the web (#871); with no
+   * groups, to the web where this screen has one and else past the rim; from the web past the rim; up the ladder anywhere
+   * else. Returns whether it moved.
    */
   const stepOut = (): boolean => {
     const outer = inputs.outer;
@@ -740,6 +776,14 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       return false;
     }
     fieldPan = NO_PAN;
+    const groups = inputs.placeGroups ?? null;
+    const here = groupAtStop();
+    const above = groups === null || here === null ? null : outwardOfGroup(groups.index, here);
+    if (groups !== null && above !== null) {
+      outer.enterGroup(above);
+      tell(`out to ${nameOfGroup(groups.index, above.id) ?? 'its supercluster'}`);
+      return true;
+    }
     if (at.webAllowed && !at.web) {
       outer.enterWeb();
       tell('out to your whole universe');
@@ -751,12 +795,30 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
   };
   /**
    * One stop in: from the outer stop to the web (or, with none, your first stars), from the web to your first stars, never
-   * to a star; anywhere else toward what is under a point. Returns whether it moved.
+   * to a star; anywhere else toward what is under a point. With groups (#871) the web goes in to the home supercluster
+   * (never to a kept cluster), a supercluster to the cluster nearest `at` (the middle of the screen, or the pinch), and a
+   * cluster to the star nearest it as the whole universe did. Returns whether it moved.
    */
-  const stepIn = (towards: () => boolean): boolean => {
-    if (!atBeyond()) return towards();
+  const stepIn = (towards: () => boolean, at: Point): boolean => {
+    const groups = inputs.placeGroups ?? null;
+    if (!atBeyond()) {
+      const cluster = clusterToStepIn(inputs.target.stop, groupsTold, at.x, at.y);
+      if (groups !== null && cluster !== undefined) {
+        inputs.outer?.enterGroup(cluster);
+        tell(`in to ${nameOfGroup(groups.index, cluster.id) ?? 'a cluster'}`);
+        return true;
+      }
+      return towards();
+    }
     const outer = inputs.outer!;
-    const toWeb = outer.getState().on && outer.getState().webAllowed;
+    const state = outer.getState();
+    if (state.web && groups !== null) {
+      const home = superclusterOfGroup(groups.index, groups.inView);
+      outer.enterGroup(home);
+      tell(`in to ${nameOfGroup(groups.index, home.id) ?? 'your supercluster'}`);
+      return true;
+    }
+    const toWeb = state.on && state.webAllowed;
     outer.down();
     tell(toWeb ? 'back to your whole universe' : 'back to your first stars');
     return true;
@@ -769,6 +831,8 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
    * zooms toward it as they spread and everything else moves on screen.
    */
   let pinchDescent: ReturnType<typeof descentOf> = null;
+  /** Where the fingers of the pinch in progress came down, for a step in from a supercluster (the cluster nearest them). */
+  let pinchAt: Point = { x: 0, y: 0 };
   const centre = () => ({ x: inputs.size.width / 2, y: inputs.size.height / 2 });
   const local = (event: GestureResponderEvent) => ({
     x: event.nativeEvent.pageX - origin.x,
@@ -876,8 +940,16 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
           callShipHome();
         }
         // A pinch a finger landed again on carries on toward the place it was going to.
-        if (!gesture.resumes) pinchDescent = descentOf(inputs.view, anchors, gesture.between.x, gesture.between.y);
-        pinch.begin(gesture.spread, pinchDescent !== null && pinchDescent !== 'land' ? pinchDescent.focus : null);
+        if (!gesture.resumes) {
+          pinchDescent = descentOf(inputs.view, anchors, gesture.between.x, gesture.between.y);
+          pinchAt = { x: gesture.between.x, y: gesture.between.y };
+        }
+        // At a supercluster a pinch in goes toward the cluster under the fingers; elsewhere toward a star or planet.
+        pinch.begin(
+          gesture.spread,
+          clusterToStepIn(inputs.target.stop, groupsTold, pinchAt.x, pinchAt.y)?.id ??
+            (pinchDescent !== null && pinchDescent !== 'land' ? pinchDescent.focus : null),
+        );
         tell(`pinch ${times(pinch.ratio())}`);
         return;
       case 'pinch-move':
@@ -891,7 +963,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       case 'pinch-end': {
         const ratio = pinch.ratio();
         const outcome = pinch.end((direction) =>
-          direction === 'in' ? stepIn(() => goDown(inputs.session, pinchDescent)) : stepOut(),
+          direction === 'in' ? stepIn(() => goDown(inputs.session, pinchDescent), pinchAt) : stepOut(),
         );
         tell(`pinch ${times(ratio)} → ${outcome} (a stop is ${times(PINCH_STEP)})`);
         return;
@@ -1026,6 +1098,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       control.fallIn = next.fallIn ?? null;
       control.birth = next.birth ?? null;
       control.globeRoom = next.globeRoom ?? null;
+      control.placeGroups = next.placeGroups ?? null;
     },
     setAnchors(next) {
       anchors = next;
@@ -1038,7 +1111,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       wheelResting = true;
       wheelTimer = setTimeout(() => (wheelResting = false), WHEEL_REST_MS);
       const at = centre();
-      if (deltaY < 0) stepIn(() => descend(inputs.session, inputs.view, anchors, at.x, at.y));
+      if (deltaY < 0) stepIn(() => descend(inputs.session, inputs.view, anchors, at.x, at.y), at);
       else stepOut();
     },
     key(name) {
@@ -1054,7 +1127,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       // move the field, not the stored camera.
       const lookBy = (dx: number, dy: number) =>
         atOuterStop() ? moveField({ x: fieldPan.x - dx, y: fieldPan.y - dy }) : turnBy(dx, dy);
-      const down = () => stepIn(() => descend(session, view, anchors, at.x, at.y));
+      const down = () => stepIn(() => descend(session, view, anchors, at.x, at.y), at);
       const actions: Readonly<Record<string, () => void>> = {
         ArrowLeft: () => lookBy(-KEY_PAN, 0),
         ArrowRight: () => lookBy(KEY_PAN, 0),
@@ -1079,6 +1152,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     universe: () => (universeTold !== null && universeTold.fade > 0 ? universeTold : null),
     web: () => (universeTold !== null && (universeTold.web ?? 0) > 0 ? universeTold : null),
     bodies: () => universeTold?.bodies ?? 1,
+    groups: () => groupsTold,
     fieldPan: () => (inputs.target.stop === 'outer' ? fieldPan : NO_PAN),
     stillRedraws: () => stillRedraws,
     subscribe: (listener) => {

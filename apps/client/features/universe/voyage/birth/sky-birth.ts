@@ -5,7 +5,10 @@
  * which holds the new place and draws the birth.
  *
  * The choice is made once per story, before it is mounted, and never changed: unmounting a story once it has started
- * acknowledges it as skipped, and a story is told once per account. Without a stage that can play it, it is the card.
+ * acknowledges it as skipped, and a story is told once per account. Without a stage that can play it, it is the card. One
+ * thing may put the choice off for a moment: the stage may say "wait" (a new star the account's groups read does not hold yet
+ * cannot be placed, and its read is on the way); the story is then not mounted, and nothing is decided, until the stage says
+ * yes or no.
  */
 import { createContext } from 'react';
 import type { FormationPresentationFact } from '@knowscroll/contracts';
@@ -20,9 +23,9 @@ export interface FormationSource {
 
 export type BirthMode = 'sky' | 'card';
 
-/** What the stage answers: it holds the story's new place and the camera is where the birth can be seen. */
+/** What the stage answers: it holds the story's new place and the camera is where the birth can be seen; or `'wait'`. */
 export interface SkyBirthStage {
-  readonly canPlay: (fact: FormationPresentationFact) => boolean;
+  readonly canPlay: (fact: FormationPresentationFact) => boolean | 'wait';
 }
 
 export interface SkyBirthState {
@@ -36,8 +39,10 @@ export interface SkyBirthState {
 
 export interface SkyBirthStore {
   readonly setStage: (stage: SkyBirthStage | null) => void;
-  /** The sky or the card for this story: decided the first time it is asked. */
-  readonly modeFor: (fact: FormationPresentationFact) => BirthMode;
+  /** The sky or the card for this story: decided the first time it is asked, unless the stage says to wait (`'pending'`). */
+  readonly modeFor: (fact: FormationPresentationFact) => BirthMode | 'pending';
+  /** The stage's answer may have changed (a read came, a wait ran out): readers ask again. */
+  readonly reconsider: () => void;
   /** What was decided for this story, if anything yet. */
   readonly modeOf: (transitionId: string) => BirthMode | null;
   readonly play: (play: BirthPlay) => void;
@@ -71,12 +76,15 @@ export function createSkyBirth(formation: FormationSource): SkyBirthStore {
     modeFor(fact) {
       const known = modes.get(fact.transitionId);
       if (known !== undefined) return known;
-      const mode: BirthMode = stage?.canPlay(fact) === true ? 'sky' : 'card';
+      const answer = stage?.canPlay(fact);
+      if (answer === 'wait') return 'pending';
+      const mode: BirthMode = answer === true ? 'sky' : 'card';
       modes.set(fact.transitionId, mode);
       // Told after the answer is returned: the caller may be rendering.
       queueMicrotask(() => publish({ ...state, decided: state.decided + 1 }));
       return mode;
     },
+    reconsider: () => publish({ ...state, decided: state.decided + 1 }),
     modeOf: (transitionId) => modes.get(transitionId) ?? null,
     play(play) {
       if (state.play?.transitionId === play.transitionId) return;

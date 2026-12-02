@@ -62,7 +62,7 @@ export function wantedMasses(target: LensTarget, masses: readonly LensMass[]): M
   for (const mass of masses) {
     if (mass.radiusPx < LENS_MIN_PX) continue;
     const bends =
-      target.stop === 'universe'
+      target.stop === 'universe' || target.stop === 'cluster' || target.stop === 'supercluster'
         ? mass.kind === 'system'
         : target.stop === 'star'
           ? mass.kind === 'system' && mass.id === target.systemId

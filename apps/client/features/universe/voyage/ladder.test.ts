@@ -1,4 +1,4 @@
-import { climbsToGlobe, escapeOneStop, STOPS, stopOf, targetKey, targetOf } from './ladder';
+import { climbsToGlobe, escapeOneStop, STOPS, stopOf, targetKey, targetOf, type GroupStop } from './ladder';
 
 const descriptor = { objectId: 'p' } as never;
 
@@ -85,6 +85,47 @@ describe('the web stop', () => {
     const key = (outer: boolean, web: boolean) => targetKey(targetOf({ kind: 'universe' }, outer, web));
     expect(key(false, true)).toBe('web|||');
     expect(new Set([key(false, false), key(false, true), key(true, false)]).size).toBe(3);
+  });
+});
+
+describe('the supercluster and cluster stops (#871)', () => {
+  const supercluster = { level: 'supercluster', id: 'S' } as const;
+  const cluster = { level: 'cluster', id: 'c1' } as const;
+
+  it('are rows of the ladder: the supercluster names only forming dust, the cluster names its stars as the universe did', () => {
+    expect(STOPS.supercluster).toEqual({ heldAt: STOPS.universe.heldAt, names: ['dust'], written: [] });
+    expect(STOPS.cluster).toEqual(STOPS.universe);
+  });
+
+  it('are the whole universe seen at a group: only a universe view with a group is at one, and the outer stops win', () => {
+    expect(stopOf({ kind: 'universe' }, false, false, supercluster)).toBe('supercluster');
+    expect(stopOf({ kind: 'universe' }, false, false, cluster)).toBe('cluster');
+    expect(stopOf({ kind: 'universe' }, false, true, cluster)).toBe('web');
+    expect(stopOf({ kind: 'universe' }, true, false, cluster)).toBe('outer');
+    expect(stopOf({ kind: 'universe' }, false, false, null)).toBe('universe');
+  });
+
+  it('carry the group in the target, and are never the stop of a place: a kept group does not move a star or a planet', () => {
+    expect(targetOf({ kind: 'universe' }, false, false, cluster)).toEqual({
+      stop: 'cluster',
+      groupId: 'c1',
+      systemId: null,
+      planetId: null,
+      regionId: null,
+    });
+    for (const view of [
+      { kind: 'system', system: descriptor },
+      { kind: 'planet', planet: descriptor, landed: false },
+    ] as const)
+      expect(targetOf(view, false, false, cluster)).toEqual(targetOf(view));
+    // At the web and past it the target has no group.
+    expect(targetOf({ kind: 'universe' }, false, true, cluster)).not.toHaveProperty('groupId');
+  });
+
+  it('have a key per group, so a flight starts between two clusters and between a cluster and its supercluster', () => {
+    const key = (group: GroupStop | null) => targetKey(targetOf({ kind: 'universe' }, false, false, group));
+    expect(key(cluster)).toBe('cluster||||c1');
+    expect(new Set([key(cluster), key({ level: 'cluster', id: 'c2' }), key(supercluster), key(null)]).size).toBe(4);
   });
 });
 

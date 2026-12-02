@@ -65,7 +65,7 @@ const mockSession = {
   getState: () => mockState,
   places: () => [],
   focus: jest.fn(),
-  formation: { getState: () => ({ fact: undefined }) },
+  formation: { getState: () => ({ fact: undefined }), subscribe: () => () => undefined },
 };
 let mockState: Record<string, unknown> = {};
 const stateAt = (focusId: string | null) => ({
@@ -130,7 +130,14 @@ describe('with the switch on', () => {
       store.openList();
     });
     expect(backs().back()).toBe(true);
-    expect(store.getState()).toEqual({ on: true, web: false, listOpen: false, webAllowed: false });
+    expect(store.getState()).toEqual({
+      on: true,
+      web: false,
+      listOpen: false,
+      webAllowed: false,
+      group: null,
+      groupsOn: false,
+    });
     expect(backs().back()).toBe(true);
     expect(store.getState().on).toBe(false);
     expect(mockSessionCalls).toEqual([]);
@@ -146,7 +153,14 @@ describe('with the switch on', () => {
       store.openList();
     });
     expect(backs().escape()).toBe(true);
-    expect(store.getState()).toEqual({ on: true, web: false, listOpen: false, webAllowed: false });
+    expect(store.getState()).toEqual({
+      on: true,
+      web: false,
+      listOpen: false,
+      webAllowed: false,
+      group: null,
+      groupsOn: false,
+    });
     expect(backs().escape()).toBe(true);
     expect(store.getState().on).toBe(false);
     expect(mockSessionCalls).toEqual([]);

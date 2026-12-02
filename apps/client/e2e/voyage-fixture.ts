@@ -19,6 +19,7 @@ export const VOYAGE_READS: ReadonlySet<string> = new Set([
   '/v1/universe/emerging/read',
   '/v1/experience/region/preview',
   '/v1/universe/formation/read',
+  '/v1/universe/places/groups/read',
   '/v1/rooms/stations',
   ...COLLECTION_READS,
 ]);
@@ -94,7 +95,33 @@ export interface VoyageOptions {
   readonly crowded?: boolean;
   /** An account that has read nothing: the geography is empty (the empty universe); dust gathers only if `dust` says so. */
   readonly empty?: boolean;
+  /**
+   * The groups read answers with a CI-fixture grouping of the fixture's three systems (#871): "CI supercluster A" holds
+   * "CI cluster A1" (CI system 0) and "CI cluster A2" (CI system 2); "CI supercluster B" holds "CI cluster B1" (CI system 3).
+   * Without it the read answers as the server does for an account with no groups: empty, so the ladder is as it was.
+   */
+  readonly groups?: boolean;
 }
+
+/** The ids of the fixture's three systems, as the groups read and the map name them. */
+const GROUP_FIXTURE_SYSTEMS = [fixtureId(10), fixtureId(20_000), fixtureId(20_010)] as const;
+/** The CI-fixture grouping: the ids and names of its groups. Never product data. */
+const GROUP_FIXTURE = {
+  superclusters: [
+    { id: fixtureId(60_001), name: 'CI supercluster A' },
+    { id: fixtureId(60_002), name: 'CI supercluster B' },
+  ],
+  clusters: [
+    { id: fixtureId(60_011), name: 'CI cluster A1', superclusterId: fixtureId(60_001) },
+    { id: fixtureId(60_012), name: 'CI cluster A2', superclusterId: fixtureId(60_001) },
+    { id: fixtureId(60_021), name: 'CI cluster B1', superclusterId: fixtureId(60_002) },
+  ],
+  stars: [
+    { systemId: GROUP_FIXTURE_SYSTEMS[0], clusterId: fixtureId(60_011) },
+    { systemId: GROUP_FIXTURE_SYSTEMS[1], clusterId: fixtureId(60_012) },
+    { systemId: GROUP_FIXTURE_SYSTEMS[2], clusterId: fixtureId(60_021) },
+  ],
+} as const;
 
 /**
  * Stamps each frame the scene draws with the time the browser gave its animation-frame callback (the stamp the 30 fps
@@ -235,6 +262,11 @@ export async function openVoyage(page: Page, paths: string[], options: VoyageOpt
       { ...earned, key: 'the-turning-halves', name: 'The Turning Halves', tier: 'plain', assetId: fixtureId(501) },
     ];
     world.collection.planets = [{ id: fixtureId(12), topicId: 'earth.seasons' }];
+  }
+  if (options.groups === true) {
+    world.groups.superclusters.push(...GROUP_FIXTURE.superclusters);
+    world.groups.clusters.push(...GROUP_FIXTURE.clusters);
+    world.groups.stars.push(...GROUP_FIXTURE.stars);
   }
   if (options.quiet === true)
     for (const place of world.descriptors)
