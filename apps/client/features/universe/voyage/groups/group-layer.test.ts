@@ -17,8 +17,11 @@ import {
   POINT_SIZE,
   REFERENCE_DEPTH,
   THREAD_SHARE,
+  WEB_FAR_FROM,
+  WEB_FAR_GONE,
   createGroupLayer,
   fadeAt,
+  farOf,
   openness,
   stopScaleOf,
   type GroupSpec,
@@ -149,6 +152,26 @@ describe('the superclusters layer', () => {
     layer.show(frameOf(space));
     expect(uniform(space, 'science', 'uFarFrom')).toBe(FAR_FROM);
     expect(fadeAt(FAR_GONE * 2)).toBe(0);
+    layer.dispose();
+  });
+
+  it('keeps the superclusters seen out to the web stop, where the screen has one, and thins them only past it', () => {
+    // Without a web, the far fade is the stop's own.
+    expect(farOf(REFERENCE_DEPTH)).toEqual({ from: FAR_FROM, gone: FAR_GONE });
+    // A web stop 30 radii out: whole there, thinning past it, gone a little over twice as far.
+    const far = farOf(REFERENCE_DEPTH, 30);
+    expect(far.from).toBeCloseTo(30 * WEB_FAR_FROM);
+    expect(far.gone).toBeCloseTo(30 * WEB_FAR_GONE);
+    expect(WEB_FAR_FROM).toBeGreaterThan(1);
+    const space = spaceOf();
+    const layer = createGroupLayer();
+    layer.attach(space, specs);
+    // Seen from the web stop, 30 radii out, the supercluster is drawn: before, it was gone past six.
+    layer.show(frameOf(space, { cameraAt: [0, 0, 220 * 30], webRadii: 30 }));
+    expect(pointsOf(space, 'science').visible).toBe(true);
+    expect(uniform(space, 'science', 'uFarFrom')).toBeCloseTo(30 * WEB_FAR_FROM);
+    layer.show(frameOf(space, { cameraAt: [0, 0, 220 * 30] }));
+    expect(pointsOf(space, 'science').visible).toBe(false);
     layer.dispose();
   });
 

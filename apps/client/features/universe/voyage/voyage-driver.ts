@@ -727,6 +727,8 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
           stopRadii: superclusterStopDistance(size) / SUPERCLUSTER_RADIUS,
           // A wide screen draws a supercluster larger at its stop than the mock's phone: the layer draws it denser.
           stopScale: stopScaleOf((SUPERCLUSTER_RADIUS * focalOf(size)) / superclusterStopDistance(size)),
+          // The superclusters are seen at the web stop, each its shape, and thin out only past it.
+          ...(webRest === null ? {} : { webRadii: webRest / SUPERCLUSTER_RADIUS }),
           ...(cluster === undefined
             ? {}
             : {

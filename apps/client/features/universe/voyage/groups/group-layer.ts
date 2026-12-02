@@ -63,6 +63,16 @@ export const NEAR_FULL = 0.12;
 export const GLOW_NEAR_FULL = 0.5;
 export const FAR_FROM = 3;
 export const FAR_GONE = 6;
+export const WEB_FAR_FROM = 1.3;
+export const WEB_FAR_GONE = 2.4;
+/** The far fade, in radii of a supercluster: from the stop's own, or past the web stop where the screen has one. */
+export const farOf = (stopRadii: number, webRadii?: number): { readonly from: number; readonly gone: number } => {
+  const scale = stopRadii / REFERENCE_DEPTH;
+  return {
+    from: Math.max(FAR_FROM * scale, (webRadii ?? 0) * WEB_FAR_FROM),
+    gone: Math.max(FAR_GONE * scale, (webRadii ?? 0) * WEB_FAR_GONE),
+  };
+};
 
 /** How much of a point's light shows in a supercluster you are in (`full`) and in one you are not (`dim`). */
 export const ALPHA_FULL = 0.85;
@@ -132,6 +142,12 @@ export interface GroupsFrame {
   readonly stopRadii?: number;
   /** How wide a supercluster is drawn at its stop on this screen, over the mock's phone (`stopScaleOf`); left out, 1. */
   readonly stopScale?: number;
+  /**
+   * Where the screen has a web stop: how many radii of a supercluster that stop stands from the universe's middle. The
+   * superclusters are seen there, each its shape and its colour (the mock), so they thin out only past it
+   * ({@link WEB_FAR_FROM} and {@link WEB_FAR_GONE} times as far), on the way out to the other universes.
+   */
+  readonly webRadii?: number;
   /** The cluster the camera is at or coming to, if any. */
   readonly open?: OpenCluster;
 }
@@ -367,7 +383,7 @@ export function createGroupLayer(): GroupLayer {
       const keep = frame.keep ?? 1;
       const stopRadii = frame.stopRadii ?? REFERENCE_DEPTH;
       const stopScale = Math.max(1, frame.stopScale ?? 1);
-      const scale = stopRadii / REFERENCE_DEPTH;
+      const far = farOf(stopRadii, frame.webRadii);
       const pixelRatio = cappedPixelRatio(frame.space.pixelRatio.value);
       for (const { spec, points } of built.values()) {
         const state = frame.stateOf(spec.id);
@@ -377,7 +393,7 @@ export function createGroupLayer(): GroupLayer {
           frame.cameraAt[2] - spec.centre[2],
         );
         // Every point is within one radius of the centre, so the nearest is `away - radius` off: if even that one is gone, so are all.
-        const gone = (away - spec.radius) / spec.radius >= FAR_GONE * scale;
+        const gone = (away - spec.radius) / spec.radius >= far.gone;
         if (state === 'hidden' || gone || keep <= 0) {
           points.visible = false;
           continue;
@@ -389,8 +405,8 @@ export function createGroupLayer(): GroupLayer {
         uniforms['uStopScale']!.value = stopScale;
         uniforms['uThreadShare']!.value = Math.min(1, THREAD_SHARE * stopScale);
         uniforms['uStopRadii']!.value = stopRadii;
-        uniforms['uFarFrom']!.value = FAR_FROM * scale;
-        uniforms['uFarGone']!.value = FAR_GONE * scale;
+        uniforms['uFarFrom']!.value = far.from;
+        uniforms['uFarGone']!.value = far.gone;
         uniforms['uAlpha']!.value = state === 'full' ? ALPHA_FULL : ALPHA_DIM;
         uniforms['uOpenSlot']!.value = open === undefined || open.slot === NO_SLOT ? NONE_OPEN : open.slot;
         uniforms['uOpen']!.value = open?.openness ?? 0;
