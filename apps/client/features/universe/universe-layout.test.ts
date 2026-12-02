@@ -1,5 +1,5 @@
 import type { SceneDescriptor } from '@knowscroll/scene-core';
-import { indexUniverse, placeLabels, viewFor } from './universe-layout';
+import { indexUniverse, placeLabels, SLIDE_REACH, viewFor } from './universe-layout';
 import { fixtureId, sceneFixture } from './universe.fixture';
 
 /** Authored CI descriptors only. */
@@ -70,5 +70,26 @@ describe('Universe layout', () => {
               second.y < first.y + first.height,
           ).toBe(false);
     expect(placeLabels([request('c', 100, 1)], { width: 20, height: 20 })).toEqual([]);
+  });
+
+  it('slides a wide name along under its place only when asked, so the old look places its labels as it did', () => {
+    // A phone 390 wide, a place at x 225 beside the rail (a blocker down the right side), a name 250 wide: every spot
+    // centred on the place runs into the rail or off the screen.
+    const request = { id: 'here', anchor: { x: 225, y: 346 }, clearance: 12, width: 250, height: 22, priority: 2 };
+    const rail = { x: 300, y: 0, width: 90, height: 844 };
+    const bounds = { width: 390, height: 844 };
+    expect(placeLabels([request], bounds, [rail])).toEqual([]);
+    const [slid] = placeLabels([request], bounds, [rail], { slide: true });
+    expect(slid).toBeDefined();
+    // Under the place and still running past it on both sides, on the screen, clear of the rail, as near centred as that allows.
+    expect(slid!.y).toBe(346 + 12);
+    expect(slid!.x).toBeGreaterThanOrEqual(0);
+    expect(slid!.x).toBeLessThanOrEqual(225 - SLIDE_REACH);
+    expect(slid!.x + slid!.width).toBeGreaterThanOrEqual(225 + SLIDE_REACH);
+    expect(slid!.x + slid!.width).toBeLessThanOrEqual(rail.x);
+    expect(slid!.x + slid!.width).toBeGreaterThan(rail.x - 4);
+    // Where a centred spot is free, sliding changes nothing.
+    const free = { ...request, anchor: { x: 150, y: 346 } };
+    expect(placeLabels([free], bounds, [rail], { slide: true })).toEqual(placeLabels([free], bounds, [rail]));
   });
 });

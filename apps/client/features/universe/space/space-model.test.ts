@@ -2,6 +2,8 @@ import type { RoomStation } from '@knowscroll/contracts';
 import type { SceneDescriptor, SceneLook } from '@knowscroll/scene-core';
 import { fixtureId, sceneFixture } from '../universe.fixture';
 import { indexUniverse } from '../universe-layout';
+import { SUPERCLUSTER_RADIUS, placeGroups, spareStarPoint } from '../voyage/groups/group-layout';
+import type { SpaceSystemDefinition } from './space-definition';
 import { layOutUniverse, looksById, shipPlanetOf, type UniverseSpaceInput } from './space-model';
 
 /** Authored CI descriptors and looks only. */
@@ -283,5 +285,328 @@ describe('laying out a map at scale (D-417)', () => {
         expect(Math.abs(placed.position.x - (anchor.x / 300) * 3.2)).toBeLessThanOrEqual(0.7 + 1e-9);
         expect(Math.abs(placed.position.z - (anchor.y / 300) * 3.2)).toBeLessThanOrEqual(0.7 + 1e-9);
       }
+  });
+});
+
+describe('laying out with and without a groups read (#871)', () => {
+  const systemB = descriptor(110, 'system', fixtureId(1), 750, 450);
+  const starB = descriptor(111, 'star', systemB.objectId, 750, 450);
+  const planetB = descriptor(112, 'planet', systemB.objectId, 1050, 450, { palette: 'ochre' });
+  const systemC = descriptor(120, 'system', fixtureId(1), -1050, 750);
+  const starC = descriptor(121, 'star', systemC.objectId, -1050, 750);
+  const several = (): UniverseSpaceInput =>
+    input({
+      index: indexUniverse([system, star, near, far, region, systemB, starB, planetB, systemC, starC], []),
+      stations: [station(300, system.objectId), station(301, systemB.objectId, planetB.objectId)],
+      dustCueIds: [fixtureId(3), fixtureId(2)],
+    });
+
+  it('without groups, returns exactly what it returned before groups existed, pinned from the code as it was', () => {
+    const space = layOutUniverse(several());
+    expect({ ...space, systemFocus: undefined }).toMatchInlineSnapshot(`
+     {
+       "definition": {
+         "camera": {
+           "drift": 0.9,
+           "fogRange": [
+             46,
+             105,
+           ],
+           "position": [
+             0,
+             22,
+             46,
+           ],
+           "target": [
+             0,
+             0,
+             2,
+           ],
+         },
+         "dust": [
+           {
+             "dots": 700,
+             "id": "0199a000-0000-7000-8000-000000000002",
+             "position": {
+               "x": 2.5486038187432722,
+               "y": 0.5,
+               "z": -10.490471615168024,
+             },
+             "radius": 2.6,
+           },
+           {
+             "dots": 700,
+             "id": "0199a000-0000-7000-8000-000000000003",
+             "position": {
+               "x": 17.508875577935854,
+               "y": 0.5,
+               "z": 0.9651146393050527,
+             },
+             "radius": 2.6,
+           },
+         ],
+         "stations": [
+           {
+             "id": "0199a000-0000-7000-8000-00000000012c",
+             "name": "Room 300",
+             "position": {
+               "x": 1.6824406435535595,
+               "y": 0.6,
+               "z": 0.2595596627636514,
+             },
+             "systemId": "0199a000-0000-7000-8000-000000000064",
+           },
+           {
+             "id": "0199a000-0000-7000-8000-00000000012d",
+             "name": "Room 301",
+             "position": {
+               "x": 10.00351597929935,
+               "y": 0.6,
+               "z": 5.666140803919134,
+             },
+             "systemId": "0199a000-0000-7000-8000-00000000006e",
+           },
+         ],
+         "systems": [
+           {
+             "family": "coral",
+             "id": "0199a000-0000-7000-8000-000000000064",
+             "name": "CI system 100",
+             "orbitFalloff": 0.8,
+             "planetRadius": 0.3,
+             "planets": [
+               {
+                 "hueShift": 40,
+                 "id": "0199a000-0000-7000-8000-000000000066",
+                 "moon": false,
+                 "name": "CI planet 102",
+                 "orbitRadius": 1.5233936064876616,
+                 "rings": true,
+                 "startAngle": 1.5707963267948966,
+                 "type": "frozen",
+                 "variant": 1,
+               },
+               {
+                 "hueShift": -20,
+                 "id": "0199a000-0000-7000-8000-000000000067",
+                 "moon": true,
+                 "name": "CI planet 103",
+                 "orbitRadius": 3.0861668144818393,
+                 "rings": true,
+                 "startAngle": 3.141592653589793,
+                 "type": "gas",
+                 "variant": 0,
+               },
+             ],
+             "position": {
+               "x": -2.141813034750521,
+               "z": -1.443107774714008,
+             },
+             "speed": 0.1,
+             "sunRadius": 0.7876205865200608,
+           },
+           {
+             "family": "teal",
+             "id": "0199a000-0000-7000-8000-00000000006e",
+             "name": "CI system 110",
+             "orbitFalloff": 0.8,
+             "planetRadius": 0.3,
+             "planets": [
+               {
+                 "hueShift": 0,
+                 "id": "0199a000-0000-7000-8000-000000000070",
+                 "name": "CI planet 112",
+                 "orbitRadius": 1.7207560972776264,
+                 "startAngle": 0,
+                 "type": "barren",
+               },
+             ],
+             "position": {
+               "x": 7.426627059513703,
+               "z": 4.518835937976838,
+             },
+             "speed": 0.1,
+             "sunRadius": 0.7142234123777598,
+           },
+           {
+             "family": "teal",
+             "id": "0199a000-0000-7000-8000-000000000078",
+             "name": "CI system 120",
+             "orbitFalloff": 0.8,
+             "planetRadius": 0.3,
+             "planets": [],
+             "position": {
+               "x": -11.143175969645382,
+               "z": 8.367682816879825,
+             },
+             "speed": 0.1,
+             "sunRadius": 0.7334624535962939,
+           },
+         ],
+       },
+       "systemFocus": undefined,
+       "universeFocus": {
+         "center": {
+           "x": -1.7478964064270262,
+           "z": 2.669204113841989,
+         },
+         "halfDepth": 8.198478703037836,
+         "halfWidth": 11.895279563218356,
+         "kind": "universe",
+       },
+       "wholeReach": 21.932024937780593,
+     }
+    `);
+    expect([system, systemB, systemC].map((home) => space.systemFocus(home.objectId))).toMatchInlineSnapshot(`
+     [
+       {
+         "center": {
+           "x": -2.141813034750521,
+           "z": -1.443107774714008,
+         },
+         "kind": "system",
+         "radius": 5.386166814481839,
+         "systemId": "0199a000-0000-7000-8000-000000000064",
+       },
+       {
+         "center": {
+           "x": 7.426627059513703,
+           "z": 4.518835937976838,
+         },
+         "kind": "system",
+         "radius": 4.020756097277626,
+         "systemId": "0199a000-0000-7000-8000-00000000006e",
+       },
+       {
+         "center": {
+           "x": -11.143175969645382,
+           "z": 8.367682816879825,
+         },
+         "kind": "system",
+         "radius": 2.7,
+         "systemId": "0199a000-0000-7000-8000-000000000078",
+       },
+     ]
+    `);
+  });
+
+  /** The first two systems are in one cluster; the third is a star formed since the read. */
+  const groupsOf = (systemIds: readonly string[]) =>
+    placeGroups({
+      superclusters: [{ id: 'super' }],
+      clusters: [{ id: 'cluster', superclusterId: 'super' }],
+      stars: systemIds.map((systemId) => ({ systemId, clusterId: 'cluster' })),
+    });
+  const without = (definition: SpaceSystemDefinition) => ({ ...definition, position: undefined });
+
+  it('with groups, puts every grouped system at its placed position and changes nothing else of it', () => {
+    const groups = groupsOf([system.objectId, systemB.objectId]);
+    const before = layOutUniverse(several()).definition.systems;
+    const after = layOutUniverse({ ...several(), groups }).definition.systems;
+    for (const placed of after.slice(0, 2)) expect(placed.position).toEqual(groups.stars.get(placed.id));
+    // The descriptors are the server's: planets keep their bands and angles, and the sun its size.
+    after.forEach((placed, at) => expect(without(placed)).toEqual(without(before[at]!)));
+    expect(after.map((placed) => placed.id)).toEqual(before.map((placed) => placed.id));
+  });
+
+  it('keeps a station beside its system, as far from it as without groups', () => {
+    const groups = groupsOf([system.objectId, systemB.objectId]);
+    const plain = layOutUniverse(several()).definition;
+    const grouped = layOutUniverse({ ...several(), groups }).definition;
+    grouped.stations!.forEach((placed, at) => {
+      const home = grouped.systems.find((candidate) => candidate.id === placed.systemId)!;
+      const was = plain.stations![at]!;
+      const wasHome = plain.systems.find((candidate) => candidate.id === was.systemId)!;
+      expect(placed.position.x - home.position.x).toBeCloseTo(was.position.x - wasHome.position.x, 9);
+      expect(placed.position.z - home.position.z).toBeCloseTo(was.position.z - wasHome.position.z, 9);
+      expect(placed.position.y).toBe(was.position.y);
+    });
+  });
+
+  it('parks a star the read does not hold at a spot of its own, far from every group, and outside the frame', () => {
+    const groups = groupsOf([system.objectId]);
+    const late = descriptor(130, 'system', fixtureId(1), 0, 0);
+    const lateStar = descriptor(131, 'star', late.objectId, 0, 0);
+    const space = layOutUniverse({
+      ...several(),
+      index: indexUniverse([system, star, systemB, starB, planetB, systemC, starC, late, lateStar], []),
+      groups,
+    });
+    const at = (id: string) => space.definition.systems.find((placed) => placed.id === id)!.position;
+    expect(at(system.objectId)).toEqual(groups.stars.get(system.objectId));
+    for (const parked of [systemB, systemC, late]) expect(at(parked.objectId)).toEqual(spareStarPoint(parked.objectId));
+    // Parked stars do not widen the frame: it is the supercluster's disc, as with no parked star at all.
+    const alone = layOutUniverse({ ...several(), groups }).universeFocus;
+    expect(space.universeFocus).toEqual(alone);
+    expect(space.wholeReach).toBeLessThan(SUPERCLUSTER_RADIUS * 2);
+  });
+
+  it('moves no other parked star when one of them is grouped, and none of the frame', () => {
+    const before = layOutUniverse({ ...several(), groups: groupsOf([system.objectId]) });
+    const after = layOutUniverse({ ...several(), groups: groupsOf([system.objectId, systemB.objectId]) });
+    const at = (space: typeof before, id: string) =>
+      space.definition.systems.find((placed) => placed.id === id)!.position;
+    // C stays parked where it was while B goes into its cluster.
+    expect(at(after, systemC.objectId)).toEqual(at(before, systemC.objectId));
+    expect(at(after, systemB.objectId)).not.toEqual(at(before, systemB.objectId));
+    expect(after.universeFocus.halfWidth).toBeGreaterThanOrEqual(SUPERCLUSTER_RADIUS - 1e-6);
+  });
+
+  it('leaves every grouped system where it was when a star joins the read', () => {
+    const before = layOutUniverse({ ...several(), groups: groupsOf([system.objectId]) }).definition.systems;
+    const after = layOutUniverse({ ...several(), groups: groupsOf([system.objectId, systemB.objectId]) }).definition
+      .systems;
+    expect(after.find((placed) => placed.id === system.objectId)!.position).toEqual(
+      before.find((placed) => placed.id === system.objectId)!.position,
+    );
+  });
+
+  it('with a read that holds no star yet, returns exactly what it returns without groups', () => {
+    const empty = placeGroups({ superclusters: [], clusters: [], stars: [] });
+    const plain = layOutUniverse(several());
+    const same = layOutUniverse({ ...several(), groups: empty });
+    expect({ ...same, systemFocus: undefined }).toEqual({ ...plain, systemFocus: undefined });
+    expect(same.systemFocus(system.objectId)).toEqual(plain.systemFocus(system.objectId));
+  });
+
+  it('frames the grouped systems: bounds, reach and each system’s focus follow the new positions', () => {
+    const groups = groupsOf([system.objectId, systemB.objectId, systemC.objectId]);
+    const space = layOutUniverse({ ...several(), groups });
+    const { universeFocus } = space;
+    for (const placed of space.definition.systems) {
+      expect(Math.abs(placed.position.x - universeFocus.center.x)).toBeLessThanOrEqual(universeFocus.halfWidth);
+      expect(Math.abs(placed.position.z - universeFocus.center.z)).toBeLessThanOrEqual(universeFocus.halfDepth);
+      expect(space.systemFocus(placed.id)!.center).toEqual(placed.position);
+    }
+    // The widest thing is a supercluster's nominal disc, which the frame holds exactly.
+    expect(space.wholeReach).toBeGreaterThanOrEqual(Math.max(universeFocus.halfWidth, universeFocus.halfDepth) - 1e-6);
+  });
+
+  it('frames the whole universe at least as wide as every supercluster it holds, however few stars they have', () => {
+    const groups = groupsOf([system.objectId]);
+    const { universeFocus } = layOutUniverse({ ...several(), groups });
+    const disc = groups.superclusters.get('super')!;
+    expect(universeFocus.center.x - universeFocus.halfWidth).toBeLessThanOrEqual(disc.x - disc.radius + 1e-6);
+    expect(universeFocus.center.x + universeFocus.halfWidth).toBeGreaterThanOrEqual(disc.x + disc.radius - 1e-6);
+    expect(universeFocus.center.z - universeFocus.halfDepth).toBeLessThanOrEqual(disc.z - disc.radius + 1e-6);
+    expect(universeFocus.center.z + universeFocus.halfDepth).toBeGreaterThanOrEqual(disc.z + disc.radius - 1e-6);
+  });
+
+  it('keeps forming dust beside the stars, not out at the rim of the wider frame', () => {
+    const grouped = layOutUniverse({
+      ...several(),
+      dustCueIds: [fixtureId(900), fixtureId(901)],
+      groups: groupsOf([system.objectId, systemB.objectId, systemC.objectId]),
+    }).definition;
+    expect(grouped.dust).toHaveLength(2);
+    for (const cloud of grouped.dust!) {
+      const nearest = Math.min(
+        ...grouped.systems.map((placed) =>
+          Math.hypot(placed.position.x - cloud.position.x, placed.position.z - cloud.position.z),
+        ),
+      );
+      // The same rule as without groups: a few units past the stars' own bounds (the supercluster's disc is not its measure).
+      expect(nearest).toBeLessThan(30);
+    }
   });
 });

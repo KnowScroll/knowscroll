@@ -49,8 +49,16 @@ import {
 } from './universe-note';
 import { AllFriendsChip, AllFriendsSheet } from './voyage/outer/all-friends-list';
 import { FriendSheet } from './voyage/outer/friend-sheet';
-import { friendsLine } from './voyage/outer/outer-copy';
+import { friendsLine, OWN_UNIVERSE_NAME } from './voyage/outer/outer-copy';
 import { useOuterStop, useOuterStopState } from './voyage/outer/outer-stop';
+import {
+  groupInView,
+  nameOfGroup,
+  outwardOfGroup,
+  superclusterOfGroup,
+  systemOfPlace,
+} from './voyage/groups/group-view';
+import { usePlaceGroups } from './voyage/groups/use-place-groups';
 import { useOuterFriends } from './voyage/outer/use-outer-friends';
 import { NoteLine } from './voyage/note-line';
 import { PlanetMapScreen } from './voyage/maps/planet-map-screen';
@@ -264,6 +272,17 @@ export function UniverseSurface({
   // map), not read from the store the stage fills in an effect, so no frame of a mount says "All of it" for a stop that is
   // about to be "Your first stars".
   const hasWeb = outer !== null && !simpleDrawing && !emptySky && index.systems.length > 0;
+  // Your stars have groups (#871), and the stage that draws them is up: the group in view is the stop at the whole universe.
+  const groupsRead = usePlaceGroups();
+  const groupStop =
+    hasWeb && groupsRead !== null && view.kind === 'universe' && !outerState.on && !outerState.web
+      ? groupInView(groupsRead.groups, outerState.group, systemOfPlace(index.byId, state.lastPlace?.id))
+      : null;
+  // From a star of a universe with groups, Back lands in the star's cluster and is named for it (#871).
+  const starBackName =
+    hasWeb && groupsRead !== null && view.kind === 'system'
+      ? nameOfGroup(groupsRead.groups, groupsRead.groups.starIn.get(view.system.objectId)?.cluster ?? '')
+      : undefined;
   const turnSimple = (on: boolean) => {
     if (!on) setUnavailable(null);
     session.setSimple(on);
@@ -531,6 +550,26 @@ export function UniverseSurface({
                 outer: {
                   line: friendsLine(outerFriends.friends.length, outerFriends.status),
                   onLeave: outer.store.down,
+                },
+              }
+            : {})}
+          {...(starBackName !== undefined && shown.kind === 'system' ? { starBack: starBackName } : {})}
+          {...(groupStop !== null && groupsRead !== null && outer !== null && shown.kind === 'universe'
+            ? {
+                group: {
+                  name: nameOfGroup(groupsRead.groups, groupStop.id) ?? '',
+                  level: groupStop.level,
+                  // A cluster goes out to its supercluster; a supercluster to the web, the universe as a whole.
+                  backLabel:
+                    outwardOfGroup(groupsRead.groups, groupStop) === null
+                      ? OWN_UNIVERSE_NAME
+                      : (nameOfGroup(groupsRead.groups, superclusterOfGroup(groupsRead.groups, groupStop).id) ??
+                        OWN_UNIVERSE_NAME),
+                  onBack: () => {
+                    const above = outwardOfGroup(groupsRead.groups, groupStop);
+                    if (above === null) outer.store.enterWeb();
+                    else outer.store.enterGroup(above);
+                  },
                 },
               }
             : {})}

@@ -38,3 +38,13 @@ export function nameBands(
     bottom: Math.max(fixed.bottom, height - room.bottom + ROOM_GAP),
   };
 }
+
+/**
+ * Where names may not sit, as the prototype keeps them (its label pass, `top` and `bot`): clear of the header and of the
+ * chips and caption at the bottom. On a desktop (the prototype's `W >= 900`) the bands are narrower.
+ */
+export const LABEL_BANDS = {
+  phone: { top: 150, bottom: 196 },
+  desktop: { top: 64, bottom: 46 },
+} as const;
+export const DESKTOP_WIDTH = 900;
