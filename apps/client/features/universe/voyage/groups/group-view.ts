@@ -198,3 +198,29 @@ export function superclusterAt(
 ): string {
   return superclusterInView(groups, target) ?? superclusterOfGroup(groups, inView).id;
 }
+
+/**
+ * The cluster the camera is at or in, for opening it in the drawing: the cluster of the star it is at, or the cluster
+ * stop it is at. Its slot is its place among its supercluster's clusters (the layout's ordinal), and its centre is where
+ * the layout put it. Nothing at a supercluster, the web or beyond, or for a star no group holds yet.
+ */
+export function clusterAtTarget(
+  groups: GroupIndex,
+  placement: GroupPlacement,
+  target: { readonly groupId?: string | null | undefined; readonly systemId: string | null },
+):
+  | { readonly superclusterId: string; readonly slot: number; readonly centre: readonly [number, number, number] }
+  | undefined {
+  const clusterId =
+    target.systemId !== null
+      ? groups.starIn.get(target.systemId)?.cluster
+      : target.groupId !== undefined && target.groupId !== null && groups.levels.get(target.groupId) === 'cluster'
+        ? target.groupId
+        : undefined;
+  if (clusterId === undefined) return undefined;
+  const superclusterId = groups.parentOf.get(clusterId);
+  const spot = placement.clusters.get(clusterId);
+  if (superclusterId === undefined || spot === undefined) return undefined;
+  const slot = (groups.clustersIn.get(superclusterId) ?? []).indexOf(clusterId);
+  return slot < 0 ? undefined : { superclusterId, slot, centre: [spot.x, 0, spot.z] };
+}

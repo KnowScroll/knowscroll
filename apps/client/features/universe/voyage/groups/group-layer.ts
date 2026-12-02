@@ -3,7 +3,7 @@ import type { Vec3 } from '../../space/camera-rig';
 import { cappedPixelRatio } from '../../space/frame-clock';
 import { smooth } from '../../space/paint';
 import type { BuiltSpace } from '../../space/scene/build-scene';
-import { groupField, type ClusterPlace, type GroupField } from './group-field';
+import { groupField, NO_SLOT, type ClusterPlace, type GroupField } from './group-field';
 
 /**
  * The superclusters in the three.js scene: for each one a single `Points` of its seeded field (`group-field.ts`) in a unit
@@ -11,63 +11,81 @@ import { groupField, type ClusterPlace, type GroupField } from './group-field';
  * does for the web. Only the structure round the stars is drawn here; the stars are the scene's, at their layout places.
  * No raycasting, no buttons and no text: names and taps are named buttons over the canvas.
  *
- * **One `Points` for each supercluster, not one for all.** Each has its own centre it turns about, its own state (shown,
- * dim, hidden: the one you are in is whole and the others are dim), and its own field, which changes when a cluster forms
- * in it; one merged `Points` would be rebuilt whenever any of them changed and could not be dimmed or hidden by parts.
- * The cost is one draw call each for a few thousand points each, which a person's handful of superclusters (the layout is
- * proven for six clusters and a few superclusters) never makes heavy.
+ * **One `Points` for each supercluster, not one for all.** Each has its own state (the one you are in is whole and the
+ * others are dim) and its own field, which changes when a cluster forms in it; one merged `Points` would be rebuilt
+ * whenever any of them changed and could not be dimmed by parts. One draw call each, for a person's handful.
  *
- * **The turn** ("everything turns", the mock): the shape's own strands and the haze turn slowly about the supercluster's
- * vertical axis through its centre, `TURN_RATE` radians a second from time 0. The central knot, the cluster threads and
- * the cluster knots do not (`GroupField.turns`, 0 for them): they are tied to the places the stars stand at, so the turn
- * never moves a thread's end off its cluster. The vertex shader turns each point by the angle times its `turns`, which
- * is why the turn is in the shader and not in the `Points`' own rotation. Under reduced motion nothing turns.
+ * **Dots and glows.** A thread's dots and a clump's glow are the same size at the supercluster's stop on any screen (a
+ * phone's, where the mock was made: {@link GLOW_PER_RADIUS}), and wider as the camera comes nearer, as a point's are. A
+ * glow that grows past half of {@link GLOW_MOST} fades out rather than becoming a blot.
+ *
+ * **A cluster's stop** (`GroupsFrame.open`). As the camera comes in to a cluster, the rest of the structure steps back to
+ * {@link FIELD_AT_CLUSTER} of its light, the clump lit over that cluster's stars opens (fades) so the stars are seen, and
+ * that cluster's scenery (the smudges round it) comes in. Nothing turns: the clumps where clusters stand are tied to the
+ * stars' places, which never move.
  */
 
-/** The turn of the strands and haze, in radians a second: the mock's `t * 0.02` for a supercluster. */
-export const TURN_RATE = 0.02;
-
 /**
- * A mirror of the shader's turn: where a point at (`x`, `y`, `z`) with `turns` (0 or 1) is when the structure has turned
- * by `angle` radians about the vertical axis through its centre. A point with `turns` 0 is never moved.
- */
-export function turnedPoint(position: Vec3, turns: number, angle: number): Vec3 {
-  const turned = angle * turns;
-  const [cosine, sine] = [Math.cos(turned), Math.sin(turned)];
-  return [position[0] * cosine + position[2] * sine, position[1], -position[0] * sine + position[2] * cosine];
-}
-
-/**
- * A point is this many layout points wide when it is {@link REFERENCE_DEPTH} radii from the camera, and its size goes with
- * the distance as a point's does (twice as near is twice as wide), held between {@link SIZE_LEAST} and {@link SIZE_MOST}
- * so a far point does not vanish and a near one does not become a blot.
+ * A thread's dot is this many layout points wide (times its size) when the camera stands at the supercluster's stop
+ * (`GroupsFrame.stopRadii`), twice as wide twice as near, held between {@link SIZE_LEAST} and {@link SIZE_MOST}.
  */
 export const POINT_SIZE = 1.5;
 export const REFERENCE_DEPTH = 2;
 export const SIZE_LEAST = 0.8;
 export const SIZE_MOST = 6;
+/**
+ * A glow's width at the supercluster's stop: its radius (in radii of the supercluster) times this many layout points, on
+ * any screen (a phone's stop shows a supercluster about this wide in radius), and wider as the camera comes nearer.
+ */
+export const GLOW_PER_RADIUS = 200;
+/** A glow wider than half this fades, and is gone at this width (layout points): one the camera comes near is not a blot. */
+export const GLOW_MOST = 120;
+/**
+ * How wide, in radius, a supercluster is drawn at its stop on the phone the mock was made for (layout points). A screen
+ * that draws it wider (`GroupsFrame.stopScale` times this) draws its glows that much wider, its dots wider by the square
+ * root, and more of its threads' dots ({@link THREAD_SHARE} on a phone, all of them from two and a half times as wide),
+ * so it is the mock's supercluster seen larger, not the same few dots spread thin.
+ */
+export const MOCK_RADIUS_PX = 195;
+export const THREAD_SHARE = 0.4;
+/** How wide a supercluster is drawn, as a multiple of the mock's phone, with its radius `radiusPx` wide on screen at its stop. */
+export const stopScaleOf = (radiusPx: number): number => Math.max(1, radiusPx / MOCK_RADIUS_PX);
 
 /**
  * What the camera's distance does to each point, in radii of the supercluster (the distance along the view, as the shader
  * measures it). A point nearer than {@link NEAR_FROM} is gone and whole from {@link NEAR_FULL}, so nothing the camera
- * passes through becomes a veil (the mock's `sstep(cam.D * 0.03, cam.D * 0.2, dz)`); a point farther than {@link FAR_FROM}
- * thins out and is gone at {@link FAR_GONE}, so the structure fades as the camera climbs away to the web, which takes over.
+ * passes through becomes a veil (the mock's `sstep(cam.D * 0.03, cam.D * 0.2, dz)`); a glow, larger, is whole only from
+ * {@link GLOW_NEAR_FULL}. A point farther than {@link FAR_FROM} thins out and is gone at {@link FAR_GONE}, so the
+ * structure fades as the camera climbs away to the web, which takes over.
  */
 export const NEAR_FROM = 0.02;
 export const NEAR_FULL = 0.12;
+export const GLOW_NEAR_FULL = 0.5;
 export const FAR_FROM = 3;
 export const FAR_GONE = 6;
 
 /** How much of a point's light shows in a supercluster you are in (`full`) and in one you are not (`dim`). */
 export const ALPHA_FULL = 0.85;
 export const ALPHA_DIM = 0.3;
+/** A scenery clump's glow and dots, and yours: scenery is dim (the owner's rule), yours is lit. */
+export const GLOW_SCENERY = 0.22;
+export const GLOW_MINE = 0.9;
+export const GLOW_SMUDGE = 0.65;
+export const DOT_SCENERY = 0.8;
+/** At a cluster's stop, the rest of the structure keeps this share of its light. */
+export const FIELD_AT_CLUSTER = 0.3;
+/**
+ * A cluster opens between these multiples of its stop's distance from the camera: whole at its stop and nearer, closed
+ * from a little over twice as far.
+ */
+export const OPEN_WHOLE_AT = 1.4;
+export const OPEN_GONE_AT = 2.4;
 
 /**
  * The constants above hold for a camera that stands {@link REFERENCE_DEPTH} radii of the supercluster from it at its stop,
  * which the layer was made for. A phone frames a supercluster from farther in radii than a desktop does (a narrow screen fits
  * the width), so the driver says how many (`GroupsFrame.stopRadii`) and the far fade is measured in that: whole at the stop,
- * thinning from a half as far again, gone at twice as far again. A point's size still goes with its distance in radii, as a
- * point's does.
+ * thinning from a half as far again, gone at twice as far again.
  */
 
 /** A mirror of the shader's rule for one point, `depth` radii of the supercluster from the camera: 0 to 1. */
@@ -75,6 +93,10 @@ export const fadeAt = (depth: number, stopRadii: number = REFERENCE_DEPTH): numb
   const scale = stopRadii / REFERENCE_DEPTH;
   return smooth(NEAR_FROM, NEAR_FULL, depth) * (1 - smooth(FAR_FROM * scale, FAR_GONE * scale, depth));
 };
+
+/** How open a cluster is, 0 to 1, with the camera `distance` from its centre and its stop `stopDistance` from it. */
+export const openness = (distance: number, stopDistance: number): number =>
+  1 - smooth(OPEN_WHOLE_AT * stopDistance, OPEN_GONE_AT * stopDistance, distance);
 
 /** How a supercluster is shown: whole, dim (one you are not in) or not at all. */
 export type GroupState = 'full' | 'dim' | 'hidden';
@@ -86,8 +108,15 @@ export interface GroupSpec {
   readonly centre: Vec3;
   /** Its radius in scene units (`SUPERCLUSTER_RADIUS`). */
   readonly radius: number;
-  /** Where its clusters are, as shares of the radius (`clusterPlacesOf`). */
+  /** Where its clusters are, as shares of the radius (`clusterPlacesOf`), in the order they formed. */
   readonly clusters: readonly ClusterPlace[];
+}
+
+/** The cluster the camera is at or coming to: which supercluster, its place in it, and how open (`openness`). */
+export interface OpenCluster {
+  readonly superclusterId: string;
+  readonly slot: number;
+  readonly openness: number;
 }
 
 /** What the driver says of each frame. */
@@ -101,10 +130,10 @@ export interface GroupsFrame {
   readonly keep?: number;
   /** How many radii of a supercluster the camera stands from it at its stop (see {@link fadeAt}); left out, the layer's own. */
   readonly stopRadii?: number;
-  /** Scene time, in seconds, for the turn. */
-  readonly time: number;
-  /** Motion is not welcome: nothing turns. */
-  readonly reducedMotion: boolean;
+  /** How wide a supercluster is drawn at its stop on this screen, over the mock's phone (`stopScaleOf`); left out, 1. */
+  readonly stopScale?: number;
+  /** The cluster the camera is at or coming to, if any. */
+  readonly open?: OpenCluster;
 }
 
 export interface GroupLayer {
@@ -117,7 +146,7 @@ export interface GroupLayer {
   attach(space: BuiltSpace, groups: readonly GroupSpec[]): void;
   /** Starts linking the programs without waiting for the first frame they are drawn in. */
   compile(renderer: THREE.WebGLRenderer, space: BuiltSpace): void;
-  /** Poses every supercluster for this frame: its turn, its state and what the camera's distance does to its points. */
+  /** Poses every supercluster for this frame: its state, what the camera's distance does to its points, and the cluster open. */
   show(frame: GroupsFrame): void;
   /** Takes none of them out of the scene but draws none: this screen is at a stop that shows no supercluster. */
   hide(): void;
@@ -125,51 +154,85 @@ export interface GroupLayer {
   dispose(): void;
 }
 
+/** No cluster is open: a slot no point has. */
+const NONE_OPEN = -10;
+
 const VERTEX = /* glsl */ `
   attribute vec3 aColour;
   attribute float aRank;
   attribute float aSize;
-  attribute float aTurns;
+  attribute float aGlow;
+  attribute float aMine;
+  attribute float aSmudge;
+  attribute float aSlot;
+  attribute float aThread;
   uniform float uKeep;
-  uniform float uTurn;
+  uniform float uThreadShare;
+  uniform float uStopScale;
   uniform float uRadius;
   uniform float uSize;
-  uniform float uReferenceDepth;
+  uniform float uStopRadii;
   uniform float uSizeLeast;
   uniform float uSizeMost;
+  uniform float uGlowScale;
+  uniform float uGlowMost;
+  uniform float uGlowSmudge;
   uniform float uNearFrom;
   uniform float uNearFull;
+  uniform float uGlowNearFull;
   uniform float uFarFrom;
   uniform float uFarGone;
+  uniform float uOpenSlot;
+  uniform float uOpen;
+  uniform float uFieldAtCluster;
+  uniform float uGlowScenery;
+  uniform float uGlowMine;
+  uniform float uDotScenery;
   varying vec3 vColour;
-  varying float vFade;
+  varying float vAlpha;
+  varying float vGlow;
   void main() {
-    // The strands and the haze turn about the vertical axis; what is tied to the stars' places (aTurns 0) stays.
-    float angle = uTurn * aTurns;
-    vec3 turned = vec3(
-      position.x * cos(angle) + position.z * sin(angle),
-      position.y,
-      -position.x * sin(angle) + position.z * cos(angle)
-    );
-    vec4 view = modelViewMatrix * vec4(turned, 1.0);
+    vec4 view = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * view;
     // How far the point is along the view, in radii of the supercluster.
     float depth = max(-view.z, 0.0001) / uRadius;
-    float kept = step(aRank, uKeep);
-    vFade = smoothstep(uNearFrom, uNearFull, depth) * (1.0 - smoothstep(uFarFrom, uFarGone, depth)) * kept;
-    gl_PointSize = clamp(uSize * aSize * uReferenceDepth / depth, uSizeLeast, uSizeMost) * kept;
+    // A small screen draws a share of the threads' dots; all of them thin out together as the camera comes to a star.
+    float kept = step(aRank, uKeep * mix(1.0, uThreadShare, aThread));
+    float fade = smoothstep(uNearFrom, uNearFull, depth) * (1.0 - smoothstep(uFarFrom, uFarGone, depth)) * kept;
+    // 1 for a point of the cluster that is open (its clump or its smudges).
+    float isOpen = step(abs(aSlot - uOpenSlot), 0.5) * step(-0.5, aSlot);
+    // A cluster's smudges show only at its stop; there the rest steps back, and the clump over its stars opens.
+    float shown = aSmudge > 0.5
+      ? isOpen * uOpen
+      : mix(1.0, uFieldAtCluster, uOpen) * (1.0 - isOpen * uOpen);
+    float dotSize = clamp(uSize * aSize * sqrt(uStopScale) * uStopRadii / depth, uSizeLeast, uSizeMost);
+    float wide = 2.0 * aSize * uGlowScale * uStopScale * uStopRadii / depth;
+    float most = uGlowMost * uStopScale;
+    float glowSize = min(wide, most);
+    // A clump's glow fades close up; a smudge's is made to be seen close, at its cluster's stop.
+    float glowLight = aSmudge > 0.5
+      ? uGlowSmudge
+      : mix(uGlowScenery, uGlowMine, aMine) * smoothstep(uNearFull, uGlowNearFull, depth);
+    glowLight *= 1.0 - smoothstep(most * 0.5, most, wide);
+    float light = aGlow > 0.5 ? glowLight : mix(uDotScenery, 1.0, aMine);
+    vAlpha = fade * shown * light;
+    gl_PointSize = (aGlow > 0.5 ? glowSize : dotSize) * kept * step(0.002, vAlpha);
     vColour = aColour;
+    vGlow = aGlow;
   }
 `;
 const FRAGMENT = /* glsl */ `
   varying vec3 vColour;
-  varying float vFade;
+  varying float vAlpha;
+  varying float vGlow;
   uniform float uAlpha;
   void main() {
-    // A soft round dot, so a knot is a glow and not a square.
     float edge = length(gl_PointCoord - vec2(0.5)) * 2.0;
-    float soft = 1.0 - smoothstep(0.0, 1.0, edge);
-    float alpha = uAlpha * vFade * soft;
+    // A dot is a soft round dot; a glow falls off gently and is gone before its square's edge.
+    float soft = vGlow > 0.5
+      ? exp(-edge * edge * 9.0) * (1.0 - smoothstep(0.8, 1.0, edge))
+      : 1.0 - smoothstep(0.0, 1.0, edge);
+    float alpha = uAlpha * vAlpha * soft;
     if (alpha < 0.004) discard;
     gl_FragColor = vec4(vColour, alpha);
   }
@@ -193,22 +256,37 @@ function build(spec: GroupSpec): Built {
   geometry.setAttribute('aColour', new THREE.BufferAttribute(field.colours, 3));
   geometry.setAttribute('aRank', new THREE.BufferAttribute(field.ranks, 1));
   geometry.setAttribute('aSize', new THREE.BufferAttribute(field.sizes, 1));
-  geometry.setAttribute('aTurns', new THREE.BufferAttribute(field.turns, 1));
+  geometry.setAttribute('aGlow', new THREE.BufferAttribute(field.glows, 1));
+  geometry.setAttribute('aMine', new THREE.BufferAttribute(field.mine, 1));
+  geometry.setAttribute('aSmudge', new THREE.BufferAttribute(field.smudges, 1));
+  geometry.setAttribute('aSlot', new THREE.BufferAttribute(field.slots, 1));
+  geometry.setAttribute('aThread', new THREE.BufferAttribute(field.threads, 1));
   const material = new THREE.ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
     uniforms: {
       uKeep: { value: 1 },
-      uTurn: { value: 0 },
+      uThreadShare: { value: THREAD_SHARE },
+      uStopScale: { value: 1 },
       uRadius: { value: spec.radius },
       uSize: { value: POINT_SIZE },
-      uReferenceDepth: { value: REFERENCE_DEPTH },
+      uStopRadii: { value: REFERENCE_DEPTH },
       uSizeLeast: { value: SIZE_LEAST },
       uSizeMost: { value: SIZE_MOST },
+      uGlowScale: { value: GLOW_PER_RADIUS },
+      uGlowMost: { value: GLOW_MOST },
+      uGlowSmudge: { value: GLOW_SMUDGE },
       uNearFrom: { value: NEAR_FROM },
       uNearFull: { value: NEAR_FULL },
+      uGlowNearFull: { value: GLOW_NEAR_FULL },
       uFarFrom: { value: FAR_FROM },
       uFarGone: { value: FAR_GONE },
+      uOpenSlot: { value: NONE_OPEN },
+      uOpen: { value: 0 },
+      uFieldAtCluster: { value: FIELD_AT_CLUSTER },
+      uGlowScenery: { value: GLOW_SCENERY },
+      uGlowMine: { value: GLOW_MINE },
+      uDotScenery: { value: DOT_SCENERY },
       uAlpha: { value: ALPHA_FULL },
     },
     transparent: true,
@@ -287,7 +365,9 @@ export function createGroupLayer(): GroupLayer {
     show(frame) {
       moveInto(frame.space);
       const keep = frame.keep ?? 1;
-      const scale = (frame.stopRadii ?? REFERENCE_DEPTH) / REFERENCE_DEPTH;
+      const stopRadii = frame.stopRadii ?? REFERENCE_DEPTH;
+      const stopScale = Math.max(1, frame.stopScale ?? 1);
+      const scale = stopRadii / REFERENCE_DEPTH;
       const pixelRatio = cappedPixelRatio(frame.space.pixelRatio.value);
       for (const { spec, points } of built.values()) {
         const state = frame.stateOf(spec.id);
@@ -304,15 +384,22 @@ export function createGroupLayer(): GroupLayer {
         }
         points.visible = true;
         const uniforms = points.material.uniforms;
+        const open = frame.open !== undefined && frame.open.superclusterId === spec.id ? frame.open : undefined;
         uniforms['uKeep']!.value = keep;
+        uniforms['uStopScale']!.value = stopScale;
+        uniforms['uThreadShare']!.value = Math.min(1, THREAD_SHARE * stopScale);
+        uniforms['uStopRadii']!.value = stopRadii;
         uniforms['uFarFrom']!.value = FAR_FROM * scale;
         uniforms['uFarGone']!.value = FAR_GONE * scale;
-        uniforms['uTurn']!.value = frame.reducedMotion ? 0 : frame.time * TURN_RATE;
         uniforms['uAlpha']!.value = state === 'full' ? ALPHA_FULL : ALPHA_DIM;
+        uniforms['uOpenSlot']!.value = open === undefined || open.slot === NO_SLOT ? NONE_OPEN : open.slot;
+        uniforms['uOpen']!.value = open?.openness ?? 0;
         // The cap: the scene's pixel ratio is already held to the drawing buffer's, and is held to it again here.
         uniforms['uSize']!.value = POINT_SIZE * pixelRatio;
         uniforms['uSizeLeast']!.value = SIZE_LEAST * pixelRatio;
         uniforms['uSizeMost']!.value = SIZE_MOST * pixelRatio;
+        uniforms['uGlowScale']!.value = GLOW_PER_RADIUS * pixelRatio;
+        uniforms['uGlowMost']!.value = GLOW_MOST * pixelRatio;
       }
     },
     hide() {

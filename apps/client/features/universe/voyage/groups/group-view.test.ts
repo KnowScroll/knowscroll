@@ -1,6 +1,7 @@
 import { placeGroups } from './group-layout';
 import {
   chainsOf,
+  clusterAtTarget,
   clusterOfStar,
   groupForRail,
   groupInView,
@@ -157,6 +158,23 @@ describe('what the camera and the layer take from a read', () => {
     // The first cluster of a supercluster is at its middle.
     expect(first.clusters[0]).toEqual({ x: 0, z: 0 });
     expect(specs[1]!.clusters).toHaveLength(1);
+  });
+
+  it('opens the cluster the camera is at: a star’s, or a cluster stop’s, with its place among its supercluster’s clusters', () => {
+    const c2 = placement.clusters.get('c2')!;
+    expect(clusterAtTarget(groups, placement, { systemId: 's2' })).toEqual({
+      superclusterId: 'S',
+      slot: 1,
+      centre: [c2.x, 0, c2.z],
+    });
+    expect(clusterAtTarget(groups, placement, { systemId: null, groupId: 'c3' })).toMatchObject({
+      superclusterId: 'T',
+      slot: 0,
+    });
+    // A supercluster, the web, or a star no group holds yet opens none.
+    expect(clusterAtTarget(groups, placement, { systemId: null, groupId: 'S' })).toBeUndefined();
+    expect(clusterAtTarget(groups, placement, { systemId: null, groupId: null })).toBeUndefined();
+    expect(clusterAtTarget(groups, placement, { systemId: 'ungrouped' })).toBeUndefined();
   });
 });
 
