@@ -94,7 +94,9 @@ describe('the supercluster and cluster stops (#871)', () => {
 
   it('are rows of the ladder: the supercluster names only forming dust, the cluster names its stars as the universe did', () => {
     expect(STOPS.supercluster).toEqual({ heldAt: STOPS.universe.heldAt, names: ['dust'], written: [] });
-    expect(STOPS.cluster).toEqual(STOPS.universe);
+    // A cluster names as the whole universe does, and writes every star's name however small its sun (owner, 2 December).
+    expect(STOPS.cluster).toEqual({ ...STOPS.universe, smallStarsNamed: true });
+    expect(STOPS.universe.smallStarsNamed).toBeUndefined();
   });
 
   it('are the whole universe seen at a group: only a universe view with a group is at one, and the outer stops win', () => {

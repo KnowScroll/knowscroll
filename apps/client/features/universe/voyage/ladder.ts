@@ -46,6 +46,11 @@ export interface StopSpec {
    * only its button's, for a screen reader.
    */
   readonly written: readonly SpaceAnchor['kind'][];
+  /**
+   * A star's name is written however small its sun is (from 2 points across, not 8; `nameOpacity`): at a cluster a sun is
+   * a few points across on a phone, and the mock names every star there (the owner, 2 December: "Yes, write them").
+   */
+  readonly smallStarsNamed?: boolean;
 }
 
 /** The ladder as data: one row per stop. Stations and dust are named where they are, beside their star. */
@@ -57,8 +62,8 @@ export const STOPS: Readonly<Record<Stop, StopSpec>> = {
   // A supercluster's clusters are the groups layer's own buttons, so no star is named from this far. Forming dust is no group's:
   // it stays a button wherever it is on screen, as at the universe stop.
   supercluster: { heldAt: 0.455, names: ['dust'], written: [] },
-  // A cluster names its stars as the universe stop does.
-  cluster: { heldAt: 0.455, names: ['system', 'station', 'dust'], written: ['system'] },
+  // A cluster names its stars as the universe stop does, and writes every star's name, however small its sun.
+  cluster: { heldAt: 0.455, names: ['system', 'station', 'dust'], written: ['system'], smallStarsNamed: true },
   universe: { heldAt: 0.455, names: ['system', 'station', 'dust'], written: ['system'] },
   star: { heldAt: 0.5, names: ['planet', 'station', 'dust'], written: ['planet', 'station'] },
   planet: { heldAt: 0.415, names: ['region', 'landmark'], written: ['region'] },

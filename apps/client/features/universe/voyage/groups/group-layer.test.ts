@@ -235,7 +235,7 @@ describe('the superclusters layer', () => {
     layer.dispose();
   });
 
-  it('draws a clump’s crisp dots lighter than a thread’s, so twenty in a few pixels keep their colour, and caps a dot as a speck', () => {
+  it('sets a clump’s dots lighter than a thread’s and caps a dot at the mock’s speck: the constants and their uniforms', () => {
     expect(DOT_CLUMP).toBeLessThan(DOT_SCENERY);
     expect(DOT_MINE).toBeGreaterThan(DOT_CLUMP);
     // The mock's largest speck is 2.4 points of radius.

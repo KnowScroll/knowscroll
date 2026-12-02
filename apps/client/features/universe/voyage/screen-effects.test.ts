@@ -7,6 +7,8 @@ import {
   FRIEND_TINT,
   middleOf,
   nameOpacity,
+  SMALL_STAR_NAME_FROM,
+  SMALL_STAR_NAME_FULL,
   NAME_LEAST,
   paleOpacity,
   shadedAt,
@@ -116,6 +118,22 @@ describe('a name’s light by the size of what it names', () => {
     expect(nameOpacity('planet', 5.5)).toBeCloseTo(0.5, 10);
     expect(nameOpacity('planet', 6.5)).toBe(1);
     expect(nameOpacity('planet', 40)).toBe(1);
+  });
+
+  it('brings a star’s in from 2 to 4 across at a stop that names its stars however small, and still takes it out from 58', () => {
+    expect(SMALL_STAR_NAME_FROM).toBeLessThan(SMALL_STAR_NAME_FULL);
+    expect(SMALL_STAR_NAME_FULL).toBeLessThan(8);
+    // A sun 5 points across: unnamed by the usual rule, named in full at a cluster.
+    expect(nameOpacity('system', 2.5)).toBe(0);
+    expect(nameOpacity('system', 2.5, true)).toBe(1);
+    expect(nameOpacity('system', 0.5, true)).toBe(0);
+    expect(nameOpacity('system', 1.5, true)).toBeCloseTo(0.5, 10);
+    // Out again as the camera comes onto it: half at 69 across, gone past 80.
+    expect(nameOpacity('system', 34.5, true)).toBeCloseTo(0.5, 10);
+    expect(nameOpacity('system', 45, true)).toBe(0);
+    // A planet's and anything else's are as they were.
+    expect(nameOpacity('planet', 4, true)).toBe(nameOpacity('planet', 4));
+    expect(nameOpacity('region', 1, true)).toBe(1);
   });
 
   it('brings a star’s in from 8 to 13 across and takes it out again from 58 to 80', () => {
