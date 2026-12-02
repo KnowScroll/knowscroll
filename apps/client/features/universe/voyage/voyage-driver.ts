@@ -503,6 +503,8 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
         dt: lastDt,
         reducedMotion: control.reducedMotion,
         globe: closeUp.onScreen(),
+        // A place held back for a birth bends nothing until it shows (`birth/`).
+        ...(control.birth ? { shown: control.birth.shown } : {}),
       });
     },
     pose(t, space, size) {

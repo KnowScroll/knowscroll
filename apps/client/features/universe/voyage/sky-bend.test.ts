@@ -111,6 +111,35 @@ describe('the bent sky, drawn', () => {
     expect(lens![1]).toBeGreaterThan(SIZE.height / 2);
   });
 
+  it('does not reach out to a planet held back for its birth: the group is as wide as what shows, and a growing planet widens it as it grows', () => {
+    const held = lensesOf(drawn({}, { shown: (id) => (id === 'world' ? 0 : 1) }).calls)[0]!;
+    // The planet is in the scene, at its orbit, but not shown: the star bends as a lone star does.
+    expect(held[2]).toBeCloseTo(HALO_REACH * POINTS_PER_UNIT, -1);
+    const growing = lensesOf(drawn({}, { shown: (id) => (id === 'world' ? 0.5 : 1) }).calls)[0]!;
+    expect(growing[2]).toBeCloseTo((ORBIT / 2) * POINTS_PER_UNIT, -1);
+    const whole = lensesOf(drawn({}, { shown: () => 1 }).calls)[0]!;
+    expect(whole[2]).toBeCloseTo(ORBIT * POINTS_PER_UNIT, -1);
+  });
+
+  it('never narrows below the star’s own glow as a held planet is let go: the lens only grows from the lone star’s to the whole group’s', () => {
+    const widths = [0, 0.01, 0.1, 0.5, 0.9, 1].map(
+      (share) => lensesOf(drawn({}, { shown: (id) => (id === 'world' ? share : 1) }).calls)[0]![2]!,
+    );
+    const lone = HALO_REACH * POINTS_PER_UNIT;
+    for (const width of widths) expect(width).toBeGreaterThanOrEqual(lone - 10);
+    for (let at = 1; at < widths.length; at += 1) expect(widths[at]!).toBeGreaterThanOrEqual(widths[at - 1]! - 1e-6);
+  });
+
+  it('does not scale twice a planet in a star that is itself growing: the planet’s place already carries the star’s growth', () => {
+    const grown = lensesOf(drawn({}, { shown: () => 0.5 }).calls)[0]!;
+    // The scene stands at its full size here, so a planet counts at its place, whatever it says of itself.
+    expect(grown[2]).toBeCloseTo(ORBIT * POINTS_PER_UNIT, -1);
+  });
+
+  it('bends nothing round a star held back itself', () => {
+    expect(lensesOf(drawn({}, { shown: (id) => (id === 'star' ? 0 : 1) }).calls)).toHaveLength(0);
+  });
+
   it('bends a lone star round its glow', () => {
     const [lens] = lensesOf(drawn({ lone: true }).calls);
     expect(lens![2]).toBeCloseTo(HALO_REACH * POINTS_PER_UNIT, -1);

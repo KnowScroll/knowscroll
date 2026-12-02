@@ -69,21 +69,26 @@ beforeEach(() => {
   Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
 });
 
-const screenWith = (trial: boolean) => (
-  <DevicePreferencesProvider initial={{ ...defaultDevicePreferences, universeTrial: trial }}>
-    <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
-      <UniverseScreen />
-    </DisplayProvider>
-  </DevicePreferencesProvider>
-);
+/** Whether the screen last made had the new look: it names a system a star (D1, 30 November), the old look keeps its word. */
+let newLook = false;
+const screenWith = (trial: boolean) => {
+  newLook = trial;
+  return (
+    <DevicePreferencesProvider initial={{ ...defaultDevicePreferences, universeTrial: trial }}>
+      <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+        <UniverseScreen />
+      </DisplayProvider>
+    </DevicePreferencesProvider>
+  );
+};
 
-const SYSTEM = { name: 'CI system 0, a system' } as const;
+const system = () => ({ name: `CI system 0, a ${newLook ? 'star' : 'system'}` });
 const PLANET = { name: 'CI planet 2, a planet' } as const;
 
 async function open(trial: boolean, harness = universeHarness()) {
   mockScope = harness.scope;
   const view = await render(screenWith(trial));
-  await waitFor(() => expect(screen.getByRole('button', SYSTEM)).toBeOnTheScreen());
+  await waitFor(() => expect(screen.getByRole('button', system())).toBeOnTheScreen());
   return {
     harness,
     close: async () => {
@@ -127,7 +132,7 @@ describe('the note line: Lately', () => {
 describe('the note line: coming home from a friend’s Universe', () => {
   it('says where you last landed, once, when the film home asks for it', async () => {
     const { close } = await open(true);
-    await fireEvent.press(screen.getByRole('button', SYSTEM));
+    await fireEvent.press(screen.getByRole('button', system()));
     await fireEvent.press(screen.getByRole('button', { name: 'Back to Your universe' }));
     expect(note()).toBeNull();
     await act(() => {
@@ -142,8 +147,8 @@ describe('the note line: coming home from a friend’s Universe', () => {
     const harness = universeHarness();
     mockScope = harness.scope;
     const first = await render(screenWith(true));
-    await waitFor(() => expect(screen.getByRole('button', SYSTEM)).toBeOnTheScreen());
-    await fireEvent.press(screen.getByRole('button', SYSTEM));
+    await waitFor(() => expect(screen.getByRole('button', system())).toBeOnTheScreen());
+    await fireEvent.press(screen.getByRole('button', system()));
     // The screen goes (the visit is pushed over it), the account does not.
     await first.unmount();
     requestHomeNote();
@@ -166,7 +171,7 @@ describe('the note line: coming home from a friend’s Universe', () => {
 
   it('is not asked of the old look, which has no film home and no line', async () => {
     const { close } = await open(false);
-    await fireEvent.press(screen.getByRole('button', SYSTEM));
+    await fireEvent.press(screen.getByRole('button', system()));
     await fireEvent.press(screen.getByRole('button', { name: 'Back to Universe' }));
     await act(() => {
       requestHomeNote();
@@ -246,7 +251,7 @@ describe('a tap on the ship', () => {
 
   it('says where it last landed, and "Go back there" flies to that place', async () => {
     const { close } = await open(true);
-    await fireEvent.press(screen.getByRole('button', SYSTEM));
+    await fireEvent.press(screen.getByRole('button', system()));
     await fireEvent.press(screen.getByRole('button', PLANET));
     await fireEvent.press(screen.getByRole('button', { name: 'Back to CI system 0' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Back to Your universe' }));
@@ -261,7 +266,7 @@ describe('a tap on the ship', () => {
 
   it('only closes the sheet when the ship last landed where you already are', async () => {
     const { close } = await open(true);
-    await fireEvent.press(screen.getByRole('button', SYSTEM));
+    await fireEvent.press(screen.getByRole('button', system()));
     await tapShip();
     expect(screen.getByTestId('universe-ship-title')).toHaveTextContent('You last landed at CI system 0');
     await fireEvent.press(screen.getByRole('button', { name: 'Go back there' }));
@@ -274,7 +279,7 @@ describe('a tap on the ship', () => {
     const { close } = await open(true);
     await tapShip();
     expect(screen.queryByTestId('universe-list')).toBeNull();
-    await fireEvent.press(screen.getByRole('button', SYSTEM));
+    await fireEvent.press(screen.getByRole('button', system()));
     expect(screen.queryByTestId('universe-ship-sheet')).toBeNull();
     await close();
   });

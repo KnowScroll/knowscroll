@@ -22,7 +22,7 @@ export type BackStep =
  * The step Back takes. `inView` is the group in view at the whole universe (null where there are none); the stops are drawn
  * only where the stage says so (`OuterStopState.groupsOn`). `sessionHasMore` is the session having something open to close
  * (a formation story, a sheet, a card, a pick; not the camera history, which only remembers a place the person has left): at
- * a group stop that comes first, as it did at the whole universe, so Escape closes what is open before it climbs a stop.
+ * a group stop and at the web that comes first, as it did at the whole universe, so Escape closes what is open before it climbs a stop.
  */
 export function backStepOf(
   state: OuterStopState,
@@ -33,7 +33,9 @@ export function backStepOf(
   if (state.listOpen) return { kind: 'closeList' };
   const stops = state.groupsOn && groups !== null && inView !== null ? { groups, inView } : null;
   if (state.on) return { kind: 'down' };
-  if (state.web) return stops === null ? { kind: 'down' } : { kind: 'none' };
+  // The web is reachable with a card, a sheet or a pick open over it: those close first, as they do at a group stop, and the
+  // stop is left by the press after.
+  if (state.web) return stops === null && !sessionHasMore ? { kind: 'down' } : { kind: 'none' };
   if (stops === null || sessionHasMore) return { kind: 'none' };
   const above = outwardOfGroup(stops.groups, stops.inView);
   if (above !== null) return { kind: 'group', group: above };

@@ -63,11 +63,17 @@ export function SearchSky({
   answer,
   anchors,
   size,
+  scale = 1,
 }: {
   readonly answer: SearchAnswer;
   /** Every system this stop draws, with where it is on screen. */
   readonly anchors: readonly SpaceAnchor[];
   readonly size: { readonly width: number; readonly height: number };
+  /**
+   * How much of the suns is drawn, 0 to 1 (`web/web-look.ts`): while they shrink away toward the web, the ring and glow
+   * round each shrink with it, since an anchor's radius is the sun as built.
+   */
+  readonly scale?: number;
 }) {
   const hidden = { 'aria-hidden': true, importantForAccessibility: 'no-hide-descendants' } as const;
   if (answer.lit === null)
@@ -95,7 +101,7 @@ export function SearchSky({
                 key={anchor.id}
                 cx={anchor.x}
                 cy={anchor.y}
-                r={ringOf(anchor.radiusPx).glow * HOLE_SHARE}
+                r={ringOf(anchor.radiusPx).glow * scale * HOLE_SHARE}
                 fill="url(#ks-search-hole)"
               />
             ))}
@@ -106,7 +112,9 @@ export function SearchSky({
       {lit.map((anchor) => {
         // Gradient ids are the page's own on the web: each star's glow is a gradient of its own.
         const gradient = `ks-search-glow-${anchor.id}`;
-        const { ring, glow } = ringOf(anchor.radiusPx);
+        const built = ringOf(anchor.radiusPx);
+        const ring = built.ring * scale;
+        const glow = built.glow * scale;
         return (
           <View
             key={anchor.id}

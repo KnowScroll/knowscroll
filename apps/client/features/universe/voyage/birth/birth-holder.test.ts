@@ -65,6 +65,42 @@ describe('the stage’s hold', () => {
   });
 });
 
+describe('what the stage tells of the places it holds', () => {
+  it('names the held places to a listener, when they change and not otherwise, and says none once they are let go', () => {
+    const holder = createBirthHolder();
+    const heard: ReadonlySet<string>[] = [];
+    holder.subscribeHeld((held) => heard.push(held));
+    // At once: nothing is held.
+    expect(heard.map((held) => [...held])).toEqual([[]]);
+    holder.sync(sync({ bodies: bodies(['s0']) }));
+    expect(heard).toHaveLength(1);
+    holder.sync(sync({ bodies: bodies(['s0', 's9'], [['p9', 's9']]) }));
+    expect(heard).toHaveLength(2);
+    expect([...heard[1]!].sort()).toEqual(['p9', 's9']);
+    expect([...holder.held()].sort()).toEqual(['p9', 's9']);
+    // The same places on the next frame are not told again.
+    holder.frame(performance.now());
+    expect(heard).toHaveLength(2);
+    // Let go, by a story that ends as the card: the listener hears there is none.
+    holder.sync(sync({ bodies: bodies(['s0', 's9'], [['p9', 's9']]), status: 'idle', mode: 'card' }));
+    expect([...heard.at(-1)!]).toEqual([]);
+    expect(holder.held().size).toBe(0);
+  });
+
+  it('shows a held place as 0 of itself, a place no birth touches as whole, and a growing one as its last frame drew it', () => {
+    const holder = createBirthHolder();
+    holder.sync(sync({ bodies: bodies(['s0']) }));
+    holder.sync(sync({ bodies: bodies(['s0', 's9'], [['p9', 's9']]) }));
+    expect(holder.shown('s9')).toBe(0);
+    expect(holder.shown('s0')).toBe(1);
+    holder.sync(sync({ bodies: bodies(['s0', 's9'], [['p9', 's9']]), status: 'idle', mode: 'card' }));
+    const frame = holder.frame(performance.now());
+    const scale = frame.grow.find(([id]) => id === 's9')![1];
+    expect(holder.shown('s9')).toBe(scale);
+    expect(scale).toBeLessThan(1);
+  });
+});
+
 describe('where a birth can be seen', () => {
   const holds = (ids: readonly string[]) => (id: string) => ids.includes(id);
   it('plays a new star only from the whole universe, and only if the stage holds it', () => {

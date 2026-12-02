@@ -42,6 +42,9 @@ export interface HoldState {
   readonly fromEmpty: boolean;
 }
 
+/** No place is held. */
+export const NO_HELD: ReadonlySet<string> = new Set();
+
 export const NO_HOLD: HoldState = {
   drawn: null,
   drawnStars: 0,

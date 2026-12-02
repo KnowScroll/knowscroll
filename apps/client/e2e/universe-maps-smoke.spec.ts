@@ -27,7 +27,7 @@ const region = (page: Page, n: number) => page.getByRole('button', { name: `CI r
 /** Flies to CI planet 2's ground, where the chip stands. Reduced motion draws every stop at once. */
 async function toGround(page: Page, size: Size, paths: string[], options: VoyageOptions = {}): Promise<void> {
   await openVoyage(page, paths, { size, calm: true, alternate: true, ...options });
-  const system = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
+  const system = page.getByRole('button', { name: 'CI system 0, a star', exact: true });
   await expect(system).toBeVisible({ timeout: 60_000 });
   await system.click();
   const planet = page.getByRole('button', { name: 'CI planet 2, a planet', exact: true });
@@ -54,7 +54,7 @@ const ownedByGroundPress = (page: Page, at: { x: number; y: number }): Promise<b
 /** Flies to CI planet 2's globe, the planet stop. Reduced motion turns it to face its first region and holds it still. */
 async function toPlanetStop(page: Page, size: Size): Promise<void> {
   await openVoyage(page, [], { size, calm: true, alternate: true });
-  const system = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
+  const system = page.getByRole('button', { name: 'CI system 0, a star', exact: true });
   await expect(system).toBeVisible({ timeout: 60_000 });
   await system.click();
   const planet = page.getByRole('button', { name: 'CI planet 2, a planet', exact: true });

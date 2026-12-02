@@ -3,7 +3,7 @@ import type { FormationPresentationFact } from '@knowscroll/contracts';
 import type { UniverseSceneState } from '@knowscroll/client-core';
 import type { GroupIndex } from '../groups/group-view';
 import type { Stop } from '../ladder';
-import { birthOf, type Bodies } from './birth-hold';
+import { birthOf, NO_HELD, type Bodies } from './birth-hold';
 import { createBirthHolder, type BirthHolder } from './birth-holder';
 import { SkyBirthContext, type SkyBirthState } from './sky-birth';
 
@@ -126,6 +126,15 @@ export function useBirthHold(
       play: state.play,
     });
   });
+  // The header counts what is shown: the screen is told which places are held, and none when this stage goes.
+  useEffect(() => {
+    if (skyBirth === null) return;
+    const stop = holder.subscribeHeld(skyBirth.setHeld);
+    return () => {
+      stop();
+      skyBirth.setHeld(NO_HELD);
+    };
+  }, [skyBirth, holder]);
   const firstAsked = useRef(new Map<string, number>());
   const waitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const where = useRef({ place, groups });

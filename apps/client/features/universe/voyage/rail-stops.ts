@@ -168,36 +168,56 @@ const CLEAR_GAP = 1;
  * Where a square target of side `size` centred on `at` may stand so that it overlaps none of `boxes`, and stays inside
  * a stage of `room`: where it already is, else the nearest spot beside, above or below a box. A target that fits
  * nowhere stays where it is. Only the target's hit area moves; the place it is for is drawn where it was.
+ *
+ * `avoid` are boxes it is not asked to leave but must not be moved onto, such as another place's target: a spot clear of
+ * them as well is chosen when there is one, and only when there is none the nearest spot clear of `boxes` alone.
  */
 export function standClearOf(
   at: { readonly x: number; readonly y: number },
   size: number,
   boxes: readonly Box[],
   room: { readonly width: number; readonly height: number },
+  avoid: readonly Box[] = [],
 ): { readonly x: number; readonly y: number } {
   const half = size / 2;
-  const hits = (x: number, y: number) =>
-    boxes.some(
+  const overlaps = (list: readonly Box[], x: number, y: number) =>
+    list.some(
       (box) => x - half < box.x + box.width && x + half > box.x && y - half < box.y + box.height && y + half > box.y,
     );
-  if (!hits(at.x, at.y)) return at;
-  let best: { x: number; y: number } | null = null;
-  let bestMove = Infinity;
-  const consider = (x: number, y: number) => {
-    if (x < half || x > room.width - half || y < half || y > room.height - half || hits(x, y)) return;
-    const move = Math.hypot(x - at.x, y - at.y);
-    if (move >= bestMove) return;
-    best = { x, y };
-    bestMove = move;
+  if (!overlaps(boxes, at.x, at.y)) return at;
+  const nearest = (clear: (x: number, y: number) => boolean): { x: number; y: number } | null => {
+    let best: { x: number; y: number } | null = null;
+    let bestMove = Infinity;
+    const consider = (x: number, y: number) => {
+      if (x < half || x > room.width - half || y < half || y > room.height - half || !clear(x, y)) return;
+      const move = Math.hypot(x - at.x, y - at.y);
+      if (move >= bestMove) return;
+      best = { x, y };
+      bestMove = move;
+    };
+    // A spot beside a neighbour counts too: the spots beside the rail's boxes may all be taken by it.
+    for (const box of [...boxes, ...avoid]) {
+      consider(box.x - half - CLEAR_GAP, at.y);
+      consider(box.x + box.width + half + CLEAR_GAP, at.y);
+      consider(at.x, box.y - half - CLEAR_GAP);
+      consider(at.x, box.y + box.height + half + CLEAR_GAP);
+    }
+    return best;
   };
-  for (const box of boxes) {
-    consider(box.x - half - CLEAR_GAP, at.y);
-    consider(box.x + box.width + half + CLEAR_GAP, at.y);
-    consider(at.x, box.y - half - CLEAR_GAP);
-    consider(at.x, box.y + box.height + half + CLEAR_GAP);
-  }
-  return best ?? at;
+  return (
+    nearest((x, y) => !overlaps(boxes, x, y) && !overlaps(avoid, x, y)) ??
+    nearest((x, y) => !overlaps(boxes, x, y)) ??
+    at
+  );
 }
+
+/** The square a target covers. */
+const squareOf = (box: TargetBox): Box => ({
+  x: box.x - box.size / 2,
+  y: box.y - box.size / 2,
+  width: box.size,
+  height: box.size,
+});
 
 /**
  * The tap targets of the places on screen: kept from covering each other (`separateTargets`) and from standing under
@@ -211,5 +231,14 @@ export function placeTargets(
 ): readonly TargetBox[] {
   const offRail = (boxes: readonly TargetBox[]): TargetBox[] =>
     boxes.map((box) => ({ ...box, ...standClearOf(box, box.size, rail, room) }));
-  return offRail(separateTargets(offRail(separateTargets(targets))));
+  // The last move off the rail looks at the neighbours too: it must not put a target on one the passes had just set apart.
+  const offRailBesideOthers = (boxes: readonly TargetBox[]): TargetBox[] => {
+    const placed = boxes.map((box) => ({ ...box }));
+    placed.forEach((box, at) => {
+      const others = placed.filter((_, other) => other !== at).map(squareOf);
+      Object.assign(box, standClearOf(box, box.size, rail, room, others));
+    });
+    return placed;
+  };
+  return offRailBesideOthers(separateTargets(offRail(separateTargets(targets))));
 }

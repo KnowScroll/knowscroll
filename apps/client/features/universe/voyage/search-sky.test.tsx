@@ -63,6 +63,15 @@ describe('the sky’s answer to a search', () => {
     expect(find('universe-search-dim')).toBeNull();
   });
 
+  it('draws the ring and glow of a star at the share of its sun that is drawn, as the suns shrink away toward the web', async () => {
+    const whole = await render(<SearchSky answer={{ lit: ['a'] }} anchors={[anchor('a')]} size={SIZE} />);
+    expect(find('voyage-search-lit-a')).toHaveStyle({ width: 72, height: 72, left: 64, top: 164 });
+    await whole.unmount();
+    await render(<SearchSky answer={{ lit: ['a'] }} anchors={[anchor('a')]} size={SIZE} scale={0.5} />);
+    // Half a sun: half the glow, still centred on the star.
+    expect(find('voyage-search-lit-a')).toHaveStyle({ width: 36, height: 36, left: 82, top: 182 });
+  });
+
   it('dims the whole sky and rings nothing when a query matches no system', async () => {
     await render(<SearchSky answer={{ lit: [] }} anchors={[anchor('a')]} size={SIZE} />);
     expect(find('voyage-search-sky')).not.toBeNull();

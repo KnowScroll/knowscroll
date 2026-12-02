@@ -48,3 +48,24 @@ describe('the plain lists of a map of thousands of systems (D-417)', () => {
     expect(focus).toHaveBeenCalledWith('system-1');
   });
 });
+
+describe('what the outline calls a system', () => {
+  const listed: ListedUniverse = { systems: [system(1, true)], rooms: [] };
+
+  it('says star in the new look: the heading button’s name, and the note of a map of thousands', async () => {
+    await render(<SystemSections session={sessionOf().session} listed={listed} onSystem={jest.fn()} star />);
+    expect(screen.getByRole('button', { name: 'System 1, star' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'System 1, system' })).toBeNull();
+    const many: ListedUniverse = { systems: Array.from({ length: 3000 }, (_, n) => system(n, false)), rooms: [] };
+    await render(<SystemSections session={sessionOf().session} listed={many} star />);
+    expect(screen.getByTestId('simple-systems-more')).toHaveTextContent(
+      `Showing ${LISTED_SYSTEM_LIMIT} of 3000 stars. Search to find the rest.`,
+    );
+  });
+
+  it('says system as ever without it', async () => {
+    await render(<SystemSections session={sessionOf().session} listed={listed} onSystem={jest.fn()} />);
+    expect(screen.getByRole('button', { name: 'System 1, system' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'System 1, star' })).toBeNull();
+  });
+});
