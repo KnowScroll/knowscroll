@@ -16,9 +16,9 @@ import { smooth } from '../space/paint';
 import type { BuiltSpace } from '../space/scene/build-scene';
 import type { SpaceCameraDriver } from '../space/space-renderer';
 import { flightAt, planFlight, type FlightPlan } from './flight';
-import { createGroupLayer, type GroupState } from './groups/group-layer';
+import { createGroupLayer, openness, stopScaleOf, type GroupState } from './groups/group-layer';
 import { SUPERCLUSTER_RADIUS } from './groups/group-layout';
-import { chainsOf, specsOf, superclusterAt, superclusterOfGroup } from './groups/group-view';
+import { chainsOf, clusterAtTarget, specsOf, superclusterAt, superclusterOfGroup } from './groups/group-view';
 import { STOPS, targetKey, type Stop, type VoyageTarget } from './ladder';
 import { createPlanetCloseUp } from './planet-close-up';
 import { createShipLayer } from './ship-layer';
@@ -717,15 +717,36 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
         // The supercluster you are in is whole, the others dim; all of it thins out as the camera comes down to a star.
         const inside = superclusterAt(groups.index, control.target, groups.inView);
         const clusterAt = clusterStopDistance(size);
+        // The cluster the camera is at or coming to opens: its scenery comes in and the clump over its stars fades.
+        const cluster = clusterAtTarget(groups.index, groups.placement, control.target);
+        const cameraAt = vec(cameraPosition);
         groupLayer.show({
           space,
-          cameraAt: vec(cameraPosition),
+          cameraAt,
           stateOf: (id): GroupState => (id === inside ? 'full' : 'dim'),
           keep: smooth(GROUP_GONE_AT * clusterAt, GROUP_WHOLE_AT * clusterAt, distance),
           // A phone stands farther from a supercluster, in its radii, than a desktop does: the layer measures in that.
           stopRadii: superclusterStopDistance(size) / SUPERCLUSTER_RADIUS,
-          time: t,
-          reducedMotion: control.reducedMotion,
+          // A wide screen draws a supercluster larger at its stop than the mock's phone: the layer draws it denser.
+          stopScale: stopScaleOf((SUPERCLUSTER_RADIUS * focalOf(size)) / superclusterStopDistance(size)),
+          // The superclusters are seen at the web stop, each its shape, and thin out only past it.
+          ...(webRest === null ? {} : { webRadii: webRest / SUPERCLUSTER_RADIUS }),
+          ...(cluster === undefined
+            ? {}
+            : {
+                open: {
+                  superclusterId: cluster.superclusterId,
+                  slot: cluster.slot,
+                  openness: openness(
+                    Math.hypot(
+                      cameraAt[0] - cluster.centre[0],
+                      cameraAt[1] - cluster.centre[1],
+                      cameraAt[2] - cluster.centre[2],
+                    ),
+                    clusterAt,
+                  ),
+                },
+              }),
         });
       }
       // A new star or planet held back for its birth in the sky, growing in, or being born (`birth/`): after `showOnly`,

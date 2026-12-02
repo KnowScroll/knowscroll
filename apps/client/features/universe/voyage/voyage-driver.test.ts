@@ -924,6 +924,24 @@ describe('the supercluster and cluster stops (#871)', () => {
     placement: placeGroups(read),
     inView,
   });
+  /**
+   * As `layOutUniverse` frames a grouped universe (`space-model.ts`): the whole-universe frame, which the web and the outer
+   * stop are measured from, also holds each supercluster's nominal disc.
+   */
+  const frameGroups = (r: ReturnType<typeof rig>) => {
+    const discs = [...placeGroups(read).superclusters.values()];
+    const focus = r.control.universeFocus;
+    const left = Math.min(focus.center.x - focus.halfWidth, ...discs.map((disc) => disc.x - disc.radius));
+    const right = Math.max(focus.center.x + focus.halfWidth, ...discs.map((disc) => disc.x + disc.radius));
+    const near = Math.min(focus.center.z - focus.halfDepth, ...discs.map((disc) => disc.z - disc.radius));
+    const far = Math.max(focus.center.z + focus.halfDepth, ...discs.map((disc) => disc.z + disc.radius));
+    r.control.universeFocus = {
+      kind: 'universe',
+      center: { x: (left + right) / 2, z: (near + far) / 2 },
+      halfWidth: (right - left) / 2,
+      halfDepth: (far - near) / 2,
+    };
+  };
   const at = (stop: 'supercluster' | 'cluster', groupId: string): VoyageTarget => ({
     stop,
     groupId,
@@ -940,6 +958,7 @@ describe('the supercluster and cluster stops (#871)', () => {
   it('draws a layer for each supercluster once the screen has groups, shows the one you are in whole and the others dim', () => {
     const r = rig(at('supercluster', 'S'), definition, { web: true });
     r.control.placeGroups = groupsAt({ level: 'supercluster', id: 'S' });
+    frameGroups(r);
     r.step();
     expect(layerOf(r, 'S').visible).toBe(true);
     expect(layerOf(r, 'S').material.uniforms['uAlpha']!.value).toBe(ALPHA_FULL);
@@ -956,6 +975,7 @@ describe('the supercluster and cluster stops (#871)', () => {
     r.step();
     expect(layerOf(r, 'S')).toBeUndefined();
     r.control.placeGroups = groupsAt({ level: 'supercluster', id: 'S' });
+    frameGroups(r);
     r.control.target = at('supercluster', 'S');
     r.step();
     expect(layerOf(r, 'S')).toBeDefined();
@@ -966,6 +986,7 @@ describe('the supercluster and cluster stops (#871)', () => {
   it('tells the screen where the centres are: the superclusters at the web, the clusters of the one in view at a supercluster, none at a star', () => {
     const r = rig(target('web', null), definition, { web: true });
     r.control.placeGroups = groupsAt({ level: 'supercluster', id: 'S' });
+    frameGroups(r);
     r.step();
     expect(r.last().groups?.superclusters.map((group) => group.id)).toEqual(['S', 'T']);
     expect(r.last().groups?.clusters).toEqual([]);
@@ -984,6 +1005,7 @@ describe('the supercluster and cluster stops (#871)', () => {
     const r = rig(target('universe', null), definition, { web: true });
     r.step();
     r.control.placeGroups = groupsAt({ level: 'supercluster', id: 'S' });
+    frameGroups(r);
     r.control.target = at('supercluster', 'S');
     r.step();
     expect(r.last().flying).toBe(false);

@@ -1,14 +1,21 @@
 import { BUBBLE_COLOURS } from '../../crossing/crossing-bubble';
 import {
-  GROUP_POINTS,
+  CLEAR,
+  CLUMP_DOTS,
+  CLUSTER_SLOTS,
+  NO_SLOT,
   SHAPE_NAMES,
+  SMUDGES,
+  SMUDGE_DOTS_EACH,
+  THREAD_POINTS,
   clusterPlacesOf,
   groupField,
   shapeOf,
   type ClusterPlace,
+  type GroupField,
   type GroupShape,
 } from './group-field';
-import { placeGroups, SUPERCLUSTER_RADIUS } from './group-layout';
+import { CLUSTER_RADIUS, placeGroups, SUPERCLUSTER_CAPACITY, SUPERCLUSTER_RADIUS } from './group-layout';
 
 /** The places the layout gives the clusters of one supercluster holding `count` clusters, as shares of its radius. */
 function placesOf(count: number): ClusterPlace[] {
@@ -30,125 +37,144 @@ function idsOfEveryShape(): Record<GroupShape, string> {
   return found as Record<GroupShape, string>;
 }
 
-const rms = (field: ReturnType<typeof groupField>, axis: 0 | 1 | 2): number => {
-  let sum = 0;
-  for (let at = 0; at < field.count; at += 1) sum += field.positions[at * 3 + axis]! ** 2;
-  return Math.sqrt(sum / field.count);
-};
-const roundedRgb = (field: ReturnType<typeof groupField>, at: number): string =>
+const pointOf = (field: GroupField, at: number): [number, number, number] => [
+  field.positions[at * 3]!,
+  field.positions[at * 3 + 1]!,
+  field.positions[at * 3 + 2]!,
+];
+const groundDistance = (a: readonly number[], b: ClusterPlace): number => Math.hypot(a[0]! - b.x, a[2]! - b.z);
+const indices = (field: GroupField, test: (at: number) => boolean): number[] =>
+  Array.from({ length: field.count }, (_, at) => at).filter(test);
+const roundedRgb = (field: GroupField, at: number): string =>
   [0, 1, 2].map((channel) => Math.round(field.colours[at * 3 + channel]! * 255)).join(',');
 const hexRgb = (hex: string): string => [1, 3, 5].map((from) => parseInt(hex.slice(from, from + 2), 16)).join(',');
 
+const isGlow = (field: GroupField) => (at: number) => field.glows[at] === 1;
+const isSmudge = (field: GroupField) => (at: number) => field.smudges[at] === 1;
+const isThread = (field: GroupField) => (at: number) => field.threads[at] === 1;
+
 describe('a supercluster drawn as points', () => {
-  const places = placesOf(6);
-  const field = groupField('science', places);
+  const six = placesOf(SUPERCLUSTER_CAPACITY);
+  const field = groupField('science', six);
 
-  it('is a few thousand points, no more, as arrays a Points can take', () => {
-    expect(field.count).toBe(GROUP_POINTS);
-    expect(GROUP_POINTS).toBeGreaterThanOrEqual(2000);
-    expect(GROUP_POINTS).toBeLessThanOrEqual(4000);
-    expect(field.positions).toHaveLength(GROUP_POINTS * 3);
-    expect(field.colours).toHaveLength(GROUP_POINTS * 3);
-    expect(field.ranks).toHaveLength(GROUP_POINTS);
-    expect(field.sizes).toHaveLength(GROUP_POINTS);
+  it('stands a supercluster’s clusters at the layout’s six places, the first at the middle', () => {
+    expect(CLUSTER_SLOTS).toHaveLength(SUPERCLUSTER_CAPACITY);
+    six.forEach((place, at) => {
+      expect(place.x).toBeCloseTo(CLUSTER_SLOTS[at]!.x, 9);
+      expect(place.z).toBeCloseTo(CLUSTER_SLOTS[at]!.z, 9);
+    });
+    expect(CLUSTER_SLOTS[0]).toEqual({ x: 0, z: 0 });
+    expect(Math.hypot(six[1]!.x, six[1]!.z)).toBeCloseTo((2 * CLUSTER_RADIUS + 10) / SUPERCLUSTER_RADIUS, 5);
   });
 
-  it('is exactly as many points for no cluster, one, a cluster at the middle only, two and six: nothing drawn shows how much was read', () => {
-    for (const count of [0, 1, 2, 6]) {
-      const counted = groupField('science', placesOf(count));
-      expect(counted.count).toBe(GROUP_POINTS);
-      expect(counted.positions).toHaveLength(GROUP_POINTS * 3);
-      expect(Array.from(counted.positions).every(Number.isFinite)).toBe(true);
+  it('is the same points in the same places for no cluster, one and six: nothing drawn shows how much was read', () => {
+    const fields = [0, 1, 2, 6].map((count) => groupField('science', placesOf(count)));
+    for (const other of fields) {
+      expect(other.count).toBe(field.count);
+      expect(Array.from(other.positions)).toEqual(Array.from(field.positions));
+      expect(Array.from(other.glows)).toEqual(Array.from(field.glows));
+      expect(Array.from(other.smudges)).toEqual(Array.from(field.smudges));
+      expect(Array.from(other.slots)).toEqual(Array.from(field.slots));
     }
-  });
-
-  it('is the same field for the same id and clusters, and another for another id or other clusters', () => {
-    expect(Array.from(groupField('science', places).positions)).toEqual(Array.from(field.positions));
-    expect(Array.from(groupField('science', places).colours)).toEqual(Array.from(field.colours));
-    expect(Array.from(groupField('history', places).positions)).not.toEqual(Array.from(field.positions));
-    expect(Array.from(groupField('science', placesOf(2)).positions)).not.toEqual(Array.from(field.positions));
-  });
-
-  it('lies in a ball of radius 1, for no cluster and for the most the layout is proven for', () => {
-    for (const clusters of [placesOf(0), placesOf(1), places]) {
-      const bounded = groupField('science', clusters);
-      let widest = 0;
-      for (let at = 0; at < bounded.count; at += 1)
-        widest = Math.max(
-          widest,
-          Math.hypot(bounded.positions[at * 3]!, bounded.positions[at * 3 + 1]!, bounded.positions[at * 3 + 2]!),
-        );
-      expect(widest).toBeLessThanOrEqual(1 + 1e-6);
-      expect(widest).toBeGreaterThan(0.6);
-    }
-  });
-
-  it('puts the end of a thread at each cluster’s place, on the ground, in the order given, with points gathered there', () => {
-    expect(places).toHaveLength(6);
-    expect(field.threadEnds).toHaveLength(6);
-    places.forEach((place, index) => {
-      expect(field.threadEnds[index]).toEqual([place.x, 0, place.z]);
-      let near = 0;
-      for (let at = 0; at < field.count; at += 1)
-        if (
-          Math.hypot(
-            field.positions[at * 3]! - place.x,
-            field.positions[at * 3 + 1]!,
-            field.positions[at * 3 + 2]! - place.z,
-          ) < 0.08
-        )
-          near += 1;
-      // A cluster's knot alone is a sixth of a seventh of the points; a haze would put under ten here.
-      expect(near).toBeGreaterThan(40);
+    // What differs is which clumps are lit: one glow for each cluster there is, and none for none.
+    fields.forEach((other, at) => {
+      const lit = indices(other, (point) => other.glows[point] === 1 && other.mine[point] === 1);
+      expect(lit).toHaveLength([0, 1, 2, 6][at]!);
     });
   });
 
-  it('draws a thread from each cluster that is not at the middle toward the central knot', () => {
-    // Points along the straight line a quarter of the way in from the far cluster (the thread bows, so a wide berth).
-    const far = places.reduce((best, place) =>
-      Math.hypot(place.x, place.z) > Math.hypot(best.x, best.z) ? place : best,
-    );
-    const lone = groupField('science', [far]);
-    const bare = groupField('science', []);
-    const aroundMidway = (of: typeof lone): number => {
-      let near = 0;
-      for (let at = 0; at < of.count; at += 1)
-        if (
-          Math.hypot(
-            of.positions[at * 3]! - far.x / 2,
-            of.positions[at * 3 + 1]!,
-            of.positions[at * 3 + 2]! - far.z / 2,
-          ) < 0.12
-        )
-          near += 1;
-      return near;
-    };
-    expect(aroundMidway(lone)).toBeGreaterThan(aroundMidway(bare) + 20);
+  it('is the same field for the same id, and another for another id', () => {
+    expect(Array.from(groupField('science', six).positions)).toEqual(Array.from(field.positions));
+    expect(Array.from(groupField('history', six).positions)).not.toEqual(Array.from(field.positions));
   });
 
-  it('gathers the dense knot at the middle', () => {
-    let near = 0;
-    for (let at = 0; at < field.count; at += 1)
-      if (Math.hypot(field.positions[at * 3]!, field.positions[at * 3 + 1]!, field.positions[at * 3 + 2]!) < 0.1)
-        near += 1;
-    // A uniform ball would put a tenth of one per cent of its points there.
-    expect(near / field.count).toBeGreaterThan(0.05);
-  });
-
-  it('turns the strands and the haze only: the central knot, the cluster threads and the cluster knots are tied to the places', () => {
-    const [strands, threads, centre, knots, haze] = field.parts;
-    expect(strands + threads + centre + knots + haze).toBe(GROUP_POINTS);
-    expect(threads).toBeGreaterThan(0);
-    expect(knots).toBeGreaterThan(0);
-    for (let index = 0; index < field.count; index += 1) {
-      const tied = index >= strands && index < strands + threads + centre + knots;
-      expect(field.turns[index]).toBe(tied ? 0 : 1);
+  it('lies in a ball of radius 1, as arrays a Points can take', () => {
+    expect(field.positions).toHaveLength(field.count * 3);
+    expect(field.colours).toHaveLength(field.count * 3);
+    for (const array of [field.ranks, field.sizes, field.glows, field.mine, field.smudges, field.threads, field.slots])
+      expect(array).toHaveLength(field.count);
+    for (let at = 0; at < field.count; at += 1) {
+      const [x, y, z] = pointOf(field, at);
+      expect(Math.hypot(x, y, z)).toBeLessThanOrEqual(1 + 1e-6);
     }
-    // The same for a supercluster with nothing to tie its threads to.
-    const bare = groupField('science', []);
-    expect(bare.parts[1]).toBe(0);
-    expect(bare.parts[3]).toBe(0);
-    expect(bare.turns.reduce((sum, turns) => sum + turns, 0)).toBe(bare.parts[0] + bare.parts[4]);
+    expect(field.count).toBeLessThan(12_000);
+  });
+
+  it('is made of the threads’ dots, the clumps and the smudges, in those numbers', () => {
+    expect(indices(field, isThread(field))).toHaveLength(THREAD_POINTS);
+    expect(field.parts.threadPoints).toBe(THREAD_POINTS);
+    expect(field.parts.smudges).toBe(SMUDGES * SUPERCLUSTER_CAPACITY);
+    expect(field.count).toBe(
+      THREAD_POINTS + field.parts.clumps * (1 + CLUMP_DOTS) + field.parts.smudges * (1 + SMUDGE_DOTS_EACH),
+    );
+    expect(indices(field, (at) => isGlow(field)(at) && !isSmudge(field)(at))).toHaveLength(field.parts.clumps);
+    // The mock's clumps along the threads are there, as well as the one at each place and the middle.
+    expect(field.parts.clumps).toBeGreaterThan(SUPERCLUSTER_CAPACITY + 20);
+  });
+
+  it('runs a thread through every cluster place, whether a cluster stands there or not', () => {
+    const lone = groupField('science', placesOf(1));
+    const threadDots = indices(lone, isThread(lone)).map((at) => pointOf(lone, at));
+    for (const place of CLUSTER_SLOTS) {
+      const near = threadDots.filter((point) => groundDistance(point, place) < 0.04 && Math.abs(point[1]) < 0.05);
+      expect(near.length).toBeGreaterThan(5);
+    }
+  });
+
+  it('lights a clump at each place a cluster stands, on the place itself, and lights nothing else', () => {
+    const two = groupField('science', placesOf(2));
+    const lit = indices(two, (at) => two.mine[at] === 1);
+    expect(new Set(lit.map((at) => two.slots[at]))).toEqual(new Set([0, 1]));
+    const litGlows = lit.filter(isGlow(two));
+    expect(litGlows.map((at) => two.slots[at]).sort()).toEqual([0, 1]);
+    for (const at of litGlows) {
+      const place = CLUSTER_SLOTS[two.slots[at]!]!;
+      const [x, y, z] = pointOf(two, at);
+      expect([x, y, z].map((value) => Math.round(value * 1e6) / 1e6)).toEqual(
+        [place.x, 0, place.z].map((value) => Math.round(value * 1e6) / 1e6),
+      );
+    }
+    // A lit clump glows wider than a scenery clump, so it covers its stars.
+    const sceneryGlows = indices(two, (at) => isGlow(two)(at) && !isSmudge(two)(at) && two.mine[at] === 0);
+    const widestScenery = Math.max(...sceneryGlows.map((at) => two.sizes[at]!));
+    for (const at of litGlows) expect(two.sizes[at]!).toBeGreaterThan(widestScenery * 0.9);
+  });
+
+  it('never stands a scenery clump where a cluster’s stars could be', () => {
+    const scenery = indices(field, (at) => isGlow(field)(at) && !isSmudge(field)(at) && field.slots[at] === NO_SLOT);
+    expect(scenery.length).toBeGreaterThan(20);
+    for (const at of scenery)
+      for (const place of CLUSTER_SLOTS)
+        expect(groundDistance(pointOf(field, at), place)).toBeGreaterThanOrEqual(CLEAR);
+    expect(CLEAR).toBeGreaterThan(CLUSTER_RADIUS / SUPERCLUSTER_RADIUS);
+  });
+
+  it('puts a cluster’s smudges round its place, past where its farthest star could stand, and never on another place’s stars', () => {
+    const smudgeGlows = indices(field, (at) => isGlow(field)(at) && isSmudge(field)(at));
+    expect(smudgeGlows).toHaveLength(SMUDGES * SUPERCLUSTER_CAPACITY);
+    let clearOfOthers = 0;
+    for (const at of smudgeGlows) {
+      const slot = field.slots[at]!;
+      const point = pointOf(field, at);
+      // A full cluster's farthest star stands 29.1 out.
+      expect(groundDistance(point, CLUSTER_SLOTS[slot]!) * SUPERCLUSTER_RADIUS).toBeGreaterThan(30);
+      expect(groundDistance(point, CLUSTER_SLOTS[slot]!) * SUPERCLUSTER_RADIUS).toBeLessThan(CLUSTER_RADIUS * 2);
+      if (CLUSTER_SLOTS.every((place, index) => index === slot || groundDistance(point, place) >= CLEAR))
+        clearOfOthers += 1;
+    }
+    // A few tries each find a clear spot for nearly all of them; the count is kept whatever.
+    expect(clearOfOthers / smudgeGlows.length).toBeGreaterThan(0.95);
+    // Each cluster place has the same number.
+    for (let slot = 0; slot < SUPERCLUSTER_CAPACITY; slot += 1)
+      expect(smudgeGlows.filter((at) => field.slots[at] === slot)).toHaveLength(SMUDGES);
+  });
+
+  it('runs a thread and lights a clump for a cluster past the six the layout is proven for', () => {
+    const seven = placesOf(SUPERCLUSTER_CAPACITY + 1);
+    const grown = groupField('science', seven);
+    expect(grown.places).toHaveLength(SUPERCLUSTER_CAPACITY + 1);
+    const lit = indices(grown, (at) => grown.mine[at] === 1 && grown.glows[at] === 1);
+    expect(lit.map((at) => grown.slots[at]!)).toContain(SUPERCLUSTER_CAPACITY);
   });
 
   it('has four shapes, chosen by the id alone, all of them in use', () => {
@@ -160,39 +186,28 @@ describe('a supercluster drawn as points', () => {
     expect([...seen].sort()).toEqual([0, 1, 2, 3]);
   });
 
-  it('changes shape with the id: a wall and a fan are flat, a plume is tall, whatever the clusters', () => {
+  it('gives a plume taller threads than a fan', () => {
     const ids = idsOfEveryShape();
-    for (const clusters of [[], places]) {
-      const fields = Object.fromEntries(
-        ([0, 1, 2, 3] as const).map((shape) => [shape, groupField(ids[shape], clusters)]),
-      ) as Record<GroupShape, ReturnType<typeof groupField>>;
-      ([0, 1, 2, 3] as const).forEach((shape) => expect(fields[shape].shape).toBe(shape));
-      // The ground is y = 0 and clusters lie on it, so height against width is what tells the shapes apart.
-      const height = (shape: GroupShape): number =>
-        rms(fields[shape], 1) / Math.sqrt((rms(fields[shape], 0) ** 2 + rms(fields[shape], 2) ** 2) / 2);
-      expect(height(2)).toBeGreaterThan(height(0));
-      expect(height(1)).toBeLessThan(height(0));
-      expect(height(3)).toBeLessThan(height(0));
-      expect(height(1)).toBeLessThan(0.5);
-      expect(height(3)).toBeLessThan(0.6);
-      expect(Array.from(fields[1].positions)).not.toEqual(Array.from(fields[3].positions));
-    }
+    const height = (id: string): number => {
+      const shaped = groupField(id, []);
+      const ys = indices(shaped, isThread(shaped)).map((at) => Math.abs(shaped.positions[at * 3 + 1]!));
+      return ys.reduce((sum, y) => sum + y, 0) / ys.length;
+    };
+    expect(height(ids[2])).toBeGreaterThan(height(ids[3]) * 1.3);
   });
 
-  it('colours the round shape in the web’s three light colours and the others in the mock’s own three each, all of them used', () => {
+  it('draws the clumps in the mock’s warm light whatever the shape, yours warmer, and the smudges violet', () => {
     const ids = idsOfEveryShape();
-    const expected: Record<GroupShape, readonly string[]> = {
-      0: BUBBLE_COLOURS,
-      1: ['#FFE9D0', '#FFB98A', '#FF9AC8'],
-      2: ['#D8F4FF', '#8AD0FF', '#B0A4FF'],
-      3: ['#E8FFD8', '#A8E89A', '#FFE48A'],
-    };
-    for (const shape of [0, 1, 2, 3] as const) {
-      const coloured = groupField(ids[shape], places);
-      const seen = new Set<string>();
-      for (let at = 0; at < coloured.count; at += 1) seen.add(roundedRgb(coloured, at));
-      expect([...seen].sort()).toEqual(expected[shape].map(hexRgb).sort());
+    const warm = new Set(BUBBLE_COLOURS.map(hexRgb));
+    for (const id of Object.values(ids)) {
+      const shaped = groupField(id, placesOf(1));
+      const scenery = indices(shaped, (at) => !isThread(shaped)(at) && !isSmudge(shaped)(at) && shaped.mine[at] === 0);
+      for (const at of scenery) expect(warm.has(roundedRgb(shaped, at))).toBe(true);
     }
+    const smudge = indices(field, isSmudge(field)).find(isGlow(field))!;
+    const red = field.colours[smudge * 3]!;
+    const blue = field.colours[smudge * 3 + 2]!;
+    expect(blue).toBeGreaterThan(red);
   });
 
   it('ranks every point between 0 and 1, spread evenly, so keeping those under a share keeps about that share', () => {
@@ -208,16 +223,15 @@ describe('a supercluster drawn as points', () => {
     }
   });
 
-  it('sizes every point, the knots larger than the haze', () => {
+  it('sizes a dot as a few points and a glow as a small share of the radius', () => {
     for (let at = 0; at < field.count; at += 1) {
-      expect(field.sizes[at]!).toBeGreaterThan(0.3);
-      expect(field.sizes[at]!).toBeLessThan(2);
+      if (field.glows[at] === 1) {
+        expect(field.sizes[at]!).toBeGreaterThan(0.005);
+        expect(field.sizes[at]!).toBeLessThan(0.25);
+      } else {
+        expect(field.sizes[at]!).toBeGreaterThan(0.3);
+        expect(field.sizes[at]!).toBeLessThan(2.2);
+      }
     }
-  });
-
-  it('reads a cluster’s place from the layout as a share of the supercluster’s radius', () => {
-    const [first, second] = [places[0]!, places[1]!];
-    expect(first).toEqual({ x: 0, z: 0 });
-    expect(Math.hypot(second.x, second.z)).toBeCloseTo((2 * 36 + 10) / SUPERCLUSTER_RADIUS, 5);
   });
 });

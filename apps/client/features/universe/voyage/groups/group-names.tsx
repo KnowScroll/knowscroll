@@ -110,11 +110,16 @@ export function GroupNames({
     priority: group.id === hereId ? 2 : 1,
   }));
   const names = new Map(
-    placeLabels(requests, viewport, [
-      { x: 0, y: 0, width: viewport.width, height: bands.top },
-      { x: 0, y: viewport.height - bands.bottom, width: viewport.width, height: bands.bottom },
-      ...keepOff,
-    ]).map((label) => [label.id, label]),
+    placeLabels(
+      requests,
+      viewport,
+      [
+        { x: 0, y: 0, width: viewport.width, height: bands.top },
+        { x: 0, y: viewport.height - bands.bottom, width: viewport.width, height: bands.bottom },
+        ...keepOff,
+      ],
+      { slide: true },
+    ).map((label) => [label.id, label]),
   );
   return (
     <View testID="group-names-layer" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
