@@ -20,13 +20,10 @@ export const NEXT_STOP = Math.log(STOP_SPAN);
  * A trackpad's scroll comes as many small deltas; a notch is 100 in Chromium and 120 in some browsers.
  */
 export const NOTCH_PIXELS = 50;
-/** Pixels of a trackpad's scroll that make one first step (as much as a notch would turn). */
-export const WHEEL_STEP_PIXELS = 100;
-/**
- * A trackpad's pinch reaches the page as a wheel with `ctrlKey` and much smaller deltas: this many pixels make a first
- * step (the mock's ratio, 0.012 to 0.0022, of the plain wheel's). It is never a notch.
- */
-export const PINCH_WHEEL_STEP_PIXELS = (WHEEL_STEP_PIXELS * 0.0022) / 0.012;
+/** A trackpad's scroll turns the camera's zoom by this log a pixel (the mock's `exp(deltaY · 0.0022)`). */
+export const TURN_PER_PIXEL = 0.0022;
+/** A trackpad's pinch reaches the page as a wheel with `ctrlKey` and much smaller deltas: it turns this much a pixel (the mock's). */
+export const PINCH_TURN_PER_PIXEL = 0.012;
 /** Rounding a turn to whole stops forgives this much, so a turn of exactly one step counts as one. */
 const EXACT = 1e-9;
 
@@ -36,7 +33,7 @@ export const isNotch = (deltaY: number, deltaMode: number, ctrlKey: boolean): bo
 
 /** A trackpad's wheel event as a turn, the log of the zoom it asks for: more than 0 is out (the wheel turned toward you). */
 export const wheelTurn = (deltaY: number, ctrlKey: boolean): number =>
-  (deltaY / (ctrlKey ? PINCH_WHEEL_STEP_PIXELS : WHEEL_STEP_PIXELS)) * FIRST_STOP;
+  deltaY * (ctrlKey ? PINCH_TURN_PER_PIXEL : TURN_PER_PIXEL);
 
 /** The turn (a log of zoom, either way) that the next stop asks for, once `moved` stops of this turn have been moved. */
 export const turnForStop = (moved: number): number => (moved === 0 ? FIRST_STOP : NEXT_STOP);

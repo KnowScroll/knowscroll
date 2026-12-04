@@ -3,12 +3,10 @@ import {
   FIRST_STOP,
   isNotch,
   NEXT_STOP,
-  PINCH_WHEEL_STEP_PIXELS,
   pinchStops,
   STOP_SPAN,
   stopsOfTurn,
   turnForStop,
-  WHEEL_STEP_PIXELS,
   wheelTurn,
 } from './wheel-steps';
 
@@ -22,16 +20,15 @@ describe('a wheel event', () => {
     expect(isNotch(100, 0, true)).toBe(false);
   });
 
-  it('turns a trackpad’s scroll smoothly: a notch’s worth of small deltas is one step, out for more than 0', () => {
+  it('turns a trackpad’s scroll smoothly at the mock’s rate: about 150 pixels of small deltas are a first step', () => {
     let turned = 0;
-    for (let event = 0; event < 10; event += 1) turned += wheelTurn(WHEEL_STEP_PIXELS / 10, false);
-    expect(turned).toBeCloseTo(FIRST_STOP);
-    expect(wheelTurn(-WHEEL_STEP_PIXELS, false)).toBeCloseTo(-FIRST_STOP);
+    for (let event = 0; event < 10; event += 1) turned += wheelTurn(15.3, false);
+    expect(turned).toBeCloseTo(FIRST_STOP, 2);
+    expect(wheelTurn(-100, false)).toBeCloseTo(-0.22);
   });
 
   it('turns a trackpad’s pinch in its own smaller deltas, as the mock does', () => {
-    expect(wheelTurn(PINCH_WHEEL_STEP_PIXELS, true)).toBeCloseTo(FIRST_STOP);
-    expect(PINCH_WHEEL_STEP_PIXELS).toBeCloseTo(18.33, 1);
+    expect(wheelTurn(28, true)).toBeCloseTo(FIRST_STOP, 1);
   });
 });
 

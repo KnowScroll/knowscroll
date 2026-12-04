@@ -110,7 +110,7 @@ test.describe('a desktop, 1440 x 900', () => {
     await page.waitForTimeout(1200);
     await expect(heading(page, 'CI system 0')).toBeVisible();
     // A step's worth of small deltas: one stop out, to your first stars.
-    for (let event = 0; event < 6; event += 1) await page.mouse.wheel(0, 20);
+    for (let event = 0; event < 10; event += 1) await page.mouse.wheel(0, 20);
     await expect(current(page)).toHaveAttribute('aria-label', 'Go to First stars', { timeout: 30_000 });
     await expect(heading(page, 'CI system 0')).toHaveCount(0);
   });

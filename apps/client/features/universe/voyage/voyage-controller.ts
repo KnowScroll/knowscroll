@@ -87,6 +87,10 @@ export const shipBoundsOf = (size: Size, desktop: boolean): ShipBounds => {
  * Under reduced motion, where the camera does not follow the wheel, a notch moves one stop and then waits this long.
  */
 const WHEEL_REST_MS = 260;
+/** A stop moved for the wheel or a pinch is given up as never taken by the screen after this long (seconds of frames). */
+const MOVE_WAIT_SECONDS = 1.5;
+/** Keys that only change another key: pressing one does not stop what the wheel or a pinch is still moving. */
+const MODIFIER_KEYS: ReadonlySet<string> = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab']);
 /** While the wheel turns, the camera follows it this far nearer or farther than its stop at most (the pinch's own range). */
 const WHEEL_ZOOM = { least: 0.35, most: 3 } as const;
 /**
@@ -604,6 +608,8 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       seconds += frame.dt;
       pinch.frame(frame.dt, frame.flying);
       flyingNow = frame.flying;
+      // A stop the screen never took (a step that changed nothing it shows) does not hold what is left forever.
+      if (movedFrom !== null && seconds - movedAt > MOVE_WAIT_SECONDS) stopMoving();
       if (Math.abs(wheelTurn) >= turnForStop(wheelMoved)) turnWheel();
       moveNotches();
       moveLeft();
@@ -1144,6 +1150,8 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
   const responder = PanResponder.create({
     // A finger on the ship takes it at once, before a button under it can; so does a second finger, for a pinch.
     onStartShouldSetPanResponderCapture: (event) => {
+      // Any finger on the stage, a name's or the rail's as well, ends what is still to move: no stop changes under it.
+      stopMoving();
       if (event.nativeEvent.touches.length >= 2) return true;
       const at = local(event);
       return pickShip(ship, at.x, at.y);
@@ -1174,15 +1182,17 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
    * going in, until the camera has landed, as the places to choose from are where it now is.
    */
   let movedFrom: string | null = null;
+  /** When (`seconds`) the stop awaited was moved: a screen that has not taken it a while later never will. */
+  let movedAt = 0;
   let flyingNow = false;
-  const mayMove = (direction: 'in' | 'out') =>
-    (movedFrom === null || targetKey(inputs.target) !== movedFrom) && (direction === 'out' || !flyingNow);
+  const mayMove = (direction: 'in' | 'out') => movedFrom === null && (direction === 'out' || !flyingNow);
   /** Moves one stop `direction` (going in, toward what is under `at`); returns whether it moved. */
   const moveOne = (direction: 'in' | 'out', at: Point): boolean => {
     const from = targetKey(inputs.target);
     const moved =
       direction === 'in' ? stepIn(() => descend(inputs.session, inputs.view, anchors, at.x, at.y), at) : stepOut();
     movedFrom = moved ? from : null;
+    movedAt = seconds;
     return moved;
   };
   /** What a long pinch has still to move after its fingers lifted: one stop at a time, toward where they were. */
@@ -1190,9 +1200,17 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
   const moveLeft = () => {
     if (stopsLeft === null || !mayMove(stopsLeft.direction)) return;
     const { direction, at } = stopsLeft;
-    if (!moveOne(direction, at)) stopsLeft = null;
-    else if ((stopsLeft.count -= 1) <= 0) stopsLeft = null;
-    tell(stopsLeft === null ? `pinch → the last stop ${direction}` : `pinch → ${direction}, ${stopsLeft.count} more`);
+    if (!moveOne(direction, at)) {
+      stopsLeft = null;
+      tell(`pinch → nowhere further ${direction}`);
+      return;
+    }
+    if ((stopsLeft.count -= 1) <= 0) stopsLeft = null;
+    tell(
+      stopsLeft === null
+        ? `pinch → the last stop ${direction}`
+        : `pinch → ${direction}, ${String(stopsLeft.count)} more`,
+    );
   };
   /**
    * What the wheel has turned and not yet moved, as the log of a zoom (more than 0 is out), how many stops it has moved
@@ -1240,6 +1258,8 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     const zoom = wheelTurn === 0 ? null : { scale, toward: wheelTurn < 0 ? towardAt(centre()) : null };
     if (control.zoom === null || control.zoom === wheelZoom) control.zoom = zoom;
     wheelZoom = zoom;
+    // What is left after a stop moved late (the screen was catching up) eases back too, as a turn at rest does.
+    if (wheelTurn !== 0 && wheelTimer === undefined) wheelTimer = setTimeout(restWheel, WHEEL_REST_MS);
   };
   /** The wheel rested: short of a stop the camera eases back; a stop still waiting is moved when the screen lets it. */
   const restWheel = () => {
@@ -1256,6 +1276,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     notches = 0;
     wheelTurn = 0;
     wheelMoved = 0;
+    movedFrom = null;
     if (control.zoom !== null && control.zoom === wheelZoom) control.zoom = null;
     wheelZoom = null;
   };
@@ -1332,6 +1353,10 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         playing.placeChanged();
         // Going somewhere else while the ship docks: the room is not opened over the new place.
         docking = null;
+        // The stop the wheel or a pinch moved has arrived, and the next may follow; a place reached any other way (Back,
+        // the rail, a name) ends what they were still to move.
+        if (movedFrom !== null) movedFrom = null;
+        else stopMoving();
         // The field starts from where it was drawn at rest each time the stop is entered.
         if (next.target.stop === 'outer') fieldPan = NO_PAN;
         legs.asked(next.target, performance.now());
@@ -1415,7 +1440,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       wheelTimer = setTimeout(restWheel, WHEEL_REST_MS);
     },
     key(name) {
-      stopMoving();
+      if (!MODIFIER_KEYS.has(name)) stopMoving();
       const { session, view } = inputs;
       const at = centre();
       // Built on the turn the last key asked for, not the last render's: a held arrow repeats faster than the screen
@@ -1517,11 +1542,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       clearTimeout(wheelTimer);
       wheelTimer = undefined;
       wheelResting = false;
-      stopsLeft = null;
-      notches = 0;
-      wheelTurn = 0;
-      wheelMoved = 0;
-      movedFrom = null;
+      stopMoving();
       // The ship it left loose is not loose on the next stage: the screen takes the chip away with it.
       if (looseTold) {
         looseTold = false;
