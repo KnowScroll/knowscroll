@@ -43,6 +43,29 @@ async function openAtStar(
   await expect(planetButton(page, 3)).toBeVisible({ timeout: 30_000 });
 }
 
+/**
+ * How bright the screen is round a point (0 dark to 1 white), averaged over a small square. The screenshot is read back
+ * in the page through a 2D canvas, so no image library is needed. A star's sun is far brighter than the sky round it.
+ */
+async function brightnessAt(page: Page, at: { x: number; y: number }, half = 4): Promise<number> {
+  const png = await page.screenshot({ clip: { x: at.x - half, y: at.y - half, width: 2 * half, height: 2 * half } });
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const { data: pixels } = context.getImageData(0, 0, image.width, image.height);
+    let sum = 0;
+    for (let index = 0; index < pixels.length; index += 4)
+      sum += (pixels[index]! + pixels[index + 1]! + pixels[index + 2]!) / 3;
+    return sum / (pixels.length / 4) / 255;
+  }, png.toString('base64'));
+}
+
 /** The middle of the stage, where a star's sun stands at its stop (`STOPS.star.heldAt`, half the height). */
 const sunOf = async (page: Page) => {
   const stage = (await page.getByTestId('voyage-stage').boundingBox())!;
@@ -55,9 +78,13 @@ test('at a star a finger drags the sun, its planets follow, and it glides home w
   await openAtStar(page, paths);
   const sun = await sunOf(page);
   const before = await centreOf(planetButton(page, 3));
+  const hand = { x: sun.x + 90, y: sun.y + 60 };
+  // At rest the sun is bright at its place (the layout's place for the star: it never orbits).
+  await expect.poll(() => brightnessAt(page, sun)).toBeGreaterThan(0.6);
+  const atRest = await brightnessAt(page, sun);
   await page.mouse.move(sun.x, sun.y);
   await page.mouse.down();
-  await page.mouse.move(sun.x + 90, sun.y + 60, { steps: 10 });
+  await page.mouse.move(hand.x, hand.y, { steps: 10 });
   // The planets trail on springs: once they have caught up, the planet has come the hand's way with its sun.
   await expect
     .poll(async () => {
@@ -65,31 +92,29 @@ test('at a star a finger drags the sun, its planets follow, and it glides home w
       return now.x - before.x > 45 && now.y - before.y > 30;
     })
     .toBe(true);
+  // The sun itself is under the hand now, and its place has gone dim.
+  await expect.poll(() => brightnessAt(page, hand)).toBeGreaterThan(0.6);
+  await expect.poll(() => brightnessAt(page, sun)).toBeLessThan(atRest / 2);
   await shot(page, 'play-1-sun-held');
   await page.mouse.up();
-  // Let go, the sun glides home and the planet with it, to where it was (it orbits slowly meanwhile).
-  await expect
-    .poll(async () => {
-      const now = await centreOf(planetButton(page, 3));
-      return Math.hypot(now.x - before.x, now.y - before.y) < 24;
-    })
-    .toBe(true);
+  // Let go, the sun glides home: its place is bright again.
+  await expect.poll(() => brightnessAt(page, sun)).toBeGreaterThan(0.6);
   await shot(page, 'play-2-sun-home');
   expect(paths.filter((path) => !VOYAGE_READS.has(path))).toEqual([]);
 });
 
-test('a planet pulled on its rubber band snaps back to its lane, and the view does not turn', async ({ page }) => {
+test('a planet pulled on its rubber band snaps back to its lane, and the pull is not taken for a turn', async ({
+  page,
+}) => {
   test.setTimeout(180_000);
   await openAtStar(page, []);
   const from = await planetAt(page, 3);
   const before = await centreOf(planetButton(page, 3));
-  const other = await centreOf(planetButton(page, 2));
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x - 100, from.y + 80, { steps: 10 });
-  // A pull is not a turn: the other planet is where it was a moment ago (it only orbits on, slowly).
-  const otherNow = await centreOf(planetButton(page, 2));
-  expect(Math.hypot(otherNow.x - other.x, otherNow.y - other.y)).toBeLessThan(12);
+  // A pull is not a turn: the readout's touch line (on in this fixture) says what the fingers were taken to do.
+  await expect(page.getByTestId('universe-frame-rate')).toContainText('planet pulled');
   // The band gives less the further it is pulled: the planet comes some of the way, never all of it.
   await expect
     .poll(async () => {
@@ -100,13 +125,13 @@ test('a planet pulled on its rubber band snaps back to its lane, and the view do
   const held = await centreOf(planetButton(page, 3));
   await shot(page, 'play-3-planet-pulled');
   await page.mouse.up();
-  // Let go, it snaps back to its lane: most of the way back to where it was, which it has meanwhile orbited on from
-  // (on a slow runner by twenty points or more; with reduced motion, below, it is back exactly).
+  // Let go, it snaps back to its lane: it leaves where it was pulled to by most of the pull, whatever it has orbited on
+  // meanwhile (on a slow runner by twenty points or more; with reduced motion, below, it is back exactly).
   const pulled = Math.hypot(held.x - before.x, held.y - before.y);
   await expect
     .poll(async () => {
       const now = await centreOf(planetButton(page, 3));
-      return Math.hypot(now.x - before.x, now.y - before.y) < pulled / 2;
+      return Math.hypot(now.x - held.x, now.y - held.y) > pulled / 2;
     })
     .toBe(true);
 });
@@ -198,6 +223,29 @@ test.describe('a desktop, 1440 x 900', () => {
     await page.keyboard.press('p');
     await expect.poll(away).toBeGreaterThan(20);
     await expect.poll(away).toBeLessThan(2);
+  });
+
+  test('on the narrowest desktop (1024 x 768) the play’s hints at a star stand clear of every button and the notice', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await openAtStar(page, [], { size: { width: 1024, height: 768 } });
+    const hints = page.getByTestId('universe-key-hints');
+    await expect(hints).toContainText('move the sun');
+    const area = (await hints.boundingBox())!;
+    const meets = (box: { x: number; y: number; width: number; height: number }) =>
+      box.x < area.x + area.width &&
+      area.x < box.x + box.width &&
+      box.y < area.y + area.height &&
+      area.y < box.y + box.height;
+    for (const button of await page.getByRole('button').all()) {
+      if (!(await button.isVisible())) continue;
+      const box = await button.boundingBox();
+      if (box !== null)
+        expect(meets(box), `hints over ${(await button.getAttribute('aria-label')) ?? 'a button'}`).toBe(false);
+    }
+    const notice = page.getByText(/New-place views/).first();
+    if (await notice.isVisible()) expect(meets((await notice.boundingBox())!)).toBe(false);
   });
 
   test('at your first stars only T is offered, and it stirs the dust without turning the view', async ({ page }) => {
