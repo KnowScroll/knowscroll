@@ -190,15 +190,22 @@ test.describe('a desktop, 1440 x 900', () => {
       .toBeGreaterThan(20);
   });
 
-  test('at your first stars only T is offered, and it is heard', async ({ page }) => {
+  test('at your first stars only T is offered, and it stirs the dust without turning the view', async ({ page }) => {
     test.setTimeout(180_000);
     await openVoyage(page, [], { size });
-    await expect(page.getByRole('button', { name: 'CI system 0, a star', exact: true })).toBeVisible({
-      timeout: 60_000,
-    });
+    const star = page.getByRole('button', { name: 'CI system 0, a star', exact: true });
+    await expect(star).toBeVisible({ timeout: 60_000 });
+    await landed(page);
     const hints = page.getByTestId('universe-key-hints');
     await expect(hints).toContainText('stir the dust');
     await expect(hints).not.toContainText('move the sun');
+    const before = await centreOf(star);
+    await page.getByTestId('voyage-stage').focus();
+    await page.keyboard.press('t');
+    // The frame-rate readout's touch line (on in this fixture) says what the keys did.
+    await expect(page.getByTestId('universe-frame-rate')).toContainText('dust stirred by the key');
+    const after = await centreOf(star);
+    expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(4);
   });
 });
 

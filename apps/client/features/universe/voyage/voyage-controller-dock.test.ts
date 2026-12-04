@@ -33,7 +33,7 @@ const FAR_STATION = anchor('station-far', 'station', 120, 300);
 const STAR = anchor('star', 'system', 280, 200);
 const UNIVERSE: VoyageInputs['target'] = { stop: 'universe', systemId: null, planetId: null, regionId: null };
 
-function rig(options: { reducedMotion?: boolean; handled?: boolean; anchors?: SpaceAnchor[] } = {}) {
+function rig(options: { reducedMotion?: boolean; handled?: boolean; anchors?: SpaceAnchor[]; play?: boolean } = {}) {
   const calls: string[] = [];
   const opened: string[] = [];
   const lines: string[] = [];
@@ -58,6 +58,8 @@ function rig(options: { reducedMotion?: boolean; handled?: boolean; anchors?: Sp
     universeFocus: {} as VoyageInputs['universeFocus'],
     systemFocus: () => undefined,
     onGesture: (line) => lines.push(line),
+    // Docking is part of the play: your own Universe only.
+    play: options.play !== false,
     ...(options.handled === false ? {} : { onStation: (id: string) => opened.push(id) }),
   };
   const controller = createVoyageController(first);
@@ -93,6 +95,28 @@ describe('docking at a station', () => {
     const drawn = mockControl!.afterFrame?.({ dt: 1 / 30, flying: false, globe: null, size: SIZE, programs: 0 });
     // It leaves its parking spot (195, 570) for the station's side, up and to the right of (120, 300).
     expect(drawn!.y).toBeLessThan(560);
+  });
+
+  it('opens the room at once where play is not offered (a friend’s Universe, the gallery), as it always did', () => {
+    const { controller, opened, frames } = rig({ play: false });
+    frames(3);
+    controller.dock('station-1');
+    expect(opened).toEqual(['station-1']);
+    const drawn = mockControl!.afterFrame?.({ dt: 1 / 30, flying: false, globe: null, size: SIZE, programs: 0 });
+    expect(drawn!.y).toBeGreaterThan(540);
+  });
+
+  it('leaves no ship falling at the station after a second press opens the room', () => {
+    const { controller, opened, frames } = rig();
+    frames(3);
+    controller.dock('station-1');
+    frames(2);
+    controller.dock('station-1');
+    expect(opened).toEqual(['station-1']);
+    frames(60);
+    // It has gone home to its parking spot, low in the sky, rather than hovering at the station.
+    const drawn = mockControl!.afterFrame?.({ dt: 1 / 30, flying: false, globe: null, size: SIZE, programs: 0 });
+    expect(drawn!.y).toBeGreaterThan(540);
   });
 
   it('opens the room at once under reduced motion, with no frame', () => {

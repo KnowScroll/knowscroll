@@ -152,7 +152,8 @@ function isMoving(motes: Motes): boolean {
 
 /**
  * Advances every mote by `dt` seconds. `stir` is the finger on screen (or null); `screenOf(i)` is
- * where mote `i` is drawn now, or null when it is off screen (it then feels no stir). Returns true
+ * where mote `i` is drawn now, or null when it is off screen (it then feels no stir); it is asked once per
+ * mote and read before the next mote's is asked, so the caller may answer with one reused point. Returns true
  * while anything still moves or the finger is down, so the caller can stop updating its buffers.
  */
 export function stepMotes(

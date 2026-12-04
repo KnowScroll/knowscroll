@@ -116,15 +116,18 @@ export function createPlayController(
   let play: StarPlay | null = null;
   let grabbed: Grab | null = null;
   let stir: Point | null = null;
+  /** What `control.motes` holds where play is offered: one object, its finger changed in place, so a frame makes none. */
+  const motes: { stir: Point | null } = { stir: null };
   let sun: GlobeOnScreen | null = null;
   let flying = false;
   let keyTimer: ReturnType<typeof setTimeout> | undefined;
   /** T's finger going round: seconds left, and how far round it is. */
   let keyStir: { left: number; turn: number } | null = null;
 
-  const publish = () => {
+  const publish = (now: PlayInputs = read()) => {
     control.starPlay = play === null ? null : { systemId: play.systemId, ...starPlayOffsets(play) };
-    control.motes = read().play ? { stir } : null;
+    motes.stir = stir;
+    control.motes = now.play ? motes : null;
   };
   /** Under reduced motion there is no frame loop: settle the springs at once and draw the still frame again. */
   const settleStill = () => {
@@ -170,15 +173,16 @@ export function createPlayController(
     clearTimeout(keyTimer);
     keyTimer = undefined;
   };
+  /** Lets go of what the keys hold (the sun, or a planet P pulled), as their pause does. */
+  const releaseKeyHold = () => {
+    clearKeys();
+    if (play === null) return;
+    play = holding(play) === 'sun' ? letGoSun(play) : letGoPlanet(play);
+    settleStill();
+  };
   const letGoLater = () => {
     clearTimeout(keyTimer);
-    keyTimer = setTimeout(() => {
-      keyTimer = undefined;
-      if (play === null) return;
-      play = holding(play) === 'sun' ? letGoSun(play) : letGoPlanet(play);
-      grabbed = null;
-      settleStill();
-    }, KEY_LET_GO_MS);
+    keyTimer = setTimeout(releaseKeyHold, KEY_LET_GO_MS);
   };
 
   return {
@@ -200,7 +204,11 @@ export function createPlayController(
     },
     begin(grab) {
       const now = read();
-      clearKeys();
+      // A finger takes over from the keys: what they still held is let go first (a sun or planet grab takes it anyway).
+      if (keyTimer !== undefined) {
+        if (grab.kind === 'stir') releaseKeyHold();
+        else clearKeys();
+      }
       keyStir = null;
       grabbed = grab;
       if (grab.kind === 'stir') {
@@ -247,11 +255,12 @@ export function createPlayController(
             : null;
         if (keyStir.left <= 0) keyStir = null;
       }
+      const now = read();
       if (play !== null) {
-        play = stepStarPlay(play, dt, read().reducedMotion);
+        play = stepStarPlay(play, dt, now.reducedMotion);
         if (holding(play) === null && starPlayAtRest(play)) play = null;
       }
-      publish();
+      publish(now);
     },
     key(name) {
       const now = read();

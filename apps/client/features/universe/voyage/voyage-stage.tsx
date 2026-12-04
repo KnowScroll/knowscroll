@@ -139,6 +139,7 @@ export function VoyageStage({
   onUnavailable,
   onRefused,
   visitor = false,
+  play = false,
   landmarksByPlanet,
   search,
   desktop = false,
@@ -152,6 +153,11 @@ export function VoyageStage({
   readonly onRefused?: (planetId: string) => void;
   /** A friend's Universe: their planets are drawn with every continent in colour and no region named or tappable. */
   readonly visitor?: boolean;
+  /**
+   * The mock's play (`play/`: a sun dragged, a planet pulled, the dust stirred, the ship docking at a station) is
+   * offered: your own Universe only. A friend's Universe and the gallery leave it out and behave as they did.
+   */
+  readonly play?: boolean;
   /** What the person has earned on each planet: its pennants stand on the globe. */
   readonly landmarksByPlanet?: ReadonlyMap<string, readonly CollectionLandmark[]>;
   /** Search is open: the sky dims, and the systems that hold a match keep their light and wear a ring. */
@@ -297,8 +303,8 @@ export function VoyageStage({
     wholeReach: space.wholeReach,
     systemFocus: space.systemFocus,
     ...(onStation ? { onStation } : {}),
-    // Play (Wave 4: a sun dragged, a planet pulled, the dust stirred) is your own Universe's only.
-    ...(visitor ? {} : { play: true, planetsOf }),
+    // Play (Wave 4: a sun dragged, a planet pulled, the dust stirred, docking) is your own Universe's only.
+    ...(play && !visitor ? { play: true, planetsOf } : {}),
     ...(onMap ? { onMap } : {}),
     ...(recordFlight ? { onFlight: recordFlight } : {}),
     ...(recordGesture ? { onGesture: recordGesture } : {}),

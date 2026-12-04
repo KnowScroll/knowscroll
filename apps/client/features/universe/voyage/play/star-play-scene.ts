@@ -24,8 +24,9 @@ export interface StarPlayScene {
 const HOME: PlayOffset = { x: 0, y: 0 };
 
 export function createStarPlayScene(): StarPlayScene {
-  /** What the last frame moved, and where each was built (local position), to be put back first. */
-  let moved: { readonly object: THREE.Object3D; readonly base: THREE.Vector3 }[] = [];
+  /** What the last frame moved, and where each was built (local position, in a pool of vectors kept between frames). */
+  const moved: THREE.Object3D[] = [];
+  const bases: THREE.Vector3[] = [];
   const right = new THREE.Vector3();
   const up = new THREE.Vector3();
   const centre = new THREE.Vector3();
@@ -35,10 +36,13 @@ export function createStarPlayScene(): StarPlayScene {
   const lane = new THREE.Vector3();
 
   const putBack = () => {
-    for (const { object, base } of moved) object.position.copy(base);
-    moved = [];
+    moved.forEach((object, index) => object.position.copy(bases[index]!));
+    moved.length = 0;
   };
-  const remember = (object: THREE.Object3D) => moved.push({ object, base: object.position.clone() });
+  const remember = (object: THREE.Object3D) => {
+    const index = moved.push(object) - 1;
+    (bases[index] ??= new THREE.Vector3()).copy(object.position);
+  };
 
   return {
     apply(space, size, play) {

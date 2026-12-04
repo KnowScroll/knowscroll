@@ -745,3 +745,23 @@ describe('the keys and a finger together', () => {
     }
   });
 });
+
+describe('a stir after the keys', () => {
+  it('lets go of the sun the keys held when a finger starts to stir, so it glides home', () => {
+    jest.useFakeTimers();
+    try {
+      const { play, control, frames } = rig({ stop: 'star' });
+      frames(1);
+      expect(play.key('l')).toBe(true);
+      frames(10);
+      expect(control.starPlay?.sun.x ?? 0).toBeGreaterThan(5);
+      play.begin({ kind: 'stir' });
+      play.move(10, 0, { x: 20, y: 20 });
+      play.letGo();
+      frames(300);
+      expect(control.starPlay).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});

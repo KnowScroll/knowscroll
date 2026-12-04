@@ -29,6 +29,10 @@ export interface MotesFrame {
 }
 
 export interface MotesLayer {
+  /** Builds the motes and puts them in the scene, hidden until a frame shows them, so a scene's compile links them. */
+  attach(space: BuiltSpace): void;
+  /** Links the motes' shader with the scene's (`renderer.compileAsync`), so the first frame that shows them links nothing. */
+  compile(renderer: THREE.WebGLRenderer, space: BuiltSpace): void;
   /** Draws the motes for the camera as it is posed now; null hides them (and puts every speck home). */
   show(space: BuiltSpace, size: { readonly width: number; readonly height: number }, frame: MotesFrame | null): void;
   dispose(): void;
@@ -115,85 +119,112 @@ export function createMotesLayer(): MotesLayer {
   let built: Built | null = null;
   let inScene: THREE.Scene | null = null;
   let moving = false;
-  /** The disc the positions were last written for: a new one writes them all again. */
-  let laidFor = '';
-  const camera = { right: new THREE.Vector3(), up: new THREE.Vector3() };
+  /** The disc the positions were last written for (its centre and radius): another one writes them all again. */
+  const laid = { x: NaN, y: NaN, z: NaN, radius: NaN };
+  // What this frame works with, set at the top of `show` and read by the helpers below, so a frame makes no closures.
+  let view: THREE.PerspectiveCamera | null = null;
+  let disc: MotesFrame | null = null;
+  let unitsPerDepth = 0;
+  const right = new THREE.Vector3();
+  const up = new THREE.Vector3();
   const home = new THREE.Vector3();
   const speck = new THREE.Vector3();
   const inView = new THREE.Vector3();
-  /** Where each speck is on screen this frame, read by `stepMotes` (null: behind the camera). */
-  const onScreen: (MotePoint | null)[] = [];
+  /** The one point `screenOf` answers with: `stepMotes` reads it before it asks for the next speck's. */
+  const onScreen = { x: 0, y: 0 };
+  let screen = { width: 1, height: 1 };
 
   const takeOut = () => {
     if (built !== null && inScene !== null) inScene.remove(built.points);
     inScene = null;
   };
+  const moveInto = (space: BuiltSpace): Built => {
+    built ??= build();
+    if (inScene !== space.scene) {
+      takeOut();
+      space.scene.add(built.points);
+      inScene = space.scene;
+    }
+    return built;
+  };
+  const forget = () => {
+    laid.x = NaN;
+  };
+  /** Where speck `index` floats when at rest, in the world. */
+  const homeOf = (motes: Motes, index: number, into: THREE.Vector3) => {
+    const { centre, radius } = disc!;
+    return into.set(
+      centre[0] + (motes.homes[index * 3] ?? 0) * radius,
+      centre[1] + (motes.homes[index * 3 + 2] ?? 0) * radius * THICKNESS,
+      centre[2] + (motes.homes[index * 3 + 1] ?? 0) * radius,
+    );
+  };
+  /** Where speck `index` is now: home plus its swirl, which is points on screen at its own depth, in the camera's plane. */
+  const placeOf = (motes: Motes, index: number, into: THREE.Vector3) => {
+    homeOf(motes, index, into);
+    const x = motes.offset[index * 2] ?? 0;
+    const y = motes.offset[index * 2 + 1] ?? 0;
+    if (x === 0 && y === 0) return into;
+    speck.copy(into).applyMatrix4(view!.matrixWorldInverse);
+    const unitsPerPoint = Math.max(-speck.z, view!.near) * unitsPerDepth;
+    return into.addScaledVector(right, x * unitsPerPoint).addScaledVector(up, -y * unitsPerPoint);
+  };
+  const screenOf = (index: number): MotePoint | null => {
+    placeOf(built!.motes, index, inView).project(view!);
+    if (inView.z >= 1) return null;
+    onScreen.x = (inView.x * 0.5 + 0.5) * screen.width;
+    onScreen.y = (-inView.y * 0.5 + 0.5) * screen.height;
+    return onScreen;
+  };
 
   return {
+    attach(space) {
+      moveInto(space);
+    },
+    compile(renderer, space) {
+      if (built === null) return;
+      const { points } = built;
+      const was = points.visible;
+      // `compile` skips what is not visible; what it collects is taken at once, so the points may be hidden again.
+      points.visible = true;
+      renderer.compileAsync(points, space.camera, space.scene).catch(() => undefined);
+      points.visible = was;
+    },
     show(space, size, frame) {
       if (frame === null || frame.share <= 0.01) {
         if (built !== null) {
           built.points.visible = false;
-          if (moving || laidFor !== '') resetMotes(built.motes);
+          if (moving || !Number.isNaN(laid.x)) resetMotes(built.motes);
         }
         moving = false;
-        laidFor = '';
+        forget();
         return;
       }
-      built ??= build();
-      if (inScene !== space.scene) {
-        takeOut();
-        space.scene.add(built.points);
-        inScene = space.scene;
-      }
-      const { points, positions, motes } = built;
+      const { points, positions, motes } = moveInto(space);
       points.visible = true;
       const uniforms = points.material.uniforms;
       uniforms['uAlpha']!.value = SPECK_ALPHA * frame.share;
       uniforms['uStop']!.value = frame.stopDistance;
       uniforms['uPixelRatio']!.value = space.pixelRatio.value;
 
-      const view = space.camera;
+      view = space.camera;
+      disc = frame;
+      screen = size;
       view.updateMatrixWorld();
-      camera.right.setFromMatrixColumn(view.matrixWorld, 0);
-      camera.up.setFromMatrixColumn(view.matrixWorld, 1);
-      const halfTan = Math.tan(THREE.MathUtils.degToRad(view.fov) / 2);
-      const [cx, cy, cz] = frame.centre;
-      const homeOf = (index: number, into: THREE.Vector3) =>
-        into.set(
-          cx + (motes.homes[index * 3] ?? 0) * frame.radius,
-          cy + (motes.homes[index * 3 + 2] ?? 0) * frame.radius * THICKNESS,
-          cz + (motes.homes[index * 3 + 1] ?? 0) * frame.radius,
-        );
-      /** A speck's swirl as a move in the world: points on screen at its own depth, in the camera's plane. */
-      const displacement = (index: number): THREE.Vector3 => {
-        const x = motes.offset[index * 2] ?? 0;
-        const y = motes.offset[index * 2 + 1] ?? 0;
-        if (x === 0 && y === 0) return speck.set(0, 0, 0);
-        homeOf(index, speck).applyMatrix4(view.matrixWorldInverse);
-        const unitsPerPoint = (2 * Math.max(-speck.z, view.near) * halfTan) / size.height;
-        return speck
-          .set(0, 0, 0)
-          .addScaledVector(camera.right, x * unitsPerPoint)
-          .addScaledVector(camera.up, -y * unitsPerPoint);
-      };
+      right.setFromMatrixColumn(view.matrixWorld, 0);
+      up.setFromMatrixColumn(view.matrixWorld, 1);
+      unitsPerDepth = (2 * Math.tan(THREE.MathUtils.degToRad(view.fov) / 2)) / size.height;
 
       // Under reduced motion nothing swirls: the specks stay home and no finger stirs them.
       const stir = frame.reducedMotion ? null : frame.stir;
-      if (stir !== null || moving) {
-        for (let index = 0; index < motes.count; index += 1) {
-          homeOf(index, home).add(displacement(index));
-          inView.copy(home).project(view);
-          onScreen[index] =
-            inView.z >= 1 ? null : { x: (inView.x * 0.5 + 0.5) * size.width, y: (-inView.y * 0.5 + 0.5) * size.height };
-        }
-        moving = stepMotes(motes, frame.dt, stir, (index) => onScreen[index] ?? null);
-      }
-      const key = `${cx}|${cy}|${cz}|${frame.radius}`;
-      if (!moving && key === laidFor) return;
-      laidFor = moving ? '' : key;
+      if (stir !== null || moving) moving = stepMotes(motes, frame.dt, stir, screenOf);
+      const [cx, cy, cz] = frame.centre;
+      const same = laid.x === cx && laid.y === cy && laid.z === cz && laid.radius === frame.radius;
+      if (!moving && same) return;
+      if (moving) forget();
+      else Object.assign(laid, { x: cx, y: cy, z: cz, radius: frame.radius });
       for (let index = 0; index < motes.count; index += 1) {
-        homeOf(index, home).add(displacement(index));
+        placeOf(motes, index, home);
         positions[index * 3] = home.x;
         positions[index * 3 + 1] = home.y;
         positions[index * 3 + 2] = home.z;
@@ -207,6 +238,8 @@ export function createMotesLayer(): MotesLayer {
         built.points.material.dispose();
       }
       built = null;
+      view = null;
+      disc = null;
     },
   };
 }

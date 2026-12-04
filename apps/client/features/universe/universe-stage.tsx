@@ -230,6 +230,7 @@ export function UniverseStage({
           {...sceneProps}
           view={view}
           visitor={visitor === true}
+          play={visitor !== true}
           onUnavailable={onUnavailable}
           onRefused={onRefused}
           desktop={desktop}

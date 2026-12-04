@@ -22,7 +22,7 @@ import { groundHome, NOWHERE, standsOf, type Stands } from './ground-home';
 import { clusterToStepIn, groupsMoved } from './groups/group-screen';
 import { nameOfGroup, outwardOfGroup, superclusterOfGroup } from './groups/group-view';
 import { climbOneStop, targetKey, type GroupStop, type VoyageTarget } from './ladder';
-import { createPlayController } from './play/play-controller';
+import { createPlayController, type PlayInputs } from './play/play-controller';
 import { PLACE_PULL, pullOf } from './ship-gravity';
 import { footOf } from './ship-ground';
 import {
@@ -586,6 +586,9 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     birth: first.birth ?? null,
     globeRoom: first.globeRoom ?? null,
     placeGroups: first.placeGroups ?? null,
+    // Where play is offered the motes exist from the first frame, so the driver builds them with the scene.
+    starPlay: null,
+    motes: first.play === true ? { stir: null } : null,
     afterFrame: (frame): DrawnShip => {
       regionAtLast = frame.regionAt;
       globeLast = frame.globe;
@@ -707,17 +710,27 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
   };
   const pinch = createPinchGesture(control);
   const touches = createStageTouches();
+  /** What the play reads, made again only when the screen's inputs change (it is read every frame). */
+  let playRead: { readonly from: VoyageInputs; readonly inputs: PlayInputs } | null = null;
+  const noPlanets = () => [];
   const playing = createPlayController(
     control,
-    () => ({
-      play: inputs.play === true,
-      stop: inputs.target.stop,
-      systemId: inputs.target.stop === 'star' ? inputs.target.systemId : null,
-      size: inputs.size,
-      reducedMotion: inputs.reducedMotion,
-      planetsOf: inputs.planetsOf ?? (() => []),
-      birth: inputs.birth ?? null,
-    }),
+    () => {
+      if (playRead?.from !== inputs)
+        playRead = {
+          from: inputs,
+          inputs: {
+            play: inputs.play === true,
+            stop: inputs.target.stop,
+            systemId: inputs.target.stop === 'star' ? inputs.target.systemId : null,
+            size: inputs.size,
+            reducedMotion: inputs.reducedMotion,
+            planetsOf: inputs.planetsOf ?? noPlanets,
+            birth: inputs.birth ?? null,
+          },
+        };
+      return playRead.inputs;
+    },
     () => anchors,
     () => redrawStill(),
     (line) => tell(line),
@@ -1202,6 +1215,16 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         legs.asked(next.target, performance.now());
         if (next.reducedMotion) next.onCut?.('cut');
       }
+      // Reduced motion turned on: no frame will settle a spring or bring the docking ship in.
+      if (next.reducedMotion && !inputs.reducedMotion) {
+        playing.placeChanged();
+        if (docking !== null) {
+          const id = docking.id;
+          ship = landShip(ship);
+          inputs = next;
+          go(id, 'reduced motion → opens');
+        }
+      }
       inputs = next;
       tellLoose();
       if (next.recentreRun !== recentreSeen) {
@@ -1315,7 +1338,11 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       if (inputs.onStation === undefined) return;
       const station = anchors.find((anchor) => anchor.id === stationId && anchor.kind === 'station');
       const away = flying || pinch.pinching() || ship.vis <= PRESENT_VIS;
-      if (station === undefined || inputs.reducedMotion || docking !== null || held !== null || away) {
+      const atOnce =
+        inputs.play !== true || station === undefined || inputs.reducedMotion || docking !== null || held !== null;
+      if (atOnce || away) {
+        // A second press, or one on another station, while the ship docks: it is no longer falling there.
+        if (docking !== null) ship = landShip(ship);
         docking = null;
         tell(`station pressed → opens ${nameOf(stationId)}`);
         inputs.onStation(stationId);
