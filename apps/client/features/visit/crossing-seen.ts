@@ -1,7 +1,7 @@
 import type { AccountScope } from '@knowscroll/client-core';
 
 /**
- * The friends whose crossing this device has already shown (Round 7.3): the first time for a friend the film takes 7.5 s,
+ * The friends whose crossing this device has already shown: the first time for a friend the film takes 7.5 s,
  * after that 3.6 s. It is a private convenience of this device, kept in the account scope's storage, so it is purged with
  * the scope on logout, account switch and privacy reset. It holds the public handles you visited and nothing else of them,
  * is never sent anywhere, never evidence, and does not change what a visit reads or shows.

@@ -1,4 +1,5 @@
 import type { CrossingDirection } from '../universe/crossing/crossing-frame';
+import { first, type Raw } from './gallery-params';
 
 /** What `/gallery-space?scene=crossing` reads from its address. */
 export interface CrossingGalleryParams {
@@ -14,10 +15,6 @@ export interface CrossingGalleryParams {
   /** The friend was crossed to before: the shorter film. */
   readonly seen: boolean;
 }
-
-type Raw = Readonly<Record<string, string | string[] | undefined>>;
-
-const first = (value: string | string[] | undefined): string | undefined => (Array.isArray(value) ? value[0] : value);
 
 /**
  * Reads `q`, `dir` (`out` or `home`), `name`, `shared` (comma separated), `play` and `seen` from the address, with

@@ -43,7 +43,7 @@ const veilOf = (state: CrossingState): number =>
   state.skipped ? VEIL * Math.max(0, 1 - (state.q - 0.985) / 0.015) : 0;
 
 /**
- * The crossing over a visit (Round 7.3, behind the device switch): the film full screen, or a dark cut under reduced
+ * The crossing over a visit (behind the device switch): the film full screen, or a dark cut under reduced
  * motion, then the white of the arrival fading over what is under it. The {@link CrossingDirector} decides what is
  * on screen; this draws it, runs its clock, and says where the person is going once.
  *

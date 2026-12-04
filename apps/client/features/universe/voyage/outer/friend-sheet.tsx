@@ -10,7 +10,7 @@ const GLASS = 'rgba(6,26,38,0.92)';
 const GLASS_EDGE = 'rgba(255,255,255,0.15)';
 
 /**
- * What a tap on a friend's bubble at the outer stop opens (Round 7.3, "Another universe"): the friend's name and the one
+ * What a tap on a friend's bubble at the outer stop opens: the friend's name and the one
  * action, Visit, which is what the tap did before (the visit's own crossing film plays). Opening it writes nothing. A close
  * button and Escape put it away; Escape is heard here and goes no further, so it never also leaves the stop. On the web the
  * card takes the keyboard when it opens, and the screen gives it back to the bubble that opened it.

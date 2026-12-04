@@ -12,7 +12,7 @@ export function inCommonLabel(on: boolean, nothingShared: boolean): string {
 }
 
 /**
- * "What we have in common", the chip at the whole-universe stop of a friend's Universe (Round 7.3): a two-state button,
+ * "What we have in common", the chip at the whole-universe stop of a friend's Universe: a two-state button,
  * outlined while off and cream while on. It stands as tall as a target (48 px: react-native-web ignores `hitSlop`, so
  * the pill itself is the target) and takes the keyboard like any button. A toggle keeps one name: the pressed state says whether it is on, and only the
  * words it shows change.

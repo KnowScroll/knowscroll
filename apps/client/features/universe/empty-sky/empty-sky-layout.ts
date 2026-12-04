@@ -5,6 +5,7 @@
  * a little way off), set to stand clear of the header, the level rail and the words below.
  */
 import { target } from '@knowscroll/design-tokens';
+import { DESKTOP_WIDTH } from '../voyage/label-bands';
 import { STOPS } from '../voyage/ladder';
 
 export interface StageSize {
@@ -53,7 +54,6 @@ const BANDS = {
   phone: { top: 150, bottom: 230, right: 72 },
   desktop: { top: 96, bottom: 150, right: 96 },
 } as const;
-const DESKTOP_WIDTH = 900;
 /** A spark keeps this far from the stage's left edge, so its tap target is whole. */
 const EDGE = 36;
 

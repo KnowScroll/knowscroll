@@ -11,8 +11,6 @@ import { clamp, seededRandom, smooth, TAU } from '../../space/paint';
 export const BIRTH_SECONDS = 5.2;
 /** A tap late in the birth jumps here (prototype `skip()`: `birth.t = Math.max(birth.t, 4.6)`). */
 export const SKIP_TO = 4.6;
-/** Reduced motion cuts the birth short here (`drawBirth`: `set.reduce && t > 1.3`); the core has opened by then. */
-export const REDUCED_CUT = 1.3;
 /** The shell opens at this moment (`birthCurve`: `plates = t - 1.15`): plates and sparks fly from here. */
 export const OPENS_AT = 1.15;
 /** The system, with its sun, is made at this moment (`drawBirth`: `t >= 1.25`). */
@@ -108,8 +106,8 @@ export interface Spark {
 
 export const PLATE_COUNT = 44;
 export const SPARK_COUNT = 70;
-/** The prototype's golden angle for spreading the plates' directions, in radians. */
-const GOLDEN = 2.39996;
+/** The golden angle, rounded as the prototype has it, for spreading the plates' directions, in radians. */
+const GOLDEN_ANGLE = 2.39996;
 
 function makeShards(): { readonly plates: readonly Plate[]; readonly sparks: readonly Spark[] } {
   // The order of the draws is the prototype's, so a plate has the same character here as there.
@@ -119,7 +117,7 @@ function makeShards(): { readonly plates: readonly Plate[]; readonly sparks: rea
   for (let index = 0; index < PLATE_COUNT; index++) {
     const y = 1 - (2 * (index + 0.5)) / PLATE_COUNT;
     const ring = Math.sqrt(1 - y * y);
-    const around = index * GOLDEN;
+    const around = index * GOLDEN_ANGLE;
     const speed = 0.7 + random() * 1.1;
     const size = 0.045 + random() * 0.07;
     const spin = random() * 6;
@@ -246,7 +244,7 @@ export const BURST_REACH: number = (() => {
 /** Ease-in then out: starts slowly and lands softly. */
 const eased = (progress: number): number => smooth(0, 1, progress);
 /** Quick at first, then settling: a thing that appears and comes to rest. */
-const easedOut = (progress: number): number => 1 - Math.pow(1 - clamp(progress), 3);
+export const easedOut = (progress: number): number => 1 - Math.pow(1 - clamp(progress), 3);
 
 const SUN_GROWS = 1.5;
 /**

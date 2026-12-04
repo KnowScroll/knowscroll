@@ -13,7 +13,7 @@ const GLASS = 'rgba(6,26,38,0.92)';
 const GLASS_EDGE = 'rgba(255,255,255,0.15)';
 
 /**
- * "While you were away" (Round 7.3): the card a return after two weeks or more opens on. A title that says how long, one
+ * "While you were away": the card a return after two weeks or more opens on. A title that says how long, one
  * line of what is true now, and, with a place the ship last landed, "Carry on where I was". A close button and Escape put it
  * away; Escape is heard here and goes no further. On the web it takes the keyboard when it opens.
  */

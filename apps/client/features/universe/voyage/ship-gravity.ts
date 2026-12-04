@@ -3,7 +3,7 @@
  * small things the ship can only be dropped on (a region, a room's station), and every pull fades with distance, so a
  * ship dragged past a body curves toward it and one let go near it is drawn in. The prototype had one pull for
  * everything (a bend of 0.45 within 64 points of the finger, `Universe.dc.html` line 1904); the owner asked for a pull
- * that is felt "as we move around" planets, stars and galaxies (27 November), so bodies reach farther, and that law is
+ * that is felt "as we move around" planets, stars and galaxies, so bodies reach farther, and that law is
  * kept for the rest.
  *
  * The pull is a transform, not a simulation: it bends where the ship is going (the spring's goal), by a share of the

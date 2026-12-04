@@ -41,9 +41,6 @@ export function driftAt(phase: number, turn: number): Drift {
   };
 }
 
-/** The sparks' own resting state: where reduced motion leaves them. */
-export const AT_REST: Drift = { dx: 0, dy: 0, scale: 1, glow: 1 };
-
 export interface Keyframes {
   readonly inputRange: readonly number[];
   readonly outputRange: readonly number[];

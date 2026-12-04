@@ -1,7 +1,7 @@
 import { foldName } from '../universe/universe-search';
 
 /**
- * What you and a friend have in common, as names on this device (Round 7.3, "What we have in common").
+ * What you and a friend have in common, as names on this device.
  *
  * The friend's public list carries labels, never ids that mean anything on your side, so two systems are "the same" when
  * their names are, once folded as search folds a name (`foldName`: accents and case taken off, spaces made single):

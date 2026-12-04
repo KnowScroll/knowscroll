@@ -14,6 +14,8 @@ export const TAU = Math.PI * 2;
 
 export const clamp = (value: number, low = 0, high = 1): number => (value < low ? low : value > high ? high : value);
 export const lerp = (from: number, to: number, amount: number): number => from + (to - from) * amount;
+/** The part of a number past its floor, `x - floor(x)`: for a negative `x` it counts up from the floor below. */
+export const frac = (value: number): number => value - Math.floor(value);
 
 /** Hermite smoothstep between two edges (either order). */
 export function smooth(edgeA: number, edgeB: number, value: number): number {

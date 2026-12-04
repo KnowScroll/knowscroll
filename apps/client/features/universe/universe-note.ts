@@ -1,5 +1,5 @@
 /**
- * The note line of the Universe's new look (Round 7.3, "MV 2.3"): one line above the chips, shown for five seconds and
+ * The note line of the Universe's new look: one line above the chips, shown for five seconds and
  * then gone. It says a few plain things, each only when today's data has the facts it names, and never what a person
  * learned, never a nudge and never what is left. The words and the rules for when they apply are pure and here; the
  * line itself is `voyage/note-line.tsx`.

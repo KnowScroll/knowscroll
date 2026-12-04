@@ -1,7 +1,7 @@
 import { createContext } from 'react';
 
 /**
- * What the screen takes from the ship and gives it (Round 7.3, "MV 2.6"): a tap on the ship opens its sheet instead of
+ * What the screen takes from the ship and gives it: a tap on the ship opens its sheet instead of
  * calling it home, and a ship let go in empty sky is offered back by a chip, "Recentre". The surface makes one and gives it to
  * the stage through {@link ShipHandleContext}, as the crossing's fall is given (`fall-in.ts`): the stage sits under the
  * surface that your own Universe and a friend's both mount, and only your own has these words, so with none given the

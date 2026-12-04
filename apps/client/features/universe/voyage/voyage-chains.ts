@@ -53,7 +53,7 @@ export const WEB_SPAN = 6;
  * The same for a universe whose stars have groups (#871): its reach already holds the superclusters' nominal discs, which
  * are many times wider than a few stars, so the web is this many times that. Small, so the superclusters spread over the
  * web as the mock's do, each seen at the web stop as its shape and named and tapped one by one, rather than gathered at
- * its middle (round 2, owner 2 December).
+ * its middle.
  */
 export const WEB_SPAN_WITH_GROUPS = 1.5;
 /** At the web stop the web's radius on screen is this share of the width, at most this share of the height (the mock's). */

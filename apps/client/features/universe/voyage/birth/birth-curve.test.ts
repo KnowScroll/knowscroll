@@ -4,7 +4,6 @@ import {
   BURST_REACH,
   PLATE_COUNT,
   PLANET_STARTS_AT,
-  REDUCED_CUT,
   SHARDS,
   SKIP_TO,
   SPARK_COUNT,
@@ -30,10 +29,9 @@ describe('the birth curve', () => {
     expect(BIRTH_SECONDS).toBe(5.2);
     expect(SKIP_TO).toBe(4.6);
     expect(PLANET_STARTS_AT).toBe(2.6);
-    expect(REDUCED_CUT).toBe(1.3);
-    // Reduced motion cuts with the shell well open and the flash at its height, so the cut hides behind the light.
-    expect(birthCurve(REDUCED_CUT).open).toBeGreaterThan(0.7);
-    expect(birthCurve(REDUCED_CUT).flash).toBeGreaterThan(0.95);
+    // At 1.3 s the shell is well open and the flash is at its height.
+    expect(birthCurve(1.3).open).toBeGreaterThan(0.7);
+    expect(birthCurve(1.3).flash).toBeGreaterThan(0.95);
   });
 
   it('gathers over 1.15 s, the core shrinking by 9 %, and is at rest at t = 0', () => {

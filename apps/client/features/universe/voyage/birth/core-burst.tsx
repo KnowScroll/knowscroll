@@ -1,7 +1,7 @@
 import { useId, useMemo, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, Polygon, RadialGradient, Stop } from 'react-native-svg';
-import { clamp, lerp, seededRandom, smooth, TAU } from '../../space/paint';
+import { clamp, lerp, mixRgb, seededRandom, smooth, TAU, type Rgb } from '../../space/paint';
 import { CORE_COLOURS, seamOpacity, seamPath } from '../../empty-sky/core-look';
 import {
   birthCurve,
@@ -32,8 +32,7 @@ const FLASH_REACH = 3;
 const RAY_REACH = 3.4;
 const RAY_COUNT = 12;
 
-type Colour = readonly [number, number, number];
-const parse = (hex: string): Colour => [
+const parse = (hex: string): Rgb => [
   Number.parseInt(hex.slice(1, 3), 16),
   Number.parseInt(hex.slice(3, 5), 16),
   Number.parseInt(hex.slice(5, 7), 16),
@@ -47,15 +46,10 @@ const SEAM_HOT = parse(CORE_COLOURS.seamHot);
  */
 const BODY_AT_RIM = '#10161B';
 const BODY_AT_EDGE = '#1E3744';
-const WHITE_GOLD: Colour = [255, 244, 214];
-const PLATE_EDGE: Colour = [143, 163, 173];
-const PLATE_HOT = (heat: number): Colour => [255, 140 + 90 * heat, 60 + 70 * heat];
-const mix = (from: Colour, to: Colour, amount: number): Colour => [
-  lerp(from[0], to[0], amount),
-  lerp(from[1], to[1], amount),
-  lerp(from[2], to[2], amount),
-];
-const rgb = (colour: Colour): string =>
+const WHITE_GOLD: Rgb = [255, 244, 214];
+const PLATE_EDGE: Rgb = [143, 163, 173];
+const PLATE_HOT = (heat: number): Rgb => [255, 140 + 90 * heat, 60 + 70 * heat];
+const rgb = (colour: Rgb): string =>
   `rgb(${String(Math.round(colour[0]))},${String(Math.round(colour[1]))},${String(Math.round(colour[2]))})`;
 const fixed = (value: number): string => value.toFixed(1);
 
@@ -105,7 +99,7 @@ function useBurstShape(radius: number) {
 
 /** How lit the seams are over the gathering and the blaze, as the factors the drawing multiplies the sleeping core's by. */
 function seamLook(curve: BirthCurve) {
-  const colour = mix(mix(SEAM, SEAM_HOT, curve.gather * 0.7), WHITE_GOLD, curve.hot * 0.8);
+  const colour = mixRgb(mixRgb(SEAM, SEAM_HOT, curve.gather * 0.7), WHITE_GOLD, curve.hot * 0.8);
   const lively = curve.gather + curve.hot * 1.5;
   return { colour: rgb(colour), lively };
 }
@@ -195,7 +189,7 @@ export function CoreBurst({
 
   // The plates' gradient runs from the side that faces the core (lit, and glowing with the shell's heat at first) to the far side.
   const glow = plateHeat(t - OPENS_AT);
-  const edge = mix(PLATE_EDGE, PLATE_HOT(glow), glow);
+  const edge = mixRgb(PLATE_EDGE, PLATE_HOT(glow), glow);
   const showCore = coreShown(t) && coreOpacity(t) > 0.06;
 
   return (
@@ -314,7 +308,7 @@ export function CoreBurst({
                     <Path
                       d={shape.all}
                       fill="none"
-                      stroke={rgb(mix(SEAM_HOT, WHITE_GOLD, curve.hot))}
+                      stroke={rgb(mixRgb(SEAM_HOT, WHITE_GOLD, curve.hot))}
                       strokeWidth={radius * 0.5 * open * open}
                       strokeOpacity={0.95 * cracks}
                     />

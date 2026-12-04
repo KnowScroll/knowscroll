@@ -12,7 +12,7 @@ export function shipTitle(place: string | undefined): string {
 }
 
 /**
- * "Your ship" (Round 7.3, "MV 2.6"): what a tap on the ship opens. It says where the ship last landed and, with a place to
+ * "Your ship": what a tap on the ship opens. It says where the ship last landed and, with a place to
  * go back to, offers the one action: "Go back there". Opening it, reading it and going back are camera steps; nothing is
  * written. Escape and Close put it away.
  */
