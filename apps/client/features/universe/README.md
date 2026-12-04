@@ -52,7 +52,7 @@ The camera driver (`voyage-driver.ts`) is loaded on demand with three.js (`voyag
   - The controller calls `onMotion({ thrust, entry })` every frame and `onCut('skip' | 'cut')`; the stage writes them to `Animated.Value`s, never to state.
   - Over the whole stage: the edges of the sky closing in (a radial vignette at opacity `thrust`, none under reduced motion), and a dark veil over a skipped flight (0.7) or a reduced-motion cut (1), lifting as `0.004^t`.
   - Under the names: the pale veil of landing and lifting off (`0.5 · entry`), the shades behind the chrome at the star, universe and outer stops, and a friend's teal tint.
-  - Names fade by the size of what they name (`nameOpacity`): a planet's from 9 to 13 points across, a star's from 8 to 13 and out again from 58 to 80. Region names do not fade.
+  - Names fade by the size of what they name (`nameOpacity`): a planet's from 9 to 13 points across, a star's from 8 to 13 and out again from 58 to 80, and at a cluster stop, where stars are small, from 2 to 4 (`STOPS.cluster.smallStarsNamed`, `SMALL_STAR_NAME_FROM`), so a phone writes every star's name there. Region names do not fade.
   - All of it is hidden from assistive technology and never takes a touch. The crossing's arrival white decays as `0.03^t` (`features/visit/visit-crossing.tsx`).
 - `station-look.ts` (pure) and `station-layer.tsx`: a room's station, drawn flat over the canvas at its anchor in place of the scene's own mesh (`showStations`, called by the driver on attach), with the prototype's lights, glow and hover.
 - `star-boxes.ts` (pure), `space/scene/sky-boxes.ts`, `star-box-layout.ts` and `STAR_BOX_VERTEX` (`space/scene/shaders.ts`): the trial's stars, after the prototype's depth boxes and streaks (`Universe.dc.html` `stars()`).
