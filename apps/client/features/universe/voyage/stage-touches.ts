@@ -153,7 +153,12 @@ export function createStageTouches(): StageTouches {
           if (spreadOf(only, start) >= SHIP_TAP_ALLOWANCE) shipMoved = true;
           return [{ kind: 'ship-move', at: { x: only.x, y: only.y } }];
         case 'grab': {
-          const move: StageGesture = { kind: 'grab-move', dx: only.x - grabLast.x, dy: only.y - grabLast.y, at: only };
+          const move: StageGesture = {
+            kind: 'grab-move',
+            dx: only.x - grabLast.x,
+            dy: only.y - grabLast.y,
+            at: { x: only.x, y: only.y },
+          };
           grabLast = { x: only.x, y: only.y };
           return [move];
         }

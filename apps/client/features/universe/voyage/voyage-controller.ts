@@ -120,6 +120,21 @@ const DOCK_RIGHT = 12;
 const DOCK_UP = 0.25;
 const DOCK_ARRIVED = 6;
 const DOCK_SECONDS = 1.1;
+
+/** The responder's record of the touches under way (React Native's and react-native-web's `touchHistory`). */
+interface TouchHistory {
+  readonly indexOfSingleActiveTouch: number;
+  readonly touchBank: readonly (
+    | {
+        readonly touchActive: boolean;
+        readonly startPageX: number;
+        readonly startPageY: number;
+        readonly startTimeStamp: number;
+        readonly currentTimeStamp: number;
+      }
+    | undefined
+  )[];
+}
 /** The ship goes round a globe whose radius on screen is over this (pixels): the same as the driver's `NAMED_FROM_PX`. */
 const ORBIT_FROM_PX = 90;
 /** The ship's size parked low in the sky, in points (the prototype's `hs = 32`). */
@@ -707,9 +722,9 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     () => redrawStill(),
     (line) => tell(line),
   );
-  /** Where and when the last first finger came down: the play asks what was under it, and how long it rested there. */
+  /** Where the finger the stage took came down, and how long it rested there before moving: what the play asks about. */
   let downAt: Point | null = null;
-  let downTime = 0;
+  let restedMs = 0;
 
   /** Tells the screen what the ship stands on, when that has changed. */
   const tellStands = (next: Stands) => {
@@ -914,6 +929,22 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       y: touch.pageY - origin.y,
     }));
 
+  /**
+   * Where the one finger the stage has just taken came down, and how long it rested before the move that gave the stage
+   * the touch, from the responder's own record of the touch. The stage takes a touch only once it has moved (so a short
+   * press stays the buttons'), and a mouse on the web never asks the stage at its start: the record is the one place
+   * that knows both.
+   */
+  const startOfTouch = (event: GestureResponderEvent): { at: Point; restedMs: number } | null => {
+    const history = (event as GestureResponderEvent & { readonly touchHistory?: TouchHistory }).touchHistory;
+    const record = history?.touchBank[history.indexOfSingleActiveTouch];
+    if (record === undefined || !record.touchActive) return null;
+    return {
+      at: { x: record.startPageX - origin.x, y: record.startPageY - origin.y },
+      restedMs: Math.max(0, record.currentTimeStamp - record.startTimeStamp),
+    };
+  };
+
   /** Letting go of the held ship: a tap calls it home, a drop near a place goes there, anywhere else it stays. */
   const letGoOfShip = (moved: boolean) => {
     letGo(moved);
@@ -1059,7 +1090,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       fingers,
       (at) => pickShip(ship, at.x, at.y),
       // What was under the finger when it came down, not where the stage took the touch (8 points on): a planet is small.
-      (at) => playing.grab(downAt ?? at, performance.now() - downTime),
+      (at) => playing.grab(downAt ?? at, restedMs),
     );
     for (const gesture of gestures) act(gesture);
   };
@@ -1071,13 +1102,16 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     onStartShouldSetPanResponderCapture: (event) => {
       if (event.nativeEvent.touches.length >= 2) return true;
       const at = local(event);
-      downAt = at;
-      downTime = performance.now();
       return pickShip(ship, at.x, at.y);
     },
     onMoveShouldSetPanResponderCapture: (event, gesture) =>
       event.nativeEvent.touches.length >= 2 || Math.abs(gesture.dx) + Math.abs(gesture.dy) > DRAG_START,
-    onPanResponderGrant: (event) => feed(fingersOf(event)),
+    onPanResponderGrant: (event) => {
+      const start = startOfTouch(event);
+      downAt = start?.at ?? null;
+      restedMs = start?.restedMs ?? 0;
+      feed(fingersOf(event));
+    },
     onPanResponderStart: (event) => feed(fingersOf(event)),
     onPanResponderMove: (event) => feed(fingersOf(event)),
     onPanResponderEnd: (event) => feed(fingersOf(event)),
@@ -1282,7 +1316,9 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       const station = anchors.find((anchor) => anchor.id === stationId && anchor.kind === 'station');
       const away = flying || pinch.pinching() || ship.vis <= PRESENT_VIS;
       if (station === undefined || inputs.reducedMotion || docking !== null || held !== null || away) {
-        go(stationId, 'station pressed →');
+        docking = null;
+        tell(`station pressed → opens ${nameOf(stationId)}`);
+        inputs.onStation(stationId);
         return;
       }
       // The ship falls to the station's side as it falls into a body let go near it (`ship-motion.ts`), and the room opens

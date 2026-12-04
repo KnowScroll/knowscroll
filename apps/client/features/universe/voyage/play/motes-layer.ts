@@ -39,12 +39,12 @@ export interface MotesLayer {
 /** How tall the disc is, as a share of its radius: the motes float above and below the stars' plane, not on it. */
 const THICKNESS = 0.7;
 /** A speck's size at the place's stop, in points per unit of its own size (sizes run 0.6 to 1.8). */
-const SPECK_SCALE = 1.2;
+const SPECK_SCALE = 2;
 /** The prototype's limits on a speck's size on screen, in points. */
 const SPECK_SMALLEST = 0.5;
 const SPECK_LARGEST = 3.2;
-/** How opaque a speck is at most: faint, as the prototype's `0.4`. */
-const SPECK_ALPHA = 0.45;
+/** How opaque a speck is at most: brighter than the prototype's `0.4`, which stands on a plain sky, not among the star boxes. */
+const SPECK_ALPHA = 0.85;
 /** Specks nearer the camera than these shares of the stop's distance fade out, so none blots the view close up. */
 const NEAR_GONE = 0.04;
 const NEAR_WHOLE = 0.14;

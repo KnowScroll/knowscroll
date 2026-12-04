@@ -96,3 +96,105 @@ describe('the fingers on the stage', () => {
     expect(touches.cancel()).toEqual([]);
   });
 });
+
+describe('a finger the play takes', () => {
+  const sun = { kind: 'sun' } as const;
+  const nothingToGrab = () => null;
+
+  it('is held, and moves by what it moved since the last move, not since it came down', () => {
+    const touches = createStageTouches();
+    expect(touches.update([finger(0, 100, 300)], onShip, () => sun)).toEqual([{ kind: 'grab', what: sun }]);
+    expect(touches.mode()).toBe('grab');
+    expect(touches.update([finger(0, 130, 290)], onShip, () => sun)).toMatchObject([
+      { kind: 'grab-move', dx: 30, dy: -10, at: { x: 130, y: 290 } },
+    ]);
+    expect(touches.update([finger(0, 140, 305)], onShip, () => sun)).toMatchObject([
+      { kind: 'grab-move', dx: 10, dy: 15, at: { x: 140, y: 305 } },
+    ]);
+  });
+
+  it('is let go when the finger lifts, and the stage is idle again', () => {
+    const touches = createStageTouches();
+    touches.update([finger(0, 100, 300)], onShip, () => sun);
+    touches.update([finger(0, 130, 290)], onShip, () => sun);
+    expect(touches.update([], onShip, () => sun)).toEqual([{ kind: 'grab-let-go' }]);
+    expect(touches.mode()).toBe('idle');
+  });
+
+  it('is told what to take as a planet or as the dust, as the play answers', () => {
+    const touches = createStageTouches();
+    expect(touches.update([finger(0, 100, 300)], onShip, () => ({ kind: 'planet', id: 'p1' }))).toEqual([
+      { kind: 'grab', what: { kind: 'planet', id: 'p1' } },
+    ]);
+    touches.update([], onShip);
+    expect(touches.update([finger(0, 100, 300)], onShip, () => ({ kind: 'stir' }))).toEqual([
+      { kind: 'grab', what: { kind: 'stir' } },
+    ]);
+  });
+
+  it('asks the play only where the finger came down, and only once for the whole touch', () => {
+    const touches = createStageTouches();
+    const asked: { x: number; y: number }[] = [];
+    const grabs = (at: { x: number; y: number }) => {
+      asked.push({ x: at.x, y: at.y });
+      return sun;
+    };
+    touches.update([finger(0, 100, 300)], onShip, grabs);
+    touches.update([finger(0, 120, 320)], onShip, grabs);
+    touches.update([finger(0, 150, 360)], onShip, grabs);
+    expect(asked).toEqual([{ x: 100, y: 300 }]);
+  });
+
+  it('is never taken from the ship: a finger on the ship holds the ship, and the play is not asked', () => {
+    const touches = createStageTouches();
+    const grabs = jest.fn(() => sun);
+    expect(touches.update([finger(0, 195, 570)], onShip, grabs)).toEqual([
+      { kind: 'ship-take', at: { x: 195, y: 570 } },
+    ]);
+    expect(grabs).not.toHaveBeenCalled();
+    expect(touches.mode()).toBe('ship');
+  });
+
+  it('is let go, then a pinch begins, when a second finger lands', () => {
+    const touches = createStageTouches();
+    touches.update([finger(0, 100, 300)], onShip, () => sun);
+    touches.update([finger(0, 110, 310)], onShip, () => sun);
+    expect(touches.update([finger(0, 110, 310), finger(1, 210, 310)], onShip, () => sun)).toEqual([
+      { kind: 'grab-let-go' },
+      { kind: 'pinch-begin', spread: 100, between: { x: 160, y: 310 }, resumes: false },
+    ]);
+    expect(touches.mode()).toBe('pinch');
+  });
+
+  it('is let go when the touch is taken away', () => {
+    const touches = createStageTouches();
+    touches.update([finger(0, 100, 300)], onShip, () => sun);
+    expect(touches.cancel()).toEqual([{ kind: 'grab-let-go' }]);
+    expect(touches.mode()).toBe('idle');
+    expect(touches.cancel()).toEqual([]);
+  });
+
+  it('turns the view when the play takes nothing, as it did before the play', () => {
+    const touches = createStageTouches();
+    expect(touches.update([finger(0, 100, 300)], onShip, nothingToGrab)).toEqual([{ kind: 'turn-begin' }]);
+    expect(touches.mode()).toBe('turn');
+    expect(touches.update([finger(0, 140, 290)], onShip, nothingToGrab)).toEqual([{ kind: 'turn', dx: 40, dy: -10 }]);
+    expect(touches.update([], onShip, nothingToGrab)).toEqual([]);
+  });
+
+  it('turns the view when no play is given at all', () => {
+    const touches = createStageTouches();
+    expect(touches.update([finger(0, 100, 300)], onShip)).toEqual([{ kind: 'turn-begin' }]);
+  });
+
+  it('takes the next touch afresh: a grab of one touch leaves nothing of its last point to the next', () => {
+    const touches = createStageTouches();
+    touches.update([finger(0, 100, 300)], onShip, () => sun);
+    touches.update([finger(0, 160, 360)], onShip, () => sun);
+    touches.update([], onShip);
+    touches.update([finger(1, 20, 40)], onShip, () => sun);
+    expect(touches.update([finger(1, 25, 50)], onShip, () => sun)).toMatchObject([
+      { kind: 'grab-move', dx: 5, dy: 10, at: { x: 25, y: 50 } },
+    ]);
+  });
+});

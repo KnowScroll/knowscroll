@@ -21,6 +21,8 @@ export interface StarPlayScene {
   apply(space: BuiltSpace, size: { readonly width: number; readonly height: number }, play: StarPlayFrame | null): void;
 }
 
+const HOME: PlayOffset = { x: 0, y: 0 };
+
 export function createStarPlayScene(): StarPlayScene {
   /** What the last frame moved, and where each was built (local position), to be put back first. */
   let moved: { readonly object: THREE.Object3D; readonly base: THREE.Vector3 }[] = [];
@@ -71,9 +73,10 @@ export function createStarPlayScene(): StarPlayScene {
 
       for (const anchor of space.anchors) {
         if (anchor.kind !== 'planet' || anchor.systemId !== play.systemId) continue;
-        const offset = play.planets.get(anchor.id);
+        // A planet the play leaves out is at its own home: it stays, so its lane takes back the sun's move.
+        const offset = play.planets.get(anchor.id) ?? HOME;
         const pivot = anchor.object.parent;
-        if (offset === undefined || pivot === null || pivot === group) continue;
+        if (pivot === null || pivot === group) continue;
         // The planet's whole lane moves by its own offset less the sun's, so it lags behind (or swings past) its sun.
         remember(pivot);
         group.getWorldPosition(target);

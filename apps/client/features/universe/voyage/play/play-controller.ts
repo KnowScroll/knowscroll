@@ -40,9 +40,12 @@ export type Grab =
 export const STIR_HOLD_MS = 280;
 /** The stops where dust motes float, and so where a held finger stirs them. */
 const DUST_STOPS: readonly Stop[] = ['universe', 'cluster', 'star'];
-/** A finger this near a planet (points beyond its disc, at least {@link PLANET_REACH_LEAST}) takes it (the prototype's `R + 8`, 20). */
+/**
+ * A finger this near a planet (points beyond its disc) takes it, the prototype's `R + 8`; at least half its button's 48
+ * points, so a press on the planet's button takes the planet it names.
+ */
 const PLANET_REACH = 8;
-const PLANET_REACH_LEAST = 20;
+const PLANET_REACH_LEAST = 24;
 /** A finger within this share of the sun's radius (at least {@link SUN_REACH_LEAST} points) takes it. */
 const SUN_REACH = 1.1;
 const SUN_REACH_LEAST = 24;
@@ -253,7 +256,8 @@ export function createPlayController(
     key(name) {
       const now = read();
       const lower = name.length === 1 ? name.toLowerCase() : '';
-      if (!now.play || flying || lower === '') return false;
+      // A finger holding something has it: the keys' pause must not let go of it under the finger.
+      if (!now.play || flying || lower === '' || grabbed !== null) return false;
       const sunKey = SUN_KEYS[lower];
       if (sunKey !== undefined && now.stop === 'star' && now.systemId !== null) {
         if (play === null || holding(play) !== 'sun') play = grabSun(playAt(now.systemId));
