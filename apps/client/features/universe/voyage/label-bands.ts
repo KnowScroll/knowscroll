@@ -1,8 +1,8 @@
 /**
  * Where names may not sit, as the prototype keeps them (its label pass, `top` and `bot`): clear of the header and of the
  * chips and caption at the bottom. On a desktop (the prototype's `W >= 900`) the bands are narrower. In a file of its own
- * with nothing imported, so the field of friends and the empty sky read the same numbers as the stage (`stage-room.ts`
- * passes them on) without a loop of imports.
+ * with nothing imported, so the field of friends reads the same bands, and the empty sky the same width, as the stage
+ * (`stage-room.ts` passes them on) without a loop of imports.
  */
 export const LABEL_BANDS = {
   phone: { top: 150, bottom: 196 },
