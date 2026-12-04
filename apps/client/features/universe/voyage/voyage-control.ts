@@ -103,8 +103,25 @@ export interface VoyageControl {
    * big each place is drawn, and told where the core was drawn. Absent or null where no story is told in the sky.
    */
   birth?: BirthHolder | null;
+  /**
+   * The play at a star in your own Universe (`play/`): the sun a finger drags and the planets trailing it, drawn moved by
+   * these offsets. Absent or null when nothing is played with: everything is drawn where it was built.
+   */
+  starPlay?: StarPlayFrame | null;
+  /**
+   * The dust motes among your stars, and the finger stirring them (null: none stirs). Absent or null where there are no
+   * motes: a friend's Universe, the gallery.
+   */
+  motes?: { readonly stir: { readonly x: number; readonly y: number } | null } | null;
   /** Called after each frame drawn: the screen moves the ship with the frame and says where to draw it, if anywhere. */
   afterFrame?: (frame: VoyageFrame) => DrawnShip | null;
+}
+
+/** What the play at a star draws: by how much the sun and each of its planets are moved, in layout points (x right, y down). */
+export interface StarPlayFrame {
+  readonly systemId: string;
+  readonly sun: { readonly x: number; readonly y: number };
+  readonly planets: ReadonlyMap<string, { readonly x: number; readonly y: number }>;
 }
 
 /** Where a planet's globe was drawn on screen, in layout points. */

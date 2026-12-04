@@ -139,6 +139,7 @@ export function VoyageStage({
   onUnavailable,
   onRefused,
   visitor = false,
+  play = false,
   landmarksByPlanet,
   search,
   desktop = false,
@@ -152,6 +153,11 @@ export function VoyageStage({
   readonly onRefused?: (planetId: string) => void;
   /** A friend's Universe: their planets are drawn with every continent in colour and no region named or tappable. */
   readonly visitor?: boolean;
+  /**
+   * The mock's play (`play/`: a sun dragged, a planet pulled, the dust stirred, the ship docking at a station) is
+   * offered: your own Universe only. A friend's Universe and the gallery leave it out and behave as they did.
+   */
+  readonly play?: boolean;
   /** What the person has earned on each planet: its pennants stand on the globe. */
   readonly landmarksByPlanet?: ReadonlyMap<string, readonly CollectionLandmark[]>;
   /** Search is open: the sky dims, and the systems that hold a match keep their light and wear a ring. */
@@ -265,6 +271,11 @@ export function VoyageStage({
         : { index: groups.groups, placement: groups.placement, inView: { level: viewLevel, id: viewId } },
     [groups, viewLevel, viewId],
   );
+  // A star's planets for the play, in the index's order: the outer ones trail further behind a dragged sun.
+  const planetsOf = useCallback(
+    (systemId: string) => index.planets.get(systemId)?.map((planet) => planet.objectId) ?? [],
+    [index],
+  );
   // Where the surface's header and bottom stack leave the stage free: names keep out of the rest, and on a short phone
   // the planet's globe is held small enough for its caption (`stage-room.ts`).
   const room = useContext(StageRoomContext);
@@ -292,6 +303,8 @@ export function VoyageStage({
     wholeReach: space.wholeReach,
     systemFocus: space.systemFocus,
     ...(onStation ? { onStation } : {}),
+    // Play (Wave 4: a sun dragged, a planet pulled, the dust stirred, docking) is your own Universe's only.
+    ...(play && !visitor ? { play: true, planetsOf } : {}),
     ...(onMap ? { onMap } : {}),
     ...(recordFlight ? { onFlight: recordFlight } : {}),
     ...(recordGesture ? { onGesture: recordGesture } : {}),
@@ -409,7 +422,7 @@ export function VoyageStage({
           (stop === 'ground' && ((planet?.labels.length ?? 0) > 0 || onMap !== undefined))
             ? { onBare: controller.tapBare }
             : {})}
-          onStation={(id) => onStation?.(id)}
+          onStation={controller.dock}
           onDust={() => onDust?.()}
           stationLooks={stationLooks}
           reducedMotion={state.reducedMotion}
@@ -424,7 +437,6 @@ export function VoyageStage({
     [
       session,
       controller,
-      onStation,
       onMap,
       onDust,
       stop,

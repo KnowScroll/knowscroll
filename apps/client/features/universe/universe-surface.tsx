@@ -1040,6 +1040,15 @@ export function UniverseSurface({
               outer={atOuter}
               oneStop={hasWeb}
               ownShip={shipHandle !== null}
+              play={
+                !voyage || shipHandle === null
+                  ? null
+                  : view.kind === 'system'
+                    ? 'star'
+                    : view.kind === 'universe' && !atOuter && !atWeb && groupStop?.level !== 'supercluster'
+                      ? 'dust'
+                      : null
+              }
             />
           ) : null}
           {mapOpen && mapPlanet ? (
@@ -1232,6 +1241,7 @@ function KeyHints({
   outer,
   oneStop,
   ownShip,
+  play,
 }: {
   globe: boolean;
   voyage: boolean;
@@ -1241,6 +1251,8 @@ function KeyHints({
   oneStop: boolean;
   /** Your own ship, whose sheet `Y` opens; a friend's Universe has none. */
   ownShip: boolean;
+  /** The play's keys that work here, in your own Universe (`voyage/play/`): at a star all three, where dust floats only T. */
+  play: 'star' | 'dust' | null;
 }) {
   const hint = (keys: string, action: string) => (
     <View key={action} style={styles.hint}>
@@ -1274,6 +1286,9 @@ function KeyHints({
         {hint('← → ↑ ↓', 'turn')}
         {hint('W A S D', 'fly the ship')}
         {ownShip ? hint('Y', 'your ship') : null}
+        {play === 'star' ? hint('I J K L', 'move the sun') : null}
+        {play === 'star' ? hint('P', 'pull a planet') : null}
+        {play !== null ? hint('T', 'stir the dust') : null}
         {hint('+ −', 'one stop')}
         {map ? hint('M', 'map of the planet') : null}
         {hint('/', 'search')}
