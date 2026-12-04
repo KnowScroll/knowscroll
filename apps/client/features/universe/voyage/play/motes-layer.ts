@@ -31,8 +31,6 @@ export interface MotesFrame {
 export interface MotesLayer {
   /** Draws the motes for the camera as it is posed now; null hides them (and puts every speck home). */
   show(space: BuiltSpace, size: { readonly width: number; readonly height: number }, frame: MotesFrame | null): void;
-  /** Whether any speck is still moving or a finger stirs them: the screen keeps drawing frames while it is. */
-  readonly moving: () => boolean;
   dispose(): void;
 }
 
@@ -202,7 +200,6 @@ export function createMotesLayer(): MotesLayer {
       }
       points.geometry.attributes['position']!.needsUpdate = true;
     },
-    moving: () => moving,
     dispose() {
       takeOut();
       if (built !== null) {
