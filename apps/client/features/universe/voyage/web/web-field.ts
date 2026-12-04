@@ -1,5 +1,5 @@
 import { BUBBLE_COLOURS } from '../../crossing/crossing-bubble';
-import { seededRandom, TAU } from '../../space/paint';
+import { hexToUnit, seededRandom, TAU } from '../../space/paint';
 
 /**
  * The web your universe is at the web stop: a seeded 3D web of filaments and knots in a unit ball, as points (the mock's
@@ -45,11 +45,6 @@ export interface WebField {
 
 type Triple = readonly [number, number, number];
 
-const hexToUnit = (hex: string): Triple => [
-  parseInt(hex.slice(1, 3), 16) / 255,
-  parseInt(hex.slice(3, 5), 16) / 255,
-  parseInt(hex.slice(5, 7), 16) / 255,
-];
 const COLOURS = BUBBLE_COLOURS.map(hexToUnit);
 
 const distance = (a: Triple, b: Triple): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);

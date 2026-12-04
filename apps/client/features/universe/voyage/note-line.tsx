@@ -8,7 +8,7 @@ import { currentNote, NOTE_FADE_MS, subscribeNote, type NoteOwner } from '../uni
 const HALO = { textShadowColor: '#000', textShadowRadius: 6, textShadowOffset: { width: 0, height: 0 } } as const;
 
 /**
- * The note line (Round 7.3, "MV 2.3"): one line of yellow mono over the chips, standing five seconds and then gone (the
+ * The note line: one line of yellow mono over the chips, standing five seconds and then gone (the
  * five seconds, and the last fifth of a second it fades out in, are the store's: `universe-note.ts`). It is a polite live
  * region, mounted empty and kept, so a screen reader says each note once as it arrives and never again. With reduced
  * motion there is no fade: it is there, and then gone. The new look only: the screen draws none with the switch off.

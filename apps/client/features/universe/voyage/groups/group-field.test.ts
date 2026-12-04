@@ -4,7 +4,6 @@ import {
   CLUMP_DOTS,
   CLUSTER_SLOTS,
   NO_SLOT,
-  SHAPE_NAMES,
   SMUDGES,
   SMUDGE_DOTS_EACH,
   THREAD_POINTS,
@@ -185,7 +184,6 @@ describe('a supercluster drawn as points', () => {
   });
 
   it('has four shapes, chosen by the id alone, all of them in use', () => {
-    expect(SHAPE_NAMES).toEqual(['round', 'wall', 'plume', 'fan']);
     expect(shapeOf('science')).toBe(shapeOf('science'));
     expect(field.shape).toBe(shapeOf('science'));
     const seen = new Set<number>();

@@ -4,14 +4,14 @@
  * these numbers into animated SVG. A cue carries no strength (`DustCue` is `{ id }`), so the core has only two states,
  * asleep or stirring, and how much is gathering is never shown or counted.
  */
-import { TAU } from '../space/paint';
+import { frac, smooth, TAU } from '../space/paint';
 import type { Keyframes } from './spark-drift';
 
 /** How many specks fall in, and how long one takes, in ms (the prototype's `T / 9`). */
 export const SPECKS = 36;
 export const SPECK_PERIOD_MS = 9000;
 /** Each speck's place in the fall, staggered by the golden ratio so they never fall together. */
-const GOLDEN = 0.6180339887;
+const GOLDEN_RATIO_CONJUGATE = 0.6180339887;
 /** The prototype's arm jitter's own irrational step. */
 const JITTER = 0.7548776662;
 /** How many points of each speck's path the animation keeps. */
@@ -20,12 +20,6 @@ const SAMPLES = 24;
 const TILT = { cos: 0.929, sin: 0.371 } as const;
 /** The warm and the cool speck colours, as the prototype's. */
 export const SPECK_COLOURS = { warm: '#E6BE7D', cool: '#ADD9DE' } as const;
-
-const frac = (x: number): number => x - Math.floor(x);
-const smoothstep = (a: number, b: number, x: number): number => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 
 /** Where speck `index` is, at `fall` (0 as it appears far out, 1 as it reaches the core), for a core of `radius`. */
 export function speckAt(index: number, fall: number, radius: number): { x: number; y: number; opacity: number } {
@@ -36,7 +30,7 @@ export function speckAt(index: number, fall: number, radius: number): { x: numbe
   return {
     x: lx * TILT.cos + ly * TILT.sin,
     y: -lx * TILT.sin + ly * TILT.cos,
-    opacity: smoothstep(0, 0.18, fall) * (1 - smoothstep(0.85, 1, fall)) * 0.8,
+    opacity: smooth(0, 0.18, fall) * (1 - smooth(0.85, 1, fall)) * 0.8,
   };
 }
 
@@ -51,7 +45,7 @@ export const speckColour = (index: number): string => (index % 3 === 0 ? SPECK_C
  * speck starts at its own place in the fall and wraps from the core back out, where it is unseen.
  */
 export function speckFrames(index: number, radius: number, value: 'x' | 'y' | 'opacity'): Keyframes {
-  const offset = frac(index * GOLDEN);
+  const offset = frac(index * GOLDEN_RATIO_CONJUGATE);
   const at = (clock: number): number => speckAt(index, frac(clock + offset), radius)[value];
   const inputRange: number[] = [];
   const outputRange: number[] = [];
@@ -71,4 +65,4 @@ export function speckFrames(index: number, radius: number, value: 'x' | 'y' | 'o
 
 /** Where a speck stands in a still frame (reduced motion): its place at the clock's start. */
 export const speckStill = (index: number, radius: number): { x: number; y: number; opacity: number } =>
-  speckAt(index, frac(index * GOLDEN), radius);
+  speckAt(index, frac(index * GOLDEN_RATIO_CONJUGATE), radius);

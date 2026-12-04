@@ -69,7 +69,7 @@ export function MapsGalleryPage() {
             if (shown.fromMap) setShown({ map: 1, regionId: shown.regionId, fromMap: false });
           }}
           onRefreshPreview={() => setLast('Try again')}
-          onOpen={(displayed, _onReturn, choice) => {
+          onOpen={(_displayed, _onReturn, choice) => {
             setLast(`Open ${choice}`);
             return previewKind !== 'blocked';
           }}

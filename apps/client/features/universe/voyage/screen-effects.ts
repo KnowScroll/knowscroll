@@ -4,14 +4,12 @@
  * tint, and the fade of a name by the size of what it names. They are the prototype's (`Universe.dc.html`), worked
  * out once so that the views (`screen-effects.tsx`) only draw them and a test can pin each.
  */
+import { smooth } from '../space/paint';
 import type { SpaceAnchor } from '../space/space-surface';
 import type { Stop } from './ladder';
 
-/** A smooth step from 0 at `from` to 1 at `to` (the prototype's `sstep`). */
-export function smoothStep(from: number, to: number, value: number): number {
-  const share = Math.min(1, Math.max(0, (value - from) / (to - from)));
-  return share * share * (3 - 2 * share);
-}
+/** A smooth step from 0 at `from` to 1 at `to` (the prototype's `sstep`): the shared `smooth`. */
+export { smooth as smoothStep };
 
 /** The dark of the sky (`SKY_CLEAR`), which every veil and shade over it is made of. */
 export const SKY_DARK_HEX = '#020308';
@@ -130,11 +128,11 @@ export const SMALL_STAR_NAME_FULL = 4;
  */
 export function nameOpacity(kind: SpaceAnchor['kind'], radiusPx: number, smallStars = false): number {
   const across = radiusPx * 2;
-  if (kind === 'planet') return smoothStep(9, 13, across);
+  if (kind === 'planet') return smooth(9, 13, across);
   if (kind === 'system')
     return (
-      (smallStars ? smoothStep(SMALL_STAR_NAME_FROM, SMALL_STAR_NAME_FULL, across) : smoothStep(8, 13, across)) *
-      (1 - smoothStep(58, 80, across))
+      (smallStars ? smooth(SMALL_STAR_NAME_FROM, SMALL_STAR_NAME_FULL, across) : smooth(8, 13, across)) *
+      (1 - smooth(58, 80, across))
     );
   return 1;
 }

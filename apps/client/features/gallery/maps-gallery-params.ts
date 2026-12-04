@@ -1,4 +1,5 @@
 import { PLANET_TYPES, type PlanetType } from '@knowscroll/scene-core';
+import { first, type Raw } from './gallery-params';
 
 /** The states of a region's preview that the gallery can show on map 2. */
 export type MapsPreviewKind = 'scroll' | 'reel' | 'loading' | 'offline' | 'unavailable' | 'blocked';
@@ -20,9 +21,6 @@ export interface MapsGalleryParams {
   readonly hypothetical: boolean;
   readonly type: PlanetType;
 }
-
-type Raw = Readonly<Record<string, string | string[] | undefined>>;
-const first = (value: string | string[] | undefined): string | undefined => (Array.isArray(value) ? value[0] : value);
 
 /** The most regions a sample planet forms: its world has four more sites that never become a region. */
 export const MOST_REGIONS = 12;

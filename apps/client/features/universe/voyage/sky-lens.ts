@@ -1,13 +1,14 @@
 /**
- * The look of gravity in the trial, as the owner ruled it (27 November): "we want to treat solar system as group, galaxy,
- * and stars and if planet is alone they distort". Bodies are never bent; only the background behind them is. A solar
- * system bends space as ONE mass round its whole extent (its planets' orbits), centred on its sun; a lone star bends
- * round itself; a planet bends space only when it is alone at its own planet stop, never beside its sun. Nothing bends
- * on the ground. This file says which masses bend, and holds the maths of one bend (`sourceOf`), a mirror of the pass's
+ * The look of gravity in the trial, as the owner ruled it: "we want to treat solar system as group, galaxy, and stars
+ * and if planet is alone they distort". Bodies are never bent; only the background behind them is. A solar system
+ * bends space as ONE mass round its whole extent (its planets' orbits), centred on its sun; a lone star bends round
+ * itself; a planet bends space only when it is alone at its own planet stop, never beside its sun. Nothing bends on
+ * the ground. This file says which masses bend, and holds the maths of one bend (`sourceOf`), a mirror of the pass's
  * fragment shader (`sky-pass.ts`) so the shader's profile is tested here.
  *
  * Pure and three-free; the driver projects the masses and eases their weights from frame to frame.
  */
+import { smooth } from '../space/paint';
 import type { Stop } from './ladder';
 
 /** How many masses bend the sky at once; the pass's uniform array has this many slots. */
@@ -181,15 +182,9 @@ function joinedLens(members: readonly Lens[]): Lens {
   return { x, y, radius, einstein: Math.min(EINSTEIN_SHARE * radius, Math.sqrt(mass)) };
 }
 
-/** GLSL's `smoothstep`. */
-function smoothstep(from: number, to: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
-  return t * t * (3 - 2 * t);
-}
-
 /** How much of a lens's bend is left at `distance` from its centre: all of it out to 3 radii, none from 6. */
 export function bendFade(distance: number, radius: number): number {
-  return 1 - smoothstep(FADE_START * radius, FADE_END * radius, distance);
+  return 1 - smooth(FADE_START * radius, FADE_END * radius, distance);
 }
 
 /**

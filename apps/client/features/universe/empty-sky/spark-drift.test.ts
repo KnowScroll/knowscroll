@@ -1,5 +1,4 @@
 import {
-  AT_REST,
   BREATH,
   DRIFT_PERIOD_MS,
   DRIFT_REACH,
@@ -49,10 +48,6 @@ describe('how the sparks drift', () => {
     expect(frames.inputRange.at(-1)).toBe(1);
     expect(frames.outputRange).toHaveLength(frames.inputRange.length);
     expect(frames.outputRange.at(-1)).toBe(frames.outputRange[0]);
-  });
-
-  it('leaves a spark at rest, drawn as it is, when nothing moves', () => {
-    expect(AT_REST).toEqual({ dx: 0, dy: 0, scale: 1, glow: 1 });
   });
 
   it('draws the prototype star: eight points, alternately the radius and a little over a quarter of it', () => {

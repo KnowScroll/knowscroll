@@ -10,7 +10,7 @@
  */
 import type { FormationPresentationFact } from '@knowscroll/contracts';
 import type { FormationPresentationState } from '@knowscroll/client-core';
-import { planetAloneScale, planetScale, sunScale } from './birth-curve';
+import { easedOut, planetAloneScale, planetScale, sunScale } from './birth-curve';
 
 /** What a story in the sky plays: a new star with its first planet, or a planet alone in a star already drawn. */
 export type BirthKind = 'star' | 'planet';
@@ -166,8 +166,6 @@ export function settle(
   return { ...state, held, growing, played, fromEmpty: held.size > 0 && state.fromEmpty };
 }
 
-const easeOut = (x: number): number => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
-
 /** How big `id` is drawn now: 1 as built, 0 not at all. */
 export function scaleOf(state: HoldState, play: BirthPlay | null, id: string, now: number): number {
   if (play !== null && (id === play.systemId || id === play.planetId)) {
@@ -177,7 +175,7 @@ export function scaleOf(state: HoldState, play: BirthPlay | null, id: string, no
   }
   if (state.held.has(id)) return 0;
   const released = state.growing.get(id);
-  return released === undefined ? 1 : easeOut((now - released) / RELEASE_GROW_MS);
+  return released === undefined ? 1 : easedOut((now - released) / RELEASE_GROW_MS);
 }
 
 /** Every place whose scale is not simply 1 now. */
