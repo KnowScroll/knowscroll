@@ -21,6 +21,8 @@ import { SUPERCLUSTER_RADIUS } from './groups/group-layout';
 import { chainsOf, clusterAtTarget, specsOf, superclusterAt, superclusterOfGroup } from './groups/group-view';
 import { STOPS, targetKey, type Stop, type VoyageTarget } from './ladder';
 import { createPlanetCloseUp } from './planet-close-up';
+import { createMotesLayer, motesShare, type MotesFrame } from './play/motes-layer';
+import { createStarPlayScene } from './play/star-play-scene';
 import { createShipLayer } from './ship-layer';
 import { createSkyBend } from './sky-bend';
 import { createStandApart } from './stand-apart-scene';
@@ -113,6 +115,12 @@ const seesUniverse = (stop: Stop | null): boolean => stop === 'universe' || stop
 const showsGroups = (stop: Stop | null): boolean => stop === 'web' || stop === 'supercluster' || stop === 'cluster';
 
 /**
+ * The dust motes fill a disc this many times the reach of the stars they float among (the prototype's `RC + 260`, at
+ * least 520, over a first stars' patch of about 300).
+ */
+const MOTES_REACH = 1.6;
+
+/**
  * The drawn supercluster fades out between these shares of a cluster stop's distance, so it is gone by the time the camera
  * is down at a star (a star stands at a fifth of a cluster's distance or less) and whole from a cluster stop out.
  */
@@ -159,6 +167,10 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   const starBoxes = createStarBoxes();
   const webLayer = createWebLayer();
   const groupLayer = createGroupLayer();
+  const starPlayScene = createStarPlayScene();
+  const motesLayer = createMotesLayer();
+  /** Where the motes floated last: kept while the place in view has no disc of its own (a supercluster), so they fade, never jump. */
+  let motesDisc: Omit<MotesFrame, 'share' | 'stir' | 'reducedMotion' | 'dt'> | null = null;
   /** The groups the layer was last made from. */
   let groupsDrawn: VoyageGroups | null = null;
   /** The groups the chains were last made from, and the chains: by identity, so a frame makes none. */
@@ -219,6 +231,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   /** Where the whole universe is, while the camera is at or going to the universe or past it, or leaving them; else null. */
   let sighting: UniverseSighting | null = null;
   const universeCentre = new THREE.Vector3();
+  const motesCentre = new THREE.Vector3();
   /** The last planet the screen gave: kept while a flight leaves it, so its globe does not drop to the painted body. */
   let lastPlanet: VoyagePlanet | null = null;
   /** The planet drawn as a world now: the screen's, or the one a flight is still leaving. */
@@ -262,6 +275,37 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
     ...(control.web === true ? { web: true } : {}),
     ...groupPlaces(),
   });
+
+  /**
+   * The disc the dust motes fill: round the cluster in view (at a cluster, or a star of it) for an account with groups,
+   * else round your whole universe, with the distance of that place's stop. Undefined where neither applies.
+   */
+  const motesDiscOf = (places: ChainPlaces, size: ViewSize) => {
+    const { stop, groupId, systemId } = control.target;
+    const groups = places.groups;
+    if (groups === undefined) {
+      const focus = control.universeFocus;
+      const reach = control.wholeReach ?? Math.max(focus.halfWidth, focus.halfDepth);
+      return {
+        centre: [focus.center.x, 0, focus.center.z] as const,
+        radius: reach * MOTES_REACH,
+        stopDistance: chainOf(UNIVERSE_TARGET, places, size).stopDistance,
+      };
+    }
+    const clusterId =
+      stop === 'cluster' ? (groupId ?? null) : systemId === null ? null : (groups.of(systemId)?.cluster ?? null);
+    const spot = clusterId === null ? undefined : groups.spot(clusterId);
+    if (clusterId === null || spot === undefined) return undefined;
+    return {
+      centre: [spot.x, 0, spot.z] as const,
+      radius: spot.radius * MOTES_REACH,
+      stopDistance: chainOf(
+        { stop: 'cluster', groupId: clusterId, systemId: null, planetId: null, regionId: null },
+        places,
+        size,
+      ).stopDistance,
+    };
+  };
 
   /** The point a pinch in turns the camera toward: a star's (from the whole universe) or a planet's (from its star). */
   const aimOf = (placeId: string | null, places: ChainPlaces, size: ViewSize): Vec3 | null => {
@@ -762,7 +806,28 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       // would leave your universe's bubble.
       const pastRim =
         sighting === null ? 0 : smooth(FIELD_GONE_AT, FIELD_FULL_AT, sighting.distance / sighting.universeRest);
+      // A sun a finger drags, and the planets trailing it (`play/`): moved before the stations stand clear of them.
+      space.setCamera(camera);
+      starPlayScene.apply(space, size, control.starPlay ?? null);
       standApart.apply(space, camera, size, 1 - pastRim);
+      // The dust motes among your stars, which a held finger stirs (`play/`), round the place in view.
+      motesDisc = motesDiscOf(places, size) ?? motesDisc;
+      motesLayer.show(
+        space,
+        size,
+        control.motes === null || control.motes === undefined || motesDisc === null
+          ? null
+          : {
+              ...motesDisc,
+              share: motesShare(
+                cameraPosition.distanceTo(motesCentre.set(...motesDisc.centre)),
+                motesDisc.stopDistance,
+              ),
+              stir: control.motes.stir,
+              reducedMotion: control.reducedMotion,
+              dt,
+            },
+      );
       // The stars of the sky are wrapped round the camera and streak as it moves fast: each frame they are told where it is.
       starBoxes.drive(space, {
         camera: vec(cameraPosition),
@@ -824,6 +889,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       skyBend.dispose();
       webLayer.dispose();
       groupLayer.dispose();
+      motesLayer.dispose();
     },
   };
 }

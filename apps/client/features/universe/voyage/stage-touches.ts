@@ -1,6 +1,7 @@
 /**
  * What the fingers on the trial's stage mean, as they land, move and lift: a finger on the ship holds it, two fingers
- * pinch, one finger anywhere else turns what is in front of you. It follows each finger by its id: a pinch is two
+ * pinch, a finger the play takes (a sun, a planet, the dust: `play/play-controller.ts`) plays with it, and one finger
+ * anywhere else turns what is in front of you. It follows each finger by its id: a pinch is two
  * particular fingers, so when one of them lifts the pinch pauses where it is, and when a finger lands again the pinch
  * goes on from there with the new pair. Measuring a new pair of fingers against the old pair's spread is what made the
  * camera jump.
@@ -12,6 +13,8 @@
  * Pure: no React Native, no clock. The controller feeds it the fingers down after every touch event and acts on what it
  * returns.
  */
+
+import type { Grab } from './play/play-controller';
 
 /** One finger on the stage, in the stage's own points; `id` is the touch's identifier. */
 export interface Finger {
@@ -36,6 +39,12 @@ export type StageGesture =
   | { readonly kind: 'ship-let-go'; readonly moved: boolean }
   /** The hand let go of the ship without dropping it anywhere (a second finger came, or the touch was taken away). */
   | { readonly kind: 'ship-home' }
+  /** One finger came down on something the play takes: it is held. */
+  | { readonly kind: 'grab'; readonly what: Grab }
+  /** The finger holding it moved by `dx`, `dy` since its last move, and is at `at`. */
+  | { readonly kind: 'grab-move'; readonly dx: number; readonly dy: number; readonly at: Point }
+  /** The finger holding it lifted, a second finger came, or the touch was taken away: it is let go. */
+  | { readonly kind: 'grab-let-go' }
   /** One finger came down away from the ship: what is in front of you starts to turn. */
   | { readonly kind: 'turn-begin' }
   /** That finger has moved `dx`, `dy` since it came down. */
@@ -55,7 +64,7 @@ export type StageGesture =
   | { readonly kind: 'pinch-cancel' };
 
 /** What the fingers are doing now. `paused`: a pinch under way with fewer than two fingers down; they do nothing else. */
-export type TouchMode = 'idle' | 'ship' | 'turn' | 'pinch' | 'paused';
+export type TouchMode = 'idle' | 'ship' | 'grab' | 'turn' | 'pinch' | 'paused';
 
 /**
  * A finger on the ship has to move this far (points) before letting go drops the ship instead of tapping it, as in the
@@ -67,9 +76,13 @@ const SHIP_TAP_ALLOWANCE = 6;
 export interface StageTouches {
   /**
    * The fingers down now, after any finger landed, moved or lifted (none: all have lifted). `picksShip` says whether a
-   * point takes the ship.
+   * point takes the ship, and `grabs` what of the play it takes, if anything (asked only when the ship is not taken).
    */
-  update(fingers: readonly Finger[], picksShip: (at: Point) => boolean): StageGesture[];
+  update(
+    fingers: readonly Finger[],
+    picksShip: (at: Point) => boolean,
+    grabs?: (at: Point) => Grab | null,
+  ): StageGesture[];
   /** The touch was taken away from the stage: everything under way stops. */
   cancel(): StageGesture[];
   mode(): TouchMode;
@@ -85,6 +98,8 @@ export function createStageTouches(): StageTouches {
   /** Where the one finger of a turn or a held ship came down. */
   let start: Point = { x: 0, y: 0 };
   let shipMoved = false;
+  /** Where the finger holding the play was at its last move. */
+  let grabLast: Point = { x: 0, y: 0 };
 
   const beginPinch = (one: Finger, two: Finger): StageGesture => {
     const resumes = mode === 'paused';
@@ -99,14 +114,16 @@ export function createStageTouches(): StageTouches {
   };
 
   return {
-    update(fingers, picksShip) {
+    update(fingers, picksShip, grabs) {
       if (fingers.length === 0) {
         const ended: StageGesture[] =
           mode === 'ship'
             ? [{ kind: 'ship-let-go', moved: shipMoved }]
-            : mode === 'pinch' || mode === 'paused'
-              ? [{ kind: 'pinch-end' }]
-              : [];
+            : mode === 'grab'
+              ? [{ kind: 'grab-let-go' }]
+              : mode === 'pinch' || mode === 'paused'
+                ? [{ kind: 'pinch-end' }]
+                : [];
         mode = 'idle';
         pair = null;
         return ended;
@@ -119,7 +136,8 @@ export function createStageTouches(): StageTouches {
           mode = 'paused';
           return [{ kind: 'pinch-pause' }, beginPinch(fingers[0]!, fingers[1]!)];
         }
-        const before: StageGesture[] = mode === 'ship' ? [{ kind: 'ship-home' }] : [];
+        const before: StageGesture[] =
+          mode === 'ship' ? [{ kind: 'ship-home' }] : mode === 'grab' ? [{ kind: 'grab-let-go' }] : [];
         return [...before, beginPinch(fingers[0]!, fingers[1]!)];
       }
       const only = fingers[0]!;
@@ -134,6 +152,11 @@ export function createStageTouches(): StageTouches {
           // The ship follows the finger at once, as the prototype's does; only letting go asks whether it was a tap.
           if (spreadOf(only, start) >= SHIP_TAP_ALLOWANCE) shipMoved = true;
           return [{ kind: 'ship-move', at: { x: only.x, y: only.y } }];
+        case 'grab': {
+          const move: StageGesture = { kind: 'grab-move', dx: only.x - grabLast.x, dy: only.y - grabLast.y, at: only };
+          grabLast = { x: only.x, y: only.y };
+          return [move];
+        }
         case 'turn':
           return [{ kind: 'turn', dx: only.x - start.x, dy: only.y - start.y }];
         case 'idle':
@@ -144,6 +167,14 @@ export function createStageTouches(): StageTouches {
             shipMoved = false;
             return [{ kind: 'ship-take', at: { x: only.x, y: only.y } }];
           }
+          {
+            const what = grabs?.(only) ?? null;
+            if (what !== null) {
+              mode = 'grab';
+              grabLast = { x: only.x, y: only.y };
+              return [{ kind: 'grab', what }];
+            }
+          }
           mode = 'turn';
           return [{ kind: 'turn-begin' }];
       }
@@ -152,9 +183,11 @@ export function createStageTouches(): StageTouches {
       const ended: StageGesture[] =
         mode === 'ship'
           ? [{ kind: 'ship-home' }]
-          : mode === 'pinch' || mode === 'paused'
-            ? [{ kind: 'pinch-cancel' }]
-            : [];
+          : mode === 'grab'
+            ? [{ kind: 'grab-let-go' }]
+            : mode === 'pinch' || mode === 'paused'
+              ? [{ kind: 'pinch-cancel' }]
+              : [];
       mode = 'idle';
       pair = null;
       return ended;

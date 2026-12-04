@@ -265,6 +265,11 @@ export function VoyageStage({
         : { index: groups.groups, placement: groups.placement, inView: { level: viewLevel, id: viewId } },
     [groups, viewLevel, viewId],
   );
+  // A star's planets for the play, in the index's order: the outer ones trail further behind a dragged sun.
+  const planetsOf = useCallback(
+    (systemId: string) => index.planets.get(systemId)?.map((planet) => planet.objectId) ?? [],
+    [index],
+  );
   // Where the surface's header and bottom stack leave the stage free: names keep out of the rest, and on a short phone
   // the planet's globe is held small enough for its caption (`stage-room.ts`).
   const room = useContext(StageRoomContext);
@@ -292,6 +297,8 @@ export function VoyageStage({
     wholeReach: space.wholeReach,
     systemFocus: space.systemFocus,
     ...(onStation ? { onStation } : {}),
+    // Play (Wave 4: a sun dragged, a planet pulled, the dust stirred) is your own Universe's only.
+    ...(visitor ? {} : { play: true, planetsOf }),
     ...(onMap ? { onMap } : {}),
     ...(recordFlight ? { onFlight: recordFlight } : {}),
     ...(recordGesture ? { onGesture: recordGesture } : {}),
@@ -409,7 +416,7 @@ export function VoyageStage({
           (stop === 'ground' && ((planet?.labels.length ?? 0) > 0 || onMap !== undefined))
             ? { onBare: controller.tapBare }
             : {})}
-          onStation={(id) => onStation?.(id)}
+          onStation={controller.dock}
           onDust={() => onDust?.()}
           stationLooks={stationLooks}
           reducedMotion={state.reducedMotion}
@@ -424,7 +431,6 @@ export function VoyageStage({
     [
       session,
       controller,
-      onStation,
       onMap,
       onDust,
       stop,
