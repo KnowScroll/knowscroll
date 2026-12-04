@@ -1,7 +1,7 @@
 import { cappedPixelRatio } from '../space/frame-clock';
 
 /**
- * The crossing's one fragment shader, ported from the Round 7.3 prototype (`Universe.dc.html`, `FX`). It draws the whole
+ * The crossing's one fragment shader, ported from the prototype (`Universe.dc.html`, `FX`). It draws the whole
  * screen opaque: before the way opens, a ball of the other universe's sky with the stars behind it bent round it; then
  * a throat of lit gas streaming toward you, with the other universe's sky at the far end. Plain strings, so the module
  * is cheap to import; three.js is only in `crossing-renderer.ts`.

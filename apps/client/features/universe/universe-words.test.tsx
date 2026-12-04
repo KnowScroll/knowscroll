@@ -14,7 +14,7 @@ import { universeHarness } from './universe.fixture';
 import { clearNote, homeNoteAsked, LATELY_NOTE, requestHomeNote, resetNotes } from './universe-note';
 
 /**
- * The new look's words (Round 7.3, MV 2.3 and 2.6): the note line (Lately, "Home."), and the ship's sheet. Each is the
+ * The new look's words: the note line (Lately, "Home."), and the ship's sheet. Each is the
  * new look's only, so each has the same walk with the switch off, where nothing may appear.
  */
 

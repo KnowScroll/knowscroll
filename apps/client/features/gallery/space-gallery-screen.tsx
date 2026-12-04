@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { content, spacing } from '@knowscroll/design-tokens';
@@ -33,44 +33,40 @@ function readoutText(stats: SpaceGalleryStats, reducedMotion: boolean): string {
   }`;
 }
 
+type SceneOf = (birth: boolean) => ReactElement;
+/** The pages `?scene=` picks over the renderer page, each full screen. */
+const SCENES: ReadonlyMap<string, SceneOf> = new Map<string, SceneOf>([
+  // The two maps of a planet, over labelled sample data.
+  ['maps', () => <MapsGalleryPage />],
+  // The outer stop, beyond your universe: the layer over a dark sky with sample friends.
+  ['outer', () => <OuterGalleryPage />],
+  // The crossing to a friend's Universe: one still frame at a film time, or the film playing.
+  ['crossing', () => <CrossingGalleryPage />],
+  // The drawing of a star being born: one still at a birth time, or the birth playing, over a dark sky.
+  ['birth', () => <BirthGalleryPage />],
+  // The Universe stage over the sample universe (`birth=1` rehearses a first star's birth).
+  ['voyage', (birth) => <VoyageGalleryPage birth={birth} />],
+]);
+
 /**
  * The developer gallery's space renderer page (v3 U-0): the sample sun, two planets and nebula
  * drawn by three.js, with the frame numbers the gate reads. Present only in builds made with
- * `EXPO_PUBLIC_KS_GALLERY=1`. The Universe tab does not use it yet.
+ * `EXPO_PUBLIC_KS_GALLERY=1`.
  */
 export function SpaceGalleryScreen() {
   // The Android emulator lane turns system animations off, which reads as reduced motion. `?motion=full`
   // draws the moving scene there anyway (developer gallery only).
   const { motion, scene, birth } = useLocalSearchParams<{ motion?: string; scene?: string; birth?: string }>();
+  const galleryScene = scene === undefined ? undefined : SCENES.get(scene);
   return (
     <DisplayProvider value={motion === 'full' ? { reducedMotion: false } : {}}>
-      {scene === 'maps' ? (
-        // The two maps of a planet (#811), full screen over labelled sample data: not wired into the Universe yet.
-        <View testID={spaceGalleryMarker} style={styles.voyage}>
-          <MapsGalleryPage />
-        </View>
-      ) : scene === 'outer' ? (
-        // The outer stop, beyond your universe (#811): the layer over a dark sky with sample friends, not wired into the Universe yet.
-        <View testID={spaceGalleryMarker} style={styles.voyage}>
-          <OuterGalleryPage />
-        </View>
-      ) : scene === 'crossing' ? (
-        // The crossing to a friend's Universe (#811): one still frame at a film time, or the film playing, full screen.
-        <View testID={spaceGalleryMarker} style={styles.voyage}>
-          <CrossingGalleryPage />
-        </View>
-      ) : scene === 'birth' ? (
-        // The drawing of a star being born (#811): one still at a birth time, or the birth playing, over a dark sky.
-        <View testID={spaceGalleryMarker} style={styles.voyage}>
-          <BirthGalleryPage />
-        </View>
-      ) : scene === 'voyage' ? (
-        // The Round 7.3 stage over the sample universe (#811), full screen: it needs no scroll, so the marker sits on a plain view.
-        <View testID={spaceGalleryMarker} style={styles.voyage}>
-          <VoyageGalleryPage birth={birth === '1'} />
-        </View>
-      ) : (
+      {galleryScene === undefined ? (
         <SpaceGalleryPage universe={scene === 'universe'} />
+      ) : (
+        // Full screen and needing no scroll, so the marker sits on a plain view.
+        <View testID={spaceGalleryMarker} style={styles.voyage}>
+          {galleryScene(birth === '1')}
+        </View>
       )}
     </DisplayProvider>
   );

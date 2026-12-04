@@ -42,7 +42,7 @@ const folioGalleryMarker = 'ks-folio-gallery';
 
 /**
  * The labelled CI fixtures of `scroll-model` (not product content): a stored v2 Scroll with a stage (it draws no figure
- * any more, no drawing kit being left, #835), two v2 Scrolls with play blocks and no stage (all `scroll-document.v2`),
+ * any more, no drawing kit being left), two v2 Scrolls with play blocks and no stage (all `scroll-document.v2`),
  * and the three `scroll-document.v3` documents whose pictures the general renderer draws (the names ending in V3).
  */
 const documents = {
@@ -274,7 +274,7 @@ interface CoverFixture {
 
 /**
  * A fixture document as a cover: its own words and reading time, and its first figure, which is the first picture of a
- * document v3. A v2 Scroll has none (its stage is not drawn, #835).
+ * document v3. A v2 Scroll has none (its stage is not drawn).
  */
 function coverOf(
   id: string,

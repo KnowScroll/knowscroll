@@ -48,7 +48,7 @@ export interface StopSpec {
   readonly written: readonly SpaceAnchor['kind'][];
   /**
    * A star's name is written however small its sun is (from 2 points across, not 8; `nameOpacity`): at a cluster a sun is
-   * a few points across on a phone, and the mock names every star there (the owner, 2 December: "Yes, write them").
+   * a few points across on a phone, and the mock names every star there.
    */
   readonly smallStarsNamed?: boolean;
 }

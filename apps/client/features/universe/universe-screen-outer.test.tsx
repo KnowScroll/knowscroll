@@ -11,7 +11,7 @@ import type { OuterStop } from './voyage/outer/outer-stop';
 import type { OverStop } from './voyage/over-stop';
 
 /**
- * What the Universe screen does for the outer stop (#811): makes its flag once, gives it to the tree only with the trial
+ * What the Universe screen does for the outer stop: makes its flag once, gives it to the tree only with the trial
  * on, folds it into Back (list, then stop, then the session), and drops it when the screen blurs or anything moves to a
  * place. The screen's session and surface are stand-ins here: the browser spec draws the real thing.
  */

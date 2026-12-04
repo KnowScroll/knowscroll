@@ -1,3 +1,5 @@
+import { frac } from '../../space/paint';
+import { DESKTOP_WIDTH, LABEL_BANDS } from '../label-bands';
 import type { OuterFriend } from './friend-order';
 
 /**
@@ -49,12 +51,13 @@ export interface ScreenBox {
   readonly height: number;
 }
 
+/** How far (x, y) is from the box with these edges: 0 inside it. */
+const distanceToBox = (x: number, y: number, left: number, top: number, right: number, bottom: number): number =>
+  Math.hypot(x - Math.max(left, Math.min(x, right)), y - Math.max(top, Math.min(y, bottom)));
+
 /** Whether a disc of radius `r` round (x, y) reaches into a box. */
 const discMeets = (x: number, y: number, r: number, box: ScreenBox): boolean =>
-  Math.hypot(
-    x - Math.max(box.x, Math.min(x, box.x + box.width)),
-    y - Math.max(box.y, Math.min(y, box.y + box.height)),
-  ) < r;
+  distanceToBox(x, y, box.x, box.y, box.x + box.width, box.y + box.height) < r;
 
 /** The fewest friends the screen keeps in view (when there are that many): the owner's "5 to 10 at a time". */
 export const LEAST_IN_VIEW = 5;
@@ -63,14 +66,9 @@ export const FRIEND_CAP = 10;
 /** The seven unnamed universes of the prototype: decoration, never a friend, a button or a count. */
 export const DECORATION_COUNT = 7;
 
-/**
- * The stage's bands over the field, restated from `voyage-stage.tsx` (`LABEL_BANDS`, which is not exported): the header
- * and the chips take the top and bottom of a phone; a desktop (width 900 and up) takes less.
- */
-export const PHONE_BANDS: Bands = { top: 150, bottom: 196 };
-export const DESKTOP_BANDS: Bands = { top: 64, bottom: 46 };
-const DESKTOP_WIDTH = 900;
-export const bandsOf = (viewport: Viewport): Bands => (viewport.width >= DESKTOP_WIDTH ? DESKTOP_BANDS : PHONE_BANDS);
+/** The bands over the field are the stage's own (`LABEL_BANDS`): the header and the chips take more of a phone than of a desktop. */
+const bandsOf = (viewport: Viewport): Bands =>
+  viewport.width >= DESKTOP_WIDTH ? LABEL_BANDS.desktop : LABEL_BANDS.phone;
 
 /** A cell, in px, for a screen: 56 on the smallest phone, 64 on a phone, 84 on a tablet, 96 on a desktop. */
 const PHONE_CELL = 64;
@@ -87,7 +85,7 @@ export const spotRadiusOf = (cell: number): number => Math.min(48, Math.max(30, 
 const RING = 1.75;
 /** The sunflower's spread: the area per friend is about `pi * SPREAD^2` cells. */
 const SPREAD = 0.75;
-const GOLDEN = 2.399963229728653;
+const GOLDEN_ANGLE = 2.399963229728653;
 /** The prototype's two spots (angle in radians, screen y down), then the spiral starts from the first of them. */
 const MOCK_ANGLES = [2.3, 4.0] as const;
 /** How much of the field's edge the screen may not pass (cells): the pan stops this far inside the outermost friend. */
@@ -104,12 +102,9 @@ let candidate = 2;
 const NAME_BOX = { left: -0.85, right: 0.85, top: 0.8, bottom: 1.3 };
 const WEB = 0.45;
 const onName = (spot: Point): boolean =>
-  Math.hypot(
-    spot.x - Math.max(NAME_BOX.left, Math.min(spot.x, NAME_BOX.right)),
-    spot.y - Math.max(NAME_BOX.top, Math.min(spot.y, NAME_BOX.bottom)),
-  ) < WEB;
+  distanceToBox(spot.x, spot.y, NAME_BOX.left, NAME_BOX.top, NAME_BOX.right, NAME_BOX.bottom) < WEB;
 const spiral = (index: number): Point => {
-  const angle = MOCK_ANGLES[0] + index * GOLDEN;
+  const angle = MOCK_ANGLES[0] + index * GOLDEN_ANGLE;
   const distance = Math.sqrt(RING * RING + SPREAD * SPREAD * (index - 1));
   return { x: Math.cos(angle) * distance, y: Math.sin(angle) * distance };
 };
@@ -208,8 +203,7 @@ const homeRadiusCap = (cell: number): number => RING * cell - spotRadiusOf(cell)
 /** The most room your own bubble takes on a screen, in px: what the outer stop's camera fits your whole universe inside. */
 export const homeRadiusFor = (viewport: Viewport): number => homeRadiusCap(cellOf(viewport));
 
-const frac = (value: number): number => value - Math.floor(value);
-const PHI = (1 + Math.sqrt(5)) / 2;
+const GOLDEN_RATIO = (1 + Math.sqrt(5)) / 2;
 
 /**
  * The seven unnamed universes, the prototype's own formula (`drawMulti`) in px from your universe: angle `-1.3 + 0.5 k`
@@ -219,7 +213,7 @@ const PHI = (1 + Math.sqrt(5)) / 2;
 function decorationOffsets(unit: number): readonly (Point & { readonly radius: number; readonly id: string })[] {
   return Array.from({ length: DECORATION_COUNT }, (_, k) => {
     const angle = -1.3 + k * 0.5;
-    const distance = 2.35 + (k % 2) * 1.05 + 0.2 * frac(k * PHI);
+    const distance = 2.35 + (k % 2) * 1.05 + 0.2 * frac(k * GOLDEN_RATIO);
     return {
       id: `o${k}`,
       x: Math.cos(angle) * distance * unit,
