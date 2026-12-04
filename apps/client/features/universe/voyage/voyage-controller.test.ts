@@ -290,9 +290,70 @@ describe('the wheel', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
-  it('moves one stop, then rests before it moves another', () => {
+  it('moves one stop for a notch, and the next notch moves the next stop once the screen has taken the first', () => {
+    const { session, calls } = recordingSession();
+    const first = inputsFor(session);
+    const controller = createVoyageController(first);
+    controller.wheel(100);
+    controller.wheel(100);
+    // The second notch waits: the screen has not shown the planet yet.
+    expect(calls).toEqual(['focus p']);
+    controller.sync({ ...first, target: { stop: 'planet', systemId: 's', planetId: 'p', regionId: null } });
+    mockControl!.afterFrame?.({ dt: 1 / 30, flying: true, globe: null, size: first.size, programs: 0 });
+    expect(calls).toEqual(['focus p', 'focus p']);
+  });
+
+  it('has the camera follow a trackpad’s turn short of a step, and lets go of it once the wheel rests', () => {
     const { session, calls } = recordingSession();
     const controller = createVoyageController(inputsFor(session));
+    controller.wheel(30);
+    controller.wheel(30);
+    expect(calls).toEqual([]);
+    expect(mockControl!.zoom?.scale).toBeCloseTo(1.4 ** 0.6);
+    jest.advanceTimersByTime(300);
+    expect(mockControl!.zoom).toBeNull();
+    // What was turned short of a step is forgotten at rest: another short turn does not add up with it.
+    controller.wheel(30);
+    controller.wheel(30);
+    expect(calls).toEqual([]);
+  });
+
+  it('moves a stop once a trackpad has turned a step, and the next only after a further span', () => {
+    const { session, calls } = recordingSession();
+    const first = inputsFor(session);
+    const controller = createVoyageController(first);
+    for (let event = 0; event < 5; event += 1) controller.wheel(20);
+    expect(calls).toEqual(['focus p']);
+    controller.sync({ ...first, target: { stop: 'planet', systemId: 's', planetId: 'p', regionId: null } });
+    // Three more notches' worth: well short of the span of four times that the next stop asks for.
+    for (let event = 0; event < 15; event += 1) controller.wheel(20);
+    expect(calls).toEqual(['focus p']);
+    // The camera follows it meanwhile, farther than its new stop.
+    expect(mockControl!.zoom?.scale ?? 1).toBeGreaterThan(2);
+  });
+
+  it('moves a stop for each notch of a quick turn, one each time the screen has taken the last', () => {
+    const { session, calls } = recordingSession();
+    const first = inputsFor(session);
+    const controller = createVoyageController(first);
+    for (let notch = 0; notch < 3; notch += 1) controller.wheel(100);
+    // Three notches: the first stop now; the other two wait, each for the screen to take the stop before it.
+    expect(calls).toEqual(['focus p']);
+    controller.sync({ ...first, target: { stop: 'planet', systemId: 's', planetId: 'p', regionId: null } });
+    mockControl!.afterFrame?.({ dt: 1 / 30, flying: true, globe: null, size: first.size, programs: 0 });
+    expect(calls).toEqual(['focus p', 'focus p']);
+    controller.sync({ ...first, target: { stop: 'star', systemId: 's', planetId: null, regionId: null } });
+    mockControl!.afterFrame?.({ dt: 1 / 30, flying: true, globe: null, size: first.size, programs: 0 });
+    expect(calls).toEqual(['focus p', 'focus p', 'focus p']);
+    // Three notches, three stops: nothing is left.
+    controller.sync({ ...first, target: { stop: 'universe', systemId: null, planetId: null, regionId: null } });
+    mockControl!.afterFrame?.({ dt: 1 / 30, flying: true, globe: null, size: first.size, programs: 0 });
+    expect(calls).toHaveLength(3);
+  });
+
+  it('under reduced motion moves one stop for a notch, then rests before it moves another', () => {
+    const { session, calls } = recordingSession();
+    const controller = createVoyageController({ ...inputsFor(session), reducedMotion: true });
     controller.wheel(100);
     controller.wheel(100);
     expect(calls).toEqual(['focus p']);
@@ -304,12 +365,12 @@ describe('the wheel', () => {
   it('leaves no timer behind when the stage goes, and is ready again if the stage stays', () => {
     const { session, calls } = recordingSession();
     const controller = createVoyageController(inputsFor(session));
-    controller.wheel(100);
+    controller.wheel(30);
     expect(jest.getTimerCount()).toBe(1);
     controller.dispose();
     expect(jest.getTimerCount()).toBe(0);
     controller.wheel(100);
-    expect(calls).toEqual(['focus p', 'focus p']);
+    expect(calls).toEqual(['focus p']);
   });
 });
 
@@ -388,7 +449,8 @@ describe('the fingers on the stage', () => {
       }
     };
     let granted = false;
-    return { controller, calls, lines, fingers };
+    const inputsNow = () => inputsFor(session, (line) => lines.push(line));
+    return { controller, calls, lines, fingers, inputsNow };
   }
 
   it('says a gesture has just been made, for a moment, so a click after a drag is not a tap on bare ground', () => {
@@ -436,6 +498,70 @@ describe('the fingers on the stage', () => {
     fingers('end', []);
     expect(calls).toEqual(['focus star']);
     expect(lines.at(-1)).toBe('pinch ×2.25 → in (a stop is ×1.40)');
+  });
+
+  it('crosses two stops for a long pinch, the second once the screen has taken the first and the camera has landed', () => {
+    const { controller, calls, lines, fingers, inputsNow } = stage();
+    fingers('start', [
+      { id: 0, x: 180, y: 380 },
+      { id: 1, x: 220, y: 380 },
+    ]);
+    fingers('move', [
+      { id: 0, x: 80, y: 380 },
+      { id: 1, x: 320, y: 380 },
+    ]);
+    fingers('end', [{ id: 1, x: 320, y: 380 }]);
+    fingers('end', []);
+    // ×6 is a step and a span: the star now, a planet of it next.
+    expect(calls).toEqual(['focus star']);
+    expect(lines.at(-1)).toBe('pinch ×6.00 → in, 2 stops (a stop is ×1.40)');
+    controller.sync({
+      ...inputsNow(),
+      view: { kind: 'system', system: { objectId: 'star' } } as unknown as UniverseView,
+      target: { stop: 'star', systemId: 'star', planetId: null, regionId: null },
+    });
+    controller.setAnchors([anchor('planet', 'planet', 200, 380)]);
+    const frame = (flying: boolean) =>
+      mockControl!.afterFrame?.({ dt: 1 / 30, flying, globe: null, size: { width: 390, height: 844 }, programs: 0 });
+    frame(true);
+    expect(calls).toEqual(['focus star']);
+    frame(false);
+    expect(calls).toEqual(['focus star', 'focus planet']);
+    controller.sync({
+      ...inputsNow(),
+      target: { stop: 'planet', systemId: 'star', planetId: 'planet', regionId: null },
+    });
+    frame(false);
+    expect(calls).toEqual(['focus star', 'focus planet']);
+  });
+
+  it('moves nothing more once a new touch comes while the stops are still being crossed', () => {
+    const { controller, calls, fingers, inputsNow } = stage();
+    fingers('start', [
+      { id: 0, x: 180, y: 380 },
+      { id: 1, x: 220, y: 380 },
+    ]);
+    fingers('move', [
+      { id: 0, x: 80, y: 380 },
+      { id: 1, x: 320, y: 380 },
+    ]);
+    fingers('end', [{ id: 1, x: 320, y: 380 }]);
+    fingers('end', []);
+    expect(calls).toEqual(['focus star']);
+    // A finger turning the view takes over: the second stop is not moved.
+    fingers('start', [{ id: 3, x: 100, y: 600 }]);
+    fingers('move', [{ id: 3, x: 160, y: 600 }]);
+    fingers('end', []);
+    controller.sync({ ...inputsNow(), target: { stop: 'star', systemId: 'star', planetId: null, regionId: null } });
+    controller.setAnchors([anchor('planet', 'planet', 200, 380)]);
+    mockControl!.afterFrame?.({
+      dt: 1 / 30,
+      flying: false,
+      globe: null,
+      size: { width: 390, height: 844 },
+      programs: 0,
+    });
+    expect(calls).toEqual(['focus star']);
   });
 
   it('let go of the ship when a second finger comes, so the ship is not left held after the pinch', () => {
