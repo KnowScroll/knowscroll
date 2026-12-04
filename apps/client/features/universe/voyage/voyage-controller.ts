@@ -484,6 +484,11 @@ export interface VoyageController {
   /** Ends the flight under way at once: the camera is where it was going. A property, so the stage can hand it on. */
   readonly skip: () => void;
   /**
+   * A pointer came down on the stage (the web's own `pointerdown`, which a mouse button sends where the responder's
+   * touch start does not): what the wheel or a pinch was still to move is ended, as any new touch ends it.
+   */
+  readonly interrupt: () => void;
+  /**
    * A press on a station: the ship flies to its side and docks, then the room opens (`onStation`). At once with reduced
    * motion, while no ship is there to fly (a flight or a pinch hides it, a hand or a body has it), and on a second press.
    * A property, so the stage can hand it on.
@@ -1512,6 +1517,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       control.skips += 1;
       inputs.onCut?.('skip');
     },
+    interrupt: () => stopMoving(),
     dock(stationId) {
       if (inputs.onStation === undefined) return;
       const station = anchors.find((anchor) => anchor.id === stationId && anchor.kind === 'station');

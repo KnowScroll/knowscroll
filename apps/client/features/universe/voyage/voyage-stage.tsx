@@ -476,8 +476,14 @@ export function VoyageStage({
       event.preventDefault();
       controller.wheel(event.deltaY, event.deltaMode, event.ctrlKey);
     };
+    // A mouse button down ends what the wheel or a pinch was still to move (a touch's start ends it in the controller).
+    const down = () => controller.interrupt();
     element.addEventListener('wheel', wheel, { passive: false });
-    return () => element.removeEventListener('wheel', wheel);
+    element.addEventListener('pointerdown', down);
+    return () => {
+      element.removeEventListener('wheel', wheel);
+      element.removeEventListener('pointerdown', down);
+    };
   }, [controller]);
   const onKeyDown: NonNullable<ViewProps['onKeyDown']> = (event) => {
     if (event.target !== event.currentTarget || !('key' in event.nativeEvent)) return;

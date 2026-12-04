@@ -150,4 +150,27 @@ test.describe('a desktop, 1440 x 900', () => {
     await landed(page);
     await shot(page, 'moving-2-two-notches-out');
   });
+
+  test('a mouse button down on the stage ends notches still to move: two quick notches and a click move one stop', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await openAtFirstStars(page, [], { size });
+    await star(page, 0).click();
+    await expect(heading(page, 'CI system 0')).toBeVisible();
+    await landed(page);
+    // Two notches and a button down in one go, as a quick hand sends them: the second notch is still waiting for the
+    // screen to take the first stop when the button comes down.
+    await page.getByTestId('voyage-stage').evaluate((stage) => {
+      const box = stage.getBoundingClientRect();
+      const at = { clientX: box.x + box.width / 2, clientY: box.y + box.height * 0.8, bubbles: true, cancelable: true };
+      stage.dispatchEvent(new WheelEvent('wheel', { ...at, deltaY: 120 }));
+      stage.dispatchEvent(new WheelEvent('wheel', { ...at, deltaY: 120 }));
+      stage.dispatchEvent(new PointerEvent('pointerdown', { ...at, pointerType: 'mouse' }));
+    });
+    await expect(current(page)).toHaveAttribute('aria-label', 'Go to First stars', { timeout: 30_000 });
+    await landed(page);
+    await page.waitForTimeout(1500);
+    await expect(current(page)).toHaveAttribute('aria-label', 'Go to First stars');
+  });
 });
