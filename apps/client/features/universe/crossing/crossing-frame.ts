@@ -1,7 +1,7 @@
 import { clamp01, lerp, smootherstep, smoothstep } from '../animation/easing';
 
 /**
- * The crossing to a friend's Universe (Round 7.3): one short full-screen film, drawn by a fragment shader and a few
+ * The crossing to a friend's Universe: one short full-screen film, drawn by a fragment shader and a few
  * 2D marks. This file is the whole film as a pure function of film time `q` (0 to 1): no clock, no GL, so a still can
  * be drawn at any `q` and the beats can be tested at their boundaries. Every constant is the prototype's
  * (`Universe.dc.html`, `drawWarp`).

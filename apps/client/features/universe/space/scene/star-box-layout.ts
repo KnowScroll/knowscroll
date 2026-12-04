@@ -1,6 +1,6 @@
 /**
  * The trial look's stars: five periodic boxes of stars round the camera, after the design prototype's (`Universe.dc.html`
- * `BOX`, Round 7.3). Box `j` is a cube of side `2400 · 6^j` holding 2,400 stars; the view draws the one or two the camera's
+ * `BOX`). Box `j` is a cube of side `2400 · 6^j` holding 2,400 stars; the view draws the one or two the camera's
  * distance asks for, each star wrapped into its box round the camera. This file is the layout alone (no three.js), shared by
  * the scene that draws the boxes (`sky-boxes.ts`) and the voyage that feeds them (`voyage/star-boxes.ts`).
  *

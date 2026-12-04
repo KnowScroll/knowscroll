@@ -309,7 +309,7 @@ function Spark({
 }
 
 /**
- * The empty universe in the new look (Round 7.3, state "a core"): over the voyage's own sky and its parked ship, a
+ * The empty universe in the new look: over the voyage's own sky and its parked ship, a
  * sleeping core at the middle and three sparks drifting near it, and the two quiet sentences below. The sparks are
  * unnamed lights for now: a tap opens a sheet that says what a spark is, and its one button goes to Explore, where a
  * read begins. Nothing is read or written here: the sky is the universe's, the sparks carry no data, and Open is only

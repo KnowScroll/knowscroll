@@ -10,7 +10,7 @@ import { fakeGpu, resetFakeGpu } from './space/fake-space-gpu';
 import { COLLECTION_READS, universeHarness } from './universe.fixture';
 
 /**
- * The empty universe in the new look (#811, Round 7.3), through the real screen, session, stage and overlay over a stand-in
+ * The empty universe in the new look, through the real screen, session, stage and overlay over a stand-in
  * for the GPU: with the switch on, an account with nothing read and no dust gets the voyage's sky with a sleeping core and
  * three sparks; every other case (the switch off, Simple drawing, no WebGL, a lost context) keeps today's empty screen.
  */

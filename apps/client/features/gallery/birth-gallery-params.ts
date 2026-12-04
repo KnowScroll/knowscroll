@@ -1,4 +1,5 @@
 import { BIRTH_SECONDS } from '../universe/voyage/birth/birth-curve';
+import { first, type Raw } from './gallery-params';
 
 /** What `/gallery-space?scene=birth` reads from its address. */
 export interface BirthGalleryParams {
@@ -9,10 +10,6 @@ export interface BirthGalleryParams {
   /** Play the birth in real time from 0, looping after a pause, instead of drawing one still. */
   readonly play: boolean;
 }
-
-type Raw = Readonly<Record<string, string | string[] | undefined>>;
-
-const first = (value: string | string[] | undefined): string | undefined => (Array.isArray(value) ? value[0] : value);
 
 function number(raw: string | undefined, fallback: number, low: number, high: number): number {
   if (raw === undefined || raw.trim() === '') return fallback;

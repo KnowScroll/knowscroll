@@ -1,0 +1,12 @@
+/**
+ * Where names may not sit, as the prototype keeps them (its label pass, `top` and `bot`): clear of the header and of the
+ * chips and caption at the bottom. On a desktop (the prototype's `W >= 900`) the bands are narrower. In a file of its own
+ * with nothing imported, so the field of friends reads the same bands, and the empty sky the same width, as the stage
+ * (`stage-room.ts` passes them on) without a loop of imports.
+ */
+export const LABEL_BANDS = {
+  phone: { top: 150, bottom: 196 },
+  desktop: { top: 64, bottom: 46 },
+} as const;
+/** From this stage width (px) names keep to the desktop's bands (the prototype's `W >= 900`; the product's desktop layout starts at 1024). */
+export const DESKTOP_WIDTH = 900;

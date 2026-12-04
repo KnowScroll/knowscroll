@@ -1,4 +1,5 @@
 import type { OuterStatus } from '../universe/voyage/outer/outer-copy';
+import { first, type Raw } from './gallery-params';
 
 /** What `/gallery-space?scene=outer` reads from its address. */
 export interface OuterGalleryParams {
@@ -17,8 +18,6 @@ export interface OuterGalleryParams {
   readonly web: boolean;
 }
 
-type Raw = Readonly<Record<string, string | string[] | undefined>>;
-const first = (value: string | string[] | undefined): string | undefined => (Array.isArray(value) ? value[0] : value);
 const STATUSES: readonly OuterStatus[] = ['ready', 'loading', 'offline', 'failed'];
 /** The most friends a sample holds. */
 export const MOST_SAMPLE_FRIENDS = 200;

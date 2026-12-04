@@ -1,6 +1,6 @@
 /**
- * The maths of the trial look's stars (the design prototype's depth boxes and star streaks, `Universe.dc.html` `stars()`;
- * Round 7.3): which of the five boxes the camera's distance draws and how strongly, how a star wraps into its box, how it
+ * The maths of the trial look's stars (the design prototype's depth boxes and star streaks, `Universe.dc.html`
+ * `stars()`): which of the five boxes the camera's distance draws and how strongly, how a star wraps into its box, how it
  * fades and how large it is, when the camera is fast enough to streak the stars and where a streak ends, and how the
  * product's camera becomes the prototype's (its units, its resting lattice). Pure and free of three.js; the vertex shader
  * `STAR_BOX_VERTEX` (`space/scene/shaders.ts`) mirrors it line for line, as `sky-lens.ts` is mirrored by `sky-pass.ts`.

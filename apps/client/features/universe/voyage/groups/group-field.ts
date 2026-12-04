@@ -1,5 +1,5 @@
 import { BUBBLE_COLOURS } from '../../crossing/crossing-bubble';
-import { seededRandom, TAU } from '../../space/paint';
+import { frac, hexToUnit, seededRandom, TAU, type Rgb } from '../../space/paint';
 import {
   CLUSTER_PITCH,
   CLUSTER_RADIUS,
@@ -10,7 +10,7 @@ import {
 } from './group-layout';
 
 /**
- * One supercluster drawn as points, in a unit ball (round 2, the mock's way: "each a whole domain of knowledge, its
+ * One supercluster drawn as points, in a unit ball (the mock's way: "each a whole domain of knowledge, its
  * clusters strung along threads that drain toward one dense knot, with dark between"). Pure: the three.js layer
  * (`group-layer.ts`) only puts the arrays on the GPU, scaled to the supercluster's radius and moved to its centre from the
  * layout. The stars themselves are not here: the scene draws them at their layout places.
@@ -21,7 +21,7 @@ import {
  * the structure runs a thread through every one of them whether a cluster stands there or not, so a supercluster of one
  * cluster and one of six are the same points in the same places: only the clumps where your clusters stand are lit
  * (`mine`). Nothing drawn shows how much was read, and a one-star group is a whole supercluster with its cluster at the
- * central knot. The owner's rule for scenery (#806, 2 December): dim, never named, tapped or counted.
+ * central knot. The owner's rule for scenery: dim, never named, tapped or counted.
  *
  * **What it is made of**, in this order:
  * - the shape's own threads (the mock's `strands`: a few curved threads out of the middle, each forking once, in one of
@@ -37,12 +37,10 @@ import {
 /** The share of a full turn between neighbouring directions of a sunflower: the golden angle. */
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 /** The mock's two irrational steps (`PHI`, `PLASTIC`): spread a strand's bend, length and clumps without clumping. */
-const PHI = 0.6180339887;
+const GOLDEN_RATIO_CONJUGATE = 0.6180339887;
 const PLASTIC = 0.7548776662;
-const frac = (value: number): number => value - Math.floor(value);
 
 /** The mock's four shapes of supercluster, by the number it gives them (shape 0 is round, then a wall, a tall plume, a flat fan). */
-export const SHAPE_NAMES = ['round', 'wall', 'plume', 'fan'] as const;
 export type GroupShape = 0 | 1 | 2 | 3;
 
 /** How many threads leave the middle of each shape (the mock's `nm`); each also forks once. */
@@ -195,12 +193,7 @@ export interface GroupField {
 
 type Triple = readonly [number, number, number];
 
-const hexToUnit = (hex: string): Triple => [
-  parseInt(hex.slice(1, 3), 16) / 255,
-  parseInt(hex.slice(3, 5), 16) / 255,
-  parseInt(hex.slice(5, 7), 16) / 255,
-];
-const PALETTES: readonly (readonly Triple[])[] = SHAPE_COLOURS.map((colours) => colours.map(hexToUnit));
+const PALETTES: readonly (readonly Rgb[])[] = SHAPE_COLOURS.map((colours) => colours.map(hexToUnit));
 const CLUMP_UNITS = CLUMP_COLOURS.map(hexToUnit);
 const MINE_GLOW_UNIT = hexToUnit(MINE_GLOW);
 const MINE_DOT_UNITS = MINE_DOTS.map(hexToUnit);
@@ -276,7 +269,7 @@ function shapeThreads(shape: GroupShape, random: () => number, yaw: number): Thr
     const along = unit([sunflower[0] * squash[0], sunflower[1] * squash[1], sunflower[2] * squash[2]]);
     const across = unit(cross(along, [0.3, 0.9, 0.3]));
     // The mock's own numbers, nudged a little by the id so two superclusters of one shape are not the same.
-    const bend = 0.8 + 0.6 * frac(at * PHI + phase + random() * 0.2);
+    const bend = 0.8 + 0.6 * frac(at * GOLDEN_RATIO_CONJUGATE + phase + random() * 0.2);
     const length = 0.74 + 0.26 * frac(at * PLASTIC + phase + random() * 0.2);
     const main = curvedThread([0, 0, 0], along, across, bend, length);
     const sideways = cross(along, across);
