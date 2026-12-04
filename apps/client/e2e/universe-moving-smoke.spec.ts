@@ -11,6 +11,27 @@ import { landed, openVoyage, shot, VOYAGE_READS } from './voyage-fixture';
 const rail = (page: Page) => page.getByRole('toolbar', { name: /^Where you are/ });
 const current = (page: Page) => rail(page).locator('[aria-current="true"]');
 const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
+/**
+ * A trackpad's scroll: `count` small wheel events of `deltaY` on the stage, sent in one go as a trackpad sends them
+ * (Playwright's own wheel waits between events, and in software drawing the wheel would rest between them).
+ */
+const scroll = (page: Page, count: number, deltaY: number) =>
+  page.getByTestId('voyage-stage').evaluate(
+    (stage, [n, dy]) => {
+      const box = stage.getBoundingClientRect();
+      for (let event = 0; event < n; event += 1)
+        stage.dispatchEvent(
+          new WheelEvent('wheel', {
+            deltaY: dy,
+            clientX: box.x + box.width / 2,
+            clientY: box.y + box.height / 2,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+    },
+    [count, deltaY] as const,
+  );
 const star = (page: Page, n: number) =>
   page.getByRole('button', { name: `CI system ${String(n)}, a star`, exact: true });
 
@@ -106,11 +127,11 @@ test.describe('a desktop, 1440 x 900', () => {
     await landed(page);
     await page.mouse.move(720, 450);
     // Half a step: the camera follows and eases back, and the star stays.
-    for (let event = 0; event < 3; event += 1) await page.mouse.wheel(0, 15);
+    await scroll(page, 3, 15);
     await page.waitForTimeout(1200);
     await expect(heading(page, 'CI system 0')).toBeVisible();
     // A step's worth of small deltas: one stop out, to your first stars.
-    for (let event = 0; event < 10; event += 1) await page.mouse.wheel(0, 20);
+    await scroll(page, 10, 20);
     await expect(current(page)).toHaveAttribute('aria-label', 'Go to First stars', { timeout: 30_000 });
     await expect(heading(page, 'CI system 0')).toHaveCount(0);
   });
