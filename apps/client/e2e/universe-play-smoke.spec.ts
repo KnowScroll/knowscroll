@@ -81,12 +81,15 @@ test('at a star a finger drags the sun, its planets follow, and it glides home w
 test('a planet pulled on its rubber band snaps back to its lane, and the view does not turn', async ({ page }) => {
   test.setTimeout(180_000);
   await openAtStar(page, []);
-  const other = await centreOf(planetButton(page, 2));
   const from = await planetAt(page, 3);
   const before = await centreOf(planetButton(page, 3));
+  const other = await centreOf(planetButton(page, 2));
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x - 100, from.y + 80, { steps: 10 });
+  // A pull is not a turn: the other planet is where it was a moment ago (it only orbits on, slowly).
+  const otherNow = await centreOf(planetButton(page, 2));
+  expect(Math.hypot(otherNow.x - other.x, otherNow.y - other.y)).toBeLessThan(12);
   // The band gives less the further it is pulled: the planet comes some of the way, never all of it.
   await expect
     .poll(async () => {
@@ -94,15 +97,16 @@ test('a planet pulled on its rubber band snaps back to its lane, and the view do
       return before.x - now.x > 20 && now.y - before.y > 15 && before.x - now.x < 100;
     })
     .toBe(true);
+  const held = await centreOf(planetButton(page, 3));
   await shot(page, 'play-3-planet-pulled');
-  // A pull is not a turn: the other planet has stayed where it was.
-  const otherNow = await centreOf(planetButton(page, 2));
-  expect(Math.hypot(otherNow.x - other.x, otherNow.y - other.y)).toBeLessThan(12);
   await page.mouse.up();
+  // Let go, it snaps back to its lane: most of the way back to where it was, which it has meanwhile orbited on from
+  // (on a slow runner by twenty points or more; with reduced motion, below, it is back exactly).
+  const pulled = Math.hypot(held.x - before.x, held.y - before.y);
   await expect
     .poll(async () => {
       const now = await centreOf(planetButton(page, 3));
-      return Math.hypot(now.x - before.x, now.y - before.y) < 16;
+      return Math.hypot(now.x - before.x, now.y - before.y) < pulled / 2;
     })
     .toBe(true);
 });
@@ -150,6 +154,10 @@ test('a press on a station flies the ship to its side, then opens the room', asy
   await openAtStar(page, [], { rooms: true });
   const member = page.getByRole('button', { name: 'CI room, a room', exact: true });
   await expect(member).toBeVisible({ timeout: 30_000 });
+  // The room's own screen reads what this Universe fixture does not answer: those reads are turned away, not failed.
+  await page.route('**/v1/**', (route) =>
+    VOYAGE_READS.has(new URL(route.request().url()).pathname) ? route.fallback() : route.abort(),
+  );
   await member.click();
   // The room is not kept waiting: it opens once the ship has docked, and at the latest a little over a second on.
   await expect(page).toHaveURL(new RegExp(MEMBER_ROOM_ID), { timeout: 5_000 });
@@ -158,9 +166,7 @@ test('a press on a station flies the ship to its side, then opens the room', asy
 test.describe('a desktop, 1440 x 900', () => {
   const size = { width: 1440, height: 900 };
 
-  test('I J K L move the sun and P pulls a planet, each back home once the keys rest, and the hints say so', async ({
-    page,
-  }) => {
+  test('I J K L move the sun and the hints name the play’s keys at a star', async ({ page }) => {
     test.setTimeout(180_000);
     await openAtStar(page, [], { size });
     const hints = page.getByTestId('universe-key-hints');
@@ -171,23 +177,27 @@ test.describe('a desktop, 1440 x 900', () => {
     await page.getByTestId('voyage-stage').focus();
     for (let press = 0; press < 4; press += 1) await page.keyboard.press('l');
     await expect.poll(async () => (await centreOf(planetButton(page, 3))).x - before.x).toBeGreaterThan(40);
-    await expect
-      .poll(async () => {
-        const now = await centreOf(planetButton(page, 3));
-        return Math.hypot(now.x - before.x, now.y - before.y);
-      })
-      .toBeLessThan(24);
+  });
 
+  test('with reduced motion the keys move the sun and pull a planet in still frames, each home once the keys rest', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    // Under reduced motion nothing orbits, so home is exactly where each planet was.
+    await openAtStar(page, [], { size, calm: true });
+    const before = [await centreOf(planetButton(page, 2)), await centreOf(planetButton(page, 3))];
+    const away = async () => {
+      const now = [await centreOf(planetButton(page, 2)), await centreOf(planetButton(page, 3))];
+      return Math.max(...now.map((at, index) => Math.hypot(at.x - before[index]!.x, at.y - before[index]!.y)));
+    };
+    await page.getByTestId('voyage-stage').focus();
+    for (let press = 0; press < 4; press += 1) await page.keyboard.press('l');
+    // Four presses of 22 points: the planets go with their sun, as one.
+    await expect.poll(async () => (await centreOf(planetButton(page, 3))).x - before[1]!.x).toBeGreaterThan(80);
+    await expect.poll(away).toBeLessThan(2);
     await page.keyboard.press('p');
-    await expect
-      .poll(async () => {
-        const [two, three] = [await centreOf(planetButton(page, 2)), await centreOf(planetButton(page, 3))];
-        return Math.max(
-          Math.hypot(two.x - before.x, two.y - before.y),
-          Math.hypot(three.x - before.x, three.y - before.y),
-        );
-      })
-      .toBeGreaterThan(20);
+    await expect.poll(away).toBeGreaterThan(20);
+    await expect.poll(away).toBeLessThan(2);
   });
 
   test('at your first stars only T is offered, and it stirs the dust without turning the view', async ({ page }) => {
