@@ -467,17 +467,23 @@ export function VoyageStage({
     if (Platform.OS !== 'web') return;
     requestAnimationFrame(() => (stage.current as unknown as HTMLElement | null)?.focus?.());
   };
-  // The web's wheel: one notch is one stop.
+  // The web's wheel: the camera follows it, and each whole step (one mouse notch) moves a stop (`wheel-steps.ts`).
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const element = stage.current as unknown as HTMLElement | null;
     if (!element?.addEventListener) return;
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
-      controller.wheel(event.deltaY);
+      controller.wheel(event.deltaY, event.deltaMode, event.ctrlKey);
     };
+    // A mouse button down ends what the wheel or a pinch was still to move (a touch's start ends it in the controller).
+    const down = () => controller.interrupt();
     element.addEventListener('wheel', wheel, { passive: false });
-    return () => element.removeEventListener('wheel', wheel);
+    element.addEventListener('pointerdown', down);
+    return () => {
+      element.removeEventListener('wheel', wheel);
+      element.removeEventListener('pointerdown', down);
+    };
   }, [controller]);
   const onKeyDown: NonNullable<ViewProps['onKeyDown']> = (event) => {
     if (event.target !== event.currentTarget || !('key' in event.nativeEvent)) return;

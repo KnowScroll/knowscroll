@@ -45,6 +45,7 @@ export default defineConfig({
         'universe-web-smoke.spec.ts',
         'universe-groups-smoke.spec.ts',
         'universe-play-smoke.spec.ts',
+        'universe-moving-smoke.spec.ts',
         'universe-maps-smoke.spec.ts',
         'a11y-smoke.spec.ts',
         'talk-smoke.spec.ts',

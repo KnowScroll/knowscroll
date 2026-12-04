@@ -66,6 +66,16 @@ export function createPinchGesture(
   let carried = 1;
   let toward: string | null = null;
   let heldFor = 0;
+  /** The zoom this pinch last gave the camera: a zoom the wheel gave it (`wheel-steps.ts`) is the wheel's to let go of. */
+  let mine: VoyageControl['zoom'] = null;
+  const give = (zoom: VoyageControl['zoom']) => {
+    mine = zoom;
+    control.zoom = zoom;
+  };
+  const letGo = () => {
+    if (control.zoom === mine) control.zoom = null;
+    mine = null;
+  };
   const ratio = () => carried * (start > 0 ? last / start : 1);
   /** The camera's distance as a share of its stop's, for the fingers' spread now. */
   const scaleFor = (spread: number) =>
@@ -87,7 +97,7 @@ export function createPinchGesture(
     },
     move(spread, live) {
       last = spread;
-      if (live && start > 0) control.zoom = { scale: scaleFor(spread), toward };
+      if (live && start > 0) give({ scale: scaleFor(spread), toward });
     },
     end(step) {
       if (!pinching) return 'back';
@@ -96,25 +106,25 @@ export function createPinchGesture(
       const direction = spreadBy > PINCH_STEP ? 'in' : spreadBy < 1 / PINCH_STEP ? 'out' : null;
       const moved = direction !== null && step(direction);
       heldFor = 0;
-      if (!moved) control.zoom = null;
+      if (!moved) letGo();
       return moved ? direction : direction === null ? 'back' : 'nowhere';
     },
     frame(dt, flying) {
       if (pinching && flying && control.zoom === null && start > 0) {
-        control.zoom = { scale: scaleFor(last), toward };
+        give({ scale: scaleFor(last), toward });
         return;
       }
-      if (pinching || control.zoom === null) return;
+      if (pinching || mine === null || control.zoom !== mine) return;
       heldFor += dt;
-      if (heldFor > HOLD_SECONDS) control.zoom = null;
+      if (heldFor > HOLD_SECONDS) letGo();
     },
     targetChanged() {
-      control.zoom = null;
+      letGo();
     },
     cancel() {
       pinching = false;
       carried = 1;
-      control.zoom = null;
+      letGo();
     },
     pinching: () => pinching,
     ratio,
