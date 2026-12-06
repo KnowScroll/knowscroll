@@ -1,6 +1,7 @@
 # Deploys KnowScroll to its worlds on the VPS (#201; v2 releases #228, docs/v2/operations/environments.md).
 #
-# A push to `dev` or `stage` deploys that world once `checks` has passed on the same commit.
+# A push to `dev`, `stage` or `main` (world `live`, #887) deploys that world once `checks` has passed on
+# the same commit.
 # `workflow_dispatch` deploys any ref to dev only (the agent may try a branch there). A feature
 # branch has no push run of `checks` (D-440), so dispatch `checks` on it first, then this.
 #
@@ -93,6 +94,11 @@ jobs:
           fi
           echo "generation=$generation" >> "$GITHUB_OUTPUT"
           echo "$SHA is a $generation release"
+          # Live never runs v1 (#887 review): its v1 database exists only because the v1 roles loop
+          # over every world. A v1 commit on main must not migrate it or start v1's units there.
+          if [ "$WORLD" = live ] && [ "$generation" != v2 ]; then
+            echo "live deploys only v2 releases; $SHA is $generation"; exit 1
+          fi
 
       # Any successful `checks` run on this exact commit counts: a promotion to stage moves a commit
       # that already passed on dev, so it does not wait for CI a second time. For v2 only runs
