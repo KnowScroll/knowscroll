@@ -22,6 +22,7 @@ import { groundHome, NOWHERE, standsOf, type Stands } from './ground-home';
 import { clusterToStepIn, groupsMoved } from './groups/group-screen';
 import { nameOfGroup, outwardOfGroup, superclusterOfGroup } from './groups/group-view';
 import { climbOneStop, targetKey, type GroupStop, type VoyageTarget } from './ladder';
+import { createPlayController, type PlayInputs } from './play/play-controller';
 import { PLACE_PULL, pullOf } from './ship-gravity';
 import { footOf } from './ship-ground';
 import {
@@ -43,6 +44,7 @@ import {
   type ShipState,
 } from './ship-motion';
 import { createStageTouches, type Finger, type StageGesture } from './stage-touches';
+import { stationSize } from './station-look';
 import type {
   FallIn,
   GroupsOnScreen,
@@ -108,6 +110,31 @@ const SHIP_SHEET_KEY = 'y';
 const SHIP_KEY_STEP = 22;
 /** The ship flown by keys is let go this long after the last of them, as a lifted finger lets it go. */
 const SHIP_KEY_LET_GO_MS = 700;
+/**
+ * Docking at a station (the prototype's: "go to one and your ship docks beside it"): a press on a station flies the ship
+ * to its side, then the room opens. The dock is this far right of the station's picture and this share of its size up
+ * (the prototype's `+ 34`, `- 22` beside a 40-point station), it counts as reached within {@link DOCK_ARRIVED} points,
+ * and the room opens after {@link DOCK_SECONDS} whatever the ship has done, so a dock never keeps the room waiting.
+ */
+const DOCK_RIGHT = 12;
+const DOCK_UP = 0.25;
+const DOCK_ARRIVED = 6;
+const DOCK_SECONDS = 1.1;
+
+/** The responder's record of the touches under way (React Native's and react-native-web's `touchHistory`). */
+interface TouchHistory {
+  readonly indexOfSingleActiveTouch: number;
+  readonly touchBank: readonly (
+    | {
+        readonly touchActive: boolean;
+        readonly startPageX: number;
+        readonly startPageY: number;
+        readonly startTimeStamp: number;
+        readonly currentTimeStamp: number;
+      }
+    | undefined
+  )[];
+}
 /** The ship goes round a globe whose radius on screen is over this (pixels): the same as the driver's `NAMED_FROM_PX`. */
 const ORBIT_FROM_PX = 90;
 /** The ship's size parked low in the sky, in points (the prototype's `hs = 32`). */
@@ -201,8 +228,12 @@ export interface VoyageInputs {
   /** See `VoyageControl.wholeReach`. */
   readonly wholeReach?: number;
   readonly systemFocus: (systemId: string) => Extract<RigFocus, { kind: 'system' }> | undefined;
-  /** Opens a room: what a tap on its station does, and what letting the ship go over it does. */
+  /** Opens a room: what a tap on its station does (once the ship has docked), and what letting the ship go over it does. */
   readonly onStation?: (id: string) => void;
+  /** Play is offered (your own Universe in the new look): a sun, a planet and the dust take a finger (`play/`). */
+  readonly play?: boolean;
+  /** A star's planets, innermost first, for the play: the outer ones trail further. */
+  readonly planetsOf?: (systemId: string) => readonly string[];
   /** Opens the map of the whole planet: what `M` does. Given only where a map can open (the ground of a planet with a formed region). */
   readonly onMap?: () => void;
   /** Told of each flight once it lands, when the frame-rate readout is on. */
@@ -439,6 +470,12 @@ export interface VoyageController {
   readonly tapBare: (event: GestureResponderEvent) => void;
   /** Ends the flight under way at once: the camera is where it was going. A property, so the stage can hand it on. */
   readonly skip: () => void;
+  /**
+   * A press on a station: the ship flies to its side and docks, then the room opens (`onStation`). At once with reduced
+   * motion, while no ship is there to fly (a flight or a pinch hides it, a hand or a body has it), and on a second press.
+   * A property, so the stage can hand it on.
+   */
+  readonly dock: (stationId: string) => void;
   /** Stops what the controller started outside React (the wheel's rest timer). Call it when the stage goes. */
   dispose(): void;
 }
@@ -508,6 +545,26 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
   const clampField = (pan: Point): Point => inputs.clampOuterPan?.(pan) ?? pan;
   /** The last frame was in a fall into the stop. */
   let fell = false;
+  /** The station the ship is docking at, and the time (`seconds`) its room opens whatever the ship has done; null: none. */
+  let docking: { readonly id: string; readonly opensAt: number } | null = null;
+  /** The ship's targets, with the station it docks at moved to its side. */
+  const targetsOf = (all: readonly SpaceAnchor[]): ShipTarget[] => {
+    const targets = shipTargets(all);
+    if (docking === null) return targets;
+    const station = all.find((anchor) => anchor.id === docking!.id && anchor.kind === 'station');
+    if (station === undefined) return targets;
+    const size = stationSize(station.radiusPx);
+    return targets.map((target) =>
+      target.id === station.id
+        ? {
+            id: station.id,
+            x: station.x + size / 2 + DOCK_RIGHT,
+            y: station.y - size * DOCK_UP,
+            pull: { ...PLACE_PULL, core: DOCK_ARRIVED },
+          }
+        : target,
+    );
+  };
   /** Which opened region's land is under a point of the screen, and where the globe is, as the last frame drew them. */
   let regionAtLast: VoyageFrame['regionAt'];
   let globeLast: VoyageFrame['globe'] = null;
@@ -529,15 +586,19 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     birth: first.birth ?? null,
     globeRoom: first.globeRoom ?? null,
     placeGroups: first.placeGroups ?? null,
+    // Where play is offered the motes exist from the first frame, so the driver builds them with the scene.
+    starPlay: null,
+    motes: first.play === true ? { stir: null } : null,
     afterFrame: (frame): DrawnShip => {
       regionAtLast = frame.regionAt;
       globeLast = frame.globe;
       seconds += frame.dt;
       pinch.frame(frame.dt, frame.flying);
+      playing.frame(frame.dt, frame.flying, frame.sun ?? null);
       const { width, height } = frame.size;
       const desktop = inputs.desktop === true;
       const layout = shipLayoutOf(desktop);
-      const targets = shipTargets(anchors);
+      const targets = targetsOf(anchors);
       const bounds = shipBoundsOf(frame.size, desktop);
       // A pinch moves the camera under the ship, so it goes, as it does for a flight (the prototype's `zoomBusy`).
       const away = frame.flying || pinch.pinching();
@@ -606,7 +667,12 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       const reached = away ? null : arrival(ship, targets, bounds);
       if (reached !== null) {
         ship = landShip(ship);
-        go(reached, 'drawn in →');
+        go(reached, docking?.id === reached ? 'docked →' : 'drawn in →');
+      } else if (docking !== null && (away || seconds >= docking.opensAt)) {
+        // The room is not kept waiting: a dock that has not arrived in time (or that a flight interrupted) opens it now.
+        const id = docking.id;
+        ship = landShip(ship);
+        go(id, 'docking ran out →');
       }
       tellLoose();
       control.lean = leanOf(ship.lean, frame.dt);
@@ -644,6 +710,34 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
   };
   const pinch = createPinchGesture(control);
   const touches = createStageTouches();
+  /** What the play reads, made again only when the screen's inputs change (it is read every frame). */
+  let playRead: { readonly from: VoyageInputs; readonly inputs: PlayInputs } | null = null;
+  const noPlanets = () => [];
+  const playing = createPlayController(
+    control,
+    () => {
+      if (playRead?.from !== inputs)
+        playRead = {
+          from: inputs,
+          inputs: {
+            play: inputs.play === true,
+            stop: inputs.target.stop,
+            systemId: inputs.target.stop === 'star' ? inputs.target.systemId : null,
+            size: inputs.size,
+            reducedMotion: inputs.reducedMotion,
+            planetsOf: inputs.planetsOf ?? noPlanets,
+            birth: inputs.birth ?? null,
+          },
+        };
+      return playRead.inputs;
+    },
+    () => anchors,
+    () => redrawStill(),
+    (line) => tell(line),
+  );
+  /** Where the finger the stage took came down, and how long it rested there before moving: what the play asks about. */
+  let downAt: Point | null = null;
+  let restedMs = 0;
 
   /** Tells the screen what the ship stands on, when that has changed. */
   const tellStands = (next: Stands) => {
@@ -694,6 +788,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
 
   /** Flies to the place the ship was let go over or drawn into: a station opens its room, as a tap does. */
   const go = (id: string, how: string) => {
+    docking = null;
     if (anchors.some((anchor) => anchor.id === id && anchor.kind === 'station')) {
       tell(`ship ${how} opens ${nameOf(id)}`);
       inputs.onStation?.(id);
@@ -847,6 +942,22 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       y: touch.pageY - origin.y,
     }));
 
+  /**
+   * Where the one finger the stage has just taken came down, and how long it rested before the move that gave the stage
+   * the touch, from the responder's own record of the touch. The stage takes a touch only once it has moved (so a short
+   * press stays the buttons'), and a mouse on the web never asks the stage at its start: the record is the one place
+   * that knows both.
+   */
+  const startOfTouch = (event: GestureResponderEvent): { at: Point; restedMs: number } | null => {
+    const history = (event as GestureResponderEvent & { readonly touchHistory?: TouchHistory }).touchHistory;
+    const record = history?.touchBank[history.indexOfSingleActiveTouch];
+    if (record === undefined || !record.touchActive) return null;
+    return {
+      at: { x: record.startPageX - origin.x, y: record.startPageY - origin.y },
+      restedMs: Math.max(0, record.currentTimeStamp - record.startTimeStamp),
+    };
+  };
+
   /** Letting go of the held ship: a tap calls it home, a drop near a place goes there, anywhere else it stays. */
   const letGoOfShip = (moved: boolean) => {
     letGo(moved);
@@ -918,6 +1029,15 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         callShipHome();
         tell('ship → home: a second finger came');
         return;
+      case 'grab':
+        playing.begin(gesture.what);
+        return;
+      case 'grab-move':
+        playing.move(gesture.dx, gesture.dy, gesture.at);
+        return;
+      case 'grab-let-go':
+        playing.letGo();
+        return;
       case 'turn-begin':
         startTurn = { x: inputs.turn.x, y: inputs.turn.y };
         startPan = fieldPan;
@@ -979,7 +1099,13 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     }
   };
   const feed = (fingers: readonly Finger[]) => {
-    for (const gesture of touches.update(fingers, (at) => pickShip(ship, at.x, at.y))) act(gesture);
+    const gestures = touches.update(
+      fingers,
+      (at) => pickShip(ship, at.x, at.y),
+      // What was under the finger when it came down, not where the stage took the touch (8 points on): a planet is small.
+      (at) => playing.grab(downAt ?? at, restedMs),
+    );
+    for (const gesture of gestures) act(gesture);
   };
 
   // Every change of fingers goes to `touches`, which follows each finger by its id: a finger landing (grant, start),
@@ -993,7 +1119,12 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     },
     onMoveShouldSetPanResponderCapture: (event, gesture) =>
       event.nativeEvent.touches.length >= 2 || Math.abs(gesture.dx) + Math.abs(gesture.dy) > DRAG_START,
-    onPanResponderGrant: (event) => feed(fingersOf(event)),
+    onPanResponderGrant: (event) => {
+      const start = startOfTouch(event);
+      downAt = start?.at ?? null;
+      restedMs = start?.restedMs ?? 0;
+      feed(fingersOf(event));
+    },
     onPanResponderStart: (event) => feed(fingersOf(event)),
     onPanResponderMove: (event) => feed(fingersOf(event)),
     onPanResponderEnd: (event) => feed(fingersOf(event)),
@@ -1076,10 +1207,23 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         parked = false;
         ship = recentreShip(ship);
         pinch.targetChanged();
+        playing.placeChanged();
+        // Going somewhere else while the ship docks: the room is not opened over the new place.
+        docking = null;
         // The field starts from where it was drawn at rest each time the stop is entered.
         if (next.target.stop === 'outer') fieldPan = NO_PAN;
         legs.asked(next.target, performance.now());
         if (next.reducedMotion) next.onCut?.('cut');
+      }
+      // Reduced motion turned on: no frame will settle a spring or bring the docking ship in.
+      if (next.reducedMotion && !inputs.reducedMotion) {
+        playing.placeChanged();
+        if (docking !== null) {
+          const id = docking.id;
+          ship = landShip(ship);
+          inputs = next;
+          go(id, 'reduced motion → opens');
+        }
       }
       inputs = next;
       tellLoose();
@@ -1152,6 +1296,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         return true;
       }
       if (name.toLowerCase() === SHIP_SHEET_KEY) return openShipSheet();
+      if (playing.key(name)) return true;
       const shipKey = name.length === 1 ? SHIP_KEYS[name.toLowerCase()] : undefined;
       if (shipKey !== undefined) return flyShipBy(shipKey[0], shipKey[1]);
       const action = Object.hasOwn(actions, name) ? actions[name] : undefined;
@@ -1189,10 +1334,33 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       control.skips += 1;
       inputs.onCut?.('skip');
     },
+    dock(stationId) {
+      if (inputs.onStation === undefined) return;
+      const station = anchors.find((anchor) => anchor.id === stationId && anchor.kind === 'station');
+      const away = flying || pinch.pinching() || ship.vis <= PRESENT_VIS;
+      const atOnce =
+        inputs.play !== true || station === undefined || inputs.reducedMotion || docking !== null || held !== null;
+      if (atOnce || away) {
+        // A second press, or one on another station, while the ship docks: it is no longer falling there.
+        if (docking !== null) ship = landShip(ship);
+        docking = null;
+        tell(`station pressed → opens ${nameOf(stationId)}`);
+        inputs.onStation(stationId);
+        return;
+      }
+      // The ship falls to the station's side as it falls into a body let go near it (`ship-motion.ts`), and the room opens
+      // when it arrives (`afterFrame`).
+      if (ship.falling !== null) ship = landShip(ship);
+      docking = { id: stationId, opensAt: seconds + DOCK_SECONDS };
+      ship = { ...ship, free: true, falling: stationId, candidate: stationId };
+      tell(`docking at ${nameOf(stationId)}`);
+    },
     dispose() {
       // A stage that has gone holds nothing: no body takes, and no key's rest drops, a ship it held.
       if (keyHeld) held = null;
       stopKeys();
+      playing.dispose();
+      docking = null;
       clearTimeout(wheelTimer);
       wheelTimer = undefined;
       wheelResting = false;

@@ -522,6 +522,11 @@ float over it.
     anywhere skips to the end of the flight. The skip's tap target stays mounted between flights, letting touches
     through and hidden from assistive technology: a browser sends the rest of a touch to the element it began on, so a
     target removed on landing would cut off every touch that began mid-flight. Reduced motion cuts instead of flying.
+  - **The play at a star** (Wave 4, #879, `voyage/play/`; your own Universe only): a finger on a star's sun drags it and
+    its planets trail on springs, gliding home when let go; a finger on a planet pulls it on a rubber band that snaps
+    back; a finger held still on empty sky, then moved, stirs the dust motes instead of turning the view; a press on a
+    station flies the ship to its side before the room opens. Keys on a desktop: I J K L, P and T. Nothing is stored
+    or sent and nothing moves for good; see `features/universe/README.md`, "The play at a star".
   - **The bent sky** (`sky-lens.ts`, `sky-bend.ts`, `sky-pass.ts`): the background bends round the masses in front of
     it and the bodies never do. A solar system bends space as one mass round its planets' orbits, centred on its sun; a
     star alone bends round its glow; a planet bends space only when it is alone at its own planet stop; nothing bends on
