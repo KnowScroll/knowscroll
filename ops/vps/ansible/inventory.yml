@@ -1,7 +1,8 @@
-# The one server (#201). Access is key-only; the key never leaves the operator's Mac.
+# The one server (#201; since 2026-12-06 the botnix VPS, #885). Access is key-only; the key never
+# leaves the operator's Mac.
 all:
   hosts:
     knowscroll-vps:
-      ansible_host: 187.126.119.96
+      ansible_host: 178.94.251.232
       ansible_user: root
       ansible_ssh_private_key_file: ~/.ssh/knowscroll_vps_agent
