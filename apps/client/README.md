@@ -513,7 +513,9 @@ float over it.
     from where it was, and the pinch decides when the last finger lifts. Fingers that come down during a flight hurry
     it to its stop, then the camera eases to where they have taken it. A pinch out from a star keeps it alone; the
     other stars come in with the flight it asks for.
-    The wheel and `+`/`-` move one stop; the Back pill and Escape climb one stop, the ground to its globe first
+    A long pinch crosses several stops one after another, the first at ×1.4 and each after it at a further ×4, and a
+    trackpad's scroll is followed by the camera and moves a stop each time it has turned that far (`wheel-steps.ts`); a
+    mouse notch and `+`/`-` move one stop; the Back pill and Escape climb one stop, the ground to its globe first
     (`climbOneStop`). The level rail at the right edge (`rail-stops.ts`, `level-rail.tsx`) has a dot for each stop you
     can reach from where you are, the current one yellow and named, each a button "Go to …" that flies there. For your own
     Universe whose stars have groups (#871, `voyage/groups/`) the ladder reads Other universes, Universe, Supercluster,
