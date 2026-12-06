@@ -31,9 +31,10 @@
     dest: /etc/postgresql/16/main/conf.d/knowscroll.conf
     mode: "0644"
     content: |
-      # KnowScroll #201: loopback only; 1 GiB buffers on an 8 GiB box; slow queries logged.
+      # KnowScroll #201: loopback only; slow queries logged. #885: 512 MB buffers on a 6 GiB box
+      # (the #674 load test met the design target at 512 MB); the rest stays for the worlds.
       listen_addresses = 'localhost'
-      shared_buffers = 1GB
+      shared_buffers = 512MB
       max_connections = 100
       log_min_duration_statement = 2000
   notify: Restart postgres
