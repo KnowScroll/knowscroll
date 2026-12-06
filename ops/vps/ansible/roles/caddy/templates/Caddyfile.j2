@@ -29,22 +29,10 @@
 	}
 }
 
-{% for host in ks_apex_hosts %}{{ host }}{% if not loop.last %}, {% endif %}{% endfor %} {
+# #887: live's web app is the bare domain; its other names redirect there.
+{{ ks_live_redirect_hosts | join(', ') }} {
 	import security_headers
-	redir https://{{ ks_live_app_host }}{uri} 302
-}
-
-# Live: placeholders until the live slice lands.
-{{ ks_live_app_host }} {
-	import security_headers
-	root * /srv/knowscroll/placeholder/web
-	file_server
-}
-
-{{ ks_live_backend_host }} {
-	import security_headers
-	header Content-Type application/json
-	respond `{"status":"not-deployed","world":"live"}` 503
+	redir https://{{ (ks_worlds | selectattr('name', 'equalto', 'live') | first).app_host }}{uri} 302
 }
 
 {% for w in ks_worlds %}

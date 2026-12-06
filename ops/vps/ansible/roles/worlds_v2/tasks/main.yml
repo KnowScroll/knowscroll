@@ -1,14 +1,14 @@
-# v2 in the existing dev and stage worlds (#228, D-004, docs/v2/operations/environments.md).
+# v2 in the dev and stage worlds (#228, D-004, docs/v2/operations/environments.md) and in live (#887).
 # Adds, per world in ks_v2_worlds: a service user of its own (ks2-<world>), a database and role of
 # its own, a root-only database secret generated on the server, a root-only settings file, a media
 # folder, and the ks2-* units. Nothing here touches a v1 database, role, env file, media folder or
 # unit, and nothing is started or enabled: `ks deploy` enables ks2-world@<world>.target when it
 # deploys a v2 release to the world.
 
-- name: V2 is only for dev and stage (live is owner-only)
+- name: V2 worlds are dev, stage and live (#887)
   ansible.builtin.assert:
-    that: ks_v2_worlds | difference(['dev', 'stage']) | length == 0
-    fail_msg: ks_v2_worlds may name only dev and stage; live stays untouched.
+    that: ks_v2_worlds | difference(['dev', 'stage', 'live']) | length == 0
+    fail_msg: ks_v2_worlds may name only dev, stage and live.
     quiet: true
 
 - name: The v2 worlds, with their v1 settings (port, host, OOM score)
@@ -159,12 +159,14 @@
       # Sign-in (S1.3, D-007): mail through AgentMail (the key is in secrets/shared/agentmail.env,
       # read by systemd for the API unit only), and operator links for disposable test accounts,
       # only for addresses matching the pattern (checked when a link is issued and when it is
-      # redeemed). This role serves dev and stage only; the API and the operator command refuse
-      # operator sign-in in every world but dev, stage, ci and local.
+      # redeemed). Operator links are written for dev and stage only, never live (#887); the API and
+      # the operator command refuse them in every world but dev, stage, ci and local anyway.
       # KS_NATIVE_SIGN_IN_BINDING stays unset (off) until the native app ships (#226 re-review N1).
       KS_MAIL_SENDER=agentmail
+      {% if item.name in ['dev', 'stage'] %}
       KS_ALLOW_OPERATOR_SIGN_IN=1
       KS_OPERATOR_SIGN_IN_PATTERN={{ ks_v2_operator_sign_in_pattern }}
+      {% endif %}
       # Worker only: runs the Personal Planner after material evidence changes (#236).
       KS_PLANNER_ENABLED={{ '1' if item.name in ks_v2_planner_enabled_worlds else '0' }}
       # Worker only: the Cartographer forms places from qualified reading (#237).

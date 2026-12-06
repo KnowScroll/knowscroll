@@ -19,15 +19,15 @@ first v2 deploy to a world stops v1 there; a rollback to a v1 release brings v1 
 
 | | dev | stage | live |
 |---|---|---|---|
-| Branch | `dev` (any commit by manual dispatch) | `stage` (branch tip only) | `main`, owner-only, **untouched** |
-| Hosts | `app.dev` / `backend.dev` `.knowscroll.space` | `app.stage` / `backend.stage` | placeholder (503) |
-| Loopback port (v1 and v2) | 4330 | 4320 | (4310 reserved) |
-| Unix user, slice | `ks-dev`, `ks-dev.slice` | `ks-stage`, `ks-stage.slice` | — |
-| v2 database / role | `knowscroll_v2_dev` / `ks2_dev` | `knowscroll_v2_stage` / `ks2_stage` | — |
-| v2 media (`KS_MEDIA_ROOT`) | `/srv/knowscroll/dev/media-v2` | `/srv/knowscroll/stage/media-v2` | — |
-| v2 settings | `/etc/knowscroll/dev.v2.env` | `/etc/knowscroll/stage.v2.env` | — |
-| v2 database secret | `/etc/knowscroll/secrets/v2-dev/database.env` | `…/v2-stage/database.env` | — |
-| v1 (left as it is) | `knowscroll_test_dev`, `ks_dev`, `dev/media`, `dev.env` | `knowscroll_test_stage`, … | — |
+| Branch | `dev` (any commit by manual dispatch) | `stage` (branch tip only) | `main` (branch tip only; owner or XZNON with `scripts/promote.sh live`; the deploy waits for a reviewer in the `production` environment, #887) |
+| Hosts | `app.dev` / `backend.dev` `.knowscroll.space` | `app.stage` / `backend.stage` | `knowscroll.space` / `backend.knowscroll.space`; `www.` and `app.` redirect to `knowscroll.space` |
+| Loopback port (v1 and v2) | 4330 | 4320 | 4310 |
+| Unix user, slice | `ks-dev`, `ks-dev.slice` | `ks-stage`, `ks-stage.slice` | `ks-live`, `ks-live.slice` |
+| v2 database / role | `knowscroll_v2_dev` / `ks2_dev` | `knowscroll_v2_stage` / `ks2_stage` | `knowscroll_v2_live` / `ks2_live` |
+| v2 media (`KS_MEDIA_ROOT`) | `/srv/knowscroll/dev/media-v2` | `/srv/knowscroll/stage/media-v2` | `/srv/knowscroll/live/media-v2` |
+| v2 settings | `/etc/knowscroll/dev.v2.env` | `/etc/knowscroll/stage.v2.env` | `/etc/knowscroll/live.v2.env` (no operator sign-in) |
+| v2 database secret | `/etc/knowscroll/secrets/v2-dev/database.env` | `…/v2-stage/database.env` | `…/v2-live/database.env` |
+| v1 (left as it is) | `knowscroll_test_dev`, `ks_dev`, `dev/media`, `dev.env` | `knowscroll_test_stage`, … | `knowscroll_live`, … (made because the v1 roles loop over every world; never deployed) |
 
 The v1 databases, roles, media, env files and units are not changed or dropped. The shared Reel
 pool `knowscroll_pool` is reachable by a v2 role only after `GRANT ks_pool_client TO ks2_<world>` (the Reel

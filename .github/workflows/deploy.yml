@@ -12,7 +12,9 @@
 # merge. Dispatch deploys and `stage` always run through. A dispatch shares dev's queue, so it can
 # replace a pending push deploy of the head of dev; then dev's head waits for the next merge or a
 # re-run of its deploy.
-# Live (`main`) joins when the live world is set up; its environment already waits for a reviewer.
+# Live (#887): a push to `main` (only `scripts/promote.sh live`, which only the owner or XZNON run)
+# deploys the world `live` through the `production` environment, which waits for a reviewer. Its web
+# app is https://knowscroll.space and its API https://backend.knowscroll.space.
 #
 # Two release generations, told apart by the deployed commit itself:
 # - v2 (the commit carries scripts/release/build.mjs): nothing is built here. The release that
@@ -32,7 +34,7 @@ name: deploy
 
 on:
   push:
-    branches: [dev, stage]
+    branches: [dev, stage, main]
   workflow_dispatch:
     inputs:
       ref:
@@ -54,10 +56,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     environment:
-      name: ${{ github.event_name == 'workflow_dispatch' && 'dev' || github.ref_name }}
-      url: https://app.${{ github.event_name == 'workflow_dispatch' && 'dev' || github.ref_name }}.knowscroll.space
+      name: ${{ github.event_name == 'workflow_dispatch' && 'dev' || (github.ref_name == 'main' && 'production' || github.ref_name) }}
+      url: ${{ github.event_name == 'push' && github.ref_name == 'main' && 'https://knowscroll.space' || format('https://app.{0}.knowscroll.space', github.event_name == 'workflow_dispatch' && 'dev' || github.ref_name) }}
     env:
-      WORLD: ${{ github.event_name == 'workflow_dispatch' && 'dev' || github.ref_name }}
+      WORLD: ${{ github.event_name == 'workflow_dispatch' && 'dev' || (github.ref_name == 'main' && 'live' || github.ref_name) }}
       HOST: ${{ vars.KS_DEPLOY_HOST }}
     steps:
       - name: Resolve the commit
@@ -247,8 +249,14 @@ jobs:
           GENERATION: ${{ steps.generation.outputs.generation }}
           ARTIFACT: ${{ steps.artifact.outputs.artifact }}
         run: |
-          for host in app backend; do
-            body=$(curl -fsS "https://$host.$WORLD.knowscroll.space/health")
+          # Live's web app is the bare domain (#887); every other world's is app.<world>.
+          if [ "$WORLD" = live ]; then
+            hosts="knowscroll.space backend.knowscroll.space"
+          else
+            hosts="app.$WORLD.knowscroll.space backend.$WORLD.knowscroll.space"
+          fi
+          for host in $hosts; do
+            body=$(curl -fsS "https://$host/health")
             echo "$host: $body"
             echo "$body" | jq -e --arg sha "$SHA" --arg world "$WORLD" '.commit == $sha and .world == $world' >/dev/null
             if [ "$GENERATION" = v2 ]; then
