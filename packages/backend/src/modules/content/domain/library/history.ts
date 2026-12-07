@@ -131,14 +131,14 @@ export const historyRecipes = {
     interactive: false,
     interactiveKind: null,
     brief:
-      'How industrialisation moved people into towns. Until the late eighteenth century most people farmed and towns were small centres of trade and small-scale making; then the agricultural and industrial revolutions freed workers from the land, and they moved to booming industrial cities such as Manchester and Birmingham, so that the urban population grew as never before through the nineteenth century. Give the third section to what let the cities keep growing, food imported from abroad and public transport that stretched them outward, and to how far ahead England and Wales was by 1891. Describe only the eighteenth and nineteenth centuries, never present what the passages say about city life today as what the new townspeople found, and do not reduce the change to a verdict of good or bad.',
+      'How industrialisation moved people into towns. Until the late eighteenth century most people farmed and towns were small centres of trade and small-scale making; then the agricultural and industrial revolutions freed workers from the land, and they moved to booming industrial cities such as Manchester and Birmingham, so that the urban population grew as never before through the nineteenth century. Give the third section to what came with that growth, food brought in from abroad by growing world trade and public transport that let cities spread outward, and to how far England and Wales was ahead of France, Prussia and the United States by 1891. Describe only the eighteenth and nineteenth centuries, never present what the passages say about city life today as what the new townspeople found, and do not reduce the change to a verdict of good or bad.',
     pages: ['https://en.wikipedia.org/wiki/Urbanization'],
     scrollV3: {
       shape: 'story',
       sections: [
-        'Until the late 18th century, most people farmed and towns stayed small',
+        'Until the late 18th century, farming barely improved, so most people farmed and towns stayed small',
         'Freed from the land, workers moved to booming industrial cities',
-        'Imported food and public transport let the cities keep growing, and by 1891 England and Wales led',
+        'Food from abroad and public transport that spread cities outward; by 1891 England and Wales far ahead of France, Prussia and the US',
       ],
       pictures: [
         {

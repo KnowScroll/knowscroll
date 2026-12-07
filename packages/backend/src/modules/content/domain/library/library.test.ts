@@ -424,7 +424,7 @@ describe('the document v3 plan (scrollV3, #771)', () => {
       }
       expect(RECIPES['dns-lookup'].pages).toContain('https://en.wikipedia.org/wiki/Root_name_server');
       expect(RECIPES['attention-limits'].pages).toContain('https://en.wikipedia.org/wiki/Transformer_(deep_learning)');
-      // D-451: the Seq2seq page made every take describe an encoder–decoder translator; the decoder-only pages replace it.
+      // D-451: the Seq2seq page made every take describe an encoder–decoder translator; the GPT page (decoder only) and the Attention page (causal masking) replace it.
       expect(RECIPES['next-token-generation'].pages).toEqual([
         'https://en.wikipedia.org/wiki/Generative_pre-trained_transformer',
         'https://en.wikipedia.org/wiki/Attention_(machine_learning)',

@@ -118,14 +118,14 @@ export const machineLearningRecipes = {
     interactive: true,
     interactiveKind: 'diagram',
     brief:
-      'A worked example of attention in translation. An encoder–decoder that squeezes a whole sentence into one fixed-length vector loses detail on long inputs; attention lets the decoder, at each step, score how well every input word’s hidden vector matches its current state, turn the scores into weights with a softmax, and mix the input vectors by those weights into a fresh context vector. Apply that once to the page’s example, “the zone of international control” becoming “la zone de contrôle international”: the French puts the last two words in the other order, so each step must be free to draw on any English word, not only the next one. Give no weights and do not say which English word any step weighs most, because the passages show none, and do not claim the model understands the sentence as a person does.',
+      'A worked example of attention in translation. An encoder–decoder that squeezes a whole sentence into one fixed-length vector loses detail on long inputs; attention lets the decoder, at each step, score how well every input word’s hidden vector matches its current state, turn the scores into weights with a softmax, and mix the input vectors by those weights into a fresh context vector. Apply it once to the example, “the zone of international control” becoming “la zone de contrôle international”: walk the step that writes “contrôle” after “la zone de”, and note that the French puts the last two words in the other order while every step still scores every English word wherever it stands. Give no weights and do not say which English word any step weighs most, because the passages show none, and do not claim the model understands the sentence as a person does.',
     pages: ['https://en.wikipedia.org/wiki/Seq2seq'],
     scrollV3: {
       shape: 'mechanism',
       sections: [
-        'One fixed-size summary of a whole sentence loses detail',
+        'One fixed-size summary of a whole sentence loses detail when the sentence is long',
         "At each step, attention scores every input word against the decoder's state and mixes them by weight",
-        'On the example: the French reverses the last two words, so each step must be free to look anywhere',
+        'On the example: the step that writes “contrôle” after “la zone de” scores every English word and mixes them',
       ],
       pictures: [
         {
@@ -136,7 +136,7 @@ export const machineLearningRecipes = {
         {
           kind: 'statement',
           purpose:
-            'The example as two lines, the English “the zone of international control” and the French “la zone de contrôle international”, with the last two words of each standing out to show that their order is reversed.',
+            'The example as a list of four items in order, “the zone of”, “international control”, “la zone de” and “contrôle international”, with the second and fourth marked to show that the last two words change order.',
         },
       ],
       misconception: { kind: 'none' },
@@ -224,7 +224,7 @@ export const machineLearningRecipes = {
     interactive: true,
     interactiveKind: 'sequence',
     brief:
-      'How a language model writes text. A generative pre-trained transformer is built from the transformer’s decoder alone and is first trained on a large body of unlabelled text to predict the next token; when it writes, each token it adds can draw only on the tokens before it, because the decoder cannot attend to outputs it has not produced yet. Describe that writing loop once, then say that such a model is afterwards fine-tuned, for example with reinforcement learning from human feedback, to bring its behaviour closer to what people prefer. Do not describe an encoder or a translator, give no probabilities, and make no claim either way about whether the model plans ahead.',
+      'How a language model writes text. A generative pre-trained transformer is built from the transformer’s decoder alone and is first trained on a large body of unlabelled text to predict the next token; when it writes, each token it adds can draw only on the tokens before it, because the decoder cannot attend to outputs it has not produced yet. Describe that writing loop once, then say that such a model is afterwards fine-tuned to adapt it to tasks, and that reinforcement learning from human feedback brings its behaviour closer to what people prefer. Do not describe an encoder or a translator, give no probabilities, and make no claim either way about whether the model plans ahead.',
     pages: [
       'https://en.wikipedia.org/wiki/Generative_pre-trained_transformer',
       'https://en.wikipedia.org/wiki/Attention_(machine_learning)',
@@ -233,8 +233,8 @@ export const machineLearningRecipes = {
       shape: 'mechanism',
       sections: [
         'Pre-training: a decoder-only model learns to predict the next token from unlabelled text',
-        'Writing: each new token can draw only on the tokens already written',
-        'Fine-tuning, including feedback from people, adapts the model to what people prefer',
+        'Writing: each new token can draw only on the text before it',
+        'Fine-tuning adapts the model to tasks, and feedback from people brings it closer to what they prefer',
       ],
       misconception: { kind: 'none' },
     },
