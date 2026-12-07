@@ -417,14 +417,18 @@ describe('the document v3 plan (scrollV3, #771)', () => {
         );
     });
 
-    it('give every recipe one to three pages, and a second page to the three whose brief needed a statement its first page did not offer (#790)', () => {
+    it('give every recipe one to three pages, and a second page to those whose brief needed a statement its first page did not offer (#790, D-451)', () => {
       for (const recipe of plain) {
         expect(recipe.pages.length, recipe.key).toBeGreaterThanOrEqual(1);
         expect(recipe.pages.length, recipe.key).toBeLessThanOrEqual(3);
       }
       expect(RECIPES['dns-lookup'].pages).toContain('https://en.wikipedia.org/wiki/Root_name_server');
       expect(RECIPES['attention-limits'].pages).toContain('https://en.wikipedia.org/wiki/Transformer_(deep_learning)');
-      expect(RECIPES['next-token-generation'].pages).toContain('https://en.wikipedia.org/wiki/Seq2seq');
+      // D-451: the Seq2seq page made every take describe an encoder–decoder translator; the decoder-only pages replace it.
+      expect(RECIPES['next-token-generation'].pages).toEqual([
+        'https://en.wikipedia.org/wiki/Generative_pre-trained_transformer',
+        'https://en.wikipedia.org/wiki/Attention_(machine_learning)',
+      ]);
     });
   });
 });

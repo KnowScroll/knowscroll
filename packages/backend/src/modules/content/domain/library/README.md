@@ -120,6 +120,13 @@ v3; the revisions already published keep theirs, and play awards nothing for a r
 - A section is one point. Two sections that say the same thing make every take say it again: `black-hole-horizon` stopped at `.v5` after three
   takes that each gave the escape rule in five or six paragraphs, because its first two sections ("the boundary" and "inside it, escape needs more
   than light") were one point. Since `.v6` (D-450) its brief says the rule once, in the first section, and the other two hold the far view and the way in.
+- A section's source must say what the section is for, in the period and setting it is about (D-451). `industrial-towns` asked for the costs and
+  chances of the new towns, and its only page gives those for cities today, so every take passed present-day benefits off as 19th-century ones.
+  `next-token-generation` cited the Seq2seq page for how a language model writes, so every take explained it with an encoder–decoder translator.
+  A worked example needs a page that works it: `attention-example`'s page names its example sentence but shows no alignment, so the brief asks
+  only for what the page supports (the mechanism applied once, and the reversed word order the two sentences show).
+- Run every plan string (brief, sections, picture purposes) against its pages' passages before a pull request: a section intent reaches the writer
+  word for word, so one that repeats nine words of a passage is a copy the writer will make (D-450, D-451).
 - `supportingFacetId` is for a second angle the brief explicitly asks the closing section to cover.
 - Research pages must be allowlisted (`infrastructure/research/public-pages.ts`) and fetchable. The
   writer is offered the passages of all a recipe's pages together, at most 64 (it needs at least
