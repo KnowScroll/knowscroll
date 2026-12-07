@@ -117,6 +117,9 @@ describe('production versions: a recipe the plan marks document v3', () => {
       'scroll-writer-v3.v5': 'scroll-production-v3.v6',
     };
     expect(productionVersionOfWriter[WRITER_V3_PROMPT_VERSION]).toBe(SCROLL_PRODUCTION_V3_VERSION);
+    // A production version ran one writer only: a later writer must not take `.v6`, which the `.v5` writer already ran under.
+    const versions = Object.values(productionVersionOfWriter);
+    expect(new Set(versions).size).toBe(versions.length);
   });
 
   it('moved to v6 when two plans changed with the writer kept, and no job is made at the first five versions (D-438, D-441, D-444, D-445, D-450)', () => {
@@ -161,7 +164,7 @@ describe('production versions: a recipe the plan marks document v3', () => {
     for (const version of ['v1', 'v2', 'v3', 'v4', 'v5', 'v6'])
       for (const other of ['v1', 'v2', 'v3', 'v4', 'v5', 'v6'])
         expect(accepts(`scroll-production-v3.${version}`, `scroll-writer-v3.${other}`), `${version} ${other}`).toBe(
-          version === 'v6' ? other === 'v5' : version === other && version !== 'v6',
+          version === 'v6' ? other === 'v5' : version === other,
         );
     // A version that never existed is not accepted.
     expect(accepts('scroll-production-v3.v7', 'scroll-writer-v3.v7')).toBe(false);

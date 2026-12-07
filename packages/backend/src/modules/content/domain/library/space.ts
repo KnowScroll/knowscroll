@@ -278,7 +278,7 @@ export const spaceRecipes = {
     scrollV3: {
       shape: 'story',
       sections: [
-        'A star above about eight Suns runs out of fuel: its core collapses, rebounds and explodes as a supernova',
+        'A star above about eight Suns spends its fuel; the core falls in, bounces back and the star blows apart',
         "What is left depends on the star's mass, and most stellar-mass black holes are found beside a companion star",
         'Supermassive black holes: some formed early, their origins are unsolved, and a puzzling gap separates the two sizes',
       ],
@@ -306,7 +306,7 @@ export const spaceRecipes = {
     interactive: true,
     interactiveKind: 'diagram',
     brief:
-      'What the event horizon is and what lies on each side of it: in the first section only, say once that it is a boundary rather than a solid surface and that inside it escape would need more than the speed of light, so nothing that crosses it, not even light, comes back. Then describe what can be seen from far away, a dark shadow about twice the size of the black hole edged by thin rings of bent light, and what a spacecraft going in would meet: tidal gravity stretching it like spaghetti and, at the centre, a singularity that general relativity predicts but nobody yet understands. Do not repeat the escape rule after the first section, describe the accretion disk’s look only as the pages do, and do not describe the centre as understood.',
+      'What the event horizon is and what lies on each side of it: in the first section only, say once that the event horizon is the black hole’s boundary, never calling it solid, and that inside it escape would need more than the speed of light, so nothing that crosses it, not even light, comes back. Then describe what can be seen from far away, a dark shadow about twice the size of the black hole edged by thin rings of bent light, and what a spacecraft going in would meet: tidal gravity stretching it like spaghetti and, at the centre, a singularity that general relativity predicts but nobody yet understands. Do not repeat the escape rule after the first section, describe the accretion disk’s look only as the pages do, and do not describe the centre as understood.',
     pages: ['https://science.nasa.gov/universe/black-holes/anatomy/', 'https://spaceplace.nasa.gov/black-holes/en/'],
     scrollV3: {
       shape: 'mechanism',
@@ -319,7 +319,7 @@ export const spaceRecipes = {
         {
           kind: 'flow',
           purpose:
-            'A trip inward, in order: far away, a dark shadow about twice the size of the black hole, edged by thin rings of bent light; closer in, gravity pulls far harder on the near side and stretches a spacecraft like spaghetti; at the event horizon, nothing that crosses can come back, not even light; at the centre, a singularity that general relativity predicts and nobody can yet describe.',
+            'A trip inward, in order: far away, a dark shadow about twice the size of the black hole, edged by thin rings of bent light; closer in, gravity pulls far harder on the near side and stretches a spacecraft like spaghetti; then the event horizon itself, the boundary; at the centre, a singularity that general relativity predicts and nobody can yet describe.',
         },
       ],
       misconception: { kind: 'none' },
