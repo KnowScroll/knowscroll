@@ -131,14 +131,14 @@ export const historyRecipes = {
     interactive: false,
     interactiveKind: null,
     brief:
-      'How industrialisation moved people to towns. For most of history the great majority of people worked the land; with the agricultural and Industrial Revolutions of the late eighteenth century, workers freed from farming converged on new industrial cities such as Manchester and Birmingham and urban populations grew as never before. Explain what pulled people in. Give no statistics the supplied passages do not support, and do not reduce it to a verdict of good or bad.',
+      'How industrialisation moved people into towns. Until the late eighteenth century most people farmed and towns were small centres of trade and small-scale making; then the agricultural and industrial revolutions freed workers from the land, and they moved to booming industrial cities such as Manchester and Birmingham, so that the urban population grew as never before through the nineteenth century. Give the third section to what came with that growth, food brought in from abroad by growing world trade and public transport that let cities spread outward, and to how far England and Wales was ahead of France, Prussia and the United States by 1891. Describe only the eighteenth and nineteenth centuries, never present what the passages say about city life today as what the new townspeople found, and do not reduce the change to a verdict of good or bad.',
     pages: ['https://en.wikipedia.org/wiki/Urbanization'],
     scrollV3: {
       shape: 'story',
       sections: [
-        'For most of history nearly everyone worked the land',
-        'Farming needed fewer hands, and workers converged on new industrial cities',
-        'Towns grew as never before, with costs as well as chances',
+        'Until the late 18th century, farming barely improved, so most people farmed and towns stayed small',
+        'Freed from the land, workers moved to booming industrial cities',
+        'Food from abroad and public transport that spread cities outward; by 1891 England and Wales far ahead of France, Prussia and the US',
       ],
       pictures: [
         {

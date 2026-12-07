@@ -200,14 +200,14 @@ export const computingRecipes = {
     interactive: false,
     interactiveKind: null,
     brief:
-      'How a web page takes its messages one at a time. An event loop keeps asking for the next event and dispatching it; a web page and its JavaScript typically run in a single thread, with a queue of messages waiting their turn. Explain the queue, that messages are handled one at a time, and that the next message is taken only when the one before it is finished. Do not say JavaScript is multi-threaded by default; do not say a page freezes or how long anything takes, which the passages do not state.',
+      'How a web page takes its messages one at a time. An event loop waits for the next event and hands it to its handler; a page’s JavaScript typically runs on a single thread that takes queued messages one by one, finishing each before it starts the next. Say that one-by-one rule once, in the second section, and give the third section to what fills the queue, such as clicks and other user actions, timers, and input and output, kept in separate task and microtask queues, without saying which of those runs first. Do not say JavaScript is multi-threaded by default, and do not say a page freezes or how long anything takes, which the passages do not state.',
     pages: ['https://en.wikipedia.org/wiki/Event_loop'],
     scrollV3: {
       shape: 'mechanism',
       sections: [
-        'An event loop keeps asking for the next event and dispatching it',
-        'A page and its JavaScript typically run in one thread, fed from a queue',
-        'The next message is taken only when the one before it is finished',
+        'An event loop waits for the next event and hands it to its handler',
+        "A page's JavaScript runs on one thread, taking queued messages one by one",
+        'What fills the queue: user actions, timers and input or output, in task and microtask queues',
       ],
       pictures: [
         {
