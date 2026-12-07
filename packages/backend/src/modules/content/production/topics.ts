@@ -28,8 +28,10 @@ export const SCROLL_PRODUCTION_V2_VERSION = 'scroll-production.v22';
  * parts its notes name (`scroll-writer-v3.v5`): three new takes again.
  * v6 (D-450): the writer is unchanged (`scroll-writer-v3.v5`); the plans of `black-hole-horizon` and `black-hole-formation` changed after
  * all their takes at v5 failed on the plan, which by D-197 is a new production version: three new takes again.
+ * v7 (D-452): the writer is unchanged again; `industrial-towns` gained a 19th-century page after its three takes at v6 failed on a plan
+ * with too few period passages: three new takes again.
  */
-export const SCROLL_PRODUCTION_V3_VERSION = 'scroll-production-v3.v6';
+export const SCROLL_PRODUCTION_V3_VERSION = 'scroll-production-v3.v7';
 /**
  * The document v3 production version before D-438. No new job is made at it; its revisions stay stored, released and served, and the
  * publication lineage keeps accepting the pair it wrote (`lineagePairsOf`, `publication-topic.ts`).
@@ -46,6 +48,8 @@ export const SCROLL_PRODUCTION_V3_FOURTH_VERSION = 'scroll-production-v3.v4';
  * writer as the current version (`scroll-writer-v3.v5`), so its pair and the current one share a prompt version.
  */
 export const SCROLL_PRODUCTION_V3_FIFTH_VERSION = 'scroll-production-v3.v5';
+/** The document v3 production version of D-450, before D-452: kept like {@link SCROLL_PRODUCTION_V3_FIFTH_VERSION}, with the same writer. */
+export const SCROLL_PRODUCTION_V3_SIXTH_VERSION = 'scroll-production-v3.v6';
 /** One writer call and at most one repair, per take. */
 export const REQUEST_BOUND_PER_TOPIC = 2;
 /**

@@ -131,20 +131,25 @@ export const historyRecipes = {
     interactive: false,
     interactiveKind: null,
     brief:
-      'How industrialisation moved people into towns. Until the late eighteenth century most people farmed and towns were small centres of trade and small-scale making; then the agricultural and industrial revolutions freed workers from the land, and they moved to booming industrial cities such as Manchester and Birmingham, so that the urban population grew as never before through the nineteenth century. Give the third section to what came with that growth, food brought in from abroad by growing world trade and public transport that let cities spread outward, and to how far England and Wales was ahead of France, Prussia and the United States by 1891. Describe only the eighteenth and nineteenth centuries, never present what the passages say about city life today as what the new townspeople found, and do not reduce the change to a verdict of good or bad.',
-    pages: ['https://en.wikipedia.org/wiki/Urbanization'],
+      'How industrialisation moved people into towns. Until the late eighteenth century farming barely improved, so most people farmed and towns were small centres of trade and small-scale making; then the agricultural and industrial revolutions freed workers from the land, and by 1891 a larger share of people in England and Wales lived in towns than in France, Prussia or the United States. Give the third section to Manchester, the cotton city, as the period’s example: its steam-driven mills, spinning moving from homes into factories, its warehouses and banks, the canal and railways, and how a visitor described it in 1830. Use only what the passages say about the eighteenth and nineteenth centuries, never the general statements about cities today, give urban figures as shares of the population rather than numbers of people, and do not reduce the change to a verdict of good or bad.',
+    pages: ['https://en.wikipedia.org/wiki/Urbanization', 'https://en.wikipedia.org/wiki/Cottonopolis'],
     scrollV3: {
       shape: 'story',
       sections: [
         'Until the late 18th century, farming barely improved, so most people farmed and towns stayed small',
-        'Freed from the land, workers moved to booming industrial cities',
-        'Food from abroad and public transport that spread cities outward; by 1891 England and Wales far ahead of France, Prussia and the US',
+        'Freed from the land, workers moved to industrial towns, until most people in England and Wales lived in them',
+        'Manchester, the cotton city: steam mills, warehouses, canal and railway, and coal smoke',
       ],
       pictures: [
         {
           kind: 'chart',
           purpose:
             'Bars of the share of the population urbanised in 1891, on the broader definition of urbanisation: England and Wales 72, Prussia 41, France 37, United States 28. Unit: %.',
+        },
+        {
+          kind: 'flow',
+          purpose:
+            'How Manchester became the cotton city, in order: the first steam-driven textile mill opens there in 1781; spinning moves from homes into factories; warehouses and banks fill the centre; the canal and the railways tie it to the towns and trade around it.',
         },
       ],
       misconception: { kind: 'none' },
