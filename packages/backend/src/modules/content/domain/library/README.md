@@ -86,8 +86,8 @@ recipe the plan marks v2 or v3. The kit code stays until each kit is deleted, on
 - A chart carries only figures a passage states, in one unit, written the way the passage writes them (a figure written as "152.10×10^6 km"
   cannot be a bare value). A brief that asks for made-up or "illustrative" numbers is rewritten so a picture uses only stated figures, or a
   kind with no numbers (a flow, a cycle, a grid, a list statement). A chart's unit is made of words a passage uses, so a percentage is the
-  unit `%` (the word "cent" is no passage's word). A statement picture never asks for a quotation: these pages quote no person,
-  and a source's name never appears in a Scroll. A purpose never says "the page" or names a source.
+  unit `%` (the word "cent" is no passage's word). A statement picture never asks for a quotation (a page that quotes a person, as Cottonopolis
+  does, leaves the quotation to the text), and a source's name never appears in a Scroll. A purpose never says "the page" or names a source.
 
 ## Landmarks and the Final call control
 
