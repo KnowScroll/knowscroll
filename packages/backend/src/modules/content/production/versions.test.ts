@@ -29,6 +29,7 @@ import {
   SCROLL_PRODUCTION_V3_FIFTH_VERSION,
   SCROLL_PRODUCTION_V3_FOURTH_VERSION,
   SCROLL_PRODUCTION_V3_SECOND_VERSION,
+  SCROLL_PRODUCTION_V3_SIXTH_VERSION,
   SCROLL_PRODUCTION_V3_THIRD_VERSION,
   SCROLL_PRODUCTION_V3_VERSION,
   SCROLL_PRODUCTION_VERSION,
@@ -113,25 +114,26 @@ describe('production versions: a recipe the plan marks document v3', () => {
       'scroll-writer-v3.v2': 'scroll-production-v3.v2',
       'scroll-writer-v3.v3': 'scroll-production-v3.v3',
       'scroll-writer-v3.v4': 'scroll-production-v3.v4',
-      // D-450: the plan changed and the writer did not, so the writer of `.v5` runs under `.v6`. A new writer still needs a new version.
-      'scroll-writer-v3.v5': 'scroll-production-v3.v6',
+      // D-450, D-452: plans changed and the writer did not, so the writer of `.v5` runs under `.v7`. A new writer still needs a new version.
+      'scroll-writer-v3.v5': 'scroll-production-v3.v7',
     };
     expect(productionVersionOfWriter[WRITER_V3_PROMPT_VERSION]).toBe(SCROLL_PRODUCTION_V3_VERSION);
-    // A production version ran one writer only: a later writer must not take `.v6`, which the `.v5` writer already ran under.
+    // A production version ran one writer only: a later writer must not take `.v6` or `.v7`, which the `.v5` writer already ran under.
     const versions = Object.values(productionVersionOfWriter);
     expect(new Set(versions).size).toBe(versions.length);
   });
 
-  it('moved to v6 when two plans changed with the writer kept, and no job is made at the first five versions (D-438, D-441, D-444, D-445, D-450)', () => {
+  it('moved to v7 when a plan changed with the writer kept, and no job is made at the first six versions (D-438, D-441, D-444, D-445, D-450, D-452)', () => {
     expect([WRITER_V3_PROMPT_VERSION, SCROLL_PRODUCTION_V3_VERSION]).toEqual([
       'scroll-writer-v3.v5',
-      'scroll-production-v3.v6',
+      'scroll-production-v3.v7',
     ]);
     expect(SCROLL_PRODUCTION_V3_FIRST_VERSION).toBe('scroll-production-v3.v1');
     expect(SCROLL_PRODUCTION_V3_SECOND_VERSION).toBe('scroll-production-v3.v2');
     expect(SCROLL_PRODUCTION_V3_THIRD_VERSION).toBe('scroll-production-v3.v3');
     expect(SCROLL_PRODUCTION_V3_FOURTH_VERSION).toBe('scroll-production-v3.v4');
     expect(SCROLL_PRODUCTION_V3_FIFTH_VERSION).toBe('scroll-production-v3.v5');
+    expect(SCROLL_PRODUCTION_V3_SIXTH_VERSION).toBe('scroll-production-v3.v6');
     markV3('exoplanet-kinds');
     for (const earlier of [
       SCROLL_PRODUCTION_V3_FIRST_VERSION,
@@ -139,6 +141,7 @@ describe('production versions: a recipe the plan marks document v3', () => {
       SCROLL_PRODUCTION_V3_THIRD_VERSION,
       SCROLL_PRODUCTION_V3_FOURTH_VERSION,
       SCROLL_PRODUCTION_V3_FIFTH_VERSION,
+      SCROLL_PRODUCTION_V3_SIXTH_VERSION,
     ]) {
       expect(productionVersionOf('exoplanet-kinds')).not.toBe(earlier);
       expect(PRODUCTION_VERSIONS).not.toContain(earlier);
@@ -146,28 +149,29 @@ describe('production versions: a recipe the plan marks document v3', () => {
     expect(produceScrollJob('exoplanet-kinds', 1).policyVersion).toBe(SCROLL_PRODUCTION_V3_VERSION);
   });
 
-  it('keeps the lineage of a revision written at v1 to v5: its job and prompt pair is accepted next to the current one (D-445, D-450)', () => {
+  it('keeps the lineage of a revision written at v1 to v6: its job and prompt pair is accepted next to the current one (D-445, D-450, D-452)', () => {
     markV3('exoplanet-kinds');
     expect(lineagePairsOf('exoplanet-kinds', SCROLL_DOCUMENT_V3_SCHEMA_VERSION)).toEqual([
-      ['scroll-production-v3.v6', 'scroll-writer-v3.v5'],
+      ['scroll-production-v3.v7', 'scroll-writer-v3.v5'],
       ['scroll-production-v3.v1', 'scroll-writer-v3.v1'],
       ['scroll-production-v3.v2', 'scroll-writer-v3.v2'],
       ['scroll-production-v3.v3', 'scroll-writer-v3.v3'],
       ['scroll-production-v3.v4', 'scroll-writer-v3.v4'],
       ['scroll-production-v3.v5', 'scroll-writer-v3.v5'],
+      ['scroll-production-v3.v6', 'scroll-writer-v3.v5'],
     ]);
-    // The pairs are never mixed: a job of one version does not vouch for the prompt of another. `.v6` ran the `.v5` writer (D-450).
+    // The pairs are never mixed: a job of one version does not vouch for the prompt of another. `.v6` and `.v7` ran the `.v5` writer (D-450, D-452).
     const accepts = (production: string, prompt: string): boolean =>
       lineagePairsOf('exoplanet-kinds', SCROLL_DOCUMENT_V3_SCHEMA_VERSION).some(
         ([policy, version]) => policy === production && version === prompt,
       );
-    for (const version of ['v1', 'v2', 'v3', 'v4', 'v5', 'v6'])
-      for (const other of ['v1', 'v2', 'v3', 'v4', 'v5', 'v6'])
+    for (const version of ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7'])
+      for (const other of ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7'])
         expect(accepts(`scroll-production-v3.${version}`, `scroll-writer-v3.${other}`), `${version} ${other}`).toBe(
-          version === 'v6' ? other === 'v5' : version === other,
+          version === 'v6' || version === 'v7' ? other === 'v5' : version === other,
         );
     // A version that never existed is not accepted.
-    expect(accepts('scroll-production-v3.v7', 'scroll-writer-v3.v7')).toBe(false);
+    expect(accepts('scroll-production-v3.v8', 'scroll-writer-v3.v8')).toBe(false);
   });
 
   it('accepts only the current pair for a recipe the plan does not mark document v3; a stored v2 document names the v2 writer’s prompt', () => {

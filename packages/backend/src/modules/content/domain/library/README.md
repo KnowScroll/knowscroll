@@ -86,8 +86,8 @@ recipe the plan marks v2 or v3. The kit code stays until each kit is deleted, on
 - A chart carries only figures a passage states, in one unit, written the way the passage writes them (a figure written as "152.10×10^6 km"
   cannot be a bare value). A brief that asks for made-up or "illustrative" numbers is rewritten so a picture uses only stated figures, or a
   kind with no numbers (a flow, a cycle, a grid, a list statement). A chart's unit is made of words a passage uses, so a percentage is the
-  unit `%` (the word "cent" is no passage's word). A statement picture never asks for a quotation: these pages quote no person,
-  and a source's name never appears in a Scroll. A purpose never says "the page" or names a source.
+  unit `%` (the word "cent" is no passage's word). A statement picture never asks for a quotation (a page that quotes a person, as Cottonopolis
+  does, leaves the quotation to the text), and a source's name never appears in a Scroll. A purpose never says "the page" or names a source.
 
 ## Landmarks and the Final call control
 
@@ -121,7 +121,8 @@ v3; the revisions already published keep theirs, and play awards nothing for a r
   takes that each gave the escape rule in five or six paragraphs, because its first two sections ("the boundary" and "inside it, escape needs more
   than light") were one point. Since `.v6` (D-450) its brief says the rule once, in the first section, and the other two hold the far view and the way in.
 - A section's source must say what the section is for, in the period and setting it is about (D-451). `industrial-towns` asked for the costs and
-  chances of the new towns, and its only page gives those for cities today, so both written takes passed present-day benefits off as 19th-century ones.
+  chances of the new towns, and its only page gives those for cities today, so both written takes passed present-day benefits off as 19th-century ones; with three period passages left for a whole Scroll, its next takes filled
+  the gaps with the page's other present-day statements, until it gained a page on 19th-century Manchester (Cottonopolis, D-452).
   `next-token-generation` cited the Seq2seq page for how a language model writes, so every take explained it with an encoder–decoder translator.
   A worked example asks only for what its page works: `attention-example`'s page names its example sentence but shows no alignment, so the brief
   walks one step of the mechanism on it (the step that writes "contrôle") and gives no weights.

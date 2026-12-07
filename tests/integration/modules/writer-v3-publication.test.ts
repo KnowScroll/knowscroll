@@ -20,6 +20,7 @@ import {
   SCROLL_PRODUCTION_V3_FIRST_VERSION,
   SCROLL_PRODUCTION_V3_FOURTH_VERSION,
   SCROLL_PRODUCTION_V3_FIFTH_VERSION,
+  SCROLL_PRODUCTION_V3_SIXTH_VERSION,
   SCROLL_PRODUCTION_V3_SECOND_VERSION,
   SCROLL_PRODUCTION_V3_THIRD_VERSION,
   SCROLL_PRODUCTION_V3_VERSION,
@@ -322,8 +323,9 @@ describe('A document v3 library recipe is written, held, attributed, covered, ch
     ['third', SCROLL_PRODUCTION_V3_THIRD_VERSION, 'scroll-writer-v3.v3'],
     ['fourth', SCROLL_PRODUCTION_V3_FOURTH_VERSION, 'scroll-writer-v3.v4'],
     ['fifth', SCROLL_PRODUCTION_V3_FIFTH_VERSION, 'scroll-writer-v3.v5'],
+    ['sixth', SCROLL_PRODUCTION_V3_SIXTH_VERSION, 'scroll-writer-v3.v5'],
   ])(
-    'still releases, serves and reads as published a revision written at the %s v3 version, after the version moved (D-438, D-441, D-444, D-445, D-450)',
+    'still releases, serves and reads as published a revision written at the %s v3 version, after the version moved (D-438, D-441, D-444, D-445, D-450, D-452)',
     async (_which, earlier, earlierPrompt) => {
       await produce();
       // Make the stored revision what an earlier production version wrote: its job's policy version and the prompt version it named.
