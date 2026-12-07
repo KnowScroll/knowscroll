@@ -110,10 +110,14 @@ v3; the revisions already published keep theirs, and play awards nothing for a r
   written"); never invent a claim, and never ask for made-up or "illustrative" numbers (see `black-hole-formation`: the page says a star of
   about eight Suns or more ends in a supernova and one of about 20 or more leaves a black hole, so the brief says that and not "more than eight Suns leaves a black hole").
   A brief does not repeat a page's sentence either: the writer takes up a brief's words, and nine words in a row of a passage are refused as a
-  copy (the apostrophe splits a word, so "times the Sun's mass" is five words). `black-hole-formation` asks for every mass as "N times as massive as
-  the Sun", keeping the page's number words, because the brief's mass phrases ("around 20 times the Sun's mass or more" and the like) copied the page in the
-  recipe's takes at `scroll-production-v3.v3` and `.v4`. Mind the picture limits too: in a grid cell (at most 60 characters) it asks for the mass
+  copy (the apostrophe splits a word, so "times the Sun's mass" is five words). `black-hole-formation` asks for a mass as "N times as massive as
+  the Sun" in the text, because the brief's mass phrases ("around 20 times the Sun's mass or more" and the like) copied the page in the
+  recipe's takes at `scroll-production-v3.v3` and `.v4`; since `.v6` (D-450) it also asks for each kind's range of masses only in the grid, because
+  a range has one natural wording and the text kept copying it. Mind the picture limits too: in a grid cell (at most 60 characters) it asks for the mass
   short, in Suns ("a few to hundreds of Suns"), because the long form overflowed the cells at `.v5`.
+- A section is one point. Two sections that say the same thing make every take say it again: `black-hole-horizon` stopped at `.v5` after three
+  takes that each gave the escape rule in five or six paragraphs, because its first two sections ("the boundary" and "inside it, escape needs more
+  than light") were one point. Since `.v6` (D-450) its brief says the rule once, in the first section, and the other two hold the far view and the way in.
   It names no block type; `interactive` and `interactiveKind` carry that. Medical and similar topics
   say they are physiology or history, not advice.
 - `supportingFacetId` is for a second angle the brief explicitly asks the closing section to cover.

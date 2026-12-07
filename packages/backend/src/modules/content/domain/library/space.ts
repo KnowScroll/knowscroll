@@ -273,14 +273,14 @@ export const spaceRecipes = {
     interactive: false,
     interactiveKind: null,
     brief:
-      'How black holes form. A star more than about eight times as massive as the Sun ends when its fuel is spent: the core falls in, bounces back, and the star blows apart in a supernova. How heavy the star was decides the remnant: a neutron star just above that limit, and a stellar-mass black hole from a star around 20 times as massive as the Sun or more. Contrast this with the supermassive black holes at the centres of large galaxies, whose origins scientists are still working out, and mention the puzzling gap in sizes between the two. In the text, write every mass as a number of times as massive as the Sun, keeping the number words the passages use (“around 20 times as massive as the Sun”, “hundreds of thousands to billions of times as massive as the Sun”); in a grid cell, which holds at most 60 characters, write it short in Suns (“a few to hundreds of Suns”); never write “times the Sun’s mass”: with those number words it repeats the page word for word, and the copy check refuses it. Do not say the Sun will become a black hole.',
+      'How black holes form: a star more than about eight times as massive as the Sun ends when its fuel is spent, its core collapsing and rebounding as the star blows apart in a supernova, and the star’s mass decides what is left, a neutron star near that threshold and a stellar-mass black hole from around 20 times as massive as the Sun or more. Say that nearly every stellar-mass black hole found so far sits beside a companion star, then contrast the supermassive black holes at the centres of large galaxies, whose beginnings scientists are still working out, and the puzzling gap in sizes between the two kinds. Write a mass as “times as massive as the Sun” in the text and in Suns in a grid cell (“a few to hundreds of Suns”), never as “times the Sun’s mass”, and give each kind’s range of masses only in the grid. Do not say the Sun will become a black hole.',
     pages: ['https://science.nasa.gov/universe/black-holes/types/'],
     scrollV3: {
       shape: 'story',
       sections: [
-        "A star above about eight Suns' mass runs out of fuel and its core collapses",
-        'The supernova can leave a stellar-mass black hole',
-        'Supermassive black holes: origins unsolved, with a puzzling gap in sizes',
+        'A star above about eight Suns runs out of fuel: its core collapses, rebounds and explodes as a supernova',
+        "What is left depends on the star's mass, and most stellar-mass black holes are found beside a companion star",
+        'Supermassive black holes: some formed early, their origins are unsolved, and a puzzling gap separates the two sizes',
       ],
       pictures: [
         {
@@ -306,25 +306,20 @@ export const spaceRecipes = {
     interactive: true,
     interactiveKind: 'diagram',
     brief:
-      'What the event horizon is. It is the black hole’s boundary: inside it the speed needed to escape is greater than the speed of light, so nothing that crosses it can return. Compare the view from far away with what a spacecraft nearing the horizon would meet, including the stretching called spaghettification that strong tidal gravity causes. Do not call the horizon a solid surface and do not describe the centre as understood.',
+      'What the event horizon is and what lies on each side of it: in the first section only, say once that it is a boundary rather than a solid surface and that inside it escape would need more than the speed of light, so nothing that crosses it, not even light, comes back. Then describe what can be seen from far away, a dark shadow about twice the size of the black hole edged by thin rings of bent light, and what a spacecraft going in would meet: tidal gravity stretching it like spaghetti and, at the centre, a singularity that general relativity predicts but nobody yet understands. Do not repeat the escape rule after the first section, describe the accretion disk’s look only as the pages do, and do not describe the centre as understood.',
     pages: ['https://science.nasa.gov/universe/black-holes/anatomy/', 'https://spaceplace.nasa.gov/black-holes/en/'],
     scrollV3: {
       shape: 'mechanism',
       sections: [
-        "The event horizon is the black hole's boundary",
-        'Inside it, escaping would need more than the speed of light',
-        'From far away versus close in: the dark shadow, and spaghettification',
+        'The event horizon is a boundary: inside it, escaping would need more than the speed of light',
+        'From far away: a dark shadow about twice its size, ringed by bent light',
+        'Going in: stretched like spaghetti, toward a centre nobody can yet describe',
       ],
       pictures: [
         {
-          kind: 'statement',
+          kind: 'flow',
           purpose:
-            "One labelled list of three about the event horizon: it is the black hole's boundary; inside it, escape would need more than the speed of light; its shadow looks about twice the size of the black hole.",
-        },
-        {
-          kind: 'grid',
-          purpose:
-            'A 2 x 2 comparing two viewpoints: rows seen from far away and met by a spacecraft near the horizon, columns what is seen or felt and why.',
+            'A trip inward, in order: far away, a dark shadow about twice the size of the black hole, edged by thin rings of bent light; closer in, gravity pulls far harder on the near side and stretches a spacecraft like spaghetti; at the event horizon, nothing that crosses can come back, not even light; at the centre, a singularity that general relativity predicts and nobody can yet describe.',
         },
       ],
       misconception: { kind: 'none' },

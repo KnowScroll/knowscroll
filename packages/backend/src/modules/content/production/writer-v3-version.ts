@@ -12,7 +12,8 @@
  * The role's own version (`scroll-writer-v3a.v4`, since D-445) is different on purpose: it names the arm in the attempt ledger and the
  * contract of its instructions, hints and schema (it moved with this version, because those changed); the attempts of a take are told
  * apart by the run's policy version.
- * `versions.test.ts` pairs this string with `SCROLL_PRODUCTION_V3_VERSION`, so a new writer cannot reuse the old writer's takes.
+ * `versions.test.ts` pairs this string with `SCROLL_PRODUCTION_V3_VERSION`, so a new writer cannot reuse the old writer's takes. A production
+ * version may also move without a new writer, when the plan changes (D-450: `.v6` runs this same `.v5` writer).
  * Kept in a module of its own so the production versions and the lineage can name it without loading the writer.
  */
 export const WRITER_V3_PROMPT_VERSION = 'scroll-writer-v3.v5';
@@ -28,3 +29,10 @@ export const WRITER_V3_PROMPT_VERSION_V3 = 'scroll-writer-v3.v3';
 
 /** The prompt version of the writer that ran under `scroll-production-v3.v4` (D-444): the revisions it wrote still name it. */
 export const WRITER_V3_PROMPT_VERSION_V4 = 'scroll-writer-v3.v4';
+
+/**
+ * The prompt version of the writer that ran under `scroll-production-v3.v5` (D-445): the revisions it wrote still name it. It is also the
+ * current writer under `scroll-production-v3.v6` (D-450, a plan change, not a writer change); this name keeps the `.v5` pair fixed when
+ * the writer moves on.
+ */
+export const WRITER_V3_PROMPT_VERSION_V5 = 'scroll-writer-v3.v5';
