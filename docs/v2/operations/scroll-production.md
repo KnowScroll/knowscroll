@@ -18,7 +18,7 @@ KS_REASONING_PROVIDER=minimax KS_REASONING_PRODUCTION_ENABLED=1
 KS_MINIMAX_MODEL=MiniMax-M3.1-Flash          # the default for every role
 KS_MINIMAX_REQUEST_TIMEOUT_MS=300000         # the largest accepted; a writer request takes up to ~2 minutes
 KS_SCROLL_PRODUCTION_GENERATION=1            # must match the database root
-KS_REASONING_PRODUCTION_REQUESTS_PER_DAY=200 # the production scope's own caps (the defaults)
+KS_REASONING_PRODUCTION_REQUESTS_PER_DAY=200 # the production scope's own caps (the defaults; dev sets 400 and 6000000, D-453)
 KS_REASONING_PRODUCTION_TOKENS_PER_DAY=3000000
 KS_SUPPLY_CREATE_DAILY_CAP=10                # API and worker: productions people's requests may start per day
 KS_SUPPLY_PLANNER_CREATE_DAILY_CAP=5         # API and worker: the part the Planner's demand may use (default 5)
@@ -531,7 +531,7 @@ A reader's ask closes `could_not_prepare` once its stored recipe's Scroll is hel
 
 The gap loop proposes new recipes by itself where readers are running out of content, within the day's budget. It makes no planet, facet or system, and
 it releases nothing: every Scroll it makes is held for your read like any v2 library Scroll, so **your review is the one gate and the slow step**. It is
-**off in every world** until `KS_SUPPLY_GROWTH_ENABLED=1` on the API and the worker (the coordinator turns it on for dev); the brief job also needs
+**off in every world** until `KS_SUPPLY_GROWTH_ENABLED=1` on the API and the worker (on for dev since #895, D-453); the brief job also needs
 `KS_REASONING_PRODUCTION_ENABLED=1` on the worker. To stop it, set the switch to `0` and restart: no signal is recorded, nothing is scanned, no model is asked
 and no job is sent. `KS_SUPPLY_GROWTH_DAILY_CAP` (default 10) is the day's limit on new Scrolls from stored recipes, the same cap `content propose-recipes`' flow
 uses; `KS_SUPPLY_GAP_DEPTH_TARGET` (default 6) is how many released explanations a planet should have before it stops counting as shallow.
@@ -569,7 +569,7 @@ uses; `KS_SUPPLY_GAP_DEPTH_TARGET` (default 6) is how many released explanations
 Topics can grow under the systems that exist, with no engineer choosing them. Code finds the candidate pages, a model places one and names its facets, code admits it
 or not, and the topic then waits, **invisible to readers**, for the same supply every new topic waits for: three explanations over two of its facets, released by you.
 It makes no system (new systems are the owner's), serves nothing and releases nothing: every Scroll written for it is held for your read like any other, and **a topic that grew is not servable until you approve it** (step 2), however much supply it has. It is **off in
-every world** until `KS_SUPPLY_GROWTH_ENABLED=1` **and** `KS_TOPIC_GROWTH_ENABLED=1` on the worker (and `KS_REASONING_PRODUCTION_ENABLED=1`); the coordinator turns it on for dev. Set either to
+every world** until `KS_SUPPLY_GROWTH_ENABLED=1` **and** `KS_TOPIC_GROWTH_ENABLED=1` on the worker (and `KS_REASONING_PRODUCTION_ENABLED=1`); it is on for dev since #895 (D-453). Set either to
 `0` and restart to stop it: no page is read, no model is asked, nothing is written. The research host list stays a human decision (`research/public-pages.ts`): growth fetches
 nothing from a host that is not on it.
 

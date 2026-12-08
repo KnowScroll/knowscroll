@@ -196,6 +196,20 @@
       # Worker and production operator only: Scroll production may run (#232, #239). The database
       # root reasoning.production_scopes must be enabled too.
       KS_REASONING_PRODUCTION_ENABLED={{ '1' if item.name in ks_v2_production_enabled_worlds else '0' }}
+      {% if item.name in ks_v2_reasoning_production_requests_per_day %}
+      # Worker and production operator only: the production scope's own daily caps (#895). Unset in a
+      # world not listed in group_vars, which keeps the defaults (200 requests, 3,000,000 tokens).
+      KS_REASONING_PRODUCTION_REQUESTS_PER_DAY={{ ks_v2_reasoning_production_requests_per_day[item.name] }}
+      KS_REASONING_PRODUCTION_TOKENS_PER_DAY={{ ks_v2_reasoning_production_tokens_per_day[item.name] | default(3000000) }}
+      {% endif %}
+      {% if item.name in ks_v2_supply_growth_worlds %}
+      # API and worker: the gap loop proposes recipes where planets are thin (D-414). Unset (off) in a world not listed.
+      KS_SUPPLY_GROWTH_ENABLED=1
+      {% endif %}
+      {% if item.name in ks_v2_topic_growth_worlds %}
+      # Worker only: new topics grow under existing systems, hidden until approved (D-422). Needs the gap loop. Unset (off) in a world not listed.
+      KS_TOPIC_GROWTH_ENABLED=1
+      {% endif %}
       # API and worker: the day's cap on productions that a request or the Planner's demand may start
       # (#239). 0 turns Create off.
       KS_SUPPLY_CREATE_DAILY_CAP={{ ks_v2_supply_create_daily_cap[item.name] | default(0) }}
