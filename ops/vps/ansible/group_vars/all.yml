@@ -110,6 +110,20 @@ ks_v2_reasoning_global_tokens_per_day: { dev: 10000000 }
 # Worlds whose worker may run Scroll production (KS_REASONING_PRODUCTION_ENABLED=1, #232/#239). The
 # database root `reasoning.production_scopes` must also be enabled by an operator; both default off.
 ks_v2_production_enabled_worlds: [dev]
+# The production scope's own daily caps (KS_REASONING_PRODUCTION_REQUESTS_PER_DAY and _TOKENS_PER_DAY): the
+# writer, its repairs, the library support check and the growth roles all draw on them. A world not listed
+# leaves both keys unset, so the defaults apply (200 requests, 3,000,000 tokens). Dev doubles both for step 7
+# (#895): retakes, the writer comparison and new topics need several hundred requests a day, and a writer
+# request uses about 20,000 tokens, so the token cap has to rise with the request cap.
+ks_v2_reasoning_production_requests_per_day: { dev: 400 }
+ks_v2_reasoning_production_tokens_per_day: { dev: 6000000 }
+# Worlds where the gap loop runs (KS_SUPPLY_GROWTH_ENABLED=1, D-414): it notices planets that are thin and
+# proposes recipes for them, within KS_SUPPLY_GROWTH_DAILY_CAP. Worlds where topics grow (KS_TOPIC_GROWTH_ENABLED=1,
+# D-422): new topics under existing systems, invisible until an operator approves each one. Both need production
+# enabled above, and every Scroll they make is held for a person's read. A world not listed leaves the keys
+# unset (off). Dev since step 7 (#895, the owner's call on 8 Dec 2026).
+ks_v2_supply_growth_worlds: [dev]
+ks_v2_topic_growth_worlds: [dev]
 # How many shared Scroll productions Quartermaster's Create may start per UTC day, per world
 # (KS_SUPPLY_CREATE_DAILY_CAP, #239, D-037). Both the API (people's requests) and the worker (the
 # Planner's demand) read it; a world not listed gets 0, which turns Create off.
