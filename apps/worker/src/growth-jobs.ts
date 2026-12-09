@@ -6,6 +6,7 @@ import type { LogEvent } from '@knowscroll/backend/infrastructure/observability'
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import {
   chooseScrollRecipeIn,
+  countFreshPages,
   fetchResearchPage,
   makeCatalogue,
   makeEnqueueScrollProduction,
@@ -45,7 +46,8 @@ export const pageSearchRuns = (config: Pick<WorkerConfig, 'researchSearch'>): bo
  *
  * Where search is on (`KS_RESEARCH_SEARCH_ENABLED=1` and a daily cap above 0, #895) the brief job also looks for new research pages before it
  * asks the brief role about a shallow planet or an empty facet that has no unused eligible page: once a UTC day for a planet, within the cap,
- * only on the research host list, one provider call at a time outside any transaction (`content.pages_found` logs counts).
+ * only on the research host list, one provider call at a time outside any transaction (`content.pages_found` logs counts). A shallow planet that
+ * still has no unused eligible page after the look is not briefed (D-458; the pass counts it and logs `no_fresh_pages`).
  */
 export function gapLoopConsumers(deps: {
   readonly config: WorkerConfig;
@@ -95,7 +97,8 @@ export function gapLoopConsumers(deps: {
     ...(findPages === undefined
       ? {}
       : {
-          // A failure of search never stops the pass: the brief role is asked about the pages the planet already has.
+          // A failure of search never stops the pass. What it leaves is counted by code from the library either way: a shallow planet is
+          // briefed only when that count is above 0 (D-458); a count that cannot be read answers 0, which leaves the gap as it is.
           findPages: async (target: { readonly topicId: string; readonly facetId?: string }, signal: AbortSignal) => {
             try {
               const result = await findPages({ ...target, purpose: 'gap_loop', onlyIfNeeded: true }, signal);
@@ -111,6 +114,12 @@ export function gapLoopConsumers(deps: {
                 });
             } catch (error) {
               logEvent('content.pages_found', { outcome: 'failed', context: target.topicId, error });
+            }
+            try {
+              return { freshPages: await countFreshPages(db, target.topicId) };
+            } catch (error) {
+              logEvent('content.pages_found', { outcome: 'failed', context: target.topicId, error });
+              return { freshPages: 0 };
             }
           },
         }),
@@ -139,8 +148,13 @@ export function gapLoopConsumers(deps: {
     jobConsumer(briefGapQueue, async (_payload, delivery) => {
       const result = await brief(delivery.signal);
       if (result.kind === 'busy') logEvent('supply.gaps_briefed', { outcome: 'busy', count: 0 });
-      else if (result.kind === 'done' && result.proposed + result.commissioned + result.waiting > 0)
-        logEvent('supply.gaps_briefed', { outcome: result.paused ? 'paused' : 'done', count: result.proposed });
+      else if (result.kind === 'done') {
+        // Shallow planets left unbriefed for want of a fresh page are counted, so a quiet pass is explained (D-458).
+        if (result.noFreshPages > 0)
+          logEvent('supply.gaps_briefed', { outcome: 'no_fresh_pages', count: result.noFreshPages });
+        if (result.proposed + result.commissioned + result.waiting > 0)
+          logEvent('supply.gaps_briefed', { outcome: result.paused ? 'paused' : 'done', count: result.proposed });
+      }
     }),
   ];
 }

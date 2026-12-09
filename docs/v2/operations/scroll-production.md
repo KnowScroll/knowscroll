@@ -602,7 +602,9 @@ nothing from a host that is not on it.
 ## Finding new pages by web search (#895, D-013)
 
 Why. The gap loop writes more Scrolls for a planet that has few. It could only use pages that earlier jobs of that planet froze, and most planets have one or two. So its Scrolls
-retold released ones. With web search it can find new pages.
+retold released ones. With web search it can find new pages. **A shallow planet is briefed only with a fresh page (D-458):** a planet that already meets the floors and only lacks depth is briefed only
+when it has an eligible page that search found and no recipe of the planet uses (`freshPages` in `content find-pages --dry-run`). If a look finds none, the gap stays open, no attempt is used and nothing
+is written; the worker logs `supply.gaps_briefed` with outcome `no_fresh_pages` and the count. It is looked at again on a later pass. Thin planets, empty facets and readers' demand are not held back. Where search is off, a shallow planet is briefed from the pages it has, as before.
 
 The rules do not change:
 
@@ -619,7 +621,7 @@ The rules do not change:
    with at least 8 evidence passages, the topic-growth minimum) or `refused` with a code (`stub`, `list_page`, `disambiguation`, `not_an_article`, `redirected`, `page_<the fetch's code>`).
    A fetch that failed in a way that may pass (a timeout or reset, HTTP 408, 425, 429 or 5xx) stores nothing, so a later search reads that page again. A page that is gone (404, 410) is stored as refused.
    No search or fetch starts after 150 seconds.
-2. **When the loop runs it.** In the brief pass, for a `shallow_planet` or an `empty_facet` gap, just before the pass asks the brief role. Only if the planet has no unused eligible page. Only once
+2. **When the loop runs it.** In the brief pass, for a `shallow_planet` or an `empty_facet` gap, just before the pass asks the brief role (a shallow planet that still has no fresh page after the look is not asked: see "Why"). Only if the planet has no unused eligible page. Only once
    a UTC day for a planet. And not again for seven days after an answered look that stored no page, so a planet whose results are used up does not eat the day's cap. A search that failed, or whose outcome is unknown, is not a look: it never keeps a planet waiting. With search off, the pass is exactly what
    it was. It logs `content.pages_found`: the planet's id, searches sent, pages fetched, eligible, refused, and why it stopped early if it did. Counts only.
 3. **What the brief role then sees.** At most eight candidate pages. The pages found by search that no recipe uses yet come first, newest first, each marked `new`. Then the older pages, the most

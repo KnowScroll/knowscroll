@@ -54,7 +54,7 @@ function world(options: {
   /** Another pass holds the lock. */
   busy?: boolean;
   /** Web search for new pages (#895): composed, and what it does. Absent: not composed. */
-  findPages?: () => Promise<void>;
+  findPages?: () => Promise<{ freshPages: number }>;
   /** The signal the pass runs under. */
   signal?: AbortSignal;
 }) {
@@ -132,7 +132,7 @@ function world(options: {
       : {
           findPages: async (target: { topicId: string; facetId?: string }) => {
             events.push(`find ${target.topicId} ${target.facetId ?? '-'}`);
-            await options.findPages?.();
+            return (await options.findPages?.()) ?? { freshPages: 0 };
           },
         }),
     propose: (request) => {
@@ -157,6 +157,9 @@ function world(options: {
     requests,
   };
 }
+
+/** A look for pages that leaves the planet with this many fresh pages. */
+const found = (freshPages: number) => () => Promise.resolve({ freshPages });
 
 const chooseFirst = (recipes: Record<string, string>) => (brief: { topicId: string; facetId?: string }) => {
   const key = recipes[`${brief.topicId}|${brief.facetId ?? ''}`];
@@ -442,7 +445,7 @@ describe('the brief pass looks for new pages first (#895)', () => {
       const w = world({
         gaps: [gapRow({ id: 'a', planet: 'p1', kind, ...(kind === 'empty_facet' ? { facet: 'p1.f' } : {}) })],
         proposals: proposal,
-        findPages: () => Promise.resolve(),
+        findPages: found(1),
       });
       await w.run();
       const facet = kind === 'empty_facet' ? 'p1.f' : '-';
@@ -459,7 +462,7 @@ describe('the brief pass looks for new pages first (#895)', () => {
     const w = world({
       gaps: [gapRow({ id: 'a', planet: 'p1', kind })],
       proposals: proposal,
-      findPages: () => Promise.resolve(),
+      findPages: found(1),
     });
     await w.run();
     expect(w.events.some((event) => event.startsWith('find'))).toBe(false);
@@ -472,21 +475,21 @@ describe('the brief pass looks for new pages first (#895)', () => {
       recipes: {
         p1: [stored('gen-a', 'p1.f1', 'held'), stored('gen-b', 'p1.f2', 'running'), stored('gen-c', 'p1.f3', 'held')],
       },
-      findPages: () => Promise.resolve(),
+      findPages: found(1),
     });
     await filling.run();
     const waiting = world({
       gaps: [gapRow({ id: 'a', planet: 'p1', kind: 'shallow_planet' })],
       recipes: { p1: [stored('gen-a', 'p1.f1')] },
       choose: chooseFirst({ 'p1|p1.f1': 'gen-a' }),
-      findPages: () => Promise.resolve(),
+      findPages: found(1),
     });
     await waiting.run();
     const spent = world({
       gaps: [gapRow({ id: 'a', planet: 'p1', kind: 'shallow_planet' })],
       cap: 2,
       attemptedToday: 2,
-      findPages: () => Promise.resolve(),
+      findPages: found(1),
     });
     await spent.run();
     for (const w of [filling, waiting, spent]) expect(w.events.some((event) => event.startsWith('find'))).toBe(false);
@@ -497,7 +500,7 @@ describe('the brief pass looks for new pages first (#895)', () => {
     stop.abort();
     const w = world({
       gaps: [gapRow({ id: 'a', planet: 'p1', kind: 'shallow_planet' })],
-      findPages: () => Promise.resolve(),
+      findPages: found(1),
       signal: stop.signal,
     });
     await w.run();
@@ -514,7 +517,7 @@ describe('the brief pass looks for new pages first (#895)', () => {
       proposals: proposal,
       findPages: () => {
         stop.abort();
-        return Promise.resolve();
+        return Promise.resolve({ freshPages: 1 });
       },
       signal: stop.signal,
     });
@@ -528,5 +531,85 @@ describe('the brief pass looks for new pages first (#895)', () => {
     const w = world({ gaps: [gapRow({ id: 'a', planet: 'p1', kind: 'shallow_planet' })], proposals: proposal });
     await w.run();
     expect(w.events).toEqual(['begin a', 'propose p1 - retry 0 2026-11-11', 'settle a failed']);
+  });
+});
+
+describe('a shallow planet is briefed only with a fresh page (D-458)', () => {
+  const proposal: ProposalResult[] = [{ kind: 'failed', code: 'nothing_accepted' }];
+  const shallow = (id: string, planet: string) => gapRow({ id, planet, kind: 'shallow_planet' });
+
+  it('leaves the gap as it is when search found no fresh page: no attempt, no request, nothing written, and the reason is counted', async () => {
+    const w = world({ gaps: [shallow('a', 'p1')], proposals: proposal, findPages: found(0) });
+    expect(await w.run()).toMatchObject({ kind: 'done', proposed: 0, noFreshPages: 1, failed: 0, rejected: 0 });
+    // Search was asked; nothing else happened (no begin, so no attempt is used and no round is counted).
+    expect(w.events).toEqual(['find p1 -']);
+    expect(w.requests).toEqual([]);
+    expect(w.gaps[0]).toMatchObject({ status: 'open', attempts: 0, rounds: 0 });
+  });
+
+  it('moves on to the next gap, and does not spend a pass slot on the one it left', async () => {
+    const w = world({
+      gaps: [
+        shallow('a', 'p1'),
+        shallow('b', 'p2'),
+        shallow('c', 'p3'),
+        shallow('d', 'p4'),
+        gapRow({ id: 'e', planet: 'p5', kind: 'demand' }),
+      ],
+      proposals: [
+        { kind: 'failed', code: 'nothing_accepted' },
+        { kind: 'failed', code: 'nothing_accepted' },
+        { kind: 'failed', code: 'nothing_accepted' },
+      ],
+      findPages: found(0),
+    });
+    // The four shallow gaps are left; the demand gap is briefed (never held back), and a leftover gap is counted once each.
+    expect(await w.run()).toMatchObject({ proposed: 1, noFreshPages: 4 });
+    expect(w.events.filter((event) => event.startsWith('begin'))).toEqual(['begin e']);
+  });
+
+  it('briefs a shallow planet that has a fresh page, after looking', async () => {
+    const w = world({ gaps: [shallow('a', 'p1')], proposals: proposal, findPages: found(2) });
+    expect(await w.run()).toMatchObject({ proposed: 1, noFreshPages: 0 });
+    expect(w.events).toEqual(['find p1 -', 'begin a', 'propose p1 - retry 0 2026-11-11', 'settle a failed']);
+  });
+
+  it('decides each shallow gap by its own planet: one without a fresh page is left, the next with one is briefed', async () => {
+    const answers = [0, 1];
+    const w = world({
+      gaps: [shallow('a', 'p1'), shallow('b', 'p2')],
+      proposals: proposal,
+      findPages: () => Promise.resolve({ freshPages: answers.shift() ?? 0 }),
+    });
+    expect(await w.run()).toMatchObject({ proposed: 1, noFreshPages: 1 });
+    expect(w.events).toEqual([
+      'find p1 -',
+      'find p2 -',
+      'begin b',
+      'propose p2 - retry 0 2026-11-11',
+      'settle b failed',
+    ]);
+  });
+
+  it('keeps today’s pass where search is off (the step is not composed): a shallow planet is briefed from the pages it has', async () => {
+    const w = world({ gaps: [shallow('a', 'p1')], proposals: proposal });
+    expect(await w.run()).toMatchObject({ proposed: 1, noFreshPages: 0 });
+    expect(w.events).toEqual(['begin a', 'propose p1 - retry 0 2026-11-11', 'settle a failed']);
+  });
+
+  it.each(['thin_planet', 'demand'] as const)('does not hold back a %s gap, whatever search found', async (kind) => {
+    const w = world({ gaps: [gapRow({ id: 'a', planet: 'p1', kind })], proposals: proposal, findPages: found(0) });
+    expect(await w.run()).toMatchObject({ proposed: 1, noFreshPages: 0 });
+    expect(w.events).toEqual(['begin a', 'propose p1 - retry 0 2026-11-11', 'settle a failed']);
+  });
+
+  it('does not hold back an empty facet: it still has no Scroll, so it is briefed from the pages it has', async () => {
+    const w = world({
+      gaps: [gapRow({ id: 'a', planet: 'p1', kind: 'empty_facet', facet: 'p1.f' })],
+      proposals: proposal,
+      findPages: found(0),
+    });
+    expect(await w.run()).toMatchObject({ proposed: 1, noFreshPages: 0 });
+    expect(w.events).toEqual(['find p1 p1.f', 'begin a', 'propose p1 p1.f retry 0 2026-11-11', 'settle a failed']);
   });
 });

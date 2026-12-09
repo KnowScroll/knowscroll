@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { planSnapshot } from '@knowscroll/backend/modules/content';
 import {
+  countFreshPages,
   fetchResearchPage,
   listSearches,
   makeFindPages,
@@ -667,6 +668,58 @@ describe('Page search (labelled CI fixtures, real PostgreSQL)', () => {
         kind: 'done',
         searched: 0,
       });
+    });
+
+    it('counts the fresh pages of a planet as the dry run and the brief role see them: eligible, still on the list, and used by no recipe of the planet', async () => {
+      const now = nextDay();
+      const [, , , , , , , , , , , counted] = planSnapshot()
+        .all()
+        .filter((concept) => concept.kind === 'topic' && concept.id !== PLANET)
+        .map((concept) => concept.id);
+      const store = (pageUrl: string, host: string, verdict: Parameters<typeof recordFoundPage>[1]['verdict']) =>
+        recordFoundPage(database.db, {
+          topicId: counted!,
+          pageUrl,
+          host,
+          foundBy: 'c'.repeat(64),
+          policyVersion: PAGE_SEARCH_POLICY.version,
+          checkedAt: now,
+          verdict,
+        });
+      const eligible = { status: 'eligible', title: 'A page', passages: 12, excerpt: 'It is there.' } as const;
+      expect(await countFreshPages(database.db, counted!)).toBe(0);
+      await store(wiki('Counted_one'), 'en.wikipedia.org', eligible);
+      await store(wiki('Counted_two'), 'en.wikipedia.org', eligible);
+      // A refused page and a page whose host left the list never count.
+      await store(wiki('Counted_refused'), 'en.wikipedia.org', { status: 'refused', code: 'page_too_short' });
+      await store('https://www.example.org/was-on-the-list', 'www.example.org', eligible);
+      expect(await countFreshPages(database.db, counted!)).toBe(2);
+      const plan = await finder({ now, search: undefined })(
+        { topicId: counted!, purpose: 'operator', dryRun: true },
+        signal(),
+      );
+      expect(plan).toMatchObject({ kind: 'dry_run', freshPages: 2 });
+      // A page a recipe of the planet names, or a job of its recipes held, is not fresh (earth.tides holds both kinds): storing them adds nothing.
+      const before = await countFreshPages(database.db, PLANET);
+      await recordFoundPage(database.db, {
+        topicId: PLANET,
+        pageUrl: KNOWN_RECIPE_PAGE,
+        host: 'en.wikipedia.org',
+        foundBy: 'c'.repeat(64),
+        policyVersion: PAGE_SEARCH_POLICY.version,
+        checkedAt: now,
+        verdict: eligible,
+      });
+      await recordFoundPage(database.db, {
+        topicId: PLANET,
+        pageUrl: HELD_PAGE,
+        host: 'en.wikipedia.org',
+        foundBy: 'c'.repeat(64),
+        policyVersion: PAGE_SEARCH_POLICY.version,
+        checkedAt: now,
+        verdict: eligible,
+      });
+      expect(await countFreshPages(database.db, PLANET)).toBe(before);
     });
   });
 });

@@ -136,6 +136,11 @@ export type GrowthOutcome =
   /** No stored recipe can be commissioned for the brief. */
   | { readonly kind: 'none' };
 
+/** What a look for new pages left the planet: the eligible pages found by search that none of its recipes uses (the brief role's `fresh` ones). */
+export interface FoundPages {
+  readonly freshPages: number;
+}
+
 /** The shared store of production groups, in one transaction that holds the commissioning lock (as Create does). */
 export interface GrowthStore {
   inCommissioning<T>(work: (tx: GrowthTx) => Promise<T>): Promise<T>;
@@ -188,13 +193,15 @@ export interface GapBriefPorts {
   /**
    * Looks for new research pages for a planet by web search (#895), before the brief role is asked: Content's find-pages step in the gap loop's
    * mode (a planet that has no unused eligible page, once a UTC day, within the search cap, only on the research host list). Absent where search
-   * is not composed; present and off, it does nothing. Never throws: it logs counts and a failure of search never stops the pass. A run takes at
-   * most `FIND_PAGES_WORST_SECONDS` of Content's public surface, which the brief queue's claim covers.
+   * is not composed (a world with search off); then a shallow planet is briefed from the pages it already has, as before search existed. Present:
+   * it answers how many fresh pages the planet has after the look (D-458), and a shallow planet with none is not briefed. Never throws: it logs
+   * counts, and a failure of search or of the count answers what it knows (0 when it cannot read). A run takes at most `FIND_PAGES_WORST_SECONDS`
+   * of Content's public surface, which the brief queue's claim covers.
    */
   readonly findPages?: (
     target: { readonly topicId: string; readonly facetId?: string },
     signal: AbortSignal,
-  ) => Promise<void>;
+  ) => Promise<FoundPages>;
   /** Asks the brief role for recipes for a planet and facet that exist, on the request identity the caller names. */
   readonly propose: (
     request: { readonly topicId: string; readonly facetId?: string; readonly retry: number; readonly day: string },
@@ -222,6 +229,8 @@ export type GapBriefResult =
       readonly failed: number;
       readonly rejected: number;
       readonly blocked: number;
+      /** Shallow planets left unbriefed because search found them no fresh page (D-458); the gap stays open, nothing was spent. */
+      readonly noFreshPages: number;
       /** The budget (a day's cap or the provider's) ended the pass early. */
       readonly paused: boolean;
     };
