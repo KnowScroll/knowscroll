@@ -126,7 +126,8 @@ once under reduced motion), as for today's renderer.
   (same picture, style, text size, appearance and list of states, `audited` in the host) is skipped, since the answer is the
   same; and the audit samples each stroke once (`along` in `pen.ts`) instead of at every state, which was nine tenths of its
   cost. Measured at 4x with Seasons in sketch at 1440: the longest task 7.6 s before, 0.29 s after, every drawing built in
-  1.8 s instead of 8.5 s; `e2e/picture-styles-perf.spec.ts` guards it (no task over 1 s at 4x).
+  1.8 s instead of 8.5 s; `e2e/picture-styles-perf.spec.ts` guards it: at 4x, no task builds two drawings (each long
+  task is matched with the plates whose svg changed in it), whatever the runner's speed, and none is over a coarse 3 s.
 - **The reader decides from the same plates.** `styledPlateOf(picture, style, textScale)` and `usePlatesVersion()` give a
   reader what the engine found (`drawn` with `height`, `needScale`, `caption`, or `drawn: false` when it could not draw the
   picture). Folio uses them to decide which holds pin (`folio/README.md`).

@@ -7,15 +7,19 @@ import { expect, test, type Page } from '@playwright/test';
  * built one a task, after a paint, nearest the screen first (`build-queue.ts`), and the audit of a picture already
  * audited is skipped.
  *
- * This runs the Folio gallery with the CPU throttled 4x (CDP `Emulation.setCPUThrottlingRate`) and a styled Scroll:
- * the page is up, no long task (`PerformanceObserver` `longtask`, over 50 ms) holds the main thread for as long as even
- * three drawings take (a bound of one second; before the queue the longest was 2.8 s for Fence and 7.6 s for Seasons at
- * this throttle, and the app's own start-up has two of about 125 and 225 ms), and every drawing gets built.
+ * This runs the Folio gallery with the CPU throttled 4x (CDP `Emulation.setCPUThrottlingRate`) and a styled Scroll, and
+ * checks what the queue promises, whatever the speed of the machine: **no task builds two drawings**. Each long task
+ * (`PerformanceObserver` `longtask`, over 50 ms) is matched with the plates whose drawing changed in it (a
+ * `MutationObserver` delivers at the end of the task that changed the svg, so its time falls inside that task), and no
+ * long task may hold more than one. Before the queue, Seasons built all of its drawings in one task of 7.6 s and Fence in
+ * one of 2.8 s. A time bound alone cannot say this: how long a drawing takes depends on the runner (the same drawing and
+ * the app's own start-up took three times longer on one runner than on another), so the bound in milliseconds is only a
+ * coarse one, for a single drawing gone very slow. The page is up, and every drawing gets built.
  */
 
 const THROTTLE = 4;
-/** The longest a single task may hold the main thread at 4x throttle: well over a drawing (about 0.3 s), well under a burst. */
-const LONGEST_TASK_MS = 1000;
+/** A coarse ceiling for any one task at 4x throttle, on the slowest runner seen (one drawing took 1.2 s there). */
+const LONGEST_TASK_MS = 3000;
 
 interface Case {
   readonly label: string;
@@ -49,11 +53,39 @@ for (const { label, doc, style, viewport, figures } of cases) {
     test.setTimeout(120_000);
     await throttled(page);
     await page.addInitScript(() => {
-      const w = window as unknown as { __long: number[] };
+      const w = window as unknown as {
+        __long: { start: number; duration: number }[];
+        __drawn: { at: number; plates: number[] }[];
+      };
       w.__long = [];
+      w.__drawn = [];
       new PerformanceObserver((list) => {
-        for (const entry of list.getEntries()) w.__long.push(Math.round(entry.duration));
+        for (const entry of list.getEntries()) w.__long.push({ start: entry.startTime, duration: entry.duration });
       }).observe({ type: 'longtask', buffered: true });
+      // Which plates' drawings changed, and when: the observer is told at the end of the task that changed them.
+      const ids = new WeakMap<Element, number>();
+      let count = 0;
+      const idOf = (plate: Element): number => {
+        let id = ids.get(plate);
+        if (id === undefined) {
+          id = count;
+          count += 1;
+          ids.set(plate, id);
+        }
+        return id;
+      };
+      new MutationObserver((records) => {
+        const at = performance.now();
+        const plates = new Set<number>();
+        for (const record of records) {
+          if (record.addedNodes.length === 0) continue;
+          const target = record.target instanceof Element ? record.target : record.target.parentElement;
+          if (target === null || target.closest('svg') === null) continue;
+          const plate = target.closest('[data-ks-figure-style]');
+          if (plate !== null) plates.add(idOf(plate));
+        }
+        if (plates.size > 0) w.__drawn.push({ at, plates: [...plates] });
+      }).observe(document, { childList: true, subtree: true });
     });
     await page.setViewportSize(viewport);
     await page.goto(`/gallery-folio?${new URLSearchParams({ doc, bare: '1', style }).toString()}`);
@@ -73,8 +105,29 @@ for (const { label, doc, style, viewport, figures } of cases) {
       )
       .toBeGreaterThanOrEqual(figures);
     await expect(page.locator('[data-ks-figure-style="fallback"]')).toHaveCount(0);
-    // the page was never held for long: not by the drawings, nor by anything else
-    const long = await page.evaluate(() => (window as unknown as { __long: number[] }).__long);
-    expect(Math.max(0, ...long), `long tasks, in ms: ${long.join(', ')}`).toBeLessThanOrEqual(LONGEST_TASK_MS);
+    // no task built two drawings, and none held the page for very long
+    const { long, drawn } = await page.evaluate(() => {
+      const w = window as unknown as {
+        __long: { start: number; duration: number }[];
+        __drawn: { at: number; plates: number[] }[];
+      };
+      return { long: w.__long, drawn: w.__drawn };
+    });
+    const seen = new Set(drawn.flatMap((d) => d.plates));
+    expect(seen.size, 'plates the observer saw drawn').toBeGreaterThanOrEqual(figures);
+    const held = long.map((task) => {
+      const plates = new Set(
+        drawn.filter((d) => d.at >= task.start && d.at <= task.start + task.duration).flatMap((d) => d.plates),
+      );
+      return { ms: Math.round(task.duration), drawings: plates.size };
+    });
+    const report = held.map((task) => `${String(task.ms)} ms/${String(task.drawings)}`).join(', ');
+    expect(
+      Math.max(0, ...held.map((task) => task.drawings)),
+      `long tasks (ms/drawings): ${report}`,
+    ).toBeLessThanOrEqual(1);
+    expect(Math.max(0, ...held.map((task) => task.ms)), `long tasks (ms/drawings): ${report}`).toBeLessThanOrEqual(
+      LONGEST_TASK_MS,
+    );
   });
 }
