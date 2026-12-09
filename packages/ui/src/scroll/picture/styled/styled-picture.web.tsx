@@ -7,6 +7,7 @@ import { canonicalJson } from '../../model';
 import { usePagePalette } from '../../page/page-palette';
 import { ease, type StageTransition } from '../use-stage-pictures';
 import { drawPicture } from './kinds';
+import { buildQueue, distanceFromScreen, takeFirstPaintSlot } from './build-queue';
 import { loadPictureFonts, pictureFontsAreLoaded } from './fonts';
 import {
   PLATE_WIDTH,
@@ -100,6 +101,15 @@ function displayScale(height: number, fit: Fit): number {
   return fit.width > 0 ? Math.max(1e-4, plateScale(height, fit.width, fit.most - fit.captionRoom)) : 0;
 }
 
+/**
+ * The drawings whose audit has passed, by what an audit depends on: the picture, the style, the text size (`key`), the
+ * appearance and the list of states. The audit is the costly part of a build and gives the same answer for the same
+ * drawing (the pen measures at plate scale, `pen.ts`), so a figure of a picture that has been audited, the next of a
+ * picture shown after each of its beats, only draws.
+ */
+const audited = new Set<string>();
+const AUDITED_KEPT = 512;
+
 interface Built {
   readonly height: number;
   readonly needScale: number;
@@ -116,8 +126,10 @@ interface Built {
  * It fills the box that holds it, or, given `natural`, takes the drawing's own height at the width it has, with the
  * picture's caption under it in the page's reading font (up to three lines, the page's secondary ink), at most `natural.most`
  * px of both. The height is known at the first paint: what the engine drew of this picture before (`plates.ts`), else a
- * guess by kind, else, when the style's fonts are already loaded in the page, the drawing itself (built before the first
- * paint). It never depends on the state shown: the drawing is built once for all of them.
+ * guess by kind, else, for one figure a frame that is on screen when the style's fonts are already loaded in the page, the
+ * drawing itself (built before the first paint). Every other drawing is built by the queue of `build-queue.ts`, one a task
+ * after a paint, nearest the screen first, and its height settles then (once, from the guess). It never depends on the
+ * state shown: the drawing is built once for all of them.
  *
  * The safety net: after building, the pen's audit runs at every whole state. A fault, an error, fonts that do not arrive
  * in 3 s, or a box so small that a label would be under the floor, ends the attempt with `onFallback(reason)` and the
@@ -182,8 +194,10 @@ export function StyledPicture({
     if (rect.width > 0) setBox({ width: Math.round(rect.width), height: Math.round(rect.height) });
   }, [box.width]);
 
-  // Build: fonts first, then the drawing, then the audit at every whole state. With the style's fonts already in the page
-  // and nothing remembered of the picture, it is all done now, before the first paint, so its height is known by then.
+  // Build: fonts first, then the drawing, then the audit at every whole state, as a job of the build queue (one drawing a
+  // task, after a paint, the figure nearest the screen first: `build-queue.ts`). Only a figure that is on screen, whose
+  // picture nothing is remembered of, in a page whose fonts are loaded, is built now, before its first paint, so its height
+  // is known by then; and only one a frame.
   useLayoutEffect(() => {
     const svg = svgRef.current;
     if (svg === null || !measured) return;
@@ -199,10 +213,15 @@ export function StyledPicture({
         if (!canMeasure(svg)) return; // not laid out yet (the next layout builds)
         const drawing = drawPicture(svg, picture, states, { style, dark, seed: picture.id, textScale });
         drawingRef.current = drawing;
-        for (let i = 0; i < states.length; i += 1) {
-          drawing.update(tweenAtIndex(i));
-          const faults = drawing.audit(1);
-          if (faults.length > 0) return fail(`audit: ${faults.slice(0, 3).join('; ')}`);
+        const auditKey = `${dark ? 'd' : 'l'}|${statesKey}|${key}`;
+        if (!audited.has(auditKey)) {
+          for (let i = 0; i < states.length; i += 1) {
+            drawing.update(tweenAtIndex(i));
+            const faults = drawing.audit(1);
+            if (faults.length > 0) return fail(`audit: ${faults.slice(0, 3).join('; ')}`);
+          }
+          if (audited.size >= AUDITED_KEPT) audited.clear();
+          audited.add(auditKey);
         }
         // The state on show is drawn now, so the first paint never shows the last state the audit went through.
         current.current = tweenAtIndex(latest.current);
@@ -217,16 +236,23 @@ export function StyledPicture({
         fail(`error: ${error instanceof Error ? error.message : String(error)}`);
       }
     };
-    if (pictureFontsAreLoaded(style) && plateOf(key) === undefined) build();
-    else
+    let unqueue: (() => void) | undefined;
+    const queue = (): void => {
+      unqueue = buildQueue.add({ run: build, distance: () => distanceFromScreen(plateRef.current) });
+    };
+    if (pictureFontsAreLoaded(style)) {
+      if (plateOf(key) === undefined && distanceFromScreen(plateRef.current) === 0 && takeFirstPaintSlot()) build();
+      else queue();
+    } else
       void (async () => {
         const ready = await loadPictureFonts(style);
         if (cancelled) return;
         if (!ready) return fail('fonts did not load');
-        build();
+        queue();
       })();
     return () => {
       cancelled = true;
+      unqueue?.();
       drawingRef.current?.dispose();
       drawingRef.current = null;
       setBuilt(null);

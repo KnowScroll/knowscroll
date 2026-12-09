@@ -112,10 +112,21 @@ once under reduced motion), as for today's renderer.
   (`needScale`, the host's size floor) is the old fallback ("box too small").
 - **Known at the first paint.** `H` comes from three places, in this order: what the engine drew of this picture before in
   the session (`plates.ts`: `rememberPlate`, keyed by the picture's content, the style and the text size, so a Scroll
-  opened after its cover, or a hold laid flat and pinned again, is exact at once); when the style's fonts are already
-  loaded in the page, the drawing itself, built in a layout effect before the first paint; else a guess by kind
-  (`provisionalHeight`), replaced once when the fonts have loaded and the drawing is built. The box's width is measured in a
-  layout effect too, so a figure never waits for a layout event to know it.
+  opened after its cover, or a hold laid flat and pinned again, is exact at once); for one figure a frame that is on screen,
+  when the style's fonts are already loaded in the page, the drawing itself, built in a layout effect before the first paint
+  (`takeFirstPaintSlot`); else a guess by kind (`provisionalHeight`), replaced once when the drawing has been built. The
+  box's width is measured in a layout effect too, so a figure never waits for a layout event to know it.
+- **Drawings are built one a task, nearest the screen first** (`styled/build-queue.ts`). Building a drawing measures real
+  text and audits every state (for a ring with 11 states, 12 ms to draw and 188 ms to audit before the audit sampled each stroke once; a few ms for each further figure of the picture), and
+  a Scroll has a dozen or more figures: built all at once on mount they held the page for 2.8 s (Fence) to 7.6 s (Seasons)
+  at a 4x CPU throttle, long enough to time a browser test out and to freeze a mid-range phone. Now a figure queues a job and
+  the queue runs one job per task, after a paint, picking the figure nearest the screen when it picks (so a reader who
+  scrolls meanwhile gets what is now near). A job is never split: the svg is at plate scale while the pen measures and is
+  sized for the screen at the end of the same task. Two things make a job cheaper: the audit of a picture already audited
+  (same picture, style, text size, appearance and list of states, `audited` in the host) is skipped, since the answer is the
+  same; and the audit samples each stroke once (`along` in `pen.ts`) instead of at every state, which was nine tenths of its
+  cost. Measured at 4x with Seasons in sketch at 1440: the longest task 7.6 s before, 0.29 s after, every drawing built in
+  1.8 s instead of 8.5 s; `e2e/picture-styles-perf.spec.ts` guards it (no task over 1 s at 4x).
 - **The reader decides from the same plates.** `styledPlateOf(picture, style, textScale)` and `usePlatesVersion()` give a
   reader what the engine found (`drawn` with `height`, `needScale`, `caption`, or `drawn: false` when it could not draw the
   picture). Folio uses them to decide which holds pin (`folio/README.md`).
