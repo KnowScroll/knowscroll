@@ -10,7 +10,7 @@ import { scrollPageSurface } from '../../display/scroll-page-surface';
 import { Icon } from '../../icons/icon';
 import { Text } from '../../text/text';
 import { usePagePalette } from '../page/page-palette';
-import { PictureDrawing } from '../picture';
+import { PictureDrawing, type PictureStyleId } from '../picture';
 import { isWide } from './essay-layout';
 import { EssayOpening } from './essay-opening';
 import type { Figure } from './reading-model';
@@ -36,6 +36,8 @@ export interface EssayCoverProps {
   /** Absent on the first cover of a hand. */
   readonly onPrevious?: (() => void) | undefined;
   readonly reducedMotion: boolean;
+  /** The picture style of the Scroll: its figure is drawn in it. Absent, the figure is drawn as it always was. */
+  readonly pictureStyle?: PictureStyleId | undefined;
   /** Height the cover may use (the viewport below any app chrome); the figure shrinks or drops to fit. */
   readonly height: number;
   /**
@@ -88,6 +90,7 @@ export function EssayCover({
   onNext,
   onPrevious,
   reducedMotion,
+  pictureStyle,
   height,
   bottomInset = 0,
   testID = 'essay-cover',
@@ -163,6 +166,7 @@ export function EssayCover({
                   figure={figure}
                   drawing={drawing}
                   reducedMotion={reducedMotion}
+                  pictureStyle={pictureStyle}
                   onPlate={measuring('plate')}
                 />
               )}
@@ -195,11 +199,13 @@ function CoverFigure({
   figure,
   drawing,
   reducedMotion,
+  pictureStyle,
   onPlate,
 }: {
   readonly figure: Figure;
   readonly drawing: number;
   readonly reducedMotion: boolean;
+  readonly pictureStyle?: PictureStyleId | undefined;
   readonly onPlate: (event: LayoutChangeEvent) => void;
 }) {
   const page = usePagePalette();
@@ -211,7 +217,14 @@ function CoverFigure({
       {...dataSet({ ksFigure: figure.key })}
     >
       <View style={{ height: drawing }}>
-        <PictureDrawing picture={figure.picture} state={figure.state} reducedMotion={reducedMotion} />
+        <PictureDrawing
+          picture={figure.picture}
+          state={figure.state}
+          reducedMotion={reducedMotion}
+          pictureStyle={pictureStyle}
+          states={figure.states}
+          stateIndex={figure.stateIndex}
+        />
       </View>
     </View>
   );

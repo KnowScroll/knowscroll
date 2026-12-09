@@ -32,10 +32,13 @@ import {
   scrollPageSurface,
   Text,
   useDisplay,
+  type PictureStyleId,
   type ReadingModel,
   type UnitReadingObserver,
 } from '@knowscroll/ui';
 import { useDocumentTitle } from '../../platform/document-title';
+import { readPictureBoardParams } from './picture-board-params';
+import { PictureBoard } from './picture-board';
 
 /** Marker the browser smoke looks for; never in a production export. */
 const folioGalleryMarker = 'ks-folio-gallery';
@@ -115,7 +118,10 @@ const observer: UnitReadingObserver = {
  * name), `stop` (open at that stop), `motion=reduce`, `scale=2` (200 % text), `bare=1` (no fixture toolbar: the screen as
  * a reader sees it), `figures=1` (every figure state of the document on the page, to check a picture kind in each
  * appearance; for a v3 document that is every state its beats show, and each state a scrub, switch or pick can reach),
- * `covers=1` (the cover of a Scroll in each of its cases, one under the other).
+ * `covers=1` (the cover of a Scroll in each of its cases, one under the other), `style=<id>` (draw the pictures in a picture
+ * style: the reader, the figures and the covers; one of `PICTURE_STYLE_IDS`, and a style not ported yet draws as without
+ * one), `board=pictures` (the pictures board: every sample picture in the style, with a switch of style) and `live=1` (the
+ * board with one held plate per sample, for the browser check).
  */
 export function FolioGalleryScreen() {
   useDocumentTitle('Folio gallery');
@@ -137,7 +143,11 @@ export function FolioGalleryScreen() {
     bare?: string;
     figures?: string;
     covers?: string;
+    style?: string;
+    board?: string;
+    live?: string;
   }>();
+  const { style: pictureStyle, board, live } = readPictureBoardParams(params);
   const name: DocumentName = isDocumentName(params.doc) ? params.doc : 'seasons';
   const { document, model } = useMemo(() => modelOfFixture(documents[name]), [name]);
   useEffect(() => {
@@ -165,14 +175,21 @@ export function FolioGalleryScreen() {
             ))}
           </View>
         )}
-        {params.covers === '1' ? (
-          <CoverBoard />
+        {board ? (
+          <PictureBoard
+            style={pictureStyle ?? 'ink'}
+            live={live}
+            onStyle={(next) => router.setParams({ style: next })}
+          />
+        ) : params.covers === '1' ? (
+          <CoverBoard pictureStyle={pictureStyle} />
         ) : params.figures === '1' ? (
-          <FigureSheet model={model} />
+          <FigureSheet model={model} pictureStyle={pictureStyle} />
         ) : (
           <FolioReader
             key={`${name}:${params.stop ?? ''}`}
             model={model}
+            pictureStyle={pictureStyle}
             observer={observer}
             initialStopId={params.stop}
             onStopChange={(stopId) => events.stops.push(stopId)}
@@ -197,6 +214,9 @@ export function FolioGalleryScreen() {
 }
 
 type FigureProps = ComponentProps<typeof FigureView>;
+
+/** The most a styled figure's drawing and caption take on the figures sheet: the drawing's own height, not a 300 px box. */
+const SHEET_STYLED_MOST = 560;
 
 /** A picture of a document v3 in one state, as the reader draws it: its words from the same data and a key naming the state. */
 function pictureFigureOf(picture: Picture, state: PictureState) {
@@ -244,7 +264,13 @@ function figuresOf(model: ReadingModel): { readonly figure: FigureProps['figure'
 }
 
 /** Every distinct figure of the essay, one under the other, on the page: how each picture state looks in each appearance. */
-function FigureSheet({ model }: { readonly model: ReadingModel }) {
+function FigureSheet({
+  model,
+  pictureStyle,
+}: {
+  readonly model: ReadingModel;
+  readonly pictureStyle: PictureStyleId | undefined;
+}) {
   return (
     <ScrollView {...scrollPageSurface()} contentContainerStyle={styles.sheet} testID="figure-sheet">
       {figuresOf(model).map(({ figure, caption }) => (
@@ -254,7 +280,14 @@ function FigureSheet({ model }: { readonly model: ReadingModel }) {
               {caption}
             </Text>
           )}
-          <FigureView figure={figure} height={300} reducedMotion textVersion={false} />
+          <FigureView
+            figure={figure}
+            height={300}
+            styledMost={SHEET_STYLED_MOST}
+            reducedMotion
+            textVersion={false}
+            pictureStyle={pictureStyle}
+          />
         </View>
       ))}
     </ScrollView>
@@ -333,7 +366,7 @@ const hand: readonly CoverFixture[] = [
  * screen leaves it, so a phone, a desktop and large text show what a person sees. The page and the cover are the Scroll's
  * page, so the appearance in force paints both.
  */
-function CoverBoard() {
+function CoverBoard({ pictureStyle }: { readonly pictureStyle: PictureStyleId | undefined }) {
   const { height } = useWindowDimensions();
   const { reducedMotion } = useDisplay();
   const frame = Math.max(480, Math.round(height - 120));
@@ -360,6 +393,7 @@ function CoverBoard() {
               onNext={() => events.covers.push(`${fixture.id}:next`)}
               {...(previous === undefined ? {} : { onPrevious: () => events.covers.push(`${fixture.id}:previous`) })}
               reducedMotion={reducedMotion}
+              pictureStyle={pictureStyle}
               height={frame}
               testID={`essay-cover-${fixture.id}`}
             />

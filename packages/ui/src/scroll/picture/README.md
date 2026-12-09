@@ -5,16 +5,17 @@ kinds in `packages/scroll-model/src/v3/pictures.ts`; this folder turns it into a
 kits are all deleted (#835), and this is the only renderer of a Scroll's figure.
 
 Status: **implemented**, unit-tested and browser-tested in the gallery (`folio-v3-smoke.spec.ts`). Web only, like
-Folio (#740).
+Folio (#740). A second renderer, the **styled engine** (`styled/`, "Styles" below), draws the picture in one of the
+owner's picture styles when a `pictureStyle` is passed; without one nothing here changes.
 
 ## How a picture is drawn
 
-| Step             | Where                                        | What it does                                                                                                                                                                                                                                                                                                |
-| ---------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lay out          | `layout/<kind>.ts`, `layout/index.ts`        | A pure function of the picture, its state and the box: plain shapes (rect, circle, line, arc, text) in the box's own pixels, each with a stable `key`, the part it draws and a colour **role**. The caption takes two lines (three at 9 px) at the foot.                                                             |
-| Draw             | `picture-svg.tsx`                            | The shapes as SVG, roles turned into colours (`palette.ts`). A pulsed part that is visible is drawn at full strength in the `mark` colour, as a stroke of at least 2 px (a shape with no stroke gets one) or, for text, the `mark` fill; a part not yet reached stays hidden. Decorative to assistive tech. |
-| Move             | `blend.ts`, `use-stage-pictures.ts` | Two scenes of one picture in one box glide: shapes are matched by key, those leaving fade out and those arriving fade in. Anything else, and every change under reduced motion, cross-fades.                                                                                                                |
-| Measure and name | `picture-figure.tsx` (`PictureDrawing`)      | Measures its box, lays out for it, and names the image with `describePicture` from scroll-model, which is also its text version.                                                                                                                                                                            |
+| Step             | Where                                   | What it does                                                                                                                                                                                                                                                                                                |
+| ---------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lay out          | `layout/<kind>.ts`, `layout/index.ts`   | A pure function of the picture, its state and the box: plain shapes (rect, circle, line, arc, text) in the box's own pixels, each with a stable `key`, the part it draws and a colour **role**. The caption takes two lines (three at 9 px) at the foot.                                                    |
+| Draw             | `picture-svg.tsx`                       | The shapes as SVG, roles turned into colours (`palette.ts`). A pulsed part that is visible is drawn at full strength in the `mark` colour, as a stroke of at least 2 px (a shape with no stroke gets one) or, for text, the `mark` fill; a part not yet reached stays hidden. Decorative to assistive tech. |
+| Move             | `blend.ts`, `use-stage-pictures.ts`     | Two scenes of one picture in one box glide: shapes are matched by key, those leaving fade out and those arriving fade in. Anything else, and every change under reduced motion, cross-fades.                                                                                                                |
+| Measure and name | `picture-figure.tsx` (`PictureDrawing`) | Measures its box, lays out for it, and names the image with `describePicture` from scroll-model, which is also its text version.                                                                                                                                                                            |
 
 ## The kinds
 
@@ -47,3 +48,137 @@ character (`MONO_ADVANCE`), and a caption steps down to 9 px to keep to two line
 Add its data and state keys in scroll-model (`pictures.ts`, `picture-rules.ts`, `describe.ts`), a layout file here and
 its case in `layout/index.ts`, and the layout tests at the four sizes and two text scales. Runtime names from
 scroll-model come through `../model.ts` (and the allow-list in `../prepare.test.ts`), so Zod is configured first.
+
+## Styles (#895)
+
+The owner chose a library of nine picture styles: `ink`, `sketch`, `blueprint`, `chalk`, `riso`, `engraving`, `cutout`,
+`notebook` and `mix` (`PICTURE_STYLE_IDS`, a closed set). Every Scroll's pictures are drawn in one style, and all Scrolls of a
+topic share it. The engine in `styled/` is a port of the round-6 prototype (`tmp/step7/looks6`, `kit.js` and `kind-core.js`):
+the pen, all nine styles (`styled/styles/`) and the drawers of five kinds (flow, cycle, grid, chart, statement). A style that
+was not ported would resolve to `null` (`pictureStyleOf`) and a caller would draw as without a style; none is missing now. A
+`plan` has no styled drawer and is always drawn by the renderer above.
+
+| Style       | Look                                                                                                         | Fonts (bundled)                    | Accent(s)                       | Extras               |
+| ----------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------- | ------------------------------- | -------------------- |
+| `ink`       | Ralph Ammer: clean solid ink on a dotted ground, dotted outlines for what is to come, an underline highlight | Source Serif 4                     | blue, red                       |                      |
+| `sketch`    | Wait But Why: wobbly double line, hatching, a yellow marker swipe, a stick figure                            | Patrick Hand                       | marker                          |                      |
+| `blueprint` | an engineering drawing: Prussian-blue sheet with a drafting grid, dash-dot construction lines, a dimension line | Barlow Condensed (500, 600)    | amber                           |                      |
+| `chalk`     | a teacher's board: grainy double-struck chalk, dust and eraser wipes (a whiteboard in light), a scribbled underline | Schoolbell                  | chalk (yellow, or red marker)   |                      |
+| `riso`      | a two-ink risograph zine: federal blue and one fluorescent pink, off register, halftone, a pink block highlight | Bricolage Grotesque (500, 700) | pink                            |                      |
+| `engraving` | an old textbook plate: sepia ink, fine hatching, a plate border, a red printer's rule highlight               | Old Standard TT (400, 700)         | rubric (vermilion)              |                      |
+| `cutout`    | shapes cut from coloured paper on a kraft board: stacked-copy shadows, a strip of washi tape, a paper doll   | Nunito (500-800), Fredoka (400-700) | tomato, teal, indigo           | `partExtras` (shadow) |
+| `notebook`  | a naturalist's graph-paper page: pen lines, watercolour washes a hair off the line, a brush-swash highlight  | Edu SA Beginner (400-700)          | vermilion, ultramarine, viridian | `partExtras` (wash)  |
+| `mix`       | round 5's "Ink sketch": the defaults, a hand line and handwriting over serif figures                         | Patrick Hand, Source Serif 4       | red                             |                      |
+
+**Nothing changes for a reader until a caller passes a style.** `PictureDrawing` (and `FigureView`, `HoldView`,
+`EndPlateView`, `EssayCover`, `FolioReader`) take an optional `pictureStyle`. With a style that is ported, on the web, for a
+kind that has a drawer, the picture is drawn by the engine; anything else is drawn exactly as before. Native has a stub
+(`STYLED_PICTURES` is false) so callers fall back.
+
+| Piece      | Where                           | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ---------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The pen    | `styled/pen.ts`                 | `startPen(svg, { style, dark, seed, textScale })`: palette, the seeded wobble hand (`handPen`), `part` (a shape with three looks: not reached, reached, accent; `part.set(level, focus)` glides between them), `text`, `measure`, `swipe`, `place`, `block`, `blockPart`, `figure`, `finish(H)`, `label`, `follow` and `audit`. It measures with the real browser (`getBBox`, `getComputedTextLength`, `getPointAtLength`), so it needs a laid-out `<svg>`, **kept at one CSS px per plate unit while the drawing is made** (the pen sizes it, following `finish`; the host sizes it for the screen afterwards): a browser lays SVG text out at the scale the svg is shown at, so a label's `getBBox` differs by up to a unit between scales, and placement and audit must read the same boxes. Same numbers and seeds as `kit.js` (`pen.test.ts` pins its paths to the prototype's own output). The prototype's `drag`, `tap` and `animate` belong to the live-code pictures of a later slice. |
+| A style    | `styled/styles/`                | A `PictureStyle` is plain data plus hooks: `palette(dark, accent)`, `font` and `fonts`, `type` (capitals, spacing, weight, italic), `wobble`, `accent`/`accents`, `halo`, `part` (changes to a part's three looks), `partExtras` (what a style adds to every part, below), `defs` (patterns and filters, once per picture), `ground`, `swipe` (the highlight behind the current label), `figure` (the person) and `css`. `defineStyle` merges a definition with the defaults (round 5's "Ink sketch", which is `mix`). `pictureStyleOf(id)` is the registry. A style that keeps colours of its own beside the `Palette` (a grid, a shadow, a list of papers) types them in its own interface and its hooks read them with `memoPalette` (`styles/style.ts`); `styles/colour.ts` has the two colour sums the styles share.                                                                                                                                                       |
+| A drawer   | `styled/kinds/`                 | `drawPicture(svg, picture, states, env)` builds the drawing once at the plate's own size (360 wide, 220 to 360 tall) and returns `{ height, caption, update(position), pulse(part), audit(scale), dispose() }`. `update` takes a `Tween` (`from` and `to` are indexes into the picture's list of states, `t` how far between them); the prototype's single number `pos` is two neighbours (`tweenAtPos`). `kinds/layout.ts` has the layout helpers (`KLAY`: `boxHit`, `sketchNote`, and `stopShort`, which ends an arrow short of a number or name it would run through: a narrow lettering such as the blueprint's lets a chart's mark label sit right above a number, and the arrow then points at the number).                                                                                                                                                                                                |
+| The states | `timeline.ts`                   | `makeTimeline(states)` has the maths every drawer shares: which state counts, how many items are reached (a continuous number), how a number blends between two states. `shownStates` finds the index of the state a figure shows in its list.                                                                                                                                                                                                                                                                                                                                                                                                              |
+| The host   | `styled/styled-picture.web.tsx` | A real `<svg>`, centred on the style's paper at the largest scale that fits (never over 1.5, so labels stay near the page's text size on a desktop). It loads the fonts, builds the drawing, and moves it between states over `motion.subject.duration` on the standard curve (under reduced motion at once). It fills the box that holds it (the cover) or, given `natural`, takes the drawing's own height and shows the **caption** under it (below). A tapped linked phrase (`pulsing`) takes the accent at full strength. The wrapper keeps `role="img"` and the words of `describePicture`; the drawing is `aria-hidden`; the text version is unchanged.                                                       |
+
+**The list of states.** The drawing is built once for every state the picture goes through in the document, so a paragraph's
+state only moves it. Folio's reading model builds the list (`statesOfPictures` in `folio/from-v3.ts`): the state of each beat
+that shows the picture in reading order, then the states a control on that beat can reach. A figure carries `states` and the
+`stateIndex` of its own beat; a control's state is found in the list (`shownStates`), and a state the list does not hold is added
+at the end so every state has an index.
+
+**Attributes a browser test reads.** `data-ks-figure-style` is the style's id while the engine draws, and `fallback`
+(with `data-ks-figure-reason`) when it gave up; `data-ks-figure-transition` is `none`, `tween` or `crossfade` (a state taken at
+once under reduced motion), as for today's renderer.
+
+**Caption and figure height (#895).** A styled picture shows its caption, and a figure in the essay is as tall as the drawing
+(`styled/plates.ts`, `styled/styled-picture.web.tsx`, `PictureDrawing`'s `room`).
+
+- **The caption.** When a picture has one, the host shows it under the drawing, inside the same plate, in the page's reading
+  font (the `bodyS` role, not the style's lettering) in the page's secondary ink, at most three lines. A note a kind moves off
+  the plate (`KLAY.sketchNote`, the "sketch, not to scale" note) joins it: the words come from the drawing (`StyledDrawing.caption`),
+  and before it is built from the picture. It is for the eye only (`aria-hidden`): the picture's words, caption included,
+  are already the image's label (`describePicture`, unchanged). Under the Text chip or the reader's text version the words
+  say it and nothing is added; today's renderer draws a caption inside its own svg, as before. The cover has a fixed box
+  and no caption (the host fills the box it is given, as it did). Attributes: `data-ks-figure-caption` (the words) and
+  `testID="figure-caption"`.
+- **One height for a drawing.** A drawing is built once for all the states of a picture, so its height `H` (220 to 360 plate
+  units; the plate is 360 wide) is a property of the picture, the style and the text size, never of a state: a held figure
+  cannot change height when it changes state. A figure takes `H * scale` px, where `plateScale(H, width, room)` is as wide as the
+  plate, never over 1.5, and no taller than the room it has (`room = most - the caption's height`), so it is the drawing's
+  natural height at its width unless the place caps it. A cap that makes the scale fall under what the labels need
+  (`needScale`, the host's size floor) is the old fallback ("box too small").
+- **Known at the first paint.** `H` comes from three places, in this order: what the engine drew of this picture before in
+  the session (`plates.ts`: `rememberPlate`, keyed by the picture's content, the style and the text size, so a Scroll
+  opened after its cover, or a hold laid flat and pinned again, is exact at once); when the style's fonts are already
+  loaded in the page, the drawing itself, built in a layout effect before the first paint; else a guess by kind
+  (`provisionalHeight`), replaced once when the fonts have loaded and the drawing is built. The box's width is measured in a
+  layout effect too, so a figure never waits for a layout event to know it.
+- **The reader decides from the same plates.** `styledPlateOf(picture, style, textScale)` and `usePlatesVersion()` give a
+  reader what the engine found (`drawn` with `height`, `needScale`, `caption`, or `drawn: false` when it could not draw the
+  picture). Folio uses them to decide which holds pin (`folio/README.md`).
+- **`room`.** `PictureDrawing`'s `room = { height, most }` is for a figure that sizes itself: `height` is the box today's
+  renderer (and the words) take, `most` the most a styled drawing and its caption may take together. With no `room`, the
+  picture fills the box that holds it, as always (a cover); with `board`, it takes any height (the pictures board).
+
+**Measuring and placing.** Where two labels are meant not to touch, placement is checked against their real boxes (`clearBelow` in
+`kinds/common.ts`, with 2 units of air: the drawing is shown at the reader's scale, where the same boxes differ by a fraction of a
+unit from the ones measured at plate scale), not against line estimates (rows times size times line height), which a face's real
+box exceeds by an amount that differs between faces and platforms. A quote's speaker under its words, its work under the speaker, a
+flow step's note and a list item's note use it.
+
+**The safety net.** A picture is never blank and never wrong because of the engine. After building, the host runs the pen's
+audit at every whole state: text outside the plate, text under 13 px (11 for a note marked `data-small`), text over text, text on
+a stroke (walked along its centre line) or on a filled part that is not its own. If it reports a fault, if anything throws, if the
+fonts do not load in 3 s, or if the box is so small that a label would be under 12 px on the screen (10 for a small note), the
+host calls `onFallback(reason)` and `PictureDrawing` draws today's renderer instead, with `data-ks-figure-style="fallback"`.
+While the fonts load and the drawing is built the plate shows the style's paper. The reader's text size multiplies every label
+(`textScale`); the audit decides whether the scaled drawing still fits, and it often does not at 150 % and over, which then
+falls back.
+
+**`partExtras`.** The pen's one hook for what a style adds to every part it draws, in place of the prototype's workaround (wrapping
+`k.part` inside the `defs` hook). `partExtras(k, part, options)` is called once per part, after the part's own shapes are built
+and before it is first set; it may add elements to `part.g`, `part.ink` or `part.acc` and may return `{ set(level, focus) }`, which
+the pen calls after the part's own looks each time they change (`focus` is already multiplied by `level`, so it is 0 while the
+part is not reached). The cut-out uses it for the two shadow copies under every part (they grow with focus, so the accent
+piece sits higher), the notebook for the second wash and pooled edge of a fill. A style without it draws as before: the pen's
+golden test (`pen.test.ts`) and the hook's own test (`pen-extras.web.test.ts`) cover both.
+
+**Fonts.** The styles draw with the fonts below, latin subset, in `packages/design-tokens/fonts/`, each licence beside its file
+(OFL, except Schoolbell: Apache 2.0). They are not in the root layout's `useFonts`: a style names the families it needs
+(`fonts`, `fontLoad`) and the engine loads them when a picture asks (`styled/fonts.web.ts`: every font string must have a
+loaded face within 3 s). The app owns the asset pipeline, so it registers a loader once (`setPictureFontLoader`; the client's
+`theme/picture-fonts.ts` uses `expo-font`'s `loadAsync` on the bundled files, which the web export serves from `assets/`, under
+the CSP's `font-src 'self'`). Nothing is requested from Google Fonts. A style's fonts load only when a picture of that style
+is drawn, so the six new ones cost a reader nothing until a Scroll uses them.
+
+| Family              | Used by            | Files and weights                                              |
+| ------------------- | ------------------ | -------------------------------------------------------------- |
+| Source Serif 4      | ink, mix           | `SourceSerif4.woff2` (variable 200-900)                        |
+| Patrick Hand        | sketch, mix        | `PatrickHand.woff2` (400)                                      |
+| Barlow Condensed    | blueprint          | `BarlowCondensed-500.woff2`, `BarlowCondensed-600.woff2`       |
+| Schoolbell          | chalk              | `Schoolbell.woff2` (400)                                       |
+| Bricolage Grotesque | riso               | the app's `BricolageGrotesque.ttf` (variable 200-800), registered again under this name: no new file |
+| Old Standard TT     | engraving          | `OldStandardTT-400.woff2`, `OldStandardTT-700.woff2`           |
+| Nunito              | cutout (labels)    | `Nunito.woff2` (variable 500-800)                              |
+| Fredoka             | cutout (numbers)   | `Fredoka.woff2` (variable 400-700)                             |
+| Edu SA Beginner     | notebook           | `EduSABeginner.woff2` (variable 400-700; italic is the browser's) |
+
+**Adding a style.** Add `styled/styles/<id>.ts` with `defineStyle({ id, ... })`, say which bundled fonts it needs (a new face goes
+in `design-tokens/fonts/` with its licence, in `PICTURE_FONT_FAMILIES` and in the client's `theme/picture-fonts.ts`), put it in
+the registry in `styles/index.ts` (replacing its `null`), and run `e2e/picture-styles.spec.ts` (add the id to its list of styles).
+**Adding a kind** (the other prototype kinds are for later slices): a drawer in `styled/kinds/`, its case in `kinds/index.ts`, and
+the same spec's samples (`apps/client/features/gallery/picture-samples.json`, real pictures plus authored ones for forms they lack).
+
+**Checking.** Unit tests: `styled/*.test.ts` (the pen against the prototype's paths, the position and state maths, the registry)
+and `folio/from-v3.test.ts` (the lists of states). In the browser: `e2e/picture-styles.spec.ts` (a port of the prototype's
+`check-looks.cjs`) draws every sample of the pictures board (`/gallery-folio?board=pictures&live=1&style=<id>`) in every ported
+style at every whole and quarter position, at 390 px light and dark and 1440 px light, and fails on any fault of the kinds above
+or any picture that fell back; it also checks the reader (`?style=<id>`) for the figures, the Text chip, a held figure, reduced
+motion, a control's state and a linked phrase. `e2e/picture-styles-fit.spec.ts` checks the fit in the reader: every styled
+figure of the three fixtures draws in ink and sketch at 390 and 1440 px, light and dark (broad-street's 360-unit chart too),
+its caption is under it in the reading font, no figure overlaps text, and a held figure keeps its height and the page keeps
+still while it changes state. Unit tests: `styled/plates.test.ts` (the height rule and the plates a session keeps),
+`picture-figure.test.tsx` (the box with and without `room`) and `folio/essay-layout.test.ts` (the room by place).

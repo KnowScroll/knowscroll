@@ -9,7 +9,8 @@ import { useFocusRing } from '../../display/focus-ring';
 import { toggleSemantics } from '../../display/semantics';
 import { Text } from '../../text/text';
 import { usePagePalette } from '../page/page-palette';
-import { PictureDrawing } from '../picture';
+import { PictureDrawing, type PictureStyleId } from '../picture';
+import { CHIP_HEIGHT, FIGURE_CHIP_ROOM } from './essay-layout';
 import { PictureControl } from './picture-control';
 import type { Figure, FigureControl, PictureFigure } from './reading-model';
 
@@ -33,6 +34,14 @@ export interface FigureViewProps {
   readonly onTextVersion?: (() => void) | undefined;
   /** The part of a picture a linked phrase was just pressed for: a picture that has it emphasises it. */
   readonly pulsing?: string | undefined;
+  /** The picture style of this Scroll; with none the picture is drawn as it always was (`PictureDrawing`). */
+  readonly pictureStyle?: PictureStyleId | undefined;
+  /**
+   * With a style, how tall the drawing and its caption may be together, in px, where this figure sits
+   * (`styledFigureMost`): the figure takes the drawing's own height up to it, rather than `height`. Absent, `height` bounds
+   * it as it does for every picture, so a figure with no room of its own is drawn as before.
+   */
+  readonly styledMost?: number | undefined;
   readonly testID?: string;
 }
 
@@ -68,6 +77,8 @@ function PictureFigureView({
   fixedHeight = false,
   onTextVersion,
   pulsing,
+  pictureStyle,
+  styledMost,
   testID,
 }: FigureViewProps & { readonly figure: PictureFigure }) {
   const page = usePagePalette();
@@ -84,16 +95,18 @@ function PictureFigureView({
         style={[styles.plate, { backgroundColor: page.raised, borderColor: page.ink }]}
         {...dataSet({ ksFigure: figure.key })}
       >
-        <View style={asText ? { minHeight: drawingHeight } : { height: drawingHeight }}>
-          <PictureDrawing
-            picture={figure.picture}
-            state={state}
-            reducedMotion={reducedMotion}
-            textVersion={asText}
-            textScale={textScale}
-            pulsing={pulsed}
-          />
-        </View>
+        <PictureDrawing
+          picture={figure.picture}
+          state={state}
+          reducedMotion={reducedMotion}
+          textVersion={asText}
+          textScale={textScale}
+          pulsing={pulsed}
+          pictureStyle={pictureStyle}
+          states={figure.states}
+          stateIndex={figure.stateIndex}
+          room={{ height: drawingHeight, most: styledMost ?? drawingHeight }}
+        />
         <View style={styles.chipRow}>
           <TextChip on={asText} onPress={onTextVersion ?? (() => setOwnText(!asText))} />
         </View>
@@ -128,13 +141,6 @@ function TextChip({ on, onPress }: { readonly on: boolean; readonly onPress: () 
     </Pressable>
   );
 }
-
-const CHIP_HEIGHT = 32;
-/**
- * How much taller than its drawing a figure's plate is: the strip along its bottom that the chip sits in, so the chip
- * never covers a label (a picture draws to the edges of its frame, and the bottom right is where one may be put).
- */
-const FIGURE_CHIP_ROOM = CHIP_HEIGHT + spacing[2];
 
 const styles = StyleSheet.create({
   figure: { gap: spacing[2] },

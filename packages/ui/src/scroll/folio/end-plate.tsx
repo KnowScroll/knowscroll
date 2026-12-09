@@ -5,6 +5,7 @@ import { Button } from '../../actions/button';
 import { Icon } from '../../icons/icon';
 import { Text } from '../../text/text';
 import { usePagePalette } from '../page/page-palette';
+import type { PictureStyleId } from '../picture';
 import type { NextPartPeek } from '../reader/reader-commands';
 import { FigureView } from './figure-view';
 import type { EndPlate } from './reading-model';
@@ -21,6 +22,10 @@ export interface EndPlateProps {
   readonly pull?: Animated.Value | undefined;
   /** What the screen adds before the ways on (a thread's "I've finished this part"). */
   readonly endSlot?: ReactNode;
+  /** The picture style of the Scroll, for the end plate's figure. */
+  readonly pictureStyle?: PictureStyleId | undefined;
+  /** With a style, the most the figure's drawing and caption may take (`styledFigureMost`, inline). */
+  readonly styledMost?: number | undefined;
 }
 
 /**
@@ -51,6 +56,8 @@ export function EndPlateView({
   onNextIdea,
   pull,
   endSlot,
+  pictureStyle,
+  styledMost,
 }: EndPlateProps) {
   const page = usePagePalette();
   const [smallPrintOpen, setSmallPrintOpen] = useState(false);
@@ -68,6 +75,8 @@ export function EndPlateView({
           height={figureHeight}
           reducedMotion={reducedMotion}
           textVersion={textVersion}
+          pictureStyle={pictureStyle}
+          styledMost={styledMost}
           testID="end-figure"
         />
       )}

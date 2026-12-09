@@ -1,0 +1,57 @@
+import { render, screen } from '@testing-library/react-native';
+import type { Picture } from '@knowscroll/scroll-model';
+import { DisplayProvider } from '../../display/display';
+import { PictureDrawing, styledPlateOf, type PictureDrawingProps } from './picture-figure';
+
+const flow: Picture = {
+  id: 'road',
+  kind: 'flow',
+  title: 'A road',
+  caption: 'No sign, no gate',
+  steps: [
+    { id: 'a', label: 'First' },
+    { id: 'b', label: 'Second' },
+    { id: 'c', label: 'Third' },
+  ],
+};
+
+async function draw(props: Partial<PictureDrawingProps>) {
+  await render(
+    <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+      <PictureDrawing picture={flow} state={{}} reducedMotion {...props} />
+    </DisplayProvider>,
+  );
+}
+
+describe('the box a picture is drawn in (room)', () => {
+  it("is the box today's renderer is drawn in when no style is asked for, whatever room a styled drawing would have", async () => {
+    await draw({ room: { height: 240, most: 520 } });
+    expect(screen.getByTestId('picture-box')).toHaveStyle({ height: 240 });
+    expect(screen.getByLabelText(/A road/)).toBeOnTheScreen();
+  });
+
+  it('is the same box when a style is asked for but the platform draws none (native): the renderer a reader has today', async () => {
+    await draw({ room: { height: 240, most: 520 }, pictureStyle: 'ink' });
+    expect(screen.getByTestId('picture-box')).toHaveStyle({ height: 240 });
+  });
+
+  it('gives the words at least that height, and lets them grow', async () => {
+    await draw({ room: { height: 240, most: 520 }, textVersion: true });
+    expect(screen.getByTestId('picture-box')).toHaveStyle({ minHeight: 240 });
+    expect(screen.getByText(/A road/)).toBeOnTheScreen();
+  });
+
+  it('fills whatever box holds it when it is given no room (a cover)', async () => {
+    await draw({});
+    expect(screen.queryByTestId('picture-box')).not.toBeOnTheScreen();
+    expect(screen.getByLabelText(/A road/)).toBeOnTheScreen();
+  });
+});
+
+describe('what the engine has found of a picture', () => {
+  it('is nothing for a picture the engine does not draw: no style, a style not ported, or the platform draws none', () => {
+    expect(styledPlateOf(flow, undefined, 1)).toBeUndefined();
+    expect(styledPlateOf(flow, 'chalk', 1)).toBeUndefined();
+    expect(styledPlateOf(flow, 'ink', 1)).toBeUndefined();
+  });
+});
