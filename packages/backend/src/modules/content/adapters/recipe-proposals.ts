@@ -3,20 +3,19 @@ import type { Database } from '../../../infrastructure/postgres/database.js';
 import { researchUrl, type ResearchPage } from '../../../infrastructure/research/public-pages.js';
 import type { ContextItem } from '../../../reasoning/public.js';
 import type { RecipeStatus } from '../domain/library/generated.js';
+import type { PageCandidate } from '../domain/library/page-search.js';
 import type { AcceptedRecipe } from '../domain/library/recipe-draft.js';
 import { evidencePassageCount } from '../production/evidence.js';
 import { excerptOf } from '../production/recipe-brief.js';
 
 type Queryable = Kysely<Database> | Transaction<Database>;
 
-/** A page code already holds for a planet: a research page frozen on one of its recipes' production jobs. */
-export interface CandidatePage {
-  readonly url: string;
-  readonly title: string;
-  /** How many evidence passages this page gives the writer. */
-  readonly passages: number;
-  readonly excerpt: string;
-}
+/**
+ * A page code already holds for a planet: a research page frozen on one of its recipes' production jobs (`jobs` says how many of the
+ * newest jobs held it), the page a grown topic came from, or a page that web search found and code read (`fresh` while no recipe of the
+ * planet uses it yet, #895).
+ */
+export type CandidatePage = PageCandidate;
 
 /** The newest jobs whose frozen research is read for one proposal. A planet has few recipes and each has up to three takes. */
 const MAX_JOBS_READ = 12;
@@ -48,8 +47,8 @@ export function researchUrlAllowed(url: string): boolean {
 
 /**
  * The pages code already holds for the recipes of a planet, from the research its production jobs froze: the page's address,
- * its title, how many passages it gives the writer and a short opening. Nothing is fetched here. A page counts once, the first
- * time a newer job holds it, and a page the research rule no longer allows is left out.
+ * its title, how many passages it gives the writer, a short opening and how many of the newest jobs held it. Nothing is fetched here. A
+ * page is listed once, at the place of the newest job that holds it, and a page the research rule no longer allows is left out.
  */
 export async function readCandidatePages(
   db: Queryable,
@@ -60,17 +59,23 @@ export async function readCandidatePages(
     select research from content.scroll_production_runs
     where topic in (${sql.join(recipeKeys)}) and jsonb_array_length(research) > 0
     order by created_at desc, id limit ${MAX_JOBS_READ}`.execute(db);
-  const found = new Map<string, CandidatePage>();
+  const found = new Map<string, CandidatePage & { jobs: number }>();
   for (const row of rows) {
     if (!Array.isArray(row.research)) continue;
     for (const page of (row.research as unknown[]).filter(isFrozenPage)) {
-      if (found.has(page.url) || !researchUrlAllowed(page.url)) continue;
+      const held = found.get(page.url);
+      if (held !== undefined) {
+        held.jobs += 1;
+        continue;
+      }
+      if (!researchUrlAllowed(page.url)) continue;
       const opening = page.passages.find((passage) => passage.text.length >= 40)?.text ?? page.passages[0]?.text ?? '';
       found.set(page.url, {
         url: page.url,
         title: page.title,
         passages: evidencePassageCount(page),
         excerpt: excerptOf(opening),
+        jobs: 1,
       });
     }
   }

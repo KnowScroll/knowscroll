@@ -46,6 +46,12 @@ node dist/operator.js content topic approve --topic <topic id>
 node dist/operator.js content topic reject --topic <topic id>
 node dist/operator.js content produce-library --only gen-<key> --dry-run
 
+# new research pages for a planet by web search (#895; off unless KS_RESEARCH_SEARCH_ENABLED=1 and a daily cap above 0; see "Finding new pages by web search")
+node dist/operator.js content find-pages --topic earth.tides [--facet earth.tides.<facet>] --dry-run
+node dist/operator.js content find-pages --topic earth.tides [--facet earth.tides.<facet>]
+node dist/operator.js content search-ledger [--day YYYY-MM-DD] [--state reserved|ok|failed|unknown|written_off] [--limit 100]
+node dist/operator.js content search-settle --id <search id> --reason "<text>"
+
 # the topic catalogue as data (D-419): import the library plan as the next release, make topics with released supply servable (see "The topic catalogue")
 node dist/operator.js content catalogue sync --dry-run
 node dist/operator.js content catalogue sync
@@ -592,6 +598,57 @@ nothing from a host that is not on it.
 5. **The brake.** At most one proposal a pass (twice an hour); no new run once today's runs reached `KS_SUPPLY_GROWTH_DAILY_CAP` (default 10); none while as many topics wait for supply as that cap;
    none when every system holds `KS_TOPIC_GROWTH_MAX_PER_SYSTEM` topics (default 12, servable or not). A candidate is asked about twice at most, on different days, and a candidate whose attempt failed waits for the next UTC day. If the provider is down the role's failure brake (five failed runs a day) pauses the step and blocks no candidate. Each request is at
    most one model request and one repair on the production harness (background class), counted against the production caps; a redelivered job repeats nothing that was paid.
+
+## Finding new pages by web search (#895, D-013)
+
+Why. The gap loop writes more Scrolls for a planet that has few. It could only use pages that earlier jobs of that planet froze, and most planets have one or two. So its Scrolls
+retold released ones. With web search it can find new pages.
+
+The rules do not change:
+
+- **Search never adds a host.** The host list stays a human decision in code (`infrastructure/research/public-pages.ts`). Every query is limited to hosts on that list with `site:`.
+  A result off the list is dropped by code. Every result that is kept is fetched with the same fetch as any research page, and that fetch refuses an address off the list again.
+- **A search snippet is never evidence.** Only a page that code fetched, counted and froze can be cited. No snippet or result text is stored.
+- **It is off in every world.** It releases nothing. It only gives the brief role more pages to choose from. Every Scroll made from them is held for your read, as before.
+- **It adds no model request.**
+
+1. **What one run does.** For one planet it builds at most four queries from catalogue labels (`site:<host> <planet> [<facet>]`) on at most three hosts. Wikipedia is always one. The others
+   are the hosts the planet's own recipes use, then its system's. It sends the queries one at a time. It keeps the results that are on the host list and name an article (not a
+   namespace page, a disambiguation or a list). It drops what the planet already knows: a page a recipe names, a page a job froze, the page a topic grew from, a page an earlier
+   search read. It fetches at most six of the rest and counts their evidence passages the way the writer is offered them. Each page is stored as a candidate: `eligible` (an article
+   with at least 8 evidence passages, the topic-growth minimum) or `refused` with a code (`stub`, `list_page`, `disambiguation`, `not_an_article`, `redirected`, `page_<the fetch's code>`).
+   A fetch that failed in a way that may pass (a timeout or reset, HTTP 408, 425, 429 or 5xx) stores nothing, so a later search reads that page again. A page that is gone (404, 410) is stored as refused.
+   No search or fetch starts after 150 seconds.
+2. **When the loop runs it.** In the brief pass, for a `shallow_planet` or an `empty_facet` gap, just before the pass asks the brief role. Only if the planet has no unused eligible page. Only once
+   a UTC day for a planet. And not again for seven days after an answered look that stored no page, so a planet whose results are used up does not eat the day's cap. A search that failed, or whose outcome is unknown, is not a look: it never keeps a planet waiting. With search off, the pass is exactly what
+   it was. It logs `content.pages_found`: the planet's id, searches sent, pages fetched, eligible, refused, and why it stopped early if it did. Counts only.
+3. **What the brief role then sees.** At most eight candidate pages. The pages found by search that no recipe uses yet come first, newest first, each marked `new`. Then the older pages, the most
+   used first. Code still refuses a draft whose page is not listed, whose pool is outside 6 to 63, or that repeats a recipe (`page_not_candidate`, `pool_out_of_range`, `near_duplicate`).
+   `content propose-recipes --topic <planet> --dry-run` shows `candidatePages` and, of them, `freshPages`.
+4. **The ledger and the cap.** Every query is a row of `content.research_searches`. It is reserved in its own short transaction before the call and settled after it. The call runs outside any
+   transaction. One attempt is one call, and nothing is retried. One query goes out at most once a UTC day. `KS_RESEARCH_SEARCH_DAILY_CAP` limits the day's rows: every state, the loop's and
+   yours together. At the cap a run stops. A search that comes back as an error ends the searching of that run, and the pages already found are still read. A reservation that stands for
+   30 minutes (the worker stopped) becomes `unknown`. Rows are kept 90 days.
+5. **Read it.** `content search-ledger [--day] [--state] [--limit]` prints the counts by state and the rows, newest first: who asked (`gap_loop` or `operator`), planet, facet, host, state,
+   outcome code, HTTP status, results and times. It has no query text and no result. The pages found are in `content.research_page_candidates`.
+6. **An unknown search.** The request may have been served and a credit spent, but the answer never came. The query is not sent again that UTC day (the ledger's one-row-a-day rule is per day, so the next UTC day asks it as a new query). When you have looked (the provider's usage page), run
+   `content search-settle --id <search id> --reason "<text>"`. It moves the row to `written_off` with who and why. It does not prove the provider did nothing.
+7. **Install the key (the coordinator does this; nothing here prints it).** Put the key once in `/etc/knowscroll/secrets/shared/serper.env` as the single line `SERPER_API_KEY=<key>` (no `export` in front: systemd does not read it): root-owned, mode
+   0600. Send it through stdin so it is never on a command line or in a log, for example
+   `printf 'SERPER_API_KEY=%s\n' "$(security find-generic-password -s serper_api_key -w)" | ssh knowscroll-vps 'sudo install -m 0600 -o root -g root /dev/stdin /etc/knowscroll/secrets/shared/serper.env'`.
+   The role checks the file's shape and prints only `ok` or `bad`.
+8. **Turn it on for a world.** In `ops/vps/ansible/group_vars/all.yml` add the world to `ks_v2_research_search_worlds` and give it a cap in `ks_v2_research_search_daily_cap` (for example
+   `{ dev: 20 }`). Run `ops/vps/ansible/run.sh --check --diff`, then `run.sh`, then restart `ks2-worker@<world>`. The role writes `KS_RESEARCH_SEARCH_ENABLED=1` and the cap into `<world>.v2.env`.
+   It writes a drop-in `ks2-worker@<world>.service.d/serper.conf` that reads the key file. For a listed world it refuses to run when the file is missing or malformed.
+   **The brief queue's claim also changes (deliberately, and only for a world that turns search on).** A look for pages comes first for each of the three gaps of a pass, so `supply.brief-gap` is
+   declared with a claim of 2850 seconds instead of 2040. The migrate command declares it from the world's settings (`KS_RESEARCH_SEARCH_ENABLED=1` and a cap above 0, which the deploy tool already
+   gives it), so it takes effect at the next deploy's migrate. Deploy once after turning search on. Until then a pass that ran longer than 34 minutes would be taken for lost and delivered again.
+   Then check: `content find-pages --topic <planet> --dry-run` shows `enabled: true` when the shell has the same settings. Run one real `content find-pages --topic <planet>`, then
+   `content search-ledger`. The endpoint, header, body and answer shape were confirmed by one real call the coordinator made on 9 Dec 2026; the first real `find-pages` run is the first run of this code against the provider. A real operator run needs the key in the shell too:
+   `sudo sh -c 'set -a; . /etc/knowscroll/dev.v2.env; . /etc/knowscroll/secrets/v2-dev/database.env; . /etc/knowscroll/secrets/shared/serper.env; set +a; cd /srv/knowscroll/dev/current/worker && exec runuser -u ks2-dev -- /usr/bin/node dist/operator.js content find-pages --topic earth.tides'`.
+9. **Stop it.** Set the cap to 0, or remove the world from the list, run the playbook and restart the worker. No search is sent, no page is fetched, no row is written, and the brief pass is
+   what it was before search. Removing the world also removes the key drop-in. Pages already found stay candidates and are still listed to the brief role.
+10. **The brake.** At most four queries and six fetches for a planet a UTC day. The daily cap over every search. At most three gaps a pass. The growth caps as before.
 
 ## Running a library wave (S-6a, S-6b, D-197 to D-199, D-217)
 

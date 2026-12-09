@@ -307,6 +307,8 @@ attempt and sends it on every delivery, so a redelivery after midnight is the sa
 recipe keys and codes (`proposed` and `already_proposed` are stored recipes, `closed_failed` a failed attempt, `refused` a refusal no retry changes, `paused`
 a spent budget, `failed` with an unknown or open run an attempt never to be resent) and records no model text.
 
+`find-pages.ts` is the step before it (#895, "Finding new pages by web search" in the module README): web search finds pages on the research host list, code fetches and counts each one, and the eligible ones are listed to the brief role beside the pages the planet's jobs froze, the fresh ones first and marked `new` in the frozen context. A proposal's drafts are checked against the pages that context listed (`candidatesOfContext`) as well as the pages held now. The role and its instructions are unchanged (`recipe-brief.v2`): the mark is data. With search off nothing in this step changes.
+
 `topic-proposal.ts`, `propose-topic.ts`, `topic-seeds.ts`, `grow-topics.ts` and `topic-growth-events.ts` are topic growth (#674, D-422): new topics under the
 systems that exist, from pages code finds. `topic-seeds.ts` reads the links of the research pages of every recipe that is not retired (once each) and the candidate
 pages they lead to, outside any transaction and through the research URL rule, and stores each candidate with a verdict (`content.topic_candidates`). The role

@@ -5620,3 +5620,30 @@ engine that uses it comes in its own pull request, so until then readers see no 
   gets none and keeps today's drawing. Older clients ignore the field. The client keeps it on `OpenedScroll`.
 - **Not decided here.** How each style draws (the engine), live code as a picture (behind a switch, later), and new picture
   kinds (the owner's answer is pending).
+
+## D-456 · 2026-12-09 · The gap loop finds new research pages by web search, on the research host list only (#895)
+
+**Builds on** D-013 (the host list is a decision in code), D-414 (the gap loop), D-422 (topic growth) and D-454 (dev's depth target
+at 3 until new pages can be found). **Adds** a provider (Serper) and two tables (migration 0129). Off in every world.
+
+- **The owner's words** (8 December, in chat): "research more and add more good sources we can if needed we can get a serper or other
+  api to do websearch to get more data", "I have serper api key in my mac"; and on 9 December "27 A": pause the gap loop's extra
+  Scrolls for existing topics until web search can find them new pages.
+- **Search never adds a host.** Every query is restricted to hosts on the list with `site:`, a result off the list is dropped by code,
+  and every kept result is fetched with `fetchResearchPage`, which refuses an address off the list again. A snippet is never evidence
+  and is not stored. Adding a host stays a pull request.
+- **What it does.** For a planet with a `shallow_planet` or `empty_facet` gap and no unused eligible page, the brief pass runs at most
+  four queries on at most three hosts (Wikipedia always), fetches at most six new pages, counts their evidence passages and stores each
+  as `eligible` (8 passages or more, the topic-growth minimum) or `refused` with a code, in `content.research_page_candidates`. A
+  transient fetch failure (429, 5xx, timeout) is not stored, so a later run reads the page again. The brief role then sees the new pages
+  first, marked `new`, within its eight candidate pages. The model instructions are unchanged; nothing is released.
+- **Provider rules.** One query is one call, made outside any transaction, never retried; a call that may have left is `unknown` and is
+  not sent again that UTC day. Every call is a row of `content.research_searches`, reserved before and settled after, counted against
+  `KS_RESEARCH_SEARCH_DAILY_CAP` (default 0) under `KS_RESEARCH_SEARCH_ENABLED` (default 0). The key `SERPER_API_KEY` reaches only the
+  worker of a listed world, from `/etc/knowscroll/secrets/shared/serper.env`. The endpoint and answer shape were confirmed with one real
+  call from the operator's Mac on 9 December.
+- **The brake.** Four queries and six fetches for a planet a UTC day; a planet whose last answered look stored nothing waits seven days;
+  the daily cap over every search.
+- **The brief queue's claim** is 2,850 seconds in a world with search on (2,040 before, and still 2,040 with search off), set by migrate
+  from the world's settings, so turning search on takes effect at the next deploy.
+- **Next.** Dev turns it on in a settings change of its own with a small cap; once it has found pages, dev's depth target goes back to 6.

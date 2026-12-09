@@ -8,6 +8,7 @@ import {
   MAX_RESEARCH_LINKS,
   MAX_RESEARCH_BYTES,
   publicAddress,
+  ResearchRefusal,
   researchUrl,
   type ResearchNetwork,
 } from './public-pages.js';
@@ -81,6 +82,22 @@ describe('public research boundary (CI fixture)', () => {
         }),
       ),
     ).rejects.toThrow('address_refused');
+  });
+  it('says which HTTP status a refused page answered with, so a gone page can be told from a host that was busy', async () => {
+    for (const status of [404, 410, 429, 503]) {
+      const refusal = await fetchResearchPage(
+        page,
+        net({ read: () => Promise.resolve({ status, headers: {}, body: '' }) }),
+      ).catch((error: unknown) => error);
+      expect(refusal).toBeInstanceOf(ResearchRefusal);
+      expect(refusal).toMatchObject({ code: 'http_refused', status });
+    }
+    // Any other refusal says no status.
+    const other = await fetchResearchPage(
+      page,
+      net({ read: () => Promise.resolve({ status: 200, headers: { 'content-type': 'application/pdf' }, body: html }) }),
+    ).catch((error: unknown) => error);
+    expect(other).toMatchObject({ code: 'content_type_refused', status: undefined });
   });
   it('bounds redirects, size, compression and content type', async () => {
     await expect(

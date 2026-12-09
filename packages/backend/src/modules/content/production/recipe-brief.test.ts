@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  candidatesOfContext,
   MAX_LISTED_PAGES,
   MAX_PROPOSAL_RETRY,
   MAX_LISTED_RECIPES,
@@ -89,6 +90,55 @@ describe('the frozen context of a recipe proposal', () => {
     expect(items.filter((item) => item.kind === 'candidate_page')).toHaveLength(MAX_LISTED_PAGES);
     expect(items.find((item) => item.kind === 'existing_recipes')?.text.split('\n')).toHaveLength(MAX_LISTED_RECIPES);
     expect(oneLineBriefOf(`${'word '.repeat(100)}. Second sentence.`).length).toBeLessThanOrEqual(200);
+  });
+});
+
+describe('pages that search found (#895)', () => {
+  const fresh = {
+    url: 'https://en.wikipedia.org/wiki/Tide',
+    title: 'Tide',
+    passages: 14,
+    excerpt: 'Tides are rises.',
+    fresh: true,
+  };
+
+  it('marks a fresh page as not yet used, and tells the model to prefer one, only when there is one', () => {
+    const items = recipeBriefContext({ ...facts, candidates: [fresh, ...facts.candidates] });
+    const pages = items.filter((item) => item.kind === 'candidate_page');
+    expect(pages[0]?.text).toBe(
+      'https://en.wikipedia.org/wiki/Tide\nTide\npassages: 14\nnew: no recipe of this planet rests on this page yet\nTides are rises.',
+    );
+    expect(pages[1]?.text).not.toContain('new:');
+    expect(items.find((item) => item.kind === 'target')?.text).toContain('Prefer a page marked new');
+    // With nothing fresh the context is what it was before search existed.
+    const plain = recipeBriefContext(facts);
+    expect(plain.find((item) => item.kind === 'target')?.text).not.toContain('marked new');
+    expect(plain.map((item) => item.text).join('\n')).not.toContain('new:');
+  });
+
+  it('reads back the pages a frozen context listed, with their passage counts and marks', () => {
+    const items = recipeBriefContext({ ...facts, candidates: [fresh, ...facts.candidates] });
+    expect(candidatesOfContext(items)).toEqual([
+      { url: fresh.url, title: 'Tide', passages: 14, excerpt: 'Tides are rises.', fresh: true },
+      {
+        url: 'https://en.wikipedia.org/wiki/Heart',
+        title: 'Heart',
+        passages: 20,
+        excerpt: 'The heart is a muscular organ.',
+      },
+    ]);
+    expect(candidatesOfContext([{ ref: 'x', kind: 'candidate_page', text: 'not a page' }])).toEqual([]);
+    expect(candidatesOfContext([{ ref: 'planet:x', kind: 'planet', text: 'a\nb\npassages: 3' }])).toEqual([]);
+  });
+
+  it('lists at most eight pages, fresh ones as the caller put them first', () => {
+    const many = Array.from({ length: 10 }, (_, n) => ({
+      ...fresh,
+      url: `https://en.wikipedia.org/wiki/P${String(n)}`,
+    }));
+    const items = recipeBriefContext({ ...facts, candidates: many });
+    expect(items.filter((item) => item.kind === 'candidate_page')).toHaveLength(MAX_LISTED_PAGES);
+    expect(candidatesOfContext(items).map((page) => page.url)).toEqual(many.slice(0, 8).map((page) => page.url));
   });
 });
 

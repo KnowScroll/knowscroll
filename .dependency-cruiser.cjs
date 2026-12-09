@@ -44,6 +44,8 @@ const compositionRoots = [
   '^apps/worker/src/catalogue-operator\\.ts$',
   // Topic growth's consumer composes the seeding of candidate pages, the proposal role on the production harness and the pass (#674, D-422).
   '^apps/worker/src/topic-growth-jobs\\.ts$',
+  // The page-finding commands compose the web search, the research fetch and the search ledger (#895).
+  '^apps/worker/src/research-search-operator\\.ts$',
   // The cleanup of the v1 and v2 Scrolls composes every module's part of it and selective Clear for every account (#791).
   '^apps/worker/src/old-scroll-cleanup\\.ts$',
   '^apps/worker/src/old-scroll-cleanup-clear\\.ts$',

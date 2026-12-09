@@ -207,6 +207,21 @@ export interface WorkerConfig extends ReleaseIdentity {
   readonly scopeLockTimeoutMs: number;
   /** The reasoning harness: provider, budgets and protected request limits (S2.2). */
   readonly reasoning: ReasoningSettings;
+  /** Web search for the gap loop's page finding (D-013, #895): off unless `KS_RESEARCH_SEARCH_ENABLED=1` and a daily cap above 0. */
+  readonly researchSearch: ResearchSearchSettings;
+}
+
+/**
+ * Web search settings (worker and the operator's `content find-pages`). Search is **off in every world** until `KS_RESEARCH_SEARCH_ENABLED=1`
+ * and `KS_RESEARCH_SEARCH_DAILY_CAP` is above 0: it then finds pages for the gap loop on the research host list, one provider call each, each
+ * one a row of the search ledger. `serper.apiKey` is a credential: pass it only to the Serper adapter, never to a log. It is present exactly
+ * when search is enabled.
+ */
+export interface ResearchSearchSettings {
+  readonly enabled: boolean;
+  /** Searches per UTC day, counted from the ledger so a restart cannot reset it. 0 means none, whatever `enabled` says. */
+  readonly dailyCap: number;
+  readonly serper?: { readonly apiKey: string; readonly timeoutMs: number };
 }
 
 /** Text models the MiniMax token-plan key serves (`MiniMax-M3.1-Flash-Preview` is not one). */
@@ -294,6 +309,11 @@ export interface DryRunOperatorConfig extends WorkerOperatorConfig {
 export interface MigrateConfig {
   readonly world: string;
   readonly database: DatabaseSettings;
+  /**
+   * Whether the world's settings turn web search on (`KS_RESEARCH_SEARCH_ENABLED=1` and `KS_RESEARCH_SEARCH_DAILY_CAP` above 0, #895). The
+   * migrate command declares the gap loop's brief queue with the longer claim a look for pages needs only then.
+   */
+  readonly pageSearch: boolean;
 }
 
 /**
@@ -860,6 +880,38 @@ function reasoningSettings(parsed: z.infer<typeof reasoningVariables>): Reasonin
 }
 
 /**
+ * The shape the worker accepts for `SERPER_API_KEY` when search is on. Serper's documentation does not say how a key looks, so this refuses
+ * only what no key can be (an empty value, spaces, quotes, a value of the wrong size) and the playbook's check on the key file is the same.
+ */
+const SERPER_API_KEY_SHAPE = /^[A-Za-z0-9_-]{20,128}$/u;
+
+/**
+ * `KS_RESEARCH_SEARCH_ENABLED` (default `0`), `KS_RESEARCH_SEARCH_DAILY_CAP` (searches per UTC day, default 0, at most 500), `SERPER_API_KEY`
+ * (required, and checked for shape, only when search is enabled) and `KS_SERPER_TIMEOUT_MS` (default 15000, at most 30000).
+ */
+const researchSearchVariables = z.object({
+  KS_RESEARCH_SEARCH_ENABLED: z.enum(['0', '1']).default('0'),
+  KS_RESEARCH_SEARCH_DAILY_CAP: z.coerce.number().int().min(0).max(500).default(0),
+  SERPER_API_KEY: z.string().optional(),
+  KS_SERPER_TIMEOUT_MS: positiveInteger(15_000, 30_000),
+});
+
+/** Search settings as the worker reads them; the key is never echoed in a problem. */
+function researchSearchSettings(parsed: z.infer<typeof researchSearchVariables>): ResearchSearchSettings {
+  const enabled = parsed.KS_RESEARCH_SEARCH_ENABLED === '1';
+  const key = parsed.SERPER_API_KEY;
+  crossChecks([
+    [enabled && (key === undefined || key === ''), 'SERPER_API_KEY: missing_or_wrong_type'],
+    [enabled && key !== undefined && key !== '' && !SERPER_API_KEY_SHAPE.test(key), 'SERPER_API_KEY: invalid_format'],
+  ]);
+  return {
+    enabled,
+    dailyCap: parsed.KS_RESEARCH_SEARCH_DAILY_CAP,
+    ...(enabled && key !== undefined ? { serper: { apiKey: key, timeoutMs: parsed.KS_SERPER_TIMEOUT_MS } } : {}),
+  };
+}
+
+/**
  * The content operator command's configuration (`dist/operator.js content import-editorial`, D-005):
  * `KS_WORLD`, `DATABASE_URL` and `KS_DB_STATEMENT_TIMEOUT_MS`. Refused in every world outside
  * `OPERATOR_WORLDS` (dev, stage, ci, local: live included, whatever it is called), like the
@@ -888,7 +940,7 @@ export function readContentOperatorConfig(env: Environment): ContentOperatorConf
  * identity variables. Throws one `ConfigurationError` listing every problem.
  */
 export function readWorkerConfig(env: Environment): WorkerConfig {
-  const [release, parsed, reasoning] = combineChecks(
+  const [release, parsed, reasoning, search] = combineChecks(
     checkReleaseIdentity(env),
     checkEnvironment(
       z.object({
@@ -947,6 +999,7 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
       ]),
     ),
     checkEnvironment(reasoningVariables, pick(env, Object.keys(reasoningVariables.shape))),
+    checkEnvironment(researchSearchVariables, pick(env, Object.keys(researchSearchVariables.shape))),
   );
   crossChecks([
     [
@@ -983,6 +1036,7 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
     shutdownGraceMs: parsed.KS_SHUTDOWN_GRACE_SECONDS * 1000,
     scopeLockTimeoutMs: parsed.KS_SCOPE_LOCK_TIMEOUT_MS,
     reasoning: reasoningSettings(reasoning),
+    researchSearch: researchSearchSettings(search),
   };
 }
 
@@ -1064,7 +1118,12 @@ export function readMigrateConfig(env: Environment): MigrateConfig {
       pick(env, ['KS_WORLD', 'DATABASE_URL', 'KS_DB_STATEMENT_TIMEOUT_MS']),
     ),
   );
-  return { world: parsed.KS_WORLD, database: databaseSettings(parsed, `knowscroll-migrate-${parsed.KS_WORLD}`, 2) };
+  return {
+    world: parsed.KS_WORLD,
+    database: databaseSettings(parsed, `knowscroll-migrate-${parsed.KS_WORLD}`, 2),
+    // Read leniently: the worker validates these settings and refuses a bad one, and a typo in a setting of the worker must not stop a deploy.
+    pageSearch: env['KS_RESEARCH_SEARCH_ENABLED'] === '1' && Number(env['KS_RESEARCH_SEARCH_DAILY_CAP']) > 0,
+  };
 }
 
 function pick(env: Environment, names: readonly string[]): Record<string, string | undefined> {
@@ -1161,6 +1220,17 @@ export function readTopicGrowthOperatorConfig(env: Environment): TopicGrowthOper
     ),
   );
   return { topicGrowthMaxPerSystem: parsed.KS_TOPIC_GROWTH_MAX_PER_SYSTEM };
+}
+
+/**
+ * What the operator's `content find-pages` reads besides the world and the database (#895): the search switch, the daily cap and, when
+ * search is on, the key, exactly as the worker reads them. Throws one `ConfigurationError` listing every problem.
+ */
+export function readResearchSearchOperatorConfig(env: Environment): ResearchSearchSettings {
+  const [parsed] = combineChecks(
+    checkEnvironment(researchSearchVariables, pick(env, Object.keys(researchSearchVariables.shape))),
+  );
+  return researchSearchSettings(parsed);
 }
 
 /** The bounded, nonpersonal Scroll operator's validated world, database and harness settings. */

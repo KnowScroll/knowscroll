@@ -41,6 +41,10 @@ export interface FieldTypes {
   queue: string;
   retryCount: number;
   count: number;
+  /** Page finding by web search (#895): searches sent, pages that became candidates, pages refused. Counts only. */
+  searched: number;
+  eligible: number;
+  refused: number;
   /** The period a count was taken over or an age was measured against, in seconds. */
   windowSeconds: number;
   revision: number;
@@ -248,6 +252,13 @@ export const diagnosticCatalogue = {
   // One pass of topic growth (#674, D-422) that read links or proposed a place: `outcome` is done, admitted, paused or busy and `count` the topics
   // it admitted (not servable yet). Counts and codes only: no page, no topic, no label.
   'content.topic_growth': { severity: 'info', module: 'content', fields: ['outcome', 'count'] },
+  // One run of the gap loop's page finding (#895): `context` is the catalogue topic id, `searched` the web searches sent, `count` the pages fetched, `eligible` and `refused`
+  // what became of them, `outcome` done or failed and `reasonCode` why a run stopped early. Counts and codes only: no query, no address, no title, no result.
+  'content.pages_found': {
+    severity: 'info',
+    module: 'content',
+    fields: ['outcome', 'reasonCode', 'context', 'searched', 'count', 'eligible', 'refused', 'error'],
+  },
   // Evidence intake (API) and projection (worker). Counts and codes; no event, block or exposure
   // content (D-017); personal-linkable IDs are withheld from the journal by the sink projection.
   'evidence.observations_ingested': {
