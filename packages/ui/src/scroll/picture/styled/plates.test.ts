@@ -38,13 +38,14 @@ describe('the height of a styled figure (plateScale)', () => {
     expect(plateScale(360, 346, 280)).toBeCloseTo(280 / 360, 5);
   });
 
-  it('never enlarges a drawing past twice its own size, however wide the plate or tall the room', () => {
+  it('never enlarges a drawing past one and a half times its own size, however wide the plate or tall the room', () => {
     expect(plateScale(300, 1000, 5000)).toBe(1.5);
-    expect(plateScale(220, 680, Number.POSITIVE_INFINITY)).toBeCloseTo(680 / 360, 5);
+    expect(plateScale(220, 680, Number.POSITIVE_INFINITY)).toBe(1.5);
+    expect(plateScale(220, 500, Number.POSITIVE_INFINITY)).toBeCloseTo(500 / 360, 5);
   });
 
-  it('gives a drawing at the reading measure its natural height: 680 px wide is 1.89 times, a held plate beside the beats 1.26', () => {
-    expect(Math.round(309 * plateScale(309, 680, 700))).toBe(584);
+  it('gives a drawing at the reading measure its natural height: 680 px wide is held to 1.5 times, a held plate beside the beats 1.26', () => {
+    expect(Math.round(309 * plateScale(309, 680, 700))).toBe(464);
     expect(Math.round(309 * plateScale(309, 454, 700))).toBe(390);
   });
 
