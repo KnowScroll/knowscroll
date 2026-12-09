@@ -5,6 +5,13 @@ import type { PictureFontFamily, PictureStyle } from './types';
 export const PICTURE_FONT_TIMEOUT_MS = 3000;
 
 const requested = new Map<PictureFontFamily, Promise<void>>();
+/** The styles whose fonts have loaded in this page: a picture of one is built at once, before its first paint. */
+const ready = new Set<string>();
+
+/** Whether a style's fonts have already loaded in this page, so a picture of it needs no waiting to be measured. */
+export function pictureFontsAreLoaded(style: PictureStyle): boolean {
+  return ready.has(style.id);
+}
 
 /** Asks the app's loader for a family once; a failed request is forgotten, so the next picture tries again. */
 function request(family: PictureFontFamily): Promise<void> {
@@ -36,7 +43,8 @@ export async function loadPictureFonts(style: PictureStyle, timeoutMs = PICTURE_
   const late = new Promise<boolean>((resolve) => {
     timer = setTimeout(() => resolve(false), timeoutMs);
   });
-  const ready = await Promise.race([work, late]);
+  const usable = await Promise.race([work, late]);
   clearTimeout(timer);
-  return ready;
+  if (usable) ready.add(style.id);
+  return usable;
 }

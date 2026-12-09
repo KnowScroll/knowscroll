@@ -69,7 +69,7 @@ kind that has a drawer, the picture is drawn by the engine; anything else is dra
 | A style    | `styled/styles/`                | A `PictureStyle` is plain data plus hooks: `palette(dark, accent)`, `font` and `fonts`, `type` (capitals, spacing, weight, italic), `wobble`, `accent`/`accents`, `halo`, `part` (changes to a part's three looks), `defs` (patterns and filters, once per picture), `ground`, `swipe` (the highlight behind the current label), `figure` (the person) and `css`. `defineStyle` merges a definition with the defaults (round 5's "Ink sketch", which is `mix`). `pictureStyleOf(id)` is the registry.                                                                                                                                                       |
 | A drawer   | `styled/kinds/`                 | `drawPicture(svg, picture, states, env)` builds the drawing once at the plate's own size (360 wide, 220 to 360 tall) and returns `{ height, caption, update(position), pulse(part), audit(scale), dispose() }`. `update` takes a `Tween` (`from` and `to` are indexes into the picture's list of states, `t` how far between them); the prototype's single number `pos` is two neighbours (`tweenAtPos`). `kinds/layout.ts` has the layout helpers (`KLAY`).                                                                                                                                                                                                |
 | The states | `timeline.ts`                   | `makeTimeline(states)` has the maths every drawer shares: which state counts, how many items are reached (a continuous number), how a number blends between two states. `shownStates` finds the index of the state a figure shows in its list.                                                                                                                                                                                                                                                                                                                                                                                                              |
-| The host   | `styled/styled-picture.web.tsx` | A real `<svg>` filling the box, centred on the style's paper at the largest scale that fits (never over 2). It loads the fonts, builds the drawing, and moves it between states over `motion.subject.duration` on the standard curve (under reduced motion at once). A tapped linked phrase (`pulsing`) takes the accent at full strength. The wrapper keeps `role="img"` and the words of `describePicture`; the drawing is `aria-hidden`; the text version is unchanged.                                                                                                                                                                                  |
+| The host   | `styled/styled-picture.web.tsx` | A real `<svg>`, centred on the style's paper at the largest scale that fits (never over 2). It loads the fonts, builds the drawing, and moves it between states over `motion.subject.duration` on the standard curve (under reduced motion at once). It fills the box that holds it (the cover) or, given `natural`, takes the drawing's own height and shows the **caption** under it (below). A tapped linked phrase (`pulsing`) takes the accent at full strength. The wrapper keeps `role="img"` and the words of `describePicture`; the drawing is `aria-hidden`; the text version is unchanged.                                                       |
 
 **The list of states.** The drawing is built once for every state the picture goes through in the document, so a paragraph's
 state only moves it. Folio's reading model builds the list (`statesOfPictures` in `folio/from-v3.ts`): the state of each beat
@@ -80,6 +80,36 @@ at the end so every state has an index.
 **Attributes a browser test reads.** `data-ks-figure-style` is the style's id while the engine draws, and `fallback`
 (with `data-ks-figure-reason`) when it gave up; `data-ks-figure-transition` is `none`, `tween` or `crossfade` (a state taken at
 once under reduced motion), as for today's renderer.
+
+**Caption and figure height (#895).** A styled picture shows its caption, and a figure in the essay is as tall as the drawing
+(`styled/plates.ts`, `styled/styled-picture.web.tsx`, `PictureDrawing`'s `room`).
+
+- **The caption.** When a picture has one, the host shows it under the drawing, inside the same plate, in the page's reading
+  font (the `bodyS` role, not the style's lettering) in the page's secondary ink, at most three lines. A note a kind moves off
+  the plate (`KLAY.sketchNote`, the "sketch, not to scale" note) joins it: the words come from the drawing (`StyledDrawing.caption`),
+  and before it is built from the picture. It is for the eye only (`aria-hidden`): the picture's words, caption included,
+  are already the image's label (`describePicture`, unchanged). Under the Text chip or the reader's text version the words
+  say it and nothing is added; today's renderer draws a caption inside its own svg, as before. The cover has a fixed box
+  and no caption (the host fills the box it is given, as it did). Attributes: `data-ks-figure-caption` (the words) and
+  `testID="figure-caption"`.
+- **One height for a drawing.** A drawing is built once for all the states of a picture, so its height `H` (220 to 360 plate
+  units; the plate is 360 wide) is a property of the picture, the style and the text size, never of a state: a held figure
+  cannot change height when it changes state. A figure takes `H * scale` px, where `plateScale(H, width, room)` is as wide as the
+  plate, never over 2, and no taller than the room it has (`room = most - the caption's height`), so it is the drawing's
+  natural height at its width unless the place caps it. A cap that makes the scale fall under what the labels need
+  (`needScale`, the host's size floor) is the old fallback ("box too small").
+- **Known at the first paint.** `H` comes from three places, in this order: what the engine drew of this picture before in
+  the session (`plates.ts`: `rememberPlate`, keyed by the picture's content, the style and the text size, so a Scroll
+  opened after its cover, or a hold laid flat and pinned again, is exact at once); when the style's fonts are already
+  loaded in the page, the drawing itself, built in a layout effect before the first paint; else a guess by kind
+  (`provisionalHeight`), replaced once when the fonts have loaded and the drawing is built. The box's width is measured in a
+  layout effect too, so a figure never waits for a layout event to know it.
+- **The reader decides from the same plates.** `styledPlateOf(picture, style, textScale)` and `usePlatesVersion()` give a
+  reader what the engine found (`drawn` with `height`, `needScale`, `caption`, or `drawn: false` when it could not draw the
+  picture). Folio uses them to decide which holds pin (`folio/README.md`).
+- **`room`.** `PictureDrawing`'s `room = { height, most }` is for a figure that sizes itself: `height` is the box today's
+  renderer (and the words) take, `most` the most a styled drawing and its caption may take together. With no `room`, the
+  picture fills the box that holds it, as always (a cover); with `board`, it takes any height (the pictures board).
 
 **The safety net.** A picture is never blank and never wrong because of the engine. After building, the host runs the pen's
 audit at every whole state: text outside the plate, text under 13 px (11 for a note marked `data-small`), text over text, text on
@@ -108,4 +138,8 @@ and `folio/from-v3.test.ts` (the lists of states). In the browser: `e2e/picture-
 `check-looks.cjs`) draws every sample of the pictures board (`/gallery-folio?board=pictures&live=1&style=<id>`) in every ported
 style at every whole and quarter position, at 390 px light and dark and 1440 px light, and fails on any fault of the kinds above
 or any picture that fell back; it also checks the reader (`?style=<id>`) for the figures, the Text chip, a held figure, reduced
-motion, a control's state and a linked phrase.
+motion, a control's state and a linked phrase. `e2e/picture-styles-fit.spec.ts` checks the fit in the reader: every styled
+figure of the three fixtures draws in ink and sketch at 390 and 1440 px, light and dark (broad-street's 360-unit chart too),
+its caption is under it in the reading font, no figure overlaps text, and a held figure keeps its height and the page keeps
+still while it changes state. Unit tests: `styled/plates.test.ts` (the height rule and the plates a session keeps),
+`picture-figure.test.tsx` (the box with and without `room`) and `folio/essay-layout.test.ts` (the room by place).

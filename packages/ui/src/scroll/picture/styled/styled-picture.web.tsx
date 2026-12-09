@@ -1,10 +1,22 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { appearanceAttribute, motion } from '@knowscroll/design-tokens';
+import { appearanceAttribute, motion, spacing } from '@knowscroll/design-tokens';
+import { dataSet } from '../../../display/data-set';
+import { Text } from '../../../text/text';
 import { canonicalJson } from '../../model';
+import { usePagePalette } from '../../page/page-palette';
 import { ease, type StageTransition } from '../use-stage-pictures';
 import { drawPicture } from './kinds';
-import { loadPictureFonts } from './fonts';
+import { loadPictureFonts, pictureFontsAreLoaded } from './fonts';
+import {
+  PLATE_WIDTH,
+  plateKey,
+  plateOf,
+  plateScale,
+  provisionalHeight,
+  rememberPlate,
+  usePlatesVersion,
+} from './plates';
 import { tweenAtIndex, tweenAtPos, tweenBetween } from './timeline';
 import type { StyledPictureProps } from './styled-picture';
 import type { StyledDrawing, Tween } from './types';
@@ -14,10 +26,8 @@ export { type StyledPictureProps } from './styled-picture';
 /** The styled pictures draw on the web. */
 export const STYLED_PICTURES = true;
 
-/** A drawing is never scaled beyond this: a plate wider than 720 px keeps the drawing at twice its own size. */
-const MAX_SCALE = 2;
-/** The one and only unit a plate is drawn in: 360 units wide. */
-const PLATE_WIDTH = 360;
+/** The most lines of caption under a drawing. */
+const CAPTION_LINES = 3;
 
 /** Whether the page is in its Dark appearance (the app names it on the root, `data-ks-appearance`), following changes. */
 function useDarkAppearance(): boolean {
@@ -70,18 +80,26 @@ function say(plate: HTMLElement | null, how: StageTransition): void {
 interface Built {
   readonly height: number;
   readonly needScale: number;
+  /** The words under the drawing: the picture's caption, and any note a kind moved off the plate. */
+  readonly caption: string | undefined;
 }
 
 /**
- * The host of a picture drawn by the styled engine (web). A real `<svg>` filling the box, its viewBox `0 0 360 H` (H is
- * the drawing's own choice, 220 to 360), scaled to fit and centred on the style's paper. It loads the style's fonts
- * first, builds the drawing once, and moves it between states: over the subject motion token, on the standard curve,
- * from the state on screen to the new one; under reduced motion at once.
+ * The host of a picture drawn by the styled engine (web). A real `<svg>` whose viewBox is `0 0 360 H` (H is the
+ * drawing's own choice, 220 to 360), scaled to fit and centred on the style's paper. It loads the style's fonts first,
+ * builds the drawing once, and moves it between states: over the subject motion token, on the standard curve, from the
+ * state on screen to the new one; under reduced motion at once.
+ *
+ * It fills the box that holds it, or, given `natural`, takes the drawing's own height at the width it has, with the
+ * picture's caption under it in the page's reading font (up to three lines, the page's secondary ink), at most `natural.most`
+ * px of both. The height is known at the first paint: what the engine drew of this picture before (`plates.ts`), else a
+ * guess by kind, else, when the style's fonts are already loaded in the page, the drawing itself (built before the first
+ * paint). It never depends on the state shown: the drawing is built once for all of them.
  *
  * The safety net: after building, the pen's audit runs at every whole state. A fault, an error, fonts that do not arrive
- * in 3 s, or a box so small that a label would be under 13 px, ends the attempt with `onFallback(reason)` and the caller
- * draws today's renderer. While the fonts load and the drawing is built the plate shows the style's paper, never nothing
- * of its own colour.
+ * in 3 s, or a box so small that a label would be under the floor, ends the attempt with `onFallback(reason)` and the
+ * caller draws today's renderer. While the fonts load and the drawing is built the plate shows the style's paper, never
+ * nothing of its own colour.
  */
 export function StyledPicture({
   picture,
@@ -94,35 +112,61 @@ export function StyledPicture({
   alt,
   onFallback,
   position,
-  autoHeight = false,
+  natural,
 }: StyledPictureProps): ReactElement {
   const dark = useDarkAppearance();
+  const page = usePagePalette();
   const svgRef = useRef<SVGSVGElement | null>(null);
   const drawingRef = useRef<StyledDrawing | null>(null);
   const current = useRef<Tween>(tweenAtIndex(index));
   const shown = useRef(false);
   const [box, setBox] = useState({ width: 0, height: 0 });
+  const [captionHeight, setCaptionHeight] = useState(0);
   const [built, setBuilt] = useState<Built | null>(null);
   const plateRef = useRef<HTMLDivElement | null>(null);
   const statesKey = useMemo(() => canonicalJson(states), [states]);
   const fallback = useRef(onFallback);
   const measured = box.width > 0;
   const palette = useMemo(() => style.palette(dark, style.accent), [style, dark]);
+  // What the engine drew of this picture before sizes it from the first paint; the drawing replaces it once it is built.
+  usePlatesVersion();
+  const key = useMemo(() => plateKey(picture, style.id, textScale), [picture, style.id, textScale]);
+  const remembered = plateOf(key);
+  const drawnBefore = remembered?.drawn === true ? remembered : undefined;
+  const height = built?.height ?? drawnBefore?.height ?? provisionalHeight(picture);
+  const caption =
+    natural === undefined
+      ? undefined
+      : (built?.caption ?? (drawnBefore === undefined ? picture.caption : drawnBefore.caption));
 
-  useEffect(() => {
+  const latest = useRef(index);
+  // What the build below reads: the state to show and who to tell, as of the latest render.
+  useLayoutEffect(() => {
+    latest.current = index;
     fallback.current = onFallback;
   });
 
-  // Build: fonts first, then the drawing, then the audit at every whole state.
-  useEffect(() => {
+  // The box, before the first paint: a layout effect's state is drawn in the same frame, so a figure that takes its
+  // height from its width has it from the start.
+  useLayoutEffect(() => {
+    const plate = plateRef.current;
+    if (plate === null || box.width > 0) return;
+    const rect = plate.getBoundingClientRect();
+    if (rect.width > 0) setBox({ width: Math.round(rect.width), height: Math.round(rect.height) });
+  }, [box.width]);
+
+  // Build: fonts first, then the drawing, then the audit at every whole state. With the style's fonts already in the page
+  // and nothing remembered of the picture, it is all done now, before the first paint, so its height is known by then.
+  useLayoutEffect(() => {
     const svg = svgRef.current;
     if (svg === null || !measured) return;
     let cancelled = false;
     shown.current = false;
-    void (async () => {
-      const ready = await loadPictureFonts(style);
-      if (cancelled) return;
-      if (!ready) return fallback.current('fonts did not load');
+    const fail = (reason: string): void => {
+      rememberPlate(key, { drawn: false });
+      fallback.current(reason);
+    };
+    const build = (): void => {
       try {
         svg.replaceChildren();
         if (!canMeasure(svg)) return; // not laid out yet (the next layout builds)
@@ -131,13 +175,27 @@ export function StyledPicture({
         for (let i = 0; i < states.length; i += 1) {
           drawing.update(tweenAtIndex(i));
           const faults = drawing.audit(1);
-          if (faults.length > 0) return fallback.current(`audit: ${faults.slice(0, 3).join('; ')}`);
+          if (faults.length > 0) return fail(`audit: ${faults.slice(0, 3).join('; ')}`);
         }
-        setBuilt({ height: drawing.height, needScale: scaleNeeded(svg) });
+        // The state on show is drawn now, so the first paint never shows the last state the audit went through.
+        current.current = tweenAtIndex(latest.current);
+        drawing.update(current.current);
+        shown.current = true;
+        const found = { height: drawing.height, needScale: scaleNeeded(svg), caption: drawing.caption };
+        rememberPlate(key, { drawn: true, ...found });
+        setBuilt(found);
       } catch (error) {
-        fallback.current(`error: ${error instanceof Error ? error.message : String(error)}`);
+        fail(`error: ${error instanceof Error ? error.message : String(error)}`);
       }
-    })();
+    };
+    if (pictureFontsAreLoaded(style) && plateOf(key) === undefined) build();
+    else
+      void (async () => {
+        const ready = await loadPictureFonts(style);
+        if (cancelled) return;
+        if (!ready) return fail('fonts did not load');
+        build();
+      })();
     return () => {
       cancelled = true;
       drawingRef.current?.dispose();
@@ -148,11 +206,15 @@ export function StyledPicture({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the build runs once per picture, style, appearance, text size and list of states
   }, [picture, style, statesKey, dark, textScale, measured]);
 
-  const natural = built?.height ?? 300;
-  const scale = Math.min(
-    MAX_SCALE,
-    autoHeight ? box.width / PLATE_WIDTH : Math.min(box.width / PLATE_WIDTH, box.height / natural),
-  );
+  // The room the drawing has: the box it fills, or, as itself, what is left of `natural.most` under its caption.
+  const captionRoom = caption === undefined ? 0 : captionHeight;
+  const scale =
+    natural === undefined
+      ? plateScale(height, box.width, box.height)
+      : // never 0 once the box is measured: a drawing left no room at all is too small, which the check below says
+        box.width > 0
+        ? Math.max(1e-4, plateScale(height, box.width, natural.most - captionRoom))
+        : 0;
 
   // A box too small for the labels to be read is no place for this drawing.
   useEffect(() => {
@@ -205,9 +267,9 @@ export function StyledPicture({
   }, [built, pulsing]);
 
   const onLayout = (event: LayoutChangeEvent): void => {
-    const { width, height } = event.nativeEvent.layout;
-    if (Math.round(width) !== box.width || Math.round(height) !== box.height)
-      setBox({ width: Math.round(width), height: Math.round(height) });
+    const { width, height: boxHeight } = event.nativeEvent.layout;
+    if (Math.round(width) !== box.width || Math.round(boxHeight) !== box.height)
+      setBox({ width: Math.round(width), height: Math.round(boxHeight) });
   };
 
   const plateStyle: CSSProperties = {
@@ -216,15 +278,15 @@ export function StyledPicture({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    ...(autoHeight ? { width: '100%' } : { position: 'absolute', inset: 0 }),
+    ...(natural === undefined ? { position: 'absolute', inset: 0 } : { width: '100%' }),
   };
-  const svgStyle: CSSProperties = { display: 'block', width: PLATE_WIDTH * scale, height: natural * scale };
+  const svgStyle: CSSProperties = { display: 'block', width: PLATE_WIDTH * scale, height: height * scale };
   return (
     <View
       role="img"
       aria-label={alt}
       accessibilityLabel={alt}
-      style={autoHeight ? styles.auto : StyleSheet.absoluteFill}
+      style={natural === undefined ? StyleSheet.absoluteFill : styles.natural}
       onLayout={onLayout}
     >
       <div
@@ -238,14 +300,30 @@ export function StyledPicture({
           ref={svgRef}
           aria-hidden
           focusable="false"
-          viewBox={`0 0 ${PLATE_WIDTH} ${natural}`}
+          viewBox={`0 0 ${PLATE_WIDTH} ${height}`}
           style={scale > 0 ? svgStyle : { display: 'block' }}
         />
       </div>
+      {caption === undefined ? null : (
+        // The picture's words are in the image's label already: this is for the eye only.
+        <View
+          aria-hidden
+          importantForAccessibility="no-hide-descendants"
+          style={styles.caption}
+          testID="figure-caption"
+          onLayout={(event) => setCaptionHeight(Math.ceil(event.nativeEvent.layout.height))}
+          {...dataSet({ ksFigureCaption: caption })}
+        >
+          <Text variant="bodyS" color={page.ink2} numberOfLines={CAPTION_LINES}>
+            {caption}
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  auto: { width: '100%' },
+  natural: { width: '100%' },
+  caption: { paddingHorizontal: spacing[3], paddingTop: spacing[2], paddingBottom: spacing[2] },
 });

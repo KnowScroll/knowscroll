@@ -215,6 +215,9 @@ export function FolioGalleryScreen() {
 
 type FigureProps = ComponentProps<typeof FigureView>;
 
+/** The most a styled figure's drawing and caption take on the figures sheet: the drawing's own height, not a 300 px box. */
+const SHEET_STYLED_MOST = 560;
+
 /** A picture of a document v3 in one state, as the reader draws it: its words from the same data and a key naming the state. */
 function pictureFigureOf(picture: Picture, state: PictureState) {
   return {
@@ -277,7 +280,14 @@ function FigureSheet({
               {caption}
             </Text>
           )}
-          <FigureView figure={figure} height={300} reducedMotion textVersion={false} pictureStyle={pictureStyle} />
+          <FigureView
+            figure={figure}
+            height={300}
+            styledMost={SHEET_STYLED_MOST}
+            reducedMotion
+            textVersion={false}
+            pictureStyle={pictureStyle}
+          />
         </View>
       ))}
     </ScrollView>

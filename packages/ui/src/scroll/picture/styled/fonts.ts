@@ -4,3 +4,8 @@ import type { PictureStyle } from './types';
 export function loadPictureFonts(_style: PictureStyle, _timeoutMs?: number): Promise<boolean> {
   return Promise.resolve(false);
 }
+
+/** Native has no styled pictures yet: no style's fonts are ever loaded. */
+export function pictureFontsAreLoaded(_style: PictureStyle): boolean {
+  return false;
+}
