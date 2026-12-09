@@ -55,6 +55,7 @@ export function HoldView({
   places,
   pulsing,
   pictureStyle,
+  styledMost,
   style,
 }: {
   readonly hold: HoldBlock;
@@ -73,6 +74,8 @@ export function HoldView({
   readonly pulsing?: string | undefined;
   /** The picture style of the Scroll: the held figure is drawn in it, moving between the states of its list. */
   readonly pictureStyle?: PictureStyleId | undefined;
+  /** With a style, the most the pinned figure's drawing and caption may take (`styledFigureMost`, held). */
+  readonly styledMost?: number | undefined;
   readonly style?: StyleProp<ViewStyle>;
 }) {
   const page = usePagePalette();
@@ -130,6 +133,7 @@ export function HoldView({
             fixedHeight
             pulsing={pulsing}
             pictureStyle={pictureStyle}
+            styledMost={styledMost}
             testID="held-figure"
           />
         </View>

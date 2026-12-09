@@ -24,8 +24,12 @@ export interface StyledPictureProps {
   readonly onFallback: (reason: string) => void;
   /** Hold the drawing at this position of the list (a fraction runs between two states) instead of following `index`. */
   readonly position?: number | undefined;
-  /** The height follows the drawing and the box's width, instead of filling the box. */
-  readonly autoHeight?: boolean | undefined;
+  /**
+   * The picture takes its own height instead of filling a box: the drawing at the width it is given, with its caption
+   * under it (in the page's reading font), at most `most` px tall together (the drawing is scaled down to fit, and not
+   * drawn at all if a label would then be too small). Absent, the picture fills the box that holds it and has no caption.
+   */
+  readonly natural?: { readonly most: number } | undefined;
 }
 
 export function StyledPicture(_props: StyledPictureProps): ReactElement | null {

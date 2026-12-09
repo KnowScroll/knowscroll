@@ -3,6 +3,7 @@ import { startPen } from '../pen';
 import { makeTimeline } from '../timeline';
 import type { Box, DrawEnv, Label, Part, Point, Side, StateList, StyledDrawing, Swipe, Tween } from '../types';
 import { fmt, focusFn, labTone, probeOf, toneOf, type PictureOf } from './common';
+import { stopShort } from './layout';
 
 type ChartPicture = PictureOf<'chart'>;
 
@@ -385,14 +386,18 @@ export function drawChart(svg: SVGSVGElement, pic: ChartPicture, states: StateLi
       if (dist > 22) {
         const ux = (px - cxm) / dist;
         const uy = (py - cym) / dist;
-        const a = k.penFor(`mk${mi}`).arrow(
-          [
-            [cxm + ux * 4, cym + uy * 4],
-            [px - ux * 12, py - uy * 12],
-          ],
-          { head: 7 },
+        const from: Point = [cxm + ux * 4, cym + uy * 4];
+        // a number or a name written on the plate may stand between the label and the point (a narrow lettering lets the
+        // label sit right above the number): the arrow then stops short of it, and is left out when too little is left
+        const end = stopShort(
+          from,
+          [px - ux * 12, py - uy * 12],
+          [...valLabs.map((l) => l.box()), ...catLabs.map((l) => l.box())],
         );
-        arrow = k.part(`mk${mi}`, { kind: 'line', d: a.shaft, head: a.head, width: 2.4 });
+        if (Math.hypot(end[0] - from[0], end[1] - from[1]) >= 8) {
+          const a = k.penFor(`mk${mi}`).arrow([from, end], { head: 7 });
+          arrow = k.part(`mk${mi}`, { kind: 'line', d: a.shaft, head: a.head, width: 2.4 });
+        }
       }
       marks.push({ i, lab, arrow, inside: false });
       return;

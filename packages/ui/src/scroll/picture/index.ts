@@ -1,4 +1,5 @@
-export { PictureDrawing, type PictureDrawingProps } from './picture-figure';
+export { PictureDrawing, styledPlateOf, type PictureDrawingProps, type PictureRoom } from './picture-figure';
+export { usePlatesVersion, type Plate } from './styled/plates';
 export { layoutPicture } from './layout';
 export { pictureColours, COOL, WARM } from './palette';
 export type { PictureBox, PictureScene, PictureShape } from './scene';

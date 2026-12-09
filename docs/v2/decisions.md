@@ -5647,3 +5647,26 @@ at 3 until new pages can be found). **Adds** a provider (Serper) and two tables 
 - **The brief queue's claim** is 2,850 seconds in a world with search on (2,040 before, and still 2,040 with search off), set by migrate
   from the world's settings, so turning search on takes effect at the next deploy.
 - **Next.** Dev turns it on in a settings change of its own with a small cap; once it has found pages, dev's depth target goes back to 6.
+
+## D-457 · 2026-12-09 · Readers see each Scroll's pictures in its topic's style (#895)
+
+**Builds on** D-455 (nine styles, one per topic, sent with the Scroll) and D-432 (one renderer for document v3 pictures).
+**Changes** what every reader sees on web: the 55 published Scrolls change look at once, with no regeneration.
+
+- **The owner's words** (9 December, in chat): "Q33 pick alll", "Q34 A"; and earlier, for the look: "build it in a pull request"
+  once chosen (step 7 prompt, Phase P step 3).
+- **What draws.** `packages/ui/src/scroll/picture/styled/`: a port of the round 6 prototype's pen, all nine styles and drawers for
+  flow, cycle, grid, chart and statement. `plan` keeps today's renderer. `FolioReader` takes `pictureStyle`; the reader passes
+  `scroll.pictureStyle` and the operator's review screen `pictureStyleOfTopic(review.topic)`.
+- **Safety net.** Every whole state is audited when a drawing is built (text outside the plate, under the size floor, over text,
+  over a stroke or a filled part). A fault, an error, fonts not loading within 3 s, or a box too small to read draws the picture with
+  today's renderer instead. A plate is never blank. Large reader text (about 150 % and up) mostly falls back.
+- **Captions and height.** A styled picture shows its caption under the drawing in the reading font. Its figure takes the drawing's
+  natural height at the column width (never more than 1.5 times its own size, so labels stay near the page's text size on a
+  desktop), within each place's room; a hold whose drawing cannot be read in the pinned room lies flat instead.
+- **Measuring.** A drawing is made with its svg at one CSS px per plate unit and only then shown at the reader's scale, because a
+  browser lays text out differently at different scales.
+- **Fonts.** Ten OFL families and Schoolbell (Apache 2.0) are bundled as latin `woff2` in `packages/design-tokens/fonts/` and loaded
+  only when a style needs them; `font-src 'self'` already allows them. No colour token changed, so the Universe is untouched.
+- **Not yet.** Covers in the Explore feed are drawn by today's renderer: the offer cover carries no style yet. Native apps fall back.
+  The seven new kinds and live code are later steps.

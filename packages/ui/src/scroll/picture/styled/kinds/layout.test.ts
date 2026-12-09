@@ -1,5 +1,5 @@
 import type { Box, Label, Pen } from '../types';
-import { boxHit, sketchNote } from './layout';
+import { boxHit, sketchNote, stopShort } from './layout';
 
 /** A label that sits where it is moved and is as wide and tall as it is told, with no browser to measure it. */
 function fakeLabel(width: number, height: number, ascent = 11): Label & { at: Box; removed: jest.Mock } {
@@ -72,5 +72,38 @@ describe('the "sketch, not to scale" note under a plot', () => {
     const label = fakeLabel(100, 14);
     const placed = sketchNote(penWith(label), [{ x: 0, y: H - 40, width: 360, height: 40 }], H, {});
     expect(placed.caption).toBe('Sketch, not to scale.');
+  });
+});
+
+describe('where an arrow ends', () => {
+  const number: Box = { x: 190, y: 100, width: 36, height: 18 };
+
+  it('is where it was asked to end when nothing stands in its way', () => {
+    expect(stopShort([208, 40], [208, 90], [number])).toEqual([208, 90]);
+    expect(stopShort([208, 40], [260, 160], [number])).toEqual([260, 160]);
+    expect(stopShort([208, 40], [208, 90], [])).toEqual([208, 90]);
+  });
+
+  it('stops short of a number it would run through, on the arrow, in front of the number', () => {
+    const [x, y] = stopShort([208, 40], [208, 150], [number]);
+    expect(x).toBe(208);
+    // walked in steps of 2, the arrow is first inside the box's 1-unit pad at y = 100, and stops 3 short of that
+    expect(y).toBe(97);
+    expect(y).toBeLessThan(number.y - 1);
+    expect(y).toBeGreaterThan(40);
+  });
+
+  it('stops at the first of several, and keeps its direction when it is slanted', () => {
+    const second: Box = { x: 190, y: 130, width: 36, height: 18 };
+    const [, y] = stopShort([208, 40], [208, 150], [second, number]);
+    expect(y).toBeLessThan(number.y);
+    const [sx, sy] = stopShort([100, 40], [240, 160], [{ x: 150, y: 70, width: 40, height: 30 }]);
+    expect(sx).toBeGreaterThan(100);
+    expect((sy - 40) / (sx - 100)).toBeCloseTo(120 / 140, 5);
+  });
+
+  it('has nowhere to go when it starts inside a box', () => {
+    expect(stopShort([200, 105], [208, 150], [number])).toEqual([200, 105]);
+    expect(stopShort([5, 5], [5, 5], [number])).toEqual([5, 5]);
   });
 });

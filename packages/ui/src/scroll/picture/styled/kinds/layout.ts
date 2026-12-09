@@ -1,4 +1,4 @@
-import type { Box, Label, Pen } from '../types';
+import type { Box, Label, Pen, Point } from '../types';
 
 /**
  * Layout helpers the kinds share (the prototype's `KLAY`): measured boxes instead of fixed baselines, so any lettering
@@ -8,6 +8,28 @@ import type { Box, Label, Pen } from '../types';
 /** Whether two boxes touch or overlap, with `pad` of air counted as touching. */
 export const boxHit = (a: Box, b: Box, pad = 1): boolean =>
   a.x < b.x + b.width + pad && b.x < a.x + a.width + pad && a.y < b.y + b.height + pad && b.y < a.y + a.height + pad;
+
+/**
+ * Where a straight arrow from `from` to `to` should end: `to`, unless it would run through one of `boxes` (the numbers and
+ * names written on the plate), in which case it stops `gap` short of the first it meets. A lettering narrow enough to let a
+ * mark's label sit right above a number puts the number in the arrow's way; the arrow then points at the number, not through it.
+ */
+export function stopShort(from: Point, to: Point, boxes: readonly Box[], gap = 3): Point {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  const length = Math.hypot(dx, dy);
+  if (length === 0) return to;
+  const steps = Math.ceil(length / 2);
+  for (let i = 0; i <= steps; i += 1) {
+    const x = from[0] + (dx * i) / steps;
+    const y = from[1] + (dy * i) / steps;
+    if (boxes.some((b) => x >= b.x - 1 && x <= b.x + b.width + 1 && y >= b.y - 1 && y <= b.y + b.height + 1)) {
+      const along = Math.max(0, (length * i) / steps - gap);
+      return [from[0] + (dx / length) * along, from[1] + (dy / length) * along];
+    }
+  }
+  return to;
+}
 
 /**
  * The "sketch, not to scale" note under a plot. Tries, in order: the note at its usual place bottom left; one text line

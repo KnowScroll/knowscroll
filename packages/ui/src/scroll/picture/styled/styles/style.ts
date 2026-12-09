@@ -1,4 +1,4 @@
-import type { AccentId, FontPair, Palette, PictureStyle, StyleDefinition } from '../types';
+import type { AccentId, BaseAccentId, FontPair, Palette, PictureStyle, StyleDefinition } from '../types';
 
 /**
  * What every style starts from (round 5's "Ink sketch", the prototype's `DEFAULTS`): its colours, its two lettering
@@ -47,7 +47,7 @@ const BASE: Record<'light' | 'dark', BaseColours> = {
   },
 };
 
-const ACCENTS: Record<AccentId, Record<'light' | 'dark', AccentColours>> = {
+const ACCENTS: Record<BaseAccentId, Record<'light' | 'dark', AccentColours>> = {
   blue: {
     light: {
       acc: '#1B2FB8',
@@ -104,10 +104,35 @@ const ACCENTS: Record<AccentId, Record<'light' | 'dark', AccentColours>> = {
   },
 };
 
-/** The default palette: warm paper, near-black ink, one accent. A style gives its own by overriding `palette`. */
+const isBaseAccent = (accent: AccentId): accent is BaseAccentId =>
+  accent === 'blue' || accent === 'marker' || accent === 'red';
+
+/**
+ * The default palette: warm paper, near-black ink, one accent. A style gives its own by overriding `palette`. An accent the
+ * default has no colours for (a style's own, such as `amber`) wears Ammer blue.
+ */
 export function basePalette(dark: boolean, accent: AccentId): Palette {
   const scheme = dark ? 'dark' : 'light';
-  return { dark, accent, ...BASE[scheme], ...ACCENTS[accent][scheme] };
+  return { dark, accent, ...BASE[scheme], ...ACCENTS[isBaseAccent(accent) ? accent : 'blue'][scheme] };
+}
+
+/**
+ * A style's palette function, remembered by scheme and accent. A style that keeps colours of its own beside the `Palette`
+ * (a grid, a shadow, a list of papers) types them in its own interface, and its hooks, which are given the plain `Palette`,
+ * ask this function for the full one: one object per scheme and accent, the same one the pen drew with.
+ */
+export function memoPalette<P extends Palette>(
+  make: (dark: boolean, accent: AccentId) => P,
+): (dark: boolean, accent: AccentId) => P {
+  const known = new Map<string, P>();
+  return (dark, accent) => {
+    const key = `${dark ? 'dark' : 'light'}:${accent}`;
+    const have = known.get(key);
+    if (have !== undefined) return have;
+    const made = make(dark, accent);
+    known.set(key, made);
+    return made;
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------- lettering
@@ -133,6 +158,7 @@ const DEFAULTS: Omit<PictureStyle, 'id'> = {
   palette: basePalette,
   halo: 3.5,
   part: null,
+  partExtras: null,
   defs: null,
   ground: null,
   swipe: null,
