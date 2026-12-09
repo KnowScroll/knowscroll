@@ -16,8 +16,11 @@ export interface SceneBlend<Scene> {
   readonly lerpScene: (from: Scene, to: Scene, progress: number) => Scene;
 }
 
-/** The standard deceleration curve of the motion tokens, as a function of progress (a cubic Bezier solved by bisection). */
-function ease(t: number): number {
+/**
+ * The standard deceleration curve of the motion tokens, as a function of progress (a cubic Bezier solved by bisection).
+ * The styled pictures (`styled/styled-picture.web.tsx`) move between states with the same curve.
+ */
+export function ease(t: number): number {
   const [x1, y1, x2, y2] = easing.standard;
   const axis = (p1: number, p2: number, at: number): number =>
     3 * (1 - at) * (1 - at) * at * p1 + 3 * (1 - at) * at * at * p2 + at * at * at;

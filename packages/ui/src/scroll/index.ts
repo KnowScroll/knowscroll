@@ -22,3 +22,12 @@ export { type ScrollMediaRenderer, type ScrollMediaRequest } from './media';
 export * from './reader';
 export * from './calls';
 export * from './folio';
+export {
+  PICTURE_STYLE_IDS,
+  PictureDrawing,
+  portedStyleIds,
+  setPictureFontLoader,
+  type PictureFontFamily,
+  type PictureFontLoader,
+  type PictureStyleId,
+} from './picture';

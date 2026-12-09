@@ -41,6 +41,7 @@ Status: **implemented**, unit-tested (`from-v3.test.ts`, `beat-view.test.tsx`, `
   - **Scrub.** Previous and Next, then one chip for each position, one chosen (a radio group named by the control's label). A chip is tapped to go there; Previous is off at the first position and Next at the last. Keys, with a chip focused: Right or Down for the next, Left or Up for the previous, Home and End for the first and last; the focus follows. Under it, the position's label and the picture's words for that state. A position the beat's state is not one of (a scrub that reveals more, started on the whole) is chosen by the first press. A scrub along items lights each item the same way, so a beat that has revealed only the first items still reveals each one as its chip is chosen (`lightItem`, D-438).
   - **Switch.** One toggle button, named by the control's label, pressed when the picture is in the switch's state; Enter or Space flips between the beat's state and the other. Its sentence is the picture's words for the state it is in.
   - **Pick.** One button for each item that has a note, none chosen at first (a radio group). Choosing lights that item (`lit` is just it) and shows and says its note; keys as the scrub's. A lit item is always revealed (`lightItem` in `@knowscroll/scroll-model`, the same rule the scrub along items uses): when the beat's `upTo` is below the item's place, the state raises `upTo` to include it, because an item `upTo` has not reached is not drawn and the chip would change nothing; with no `upTo` nothing changes (D-438).
+- **Picture styles (#895).** `readingModelOfV3` also gives each picture figure the **list of states its picture goes through in the document** (`PictureFigure.states`, built by `statesOfPictures`): the state of every beat that shows it, in reading order, each beat followed, when it has a control, by the states the control can reach (every scrub position, a switch's other state, each item a pick lights). `stateIndex` is where the figure's own beat state is in that list. One list per picture is shared by all of its figures. `FolioReader` takes an optional `pictureStyle` (default undefined) and passes it to `FigureView`, `HoldView`, `EndPlateView` and `EssayCover` (`pictureStyle` on each), which hand it, with `states` and `stateIndex`, to `PictureDrawing`: given a style that is ported, the picture is drawn by the styled engine (`../picture/README.md`, "Styles"), built once for the whole list and moving between its entries as the held figure changes beat or a control is used. With no style, nothing about a figure changes.
 - **To sum up.** The document's takeaway is the end plate's "To sum up", and its limits aside is Small print. A v3 document has no picture of its whole journey, so the end plate shows none.
 
 ## The cover
@@ -52,7 +53,7 @@ A Scroll can be shown as a cover first and opened on tap (`essay-cover.tsx`, `Es
 - **Opening has one control.** A tap on the opening or the picture opens the Scroll for a pointer or a finger, but that area is not a focus stop or a screen-reader control: the Read button is the one way in for a keyboard.
 - **It is the Scroll's page** (`scrollPageSurface`, the page palette), so Light and Dark match the essay it opens into. It moves nothing beyond what `PictureDrawing` does, and nothing under reduced motion.
 
-`/gallery-folio?covers=1` draws one hand of five labelled fixture covers (first, a v2 Scroll without a stage, words only, Continue, last), each as tall as the window leaves it.
+`/gallery-folio?covers=1` draws one hand of five labelled fixture covers (first, a v2 Scroll without a stage, words only, Continue, last), each as tall as the window leaves it. `style=<id>` draws the reader, the figures sheet and the covers in a picture style; `board=pictures` is the pictures board (below).
 
 ## How reading is measured
 
@@ -62,11 +63,11 @@ Measured on 18 Nov in Chromium at 390 × 844 over the Seasons CI fixture and jud
 
 ## Looking at it locally
 
-The gallery build has `/gallery-folio`, which draws the v2 CI fixtures with no backend: `?doc=` one of `seasons`, `scaleChart`, `sortFork` (and the document v3 fixtures `fenceV3`, `seasonsV3`, `broadStreetV3`); `stop=` to open at a stop; `motion=reduce`; `scale=2`. It records what the reader reports in `window.__ksFolioGallery`.
+The gallery build has `/gallery-folio`, which draws the v2 CI fixtures with no backend: `?doc=` one of `seasons`, `scaleChart`, `sortFork` (and the document v3 fixtures `fenceV3`, `seasonsV3`, `broadStreetV3`); `stop=` to open at a stop; `motion=reduce`; `scale=2`; `style=<id>` (a picture style: `ink`, `sketch` or `mix` are ported; another of the nine ids, or none, draws as without a style); `board=pictures` (with `style`, and `live=1` for one held plate per sample) the pictures board of the picture styles: every sample picture of `apps/client/features/gallery/picture-samples.json` drawn in the style, with a switch of style. It records what the reader reports in `window.__ksFolioGallery`.
 
 ```
 pnpm --filter @knowscroll/client build:gallery
 cd apps/client && node e2e/serve-export.mjs dist-gallery 4331   # then open http://127.0.0.1:4331/gallery-folio
 ```
 
-In the app, open any v2 Scroll. Tests: `pnpm --filter @knowscroll/ui test` (unit), `e2e/folio-gallery.spec.ts` and `e2e/folio-reader-smoke.spec.ts` (browser).
+In the app, open any v2 Scroll. Tests: `pnpm --filter @knowscroll/ui test` (unit), `e2e/folio-gallery.spec.ts`, `e2e/folio-reader-smoke.spec.ts` and `e2e/picture-styles.spec.ts` (browser).

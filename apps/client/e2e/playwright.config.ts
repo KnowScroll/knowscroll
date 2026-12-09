@@ -104,6 +104,7 @@ export default defineConfig({
         'space-gallery.spec.ts',
         'folio-gallery.spec.ts',
         'folio-v3-smoke.spec.ts',
+        'picture-styles.spec.ts',
       ],
       use: { baseURL: `http://127.0.0.1:${gallery}` },
     },

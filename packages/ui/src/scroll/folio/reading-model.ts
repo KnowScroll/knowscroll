@@ -72,6 +72,14 @@ export interface PictureFigure {
   readonly state: PictureState;
   readonly alt: string;
   readonly key: string;
+  /**
+   * Every state this picture goes through in the document, in reading order: the state of each beat that shows it,
+   * followed, for a beat with a control, by the states the control can reach. The styled drawing (`pictureStyle`) is
+   * built once for the whole list and moves between its entries. Absent: the figure shows its `state` alone.
+   */
+  readonly states?: readonly PictureState[] | undefined;
+  /** Where `state` is in `states` (the figure's own beat); 0 when `states` is absent. */
+  readonly stateIndex?: number | undefined;
 }
 
 /** What a figure draws: a picture of a document v3. A v2 Scroll has no figure any more: its drawing kits are deleted (#835). */

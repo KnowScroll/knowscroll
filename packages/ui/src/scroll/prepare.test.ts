@@ -103,6 +103,7 @@ describe('the renderer on the device', () => {
       'pickItems',
       'scrubPositions',
       'describeChart',
+      'PICTURE_STYLE_IDS',
       'describePoint',
       'describeScale',
       'isSortRight',

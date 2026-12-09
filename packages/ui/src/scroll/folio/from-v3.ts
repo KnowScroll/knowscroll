@@ -8,19 +8,68 @@ import type {
   SectionV3,
   Tone,
 } from '@knowscroll/scroll-model';
-import { canonicalJson, describePicture, orderedItems, pickItems, scrubPositions } from '../model';
+import { canonicalJson, describePicture, lightItem, orderedItems, pickItems, scrubPositions } from '../model';
 import { blocksOfRun, type RunBeat } from './holds';
 import type { Beat, BeatLink, FigureControl, PictureFigure, ReadingBlock, ReadingModel } from './reading-model';
 
-/** A picture in one state as the reader draws it: its words derived from the same data, and a key naming the state. */
-export function pictureFigureOf(picture: Picture, state: PictureState): PictureFigure {
+/** Where a figure's state is among every state its picture goes through in the document. */
+export interface PictureStates {
+  readonly states: readonly PictureState[];
+  readonly index: number;
+}
+
+/**
+ * A picture in one state as the reader draws it: its words derived from the same data, and a key naming the state. Given
+ * where the state is among the picture's states (`statesOfPictures`), the styled drawing can move between them.
+ */
+export function pictureFigureOf(picture: Picture, state: PictureState, where?: PictureStates): PictureFigure {
   return {
     kind: 'picture',
     picture,
     state,
     alt: describePicture(picture, state),
     key: `${picture.id}/${canonicalJson(state)}`,
+    ...(where === undefined ? {} : { states: where.states, stateIndex: where.index }),
   };
+}
+
+/** The states a beat's control can put its picture in, in the order the control offers them. */
+function controlStatesOf(control: Control, picture: Picture, state: PictureState): readonly PictureState[] {
+  switch (control.kind) {
+    case 'scrub':
+      return scrubPositions(picture, state, control.along).map((position) => position.state);
+    case 'switch':
+      return [control.to];
+    case 'pick':
+      return pickItems(picture).map((item) => lightItem(picture, state, item.id));
+  }
+}
+
+/**
+ * The states every picture of a document goes through, in reading order: the state of each beat that shows it (its index
+ * is that beat's), and after a beat with a control the states the control can reach, so every state a reader can see has
+ * an index. Pure.
+ */
+export function statesOfPictures(document: ScrollDocumentV3): {
+  readonly states: ReadonlyMap<string, readonly PictureState[]>;
+  /** The index in its picture's list of the state a beat shows. */
+  readonly beatIndex: ReadonlyMap<string, number>;
+} {
+  const pictures = new Map(document.pictures.map((picture) => [picture.id, picture]));
+  const states = new Map<string, PictureState[]>();
+  const beatIndex = new Map<string, number>();
+  for (const section of document.sections)
+    for (const beat of section.beats) {
+      const picture = beat.show === undefined ? undefined : pictures.get(beat.show.picture);
+      if (beat.show === undefined || picture === undefined) continue;
+      const list = states.get(picture.id) ?? [];
+      states.set(picture.id, list);
+      beatIndex.set(beat.id, list.length);
+      list.push(beat.show.state);
+      if (beat.kind === 'plain' && beat.control !== undefined)
+        list.push(...controlStatesOf(beat.control, picture, beat.show.state));
+    }
+  return { states, beatIndex };
 }
 
 /** The tone of a picture's part, so a linked phrase is underlined in the colour its part is drawn in. */
@@ -79,7 +128,11 @@ function beatOf(document: ScrollDocumentV3, beat: DocumentBeat, onScreen: Pictur
  * control under a pinned figure would move as the text moves; a beat that shows nothing keeps the picture before it.
  * Runs end at a section's end: a section starts afresh.
  */
-function blocksOfSection(document: ScrollDocumentV3, section: SectionV3): ReadingBlock[] {
+function blocksOfSection(
+  document: ScrollDocumentV3,
+  section: SectionV3,
+  timeline: ReturnType<typeof statesOfPictures>,
+): ReadingBlock[] {
   const pictures = new Map(document.pictures.map((picture) => [picture.id, picture]));
   const blocks: ReadingBlock[] = [];
   let run: RunBeat[] = [];
@@ -98,7 +151,13 @@ function blocksOfSection(document: ScrollDocumentV3, section: SectionV3): Readin
       continue;
     }
     onScreen = shown;
-    const figure = pictureFigureOf(shown, documentBeat.show.state);
+    const list = timeline.states.get(shown.id);
+    const index = timeline.beatIndex.get(documentBeat.id);
+    const figure = pictureFigureOf(
+      shown,
+      documentBeat.show.state,
+      list === undefined || index === undefined ? undefined : { states: list, index },
+    );
     if (documentBeat.kind === 'plain' && documentBeat.control !== undefined) {
       endRun();
       blocks.push(
@@ -128,6 +187,7 @@ function blocksOfSection(document: ScrollDocumentV3, section: SectionV3): Readin
  * evidence, a kept place, Ask and Report name beats.
  */
 export function readingModelOfV3(document: ScrollDocumentV3): ReadingModel {
+  const timeline = statesOfPictures(document);
   const smallPrint = document.asides.find((aside) => aside.kind === 'limits');
   return {
     assetId: document.assetId,
@@ -138,7 +198,7 @@ export function readingModelOfV3(document: ScrollDocumentV3): ReadingModel {
     sections: document.sections.map((section) => ({
       id: section.id,
       heading: section.title,
-      blocks: blocksOfSection(document, section),
+      blocks: blocksOfSection(document, section, timeline),
     })),
     end: {
       takeaway: [document.takeaway],

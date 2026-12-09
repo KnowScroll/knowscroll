@@ -13,6 +13,8 @@ const threeModule = join(dirname(createRequire(import.meta.url).resolve('three')
  * - oRPC and three.js ship ES modules only, so they go through jest-expo's own Babel transform.
  */
 const babelTransform = expoPreset.transform['\\.[jt]sx?$'];
+/** jest-expo turns an asset file into a module id; its list of asset types has no `.woff2` (the picture styles' fonts). */
+const assetTransform = createRequire(import.meta.url).resolve('jest-expo/src/preset/assetFileTransformer.js');
 const [nodeModulesPattern, ...otherIgnorePatterns] = expoPreset.transformIgnorePatterns;
 
 const shared = {
@@ -26,7 +28,7 @@ const shared = {
     '^react-native-gesture-handler$': '<rootDir>/../../packages/ui/src/test-support/gesture-handler.mock.tsx',
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
-  transform: { '\\.mjs$': babelTransform },
+  transform: { '\\.mjs$': babelTransform, '\\.woff2$': assetTransform },
   transformIgnorePatterns: [nodeModulesPattern.replace('(?!(.pnpm|', '(?!(.pnpm|@orpc|three|'), ...otherIgnorePatterns],
 };
 
