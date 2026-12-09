@@ -1,6 +1,6 @@
 import type { ReadLandmarksResponse } from '@knowscroll/contracts';
+import { primaryTopicOf } from '../../content/public.js';
 import type { PersonalAuthority } from '../../identity/public.js';
-import { landmarkTopicOf } from '../domain/landmark-topic.js';
 import type { PlayPorts } from './ports.js';
 
 export type ReadLandmarksResult =
@@ -21,7 +21,7 @@ export function makeReadLandmarks(ports: Pick<PlayPorts, 'withPersonalScope' | '
       const listings = await ports.store.listLandmarks(scope);
       const earned: ReadLandmarksResponse['landmarks'] = [];
       for (const listing of listings) {
-        const topicId = landmarkTopicOf(
+        const topicId = primaryTopicOf(
           await ports.readTopics(scope, { assetId: listing.assetId, assetRevision: listing.revision }),
         );
         earned.push({

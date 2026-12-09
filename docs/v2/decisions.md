@@ -5589,3 +5589,34 @@ Confirmed by: `versions.test.ts` (the `.v7` pin, `.v6` kept and never made again
 - **Where the values live.** `ops/vps/ansible/group_vars/all.yml` (`ks_v2_reasoning_production_*`, `ks_v2_supply_growth_worlds`, `ks_v2_topic_growth_worlds`), written into `/etc/knowscroll/dev.v2.env` by the `worlds_v2` role. The file is written whole on every run, so it is never edited by hand. A world not listed gets no line at all.
 - **Watching it.** A scheduled agent reads the growth runs (`supply gaps`, `content topic-candidates`, `production-status`, the worker journal) every six hours and reports on #895.
 - **To turn it off.** Remove the world from the two lists, run the playbook, and restart `ks2-worker@dev` and `ks2-api@dev`.
+
+## D-454 · 2026-12-09 · Dev's gap loop stops at 3 explanations a planet until web search finds topics new pages (#895)
+
+**Builds on** D-414 (the gap loop) and D-453 (growth on for dev). **Amends** dev's settings only. Stage and live keep the key unset.
+
+- **The owner's words** (9 December, in chat): "27 A", the answer to "pause the 'more Scrolls for existing topics' part until web search can find it new pages; keep everything else on".
+- **Why.** A Scroll the gap loop asks for may only use the pages its topic already used. Most topics have one or two pages, so past three Scrolls it retells what the topic has. Its first six Scrolls on dev, for Computing topics, all repeated released Scrolls on the same single pages; they stay held and are not released.
+- **What changes.** `KS_SUPPLY_GAP_DEPTH_TARGET=3` on dev (default 6). Every servable topic already has three released explanations, so the next scan finds no shallow planet and closes the open `shallow_planet` gaps as `filled`. Thin planets, empty facets and readers' demand still open gaps, so a new topic still gets its first Scrolls. Topic growth is unchanged.
+- **Where the value lives.** `ops/vps/ansible/group_vars/all.yml` (`ks_v2_supply_gap_depth_target`), written into `/etc/knowscroll/dev.v2.env` by the `worlds_v2` role.
+- **Undo.** Web search (Serper) is the next research step. Once it finds topics new pages, the value goes back to 6 (remove dev from the map, run the playbook, restart `ks2-worker@dev`).
+
+## D-455 · 2026-12-09 · A Scroll's pictures are drawn in one of nine styles, chosen by its topic and sent with the Scroll (#895)
+
+**Builds on** D-432 (one renderer for document v3 pictures) and D-424 (the page palette). **Adds** a style choice; the drawing
+engine that uses it comes in its own pull request, so until then readers see no change.
+
+- **The owner's words** (9 December, in chat, after round 6 of the picture mocks): "each scroll's diagran type should not be
+  same as their writing tyle should not be same so user does not get bored ... we keep ink and sketch 2 types and find more,
+  only if it is a series of scrolls we keep same style"; then "Q33 pick alll" (keep all nine styles) and "Q34 A" (a series is
+  every Scroll of one topic).
+- **The nine styles.** `ink`, `sketch`, `blueprint`, `chalk`, `riso`, `engraving`, `cutout`, `notebook`, `mix` (Ink sketch,
+  round 5's look): `PICTURE_STYLE_IDS` in `packages/scroll-model/src/v3/picture-styles.ts`.
+- **One style per topic.** `pictureStyleOfTopic` holds a fixed table for the 17 catalogue topics, so a topic never changes its
+  look under a reader. The topics of one system all differ and no style is used more than twice. A topic that grows later gets
+  a stable choice among the styles that suit its system, by a hash of its id. A test checks the table against the catalogue.
+- **Sent with the Scroll.** `GET /v1/experience/exposures/{id}/document` returns an optional `pictureStyle`, from the Scroll
+  revision's primary topic (`primaryTopicOf`, moved from play's `landmarkTopicOf` into content). The read uses
+  `READ_REVISION_TOPICS`, the same public catalogue rows as `READ_ENCOUNTER_TOPICS`, read on the pool. A Scroll with no topic
+  gets none and keeps today's drawing. Older clients ignore the field. The client keeps it on `OpenedScroll`.
+- **Not decided here.** How each style draws (the engine), live code as a picture (behind a switch, later), and new picture
+  kinds (the owner's answer is pending).

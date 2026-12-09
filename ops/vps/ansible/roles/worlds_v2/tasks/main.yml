@@ -206,6 +206,10 @@
       # API and worker: the gap loop proposes recipes where planets are thin (D-414). Unset (off) in a world not listed.
       KS_SUPPLY_GROWTH_ENABLED=1
       {% endif %}
+      {% if item.name in ks_v2_supply_gap_depth_target %}
+      # Worker: the depth a planet needs before the gap loop stops calling it shallow (D-414, D-454). Unset (6) in a world not listed.
+      KS_SUPPLY_GAP_DEPTH_TARGET={{ ks_v2_supply_gap_depth_target[item.name] }}
+      {% endif %}
       {% if item.name in ks_v2_topic_growth_worlds %}
       # Worker only: new topics grow under existing systems, hidden until approved (D-422). Needs the gap loop. Unset (off) in a world not listed.
       KS_TOPIC_GROWTH_ENABLED=1

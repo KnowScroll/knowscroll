@@ -1,4 +1,5 @@
 import { oc } from '@orpc/contract';
+import { PICTURE_STYLE_IDS } from '@knowscroll/scroll-model';
 import { z } from 'zod';
 import { ClientCapabilities, LocalId, ScrollDocument, ScrollDocumentV2, ScrollDocumentV3 } from './content.js';
 import {
@@ -236,7 +237,8 @@ export const activateExposureContract = oc
  * per revision. It never carries claims, sources, production records or any other internal
  * provenance. `degradedEssential` lists essential blocks the client will see only as fallback text,
  * so it can say "this part needs an app update". `NOT_FOUND` for an exposure that is not the
- * caller's.
+ * caller's. `pictureStyle` is the style the Scroll's pictures are drawn in, chosen by the Scroll's primary topic so every
+ * Scroll of one topic looks alike; absent when the Scroll has no topic, and an older client ignores it.
  */
 export const ExposureDocumentRequestSchema = z.object({ exposureId: UuidSchema });
 
@@ -247,6 +249,7 @@ export const ExposureDocumentResponseSchema = z.object({
   /** A v1 document, or a v2 or v3 document for a client that declared that schema (the schema names which). */
   document: z.union([ScrollDocument, ScrollDocumentV2, ScrollDocumentV3]),
   degradedEssential: z.array(z.object({ blockId: LocalId, originalType: z.string() })).max(80),
+  pictureStyle: z.enum(PICTURE_STYLE_IDS).optional(),
 });
 
 export type ExposureDocumentResponse = z.infer<typeof ExposureDocumentResponseSchema>;

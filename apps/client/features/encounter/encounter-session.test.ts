@@ -693,7 +693,7 @@ jest.mock('../../platform/command-id', () => ({
 const jsonFixture = (v: unknown) =>
   new Response(JSON.stringify(v), { headers: { 'content-type': 'application/json' } });
 /** Authored HTTP fixture over real AccountScope, Keep session and encounter Work; no backend/media. */
-function keptFixture(kind: 'reel' | 'scroll' = 'reel') {
+function keptFixture(kind: 'reel' | 'scroll' = 'reel', pictureStyle?: 'ink' | 'chalk') {
   let next = 5000;
   let membership = id(900);
   let placeRevision = 1;
@@ -836,6 +836,7 @@ function keptFixture(kind: 'reel' | 'scroll' = 'reel') {
           assetRevision: chosen.assetRevision,
           document: boundDocument,
           degradedEssential: [],
+          ...(pictureStyle === undefined ? {} : { pictureStyle }),
         });
       }
       if (path === '/v1/media/grants') {
@@ -1663,6 +1664,25 @@ describe('A move to a new subject names the format the person is in (D-132)', ()
       f.scope.end();
     }
   });
+});
+
+describe('The picture style of an Explore Scroll', () => {
+  it.each([['chalk' as const], [undefined]])(
+    'is carried from the served document to the opened Scroll (%s)',
+    async (style) => {
+      const f = keptFixture('scroll', style);
+      try {
+        f.session.setForeground(true);
+        f.session.open({ kind: 'discover' });
+        await waitFor(() => expect(f.session.getState().phase).toBe('active'));
+        const entry = f.session.getState().entry!;
+        if (entry.kind !== 'scroll') throw new Error('Scroll fixture expected');
+        expect(entry.scroll.pictureStyle).toBe(style);
+      } finally {
+        f.scope.end();
+      }
+    },
+  );
 });
 
 describe('covers in Explore (#747)', () => {
