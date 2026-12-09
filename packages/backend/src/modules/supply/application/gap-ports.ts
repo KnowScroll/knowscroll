@@ -185,6 +185,16 @@ export interface GapBriefPorts {
     readonly topicId: string;
     readonly facetId?: string;
   }) => Promise<readonly GapRecipe[]>;
+  /**
+   * Looks for new research pages for a planet by web search (#895), before the brief role is asked: Content's find-pages step in the gap loop's
+   * mode (a planet that has no unused eligible page, once a UTC day, within the search cap, only on the research host list). Absent where search
+   * is not composed; present and off, it does nothing. Never throws: it logs counts and a failure of search never stops the pass. A run takes at
+   * most `FIND_PAGES_WORST_SECONDS` of Content's public surface, which the brief queue's claim covers.
+   */
+  readonly findPages?: (
+    target: { readonly topicId: string; readonly facetId?: string },
+    signal: AbortSignal,
+  ) => Promise<void>;
   /** Asks the brief role for recipes for a planet and facet that exist, on the request identity the caller names. */
   readonly propose: (
     request: { readonly topicId: string; readonly facetId?: string; readonly retry: number; readonly day: string },

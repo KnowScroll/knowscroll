@@ -30,6 +30,9 @@ import type { NodeRow, RevisionRow } from './domain/catalogue/types.js';
 import type { Catalogue } from './application/catalogue.js';
 import { LIBRARY_SYSTEMS } from './domain/library/index.js';
 
+/** The most seconds one find-pages run takes (#895): what the gap loop's brief queue adds to its claim for each gap it may look for pages for. */
+export { FIND_PAGES_WORST_SECONDS } from './domain/library/page-search.js';
+
 export { PROVENANCE_KINDS, type AssetKind, type ProvenanceKind } from './domain/provenance.js';
 export { type ReadingFacts } from './domain/reading-facts.js';
 export { PLAY_LEVELS, type EncounterTraits, type PlayLevel } from './domain/traits.js';

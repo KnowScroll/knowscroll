@@ -358,6 +358,40 @@ export interface ContentReleaseWithdrawals {
   withdrawn_by: string;
 }
 
+export interface ContentResearchPageCandidates {
+  checked_at: Generated<Timestamp>;
+  created_at: Generated<Timestamp>;
+  excerpt: string | null;
+  facet_id: string | null;
+  found_by: string;
+  host: string;
+  page_url: string;
+  passage_count: number | null;
+  policy_version: string;
+  status: string;
+  title: string | null;
+  topic_id: string;
+  verdict: Generated<string>;
+}
+
+export interface ContentResearchSearches {
+  created_at: Generated<Timestamp>;
+  day: Timestamp;
+  facet_id: string | null;
+  host: string;
+  http_status: number | null;
+  id: string;
+  outcome: string | null;
+  purpose: string;
+  query_hash: string;
+  results: number | null;
+  settled_at: Timestamp | null;
+  state: Generated<string>;
+  topic_id: string;
+  written_off_by: string | null;
+  written_off_reason: string | null;
+}
+
 export interface ContentRevisionReviews {
   asset_id: string;
   decided_at: Timestamp | null;
@@ -2709,6 +2743,8 @@ export interface DB {
   "content.release_risk_raises": ContentReleaseRiskRaises;
   "content.release_topic_approvals": ContentReleaseTopicApprovals;
   "content.release_withdrawals": ContentReleaseWithdrawals;
+  "content.research_page_candidates": ContentResearchPageCandidates;
+  "content.research_searches": ContentResearchSearches;
   "content.revision_reviews": ContentRevisionReviews;
   "content.scroll_production_runs": ContentScrollProductionRuns;
   "content.series_units": ContentSeriesUnits;

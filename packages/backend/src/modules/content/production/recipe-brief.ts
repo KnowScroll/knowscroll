@@ -15,6 +15,7 @@ import {
   sentencesOf,
   type RecipeBriefOutput,
 } from '../domain/library/recipe-draft.js';
+import { MAX_CANDIDATE_PAGES, type PageCandidate } from '../domain/library/page-search.js';
 
 /** Names the instructions and the output contract; recorded on every run and attempt. A change to either is a new version. */
 export const RECIPE_BRIEF_ROLE_VERSION = 'recipe-brief.v2';
@@ -31,18 +32,16 @@ export interface RecipeBriefFacts {
   readonly targetFacetId?: string;
   /** The recipes the planet already has, so a draft does not repeat one. */
   readonly existing: readonly { readonly facetId: string; readonly title: string; readonly brief: string }[];
-  /** The pages code already holds for the planet and what each gives the writer. */
-  readonly candidates: readonly {
-    readonly url: string;
-    readonly title: string;
-    readonly passages: number;
-    readonly excerpt: string;
-  }[];
+  /** The pages code already holds for the planet and what each gives the writer; the ones web search found and no recipe uses yet are marked `fresh` (#895). */
+  readonly candidates: readonly PageCandidate[];
 }
 
 /** The most existing recipes and candidate pages one request lists; a planet has few, and the context stays small. */
 export const MAX_LISTED_RECIPES = 40;
-export const MAX_LISTED_PAGES = 8;
+export const MAX_LISTED_PAGES = MAX_CANDIDATE_PAGES;
+/** The line a page that search found and no recipe of the planet uses yet carries in the frozen context, and what the target line then adds. */
+const FRESH_PAGE_MARK = 'new: no recipe of this planet rests on this page yet';
+const FRESH_PAGES_NOTE = 'Prefer a page marked new when it fits the facet: no recipe of this planet rests on it yet.';
 const EXCERPT_CHARS = 320;
 const ONE_LINE_CHARS = 200;
 
@@ -63,10 +62,14 @@ export const excerptOf = (text: string): string => oneLine(text, EXCERPT_CHARS);
  * same items, which is what makes the run id derived from them stable.
  */
 export function recipeBriefContext(facts: RecipeBriefFacts): readonly ContextItem[] {
-  const target =
+  const listed = facts.candidates.slice(0, MAX_LISTED_PAGES);
+  const target = [
     facts.targetFacetId === undefined
       ? 'No facet was named. Prefer a facet that has few recipes or none.'
-      : `Every draft is for the facet ${facts.targetFacetId}.`;
+      : `Every draft is for the facet ${facts.targetFacetId}.`,
+    // Only when search found a page: with search off the context is what it always was.
+    ...(listed.some((page) => page.fresh === true) ? [FRESH_PAGES_NOTE] : []),
+  ].join(' ');
   const items: ContextItem[] = [
     { ref: `planet:${facts.topicId}`, kind: 'planet', text: `${facts.topicId}: ${facts.meaning}` },
     {
@@ -87,14 +90,37 @@ export function recipeBriefContext(facts: RecipeBriefFacts): readonly ContextIte
               .join('\n'),
     },
   ];
-  facts.candidates.slice(0, MAX_LISTED_PAGES).forEach((page, index) => {
+  listed.forEach((page, index) => {
     items.push({
       ref: `page:${String(index + 1)}`,
       kind: 'candidate_page',
-      text: `${page.url}\n${oneLine(page.title, 120)}\npassages: ${String(page.passages)}\n${page.excerpt}`,
+      text: `${page.url}\n${oneLine(page.title, 120)}\npassages: ${String(page.passages)}\n${page.fresh === true ? `${FRESH_PAGE_MARK}\n` : ''}${page.excerpt}`,
     });
   });
   return items;
+}
+
+/**
+ * The pages a frozen context listed, read back from its `candidate_page` items: the address, the title and the passage count the model was
+ * shown. A proposal's drafts are checked against these, not against the pages code holds on the day of a later delivery, so a page that
+ * search found since (or an older one it pushed out of the eight) never turns a paid answer into `page_not_candidate`.
+ */
+export function candidatesOfContext(items: readonly ContextItem[]): readonly PageCandidate[] {
+  const pages: PageCandidate[] = [];
+  for (const item of items) {
+    if (item.kind !== 'candidate_page') continue;
+    const lines = item.text.split('\n');
+    const passages = /^passages: (\d+)$/u.exec(lines[2] ?? '')?.[1];
+    if (lines[0] === undefined || lines[0] === '' || lines[1] === undefined || passages === undefined) continue;
+    pages.push({
+      url: lines[0],
+      title: lines[1],
+      passages: Number(passages),
+      excerpt: lines.slice(lines[3] === FRESH_PAGE_MARK ? 4 : 3).join('\n'),
+      ...(lines[3] === FRESH_PAGE_MARK ? { fresh: true } : {}),
+    });
+  }
+  return pages;
 }
 
 /**

@@ -124,6 +124,14 @@ ks_v2_reasoning_production_tokens_per_day: { dev: 6000000 }
 # unset (off). Dev since step 7 (#895, the owner's call on 8 Dec 2026).
 ks_v2_supply_growth_worlds: [dev]
 ks_v2_topic_growth_worlds: [dev]
+# Worlds whose worker may search the web for new research pages (KS_RESEARCH_SEARCH_ENABLED=1, #895, D-013): the gap loop
+# asks Serper for pages on the research host list only, one provider call each, and code fetches and counts every result. A world listed
+# here gets the shared Serper key file (a drop-in of its worker unit, only) and the two settings below; the role refuses to run when the
+# key file is missing or malformed. Listed nowhere by default: the owner turns it on for dev in a settings change of its own. Needs the
+# gap loop above. The cap (KS_RESEARCH_SEARCH_DAILY_CAP) counts every search of a UTC day, the gap loop's and an operator's; a world listed
+# with no cap here gets 0, which searches nothing.
+ks_v2_research_search_worlds: []
+ks_v2_research_search_daily_cap: {}
 # How many shared Scroll productions Quartermaster's Create may start per UTC day, per world
 # (KS_SUPPLY_CREATE_DAILY_CAP, #239, D-037). Both the API (people's requests) and the worker (the
 # Planner's demand) read it; a world not listed gets 0, which turns Create off.

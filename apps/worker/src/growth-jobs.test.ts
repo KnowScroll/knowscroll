@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { releaseQueues } from '@knowscroll/backend/job-queues';
-import { briefGapQueue, scanGapsQueue } from '@knowscroll/backend/modules/supply';
+import { briefGapClaimSeconds, briefGapQueue, scanGapsQueue } from '@knowscroll/backend/modules/supply';
+import { FIND_PAGES_WORST_SECONDS } from '@knowscroll/backend/modules/content';
+import { pageSearchRuns } from './growth-jobs.js';
 import { settleGapCommand, supplyGapsCommand } from './supply-operator.js';
 
 describe('the gap loop’s two scheduled jobs', () => {
@@ -26,6 +28,27 @@ describe('the gap loop’s two scheduled jobs', () => {
     expect(briefGapQueue.policy.expireInSeconds).toBeGreaterThan(3 * 2 * 300);
     expect(scanGapsQueue.policy.expireInSeconds).toBe(300);
     expect(briefGapQueue.policy.deadLetter).toBe(true);
+  });
+
+  it('also cover the page finding that may come first for each of the three gaps where the world searches the web (#895)', () => {
+    expect(FIND_PAGES_WORST_SECONDS).toBeGreaterThanOrEqual(150);
+    // The queue a world that does not search keeps its claim, exactly; the one a world that searches declares adds the finding for every gap.
+    expect(briefGapQueue.policy.expireInSeconds).toBe(2040);
+    expect(briefGapClaimSeconds(true)).toBeGreaterThanOrEqual(3 * (2 * 300 + FIND_PAGES_WORST_SECONDS));
+    expect(briefGapClaimSeconds(true)).toBe(briefGapClaimSeconds(false) + 3 * FIND_PAGES_WORST_SECONDS);
+  });
+});
+
+describe('whether the gap loop looks for pages by web search (#895)', () => {
+  const serper = { apiKey: 'fixture-key-not-a-credential-0123', timeoutMs: 15_000 };
+
+  it('does so only with the switch on, a cap above 0 and the key read', () => {
+    expect(pageSearchRuns({ researchSearch: { enabled: true, dailyCap: 20, serper } })).toBe(true);
+    expect(pageSearchRuns({ researchSearch: { enabled: false, dailyCap: 20 } })).toBe(false);
+    expect(pageSearchRuns({ researchSearch: { enabled: true, dailyCap: 0, serper } })).toBe(false);
+    expect(pageSearchRuns({ researchSearch: { enabled: true, dailyCap: 20 } })).toBe(false);
+    // The default of every world.
+    expect(pageSearchRuns({ researchSearch: { enabled: false, dailyCap: 0 } })).toBe(false);
   });
 });
 

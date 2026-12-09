@@ -53,6 +53,10 @@ function world(options: {
   onPropose?: () => void;
   /** Another pass holds the lock. */
   busy?: boolean;
+  /** Web search for new pages (#895): composed, and what it does. Absent: not composed. */
+  findPages?: () => Promise<void>;
+  /** The signal the pass runs under. */
+  signal?: AbortSignal;
 }) {
   const events: string[] = [];
   const locks: string[] = [];
@@ -123,6 +127,14 @@ function world(options: {
       countGrowthSince: () => Promise.resolve(started),
     },
     readGapRecipes: (target) => Promise.resolve(options.recipes?.[target.topicId] ?? []),
+    ...(options.findPages === undefined
+      ? {}
+      : {
+          findPages: async (target: { topicId: string; facetId?: string }) => {
+            events.push(`find ${target.topicId} ${target.facetId ?? '-'}`);
+            await options.findPages?.();
+          },
+        }),
     propose: (request) => {
       requests.push(request);
       options.onPropose?.();
@@ -136,7 +148,14 @@ function world(options: {
     now: () => now,
     newId: () => 'group-id',
   };
-  return { locks, ports, run: () => makeBriefGaps(ports)(new AbortController().signal), events, gaps, requests };
+  return {
+    locks,
+    ports,
+    run: () => makeBriefGaps(ports)(options.signal ?? new AbortController().signal),
+    events,
+    gaps,
+    requests,
+  };
 }
 
 const chooseFirst = (recipes: Record<string, string>) => (brief: { topicId: string; facetId?: string }) => {
@@ -411,5 +430,103 @@ describe('Create’s decision with no person', () => {
   it('commissions nothing where the cap is 0 and says none when no recipe can be made', async () => {
     expect(await commissionGrowth(world({ gaps: [], cap: 0 }).ports, target)).toEqual({ kind: 'capped' });
     expect(await commissionGrowth(world({ gaps: [] }).ports, target)).toEqual({ kind: 'none' });
+  });
+});
+
+describe('the brief pass looks for new pages first (#895)', () => {
+  const proposal: ProposalResult[] = [{ kind: 'failed', code: 'nothing_accepted' }];
+
+  it.each(['shallow_planet', 'empty_facet'] as const)(
+    'does it for a %s gap, before the attempt and the request',
+    async (kind) => {
+      const w = world({
+        gaps: [gapRow({ id: 'a', planet: 'p1', kind, ...(kind === 'empty_facet' ? { facet: 'p1.f' } : {}) })],
+        proposals: proposal,
+        findPages: () => Promise.resolve(),
+      });
+      await w.run();
+      const facet = kind === 'empty_facet' ? 'p1.f' : '-';
+      expect(w.events).toEqual([
+        `find p1 ${facet}`,
+        'begin a',
+        `propose p1 ${facet} retry 0 2026-11-11`,
+        'settle a failed',
+      ]);
+    },
+  );
+
+  it.each(['thin_planet', 'demand'] as const)('does not for a %s gap', async (kind) => {
+    const w = world({
+      gaps: [gapRow({ id: 'a', planet: 'p1', kind })],
+      proposals: proposal,
+      findPages: () => Promise.resolve(),
+    });
+    await w.run();
+    expect(w.events.some((event) => event.startsWith('find'))).toBe(false);
+    expect(w.events.some((event) => event.startsWith('propose'))).toBe(true);
+  });
+
+  it('does not when nothing would be asked: a hole already filling, recipes waiting, or the day’s proposing budget spent', async () => {
+    const filling = world({
+      gaps: [gapRow({ id: 'a', planet: 'p1', kind: 'shallow_planet' })],
+      recipes: {
+        p1: [stored('gen-a', 'p1.f1', 'held'), stored('gen-b', 'p1.f2', 'running'), stored('gen-c', 'p1.f3', 'held')],
+      },
+      findPages: () => Promise.resolve(),
+    });
+    await filling.run();
+    const waiting = world({
+      gaps: [gapRow({ id: 'a', planet: 'p1', kind: 'shallow_planet' })],
+      recipes: { p1: [stored('gen-a', 'p1.f1')] },
+      choose: chooseFirst({ 'p1|p1.f1': 'gen-a' }),
+      findPages: () => Promise.resolve(),
+    });
+    await waiting.run();
+    const spent = world({
+      gaps: [gapRow({ id: 'a', planet: 'p1', kind: 'shallow_planet' })],
+      cap: 2,
+      attemptedToday: 2,
+      findPages: () => Promise.resolve(),
+    });
+    await spent.run();
+    for (const w of [filling, waiting, spent]) expect(w.events.some((event) => event.startsWith('find'))).toBe(false);
+  });
+
+  it('does not when the pass was told to stop', async () => {
+    const stop = new AbortController();
+    stop.abort();
+    const w = world({
+      gaps: [gapRow({ id: 'a', planet: 'p1', kind: 'shallow_planet' })],
+      findPages: () => Promise.resolve(),
+      signal: stop.signal,
+    });
+    await w.run();
+    expect(w.events).toEqual([]);
+  });
+
+  it('stops the pass when it was told to stop while the pages were being looked for: no attempt is begun, no request is sent', async () => {
+    const stop = new AbortController();
+    const w = world({
+      gaps: [
+        gapRow({ id: 'a', planet: 'p1', kind: 'shallow_planet' }),
+        gapRow({ id: 'b', planet: 'p2', kind: 'shallow_planet' }),
+      ],
+      proposals: proposal,
+      findPages: () => {
+        stop.abort();
+        return Promise.resolve();
+      },
+      signal: stop.signal,
+    });
+    expect(await w.run()).toMatchObject({ kind: 'done', proposed: 0 });
+    // The first gap was looked for and nothing else happened: not its attempt, not its request, and not the second gap.
+    expect(w.events).toEqual(['find p1 -']);
+    expect(w.requests).toEqual([]);
+  });
+
+  it('is exactly the pass it was without search when the step is not composed', async () => {
+    const w = world({ gaps: [gapRow({ id: 'a', planet: 'p1', kind: 'shallow_planet' })], proposals: proposal });
+    await w.run();
+    expect(w.events).toEqual(['begin a', 'propose p1 - retry 0 2026-11-11', 'settle a failed']);
   });
 });
