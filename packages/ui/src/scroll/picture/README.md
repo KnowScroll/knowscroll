@@ -53,10 +53,22 @@ scroll-model come through `../model.ts` (and the allow-list in `../prepare.test.
 
 The owner chose a library of nine picture styles: `ink`, `sketch`, `blueprint`, `chalk`, `riso`, `engraving`, `cutout`,
 `notebook` and `mix` (`PICTURE_STYLE_IDS`, a closed set). Every Scroll's pictures are drawn in one style, and all Scrolls of a
-topic share it. The engine in `styled/` is a port of the round-6 prototype (`tmp/step7/looks6`, `kit.js` and `kind-core.js`);
-this slice ports the pen, the styles `ink`, `sketch` and `mix` and the drawers of five kinds (flow, cycle, grid, chart,
-statement). The other six styles are listed but not ported: `pictureStyleOf` returns `null` for them, and a caller draws as
-without a style until their files land. A `plan` has no styled drawer and is always drawn by the renderer above.
+topic share it. The engine in `styled/` is a port of the round-6 prototype (`tmp/step7/looks6`, `kit.js` and `kind-core.js`):
+the pen, all nine styles (`styled/styles/`) and the drawers of five kinds (flow, cycle, grid, chart, statement). A style that
+was not ported would resolve to `null` (`pictureStyleOf`) and a caller would draw as without a style; none is missing now. A
+`plan` has no styled drawer and is always drawn by the renderer above.
+
+| Style       | Look                                                                                                         | Fonts (bundled)                    | Accent(s)                       | Extras               |
+| ----------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------- | ------------------------------- | -------------------- |
+| `ink`       | Ralph Ammer: clean solid ink on a dotted ground, dotted outlines for what is to come, an underline highlight | Source Serif 4                     | blue, red                       |                      |
+| `sketch`    | Wait But Why: wobbly double line, hatching, a yellow marker swipe, a stick figure                            | Patrick Hand                       | marker                          |                      |
+| `blueprint` | an engineering drawing: Prussian-blue sheet with a drafting grid, dash-dot construction lines, a dimension line | Barlow Condensed (500, 600)    | amber                           |                      |
+| `chalk`     | a teacher's board: grainy double-struck chalk, dust and eraser wipes (a whiteboard in light), a scribbled underline | Schoolbell                  | chalk (yellow, or red marker)   |                      |
+| `riso`      | a two-ink risograph zine: federal blue and one fluorescent pink, off register, halftone, a pink block highlight | Bricolage Grotesque (500, 700) | pink                            |                      |
+| `engraving` | an old textbook plate: sepia ink, fine hatching, a plate border, a red printer's rule highlight               | Old Standard TT (400, 700)         | rubric (vermilion)              |                      |
+| `cutout`    | shapes cut from coloured paper on a kraft board: stacked-copy shadows, a strip of washi tape, a paper doll   | Nunito (500-800), Fredoka (400-700) | tomato, teal, indigo           | `partExtras` (shadow) |
+| `notebook`  | a naturalist's graph-paper page: pen lines, watercolour washes a hair off the line, a brush-swash highlight  | Edu SA Beginner (400-700)          | vermilion, ultramarine, viridian | `partExtras` (wash)  |
+| `mix`       | round 5's "Ink sketch": the defaults, a hand line and handwriting over serif figures                         | Patrick Hand, Source Serif 4       | red                             |                      |
 
 **Nothing changes for a reader until a caller passes a style.** `PictureDrawing` (and `FigureView`, `HoldView`,
 `EndPlateView`, `EssayCover`, `FolioReader`) take an optional `pictureStyle`. With a style that is ported, on the web, for a
@@ -66,8 +78,8 @@ kind that has a drawer, the picture is drawn by the engine; anything else is dra
 | Piece      | Where                           | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ---------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The pen    | `styled/pen.ts`                 | `startPen(svg, { style, dark, seed, textScale })`: palette, the seeded wobble hand (`handPen`), `part` (a shape with three looks: not reached, reached, accent; `part.set(level, focus)` glides between them), `text`, `measure`, `swipe`, `place`, `block`, `blockPart`, `figure`, `finish(H)`, `label`, `follow` and `audit`. It measures with the real browser (`getBBox`, `getComputedTextLength`, `getPointAtLength`), so it needs a laid-out `<svg>`. Same numbers and seeds as `kit.js` (`pen.test.ts` pins its paths to the prototype's own output). The prototype's `drag`, `tap` and `animate` belong to the live-code pictures of a later slice. |
-| A style    | `styled/styles/`                | A `PictureStyle` is plain data plus hooks: `palette(dark, accent)`, `font` and `fonts`, `type` (capitals, spacing, weight, italic), `wobble`, `accent`/`accents`, `halo`, `part` (changes to a part's three looks), `defs` (patterns and filters, once per picture), `ground`, `swipe` (the highlight behind the current label), `figure` (the person) and `css`. `defineStyle` merges a definition with the defaults (round 5's "Ink sketch", which is `mix`). `pictureStyleOf(id)` is the registry.                                                                                                                                                       |
-| A drawer   | `styled/kinds/`                 | `drawPicture(svg, picture, states, env)` builds the drawing once at the plate's own size (360 wide, 220 to 360 tall) and returns `{ height, caption, update(position), pulse(part), audit(scale), dispose() }`. `update` takes a `Tween` (`from` and `to` are indexes into the picture's list of states, `t` how far between them); the prototype's single number `pos` is two neighbours (`tweenAtPos`). `kinds/layout.ts` has the layout helpers (`KLAY`).                                                                                                                                                                                                |
+| A style    | `styled/styles/`                | A `PictureStyle` is plain data plus hooks: `palette(dark, accent)`, `font` and `fonts`, `type` (capitals, spacing, weight, italic), `wobble`, `accent`/`accents`, `halo`, `part` (changes to a part's three looks), `partExtras` (what a style adds to every part, below), `defs` (patterns and filters, once per picture), `ground`, `swipe` (the highlight behind the current label), `figure` (the person) and `css`. `defineStyle` merges a definition with the defaults (round 5's "Ink sketch", which is `mix`). `pictureStyleOf(id)` is the registry. A style that keeps colours of its own beside the `Palette` (a grid, a shadow, a list of papers) types them in its own interface and its hooks read them with `memoPalette` (`styles/style.ts`); `styles/colour.ts` has the two colour sums the styles share.                                                                                                                                                       |
+| A drawer   | `styled/kinds/`                 | `drawPicture(svg, picture, states, env)` builds the drawing once at the plate's own size (360 wide, 220 to 360 tall) and returns `{ height, caption, update(position), pulse(part), audit(scale), dispose() }`. `update` takes a `Tween` (`from` and `to` are indexes into the picture's list of states, `t` how far between them); the prototype's single number `pos` is two neighbours (`tweenAtPos`). `kinds/layout.ts` has the layout helpers (`KLAY`: `boxHit`, `sketchNote`, and `stopShort`, which ends an arrow short of a number or name it would run through: a narrow lettering such as the blueprint's lets a chart's mark label sit right above a number, and the arrow then points at the number).                                                                                                                                                                                                |
 | The states | `timeline.ts`                   | `makeTimeline(states)` has the maths every drawer shares: which state counts, how many items are reached (a continuous number), how a number blends between two states. `shownStates` finds the index of the state a figure shows in its list.                                                                                                                                                                                                                                                                                                                                                                                                              |
 | The host   | `styled/styled-picture.web.tsx` | A real `<svg>` filling the box, centred on the style's paper at the largest scale that fits (never over 2). It loads the fonts, builds the drawing, and moves it between states over `motion.subject.duration` on the standard curve (under reduced motion at once). A tapped linked phrase (`pulsing`) takes the accent at full strength. The wrapper keeps `role="img"` and the words of `describePicture`; the drawing is `aria-hidden`; the text version is unchanged.                                                                                                                                                                                  |
 
@@ -90,12 +102,33 @@ While the fonts load and the drawing is built the plate shows the style's paper.
 (`textScale`); the audit decides whether the scaled drawing still fits, and it often does not at 150 % and over, which then
 falls back.
 
-**Fonts.** The styles draw with Source Serif 4 (variable, weights 200 to 900) and Patrick Hand (one weight), latin subset,
-OFL, in `packages/design-tokens/fonts/` with their licence files. They are not in the root layout's `useFonts`: a style names the
-families it needs (`fonts`, `fontLoad`) and the engine loads them when a picture asks (`styled/fonts.web.ts`: every font string
-must have a loaded face within 3 s). The app owns the asset pipeline, so it registers a loader once
-(`setPictureFontLoader`; the client's `theme/picture-fonts.ts` uses `expo-font`'s `loadAsync` on the bundled `.woff2` files, which
-the web export serves from `assets/`, under the CSP's `font-src 'self'`). Nothing is requested from Google Fonts.
+**`partExtras`.** The pen's one hook for what a style adds to every part it draws, in place of the prototype's workaround (wrapping
+`k.part` inside the `defs` hook). `partExtras(k, part, options)` is called once per part, after the part's own shapes are built
+and before it is first set; it may add elements to `part.g`, `part.ink` or `part.acc` and may return `{ set(level, focus) }`, which
+the pen calls after the part's own looks each time they change (`focus` is already multiplied by `level`, so it is 0 while the
+part is not reached). The cut-out uses it for the two shadow copies under every part (they grow with focus, so the accent
+piece sits higher), the notebook for the second wash and pooled edge of a fill. A style without it draws as before: the pen's
+golden test (`pen.test.ts`) and the hook's own test (`pen-extras.web.test.ts`) cover both.
+
+**Fonts.** The styles draw with the fonts below, latin subset, in `packages/design-tokens/fonts/`, each licence beside its file
+(OFL, except Schoolbell: Apache 2.0). They are not in the root layout's `useFonts`: a style names the families it needs
+(`fonts`, `fontLoad`) and the engine loads them when a picture asks (`styled/fonts.web.ts`: every font string must have a
+loaded face within 3 s). The app owns the asset pipeline, so it registers a loader once (`setPictureFontLoader`; the client's
+`theme/picture-fonts.ts` uses `expo-font`'s `loadAsync` on the bundled files, which the web export serves from `assets/`, under
+the CSP's `font-src 'self'`). Nothing is requested from Google Fonts. A style's fonts load only when a picture of that style
+is drawn, so the six new ones cost a reader nothing until a Scroll uses them.
+
+| Family              | Used by            | Files and weights                                              |
+| ------------------- | ------------------ | -------------------------------------------------------------- |
+| Source Serif 4      | ink, mix           | `SourceSerif4.woff2` (variable 200-900)                        |
+| Patrick Hand        | sketch, mix        | `PatrickHand.woff2` (400)                                      |
+| Barlow Condensed    | blueprint          | `BarlowCondensed-500.woff2`, `BarlowCondensed-600.woff2`       |
+| Schoolbell          | chalk              | `Schoolbell.woff2` (400)                                       |
+| Bricolage Grotesque | riso               | the app's `BricolageGrotesque.ttf` (variable 200-800), registered again under this name: no new file |
+| Old Standard TT     | engraving          | `OldStandardTT-400.woff2`, `OldStandardTT-700.woff2`           |
+| Nunito              | cutout (labels)    | `Nunito.woff2` (variable 500-800)                              |
+| Fredoka             | cutout (numbers)   | `Fredoka.woff2` (variable 400-700)                             |
+| Edu SA Beginner     | notebook           | `EduSABeginner.woff2` (variable 400-700; italic is the browser's) |
 
 **Adding a style.** Add `styled/styles/<id>.ts` with `defineStyle({ id, ... })`, say which bundled fonts it needs (a new face goes
 in `design-tokens/fonts/` with its licence, in `PICTURE_FONT_FAMILIES` and in the client's `theme/picture-fonts.ts`), put it in

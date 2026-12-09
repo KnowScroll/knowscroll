@@ -10,10 +10,35 @@ import { PICTURE_STYLE_IDS } from '../../model';
 /** The nine picture styles the owner chose (scroll-model's list, D-455). A style's drawing may not be ported yet (`pictureStyleOf`). */
 export { PICTURE_STYLE_IDS, type PictureStyleId };
 
-export type AccentId = 'blue' | 'marker' | 'red';
+/** The three accents the default palette (`basePalette`) can wear. */
+export type BaseAccentId = 'blue' | 'marker' | 'red';
+
+/** One accent per style, or a choice among a few: the base three, and each of the styles of round 6 names its own. */
+export type AccentId =
+  | BaseAccentId
+  | 'amber'
+  | 'chalk'
+  | 'pink'
+  | 'rubric'
+  | 'tomato'
+  | 'teal'
+  | 'indigo'
+  | 'vermilion'
+  | 'ultramarine'
+  | 'viridian';
 
 /** The bundled fonts a style may use (`packages/design-tokens/fonts/`). */
-export const PICTURE_FONT_FAMILIES = ['Source Serif 4', 'Patrick Hand'] as const;
+export const PICTURE_FONT_FAMILIES = [
+  'Source Serif 4',
+  'Patrick Hand',
+  'Barlow Condensed',
+  'Schoolbell',
+  'Bricolage Grotesque',
+  'Old Standard TT',
+  'Nunito',
+  'Fredoka',
+  'Edu SA Beginner',
+] as const;
 export type PictureFontFamily = (typeof PICTURE_FONT_FAMILIES)[number];
 
 /**
@@ -112,6 +137,19 @@ export interface PartContext {
   readonly k: Pen;
 }
 
+/**
+ * What a style adds to every part it draws (`PictureStyle.partExtras`): the shadow of a paper cut-out, the second wash of a
+ * watercolour. The pen calls the hook once, after the part's own shapes are built and before the part is first set; the
+ * extras may add shapes to `part.g` (and `part.ink`, `part.acc`) and, if they move with the part, return what to call.
+ */
+export interface PartExtras {
+  /**
+   * Called each time the part's own looks change, after they are set: `level` 0 to 1 is how far the part is reached, `focus`
+   * is how much of the accent look it has (already multiplied by `level`, so it is 0 while the part is not reached).
+   */
+  set(level: number, focus: number): void;
+}
+
 export interface SwipeOptions {
   readonly color?: string | undefined;
   readonly layer?: LayerName;
@@ -163,6 +201,11 @@ export interface PictureStyle {
   /** The width of the paper halo behind labels. */
   readonly halo: number;
   part: ((pal: Palette, o: PartOptions, c: PartContext, base: PartLook) => Partial<PartLook> | null) | null;
+  /**
+   * The extras of a part (`part.extras` of the prototype's wish list): called by the pen after a part is built, with the pen,
+   * the part and the options the drawer gave it. May add elements to the part and return what follows the part's level.
+   */
+  partExtras: ((k: Pen, part: Part, o: PartOptions) => PartExtras | null) | null;
   defs: ((k: Pen, defs: SVGDefsElement) => void) | null;
   ground: ((k: Pen, height: number, layer: SVGGElement) => void) | null;
   swipe: ((k: Pen, box: Box, o: SwipeOptions) => Swipe) | null;

@@ -9,6 +9,7 @@ import type {
   LayerName,
   Part,
   PartContext,
+  PartExtras,
   PartLook,
   PartOptions,
   Pen,
@@ -456,6 +457,7 @@ export function startPen(svg: SVGSVGElement, o: PenOptions): Pen {
     }
     let last = '';
     let shown = 0;
+    let extras: PartExtras | null = null;
     const part: Part = {
       id: pid,
       g,
@@ -500,6 +502,7 @@ export function startPen(svg: SVGSVGElement, o: PenOptions): Pen {
           hInk.setAttribute('opacity', ramp(level, 0.85, 1).toFixed(3));
           hAcc.setAttribute('opacity', (ramp(level, 0.85, 1) * focus).toFixed(3));
         }
+        if (extras) extras.set(level, focus);
       },
       level: () => shown,
       bbox() {
@@ -507,6 +510,8 @@ export function startPen(svg: SVGSVGElement, o: PenOptions): Pen {
         return { x: b.x, y: b.y, width: b.width, height: b.height };
       },
     };
+    // The style's extras (a shadow, a second wash) are added once the part's own shapes are there, and follow it from its first set.
+    if (S.partExtras) extras = S.partExtras(k, part, opt);
     part.set(opt.level ?? 0, 0);
     allParts.push(part);
     return part;

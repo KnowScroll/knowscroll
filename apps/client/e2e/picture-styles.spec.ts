@@ -15,10 +15,10 @@ import { throughTheFirstHold } from './folio-hold';
  *    today's renderer.
  * 2. The Folio reader with `style=<id>` draws the figures of a fixture in that style: decorative to assistive tech under
  *    the picture's words, its Text chip unchanged, a held figure moving from state to state, reduced motion setting a
- *    state at once, and, with no style or a style not ported yet, drawing as it always did.
+ *    state at once, and, with no style or an unknown id, drawing as it always did.
  */
 
-const STYLES = ['ink', 'sketch', 'mix'] as const;
+const STYLES = ['ink', 'sketch', 'blueprint', 'chalk', 'riso', 'engraving', 'cutout', 'notebook', 'mix'] as const;
 const runs = [
   { label: '390 light', viewport: { width: 390, height: 844 }, appearance: 'light' },
   { label: '390 dark', viewport: { width: 390, height: 844 }, appearance: 'dark' },
@@ -227,8 +227,8 @@ test('with no style the figures are drawn as they always were: nothing in them n
   await expect(page.locator('[data-ks-figure-style]')).toHaveCount(0);
 });
 
-test('a style that is not ported yet is drawn as no style at all', async ({ page }) => {
-  await openReader(page, { style: 'chalk' });
+test('an id that is not one of the nine styles is drawn as no style at all', async ({ page }) => {
+  await openReader(page, { style: 'comic' });
   await expect(page.locator('[data-ks-figure]').first()).toBeVisible();
   await expect(page.locator('[data-ks-figure-style]')).toHaveCount(0);
 });
