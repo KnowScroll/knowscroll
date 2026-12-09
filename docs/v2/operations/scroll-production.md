@@ -534,7 +534,7 @@ it releases nothing: every Scroll it makes is held for your read like any v2 lib
 **off in every world** until `KS_SUPPLY_GROWTH_ENABLED=1` on the API and the worker (on for dev since #895, D-453); the brief job also needs
 `KS_REASONING_PRODUCTION_ENABLED=1` on the worker. To stop it, set the switch to `0` and restart: no signal is recorded, nothing is scanned, no model is asked
 and no job is sent. `KS_SUPPLY_GROWTH_DAILY_CAP` (default 10) is the day's limit on new Scrolls from stored recipes, the same cap `content propose-recipes`' flow
-uses; `KS_SUPPLY_GAP_DEPTH_TARGET` (default 6) is how many released explanations a planet should have before it stops counting as shallow.
+uses; `KS_SUPPLY_GAP_DEPTH_TARGET` (default 6; dev sets 3 until web search finds topics new pages, D-454) is how many released explanations a planet should have before it stops counting as shallow.
 
 1. **See the gaps.** `supply gaps [--status open|briefed|commissioned|closed|rejected|blocked_unknown]` prints the counts by status and kind, then the gaps,
    most pressing first: kind (`thin_planet`, `empty_facet`, `shallow_planet`, `demand`), planet, facet, priority, readers (reader-days over the last
