@@ -1055,6 +1055,27 @@ export function startPen(svg: SVGSVGElement, o: PenOptions): Pen {
 
   // --------------------------------------------------------------------------------------------------------- the audit
   /**
+   * Sixty-one points along a stroke in its own coordinates, found once: the audit runs at every state of a picture, and
+   * sampling a path (`getTotalLength`, then `getPointAtLength` sixty-one times) was nine tenths of its cost. What moves from
+   * state to state is the opacity of a part, never its path, so the points are kept with what they were sampled from.
+   */
+  const sampled = new WeakMap<Element, { readonly shape: string; readonly pts: readonly Point[] }>();
+  const GEOMETRY = ['d', 'points', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'width', 'height'];
+  function along(e: SVGGeometryElement): readonly Point[] {
+    const shape = GEOMETRY.map((name) => e.getAttribute(name) ?? '').join('|');
+    const known = sampled.get(e);
+    if (known !== undefined && known.shape === shape) return known.pts;
+    const L = e.getTotalLength();
+    const pts: Point[] = [];
+    for (let q = 0; q <= 60; q += 1) {
+      const p = e.getPointAtLength((L * q) / 60);
+      pts.push([p.x, p.y]);
+    }
+    sampled.set(e, { shape, pts });
+    return pts;
+  }
+
+  /**
    * What is wrong with the plate as it is now: a label outside it, under 13 px (11 with `data-small`), over another
    * label, over a stroke, or over a filled part that is not its own. Everything is measured in plate units; `scale` is
    * how many screen pixels one plate unit is, so the size floor is the reader's.
@@ -1093,12 +1114,7 @@ export function startPen(svg: SVGSVGElement, o: PenOptions): Pen {
         const cs = getComputedStyle(e);
         const part = e.closest('[data-part]')?.getAttribute('data-part') ?? null;
         if (cs.stroke !== 'none') {
-          const L = e.getTotalLength();
-          const pts: Point[] = [];
-          for (let q = 0; q <= 60; q += 1) {
-            const p = e.getPointAtLength((L * q) / 60);
-            pts.push([m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f]);
-          }
+          const pts = along(e).map((p): Point => [m.a * p[0] + m.c * p[1] + m.e, m.b * p[0] + m.d * p[1] + m.f]);
           strokes.push({ part, name: e.tagName, pts, pad: Math.max(0, (parseFloat(cs.strokeWidth) || 1) / 2 - 1) });
         }
         if (cs.fill !== 'none') fills.push({ part, name: e.tagName, e, inverse: m.inverse() });

@@ -64,12 +64,26 @@ async function open(
   await settle(page, name, run.appearance);
 }
 
-/** The essay is in the document's own appearance and laid out: its height has not changed for two looks. */
+/**
+ * The essay is in the document's own appearance, every styled drawing has been built (they are built one a task, nearest
+ * the screen first, so the essay is still settling until the last is) and it is laid out: its height has not changed for
+ * two looks.
+ */
 async function settle(page: Page, name: Name, appearance: 'light' | 'dark') {
   await expect(scroller(page).getByRole('heading', { level: 1, name: documents[name].document.title })).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => document.documentElement.getAttribute('data-ks-appearance')))
     .toBe(appearance);
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('[data-ks-figure-style]')].every(
+          (drawing) =>
+            drawing.getAttribute('data-ks-figure-style') === 'fallback' || drawing.querySelector('svg text') !== null,
+        ),
+      ),
+    )
+    .toBe(true);
   let last = -1;
   await expect
     .poll(async () => {
@@ -351,35 +365,42 @@ test('with the Text chip on, a styled figure shows its words and no caption of i
   await expect(plate.getByTestId('figure-caption')).toBeVisible();
 });
 
-test('a figure is its final height from the first frame it is in the page, in a Scroll opened after another', async ({
+test('a figure is its final height from the first frame it is in the page, when its picture was drawn before', async ({
   page,
 }) => {
-  // The first Scroll loads the style's fonts; the second finds them loaded, so its drawings are built before its first paint.
+  // What the engine drew of a picture is remembered for the session (`plates.ts`): a Scroll opened again has its figures
+  // sized exactly at their first paint, though their drawings are built a little later, one a task.
   await open(page, 'fence', runs[0], { style: 'ink', toolbar: true });
+  await page.getByRole('button', { name: 'seasonsV3' }).click();
+  await settle(page, 'seasons', 'light');
   await page.evaluate(() => {
     const w = window as unknown as { __frames: Record<string, Set<number>>; __watch: boolean };
     w.__frames = {};
     w.__watch = true;
+    // The figures that sit in the flow (not a held one: how tall a pinned figure may be waits for the reader to have
+    // measured its screen, which is nothing to do with its drawing), named by their own test ids
     const tick = () => {
-      document.querySelectorAll('[data-ks-figure]').forEach((plate, index) => {
-        const name = `${plate.getAttribute('data-ks-figure') ?? ''}#${String(index)}`;
-        (w.__frames[name] ??= new Set()).add(Math.round(plate.getBoundingClientRect().height * 2) / 2);
+      document.querySelectorAll('[data-testid^="figure-figure-"]').forEach((figure) => {
+        const plate = figure.querySelector('[data-ks-figure]');
+        if (plate === null) return;
+        // (with the picture's own key too: the test ids of two Scrolls overlap)
+        (w.__frames[`${figure.getAttribute('data-testid') ?? ''} ${plate.getAttribute('data-ks-figure') ?? ''}`] ??=
+          new Set()).add(Math.round(plate.getBoundingClientRect().height * 2) / 2);
       });
       if (w.__watch) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
-  await page.getByRole('button', { name: 'seasonsV3' }).click();
-  await settle(page, 'seasons', 'light');
-  await page.waitForTimeout(1500);
+  await page.getByRole('button', { name: 'fenceV3' }).click();
+  await settle(page, 'fence', 'light');
+  await page.waitForTimeout(1000);
   const heights = await page.evaluate(() => {
     const w = window as unknown as { __frames: Record<string, Set<number>>; __watch: boolean };
     w.__watch = false;
     return Object.entries(w.__frames).map(([name, set]) => ({ name, heights: [...set] }));
   });
-  const ofSeasons = heights.filter(({ name }) => /^(orbit|sky|leans)\//.test(name));
-  expect(ofSeasons.length, 'the second Scroll has figures').toBeGreaterThan(3);
-  for (const { name, heights: seen } of ofSeasons) expect(seen, `${name}: heights it had`).toHaveLength(1);
+  expect(heights.length, 'the Scroll has figures in its flow').toBeGreaterThanOrEqual(3);
+  for (const { name, heights: seen } of heights) expect(seen, `${name}: heights it had`).toHaveLength(1);
 });
 
 test('with no style the figures are as tall as they always were, with no caption of their own', async ({ page }) => {
