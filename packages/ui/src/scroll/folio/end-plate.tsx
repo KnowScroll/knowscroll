@@ -24,6 +24,8 @@ export interface EndPlateProps {
   readonly endSlot?: ReactNode;
   /** The picture style of the Scroll, for the end plate's figure. */
   readonly pictureStyle?: PictureStyleId | undefined;
+  /** With a style, the most the figure's drawing and caption may take (`styledFigureMost`, inline). */
+  readonly styledMost?: number | undefined;
 }
 
 /**
@@ -55,6 +57,7 @@ export function EndPlateView({
   pull,
   endSlot,
   pictureStyle,
+  styledMost,
 }: EndPlateProps) {
   const page = usePagePalette();
   const [smallPrintOpen, setSmallPrintOpen] = useState(false);
@@ -73,6 +76,7 @@ export function EndPlateView({
           reducedMotion={reducedMotion}
           textVersion={textVersion}
           pictureStyle={pictureStyle}
+          styledMost={styledMost}
           testID="end-figure"
         />
       )}

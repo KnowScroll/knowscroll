@@ -13,12 +13,23 @@ import { pictureColours } from './palette';
 import { PictureSvg } from './picture-svg';
 import type { PictureScene } from './scene';
 import { canDrawStyled } from './styled/can-draw';
+import { plateKey, plateOf, type Plate } from './styled/plates';
 import { StyledPicture, STYLED_PICTURES } from './styled/styled-picture';
 import { pictureStyleOf } from './styled/styles';
 import { shownStates } from './styled/timeline';
 import type { PictureStyleId } from './styled/types';
 
 const BLEND: SceneBlend<PictureScene> = { canTween: canGlidePictures, lerpScene: lerpPictureScene };
+
+/**
+ * Where a picture sits when it is not given a box to fill: the figure's own. `height` is the box today's renderer is drawn
+ * in (and the words are given at least that). A styled drawing takes its own height instead, at the width it has, with its
+ * caption under it, and at most `most` px of both (`PictureDrawing`).
+ */
+export interface PictureRoom {
+  readonly height: number;
+  readonly most: number;
+}
 
 export interface PictureDrawingProps {
   readonly picture: Picture;
@@ -41,10 +52,31 @@ export interface PictureDrawingProps {
   /** Where `state` is in `states`. */
   readonly stateIndex?: number | undefined;
   /**
+   * With it, the picture sizes itself (a figure in the essay): a styled drawing takes the height of its own drawing and
+   * caption, within `room.most`; today's renderer, the words, and a styled drawing that fell back take `room.height`.
+   * Without it the picture fills whatever box holds it, as it always did (a cover).
+   */
+  readonly room?: PictureRoom | undefined;
+  /**
    * For the gallery's pictures board only: hold the styled drawing at this position of `states` (a fraction runs between
    * two neighbours), whatever `state` says, and let its height follow the drawing instead of filling the box.
    */
   readonly board?: { readonly position: number } | undefined;
+}
+
+/**
+ * What the styled engine found when it drew this picture in this session: how tall the drawing chose to be and the least
+ * scale at which its labels are readable (`drawn`), or that it could not draw it. `undefined` when the picture is not
+ * drawn by the engine (no style, a style not ported, a plan, native) or has not been drawn yet. A reader that decides
+ * from it re-renders when it changes (`usePlatesVersion`).
+ */
+export function styledPlateOf(
+  picture: Picture,
+  pictureStyle: PictureStyleId | undefined,
+  textScale: number,
+): Plate | undefined {
+  const style = STYLED_PICTURES && canDrawStyled(picture) ? pictureStyleOf(pictureStyle) : null;
+  return style === null ? undefined : plateOf(plateKey(picture, style.id, textScale));
 }
 
 /**
@@ -66,6 +98,7 @@ export function PictureDrawing(props: PictureDrawingProps) {
     reducedMotion,
     pulsing,
     board,
+    room,
   } = props;
   const style = useMemo(
     () => (STYLED_PICTURES && !textVersion && canDrawStyled(picture) ? pictureStyleOf(pictureStyle) : null),
@@ -80,8 +113,8 @@ export function PictureDrawing(props: PictureDrawingProps) {
   // The styled attempt that failed, by what it was for: a new picture, style or text size tries again.
   const attempt = `${picture.id}/${pictureStyle ?? ''}/${textScale}`;
   const [failed, setFailed] = useState<{ readonly attempt: string; readonly reason: string } | undefined>(undefined);
-  if (style === null || shown === undefined) return <ClassicDrawing {...props} />;
-  if (failed?.attempt === attempt) return <ClassicDrawing {...props} fellBack={failed.reason} />;
+  if (style === null || shown === undefined) return <ClassicBox {...props} />;
+  if (failed?.attempt === attempt) return <ClassicBox {...props} fellBack={failed.reason} />;
   return (
     <StyledPicture
       picture={picture}
@@ -94,8 +127,19 @@ export function PictureDrawing(props: PictureDrawingProps) {
       alt={alt}
       onFallback={(reason) => setFailed({ attempt, reason })}
       position={board?.position}
-      autoHeight={board !== undefined}
+      natural={room !== undefined ? { most: room.most } : board !== undefined ? { most: Infinity } : undefined}
     />
+  );
+}
+
+/** Today's renderer in the box a figure gives it (`room.height`: the words may be taller), or in the box that holds it. */
+function ClassicBox(props: PictureDrawingProps & { readonly fellBack?: string }) {
+  const { room, textVersion = false } = props;
+  if (room === undefined) return <ClassicDrawing {...props} />;
+  return (
+    <View testID="picture-box" style={textVersion ? { minHeight: room.height } : { height: room.height }}>
+      <ClassicDrawing {...props} />
+    </View>
   );
 }
 

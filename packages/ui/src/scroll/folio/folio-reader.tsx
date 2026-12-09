@@ -13,6 +13,7 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  useWindowDimensions,
   View,
   type LayoutChangeEvent,
   type NativeScrollEvent,
@@ -29,7 +30,7 @@ import { useFocusRing } from '../../display/focus-ring';
 import { scrollPageSurface } from '../../display/scroll-page-surface';
 import { Text } from '../../text/text';
 import { usePagePalette } from '../page/page-palette';
-import type { PictureStyleId } from '../picture';
+import { styledPlateOf, usePlatesVersion, type PictureStyleId } from '../picture';
 import { useArticleActivity } from '../reading/use-activity';
 import { useReadingViewport } from '../reading/reading-viewport';
 import type { ReadingViewport, UnitReadingObserver } from '../reading/types';
@@ -42,11 +43,27 @@ import { useBeatReading } from './beat-reading';
 import { BeatView } from './beat-view';
 import { EssayOpening } from './essay-opening';
 import { EndPlateView } from './end-plate';
-import { canPinHolds, figureHeightFor, holdsBeside, isWide, readingBandOf } from './essay-layout';
+import {
+  canPinHolds,
+  captionRoomFor,
+  figureHeightFor,
+  holdsBeside,
+  isWide,
+  readingBandOf,
+  styledFigureFits,
+  styledFigureMost,
+} from './essay-layout';
 import { FigureView } from './figure-view';
 import { folioKeyOf, type FolioKey } from './folio-keys';
 import { HoldView } from './hold-view';
-import { beatsOf, type Beat, type Figure, type FigureControl, type ReadingModel } from './reading-model';
+import {
+  beatsOf,
+  type Beat,
+  type Figure,
+  type FigureControl,
+  type HoldBlock,
+  type ReadingModel,
+} from './reading-model';
 import { createKeptPlace } from './kept-place';
 import { stopScrolling, usePersonInput } from './person-input';
 import { useEndPull } from './use-end-pull';
@@ -183,6 +200,15 @@ export function FolioReader({
   );
   const { pulse, pulsePart } = usePulse();
   const figureHeight = figureHeightFor(viewportHeight, beside);
+  // A styled figure takes its drawing's own height (and its caption's), within what its place allows; what the engine has
+  // drawn so far decides which holds pin (below), so the reader is told when it learns a plate.
+  usePlatesVersion();
+  // Until the scroller has been laid out its height is unknown (0): about what it will be (the window less the bars) stands
+  // in, so a styled figure's first frames are near its last.
+  const { height: windowHeight } = useWindowDimensions();
+  const roomHeight = viewportHeight > 0 ? viewportHeight : Math.round(windowHeight * UNMEASURED_SHARE);
+  const inlineMost = styledFigureMost(roomHeight, 'inline', beside);
+  const heldMost = styledFigureMost(roomHeight, 'held', beside);
   // With every picture as its words, a figure is as tall as its words and nothing needs to stay in view: holds lie flat.
   const pinHolds = !textVersion && canPinHolds(viewportHeight, figureHeight, beside, textScale);
 
@@ -423,6 +449,21 @@ export function FolioReader({
   const column = measure === undefined ? styles.column : [styles.column, { maxWidth: measure }];
   // A hold beside its beats needs room for both: the column and the figure's share of the screen.
   const holdColumn = !beside || measure === undefined ? column : [styles.column, { maxWidth: measure * 1.45 }];
+  // A hold of a styled picture pins only where its drawing can be read in the room a pinned figure has (a tall drawing on
+  // a short screen lies flat, each beat followed by the figure, where it has the room of an inline figure). Until the
+  // engine has drawn the picture nothing says no, and a picture it cannot draw keeps today's rules. The caption's room is
+  // budgeted from the width the figure has.
+  const columnWidth = Math.max(0, Math.min(readerWidth - layout.gutter * 2, measure ?? Number.POSITIVE_INFINITY));
+  const holdWidth = beside
+    ? 0.46 * Math.max(0, Math.min(readerWidth - layout.gutter * 2, (measure ?? Number.POSITIVE_INFINITY) * 1.45))
+    : columnWidth;
+  const holdFits = (block: HoldBlock): boolean => {
+    const picture = block.beats[0]?.figure.picture;
+    if (pictureStyle === undefined || picture === undefined) return true;
+    const plate = styledPlateOf(picture, pictureStyle, textScale);
+    const caption = plate?.drawn === true ? plate.caption : picture.caption;
+    return styledFigureFits(plate, heldMost, captionRoomFor(caption, holdWidth, textScale));
+  };
   // A card that appears or grows under a beat (a Quick answer) is brought wholly on screen, never scrolling back up.
   const showFooter = (beatId: string, bottom: number) => {
     const top = places.topOf(beatId);
@@ -475,6 +516,7 @@ export function FolioReader({
         textVersion={textVersion}
         pulsing={pulse?.part}
         pictureStyle={pictureStyle}
+        styledMost={inlineMost}
         testID={`figure-${id}`}
       />
     </View>
@@ -526,7 +568,7 @@ export function FolioReader({
               }
               // Where a pinned figure would leave no room to read, or the pictures are words, a hold is drawn as beats each
               // followed by its figure.
-              if (!pinHolds) {
+              if (!pinHolds || !holdFits(block)) {
                 return block.beats.flatMap((held, index) =>
                   held.figure.key === block.beats[index - 1]?.figure.key
                     ? [renderBeat(held.beat)]
@@ -549,6 +591,7 @@ export function FolioReader({
                   places={places}
                   pulsing={pulse?.part}
                   pictureStyle={pictureStyle}
+                  styledMost={heldMost}
                 />,
               ];
             }),
@@ -570,6 +613,7 @@ export function FolioReader({
               pull={pull}
               endSlot={endSlot}
               pictureStyle={pictureStyle}
+              styledMost={inlineMost}
             />
           </View>
         </Animated.ScrollView>
@@ -700,6 +744,9 @@ function ArrivalNote({ arrival }: { readonly arrival: PartArrival }) {
     </View>
   );
 }
+
+/** About how much of the window the scroller is once the top bar and the dock are taken off (844 px of window, 709 of scroller). */
+const UNMEASURED_SHARE = 0.84;
 
 const styles = StyleSheet.create({
   page: { flex: 1, minHeight: 0, overflow: 'hidden' },
