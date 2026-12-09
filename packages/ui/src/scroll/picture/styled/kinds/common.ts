@@ -46,6 +46,22 @@ export function currentOf(
   return -1;
 }
 
+/**
+ * Sets one label under another by their real boxes: if the top of `lower`'s box is not at least `air` units under the
+ * bottom of `upper`'s, `lower` moves down by what is missing. Labels are first placed by line estimates (rows times size
+ * times line height), and the real box of a face is taller than that and differs between faces and platforms (a serif's
+ * ascent and descent, rounded at the pixel size the browser draws it at), so wherever two lines are meant not to touch
+ * the placement is checked against the boxes. `air` also covers the drawing being shown at the reader's scale, where the
+ * same boxes differ by a fraction of a unit from the ones measured here at plate scale (`pen.ts`).
+ */
+export function clearBelow(upper: Label, lower: Label, air = 2): void {
+  const above = upper.box();
+  const below = lower.box();
+  const missing = above.y + above.height + air - below.y;
+  if (missing <= 0) return;
+  lower.move(parseFloat(lower.el.getAttribute('x') ?? '0'), parseFloat(lower.el.getAttribute('y') ?? '0') + missing);
+}
+
 export const labTone = (level: number, focus: number, tone: 'warm' | 'cool' | undefined): ToneName =>
   focus > 0.5 ? 'acc' : level < 0.5 ? 'faint' : tone === 'warm' || tone === 'cool' ? tone : 'ink';
 

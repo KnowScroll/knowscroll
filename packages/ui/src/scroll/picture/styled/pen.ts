@@ -51,6 +51,14 @@ import type {
  *
  * `textScale` (the reader's text size, 1 or more) multiplies every label size the pen writes or measures. The audit says
  * whether the scaled drawing still fits; the host falls back to today's renderer when it does not.
+ *
+ * **The pen measures at plate scale.** A browser lays out SVG text at the scale the svg is shown at: it rounds a face's
+ * ascent and descent at the scaled pixel size, so `getBBox` of the same label differs by up to a unit or so from one scale
+ * to another (more at small scales). Boxes measured while placing labels and boxes measured by the audit must be the same
+ * boxes, so while a drawing is made the svg is kept at one CSS px per plate unit (`width: 360px; height: Hpx`, following
+ * `finish`), whatever size the host will show it at; the host sizes it for the screen afterwards. Placement that depends
+ * on the real box of a label (a line set under another) leaves a little air besides, since the drawing is shown at the
+ * reader's scale, where the same boxes can differ by a fraction of a unit.
  */
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -261,6 +269,12 @@ const overlap = (a: Box, b: Box): number =>
   Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
   Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
 
+/** Keeps the svg at one CSS px per plate unit, so text is measured at the same scale whenever it is (see the header). */
+function plateSize(svg: SVGSVGElement, width: number, height: number): void {
+  svg.style.width = `${width}px`;
+  svg.style.height = `${height}px`;
+}
+
 interface Obstacle extends Box {
   readonly own: string | undefined;
 }
@@ -277,6 +291,7 @@ export function startPen(svg: SVGSVGElement, o: PenOptions): Pen {
   const wob = S.wobble;
   const ts = Math.max(1, o.textScale ?? 1);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  plateSize(svg, W, H);
   svg.setAttribute('font-family', S.font.hand);
   svg.setAttribute('data-style', S.id);
   const defs = el('defs', {}, svg);
@@ -878,6 +893,7 @@ export function startPen(svg: SVGSVGElement, o: PenOptions): Pen {
   function finish(h?: number): number {
     H = Math.max(220, Math.min(360, Math.ceil(h || H)));
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    plateSize(svg, W, H);
     if (svg.firstChild !== defs) svg.insertBefore(defs, svg.firstChild);
     layers.ground.replaceChildren();
     // The ground is laid again on every call: what the last call added to the defs goes, so ids stay unique.

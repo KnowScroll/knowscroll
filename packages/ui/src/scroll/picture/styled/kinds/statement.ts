@@ -2,7 +2,7 @@ import { at, sum } from '../util';
 import { startPen } from '../pen';
 import { makeTimeline } from '../timeline';
 import type { DrawEnv, Label, Part, StateList, StyledDrawing, Swipe, Tween } from '../types';
-import { toneOf, type PictureOf } from './common';
+import { clearBelow, toneOf, type PictureOf } from './common';
 
 type StatementPicture = PictureOf<'statement'>;
 
@@ -126,14 +126,14 @@ export function drawStatement(
       tone: 'ink',
     });
     who.move(X, wy + who.ascent, 'start');
+    clearBelow(q, who);
     const wk = where
       ? k.text('labels', where, { x: X, y: 0, anchor: 'start', size: 15, maxW, lines: 2, min: 14, tone: 'ink2' })
       : null;
     if (wk) {
       wk.move(X, wy + who.height + 4 + wk.ascent, 'start');
       // The real boxes of a serif face are taller than the line height: keep the two lines from touching.
-      const gap = who.box().y + who.box().height + 1 - wk.box().y;
-      if (gap > 0) wk.move(X, wy + who.height + 4 + wk.ascent + gap, 'start');
+      clearBelow(who, wk);
     }
     const bottom = Math.max(wy + who.height + (wk ? 4 + wk.height : 0), wk ? wk.box().y + wk.box().height : 0);
     const H = k.finish(Math.max(220, bottom + 22));
@@ -241,7 +241,10 @@ export function drawStatement(
     const content = lab.height + (note ? 6 + note.height : 0);
     const top = y + (at(hs, i) - content) / 2;
     lab.move(X, top + lab.ascent, 'start');
-    if (note) note.move(X, top + lab.height + 6 + note.ascent, 'start');
+    if (note) {
+      note.move(X, top + lab.height + 6 + note.ascent, 'start');
+      clearBelow(lab, note);
+    }
     const cy = top + lab.size * 0.56;
     dots.push(
       k.part(it.id, { d: k.penFor(it.id).circle(26, cy, 9 * Math.sqrt(k.ts), 0.8), tone: toneOf(it.tone), level: 1 }),

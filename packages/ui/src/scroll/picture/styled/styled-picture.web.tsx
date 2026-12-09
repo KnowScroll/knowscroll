@@ -72,9 +72,32 @@ function canMeasure(svg: SVGSVGElement): boolean {
   return width > 0;
 }
 
+/** Sizes the svg for the screen: `viewBox` units times the scale (the pen left it at one px per unit while it measured). */
+function showAt(svg: SVGSVGElement, height: number, fit: Fit): void {
+  const scale = displayScale(height, fit);
+  if (scale <= 0) return;
+  svg.style.width = `${PLATE_WIDTH * scale}px`;
+  svg.style.height = `${height * scale}px`;
+}
+
 /** How the last change was drawn, for a browser test to read: `tween`, `crossfade` (a state taken at once) or `none`. */
 function say(plate: HTMLElement | null, how: StageTransition): void {
   plate?.setAttribute('data-ks-figure-transition', how);
+}
+
+/** What decides the scale a drawing is shown at: the box it fills, or, as itself, the room under its caption. */
+interface Fit {
+  readonly width: number;
+  readonly height: number;
+  readonly most: number | undefined;
+  readonly captionRoom: number;
+}
+
+/** The scale a drawing `height` units tall is shown at (0 until the box has been measured). */
+function displayScale(height: number, fit: Fit): number {
+  if (fit.most === undefined) return plateScale(height, fit.width, fit.height);
+  // never 0 once the box is measured: a drawing left no room at all is too small, which the host's check says
+  return fit.width > 0 ? Math.max(1e-4, plateScale(height, fit.width, fit.most - fit.captionRoom)) : 0;
 }
 
 interface Built {
@@ -139,11 +162,15 @@ export function StyledPicture({
       ? undefined
       : (built?.caption ?? (drawnBefore === undefined ? picture.caption : drawnBefore.caption));
 
+  const captionRoom = caption === undefined ? 0 : captionHeight;
+  const fit: Fit = { width: box.width, height: box.height, most: natural?.most, captionRoom };
   const latest = useRef(index);
-  // What the build below reads: the state to show and who to tell, as of the latest render.
+  const fitRef = useRef(fit);
+  // What the build below reads: the state to show, who to tell and the room, as of the latest render.
   useLayoutEffect(() => {
     latest.current = index;
     fallback.current = onFallback;
+    fitRef.current = fit;
   });
 
   // The box, before the first paint: a layout effect's state is drawn in the same frame, so a figure that takes its
@@ -182,6 +209,8 @@ export function StyledPicture({
         drawing.update(current.current);
         shown.current = true;
         const found = { height: drawing.height, needScale: scaleNeeded(svg), caption: drawing.caption };
+        // The pen kept the svg at plate scale while it measured (`pen.ts`): it is shown at the screen's scale from here on.
+        showAt(svg, found.height, fitRef.current);
         rememberPlate(key, { drawn: true, ...found });
         setBuilt(found);
       } catch (error) {
@@ -207,14 +236,7 @@ export function StyledPicture({
   }, [picture, style, statesKey, dark, textScale, measured]);
 
   // The room the drawing has: the box it fills, or, as itself, what is left of `natural.most` under its caption.
-  const captionRoom = caption === undefined ? 0 : captionHeight;
-  const scale =
-    natural === undefined
-      ? plateScale(height, box.width, box.height)
-      : // never 0 once the box is measured: a drawing left no room at all is too small, which the check below says
-        box.width > 0
-        ? Math.max(1e-4, plateScale(height, box.width, natural.most - captionRoom))
-        : 0;
+  const scale = displayScale(height, fit);
 
   // A box too small for the labels to be read is no place for this drawing.
   useEffect(() => {
@@ -280,7 +302,13 @@ export function StyledPicture({
     overflow: 'hidden',
     ...(natural === undefined ? { position: 'absolute', inset: 0 } : { width: '100%' }),
   };
-  const svgStyle: CSSProperties = { display: 'block', width: PLATE_WIDTH * scale, height: height * scale };
+  // `flexShrink: 0`: the plate centres it as a flex item, and the size it is given is the scale it is drawn and audited at.
+  const svgStyle: CSSProperties = {
+    display: 'block',
+    flexShrink: 0,
+    width: PLATE_WIDTH * scale,
+    height: height * scale,
+  };
   return (
     <View
       role="img"
@@ -301,7 +329,7 @@ export function StyledPicture({
           aria-hidden
           focusable="false"
           viewBox={`0 0 ${PLATE_WIDTH} ${height}`}
-          style={scale > 0 ? svgStyle : { display: 'block' }}
+          style={scale > 0 ? svgStyle : { display: 'block', flexShrink: 0 }}
         />
       </div>
       {caption === undefined ? null : (

@@ -2,7 +2,7 @@ import { at, clamp, ease, ramp, sum } from '../util';
 import { startPen } from '../pen';
 import { makeTimeline } from '../timeline';
 import type { DrawEnv, StyledDrawing, StateList, Swipe, Tween, Part } from '../types';
-import { focusFn, labTone, numBlob, toneOf, type NumBlob, type PictureOf } from './common';
+import { clearBelow, focusFn, labTone, numBlob, toneOf, type NumBlob, type PictureOf } from './common';
 
 /**
  * Flow: steps down a hand-inked track: a numbered blob per step, an arrow that draws on to the next, the label and the
@@ -84,7 +84,10 @@ export function drawFlow(svg: SVGSVGElement, pic: PictureOf<'flow'>, states: Sta
     const c = content(i, !!note);
     const top = y + (at(rh, i) - c) / 2;
     lab.move(LX, top + lab.ascent);
-    if (note) note.move(LX, top + lab.height + 8 + note.ascent);
+    if (note) {
+      note.move(LX, top + lab.height + 8 + note.ascent);
+      clearBelow(lab, note);
+    }
     cys.push(top + lab.size * 0.58);
     y += at(rh, i);
   });
