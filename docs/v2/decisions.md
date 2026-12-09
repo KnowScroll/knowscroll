@@ -5589,3 +5589,13 @@ Confirmed by: `versions.test.ts` (the `.v7` pin, `.v6` kept and never made again
 - **Where the values live.** `ops/vps/ansible/group_vars/all.yml` (`ks_v2_reasoning_production_*`, `ks_v2_supply_growth_worlds`, `ks_v2_topic_growth_worlds`), written into `/etc/knowscroll/dev.v2.env` by the `worlds_v2` role. The file is written whole on every run, so it is never edited by hand. A world not listed gets no line at all.
 - **Watching it.** A scheduled agent reads the growth runs (`supply gaps`, `content topic-candidates`, `production-status`, the worker journal) every six hours and reports on #895.
 - **To turn it off.** Remove the world from the two lists, run the playbook, and restart `ks2-worker@dev` and `ks2-api@dev`.
+
+## D-454 · 2026-12-09 · Dev's gap loop stops at 3 explanations a planet until web search finds topics new pages (#895)
+
+**Builds on** D-414 (the gap loop) and D-453 (growth on for dev). **Amends** dev's settings only. Stage and live keep the key unset.
+
+- **The owner's words** (9 December, in chat): "27 A", the answer to "pause the 'more Scrolls for existing topics' part until web search can find it new pages; keep everything else on".
+- **Why.** A Scroll the gap loop asks for may only use the pages its topic already used. Most topics have one or two pages, so past three Scrolls it retells what the topic has. Its first six Scrolls on dev, for Computing topics, all repeated released Scrolls on the same single pages; they stay held and are not released.
+- **What changes.** `KS_SUPPLY_GAP_DEPTH_TARGET=3` on dev (default 6). Every servable topic already has three released explanations, so the next scan finds no shallow planet and closes the open `shallow_planet` gaps as `filled`. Thin planets, empty facets and readers' demand still open gaps, so a new topic still gets its first Scrolls. Topic growth is unchanged.
+- **Where the value lives.** `ops/vps/ansible/group_vars/all.yml` (`ks_v2_supply_gap_depth_target`), written into `/etc/knowscroll/dev.v2.env` by the `worlds_v2` role.
+- **Undo.** Web search (Serper) is the next research step. Once it finds topics new pages, the value goes back to 6 (remove dev from the map, run the playbook, restart `ks2-worker@dev`).

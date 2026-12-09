@@ -124,6 +124,11 @@ ks_v2_reasoning_production_tokens_per_day: { dev: 6000000 }
 # unset (off). Dev since step 7 (#895, the owner's call on 8 Dec 2026).
 ks_v2_supply_growth_worlds: [dev]
 ks_v2_topic_growth_worlds: [dev]
+# How many released explanations a planet should have before the gap loop stops calling it shallow
+# (KS_SUPPLY_GAP_DEPTH_TARGET, default 6, 3 to 50). A world not listed leaves the key unset (6). Dev is at 3
+# (#895, D-454): the gap loop may only reuse the pages a topic already used, and most topics have one or two,
+# so its Scrolls past 3 retold Scrolls the topic had. It goes back to 6 once web search finds topics new pages.
+ks_v2_supply_gap_depth_target: { dev: 3 }
 # How many shared Scroll productions Quartermaster's Create may start per UTC day, per world
 # (KS_SUPPLY_CREATE_DAILY_CAP, #239, D-037). Both the API (people's requests) and the worker (the
 # Planner's demand) read it; a world not listed gets 0, which turns Create off.
