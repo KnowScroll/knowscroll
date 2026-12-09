@@ -26,6 +26,16 @@ if the URL rule above allows it (a host that is not on the reviewed list, a cred
 no namespace, never the main page; any other host any path below its root) and it is not the page itself, at most 300. Nothing is fetched or executed by it; the fetch that returns the
 links is the same fetch, with the same DNS, redirect and size checks, that returns the passages.
 
+## Web search (`serper.ts`, #895)
+
+`serperSearch(options)` is the one adapter for web search, used by the gap loop and the operator's `content find-pages` to find pages to fetch: exactly one `POST` to Serper's search endpoint with the key in
+`X-API-KEY`, no retry, no redirect following, at most 512 KiB of response, the whole exchange under one timeout. It returns an outcome that is never an exception: `ok` with the organic results'
+titles, addresses and positions (the snippet is dropped here, because a search snippet is never evidence), `failed` with a code (`key_rejected`, `rate_limited`, `request_refused`, `server_error`,
+`redirect_refused`, `malformed_response`, `query_refused`, `refused_in_transaction`) and the HTTP status, or `unknown` (`timeout`, `network_error`, `gateway_timeout`, `interrupted_read`) when the request
+may have been served: the caller records it and never retries it. The key is only ever in the one header; no message, outcome or log carries it. It refuses to run inside a database transaction
+(`assertOutsideTransaction`). It adds no host: the research host list above decides what may be fetched, and a result off the list is dropped by the caller. Its ledger, cap and use are Content's
+(`modules/content/README.md`, "Finding new pages by web search"). The endpoint, header, body (`q` and `num`) and answer shape were confirmed by one real call the coordinator made on 9 Dec 2026 (HTTP 200, top-level keys `credits`, `organic` and `searchParameters`, organic items with `displayedLink`, `link`, `position`, `snippet` and `title`); this adapter has not made a real call itself yet. A 2xx body without an `organic` list is `malformed_response` (an empty list is a real "no results").
+
 Run `pnpm --filter @knowscroll/backend exec vitest run src/infrastructure/research` from the root.
-Authored network fixtures cover refused URLs and addresses, redirects, limits and extraction;
+Authored network fixtures cover refused URLs and addresses, redirects, limits and extraction, and a fake `fetch` covers the search adapter;
 they make no live network calls and do not verify that an upstream page remains available.

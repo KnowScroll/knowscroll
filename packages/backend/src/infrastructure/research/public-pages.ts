@@ -41,7 +41,11 @@ export interface ResearchPage {
   readonly passages: readonly ResearchPassage[];
 }
 export class ResearchRefusal extends Error {
-  constructor(readonly code: string) {
+  /** `status` is the HTTP status of an `http_refused`: a caller may tell a page that is gone (404, 410) from a host that was busy (429, 5xx). */
+  constructor(
+    readonly code: string,
+    readonly status?: number,
+  ) {
     super(code);
     this.name = 'ResearchRefusal';
   }
@@ -315,7 +319,7 @@ async function readResearchHtml(
       url = researchUrl(new URL(response.headers.location, url).href);
       continue;
     }
-    if (response.status !== 200) throw new ResearchRefusal('http_refused');
+    if (response.status !== 200) throw new ResearchRefusal('http_refused', response.status);
     if (!/^text\/html(?:\s*;|$)/iu.test(response.headers['content-type'] ?? ''))
       throw new ResearchRefusal('content_type_refused');
     const charset = /charset\s*=\s*["']?([^;"'\s]+)/iu.exec(response.headers['content-type'] ?? '')?.[1];

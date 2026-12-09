@@ -6,12 +6,15 @@ import type { LogEvent } from '@knowscroll/backend/infrastructure/observability'
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import {
   chooseScrollRecipeIn,
+  fetchResearchPage,
   makeCatalogue,
   makeEnqueueScrollProduction,
+  makeFindPages,
   makeProposeRecipes,
   readGapRecipes,
   readRecipeStates,
   readReleasedCoverage,
+  serperSearch,
   showServableTopics,
 } from '@knowscroll/backend/modules/content/nest-providers';
 import { briefGapQueue, scanGapsQueue } from '@knowscroll/backend/modules/supply';
@@ -28,10 +31,21 @@ import {
 import type { ProductionReasoningHarness, WithProductionScope } from '@knowscroll/backend/reasoning';
 
 /**
+ * Whether the gap loop looks for new pages by web search: the world turned search on, gave it a daily cap above 0, and the key was read. Any one
+ * missing and the brief pass does exactly what it did before search existed: it does not even read the library for it.
+ */
+export const pageSearchRuns = (config: Pick<WorkerConfig, 'researchSearch'>): boolean =>
+  config.researchSearch.enabled && config.researchSearch.dailyCap > 0 && config.researchSearch.serper !== undefined;
+
+/**
  * The gap loop's two scheduled consumers (#674, D-414): `supply.scan-gaps` (SQL only) and `supply.brief-gap` (background class: it asks
  * the brief role through the production harness and commissions production of what code accepts, held for review). Both are registered
  * on every worker and both do nothing while `KS_SUPPLY_GROWTH_ENABLED` is off, so a world that leaves it off keeps its cron
  * jobs short and harmless; the brief job also needs the production grant (`KS_REASONING_PRODUCTION_ENABLED`). They log counts only.
+ *
+ * Where search is on (`KS_RESEARCH_SEARCH_ENABLED=1` and a daily cap above 0, #895) the brief job also looks for new research pages before it
+ * asks the brief role about a shallow planet or an empty facet that has no unused eligible page: once a UTC day for a planet, within the cap,
+ * only on the research host list, one provider call at a time outside any transaction (`content.pages_found` logs counts).
  */
 export function gapLoopConsumers(deps: {
   readonly config: WorkerConfig;
@@ -61,6 +75,15 @@ export function gapLoopConsumers(deps: {
     harness: deps.harness,
   });
   const enqueueProduction = makeEnqueueScrollProduction(deps.boss);
+  const { serper } = config.researchSearch;
+  const findPages = pageSearchRuns(config)
+    ? makeFindPages({
+        db,
+        search: serper === undefined ? undefined : serperSearch(serper),
+        read: (url) => fetchResearchPage(url),
+        dailyCap: config.researchSearch.dailyCap,
+      })
+    : undefined;
   const brief = makeBriefGaps({
     enabled: config.supplyGrowthEnabled && config.reasoning.productionEnabled,
     growthDailyCap: config.supplyGrowthDailyCap,
@@ -69,6 +92,28 @@ export function gapLoopConsumers(deps: {
     // Create's decision reads the library on the transaction that holds the commissioning lock; the planning reads use the pool.
     growth: growthStore(db, { readRecipes: readGapRecipes, chooseRecipe: chooseScrollRecipeIn }),
     readGapRecipes: (target) => readGapRecipes(db, target),
+    ...(findPages === undefined
+      ? {}
+      : {
+          // A failure of search never stops the pass: the brief role is asked about the pages the planet already has.
+          findPages: async (target: { readonly topicId: string; readonly facetId?: string }, signal: AbortSignal) => {
+            try {
+              const result = await findPages({ ...target, purpose: 'gap_loop', onlyIfNeeded: true }, signal);
+              if (result.kind === 'done')
+                logEvent('content.pages_found', {
+                  outcome: 'done',
+                  context: target.topicId,
+                  searched: result.searched,
+                  count: result.fetched,
+                  eligible: result.eligible,
+                  refused: result.refused,
+                  ...(result.stopped === undefined ? {} : { reasonCode: result.stopped }),
+                });
+            } catch (error) {
+              logEvent('content.pages_found', { outcome: 'failed', context: target.topicId, error });
+            }
+          },
+        }),
     propose: async (request, signal) => proposalOf(await propose({ ...request, dryRun: false }, signal)),
     enqueueProduction: async (recipe, take) => {
       await enqueueProduction(recipe, take);

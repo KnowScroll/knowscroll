@@ -21,9 +21,11 @@ import {
   storeAcceptedRecipes,
 } from '../adapters/recipe-proposals.js';
 import { recipeBookOf } from '../adapters/stored-recipes.js';
+import { readEligibleFoundPages } from '../adapters/research-pages.js';
 import { readTopicOriginPages } from '../adapters/topic-candidates.js';
 import { readCatalogueIn } from '../adapters/catalogue-store.js';
 import { generatedKeyOf, type BookRecipe } from '../domain/library/generated.js';
+import { canonicalPageUrl, chooseCandidatePages } from '../domain/library/page-search.js';
 import {
   checkRecipeDraft,
   type AcceptedRecipe,
@@ -35,6 +37,7 @@ import {
   MAX_PROPOSAL_RETRY,
   RECIPE_BRIEF_REQUEST_BOUND,
   RECIPE_BRIEF_ROLE_VERSION,
+  candidatesOfContext,
   recipeBriefContext,
   recipeBriefRequestKey,
   recipeBriefRole,
@@ -82,6 +85,8 @@ export type ProposeRecipesResult =
       readonly runId: string;
       readonly contextItems: number;
       readonly candidatePages: number;
+      /** Of those, the pages web search found that no recipe of the planet uses yet (#895). */
+      readonly freshPages: number;
       readonly existingRecipes: number;
       readonly requestBound: number;
     }
@@ -170,11 +175,19 @@ async function factsOf(
     db,
     planet.map((recipe) => recipe.key),
   );
-  // A topic that grew from a candidate page (#674, D-422) holds that page, which is all its first recipes can rest on.
-  const candidates = [
-    ...held,
-    ...(await readTopicOriginPages(db, topic.id)).filter((origin) => !held.some((page) => page.url === origin.url)),
-  ];
+  // A topic that grew from a candidate page (#674, D-422) holds that page, which is all its first recipes can rest on. Pages that web search
+  // found and code read (#895) are fresh while no recipe of the planet names them and no job of the planet held them: listed first.
+  const used = new Set(
+    [...planet.flatMap((recipe) => recipe.pages), ...held.map((page) => page.url)].map(
+      (url) => canonicalPageUrl(url) ?? url,
+    ),
+  );
+  const candidates = chooseCandidatePages({
+    held,
+    origin: await readTopicOriginPages(db, topic.id),
+    found: (await readEligibleFoundPages(db, topic.id)).filter((page) => researchUrlAllowed(page.url)),
+    used,
+  });
   if (candidates.length === 0) return { kind: 'refused', reason: 'no_candidate_pages' };
   return {
     facts: {
@@ -290,6 +303,7 @@ export async function previewRecipeProposal(
     runId: prepared.runId,
     contextItems: prepared.items.length,
     candidatePages: prepared.facts.candidates.length,
+    freshPages: prepared.facts.candidates.filter((page) => page.fresh === true).length,
     existingRecipes: prepared.facts.existing.length,
     requestBound: RECIPE_BRIEF_REQUEST_BOUND,
   };
@@ -409,6 +423,13 @@ export function makeProposeRecipes(deps: ProposeRecipesDependencies) {
     const items: readonly ContextItem[] | undefined = proposal.items;
     if (items === undefined)
       return { kind: 'failed', runId, code: 'frozen_context_unreadable', unknown: false, closed: false };
+    // The drafts are checked against the pages the model was shown (the frozen context), besides the pages code holds now: a page that search
+    // found since, or an older one it pushed out of the eight listed, never turns an answer already paid for into `page_not_candidate`.
+    const shown = candidatesOfContext(items);
+    const checked = {
+      ...facts,
+      candidates: [...shown, ...facts.candidates.filter((page) => !shown.some((seen) => seen.url === page.url))],
+    };
 
     const outcome = await deps.harness.proposeProduction(
       {
@@ -431,7 +452,7 @@ export function makeProposeRecipes(deps: ProposeRecipesDependencies) {
     }
     if (outcome.kind === 'budget_exhausted' || outcome.kind === 'quota_unavailable')
       return { kind: 'paused', runId, code: pauseCode(outcome) };
-    if (outcome.kind === 'proposed') return storeAnswer(runId, facts, request, outcome);
+    if (outcome.kind === 'proposed') return storeAnswer(runId, checked, request, outcome);
     const code = uncheckedCode(outcome);
     if (settlementOf(outcome) === 'open')
       return { kind: 'failed', runId, code, unknown: outcome.kind === 'unknown', closed: false };

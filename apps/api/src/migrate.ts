@@ -14,7 +14,7 @@ import {
   migrateToLatest,
 } from '@knowscroll/backend/infrastructure/postgres';
 import { loadMigrations } from '@knowscroll/migrations';
-import { declaredQueues } from './queues.js';
+import { declaredQueuesFor } from './queues.js';
 
 /**
  * `node dist/migrate.js`: applies pending reviewed SQL migrations, installs or upgrades the
@@ -65,7 +65,7 @@ async function main(): Promise<number> {
     });
     try {
       await boss.start();
-      for (const removed of await applyQueueDeclarations(boss, declaredQueues))
+      for (const removed of await applyQueueDeclarations(boss, declaredQueuesFor(config.pageSearch)))
         logEvent('jobs.schedule_removed', { queue: removed.queue });
     } finally {
       await boss.stop({ graceful: false });

@@ -74,4 +74,11 @@ export {
   type GapKind,
   type GapStatus,
 } from './domain/gaps.js';
-export { scanGapsQueue, briefGapQueue, GapJobPayloadSchema, type GapJobPayload } from './gap-events.js';
+export {
+  scanGapsQueue,
+  briefGapQueue,
+  briefGapQueueFor,
+  briefGapClaimSeconds,
+  GapJobPayloadSchema,
+  type GapJobPayload,
+} from './gap-events.js';

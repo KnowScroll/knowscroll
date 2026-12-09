@@ -107,6 +107,17 @@ export function makeBriefGaps(p: GapBriefPorts): BriefGaps {
       }
       // Nothing is in the pipeline and nothing waits to be produced: ask the brief role, if the day's budget allows another attempt.
       if (!mayPropose(p.growthDailyCap, startedToday, await p.store.attemptedSince(since))) break;
+      // A planet that is only shallow, or has an empty facet, has its pages already: before the model drafts more from them, web search looks
+      // for new ones (off, and then a no-op, unless the world turned search on). The brief role then sees what it found.
+      if (
+        p.findPages !== undefined &&
+        (gap.kind === 'shallow_planet' || gap.kind === 'empty_facet') &&
+        !signal.aborted
+      ) {
+        await p.findPages(targetOf(gap), signal);
+        // The worker may have been told to stop while it looked: stop the pass as the loop does at its top, before an attempt is begun.
+        if (signal.aborted) break;
+      }
       const day = await p.store.beginAttempt(gap.id, utcDay(now), now);
       if (day === undefined) continue;
       const result = await p.propose({ ...targetOf(gap), retry: gap.attempts, day }, signal);

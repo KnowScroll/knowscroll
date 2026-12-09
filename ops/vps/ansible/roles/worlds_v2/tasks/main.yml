@@ -11,6 +11,12 @@
     fail_msg: ks_v2_worlds may name only dev, stage and live.
     quiet: true
 
+- name: Worlds that may search the web are v2 worlds (#895)
+  ansible.builtin.assert:
+    that: ks_v2_research_search_worlds | difference(ks_v2_worlds) | length == 0
+    fail_msg: ks_v2_research_search_worlds may name only worlds in ks_v2_worlds.
+    quiet: true
+
 - name: The v2 worlds, with their v1 settings (port, host, OOM score)
   ansible.builtin.set_fact:
     ks_v2_world_list: "{{ ks_worlds | selectattr('name', 'in', ks_v2_worlds) | list }}"
@@ -214,6 +220,13 @@
       # Worker only: new topics grow under existing systems, hidden until approved (D-422). Needs the gap loop. Unset (off) in a world not listed.
       KS_TOPIC_GROWTH_ENABLED=1
       {% endif %}
+      {% if item.name in ks_v2_research_search_worlds %}
+      # Worker and operator only: the gap loop may search the web for new research pages, on the research host list only (#895, D-013). The cap is
+      # the searches of a UTC day, the loop's and an operator's together; 0 searches nothing. The key is in secrets/shared/serper.env (a drop-in of
+      # the worker unit). Unset (off) in a world not listed.
+      KS_RESEARCH_SEARCH_ENABLED=1
+      KS_RESEARCH_SEARCH_DAILY_CAP={{ ks_v2_research_search_daily_cap[item.name] | default(0) }}
+      {% endif %}
       # API and worker: the day's cap on productions that a request or the Planner's demand may start
       # (#239). 0 turns Create off.
       KS_SUPPLY_CREATE_DAILY_CAP={{ ks_v2_supply_create_daily_cap[item.name] | default(0) }}
@@ -304,6 +317,49 @@
       config.invalid. Fix the file on the server (never print its contents) and run this role again.
   when: not ansible_check_mode and ks_v2_minimax_shape.stdout != 'ok'
 
+# #895: the Serper key for web search (D-013). Only a world listed in ks_v2_research_search_worlds reads it, through a drop-in of its own
+# worker unit (the unit file is one template for every world, so the key cannot go there). With no world listed (today) none of these tasks
+# does anything and the playbook changes nothing on the server. A missing file would stop the worker unit; a key of a shape no key has makes
+# the worker exit with config.invalid, which takes its other consumers down with it. The test returns only ok or bad: the value is never
+# printed, never registered with output, never logged.
+- name: The Serper key file is on the server (only where a world may search the web; copied once from the owner's Mac, never in Git)
+  ansible.builtin.stat:
+    path: /etc/knowscroll/secrets/shared/serper.env
+    get_checksum: false
+  register: ks_v2_serper
+  when: ks_v2_research_search_worlds | length > 0
+
+- name: Refuse to enable web search without it
+  ansible.builtin.fail:
+    msg: >-
+      /etc/knowscroll/secrets/shared/serper.env is missing. A world in ks_v2_research_search_worlds reads
+      SERPER_API_KEY from it (#895) and its worker would not start, taking its other consumers with it; copy
+      the file once from the owner's Mac (root, 0600, never printed) and run this role again.
+      See docs/v2/operations/scroll-production.md ("Finding new pages by web search").
+  when: ks_v2_research_search_worlds | length > 0 and not ks_v2_serper.stat.exists and not ansible_check_mode
+
+# No `export ` prefix: systemd's EnvironmentFile= does not read such a line, so the worker would start without the key.
+- name: The file defines SERPER_API_KEY in the shape the worker accepts (returns only ok or bad; the value is never printed)
+  ansible.builtin.shell: |
+    set -eu
+    if grep -Eq "^SERPER_API_KEY=[\"']?[A-Za-z0-9_-]{20,128}[\"']?[[:space:]]*\$" /etc/knowscroll/secrets/shared/serper.env; then
+      echo ok
+    else
+      echo bad
+    fi
+  register: ks_v2_serper_shape
+  changed_when: false
+  no_log: true
+  when: ks_v2_research_search_worlds | length > 0 and not ansible_check_mode
+
+- name: Refuse to enable web search with a missing or malformed key
+  ansible.builtin.fail:
+    msg: >-
+      /etc/knowscroll/secrets/shared/serper.env does not define SERPER_API_KEY as 20 to 128 letters, digits,
+      hyphens or underscores, on a line of its own with no `export` in front (systemd does not read it). The worker would exit with config.invalid. Fix the file on the server (never
+      print its contents) and run this role again.
+  when: ks_v2_research_search_worlds | length > 0 and not ansible_check_mode and ks_v2_serper_shape.stdout != 'ok'
+
 - name: V2 units (the instance name is the world; installed, not enabled)
   ansible.builtin.template:
     src: "{{ item }}.j2"
@@ -334,4 +390,27 @@
   loop: "{{ ks_v2_world_list | product(ks_v2_services | list) | list }}"
   loop_control:
     label: ks2-{{ item.1 }}@{{ item.0.name }}
+  notify: Reload systemd for v2
+
+# #895: a world that may search the web reads the Serper key; a world that may not does not (and loses the drop-in if it was taken off the
+# list). With no world listed the second task finds nothing to remove, so applying the playbook changes nothing.
+- name: Worlds that may search the web read the Serper key (a drop-in of the worker unit only; the API never gets it)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/ks2-worker@{{ item.name }}.service.d/serper.conf
+    mode: "0644"
+    content: |
+      [Service]
+      EnvironmentFile=/etc/knowscroll/secrets/shared/serper.env
+  loop: "{{ ks_v2_world_list | selectattr('name', 'in', ks_v2_research_search_worlds) | list }}"
+  loop_control:
+    label: ks2-worker@{{ item.name }}
+  notify: Reload systemd for v2
+
+- name: Worlds that may not search the web do not read the Serper key
+  ansible.builtin.file:
+    path: /etc/systemd/system/ks2-worker@{{ item.name }}.service.d/serper.conf
+    state: absent
+  loop: "{{ ks_v2_world_list | rejectattr('name', 'in', ks_v2_research_search_worlds) | list }}"
+  loop_control:
+    label: ks2-worker@{{ item.name }}
   notify: Reload systemd for v2

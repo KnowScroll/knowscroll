@@ -10,6 +10,7 @@ import {
   readWorkerOperatorConfig,
   readReelOperatorConfig,
   readScrollProductionOperatorConfig,
+  readResearchSearchOperatorConfig,
   readTopicGrowthOperatorConfig,
 } from './index.js';
 
@@ -467,6 +468,24 @@ describe('process configuration', () => {
     const config = readMigrateConfig({ DATABASE_URL: secretUrl, KS_WORLD: 'stage' });
     expect(config.world).toBe('stage');
     expect(config.database.applicationName).toBe('knowscroll-migrate-stage');
+    expect(config.pageSearch).toBe(false);
+  });
+
+  it('tells the migration command whether the world searches the web, so the brief queue gets the claim that needs (#895)', () => {
+    const base = { DATABASE_URL: secretUrl, KS_WORLD: 'dev' };
+    const on = { ...base, KS_RESEARCH_SEARCH_ENABLED: '1', KS_RESEARCH_SEARCH_DAILY_CAP: '20' };
+    expect(readMigrateConfig(on).pageSearch).toBe(true);
+    // Off unless the switch is on and the cap is above 0, as the worker reads them.
+    expect(readMigrateConfig(base).pageSearch).toBe(false);
+    expect(readMigrateConfig({ ...on, KS_RESEARCH_SEARCH_ENABLED: '0' }).pageSearch).toBe(false);
+    expect(readMigrateConfig({ ...on, KS_RESEARCH_SEARCH_DAILY_CAP: '0' }).pageSearch).toBe(false);
+    expect(readMigrateConfig({ ...base, KS_RESEARCH_SEARCH_ENABLED: '1' }).pageSearch).toBe(false);
+    // A typo in a setting of the worker never stops a deploy: the worker refuses it, not the migration.
+    expect(
+      readMigrateConfig({ ...base, KS_RESEARCH_SEARCH_ENABLED: 'yes', KS_RESEARCH_SEARCH_DAILY_CAP: 'x' }).pageSearch,
+    ).toBe(false);
+    // The key is the worker's: the migration neither needs nor reads it.
+    expect(readMigrateConfig(on)).not.toHaveProperty('serper');
   });
 
   it('reports release identity and process problems together', () => {
@@ -787,6 +806,63 @@ describe('process configuration', () => {
     expect(
       configurationError(() => readWorkerConfig({ ...env, KS_MINIMAX_REQUEST_TIMEOUT_MS: '300001' })).problems,
     ).toEqual(['KS_MINIMAX_REQUEST_TIMEOUT_MS: out_of_range']);
+  });
+
+  it('has web search off, with a cap of 0 and no key, in every world by default', () => {
+    for (const world of ['local', 'dev', 'stage', 'live']) {
+      const config = readWorkerConfig({ DATABASE_URL: secretUrl, KS_WORLD: world });
+      expect(config.researchSearch).toEqual({ enabled: false, dailyCap: 0 });
+    }
+    expect(readResearchSearchOperatorConfig({})).toEqual({ enabled: false, dailyCap: 0 });
+  });
+
+  it('requires a Serper key in its shape only when search is on, and never echoes it', () => {
+    const base = { DATABASE_URL: secretUrl, KS_WORLD: 'local' };
+    const on = (env: Record<string, string>) =>
+      configurationError(() => readWorkerConfig({ ...base, KS_RESEARCH_SEARCH_ENABLED: '1', ...env }));
+    expect(on({}).problems).toEqual(['SERPER_API_KEY: missing_or_wrong_type']);
+    const wrongShape = on({ SERPER_API_KEY: 'hunter2 very secret key "quoted"' });
+    expect(wrongShape.problems).toEqual(['SERPER_API_KEY: invalid_format']);
+    expect(wrongShape.message).not.toContain('hunter2');
+    expect(on({ SERPER_API_KEY: 'short' }).problems).toEqual(['SERPER_API_KEY: invalid_format']);
+    // A key that is not needed is not checked: search stays off.
+    expect(readWorkerConfig({ ...base, SERPER_API_KEY: 'not a key at all' }).researchSearch).toEqual({
+      enabled: false,
+      dailyCap: 0,
+    });
+    const fixtureKey = 'FIXTUREserperKEY0123456789abcdef0123';
+    expect(
+      readWorkerConfig({ ...base, KS_RESEARCH_SEARCH_ENABLED: '1', SERPER_API_KEY: fixtureKey }).researchSearch,
+    ).toEqual({
+      enabled: true,
+      dailyCap: 0,
+      serper: { apiKey: fixtureKey, timeoutMs: 15_000 },
+    });
+    const capped = readWorkerConfig({
+      ...base,
+      KS_RESEARCH_SEARCH_ENABLED: '1',
+      KS_RESEARCH_SEARCH_DAILY_CAP: '25',
+      KS_SERPER_TIMEOUT_MS: '30000',
+      SERPER_API_KEY: fixtureKey,
+    }).researchSearch;
+    expect(capped).toEqual({ enabled: true, dailyCap: 25, serper: { apiKey: fixtureKey, timeoutMs: 30_000 } });
+    expect(readResearchSearchOperatorConfig({ KS_RESEARCH_SEARCH_ENABLED: '1', SERPER_API_KEY: fixtureKey })).toEqual({
+      enabled: true,
+      dailyCap: 0,
+      serper: { apiKey: fixtureKey, timeoutMs: 15_000 },
+    });
+    expect(
+      configurationError(() => readResearchSearchOperatorConfig({ KS_RESEARCH_SEARCH_ENABLED: '1' })).problems,
+    ).toEqual(['SERPER_API_KEY: missing_or_wrong_type']);
+  });
+
+  it('bounds the search cap and the switch', () => {
+    const base = { DATABASE_URL: secretUrl, KS_WORLD: 'local' };
+    expect(() => readWorkerConfig({ ...base, KS_RESEARCH_SEARCH_DAILY_CAP: '501' })).toThrow(ConfigurationError);
+    expect(() => readWorkerConfig({ ...base, KS_RESEARCH_SEARCH_DAILY_CAP: '-1' })).toThrow(ConfigurationError);
+    expect(() => readWorkerConfig({ ...base, KS_RESEARCH_SEARCH_ENABLED: 'yes' })).toThrow(ConfigurationError);
+    expect(() => readWorkerConfig({ ...base, KS_SERPER_TIMEOUT_MS: '30001' })).toThrow(ConfigurationError);
+    expect(readWorkerConfig({ ...base, KS_RESEARCH_SEARCH_DAILY_CAP: '500' }).researchSearch.dailyCap).toBe(500);
   });
 
   it('reads the worker operator command configuration (world and database only)', () => {

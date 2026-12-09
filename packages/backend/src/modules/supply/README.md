@@ -374,7 +374,10 @@ budget, still held for the operator's read. Four parts, none of them a model exc
    pressing open gaps, at most one for a planet, and for each:
    - **already being filled**: recipes running or held for a read (one for a facet, three for a planet): the gap is noted `commissioned`, nothing is spent;
    - **stored recipes wait to be produced**: they are commissioned (below), with no model call;
-   - **otherwise** it asks the brief role through `content propose-recipes`' path, its request identity and ledger handling unchanged. The gap pins the
+   - **otherwise** it first looks for new research pages by web search, when the world turned search on (#895) and the gap is a `shallow_planet` or an `empty_facet`: Content's find-pages step, in the gap
+     loop's mode (the planet has no unused eligible page, once a UTC day, within `KS_RESEARCH_SEARCH_DAILY_CAP`, only on the research host list; see Content's README). It is Supply's
+     optional `findPages` port: absent where search is off, so the pass is exactly what it was, and a failure of search never stops the pass. Then it asks the brief role through
+     `content propose-recipes`' path, its request identity and ledger handling unchanged. In a world that searches the web the queue's claim is 2850 seconds instead of 2040 (`briefGapClaimSeconds`: the look for pages is at most 270 seconds a gap); the migrate command declares it from the world's settings. The gap pins the
      UTC day of the attempt (`attempt_day`) and sends the attempt number as the retry, so a redelivery after midnight is the same request and is answered
      by the ledger. Two failed attempts (a run that stored nothing) reject the gap with the reason code; a refusal no retry can change (a planet with no page
      held) rejects it at once, is not an attempt and does not use the pass up; an attempt of unknown outcome, or a refusal of the harness that may have

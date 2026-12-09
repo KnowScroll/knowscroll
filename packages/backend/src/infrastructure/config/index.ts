@@ -16,6 +16,7 @@ export {
   readContentOperatorConfig,
   readScrollProductionOperatorConfig,
   readTopicGrowthOperatorConfig,
+  readResearchSearchOperatorConfig,
   readRoomFaceOperatorConfig,
   readMigrateConfig,
   readMediaImportConfig,
@@ -38,6 +39,7 @@ export {
   type OperatorConfig,
   type ReasoningCap,
   type ReasoningSettings,
+  type ResearchSearchSettings,
   type WorkerConfig,
   type WorkerOperatorConfig,
 } from './processes.js';
