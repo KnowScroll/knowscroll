@@ -1,4 +1,9 @@
-import type { CannotRenderReason, RenderScrollResult } from '../../content/public.js';
+import {
+  pictureStyleOfTopics,
+  type CannotRenderReason,
+  type PictureStyleId,
+  type RenderScrollResult,
+} from '../../content/public.js';
 import type { PersonalAuthority } from '../../identity/public.js';
 import type { ReadExposureDocumentPorts } from './ports.js';
 
@@ -13,6 +18,8 @@ export type ReadExposureDocumentResult =
       readonly assetRevision: number;
       readonly document: RenderedDocument;
       readonly degradedEssential: readonly { readonly blockId: string; readonly originalType: string }[];
+      /** The style the Scroll's pictures are drawn in, chosen by its primary topic; absent when it has no topic. */
+      readonly pictureStyle?: PictureStyleId;
     }
   | {
       readonly kind: 'refused';
@@ -29,6 +36,8 @@ export type ReadExposureDocumentResult =
  * Steps: one statement reads the exposure (and rechecks the universe), then content renders the
  *   stored immutable revision: parsed on the client path, negotiated (unsupported blocks become
  *   fallbacks; essential ones are reported). Nothing is written.
+ *   The Scroll's primary topic (public catalogue data) gives the picture style the reader draws it in, so every
+ *   Scroll of one topic looks alike; a Scroll with no topic gets none.
  * Failure/retry: reads are safe to repeat. A document the client's declared capabilities cannot
  *   render at all (no baseline blocks, an unsupported schema) is `cannot_render` with its reason.
  * Invariants: only the consumer document is returned; the internal provenance is never read here.
@@ -53,7 +62,10 @@ export function makeReadExposureDocument(ports: ReadExposureDocumentPorts) {
         return { kind: 'refused', reason: 'exposure_not_found' };
       case 'cannot_render':
         return { kind: 'refused', reason: 'cannot_render', cannotRender: rendered.reason };
-      case 'rendition':
+      case 'rendition': {
+        const pictureStyle = pictureStyleOfTopics(
+          await ports.readTopics({ assetId: exposure.assetId, assetRevision: exposure.assetRevision }),
+        );
         return {
           kind: 'document',
           exposureId: exposure.id,
@@ -61,7 +73,9 @@ export function makeReadExposureDocument(ports: ReadExposureDocumentPorts) {
           assetRevision: exposure.assetRevision,
           document: rendered.document,
           degradedEssential: rendered.degradedEssential,
+          ...(pictureStyle === undefined ? {} : { pictureStyle }),
         };
+      }
     }
   };
 }

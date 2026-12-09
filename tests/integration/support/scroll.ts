@@ -29,6 +29,7 @@ import {
   CATALOGUE,
   CHECK_ASSET_AUDIENCE,
   RENDER_SCROLL,
+  READ_REVISION_TOPICS,
   type ImportEditorialScroll,
   type ReadOrderAudience,
   type RenderScroll,
@@ -251,6 +252,10 @@ export async function scrollUseCases(
     ),
   ]);
   values.set(RENDER_SCROLL, buildFromProviders(contentRenderProviders({ database: DATABASE }), RENDER_SCROLL, values));
+  values.set(
+    READ_REVISION_TOPICS,
+    buildFromProviders(contentRenderProviders({ database: DATABASE }), READ_REVISION_TOPICS, values),
+  );
   // A Scroll ordered from code opens for no one unless a test names the audience that ordered it.
   const ORDER_AUDIENCE = Symbol('test.orderAudience');
   values.set(ORDER_AUDIENCE, options.orderAudience ?? (() => Promise.resolve(new Set<string>())));

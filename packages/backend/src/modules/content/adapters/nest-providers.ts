@@ -17,6 +17,7 @@ import {
   READ_SERIES_TOTAL,
   RESOLVE_CONTINUITY_LINK,
   READ_ENCOUNTER_TOPICS,
+  READ_REVISION_TOPICS,
   READ_SAVED_METADATA,
   READ_SAVED_PAGE_METADATA,
   READ_PUBLIC_CONTENT,
@@ -62,6 +63,7 @@ import {
   type ReadMadeToOrderProduction,
   type ReadOrderAudience,
   type RenderScroll,
+  type ReadRevisionTopics,
 } from '../public.js';
 import {
   readDiscoveryCandidates,
@@ -70,6 +72,7 @@ import {
   readContinuations,
   resolveContinuityLink,
   readEncounterTopics,
+  makeReadRevisionTopics,
   readSavedMetadata,
   readSavedPageMetadata,
   readEncounterAttribution,
@@ -266,6 +269,11 @@ export function contentRenderProviders(tokens: { readonly database: symbol }) {
       provide: RENDER_SCROLL,
       inject: [tokens.database],
       useFactory: (db: Kysely<Database>): RenderScroll => makeRenderScroll(db),
+    },
+    {
+      provide: READ_REVISION_TOPICS,
+      inject: [tokens.database],
+      useFactory: (db: Kysely<Database>): ReadRevisionTopics => makeReadRevisionTopics(db),
     },
     {
       provide: READ_PUBLIC_CONTENT,
