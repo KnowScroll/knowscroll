@@ -293,6 +293,9 @@ export function startPen(svg: SVGSVGElement, o: PenOptions): Pen {
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   plateSize(svg, W, H);
   svg.setAttribute('font-family', S.font.hand);
+  // Text scales exactly with the drawing: without hinting, a label measured at one px per unit keeps its proportions at the
+  // reader's scale on every system (Linux Chromium hints at the shown size and pushed a note past the plate at 1.5x, #902).
+  svg.setAttribute('text-rendering', 'geometricPrecision');
   svg.setAttribute('data-style', S.id);
   const defs = el('defs', {}, svg);
   const layers: Record<LayerName, SVGGElement> = {
