@@ -1,4 +1,5 @@
-import type { PictureState } from '@knowscroll/scroll-model';
+import type { PictureState, PictureStyleId } from '@knowscroll/scroll-model';
+import { PICTURE_STYLE_IDS } from '../../model';
 
 /**
  * The types of the styled picture engine: what a style may change (`PictureStyle`), what the pen draws with (`Pen`) and
@@ -6,19 +7,8 @@ import type { PictureState } from '@knowscroll/scroll-model';
  * header comment of `pen.ts` lists its calls.
  */
 
-export const PICTURE_STYLE_IDS = [
-  'ink',
-  'sketch',
-  'blueprint',
-  'chalk',
-  'riso',
-  'engraving',
-  'cutout',
-  'notebook',
-  'mix',
-] as const;
-/** The nine picture styles the owner chose, as a closed set. A style's drawing may not be ported yet (`pictureStyleOf`). */
-export type PictureStyleId = (typeof PICTURE_STYLE_IDS)[number];
+/** The nine picture styles the owner chose (scroll-model's list, D-455). A style's drawing may not be ported yet (`pictureStyleOf`). */
+export { PICTURE_STYLE_IDS, type PictureStyleId };
 
 export type AccentId = 'blue' | 'marker' | 'red';
 

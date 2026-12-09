@@ -23,6 +23,7 @@ export {
   deriveGesture,
   describeChart,
   describePicture,
+  PICTURE_STYLE_IDS,
   describePoint,
   describeScale,
   displayFraction,
