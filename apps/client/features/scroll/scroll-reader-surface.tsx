@@ -210,6 +210,7 @@ export function ScrollReaderSurface({
       <View style={[styles.column, breakpoint === 'compact' ? null : styles.wide]}>
         <FolioReader
           model={model}
+          pictureStyle={scroll.pictureStyle}
           observer={observer}
           paused={
             paused === true ||

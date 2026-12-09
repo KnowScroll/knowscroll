@@ -39,7 +39,7 @@ describe('the height of a styled figure (plateScale)', () => {
   });
 
   it('never enlarges a drawing past twice its own size, however wide the plate or tall the room', () => {
-    expect(plateScale(300, 1000, 5000)).toBe(2);
+    expect(plateScale(300, 1000, 5000)).toBe(1.5);
     expect(plateScale(220, 680, Number.POSITIVE_INFINITY)).toBeCloseTo(680 / 360, 5);
   });
 

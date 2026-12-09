@@ -28,7 +28,7 @@ import {
   Text,
   useDisplay,
 } from '@knowscroll/ui';
-import type { ScrollDocumentV2, ScrollDocumentV3 } from '@knowscroll/scroll-model';
+import { pictureStyleOfTopic, type ScrollDocumentV2, type ScrollDocumentV3 } from '@knowscroll/scroll-model';
 import { useDocumentTitle } from '../../platform/document-title';
 import { useAccountScope } from '../../providers/account-scope';
 import { figureOfCover } from '../explore/cover-figure';
@@ -194,6 +194,7 @@ function ReviewBody({
               <FolioReader
                 key={`${target.assetId}:${String(target.revision)}`}
                 model={model}
+                pictureStyle={pictureStyleOfTopic(review.topic ?? undefined)}
                 commands={{}}
                 stopFooter={showSources ? (unitId) => <SourcesUnder parts={sources.under(unitId)} /> : undefined}
                 endSlot={

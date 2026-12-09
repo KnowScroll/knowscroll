@@ -15,8 +15,11 @@ import { clamp } from './util';
 /** The width of every plate, in the units the drawers work in. */
 export const PLATE_WIDTH = 360;
 
-/** A drawing is never scaled beyond this: a plate wider than 720 px keeps the drawing at twice its own size. */
-const MAX_SCALE = 2;
+/**
+ * A drawing is never scaled beyond this: a plate wider than 540 px keeps the drawing at one and a half times its own size, so
+ * its 14-unit labels stay near the page's own text size (about 21 px) on a desktop instead of growing to 26 px or more.
+ */
+const MAX_SCALE = 1.5;
 
 /**
  * The scale (screen px per plate unit) a drawing `height` units tall is shown at in a space `width` px wide and `room` px
