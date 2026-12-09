@@ -228,6 +228,7 @@ export class ExperienceController {
         assetRevision: result.assetRevision,
         document: result.document,
         degradedEssential: [...result.degradedEssential],
+        ...(result.pictureStyle === undefined ? {} : { pictureStyle: result.pictureStyle }),
       };
     });
   }

@@ -22,13 +22,16 @@ import {
   validateTopics,
   validateUnseenFirst,
   type DiscoveryLane,
+  type EncounterRef,
   type EncounterSnapshot,
+  type TopicAttribution,
   type ReadDiscoveryCandidates,
   type ReadExactEncounter,
   type ReadOfferEncounter,
   type ReadContinuations,
   type ResolveContinuityLink,
   type ReadEncounterTopics,
+  type ReadRevisionTopics,
   type ReadSavedMetadata,
   type ReadSavedPageMetadata,
   type ContinuityLink,
@@ -290,17 +293,24 @@ export const readOfferEncounter: ReadOfferEncounter = async (scope, q) => {
   const cover = row.kind === 'scroll' && version !== undefined ? coverOfDocument(row.document, version) : undefined;
   return { encounter: snapshot(row), ...(cover ? { cover } : {}) };
 };
-export const readEncounterTopics: ReadEncounterTopics = async (scope, ref) => {
+/** The topics of one revision, read on `db`: public catalogue data, so the same read serves a scope and the pool. */
+async function topicsOf(db: Kysely<Database>, ref: EncounterRef): Promise<readonly TopicAttribution[]> {
   const result = await sql<{
     topicId: string;
     role: 'primary' | 'supporting' | 'incidental';
     weight: number;
   }>`select t.topic_id as "topicId",t.role,t.weight from content.encounter_topics t join content.assets a on a.id=t.asset_id and a.status='admitted' where t.asset_id=${ref.assetId}::uuid and t.asset_revision=${ref.assetRevision} and ${notUnderReview('t.asset_id', 't.asset_revision')} order by t.topic_id limit 17`.execute(
-    transactionOf(scope),
+    db,
   );
   validateTopics(result.rows);
   return result.rows;
-};
+}
+export const readEncounterTopics: ReadEncounterTopics = (scope, ref) => topicsOf(transactionOf(scope), ref);
+/** The same read on the pool, for a lock-free read that holds no personal transaction (`ReadRevisionTopics`). */
+export const makeReadRevisionTopics =
+  (db: Kysely<Database>): ReadRevisionTopics =>
+  (ref) =>
+    topicsOf(db, ref);
 type LinkRow = {
   id: string;
   revision: number;

@@ -291,6 +291,41 @@ describe('opening a Scroll for the signed-in scope', () => {
     expect(positionIds(state.scroll)).toEqual(state.scroll.document.stops.map((stop) => stop.id));
   });
 
+  it('carries the picture style the server sent into the opened Scroll, and none when it sent none', async () => {
+    const styled = fixture({
+      document: () =>
+        json(200, {
+          exposureId: EXPOSURE,
+          assetId: ASSET,
+          assetRevision: 2,
+          document: stageDocument,
+          degradedEssential: [],
+          pictureStyle: 'chalk',
+        }),
+    });
+    const first = sessionOver(styled, true);
+    first.session.start();
+    const withStyle = await settled(first.session, 'ready');
+    if (withStyle.status !== 'ready') throw new Error('expected a ready Scroll');
+    expect(withStyle.scroll.pictureStyle).toBe('chalk');
+
+    const plain = fixture({
+      document: () =>
+        json(200, {
+          exposureId: EXPOSURE,
+          assetId: ASSET,
+          assetRevision: 2,
+          document: stageDocument,
+          degradedEssential: [],
+        }),
+    });
+    const second = sessionOver(plain, true);
+    second.session.start();
+    const without = await settled(second.session, 'ready');
+    if (without.status !== 'ready') throw new Error('expected a ready Scroll');
+    expect(without.scroll).not.toHaveProperty('pictureStyle');
+  });
+
   it('a surface that does not draw v2 never opens one: it shows the update state and does not activate', async () => {
     const server = fixture({
       document: () =>

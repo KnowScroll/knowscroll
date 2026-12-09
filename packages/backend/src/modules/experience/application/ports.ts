@@ -7,7 +7,7 @@ import type {
   RecordingScopeTx,
   WithPersonalScope,
 } from '../../identity/public.js';
-import type { FindAssetForAction, FindOpenableAsset, RenderScroll } from '../../content/public.js';
+import type { FindAssetForAction, FindOpenableAsset, ReadRevisionTopics, RenderScroll } from '../../content/public.js';
 import type { ActionKind, SavedState } from '../domain/actions.js';
 import type { Exposure, ExposureOrigin } from '../domain/exposures.js';
 
@@ -230,6 +230,8 @@ export interface ReadExposureDocumentPorts {
     | { readonly kind: 'refused'; readonly reason: 'exposure_not_found' | 'universe_unavailable' | 'epoch_changed' }
   >;
   readonly renderScroll: RenderScroll;
+  /** The topics of the revision, for the style its pictures are drawn in (public catalogue data, read on the pool). */
+  readonly readTopics: ReadRevisionTopics;
   /**
    * May this caller read this asset now? True for any asset that is not ordered for an audience; for
    * a Scroll ordered from code it is the ordering module's current answer, so a member who left no

@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { readFileSync } from 'node:fs';
 import { call } from '@orpc/server';
 import type { Request, Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
@@ -86,6 +87,52 @@ describe('The resume read', () => {
     );
     await expect(call(refused.resumeRoute(request), {})).rejects.toMatchObject({ code: 'UNIVERSE_UNAVAILABLE' });
     await expect(call(controller.resumeRoute({} as unknown as Request), {})).rejects.toThrow('without the scope guard');
+  });
+});
+
+describe('The document read of an exposure', () => {
+  const document = JSON.parse(
+    readFileSync(
+      new URL('../../../../packages/scroll-model/fixtures/documents/seasons-v3-ci.json', import.meta.url),
+      'utf8',
+    ),
+  ) as never;
+  const served = {
+    kind: 'document' as const,
+    exposureId: id,
+    assetId: id,
+    assetRevision: 1,
+    document,
+    degradedEssential: [],
+  };
+
+  function controllerReading(read: () => Promise<unknown>) {
+    const effects = vi.fn(() => Promise.reject(new Error('Not for a read')));
+    return new ExperienceController(
+      effects,
+      effects,
+      effects,
+      effects,
+      effects,
+      read as never,
+      effects,
+      effects,
+      effects,
+      effects,
+      effects,
+    );
+  }
+
+  it('sends the picture style of the Scroll with its document, and none when the Scroll has none', async () => {
+    const request = await admittedRequest();
+    const styled = controllerReading(() => Promise.resolve({ ...served, pictureStyle: 'notebook' as const }));
+    expect(await call(styled.exposureDocumentRoute(request), { exposureId: id })).toMatchObject({
+      exposureId: id,
+      pictureStyle: 'notebook',
+    });
+    const plain = controllerReading(() => Promise.resolve(served));
+    const body = await call(plain.exposureDocumentRoute(request), { exposureId: id });
+    expect(body).not.toHaveProperty('pictureStyle');
   });
 });
 

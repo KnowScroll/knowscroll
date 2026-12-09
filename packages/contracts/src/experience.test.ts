@@ -27,6 +27,17 @@ describe('the served document of an exposure', () => {
     expect(parsed.document).toEqual(document);
   });
 
+  it('carries the picture style of the Scroll when it has one, and parses without it', () => {
+    const document = fixture('seasons-v3-ci');
+    expect(ExposureDocumentResponseSchema.parse({ ...response(document), pictureStyle: 'notebook' }).pictureStyle).toBe(
+      'notebook',
+    );
+    expect(ExposureDocumentResponseSchema.parse(response(document)).pictureStyle).toBeUndefined();
+    expect(ExposureDocumentResponseSchema.safeParse({ ...response(document), pictureStyle: 'oil' }).success).toBe(
+      false,
+    );
+  });
+
   it('does not strip or admit anything of a document v3: an unknown field is refused, not dropped', () => {
     const document = fixture('seasons-v3-ci');
     expect(ExposureDocumentResponseSchema.safeParse(response({ ...document, claims: ['secret'] })).success).toBe(false);
