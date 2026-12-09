@@ -135,8 +135,9 @@ ks_v2_supply_gap_depth_target: { dev: 3 }
 # key file is missing or malformed. Listed nowhere by default: the owner turns it on for dev in a settings change of its own. Needs the
 # gap loop above. The cap (KS_RESEARCH_SEARCH_DAILY_CAP) counts every search of a UTC day, the gap loop's and an operator's; a world listed
 # with no cap here gets 0, which searches nothing.
-ks_v2_research_search_worlds: []
-ks_v2_research_search_daily_cap: {}
+# Dev since 9 Dec 2026 (#895, D-456), 20 searches a UTC day (at most five planets at four queries each).
+ks_v2_research_search_worlds: [dev]
+ks_v2_research_search_daily_cap: { dev: 20 }
 # How many shared Scroll productions Quartermaster's Create may start per UTC day, per world
 # (KS_SUPPLY_CREATE_DAILY_CAP, #239, D-037). Both the API (people's requests) and the worker (the
 # Planner's demand) read it; a world not listed gets 0, which turns Create off.
