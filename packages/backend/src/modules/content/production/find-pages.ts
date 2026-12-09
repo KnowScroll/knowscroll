@@ -151,6 +151,40 @@ const hostOf = (url: string): string | undefined => {
   }
 };
 
+/**
+ * The eligible pages that search found for a planet and none of its live recipes uses (and no job of theirs held): the **fresh** pages, the same
+ * notion the brief role's candidates are marked with (`chooseCandidatePages`). Only a page the research rule still accepts counts: one whose host
+ * left the list is never proposed from. `held` is what the live recipes' jobs froze.
+ */
+async function freshFoundPages(
+  db: Kysely<Database>,
+  topicId: string,
+  live: readonly { readonly key: string; readonly pages: readonly string[] }[],
+) {
+  const held = await readCandidatePages(
+    db,
+    live.map((recipe) => recipe.key),
+  );
+  const canonical = (url: string) => canonicalPageUrl(url) ?? url;
+  const used = new Set([...live.flatMap((recipe) => recipe.pages), ...held.map((page) => page.url)].map(canonical));
+  const freshPages = (await readEligibleFoundPages(db, topicId)).filter(
+    (page) => allowedAddress(page.url) !== undefined && !used.has(canonical(page.url)),
+  ).length;
+  return { held, freshPages } as const;
+}
+
+/**
+ * How many fresh pages (eligible, found by search, used by no recipe of the planet) the planet has now: what the gap loop reads after a look
+ * for pages, to brief a shallow planet only when a Scroll can rest on a page its planet has not used (D-458). One short read of the library;
+ * no search, no fetch, no write.
+ */
+export async function countFreshPages(db: Kysely<Database>, topicId: string): Promise<number> {
+  const live = (await recipeBookOf(db).all()).filter(
+    (recipe) => recipe.topicId === topicId && recipe.status !== 'retired',
+  );
+  return (await freshFoundPages(db, topicId, live)).freshPages;
+}
+
 /** What the library knows of a planet before it asks: its hosts, its angles, the pages it holds, and which of the found ones are fresh. */
 async function planOf(db: Kysely<Database>, request: Pick<FindPagesRequest, 'topicId' | 'facetId'>) {
   const catalogue = await readCatalogueIn(db);
@@ -184,22 +218,14 @@ async function planOf(db: Kysely<Database>, request: Pick<FindPagesRequest, 'top
   });
   // A page is known to the planet when any of its recipes (retired ones too) names it, a job of its recipes froze it, a topic grew from it, or
   // an earlier search already read it.
-  const held = await readCandidatePages(
-    db,
-    live.map((recipe) => recipe.key),
-  );
+  const { held, freshPages } = await freshFoundPages(db, topic.id, live);
   const canonical = (url: string) => canonicalPageUrl(url) ?? url;
-  const used = new Set([...live.flatMap((recipe) => recipe.pages), ...held.map((page) => page.url)].map(canonical));
   const known = new Set([
     ...own.flatMap((recipe) => recipe.pages).map(canonical),
     ...held.map((page) => canonical(page.url)),
     ...(await readTopicOriginPages(db, topic.id)).map((page) => canonical(page.url)),
     ...(await readFoundAddresses(db, topic.id)),
   ]);
-  // Only a page the research rule still accepts can be proposed from: one whose host left the list never keeps a planet from being looked for.
-  const freshPages = (await readEligibleFoundPages(db, topic.id)).filter(
-    (page) => allowedAddress(page.url) !== undefined && !used.has(canonical(page.url)),
-  ).length;
   return { kind: 'planned', topic, hosts, queries, known, freshPages } as const;
 }
 

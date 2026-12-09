@@ -338,7 +338,7 @@ export { fetchResearchWithLinks } from '../../../infrastructure/research/public-
  * Page finding by web search (#895): the gap loop's step and the operator's `content find-pages`, the search ledger's list and write-off, and the
  * two infrastructure functions the composition roots hand it. Search runs only where `KS_RESEARCH_SEARCH_ENABLED=1` and the daily cap is above 0.
  */
-export { makeFindPages, type FindPages, type FindPagesResult } from '../production/find-pages.js';
+export { makeFindPages, countFreshPages, type FindPages, type FindPagesResult } from '../production/find-pages.js';
 export { listSearches, writeOffSearch, SEARCH_STATES, type SearchState } from './research-searches.js';
 export { fetchResearchPage } from '../../../infrastructure/research/public-pages.js';
 export { serperSearch } from '../../../infrastructure/research/serper.js';

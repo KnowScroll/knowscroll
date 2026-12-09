@@ -16,7 +16,9 @@ import { planSnapshot } from '@knowscroll/backend/modules/content';
 import type { WithProductionScope } from '@knowscroll/backend/reasoning';
 import {
   chooseScrollRecipeIn,
+  countFreshPages,
   makeEnqueueScrollProduction,
+  makeFindPages,
   makeProposeRecipes,
   makeReviewGate,
   readGapRecipes,
@@ -38,7 +40,10 @@ import {
   readGapSummary,
   settleBlockedGap,
 } from '@knowscroll/backend/modules/supply/nest-providers';
+import type { SearchOutcome } from '../../../packages/backend/src/infrastructure/research/serper.js';
 import { extractResearch } from '../../../packages/backend/src/infrastructure/research/public-pages.js';
+import { recordFoundPage } from '../../../packages/backend/src/modules/content/adapters/research-pages.js';
+import { PAGE_SEARCH_POLICY } from '../../../packages/backend/src/modules/content/domain/library/page-search.js';
 import { gapKeyOf } from '../../../packages/backend/src/modules/supply/adapters/postgres-gaps.js';
 import { SCROLL_PRODUCTION_VERSION } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { catalogueOf } from '../support/catalogue.js';
@@ -158,6 +163,8 @@ describe('The gap loop (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
       wrapStore?: (store: ReturnType<typeof gapBriefStore>) => ReturnType<typeof gapBriefStore>;
       /** A production scope that refuses where the answer would be stored: the model was paid and its answer is kept, but nothing is stored. */
       refuseStore?: boolean;
+      /** Web search for new pages, with this fixture provider's answer (#895): composed as the worker composes it, with the count of fresh pages. */
+      search?: () => Promise<SearchOutcome>;
     } = {},
   ) {
     const enabled = options.enabled ?? true;
@@ -192,6 +199,20 @@ describe('The gap loop (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
       store: options.wrapStore ? options.wrapStore(store) : store,
       growth: growthStore(db(), { readRecipes: readGapRecipes, chooseRecipe: chooseScrollRecipeIn }),
       readGapRecipes: (target) => readGapRecipes(db(), target),
+      ...(options.search === undefined
+        ? {}
+        : {
+            findPages: async (target: { topicId: string; facetId?: string }, abort: AbortSignal) => {
+              const find = makeFindPages({
+                db: db(),
+                search: options.search,
+                read: () => Promise.reject(new Error('this fixture reads no page')),
+                dailyCap: 20,
+              });
+              await find({ ...target, purpose: 'gap_loop', onlyIfNeeded: true }, abort);
+              return { freshPages: await countFreshPages(db(), target.topicId) };
+            },
+          }),
       propose: async (request, abort) => proposalOf(await propose({ ...request, dryRun: false }, abort)),
       enqueueProduction: async (recipe, take) => {
         await enqueue(recipe, take);
@@ -1170,6 +1191,64 @@ describe('The gap loop (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
           (row) => row.reason === 'no_candidate_pages' && row.attempts === 0 && row.last_attempt_at === null,
         ),
       ).toBe(true);
+    });
+
+    it('briefs a shallow planet only with a page it has not used: with none found it is left open and nothing is spent, and with one found it is briefed (D-458)', async () => {
+      await resetGaps();
+      const gapId = randomUUID();
+      await sql`insert into supply.gaps (id, key, kind, planet, priority, status, first_seen_at)
+        values (${gapId}::uuid, ${gapKeyOf('shallow_planet', { planet: PLANET })}, 'shallow_planet', ${PLANET}, 200, 'open', now())`.execute(
+        db(),
+      );
+      const nothing = () => Promise.resolve({ kind: 'ok' as const, results: [] });
+      const proposals = await count(sql<{ n: string }>`select count(*) as n from content.recipe_proposals`);
+      // Search looks, finds nothing new, and the planet's own pages are all it has: the gap stays exactly as it was.
+      const none = loop({ day: 14, search: nothing, script: () => twoDrafts('no-fresh') });
+      expect(await none.brief()).toMatchObject({
+        kind: 'done',
+        proposed: 0,
+        commissioned: 0,
+        noFreshPages: 1,
+        failed: 0,
+      });
+      expect(none.calls()).toBe(0);
+      expect(
+        await db().selectFrom('supply.gaps').selectAll().where('id', '=', gapId).executeTakeFirstOrThrow(),
+      ).toMatchObject({
+        status: 'open',
+        attempts: 0,
+        rounds: 0,
+        attempt_day: null,
+        last_attempt_at: null,
+        proposal_run_id: null,
+      });
+      expect(await count(sql<{ n: string }>`select count(*) as n from content.recipe_proposals`)).toBe(proposals);
+      // A page the planet's own jobs hold is not fresh, even when search stored it.
+      await recordFoundPage(db(), {
+        topicId: PLANET,
+        pageUrl: PAGE_A,
+        host: 'en.wikipedia.org',
+        foundBy: 'e'.repeat(64),
+        policyVersion: PAGE_SEARCH_POLICY.version,
+        checkedAt: new Date(),
+        verdict: { status: 'eligible', title: 'Held page', passages: 12, excerpt: 'A job already holds it.' },
+      });
+      expect(await countFreshPages(db(), PLANET)).toBe(0);
+      // A page that search found and no recipe of the planet uses is fresh: the gap is briefed.
+      await recordFoundPage(db(), {
+        topicId: PLANET,
+        pageUrl: 'https://en.wikipedia.org/wiki/Tidal_lock',
+        host: 'en.wikipedia.org',
+        foundBy: 'f'.repeat(64),
+        policyVersion: PAGE_SEARCH_POLICY.version,
+        checkedAt: new Date(),
+        verdict: { status: 'eligible', title: 'Tidal lock', passages: 12, excerpt: 'It has not been used.' },
+      });
+      expect(await countFreshPages(db(), PLANET)).toBe(1);
+      const some = loop({ day: 15, search: nothing, script: () => twoDrafts('fresh') });
+      expect(await some.brief()).toMatchObject({ kind: 'done', proposed: 1, noFreshPages: 0 });
+      expect(some.calls()).toBe(1);
+      expect((await gapOf(PLANET, 'shallow_planet'))[0]).toMatchObject({ status: 'commissioned' });
     });
   });
 

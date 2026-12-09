@@ -37,6 +37,10 @@ const factsOf = (recipes: Awaited<ReturnType<GapBriefPorts['readGapRecipes']>>):
  * - otherwise the brief role is asked, once (and its one repair) on an identity the gap pins (planet, facet, the attempt's UTC day
  *   and which attempt), so a redelivery answers from the ledger and never pays twice. An attempt of unknown outcome blocks the gap
  *   and is never resent; the second failed attempt rejects it with the reason code.
+ * A `shallow_planet` gap is briefed only when its planet has a fresh page (D-458), where search is on: the pass looks for pages first, and with none
+ * the gap is left as it is (counted as `noFreshPages`). With search off every gap is briefed as before; `thin_planet`, `empty_facet` and `demand` gaps are
+ * never held back by it.
+ *
  * Proposing needs room: the growth cap must not be used up, and the day's proposing attempts stay below the cap, so a run of failures
  * cannot spend model budget the cap never meets. Group commissioning happens under the cap too, in its own short transaction, and
  * the production job is sent after it commits; a pass also sends again the job of any gap it commissioned earlier, so a job lost
@@ -47,7 +51,7 @@ const factsOf = (recipes: Awaited<ReturnType<GapBriefPorts['readGapRecipes']>>):
  */
 export function makeBriefGaps(p: GapBriefPorts): BriefGaps {
   const pass = async (signal: AbortSignal): Promise<GapBriefResult> => {
-    const counts = { proposed: 0, commissioned: 0, waiting: 0, failed: 0, rejected: 0, blocked: 0 };
+    const counts = { proposed: 0, commissioned: 0, waiting: 0, failed: 0, rejected: 0, blocked: 0, noFreshPages: 0 };
     let paused = false;
     const now = p.now();
     const since = startOfUtcDay(now);
@@ -108,15 +112,23 @@ export function makeBriefGaps(p: GapBriefPorts): BriefGaps {
       // Nothing is in the pipeline and nothing waits to be produced: ask the brief role, if the day's budget allows another attempt.
       if (!mayPropose(p.growthDailyCap, startedToday, await p.store.attemptedSince(since))) break;
       // A planet that is only shallow, or has an empty facet, has its pages already: before the model drafts more from them, web search looks
-      // for new ones (off, and then a no-op, unless the world turned search on). The brief role then sees what it found.
+      // for new ones (absent, and then nothing happens, unless the world turned search on). The brief role then sees what it found.
       if (
         p.findPages !== undefined &&
         (gap.kind === 'shallow_planet' || gap.kind === 'empty_facet') &&
         !signal.aborted
       ) {
-        await p.findPages(targetOf(gap), signal);
+        const found = await p.findPages(targetOf(gap), signal);
         // The worker may have been told to stop while it looked: stop the pass as the loop does at its top, before an attempt is begun.
         if (signal.aborted) break;
+        // A shallow planet already meets the floors and only lacks depth: with no page it has not used, a Scroll would retell a released one
+        // (D-458). It is not briefed: no attempt, no round, nothing written; the gap stays open and a later pass looks again (search itself is
+        // held to once a UTC day and its quiet days). An empty facet still has no Scroll at all, so it is briefed from the pages it has.
+        if (gap.kind === 'shallow_planet' && found.freshPages === 0) {
+          counts.noFreshPages += 1;
+          planets.delete(gap.planet);
+          continue;
+        }
       }
       const day = await p.store.beginAttempt(gap.id, utcDay(now), now);
       if (day === undefined) continue;

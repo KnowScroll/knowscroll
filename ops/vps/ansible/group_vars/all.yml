@@ -125,10 +125,10 @@ ks_v2_reasoning_production_tokens_per_day: { dev: 6000000 }
 ks_v2_supply_growth_worlds: [dev]
 ks_v2_topic_growth_worlds: [dev]
 # How many released explanations a planet should have before the gap loop stops calling it shallow
-# (KS_SUPPLY_GAP_DEPTH_TARGET, default 6, 3 to 50). A world not listed leaves the key unset (6). Dev is at 3
-# (#895, D-454): the gap loop may only reuse the pages a topic already used, and most topics have one or two,
-# so its Scrolls past 3 retold Scrolls the topic had. It goes back to 6 once web search finds topics new pages.
-ks_v2_supply_gap_depth_target: { dev: 3 }
+# (KS_SUPPLY_GAP_DEPTH_TARGET, default 6, 3 to 50). A world not listed leaves the key unset (6), and no world is
+# listed now. Dev was at 3 from D-454 until web search could find topics new pages; since D-458 a shallow planet is
+# briefed only when it has a page it has not used, so dev is back at the default 6.
+ks_v2_supply_gap_depth_target: {}
 # Worlds whose worker may search the web for new research pages (KS_RESEARCH_SEARCH_ENABLED=1, #895, D-013): the gap loop
 # asks Serper for pages on the research host list only, one provider call each, and code fetches and counts every result. A world listed
 # here gets the shared Serper key file (a drop-in of its worker unit, only) and the two settings below; the role refuses to run when the
