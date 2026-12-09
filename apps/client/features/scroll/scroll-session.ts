@@ -13,6 +13,7 @@ import {
   SCROLL_DOCUMENT_SCHEMA_VERSION,
   SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
   SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
+  type PictureStyleId,
   type ScrollDocument,
   type ScrollDocumentV2,
   type ScrollDocumentV3,
@@ -29,6 +30,8 @@ export interface OpenedScroll {
   readonly document: ScrollDocument;
   /** Essential blocks the client shows only as fallback text ("this part needs an app update"). */
   readonly degradedEssential: readonly { readonly blockId: string; readonly originalType: string }[];
+  /** The style the Scroll's pictures are drawn in, chosen by its topic; the server sends none for a Scroll with no topic. */
+  readonly pictureStyle?: PictureStyleId;
 }
 
 /** A v2 Scroll, opened for Folio's essay: the same lineage, a stop-based document. */
@@ -139,6 +142,7 @@ export function createScrollSession(options: ScrollSessionOptions): ScrollSessio
     | {
         document: ScrollDocument | ScrollDocumentV2 | ScrollDocumentV3;
         degradedEssential: OpenedScroll['degradedEssential'];
+        pictureStyle: OpenedScroll['pictureStyle'];
       }
     | undefined;
   const readers = options.readers ?? ARTICLE_ONLY;
@@ -192,7 +196,11 @@ export function createScrollSession(options: ScrollSessionOptions): ScrollSessio
           set({ status: parsed.kind === 'valid' ? 'needs_update' : 'error' });
           return;
         }
-        loaded = { document: parsed.document, degradedEssential: response.degradedEssential };
+        loaded = {
+          document: parsed.document,
+          degradedEssential: response.degradedEssential,
+          pictureStyle: response.pictureStyle,
+        };
       }
       set({ status: 'activating' });
       activationBody ??= freezeRecordingCommand({
@@ -215,6 +223,7 @@ export function createScrollSession(options: ScrollSessionOptions): ScrollSessio
         assetId: options.assetId,
         assetRevision: opened.assetRevision,
         degradedEssential: loaded.degradedEssential,
+        ...(loaded.pictureStyle === undefined ? {} : { pictureStyle: loaded.pictureStyle }),
       };
       const drawn = readerFor({ ...lineage, document: loaded.document }, readers);
       set(drawn === undefined ? { status: 'needs_update' } : { status: 'ready', ...drawn });

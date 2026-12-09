@@ -13,8 +13,10 @@ import {
   canonicalSha256,
   INTERACTION_KINDS,
   INTERACTION_KINDS_V2,
+  pictureStyleOfTopic,
   type BlockStateSnapshot,
   type Framing,
+  type PictureStyleId,
   type ScrollDocument,
   type ScrollDocumentV2,
   type ScrollDocumentV3,
@@ -330,6 +332,17 @@ export type RenderScroll = (request: {
 
 export const RENDER_SCROLL = Symbol('content.renderScroll');
 
+/** The picture styles a Scroll can be drawn in, as scroll-model names them (re-exported for modules that may not import it). */
+export type { PictureStyleId };
+
+/**
+ * The style a Scroll's pictures are drawn in: the style of its primary topic ({@link primaryTopicOf}), the same for every
+ * Scroll of one topic. `undefined` for a Scroll with no topic. Pure.
+ */
+export function pictureStyleOfTopics(topics: readonly TopicAttribution[]): PictureStyleId | undefined {
+  return pictureStyleOfTopic(primaryTopicOf(topics));
+}
+
 /**
  * Whether the admitted block kind (a v1 block type, or a v2 call) declares this value-free
  * interaction in the canonical Scroll registry.
@@ -505,6 +518,7 @@ export {
 } from './domain/discovery-lanes.js';
 export {
   validateTopics,
+  primaryTopicOf,
   type EncounterRef,
   type EncounterSnapshot,
   type EncounterQuery,
@@ -512,6 +526,7 @@ export {
   type ContinuityLink,
   type ContinuityAdmission,
 } from './domain/discovery.js';
+import { primaryTopicOf } from './domain/discovery.js';
 import type {
   EncounterRef,
   EncounterSnapshot,
@@ -584,6 +599,12 @@ export type ResolveContinuityLink = (
   },
 ) => Promise<ContinuityLink | undefined>;
 export type ReadEncounterTopics = (scope: PersonalScopeTx, ref: EncounterRef) => Promise<readonly TopicAttribution[]>;
+/**
+ * The topics of one admitted Scroll revision, read on the pool: the same rows as {@link ReadEncounterTopics} for a
+ * lock-free read that holds no personal transaction (experience's `readExposureDocument`). Public catalogue data; an
+ * empty list for a revision that is not admitted, under review or has none.
+ */
+export type ReadRevisionTopics = (ref: EncounterRef) => Promise<readonly TopicAttribution[]>;
 export type ReadSavedMetadata = (
   scope: PersonalScopeTx,
   refs: readonly EncounterRef[],
@@ -619,6 +640,7 @@ export type ReadSeriesTotal = (
 export const READ_SERIES_TOTAL = Symbol('content.readSeriesTotal');
 export const RESOLVE_CONTINUITY_LINK = Symbol('content.resolveContinuityLink');
 export const READ_ENCOUNTER_TOPICS = Symbol('content.readEncounterTopics');
+export const READ_REVISION_TOPICS = Symbol('content.readRevisionTopics');
 export const READ_SAVED_METADATA = Symbol('content.readSavedMetadata');
 
 /** Historical attribution only: no document/provenance or permission to open withdrawn content. */

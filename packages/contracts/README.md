@@ -56,7 +56,7 @@ side, and nothing here transforms data: parse first, then convert in the receivi
 | `src/router.ts` | `apiContract`: every HTTP route the API serves |
 | `src/content.ts` | Re-export of the canonical `ScrollDocument` (`scroll-document.v1`) and `ClientCapabilities` from `@knowscroll/scroll-model`; never copied, and never its internal provenance or producer entries |
 | `src/saved-page.ts` | Versioned live Saved keyset pages, exact membership/format/availability rows and closed private list problems |
-| `src/experience.ts` | `POST /v1/actions`, `GET /v1/saved`, and the exposure routes: `POST /v1/experience/open`, `POST /v1/experience/activate`, `GET /v1/experience/exposures/{id}/document` |
+| `src/experience.ts` | `POST /v1/actions`, `GET /v1/saved`, and the exposure routes: `POST /v1/experience/open`, `POST /v1/experience/activate`, `GET /v1/experience/exposures/{id}/document` (its response carries an optional `pictureStyle`, one of scroll-model's `PICTURE_STYLE_IDS`, chosen by the Scroll's primary topic; absent for a Scroll with no topic, ignored by an older client) |
 | `src/navigation.ts` | Composer session discovery, `POST /v1/experience/navigate`, semantic intents, prepared public offers, ready/pending/exhausted receipt outcomes and offer activation |
 | `src/region-encounter.ts` | U04 side-effect-free preview, exact displayed-target Open expectation, scoped Composer outcome and closed problems |
 | `src/formation-presentation.ts` | U05 read, cross-device claim/current eligibility and shown/skipped terminal acknowledgement |

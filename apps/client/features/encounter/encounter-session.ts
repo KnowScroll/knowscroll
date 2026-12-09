@@ -416,7 +416,11 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
         parsed.document.revision !== offer.assetRevision
       )
         throw new Error('document_lineage');
-      const lineage = { ...exposure, degradedEssential: loaded.degradedEssential };
+      const lineage = {
+        ...exposure,
+        degradedEssential: loaded.degradedEssential,
+        ...(loaded.pictureStyle === undefined ? {} : { pictureStyle: loaded.pictureStyle }),
+      };
       const scroll: AnyOpenedScroll =
         parsed.schema === 'v2'
           ? { ...lineage, document: parsed.document }

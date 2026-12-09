@@ -13,8 +13,10 @@ import {
   FIND_ASSET_FOR_ACTION,
   FIND_OPENABLE_ASSET,
   RENDER_SCROLL,
+  READ_REVISION_TOPICS,
   CHECK_ASSET_AUDIENCE,
   type CheckAssetAudience,
+  type ReadRevisionTopics,
   type FindAssetForAction,
   type FindOpenableAsset,
   type RenderScroll,
@@ -102,7 +104,7 @@ export interface ExperienceDependencyTokens {
 /**
  * Reusable outer wiring (blueprint §22): Nest factory providers that build experience's commands
  * and queries from concrete adapters. Needs content's providers (`FIND_ASSET_FOR_ACTION`,
- * `FIND_OPENABLE_ASSET`, `RENDER_SCROLL`, `CHECK_ASSET_AUDIENCE`) in the same composition root. Only the apps' composition
+ * `FIND_OPENABLE_ASSET`, `RENDER_SCROLL`, `READ_REVISION_TOPICS`, `CHECK_ASSET_AUDIENCE`) in the same composition root. Only the apps' composition
  * roots import this file.
  */
 export function experienceProviders(
@@ -263,11 +265,17 @@ export function experienceProviders(
     },
     {
       provide: READ_EXPOSURE_DOCUMENT,
-      inject: [tokens.database, RENDER_SCROLL, CHECK_ASSET_AUDIENCE],
-      useFactory: (db: Kysely<Database>, renderScroll: RenderScroll, audience: CheckAssetAudience) =>
+      inject: [tokens.database, RENDER_SCROLL, READ_REVISION_TOPICS, CHECK_ASSET_AUDIENCE],
+      useFactory: (
+        db: Kysely<Database>,
+        renderScroll: RenderScroll,
+        readTopics: ReadRevisionTopics,
+        audience: CheckAssetAudience,
+      ) =>
         makeReadExposureDocument({
           readExposure: makeReadExposureForDocument(db),
           renderScroll,
+          readTopics,
           audienceHolds: holdsOne(audience),
         }),
     },

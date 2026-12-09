@@ -11,6 +11,16 @@ export interface TopicAttribution {
   readonly role: 'primary' | 'supporting' | 'incidental';
   readonly weight: number;
 }
+/**
+ * The topic a Scroll belongs to: its primary topic, or failing that its heaviest one (ties by id). A Scroll's topic is
+ * public catalogue data, so the choice says nothing about the person. `undefined` when the Scroll carries none. The
+ * Universe lays a landmark on this topic's planet (D-084) and the reader draws the Scroll in this topic's picture style.
+ */
+export function primaryTopicOf(topics: readonly TopicAttribution[]): string | undefined {
+  const primary = topics.find((topic) => topic.role === 'primary');
+  if (primary) return primary.topicId;
+  return [...topics].sort((a, b) => b.weight - a.weight || a.topicId.localeCompare(b.topicId))[0]?.topicId;
+}
 export interface EncounterSnapshot extends EncounterRef {
   readonly kind: 'reel' | 'scroll';
   readonly explanationUnitId: string;
