@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { borderWidth, layout, spacing } from '@knowscroll/design-tokens';
 import { usePagePalette } from '../page/page-palette';
+import type { PictureStyleId } from '../picture';
 import { FigureView } from './figure-view';
 import { heldBeatAt, readingLineOf } from './hold-geometry';
 import { PinnedFigure } from './pinned-figure';
@@ -53,6 +54,7 @@ export function HoldView({
   renderBeat,
   places,
   pulsing,
+  pictureStyle,
   style,
 }: {
   readonly hold: HoldBlock;
@@ -69,6 +71,8 @@ export function HoldView({
   readonly renderBeat: RenderHeldBeat;
   /** The part a linked phrase was just pressed for; a held picture that has it emphasises it. */
   readonly pulsing?: string | undefined;
+  /** The picture style of the Scroll: the held figure is drawn in it, moving between the states of its list. */
+  readonly pictureStyle?: PictureStyleId | undefined;
   readonly style?: StyleProp<ViewStyle>;
 }) {
   const page = usePagePalette();
@@ -125,6 +129,7 @@ export function HoldView({
             onTextVersion={onTextVersion}
             fixedHeight
             pulsing={pulsing}
+            pictureStyle={pictureStyle}
             testID="held-figure"
           />
         </View>

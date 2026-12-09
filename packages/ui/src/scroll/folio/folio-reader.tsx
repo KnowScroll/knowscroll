@@ -29,6 +29,7 @@ import { useFocusRing } from '../../display/focus-ring';
 import { scrollPageSurface } from '../../display/scroll-page-surface';
 import { Text } from '../../text/text';
 import { usePagePalette } from '../page/page-palette';
+import type { PictureStyleId } from '../picture';
 import { useArticleActivity } from '../reading/use-activity';
 import { useReadingViewport } from '../reading/reading-viewport';
 import type { ReadingViewport, UnitReadingObserver } from '../reading/types';
@@ -71,6 +72,11 @@ export interface FolioReaderProps {
   readonly arrival?: PartArrival | undefined;
   readonly onDone?: (() => void) | undefined;
   readonly endSlot?: ReactNode;
+  /**
+   * The picture style of this Scroll (every Scroll of a topic shares one). Given one that is ported, the figures are drawn
+   * by the styled engine, moving between the states of their pictures; absent, they are drawn exactly as they always were.
+   */
+  readonly pictureStyle?: PictureStyleId | undefined;
   /** What the screen draws under a beat (a Quick answer card). */
   readonly stopFooter?: ((stopId: string) => ReactNode) | undefined;
 }
@@ -146,6 +152,7 @@ export function FolioReader({
   onDone,
   endSlot,
   stopFooter,
+  pictureStyle,
 }: FolioReaderProps) {
   const { reducedMotion, breakpoint, textScale } = useDisplay();
   const wide = isWide(breakpoint);
@@ -467,6 +474,7 @@ export function FolioReader({
         reducedMotion={reducedMotion}
         textVersion={textVersion}
         pulsing={pulse?.part}
+        pictureStyle={pictureStyle}
         testID={`figure-${id}`}
       />
     </View>
@@ -540,6 +548,7 @@ export function FolioReader({
                   renderBeat={renderBeat}
                   places={places}
                   pulsing={pulse?.part}
+                  pictureStyle={pictureStyle}
                 />,
               ];
             }),
@@ -560,6 +569,7 @@ export function FolioReader({
               onNextIdea={commands.nextTopic}
               pull={pull}
               endSlot={endSlot}
+              pictureStyle={pictureStyle}
             />
           </View>
         </Animated.ScrollView>

@@ -9,7 +9,7 @@ import { useFocusRing } from '../../display/focus-ring';
 import { toggleSemantics } from '../../display/semantics';
 import { Text } from '../../text/text';
 import { usePagePalette } from '../page/page-palette';
-import { PictureDrawing } from '../picture';
+import { PictureDrawing, type PictureStyleId } from '../picture';
 import { PictureControl } from './picture-control';
 import type { Figure, FigureControl, PictureFigure } from './reading-model';
 
@@ -33,6 +33,8 @@ export interface FigureViewProps {
   readonly onTextVersion?: (() => void) | undefined;
   /** The part of a picture a linked phrase was just pressed for: a picture that has it emphasises it. */
   readonly pulsing?: string | undefined;
+  /** The picture style of this Scroll; with none the picture is drawn as it always was (`PictureDrawing`). */
+  readonly pictureStyle?: PictureStyleId | undefined;
   readonly testID?: string;
 }
 
@@ -68,6 +70,7 @@ function PictureFigureView({
   fixedHeight = false,
   onTextVersion,
   pulsing,
+  pictureStyle,
   testID,
 }: FigureViewProps & { readonly figure: PictureFigure }) {
   const page = usePagePalette();
@@ -92,6 +95,9 @@ function PictureFigureView({
             textVersion={asText}
             textScale={textScale}
             pulsing={pulsed}
+            pictureStyle={pictureStyle}
+            states={figure.states}
+            stateIndex={figure.stateIndex}
           />
         </View>
         <View style={styles.chipRow}>

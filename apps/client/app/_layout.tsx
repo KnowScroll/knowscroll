@@ -8,9 +8,12 @@ import { paintAppearance } from '../platform/appearance-page';
 import { devicePreferencesStore } from '../platform/device-preferences-store';
 import { DevicePreferencesProvider, PreferredAppearance, PreferredDisplay } from '../providers/device-preferences';
 import { fontFamilies } from '../theme/fonts';
+import { registerPictureFonts } from '../theme/picture-fonts';
 
 // The web page takes the stored appearance while the fonts load, so a Dark page never shows Light first.
 paintAppearance(parseDevicePreferences(devicePreferencesStore.read()).appearance);
+// The picture styles' fonts are loaded by the picture engine when a style needs them, not here: this only says how.
+registerPictureFonts();
 
 /**
  * Root layout: nothing renders until the bundled fonts are loaded, so text never reflows. The

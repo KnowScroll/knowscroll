@@ -1,0 +1,974 @@
+[
+  {
+    "key": "heart",
+    "origin": "published",
+    "scroll": "How one heartbeat fills, squeezes, and sends blood onward",
+    "slug": "human-body-heart-cardiac-cycle-v1",
+    "picture": {
+      "id": "p1",
+      "kind": "cycle",
+      "items": [
+        {
+          "id": "p1-i1",
+          "note": "The mitral and tricuspid valves are open; aortic and pulmonary valves are shut.",
+          "tone": "cool",
+          "label": "Ventricles relax and fill"
+        },
+        {
+          "id": "p1-i2",
+          "note": "Filling valves remain open: mitral and tricuspid. Outflow valves, aortic and pulmonary, stay shut.",
+          "label": "Atria contract"
+        },
+        {
+          "id": "p1-i3",
+          "note": "Mitral and tricuspid valves shut; aortic and pulmonary valves also shut.",
+          "label": "Ventricles contract"
+        },
+        {
+          "id": "p1-i4",
+          "note": "Mitral and tricuspid valves stay shut; aortic and pulmonary valves open.",
+          "tone": "warm",
+          "label": "Ventricular ejection"
+        },
+        {
+          "id": "p1-i5",
+          "note": "Aortic and pulmonary valves stay shut; mitral and tricuspid valves open.",
+          "label": "Relaxation and refill"
+        }
+      ],
+      "title": "The chamber-and-valve sequence of one heartbeat",
+      "centre": {
+        "id": "p1-c",
+        "label": "One heartbeat"
+      },
+      "caption": "Each stage changes chamber pressure and valve position."
+    },
+    "states": [
+      {
+        "lit": ["p1-i1"],
+        "upTo": 1
+      },
+      {
+        "lit": ["p1-i2"],
+        "upTo": 2
+      },
+      {
+        "lit": ["p1-i3"],
+        "upTo": 3
+      },
+      {
+        "lit": ["p1-i4"],
+        "upTo": 4
+      },
+      {
+        "lit": ["p1-i5"],
+        "upTo": 5
+      },
+      {}
+    ]
+  },
+  {
+    "key": "reflex",
+    "origin": "published",
+    "scroll": "Before the decision catches up",
+    "slug": "human-body-nerves-reflex-v1",
+    "picture": {
+      "id": "p1",
+      "kind": "flow",
+      "steps": [
+        {
+          "id": "p1-s1",
+          "note": "Detects the stimulus and starts the incoming nerve signal.",
+          "label": "Receptor"
+        },
+        {
+          "id": "p1-s2",
+          "note": "Carries incoming signals into the spinal cord.",
+          "label": "Afferent (sensory) nerve fibre"
+        },
+        {
+          "id": "p1-s3",
+          "note": "Links the incoming signal to the outgoing response.",
+          "label": "Integrating centre"
+        },
+        {
+          "id": "p1-s4",
+          "note": "Carries motor signals from the cord to the muscle.",
+          "label": "Efferent (motor) nerve fibre"
+        },
+        {
+          "id": "p1-s5",
+          "note": "Contracts to produce the reflex action.",
+          "label": "Effector muscle"
+        }
+      ],
+      "title": "The somatic reflex path",
+      "caption": "The order of signals from a receptor to the muscle that responds."
+    },
+    "states": [
+      {
+        "upTo": 1
+      },
+      {
+        "lit": ["p1-s2"],
+        "upTo": 2
+      },
+      {
+        "lit": ["p1-s3", "p1-s4", "p1-s5"],
+        "upTo": 5
+      }
+    ]
+  },
+  {
+    "key": "transit",
+    "origin": "published",
+    "scroll": "How planets reveal themselves through starlight",
+    "slug": "space-exoplanets-transit-v1",
+    "picture": {
+      "id": "p2",
+      "kind": "grid",
+      "rows": [
+        {
+          "id": "p2-r1",
+          "label": "radial velocity (wobble)"
+        },
+        {
+          "id": "p2-r2",
+          "label": "transit (dip)"
+        },
+        {
+          "id": "p2-r3",
+          "label": "microlensing (spike)"
+        },
+        {
+          "id": "p2-r4",
+          "label": "direct imaging"
+        }
+      ],
+      "cells": [
+        {
+          "id": "p2-x1",
+          "row": "p2-r1",
+          "text": "Star shifts toward and away from us",
+          "column": "p2-k1"
+        },
+        {
+          "id": "p2-x2",
+          "row": "p2-r1",
+          "text": "Many early hot Jupiters",
+          "column": "p2-k2"
+        },
+        {
+          "id": "p2-x3",
+          "row": "p2-r2",
+          "text": "Starlight dips when a planet crosses",
+          "column": "p2-k1"
+        },
+        {
+          "id": "p2-x4",
+          "row": "p2-r2",
+          "text": "Small planets proved very common",
+          "column": "p2-k2"
+        },
+        {
+          "id": "p2-x5",
+          "row": "p2-r3",
+          "text": "Large spike, then smaller spike",
+          "column": "p2-k1"
+        },
+        {
+          "id": "p2-x6",
+          "row": "p2-r3",
+          "text": "Planets around foreground stars",
+          "column": "p2-k2"
+        },
+        {
+          "id": "p2-x7",
+          "row": "p2-r4",
+          "text": "Planetary light separated from the star",
+          "column": "p2-k1"
+        },
+        {
+          "id": "p2-x8",
+          "row": "p2-r4",
+          "text": "Giant planets that shine by their own heat",
+          "column": "p2-k2"
+        }
+      ],
+      "title": "Four ways to detect planets",
+      "caption": "Each method has its own signal and its own kind of planetary finds.",
+      "columns": [
+        {
+          "id": "p2-k1",
+          "label": "What is seen"
+        },
+        {
+          "id": "p2-k2",
+          "label": "What it has found"
+        }
+      ]
+    },
+    "states": [
+      {
+        "lit": ["p2-r1"],
+        "upTo": 1
+      },
+      {
+        "lit": ["p2-r2"],
+        "upTo": 2
+      },
+      {
+        "lit": ["p2-r3"],
+        "upTo": 3
+      },
+      {
+        "lit": ["p2-r4"],
+        "upTo": 4
+      }
+    ]
+  },
+  {
+    "key": "coasts",
+    "origin": "published",
+    "scroll": "Why the same tide rises differently on different coasts",
+    "slug": "earth-tides-coasts-v1",
+    "picture": {
+      "id": "p1",
+      "form": "bars",
+      "kind": "chart",
+      "unit": "metres",
+      "marks": [],
+      "title": "Mean tidal range in metres",
+      "points": [
+        {
+          "id": "p1-v1",
+          "note": "A broad offshore value used for comparison.",
+          "label": "Typical open ocean",
+          "value": "1"
+        },
+        {
+          "id": "p1-v2",
+          "note": "The world's largest mean tidal range.",
+          "label": "Bay of Fundy",
+          "value": "11.7"
+        },
+        {
+          "id": "p1-v3",
+          "note": "The next highest mean range listed.",
+          "label": "Ungava Bay",
+          "value": "9.75"
+        },
+        {
+          "id": "p1-v4",
+          "note": "The next highest after Ungava Bay.",
+          "label": "Bristol Channel",
+          "value": "9.60"
+        }
+      ],
+      "values": "hidden",
+      "caption": "These are mean ranges, not a forecast."
+    },
+    "states": [{}, {}, {}]
+  },
+  {
+    "key": "attention",
+    "origin": "published",
+    "scroll": "Attention reaches everywhere, but pays for the reach",
+    "slug": "machine-learning-attention-limits-v1",
+    "picture": {
+      "id": "p2",
+      "kind": "statement",
+      "title": "Limits on direct access",
+      "caption": "Order, timing, and length change what attention can do.",
+      "statement": {
+        "form": "list",
+        "items": [
+          {
+            "id": "p2-i1",
+            "note": "Without positional information, the operation ignores arrangement.",
+            "label": "Token order"
+          },
+          {
+            "id": "p2-i2",
+            "note": "A causal decoder cannot look toward undecoded text.",
+            "label": "Future outputs"
+          },
+          {
+            "id": "p2-i3",
+            "note": "All-to-all comparison raises computation and memory costs.",
+            "label": "Long sequences"
+          }
+        ]
+      }
+    },
+    "states": [
+      {
+        "lit": ["p2-i1"]
+      },
+      {
+        "lit": ["p2-i1"]
+      },
+      {
+        "lit": ["p2-i2"]
+      },
+      {
+        "lit": ["p2-i2"]
+      },
+      {
+        "lit": ["p2-i3"]
+      },
+      {
+        "lit": ["p2-i3"]
+      },
+      {
+        "lit": ["p2-i3"]
+      },
+      {
+        "lit": ["p2-i3"]
+      }
+    ]
+  },
+  {
+    "key": "descent",
+    "origin": "published",
+    "scroll": "Walking downhill in the fog",
+    "slug": "machine-learning-training-gradient-descent-v1",
+    "picture": {
+      "id": "p1",
+      "kind": "cycle",
+      "items": [
+        {
+          "id": "p1-i1",
+          "note": "Use the steepness at your current position.",
+          "tone": "mark",
+          "label": "Measure the slope"
+        },
+        {
+          "id": "p1-i2",
+          "note": "Travel downhill by the chosen step size.",
+          "label": "Step opposite the gradient"
+        },
+        {
+          "id": "p1-i3",
+          "note": "Check the new slope before the next step.",
+          "label": "Measure again"
+        }
+      ],
+      "title": "The repeating walk",
+      "centre": {
+        "id": "p1-c",
+        "label": "Minimum sought"
+      },
+      "caption": "Each turn uses local information to choose the next downhill step."
+    },
+    "states": [
+      {
+        "upTo": 1
+      },
+      {
+        "upTo": 2
+      },
+      {
+        "upTo": 3
+      }
+    ]
+  },
+  {
+    "key": "held-tides",
+    "origin": "published",
+    "scroll": "Why the sea rises higher and falls deeper twice a month",
+    "slug": "earth-tides-spring-neap-v1",
+    "picture": {
+      "id": "p1",
+      "kind": "cycle",
+      "items": [
+        {
+          "id": "p1-i1",
+          "note": "Spring tide: the pulls add. High water rises above average, and low water falls below it.",
+          "tone": "cool",
+          "label": "New Moon"
+        },
+        {
+          "id": "p1-i2",
+          "note": "Neap tide: the pulls partly cancel. High and low waters stay closer to average.",
+          "tone": "cool",
+          "label": "First quarter"
+        },
+        {
+          "id": "p1-i3",
+          "note": "Spring tide: the pulls add. High water rises above average, and low water falls below it.",
+          "tone": "cool",
+          "label": "Full Moon"
+        },
+        {
+          "id": "p1-i4",
+          "note": "Neap tide: the pulls partly cancel. High and low waters stay closer to average.",
+          "tone": "cool",
+          "label": "Third quarter"
+        }
+      ],
+      "title": "The lunar month and its tidal pattern",
+      "caption": "As the Moon circles Earth, the Sun and Moon pulls alternately add and partly cancel."
+    },
+    "states": [
+      {
+        "lit": ["p1-i1"],
+        "upTo": 1
+      },
+      {
+        "lit": ["p1-i1"],
+        "upTo": 2
+      },
+      {
+        "lit": ["p1-i3"],
+        "upTo": 3
+      },
+      {
+        "lit": ["p1-i1", "p1-i3"],
+        "upTo": 3
+      },
+      {
+        "lit": ["p1-i2", "p1-i4"],
+        "upTo": 4
+      }
+    ]
+  },
+  {
+    "key": "held-steam",
+    "origin": "published",
+    "scroll": "The Watt engine's cold-water problem",
+    "slug": "history-industrial-revolution-steam-v1",
+    "picture": {
+      "id": "p1",
+      "kind": "cycle",
+      "items": [
+        {
+          "id": "p1-i1",
+          "note": "The power cylinder takes in steam while the piston moves upward.",
+          "label": "Fill power cylinder"
+        },
+        {
+          "id": "p1-i2",
+          "note": "A valve lets steam leave the power cylinder for the condenser.",
+          "label": "Open valve to condenser"
+        },
+        {
+          "id": "p1-i3",
+          "note": "Cooling turns the steam in the condenser back into water.",
+          "label": "Steam condenses"
+        },
+        {
+          "id": "p1-i4",
+          "note": "Steam leaving the power cylinder draws more steam into it and helps drive the piston down.",
+          "label": "Power stroke"
+        },
+        {
+          "id": "p1-i5",
+          "note": "The connection to the condenser shuts at the end of the stroke.",
+          "label": "Close valve"
+        },
+        {
+          "id": "p1-i6",
+          "note": "The power cylinder fills again as the piston rises, ready for another cycle.",
+          "label": "Refill and repeat"
+        }
+      ],
+      "title": "The Watt-engine cycle",
+      "caption": "Steam fills the power cylinder, then passes to a separate condenser before the cycle begins again."
+    },
+    "states": [
+      {
+        "upTo": 2
+      },
+      {
+        "upTo": 1
+      },
+      {
+        "upTo": 2
+      },
+      {
+        "lit": ["p1-i3"],
+        "upTo": 3
+      },
+      {
+        "lit": ["p1-i4"],
+        "upTo": 4
+      },
+      {
+        "upTo": 6
+      }
+    ]
+  },
+  {
+    "key": "held-loop",
+    "origin": "published",
+    "scroll": "The queue behind your browser tab",
+    "slug": "computing-browsers-event-loop-v1",
+    "picture": {
+      "id": "p1",
+      "kind": "cycle",
+      "items": [
+        {
+          "id": "p1-i1",
+          "note": "The request blocks until something arrives.",
+          "label": "Wait for the next event"
+        },
+        {
+          "id": "p1-i2",
+          "label": "Take the message from the queue"
+        },
+        {
+          "id": "p1-i3",
+          "note": "The handler registered for that event does the work.",
+          "label": "Run its handler"
+        },
+        {
+          "id": "p1-i4",
+          "note": "The loop returns to the top and waits.",
+          "label": "Ask again"
+        }
+      ],
+      "title": "The loop, drawn as a ring",
+      "centre": {
+        "id": "p1-c",
+        "label": "Waiting messages"
+      },
+      "caption": "Wait, take a message, run its handler, ask again."
+    },
+    "states": [
+      {
+        "upTo": 1
+      },
+      {
+        "lit": ["p1-i3"],
+        "upTo": 3
+      },
+      {
+        "lit": ["p1-i4"],
+        "upTo": 4
+      },
+      {
+        "lit": ["p1-i2"],
+        "upTo": 2
+      },
+      {
+        "upTo": 4
+      }
+    ]
+  },
+  {
+    "key": "held-fusion",
+    "origin": "published",
+    "scroll": "How a star holds its own",
+    "slug": "space-stars-fusion-v1",
+    "picture": {
+      "id": "p1",
+      "kind": "flow",
+      "steps": [
+        {
+          "id": "p1-s1",
+          "note": "Gravity draws the cloud inward.",
+          "tone": "cool",
+          "label": "Gas cloud collapses"
+        },
+        {
+          "id": "p1-s2",
+          "note": "The central region grows denser and hotter.",
+          "tone": "warm",
+          "label": "Core pressure and heat rise"
+        },
+        {
+          "id": "p1-s3",
+          "note": "Nuclear fusion begins in the core.",
+          "tone": "warm",
+          "label": "Hydrogen fuses into helium"
+        },
+        {
+          "id": "p1-s4",
+          "note": "Energy from the core travels toward the surface.",
+          "tone": "warm",
+          "label": "Heat flows outward"
+        },
+        {
+          "id": "p1-s5",
+          "note": "The inward pull and outward push reach hydrostatic equilibrium.",
+          "tone": "mark",
+          "label": "Outward pressure balances gravity"
+        }
+      ],
+      "title": "How a star comes to shine and hold steady",
+      "caption": "Gravity starts the collapse. Core fusion supplies the pressure that stops it."
+    },
+    "states": [
+      {
+        "lit": ["p1-s1"],
+        "upTo": 2
+      },
+      {
+        "upTo": 2
+      },
+      {
+        "lit": ["p1-s3"],
+        "upTo": 3
+      },
+      {
+        "lit": ["p1-s4"],
+        "upTo": 5
+      }
+    ]
+  },
+  {
+    "key": "held-hash",
+    "origin": "published",
+    "scroll": "How a key finds its slot in a hash table",
+    "slug": "computing-algorithms-hashing-v1",
+    "picture": {
+      "id": "p1",
+      "kind": "flow",
+      "steps": [
+        {
+          "id": "p1-s1",
+          "note": "The key is handed to the hash function.",
+          "tone": "mark",
+          "label": "Hash the key"
+        },
+        {
+          "id": "p1-s2",
+          "note": "The function returns a position in the array.",
+          "label": "Compute the index"
+        },
+        {
+          "id": "p1-s3",
+          "note": "The bucket at that index gets checked.",
+          "label": "Open that slot"
+        },
+        {
+          "id": "p1-s4",
+          "note": "If the slot is taken, the strategy decides what happens next.",
+          "label": "Resolve any collision"
+        },
+        {
+          "id": "p1-s5",
+          "note": "The stored key is checked, then its value comes back.",
+          "label": "Read the value"
+        }
+      ],
+      "title": "One lookup, step by step",
+      "caption": "The path a key takes from your hand to the value it names."
+    },
+    "states": [
+      {
+        "upTo": 1
+      },
+      {
+        "lit": ["p1-s2"],
+        "upTo": 2
+      },
+      {
+        "upTo": 3
+      },
+      {
+        "lit": ["p1-s4"],
+        "upTo": 4
+      }
+    ]
+  },
+  {
+    "key": "held-horizon",
+    "origin": "published",
+    "scroll": "The shadow and the stretched journey inward",
+    "slug": "space-black-holes-horizon-v1",
+    "picture": {
+      "id": "p1",
+      "kind": "flow",
+      "steps": [
+        {
+          "id": "p1-s1",
+          "note": "Light from nearby matter can be seen.",
+          "tone": "mark",
+          "label": "Far away"
+        },
+        {
+          "id": "p1-s2",
+          "note": "The dark region is roughly twice the black hole's size.",
+          "tone": "mark",
+          "label": "Shadow and bent light"
+        },
+        {
+          "id": "p1-s3",
+          "note": "Gravity pulls harder on the near side, stretching a spacecraft.",
+          "tone": "warm",
+          "label": "Closer in: tidal stretch"
+        },
+        {
+          "id": "p1-s4",
+          "note": "The boundary is crossed on the inward journey.",
+          "tone": "warm",
+          "label": "Event horizon"
+        },
+        {
+          "id": "p1-s5",
+          "note": "General relativity predicts it, but nobody knows what it is.",
+          "tone": "mark",
+          "label": "Singularity"
+        }
+      ],
+      "title": "A trip inward",
+      "caption": "The stages of an inward journey around a black hole."
+    },
+    "states": [
+      {
+        "lit": ["p1-s2"],
+        "upTo": 2
+      },
+      {
+        "lit": ["p1-s2"],
+        "upTo": 2
+      },
+      {
+        "lit": ["p1-s2"],
+        "upTo": 2
+      },
+      {
+        "lit": ["p1-s2"],
+        "upTo": 2
+      },
+      {
+        "lit": ["p1-s3", "p1-s4"],
+        "upTo": 4
+      },
+      {
+        "lit": ["p1-s4"],
+        "upTo": 4
+      },
+      {
+        "lit": ["p1-s5"],
+        "upTo": 5
+      }
+    ]
+  },
+  {
+    "key": "authored-number",
+    "origin": "authored",
+    "scroll": "Authored for the style checks: a number",
+    "slug": "authored",
+    "picture": {
+      "id": "n1",
+      "kind": "statement",
+      "title": "Earth's lean",
+      "caption": "The tilt of Earth's axis to its orbit.",
+      "statement": {
+        "form": "number",
+        "value": "23.4°",
+        "label": "The angle Earth's axis leans away from upright",
+        "tone": "warm"
+      }
+    },
+    "states": [{}]
+  },
+  {
+    "key": "authored-quote",
+    "origin": "authored",
+    "scroll": "Authored for the style checks: a quotation",
+    "slug": "authored",
+    "picture": {
+      "id": "q1",
+      "kind": "statement",
+      "title": "A line on insight",
+      "caption": "Set large, with who said it and where.",
+      "statement": {
+        "form": "quote",
+        "text": "The purpose of computing is insight, not numbers.",
+        "who": "Richard Hamming",
+        "work": "Numerical Methods for Scientists and Engineers",
+        "year": "1962"
+      }
+    },
+    "states": [{}]
+  },
+  {
+    "key": "authored-line",
+    "origin": "authored",
+    "scroll": "Authored for the style checks: a line chart",
+    "slug": "authored",
+    "picture": {
+      "id": "l1",
+      "kind": "chart",
+      "form": "line",
+      "title": "Noon temperature over six decades",
+      "caption": "Values are authored for this check.",
+      "unit": "degrees C",
+      "values": "shown",
+      "marks": [
+        {
+          "point": "l1-p4",
+          "label": "Station moved"
+        }
+      ],
+      "points": [
+        {
+          "id": "l1-p1",
+          "label": "1960",
+          "value": "14.1"
+        },
+        {
+          "id": "l1-p2",
+          "label": "1970",
+          "value": "14.3"
+        },
+        {
+          "id": "l1-p3",
+          "label": "1980",
+          "value": "14.6"
+        },
+        {
+          "id": "l1-p4",
+          "label": "1990",
+          "value": "14.9"
+        },
+        {
+          "id": "l1-p5",
+          "label": "2000",
+          "value": "15.2"
+        },
+        {
+          "id": "l1-p6",
+          "label": "2010",
+          "value": "15.4"
+        }
+      ]
+    },
+    "states": [
+      {
+        "upTo": 2
+      },
+      {
+        "upTo": 4,
+        "lit": ["l1-p4"]
+      },
+      {
+        "upTo": 6
+      }
+    ]
+  },
+  {
+    "key": "authored-rows-hidden",
+    "origin": "authored",
+    "scroll": "Authored for the style checks: bars in rows, values hidden",
+    "slug": "authored",
+    "picture": {
+      "id": "r1",
+      "kind": "chart",
+      "form": "bars",
+      "title": "Where a day goes",
+      "caption": "Shape only: the exact hours are in the text.",
+      "unit": "hours",
+      "values": "hidden",
+      "marks": [
+        {
+          "point": "r1-p2",
+          "label": "The largest block"
+        }
+      ],
+      "points": [
+        {
+          "id": "r1-p1",
+          "label": "Sleeping at night",
+          "value": "8"
+        },
+        {
+          "id": "r1-p2",
+          "label": "Working or studying",
+          "value": "9"
+        },
+        {
+          "id": "r1-p3",
+          "label": "Travel and errands",
+          "value": "2"
+        },
+        {
+          "id": "r1-p4",
+          "label": "Cooking and eating",
+          "value": "2"
+        },
+        {
+          "id": "r1-p5",
+          "label": "Rest and play",
+          "value": "3"
+        }
+      ]
+    },
+    "states": [
+      {
+        "upTo": 2
+      },
+      {
+        "upTo": 5,
+        "lit": ["r1-p2"]
+      }
+    ]
+  },
+  {
+    "key": "authored-ring-8",
+    "origin": "authored",
+    "scroll": "Authored for the style checks: a ring of eight, no centre",
+    "slug": "authored",
+    "picture": {
+      "id": "c8",
+      "kind": "cycle",
+      "title": "The eight moon phases",
+      "caption": "Each phase leads to the next.",
+      "items": [
+        {
+          "id": "c8-i1",
+          "label": "New Moon",
+          "tone": "cool"
+        },
+        {
+          "id": "c8-i2",
+          "label": "Waxing crescent"
+        },
+        {
+          "id": "c8-i3",
+          "label": "First quarter"
+        },
+        {
+          "id": "c8-i4",
+          "label": "Waxing gibbous"
+        },
+        {
+          "id": "c8-i5",
+          "label": "Full Moon",
+          "tone": "warm"
+        },
+        {
+          "id": "c8-i6",
+          "label": "Waning gibbous"
+        },
+        {
+          "id": "c8-i7",
+          "label": "Last quarter"
+        },
+        {
+          "id": "c8-i8",
+          "label": "Waning crescent"
+        }
+      ]
+    },
+    "states": [
+      {
+        "upTo": 1
+      },
+      {
+        "upTo": 3
+      },
+      {
+        "upTo": 5,
+        "lit": ["c8-i5"]
+      },
+      {
+        "upTo": 8
+      }
+    ]
+  }
+]
