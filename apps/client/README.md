@@ -152,7 +152,7 @@ exclude Reels, even though this controller has a working Reel player.
   `@knowscroll/client-core/query-client`, so the first chunk carries no API client, contracts,
   Zod or OpenAPI link (the `_layout` chunk went from 754 KB / 147 KB gzip to 169 KB / 40 KB).
 - `theme/fonts.ts`: the expo-font family definitions.
-- `theme/picture-fonts.ts`: the loader of the picture styles' fonts (Source Serif 4, Patrick Hand; `.woff2`, OFL), registered once in `app/_layout.tsx` (`registerPictureFonts`). The fonts are not in `useFonts`; the picture engine in `@knowscroll/ui` asks for a family when a style needs it (`packages/ui/src/scroll/picture/README.md`, "Styles").
+- `theme/picture-fonts.ts`: the loader of the picture styles' fonts (nine families: `.woff2` files from `packages/design-tokens/fonts/`, OFL, Apache 2.0 for Schoolbell, and the app's own Bricolage Grotesque `.ttf` again for the riso style), registered once in `app/_layout.tsx` (`registerPictureFonts`). The fonts are not in `useFonts`; the picture engine in `@knowscroll/ui` asks for a family when a style needs it (`packages/ui/src/scroll/picture/README.md`, "Styles").
 - `plugins/font-scale-config-changes.js`: an Expo config plugin that lets the Android activity
   handle text-size and display-size changes instead of being recreated (recreation left a blank
   screen with two navigation containers on the emulator); the new text size applies when the app

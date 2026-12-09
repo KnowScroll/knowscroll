@@ -9,7 +9,15 @@ Unmodified files from the Google Fonts distribution, fetched 2026-09-21 (carried
 | `DMMono.ttf` | DM Mono — small caps labels | `DMMono-OFL.txt` |
 | `SourceSerif4.woff2` (variable, weights 200–900, latin subset) | Source Serif 4 — the lettering of the Ink picture style (and the figures of the Ink sketch style) | `SourceSerif4-OFL.txt` |
 | `PatrickHand.woff2` (one weight, latin subset) | Patrick Hand — the handwriting of the Sketchbook picture style (and the labels of the Ink sketch style) | `PatrickHand-OFL.txt` |
+| `BarlowCondensed-500.woff2`, `BarlowCondensed-600.woff2` (latin subset) | Barlow Condensed — the capitals of the Blueprint picture style | `BarlowCondensed-OFL.txt` |
+| `Schoolbell.woff2` (one weight, latin subset) | Schoolbell — the chalk lettering of the Chalkboard picture style | `Schoolbell-LICENSE.txt` (**Apache 2.0**, not OFL: the Google Fonts distribution licenses Schoolbell that way) |
+| `OldStandardTT-400.woff2`, `OldStandardTT-700.woff2` (latin subset) | Old Standard TT — the old-style serif of the Engraving plate picture style | `OldStandardTT-OFL.txt` |
+| `Nunito.woff2` (variable, weights 500–800, latin subset) | Nunito — the labels of the Paper cut-out picture style | `Nunito-OFL.txt` |
+| `Fredoka.woff2` (variable, weights 400–700, latin subset) | Fredoka — the numbers and statements of the Paper cut-out picture style | `Fredoka-OFL.txt` |
+| `EduSABeginner.woff2` (variable, weights 400–700, latin subset) | Edu SA Beginner — the handwriting of the Field notebook picture style | `EduSABeginner-OFL.txt` |
+
+The Riso print picture style draws in Bricolage Grotesque, the `BricolageGrotesque.ttf` above: the app registers the same file a second time under the name `Bricolage Grotesque` (the name the style's lettering uses), so no new file is carried for it.
 
 Each licence file must travel with its font. The app bundles these files; the reader never requests Google Fonts.
 
-The two `.woff2` files are the latin subset of the Google Fonts distribution (fetched 2026-12-09 from the Google Fonts CSS API, `fonts.gstatic.com`; licences from the `google/fonts` repository), unmodified. They are for the picture styles (`packages/ui/src/scroll/picture/styled/`): they are not in the root layout's `useFonts`, which would delay every screen, but loaded when a styled picture needs them (`apps/client/theme/picture-fonts.ts`). Characters outside the latin subset fall back to the page's serif or sans-serif.
+The `.woff2` files are the latin subset of the Google Fonts distribution (fetched 2026-12-09 from the Google Fonts CSS API, `fonts.gstatic.com`; licences from the `google/fonts` repository), unmodified. They are for the picture styles (`packages/ui/src/scroll/picture/styled/`): they are not in the root layout's `useFonts`, which would delay every screen, but loaded when a styled picture needs them (`apps/client/theme/picture-fonts.ts`). Characters outside the latin subset fall back to the page's serif or sans-serif.
