@@ -134,13 +134,39 @@ export function drawGrid(svg: SVGSVGElement, pic: GridPicture, states: StateList
   if (!cfg) throw new Error('grid: no layout');
   const { s, wh, cw, hp, cp } = cfg;
   const HY = (str: string, size: number, width: number): string => (cfg.hy ? pr.hyph(str, size, width) : str);
-  let rowH = cfg.rowH.slice();
-  const base = cfg.total;
+  // Rows from the labels as the browser sets them: a lettering whose boxes are taller than the line estimate, or that wraps one
+  // more line on another system, grows its row instead of spilling onto the row below (seen on Linux, #900).
+  const vp = hp === 6 ? 8 : 12;
+  const real = (str: string, size: number, maxW: number, lines: number): number => {
+    const t = k.text('labels', str, { x: 0, y: 0, size, maxW, lines, min: size, lh: LH, halo: false });
+    const b = t.box();
+    t.el.remove();
+    return b.height;
+  };
+  const fitted = rows.map((r, i) => {
+    let tallest = real(HY(r.label, s, wh - hp), s, wh - hp, Math.min(5, cfg.cap));
+    cols.forEach((_, j) => {
+      const cell = at(rowCells(i), j);
+      if (!cell) return;
+      const sz = sizeOf(cell, s);
+      tallest = Math.max(tallest, real(HY(cell.text, sz, cw - cp), sz, cw - cp, Math.min(9, cfg.cap)));
+    });
+    return Math.max(at(cfg.rowH, i), Math.ceil(tallest) + vp + 2);
+  });
+  let rowH = fitted;
+  const base = cfg.total + sum(fitted) - sum(cfg.rowH);
   const H = k.finish(Math.max(base, 220));
   const extra = Math.max(0, H - base);
   rowH = rowH.map((h) => h + Math.min(extra / nR, 34));
   let y = TOP + (H - (base + Math.min(extra, 34 * nR))) / 2;
   const colX = (j: number): number => PAD + wh + GAP + j * (cw + GAP);
+  /** Sets a label in a row of height h at y0, centred by the box the browser gives it (not the line estimate). */
+  const centreIn = (lab: Label, x: number, y0: number, h: number, anchor: 'start' | 'middle'): void => {
+    const y1 = y0 + (h - lab.height) / 2 + lab.ascent;
+    lab.move(x, y1, anchor);
+    const b = lab.box();
+    lab.move(x, y1 + (y0 + h / 2 - (b.y + b.height / 2)), anchor);
+  };
   // column headings
   const hy = y;
   cols.map((c, j) => {
@@ -198,7 +224,7 @@ export function drawGrid(svg: SVGSVGElement, pic: GridPicture, states: StateList
       halo: false,
       own: r.id,
     });
-    hl.move(PAD + wh / 2, y0 + (h - hl.height) / 2 + hl.ascent, 'middle');
+    centreIn(hl, PAD + wh / 2, y0, h, 'middle');
     const cs = cols.map((_, j) => {
       const cell = at(rowCells(i), j);
       if (!cell) return null;
@@ -223,7 +249,7 @@ export function drawGrid(svg: SVGSVGElement, pic: GridPicture, states: StateList
         halo: false,
         own: cell.id,
       });
-      lab.move(colX(j) + cp / 2, y0 + (h - lab.height) / 2 + lab.ascent, 'start');
+      centreIn(lab, colX(j) + cp / 2, y0, h, 'start');
       return { cell, part, lab, j };
     });
     return { id: r.id, head, hl, cs };
