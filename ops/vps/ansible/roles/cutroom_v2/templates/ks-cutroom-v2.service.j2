@@ -1,0 +1,59 @@
+# cutroom-v2 (#906, #907) — managed by ops/vps/ansible. Request in, vertical reel out: the harness and its
+# engine at the pinned release in /srv/knowscroll/cutroom-v2/current, listening on loopback only.
+# Not restarted by Ansible: a changed unit takes effect when an operator restarts it (docs/v2/operations/cutroom-v2.md).
+[Unit]
+Description=KnowScroll cutroom-v2
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=900
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=ks-cutroom-v2
+Group=ks-cutroom-v2
+UMask=0027
+WorkingDirectory=/srv/knowscroll/cutroom-v2/current
+# Read by systemd as root before the sandbox applies. The settings carry no secret; the other three
+# hold the provider keys and the API token (root, 0600).
+EnvironmentFile=/etc/knowscroll-cutroom-v2/settings.env
+EnvironmentFile=/etc/knowscroll/secrets/shared/minimax.env
+EnvironmentFile=/etc/knowscroll/secrets/cutroom-v2/providers.env
+EnvironmentFile=/etc/knowscroll/secrets/cutroom-v2/api.env
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+# No home folder: Chrome's profile and crash files go to the private /tmp, which is gone at each stop.
+Environment=HOME=/tmp
+Environment=XDG_CONFIG_HOME=/tmp/.config
+Environment=XDG_CACHE_HOME=/tmp/.cache
+ExecStart=/usr/bin/node src/cli.ts serve
+# `serve` handles SIGTERM: it stops taking requests, and while a job runs the engine's own handler stops
+# the engine's process tree (Chrome and FFmpeg included) and exits. A job left running is resumed by
+# the next start. KillMode=control-group then removes whatever is left after the stop.
+KillMode=control-group
+KillSignal=SIGTERM
+TimeoutStopSec=60
+Restart=on-failure
+RestartSec=30
+
+# Rendering must never take memory, CPU or disk time from Postgres or the worlds. The kernel kills
+# this service first under memory pressure.
+MemoryHigh={{ ks_cutroom_v2_memory_high }}
+MemoryMax={{ ks_cutroom_v2_memory_max }}
+CPUWeight=20
+IOWeight=20
+Nice=10
+OOMScoreAdjust=500
+TasksMax=512
+
+# Sandbox. RestrictNamespaces is left off on purpose: Chrome's own sandbox needs user namespaces
+# (Ubuntu's AppArmor profile for /opt/google/chrome/chrome allows them). Chrome is never run with --no-sandbox.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths={{ ks_cutroom_v2_root }}/var
+# The service never needs the world's secrets or data; the files above were read before this applies.
+InaccessiblePaths=/etc/knowscroll
+
+[Install]
+WantedBy=multi-user.target

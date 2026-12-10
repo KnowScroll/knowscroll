@@ -1,0 +1,308 @@
+# cutroom-v2 (#906, #907): the new Reel maker, hosted on this server for KnowScroll's workers. Runs alone with
+# `--tags cutroom_v2`. See docs/v2/operations/cutroom-v2.md.
+#
+# What this role never does: restart a ks2-* unit, Caddy or Postgres; delete or empty anything in the var folder
+# (every job folder is kept, the owner's rule); print a secret. Tasks that touch secrets have no_log, and the
+# checks return only ok or bad. The service starts only when ks_cutroom_v2_start is true.
+
+- name: The pinned commit is a full 40-hex sha
+  ansible.builtin.assert:
+    that: ks_cutroom_v2_commit is match('^[0-9a-f]{40}$')
+    fail_msg: ks_cutroom_v2_commit must be the full 40-character commit sha (a branch or a short sha is not pinned).
+    quiet: true
+
+# ---- the two key files must exist in the shape the service reads, before anything is installed ----
+# Only the variable name is looked for; the value is never read into Ansible. No `export ` prefix: systemd's
+# EnvironmentFile= does not read such a line.
+- name: The key files are on the server (copied once from the owner's Mac, never in Git)
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    get_checksum: false
+  loop:
+    - /etc/knowscroll/secrets/shared/minimax.env
+    - /etc/knowscroll/secrets/cutroom-v2/providers.env
+  register: ks_cutroom_v2_keyfiles
+  no_log: true
+
+- name: Refuse to go on without the key files
+  ansible.builtin.fail:
+    msg: >-
+      {{ item.item }} is missing. cutroom-v2 reads MINIMAX_API_KEY from the first (the same file the worlds use)
+      and OPENROUTER_API_KEY from the second (put there by the owner, root, 0600, never printed). Create it and run
+      this role again.
+  loop: "{{ ks_cutroom_v2_keyfiles.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: not item.stat.exists and not ansible_check_mode
+
+- name: The key files define their variable (returns only ok or bad; the value is never printed)
+  ansible.builtin.shell: |
+    set -eu
+    if grep -Eq "^{{ item.name }}=[^[:space:]\"']+|^{{ item.name }}=[\"'][^\"']+[\"']" {{ item.file }}; then
+      echo ok
+    else
+      echo bad
+    fi
+  loop:
+    - { file: /etc/knowscroll/secrets/shared/minimax.env, name: MINIMAX_API_KEY }
+    - { file: /etc/knowscroll/secrets/cutroom-v2/providers.env, name: OPENROUTER_API_KEY }
+  register: ks_cutroom_v2_keyshape
+  changed_when: false
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Refuse a key file without its variable
+  ansible.builtin.fail:
+    msg: >-
+      {{ item.item.file }} does not define {{ item.item.name }} with a value, on a line of its own with no
+      `export` in front (systemd does not read it). Fix the file on the server (never print its contents) and
+      run this role again.
+  loop: "{{ ks_cutroom_v2_keyshape.results }}"
+  loop_control:
+    label: "{{ item.item.file }}"
+  when: not ansible_check_mode and item.stdout != 'ok'
+
+# ---- the user and the folders ----
+- name: Service user (no login, no home, in no world's group)
+  ansible.builtin.user:
+    name: ks-cutroom-v2
+    system: true
+    shell: /usr/sbin/nologin
+    home: /nonexistent
+    create_home: false
+
+- name: Folders (root-owned code; releases are never removed by this role)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ ks_cutroom_v2_root }}"
+    - "{{ ks_cutroom_v2_root }}/releases"
+
+# CUTROOM_VAR. Every job folder lives here and is kept for good: nothing in this role deletes, empties or
+# recurses into it.
+- name: The var folder (the service's only writable place)
+  ansible.builtin.file:
+    path: "{{ ks_cutroom_v2_root }}/var"
+    state: directory
+    owner: ks-cutroom-v2
+    group: ks-cutroom-v2
+    mode: "0750"
+  ignore_errors: "{{ ansible_check_mode }}"  # a preview never creates the user
+
+# ---- packages: Chrome from Google's repository (README "Running on Linux"); FFmpeg and Node are there already ----
+- name: Git, to fetch the pinned release
+  ansible.builtin.apt:
+    name: git
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Google signing key (as the Chrome packages' README block does)
+  ansible.builtin.shell: |
+    set -eu
+    curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor --yes -o /usr/share/keyrings/google-chrome.gpg
+    chmod 0644 /usr/share/keyrings/google-chrome.gpg
+  args:
+    creates: /usr/share/keyrings/google-chrome.gpg
+  when: not ansible_check_mode
+
+- name: Google Chrome repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/google-chrome.list
+    mode: "0644"
+    content: |
+      deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main
+
+- name: Google Chrome stable (the engine finds /usr/bin/google-chrome)
+  ignore_errors: "{{ ansible_check_mode }}"  # a preview never adds the repository, so the package is unknown
+  ansible.builtin.apt:
+    name: google-chrome-stable
+    state: present
+    update_cache: true
+
+- name: Chrome's AppArmor profile (Ubuntu 24.04 limits user namespaces to programs that have one)
+  ansible.builtin.stat:
+    path: /etc/apparmor.d/chrome
+    get_checksum: false
+  register: ks_cutroom_v2_apparmor
+
+- name: Say plainly when that profile is missing
+  ansible.builtin.debug:
+    msg: >-
+      /etc/apparmor.d/chrome is missing. On Ubuntu 24.04 Chrome's sandbox may then fail to start for the service
+      user. The check below decides; do not add --no-sandbox.
+  when: not ks_cutroom_v2_apparmor.stat.exists
+
+# ---- the release ----
+# One folder per commit, built once. A folder without the marker is a half-made one and is made again from
+# scratch (only that folder, never the var folder). `npm ci --omit=dev`: zod and puppeteer-core only, no Chrome
+# download, no install scripts.
+- name: Is this commit already installed
+  ansible.builtin.stat:
+    path: "{{ ks_cutroom_v2_root }}/releases/{{ ks_cutroom_v2_commit }}/.ks-installed"
+    get_checksum: false
+  register: ks_cutroom_v2_release
+
+- name: Fetch the release at the pinned commit and install its runtime dependencies
+  ansible.builtin.shell: |
+    set -eu
+    rel={{ ks_cutroom_v2_root }}/releases/{{ ks_cutroom_v2_commit }}
+    rm -rf "$rel"
+    git clone --quiet {{ ks_cutroom_v2_repo }} "$rel"
+    git -C "$rel" checkout --quiet --detach {{ ks_cutroom_v2_commit }}
+    test "$(git -C "$rel" rev-parse HEAD)" = {{ ks_cutroom_v2_commit }}
+    cd "$rel"
+    PUPPETEER_SKIP_DOWNLOAD=1 npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error
+    chown -R root:root "$rel"
+    chmod -R go-w "$rel"
+    touch "$rel/.ks-installed"
+  when: not ks_cutroom_v2_release.stat.exists and not ansible_check_mode
+  changed_when: true
+
+- name: current points at the pinned release
+  ansible.builtin.file:
+    src: "{{ ks_cutroom_v2_root }}/releases/{{ ks_cutroom_v2_commit }}"
+    dest: "{{ ks_cutroom_v2_root }}/current"
+    state: link
+
+# ---- settings, the secret folder and the token ----
+- name: Folder for cutroom-v2's readable settings
+  ansible.builtin.file:
+    path: /etc/knowscroll-cutroom-v2
+    state: directory
+    mode: "0755"
+
+# CUTROOM_ENV_FILE=/dev/null: src/config.ts loads that file if it exists (an empty one adds nothing), and a
+# variable already in the environment wins over any file, so nothing is read from the code folder (a .env
+# there would be unreadable to the service anyway). engine/lib.mjs loadKeys reads the same file and finds no lines.
+- name: Settings (no secrets)
+  ansible.builtin.copy:
+    dest: /etc/knowscroll-cutroom-v2/settings.env
+    mode: "0644"
+    content: |
+      # Managed by ops/vps/ansible (#907). No secrets: those are in /etc/knowscroll/secrets.
+      CUTROOM_VAR={{ ks_cutroom_v2_root }}/var
+      CUTROOM_HOST=127.0.0.1
+      CUTROOM_PORT={{ ks_cutroom_v2_port }}
+      CHROME_PATH=/usr/bin/google-chrome
+      CUTROOM_VOICE_MODELS={{ ks_cutroom_v2_voice_models | join(',') }}
+      CUTROOM_ENV_FILE=/dev/null
+
+- name: Folder for cutroom-v2's secrets (root only)
+  ansible.builtin.file:
+    path: /etc/knowscroll/secrets/cutroom-v2
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# One task makes both files, on the server, so the token never reaches Ansible's controller, output or
+# registered variables. Made only when absent; a rerun never rotates it. If one file is lost, it is
+# rebuilt from the other. A token of any other shape stops the role.
+- name: The API token, made on the server for cutroom-v2 and for KnowScroll (values never reach Ansible output)
+  ansible.builtin.shell: |
+    set -eu
+    umask 077
+    d=/etc/knowscroll/secrets/cutroom-v2
+    api=$d/api.env
+    ks=$d/knowscroll.env
+    token=
+    if [ -f "$api" ]; then
+      token=$(sed -n 's/^CUTROOM_API_TOKEN=//p' "$api" | head -n 1)
+      case "$token" in
+        *[!0-9a-f]* | "") echo KS_BAD; exit 1 ;;
+      esac
+      [ "$(printf %s "$token" | wc -c)" -eq 64 ] || { echo KS_BAD; exit 1; }
+    fi
+    changed=0
+    if [ -z "$token" ]; then
+      token=$(openssl rand -hex 32)
+      printf 'CUTROOM_API_TOKEN=%s\n' "$token" > "$api.tmp"
+      chmod 0600 "$api.tmp"
+      mv "$api.tmp" "$api"
+      changed=1
+    fi
+    want=$(printf 'KS_CUTROOM_V2_URL=http://127.0.0.1:{{ ks_cutroom_v2_port }}\nKS_CUTROOM_V2_TOKEN=%s\n' "$token")
+    if [ "$(cat "$ks" 2>/dev/null || true)" != "$want" ]; then
+      printf '%s\n' "$want" > "$ks.tmp"
+      chmod 0600 "$ks.tmp"
+      mv "$ks.tmp" "$ks"
+      changed=1
+    fi
+    chown root:root "$api" "$ks"
+    chmod 0600 "$api" "$ks"
+    if [ "$changed" -eq 1 ]; then echo KS_UPDATED; else echo KS_SAME; fi
+  register: ks_cutroom_v2_token
+  changed_when: "'KS_UPDATED' in ks_cutroom_v2_token.stdout"
+  failed_when: ks_cutroom_v2_token.rc != 0
+  no_log: true
+  when: not ansible_check_mode
+
+# ---- the worlds' worker reads the URL and token (picked up at its next restart; never restarted here) ----
+- name: Drop-in folders for the worlds' worker
+  ansible.builtin.file:
+    path: /etc/systemd/system/ks2-worker@{{ item }}.service.d
+    state: directory
+    mode: "0755"
+  loop: "{{ ks_cutroom_v2_worlds }}"
+
+- name: The worker reads the cutroom-v2 URL and token
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/ks2-worker@{{ item }}.service.d/cutroom-v2.conf
+    mode: "0644"
+    content: |
+      [Service]
+      EnvironmentFile=/etc/knowscroll/secrets/cutroom-v2/knowscroll.env
+  loop: "{{ ks_cutroom_v2_worlds }}"
+  notify: Reload systemd for cutroom-v2
+
+# ---- the unit ----
+- name: cutroom-v2 unit
+  ansible.builtin.template:
+    src: ks-cutroom-v2.service.j2
+    dest: /etc/systemd/system/ks-cutroom-v2.service
+    mode: "0644"
+  notify: Reload systemd for cutroom-v2
+
+- name: Reload systemd now (the checks below and the start need the unit)
+  ansible.builtin.meta: flush_handlers
+
+# ---- checks before it may start ----
+# Chrome must start as the service user without --no-sandbox. This is the same user and the same Chrome flags'
+# sandbox, under AppArmor; it does not apply the unit's systemd limits (the first real start proves those).
+- name: Chrome starts for the service user with its own sandbox
+  ansible.builtin.shell: |
+    set -eu
+    cd /tmp
+    out=$(HOME=/tmp XDG_CONFIG_HOME=/tmp/.config XDG_CACHE_HOME=/tmp/.cache timeout 60 \
+      runuser -u ks-cutroom-v2 -- /usr/bin/google-chrome --headless --disable-gpu --user-data-dir=/tmp/ks-cutroom-v2-chrome-check \
+      --dump-dom about:blank 2>&1) || { echo "$out" | tail -n 5 >&2; exit 1; }
+    rm -rf /tmp/ks-cutroom-v2-chrome-check
+    echo ok
+  register: ks_cutroom_v2_chrome
+  changed_when: false
+  failed_when: ks_cutroom_v2_chrome.rc != 0
+  when: not ansible_check_mode
+
+- name: Nothing else listens on the port
+  ansible.builtin.shell: |
+    set -eu
+    if ss -Hltn 'sport = :{{ ks_cutroom_v2_port }}' | grep -q . && ! systemctl is-active --quiet ks-cutroom-v2.service; then
+      echo busy
+    else
+      echo free
+    fi
+  register: ks_cutroom_v2_portcheck
+  changed_when: false
+  failed_when: ks_cutroom_v2_portcheck.stdout != 'free'
+  when: not ansible_check_mode
+
+# ---- start (only when the owner's measured memory is in group_vars) ----
+- name: cutroom-v2 enabled and started (never restarted here)
+  ansible.builtin.systemd_service:
+    name: ks-cutroom-v2.service
+    enabled: true
+    state: started
+  when: ks_cutroom_v2_start | bool and not ansible_check_mode
