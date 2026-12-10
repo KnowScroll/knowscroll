@@ -65,9 +65,10 @@ describe('the operator list of cutroom-v2 Reel orders (real PostgreSQL, authored
       [2, 'accepted', '1.2500'],
       [3, 'accepted', '0.7500'],
     ] as const) {
-      await sql`insert into content.cutroom_v2_attempts (id, order_id, take, origin, request_id, request_utf8, request_sha256, state, outcome_code, job_id, dispatched_at, cost_usd)
+      await sql`insert into content.cutroom_v2_attempts (id, order_id, take, origin, request_id, request_utf8, request_sha256, state, outcome_code, job_id, dispatched_at, job_status, finished_at, cost_usd)
         values (${randomUUID()}::uuid, ${orderId}::uuid, ${take}, 'sent', ${requestId()}, ${request}, ${sha(request)}, ${state},
-          ${state === 'refused' ? 'busy' : null}, ${state === 'accepted' ? `job-${String(take)}` : null}, clock_timestamp(), ${cost}::numeric)`.execute(
+          ${state === 'refused' ? 'busy' : null}, ${state === 'accepted' ? `job-${String(take)}` : null}, clock_timestamp(),
+          ${state === 'accepted' ? 'done' : null}, ${state === 'accepted' ? sql`clock_timestamp()` : null}, ${cost}::numeric)`.execute(
         db,
       );
     }
