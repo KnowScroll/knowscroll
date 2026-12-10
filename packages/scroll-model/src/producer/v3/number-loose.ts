@@ -26,6 +26,58 @@ const listAt = (object: Plain, key: string): readonly unknown[] => {
 };
 /** A chart value as the picture schema takes it: digits, with thousands separators and a decimal part. */
 const CHART_VALUE = /^\d+(?:,\d{3})*(?:\.\d+)?$/u;
+/** A figure of a newer kind (a date, a link's value, a flow's amount): the same, with an optional minus sign. */
+const FIGURE_VALUE = /^-?\d+(?:,\d{3})*(?:\.\d+)?$/u;
+
+/** One figure of a picture as a reply gives it: where it is inside the picture, what a finding calls it, and its text. */
+interface LooseFigure {
+  readonly path: string;
+  readonly label: string;
+  readonly value: string;
+}
+
+/**
+ * The figures a picture holds that are read as points and not as prose, whatever else is wrong with the reply: a chart's
+ * values, a timeline's dates (its axis ends and each item's `at` and `until`), a link's value and a flow's value. The
+ * paths and names are those of `pictureFigures` in the compile.
+ */
+function looseFiguresOf(picture: Plain): LooseFigure[] {
+  const at = (path: string, label: string, value: string | undefined): LooseFigure[] =>
+    value === undefined ? [] : [{ path, label, value }];
+  const entries = (key: string): { readonly index: number; readonly entry: Plain }[] =>
+    listAt(picture, key).flatMap((entry, index) => (isPlain(entry) ? [{ index, entry }] : []));
+  switch (picture['kind']) {
+    case 'chart':
+      return entries('points').flatMap(({ index, entry }) =>
+        at(`points.${String(index)}.value`, `point ${String(index + 1)}`, stringAt(entry, 'value')),
+      );
+    case 'timeline': {
+      const axis = picture['axis'];
+      return [
+        ...(isPlain(axis)
+          ? [
+              ...at('axis.from', 'the axis start', stringAt(axis, 'from')),
+              ...at('axis.to', 'the axis end', stringAt(axis, 'to')),
+            ]
+          : []),
+        ...entries('items').flatMap(({ index, entry }) => [
+          ...at(`items.${String(index)}.at`, `the date of item ${String(index + 1)}`, stringAt(entry, 'at')),
+          ...at(`items.${String(index)}.until`, `the end date of item ${String(index + 1)}`, stringAt(entry, 'until')),
+        ]),
+      ];
+    }
+    case 'links':
+      return entries('links').flatMap(({ index, entry }) =>
+        at(`links.${String(index)}.value`, `link ${String(index + 1)}`, stringAt(entry, 'value')),
+      );
+    case 'amounts':
+      return entries('flows').flatMap(({ index, entry }) =>
+        at(`flows.${String(index)}.value`, `flow ${String(index + 1)}`, stringAt(entry, 'value')),
+      );
+    default:
+      return [];
+  }
+}
 
 /** The strings of an item of the reply that the figure rule reads: a quotation's own text is one of them. */
 function itemFieldsOf(item: Plain): NamedText[] {
@@ -106,21 +158,18 @@ export function looseNumberIssuesV3(reply: unknown, offered: readonly PassageTex
     if (!isPlain(picture)) return;
     const cited = passagesOf(picture['cites']);
     add(`pictures.${String(index)}`, numberDetailOfTexts(pictureFieldsOf(picture), cited, offered));
-    if (picture['kind'] !== 'chart') return;
-    const unit = stringAt(picture, 'unit');
-    if (unit !== undefined) add(`pictures.${String(index)}.unit`, numberDetailOfUnit(unit, cited, offered));
-    const points = listAt(picture, 'points').filter(isPlain);
-    const values = new Set(points.flatMap((point) => stringAt(point, 'value') ?? []).map(plainFigure));
+    const kind = picture['kind'];
+    const noun = kind === 'chart' ? 'chart' : 'picture';
+    const unit = kind === 'chart' || kind === 'amounts' ? stringAt(picture, 'unit') : undefined;
+    if (unit !== undefined) add(`pictures.${String(index)}.unit`, numberDetailOfUnit(unit, cited, offered, noun));
+    const figures = looseFiguresOf(picture);
+    const values = new Set(figures.map((figure) => plainFigure(figure.value)));
     const magnitude = unitMagnitude(unit);
-    points.forEach((point, pointIndex) => {
-      const value = stringAt(point, 'value');
-      if (value === undefined || !CHART_VALUE.test(value)) return;
-      const chartValue: ChartValue = { value, magnitude, values };
-      add(
-        `pictures.${String(index)}.points.${String(pointIndex)}.value`,
-        numberDetailOfValue(`point ${String(pointIndex + 1)}`, chartValue, cited, offered),
-      );
-    });
+    for (const figure of figures) {
+      if (!(kind === 'chart' ? CHART_VALUE : FIGURE_VALUE).test(figure.value)) continue;
+      const chartValue: ChartValue = { value: figure.value, magnitude, values, noun };
+      add(`pictures.${String(index)}.${figure.path}`, numberDetailOfValue(figure.label, chartValue, cited, offered));
+    }
   });
   return issues;
 }

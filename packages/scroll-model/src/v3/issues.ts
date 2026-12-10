@@ -26,6 +26,7 @@ export const V3_REASON_CODES = [
   'picture_tally_step_invalid',
   'picture_region_invalid',
   'picture_value_invalid',
+  'picture_form_invalid',
   // Pictures: a beat's `show`.
   'show_picture_unknown',
   'show_state_invalid',

@@ -93,6 +93,8 @@ export function makeRenderScroll(db: Kysely<Database>): RenderScroll {
           return { kind: 'cannot_render', reason: 'capabilities_invalid' };
         case 'unsupported-document':
           return { kind: 'cannot_render', reason: 'unsupported_document' };
+        case 'unsupported-picture-kind':
+          return { kind: 'cannot_render', reason: 'unsupported_picture_kind' };
       }
     }
     if (document.schemaVersion === SCROLL_DOCUMENT_V2_SCHEMA_VERSION) {
