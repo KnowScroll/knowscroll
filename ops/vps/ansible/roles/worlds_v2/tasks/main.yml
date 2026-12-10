@@ -208,11 +208,12 @@
       KS_REASONING_PRODUCTION_REQUESTS_PER_DAY={{ ks_v2_reasoning_production_requests_per_day[item.name] }}
       KS_REASONING_PRODUCTION_TOKENS_PER_DAY={{ ks_v2_reasoning_production_tokens_per_day[item.name] | default(3000000) }}
       {% endif %}
-      # Worker and production operator only: Claude Sonnet is the Scroll writer's second arm and the picture judge (#895, D-477). Off unless the
-      # world is listed in ks_v2_scroll_writer_anthropic_worlds. The key is in secrets/shared/anthropic.env (the worker unit reads it; the
-      # API never does). The caps are the arm's and the judge's own role caps; a world not listed in group_vars keeps the defaults.
-      KS_SCROLL_WRITER_ANTHROPIC_ENABLED={{ '1' if item.name in ks_v2_scroll_writer_anthropic_worlds else '0' }}
       {% if item.name in ks_v2_scroll_writer_anthropic_worlds %}
+      # Worker and production operator only: Claude Sonnet is the Scroll writer's second arm and the picture judge (#895, D-477). Unset (off)
+      # in a world not listed in ks_v2_scroll_writer_anthropic_worlds, so stage's and live's files do not change. The key is in
+      # secrets/shared/anthropic.env, read through a drop-in of this world's worker unit (the API never reads it). The caps are the arm's and
+      # the judge's own role caps; a world not listed in group_vars keeps the defaults.
+      KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1
       KS_ANTHROPIC_MODEL=claude-sonnet-5-5
       # A Scroll is one long answer (up to 16,000 tokens with thinking) and a request cut off after it left is never resent, so the longest
       # deadline the worker accepts (300 s). Measure the first wave's wall time before lowering it.
