@@ -368,7 +368,7 @@ const hand: readonly CoverFixture[] = [
 
 /**
  * The covers of real Scrolls whose picture once gave way to the old look on a phone (`covers=real`, #895): the sample pictures
- * that carry the words of their cover, each as Explore sets it. A picture drawn whole, as a cover shows it (D-476).
+ * that carry the words of their cover, each as Explore sets it. A picture drawn whole, as a cover shows it (D-479).
  */
 const realHand: readonly CoverFixture[] = pictureSamples.flatMap((sample): CoverFixture[] =>
   sample.cover === undefined

@@ -51,7 +51,7 @@ export function PictureControl(props: PictureControlProps) {
 /**
  * Where the sentence goes: a polite live region, always there, so a change is announced rather than a new region found.
  * It is shown only when it is the author's own words (a picked item's note); the picture's words for a scrub's position or
- * a switch's state are for screen readers alone (D-476), as the control's chips already show what is chosen.
+ * a switch's state are for screen readers alone (D-479), as the control's chips already show what is chosen.
  */
 function Sentence({
   heading,

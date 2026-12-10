@@ -196,7 +196,7 @@ export interface LibraryRecipeStatus {
   readonly check?: AnswerCheckSummary;
   /**
    * Why no take can start, when the recipe was stopped by a decision and not by its takes: `recipe_retired` (an operator retired it) or
-   * `topic_retired` (its topic was turned down: retired in the catalogue or rejected by the owner, D-476).
+   * `topic_retired` (its topic was turned down: retired in the catalogue or rejected by the owner, D-479).
    */
   readonly stoppedBy?: 'recipe_retired' | 'topic_retired';
 }

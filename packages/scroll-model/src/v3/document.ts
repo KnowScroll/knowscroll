@@ -175,7 +175,7 @@ export type PictureFrame = z.infer<typeof PictureFrame>;
 
 /**
  * The picture a document v3 Scroll's cover shows: its first declared picture, drawn whole, with every item reached and nothing lit
- * (the empty state, D-476). The first state a beat shows a picture in is often the emptiest one, two boxes in a frame, and a cover is
+ * (the empty state, D-479). The first state a beat shows a picture in is often the emptiest one, two boxes in a frame, and a cover is
  * the one place a reader sees a picture before the words that explain it. Validation requires every declared picture to be shown by
  * some beat, so a valid document always has a frame; a picture no beat shows has none.
  */

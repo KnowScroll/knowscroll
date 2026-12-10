@@ -62,6 +62,8 @@ import { makePlannerDryRun, type PlannerDryRun, type PlannerDryRunPorts } from '
 const REQUEST_PORTS = Symbol('planner.request-ports');
 const PLANNER_PORTS = Symbol('planner.ports');
 const hash = (value: unknown) => requestHash('personal-planner.v0', value as Parameters<typeof requestHash>[1]);
+// No `pictureKinds`: the planner counts on the six picture kinds every app draws, so it never plans on a Scroll that an
+// app which has not learned the newer kinds (#895) could not open.
 const capabilities = {
   ...FULL_V1_CAPABILITIES,
   documentSchemas: ['scroll-document.v1', 'scroll-document.v2', 'scroll-document.v3', 'reel-document.v1'],

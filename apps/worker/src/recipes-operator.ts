@@ -170,7 +170,7 @@ export async function recipesCommand(
 }
 
 /**
- * `content recipe retire --key <key> --reason "<why>"` (D-476): retires one stored recipe by hand. It is never chosen again, no take of it
+ * `content recipe retire --key <key> --reason "<why>"` (D-479): retires one stored recipe by hand. It is never chosen again, no take of it
  * starts and a job already queued for it ends without research or a model request; its Scroll, if it has one, is left as it is. The reason
  * (1 to {@link RETIRE_REASON_MAX} characters, one line) is kept with the recipe and shown by `content recipes`. A recipe of the library
  * plan is not retired here: the plan is edited in code. Shared database only: no provider, no personal root. Output is codes.

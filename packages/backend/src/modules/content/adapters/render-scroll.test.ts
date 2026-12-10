@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { parseDocumentV3 } from '@knowscroll/scroll-model';
 import { canRenderScroll, isScrollDocumentV3 } from './render-scroll.js';
 
 /** scroll-model's labelled CI fixtures: a Scroll v1, a v2 with a stage and a document v3. Not product content. */
@@ -21,6 +22,30 @@ const declaring = (...schemas: string[]) => ({
     ),
   ),
 });
+
+/**
+ * The v3 fixture with its last picture, a chart of three planets, replaced by a curve with the same three parts, so every
+ * beat that shows or links it still holds: a document v3 with a picture of a kind added in #895.
+ */
+const v3WithCurve = (() => {
+  const stored = v3 as { pictures: unknown[] };
+  const curve = {
+    id: 'leans',
+    kind: 'curve',
+    title: 'How far each planet leans',
+    x: { label: 'Planet' },
+    y: { label: 'Lean' },
+    curves: [{ id: 'trend', shape: 'rise' }],
+    items: [
+      { id: 'earth', label: 'Earth', note: 'Seasons as we know them.', at: 2 },
+      { id: 'mars', label: 'Mars', note: 'Seasons like ours, nearly twice as long.', at: 5 },
+      { id: 'uranus', label: 'Uranus', note: 'Each pole in turn has the Sun overhead.', at: 9 },
+    ],
+    lines: [],
+    reveal: 'all',
+  };
+  return { ...stored, pictures: [...stored.pictures.slice(0, 2), curve] };
+})();
 
 describe('whether a client can be given a stored Scroll document', () => {
   it('serves a document v3 only to a client that declares scroll-document.v3', () => {
@@ -65,6 +90,38 @@ describe('whether a client can be given a stored Scroll document', () => {
     expect(canRenderScroll({ ...stored, stage: { kit: 'constructor', states } }, declaring('scroll-document.v2'))).toBe(
       false,
     );
+  });
+
+  it('serves a document v3 with a newer picture kind only to a client that declares the kind (#895)', () => {
+    const v3Only = declaring('scroll-document.v1', 'scroll-document.v3');
+    const ALL = [
+      'statement',
+      'flow',
+      'cycle',
+      'grid',
+      'chart',
+      'plan',
+      'curve',
+      'scatter',
+      'timeline',
+      'links',
+      'slots',
+      'exchange',
+      'amounts',
+    ];
+    expect(parseDocumentV3(v3WithCurve).kind).toBe('valid');
+    // A client that says nothing of picture kinds draws the first six, as every client did before the others existed.
+    expect(canRenderScroll(v3, v3Only)).toBe(true);
+    expect(canRenderScroll(v3WithCurve, v3Only)).toBe(false);
+    expect(canRenderScroll(v3WithCurve, { ...v3Only, pictureKinds: ALL.slice(0, 6) })).toBe(false);
+    expect(canRenderScroll(v3WithCurve, { ...v3Only, pictureKinds: ALL })).toBe(true);
+    expect(
+      canRenderScroll(v3WithCurve, { ...v3Only, pictureKinds: ['curve', 'cycle', 'grid', 'chart', 'future'] }),
+    ).toBe(true);
+    expect(canRenderScroll(v3, { ...v3Only, pictureKinds: ['curve'] })).toBe(false);
+    // A v1 and a v2 are not affected by what a client declares of picture kinds.
+    expect(canRenderScroll(v1, { ...declaring('scroll-document.v1'), pictureKinds: [] })).toBe(true);
+    expect(canRenderScroll(v2, { ...declaring('scroll-document.v2'), pictureKinds: [] })).toBe(true);
   });
 
   it('names a document v3 by its declared schema', () => {

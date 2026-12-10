@@ -169,6 +169,7 @@ const capabilityKey = (value: ClientCapabilities | undefined) =>
   value &&
   JSON.stringify([
     value.documentSchemas,
+    value.pictureKinds ?? null,
     Object.keys(value.blocks)
       .sort()
       .map((key) => [key, value.blocks[key]]),

@@ -19,7 +19,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /**
  * The cover of a stored Scroll document of any version, under the cover version the session declared: its kicker and
  * reading minutes and, for an essay, the number of read stops (a v2's paragraphs, a v3's beats) and, for a v3, the first
- * figure when it has one, drawn whole (every item reached, nothing lit: `coverFrameOfV3`, D-476). A v3's figure is a picture frame, which only `offer-cover.v2` can carry; a session that declared
+ * figure when it has one, drawn whole (every item reached, nothing lit: `coverFrameOfV3`, D-479). A v3's figure is a picture frame, which only `offer-cover.v2` can carry; a session that declared
  * only `offer-cover.v1` gets the count and no figure. A stored v2's stage is never read here: no drawing kit is left to
  * draw its first frame (#835), so its cover has the count and no figure, as for the kits deleted before. The schema still
  * accepts a stored stage frame, for an older app that was served one. Read structurally from the revision admission already
@@ -27,6 +27,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * client then opens the offer as it always did) instead of a reply the contract would refuse. Not a Scroll document:
  * no cover. `pictureStyle` is the Scroll's picture style (its primary topic's, D-455); the cover carries it only with a
  * picture frame, so the cover draws its picture as the opened Scroll does (#895).
+ *
+ * A cover never carries a picture of a kind the client did not declare (`capabilities.pictureKinds`, #895): its only caller
+ * that serves a client, `readOfferEncounter`, builds it from a row that `canRender` has already passed for the same
+ * capabilities, and `negotiateV3` refuses a document with any picture of a kind the client did not declare, whichever picture
+ * the cover shows. The operator's review cover is read by an operator, not drawn by a client.
  */
 export function coverOfDocument(
   document: unknown,
