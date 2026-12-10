@@ -1,0 +1,498 @@
+[
+  {
+    "key": "links-sentence",
+    "origin": "authored",
+    "scroll": "Authored for the style checks: links in a sentence, with labels and weights",
+    "picture": {
+      "id": "a1",
+      "kind": "links",
+      "title": "Which word each word leans on",
+      "caption": "Each arc joins a word to the word it depends on.",
+      "layout": "sentence",
+      "directed": true,
+      "nodes": [
+        {
+          "id": "w0",
+          "label": "The"
+        },
+        {
+          "id": "w1",
+          "label": "student"
+        },
+        {
+          "id": "w2",
+          "label": "who"
+        },
+        {
+          "id": "w3",
+          "label": "studied"
+        },
+        {
+          "id": "w4",
+          "label": "hardest"
+        },
+        {
+          "id": "w5",
+          "label": "passed"
+        },
+        {
+          "id": "w6",
+          "label": "exams"
+        }
+      ],
+      "links": [
+        {
+          "id": "l1",
+          "from": "w1",
+          "to": "w3",
+          "label": "subject"
+        },
+        {
+          "id": "l2",
+          "from": "w2",
+          "to": "w1",
+          "label": "refers to"
+        },
+        {
+          "id": "l3",
+          "from": "w1",
+          "to": "w5",
+          "weight": "strong",
+          "label": "does"
+        },
+        {
+          "id": "l4",
+          "from": "w5",
+          "to": "w6",
+          "label": "object"
+        },
+        {
+          "id": "l5",
+          "from": "w4",
+          "to": "w3",
+          "weight": "weak"
+        }
+      ]
+    },
+    "states": [
+      {
+        "upTo": 1,
+        "lit": ["l1"]
+      },
+      {
+        "upTo": 3,
+        "lit": ["l3"]
+      },
+      {
+        "upTo": 5,
+        "lit": ["l5"]
+      }
+    ]
+  },
+  {
+    "key": "links-values",
+    "origin": "authored",
+    "scroll": "Authored for the style checks: links in three columns, with figures and headings",
+    "picture": {
+      "id": "a2",
+      "kind": "links",
+      "title": "What drives the harvest",
+      "caption": "Each figure is how strongly one thing drives the next.",
+      "layout": "columns",
+      "directed": true,
+      "nodes": [
+        {
+          "id": "rain",
+          "label": "Rain",
+          "group": 0
+        },
+        {
+          "id": "sun",
+          "label": "Sun",
+          "group": 0
+        },
+        {
+          "id": "soil",
+          "label": "Soil water",
+          "group": 1
+        },
+        {
+          "id": "heat",
+          "label": "Heat",
+          "group": 1
+        },
+        {
+          "id": "yield",
+          "label": "Crop yield",
+          "group": 2
+        }
+      ],
+      "links": [
+        {
+          "id": "k1",
+          "from": "rain",
+          "to": "soil",
+          "value": "0.8"
+        },
+        {
+          "id": "k2",
+          "from": "sun",
+          "to": "heat",
+          "value": "0.6"
+        },
+        {
+          "id": "k3",
+          "from": "sun",
+          "to": "soil",
+          "value": "0.3"
+        },
+        {
+          "id": "k4",
+          "from": "soil",
+          "to": "yield",
+          "value": "0.9"
+        },
+        {
+          "id": "k5",
+          "from": "heat",
+          "to": "yield",
+          "value": "0.4",
+          "tone": "warm"
+        }
+      ],
+      "groups": [
+        {
+          "label": "Weather"
+        },
+        {
+          "label": "Field"
+        },
+        {
+          "label": "Harvest"
+        }
+      ]
+    },
+    "states": [
+      {
+        "upTo": 2
+      },
+      {
+        "upTo": 4,
+        "lit": ["k3"]
+      },
+      {
+        "upTo": 5,
+        "lit": ["yield"]
+      }
+    ]
+  },
+  {
+    "key": "exchange-two",
+    "origin": "authored",
+    "scroll": "Authored for the style checks: two parties, a message both ways and a sealed one",
+    "picture": {
+      "id": "a3",
+      "kind": "exchange",
+      "title": "A phone asks for the weather",
+      "parties": [
+        {
+          "id": "phone",
+          "label": "Your phone",
+          "icon": "person"
+        },
+        {
+          "id": "svc",
+          "label": "Weather service",
+          "icon": "server"
+        }
+      ],
+      "messages": [
+        {
+          "id": "m1",
+          "from": "phone",
+          "to": "svc",
+          "label": "Ask for the forecast"
+        },
+        {
+          "id": "m2",
+          "from": "svc",
+          "to": "phone",
+          "label": "Send the forecast"
+        },
+        {
+          "id": "m3",
+          "from": "phone",
+          "to": "svc",
+          "label": "Keep the line open",
+          "both": true
+        },
+        {
+          "id": "m4",
+          "from": "phone",
+          "to": "svc",
+          "label": "Send a sealed token",
+          "locked": true
+        }
+      ]
+    },
+    "states": [
+      {
+        "upTo": 1,
+        "lit": ["m1"]
+      },
+      {
+        "upTo": 2,
+        "lit": ["m2"]
+      },
+      {
+        "upTo": 4,
+        "lit": ["m4"]
+      },
+      {
+        "upTo": 4,
+        "lit": ["svc"]
+      }
+    ]
+  },
+  {
+    "key": "amounts-figures",
+    "origin": "authored",
+    "scroll": "Authored for the style checks: bands as amounts, with figures and a unit",
+    "picture": {
+      "id": "a4",
+      "kind": "amounts",
+      "title": "Where one month's pay goes",
+      "unit": "USD",
+      "nodes": [
+        {
+          "id": "pay",
+          "label": "Pay"
+        },
+        {
+          "id": "rent",
+          "label": "Rent"
+        },
+        {
+          "id": "food",
+          "label": "Food"
+        },
+        {
+          "id": "save",
+          "label": "Savings",
+          "tone": "cool"
+        }
+      ],
+      "flows": [
+        {
+          "id": "f0",
+          "to": "pay",
+          "label": "Pay in",
+          "value": "3000"
+        },
+        {
+          "id": "f1",
+          "from": "pay",
+          "to": "rent",
+          "value": "1200"
+        },
+        {
+          "id": "f2",
+          "from": "pay",
+          "to": "food",
+          "value": "800"
+        },
+        {
+          "id": "f3",
+          "from": "pay",
+          "to": "save",
+          "label": "Kept back",
+          "value": "1000"
+        }
+      ]
+    },
+    "states": [
+      {
+        "upTo": 1
+      },
+      {
+        "upTo": 4,
+        "lit": ["f3"]
+      },
+      {
+        "upTo": 4,
+        "lit": ["pay"]
+      }
+    ]
+  },
+  {
+    "key": "slots-sort",
+    "origin": "authored",
+    "scroll": "Authored for the style checks: a stack that merges, with a toned cell",
+    "picture": {
+      "id": "a5",
+      "kind": "slots",
+      "title": "Sorting six numbers by merging",
+      "layout": "stack",
+      "frames": [
+        {
+          "id": "g1",
+          "label": "Six numbers",
+          "cells": [
+            {
+              "value": "4"
+            },
+            {
+              "value": "2"
+            },
+            {
+              "value": "7"
+            },
+            {
+              "value": "1"
+            },
+            {
+              "value": "9"
+            },
+            {
+              "value": "5"
+            }
+          ]
+        },
+        {
+          "id": "g2",
+          "label": "Sort each pair",
+          "cells": [
+            {
+              "value": "2 4",
+              "span": 2
+            },
+            {
+              "value": "1 7",
+              "span": 2
+            },
+            {
+              "value": "5 9",
+              "span": 2
+            }
+          ]
+        },
+        {
+          "id": "g3",
+          "label": "Merge the first two",
+          "cells": [
+            {
+              "value": "1 2 4 7",
+              "span": 4
+            },
+            {
+              "value": "5 9",
+              "span": 2
+            }
+          ]
+        },
+        {
+          "id": "g4",
+          "label": "Merge the last two",
+          "cells": [
+            {
+              "id": "sorted",
+              "value": "124579",
+              "span": 6,
+              "tone": "cool"
+            }
+          ]
+        }
+      ]
+    },
+    "states": [
+      {
+        "upTo": 1
+      },
+      {
+        "upTo": 3,
+        "lit": ["g3"]
+      },
+      {
+        "upTo": 4,
+        "lit": ["sorted"]
+      }
+    ]
+  },
+  {
+    "key": "slots-table",
+    "origin": "authored",
+    "scroll": "Authored for the style checks: a table of values that change in place",
+    "picture": {
+      "id": "a6",
+      "kind": "slots",
+      "title": "Scores before and after a round",
+      "layout": "grid",
+      "columns": 3,
+      "rowTitle": "Players",
+      "colTitle": "Rounds",
+      "rowLabels": ["A", "B"],
+      "colLabels": ["1", "2", "3"],
+      "frames": [
+        {
+          "id": "t1",
+          "label": "Before the round",
+          "cells": [
+            {
+              "id": "top",
+              "value": "3"
+            },
+            {
+              "value": "1"
+            },
+            {
+              "value": "4"
+            },
+            {
+              "value": "1"
+            },
+            {
+              "value": "5"
+            },
+            {
+              "value": "9"
+            }
+          ]
+        },
+        {
+          "id": "t2",
+          "label": "After the round",
+          "cells": [
+            {
+              "id": "top",
+              "value": "4"
+            },
+            {
+              "value": "2"
+            },
+            {
+              "value": "6"
+            },
+            {
+              "value": "3"
+            },
+            {
+              "value": "5"
+            },
+            {
+              "value": "11"
+            }
+          ]
+        }
+      ]
+    },
+    "states": [
+      {
+        "upTo": 1
+      },
+      {
+        "upTo": 2,
+        "lit": ["top"]
+      }
+    ]
+  }
+]
