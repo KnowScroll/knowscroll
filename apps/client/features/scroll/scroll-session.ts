@@ -13,6 +13,7 @@ import {
   SCROLL_DOCUMENT_SCHEMA_VERSION,
   SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
   SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
+  type LivePicture,
   type PictureStyleId,
   type ScrollDocument,
   type ScrollDocumentV2,
@@ -32,6 +33,11 @@ export interface OpenedScroll {
   readonly degradedEssential: readonly { readonly blockId: string; readonly originalType: string }[];
   /** The style the Scroll's pictures are drawn in, chosen by its topic; the server sends none for a Scroll with no topic. */
   readonly pictureStyle?: PictureStyleId;
+  /**
+   * The live code programs the server sent for pictures of this Scroll (#895, D-480): only to a client that declared `livePictures`, only in a
+   * world whose switch is on. A picture with one is drawn by it in a sandboxed frame, and as always if the frame cannot.
+   */
+  readonly livePictures?: readonly LivePicture[];
 }
 
 /** A v2 Scroll, opened for Folio's essay: the same lineage, a stop-based document. */
@@ -143,6 +149,7 @@ export function createScrollSession(options: ScrollSessionOptions): ScrollSessio
         document: ScrollDocument | ScrollDocumentV2 | ScrollDocumentV3;
         degradedEssential: OpenedScroll['degradedEssential'];
         pictureStyle: OpenedScroll['pictureStyle'];
+        livePictures: OpenedScroll['livePictures'];
       }
     | undefined;
   const readers = options.readers ?? ARTICLE_ONLY;
@@ -200,6 +207,7 @@ export function createScrollSession(options: ScrollSessionOptions): ScrollSessio
           document: parsed.document,
           degradedEssential: response.degradedEssential,
           pictureStyle: response.pictureStyle,
+          livePictures: response.livePictures,
         };
       }
       set({ status: 'activating' });
@@ -224,6 +232,7 @@ export function createScrollSession(options: ScrollSessionOptions): ScrollSessio
         assetRevision: opened.assetRevision,
         degradedEssential: loaded.degradedEssential,
         ...(loaded.pictureStyle === undefined ? {} : { pictureStyle: loaded.pictureStyle }),
+        ...(loaded.livePictures === undefined ? {} : { livePictures: loaded.livePictures }),
       };
       const drawn = readerFor({ ...lineage, document: loaded.document }, readers);
       set(drawn === undefined ? { status: 'needs_update' } : { status: 'ready', ...drawn });

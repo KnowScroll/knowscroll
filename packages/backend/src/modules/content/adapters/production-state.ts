@@ -150,7 +150,7 @@ export async function readLibraryStatus(
   const assetOf = (recipe: ProductionRecipeKey): string => identities.get(recipe)!.assetId;
   const assetIds = recipes.map(assetOf);
   const heldRevisions = await readHeldRevisions(db, assetIds);
-  // A recipe of a topic that was turned down is never produced, whatever was queued before (D-479).
+  // A recipe of a topic that was turned down is never produced, whatever was queued before (D-482).
   const turnedDown = await readRetiredTopics(db, [
     ...new Set(recipes.map((recipe) => identities.get(recipe)!.topicId)),
   ]);

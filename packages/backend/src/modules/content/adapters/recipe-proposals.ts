@@ -226,7 +226,7 @@ export interface StoredRecipeListing {
   readonly pages: number;
   readonly pool: number | null;
   readonly createdAt: string;
-  /** Why no take starts, when it is a decision: the operator retired the recipe, or its topic was turned down (D-479). Absent otherwise. */
+  /** Why no take starts, when it is a decision: the operator retired the recipe, or its topic was turned down (D-482). Absent otherwise. */
   readonly stoppedBy?: 'recipe_retired' | 'topic_retired';
   /** The reason the operator gave when they retired the recipe by hand; absent when it was not (a topic's turning down gives none). */
   readonly retiredReason?: string;
@@ -286,7 +286,7 @@ export type RetireRecipeResult =
 
 /**
  * Retires one stored recipe by hand: it is never chosen again, no take of it starts, and a job already queued for it ends
- * without research or a model request (D-479). The reason is kept with the row (`check_results.retired`, at most
+ * without research or a model request (D-482). The reason is kept with the row (`check_results.retired`, at most
  * {@link RETIRE_REASON_MAX} characters). A recipe whose Scroll is served keeps its Scroll: retiring stops new takes, it withdraws nothing. One
  * statement, so two operators cannot both retire it; shared table only.
  */

@@ -1,9 +1,9 @@
 import { loadAsync } from 'expo-font';
-import { setPictureFontLoader, type PictureFontFamily } from '@knowscroll/ui';
+import { setLivePictureFontSource, setPictureFontLoader, type PictureFontFamily } from '@knowscroll/ui';
 import { registerPictureFonts } from './picture-fonts';
 
 jest.mock('expo-font', () => ({ loadAsync: jest.fn(() => Promise.resolve()) }));
-jest.mock('@knowscroll/ui', () => ({ setPictureFontLoader: jest.fn() }));
+jest.mock('@knowscroll/ui', () => ({ setPictureFontLoader: jest.fn(), setLivePictureFontSource: jest.fn() }));
 
 /** The weights each family of the picture styles is registered at: what the styles' font strings ask for must be in them. */
 const WEIGHTS: Record<PictureFontFamily, readonly (number | string)[]> = {
@@ -42,5 +42,15 @@ describe('the loader of the picture styles fonts', () => {
       // a bundled file is a Metro asset id
       for (const face of faces) expect(face.path).toBeDefined();
     }
+  });
+
+  it('also registers the source of the live pictures’ fonts, which reads nothing where there is no page', async () => {
+    registerPictureFonts();
+    const source = jest.mocked(setLivePictureFontSource).mock.calls.at(-1)?.[0];
+    if (source === undefined) throw new Error('no source was registered');
+    jest.mocked(loadAsync).mockClear();
+    // Jest's native project has no document: nothing is loaded and nothing is sent.
+    expect(await source()).toEqual([]);
+    expect(loadAsync).not.toHaveBeenCalled();
   });
 });

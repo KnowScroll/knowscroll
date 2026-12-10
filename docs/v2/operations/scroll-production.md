@@ -538,7 +538,7 @@ reserved. The flow:
    three takes at most, like any v2 or document v3 library recipe.
 4. **Read and release.** `content review-list` shows the held Scroll with its recipe key; `content review-show --asset <id>` and `content release` or
    `content reject` are as in "The review gate" above. After a release, `content admit-continuity` and `content readmit-coverage` as before.
-5. **Retire.** `content recipe retire --key <key> --reason "<why>"` retires one stored recipe by hand (D-479): it is never chosen again, no take of it starts and a job already queued for it ends without research or a model request. The reason is kept and shown by `content recipes`; its Scroll, if it has one, is left as it is. A recipe of the library plan is edited in code instead. A recipe whose three takes were all rejected is `stopped` and never chosen again. **A topic you turn down** (`content topic reject`) stops its recipes the same way: the ones not yet served, held or being written are `stopped` with `stoppedBy: topic_retired` in `content production-status` and `content recipes`, and a queued job for one ends as `rejected` with the code `topic_retired`, before any model request.
+5. **Retire.** `content recipe retire --key <key> --reason "<why>"` retires one stored recipe by hand (D-482): it is never chosen again, no take of it starts and a job already queued for it ends without research or a model request. The reason is kept and shown by `content recipes`; its Scroll, if it has one, is left as it is. A recipe of the library plan is edited in code instead. A recipe whose three takes were all rejected is `stopped` and never chosen again. **A topic you turn down** (`content topic reject`) stops its recipes the same way: the ones not yet served, held or being written are `stopped` with `stoppedBy: topic_retired` in `content production-status` and `content recipes`, and a queued job for one ends as `rejected` with the code `topic_retired`, before any model request.
 
 A reader's ask closes `could_not_prepare` once its stored recipe's Scroll is held, and can be tried again after the release (D-410).
 
@@ -660,6 +660,44 @@ The rules do not change:
 9. **Stop it.** Set the cap to 0, or remove the world from the list, run the playbook and restart the worker. No search is sent, no page is fetched, no row is written, and the brief pass is
    what it was before search. Removing the world also removes the key drop-in. Pages already found stay candidates and are still listed to the brief role.
 10. **The brake.** At most four queries and six fetches for a planet a UTC day. The daily cap over every search. At most three gaps a pass. The growth caps as before.
+
+## Live code pictures (#895, D-480)
+
+A live code picture is a small interactive program a model wrote for one picture of a document v3. It draws the mechanism, follows the
+paragraphs and answers a drag or a tap, in the reader's browser, in a sandboxed frame that cannot reach the app, the reader's data or the
+network (the security model is in `packages/ui/src/scroll/picture/README.md`, "Live pictures"). This slice stores a program and serves
+it; a later slice writes them with a model. **It is served only in a world listed in `ks_v2_live_pictures_worlds` (dev), only to a web
+client that declared `livePictures: 1`, and nothing is served until you store a program.** Stage and live never serve one.
+
+Commands (the content operator; the worlds are `local`, `ci`, `dev` and `stage`, as for every content command; no model call, nothing is run):
+
+- `content live-picture put --asset <uuid> --revision <n> --picture <picture id> --file <take.json> [--score <0-10>] [--model <name>]` stores the program in a
+  prototype take file (`{ "code": "...", "title": "...", "controls": "..." }`; the plan and the numbers are not stored; at most 256 KB).
+  The program is checked first and refused with its reasons: over 16 000 characters, or any of `fetch`, `XMLHttpRequest`, `WebSocket`,
+  `import`, `eval`, `Function`, `parent`, `top`, `opener`, `location`, `cookie`, `localStorage`, `sessionStorage`, `indexedDB`,
+  `postMessage`, `setInterval` (as code, not in a string or a comment; `top` and the like are fine as a program's own names), a string
+  given to `setTimeout`, a name written with an escape, or a plain endless loop. The revision must be stored and a document v3, and
+  have a picture with that id (`picture` is the id in the document's `pictures`, for example `orbit`). A picture has one ready program:
+  a second `put` retires the first in the same transaction. Output is `result` and a code (`stored`, `program_refused`,
+  `revision_not_found`, `not_document_v3`, `no_such_picture`, `file_unreadable`, `file_too_large`, `file_not_a_take`), never the program.
+- `content live-picture list [--asset <uuid>]` lists what is stored, newest first (at most 500): id, asset, revision, picture, state,
+  pen version, characters, model, score, title, times. Never the program.
+- `content live-picture retire --asset <uuid> --revision <n> --picture <picture id>` retires the ready program; the reader draws the
+  fixed picture again at the next open. Exit 2 when none was ready.
+
+Exit status: 0 done, 2 refused or bad usage, 1 a failure.
+
+**Turn it on or off for dev.** `ops/vps/ansible/group_vars/all.yml`, `ks_v2_live_pictures_worlds: [dev]` (an empty list turns every part
+off; the role refuses any world but dev). Listing a world writes `KS_LIVE_PICTURES_ENABLED=1` into the API settings, makes the Caddy
+site serve `/live-frame.html` under the frame's own policy, and lets the app's policy name that one file in `frame-src`. Run
+`ops/vps/ansible/run.sh --check --diff` first: the only differences are in the dev site and the dev settings (`caddy/templates/Caddyfile.j2` and
+`worlds_v2` render exactly as before for stage and live). Restart `ks2-api@dev` for the setting; Caddy reloads by itself. The frame page
+and its script are in the client export, so they arrive with the next deploy of the web app.
+
+**To see one.** Store a program for a picture of a released document v3 Scroll on dev, then open the Scroll in a browser (a signed-in
+disposable account) on a screen wide enough for the picture to have its room. If the frame cannot draw (not ready in 3 s, a program
+error, another pen version, too many messages) the fixed picture is drawn; `data-ks-figure-style` and `data-ks-figure-reason` on the
+picture say which. A program that never ends holds the reader's tab: do not store a program you have not run.
 
 ## Running a library wave (S-6a, S-6b, D-197 to D-199, D-217)
 

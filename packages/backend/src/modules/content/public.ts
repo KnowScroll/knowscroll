@@ -16,6 +16,7 @@ import {
   pictureStyleOfTopic,
   type BlockStateSnapshot,
   type Framing,
+  type LivePicture,
   type PictureStyleId,
   type ScrollDocument,
   type ScrollDocumentV2,
@@ -34,6 +35,9 @@ import { LIBRARY_SYSTEMS } from './domain/library/index.js';
 
 /** The most seconds one find-pages run takes (#895): what the gap loop's brief queue adds to its claim for each gap it may look for pages for. */
 export { FIND_PAGES_WORST_SECONDS } from './domain/library/page-search.js';
+export { checkLiveProgram, FORBIDDEN_PROGRAM_WORDS, type ProgramCheck } from './domain/live-picture/program-check.js';
+/** What a client declares to be sent live code pictures (`ClientCapabilities.livePictures`): experience reads it without importing the model. */
+export { LIVE_PICTURES_CAPABILITY } from '@knowscroll/scroll-model';
 
 export { PROVENANCE_KINDS, type AssetKind, type ProvenanceKind } from './domain/provenance.js';
 export { type ReadingFacts } from './domain/reading-facts.js';
@@ -340,6 +344,9 @@ export const RENDER_SCROLL = Symbol('content.renderScroll');
 /** The picture styles a Scroll can be drawn in, as scroll-model names them (re-exported for modules that may not import it). */
 export type { PictureStyleId };
 
+/** A live code program as it is served (re-exported for modules that may not import the model). */
+export type { LivePicture };
+
 /**
  * The style a Scroll's pictures are drawn in: the style of its primary topic ({@link primaryTopicOf}), the same for every
  * Scroll of one topic. `undefined` for a Scroll with no topic. Pure.
@@ -639,6 +646,13 @@ export type ReadEncounterTopics = (scope: PersonalScopeTx, ref: EncounterRef) =>
  * empty list for a revision that is not admitted, under review or has none.
  */
 export type ReadRevisionTopics = (ref: EncounterRef) => Promise<readonly TopicAttribution[]>;
+/**
+ * The live code programs stored for the pictures of one revision (`content.live_pictures`, #895, D-480), the `ready` ones, read on the
+ * pool for a lock-free read (experience's `readExposureDocument`, which asks only for a client that declared the capability and only
+ * in a world whose switch is on). Shared content: it says nothing of the reader. An empty list for a revision with none.
+ */
+export type ReadLivePictures = (ref: EncounterRef) => Promise<readonly LivePicture[]>;
+export const READ_LIVE_PICTURES = Symbol('content.readLivePictures');
 export type ReadSavedMetadata = (
   scope: PersonalScopeTx,
   refs: readonly EncounterRef[],

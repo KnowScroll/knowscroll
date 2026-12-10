@@ -248,7 +248,7 @@ test('the scrub control of seasons: Next changes the sentence it announces, and 
   const sentence = scrub.getByTestId('control-sentence');
   await expect(sentence).not.toHaveText('');
   await expect(sentence).toHaveAttribute('role', 'status');
-  // The sentence is for screen readers: announced, not shown as a paragraph (D-479).
+  // The sentence is for screen readers: announced, not shown as a paragraph (D-482).
   expect(await sentence.boundingBox()).toMatchObject({ width: 1, height: 1 });
   const start = (await sentence.textContent()) ?? '';
   const chosen = scrub.getByRole('radio', { checked: true });

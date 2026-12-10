@@ -98,9 +98,12 @@ A Scroll offer may carry a `cover` (`OfferCoverSchema`): the kicker, the reading
 minutes and, for an essay, `readStops` (a v2's paragraphs, a document v3's beats) and a `figure`. `offer-cover.v1`
 (`OFFER_COVER_SCHEMA`) has a stage frame as its figure (the first state of a v2 stage). `offer-cover.v2`
 (`OFFER_COVER_V2_SCHEMA`) is the same cover whose figure is a stage frame or a `PictureFrame` (`{ picture, state }`,
-the first picture of a document v3, drawn whole: every item reached, nothing lit, D-479). With a picture frame, an optional `pictureStyle`
+the first picture of a document v3, drawn whole: every item reached, nothing lit, D-482). With a picture frame, an optional `pictureStyle`
 is the Scroll's picture style (its primary topic's, D-455), so the cover draws its picture as the opened Scroll does; a
-cover with no picture frame never carries one (#895). The title and dek stay in `metadata`. The
+cover with no picture frame never carries one (#895). The title and dek stay in `metadata`.
+`ExposureDocumentResponse` has an optional `livePictures` (`[{ pictureId, program, kitVersion, title?, controls? }]`, at most 24, each program at most
+16 000 characters): the live code programs of the served revision, sent only to a client that declared `livePictures: 1` in
+`ClientCapabilities` and only in a world with the switch on (#895, D-480); an older client ignores it. The
 server sends the newest version a session declared in `capabilities.documentSchemas` (`declaredCoverSchema`); a
 session that declared only v1 never meets a picture frame, and other sessions and every Reel get offers without the
 key. An offer stored without a cover still parses. `ClientCapabilities` (scroll-model's, re-exported here) has an optional

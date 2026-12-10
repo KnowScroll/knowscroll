@@ -253,6 +253,23 @@ export interface ContentLibrarySupportChecks {
   verdict: string;
 }
 
+export interface ContentLivePictures {
+  asset_id: string;
+  controls: string | null;
+  created_at: Generated<Timestamp>;
+  id: string;
+  judge_notes: string | null;
+  judge_score: Numeric | null;
+  kit_version: string;
+  model: string | null;
+  picture_id: string;
+  program: string;
+  retired_at: Timestamp | null;
+  revision: number;
+  status: Generated<string>;
+  title: string | null;
+}
+
 export interface ContentMadeToOrderScrolls {
   asset_id: string;
   brief: string;
@@ -2780,6 +2797,7 @@ export interface DB {
   "content.discovery_revisions": ContentDiscoveryRevisions;
   "content.encounter_topics": ContentEncounterTopics;
   "content.library_support_checks": ContentLibrarySupportChecks;
+  "content.live_pictures": ContentLivePictures;
   "content.made_to_order_scrolls": ContentMadeToOrderScrolls;
   "content.media_objects": ContentMediaObjects;
   "content.recipe_proposals": ContentRecipeProposals;

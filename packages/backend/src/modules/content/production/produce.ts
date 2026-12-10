@@ -57,7 +57,7 @@ export const MADE_TO_ORDER_UNAVAILABLE = 'made_to_order_unavailable';
 
 /**
  * The code a take ends with when its recipe's topic was turned down (retired in the catalogue, or rejected by the owner) before the take
- * began its research: the recipe was queued while the topic was still alive. Nothing is researched and no model is asked (D-479).
+ * began its research: the recipe was queued while the topic was still alive. Nothing is researched and no model is asked (D-482).
  */
 const TOPIC_RETIRED = 'topic_retired';
 
@@ -314,7 +314,7 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
 
     let pages: readonly ResearchPage[] = row.research;
     if (row.state === 'research') {
-      // A recipe queued before its topic was turned down ends before any research and any request (D-479).
+      // A recipe queued before its topic was turned down ends before any research and any request (D-482).
       if (subject.topicId !== undefined && (await readRetiredTopics(deps.db, [subject.topicId])).has(subject.topicId))
         return end(row, 'research', 'rejected', [TOPIC_RETIRED], []);
       // A take of an asset that `publish` would refuse is ended before the research and the writer send anything (#800, D-439).

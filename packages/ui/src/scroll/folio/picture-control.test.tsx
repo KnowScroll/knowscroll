@@ -57,7 +57,7 @@ function sentenceOf(block: FigureBlock, state: object): string {
   return describePicture(block.figure.picture, state);
 }
 
-/** Whether the control's sentence is for assistive tech alone: a one-pixel clipped box, still announced (D-479). */
+/** Whether the control's sentence is for assistive tech alone: a one-pixel clipped box, still announced (D-482). */
 function sentenceIsScreenReaderOnly(): boolean {
   const style = StyleSheet.flatten(
     screen.getByTestId('control-sentence').props.style as StyleProp<ViewStyle>,

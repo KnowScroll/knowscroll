@@ -63,6 +63,8 @@ describe('the renderer on the device', () => {
       'BLOCK_TYPES',
       'BLOCK_VERSIONS',
       'INTEGRITY_METHOD',
+      // The pen a live code picture's program was checked against (#895): a constant the host compares, nothing that runs.
+      'LIVE_PICTURE_KIT_VERSION',
       'SCROLL_DOCUMENT_SCHEMA_VERSION',
       'SCROLL_LIMITS_VERSION',
       'blockStateProblems',

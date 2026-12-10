@@ -23,6 +23,7 @@ import {
   READ_RESUME,
   APPLY_ENCOUNTER_ACTION,
 } from '@knowscroll/backend/modules/experience/nest-providers';
+import { makeReadLivePictures } from '@knowscroll/backend/modules/content/nest-providers';
 import {
   KEEP_PLACE_USE_CASES,
   KEEP_REMOVAL_USE_CASE,
@@ -36,8 +37,10 @@ import {
 } from '@knowscroll/backend/modules/composer/nest-providers';
 import {
   CHECK_ASSET_AUDIENCE,
+  READ_LIVE_PICTURES,
   READ_SAVED_PAGE_METADATA,
   type CheckAssetAudience,
+  type ReadLivePictures,
   type ReadSavedPageMetadata,
 } from '@knowscroll/backend/modules/content';
 import type { WithPersonalScope } from '@knowscroll/backend/modules/identity';
@@ -52,8 +55,15 @@ import { API_CONFIG, DATABASE, ENQUEUE_JOB, LOG_EVENT, WITH_PERSONAL_SCOPE } fro
 export const experienceWiring: Provider[] = [
   ...experienceProviders(
     { database: DATABASE, withPersonalScope: WITH_PERSONAL_SCOPE, enqueueJob: ENQUEUE_JOB },
-    { recordingEffects: EXPERIENCE_RECORDING_EFFECTS },
+    { recordingEffects: EXPERIENCE_RECORDING_EFFECTS, livePictures: READ_LIVE_PICTURES },
   ),
+  // Live code programs (#895, D-480) are read only in a world whose switch is on (dev); `undefined` reads and sends nothing.
+  {
+    provide: READ_LIVE_PICTURES,
+    inject: [DATABASE, API_CONFIG],
+    useFactory: (db: Kysely<Database>, config: ApiConfig): ReadLivePictures | undefined =>
+      config.livePicturesEnabled ? makeReadLivePictures(db) : undefined,
+  },
   ...experienceEvidenceReadProviders(),
   // Keep needs Identity's actual root-held own-account UPDATE barrier, not plain context.
   // Bind only this port; no lifecycle invalidation or pair-access consumer is mounted.

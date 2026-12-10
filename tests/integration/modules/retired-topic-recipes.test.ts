@@ -18,7 +18,7 @@ import { answerWith, enableProductionScope, fixtureProduction } from '../support
 import { orrinResearchFor } from '../support/scroll-v2.js';
 
 /**
- * A recipe of a topic the owner turned down is not produced, even when it was queued before (#895, D-479). A stored recipe is
+ * A recipe of a topic the owner turned down is not produced, even when it was queued before (#895, D-482). A stored recipe is
  * retired by hand, and a retired one is not produced either. Both end without research or a model request, with a code, and the
  * operator's lists say why. Authored fixtures about an invented moon; no provider.
  */

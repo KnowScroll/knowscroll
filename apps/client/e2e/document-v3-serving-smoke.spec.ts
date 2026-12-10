@@ -19,7 +19,7 @@ const beats = beatsOfV3(pictured);
 const frame = coverFrameOfV3(pictured);
 if (frame === undefined) throw new Error('the fixture shows a picture');
 const coverWords = describePicture(frame.picture, frame.state);
-// The cover draws the picture whole; the essay draws it as its first beat shows it. The same picture, in the state each draws it in (D-479).
+// The cover draws the picture whole; the essay draws it as its first beat shows it. The same picture, in the state each draws it in (D-482).
 const firstShown = beats.find((beat) => beat.show?.picture === frame.picture.id)?.show;
 if (firstShown === undefined) throw new Error('a beat of the fixture shows the cover picture');
 const essayWords = describePicture(frame.picture, firstShown.state);
