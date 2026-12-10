@@ -43,6 +43,10 @@ RestartSec=30
 # this service first under memory pressure: 700 is above every world (dev 500, stage 200, live 0).
 MemoryHigh={{ ks_cutroom_v2_memory_high }}
 MemoryMax={{ ks_cutroom_v2_memory_max }}
+# At MemoryMax the render is killed, not swapped out onto Postgres and the worlds.
+MemorySwapMax=0
+# Shared with the old Cutroom (roles/cutroom), so both renderers together stay under the same cap.
+Slice=ks-cutroom.slice
 CPUWeight=20
 IOWeight=20
 Nice=10
