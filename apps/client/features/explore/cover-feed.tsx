@@ -58,6 +58,7 @@ export function CoverFeed({
           dek={offer.metadata.summary}
           minutes={offer.cover.readingMinutes}
           figure={coverFigureOf(offer)}
+          pictureStyle={offer.cover.pictureStyle}
           way={continues ? 'continue' : 'read'}
           position={position}
           next={following ? { kicker: following.cover.kicker, title: following.metadata.title } : 'more'}

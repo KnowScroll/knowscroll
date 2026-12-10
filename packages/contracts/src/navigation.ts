@@ -1,5 +1,5 @@
 import { oc } from '@orpc/contract';
-import { PictureFrame, StageFrame } from '@knowscroll/scroll-model';
+import { PICTURE_STYLE_IDS, PictureFrame, StageFrame } from '@knowscroll/scroll-model';
 import { z } from 'zod';
 import { ClientCapabilities } from './content.js';
 import { AssetIdSchema, CommandIdSchema, UuidSchema } from './ids.js';
@@ -76,6 +76,9 @@ export const OFFER_COVER_V2_SCHEMA = 'offer-cover.v2';
  * `version` names what the client declared: under `offer-cover.v1` the figure is a stage frame; under
  * `offer-cover.v2` it may also be a {@link PictureFrame}. The schema is one object and the figure's union is flat,
  * so a response that holds an offer stays as shallow as it can for its OpenAPI description.
+ *
+ * `pictureStyle` is the style the Scroll's pictures are drawn in (D-455: its primary topic's), sent only with a picture
+ * frame, so the cover draws its picture as the opened Scroll does (#895). An older client ignores it.
  */
 export const OfferCoverSchema = z
   .strictObject({
@@ -84,10 +87,15 @@ export const OfferCoverSchema = z
     readingMinutes: z.number().min(0.1).max(240),
     readStops: z.number().int().min(1).max(64).optional(),
     figure: z.union([StageFrame, PictureFrame]).optional(),
+    pictureStyle: z.enum(PICTURE_STYLE_IDS).optional(),
   })
   .refine((cover) => cover.version === OFFER_COVER_V2_SCHEMA || cover.figure === undefined || 'kit' in cover.figure, {
     message: 'A picture frame needs offer-cover.v2.',
     path: ['figure'],
+  })
+  .refine((cover) => cover.pictureStyle === undefined || (cover.figure !== undefined && !('kit' in cover.figure)), {
+    message: 'A picture style needs a picture frame.',
+    path: ['pictureStyle'],
   });
 
 /**

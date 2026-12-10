@@ -147,6 +147,21 @@ describe('a Scroll as a cover', () => {
       expect(screen.getAllByRole('button', { name: /Read|Continue|open/i })).toHaveLength(1);
     });
 
+    it('in a style, draws it only once the cover has measured the room it has, which a styled drawing judges once', async () => {
+      const laid = (testID: string, height: number) =>
+        fireEvent(screen.getByTestId(testID), 'layout', {
+          nativeEvent: { layout: { x: 0, y: 0, width: 350, height } },
+        });
+      const words = describePicture(frameOfV3.picture, frameOfV3.state);
+      await cover({ figure: pictureFigure, pictureStyle: 'blueprint', height: 844 });
+      // The plate holds its place, empty, while the cover measures.
+      expect(screen.getByTestId('essay-cover-figure')).toBeOnTheScreen();
+      expect(screen.queryByLabelText(words)).toBeNull();
+      await laid('essay-cover-body', 400);
+      await laid('essay-cover-next', 70);
+      expect(screen.getByLabelText(words)).toBeOnTheScreen();
+    });
+
     it('drops the picture where the text leaves no room for it, whichever way the cover is built', async () => {
       const laid = (testID: string, height: number) =>
         fireEvent(screen.getByTestId(testID), 'layout', {

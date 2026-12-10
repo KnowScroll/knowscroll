@@ -759,7 +759,9 @@ shared admission only; they create no personal activity. Existing Scroll/media p
 The present access model is shared admitted assets; no private-content access policy is invented.
 
 `ReadOfferEncounter` (`readOfferEncounter` in `adapters/discovery-store.ts`) is `ReadExactEncounter` plus the
-offer's cover, taken from the document of the row it already read (no second query). `coverOfDocument`
+offer's cover, taken from the document of the row it already read (no second query), with the Scroll's picture style
+(`pictureStyleOfTopics` of the topics the row also holds) beside a picture frame, so the cover draws its picture as the
+opened Scroll does (#895). `coverOfDocument`
 (`adapters/offer-cover.ts`) reads the kicker and reading minutes from a Scroll document of any version and,
 for a v2 Scroll, the number of read stops and no figure (its stored stage names a kit that no code draws any more, #835); for a document v3 the number
 of beats and, under `offer-cover.v2` only, its first picture in the state its first beat shows (`coverFrameOfV3`,
