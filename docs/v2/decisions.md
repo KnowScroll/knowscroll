@@ -5691,6 +5691,7 @@ at 3 until new pages can be found). **Adds** a provider (Serper) and two tables 
 - **The owner's words** (10 December, the orchestrator's brief): "integrating KnowScroll/cutroom-v2 into KnowScroll as its Reel engine"; "Changing cutroom-v2's design is approved".
 - **Why.** The old Cutroom never moved to the botnix server (#885), so no Reel can be ordered today. cutroom-v2 is KnowScroll's own repository. It turns one request into a vertical Reel, reviews each cut and fixes it up to three times.
 - **What.** KnowScroll changes cutroom-v2 through cutroom-v2's own issues and pull requests, under its `AGENTS.md` and `docs/design.md`. KnowScroll talks to it only over HTTP, through the result contract `cutroom-v2.reel-result.v1` (cutroom-v2#93). KnowScroll pins that version string and records the deployed cutroom-v2 commit. CF-60 stays true of the old Cutroom only.
+- **D-041 for cutroom-v2 orders.** Kept: the twin rule (every fact rests on the twin Scroll at one revision), one send per request id and never a blind resend (D-473), cost recorded once from the real result (D-464). Dropped: the per-script approval line and the finished rehearsal (cutroom-v2 writes its own script from the twin's claims, and its review approves the cut, D-466; it has no plan-only mode), the pool claim (D-464), and the CF-63 repetition fingerprints (they are computed over a script KnowScroll wrote; here one Reel per explanation unit, D-470, keeps a unit from getting two different Reels).
 - **The old path.** wire-v1, the 75-cent pool orders and the `cutroom` server role stay until the first cutroom-v2 Reel is published on dev (D-469).
 
 ## D-460 · 2026-12-10 · cutroom-v2 runs on the botnix server beside dev, on loopback, under limits (#906, #907)
@@ -5728,14 +5729,14 @@ at 3 until new pages can be found). **Adds** a provider (Serper) and two tables 
 **Gives** the amount D-048 asked the owner for. **Replaces** D-030's 400 cents of fal money for cutroom-v2 orders.
 
 - **The owner's words** (10 December): "Spend limit: cutroom-v2's own, at most 4 cuts per job (1 cut plus 3 fix rounds). No added dollar limit. This is the owner's amount for D-048. Log every real job's cost in the parent issue."
-- **What.** A job costs about $0.3 to $0.6 (cutroom-v2's own runs). cutroom-v2 uses no fal, so the `knowscroll_pool` claim of 75 cents does not apply. KnowScroll records the job's cost from its result on the order, and the operator logs it in #906.
+- **What.** A job costs about $0.3 to $0.6 (cutroom-v2's own runs). cutroom-v2 uses no fal, so the `knowscroll_pool` claim of 75 cents does not apply. KnowScroll records the job's cost from its result on the order's attempt (D-473), and the operator logs it in #906.
 - **Stop rule.** Three real jobs in a row with no cut that passes review: stop ordering and ask the owner.
 
 ## D-465 · 2026-12-10 · A Reel's facts are its twin Scroll's claims, unless research is asked for (#906, cutroom-v2#94)
 
 - **The owner's words** (10 December): "A Reel's facts come from its twin Scroll's claims by default. A `research: true` flag lets cutroom-v2 do its own research."
 - **What.** An order sends the claims of the twin Scroll's current revision, each with its id, and `research: false`. cutroom-v2 then fetches nothing and writes only from those claims; each shot names the claim ids it rests on.
-- **With research.** cutroom-v2 adds what it finds. Such a Reel's claims do not all rest on the twin, so it binds no coverage: published, watchable and unmapped (D-421).
+- **With research.** cutroom-v2 adds what it finds. Such a Reel's facts do not all come from the Scroll, so it is **not** that Scroll's format twin: it is published in an explanation unit of its own under the same topic, with no Scroll sibling, no region (D-404 offers only a covering Scroll's twin) and no coverage. A related perspective stays distinct, as AGENTS.md asks.
 
 ## D-466 · 2026-12-10 · Only a cut that passes cutroom-v2's review is published (#906)
 
@@ -5748,30 +5749,27 @@ at 3 until new pages can be found). **Adds** a provider (Serper) and two tables 
 ## D-467 · 2026-12-10 · Every Reel is kept; the earlier cuts are test material only (#906)
 
 - **The owner's words** (10 December): "Keep every reel. Never delete a cutroom-v2 run, a cut (approved or not), its report, a media object or a published test Reel, during or after the integration, on the server or on this PC. No cleanup of test output." And: the 78 cuts on the coordinator's PC "are test material: label them as such, never publish them as real content (they were not made from a twin Scroll), and never delete the originals".
-- **What.** No step deletes a cutroom-v2 run folder, a cut, a report, a Reel media object or a published test Reel. The media store's orphan cleanup does not apply to Reels. The 78 cuts are copied, never moved, and used only in local and CI tests, labelled as test material.
+- **What.** No step deletes a cutroom-v2 run folder, a cut, a report, a Reel media object or a published test Reel. No future orphan cleanup of the media store may remove a Reel's media. The 78 cuts are copied, never moved, and used only in local and CI tests, labelled as test material.
 
-## D-468 · 2026-12-10 · A Reel may be 24 or 30 frames a second; cutroom-v2 keeps it to 60 seconds (#906, cutroom-v2#94)
+## D-468 · 2026-12-10 · A Reel may be 24 or 30 frames a second (#906)
 
 **Amends** the media check of "Approved Cutroom reuse and Reel media" (24 fps only).
 
 - **Measured** on six cuts cutroom-v2 made: H264, 1080 by 1920, 30 fps, AAC at 48 kHz in stereo, and `moov` before `mdat` (faststart). Only the frame rate differs from KnowScroll's check. One cut ran 60.6 s.
 - **What.** KnowScroll's check accepts exactly 24 or exactly 30 fps and records the real rate. Re-encoding to 24 would cost a render and lose frames, so the check changes, not the video. Audio and faststart already match: nothing changes there.
-- **Length.** KnowScroll asks for 45 seconds with `max_seconds: 59`. cutroom-v2 makes a cut over it fail a blocking `length` gate, so an approved cut is never longer than 59 s; the spare second covers the container's length, which can differ from the film's by a fraction of a second. KnowScroll's 20 to 60 s check stays.
 
 ## D-469 · 2026-12-10 · The old Cutroom path goes once a cutroom-v2 Reel is published on dev (#906)
 
 - **The owner's words** (10 December): "then remove wire-v1, the pool commands and the old Cutroom role once a reel has been published (code only; keep every reel and media file)."
-- **What.** After the first cutroom-v2 Reel is published and played on dev, a slice removes the wire-v1 contract and client, the `reel order|follow|receive|write-off|settle` pool commands and the `cutroom` Ansible role. The tables, their rows, the Reels already published and every media file stay.
+- **What.** After the first cutroom-v2 Reel is published and played on dev, a slice removes the wire-v1 contract and client, every `reel` operator command (`check|order|follow|receive|status|write-off|settle`), which all run on that client, and the `cutroom` Ansible role. The tables, their rows, the Reels already published and every media file stay.
 
 ## D-470 · 2026-12-10 · An approved cut is copied into KnowScroll's media store over HTTP and checked by its checksum (#906)
 
-**Replaces** for cutroom-v2 the pool's shared artifacts folder and D-041's claim, settle and receive steps. **Keeps** the media store, its keys and media grants.
+**Replaces** for cutroom-v2 the pool's shared artifacts folder and D-041's receive step. **Keeps** the media store, its keys and media grants.
 
 - **The owner's words** (10 December): "KnowScroll copies only an approved cut into its media store (KS_MEDIA_ROOT, /srv/knowscroll/dev/media-v2, a sha256-named key) over HTTP with a checksum check, then publishes the Reel asset tied to its twin Scroll's explanation unit."
-- **Ledger.** Two new tables: an order per twin revision and an attempt per request id (`ks-<world>-<uuid>`). The exact request bytes are stored before the one POST. An answer that never came is looked up by request id, never resent blindly; cutroom-v2 returns the first job for a repeated request id. There is no pool claim; the job's cost from its result is stored on the attempt.
 - **Copy.** Only an approved result is copied: the worker streams `GET /reels/<id>/reel.mp4` into the media store's staging file. Its size and sha256 must equal the result's, then the media check runs, then KnowScroll's own checks of the result, then the commit. No network or file work happens inside a transaction. cutroom-v2 keeps its own copy.
-- **Publish.** One Reel per explanation unit: the first approved cut is revision 1, a later one is the next revision of the same Reel. Media grants, the Reel/Scroll switch and playback are unchanged.
-- **Operator commands**, as in D-041: `cutroom2 order | follow | import | publish | status | resend | write-off`. A job takes 10 to 25 minutes and one runs at a time, so a poller would add nothing yet.
+- **Publish.** One Reel per explanation unit: the first approved cut is revision 1, a later one is the next revision of the same Reel. A research Reel gets a unit of its own (D-465). Media grants, the Reel/Scroll switch and playback are unchanged.
 
 ## D-471 · 2026-12-10 · A cutroom-v2 Reel's segments are its shots, with real times, each judged by the claims it names (#906)
 
@@ -5785,3 +5783,18 @@ at 3 until new pages can be found). **Adds** a provider (Serper) and two tables 
 
 - **Why.** cutroom-v2 may use a CC BY music track, which must be credited, and the Reel document has no credits field. Its schema is strict, so a new field would break clients that parse it.
 - **What.** When a cut's credits hold a licence line (for example a CC BY track), the Reel's summary is the result's answer followed by a "Credits:" paragraph with those lines. Generated voice and music need no credit line; the Reel is already labelled as generated. The full credits stay in the Reel's provenance.
+
+## D-473 · 2026-12-10 · A cutroom-v2 order is sent once per request id and looked up, never resent blindly (#906)
+
+**Keeps** D-041's sending rules. **Replaces** its pool claim and settle steps for cutroom-v2.
+
+- **Ledger.** Two new tables: an order per twin revision and an attempt per request id (`ks-<world>-<uuid>`). The exact request bytes are stored and committed before the one POST. The job's cost from its result is stored on the attempt, once.
+- **Unknown outcome.** A POST whose answer never came is looked up by request id (`GET /reels/by-request/<id>`); a job that exists is adopted.
+- **`resend`.** Allowed only after that lookup answered "not found". It sends the stored bytes again under the same request id, so if the first POST did arrive after all, cutroom-v2 returns its job and queues nothing (cutroom-v2#93). A new take is a new attempt with a new request id.
+- **One at a time.** An order is refused while another attempt in the world is still dispatched, running or unknown.
+- **Operator commands**, as in D-041: `cutroom2 order | follow | import | publish | status | resend | write-off`. A job takes 10 to 25 minutes and one runs at a time, so a poller would add nothing yet.
+
+## D-474 · 2026-12-10 · cutroom-v2 keeps a Reel under 60 seconds (#906, cutroom-v2#94)
+
+- **Measured.** One of the earlier cuts ran 60.6 s; KnowScroll's media check refuses anything over 60 s.
+- **What.** KnowScroll asks for 45 seconds with `max_seconds: 59`. cutroom-v2 makes a cut over it fail a blocking `length` gate, measured on the file, so an approved cut is never longer than 59 s; the spare second covers the container's length, which can differ from the film's by a fraction of a second. KnowScroll's 20 to 60 s check stays.
