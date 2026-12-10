@@ -24,7 +24,7 @@ Limits in the unit: `MemoryMax` and `MemoryHigh` from `ks_cutroom_v2_memory_max`
 `ks_cutroom_v2_memory_high` (the group_vars say how they are chosen), `MemorySwapMax=0` (at the cap the
 render is killed, not swapped out), `Slice=ks-cutroom.slice` (shared with the old Cutroom under the same cap, set
 by roles/cutroom), `CPUWeight=20`, `IOWeight=20`,
-`Nice=10`, `OOMScoreAdjust=700` (above every world, so the kernel kills it first), `TasksMax=512`. The sandbox is
+`Nice=10`, `OOMScoreAdjust=700` (above every world, so the kernel kills it first), `TasksMax=2048` (512 stopped the first real job: the render starts five Chrome browsers at once, #914). The sandbox is
 `NoNewPrivileges`, `PrivateTmp`, `ProtectSystem=strict` (writes only to `var/`), `ProtectHome`, and
 `/etc/knowscroll` hidden from the program. `RestrictNamespaces` is not set, because Chrome's sandbox
 needs user namespaces. Chrome is never started with `--no-sandbox`.
@@ -107,4 +107,5 @@ running job is resumed from its checkpoints).
   passed). The first start, `/health` and a real job are proved in #914.
 - Memory was measured on a re-render from checkpoints (2704 MiB anonymous peak, 2026-12-10), not yet on a
   full job with model calls and the review's frame gates; recheck the peak after the first real jobs.
+- `TasksMax=2048` is an estimate (the first job was cut off at 512): read the unit's `pids.peak` after the first real jobs.
 - `CUTROOM_VOICE_MODELS` is the bake-off's passing models (cutroom-v2#96, D-462).
