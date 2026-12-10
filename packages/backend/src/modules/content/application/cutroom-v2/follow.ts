@@ -64,6 +64,9 @@ async function reconcile(
   ports: CutroomV2Ports,
   attempt: AttemptRecord,
 ): Promise<{ readonly kind: 'accepted'; readonly attempt: AttemptRecord } | FollowResult> {
+  // A dispatch this young may be an `order` that is still waiting for its POST's answer; deciding now would race it.
+  if (attempt.state === 'dispatched' && (attempt.dispatchedAgeMs ?? 0) < ports.dispatchGraceMs)
+    return held(attempt, 'dispatch_in_progress');
   const found = await ports.client.byRequest(attempt.requestId);
   if (found.kind === 'unreachable') return held(attempt, 'engine_unreachable');
   // A dispatch intent a crash left behind is first recorded as unknown.

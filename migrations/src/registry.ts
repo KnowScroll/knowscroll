@@ -177,4 +177,8 @@ export const migrationRegistry: readonly { readonly name: string; readonly sha25
   { name: '0128_place_groups', sha256: '3a0df36e0d23956369ccf7145a4c4c5fc28ee1d005dff0e57f37942e7866117f' },
   { name: '0129_research_search', sha256: '9f78800c3b96dcbd4ad0b68fff85ac71a3c817b237dee50013ead43d1f4b25d6' },
   { name: '0130_cutroom_v2_reels', sha256: '43cd5687d13ba44182712e1147e0549bc73b5cf7d5fbadf7329a7f17c60c9ee4' },
+  {
+    name: '0131_cutroom_v2_one_job_at_a_time',
+    sha256: '1476b388fb18726a1561b5a60ea1399610412465beec753b53d9122437a8156f',
+  },
 ];

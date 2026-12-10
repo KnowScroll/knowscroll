@@ -48,7 +48,11 @@ export interface AttemptRecord {
   readonly take: number;
   readonly origin: 'sent' | 'adopted';
   readonly requestId: string;
+  /** The exact bytes of the POST, stored before it was sent (D-473). */
+  readonly requestUtf8: string;
   readonly state: AttemptState;
+  /** How long ago the dispatch was recorded, by the database's clock; null before it was. */
+  readonly dispatchedAgeMs: number | null;
   readonly outcomeCode: string | null;
   readonly jobId: string | null;
   /** How the job ended, once it has. */
@@ -69,6 +73,11 @@ export interface NewAttempt {
   readonly orderId: string;
   readonly requestId: string;
   readonly requestUtf8: string;
+  /**
+   * The take the caller's guard saw as next (`latest take + 1`). The table's unique (order, take) then refuses a second operator who
+   * saw the same state: one intent, one attempt. Left out, the next free take is used (fixtures and tests only).
+   */
+  readonly take?: number;
 }
 
 export interface FinishFacts {
@@ -103,6 +112,11 @@ export interface CutroomV2Ledger {
   /** An adopted test cut (fixture only): accepted at once, its job id known. `undefined` when the request id exists. */
   adopt(attempt: NewAttempt & { readonly jobId: string }): Promise<AttemptRecord | undefined>;
   advance(attemptId: string, move: AttemptMove): Promise<AttemptRecord | undefined>;
+  /**
+   * `reserved -> dispatched`. `'busy'` when another sent attempt of the world is already dispatched, unknown or running: the database allows one
+   * (D-473), so two operators ordering at once cannot both send. `undefined` when the attempt was not `reserved`.
+   */
+  dispatch(attemptId: string): Promise<AttemptRecord | 'busy' | undefined>;
   /** Records how the job ended, once; the stored attempt when it already had. Cost is written here and nowhere else. */
   finish(attemptId: string, facts: FinishFacts): Promise<AttemptRecord | undefined>;
   /** Records the copied file (a media object, inserted if new) once. */
@@ -112,6 +126,10 @@ export interface CutroomV2Ledger {
   readAttempt(attemptId: string): Promise<AttemptRecord | undefined>;
   /** The attempt adopted for a job, if any. */
   adoptedFor(jobId: string): Promise<AttemptRecord | undefined>;
+  /** The newest take of an order. */
+  latestOfOrder(orderId: string): Promise<AttemptRecord | undefined>;
+  /** An attempt of this world that may still be running at cutroom-v2 (dispatched, unknown, or accepted with no end recorded), other than `except`. */
+  inFlight(except?: string): Promise<AttemptRecord | undefined>;
   /** The newest take of the newest order of a recipe. */
   latestOfRecipe(recipeKey: string): Promise<AttemptRecord | undefined>;
   list(): Promise<readonly { readonly order: OrderRecord; readonly attempts: readonly AttemptRecord[] }[]>;
@@ -127,8 +145,16 @@ export interface ByteSource {
   close(): void;
 }
 
+/** What cutroom-v2 said to a POST: a job (new or the one already made for this request id), a refusal, or nothing usable. */
+export type PostAnswer =
+  | { readonly kind: 'accepted'; readonly jobId: string }
+  | { readonly kind: 'refused'; readonly code: string }
+  | { readonly kind: 'unknown' };
+
 export interface CutroomV2Client {
   health(): Promise<boolean>;
+  /** Sends these exact bytes as `POST /reels`, once, with no retry. Anything but a clear answer is `unknown`. */
+  order(bytes: string): Promise<PostAnswer>;
   byRequest(requestId: string): Promise<Lookup<CutroomV2Job>>;
   job(jobId: string): Promise<Lookup<CutroomV2Job>>;
   /** The raw answer, to hold and hash exactly as it came; `absent` while the job has no result. */
@@ -212,6 +238,8 @@ export interface CutroomV2Ports {
   readonly worldFacts: CutroomV2World;
   readonly sha256: (text: string) => string;
   readonly newId: () => string;
+  /** A dispatch younger than this may be an order still being sent; `follow` leaves it alone. The POST timeout plus a margin. */
+  readonly dispatchGraceMs: number;
   /** Records a catalogued event after the effect committed. */
   readonly emit: (event: 'job_finished', fields: JobFinished) => void;
 }

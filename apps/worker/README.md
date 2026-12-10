@@ -124,12 +124,12 @@ Runbook: `docs/v2/operations/looking-at-the-system.md`.
 The `reel check|order|follow|receive|status|write-off|settle` commands that ordered Reels from the old Cutroom were removed in #914 (D-469; history:
 `docs/v2/operations/cutroom-and-spend.md`). Reels come from cutroom-v2 through `cutroom2` below.
 
-`node dist/operator.js cutroom2 <follow|import|publish|status|write-off|adopt-test> …` brings Reels from cutroom-v2 in
+`node dist/operator.js cutroom2 <order|resend|follow|import|publish|status|write-off|adopt-test> ï¿½` brings Reels from cutroom-v2 in
 (`src/cutroom2-operator.ts`, #911; the guarantees are in `packages/backend/src/modules/content/README.md`, "Reels from
 cutroom-v2"). Settings: `KS_WORLD`, `DATABASE_URL`, `KS_MEDIA_ROOT`, `KS_FFPROBE_PATH`, `KS_CUTROOM_V2_URL` (plain http on
 loopback) and `KS_CUTROOM_V2_TOKEN` (sent only as the Bearer token, never logged; on the server both are in
-`/etc/knowscroll/secrets/cutroom-v2/knowscroll.env`). It only reads cutroom-v2: it orders nothing, resends nothing and spends nothing
-(ordering is a later slice). `adopt-test` works only in worlds `ci` and `local`. The worker service registers no job for it. Output is
+`/etc/knowscroll/secrets/cutroom-v2/knowscroll.env`). `order` and `resend` are the only commands that send anything to cutroom-v2 (one POST of stored bytes, #912, D-473) and so spend;
+the others only read it. The runbook is `docs/v2/operations/cutroom-v2-reels.md`. `adopt-test` works only in worlds `ci` and `local`. The worker service registers no job for it. Output is
 one JSON line per result; exit 0 done or under way, 2 refused or not ready yet, 1 failure.
 
 The composition root binds `PRODUCTION_REASONING_HARNESS` and `WITH_PRODUCTION_SCOPE` separately
