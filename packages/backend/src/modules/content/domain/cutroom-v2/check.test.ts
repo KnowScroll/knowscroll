@@ -99,8 +99,18 @@ describe('checking a cutroom-v2 result', () => {
     const sheet = good().facts;
     const only = (keep: (fact: (typeof sheet)[number]) => boolean) => ({ ...good(), facts: sheet.filter(keep) });
     // A subset passes; so does a smaller one that still holds the cited facts.
-    expect(checkResult(only((fact) => fact.id !== 'c4'), expected)).toEqual([]);
-    expect(checkResult(only((fact) => fact.id === 'c1' || fact.id === 'c2' || fact.source === 'derived'), expected)).toEqual([]);
+    expect(
+      checkResult(
+        only((fact) => fact.id !== 'c4'),
+        expected,
+      ),
+    ).toEqual([]);
+    expect(
+      checkResult(
+        only((fact) => fact.id === 'c1' || fact.id === 'c2' || fact.source === 'derived'),
+        expected,
+      ),
+    ).toEqual([]);
     // A fact that was never supplied.
     const extra = { id: 'c9', text: 'Claim 9.', source: 'supplied' };
     expect(checkResult({ ...good(), facts: [...sheet, extra] }, expected)).toEqual(['fact_sheet_mismatch']);
@@ -109,13 +119,26 @@ describe('checking a cutroom-v2 result', () => {
     // Another source on a supplied id, in a factual order.
     for (const source of ['reference', 'brief', 'general'])
       expect(
-        checkResult({ ...good(), facts: sheet.map((fact) => (fact.id === 'c2' ? { ...fact, source } : fact)) }, expected),
+        checkResult(
+          { ...good(), facts: sheet.map((fact) => (fact.id === 'c2' ? { ...fact, source } : fact)) },
+          expected,
+        ),
       ).toEqual(['fact_sheet_mismatch']);
     // No supplied fact at all.
-    expect(checkResult(only((fact) => fact.source === 'derived'), expected)).toContain('fact_sheet_mismatch');
+    expect(
+      checkResult(
+        only((fact) => fact.source === 'derived'),
+        expected,
+      ),
+    ).toContain('fact_sheet_mismatch');
     expect(checkResult({ ...good(), facts: [] }, expected)).toEqual(['fact_sheet_mismatch', 'shot_fact_unknown']);
     // Research and test cuts are not held to the sheet.
-    expect(checkResult(only((fact) => fact.source === 'derived'), { ...expected, research: true })).not.toContain('fact_sheet_mismatch');
+    expect(
+      checkResult(
+        only((fact) => fact.source === 'derived'),
+        { ...expected, research: true },
+      ),
+    ).not.toContain('fact_sheet_mismatch');
   });
 
   it('finds shots that cite an unknown fact, leave a gap, overlap, end early or have no lines', () => {
