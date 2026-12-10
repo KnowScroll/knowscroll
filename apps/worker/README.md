@@ -121,15 +121,8 @@ record's timeline across modules, read from the `ops` views: IDs, states, codes 
 JSON line. Exit 0 found, 2 not found or bad usage, 1 failure. Read-only; it needs only `KS_WORLD` and `DATABASE_URL`.
 Runbook: `docs/v2/operations/looking-at-the-system.md`.
 
-`node dist/operator.js reel <check|order|follow|receive|status|write-off|settle> â€¦` orders Reels from
-Cutroom and brings them in (`src/reel-operator.ts`; the use cases and the guarantees are in
-`packages/backend/src/modules/content/README.md`, "Reels from Cutroom"; the runbook is
-`docs/v2/operations/cutroom-and-spend.md`). Settings: the import settings above plus the shared pool,
-which is `KS_POOL_DATABASE_URL` or, by default, the world's own `DATABASE_URL` pointed at
-`knowscroll_pool`. Only `reel order --until video` can spend, only through a claim in the pool, and
-only up to the ceiling, which must be Cutroom's own 75 cents. The worker service registers no Reel job:
-every step is an operator command. Output is one JSON line per result; exit 0 done or under way, 2
-refused or not ready yet, 1 failure.
+The `reel check|order|follow|receive|status|write-off|settle` commands that ordered Reels from the old Cutroom were removed in #914 (D-469; history:
+`docs/v2/operations/cutroom-and-spend.md`). Reels come from cutroom-v2 through `cutroom2` below.
 
 `node dist/operator.js cutroom2 <follow|import|publish|status|write-off|adopt-test> …` brings Reels from cutroom-v2 in
 (`src/cutroom2-operator.ts`, #911; the guarantees are in `packages/backend/src/modules/content/README.md`, "Reels from

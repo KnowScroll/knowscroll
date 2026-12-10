@@ -276,7 +276,7 @@ leaves it), and nothing here records who read what.
 | `content.release_policy_looks`                          | `0115_content_release_policy`                    | The last look of the release policy's sweep at each held library revision: the hold code and the rules version, so the sweep pages past revisions that stay held (D-418). A hint: deleting one only makes the sweep look again | None: shared content       |
 | `content.release_risk_raises`                           | `0115_content_release_policy`                    | Raises of one library revision's risk class (D-418): a model's or a person's proposal that the Scroll touches a sensitive category, so it waits for a person. Append-only (a trigger refuses any change), so a proposal can never lower anything                                               | None: shared content       |
 | `content.coverage_revisions` / `content.coverage_heads` | `0022_content_coverage`, kind guard `0116`        | One immutable facet-to-block (a Reel's: facet-to-segment) mapping per correction or retraction, and one monotonic head per asset revision. `content.region_bindings` (`0037`) is the derived lookup by planet and facet                                                                                        | None: shared content       |
-| `content.reel_orders` / `content.reel_attempts`         | `0053_reel_orders`                               | The business run "make a Reel of this script" and the ledger of every request sent to Cutroom for it (request bytes, state, pool claim, cost). See "Reels from Cutroom"                                                                                                           | None: shared public        |
+| `content.reel_orders` / `content.reel_attempts`         | `0053_reel_orders`                               | The business run "make a Reel of this script" and the ledger of every request sent to Cutroom for it (request bytes, state, pool claim, cost).  Historical: "Reels from the old Cutroom"                                                                                                           | None: shared public        |
 | `content.cutroom_v2_orders` / `content.cutroom_v2_attempts` | `0130_cutroom_v2_reels` | The business run "make a Reel of this twin Scroll" (it freezes the facts and the request) and the ledger of every request to cutroom-v2 or adopted test cut: state, job, result, verdict, cost, copied file and published Reel. See "Reels from cutroom-v2" | None: shared public |
 | `content.media_objects` / `content.reel_imports`        | `0014_media_reels`, name check relaxed in `0053` | Content-addressed Reel bytes and which Cutroom run became which Reel revision                                                                                                                                                                                                     | None: shared content       |
 
@@ -308,7 +308,7 @@ The storage adapter validates derived reading facts against the canonical Scroll
 | `readmitRecipeCoverage(ports, recipes, {dryRun})`            | Operator command `dist/operator.js content readmit-coverage [--dry-run]`   | Lists every stored revision of generated Scrolls, finds each recipe by asset ID, and runs `admitRecipeCoverage` in its own short admission transaction; then every Reel revision whose provenance names a recipe, through `admitReelCoverage`. Idempotent. With `--dry-run` nothing is written. Returns counts; shared content only, refused outside the operator worlds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 `adapters/cutroom/wire-v1/` is the byte-for-byte vendored Cutroom wire schema (CF-61): not built,
-linted or formatted; verified by the `integrity` CI job.
+linted or formatted; verified by the `integrity` CI job. Only the importer of the three approved Reels reads it now.
 
 ## The starter Scroll (D-005)
 
@@ -999,72 +999,33 @@ encounter, activity or provider work results from these list reads.
 
 `contentRegionStores` concretely inventories this shared projection: at most 16 bindings per mapping head, retained with immutable coverage history, no account/universe dependency, preserved by full and selective personal erasure. It is not personal state or admission authority. Up to three actual decision candidates are fenced under current Content asset/head SHARE locks through the personal commit.
 
-## Reels from Cutroom (D-041)
+## Reels from the old Cutroom (D-041, historical; the order path removed in #914, D-469)
 
-Related: #240.
+Related: #240, #914.
 
-Status: **implemented**, exercised against a labelled fake Cutroom and a disposable pool in CI.
-**Not yet runtime-verified**: no real order has been placed through it. The operator runbook is
-`docs/v2/operations/cutroom-and-spend.md`.
+The old Cutroom path made Reels from approved scripts by ordering them from a shared Cutroom and a spend pool. Its
+`reel check|order|follow|receive|status|write-off|settle` operator commands, the order ledger code, the pool client, the
+Cutroom order client and the approved scripts are **removed**. Reels are made by cutroom-v2 now (the section below). Nothing
+was deleted from the data: the tables `content.reel_orders`, `content.reel_attempts` and `content.reel_imports`, their rows,
+every published Reel and every media file stay (D-467). The operator runbook that described the removed commands is kept as
+history in `docs/v2/operations/cutroom-and-spend.md`.
 
-A Reel script is a JSON file in `approved/reels/`, approved in Git and shipped with the release. It
-names the library recipe whose Scroll is its twin, and every claim rests on that Scroll at one
-revision. The worker's `reel` operator commands (`apps/worker/src/reel-operator.ts`) take it from
-there:
+What stays, and why:
 
-| Command                                        | What it does                                                                               | Spends money      |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------ | ----------------- |
-| `reel check`                                   | The product's own script checks and the repetition rule, offline                           | No                |
-| `reel order --until plan`                      | A rehearsal: Cutroom plans the Reel and says what it would cost                            | No                |
-| `reel order --until video`                     | Needs a finished rehearsal; claims 75 cents in the shared pool, then sends one request     | Up to 75 cents    |
-| `reel follow`                                  | Reads Cutroom's runs, records how the request ended, settles the claim, publishes the Reel | No                |
-| `reel receive`                                 | Publishes a Reel another world already paid for                                            | No                |
-| `reel status`, `reel write-off`, `reel settle` | Read the state, give up an uncertain attempt, close a held claim                           | No                |
-
-How it keeps its promises:
-
-- **Claim before order.** A paid attempt cannot leave `reserved` without a pool claim; the table's own
-  check refuses it. The pool counts the whole ceiling until the request is settled at its real cost.
-- **The ceiling is always 75.** Cutroom stops a run that reaches its ceiling after it was paid for, so a
-  lower ceiling only risks paying for no Reel. `order` refuses any other ceiling, a paid order without a
-  finished rehearsal of the same script, and a plan whose estimate plus 20 cents passes 75.
-- **The order keeps its script.** `content.reel_orders.script_json` is the exact approved script the order
-  was made from, so `follow` never depends on the file that ships later. A new order under the same name
-  waits until an earlier one, made from different content, has ended.
-- **One send, never a resend.** The exact bytes are stored before sending and a dispatch intent is
-  committed first. A POST whose outcome is unknown is only looked up by request id; a run that exists is
-  adopted, and nothing is ever sent twice. A retry is a new take, which is a new request id.
-- **Settle once, at the real cost.** A request is finished only when its last run has finished and
-  Cutroom is not continuing it; the cost is the sum over the chain (an original and at most one
-  automatic continuation). A completed Reel is published first and settled after, so an import that
-  fails keeps its claim open at the whole ceiling.
-- **Receive costs nothing.** The second world rebuilds the request from the same script, checks it byte
-  for byte against the pool's record, and publishes the same Reel. It never claims, sends or settles.
-- **The twin.** The Reel is admitted with the Scroll's explanation unit and planet, so Explore offers the
-  format switch between them. Its coverage is decided in the same transaction (see Reel coverage above) and the
-  publication result says whether it was `admitted` or why not. It carries the engine's own record, labelled "engine-attested, not
-  independent".
-
-Layers: `domain/reel/` holds the pure rules (script checks, fingerprints, request compiler, chain fold
-and record check); `application/reel/` the use cases and their ports; `adapters/reel/` the ledger, pool,
-Cutroom HTTP client, media install and publication. Tables: `content.reel_orders`,
-`content.reel_attempts`, `content.reel_imports`, `content.media_objects`. There are no jobs and no
-notices: every step is an operator command. Lock order: none is held across a call; each ledger move is
-one statement, and publication takes the per-asset advisory lock. Erasure: shared public, preserved
-(`contentReelStores`, checked against the real schema).
-
-Failure and recovery: every command can be run again. A crash after the claim resumes at the dispatch;
-after the intent, the attempt is reconciled by lookup; after the POST, `follow` continues. Anything that
-is not ready (Cutroom down, the pool unreachable, the video not readable yet, the Scroll not published
-here yet) is reported with a code and changes nothing.
-
-Related: `docs/v2/decisions.md` D-041, `docs/v2/carried-forward-facts.md` CF-60 to CF-66, `ops/pool/README.md`.
+- **The importer of the three approved Reels** (`content import-cutroom-reel`, `adapters/import-cutroom-reel.ts`, with the
+  approved records `approved/greenhouse.json`, `seasons-v5.json`, `tides-v4.json`). Release journey tests and the Maestro
+  test API still seed a Reel through it. It reads a run over the Cutroom wire (`adapters/cutroom/read-client.ts`,
+  `validate-record.ts`) and so needs the vendored `adapters/cutroom/wire-v1/`; they go when the importer does.
+- **The Reel publisher** (`adapters/reel/postgres-publisher.ts`, its ports in `application/reel/ports.ts`) and the script
+  schema it names (`domain/reel/script.ts`): they decide `reel-recipe-coverage.v1` in the publication transaction, and
+  `readmit-coverage` reads the stored `reel-provenance.v1`. CI publishes labelled fixture Reels through it.
+- **The table inventory** `contentReelStores` (`adapters/reel/stores.ts`): shared public, preserved by erasure, checked
+  against the real schema.
 
 ## Reels from cutroom-v2 (#911, #906, D-466 to D-474)
 
 Status: **implemented** against a fake cutroom-v2 with the real routes and rules, and over every test cut (every `reel.mp4` of the copy) in a local-only suite.
-**Not yet runtime-verified** against the real engine. It sits beside the Cutroom path above and imports nothing of `adapters/reel/*` or
-`adapters/cutroom/wire-v1` (they are removed later, D-469). Ordering and resending are a later slice: this one follows, copies and
+**Not yet runtime-verified** against the real engine. It imports nothing of the old Cutroom order path (removed in #914, D-469). Ordering and resending are a later slice: this one follows, copies and
 publishes a job that exists. The worker's `cutroom2` operator commands (`apps/worker/src/cutroom2-operator.ts`) are:
 
 | Command                                       | What it does                                                                                                         |

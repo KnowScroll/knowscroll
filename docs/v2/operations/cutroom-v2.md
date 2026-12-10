@@ -1,7 +1,7 @@
 # cutroom-v2 on the server
 
 Status: **role applied on the server 2026-12-10, service not started.** Slice 3 of #906 (#907).
-Until it is applied and started, the old Cutroom (`cutroom-and-spend.md`) is still the only reel maker.
+The old Cutroom was removed in #914 (D-469; `cutroom-and-spend.md` is history only), so this is the only reel maker once it is started.
 
 cutroom-v2 turns a request into a vertical reel. Its code is the public repository
 `KnowScroll/cutroom-v2`; this page is only about hosting it. It listens on loopback only, runs as its
@@ -11,7 +11,7 @@ own user, and may never take memory, CPU or disk time from Postgres or the world
 
 | What | Where |
 |---|---|
-| Unit | `ks-cutroom-v2.service` (`node src/cli.ts serve`), port 8798 on 127.0.0.1 (8797 is the old Cutroom) |
+| Unit | `ks-cutroom-v2.service` (`node src/cli.ts serve`), port 8798 on 127.0.0.1 (8797 was the old Cutroom's) |
 | User | `ks-cutroom-v2`: system user, no login, no home, in no world's group |
 | Code | `/srv/knowscroll/cutroom-v2/releases/<full commit>/` (root-owned, read-only to the service); `current` is a link to the pinned one |
 | Jobs and cache | `/srv/knowscroll/cutroom-v2/var/` (`CUTROOM_VAR`, owned by the service, 0750) |
@@ -22,8 +22,8 @@ own user, and may never take memory, CPU or disk time from Postgres or the world
 
 Limits in the unit: `MemoryMax` and `MemoryHigh` from `ks_cutroom_v2_memory_max` and
 `ks_cutroom_v2_memory_high` (the group_vars say how they are chosen), `MemorySwapMax=0` (at the cap the
-render is killed, not swapped out), `Slice=ks-cutroom.slice` (shared with the old Cutroom under the same cap, set
-by roles/cutroom), `CPUWeight=20`, `IOWeight=20`,
+render is killed, not swapped out), `Slice=ks-cutroom.slice` (the cap for all renders, defined in
+roles/cutroom_v2), `CPUWeight=20`, `IOWeight=20`,
 `Nice=10`, `OOMScoreAdjust=700` (above every world, so the kernel kills it first), `TasksMax=512`. The sandbox is
 `NoNewPrivileges`, `PrivateTmp`, `ProtectSystem=strict` (writes only to `var/`), `ProtectHome`, and
 `/etc/knowscroll` hidden from the program. `RestrictNamespaces` is not set, because Chrome's sandbox

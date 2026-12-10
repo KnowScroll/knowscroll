@@ -87,8 +87,8 @@ Play (`play.calls`, `play.scroll_results`, `play.landmarks`, D-082, D-188) is un
 
 Not in the registry: `identity.accounts` and `identity.universes` (the personal roots; account
 deletion removes them after everything else) and shared tables. A shared table has none of the links above, and each
-shared family keeps its own inventory and test that proves it: the Reel order stores
-(`contentReelStores`), the cutroom-v2 Reel ledger (`contentCutroomV2Stores`) and the Region projection
+shared family keeps its own inventory and test that proves it: the old Reel order stores
+(`contentReelStores`, kept, D-467), the cutroom-v2 Reel ledger (`contentCutroomV2Stores`) and the Region projection
 (`contentRegionStores`) survive both erasers by design.
 
 ## Removing a retired Scroll format (#791)

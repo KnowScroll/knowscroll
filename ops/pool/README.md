@@ -52,5 +52,5 @@ none either.
 
 `tests/integration/pool-reel-allowance.test.ts` builds a disposable pool database from these files and
 proves the cap at exactly 1017, settle-once, give-back of unused room, and the migration's refusals.
-`tests/integration/modules/reel-order.test.ts` drives the real functions through the Reel commands. Both
-are labelled fixture evidence: they move no money and say nothing about the live pool.
+The Reel commands that once drove these functions were removed in #914 (D-469); the pool stays as the record of spend. The test
+is labelled fixture evidence: it moves no money and say nothing about the live pool.

@@ -45,7 +45,7 @@ MemoryHigh={{ ks_cutroom_v2_memory_high }}
 MemoryMax={{ ks_cutroom_v2_memory_max }}
 # At MemoryMax the render is killed, not swapped out onto Postgres and the worlds.
 MemorySwapMax=0
-# Shared with the old Cutroom (roles/cutroom), so both renderers together stay under the same cap.
+# The slice is defined in this role's tasks (ks-cutroom.slice); it holds the memory cap for the render.
 Slice=ks-cutroom.slice
 CPUWeight=20
 IOWeight=20

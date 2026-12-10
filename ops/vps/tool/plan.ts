@@ -159,25 +159,6 @@ export function validateRunRequest(world: string, program: string): RunRequest {
   return { ok: true, world: world as World, program };
 }
 
-/** #199: the shared Cutroom is never restarted or switched while a paid order is open: a crash or
- * stop mid-run makes it re-run that job after a 4 h lease, which can pay twice for work in flight. */
-export function cutroomSwitchDecision(openOrders: number | null): {
-  ok: boolean;
-  reason: string;
-} {
-  if (openOrders === null)
-    return {
-      ok: false,
-      reason: 'the shared pool could not be read, so open orders are unknown',
-    };
-  if (openOrders > 0)
-    return {
-      ok: false,
-      reason: `${openOrders} paid order(s) are still open in the shared pool; try again once they settle`,
-    };
-  return { ok: true, reason: 'no open orders' };
-}
-
 // ---------------------------------------------------------------------------------------------
 // #228: v2 releases. A v2 release is release-<commit>.tar whose root holds release.json (schema
 // ks-release.v2), files.sha256 (every file except itself), api/, worker/ and web/. A release.json

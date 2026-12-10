@@ -24,7 +24,6 @@ import {
   checksumFor,
   checkTarEntries,
   commitOfTarget,
-  cutroomSwitchDecision,
   deployLockHeldByParent,
   diskGuardDecision,
   type FsView,
@@ -370,13 +369,6 @@ test('#199 ks run starts only the operator programs, for a known world', () => {
   assert.equal(validateRunRequest('dev', 'migrate').ok, false);
   assert.equal(validateRunRequest('dev', '../../bin/sh').ok, false);
   assert.equal(validateRunRequest('prod', 'publication').ok, false);
-});
-
-test('#199 the shared Cutroom never switches or restarts while a paid order is open', () => {
-  assert.equal(cutroomSwitchDecision(0).ok, true);
-  assert.equal(cutroomSwitchDecision(1).ok, false);
-  assert.match(cutroomSwitchDecision(2).reason, /2 paid order/);
-  assert.equal(cutroomSwitchDecision(null).ok, false, 'unknown is refused');
 });
 
 // ------------------------------------------------------------------------------------------------

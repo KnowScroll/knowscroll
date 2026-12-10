@@ -3,12 +3,12 @@ import {
   ConfigurationError,
   readApiConfig,
   readContentAutoReleaseSettings,
+  readMediaImportConfig,
   readMigrateConfig,
   readOperatorConfig,
   readDryRunOperatorConfig,
   readWorkerConfig,
   readWorkerOperatorConfig,
-  readReelOperatorConfig,
   readScrollProductionOperatorConfig,
   readResearchSearchOperatorConfig,
   readTopicGrowthOperatorConfig,
@@ -937,7 +937,7 @@ describe('process configuration', () => {
   });
 });
 
-describe('the Reel operator commands read the pool from the world’s own database settings', () => {
+describe('the Cutroom Reel import reads the old Cutroom from loopback only', () => {
   const inputs = {
     DATABASE_URL: secretUrl,
     KS_WORLD: 'dev',
@@ -946,32 +946,23 @@ describe('the Reel operator commands read the pool from the world’s own databa
     KS_CUTROOM_ARTIFACT_ROOT: '/srv/knowscroll/cutroom-pool/artifacts',
   };
 
-  it('points the world’s role and password at knowscroll_pool unless a pool URL is given', () => {
-    const config = readReelOperatorConfig(inputs);
-    expect(config).toMatchObject({
+  it('reads the world, the media root, the Cutroom origin and the artifact root', () => {
+    expect(readMediaImportConfig(inputs)).toMatchObject({
       world: 'dev',
       mediaRoot: '/srv/knowscroll/dev/media-v2',
       cutroomOrigin: 'http://127.0.0.1:8797',
       ffprobePath: '/usr/bin/ffprobe',
     });
-    const pool = new URL(config.poolUrl);
-    expect(pool.pathname).toBe('/knowscroll_pool');
-    expect(pool.username).toBe('ks_api');
-    expect(pool.hostname).toBe('127.0.0.1');
-    const explicit = 'postgres://pool_user:other@127.0.0.1:5432/another_pool';
-    expect(readReelOperatorConfig({ ...inputs, KS_POOL_DATABASE_URL: explicit }).poolUrl).toBe(explicit);
   });
 
-  it('refuses a live world, a Cutroom that is not on loopback and a pool that is not a Postgres URL, naming no value', () => {
-    expect(configurationError(() => readReelOperatorConfig({ ...inputs, KS_WORLD: 'live' })).problems).toContain(
+  it('refuses a live world and a Cutroom that is not on loopback, naming no value', () => {
+    expect(configurationError(() => readMediaImportConfig({ ...inputs, KS_WORLD: 'live' })).problems).toContain(
       'KS_WORLD: operator_command_refused_in_this_world',
     );
     for (const origin of ['http://remote.example', 'https://127.0.0.1', 'http://user:secret@127.0.0.1'])
-      expect(() => readReelOperatorConfig({ ...inputs, KS_CUTROOM_ORIGIN: origin })).toThrow();
-    const error = configurationError(() => readReelOperatorConfig({ ...inputs, KS_POOL_DATABASE_URL: 'mysql://x' }));
-    expect(error.problems).toEqual(['KS_POOL_DATABASE_URL: must_be_a_postgres_url']);
+      expect(() => readMediaImportConfig({ ...inputs, KS_CUTROOM_ORIGIN: origin })).toThrow();
     expect(
-      configurationError(() => readReelOperatorConfig({ ...inputs, KS_MEDIA_ROOT: undefined })).problems.join(' '),
+      configurationError(() => readMediaImportConfig({ ...inputs, KS_MEDIA_ROOT: undefined })).problems.join(' '),
     ).not.toContain('hunter2');
   });
 });

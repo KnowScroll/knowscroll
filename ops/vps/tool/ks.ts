@@ -12,8 +12,6 @@
  *   ks cleanup [--emergency]
  *   ks disk-guard
  *   ks run <world> <program> [args...]   generation-cli or publication, as the world (#199)
- *   ks cutroom-install <commit>          Cutroom's source tree on stdin (#199)
- *   ks cutroom-restart                   refused while a paid order is open (#199)
  *
  * #228 (m2, m7): deploy, promote, rollback, cleanup and an order-claiming `ks run` hold the deploy
  * lock (/run/knowscroll/deploy.lock). ks-gate already runs deploy and promote under it; otherwise
@@ -26,8 +24,6 @@ import { mkdirSync } from 'node:fs';
 import { DEPLOY_LOCK, lockNeeded } from './plan.ts';
 import {
   cleanup,
-  cutroomInstall,
-  cutroomRestart,
   deploy,
   diskGuard,
   hasRelease,
@@ -100,15 +96,9 @@ try {
         args.slice(2),
       );
       break;
-    case 'cutroom-install':
-      cutroomInstall(args[0] ?? '');
-      break;
-    case 'cutroom-restart':
-      cutroomRestart();
-      break;
     default:
       process.stderr.write(
-        'usage: ks deploy|promote <world> <commit> | has-release <commit> | rollback <world> | status | cleanup [--emergency] | disk-guard | run <world> <program> [args] | cutroom-install <commit> | cutroom-restart\n',
+        'usage: ks deploy|promote <world> <commit> | has-release <commit> | rollback <world> | status | cleanup [--emergency] | disk-guard | run <world> <program> [args]\n',
       );
       process.exitCode = 2;
   }

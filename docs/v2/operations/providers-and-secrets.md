@@ -27,9 +27,9 @@ Status: **reference** (facts verified in v1 runs or by the owner; v2 adapters mu
 
 SDK/HTTP retries must be off: one admitted attempt equals one transport invocation (blueprint §15). A timeout after dispatch is `unknown` and is reconciled, never resent.
 
-## fal (video; used only by Cutroom)
+## fal (video; used only by the old Cutroom, historical)
 
-The owner's `.env` names the key `FAL_AI_KEY`; Cutroom reads `FAL_KEY`. Never rename or overwrite the owner's key; the Cutroom env file maps the value. KnowScroll code never calls fal directly. Balance is read on the fal dashboard (or `rest.alpha.fal.ai/billing/user_balance` with the Cutroom key, server-side only).
+The old Cutroom path was removed in #914 (D-469); cutroom-v2 makes Reels now and does not use fal (it reads `MINIMAX_API_KEY` and `OPENROUTER_API_KEY`, see `cutroom-v2.md`). What follows describes the old setup. The owner's `.env` names the key `FAL_AI_KEY`; Cutroom reads `FAL_KEY`. Never rename or overwrite the owner's key; the Cutroom env file maps the value. KnowScroll code never calls fal directly. Balance is read on the fal dashboard (or `rest.alpha.fal.ai/billing/user_balance` with the Cutroom key, server-side only).
 
 ## AgentMail (sign-in mail)
 
@@ -41,4 +41,4 @@ Env `SERPER_API_KEY` (server: `/etc/knowscroll/secrets/shared/serper.env`, a dro
 
 ## Cutroom
 
-See `cutroom-and-spend.md` (written with S2.4/S4.2) and `../carried-forward-facts.md` CF-60–CF-66. Cutroom is a separate HTTP service we do not modify.
+The old Cutroom (ordered through the shared pool) is gone: its `reel` commands and Ansible role were removed in #914 (D-469), and `cutroom-and-spend.md` is kept as history only (`../carried-forward-facts.md` CF-60–CF-66 describe it). cutroom-v2 is a separate HTTP service on this server: its hosting, keys and token are in `cutroom-v2.md`; how KnowScroll orders, follows and publishes its Reels is in `cutroom-v2-reels.md`.

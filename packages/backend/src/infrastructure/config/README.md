@@ -69,12 +69,9 @@ forms every place the rules entitle when the model fails or answers badly. Witho
 switch off, no model run starts: a claimed run applies the rules (provider missing) or is released
 (`disabled`), and later reading starts a new run, so nobody is stranded.
 
-The Reel operator commands (`readReelOperatorConfig`, `dist/operator.js reel …`) read the media-import
-settings (`KS_MEDIA_ROOT`, loopback `KS_CUTROOM_ORIGIN`, `KS_CUTROOM_ARTIFACT_ROOT`, optional
-`KS_FFPROBE_PATH`) and the shared pool. The pool is `KS_POOL_DATABASE_URL` (a credential, never
-printed) or, when unset, the world's own `DATABASE_URL` with its database name replaced by
-`knowscroll_pool`. Refused outside the operator worlds. The worker service reads none of these: it
-orders nothing.
+The Reel import (`readMediaImportConfig`, `content import-cutroom-reel`) reads `KS_MEDIA_ROOT`, loopback `KS_CUTROOM_ORIGIN`,
+`KS_CUTROOM_ARTIFACT_ROOT` and optional `KS_FFPROBE_PATH`, and is refused outside the operator worlds. The worker service reads none
+of these. The old `reel` commands and their shared-pool setting (`KS_POOL_DATABASE_URL`) were removed in #914 (D-469).
 
 ## Focused checks
 
