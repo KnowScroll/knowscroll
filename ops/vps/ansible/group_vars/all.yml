@@ -184,9 +184,9 @@ ks_deploy_keys:
 # role installs it and its Chrome but starts nothing until ks_cutroom_v2_start is true. The old Cutroom
 # above runs until slice 5 of #906 removes it.
 ks_cutroom_v2_repo: https://github.com/KnowScroll/cutroom-v2
-# The full 40-hex commit to run (origin/main of cutroom-v2 on 10 Dec 2026). Moving it creates a new release
+# The full 40-hex commit to run: origin/main of cutroom-v2 on 10 Dec 2026, after #97-#101 (API, facts, Lyria, voices). Moving it creates a new release
 # folder and moves `current`; the running service keeps the old code until an operator restarts it.
-ks_cutroom_v2_commit: 8b2b822dc1f2eb6cfdded8976cc35ad107d9e5cc
+ks_cutroom_v2_commit: ba5173bb74ee1ed4fd032d080d133d7d305b9aed
 ks_cutroom_v2_root: /srv/knowscroll/cutroom-v2
 # Loopback only (the service has no other bind). 8797 is the old Cutroom's.
 ks_cutroom_v2_port: 8798
@@ -205,5 +205,5 @@ ks_cutroom_v2_voice_models: [gemini-tts, mai, eleven-v4-turbo, heygen-paid, qwen
 # Worlds whose worker reads KS_CUTROOM_V2_URL and KS_CUTROOM_V2_TOKEN (a drop-in of the worker unit only). It takes
 # effect at that worker's next restart (the next deploy); Ansible never restarts a ks2-* unit.
 ks_cutroom_v2_worlds: [dev]
-# Enable and start ks-cutroom-v2.service. False until the memory above has been measured.
-ks_cutroom_v2_start: false
+# Enable and start ks-cutroom-v2.service. True since the memory above was measured (#907) and the commit knows the voices above.
+ks_cutroom_v2_start: true

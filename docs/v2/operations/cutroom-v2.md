@@ -1,7 +1,7 @@
 # cutroom-v2 on the server
 
-Status: **role applied on the server 2026-12-10, service not started.** Slice 3 of #906 (#907).
-Until it is applied and started, the old Cutroom (`cutroom-and-spend.md`) is still the only reel maker.
+Status: **the role starts the service** (2026-12-10, #914) at cutroom-v2 `ba5173b`, after #97-#101 merged. Slice 3 of #906 (#907).
+The old Cutroom (`cutroom-and-spend.md`) stays installed until #920 removes its role; it is disabled.
 
 cutroom-v2 turns a request into a vertical reel. Its code is the public repository
 `KnowScroll/cutroom-v2`; this page is only about hosting it. It listens on loopback only, runs as its
@@ -44,8 +44,8 @@ ansible-playbook -i inventory.yml -c local --tags cutroom_v2 site.yml --list-tas
 ```
 
 The role needs both key files first and stops with a message naming the missing file or variable
-(it looks only for the variable's name, never its value). It does not start the service while
-`ks_cutroom_v2_start` is false (the default). It never restarts Postgres, Caddy or any `ks2-*` unit.
+(it looks only for the variable's name, never its value). It starts the service only when
+`ks_cutroom_v2_start` is true (it is, since #914). It never restarts Postgres, Caddy or any `ks2-*` unit.
 In a preview, tasks that cannot preview (the Chrome install, the clone, the token, the checks) are skipped.
 
 Before the first start:
