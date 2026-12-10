@@ -1,11 +1,12 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@knowscroll/ui';
+import { PressReach, raisedHitSlop } from '../press-area';
 import type { Box, RailStop } from './rail-stops';
 
 /** The rail's place: at the right edge, a third of the way down a phone, three tenths on a desktop (the prototype's). */
 const RAIL_RIGHT = 8;
 const RAIL_TOP_SHARE = { phone: 0.33, desktop: 0.3 } as const;
-/** A stop's button: at least this wide and tall, so each dot is a target of its own. */
+/** A stop's button: at least this wide and tall, so each dot is a target of its own (its press area is raised to 48, `press-area.tsx`). */
 const STOP_TARGET = 44;
 /** The prototype's colours: a cream dot for a stop, the yellow of "you are here", on a dark pill for its name. */
 const DOT = 'rgba(255,253,242,0.45)';
@@ -95,6 +96,7 @@ export function LevelRail({
           accessibilityLabel={`Go to ${name}`}
           aria-current={current ? 'true' : undefined}
           onPress={() => onGo(stop)}
+          hitSlop={raisedHitSlop(true)}
           style={styles.stop}
           testID={`voyage-rail-${stop}`}
         >
@@ -106,6 +108,7 @@ export function LevelRail({
             ) : null}
             <View style={current ? styles.currentDot : styles.dot} />
           </View>
+          <PressReach wide />
         </Pressable>
       ))}
     </View>

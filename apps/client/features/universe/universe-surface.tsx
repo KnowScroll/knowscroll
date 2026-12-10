@@ -20,6 +20,7 @@ import { Reveal, type Rising } from './animation/animated';
 import type { AnimationPlayer } from './animation/player';
 import { stepChrome } from './animation/step-chrome';
 import { useUniverseAnimation } from './animation/use-universe-animation';
+import { useContextReturn } from './use-context-return';
 import { CollectionSection, CollectionSheet, LandmarkCard } from './collection/collection-parts';
 import { collectionViewOf } from './collection/collection-view';
 import { OrbitDial } from './dial/orbit-dial';
@@ -272,6 +273,14 @@ export function UniverseSurface({
   const { palette } = usePlanetPlan(planet, index, looks);
   // The whole tab is the two plain lists: by the setting, because 3D failed, or for one planet whose world cannot be drawn.
   const simpleDrawing = state.detail === 'low' || unavailable !== null;
+  // A dropped context is not the person's choice: the lists stand in while 3D is tried again, and the "Simple view" switch
+  // keeps saying only what they chose (#932). Every other reason (no WebGL, low memory) still shows it on.
+  const drawingLost = unavailable === 'context-lost';
+  const simpleOn = state.detail === 'low' || (unavailable !== null && !drawingLost);
+  useContextReturn(
+    drawingLost && state.detail !== 'low',
+    useCallback(() => setUnavailable((current) => (current === 'context-lost' ? null : current)), []),
+  );
   const simple = simpleDrawing || (view.kind === 'planet' && refusedPlanetId === view.planet.objectId);
   // Whether your Universe has a web stop is worked out here as the stage works it out (your own, 3D drawn, a star on the
   // map), not read from the store the stage fills in an effect, so no frame of a mount says "All of it" for a stop that is
@@ -858,7 +867,7 @@ export function UniverseSurface({
         }
         onSearch={openSearch}
         {...(onStation ? { onStation } : {})}
-        {...(simpleDrawing && !wide ? { onTurnOff: () => turnSimple(false) } : {})}
+        {...(simpleOn && !wide ? { onTurnOff: () => turnSimple(false) } : {})}
         {...(searching && !wide ? { searchPanel: header } : {})}
         {...(card ? { card } : findsSheet ? { card: findsSheet } : {})}
         {...(collectionPanel ? { collection: collectionPanel } : {})}
@@ -1122,7 +1131,7 @@ export function UniverseSurface({
         <UniverseSettings
           session={session}
           state={state}
-          simple={simpleDrawing}
+          simple={simpleOn}
           visitor={visitor !== undefined}
           onSimple={turnSimple}
         />
