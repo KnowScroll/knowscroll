@@ -181,10 +181,10 @@ ks_deploy_keys:
 
 # cutroom-v2 (#906, #907): the new Reel maker, in its own service on this server, loopback only. Its code is the
 # public repository, cloned at one full commit into releases/<commit> (root-owned, read-only to the service). The
-# role installs it and its Chrome but starts nothing until ks_cutroom_v2_start is true. The old Cutroom
-# above runs until slice 5 of #906 removes it.
+# role installs it and its Chrome and starts it when ks_cutroom_v2_start is true. The old Cutroom role
+# above stays until #920 removes it.
 ks_cutroom_v2_repo: https://github.com/KnowScroll/cutroom-v2
-# The full 40-hex commit to run: origin/main of cutroom-v2 on 10 Dec 2026, after #97-#101 (API, facts, Lyria, voices). Moving it creates a new release
+# The full 40-hex commit to run: origin/main of cutroom-v2 on 10 Dec 2026, after cutroom-v2#97-#101 (API, facts, Lyria, voices). Moving it creates a new release
 # folder and moves `current`; the running service keeps the old code until an operator restarts it.
 ks_cutroom_v2_commit: ba5173bb74ee1ed4fd032d080d133d7d305b9aed
 ks_cutroom_v2_root: /srv/knowscroll/cutroom-v2
