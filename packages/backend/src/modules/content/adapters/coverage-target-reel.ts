@@ -165,6 +165,7 @@ function coverageTargetOfCutroomV2Reel(
   if (record.research) return { ...common, research: true, blocks: [] };
   if (
     twin === undefined ||
+    record.twin === null ||
     record.twin.explanationUnitId !== row.explanation_unit_id ||
     twin.explanation_unit_id !== row.explanation_unit_id ||
     twin.framing_kind !== 'factual'

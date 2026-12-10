@@ -170,6 +170,53 @@ export interface ContentCoverageRevisions {
   status: string;
 }
 
+export interface ContentCutroomV2Attempts {
+  approved: boolean | null;
+  asset_id: string | null;
+  asset_revision: number | null;
+  cost_usd: Numeric | null;
+  coverage_code: string | null;
+  dispatched_at: Timestamp | null;
+  film_s: Numeric | null;
+  finished_at: Timestamp | null;
+  fixture: Generated<boolean>;
+  id: string;
+  imported_at: Timestamp | null;
+  job_id: string | null;
+  job_status: string | null;
+  media_id: string | null;
+  media_sha256: string | null;
+  operator_note: string | null;
+  order_id: string;
+  origin: string;
+  outcome_code: string | null;
+  publish_code: string | null;
+  published_at: Timestamp | null;
+  request_id: string;
+  request_sha256: string;
+  request_utf8: string;
+  reserved_at: Generated<Timestamp>;
+  result_json: Json | null;
+  result_sha256: string | null;
+  selected_cut: number | null;
+  state: Generated<string>;
+  take: number;
+}
+
+export interface ContentCutroomV2Orders {
+  created_at: Generated<Timestamp>;
+  explanation_unit_id: string;
+  facts_json: Json;
+  fixture: Generated<boolean>;
+  id: string;
+  recipe_key: string;
+  request_text: string;
+  research: boolean;
+  topic_id: string;
+  twin_asset_id: string | null;
+  twin_revision: number | null;
+}
+
 export interface ContentDiscoveryRevisions {
   asset_id: string;
   asset_revision: number;
@@ -2728,6 +2775,8 @@ export interface DB {
   "content.continuity_links": ContentContinuityLinks;
   "content.coverage_heads": ContentCoverageHeads;
   "content.coverage_revisions": ContentCoverageRevisions;
+  "content.cutroom_v2_attempts": ContentCutroomV2Attempts;
+  "content.cutroom_v2_orders": ContentCutroomV2Orders;
   "content.discovery_revisions": ContentDiscoveryRevisions;
   "content.encounter_topics": ContentEncounterTopics;
   "content.library_support_checks": ContentLibrarySupportChecks;

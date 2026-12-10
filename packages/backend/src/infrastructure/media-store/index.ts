@@ -45,6 +45,18 @@ export class MediaRefusal extends Error {
   }
 }
 
+/** Persists a directory entry. Windows cannot fsync a directory (EPERM), so there the entry is left to the file system. */
+async function syncDirectory(path: string): Promise<void> {
+  const folder = await open(path, constants.O_RDONLY);
+  try {
+    await folder.sync();
+  } catch (error) {
+    if (process.platform !== 'win32' || (error as NodeJS.ErrnoException).code !== 'EPERM') throw error;
+  } finally {
+    await folder.close();
+  }
+}
+
 /** Owner-only root; every directory and opened file is checked without following symlinks. */
 export function localMediaStore(root: string): MediaStore {
   const base = resolve(root);
@@ -60,12 +72,7 @@ export function localMediaStore(root: string): MediaStore {
       throw new MediaRefusal('unsafe_path');
     if (created) {
       // Persist each newly-created directory entry, including ancestors of the final key.
-      const parent = await open(dirname(path), constants.O_RDONLY);
-      try {
-        await parent.sync();
-      } finally {
-        await parent.close();
-      }
+      await syncDirectory(dirname(path));
     }
   }
   async function safeOpen(key: string) {
@@ -142,12 +149,7 @@ export function localMediaStore(root: string): MediaStore {
           }
           await rename(temporary, destination);
           ended = true;
-          const folder = await open(dirname(destination), constants.O_RDONLY);
-          try {
-            await folder.sync();
-          } finally {
-            await folder.close();
-          }
+          await syncDirectory(dirname(destination));
           return { key, sha256, size, backend: 'local', mime };
         },
       };

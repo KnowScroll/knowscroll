@@ -466,6 +466,9 @@ export { resolveSnippetAnchor, validateSnippetAnchor } from './snippet-anchors.j
 /** The operator's Reel commands over real adapters (#240, D-041). */
 export { checkShippedReelScript, composeReelOperator, type ReelSettings } from './reel/compose.js';
 export { contentReelStores } from './reel/stores.js';
+export { composeCutroomV2Operator, type CutroomV2Settings } from './cutroom-v2/compose.js';
+export { postgresCutroomV2Ledger } from './cutroom-v2/ledger.js';
+export { contentCutroomV2Stores } from './cutroom-v2/stores.js';
 /** Publishes a made Reel in one transaction, with its coverage decided by code (#674, slice 5.1). CI fixtures publish with it too. */
 export { postgresReelPublisher } from './reel/postgres-publisher.js';
 export type { ReelOperator } from '../application/reel/operator.js';

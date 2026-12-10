@@ -45,6 +45,8 @@ export interface FieldTypes {
   searched: number;
   eligible: number;
   refused: number;
+  /** What a paid job cost, in millionths of a US dollar (cutroom-v2, #911): a count, so it needs no decimal point. */
+  costMicros: number;
   /** The period a count was taken over or an age was measured against, in seconds. */
   windowSeconds: number;
   revision: number;
@@ -258,6 +260,13 @@ export const diagnosticCatalogue = {
     severity: 'info',
     module: 'content',
     fields: ['outcome', 'reasonCode', 'context', 'searched', 'count', 'eligible', 'refused', 'error'],
+  },
+  // The end of one cutroom-v2 job, read by `follow` (#911): the attempt and job ids, the outcome (`done_approved`, `done_not_approved` or
+  // `failed`), `cost_not_reported` as the code when a failed job left no cost, and the cost in millionths of a dollar. No result text.
+  'content.cutroom_v2_job_finished': {
+    severity: 'info',
+    module: 'content',
+    fields: ['attemptId', 'jobId', 'outcome', 'reasonCode', 'costMicros'],
   },
   // Evidence intake (API) and projection (worker). Counts and codes; no event, block or exposure
   // content (D-017); personal-linkable IDs are withheld from the journal by the sink projection.

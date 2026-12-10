@@ -425,6 +425,39 @@ describe('Reel order stores (real schema)', () => {
   });
 });
 
+import { contentCutroomV2Stores } from '@knowscroll/backend/modules/content/nest-providers';
+describe('cutroom-v2 Reel ledger stores (real schema)', () => {
+  let world: TestDatabase<Database>;
+  beforeAll(async () => {
+    world = await createTestDatabase<Database>('cutroom_v2_inventory');
+  });
+  afterAll(async () => {
+    await world.drop();
+  });
+  it('declares every actual cutroom-v2 table and proves none depends on an account or universe, directly or through a key', async () => {
+    const declarations = contentCutroomV2Stores.map((store) => store.table).sort();
+    const actual = (
+      await sql<{
+        name: string;
+      }>`select n.nspname||'.'||c.relname name from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace
+    where c.relkind='r' and n.nspname='content' and c.relname like 'cutroom\_v2\_%' order by 1`.execute(world.db)
+    ).rows.map((row) => row.name);
+    expect(actual).toEqual(declarations);
+    for (const table of declarations) {
+      const dependencies = (
+        await sql<{ name: string }>`with recursive owned(oid) as (
+     select to_regclass(${table})::oid union select f.confrelid from pg_catalog.pg_constraint f join owned o on o.oid=f.conrelid where f.contype='f')
+     select distinct n.nspname||'.'||c.relname name from owned o join pg_catalog.pg_class c on c.oid=o.oid
+     join pg_catalog.pg_namespace n on n.oid=c.relnamespace left join pg_catalog.pg_attribute a on a.attrelid=c.oid and not a.attisdropped and a.attnum>0
+     where (n.nspname='identity' and c.relname in ('accounts','universes')) or a.attname='universe_id' or a.attname='account_id' or a.attname like '%\_account_id'`.execute(
+          world.db,
+        )
+      ).rows;
+      expect(dependencies, table).toEqual([]);
+    }
+  });
+});
+
 import { contentRegionStores } from '@knowscroll/backend/modules/content/nest-providers';
 describe('Region shared projection inventory (real schema, Actions only)', () => {
   let world: TestDatabase<Database>;

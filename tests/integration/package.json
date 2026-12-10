@@ -7,6 +7,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
+    "serve-test-cuts": "node --experimental-strip-types support/fake-cutroom-v2.ts",
     "test": "vitest run --project integration --project role-evaluation",
     "test:simulation": "vitest run --project simulation && vitest run --project simulation-gate",
     "test:evaluation": "vitest run --project role-evaluation",
