@@ -1,4 +1,5 @@
 export { ConfigurationError, type Environment } from './environment.js';
+export { readCutroomV2Config, type CutroomV2Config } from './cutroom-v2.js';
 export { readReelOperatorConfig, type ReelOperatorConfig } from './reel-operator.js';
 export {
   checkReleaseIdentity,

@@ -131,6 +131,14 @@ only up to the ceiling, which must be Cutroom's own 75 cents. The worker service
 every step is an operator command. Output is one JSON line per result; exit 0 done or under way, 2
 refused or not ready yet, 1 failure.
 
+`node dist/operator.js cutroom2 <follow|import|publish|status|write-off|adopt-test> …` brings Reels from cutroom-v2 in
+(`src/cutroom2-operator.ts`, #911; the guarantees are in `packages/backend/src/modules/content/README.md`, "Reels from
+cutroom-v2"). Settings: `KS_WORLD`, `DATABASE_URL`, `KS_MEDIA_ROOT`, `KS_FFPROBE_PATH`, `KS_CUTROOM_V2_URL` (plain http on
+loopback) and `KS_CUTROOM_V2_TOKEN` (sent only as the Bearer token, never logged; on the server both are in
+`/etc/knowscroll/secrets/cutroom-v2/knowscroll.env`). It only reads cutroom-v2: it orders nothing, resends nothing and spends nothing
+(ordering is a later slice). `adopt-test` works only in worlds `ci` and `local`. The worker service registers no job for it. Output is
+one JSON line per result; exit 0 done or under way, 2 refused or not ready yet, 1 failure.
+
 The composition root binds `PRODUCTION_REASONING_HARNESS` and `WITH_PRODUCTION_SCOPE` separately
 from the personal harness. Nonpersonal Scroll supply requires explicit worker configuration and
 the database root enabled/generation gate; both default disabled. Shared sweep/purge/operator

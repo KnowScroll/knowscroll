@@ -277,6 +277,7 @@ leaves it), and nothing here records who read what.
 | `content.release_risk_raises`                           | `0115_content_release_policy`                    | Raises of one library revision's risk class (D-418): a model's or a person's proposal that the Scroll touches a sensitive category, so it waits for a person. Append-only (a trigger refuses any change), so a proposal can never lower anything                                               | None: shared content       |
 | `content.coverage_revisions` / `content.coverage_heads` | `0022_content_coverage`, kind guard `0116`        | One immutable facet-to-block (a Reel's: facet-to-segment) mapping per correction or retraction, and one monotonic head per asset revision. `content.region_bindings` (`0037`) is the derived lookup by planet and facet                                                                                        | None: shared content       |
 | `content.reel_orders` / `content.reel_attempts`         | `0053_reel_orders`                               | The business run "make a Reel of this script" and the ledger of every request sent to Cutroom for it (request bytes, state, pool claim, cost). See "Reels from Cutroom"                                                                                                           | None: shared public        |
+| `content.cutroom_v2_orders` / `content.cutroom_v2_attempts` | `0130_cutroom_v2_reels` | The business run "make a Reel of this twin Scroll" (it freezes the facts and the request) and the ledger of every request to cutroom-v2 or adopted test cut: state, job, result, verdict, cost, copied file and published Reel. See "Reels from cutroom-v2" | None: shared public |
 | `content.media_objects` / `content.reel_imports`        | `0014_media_reels`, name check relaxed in `0053` | Content-addressed Reel bytes and which Cutroom run became which Reel revision                                                                                                                                                                                                     | None: shared content       |
 
 A revision’s document, provenance and identity are never updated; a content change is a new revision, and anything that rests on one (an exposure,
@@ -1058,6 +1059,68 @@ is not ready (Cutroom down, the pool unreachable, the video not readable yet, th
 here yet) is reported with a code and changes nothing.
 
 Related: `docs/v2/decisions.md` D-041, `docs/v2/carried-forward-facts.md` CF-60 to CF-66, `ops/pool/README.md`.
+
+## Reels from cutroom-v2 (#911, #906, D-466 to D-474)
+
+Status: **implemented** against a fake cutroom-v2 with the real routes and rules, and over the 67 test cuts in a local-only suite.
+**Not yet runtime-verified** against the real engine. It sits beside the Cutroom path above and imports nothing of `adapters/reel/*` or
+`adapters/cutroom/wire-v1` (they are removed later, D-469). Ordering and resending are a later slice: this one follows, copies and
+publishes a job that exists. The worker's `cutroom2` operator commands (`apps/worker/src/cutroom2-operator.ts`) are:
+
+| Command                                       | What it does                                                                                                         |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `cutroom2 follow --recipe <key> \| --attempt` | Looks up a request that may have been sent (by its request id), reads the job, records its end, cost and verdict, then imports and publishes an approved cut. `--wait-seconds` polls every 20 s |
+| `cutroom2 import --attempt`                   | Copies the selected cut over HTTP into the media store, checks its size and hash against the result, probes it       |
+| `cutroom2 publish --attempt`                  | Admits the imported cut as a Reel in one transaction                                                                 |
+| `cutroom2 status`                             | Every order and attempt with state, cost, verdict, Reel and codes, and the total cost; no request bytes, no result text |
+| `cutroom2 write-off --attempt --reason`       | Lets go of an `unknown` attempt, with who and why; proves nothing about the engine                                   |
+| `cutroom2 adopt-test --job [--recipe]`        | CI and local only: takes a test cut in as a fixture (D-467)                                                          |
+
+Settings: `readCutroomV2Config` (`KS_WORLD`, `DATABASE_URL`, `KS_MEDIA_ROOT`, `KS_FFPROBE_PATH`, `KS_CUTROOM_V2_URL` on loopback http,
+`KS_CUTROOM_V2_TOKEN` sent only as the Bearer token). Output is one JSON line; exit 0 done or under way, 2 refused or not ready, 1 failure.
+
+- **Ledger** (`0130_cutroom_v2_reels`): `content.cutroom_v2_orders` (one for each twin revision and kind; it freezes the facts and the
+  request text) and `content.cutroom_v2_attempts` (one request, or one adopted test cut). States `reserved -> dispatched ->
+  accepted | refused | unknown`, `unknown -> accepted | written_off`. The job's status, the result as it came (<= 256 KB, with its hash),
+  the engine's verdict, the cost (written once, no pool; the event `content.cutroom_v2_job_finished` carries it), the copied file and the
+  published Reel are recorded on the attempt, each once. A failed job has no result and no cost: `cost_not_reported`. Triggers refuse a
+  delete, a changed identity, a move backwards and a changed value that was set; the fixture fence of 0014 refuses a fixture outside a
+  `ks_it_*` or `knowscroll_fixture_*` database. The copied file is a `content.media_objects` row and the import a `content.reel_imports`
+  row (`run_id` = the attempt's id, `script_name` `cutroom-v2`), so media grants need no change. Erasure: shared public, preserved
+  (`contentCutroomV2Stores`).
+- **Only an approved cut is published** (D-466). The checks are pure (`domain/cutroom-v2/check.ts`) and any finding refuses for good:
+  the contract, the job and request ids, `status` done, `approved` true and no blocking fails; the fact sheet equals the one sent
+  (research aside); every shot's fact ids are in the result; shots number 1..N, tile the film within 0.05 s and each has a line with a
+  speaker and text inside it; the file's size and hash equal `mp4`, ffprobe finds the Reel profile (9:16, H.264 and AAC, 20 to 60 s,
+  30 or 24 fps, streamable, <= 64 MiB) and agrees with `mp4` and `film_s`. What the result itself says is over 64 MiB or outside 20 to
+  60 s is refused before anything is copied (`media_size`, `media_profile_refused`). A refused cut is kept in the ledger and nothing is
+  deleted.
+- **A unit has one Reel** (D-470). The first approved cut is revision 1 of a new asset in the twin's explanation unit and planet; a later
+  approved job for the unit is revision n+1 of the same asset (`assets.revision` moves). The Reel and its twin Scroll are then the
+  switch Explore offers. The publish transaction holds the advisory locks of the unit and of the Reel, rechecks that the twin is still
+  the Scroll's current, released, factual document v3 (else the cut is **held**, `twin_changed`, and the next `follow` tries again), and
+  publishes the same attempt once (`reel_imports.run_id` is the attempt's id). The media is installed first; no file, network or probe
+  work is inside a transaction.
+- **A research Reel** gets a unit of its own, `cutroom-v2-research-<order id>`, in the twin's planet, no region and no coverage
+  (D-465, `coverage_code` `research_reel`).
+- **What a reader sees** (D-472): the title is the engine's, the summary its answer, then a "Credits:" paragraph with the licence lines of
+  the cut's `CREDITS.md` when it has any (`domain/cutroom-v2/document.ts`). The document says `truthLabel: generated`, captions burned
+  in. The provenance is `reel-provenance.v2` with the engine's whole result and the label "engine-attested, not independent". Coverage
+  is rule `reel-recipe-coverage.v2` (see Reel coverage above), decided in the same transaction.
+- **Test cuts** (D-467). The 67 cuts of old runs (read-only copy, never in Git) have no request id and no verdict a person gave.
+  `adopt-test` takes one in as a fixture order and an `adopted` attempt, only in worlds `ci` and `local` and a database named for tests.
+  `follow` records its `approved` and ignores it, accepts a result with no request id, does not hold the fact sheet to an order's (the
+  order only stands for the cut), titles the Reel "[Test cut] ...", marks the document and provenance `fixture` and `testMaterial`, and
+  decides no coverage. With `--recipe` the cut joins that local Scroll's unit and planet (so the Reel/Scroll switch shows locally);
+  without it the unit is `test-cut-<job>` and it has no planet. The fake server (`tests/integration/support/fake-cutroom-v2.ts`,
+  `pnpm --filter @knowscroll/integration-tests serve-test-cuts --runs <dir> --port 8798`) serves every cut of a folder as the job
+  `<run>--cut<n>` with a result built from that cut's `plan.json`, `timeline.json`, `run.json` and `CREDITS.md`. The local-only suite
+  `cutroom-v2-test-cuts.local.test.ts` (set `KS_TEST_CUTS_DIR`) adopts and imports them all and prints a table.
+
+Layers: `domain/cutroom-v2/` (result, checks, provenance, summary), `application/cutroom-v2/` (ports and the commands),
+`adapters/cutroom-v2/` (ledger, HTTP client, media, publisher, the world's recipe and twin, composition).
+
+Related: `docs/v2/decisions.md` D-459 to D-474.
 
 ## Shareable content for Social (D-042)
 

@@ -47,11 +47,14 @@ export const ReelProvenanceV2Schema = z.looseObject({
   attemptId: z.uuid(),
   orderId: z.uuid(),
   recipe: z.string().min(1).max(80),
-  twin: z.strictObject({
-    assetId: z.uuid(),
-    assetRevision: z.number().int().positive(),
-    explanationUnitId: z.string().min(1).max(160),
-  }),
+  /** The Scroll the Reel is the twin of. `null` only for a test cut adopted with no Scroll (D-467): it is a fixture and is never mapped. */
+  twin: z
+    .strictObject({
+      assetId: z.uuid(),
+      assetRevision: z.number().int().positive(),
+      explanationUnitId: z.string().min(1).max(160),
+    })
+    .nullable(),
   research: z.boolean(),
   suppliedFacts: z.array(z.strictObject({ id: z.string().min(1).max(80), text: z.string().min(1).max(600) })).max(60),
   result: z.looseObject({
