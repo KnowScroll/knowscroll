@@ -2,6 +2,10 @@
 
 Status: **role applied on the server 2026-12-10, service not started.** Slice 3 of #906 (#907).
 The old Cutroom was removed in #914 (D-469; `cutroom-and-spend.md` is history only), so this is the only reel maker once it is started.
+Removing the role does not remove what it once installed on a server: `ks-cutroom@.service`,
+`/usr/local/lib/knowscroll/cutroom-run`, `/etc/knowscroll-cutroom/` and the `ks-cutroom` user stay in place. On botnix
+`ks-cutroom@pool` was checked inactive and disabled (2026-12-10) and `/etc/knowscroll/cutroom-pool.env` does not exist.
+Leave those files alone; cleaning up the old secrets and unit is the owner's call.
 
 cutroom-v2 turns a request into a vertical reel. Its code is the public repository
 `KnowScroll/cutroom-v2`; this page is only about hosting it. It listens on loopback only, runs as its
