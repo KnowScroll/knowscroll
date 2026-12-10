@@ -20,9 +20,21 @@ import { computeIntegrity } from './validate.js';
  * rendering receives a fallback"). The server, not the client, chooses the rendition.
  */
 
-/** What a client build can render: document schemas, and block type → supported versions. */
+/** The most picture kinds a client may declare, and the longest name of one. A newer client may name kinds this build does not know, so a name is any short string. */
+export const PICTURE_KINDS_DECLARED = { max: 32, nameChars: 32 } as const;
+
+/**
+ * What a client build can render: document schemas, block type → supported versions and, for `scroll-document.v3`, the
+ * picture kinds it can draw. `pictureKinds` is optional: a client that leaves it out draws exactly the first six kinds
+ * (`ORIGINAL_PICTURE_KINDS`), so a build from before the newer kinds were added is never sent one (#895, D-476). It is not
+ * checked against the kinds this build knows: a newer client's kinds are kept, so it is never refused for naming them.
+ */
 export const ClientCapabilities = z.strictObject({
   documentSchemas: z.array(z.string().min(1).max(40)).min(1).max(8),
+  pictureKinds: z
+    .array(z.string().min(1).max(PICTURE_KINDS_DECLARED.nameChars))
+    .max(PICTURE_KINDS_DECLARED.max)
+    .optional(),
   blocks: z
     .record(BlockTypeName, z.array(BlockVersionNumber).min(1).max(8))
     .refine((blocks) => Object.keys(blocks).length <= FIELD_LIMITS.capabilityTypes, { message: 'schema_too_big' }),

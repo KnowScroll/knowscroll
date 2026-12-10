@@ -38,6 +38,7 @@ export {
   isGraphemeBoundary,
   isIllustrative,
   isInteractiveBlock,
+  isSketch,
   isSortRight,
   lightItem,
   negotiate,

@@ -67,7 +67,7 @@ export interface PictureDrawingProps {
 /**
  * What the styled engine found when it drew this picture in this session: how tall the drawing chose to be and the least
  * scale at which its labels are readable (`drawn`), or that it could not draw it. `undefined` when the picture is not
- * drawn by the engine (no style, a style not ported, a plan, native) or has not been drawn yet. A reader that decides
+ * drawn by the engine (no style, a style not ported, a plan or a kind without a styled drawer yet, native) or has not been drawn yet. A reader that decides
  * from it re-renders when it changes (`usePlatesVersion`).
  */
 export function styledPlateOf(

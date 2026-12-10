@@ -118,6 +118,37 @@ describe('the cover of a document v3', () => {
     expect(OfferCoverSchema.safeParse(cover).success).toBe(true);
   });
 
+  it('can carry a picture of a kind added in #895, which the wire schema admits; the offer that carries it was already refused to a client that did not declare the kind', () => {
+    const curve = {
+      id: 'loss',
+      kind: 'curve',
+      title: 'Loss against step size',
+      x: { label: 'Step size' },
+      y: { label: 'Loss' },
+      curves: [{ id: 'main', shape: 'bowl' }],
+      items: [{ id: 'low', label: 'The low point', at: 5 }],
+      lines: [],
+      reveal: 'all',
+    };
+    const stored = { ...document3, pictures: [curve, ...document3.pictures.slice(1)] };
+    // The cover's figure is the first picture shown in the first beat that shows it; here the curve is the first declared.
+    const cover = coverOfDocument(
+      {
+        ...stored,
+        sections: stored.sections.map((section) => ({
+          ...section,
+          beats: section.beats.map((beat) => ({
+            ...beat,
+            show: beat.show === undefined ? undefined : { ...beat.show, picture: 'loss' },
+          })),
+        })),
+      },
+      V2,
+    );
+    expect(cover).toHaveProperty('figure.picture.kind', 'curve');
+    expect(OfferCoverSchema.safeParse(cover).success).toBe(true);
+  });
+
   it("carries the Scroll's picture style with its picture, so the cover draws as the opened Scroll does", () => {
     const cover = coverOfDocument(document3, V2, 'chalk');
     expect(cover).toMatchObject({ version: V2, figure: coverFrameOfV3(document3), pictureStyle: 'chalk' });
