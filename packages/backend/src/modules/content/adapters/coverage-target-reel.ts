@@ -142,6 +142,7 @@ function coverageTargetOfCutroomV2Reel(
   if (
     document.data.fixture ||
     record.fixture ||
+    record.testMaterial !== undefined ||
     row.provenance_kind !== 'cutroom_import' ||
     record.schemaVersion !== row.provenance_version ||
     document.data.assetId !== ref.assetId ||

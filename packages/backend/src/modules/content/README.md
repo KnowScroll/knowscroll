@@ -209,7 +209,7 @@ A Reel binds facets by the same kind of code rule, over what its script says. `r
   counterfactual or fictional claim leaves every segment unsupported.
 - **Rule `reel-recipe-coverage.v2`** (D-471, #910) is for a Reel cutroom-v2 made (`reel-provenance.v2`, parsed in
   `domain/cutroom-v2/provenance.ts`), beside v1, which is unchanged. A segment is one **shot**, `s<n>`, with the real times
-  the engine reports (`start_s`, `end_s`, in milliseconds): the first starts at 0, each starts where the one before ended and
+  the engine reports (`start_s`, `end_s`, in seconds, converted to milliseconds): the first starts at 0, each starts where the one before ended and
   the last ends at the Reel's duration, so the segments tile it. Shots that are misnumbered or leave a segment no time give no target.
   A segment is **eligible** claim by claim: it cites at least one fact and every fact it cites is a claim of the twin
   Scroll (at the revision the Reel rests on, current and served as for v1) that is documented or a synthesis and not a

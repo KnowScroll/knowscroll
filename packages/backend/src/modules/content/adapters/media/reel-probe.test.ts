@@ -87,6 +87,18 @@ describe('staged MP4 conformance (generated CI fixture, no provider)', () => {
       'media_profile_refused',
     );
   });
+  it('accepts 30.009 fps and refuses 30.02 and 23.98, the edges of the 0.01 tolerance', async () => {
+    expect(await probeReel(await generate('edge-in', '144x256', '20', 'libx264', true, '30009/1000'))).toMatchObject({
+      fps: 30.009,
+    });
+    for (const [name, rate] of [
+      ['edge-high', '3002/100'],
+      ['edge-low', '2398/100'],
+    ] as const)
+      await expect(probeReel(await generate(name, '144x256', '20', 'libx264', true, rate))).rejects.toThrow(
+        'media_profile_refused',
+      );
+  });
   it.each([
     ['wrong-aspect', '256x144', '20', 'libx264', true],
     ['short', '144x256', '2', 'libx264', true],

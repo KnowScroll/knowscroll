@@ -194,6 +194,11 @@ describe('a cutroom-v2 Reel’s segments are its shots, judged claim by claim (D
     expect(research).toMatchObject({ research: true, blocks: [] });
   });
 
+  it('has no target for test material even when its fixture flag is false', () => {
+    const material = v2Reel(v2({ testMaterial: { source: 'cutroom-v2 var/runs', run: 'r1', cut: 1 } }));
+    expect(coverageTargetOfReel(material, twin(allClaims), ref)).toBeUndefined();
+  });
+
   it('has no target for a fixture, a Reel whose shots cannot tile it, or a twin that is not the Reel’s unit', () => {
     expect(coverageTargetOfReel(v2Reel(v2({ fixture: true })), twin(allClaims), ref)).toBeUndefined();
     const misnumbered = v2({}, { shots: shots.map((shot) => ({ ...shot, n: shot.n + 1 })) });
