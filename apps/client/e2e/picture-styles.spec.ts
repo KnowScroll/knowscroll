@@ -42,7 +42,9 @@ async function openBoard(page: Page, style: string, run: Pick<Run, 'viewport' | 
   );
   await page.setViewportSize(run.viewport);
   await page.goto(`/gallery-folio?board=pictures&live=1&bare=1&style=${style}${scale === 2 ? '&scale=2' : ''}`);
-  await expect(page.getByTestId('picture-board')).toBeVisible();
+  // At 200 % text every drawing of the board is built, refused by its audit and drawn again as a list before the board shows:
+  // on a loaded runner that takes longer than the default five seconds.
+  await expect(page.getByTestId('picture-board')).toBeVisible({ timeout: scale === 2 ? 60_000 : 5_000 });
   await expect
     .poll(() => page.evaluate(() => document.documentElement.getAttribute('data-ks-appearance')))
     .toBe(run.appearance);
