@@ -37,7 +37,7 @@ Every package and backend module has a README covering purpose and ownership, pu
 ## Providers and money
 
 - **MiniMax:** use it as much as the work needs until the token plan's 5-hour window limit is reached; then continue with other work and resume after the window resets. Scroll writing uses `MiniMax-M3.1-Flash`; check the response's `model` field, because unknown model names are silently served by another model (D-031). Calls run only in workers or operator commands, never in the client, an HTTP handler or a database transaction.
-- **Cutroom and fal:** up to $4 (400¢) of new spend for v2 Reels (D-030). Write, check and order Reel scripts within that budget, and log every script and settled cost in #240. Change the `knowscroll_pool` spend record only through its own functions and migrations. Cutroom is not ours to change: integrate through its HTTP contract only (CF-60).
+- **Reels (cutroom-v2):** cutroom-v2 is ours and is changed through its own repository (D-459). It writes on MiniMax-M3 with the shared key, inside the same token plan as Scroll production (D-461), and voices and scores through OpenRouter only (D-462, D-463). Spend: at most four cuts a job and no dollar cap; log every real job's cost in #906 (D-464). The old Cutroom and fal path (D-030's 400¢, CF-60) applies only to Reels made before; it is removed by D-469.
 - Never fabricate provider output, generated content, social participation, world formation or runtime evidence. Fixtures are labelled and live only in tests.
 
 ## Environments and safety
