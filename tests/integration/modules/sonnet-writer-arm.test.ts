@@ -35,7 +35,7 @@ import { orrinResearchFor } from '../support/scroll-v2.js';
 import { orrinV3 } from '../support/scroll-v3.js';
 
 /**
- * The Sonnet writer's arm of the production version (#895, D-476), through the real production job over real PostgreSQL. The Scrolls are the
+ * The Sonnet writer's arm of the production version (#895, D-477), through the real production job over real PostgreSQL. The Scrolls are the
  * labelled Orrin fixture; the two "models" are labelled CI fixtures that carry the identity of the real transports (MiniMax's and Anthropic's),
  * so the harness, the ledger, the caps and the publication lineage are exercised as they would be. Nothing here is provider output.
  */

@@ -27,6 +27,21 @@ owner's picture styles when a `pictureStyle` is passed; without one nothing here
 | grid      | cells under row and column headings; a `large` cell outweighs the rest                        | `upTo` (rows), `lit`    |
 | chart     | bars or a line of cited values, marks, values printed or not                                  | `upTo`, `lit`           |
 | plan      | a schematic plan: ways, places, tallies by step, a "nearest to" region, routes                | `step`, `lit`, `region` |
+| curve     | a quantity along something: named curves, marked points, stretches and hops (#895)             | `upTo`, `lit`           |
+| scatter   | where things sit in a two-way space: groups of points, a fit line, one point that moves (#895) | `upTo`, `lit`           |
+| timeline  | when things happen, or how long each lasts, time running down the plate (#895)                 | `upTo`, `lit`           |
+| links     | who is joined to whom and how strongly: nodes in columns, rows or a sentence (#895)            | `upTo` (links), `lit`   |
+| slots     | the same cells holding values that change: a stack of rows or one table (#895)                 | `upTo` (frames), `lit`  |
+| exchange  | who sends what to whom, in order, between two or three parties (#895)                          | `upTo` (messages), `lit` |
+| amounts   | how much of something goes where, band widths as amounts (#895)                                | `upTo` (flows), `lit`   |
+
+The seven kinds added in #895 (`curve` to `amounts`) are **drawn as a list until their styled drawer lands**: the one layout
+`layout/list.ts` (`layoutList`) draws what the kind's `orderedItems` walks, a marker and a label for each (a link as
+"A to B", a message as "Client to Server: Hello", a flow by its label), in one to three columns at the largest size that
+fits, the lit item in `mark` and bold, items past `upTo` at opacity 0 as the other layouts do, and "Sketch, not to scale"
+at the foot for a kind that is a sketch (`isSketch`). A lit part that is not an item (a node, a curve, a party) does not
+make the items recede. `styled/can-draw.ts` is false for all seven, so even with a style they are drawn here; a styled
+drawer for each is the next slices (K-2 to K-4).
 
 Every layout keeps every shape inside the box and no text over another text at 320 × 190, 390 × 287, 560 × 380 and
 360 × 140, at text scale 1 and 2 (the layout tests check it). Items not yet reached by `upTo` or `step` stay in the
@@ -45,8 +60,8 @@ character (`MONO_ADVANCE`), and a caption steps down to 9 px to keep to two line
 
 ## Adding a kind
 
-Add its data and state keys in scroll-model (`pictures.ts`, `picture-rules.ts`, `describe.ts`), a layout file here and
-its case in `layout/index.ts`, and the layout tests at the four sizes and two text scales. Runtime names from
+Add its data and state keys in scroll-model (`pictures.ts`, `picture-rules.ts`, `describe.ts`; the newer kinds' rules are in `newer-kinds.ts`), a layout file here and
+its case in `layout/index.ts` (a newer kind may start as a case of `layoutList`), and the layout tests at the four sizes and two text scales. Runtime names from
 scroll-model come through `../model.ts` (and the allow-list in `../prepare.test.ts`), so Zod is configured first.
 
 ## Styles (#895)
@@ -56,7 +71,7 @@ The owner chose a library of nine picture styles: `ink`, `sketch`, `blueprint`, 
 topic share it. The engine in `styled/` is a port of the round-6 prototype (`tmp/step7/looks6`, `kit.js` and `kind-core.js`):
 the pen, all nine styles (`styled/styles/`) and the drawers of five kinds (flow, cycle, grid, chart, statement). A style that
 was not ported would resolve to `null` (`pictureStyleOf`) and a caller would draw as without a style; none is missing now. A
-`plan` has no styled drawer and is always drawn by the renderer above.
+`plan`, and each of the seven kinds added in #895 (until its drawer lands), has no styled drawer and is always drawn by the renderer above.
 
 | Style       | Look                                                                                                         | Fonts (bundled)                    | Accent(s)                       | Extras               |
 | ----------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------- | ------------------------------- | -------------------- |

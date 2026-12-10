@@ -57,7 +57,7 @@ export function scrollProductionConsumers(deps: {
   readonly boss: ReturnType<typeof createBoss>;
   readonly harness: ProductionReasoningHarness;
   /**
-   * The Scroll writer's Sonnet arm (#895, D-476): the production harness over the Anthropic port. Given only in a world whose
+   * The Scroll writer's Sonnet arm (#895, D-477): the production harness over the Anthropic port. Given only in a world whose
    * `KS_SCROLL_WRITER_ANTHROPIC_ENABLED` is on. The checker and every other role keep `harness`.
    */
   readonly anthropicHarness?: ProductionReasoningHarness;

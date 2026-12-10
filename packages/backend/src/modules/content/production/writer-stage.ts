@@ -53,7 +53,7 @@ export interface JobOperations {
 }
 
 /**
- * A writer arm's own parts (D-476): the harness that sends its requests and the model string its provenance records. The ledger, the
+ * A writer arm's own parts (D-477): the harness that sends its requests and the model string its provenance records. The ledger, the
  * scope and the accounting are the shared ones, so a run one arm opened is read and closed the same way.
  */
 export interface WriterArmDependencies {

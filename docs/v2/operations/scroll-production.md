@@ -20,7 +20,7 @@ KS_MINIMAX_REQUEST_TIMEOUT_MS=300000         # the largest accepted; a writer re
 KS_SCROLL_PRODUCTION_GENERATION=1            # must match the database root
 KS_REASONING_PRODUCTION_REQUESTS_PER_DAY=200 # the production scope's own caps (the defaults; dev sets 400 and 6000000, D-453)
 KS_REASONING_PRODUCTION_TOKENS_PER_DAY=3000000
-KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1         # the Sonnet writer arm and the picture judge (#895, D-476); with ANTHROPIC_API_KEY=… (never on a command line); off by default
+KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1         # the Sonnet writer arm and the picture judge (#895, D-477); with ANTHROPIC_API_KEY=… (never on a command line); off by default
 KS_REASONING_ANTHROPIC_WRITER_REQUESTS_PER_DAY=150   # the arm's own role cap (the defaults); KS_REASONING_PICTURE_JUDGE_* is the judge's (40 requests, 400000 tokens)
 KS_REASONING_ANTHROPIC_WRITER_TOKENS_PER_DAY=3000000
 KS_SUPPLY_CREATE_DAILY_CAP=10                # API and worker: productions people's requests may start per day
@@ -64,7 +64,7 @@ node dist/operator.js content catalogue status
 node dist/operator.js content regenerate --only seasons,seasons-hemispheres --dry-run
 node dist/operator.js content regenerate --only seasons,seasons-hemispheres
 
-# the Sonnet writer's arm (#895, D-476; see "A Sonnet rewrite of the published Scrolls"): the same commands with --writer anthropic, and a cost estimate that calls no model
+# the Sonnet writer's arm (#895, D-477; see "A Sonnet rewrite of the published Scrolls"): the same commands with --writer anthropic, and a cost estimate that calls no model
 node dist/operator.js content regenerate --writer anthropic --only all-published --estimate
 node dist/operator.js content regenerate --writer anthropic --only $WAVE --dry-run
 node dist/operator.js content production-status --writer anthropic --only $WAVE
@@ -95,7 +95,7 @@ A v2 recipe also shows `regeneration` (`not_v2`, `not_published`, `available`, `
 A rejected recipe can be taken again, at most three times in all, because a rejected job is final for its
 take. Take 2 or 3 starts only when every earlier take was rejected: never after a published job or an
 unknown attempt. The one exception is `content regenerate` (below), which makes another take of a v2 recipe whose Scroll an operator released.
-Each take is a new business run, so nothing an earlier take sent is sent again. Since D-476 each writer has its own version, so its own three
+Each take is a new business run, so nothing an earlier take sent is sent again. Since D-477 each writer has its own version, so its own three
 takes: the Sonnet writer's takes (`--writer anthropic`) are counted apart from MiniMax's.
 `produce-library` and Quartermaster send the next take by themselves. Check `reasoning unknown` before
 deciding what to do about a `stopped` recipe: it needs an operator, not another take. A v2 Scroll that an
@@ -717,9 +717,9 @@ node dist/operator.js content regenerate --only seasons,seasons-hemispheres
 node dist/operator.js content production-status --only seasons,seasons-hemispheres      # regeneration: held once produced
 ```
 
-`--only` is required (or `all-published`, every recipe whose Scroll is served), and `--writer anthropic` sends the Sonnet arm's takes instead (below, D-476). A recipe is skipped with its reason: `not_v2` (v1 recipes are never regenerated), `not_published` (use `produce-library`), `held` (release or reject the waiting revision first), `spent` (its three takes of this production version are used; a new writer version gives new ones, D-197), `stopped` (an attempt of unknown outcome: `reasoning unknown`). Then read, release or reject, and run `admit-continuity` and `readmit-coverage` again, as above.
+`--only` is required (or `all-published`, every recipe whose Scroll is served), and `--writer anthropic` sends the Sonnet arm's takes instead (below, D-477). A recipe is skipped with its reason: `not_v2` (v1 recipes are never regenerated), `not_published` (use `produce-library`), `held` (release or reject the waiting revision first), `spent` (its three takes of this production version are used; a new writer version gives new ones, D-197), `stopped` (an attempt of unknown outcome: `reasoning unknown`). Then read, release or reject, and run `admit-continuity` and `readmit-coverage` again, as above.
 
-### A Sonnet rewrite of the published Scrolls (#895, D-476)
+### A Sonnet rewrite of the published Scrolls (#895, D-477)
 
 Claude Sonnet is a second writer of the same Scrolls. It is an **arm of the production version**, not a switch: its jobs carry the version
 `scroll-production-v3.v7.sonnet` (the current v3 version and `.sonnet`; the harness bounds a run's policy version at 32 characters), its requests

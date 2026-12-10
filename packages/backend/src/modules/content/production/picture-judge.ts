@@ -8,7 +8,7 @@ import type {
 } from '../../../reasoning/public.js';
 
 /**
- * The picture judge (#895, D-476): one strict reading of pictures and text by Claude Sonnet, for the operator commands that need a
+ * The picture judge (#895, D-477): one strict reading of pictures and text by Claude Sonnet, for the operator commands that need a
  * second pair of eyes on something a model drew or a screenshot of something it wrote. The first user is the live-code slice, which has
  * the model write a picture as code, shows the judge screenshots of it and keeps it only on the judge's say. It is generic: the caller
  * brings the instructions (what a good picture is), the question and the pictures, and gets the judge's text back.

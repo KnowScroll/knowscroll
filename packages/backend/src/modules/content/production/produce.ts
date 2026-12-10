@@ -38,7 +38,7 @@ export interface ProduceScrollDependencies {
   readonly harness: ProductionReasoningHarness;
   readonly model: string;
   /**
-   * The Sonnet writer arm (#895, D-476): its harness over the Anthropic port, the model string its provenance records and its role cap.
+   * The Sonnet writer arm (#895, D-477): its harness over the Anthropic port, the model string its provenance records and its role cap.
    * Absent where the world's switch is off; a take asked for the arm then fails before any research or request.
    */
   readonly anthropic?: WriterArmDependencies;

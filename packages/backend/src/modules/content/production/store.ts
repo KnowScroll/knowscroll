@@ -69,7 +69,7 @@ export interface ProductionRow {
 /** The private production store. SQL is parameterised; source material is never logged or returned by a client port. */
 export function productionStore(db: Kysely<Database>) {
   return {
-    /** The recipe's latest take at the current version, of the writer arm's own version (MiniMax's unless named, D-476). */
+    /** The recipe's latest take at the current version, of the writer arm's own version (MiniMax's unless named, D-477). */
     async read(topic: string, arm: WriterArm = 'minimax'): Promise<ProductionRow | undefined> {
       return (
         await sql<ProductionRow>`select * from content.scroll_production_runs where topic=${topic} and policy_version=${productionVersionOf(topic, arm)} order by take desc limit 1`.execute(

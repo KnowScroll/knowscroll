@@ -75,7 +75,7 @@ export function makeRunScrollProduction(produce: ProduceScroll, settings: Scroll
   ): Promise<ScrollProductionJobOutcome> {
     if (!settings.madeToOrderEnabled && (madeToOrderQueue || isMadeToOrderKey(job.recipe)))
       return { kind: 'skipped', reason: 'made_to_order_off' };
-    // The job's version names its writer arm (D-476); a version that is neither arm's for this recipe is not this build's.
+    // The job's version names its writer arm (D-477); a version that is neither arm's for this recipe is not this build's.
     const arm = writerArmOfVersion(job.policyVersion);
     if (job.policyVersion !== productionVersionOf(job.recipe, arm))
       return { kind: 'skipped', reason: 'policy_version' };

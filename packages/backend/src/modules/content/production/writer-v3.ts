@@ -331,7 +331,7 @@ const instructionsOf = (context: WriterV3Context, step: WriterV3Step): string =>
  * Arm (a): one call that reads the passages and the brief and returns the whole Scroll, pictures included. The schema
  * is the reply's shape plus the whole compile, so a refusal reaches the harness as fixed, path-located findings for
  * its single repair. The role id is the writer's arm's (`WRITER_ROLE_IDS`): MiniMax keeps `content.scroll-writer`, the Sonnet arm has
- * `content.scroll-writer.anthropic` with its own daily cap and failure brake (D-476, which amends D-197's "same role, same budget").
+ * `content.scroll-writer.anthropic` with its own daily cap and failure brake (D-477, which amends D-197's "same role, same budget").
  * The role's version, instructions, schema and limits are the same for both arms, so the comparison is of the model.
  */
 export function writerRoleV3One(

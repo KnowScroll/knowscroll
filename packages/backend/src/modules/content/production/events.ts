@@ -93,7 +93,7 @@ export const produceAnswerQueue = defineQueue({
   exclusive: true,
 });
 
-/** The job a sender enqueues for `take` of `recipe` under the current recipe version, of the writer's arm (MiniMax's unless named; D-476). */
+/** The job a sender enqueues for `take` of `recipe` under the current recipe version, of the writer's arm (MiniMax's unless named; D-477). */
 export function produceScrollJob(recipe: string, take = 1, arm: WriterArm = 'minimax'): ProduceScrollJob {
   return { v: 1, recipe, policyVersion: productionVersionOf(recipe, arm), take };
 }

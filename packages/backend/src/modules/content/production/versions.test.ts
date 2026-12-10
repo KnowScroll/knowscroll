@@ -163,7 +163,7 @@ describe('production versions: a recipe the plan marks document v3', () => {
       ['scroll-production-v3.v4', 'scroll-writer-v3.v4'],
       ['scroll-production-v3.v5', 'scroll-writer-v3.v5'],
       ['scroll-production-v3.v6', 'scroll-writer-v3.v5'],
-      // The Sonnet arm (D-476) runs the current writer under its own version.
+      // The Sonnet arm (D-477) runs the current writer under its own version.
       ['scroll-production-v3.v7.sonnet', 'scroll-writer-v3.v5'],
     ]);
     // The pairs are never mixed: a job of one version does not vouch for the prompt of another. `.v6` and `.v7` ran the `.v5` writer (D-450, D-452).
@@ -327,7 +327,7 @@ describe('how long a production delivery may hold its claim (D-198, D-267, D-297
   });
 });
 
-describe('the Sonnet writer arm of the production version (D-476)', () => {
+describe('the Sonnet writer arm of the production version (D-477)', () => {
   it('is the current version with its own suffix, so the writer is part of the job identity and a recipe has takes per arm', () => {
     markV3('exoplanet-kinds');
     expect(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION).toBe('scroll-production-v3.v7.sonnet');

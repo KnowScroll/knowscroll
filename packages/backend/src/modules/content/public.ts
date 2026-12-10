@@ -302,8 +302,13 @@ export type {
 export const READ_ADMITTED_COVERAGE_MAPPING = Symbol('content.readAdmittedCoverageMapping');
 export const LOCK_CURRENT_COVERAGE_AUTHORITIES = Symbol('content.lockCurrentCoverageAuthorities');
 
-/** Why a stored revision cannot be rendered for a client. */
-export type CannotRenderReason = 'capabilities_invalid' | 'unsupported_document' | 'missing_baseline';
+/**
+ * Why a stored revision cannot be rendered for a client. `unsupported_picture_kind`: a document v3 has a picture of a kind
+ * the client did not declare in `capabilities.pictureKinds` (without it, the first six), so an app that has not learned the
+ * newer kinds is never sent one (#895).
+ */
+export type CannotRenderReason =
+  'capabilities_invalid' | 'unsupported_document' | 'unsupported_picture_kind' | 'missing_baseline';
 
 export type RenderScrollResult =
   | {
@@ -421,7 +426,7 @@ export type { OperatorReelOrders } from './application/cutroom-v2/operator-order
 export const OPERATOR_REEL_ORDERS = Symbol('content.operatorReelOrders');
 export { libraryRecipes, planLibraryProduction, planRegeneration } from './domain/library/serving.js';
 /**
- * The picture judge (#895, D-476): one strict reading of pictures and text by Claude Sonnet through the shared engine and ledger, under its own
+ * The picture judge (#895, D-477): one strict reading of pictures and text by Claude Sonnet through the shared engine and ledger, under its own
  * role id and cap. A caller builds the harness over `withPictures` (reasoning) and asks `judgePictures`.
  */
 export {
@@ -431,7 +436,7 @@ export {
   type PictureJudgeDependencies,
   type PictureJudgeRequest,
 } from './production/picture-judge.js';
-/** What a Sonnet rewrite of served Scrolls would cost, worked out before anything is sent (#895, D-476). */
+/** What a Sonnet rewrite of served Scrolls would cost, worked out before anything is sent (#895, D-477). */
 export {
   estimateRegeneration,
   SONNET_PRICES,
@@ -927,7 +932,7 @@ export type EnqueueScrollProduction = (
   recipe: string,
   take: number,
   priority?: number,
-  /** The writer arm whose version the job names (D-476); MiniMax's unless named. */
+  /** The writer arm whose version the job names (D-477); MiniMax's unless named. */
   arm?: WriterArm,
 ) => Promise<'queued' | 'already_queued'>;
 export const ENQUEUE_SCROLL_PRODUCTION = Symbol('content.enqueueScrollProduction');

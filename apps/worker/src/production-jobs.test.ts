@@ -125,7 +125,7 @@ describe('handing the check of a held revision to its queue', () => {
   });
 });
 
-describe('the Sonnet writer arm on the production consumers (D-476)', () => {
+describe('the Sonnet writer arm on the production consumers (D-477)', () => {
   const delivery = { jobId: 'ci-job', retryCount: 0, signal: new AbortController().signal };
 
   it('ends a job of the arm, as skipped before any run or request, in a process that does not hold the arm', async () => {

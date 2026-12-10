@@ -42,7 +42,7 @@ function selectedRecipes(only: string | undefined): readonly ProductionRecipeKey
 }
 
 /**
- * The writer arm `--writer` names (D-476): `minimax` (the default) or `anthropic`; `undefined` for any other value, which the commands
+ * The writer arm `--writer` names (D-477): `minimax` (the default) or `anthropic`; `undefined` for any other value, which the commands
  * refuse before anything is read or sent.
  */
 export function writerArmOf(raw: string | undefined): WriterArm | undefined {
@@ -81,7 +81,7 @@ export async function produceLibraryCommand(
     readonly only?: string;
     readonly interactiveFirst: boolean;
     readonly dryRun: boolean;
-    /** `--writer`: whose version the jobs name (D-476). */
+    /** `--writer`: whose version the jobs name (D-477). */
     readonly writer?: string;
   },
   print: Print,
@@ -138,10 +138,10 @@ export async function produceLibraryCommand(
 }
 
 /**
- * `content regenerate --only <keys> [--writer minimax|anthropic] [--dry-run | --estimate]` (D-197, D-476): makes another take of a
+ * `content regenerate --only <keys> [--writer minimax|anthropic] [--dry-run | --estimate]` (D-197, D-477): makes another take of a
  * v2 or document v3 library recipe whose Scroll is already served, through the same `content.produce-scroll` job. The new take is stored
  * held and served to nobody until `content release`; the served Scroll keeps serving. A recipe has three takes per production version, and
- * since D-476 each writer has a version of its own, so `--writer anthropic` sends the Sonnet writer's takes (its own three) and never
+ * since D-477 each writer has a version of its own, so `--writer anthropic` sends the Sonnet writer's takes (its own three) and never
  * spends one of MiniMax's. A running take is sent again to resume it. Every other recipe is skipped with the reason
  * (`not_published`, `held`, `spent`, `stopped`, `not_v2`). `--only` is required: regeneration is never a sweep of the library; it may be
  * `all-published` to name every recipe whose Scroll is served. Nothing is produced here: a worker with the production grant (and, for the

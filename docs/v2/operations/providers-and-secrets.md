@@ -27,7 +27,7 @@ Status: **reference** (facts verified in v1 runs or by the owner; v2 adapters mu
 
 SDK/HTTP retries must be off: one admitted attempt equals one transport invocation (blueprint §15). A timeout after dispatch is `unknown` and is reconciled, never resent.
 
-## Anthropic (Claude Sonnet: the Scroll writer's second arm and the picture judge; #895, D-476)
+## Anthropic (Claude Sonnet: the Scroll writer's second arm and the picture judge; #895, D-477)
 
 A **second processor**, for two roles only: the Scroll writer's Sonnet arm (`content.scroll-writer.anthropic`) and the picture judge
 (`content.picture-judge`). MiniMax stays the default of every other role and the checker of both writers. **What leaves the server:** the

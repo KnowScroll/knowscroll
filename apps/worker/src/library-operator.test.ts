@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { writerArmOf } from './library-operator.js';
 
-describe('the --writer flag of the library commands (D-476)', () => {
+describe('the --writer flag of the library commands (D-477)', () => {
   it('is MiniMax unless named, accepts the two writers, and refuses anything else', () => {
     expect(writerArmOf(undefined)).toBe('minimax');
     expect(writerArmOf('minimax')).toBe('minimax');

@@ -124,7 +124,7 @@ export function isPlannedAsV2OrV3(recipe: string): boolean {
  * A recipe the plan marks `scrollV3` is published only once its current revision is a document v3: a Scroll of an earlier
  * schema (a v1 or a stored v2) admitted before does not satisfy it, so the
  * recipe is produced again as a new revision (D-129). Reads shared, nonpersonal tables only. `arm` says whose jobs are read: a recipe has
- * its own jobs, takes and counts per writer arm (D-476), while the Scroll that is served and the revision held for review are the
+ * its own jobs, takes and counts per writer arm (D-477), while the Scroll that is served and the revision held for review are the
  * asset's, whichever arm wrote them.
  */
 export async function readLibraryStatus(

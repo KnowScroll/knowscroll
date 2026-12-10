@@ -208,7 +208,7 @@
       KS_REASONING_PRODUCTION_REQUESTS_PER_DAY={{ ks_v2_reasoning_production_requests_per_day[item.name] }}
       KS_REASONING_PRODUCTION_TOKENS_PER_DAY={{ ks_v2_reasoning_production_tokens_per_day[item.name] | default(3000000) }}
       {% endif %}
-      # Worker and production operator only: Claude Sonnet is the Scroll writer's second arm and the picture judge (#895, D-476). Off unless the
+      # Worker and production operator only: Claude Sonnet is the Scroll writer's second arm and the picture judge (#895, D-477). Off unless the
       # world is listed in ks_v2_scroll_writer_anthropic_worlds. The key is in secrets/shared/anthropic.env (the worker unit reads it; the
       # API never does). The caps are the arm's and the judge's own role caps; a world not listed in group_vars keeps the defaults.
       KS_SCROLL_WRITER_ANTHROPIC_ENABLED={{ '1' if item.name in ks_v2_scroll_writer_anthropic_worlds else '0' }}
@@ -374,9 +374,9 @@
       print its contents) and run this role again.
   when: ks_v2_research_search_worlds | length > 0 and not ansible_check_mode and ks_v2_serper_shape.stdout != 'ok'
 
-# #895, D-476: the Anthropic key for the Sonnet writer arm and the picture judge. Only a world listed in ks_v2_scroll_writer_anthropic_worlds turns
-# the switch on in its v2.env (stage and live stay off), but the worker unit reads the optional shared file in every world (`EnvironmentFile=-`),
-# and a world with the switch off ignores the variable. With no world listed none of these tasks does anything. A switch that is on with a
+# #895, D-477: the Anthropic key for the Sonnet writer arm and the picture judge. Only a world listed in ks_v2_scroll_writer_anthropic_worlds turns
+# the switch on in its v2.env and reads the key, through a drop-in of its own worker unit (below); stage and live never hold it. With no world
+# listed none of these tasks does anything. A switch that is on with a
 # missing file or a key of the wrong shape makes the worker exit with config.invalid, which takes its other consumers down with it, so the
 # role refuses first. The test returns only ok or bad: the value is never printed, never registered with output, never logged.
 - name: The Anthropic key file is on the server (only where a world may use the Sonnet writer; copied once from the owner's Mac, never in Git)
@@ -469,6 +469,29 @@
     path: /etc/systemd/system/ks2-worker@{{ item.name }}.service.d/serper.conf
     state: absent
   loop: "{{ ks_v2_world_list | rejectattr('name', 'in', ks_v2_research_search_worlds) | list }}"
+  loop_control:
+    label: ks2-worker@{{ item.name }}
+  notify: Reload systemd for v2
+
+# #895, D-477: a world whose Sonnet writer is on reads the Anthropic key; any other world does not (and loses the drop-in if it was taken off
+# the list). With no world listed the second task finds nothing to remove, so applying the playbook changes nothing.
+- name: Worlds with the Sonnet writer read the Anthropic key (a drop-in of the worker unit only; the API never gets it)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/ks2-worker@{{ item.name }}.service.d/anthropic.conf
+    mode: "0644"
+    content: |
+      [Service]
+      EnvironmentFile=/etc/knowscroll/secrets/shared/anthropic.env
+  loop: "{{ ks_v2_world_list | selectattr('name', 'in', ks_v2_scroll_writer_anthropic_worlds) | list }}"
+  loop_control:
+    label: ks2-worker@{{ item.name }}
+  notify: Reload systemd for v2
+
+- name: Worlds without the Sonnet writer do not read the Anthropic key
+  ansible.builtin.file:
+    path: /etc/systemd/system/ks2-worker@{{ item.name }}.service.d/anthropic.conf
+    state: absent
+  loop: "{{ ks_v2_world_list | rejectattr('name', 'in', ks_v2_scroll_writer_anthropic_worlds) | list }}"
   loop_control:
     label: ks2-worker@{{ item.name }}
   notify: Reload systemd for v2

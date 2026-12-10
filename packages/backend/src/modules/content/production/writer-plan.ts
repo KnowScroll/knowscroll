@@ -29,7 +29,7 @@ export interface WriterPlanInput {
   readonly model: string;
   readonly passages: readonly EvidencePassage[];
   readonly pages: readonly ResearchPage[];
-  /** The writer's role id and its own daily cap (D-476); MiniMax's `content.scroll-writer` and the configured role cap when omitted. */
+  /** The writer's role id and its own daily cap (D-477); MiniMax's `content.scroll-writer` and the configured role cap when omitted. */
   readonly writerRole?: { readonly roleId: string; readonly budget?: BudgetCap };
 }
 

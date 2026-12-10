@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION, SCROLL_PRODUCTION_V3_VERSION, TOPICS } from '../production/topics.js';
 import { makeEnqueueScrollProduction } from './enqueue-production.js';
 
-/** The queue payload carries the writer arm in its production version, and the two writers' takes are two jobs (D-476). */
+/** The queue payload carries the writer arm in its production version, and the two writers' takes are two jobs (D-477). */
 describe('sending a production job for a writer arm', () => {
   const sent: { name: string; payload: unknown; options: { singletonKey?: string; priority?: number } }[] = [];
   const boss = {

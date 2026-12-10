@@ -56,7 +56,7 @@ const SENT_STEP = /^(primary|repair|repair2)(\.[1-9])?$/;
 /** The logical steps of a take's sent attempts, in order: the writer, its first repair and the second repair its roles opt into (D-445). */
 const SENT_STEPS = ['primary', 'repair', 'repair2'] as const;
 /**
- * One sent attempt of a writer run: the provider and model are those of an arm the production versions know (MiniMax, and since D-476 the
+ * One sent attempt of a writer run: the provider and model are those of an arm the production versions know (MiniMax, and since D-477 the
  * Sonnet arm), each with its own closed model list. An attempt of any other provider or model never proves a lineage.
  */
 const AttemptIdentity = z.discriminatedUnion('provider', [
@@ -218,7 +218,7 @@ function storedLineage(row: PublishedRevisionRow): StoredLineage | undefined {
  * names a prompt its job did not run. A document v3 of a recipe the plan marks `scrollV3` also accepts the earlier pairs (D-438,
  * D-441, D-444, D-445, D-450, D-452): the revisions `scroll-production-v3.v1` to `.v6` wrote keep their lineage after the version moved, and
  * no new job is made at any of them. `.v5`, `.v6` and the current `.v7` ran the same writer, so their pairs share a prompt version. The
- * Sonnet arm's version (`.v7.sonnet`, D-476) runs that same current writer and is a current pair too. Pure.
+ * Sonnet arm's version (`.v7.sonnet`, D-477) runs that same current writer and is a current pair too. Pure.
  */
 export function lineagePairsOf(
   key: string,
@@ -234,7 +234,7 @@ export function lineagePairsOf(
         [SCROLL_PRODUCTION_V3_FOURTH_VERSION, WRITER_V3_PROMPT_VERSION_V4],
         [SCROLL_PRODUCTION_V3_FIFTH_VERSION, WRITER_V3_PROMPT_VERSION_V5],
         [SCROLL_PRODUCTION_V3_SIXTH_VERSION, WRITER_V3_PROMPT_VERSION_V5],
-        // The Sonnet arm (D-476) runs the current writer under its own production version.
+        // The Sonnet arm (D-477) runs the current writer under its own production version.
         [SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION, WRITER_V3_PROMPT_VERSION],
       ]
     : [current];

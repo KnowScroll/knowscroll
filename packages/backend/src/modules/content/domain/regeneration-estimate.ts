@@ -1,5 +1,5 @@
 /**
- * What rewriting a set of served Scrolls with the Sonnet writer would cost, worked out before anything is sent (#895, D-476).
+ * What rewriting a set of served Scrolls with the Sonnet writer would cost, worked out before anything is sent (#895, D-477).
  * Pure: no model, no network, no database. `content regenerate --only <keys> --writer anthropic --estimate` reads the facts
  * (`adapters/regeneration-facts.ts`) and prints this.
  *

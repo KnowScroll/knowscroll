@@ -24,16 +24,46 @@ const NOUNS: Readonly<Record<string, string>> = {
   ways: 'way',
   regions: 'region',
   routes: 'route',
+  curves: 'curve',
+  lines: 'line',
+  groups: 'group',
+  nodes: 'node',
+  links: 'link',
+  frames: 'frame',
+  rowLabels: 'row',
+  colLabels: 'column',
+  parties: 'party',
+  messages: 'message',
+  flows: 'flow',
+};
+
+/** The kinds whose `value` is a figure, read as a point and not as prose: a chart's, a network's and an amounts picture's. */
+const VALUE_IS_FIGURE = new Set(['chart', 'links', 'amounts']);
+
+/** What a nested object of a picture is called in a finding, where it is not a list: a curve's or scatter's axes, a timeline's. */
+const NESTED: Readonly<Record<string, string>> = { x: 'x axis ', y: 'y axis ', axis: 'axis ' };
+
+/** The name of a string key in a finding, where it is not the key itself. */
+const FIELD_NAMES: Readonly<Record<string, string>> = {
+  who: 'speaker',
+  rowTitle: 'row title',
+  colTitle: 'column title',
 };
 
 /** The keys of a picture whose string a reader reads. A reference to another part (`row`, `column`, `nearest`, `point`) is not one. */
-const READ_KEYS = new Set(['title', 'caption', 'unit', 'value', 'label', 'text', 'note', 'who', 'work', 'year']);
+const READ_KEYS = new Set([
+  ...['title', 'caption', 'unit', 'value', 'label', 'text', 'note', 'who', 'work', 'year'],
+  ...['when', 'low', 'high', 'rowTitle', 'colTitle'],
+]);
 
 /** The order the compile reads a picture in: its own strings, a statement or a centre, then each list; the model's key order does not matter. */
 const READ_ORDER = [
   ...['title', 'caption', 'unit', 'value', 'label', 'text', 'note', 'who', 'work', 'year'],
-  ...['statement', 'centre'],
-  ...['ways', 'places', 'steps', 'regions', 'routes', 'items', 'rows', 'columns', 'cells', 'points', 'marks'],
+  ...['when', 'low', 'high', 'rowTitle', 'colTitle'],
+  ...['statement', 'centre', 'x', 'y', 'axis'],
+  ...['ways', 'places', 'steps', 'regions', 'routes'],
+  ...['curves', 'groups', 'nodes', 'parties', 'rowLabels', 'colLabels', 'frames', 'items', 'lines'],
+  ...['links', 'messages', 'flows', 'rows', 'columns', 'cells', 'points', 'marks'],
 ];
 const readRank = (key: string): number => {
   const at = READ_ORDER.indexOf(key);
@@ -43,25 +73,26 @@ const readRank = (key: string): number => {
 /** The strings of a picture, named, from whatever shape the reply gave it; nothing is rejected, whatever else is wrong. */
 export function pictureFieldsOf(picture: Plain): NamedText[] {
   const found: NamedText[] = [];
-  const walk = (node: Plain, prefix: string, inChart: boolean, inQuote: boolean): void => {
+  const walk = (node: Plain, prefix: string, figures: boolean, inQuote: boolean): void => {
     for (const [key, value] of Object.entries(node).sort(([first], [second]) => readRank(first) - readRank(second))) {
       if (typeof value === 'string') {
-        // A chart's values are figures, not prose; a quotation set large is the passage's own words.
-        if (!READ_KEYS.has(key) || (inChart && key === 'value') || (inQuote && key === 'text')) continue;
-        found.push({ field: `${prefix}${key === 'who' ? 'speaker' : key}`, text: value });
+        // A chart's, a network's and an amounts picture's values are figures, not prose; a quotation set large is the passage's own words.
+        if (!READ_KEYS.has(key) || (figures && key === 'value') || (inQuote && key === 'text')) continue;
+        found.push({ field: `${prefix}${FIELD_NAMES[key] ?? key}`, text: value });
       } else if (Array.isArray(value)) {
         const noun = NOUNS[key];
         if (noun === undefined) continue;
         value.forEach((entry, index) => {
           if (typeof entry === 'string') found.push({ field: `${noun} ${String(index + 1)} name`, text: entry });
-          else if (isPlain(entry)) walk(entry, `${noun} ${String(index + 1)} `, inChart, inQuote);
+          else if (isPlain(entry)) walk(entry, `${prefix}${noun} ${String(index + 1)} `, figures, inQuote);
         });
-      } else if (isPlain(value) && (key === 'statement' || key === 'centre')) {
-        walk(value, key === 'centre' ? 'centre ' : '', inChart, key === 'statement' && value['form'] === 'quote');
+      } else if (isPlain(value) && (key === 'statement' || key === 'centre' || NESTED[key] !== undefined)) {
+        const name = key === 'centre' ? 'centre ' : (NESTED[key] ?? '');
+        walk(value, name, figures, key === 'statement' && value['form'] === 'quote');
       }
     }
   };
-  walk(picture, '', picture['kind'] === 'chart', false);
+  walk(picture, '', VALUE_IS_FIGURE.has(String(picture['kind'])), false);
   return found;
 }
 

@@ -37,7 +37,7 @@ Status: **implemented**, covered by unit tests and by an integration test on rea
 
 A recipe the library plan marks `scrollV3` (`ScrollV3Plan`: shape, section intents, pictures by kind and purpose, misconception) is produced by the job, take and ledger every recipe uses, with the document v3 writer.
 
-- **The writer arms** (D-476). A recipe's job names its writer in its production version: `scroll-production-v3.v7` is MiniMax's and
+- **The writer arms** (D-477). A recipe's job names its writer in its production version: `scroll-production-v3.v7` is MiniMax's and
   `scroll-production-v3.v7.sonnet` (`SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION`, `productionVersionOf(key, arm)`, `writerArmOfVersion`) is Claude
   Sonnet's, so each has its own three takes and a take of one never spends one of the other. `makeProduceScroll` takes the arm's own parts
   (`anthropic: { harness, model, budget }`: the harness over the Anthropic port, the model string provenance records, and the role's cap) and its

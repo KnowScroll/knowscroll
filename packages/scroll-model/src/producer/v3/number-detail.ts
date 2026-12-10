@@ -187,6 +187,8 @@ export interface ChartValue {
   readonly magnitude: Magnitude | undefined;
   /** The values of the whole chart, as plain figures: a range's other end may be one of them. */
   readonly values: ReadonlySet<string>;
+  /** What the picture is called in a finding: "chart" unless the figure is one of a newer kind (a timeline's date, a flow's amount). */
+  readonly noun?: string | undefined;
 }
 
 const wanted = (point: ChartValue): Reading => point.magnitude ?? 'bare';
@@ -199,10 +201,12 @@ const agreesWith = (point: ChartValue, passages: readonly string[]): boolean =>
 /** How a passage writes a chart value that does not agree with it, as a sentence that names the fix. */
 function chartOtherWay(point: ChartValue, quote: string, reading: Occurrence): string {
   const aim = wanted(point);
+  const noun = point.noun ?? 'chart';
+  const shows = noun === 'chart' ? 'plots' : 'shows';
   if (reading.otherEnd !== undefined && !point.values.has(reading.otherEnd))
-    return `only as one end of a range ("${quote}"): a chart value that ends a range passes only when the other end (${quoted(reading.otherEnd)}) is also one of the chart's values; if the other end is not something the chart plots (a year, a count), leave this point out and say the figure in words`;
+    return `only as one end of a range ("${quote}"): a ${noun} value that ends a range passes only when the other end (${quoted(reading.otherEnd)}) is also one of the ${noun}'s values; if the other end is not something the ${noun} ${shows} (a year, a count), leave this point out and say the figure in words`;
   if (reading.reading === 'unknown')
-    return `written as "${quote}", a form a chart value cannot take: leave the point out and say the figure in words`;
+    return `written as "${quote}", a form a ${noun} value cannot take: leave the point out and say the figure in words`;
   if (reading.reading !== aim)
     return reading.reading === 'bare'
       ? `without the word "${String(aim)}" after it ("${quote}"): the unit must not open with "${String(aim)}"`
@@ -231,9 +235,10 @@ export function numberDetailOfValue(
     return undefined;
   const holders = offered.filter((passage) => !isIn(passage, cited) && agreesWith(point, [passage.text]));
   const subject = `The value of ${label}, ${quoted(point.value)},`;
+  const noun = point.noun ?? 'chart';
   if (holders.length > 0) {
     const ids = listOf(holders.map((passage) => passage.handle));
-    return `${subject} is not in the passages this chart cites, but ${ids} states it that way: cite ${ids}.`;
+    return `${subject} is not in the passages this ${noun} cites, but ${ids} states it that way: cite ${ids}.`;
   }
   const inCited = firstOccurrence(figure, cited);
   if (inCited !== undefined) {
@@ -247,7 +252,7 @@ export function numberDetailOfValue(
     offered.filter((passage) => !isIn(passage, cited)),
   );
   if (elsewhere !== undefined)
-    return `${subject} is not in the passages this chart cites; ${elsewhere.passage.handle} has it, but ${chartOtherWay(point, elsewhere.quote, elsewhere.reading)}.`;
+    return `${subject} is not in the passages this ${noun} cites; ${elsewhere.passage.handle} has it, but ${chartOtherWay(point, elsewhere.quote, elsewhere.reading)}.`;
   return `${subject} is in none of the offered passages, so it is not in the research: leave the point out, or use a figure a passage states.`;
 }
 
@@ -260,6 +265,7 @@ export function numberDetailOfUnit(
   unit: string,
   cited: readonly PassageText[],
   offered: readonly PassageText[],
+  noun = 'chart',
 ): string | undefined {
   const missing = unitWordsNotIn(
     unit,
@@ -267,7 +273,7 @@ export function numberDetailOfUnit(
   );
   if (missing.length === 0) return undefined;
   const words = missing.map(quoted).join(', ');
-  const subject = `The unit ${quoted(unit)} has ${missing.length === 1 ? 'a word' : 'words'} that no passage this chart cites writes: ${words}.`;
+  const subject = `The unit ${quoted(unit)} has ${missing.length === 1 ? 'a word' : 'words'} that no passage this ${noun} cites writes: ${words}.`;
   const holders = offered.filter(
     (passage) => !isIn(passage, cited) && unitWordsNotIn(unit, [passage.text]).length < missing.length,
   );

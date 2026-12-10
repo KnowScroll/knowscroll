@@ -166,6 +166,7 @@ export const RegionEncounterProblemIssueSchema = z.strictObject({
         'expectedIntentRevision',
         'capabilities',
         'documentSchemas',
+        'pictureKinds',
         'blocks',
         'unknown',
       ]),
