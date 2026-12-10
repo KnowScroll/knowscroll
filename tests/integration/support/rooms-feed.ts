@@ -14,7 +14,7 @@ import { starterSource } from './scroll.js';
 import type { Friend } from './talk.js';
 import { seedReel } from './thread-fixtures.js';
 
-/** The catalogue of the library plan (release 1, frozen), which the migrated database seeds: the topics these journeys use (the plan in code has grown past it, D-481). */
+/** The catalogue of the library plan (release 1, frozen), which the migrated database seeds: the topics these journeys use (the plan in code has grown past it, D-478). */
 const CONCEPTS = releaseOneSnapshot().all();
 
 const version = 'rooms.v1' as const;

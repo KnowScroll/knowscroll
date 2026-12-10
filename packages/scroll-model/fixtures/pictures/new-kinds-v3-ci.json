@@ -1,0 +1,2460 @@
+{
+  "kind": "picture-kinds-fixtures",
+  "about": "CI fixtures, not product content: the seven newer picture kinds (#895) as real pictures with their paragraphs, converted from the round 6 prototype samples. A held beat shows no picture of its own: the one before stays. The adaptations list what the product shape could not keep.",
+  "samples": [
+    {
+      "key": "curve-descent",
+      "kind": "curve",
+      "scroll": "Walking downhill in the fog",
+      "slug": "machine-learning-training-gradient-descent-v1",
+      "assetId": "de9fccf7-d8b5-4dce-8f89-fbda41fd41e9",
+      "picture": {
+        "id": "p2",
+        "kind": "curve",
+        "title": "Two step sizes, two outcomes",
+        "caption": "The same direction can work badly when the pace is wrong.",
+        "x": {
+          "label": "The model's settings"
+        },
+        "y": {
+          "label": "Loss"
+        },
+        "curves": [
+          {
+            "id": "p2-c1",
+            "shape": "bowl"
+          }
+        ],
+        "items": [
+          {
+            "id": "p2-i1",
+            "label": "Too small: progress is slow",
+            "note": "Each move is short, so reaching the low ground takes many iterations.",
+            "hops": [0, 1, 2, 3, 4]
+          },
+          {
+            "id": "p2-i2",
+            "label": "Too large: the low point is passed",
+            "note": "The update carries the parameters beyond the low point.",
+            "hops": [2, 8, 1, 9]
+          }
+        ],
+        "lines": [
+          {
+            "id": "p2-l1",
+            "axis": "x",
+            "at": 5,
+            "label": "the low point"
+          }
+        ],
+        "reveal": "all"
+      },
+      "beats": [
+        {
+          "id": "b8",
+          "text": "Choosing the step size is not a detail to skip. Too small and progress toward the minimum is slow. Too large and the update can pass the low point instead of settling there. Good settings are a practical problem in their own right.",
+          "state": {},
+          "links": [
+            {
+              "phrase": "Too small",
+              "part": "p2-i1"
+            },
+            {
+              "phrase": "pass the low point",
+              "part": "p2-i2"
+            }
+          ]
+        },
+        {
+          "id": "b9",
+          "text": "A step size that is too small slows convergence. You keep moving downhill, but each move is so short that reaching the low ground takes many iterations. The direction can be right while the pace is wrong.",
+          "state": {
+            "upTo": 1
+          },
+          "links": [
+            {
+              "phrase": "too small slows convergence",
+              "part": "p2-i1"
+            }
+          ]
+        },
+        {
+          "id": "b10",
+          "text": "Overshoot and divergence are the failure when the step size is too large. The update carries you beyond the low point, and the loss can rise again instead of falling. A steep slope does not excuse a wild jump.",
+          "state": {
+            "upTo": 2,
+            "lit": ["p2-i2"]
+          },
+          "links": [
+            {
+              "phrase": "Overshoot and divergence",
+              "part": "p2-i2"
+            }
+          ]
+        },
+        {
+          "id": "b11",
+          "text": "Real training does not happen in one smooth valley. The surface can hold local minima and saddle points, and a walk may stop at a low place that is not the lowest one. Convex functions are a special case: there, local minima are also global.",
+          "state": {
+            "upTo": 2
+          },
+          "links": [],
+          "held": true
+        }
+      ],
+      "adaptations": [
+        "the small steps become [0,1,2,3,4] (whole steps cannot tell 0.05 from 0.09); the big ones stay [2,8,1,9]",
+        "beat b8: \"upTo 0\" (nothing reached yet) has no state: left out"
+      ]
+    },
+    {
+      "key": "curve-spike",
+      "kind": "curve",
+      "scroll": "The voltage that makes a neuron fire",
+      "slug": "human-body-nerves-action-potential-v1",
+      "assetId": "fc9863c0-0ea1-47d8-8242-49dac1d401ab",
+      "picture": {
+        "id": "p2",
+        "kind": "curve",
+        "title": "The channel sequence",
+        "caption": "How the voltage rises, falls, and resets",
+        "x": {
+          "label": "Time (about a thousandth of a second)"
+        },
+        "y": {
+          "label": "Voltage"
+        },
+        "curves": [
+          {
+            "id": "p2-c1",
+            "shape": "spike"
+          }
+        ],
+        "items": [
+          {
+            "id": "p2-s1",
+            "label": "Channels shut at rest",
+            "note": "Voltage-gated channels are closed near the resting voltage.",
+            "at": 1
+          },
+          {
+            "id": "p2-s2",
+            "label": "Sodium channels open; sodium enters",
+            "note": "The cell interior becomes more positive.",
+            "span": {
+              "from": 3,
+              "to": 4
+            }
+          },
+          {
+            "id": "p2-s3",
+            "label": "Sodium channels inactivate",
+            "note": "The inward movement of sodium stops.",
+            "at": 4
+          },
+          {
+            "id": "p2-s4",
+            "label": "Potassium opens; potassium leaves",
+            "note": "Positive charge moves out of the cell.",
+            "span": {
+              "from": 5,
+              "to": 6
+            }
+          },
+          {
+            "id": "p2-s5",
+            "label": "Voltage returns to rest after a dip",
+            "note": "A short below-rest period follows the fall.",
+            "span": {
+              "from": 6,
+              "to": 9
+            }
+          }
+        ],
+        "lines": [
+          {
+            "id": "p2-l1",
+            "axis": "y",
+            "at": 3,
+            "label": "rest, −70 mV",
+            "with": "p2-s1"
+          },
+          {
+            "id": "p2-l2",
+            "axis": "y",
+            "at": 5,
+            "label": "threshold, around −55 mV",
+            "with": "p2-s2"
+          }
+        ],
+        "reveal": "follow"
+      },
+      "beats": [
+        {
+          "id": "b1",
+          "text": "A resting neuron is already electric: its inside sits at −70 mV relative to the outside. Push the voltage past threshold, and a brief reversal sweeps along the membrane.",
+          "state": {
+            "upTo": 1,
+            "lit": ["p2-s1"]
+          },
+          "links": [
+            {
+              "phrase": "its inside sits at −70 mV",
+              "part": "p2-s1"
+            }
+          ]
+        },
+        {
+          "id": "b5",
+          "text": "At the trigger level, sodium channels open. Sodium ions then move inward, making the cell’s interior more positive and pulling the voltage farther from its negative resting value.",
+          "state": {
+            "upTo": 2
+          },
+          "links": [
+            {
+              "phrase": "sodium channels open",
+              "part": "p2-s2"
+            }
+          ]
+        },
+        {
+          "id": "b6",
+          "text": "That inward current opens still more sodium channels. The change runs away quickly until many are open, so the membrane polarity flips and the sodium channels inactivate.",
+          "state": {
+            "upTo": 3,
+            "lit": ["p2-s3"]
+          },
+          "links": [
+            {
+              "phrase": "sodium channels inactivate",
+              "part": "p2-s3"
+            }
+          ]
+        },
+        {
+          "id": "b9",
+          "text": "The upward part of the spike comes from sodium entering. The falling part begins when potassium channels open and potassium moves out, carrying positive charge away from the cell’s interior.",
+          "state": {
+            "upTo": 4,
+            "lit": ["p2-s4"]
+          },
+          "links": [
+            {
+              "phrase": "potassium channels open",
+              "part": "p2-s4"
+            }
+          ]
+        },
+        {
+          "id": "b11",
+          "text": "The return can overshoot. The voltage briefly dips below the resting level, a transient negative shift called afterhyperpolarization. It then settles back to the baseline.",
+          "state": {
+            "upTo": 5,
+            "lit": ["p2-s5"]
+          },
+          "links": [
+            {
+              "phrase": "below the resting level",
+              "part": "p2-s5"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "curve-memory",
+      "kind": "curve",
+      "scroll": "The second time your body is ready",
+      "slug": "human-body-immune-memory-v1",
+      "assetId": "487b2849-52b5-4465-ae8d-49111f99a99f",
+      "picture": {
+        "id": "p1",
+        "kind": "curve",
+        "title": "From a first meeting to a faster second meeting",
+        "caption": "The stages that turn a first encounter with an antigen into a quicker later response.",
+        "x": {
+          "label": "Time"
+        },
+        "y": {
+          "label": "Immune response"
+        },
+        "curves": [
+          {
+            "id": "p1-c1",
+            "shape": "hill",
+            "label": "First meeting",
+            "tone": "cool"
+          },
+          {
+            "id": "p1-c2",
+            "shape": "spike",
+            "label": "Second meeting",
+            "tone": "warm"
+          }
+        ],
+        "items": [
+          {
+            "id": "p1-s1",
+            "label": "First encounter with the antigen",
+            "note": "The primary immune response raises T cells and B cells against the antigen.",
+            "curve": "p1-c1",
+            "span": {
+              "from": 3,
+              "to": 6
+            }
+          },
+          {
+            "id": "p1-s2",
+            "label": "Memory T and B cells remain",
+            "note": "Some antigen-specific cells persist in a resting state after the first response ends.",
+            "curve": "p1-c1",
+            "at": 8
+          },
+          {
+            "id": "p1-s3",
+            "label": "Faster response to a second meeting",
+            "note": "The same antigen is recognised and met with a quicker, more robust response.",
+            "curve": "p1-c2",
+            "span": {
+              "from": 2,
+              "to": 5
+            }
+          }
+        ],
+        "lines": [],
+        "reveal": "follow"
+      },
+      "beats": [
+        {
+          "id": "b1",
+          "text": "Meet a germ twice and your body rarely reacts the same way twice. The first meeting starts an immune response. The second is quicker and stronger, because some of the cells that fought the first meeting are still in place.",
+          "state": {
+            "upTo": 1
+          },
+          "links": [
+            {
+              "phrase": "starts an immune response",
+              "part": "p1-s1"
+            }
+          ]
+        },
+        {
+          "id": "b2",
+          "text": "The first encounter with an antigen sets off the primary immune response. Your body raises antigen-specific T cells and B cells against that intruder. The course resembles a later response, but without stored memory to give it a head start. Once the danger has passed, most short-lived effector cells are eliminated.",
+          "state": {
+            "upTo": 1
+          },
+          "links": [],
+          "held": true
+        },
+        {
+          "id": "b3",
+          "text": "Not every cell is removed, though. After inflammation subsides, some antigen-specific T cells and B cells remain in the body. They become long-living memory cells, a lasting part of the defence rather than short-lived helpers.",
+          "state": {
+            "upTo": 2,
+            "lit": ["p1-s2"]
+          },
+          "links": [
+            {
+              "phrase": "long-living memory cells",
+              "part": "p1-s2"
+            }
+          ]
+        },
+        {
+          "id": "b4",
+          "text": "When the same antigen returns, these resting cells recognise it and mount a faster, more robust response. Antibodies made during the first exposure can still be present too, serving as an important defence against later infection. Speed comes from preparation, not from starting again.",
+          "state": {
+            "upTo": 3,
+            "lit": ["p1-s3"]
+          },
+          "links": [
+            {
+              "phrase": "faster, more robust response",
+              "part": "p1-s3"
+            }
+          ]
+        }
+      ],
+      "adaptations": [
+        "the custom point trace (pts) is not a named shape: drawn as two curves (hill, spike), the line \"the same antigen returns\" dropped"
+      ]
+    },
+    {
+      "key": "scatter-overfit",
+      "kind": "scatter",
+      "scroll": "Good training fit can still fail on new data",
+      "slug": "machine-learning-training-overfitting-v1",
+      "assetId": "f327b241-c332-4865-9e56-a1e240b3de1e",
+      "picture": {
+        "id": "p1",
+        "kind": "scatter",
+        "title": "Two ways a model can fail",
+        "caption": "Training fit and unseen performance tell different stories.",
+        "x": {
+          "label": "Input"
+        },
+        "y": {
+          "label": "Value to predict"
+        },
+        "groups": [
+          {
+            "id": "p1-g1",
+            "label": "Training cases",
+            "at": {
+              "x": 5,
+              "y": 5
+            },
+            "extent": "medium",
+            "form": "band",
+            "bend": "hill",
+            "count": 11,
+            "marker": "solid"
+          },
+          {
+            "id": "p1-g2",
+            "at": {
+              "x": 5,
+              "y": 5
+            },
+            "extent": "medium",
+            "form": "band",
+            "bend": "hill",
+            "count": 7,
+            "marker": "hollow"
+          }
+        ],
+        "items": [
+          {
+            "id": "p1-i1",
+            "label": "Overfitting",
+            "note": "Treats random noise as signal",
+            "fit": {
+              "form": "through",
+              "group": "p1-g1"
+            }
+          },
+          {
+            "id": "p1-i2",
+            "label": "Unseen data",
+            "note": "Training fit rises; unseen fit falls",
+            "group": "p1-g2"
+          },
+          {
+            "id": "p1-i3",
+            "label": "Underfitting",
+            "note": "Misses the data's real structure",
+            "fit": {
+              "form": "line",
+              "group": "p1-g1"
+            }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "id": "b5",
+          "text": "When a model fits too closely, it can take in random variation as though it were a real rule. The extra detail may describe this sample well. Yet a quirk that appears only in the training cases cannot support reliable prediction about later observations.",
+          "state": {
+            "upTo": 1,
+            "lit": ["p1-i1"]
+          },
+          "links": [
+            {
+              "phrase": "take in random variation",
+              "part": "p1-i1"
+            }
+          ]
+        },
+        {
+          "id": "b6",
+          "text": "Some overfitted models act like memorisers. They preserve individual training points instead of learning a reusable trend. Their success on those points does not travel to fresh cases, because the model has not captured a rule that generalises.",
+          "state": {
+            "upTo": 1
+          },
+          "links": [
+            {
+              "phrase": "preserve individual training points",
+              "part": "p1-i1"
+            }
+          ],
+          "held": true
+        },
+        {
+          "id": "b7",
+          "text": "Training too long can create the same fault. As learning continues, performance on the training examples may keep rising, while performance on unseen data starts to fall. The model is improving at the remembered cases while becoming less dependable elsewhere.",
+          "state": {
+            "upTo": 2,
+            "lit": ["p1-i2"]
+          },
+          "links": [
+            {
+              "phrase": "performance on unseen data starts to fall",
+              "part": "p1-i2"
+            }
+          ]
+        },
+        {
+          "id": "b9",
+          "text": "A model that is too simple makes the opposite mistake. It cannot capture the underlying structure, so even its predictions on the examples it was given remain poor. Missing important features or terms leaves the model unable to represent what the data is doing.",
+          "state": {
+            "upTo": 3,
+            "lit": ["p1-i3"]
+          },
+          "links": [
+            {
+              "phrase": "cannot capture the underlying structure",
+              "part": "p1-i3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "scatter-hr",
+      "kind": "scatter",
+      "scroll": "Reading a star by colour and brightness",
+      "slug": "space-stars-colour-brightness-v1",
+      "assetId": "c3942f38-34d4-4234-8803-9994433b2b68",
+      "picture": {
+        "id": "p1",
+        "kind": "scatter",
+        "title": "Reading the H–R chart",
+        "caption": "The route from steady fusion to a post-main-sequence state.",
+        "x": {
+          "label": "Surface temperature",
+          "low": "hotter",
+          "high": "cooler"
+        },
+        "y": {
+          "label": "Luminosity",
+          "low": "fainter",
+          "high": "more luminous"
+        },
+        "groups": [
+          {
+            "id": "p1-g1",
+            "at": {
+              "x": 5,
+              "y": 5
+            },
+            "extent": "large",
+            "form": "band",
+            "lean": "falling",
+            "count": 26
+          },
+          {
+            "id": "p1-g2",
+            "at": {
+              "x": 8,
+              "y": 8
+            },
+            "extent": "small",
+            "form": "blob",
+            "count": 9
+          },
+          {
+            "id": "p1-g3",
+            "at": {
+              "x": 2,
+              "y": 1
+            },
+            "extent": "small",
+            "form": "blob",
+            "count": 8
+          }
+        ],
+        "items": [
+          {
+            "id": "p1-i1",
+            "label": "Main sequence",
+            "note": "Most stars spend the majority of their lives there.",
+            "group": "p1-g1"
+          },
+          {
+            "id": "p1-i2",
+            "label": "Giants",
+            "note": "Giants sit well above dwarfs in luminosity.",
+            "group": "p1-g2"
+          },
+          {
+            "id": "p1-i3",
+            "label": "Leaves the band",
+            "note": "The star becomes a supergiant, red giant, or white dwarf.",
+            "path": [
+              {
+                "x": 4,
+                "y": 6
+              },
+              {
+                "x": 5,
+                "y": 7
+              },
+              {
+                "x": 7,
+                "y": 8
+              }
+            ]
+          },
+          {
+            "id": "p1-i4",
+            "label": "White dwarfs",
+            "note": "In some cases, the star moves directly to a white dwarf.",
+            "group": "p1-g3"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "id": "b2",
+          "text": "On this scatter plot, vertical position tracks luminosity. Move upward and the star is more luminous. Horizontal position tracks effective surface temperature, with hotter stars placed farther left. Modern charts may show colour instead of temperature, but the basic reading stays the same.",
+          "state": {},
+          "links": []
+        },
+        {
+          "id": "b3",
+          "text": "A dense diagonal band runs through the diagram. It is the main sequence: a continuous set of stars whose positions follow a clear brightness–temperature relation. Away from that band, stars fall into other groups, including giants and much fainter white dwarfs.",
+          "state": {
+            "upTo": 1,
+            "lit": ["p1-i1"]
+          },
+          "links": [
+            {
+              "phrase": "main sequence",
+              "part": "p1-i1"
+            }
+          ]
+        },
+        {
+          "id": "b6",
+          "text": "Giants sit well above dwarfs in luminosity, even when both are cool. Early observations separated red stars into a very bright group and a much fainter group, calling them giants and dwarfs. The two groups follow different brightness patterns on the chart.",
+          "state": {
+            "upTo": 2,
+            "lit": ["p1-i2"]
+          },
+          "links": [
+            {
+              "phrase": "Giants sit well above dwarfs in luminosity",
+              "part": "p1-i2"
+            }
+          ]
+        },
+        {
+          "id": "b9",
+          "text": "When core hydrogen is used up, the star can no longer stay in its main-sequence phase. It then moves away from the band. The new position marks the change. The axes still measure the same properties.",
+          "state": {
+            "upTo": 3,
+            "lit": ["p1-i3"]
+          },
+          "links": [
+            {
+              "phrase": "moves away from the band",
+              "part": "p1-i3"
+            }
+          ]
+        },
+        {
+          "id": "b10",
+          "text": "The route away can lead to a supergiant or a red giant. In some cases, the star moves directly to a white dwarf. Giants and dwarfs occupy different brightness regions, so the new position helps identify the star’s likely stage.",
+          "state": {
+            "upTo": 4,
+            "lit": ["p1-i4"]
+          },
+          "links": [
+            {
+              "phrase": "moves directly to a white dwarf",
+              "part": "p1-i4"
+            }
+          ]
+        }
+      ],
+      "adaptations": ["beat b2: \"upTo 0\" (nothing reached yet) has no state: left out"]
+    },
+    {
+      "key": "timeline-star",
+      "kind": "timeline",
+      "scroll": "How a star’s mass shapes its life",
+      "slug": "space-stars-lifecycle-v1",
+      "assetId": "62f0627c-4a90-4008-8cf2-cac958cbb226",
+      "picture": {
+        "id": "p1",
+        "kind": "timeline",
+        "title": "The low-mass path",
+        "caption": "A star’s mass sets the route from a collapsing cloud to its final remnant.",
+        "axis": {
+          "label": "Time in a star's life"
+        },
+        "items": [
+          {
+            "id": "p1-s1",
+            "label": "Molecular cloud",
+            "note": "Cold gas and dust gather in dense pockets.",
+            "length": "short"
+          },
+          {
+            "id": "p1-s2",
+            "label": "Protostar",
+            "note": "A collapsing cloud becomes a young, hot star.",
+            "length": "short"
+          },
+          {
+            "id": "p1-s3",
+            "label": "Main-sequence star",
+            "note": "Hydrogen fusion in the core gives the star steady energy.",
+            "when": "the longest stretch",
+            "length": "long"
+          },
+          {
+            "id": "p1-s4",
+            "label": "Giant",
+            "note": "The star grows larger after its core runs out of hydrogen.",
+            "length": "medium"
+          },
+          {
+            "id": "p1-s5",
+            "label": "Planetary nebula",
+            "note": "Outer layers leave behind an expanding cloud of gas and dust.",
+            "length": "moment"
+          },
+          {
+            "id": "p1-s6",
+            "label": "White dwarf",
+            "note": "Only the dense core remains as the star’s final remnant.",
+            "length": "short"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "id": "b1",
+          "text": "Every star begins in a cloud of gas and dust. Gravity pulls some clumps together, and each collapsing clump can become a new star with its own life cycle.",
+          "state": {
+            "upTo": 1,
+            "lit": ["p1-s1"]
+          },
+          "links": [
+            {
+              "phrase": "cloud of gas and dust",
+              "part": "p1-s1"
+            }
+          ]
+        },
+        {
+          "id": "b2",
+          "text": "The collapsing material heats up and develops into a protostar. Over time, pressure and temperature in the core become strong enough for hydrogen nuclei to join and form helium. That fusion releases energy and holds the star up against gravity.",
+          "state": {
+            "upTo": 2,
+            "lit": ["p1-s2"]
+          },
+          "links": [
+            {
+              "phrase": "protostar",
+              "part": "p1-s2"
+            }
+          ]
+        },
+        {
+          "id": "b3",
+          "text": "A star in this stable, hydrogen-burning phase is called a main-sequence star. It is the longest part of a star’s life, while its size, temperature, and light change slowly. A star’s mass also decides how quickly it uses its fuel.",
+          "state": {
+            "upTo": 3,
+            "lit": ["p1-s3"]
+          },
+          "links": [
+            {
+              "phrase": "main-sequence star",
+              "part": "p1-s3"
+            }
+          ]
+        },
+        {
+          "id": "b4",
+          "text": "When a low-mass star’s core has used up its hydrogen, the balance between fusion pressure and gravity changes. The core contracts and heats, while the star slowly swells into a subgiant or giant. Helium fusion begins in the core.",
+          "state": {
+            "upTo": 4,
+            "lit": ["p1-s4"]
+          },
+          "links": [
+            {
+              "phrase": "subgiant or giant",
+              "part": "p1-s4"
+            }
+          ]
+        },
+        {
+          "id": "b5",
+          "text": "Some giant stars become unstable and pulse. They can inflate and throw off their outer layers. Eventually those layers separate from the star and spread into a planetary nebula, an expanding cloud of gas and dust.",
+          "state": {
+            "upTo": 5,
+            "lit": ["p1-s5"]
+          },
+          "links": [
+            {
+              "phrase": "planetary nebula",
+              "part": "p1-s5"
+            }
+          ]
+        },
+        {
+          "id": "b6",
+          "text": "After the outer layers are gone, the core remains. It is now a white dwarf, a compact stellar remnant about the size of Earth. Without the fuel that powered the star, it gradually cools.",
+          "state": {
+            "upTo": 6,
+            "lit": ["p1-s6"]
+          },
+          "links": [
+            {
+              "phrase": "white dwarf",
+              "part": "p1-s6"
+            }
+          ]
+        }
+      ],
+      "adaptations": ["when \"the longest part of its life\" shortened to fit 24 characters"]
+    },
+    {
+      "key": "timeline-divergence",
+      "kind": "timeline",
+      "scroll": "When did Western Europe pull ahead?",
+      "slug": "history-industrial-revolution-debate-v1",
+      "assetId": "547d4699-c765-4626-8099-3694135ca438",
+      "picture": {
+        "id": "p1",
+        "kind": "timeline",
+        "title": "Three dates for the Great Divergence",
+        "caption": "Different dates emphasize different measures of change.",
+        "axis": {
+          "label": "When it began",
+          "from": "1400",
+          "to": "1900"
+        },
+        "items": [
+          {
+            "id": "p1-r1",
+            "label": "Traditional dating",
+            "note": "European growth and early modern change",
+            "when": "16th or 15th century",
+            "at": "1400",
+            "until": "1600"
+          },
+          {
+            "id": "p1-r2",
+            "label": "Around 1700",
+            "note": "Sharper grain-wage gaps from the early 18th century",
+            "when": "early 18th century",
+            "at": "1700"
+          },
+          {
+            "id": "p1-r3",
+            "label": "California school",
+            "note": "Industrial growth, nutrition evidence, trade deficits",
+            "when": "19th century",
+            "at": "1800",
+            "until": "1900"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "id": "b1",
+          "text": "Western Europe eventually pulled ahead of other Eurasian powers, and the reasons remain debated. The shift was real, but neither its cause nor its starting date is settled.",
+          "state": {},
+          "links": []
+        },
+        {
+          "id": "b9",
+          "text": "Some scholars place the traditional start in the 16th century, with others reaching back to the 15th century. Its case rests on a longer European path toward higher growth, often linked to the Commercial Revolution and structural changes beginning in the medieval period.",
+          "state": {
+            "upTo": 1,
+            "lit": ["p1-r1"]
+          },
+          "links": [
+            {
+              "phrase": "16th century",
+              "part": "p1-r1"
+            }
+          ]
+        },
+        {
+          "id": "b10",
+          "text": "Grain wages pulled farther apart from the early 18th century. In wheat terms, English pay was two and a half times higher than in India or China; in silver, it was about five times higher. This dating focuses on a clearer wage divergence rather than the earliest signs of European growth.",
+          "state": {
+            "upTo": 2,
+            "lit": ["p1-r2"]
+          },
+          "links": [
+            {
+              "phrase": "Grain wages pulled farther apart",
+              "part": "p1-r2"
+            }
+          ]
+        },
+        {
+          "id": "b11",
+          "text": "The California school keeps the label “great divergence” for the 19th century. Its decisive evidence is the large productivity surge that came with the Industrial Revolution in the late 18th and 19th centuries. Nutrition evidence and persistent European trade deficits also matter. Before the industrial surge, leading Asian regions could match Europe in grain wages, especially in the Yangtze Delta and Bengal.",
+          "state": {
+            "upTo": 3,
+            "lit": ["p1-r3"]
+          },
+          "links": [
+            {
+              "phrase": "California school",
+              "part": "p1-r3"
+            }
+          ]
+        }
+      ],
+      "adaptations": ["beat b1: \"upTo 0\" (nothing reached yet) has no state: left out"]
+    },
+    {
+      "key": "links-attention",
+      "kind": "links",
+      "scroll": "How attention avoids a fixed-size summary",
+      "slug": "machine-learning-attention-example-v1",
+      "assetId": "826377f5-a198-4b25-b300-3a92bcdc251a",
+      "picture": {
+        "id": "p2",
+        "kind": "links",
+        "title": "Source and target word order",
+        "caption": "The French target keeps the opening phrase and puts the source's final content words the other way round.",
+        "layout": "rows",
+        "nodes": [
+          {
+            "id": "s-the",
+            "label": "the",
+            "group": 0,
+            "always": true
+          },
+          {
+            "id": "s-zone",
+            "label": "zone",
+            "group": 0,
+            "always": true
+          },
+          {
+            "id": "s-of",
+            "label": "of",
+            "group": 0,
+            "always": true
+          },
+          {
+            "id": "s-intl",
+            "label": "international",
+            "group": 0,
+            "always": true
+          },
+          {
+            "id": "s-ctrl",
+            "label": "control",
+            "group": 0,
+            "always": true
+          },
+          {
+            "id": "t-la",
+            "label": "la",
+            "group": 1,
+            "always": true
+          },
+          {
+            "id": "t-zone",
+            "label": "zone",
+            "group": 1,
+            "always": true
+          },
+          {
+            "id": "t-de",
+            "label": "de",
+            "group": 1,
+            "always": true
+          },
+          {
+            "id": "t-ctrl",
+            "label": "contrôle",
+            "group": 1,
+            "always": true
+          },
+          {
+            "id": "t-intl",
+            "label": "international",
+            "group": 1,
+            "always": true
+          }
+        ],
+        "links": [
+          {
+            "id": "a1",
+            "from": "s-the",
+            "to": "t-la"
+          },
+          {
+            "id": "a2",
+            "from": "s-zone",
+            "to": "t-zone"
+          },
+          {
+            "id": "a3",
+            "from": "s-of",
+            "to": "t-de"
+          },
+          {
+            "id": "a4",
+            "from": "s-ctrl",
+            "to": "t-ctrl"
+          },
+          {
+            "id": "a5",
+            "from": "s-intl",
+            "to": "t-intl"
+          },
+          {
+            "id": "f1",
+            "from": "t-ctrl",
+            "to": "s-the"
+          },
+          {
+            "id": "f2",
+            "from": "t-ctrl",
+            "to": "s-zone"
+          },
+          {
+            "id": "f3",
+            "from": "t-ctrl",
+            "to": "s-of"
+          },
+          {
+            "id": "f4",
+            "from": "t-ctrl",
+            "to": "s-intl"
+          }
+        ],
+        "groups": [
+          {
+            "label": "English source"
+          },
+          {
+            "label": "French target"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "id": "b9",
+          "text": "The worked example starts from an English source and a French target. The source phrase runs the zone of international control. The target phrase runs la zone de contrôle international, so the final two content words sit in the opposite order.",
+          "state": {
+            "upTo": 5,
+            "lit": ["a4", "a5"]
+          },
+          "links": [
+            {
+              "phrase": "the final two content words sit in the opposite order",
+              "part": "a4"
+            }
+          ]
+        },
+        {
+          "id": "b10",
+          "text": "Read the French phrase in output order: la, zone, de, contrôle, international. Once la zone de has been written, the decoder's next output is contrôle. That step happens inside the French sequence while the English input stays as it was.",
+          "state": {
+            "upTo": 5,
+            "lit": ["t-ctrl"]
+          },
+          "links": [
+            {
+              "phrase": "la zone de",
+              "part": "t-la"
+            }
+          ]
+        },
+        {
+          "id": "b11",
+          "text": "At that output step, the alignment model compares the decoder's current state with every English input vector. It does this for the whole English input, including words at both the beginning and the end of the source phrase.",
+          "state": {
+            "upTo": 9,
+            "lit": ["f1", "f2", "f3", "f4"]
+          },
+          "links": [
+            {
+              "phrase": "compares the decoder's current state with every English input vector",
+              "part": "t-ctrl"
+            }
+          ]
+        },
+        {
+          "id": "b12",
+          "text": "The scores pass through a softmax, which gives each input word an attention weight. Those weights mix all the English hidden vectors into the context used for this step, including the vectors for international and control.",
+          "state": {
+            "upTo": 9,
+            "lit": ["s-intl", "s-ctrl"]
+          },
+          "links": [
+            {
+              "phrase": "international and control",
+              "part": "s-intl"
+            }
+          ]
+        },
+        {
+          "id": "b13",
+          "text": "The decoder can then write contrôle even though international came first in the English phrase. The example shows attention consulting the whole source while the target places contrôle before international, changing the order found in the English input.",
+          "state": {
+            "upTo": 9,
+            "lit": ["a4", "a5"]
+          },
+          "links": [
+            {
+              "phrase": "places contrôle before international",
+              "part": "a4"
+            }
+          ]
+        }
+      ],
+      "adaptations": [
+        "beat b11: lit trimmed to the four links f1..f4 (the contract allows 4)",
+        "beat b11: \"off\" (switched-off parts) is not in the contract: left out",
+        "beat b12: \"off\" (switched-off parts) is not in the contract: left out"
+      ]
+    },
+    {
+      "key": "links-network",
+      "kind": "links",
+      "scroll": "How a weak cue becomes a mistake",
+      "slug": "machine-learning-training-examples-v1",
+      "assetId": "cd3f16dc-5649-4cad-917d-c0ed5074270c",
+      "picture": {
+        "id": "p2",
+        "kind": "links",
+        "title": "How the mistaken signal develops",
+        "caption": "The route from an unusual training example to a possible false positive.",
+        "layout": "columns",
+        "directed": true,
+        "nodes": [
+          {
+            "id": "n-ring",
+            "label": "Ringed texture",
+            "group": 0
+          },
+          {
+            "id": "n-star",
+            "label": "Star outline",
+            "group": 0
+          },
+          {
+            "id": "n-oval",
+            "label": "Oval shape",
+            "group": 0
+          },
+          {
+            "id": "n-fish",
+            "label": "Starfish",
+            "group": 1
+          },
+          {
+            "id": "n-urchin",
+            "label": "Sea urchin",
+            "group": 1
+          }
+        ],
+        "links": [
+          {
+            "id": "w1",
+            "from": "n-ring",
+            "to": "n-urchin",
+            "weight": "weak",
+            "label": "weak",
+            "tone": "warm"
+          },
+          {
+            "id": "w2",
+            "from": "n-ring",
+            "to": "n-fish",
+            "weight": "strong"
+          },
+          {
+            "id": "w3",
+            "from": "n-star",
+            "to": "n-fish",
+            "weight": "strong"
+          },
+          {
+            "id": "w4",
+            "from": "n-oval",
+            "to": "n-urchin",
+            "weight": "weak",
+            "label": "weak",
+            "tone": "warm"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "id": "b9",
+          "text": "Suppose the training set includes a sea urchin with a ringed texture. Most sea urchins have striped textures, so this odd example can create a weak link between ringed texture and the sea urchin label.",
+          "state": {
+            "upTo": 1,
+            "lit": ["w1"]
+          },
+          "links": [
+            {
+              "phrase": "a weak link between ringed texture and the sea urchin label",
+              "part": "w1"
+            }
+          ]
+        },
+        {
+          "id": "b10",
+          "text": "Later, the network sees a starfish image and detects it correctly. Yet the familiar ringed texture also sends a weak sea urchin signal from an intermediate node. The right answer and a hint toward the wrong one now appear together.",
+          "state": {
+            "upTo": 3,
+            "lit": ["n-fish", "w1"]
+          },
+          "links": [
+            {
+              "phrase": "a weak sea urchin signal",
+              "part": "w1"
+            }
+          ]
+        },
+        {
+          "id": "b11",
+          "text": "A shell that was absent from training adds another weak signal. Its oval shape points toward sea urchin without giving a confident match. This second faint cue joins the texture cue and creates a possible route to the wrong output.",
+          "state": {
+            "upTo": 4,
+            "lit": ["w4"]
+          },
+          "links": [
+            {
+              "phrase": "Its oval shape points toward sea urchin",
+              "part": "w4"
+            }
+          ]
+        },
+        {
+          "id": "b12",
+          "text": "The two weak signals may produce a false positive for sea urchin while the starfish label remains correct. The final answer shows why a network can learn familiar examples well and still fail when uncommon cases leave misleading traces behind.",
+          "state": {
+            "upTo": 4,
+            "lit": ["n-urchin", "w1", "w4"]
+          },
+          "links": [
+            {
+              "phrase": "a false positive for sea urchin",
+              "part": "n-urchin"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "links-gate",
+      "kind": "links",
+      "scroll": "A model that only asks a few of its experts",
+      "slug": "machine-learning-efficiency-sparsity-v1",
+      "assetId": "ec74b8e9-c781-47a1-a079-badb4ac1b805",
+      "picture": {
+        "id": "p1",
+        "kind": "links",
+        "title": "Two versions of the same parts",
+        "caption": "Both designs pair a set of experts with a gate. They differ in how many experts answer, and in what that buys.",
+        "layout": "rows",
+        "directed": true,
+        "nodes": [
+          {
+            "id": "n-in",
+            "label": "Input",
+            "group": 0
+          },
+          {
+            "id": "n-gate",
+            "label": "Gate",
+            "group": 1
+          },
+          {
+            "id": "e1",
+            "label": "Expert 1",
+            "group": 2
+          },
+          {
+            "id": "e2",
+            "label": "Expert 2",
+            "group": 2
+          },
+          {
+            "id": "e3",
+            "label": "Expert 3",
+            "group": 2
+          },
+          {
+            "id": "e4",
+            "label": "Expert 4",
+            "group": 2
+          },
+          {
+            "id": "e5",
+            "label": "Expert 5",
+            "group": 2
+          },
+          {
+            "id": "n-out",
+            "label": "Answer",
+            "group": 3
+          }
+        ],
+        "links": [
+          {
+            "id": "i1",
+            "from": "n-in",
+            "to": "n-gate"
+          },
+          {
+            "id": "g1",
+            "from": "n-gate",
+            "to": "e1"
+          },
+          {
+            "id": "g2",
+            "from": "n-gate",
+            "to": "e2"
+          },
+          {
+            "id": "g3",
+            "from": "n-gate",
+            "to": "e3"
+          },
+          {
+            "id": "g4",
+            "from": "n-gate",
+            "to": "e4"
+          },
+          {
+            "id": "g5",
+            "from": "n-gate",
+            "to": "e5"
+          },
+          {
+            "id": "o1",
+            "from": "e1",
+            "to": "n-out"
+          },
+          {
+            "id": "o2",
+            "from": "e2",
+            "to": "n-out"
+          },
+          {
+            "id": "o3",
+            "from": "e3",
+            "to": "n-out"
+          },
+          {
+            "id": "o4",
+            "from": "e4",
+            "to": "n-out"
+          },
+          {
+            "id": "o5",
+            "from": "e5",
+            "to": "n-out"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "id": "b7",
+          "text": "In the classic version, every expert runs on every input and the gate's weights combine their outputs into a single answer, usually by taking a weighted sum. Nothing is skipped.",
+          "state": {
+            "upTo": 11
+          },
+          "links": [
+            {
+              "phrase": "every expert runs on every input",
+              "part": "e3"
+            }
+          ]
+        },
+        {
+          "id": "b11",
+          "text": "There is a harder variant even in the classic setting. Instead of blending every expert, a hard mixture picks only the highest ranked one. That choice can speed up training and inference.",
+          "state": {
+            "upTo": 11,
+            "lit": ["e3"]
+          },
+          "links": [
+            {
+              "phrase": "picks only the highest ranked one",
+              "part": "e3"
+            }
+          ]
+        },
+        {
+          "id": "b13",
+          "text": "The point is cost. For each query, only a small subset of experts is queried, and the answer is built from just a few of them. That turns the key design choice into routing: given a batch of queries, how do you send each one to the best experts?",
+          "state": {
+            "upTo": 11,
+            "lit": ["e2", "e4"]
+          },
+          "links": [
+            {
+              "phrase": "just a few of them",
+              "part": "e2"
+            }
+          ]
+        },
+        {
+          "id": "b14",
+          "text": "The first deep learning version, in 2013, used a different gating network at every layer. A gate there chained a linear layer, a ReLU, another linear layer and a softmax, while the expert itself was just a plain linear-ReLU network. Because the gate's output was not sparse, every expert output was still needed, and no conditional computation happened.",
+          "state": {
+            "upTo": 11,
+            "lit": ["n-gate"]
+          },
+          "links": [
+            {
+              "phrase": "every expert output was still needed",
+              "part": "n-gate"
+            }
+          ]
+        }
+      ],
+      "adaptations": [
+        "beat b7: lit of 5 parts (the contract allows 4) left out",
+        "beat b11: \"off\" (switched-off parts) is not in the contract: left out",
+        "beat b13: \"off\" (switched-off parts) is not in the contract: left out"
+      ]
+    },
+    {
+      "key": "slots-merges",
+      "kind": "slots",
+      "scroll": "How byte-pair encoding builds a vocabulary",
+      "slug": "machine-learning-efficiency-tokens-v1",
+      "assetId": "a208655b-0cb0-479d-b91c-0c60b16bd33e",
+      "picture": {
+        "id": "p1",
+        "kind": "slots",
+        "title": "Merges on a tiny example",
+        "caption": "One tiny sample, followed through the merges that shorten it.",
+        "layout": "stack",
+        "frames": [
+          {
+            "id": "f1",
+            "label": "Start with aaabdaaabac",
+            "cells": [
+              {
+                "value": "a"
+              },
+              {
+                "value": "a"
+              },
+              {
+                "value": "a"
+              },
+              {
+                "value": "b"
+              },
+              {
+                "value": "d"
+              },
+              {
+                "value": "a"
+              },
+              {
+                "value": "a"
+              },
+              {
+                "value": "a"
+              },
+              {
+                "value": "b"
+              },
+              {
+                "value": "a"
+              },
+              {
+                "value": "c"
+              }
+            ]
+          },
+          {
+            "id": "f2",
+            "label": "Replace aa with Z",
+            "cells": [
+              {
+                "id": "z1",
+                "value": "Z",
+                "span": 2
+              },
+              {
+                "value": "a"
+              },
+              {
+                "value": "b"
+              },
+              {
+                "value": "d"
+              },
+              {
+                "id": "z2",
+                "value": "Z",
+                "span": 2
+              },
+              {
+                "value": "a"
+              },
+              {
+                "value": "b"
+              },
+              {
+                "value": "a"
+              },
+              {
+                "value": "c"
+              }
+            ]
+          },
+          {
+            "id": "f3",
+            "label": "Replace ab with Y",
+            "cells": [
+              {
+                "value": "Z",
+                "span": 2
+              },
+              {
+                "id": "y1",
+                "value": "Y",
+                "span": 2
+              },
+              {
+                "value": "d"
+              },
+              {
+                "value": "Z",
+                "span": 2
+              },
+              {
+                "id": "y2",
+                "value": "Y",
+                "span": 2
+              },
+              {
+                "value": "a"
+              },
+              {
+                "value": "c"
+              }
+            ]
+          },
+          {
+            "id": "f4",
+            "label": "Optionally replace ZY with X",
+            "cells": [
+              {
+                "value": "X",
+                "span": 4
+              },
+              {
+                "value": "d"
+              },
+              {
+                "value": "X",
+                "span": 4
+              },
+              {
+                "value": "a"
+              },
+              {
+                "value": "c"
+              }
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "id": "b2",
+          "text": "The first version of the method was built for compression. Each round looks at adjacent symbols, chooses the pair that occurs most often, and swaps every copy for a placeholder. A table keeps the swaps so the original text can be restored later.",
+          "state": {},
+          "links": [
+            {
+              "phrase": "chooses the pair that occurs most often",
+              "part": "f2"
+            }
+          ]
+        },
+        {
+          "id": "b3",
+          "text": "Start with aaabdaaabac. Its most frequent pair is aa, so aa becomes Z, a symbol the data did not already use. The string is now shorter, and the replacement joins the table.",
+          "state": {
+            "upTo": 2,
+            "lit": ["z1", "z2"]
+          },
+          "links": [
+            {
+              "phrase": "aa becomes Z",
+              "part": "z1"
+            }
+          ]
+        },
+        {
+          "id": "b4",
+          "text": "Run the rule again on the new sequence. The next pair to merge is ab, so ab becomes Y. The original method could stop there, or go one step further and replace ZY with X.",
+          "state": {
+            "upTo": 3,
+            "lit": ["y1", "y2"]
+          },
+          "links": [
+            {
+              "phrase": "ab becomes Y",
+              "part": "y1"
+            },
+            {
+              "phrase": "replace ZY with X",
+              "part": "f4"
+            }
+          ]
+        },
+        {
+          "id": "b5",
+          "text": "Stop once every adjacent pair appears at most once. To recover the original, undo each merge in the opposite order, newest first. Byte-pair encoding began as a way to shrink stored text and expand it again.",
+          "state": {
+            "upTo": 4,
+            "lit": ["f4"]
+          },
+          "links": [
+            {
+              "phrase": "Stop once every adjacent pair appears at most once",
+              "part": "f4"
+            }
+          ]
+        }
+      ],
+      "adaptations": ["beat b2: \"upTo 0\" (nothing reached yet) has no state: left out"]
+    },
+    {
+      "key": "slots-scores",
+      "kind": "slots",
+      "scroll": "How attention decides what each word contributes",
+      "slug": "machine-learning-attention-mechanism-v1",
+      "assetId": "548ef54f-db6f-416e-85f5-3819243e8e03",
+      "picture": {
+        "id": "p2",
+        "kind": "slots",
+        "title": "From matching to weights",
+        "caption": "The calculation moves from a query and key to weighted values.",
+        "layout": "grid",
+        "columns": 4,
+        "rowTitle": "Queries",
+        "colTitle": "Keys",
+        "frames": [
+          {
+            "id": "s1",
+            "label": "Dot-product scores",
+            "cells": [
+              {
+                "id": "r1c1",
+                "level": 4
+              },
+              {
+                "id": "r1c2",
+                "level": 2
+              },
+              {
+                "id": "r1c3",
+                "level": 2
+              },
+              {
+                "id": "r1c4",
+                "level": 1
+              },
+              {
+                "id": "r2c1",
+                "level": 1
+              },
+              {
+                "id": "r2c2",
+                "level": 3
+              },
+              {
+                "id": "r2c3",
+                "level": 2
+              },
+              {
+                "id": "r2c4",
+                "level": 3
+              },
+              {
+                "id": "r3c1",
+                "level": 2
+              },
+              {
+                "id": "r3c2",
+                "level": 1
+              },
+              {
+                "id": "r3c3",
+                "level": 4
+              },
+              {
+                "id": "r3c4",
+                "level": 2
+              }
+            ]
+          },
+          {
+            "id": "s2",
+            "label": "Scaled scores",
+            "cells": [
+              {
+                "id": "r1c1",
+                "level": 2
+              },
+              {
+                "id": "r1c2",
+                "level": 1
+              },
+              {
+                "id": "r1c3",
+                "level": 1
+              },
+              {
+                "id": "r1c4",
+                "level": 0
+              },
+              {
+                "id": "r2c1",
+                "level": 1
+              },
+              {
+                "id": "r2c2",
+                "level": 2
+              },
+              {
+                "id": "r2c3",
+                "level": 1
+              },
+              {
+                "id": "r2c4",
+                "level": 1
+              },
+              {
+                "id": "r3c1",
+                "level": 1
+              },
+              {
+                "id": "r3c2",
+                "level": 0
+              },
+              {
+                "id": "r3c3",
+                "level": 2
+              },
+              {
+                "id": "r3c4",
+                "level": 1
+              }
+            ]
+          },
+          {
+            "id": "s3",
+            "label": "Softmax weights",
+            "cells": [
+              {
+                "id": "r1c1",
+                "level": 2
+              },
+              {
+                "id": "r1c2",
+                "level": 1
+              },
+              {
+                "id": "r1c3",
+                "level": 1
+              },
+              {
+                "id": "r1c4",
+                "level": 0
+              },
+              {
+                "id": "r2c1",
+                "level": 0
+              },
+              {
+                "id": "r2c2",
+                "level": 2
+              },
+              {
+                "id": "r2c3",
+                "level": 1
+              },
+              {
+                "id": "r2c4",
+                "level": 1
+              },
+              {
+                "id": "r3c1",
+                "level": 1
+              },
+              {
+                "id": "r3c2",
+                "level": 0
+              },
+              {
+                "id": "r3c3",
+                "level": 2
+              },
+              {
+                "id": "r3c4",
+                "level": 1
+              }
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "id": "b5",
+          "text": "Each position supplies a query, a key, and a value. The query and key take part in matching. The value carries information that can be passed on. Keeping these jobs separate lets the scores decide how much content moves forward.",
+          "state": {},
+          "links": []
+        },
+        {
+          "id": "b6",
+          "text": "Matching begins with a dot product. The model multiplies a query by a key and adds up matching parts of the two vectors. The result is a score for that pair. Repeating the operation for the other keys gives a score for every candidate.",
+          "state": {
+            "upTo": 1,
+            "lit": ["r1c1", "r1c2", "r1c3", "r1c4"]
+          },
+          "links": [
+            {
+              "phrase": "a score for that pair",
+              "part": "r1c1"
+            }
+          ]
+        },
+        {
+          "id": "b7",
+          "text": "Before those scores become weights, a scalar factor is applied. This is why the method is called scaled dot-product attention. The factor adjusts the scores before normalization happens. It is a separate step in the calculation, not part of the matching itself.",
+          "state": {
+            "upTo": 2,
+            "lit": ["s2"]
+          },
+          "links": [
+            {
+              "phrase": "a scalar factor is applied",
+              "part": "s2"
+            }
+          ]
+        },
+        {
+          "id": "b8",
+          "text": "A softmax then runs across each row of the scaled scores. It turns the row into weights, and the weights tell the model how strongly each value should contribute. The operation is applied separately to every row, not across the whole matrix at once. Those rows are the link between matching and passing information on.",
+          "state": {
+            "upTo": 3,
+            "lit": ["r1c1", "r1c2", "r1c3", "r1c4"]
+          },
+          "links": [
+            {
+              "phrase": "A softmax then runs",
+              "part": "s3"
+            }
+          ]
+        }
+      ],
+      "adaptations": ["beat b5: \"upTo 0\" (nothing reached yet) has no state: left out"]
+    },
+    {
+      "key": "exchange-https",
+      "kind": "exchange",
+      "scroll": "How TLS protects the trip to a website",
+      "slug": "computing-web-requests-https-v1",
+      "assetId": "ded6d8ef-0641-482d-ae4c-6faf786457e0",
+      "picture": {
+        "id": "p1",
+        "kind": "exchange",
+        "title": "The TLS handshake",
+        "caption": "The two sides set protection before application data moves.",
+        "parties": [
+          {
+            "id": "p1-browser",
+            "label": "Your browser",
+            "icon": "window"
+          },
+          {
+            "id": "p1-attacker",
+            "label": "Attacker watching the path",
+            "note": "An attacker watching the path cannot read that protected exchange.",
+            "icon": "person",
+            "role": "eavesdropper"
+          },
+          {
+            "id": "p1-server",
+            "label": "Server",
+            "icon": "server"
+          }
+        ],
+        "messages": [
+          {
+            "id": "p1-s1",
+            "from": "p1-browser",
+            "to": "p1-server",
+            "label": "Client connects",
+            "note": "The connection opens and the handshake establishes its security parameters."
+          },
+          {
+            "id": "p1-s2",
+            "from": "p1-browser",
+            "to": "p1-server",
+            "label": "Agree TLS version",
+            "note": "Both sides choose a version they support.",
+            "both": true
+          },
+          {
+            "id": "p1-s3",
+            "from": "p1-browser",
+            "to": "p1-server",
+            "label": "Choose cipher suite",
+            "note": "They agree on the algorithms used during the connection.",
+            "both": true
+          },
+          {
+            "id": "p1-s4",
+            "from": "p1-server",
+            "to": "p1-browser",
+            "label": "Prove server identity",
+            "note": "A certificate links the server's keys to its domain."
+          },
+          {
+            "id": "p1-s5",
+            "from": "p1-browser",
+            "to": "p1-server",
+            "label": "Protect exchanged data",
+            "note": "Later traffic is encrypted and checked for tampering.",
+            "locked": true,
+            "eye": "blind"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "id": "b5",
+          "text": "The browser opens the connection and begins the handshake. That handshake sets the protocol's security parameters before ordinary application data flows.",
+          "state": {
+            "upTo": 1,
+            "lit": ["p1-s1"]
+          },
+          "links": [
+            {
+              "phrase": "opens the connection",
+              "part": "p1-s1"
+            }
+          ]
+        },
+        {
+          "id": "b6",
+          "text": "They agree on a TLS version before protected application data flows. TLS 1.3 is the current version, while TLS 1.2 remains in use on some websites.",
+          "state": {
+            "upTo": 2,
+            "lit": ["p1-s2"]
+          },
+          "links": [
+            {
+              "phrase": "agree on a TLS version",
+              "part": "p1-s2"
+            }
+          ]
+        },
+        {
+          "id": "b7",
+          "text": "A cipher suite is the agreed bundle of algorithms for key agreement, authentication, encryption, and message authentication. Once chosen, both sides use that same bundle for the connection.",
+          "state": {
+            "upTo": 3,
+            "lit": ["p1-s3"]
+          },
+          "links": [
+            {
+              "phrase": "cipher suite",
+              "part": "p1-s3"
+            }
+          ]
+        },
+        {
+          "id": "b8",
+          "text": "The server then proves its identity with a certificate. That certificate binds the server's public key to a domain name, so the browser can check the server against the name in the address.",
+          "state": {
+            "upTo": 4,
+            "lit": ["p1-s4"]
+          },
+          "links": [
+            {
+              "phrase": "proves its identity with a certificate",
+              "part": "p1-s4"
+            }
+          ]
+        },
+        {
+          "id": "b9",
+          "text": "When your browser sends a request, TLS encrypts the data between browser and server. An attacker watching the path cannot read that protected exchange.",
+          "state": {
+            "upTo": 5,
+            "lit": ["p1-s5"]
+          },
+          "links": [
+            {
+              "phrase": "An attacker watching the path",
+              "part": "p1-attacker"
+            },
+            {
+              "phrase": "TLS encrypts the data",
+              "part": "p1-s5"
+            }
+          ]
+        },
+        {
+          "id": "b10",
+          "text": "The protection also covers silent tampering. A changed message can be detected before the receiving side acts on it, which blocks an attacker from quietly rewriting traffic between the two parties.",
+          "state": {
+            "upTo": 5,
+            "lit": ["p1-attacker"]
+          },
+          "links": [
+            {
+              "phrase": "an attacker",
+              "part": "p1-attacker"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "exchange-origin",
+      "kind": "exchange",
+      "scroll": "One site cannot read another site's data",
+      "slug": "computing-browsers-same-origin-v1",
+      "assetId": "1fd7c725-e8b5-4689-8af8-431c5c936a93",
+      "picture": {
+        "id": "p2",
+        "kind": "exchange",
+        "title": "A cross-site request with your session attached",
+        "caption": "The request can carry credentials even when the caller cannot read the reply.",
+        "parties": [
+          {
+            "id": "p2-site",
+            "label": "Another site",
+            "note": "Malicious script on that page starts asking for bank data.",
+            "icon": "window"
+          },
+          {
+            "id": "p2-browser",
+            "label": "Your browser",
+            "icon": "window"
+          },
+          {
+            "id": "p2-bank",
+            "label": "Your bank",
+            "icon": "building"
+          }
+        ],
+        "messages": [
+          {
+            "id": "p2-s1",
+            "from": "p2-browser",
+            "to": "p2-bank",
+            "label": "Signed in to your bank",
+            "note": "Your session cookie stays ready for requests to the bank."
+          },
+          {
+            "id": "p2-s2",
+            "from": "p2-browser",
+            "to": "p2-site",
+            "label": "Visit another site",
+            "note": "Malicious script on that page starts asking for bank data."
+          },
+          {
+            "id": "p2-s3",
+            "from": "p2-site",
+            "to": "p2-bank",
+            "label": "Script requests bank data",
+            "note": "The request is aimed at the banking site."
+          },
+          {
+            "id": "p2-s4",
+            "from": "p2-browser",
+            "to": "p2-bank",
+            "label": "Cookie rides along",
+            "note": "Authentication details travel with the request."
+          },
+          {
+            "id": "p2-s5",
+            "from": "p2-bank",
+            "to": "p2-site",
+            "label": "Browser blocks the read",
+            "note": "The other page cannot inspect the response body.",
+            "stopAt": "p2-browser"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "id": "b9",
+          "text": "Picture a signed-in session at a bank. You open another site while that session remains active. Malicious script there asks the bank for information, and your login cookie goes along with the request.",
+          "state": {
+            "upTo": 3,
+            "lit": ["p2-s3"]
+          },
+          "links": [
+            {
+              "phrase": "signed-in session at a bank",
+              "part": "p2-s1"
+            },
+            {
+              "phrase": "open another site",
+              "part": "p2-s2"
+            },
+            {
+              "phrase": "asks the bank for information",
+              "part": "p2-s3"
+            }
+          ]
+        },
+        {
+          "id": "b10",
+          "text": "Your browser does not hand the script the session cookie itself. Yet the cookie is attached to the request aimed at the bank, together with other authentication details, so the bank treats the request as coming from you.",
+          "state": {
+            "upTo": 4,
+            "lit": ["p2-s4"]
+          },
+          "links": [
+            {
+              "phrase": "the cookie is attached to the request",
+              "part": "p2-s4"
+            }
+          ]
+        },
+        {
+          "id": "b11",
+          "text": "Here is where the policy earns its keep. The bank may return a list of recent transactions or accept a new one, but the script on the other site cannot read that response across origins. Its ability to send is not a license to see the answer.",
+          "state": {
+            "upTo": 5,
+            "lit": ["p2-s5"]
+          },
+          "links": [
+            {
+              "phrase": "cannot read that response",
+              "part": "p2-s5"
+            }
+          ]
+        },
+        {
+          "id": "b12",
+          "text": "This separation also blocks a common session-reuse trick: another origin cannot quietly reuse your signed-in bank session to pull back sensitive information. The request can arrive, but the calling page cannot extract what comes back.",
+          "state": {
+            "upTo": 5,
+            "lit": ["p2-site"]
+          },
+          "links": [
+            {
+              "phrase": "another origin",
+              "part": "p2-site"
+            }
+          ]
+        }
+      ],
+      "adaptations": ["role \"attacker\" dropped from \"Another site\": a role must sit in the middle of three parties"]
+    },
+    {
+      "key": "amounts-greenhouse",
+      "kind": "amounts",
+      "scroll": "How sunlight in becomes warmth kept",
+      "slug": "earth-greenhouse-radiation-paths-v1",
+      "assetId": "76b65d2e-991a-4be8-9d70-aab9f275396c",
+      "picture": {
+        "id": "p1",
+        "kind": "amounts",
+        "title": "The radiation path",
+        "caption": "Follow the energy from the Sun to the ground and back out again.",
+        "nodes": [
+          {
+            "id": "p1-sun",
+            "label": "Sunlight",
+            "note": "Shortwave radiation from the Sun comes in as ultraviolet, visible light and part of the infrared.",
+            "tone": "warm"
+          },
+          {
+            "id": "p1-air",
+            "label": "Air",
+            "note": "Aerosols in the air take up a share, and the air warms."
+          },
+          {
+            "id": "p1-ground",
+            "label": "Surface",
+            "note": "The ground takes up shortwave energy as heat."
+          },
+          {
+            "id": "p1-ghg",
+            "label": "Greenhouse gases",
+            "note": "Greenhouse gases take up most of the longwave radiation."
+          }
+        ],
+        "flows": [
+          {
+            "id": "p1-f1",
+            "from": "p1-sun",
+            "label": "Some reflects off clouds or ice",
+            "note": "Clouds, snow and ice send part of the incoming energy back to space.",
+            "size": 2
+          },
+          {
+            "id": "p1-f2",
+            "from": "p1-sun",
+            "to": "p1-air",
+            "note": "Aerosols in the air take up a share, and the air warms.",
+            "size": 2
+          },
+          {
+            "id": "p1-f3",
+            "from": "p1-sun",
+            "to": "p1-ground",
+            "note": "The ground takes up shortwave energy as heat.",
+            "size": 4,
+            "tone": "warm"
+          },
+          {
+            "id": "p1-f4",
+            "from": "p1-ground",
+            "to": "p1-ghg",
+            "note": "Heat taken up by matter comes back out as longwave radiation.",
+            "size": 4,
+            "tone": "warm"
+          },
+          {
+            "id": "p1-f5",
+            "from": "p1-air",
+            "to": "p1-ghg",
+            "label": "Surface and air emit longwave",
+            "note": "Heat taken up by matter comes back out as longwave radiation.",
+            "size": 2,
+            "tone": "warm"
+          },
+          {
+            "id": "p1-f6",
+            "from": "p1-ghg",
+            "label": "Some goes out to space",
+            "note": "Some of that radiation goes back down to the surface, some goes out to space.",
+            "size": 3
+          },
+          {
+            "id": "p1-f7",
+            "from": "p1-ghg",
+            "to": "p1-ground",
+            "label": "Some goes back down",
+            "note": "Some of that radiation goes back down to the surface, some goes out to space.",
+            "size": 3,
+            "back": true,
+            "tone": "warm"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "id": "b1",
+          "text": "Sunlight and warmth leave Earth by different routes. Sunlight arrives as short waves, bounces off clouds and snow, or soaks into the ground. The heat it makes leaves as long infrared waves, and most of that never gets past the air.",
+          "state": {
+            "lit": ["p1-sun"]
+          },
+          "links": [
+            {
+              "phrase": "Sunlight arrives",
+              "part": "p1-sun"
+            }
+          ]
+        },
+        {
+          "id": "b3",
+          "text": "Clouds send part of the incoming energy straight back to space. The air takes up another share, and larger aerosol particles in the atmosphere absorb some of it, which warms the air. What gets past all that reaches the ground, where snow and ice reflect some and the rest is absorbed by the surface.",
+          "state": {
+            "upTo": 3,
+            "lit": ["p1-f1", "p1-f2", "p1-f3"]
+          },
+          "links": [
+            {
+              "phrase": "snow and ice reflect some",
+              "part": "p1-f1"
+            },
+            {
+              "phrase": "absorbed by the surface",
+              "part": "p1-f3"
+            }
+          ]
+        },
+        {
+          "id": "b4",
+          "text": "Absorbed energy does not stay in the form it arrived in. Heat generated by that absorption leaves as longwave radiation instead. Both kinds of energy are measured in watts per square meter, the unit used to keep the Earth's radiation budget.",
+          "state": {
+            "upTo": 5,
+            "lit": ["p1-f4", "p1-f5"]
+          },
+          "links": [
+            {
+              "phrase": "longwave radiation",
+              "part": "p1-f4"
+            }
+          ]
+        },
+        {
+          "id": "b8",
+          "text": "Gases like water vapor and carbon dioxide take up most of the longwave infrared radiation Earth sends out. Methane, ozone and nitrous oxide belong to the same group. Their absorption is what heats the lower atmosphere.",
+          "state": {
+            "upTo": 5,
+            "lit": ["p1-ghg"]
+          },
+          "links": [
+            {
+              "phrase": "Gases like water vapor and carbon dioxide",
+              "part": "p1-ghg"
+            }
+          ]
+        },
+        {
+          "id": "b9",
+          "text": "Warmed by that absorption, the air gives out longwave radiation of its own. Some of it travels down toward the Earth's surface, keeping the planet warm and generally comfortable. Some continues upward and out to space.",
+          "state": {
+            "upTo": 7,
+            "lit": ["p1-f7", "p1-f6"]
+          },
+          "links": [
+            {
+              "phrase": "travels down toward the Earth's surface",
+              "part": "p1-f7"
+            },
+            {
+              "phrase": "out to space",
+              "part": "p1-f6"
+            }
+          ]
+        }
+      ],
+      "adaptations": ["beat b1: \"upTo 0\" (nothing reached yet) has no state: left out"]
+    },
+    {
+      "key": "amounts-attention",
+      "kind": "amounts",
+      "scroll": "How attention decides what each word contributes",
+      "slug": "machine-learning-attention-mechanism-v1",
+      "assetId": "548ef54f-db6f-416e-85f5-3819243e8e03",
+      "picture": {
+        "id": "p3",
+        "kind": "amounts",
+        "title": "Building the output row",
+        "caption": "The weights turn separate value vectors into a blended result.",
+        "nodes": [
+          {
+            "id": "p3-v1",
+            "label": "Value 1",
+            "note": "Each key has an associated value."
+          },
+          {
+            "id": "p3-v2",
+            "label": "Value 2",
+            "note": "Each key has an associated value."
+          },
+          {
+            "id": "p3-v3",
+            "label": "Value 3",
+            "note": "Each key has an associated value."
+          },
+          {
+            "id": "p3-out",
+            "label": "Output row",
+            "note": "Each output row gathers the combined information."
+          }
+        ],
+        "flows": [
+          {
+            "id": "p3-g1",
+            "from": "p3-v1",
+            "to": "p3-out",
+            "label": "times a large weight",
+            "note": "Every value is multiplied by its matching weight.",
+            "size": 4
+          },
+          {
+            "id": "p3-g2",
+            "from": "p3-v2",
+            "to": "p3-out",
+            "label": "times a small weight",
+            "note": "Every value is multiplied by its matching weight.",
+            "size": 1
+          },
+          {
+            "id": "p3-g3",
+            "from": "p3-v3",
+            "to": "p3-out",
+            "label": "times its weight",
+            "note": "Every value is multiplied by its matching weight.",
+            "size": 2
+          }
+        ]
+      },
+      "beats": [
+        {
+          "id": "b5",
+          "text": "Each position supplies a query, a key, and a value. The query and key take part in matching. The value carries information that can be passed on. Keeping these jobs separate lets the scores decide how much content moves forward.",
+          "state": {
+            "lit": ["p3-v1", "p3-v2", "p3-v3"]
+          },
+          "links": [
+            {
+              "phrase": "a value",
+              "part": "p3-v1"
+            }
+          ]
+        },
+        {
+          "id": "b8",
+          "text": "A softmax then runs across each row of the scaled scores. It turns the row into weights, and the weights tell the model how strongly each value should contribute. The operation is applied separately to every row, not across the whole matrix at once. Those rows are the link between matching and passing information on.",
+          "state": {
+            "upTo": 3,
+            "lit": ["p3-g1", "p3-g2", "p3-g3"]
+          },
+          "links": [
+            {
+              "phrase": "how strongly each value should contribute",
+              "part": "p3-g1"
+            }
+          ]
+        },
+        {
+          "id": "b9",
+          "text": "Now each value is paired with the weight found for its key. The model multiplies the value by that weight and combines the results into a new output. A row of the output is therefore a weighted blend of the value rows. The output is built from the values, while the weights came from queries, keys, and the softmax.",
+          "state": {
+            "upTo": 3,
+            "lit": ["p3-out"]
+          },
+          "links": [
+            {
+              "phrase": "multiplies the value by that weight",
+              "part": "p3-g1"
+            },
+            {
+              "phrase": "a weighted blend of the value rows",
+              "part": "p3-out"
+            }
+          ]
+        },
+        {
+          "id": "b11",
+          "text": "In an encoder, every position can attend to every other position. A vector at one place can draw on any other vector in the input, without waiting for a recurrent state to carry the information there. The result is a set of vectors shaped by the whole input, then ready for another layer of processing.",
+          "state": {
+            "upTo": 3,
+            "lit": ["p3-out"]
+          },
+          "links": [
+            {
+              "phrase": "a set of vectors shaped by the whole input",
+              "part": "p3-out"
+            }
+          ]
+        }
+      ],
+      "adaptations": ["beat b5: \"upTo 0\" (nothing reached yet) has no state: left out"]
+    }
+  ]
+}

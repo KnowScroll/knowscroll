@@ -124,6 +124,13 @@ export function provisionalHeight(picture: Picture): number {
     case 'grid':
     case 'chart':
     case 'plan':
+    case 'curve':
+    case 'scatter':
+    case 'timeline':
+    case 'links':
+    case 'slots':
+    case 'exchange':
+    case 'amounts':
       return 300;
   }
 }

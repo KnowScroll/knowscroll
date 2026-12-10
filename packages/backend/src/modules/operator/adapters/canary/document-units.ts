@@ -3,6 +3,7 @@ import {
   beatsOfV3,
   beatWords,
   FULL_V1_CAPABILITIES,
+  PICTURE_KINDS,
   SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
   SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
   stopWords,
@@ -15,7 +16,7 @@ import type { ReadingUnit } from '../../domain/canary/reading-plan.js';
 
 /**
  * What the canary says it can render when it opens: every v1 block, `scroll-document.v2`, `scroll-document.v3` and
- * the Reel player, as the app's own encounter controller declares (`ENCOUNTER_CAPABILITIES`).
+ * the Reel player and every picture kind, as the app's own encounter controller declares (`ENCOUNTER_CAPABILITIES`).
  */
 export const CANARY_CAPABILITIES: ClientCapabilities = {
   ...FULL_V1_CAPABILITIES,
@@ -25,6 +26,7 @@ export const CANARY_CAPABILITIES: ClientCapabilities = {
     SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
     'reel-document.v1',
   ],
+  pictureKinds: [...PICTURE_KINDS],
 };
 
 /**

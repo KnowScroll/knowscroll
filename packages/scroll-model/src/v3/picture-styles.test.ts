@@ -34,7 +34,7 @@ describe('picture styles', () => {
   });
 
   it('fixes the style of each of the twenty catalogue topics', () => {
-    // 17 -> 20: the three Machine learning topics of #895 (D-481).
+    // 17 -> 20: the three Machine learning topics of #895 (D-478).
     expect(CATALOGUE_PICTURE_STYLE_TOPICS).toHaveLength(20);
     expect(Object.fromEntries(CATALOGUE_PICTURE_STYLE_TOPICS.map((topic) => [topic, styleOf(topic)]))).toEqual({
       'earth.seasons': 'notebook',
@@ -69,7 +69,7 @@ describe('picture styles', () => {
       uses.set(style, (uses.get(style) ?? 0) + 1);
     }
     for (const styles of bySystem.values()) expect(new Set(styles).size).toBe(styles.length);
-    // Twice -> three times: twenty topics cannot fit nine styles at two each (18), and the new Machine learning topics could only take styles its first four did not use (D-481).
+    // Twice -> three times: twenty topics cannot fit nine styles at two each (18), and the new Machine learning topics could only take styles its first four did not use (D-478).
     for (const count of uses.values()) expect(count).toBeLessThanOrEqual(3);
   });
 

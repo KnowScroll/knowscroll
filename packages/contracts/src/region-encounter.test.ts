@@ -191,6 +191,9 @@ describe('U04 declaration-only region encounter preparation', () => {
     const base = problemDetails('INVALID_REQUEST');
     const issue = { path: ['capabilities', 'blocks', 'unknown'], code: 'unrecognized_keys' };
     expect(RegionEncounterProblemSchema.parse({ ...base, issues: [issue] })).toEqual({ ...base, issues: [issue] });
+    // A malformed list of picture kinds (#895) is named by its static key, never by what the client wrote.
+    const kinds = { path: ['capabilities', 'pictureKinds'], code: 'invalid_type' };
+    expect(RegionEncounterProblemSchema.parse({ ...base, issues: [kinds] })).toEqual({ ...base, issues: [kinds] });
     for (const bad of [
       { ...issue, path: ['PRIVATE-MAP-KEY'] },
       { ...issue, path: ['capabilities', 'blocks', 123456] },

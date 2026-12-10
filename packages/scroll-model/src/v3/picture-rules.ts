@@ -1,7 +1,33 @@
 import { canonicalJson } from '../canonical.js';
 import type { Control, Show } from './document.js';
 import type { IssueV3 } from './issues.js';
-import { STATE_KEYS, type PlanCell, type Picture, type PictureState, type Tone } from './pictures.js';
+import {
+  amountItems,
+  amountsIssues,
+  amountsPartIds,
+  curveIssues,
+  curvePartIds,
+  exchangeIssues,
+  exchangeItems,
+  exchangePartIds,
+  linkItems,
+  linksIssues,
+  linksPartIds,
+  scatterIssues,
+  scatterPartIds,
+  slotItems,
+  slotsIssues,
+  slotsPartIds,
+  timelineIssues,
+} from './newer-kinds.js';
+import {
+  figureValue,
+  STATE_KEYS,
+  type Picture,
+  type PictureItemView,
+  type PictureState,
+  type PlanCell,
+} from './pictures.js';
 
 /**
  * The rules of each picture kind that are not shape: which parts it names, which items a state or a control walks, and
@@ -9,15 +35,11 @@ import { STATE_KEYS, type PlanCell, type Picture, type PictureState, type Tone }
  * means the same thing wherever it is read.
  */
 
-/** One item a state can light, a scrub can reach or a pick can choose, in the picture's own order. */
-export interface PictureItemView {
-  readonly id: string;
-  readonly label: string;
-  readonly note?: string | undefined;
-  readonly tone?: Tone | undefined;
-}
-
-/** The items of a picture in its own order: a flow's steps, a ring's items, a grid's cells by row, a chart's points, a plan's places. */
+/**
+ * The items of a picture in its own order: a flow's steps, a ring's items, a grid's cells by row, a chart's points, a
+ * plan's places; for the newer kinds a curve's, scatter's or timeline's items, a network's links ("A to B"), slots'
+ * frames, an exchange's messages ("Client to Server: Hello") and amounts' flows (their label, else "A to B").
+ */
 export function orderedItems(picture: Picture): readonly PictureItemView[] {
   switch (picture.kind) {
     case 'statement':
@@ -48,10 +70,25 @@ export function orderedItems(picture: Picture): readonly PictureItemView[] {
       return picture.points;
     case 'plan':
       return picture.places;
+    case 'curve':
+    case 'scatter':
+    case 'timeline':
+      return picture.items;
+    case 'links':
+      return linkItems(picture);
+    case 'slots':
+      return slotItems(picture);
+    case 'exchange':
+      return exchangeItems(picture);
+    case 'amounts':
+      return amountItems(picture);
   }
 }
 
-/** How many things `upTo` counts for a kind: steps, ring items, grid rows or chart points. Zero where it does not apply. */
+/**
+ * How many things `upTo` counts for a kind: steps, ring items, grid rows, chart points, and for the newer kinds their
+ * items, a network's links, slots' frames, an exchange's messages and amounts' flows. Zero where it does not apply.
+ */
 export function revealCount(picture: Picture): number {
   switch (picture.kind) {
     case 'flow':
@@ -62,6 +99,18 @@ export function revealCount(picture: Picture): number {
       return picture.rows.length;
     case 'chart':
       return picture.points.length;
+    case 'curve':
+    case 'scatter':
+    case 'timeline':
+      return picture.items.length;
+    case 'links':
+      return picture.links.length;
+    case 'slots':
+      return picture.frames.length;
+    case 'exchange':
+      return picture.messages.length;
+    case 'amounts':
+      return picture.flows.length;
     case 'statement':
     case 'plan':
       return 0;
@@ -94,6 +143,48 @@ export function partIds(picture: Picture): readonly string[] {
         ...picture.regions.map((region) => region.id),
         ...picture.routes.map((route) => route.id),
       ];
+    case 'curve':
+      return curvePartIds(picture);
+    case 'scatter':
+      return scatterPartIds(picture);
+    case 'timeline':
+      return picture.items.map((item) => item.id);
+    case 'links':
+      return linksPartIds(picture);
+    case 'slots':
+      return slotsPartIds(picture);
+    case 'exchange':
+      return exchangePartIds(picture);
+    case 'amounts':
+      return amountsPartIds(picture);
+  }
+}
+
+/**
+ * Whether a picture is a sketch: a drawing of an idea whose shapes are not measurements, which the plate says in words
+ * ("sketch, not to scale"). A curve and a scatter always are; a timeline is when it has no dates, a grid of slots when a
+ * cell is shaded by a qualitative `level`, and an amounts picture when its flows give a `size` and no figures.
+ */
+export function isSketch(picture: Picture): boolean {
+  switch (picture.kind) {
+    case 'curve':
+    case 'scatter':
+      return true;
+    case 'timeline':
+      return picture.axis?.from === undefined || picture.axis.to === undefined;
+    case 'slots':
+      return picture.frames.some((frame) => frame.cells.some((cell) => cell.level !== undefined));
+    case 'amounts':
+      return picture.flows.every((flow) => flow.value === undefined);
+    case 'statement':
+    case 'flow':
+    case 'cycle':
+    case 'grid':
+    case 'chart':
+    case 'plan':
+    case 'links':
+    case 'exchange':
+      return false;
   }
 }
 
@@ -115,11 +206,6 @@ function gridIssues(picture: Extract<Picture, { kind: 'grid' }>, path: string): 
     taken.add(key);
   });
   return issues;
-}
-
-/** A value as a number: thousands commas dropped. `FigureText` has already admitted the form. */
-export function figureValue(text: string): number {
-  return Number(text.replaceAll(',', ''));
 }
 
 function chartIssues(picture: Extract<Picture, { kind: 'chart' }>, path: string): IssueV3[] {
@@ -179,7 +265,10 @@ function planIssues(picture: Extract<Picture, { kind: 'plan' }>, path: string): 
 
 /**
  * Whether a picture's data hangs together: its ids are unique, everything it refers to exists, a plan's cells are on
- * the plan and its ways are straight, a bar is not negative. `path` is the picture's own path in the document.
+ * the plan and its ways are straight, a bar is not negative, and for each newer kind the rules of `newer-kinds.ts` (a
+ * curve item has one form, dates run in order, a link joins known nodes, a stack's frames are as wide as each other, a
+ * message's `stopAt` lies between its ends, a flow's figures are on every flow or on none). `path` is the picture's own
+ * path in the document.
  */
 export function pictureDataIssues(picture: Picture, path: string): IssueV3[] {
   const issues: IssueV3[] = duplicates(partIds(picture)) ? [{ code: 'picture_ids_duplicate', path }] : [];
@@ -190,6 +279,20 @@ export function pictureDataIssues(picture: Picture, path: string): IssueV3[] {
       return [...issues, ...chartIssues(picture, path)];
     case 'plan':
       return [...issues, ...planIssues(picture, path)];
+    case 'curve':
+      return [...issues, ...curveIssues(picture, path)];
+    case 'scatter':
+      return [...issues, ...scatterIssues(picture, path)];
+    case 'timeline':
+      return [...issues, ...timelineIssues(picture, path)];
+    case 'links':
+      return [...issues, ...linksIssues(picture, path)];
+    case 'slots':
+      return [...issues, ...slotsIssues(picture, path)];
+    case 'exchange':
+      return [...issues, ...exchangeIssues(picture, path)];
+    case 'amounts':
+      return [...issues, ...amountsIssues(picture, path)];
     case 'statement':
     case 'flow':
     case 'cycle':
@@ -227,7 +330,14 @@ function revealPlace(picture: Picture, itemId: string): number | undefined {
   switch (picture.kind) {
     case 'flow':
     case 'cycle':
-    case 'chart': {
+    case 'chart':
+    case 'curve':
+    case 'scatter':
+    case 'timeline':
+    case 'links':
+    case 'slots':
+    case 'exchange':
+    case 'amounts': {
       const at = orderedItems(picture).findIndex((item) => item.id === itemId);
       return at < 0 ? undefined : at + 1;
     }

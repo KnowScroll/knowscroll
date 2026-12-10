@@ -110,7 +110,10 @@ export type PlanMisconception =
     }
   | { readonly kind: 'none' };
 
-/** The kinds of picture a document v3 draws: scroll-model's `PICTURE_KINDS` (a library test keeps the two in step). */
+/**
+ * The kinds of picture a plan may name: scroll-model's `ORIGINAL_PICTURE_KINDS` (a library test keeps the two in step). The
+ * writer fills only these six; the seven kinds added in #895 (`curve` to `amounts`) join the plan when it learns them.
+ */
 export const PICTURE_KIND_IDS = ['statement', 'flow', 'cycle', 'grid', 'chart', 'plan'] as const;
 export type PictureKindId = (typeof PICTURE_KIND_IDS)[number];
 
