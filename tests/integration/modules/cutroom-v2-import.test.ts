@@ -76,6 +76,8 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
       mediaRoot,
       ffprobePath: ffprobe,
       logEvent,
+      // These tests follow a dispatch the moment it is made; the age threshold has its own test (cutroom-v2-order).
+      dispatchGraceMs: 0,
     });
   const ledger = () => postgresCutroomV2Ledger(db());
 
@@ -659,6 +661,7 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
         token: 'wrong-token-wrong-token-wrong-token',
         mediaRoot,
         ffprobePath: ffprobe,
+        dispatchGraceMs: 0,
       });
       expect(await wrong.follow({ attemptId })).toMatchObject({ kind: 'held', code: 'engine_unreachable' });
       expect(await attempt(attemptId)).toMatchObject({ state: 'dispatched' });

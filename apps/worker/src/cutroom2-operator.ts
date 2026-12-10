@@ -11,11 +11,13 @@ import { composeCutroomV2Operator } from '@knowscroll/backend/modules/content/ne
 type Print = (result: Record<string, unknown>) => void;
 
 const usage =
-  'usage: operator.js cutroom2 follow (--recipe <key> | --attempt <uuid>) [--wait-seconds <n>] | cutroom2 import --attempt <uuid> | cutroom2 publish --attempt <uuid> | cutroom2 status | cutroom2 write-off --attempt <uuid> --reason <text> | cutroom2 adopt-test --job <id> [--recipe <key>] (ci and local only)';
+  'usage: operator.js cutroom2 order --recipe <key> [--research] [--template <name>] | cutroom2 resend --attempt <uuid> | cutroom2 follow (--recipe <key> | --attempt <uuid>) [--wait-seconds <n>] | cutroom2 import --attempt <uuid> | cutroom2 publish --attempt <uuid> | cutroom2 status | cutroom2 write-off --attempt <uuid> --reason <text> | cutroom2 adopt-test --job <id> [--recipe <key>] (ci and local only)';
 
 const POLL_SECONDS = 20;
 const MAX_WAIT_SECONDS = 3600;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+const RECIPE_KEY = /^[a-z0-9][a-z0-9._-]{0,79}$/u;
+const TEMPLATE = /^[A-Za-z0-9._-]{1,80}$/u;
 const JOB_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
 
 const sleep = (seconds: number) => new Promise<void>((resolve) => setTimeout(resolve, seconds * 1000));
@@ -42,6 +44,19 @@ async function run(
   const attempt = text('attempt');
   const validAttempt = attempt !== undefined && UUID.test(attempt) ? attempt : undefined;
   switch (command) {
+    case 'order': {
+      const recipe = text('recipe');
+      const template = text('template');
+      if (recipe === undefined || !RECIPE_KEY.test(recipe)) return undefined;
+      if (template !== undefined && !TEMPLATE.test(template)) return undefined;
+      return operator.order({
+        recipeKey: recipe,
+        research: values['research'] === true,
+        ...(template === undefined ? {} : { template }),
+      });
+    }
+    case 'resend':
+      return validAttempt === undefined ? undefined : operator.resend({ attemptId: validAttempt });
     case 'follow': {
       const recipe = text('recipe');
       if ((validAttempt === undefined) === (recipe === undefined)) return undefined;
@@ -84,9 +99,10 @@ async function run(
 }
 
 /**
- * `node dist/operator.js cutroom2 <command> [options]`: the commands that bring a cutroom-v2 cut into a world (#911, #906). Results are
- * one JSON line on stdout, never request bytes, result text or credentials. Exit 0 done or under way, 2 refused or not ready yet, 1
- * failure. Nothing here orders, resends or spends: cutroom-v2 is only read (the order command is its own slice).
+ * `node dist/operator.js cutroom2 <command> [options]`: the commands that order a Reel from cutroom-v2 and bring its cut into a world (#911,
+ * #912, #906). Results are one JSON line on stdout, never request bytes, result text or credentials. Exit 0 done or under way, 2 refused
+ * or not ready yet, 1 failure. `order` and `resend` are the only commands that send anything (one POST, D-473) and so the only ones
+ * that spend; `order` is for the worlds dev, stage, ci and local.
  */
 export async function cutroom2Command(argv: readonly string[], print: Print, logEvent: LogEvent): Promise<number> {
   let parsed;
@@ -95,6 +111,8 @@ export async function cutroom2Command(argv: readonly string[], print: Print, log
       args: [...argv],
       options: {
         recipe: { type: 'string' },
+        research: { type: 'boolean' },
+        template: { type: 'string' },
         attempt: { type: 'string' },
         job: { type: 'string' },
         reason: { type: 'string' },

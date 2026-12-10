@@ -1060,15 +1060,17 @@ here yet) is reported with a code and changes nothing.
 
 Related: `docs/v2/decisions.md` D-041, `docs/v2/carried-forward-facts.md` CF-60 to CF-66, `ops/pool/README.md`.
 
-## Reels from cutroom-v2 (#911, #906, D-466 to D-474)
+## Reels from cutroom-v2 (#911, #912, #906, D-459, D-464 to D-474)
 
 Status: **implemented** against a fake cutroom-v2 with the real routes and rules, and over every test cut (every `reel.mp4` of the copy) in a local-only suite.
 **Not yet runtime-verified** against the real engine. It sits beside the Cutroom path above and imports nothing of `adapters/reel/*` or
-`adapters/cutroom/wire-v1` (they are removed later, D-469). Ordering and resending are a later slice: this one follows, copies and
-publishes a job that exists. The worker's `cutroom2` operator commands (`apps/worker/src/cutroom2-operator.ts`) are:
+`adapters/cutroom/wire-v1` (they are removed later, D-469). `order` and `resend` (#912) send the one POST that spends (runbook `docs/v2/operations/cutroom-v2-reels.md`); the rest follow, copy and
+publish a job that exists. The worker's `cutroom2` operator commands (`apps/worker/src/cutroom2-operator.ts`) are:
 
 | Command                                       | What it does                                                                                                         |
 | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `cutroom2 order --recipe <key> [--research] [--template]` | Orders one Reel for the recipe's twin Scroll: the twin's claims as facts (documented or synthesis, 6 to 48, else `too_few_facts`), `seconds` 45, `max_seconds` 59. Stores the exact request bytes, then sends one POST. Refuses `engine_busy` while another attempt is dispatched, running or unknown, `in_progress`, `already_published` |
+| `cutroom2 resend --attempt`                    | For an `unknown` attempt: looks the request up by id; a job found is adopted, `not found` sends the stored bytes again under the same request id |
 | `cutroom2 follow --recipe <key> \| --attempt` | Looks up a request that may have been sent (by its request id), reads the job, records its end, cost and verdict, then imports and publishes an approved cut. `--wait-seconds` polls every 20 s |
 | `cutroom2 import --attempt`                   | Copies the selected cut over HTTP into the media store, checks its size and hash against the result, probes it       |
 | `cutroom2 publish --attempt`                  | Admits the imported cut as a Reel in one transaction                                                                 |
@@ -1116,6 +1118,8 @@ Settings: `readCutroomV2Config` (`KS_WORLD`, `DATABASE_URL`, `KS_MEDIA_ROOT`, `K
   `pnpm --filter @knowscroll/integration-tests serve-test-cuts --runs <dir> --port 8798`) serves every cut of a folder as the job
   `<run>--cut<n>` with a result built from that cut's `plan.json`, `timeline.json`, `run.json` and `CREDITS.md`. The local-only suite
   `cutroom-v2-test-cuts.local.test.ts` (set `KS_TEST_CUTS_DIR`) adopts and imports them all and prints a table.
+
+- **Ordering** (D-473). The order freezes the twin's claims (`twinFacts`: documented or synthesis, in provenance order; a claim the engine cannot take as it is, such as one over 600 characters, is left out, never cut) and the request text (`title. dek`). The attempt stores the exact POST bytes and is committed `reserved`, then `dispatched`, before the one POST (10 s timeout, no retry, outside any transaction). 202 or 200-existing is `accepted`; 409 and other 4xx are `refused` with a code; a timeout, a dropped connection or a 5xx is `unknown`. `follow` leaves a `dispatched` attempt younger than the POST timeout plus 20 s alone (`dispatch_in_progress`), so it cannot race an `order`; an older one is an `unknown` `intent_without_answer`. `resend` always looks the request up first and sends the stored bytes only after a 404. The busy check (no other attempt dispatched, running or unknown) is a read before the reserve, not a lock: two operators ordering in the same second could both pass it; the engine itself runs one job at a time.
 
 Layers: `domain/cutroom-v2/` (result, checks, provenance, summary), `application/cutroom-v2/` (ports and the commands),
 `adapters/cutroom-v2/` (ledger, HTTP client, media, publisher, the world's recipe and twin, composition).

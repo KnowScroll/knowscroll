@@ -31,7 +31,9 @@ interface AttemptRow {
   take: number;
   origin: 'sent' | 'adopted';
   request_id: string;
+  request_utf8: string;
   state: AttemptState;
+  dispatched_age_ms: string | null;
   outcome_code: string | null;
   job_id: string | null;
   job_status: 'done' | 'failed' | null;
@@ -69,7 +71,9 @@ const attemptOf = (row: AttemptRow): AttemptRecord => ({
   take: row.take,
   origin: row.origin,
   requestId: row.request_id,
+  requestUtf8: row.request_utf8,
   state: row.state,
+  dispatchedAgeMs: row.dispatched_age_ms === null ? null : Number(row.dispatched_age_ms),
   outcomeCode: row.outcome_code,
   jobId: row.job_id,
   jobStatus: row.job_status,
@@ -95,7 +99,8 @@ const attemptOf = (row: AttemptRow): AttemptRecord => ({
 });
 
 /** An attempt with its media object, as every read returns it. */
-const attemptSelect = sql`select a.*, m.logical_key as media_key, m.size_bytes as media_size, m.probe as media_probe
+const attemptSelect = sql`select a.*, extract(epoch from clock_timestamp() - a.dispatched_at) * 1000 as dispatched_age_ms,
+    m.logical_key as media_key, m.size_bytes as media_size, m.probe as media_probe
   from content.cutroom_v2_attempts a left join content.media_objects m on m.id = a.media_id`;
 
 /** The `where` and `set` of one move: each starts from the state it names and from no other. */
@@ -232,6 +237,20 @@ export function postgresCutroomV2Ledger(db: Kysely<Database>, newId: () => strin
     async adoptedFor(jobId) {
       const { rows } = await sql<{ id: string }>`select id from content.cutroom_v2_attempts
         where origin = 'adopted' and job_id = ${jobId} order by reserved_at limit 1`.execute(db);
+      return rows[0] === undefined ? undefined : readAttempt(rows[0].id);
+    },
+
+    async latestOfOrder(orderId) {
+      const { rows } = await sql<{ id: string }>`select id from content.cutroom_v2_attempts
+        where order_id = ${orderId}::uuid order by take desc limit 1`.execute(db);
+      return rows[0] === undefined ? undefined : readAttempt(rows[0].id);
+    },
+
+    async inFlight(except) {
+      const { rows } = await sql<{ id: string }>`select id from content.cutroom_v2_attempts
+        where origin = 'sent' and (state in ('dispatched', 'unknown') or (state = 'accepted' and job_status is null))
+          and id is distinct from ${except ?? null}::uuid
+        order by reserved_at limit 1`.execute(db);
       return rows[0] === undefined ? undefined : readAttempt(rows[0].id);
     },
 

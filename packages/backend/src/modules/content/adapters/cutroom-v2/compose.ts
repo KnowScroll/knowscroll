@@ -3,7 +3,7 @@ import type { Kysely } from 'kysely';
 import type { Database } from '../../../../infrastructure/postgres/database.js';
 import type { LogEvent } from '../../../../infrastructure/observability/index.js';
 import { makeCutroomV2Operator, type CutroomV2Operator } from '../../application/cutroom-v2/operator.js';
-import { cutroomV2Client } from './http-client.js';
+import { cutroomV2Client, DISPATCH_MARGIN_MS, POST_TIMEOUT_MS } from './http-client.js';
 import { postgresCutroomV2Ledger } from './ledger.js';
 import { cutroomV2Media } from './media.js';
 import { postgresCutroomV2Publisher } from './publisher.js';
@@ -18,6 +18,10 @@ export interface CutroomV2Settings {
   readonly mediaRoot: string;
   readonly ffprobePath?: string | undefined;
   readonly logEvent?: LogEvent | undefined;
+  /** Tests only: how old a dispatch must be before `follow` may call it unknown. Default: the POST's timeout plus a margin. */
+  readonly dispatchGraceMs?: number | undefined;
+  /** Tests only: the POST's own timeout. */
+  readonly postTimeoutMs?: number | undefined;
 }
 
 /**
@@ -28,12 +32,17 @@ export function composeCutroomV2Operator(db: Kysely<Database>, settings: Cutroom
   return makeCutroomV2Operator({
     world: settings.world,
     ledger: postgresCutroomV2Ledger(db, randomUUID),
-    client: cutroomV2Client({ origin: settings.origin, token: settings.token }),
+    client: cutroomV2Client({
+      origin: settings.origin,
+      token: settings.token,
+      ...(settings.postTimeoutMs === undefined ? {} : { postTimeoutMs: settings.postTimeoutMs }),
+    }),
     media: cutroomV2Media({ mediaRoot: settings.mediaRoot, ffprobePath: settings.ffprobePath }),
     publisher: postgresCutroomV2Publisher(db),
     worldFacts: postgresCutroomV2World(db),
     sha256,
     newId: randomUUID,
+    dispatchGraceMs: settings.dispatchGraceMs ?? POST_TIMEOUT_MS + DISPATCH_MARGIN_MS,
     emit: (_event, job) =>
       settings.logEvent?.('content.cutroom_v2_job_finished', {
         attemptId: job.attemptId,
