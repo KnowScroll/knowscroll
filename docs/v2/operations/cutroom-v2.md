@@ -107,4 +107,5 @@ running job is resumed from its checkpoints).
   passed). The first start, `/health` and a real job are proved in #914.
 - Memory was measured on a re-render from checkpoints (2704 MiB anonymous peak, 2026-12-10), not yet on a
   full job with model calls and the review's frame gates; recheck the peak after the first real jobs.
+- `TasksMax=2048` is an estimate (the first job was cut off at 512): read the unit's `pids.peak` after the first real jobs.
 - `CUTROOM_VOICE_MODELS` is the bake-off's passing models (cutroom-v2#96, D-462).

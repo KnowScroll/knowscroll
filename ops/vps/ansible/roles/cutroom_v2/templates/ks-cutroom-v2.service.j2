@@ -1,6 +1,7 @@
 # cutroom-v2 (#906, #907) — managed by ops/vps/ansible. Request in, vertical reel out: the harness and its
 # engine at the pinned release in /srv/knowscroll/cutroom-v2/current, listening on loopback only.
-# Not restarted by Ansible: a changed unit takes effect when an operator restarts it (docs/v2/operations/cutroom-v2.md).
+# Not restarted by Ansible: Memory* and TasksMax apply at the role's daemon-reload; other changes when an operator
+# restarts it (docs/v2/operations/cutroom-v2.md).
 [Unit]
 Description=KnowScroll cutroom-v2
 After=network-online.target
@@ -51,8 +52,9 @@ CPUWeight=20
 IOWeight=20
 Nice=10
 OOMScoreAdjust=700
-# Threads and processes. The render starts five Chrome browsers at once beside the checking one; 512 stopped the
-# first real job (#914, 2026-12-10: pids.max hit 905 times, Chrome aborted, "socket hang up"). Memory is the real cap.
+# Threads and processes. The render starts five Chrome browsers and five FFmpeg encoders at once beside the checking
+# browser; 512 stopped the first real job (#914, 2026-12-10: pids.max hit 905 times, Chrome aborted, "socket hang up").
+# MemoryMax bounds the renders; TasksMax stays the guard against runaway forking.
 TasksMax=2048
 
 # Sandbox. RestrictNamespaces is left off on purpose: Chrome's own sandbox needs user namespaces
