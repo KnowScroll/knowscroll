@@ -8,7 +8,7 @@ import seasons from '../approved/seasons-v5.json' with { type: 'json' };
 import tides from '../approved/tides-v4.json' with { type: 'json' };
 import { cutroomReadClient } from './cutroom/read-client.js';
 import { validateEngineRecord } from './cutroom/validate-record.js';
-import { probeReel } from './cutroom/probe.js';
+import { probeReel } from './media/reel-probe.js';
 
 const approved = { greenhouse, 'seasons-v5': seasons, 'tides-v4': tides };
 export interface CutroomImportSettings {

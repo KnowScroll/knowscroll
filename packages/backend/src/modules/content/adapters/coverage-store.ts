@@ -39,7 +39,7 @@ import { admissionTransaction, makeAdmissionStore } from './postgres-store.js';
 import { coverageTargetOfV2 } from './coverage-target-v2.js';
 import { coverageTargetOfV3 } from './coverage-target-v3.js';
 import { coverageTargetOfReel } from './coverage-target-reel.js';
-import { ReelCoverageProvenanceSchema } from '../domain/reel-coverage.js';
+import { ReelTwinOfProvenanceSchema } from '../domain/cutroom-v2/provenance.js';
 import { notUnderReview } from './review-gate-sql.js';
 import { readingFactsOf } from './scroll-compiler.js';
 
@@ -101,7 +101,7 @@ async function readReelTarget(
     where a.id=${ref.assetId}::uuid and a.kind='reel' and ${reachable}
       and r.revision=${ref.assetRevision}`.execute(db);
   const row = result.rows[0];
-  const provenance = ReelCoverageProvenanceSchema.safeParse(row?.provenance);
+  const provenance = ReelTwinOfProvenanceSchema.safeParse(row?.provenance);
   if (!row || !provenance.success) return undefined;
   const { twin } = provenance.data;
   // The twin must be the Scroll as it is served now: a Reel cut from a Scroll that was corrected since rests on claims the

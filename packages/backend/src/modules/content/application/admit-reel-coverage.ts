@@ -15,6 +15,7 @@ export type ReelCoverageOutcome =
         | 'not_a_reel'
         | 'recipe_mismatch'
         | 'retracted'
+        | 'research_reel'
         | Extract<ReelCoveragePlan, { kind: 'refused' }>['code'];
     };
 
@@ -45,10 +46,12 @@ export async function admitReelCoverage(
   const target = await p.lockTarget(tx, ref);
   if (target === undefined) return { kind: 'not_admitted', code: 'target_unavailable' };
   if (target.format !== 'reel') return { kind: 'not_admitted', code: 'not_a_reel' };
+  // A research Reel rests on no twin claims and lives in a unit of its own (D-465): it gets no coverage, whatever recipe is asked.
+  if (target.research === true) return { kind: 'not_admitted', code: 'research_reel' };
   if (target.explanationUnitId !== recipe.explanationUnitId) return { kind: 'not_admitted', code: 'recipe_mismatch' };
   // The catalogue is read once: the one release decides everything here (D-419).
   const catalogue = await p.catalogue(tx);
-  const plan = planReelCoverage(recipe, target, catalogue);
+  const plan = planReelCoverage(recipe, target, catalogue, target.reelRule);
   if (plan.kind === 'refused') return { kind: 'not_admitted', code: plan.code };
   const previous = await p.readHead(tx, ref);
   // A new catalogue release alone is not a new decision, and nor is a rewording the catalogue still accepts as the same meaning:

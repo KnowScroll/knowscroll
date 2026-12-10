@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CONCEPT_CATALOGUE_VERSION } from './catalogue/types.js';
 import { REEL_COVERAGE_POLICY, type CoverageCatalogue, type CoverageMapping, type CoverageTarget } from './coverage.js';
 import type { LibraryRecipe } from './library/plan.js';
+import type { CutroomV2Shot } from './cutroom-v2/provenance.js';
 import { ReelBriefSchema } from './reel/script.js';
 
 /**
@@ -9,6 +10,12 @@ import { ReelBriefSchema } from './reel/script.js';
  * stored with the mapping as the basis of the decision, and no person or model approves it.
  */
 export const REEL_RECIPE_COVERAGE_RULE = 'reel-recipe-coverage.v1' as const;
+/**
+ * The rule for a Reel made by cutroom-v2 (D-471): its segments are the shots, with the times the engine reports, and each
+ * is judged by the claims it names. `reel-recipe-coverage.v1` stays for every Reel made from a script, unchanged.
+ */
+export const REEL_RECIPE_COVERAGE_RULE_V2 = 'reel-recipe-coverage.v2' as const;
+export type ReelCoverageRule = typeof REEL_RECIPE_COVERAGE_RULE | typeof REEL_RECIPE_COVERAGE_RULE_V2;
 
 /** Fewer eligible segments cannot show a viewer met the lesson, so no coverage is claimed. */
 export const MIN_REEL_SEGMENTS = 3;
@@ -83,8 +90,48 @@ export function segmentIsSupported(segment: ReelSegment, provenance: ReelCoverag
   );
 }
 
+/**
+ * The segments of a cutroom-v2 Reel under rule `reel-recipe-coverage.v2`: one for each shot, `s<n>`, with the shot's real
+ * times in milliseconds and the fact ids it cites. The segments tile the Reel: the first starts at 0, each starts where the
+ * one before ended (the engine's shots may differ from one another by a few hundredths of a second), and the last ends at the
+ * duration. `undefined` when the shots cannot tile the Reel: numbered other than 1 to N, or a shot left with no time.
+ * Pure and deterministic.
+ */
+export function reelShotSegmentsOf(
+  shots: readonly Pick<CutroomV2Shot, 'n' | 'end_s' | 'facts'>[],
+  durationMs: number,
+): ReelSegment[] | undefined {
+  let startMs = 0;
+  const segments: ReelSegment[] = [];
+  for (const [index, shot] of shots.entries()) {
+    const last = index === shots.length - 1;
+    const endMs = last ? durationMs : Math.min(Math.round(shot.end_s * 1000), durationMs);
+    if (shot.n !== index + 1 || endMs <= startMs) return undefined;
+    segments.push({ id: `s${String(shot.n)}`, startMs, endMs, claimIds: shot.facts });
+    startMs = endMs;
+  }
+  return segments;
+}
+
+/**
+ * A shot's segment can bind a facet only when it cites at least one fact and every one it cites is a claim of the twin
+ * Scroll (at the revision the Reel rests on) that is documented or a synthesis, and not a fact the engine derived. Decided per
+ * claim: an interpretation elsewhere in the twin does not take this segment out. `supportedClaimIds` are the twin's claims
+ * that are documented or synthesis; `derivedFactIds` are the result's facts whose source is `derived`.
+ */
+export function shotSegmentIsSupported(
+  segment: ReelSegment,
+  supportedClaimIds: ReadonlySet<string>,
+  derivedFactIds: ReadonlySet<string>,
+): boolean {
+  return (
+    segment.claimIds.length > 0 &&
+    segment.claimIds.every((claimId) => supportedClaimIds.has(claimId) && !derivedFactIds.has(claimId))
+  );
+}
+
 export type ReelCoveragePlan =
-  | { readonly kind: 'planned'; readonly mapping: CoverageMapping; readonly rule: typeof REEL_RECIPE_COVERAGE_RULE }
+  | { readonly kind: 'planned'; readonly mapping: CoverageMapping; readonly rule: ReelCoverageRule }
   | { readonly kind: 'refused'; readonly code: 'too_few_segments' | 'facet_not_in_catalogue' };
 
 type RecipeFacets = Pick<LibraryRecipe, 'topicId' | 'facetId' | 'supportingFacetId'>;
@@ -92,7 +139,10 @@ type RecipeFacets = Pick<LibraryRecipe, 'topicId' | 'facetId' | 'supportingFacet
 /**
  * Binds a recipe's declared facets to segments of the stored Reel, as the Scroll rule binds them to blocks.
  *
- * - Eligible segments are the narration sentences whose claims are documented in the twin Scroll.
+ * - Eligible segments are the ones the target marks supported: under v1 the narration sentences whose claims are documented in
+ *   the twin Scroll, under v2 the shots whose cited claims are each documented or a synthesis there. The `rule` is the one that
+ *   cut the segments and is recorded as the basis of the decision; the binding itself is the same under both (the mapping stays
+ *   `reel-static-coverage.v1`).
  * - The primary facet needs the first, middle and last eligible segment, so watching the opening never counts.
  * - The supporting facet, when declared, needs the last two eligible segments.
  *
@@ -104,6 +154,7 @@ export function planReelCoverage(
   recipe: RecipeFacets,
   target: CoverageTarget,
   catalogue: CoverageCatalogue,
+  rule: ReelCoverageRule = REEL_RECIPE_COVERAGE_RULE,
 ): ReelCoveragePlan {
   const eligible = target.blocks.filter((block) => block.truthSupported && block.span !== undefined);
   if (eligible.length < MIN_REEL_SEGMENTS) return { kind: 'refused', code: 'too_few_segments' };
@@ -132,7 +183,7 @@ export function planReelCoverage(
   }
   return {
     kind: 'planned',
-    rule: REEL_RECIPE_COVERAGE_RULE,
+    rule,
     mapping: {
       version: REEL_COVERAGE_POLICY,
       documentSha256: target.documentSha256,

@@ -2,7 +2,15 @@ import { canonicalSha256 } from '@knowscroll/scroll-model';
 import { z } from 'zod';
 import { ReelDocumentSchema } from '@knowscroll/contracts';
 import type { CoverageRef, CoverageTarget } from '../domain/coverage.js';
-import { ReelCoverageProvenanceSchema, reelSegmentsOf, segmentIsSupported } from '../domain/reel-coverage.js';
+import { ReelProvenanceV2Schema, type ReelProvenanceV2 } from '../domain/cutroom-v2/provenance.js';
+import {
+  REEL_RECIPE_COVERAGE_RULE_V2,
+  ReelCoverageProvenanceSchema,
+  reelSegmentsOf,
+  reelShotSegmentsOf,
+  segmentIsSupported,
+  shotSegmentIsSupported,
+} from '../domain/reel-coverage.js';
 import { ReadingFactsSchema } from './reading-facts-schema.js';
 
 /** The stored rows a Reel's coverage target is read from. */
@@ -42,6 +50,18 @@ export function twinClaimsSupported(provenance: unknown): boolean {
   return record.success && record.data.claims.every((claim) => SUPPORTED_TRUTH_STATES.includes(claim.truthState));
 }
 
+/** The ids of the twin's claims that are documented or a synthesis: what a cutroom-v2 segment may cite, claim by claim (D-471). */
+export function supportedTwinClaimIds(provenance: unknown): ReadonlySet<string> {
+  const record = TwinClaimsSchema.safeParse(provenance);
+  return new Set(
+    record.success
+      ? record.data.claims
+          .filter((claim) => SUPPORTED_TRUTH_STATES.includes(claim.truthState))
+          .map((claim) => claim.claimId)
+      : [],
+  );
+}
+
 const FACTUAL_FRAMING_SHA256 = canonicalSha256({ kind: 'factual' });
 
 /**
@@ -61,6 +81,8 @@ export function coverageTargetOfReel(
   twin: StoredTwinRevision | undefined,
   ref: CoverageRef,
 ): CoverageTarget | undefined {
+  const v2 = ReelProvenanceV2Schema.safeParse(row.provenance);
+  if (v2.success) return coverageTargetOfCutroomV2Reel(row, twin, ref, v2.data);
   const document = ReelDocumentSchema.safeParse(row.document);
   const provenance = ReelCoverageProvenanceSchema.safeParse(row.provenance);
   const facts = ReadingFactsSchema.safeParse(row.reading_facts);
@@ -94,6 +116,71 @@ export function coverageTargetOfReel(
       type: 'segment',
       nested: false,
       truthSupported: twinSupported && segmentIsSupported(segment, record),
+      span: [segment.startMs, segment.endMs] as const,
+    })),
+  };
+}
+
+/**
+ * The coverage target of a Reel cutroom-v2 made (rule `reel-recipe-coverage.v2`, D-471): one segment for each shot, with the
+ * shot's real times, each truth-supported when every claim it cites is a claim of the twin Scroll that is documented or a
+ * synthesis (not a fact the engine derived). The twin is still the one a reader is served now, as for v1.
+ *
+ * A research Reel (D-465) yields a target that says so and has no segments: it rests on no twin claims and is never mapped.
+ * `undefined` for a fixture, when the stored rows disagree, when the shots cannot tile the Reel, or when the twin is not a
+ * factual Scroll of the Reel's unit.
+ */
+function coverageTargetOfCutroomV2Reel(
+  row: StoredReelRevision,
+  twin: StoredTwinRevision | undefined,
+  ref: CoverageRef,
+  record: ReelProvenanceV2,
+): CoverageTarget | undefined {
+  const document = ReelDocumentSchema.safeParse(row.document);
+  const facts = ReadingFactsSchema.safeParse(row.reading_facts);
+  if (!document.success || !facts.success) return undefined;
+  if (
+    document.data.fixture ||
+    record.fixture ||
+    record.testMaterial !== undefined ||
+    row.provenance_kind !== 'cutroom_import' ||
+    record.schemaVersion !== row.provenance_version ||
+    document.data.assetId !== ref.assetId ||
+    document.data.revision !== ref.assetRevision ||
+    facts.data.v !== 2 ||
+    facts.data.reelDurationMs !== document.data.durationMs
+  )
+    return undefined;
+  const common = {
+    format: 'reel',
+    reelRule: REEL_RECIPE_COVERAGE_RULE_V2,
+    documentSha256: row.document_sha256,
+    provenanceSha256: canonicalSha256(row.provenance),
+    explanationUnitId: row.explanation_unit_id,
+    framing: 'factual',
+    framingSha256: FACTUAL_FRAMING_SHA256,
+    readingFactsVersion: 2,
+    readingFactsSha256: canonicalSha256(facts.data),
+  } as const;
+  if (record.research) return { ...common, research: true, blocks: [] };
+  if (
+    twin === undefined ||
+    record.twin.explanationUnitId !== row.explanation_unit_id ||
+    twin.explanation_unit_id !== row.explanation_unit_id ||
+    twin.framing_kind !== 'factual'
+  )
+    return undefined;
+  const segments = reelShotSegmentsOf(record.result.shots, document.data.durationMs);
+  if (segments === undefined) return undefined;
+  const supported = supportedTwinClaimIds(twin.provenance);
+  const derived = new Set(record.result.facts.filter((fact) => fact.source === 'derived').map((fact) => fact.id));
+  return {
+    ...common,
+    blocks: segments.map((segment) => ({
+      id: segment.id,
+      type: 'segment',
+      nested: false,
+      truthSupported: shotSegmentIsSupported(segment, supported, derived),
       span: [segment.startMs, segment.endMs] as const,
     })),
   };

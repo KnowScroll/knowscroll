@@ -4,7 +4,7 @@ import { canonicalSha256 } from '@knowscroll/scroll-model';
 import { seedSnapshot } from '../domain/catalogue/seed.js';
 import type { CoverageTarget } from '../domain/coverage.js';
 import { LIBRARY_SYSTEMS } from '../domain/library/index.js';
-import { REEL_RECIPE_COVERAGE_RULE } from '../domain/reel-coverage.js';
+import { REEL_RECIPE_COVERAGE_RULE, REEL_RECIPE_COVERAGE_RULE_V2 } from '../domain/reel-coverage.js';
 import { admitRecipeCoverage } from './admit-recipe-coverage.js';
 import { admitReelCoverage } from './admit-reel-coverage.js';
 import { readmitRecipeCoverage } from './readmit-recipe-coverage.js';
@@ -116,6 +116,23 @@ describe('admitReelCoverage (in-memory ports; the SQL adapter is covered in inte
       expect(await admitReelCoverage(ports, tx, recipe, ref)).toEqual({ kind: 'not_admitted', code });
       expect(heads).toEqual([]);
     }
+  });
+
+  it('records rule v2 as the basis when the target was cut by it, and gives a research Reel nothing', async () => {
+    const v2 = memoryPorts({ ...reelTarget(6), reelRule: REEL_RECIPE_COVERAGE_RULE_V2 });
+    expect(await admitReelCoverage(v2.ports, tx, recipe, ref)).toMatchObject({ kind: 'admitted' });
+    expect(v2.heads[0]?.semanticReviewReference).toBe(`${REEL_RECIPE_COVERAGE_RULE_V2}:fixture-unit`);
+    // The research check comes before the unit check: a research Reel lives in a unit of its own.
+    const research = memoryPorts({
+      ...reelTarget(0, 'research-unit'),
+      reelRule: REEL_RECIPE_COVERAGE_RULE_V2,
+      research: true,
+    });
+    expect(await admitReelCoverage(research.ports, tx, recipe, ref)).toEqual({
+      kind: 'not_admitted',
+      code: 'research_reel',
+    });
+    expect(research.heads).toEqual([]);
   });
 
   it('is refused by the Scroll rule, which never decides a Reel’s coverage', async () => {

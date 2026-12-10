@@ -12,6 +12,9 @@ import {
 import { LIBRARY_SYSTEMS } from './library/index.js';
 import {
   planReelCoverage,
+  REEL_RECIPE_COVERAGE_RULE_V2,
+  reelShotSegmentsOf,
+  shotSegmentIsSupported,
   ReelCoverageProvenanceSchema,
   reelSegmentsOf,
   segmentIsSupported,
@@ -256,5 +259,41 @@ describe('a Reel’s mapping is checked against the Reel stored', () => {
     expect(CoverageMappingSchema.safeParse(short).success).toBe(false);
     const scrollWithSpans = { ...mapping, version: 'scroll-static-coverage.v1' };
     expect(CoverageMappingSchema.safeParse(scrollWithSpans).success).toBe(false);
+  });
+});
+
+describe('the segments of a cutroom-v2 Reel are its shots (rule v2, D-471)', () => {
+  const shot = (n: number, end_s: number, facts: string[] = [`f${String(n)}`]) => ({ n, end_s, facts });
+
+  it('tile the Reel: from 0, each where the one before ended, to the duration', () => {
+    const segments = reelShotSegmentsOf([shot(1, 7.5), shot(2, 15.004), shot(3, 29.9)], 30_000);
+    expect(segments).toEqual([
+      { id: 's1', startMs: 0, endMs: 7500, claimIds: ['f1'] },
+      { id: 's2', startMs: 7500, endMs: 15_004, claimIds: ['f2'] },
+      { id: 's3', startMs: 15_004, endMs: 30_000, claimIds: ['f3'] },
+    ]);
+  });
+
+  it('are refused when the shots are misnumbered or a shot is left with no time', () => {
+    expect(reelShotSegmentsOf([shot(2, 10), shot(3, 20)], 30_000)).toBeUndefined();
+    expect(reelShotSegmentsOf([shot(1, 10), shot(2, 10), shot(3, 20)], 30_000)).toBeUndefined();
+    expect(reelShotSegmentsOf([shot(1, 40), shot(2, 50)], 30_000)).toBeUndefined();
+  });
+
+  it('are supported by cited claims, each documented or synthesis in the twin and none derived', () => {
+    const segment = { id: 's1', startMs: 0, endMs: 1000, claimIds: ['a', 'b'] };
+    const ok = new Set(['a', 'b']);
+    expect(shotSegmentIsSupported(segment, ok, new Set())).toBe(true);
+    expect(shotSegmentIsSupported(segment, new Set(['a']), new Set())).toBe(false);
+    expect(shotSegmentIsSupported(segment, ok, new Set(['b']))).toBe(false);
+    expect(shotSegmentIsSupported({ ...segment, claimIds: [] }, ok, new Set())).toBe(false);
+  });
+
+  it('plan to the same binding, under the rule given, and the mapping stays reel-static-coverage.v1', () => {
+    const target = targetOf(provenanceOf(SENTENCES));
+    const planned = planReelCoverage(recipe, target, catalogue, REEL_RECIPE_COVERAGE_RULE_V2);
+    expect(planned).toMatchObject({ kind: 'planned', rule: 'reel-recipe-coverage.v2' });
+    expect(planned.kind === 'planned' && planned.mapping.version).toBe(REEL_COVERAGE_POLICY);
+    expect(planReelCoverage(recipe, target, catalogue)).toMatchObject({ rule: 'reel-recipe-coverage.v1' });
   });
 });

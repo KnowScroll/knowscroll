@@ -2,6 +2,13 @@ import { execFile } from 'node:child_process';
 import { open } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { z } from 'zod';
+/**
+ * The frame rates a Reel may have, in frames a second (D-468). cutroom-v2 cuts report `avg_frame_rate` such as
+ * `10882560/362747` (30.0004), so the match has a tolerance.
+ */
+const REEL_FRAME_RATES = [24, 30] as const;
+const FRAME_RATE_TOLERANCE = 0.01;
+
 const probeSchema = z.object({
   format: z.object({
     format_name: z.string(),
@@ -33,7 +40,8 @@ export async function probeReel(path: string, binary = '/usr/bin/ffprobe') {
   const a = audio[0];
   const durationMs = Math.round(Number(probe.format.duration) * 1000);
   const [numerator, denominator] = (v?.avg_frame_rate ?? '').split('/').map(Number);
-  const fps = (numerator ?? 0) / (denominator ?? 0);
+  const measured = (numerator ?? 0) / (denominator ?? 0);
+  const fps = Math.round(measured * 1000) / 1000;
   if (
     probe.format.tags?.['major_brand'] === 'qt  ' ||
     !probe.format.format_name.split(',').includes('mp4') ||
@@ -45,7 +53,7 @@ export async function probeReel(path: string, binary = '/usr/bin/ffprobe') {
     v.width === undefined ||
     v.height === undefined ||
     Math.abs(v.width / v.height / (9 / 16) - 1) > 0.02 ||
-    Math.abs(fps - 24) > 0.001 ||
+    !REEL_FRAME_RATES.some((rate) => Math.abs(measured - rate) <= FRAME_RATE_TOLERANCE) ||
     a.sample_rate !== '48000' ||
     a.channels !== 2 ||
     !Number.isFinite(durationMs) ||
@@ -85,7 +93,7 @@ export async function probeReel(path: string, binary = '/usr/bin/ffprobe') {
     durationMs,
     width: v.width,
     height: v.height,
-    fps: 24,
+    fps,
     audioHz: 48000,
     channels: 2,
     faststart: true,

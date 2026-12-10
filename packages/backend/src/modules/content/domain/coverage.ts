@@ -87,6 +87,10 @@ export type CoverageAuthority = z.infer<typeof CoverageAuthoritySchema>;
 export interface CoverageTarget {
   /** `reel` for a Reel's segments; absent for a Scroll's blocks. */
   readonly format?: 'reel';
+  /** The rule that cut a Reel's segments; absent means `reel-recipe-coverage.v1`. */
+  readonly reelRule?: 'reel-recipe-coverage.v1' | 'reel-recipe-coverage.v2';
+  /** A cutroom-v2 research Reel: made from the web, not from a twin's claims, so it is never mapped (D-465). */
+  readonly research?: true;
   readonly documentSha256: string;
   readonly provenanceSha256: string;
   readonly explanationUnitId: string;
