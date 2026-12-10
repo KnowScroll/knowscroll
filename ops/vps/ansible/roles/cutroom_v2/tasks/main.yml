@@ -166,6 +166,8 @@
     src: "{{ ks_cutroom_v2_root }}/releases/{{ ks_cutroom_v2_commit }}"
     dest: "{{ ks_cutroom_v2_root }}/current"
     state: link
+  # A preview never fetches the release, so the folder may not exist yet; the real run makes it first.
+  ignore_errors: "{{ ansible_check_mode }}"
 
 # ---- settings, the secret folder and the token ----
 - name: Folder for cutroom-v2's readable settings
@@ -199,8 +201,8 @@
     mode: "0700"
 
 # One task makes both files, on the server, so the token never reaches Ansible's controller, output or
-# registered variables. Made only when absent; a rerun never rotates it. If one file is lost, it is
-# rebuilt from the other. A token of any other shape stops the role.
+# registered variables. Made only when absent; a rerun never rotates it. If knowscroll.env is lost, it is
+# rebuilt from api.env; if api.env is lost, a new token is made and both files are rewritten. A token of any other shape stops the role.
 - name: The API token, made on the server for cutroom-v2 and for KnowScroll (values never reach Ansible output)
   ansible.builtin.shell: |
     set -eu

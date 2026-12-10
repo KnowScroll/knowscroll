@@ -22,7 +22,7 @@ own user, and may never take memory, CPU or disk time from Postgres or the world
 
 Limits in the unit: `MemoryMax` and `MemoryHigh` from `ks_cutroom_v2_memory_max` and
 `ks_cutroom_v2_memory_high` (the group_vars say how they are chosen), `CPUWeight=20`, `IOWeight=20`,
-`Nice=10`, `OOMScoreAdjust=500` (the kernel kills it before any world), `TasksMax=512`. The sandbox is
+`Nice=10`, `OOMScoreAdjust=700` (above every world, so the kernel kills it first), `TasksMax=512`. The sandbox is
 `NoNewPrivileges`, `PrivateTmp`, `ProtectSystem=strict` (writes only to `var/`), `ProtectHome`, and
 `/etc/knowscroll` hidden from the program. `RestrictNamespaces` is not set, because Chrome's sandbox
 needs user namespaces. Chrome is never started with `--no-sandbox`.
@@ -104,4 +104,4 @@ running job is resumed from its checkpoints).
 - The role has not run on the server: no clone, no `npm ci`, no Chrome install, no token, no start.
 - Chrome's sandbox under AppArmor for this user is not proved until the role's check passes on the server.
 - The memory of one real render is not measured; the limit in group_vars is a placeholder.
-- `CUTROOM_VOICE_MODELS` is a placeholder until the voice bake-off (cutroom-v2#96).
+- `CUTROOM_VOICE_MODELS` is the bake-off's passing models (cutroom-v2#96, D-462).

@@ -195,9 +195,9 @@ ks_cutroom_v2_port: 8798
 # memory before the first start and sets both values here (MemoryHigh a bit under MemoryMax).
 ks_cutroom_v2_memory_high: 1792M
 ks_cutroom_v2_memory_max: 2G
-# CUTROOM_VOICE_MODELS: the voice engines to try, in order. A placeholder until the voice bake-off (cutroom-v2#96);
-# minimax uses the key the server already has. Allowed names are listed in cutroom-v2 src/config.ts.
-ks_cutroom_v2_voice_models: [minimax]
+# CUTROOM_VOICE_MODELS: the voice engines to try, in order. Allowed names are listed in cutroom-v2 src/config.ts.
+# The bake-off's passing models, in the owner's order (D-462, cutroom-v2#96): needs a cutroom-v2 commit that knows them.
+ks_cutroom_v2_voice_models: [gemini-tts, mai, eleven-v4-turbo, heygen-paid, qwen-tts]
 # Worlds whose worker reads KS_CUTROOM_V2_URL and KS_CUTROOM_V2_TOKEN (a drop-in of the worker unit only). It takes
 # effect at that worker's next restart (the next deploy); Ansible never restarts a ks2-* unit.
 ks_cutroom_v2_worlds: [dev]

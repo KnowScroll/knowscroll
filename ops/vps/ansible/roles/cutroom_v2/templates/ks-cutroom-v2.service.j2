@@ -23,6 +23,10 @@ EnvironmentFile=/etc/knowscroll/secrets/cutroom-v2/api.env
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 # No home folder: Chrome's profile and crash files go to the private /tmp, which is gone at each stop.
 Environment=HOME=/tmp
+# The code folder is root-owned; let the service user's git read its commit for run.json.
+Environment=GIT_CONFIG_COUNT=1
+Environment=GIT_CONFIG_KEY_0=safe.directory
+Environment=GIT_CONFIG_VALUE_0=*
 Environment=XDG_CONFIG_HOME=/tmp/.config
 Environment=XDG_CACHE_HOME=/tmp/.cache
 ExecStart=/usr/bin/node src/cli.ts serve
@@ -36,13 +40,13 @@ Restart=on-failure
 RestartSec=30
 
 # Rendering must never take memory, CPU or disk time from Postgres or the worlds. The kernel kills
-# this service first under memory pressure.
+# this service first under memory pressure: 700 is above every world (dev 500, stage 200, live 0).
 MemoryHigh={{ ks_cutroom_v2_memory_high }}
 MemoryMax={{ ks_cutroom_v2_memory_max }}
 CPUWeight=20
 IOWeight=20
 Nice=10
-OOMScoreAdjust=500
+OOMScoreAdjust=700
 TasksMax=512
 
 # Sandbox. RestrictNamespaces is left off on purpose: Chrome's own sandbox needs user namespaces
