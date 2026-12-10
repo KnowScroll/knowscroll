@@ -347,10 +347,10 @@ export async function makeClip(path: string, seconds = 21, ffmpeg = 'ffmpeg'): P
 const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
 
 /** One cut of an old run, as a finished job `<run>--cut<n>` with a contract result built from the cut's own files. */
-function jobOfCut(root: string, run: string, cut: number, ffprobe: string): FakeJob {
+function jobOfCut(root: string, found: FoundCut, ffprobe: string): FakeJob {
+  const { run, cut, id } = found;
   const dir = join(root, run);
-  const cutDir = join(dir, `reel-v${cut}`);
-  const id = `${run}--cut${cut}`;
+  const cutDir = join(root, found.dir);
   const build = async (): Promise<FakeResult> => {
     const plan = readJson(join(cutDir, 'plan.json')) as {
       title?: string;
@@ -365,20 +365,22 @@ function jobOfCut(root: string, run: string, cut: number, ffprobe: string): Fake
     if (plan.shots.length !== timeline.shots.length)
       throw new Error('plan and timeline have a different number of shots');
     const runFile = join(dir, 'run.json');
-    const record = existsSync(runFile)
-      ? (readJson(runFile) as {
-          selected?: { cut?: number };
-          approved?: boolean;
-          totals?: { usd?: number };
-          cuts?: {
-            n: number;
-            template?: string;
-            voice_model?: string;
-            gates?: { name: string; pass: boolean; mode: string }[];
-            review?: { summary?: string; scores?: Record<string, number> } | null;
-          }[];
-        })
-      : undefined;
+    // The run's verdict is about its selected cuts; an earlier try (`reel-v2-attempt1`) or a loose file has none of its own.
+    const record =
+      id === `${run}--cut${cut}` && existsSync(runFile)
+        ? (readJson(runFile) as {
+            selected?: { cut?: number };
+            approved?: boolean;
+            totals?: { usd?: number };
+            cuts?: {
+              n: number;
+              template?: string;
+              voice_model?: string;
+              gates?: { name: string; pass: boolean; mode: string }[];
+              review?: { summary?: string; scores?: Record<string, number> } | null;
+            }[];
+          })
+        : undefined;
     const summaryFile = join(dir, 'reel-summary.json');
     const summary = existsSync(summaryFile)
       ? (readJson(summaryFile) as {
@@ -447,21 +449,45 @@ function jobOfCut(root: string, run: string, cut: number, ffprobe: string): Fake
 
 const round3 = (value: number) => Math.round(value * 1000) / 1000;
 
-/** Every `reel-v<n>/reel.mp4` of the runs in a folder, as finished jobs. The folder is only read. */
+/** A folder with a `reel.mp4` in it, and the job it is served as. */
+interface FoundCut {
+  /** The folder, relative to the runs folder (`.` is not used: a run that holds the file itself is the folder of that run). */
+  readonly dir: string;
+  readonly run: string;
+  readonly cut: number;
+  readonly id: string;
+}
+
+function findCuts(base: string): FoundCut[] {
+  const found: FoundCut[] = [];
+  const walk = (relative: string) => {
+    const here = join(base, relative);
+    const entries = readdirSync(here, { withFileTypes: true });
+    if (relative !== '' && entries.some((entry) => entry.isFile() && entry.name === 'reel.mp4')) {
+      const parts = relative.split('/');
+      const run = parts[0]!;
+      const named = /^reel-v(\d+)(-[A-Za-z0-9]+)?$/.exec(parts.at(-1)!);
+      // `<run>/reel-v<n>` is cut n of the run; `reel-v<n>-attempt1` is an earlier try of it; anything else is a file of its own.
+      found.push(
+        parts.length === 2 && named !== null
+          ? { dir: relative, run, cut: Number(named[1]), id: `${run}--cut${named[1]}${named[2] ?? ''}` }
+          : { dir: relative, run, cut: 1, id: parts.join('--') },
+      );
+    }
+    for (const entry of entries.filter((item) => item.isDirectory()).sort((x, y) => x.name.localeCompare(y.name)))
+      walk(relative === '' ? entry.name : `${relative}/${entry.name}`);
+  };
+  walk('');
+  return found;
+}
+
+/**
+ * Every folder that holds a `reel.mp4`, as a finished job. A cut with `plan.json` and `timeline.json` has a result built from them;
+ * one without (stills from an experiment, say) has none, as an engine that left no result would. The folder is only read.
+ */
 export function loadTestCuts(root: string, ffprobe = 'ffprobe'): FakeJob[] {
   const base = resolve(root);
-  const jobs: FakeJob[] = [];
-  for (const entry of readdirSync(base, { withFileTypes: true })
-    .filter((item) => item.isDirectory())
-    .sort((a, b) => a.name.localeCompare(b.name))) {
-    const cuts = readdirSync(join(base, entry.name))
-      .map((name) => /^reel-v(\d+)$/.exec(name))
-      .flatMap((match) => (match === null ? [] : [Number(match[1])]))
-      .filter((cut) => existsSync(join(base, entry.name, `reel-v${cut}`, 'reel.mp4')))
-      .sort((a, b) => a - b);
-    for (const cut of cuts) jobs.push(jobOfCut(base, entry.name, cut, ffprobe));
-  }
-  return jobs;
+  return findCuts(base).map((found) => jobOfCut(base, found, ffprobe));
 }
 
 // `node --experimental-strip-types fake-cutroom-v2.ts --runs <dir> --port 8798 [--token <t>]`

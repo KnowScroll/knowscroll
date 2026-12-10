@@ -39,6 +39,8 @@ create table content.cutroom_v2_orders (
   created_at timestamptz not null default clock_timestamp(),
   check ((twin_asset_id is null) = (twin_revision is null)),
   check (twin_asset_id is not null or fixture),
+  -- D-465: a research Reel is in a unit of its own, named for its order.
+  check (not research or explanation_unit_id = 'cutroom-v2-research-' || id::text),
   constraint cutroom_v2_orders_twin_key unique (twin_asset_id, twin_revision, research)
 );
 
@@ -82,7 +84,7 @@ create table content.cutroom_v2_attempts (
   -- What the job did, recorded once.
   job_status text check (job_status in ('done', 'failed')),
   finished_at timestamptz,
-  result_json jsonb check (jsonb_typeof(result_json) = 'object' and octet_length(result_json::text) <= 262144),
+  result_json jsonb check (jsonb_typeof(result_json) = 'object' and octet_length(result_json::text) <= 1048576),
   result_sha256 text check (result_sha256 ~ '^[0-9a-f]{64}$'),
   approved boolean,
   selected_cut integer check (selected_cut >= 1),

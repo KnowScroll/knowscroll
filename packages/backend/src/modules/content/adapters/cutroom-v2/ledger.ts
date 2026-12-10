@@ -5,6 +5,7 @@ import { CutroomV2ResultSchema } from '../../domain/cutroom-v2/result.js';
 import type {
   AttemptMove,
   AttemptRecord,
+  FinishFacts,
   AttemptState,
   CutroomV2Ledger,
   MediaRecord,
@@ -145,18 +146,44 @@ export function postgresCutroomV2Ledger(db: Kysely<Database>, newId: () => strin
       on conflict do nothing returning id`.execute(db);
     return rows[0] === undefined ? undefined : readAttempt(rows[0].id);
   };
+  async function finishAttempt(attemptId: string, facts: FinishFacts): Promise<AttemptRecord | undefined> {
+    const { result } = facts;
+    let rows: readonly { id: string }[];
+    try {
+      ({ rows } = await sql<{ id: string }>`update content.cutroom_v2_attempts set
+        job_status = ${facts.status}, finished_at = clock_timestamp(),
+        outcome_code = coalesce(${facts.code ?? null}, outcome_code),
+        result_json = ${result === undefined ? null : JSON.stringify(result.value)}::jsonb,
+        result_sha256 = ${result?.sha256 ?? null},
+        approved = ${result?.value.approved ?? null},
+        selected_cut = ${result?.value.selected_cut ?? null},
+        cost_usd = ${result === undefined ? null : Math.round(result.value.cost_usd * 10_000) / 10_000},
+        film_s = ${result === undefined ? null : Math.round(result.value.film_s * 1000) / 1000}
+      where id = ${attemptId}::uuid and state = 'accepted' and job_status is null returning id`.execute(db));
+    } catch (error) {
+      // jsonb text can be longer than the body that came (numbers are written out in full): the table's limit then refuses the
+      // row. That is a result too large to keep, not a failure to retry for ever.
+      if (result !== undefined && (error as { code?: string }).code === '23514')
+        return finishAttempt(attemptId, { status: facts.status, code: 'result_too_large' });
+      throw error;
+    }
+    return rows[0] === undefined ? undefined : readAttempt(attemptId);
+  }
   return {
     async ensureOrder(order) {
+      const orderId = newId();
+      // A research Reel's unit is its own and is named for its order (D-465); the table checks it.
+      const unit = order.research ? `cutroom-v2-research-${orderId}` : order.explanationUnitId;
       await sql`insert into content.cutroom_v2_orders
           (id, recipe_key, twin_asset_id, twin_revision, explanation_unit_id, topic_id, research, facts_json, request_text, fixture)
-        values (${newId()}::uuid, ${order.recipeKey}, ${order.twin?.assetId ?? null}::uuid, ${order.twin?.revision ?? null},
-          ${order.explanationUnitId}, ${order.topicId}, ${order.research}, ${JSON.stringify(order.facts)}::jsonb,
+        values (${orderId}::uuid, ${order.recipeKey}, ${order.twin?.assetId ?? null}::uuid, ${order.twin?.revision ?? null},
+          ${unit}, ${order.topicId}, ${order.research}, ${JSON.stringify(order.facts)}::jsonb,
           ${order.requestText}, ${order.fixture})
         on conflict (twin_asset_id, twin_revision, research) do nothing`.execute(db);
       const { rows } = await sql<OrderRow>`select * from content.cutroom_v2_orders
         where twin_asset_id is not distinct from ${order.twin?.assetId ?? null}::uuid
           and twin_revision is not distinct from ${order.twin?.revision ?? null}::int and research = ${order.research}
-          and (twin_asset_id is not null or recipe_key = ${order.recipeKey} and explanation_unit_id = ${order.explanationUnitId})
+          and (twin_asset_id is not null or recipe_key = ${order.recipeKey} and explanation_unit_id = ${unit})
         order by created_at desc limit 1`.execute(db);
       return orderOf(rows[0]!);
     },
@@ -178,20 +205,7 @@ export function postgresCutroomV2Ledger(db: Kysely<Database>, newId: () => strin
       return rows[0] === undefined ? undefined : readAttempt(attemptId);
     },
 
-    async finish(attemptId, facts) {
-      const { result } = facts;
-      const { rows } = await sql<{ id: string }>`update content.cutroom_v2_attempts set
-          job_status = ${facts.status}, finished_at = clock_timestamp(),
-          outcome_code = coalesce(${facts.code ?? null}, outcome_code),
-          result_json = ${result === undefined ? null : JSON.stringify(result.value)}::jsonb,
-          result_sha256 = ${result?.sha256 ?? null},
-          approved = ${result?.value.approved ?? null},
-          selected_cut = ${result?.value.selected_cut ?? null},
-          cost_usd = ${result === undefined ? null : Math.round(result.value.cost_usd * 10_000) / 10_000},
-          film_s = ${result === undefined ? null : Math.round(result.value.film_s * 1000) / 1000}
-        where id = ${attemptId}::uuid and state = 'accepted' and job_status is null returning id`.execute(db);
-      return rows[0] === undefined ? undefined : readAttempt(attemptId);
-    },
+    finish: finishAttempt,
 
     async recordMedia(attemptId, media) {
       const { rows } = await sql<{ id: string }>`

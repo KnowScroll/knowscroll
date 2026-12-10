@@ -34,6 +34,8 @@ const compositionRoots = [
   '^apps/worker/src/operator\\.ts$',
   // The Reel operator commands compose the ledger, the shared pool and Cutroom (#240).
   '^apps/worker/src/reel-operator\\.ts$',
+  // The cutroom2 operator commands compose the ledger, the media store and cutroom-v2 (#911).
+  '^apps/worker/src/cutroom2-operator\\.ts$',
   // The Scroll production consumer and the operator's library commands compose the production use case (#239).
   '^apps/worker/src/production-jobs\\.ts$',
   '^apps/worker/src/library-operator\\.ts$',

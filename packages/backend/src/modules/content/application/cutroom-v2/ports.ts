@@ -1,4 +1,3 @@
-import type { Readable } from 'node:stream';
 import type { CutroomV2Job, CutroomV2Result } from '../../domain/cutroom-v2/result.js';
 import type { MeasuredMedia } from '../../domain/cutroom-v2/check.js';
 import type { ReelProvenanceV2 } from '../../domain/cutroom-v2/provenance.js';
@@ -93,7 +92,10 @@ export type AttemptMove =
  * nothing here calls cutroom-v2, copies a file or runs ffprobe.
  */
 export interface CutroomV2Ledger {
-  /** The order of this twin revision and kind, created once. A second call returns the stored one, whatever the new facts say. */
+  /**
+   * The order of this twin revision and kind, created once. A second call returns the stored one, whatever the new facts say.
+   * A research order's unit is `cutroom-v2-research-<order id>`, whatever `explanationUnitId` says.
+   */
   ensureOrder(order: NewOrder): Promise<OrderRecord>;
   readOrder(orderId: string): Promise<OrderRecord | undefined>;
   /** Records a new attempt as the next take. `undefined` when the request id already exists. */
@@ -119,14 +121,20 @@ export interface CutroomV2Ledger {
 export type Lookup<T> =
   { readonly kind: 'found'; readonly value: T } | { readonly kind: 'absent' } | { readonly kind: 'unreachable' };
 
+/** Bytes that are read once. `close` releases the connection behind them and is safe to call twice, also before any byte was read. */
+export interface ByteSource {
+  readonly bytes: AsyncIterable<Uint8Array>;
+  close(): void;
+}
+
 export interface CutroomV2Client {
   health(): Promise<boolean>;
   byRequest(requestId: string): Promise<Lookup<CutroomV2Job>>;
   job(jobId: string): Promise<Lookup<CutroomV2Job>>;
   /** The raw answer, to hold and hash exactly as it came; `absent` while the job has no result. */
   result(jobId: string): Promise<Lookup<{ readonly body: string }>>;
-  /** The selected cut as a stream; the caller owns it. */
-  openMp4(jobId: string): Promise<Lookup<Readable>>;
+  /** The selected cut as bytes; the caller owns the source and must close it. */
+  openMp4(jobId: string): Promise<Lookup<ByteSource>>;
 }
 
 export type InstallResult =
@@ -140,10 +148,10 @@ export interface CutroomV2Media {
   /**
    * Streams into this world's media store, hashing as it goes. `checkBytes` holds the size and hash against the result before
    * ffprobe reads the file, `checkProfile` the probed profile after it; the file is installed under its hash only when both
-   * give no finding. No database is touched.
+   * give no finding. No database is touched. The source is closed whatever happens.
    */
   install(
-    source: Readable,
+    source: ByteSource,
     checks: {
       readonly checkBytes: (copied: { readonly sha256: string; readonly size: number }) => readonly string[];
       readonly checkProfile: (probe: MeasuredMedia) => readonly string[];

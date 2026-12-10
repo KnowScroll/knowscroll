@@ -146,39 +146,47 @@ export function postgresCutroomV2Publisher(db: Kysely<Database>): CutroomV2Publi
   return {
     async publish(reel): Promise<PublishResult> {
       const { attempt, order } = reel;
-      return withTransaction(db, 'content.reel-publication', async (trx) => {
-        await sql`select pg_advisory_xact_lock(hashtextextended(${`content.cutroom-v2-unit:${order.explanationUnitId}`}, 0))`.execute(
-          trx,
-        );
-        const earlier = await sql<{ asset_id: string; asset_revision: number }>`select asset_id, asset_revision
-          from content.reel_imports where run_id = ${attempt.id}::uuid`.execute(trx);
-        if (earlier.rows[0] !== undefined) {
-          const { asset_id: assetId, asset_revision: revision } = earlier.rows[0];
-          await sql`update content.cutroom_v2_attempts set asset_id = ${assetId}::uuid, asset_revision = ${revision},
-            published_at = clock_timestamp(), publish_code = null where id = ${attempt.id}::uuid and published_at is null`.execute(
+      try {
+        return await withTransaction(db, 'content.reel-publication', async (trx) => {
+          await sql`select pg_advisory_xact_lock(hashtextextended(${`content.cutroom-v2-unit:${order.explanationUnitId}`}, 0))`.execute(
             trx,
           );
-          return { kind: 'published', assetId, revision, created: false };
-        }
-        if (
-          order.twin !== null &&
-          !order.research &&
-          !(await twinStillCurrent(trx, order.twin, order.explanationUnitId))
-        )
-          return { kind: 'held', code: 'twin_changed' };
-        const existing = await reelOfUnit(trx, order.explanationUnitId);
-        const assetId = existing?.id ?? randomUUID();
-        if (existing !== undefined)
-          await sql`select pg_advisory_xact_lock(hashtextextended(${`content.asset:${assetId}`}, 0))`.execute(trx);
-        const revision = existing === undefined ? 1 : existing.revision + 1;
-        await insertRevision(trx, reel, assetId, revision);
-        if (order.topicId !== NO_TOPIC) await attributeTopic(trx, order.topicId, assetId, revision);
-        const coverage = await coverageOf(trx, reel, assetId, revision);
-        await sql`update content.cutroom_v2_attempts set asset_id = ${assetId}::uuid, asset_revision = ${revision},
+          const earlier = await sql<{ asset_id: string; asset_revision: number }>`select asset_id, asset_revision
+          from content.reel_imports where run_id = ${attempt.id}::uuid`.execute(trx);
+          if (earlier.rows[0] !== undefined) {
+            const { asset_id: assetId, asset_revision: revision } = earlier.rows[0];
+            await sql`update content.cutroom_v2_attempts set asset_id = ${assetId}::uuid, asset_revision = ${revision},
+            published_at = clock_timestamp(), publish_code = null where id = ${attempt.id}::uuid and published_at is null`.execute(
+              trx,
+            );
+            return { kind: 'published', assetId, revision, created: false };
+          }
+          if (
+            order.twin !== null &&
+            !order.research &&
+            !(await twinStillCurrent(trx, order.twin, order.explanationUnitId))
+          )
+            return { kind: 'held', code: 'twin_changed' };
+          const existing = await reelOfUnit(trx, order.explanationUnitId);
+          const assetId = existing?.id ?? randomUUID();
+          if (existing !== undefined)
+            await sql`select pg_advisory_xact_lock(hashtextextended(${`content.asset:${assetId}`}, 0))`.execute(trx);
+          const revision = existing === undefined ? 1 : existing.revision + 1;
+          await insertRevision(trx, reel, assetId, revision);
+          if (order.topicId !== NO_TOPIC) await attributeTopic(trx, order.topicId, assetId, revision);
+          const coverage = await coverageOf(trx, reel, assetId, revision);
+          await sql`update content.cutroom_v2_attempts set asset_id = ${assetId}::uuid, asset_revision = ${revision},
           published_at = clock_timestamp(), coverage_code = ${coverage}, publish_code = null
           where id = ${attempt.id}::uuid and published_at is null`.execute(trx);
-        return { kind: 'published', assetId, revision, created: true, coverage };
-      });
+          return { kind: 'published', assetId, revision, created: true, coverage };
+        });
+      } catch (error) {
+        // The result is part of the provenance, and jsonb writes numbers out in full, so a result that was small enough to keep can be
+        // too large for the provenance row. That will never change: a final refusal, not a crash on every try.
+        if ((error as { constraint?: string }).constraint === 'asset_provenance_check')
+          return { kind: 'refused', code: 'result_too_large' };
+        throw error;
+      }
     },
   };
 }

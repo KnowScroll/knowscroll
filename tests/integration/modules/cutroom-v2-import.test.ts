@@ -179,7 +179,8 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
     const order = await ledger().ensureOrder({
       recipeKey: RECIPE_KEY,
       twin: { assetId: recipe.assetId, revision: 1 },
-      explanationUnitId: options.research ? `cutroom-v2-research-${randomUUID()}` : recipe.explanationUnitId,
+      // A research order's unit is named for the order by the ledger, whatever is given here (D-465).
+      explanationUnitId: recipe.explanationUnitId,
       topicId: recipe.topicId,
       research: options.research ?? false,
       facts: options.research ? [] : (options.facts ?? suppliedFacts),
@@ -526,6 +527,61 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
       expect(fake.calls.filter((call) => call.endsWith('/reel.mp4')).length).toBe(downloads);
     });
 
+    it('keeps a large result, and closes one whose stored form is too large for the ledger or the provenance, instead of failing on every try', async () => {
+      // About 250 KB as it came; Postgres writes it out longer (a space after each colon and comma).
+      const near = Object.fromEntries(Array.from({ length: 21_000 }, (_, index) => [`k${index}`, 1]));
+      const sent = await sentAttempt();
+      fake.finish(sent.jobId, {
+        result: resultOf(sent.jobId, sent.requestId, { review: { summary: 'ok', scores: near } }),
+      });
+      // The ledger keeps it (its limit has room for the longer jsonb text); the provenance row does not, so the cut is refused for
+      // good, with a code, on every try, and nothing is half written.
+      const before = (await sql<{ n: string }>`select count(*)::text n from content.asset_revisions`.execute(db()))
+        .rows[0]!.n;
+      for (let tries = 0; tries < 2; tries += 1)
+        expect(await operator().follow({ attemptId: sent.attemptId })).toMatchObject({
+          kind: 'closed',
+          code: 'result_too_large',
+        });
+      expect(await attempt(sent.attemptId)).toMatchObject({ publish_code: 'result_too_large', asset_id: null });
+      expect(
+        (await sql<{ n: string }>`select count(*)::text n from content.asset_revisions`.execute(db())).rows[0]!.n,
+      ).toBe(before);
+      const size = (
+        await sql<{
+          n: number;
+        }>`select octet_length(result_json::text) n from content.cutroom_v2_attempts where id = ${sent.attemptId}::uuid`.execute(
+          db(),
+        )
+      ).rows[0]!.n;
+      expect(size).toBeGreaterThan(262_144);
+
+      // A large result that fits is published.
+      const fits = Object.fromEntries(Array.from({ length: 9000 }, (_, index) => [`k${index}`, 1]));
+      const third = await sentAttempt();
+      fake.finish(third.jobId, {
+        result: resultOf(third.jobId, third.requestId, { review: { summary: 'ok', scores: fits } }),
+      });
+      expect(await operator().follow({ attemptId: third.attemptId })).toMatchObject({ kind: 'published' });
+
+      // 4000 numbers of 1e300 are 48 KB as they came and over 1 MiB once written out.
+      const wide = Object.fromEntries(Array.from({ length: 4000 }, (_, index) => [`k${index}`, 1e300]));
+      const other = await sentAttempt();
+      fake.finish(other.jobId, {
+        result: resultOf(other.jobId, other.requestId, { review: { summary: 'ok', scores: wide } }),
+      });
+      for (let tries = 0; tries < 2; tries += 1)
+        expect(await operator().follow({ attemptId: other.attemptId })).toMatchObject({
+          kind: 'closed',
+          code: 'result_too_large',
+        });
+      expect(await attempt(other.attemptId)).toMatchObject({
+        job_status: 'done',
+        result_json: null,
+        outcome_code: 'result_too_large',
+      });
+    });
+
     it('closes a job that failed with no result and no cost, and says so', async () => {
       const sent = await sentAttempt();
       fake.finish(sent.jobId, { failed: true });
@@ -783,8 +839,15 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
           .where('asset_id', '=', followed.assetId)
           .executeTakeFirstOrThrow()
       ).explanation_unit_id;
-      expect(unit).toBe(sent.order.explanationUnitId);
+      expect(unit).toBe(`cutroom-v2-research-${sent.order.id}`);
       expect(unit).not.toBe(recipe.explanationUnitId);
+      // The table holds to it: a research order in another unit is refused.
+      await expect(
+        sql`insert into content.cutroom_v2_orders (id, recipe_key, twin_asset_id, twin_revision, explanation_unit_id, topic_id, research, facts_json, request_text)
+          values (${randomUUID()}::uuid, 'x', ${recipe.assetId}::uuid, 2, 'some-unit', 't', true, '[]'::jsonb, 'x')`.execute(
+          db(),
+        ),
+      ).rejects.toThrow(/cutroom_v2_orders/);
       expect(
         (await sql`select 1 from content.coverage_heads where asset_id = ${followed.assetId}::uuid`.execute(db())).rows,
       ).toHaveLength(0);

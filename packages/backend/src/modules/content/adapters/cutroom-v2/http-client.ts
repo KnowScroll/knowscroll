@@ -107,7 +107,7 @@ export function cutroomV2Client(settings: CutroomV2ClientSettings): CutroomV2Cli
       }
       const stream = Readable.fromWeb(response.body as WebReadableStream);
       stream.once('close', end);
-      return { kind: 'found', value: stream };
+      return { kind: 'found', value: { bytes: stream, close: () => void stream.destroy() } };
     },
   };
 }

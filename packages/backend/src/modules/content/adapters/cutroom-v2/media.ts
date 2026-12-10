@@ -1,6 +1,6 @@
-import type { Readable } from 'node:stream';
+import { Readable } from 'node:stream';
 import { localMediaStore, MediaRefusal } from '../../../../infrastructure/media-store/index.js';
-import type { CutroomV2Media, InstallResult } from '../../application/cutroom-v2/ports.js';
+import type { ByteSource, CutroomV2Media, InstallResult } from '../../application/cutroom-v2/ports.js';
 import { probeReel } from '../media/reel-probe.js';
 
 /** What went wrong with the file: never the path, never the system's own message. */
@@ -28,9 +28,9 @@ export function cutroomV2Media(settings: {
 }): CutroomV2Media {
   const store = localMediaStore(settings.mediaRoot);
   return {
-    async install(source: Readable, checks) {
+    async install(source: ByteSource, checks) {
       try {
-        const staged = await store.stage(source);
+        const staged = await store.stage(Readable.from(source.bytes, { objectMode: false }));
         try {
           const copied = checks.checkBytes({ sha256: staged.sha256, size: staged.size });
           if (copied.length > 0) return { kind: 'refused', codes: copied };
@@ -44,6 +44,8 @@ export function cutroomV2Media(settings: {
         }
       } catch (error) {
         return classify(error);
+      } finally {
+        source.close();
       }
     },
   };

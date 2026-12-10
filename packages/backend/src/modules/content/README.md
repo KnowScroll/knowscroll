@@ -1062,7 +1062,7 @@ Related: `docs/v2/decisions.md` D-041, `docs/v2/carried-forward-facts.md` CF-60 
 
 ## Reels from cutroom-v2 (#911, #906, D-466 to D-474)
 
-Status: **implemented** against a fake cutroom-v2 with the real routes and rules, and over the 67 test cuts in a local-only suite.
+Status: **implemented** against a fake cutroom-v2 with the real routes and rules, and over every test cut (every `reel.mp4` of the copy) in a local-only suite.
 **Not yet runtime-verified** against the real engine. It sits beside the Cutroom path above and imports nothing of `adapters/reel/*` or
 `adapters/cutroom/wire-v1` (they are removed later, D-469). Ordering and resending are a later slice: this one follows, copies and
 publishes a job that exists. The worker's `cutroom2` operator commands (`apps/worker/src/cutroom2-operator.ts`) are:
@@ -1081,7 +1081,7 @@ Settings: `readCutroomV2Config` (`KS_WORLD`, `DATABASE_URL`, `KS_MEDIA_ROOT`, `K
 
 - **Ledger** (`0130_cutroom_v2_reels`): `content.cutroom_v2_orders` (one for each twin revision and kind; it freezes the facts and the
   request text) and `content.cutroom_v2_attempts` (one request, or one adopted test cut). States `reserved -> dispatched ->
-  accepted | refused | unknown`, `unknown -> accepted | written_off`. The job's status, the result as it came (<= 256 KB, with its hash),
+  accepted | refused | unknown`, `unknown -> accepted | written_off`. The job's status, the result as it came (<= 256 KB as it came, with its hash; the table's limit is 1 MiB because jsonb writes numbers out in full, and a result too large for the ledger or the provenance closes as `result_too_large` instead of failing on every try),
   the engine's verdict, the cost (written once, no pool; the event `content.cutroom_v2_job_finished` carries it), the copied file and the
   published Reel are recorded on the attempt, each once. A failed job has no result and no cost: `cost_not_reported`. Triggers refuse a
   delete, a changed identity, a move backwards and a changed value that was set; the fixture fence of 0014 refuses a fixture outside a
@@ -1101,13 +1101,13 @@ Settings: `readCutroomV2Config` (`KS_WORLD`, `DATABASE_URL`, `KS_MEDIA_ROOT`, `K
   the Scroll's current, released, factual document v3 (else the cut is **held**, `twin_changed`, and the next `follow` tries again), and
   publishes the same attempt once (`reel_imports.run_id` is the attempt's id). The media is installed first; no file, network or probe
   work is inside a transaction.
-- **A research Reel** gets a unit of its own, `cutroom-v2-research-<order id>`, in the twin's planet, no region and no coverage
+- **A research Reel** gets a unit of its own, `cutroom-v2-research-<order id>` (the ledger names it and a table check enforces it), in the twin's planet, no region and no coverage
   (D-465, `coverage_code` `research_reel`).
 - **What a reader sees** (D-472): the title is the engine's, the summary its answer, then a "Credits:" paragraph with the licence lines of
   the cut's `CREDITS.md` when it has any (`domain/cutroom-v2/document.ts`). The document says `truthLabel: generated`, captions burned
   in. The provenance is `reel-provenance.v2` with the engine's whole result and the label "engine-attested, not independent". Coverage
   is rule `reel-recipe-coverage.v2` (see Reel coverage above), decided in the same transaction.
-- **Test cuts** (D-467). The 67 cuts of old runs (read-only copy, never in Git) have no request id and no verdict a person gave.
+- **Test cuts** (D-467). The cuts of old runs (read-only copy, never in Git) have no request id and no verdict a person gave.
   `adopt-test` takes one in as a fixture order and an `adopted` attempt, only in worlds `ci` and `local` and a database named for tests.
   `follow` records its `approved` and ignores it, accepts a result with no request id, does not hold the fact sheet to an order's (the
   order only stands for the cut), titles the Reel "[Test cut] ...", marks the document and provenance `fixture` and `testMaterial`, and

@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,7 +19,12 @@ const cuts = process.env['KS_TEST_CUTS_DIR'];
 const ffprobe = process.env['KS_FFPROBE_PATH'] ?? 'ffprobe';
 
 /** The refusals the test material is expected to give: a film over 60 seconds, a file over 64 MiB. */
-const EXPECTED_REFUSALS = new Set(['media_profile_refused', 'media_size']);
+const EXPECTED_REFUSALS = new Set([
+  'media_profile_refused',
+  'media_size',
+  // A folder with a reel.mp4 but no plan.json and timeline.json (an experiment's stills): no result to import, so it is not adopted.
+  'not adopted: result_absent',
+]);
 
 interface Row {
   readonly job: string;
@@ -97,6 +102,9 @@ describe.skipIf(cuts === undefined)('every test cut of cutroom-v2 (local only)',
 
       const published = rows.filter((row) => row.outcome.startsWith('published'));
       const refused = rows.filter((row) => !row.outcome.startsWith('published'));
+      // Every reel.mp4 in the folder is a row, however deep it is.
+      const files = readdirSync(cuts!, { recursive: true }).filter((name) => /(^|[\\/])reel\.mp4$/.test(String(name)));
+      expect(rows.length).toBe(files.length);
       expect(rows.length).toBe(fake.jobs.size);
       expect(refused.filter((row) => !EXPECTED_REFUSALS.has(row.outcome))).toEqual([]);
       expect(published.length).toBeGreaterThan(0);
