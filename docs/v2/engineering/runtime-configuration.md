@@ -58,6 +58,11 @@ refused with `409 SCOPE_MISMATCH` (handshake: `SCOPE_MISMATCH`). Every API answe
 `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`; the web app's own policy is
 set by Caddy (`ops/vps/ansible/roles/caddy/files/app-content-security-policy.txt`).
 
+`KS_LIVE_PICTURES_ENABLED` (API; `0` or `1`, default `0`, #895, D-477): with `1` the document request carries the stored live code
+programs of the revision to a client that declared `livePictures: 1` when it opened the exposure. The API refuses `1` outside the worlds
+`dev`, `ci` and `local` (the process does not start: `KS_LIVE_PICTURES_ENABLED: refused_in_this_world`), whatever a settings file says.
+Ansible writes it only for a world in `ks_v2_live_pictures_worlds`.
+
 The API also opens one dedicated LISTEN connection (`application_name` `knowscroll-api-<world>-relay`)
 and serves Socket.IO on `/socket.io` on the same port (D-008: Caddy proxies `/socket.io/*` with
 WebSocket upgrade).

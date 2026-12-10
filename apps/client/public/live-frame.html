@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Live picture</title>
+    <!--
+      The sandboxed frame of the live code pictures (#895, D-477). It is framed by the app as
+      <iframe sandbox="allow-scripts">, so it has an opaque origin: no cookies, no storage, no app, no top navigation.
+      Its own Content-Security-Policy (Caddy: roles/caddy; the e2e server: e2e/serve-export.mjs) allows scripts only from
+      this origin (live-frame.js, which carries the pen and the runner), no network, no frames, images and fonts only as
+      data. There is no inline script here, because the policy does not allow one. See packages/ui/src/scroll/picture/README.md.
+    -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #fbf7ec;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        touch-action: pan-y;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+    </style>
+  </head>
+  <body>
+    <svg id="s" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 300"></svg>
+    <script src="live-frame.js"></script>
+  </body>
+</html>

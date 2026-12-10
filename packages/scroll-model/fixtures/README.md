@@ -49,3 +49,11 @@ source or to the compile:
 pnpm --filter @knowscroll/scroll-model build && node packages/scroll-model/fixtures/regenerate-v3.mjs
 pnpm format
 ```
+
+## Live code programs (`live-pictures/`)
+
+`live-pictures/heart.json` and `live-pictures/seasons.json` are two real programs a model wrote in the step 7 round 6 prototype
+(`{ title, controls, code }`, the shape `content live-picture put` reads) that the prototype's checker and strict judge passed.
+They are not exported as a package entry (tests read the files); the store-time check, the operator command
+and the browser tests run them, so a change to the pen or to the check is proven against programs that were really written.
+They are labelled fixtures, never product content.

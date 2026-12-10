@@ -11,6 +11,7 @@ import {
   callsOf,
   coverFrameOfV3,
   tallyOf,
+  type LivePicture,
   type PictureStyleId,
   type ScrollDocumentV2,
   type ScrollDocumentV3,
@@ -60,6 +61,11 @@ export interface EncounterFixtureOptions {
    * for a Scroll with a topic. Absent, as for a Scroll with none: the pictures are drawn as they always were.
    */
   readonly pictureStyle?: PictureStyleId;
+  /**
+   * The live code programs the server sends with each Scroll's document (#895, D-477), as it does in a world whose switch is on to a
+   * client that declared `livePictures: 1`. Absent, as in every other world: the pictures are drawn as they always were.
+   */
+  readonly livePictures?: readonly LivePicture[];
   /**
    * What this device has chosen in Account, written before the page loads and only where nothing is stored yet, so
    * the app's own later writes survive a reload (`{ textSize: 'largest' }`, for instance).
@@ -659,6 +665,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
           document: { ...served, assetId: offer(n).assetId, title: offer(n).metadata.title },
           degradedEssential: [],
           ...(options.pictureStyle === undefined ? {} : { pictureStyle: options.pictureStyle }),
+          ...(options.livePictures === undefined ? {} : { livePictures: options.livePictures }),
         },
       });
       return;

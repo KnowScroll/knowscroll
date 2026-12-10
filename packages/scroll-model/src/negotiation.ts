@@ -26,6 +26,11 @@ export const ClientCapabilities = z.strictObject({
   blocks: z
     .record(BlockTypeName, z.array(BlockVersionNumber).min(1).max(8))
     .refine((blocks) => Object.keys(blocks).length <= FIELD_LIMITS.capabilityTypes, { message: 'schema_too_big' }),
+  /**
+   * `1`: the client can run a live code picture (a model-written program) in its sandboxed frame (#895, D-477). Optional:
+   * a client that does not say so is never sent one, and the server sends one only in a world whose switch is on.
+   */
+  livePictures: z.literal(1).optional(),
 });
 export type ClientCapabilities = z.infer<typeof ClientCapabilities>;
 

@@ -134,6 +134,11 @@ still runs it, gets only `frame-ancestors 'none'` and `X-Frame-Options: DENY`. T
 Playwright smoke serves the export with the same file and fails on any policy violation. API
 answers carry their own headers (`default-src 'none'`, no framing, `no-referrer`).
 
+`frame-src` in that policy is `'none'` (the file's `{frame_src}`), except in a world listed in `ks_v2_live_pictures_worlds` (dev only,
+#895, D-477), where it names the one file `https://app.<world>…/live-frame.html`, and Caddy serves that file under the policy of
+`roles/caddy/files/live-frame-content-security-policy.txt` (scripts from itself only, no network, no frames, `sandbox allow-scripts`, framed by its own origin) without
+`X-Frame-Options`. With the list empty the rendered Caddyfile is byte for byte what it was.
+
 ### Operator sign-in on dev or stage (D-007)
 
 A disposable test account is signed in with a one-time link minted on the server (never in live:

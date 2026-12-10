@@ -1,6 +1,10 @@
 import type { ClientCapabilities } from '@knowscroll/contracts';
-import { SCROLL_DOCUMENT_V2_SCHEMA_VERSION, SCROLL_DOCUMENT_V3_SCHEMA_VERSION } from '@knowscroll/scroll-model';
-import { SCROLL_RENDERER_CAPABILITIES } from '@knowscroll/ui';
+import {
+  LIVE_PICTURES_CAPABILITY,
+  SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
+  SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
+} from '@knowscroll/scroll-model';
+import { LIVE_PICTURES, SCROLL_RENDERER_CAPABILITIES } from '@knowscroll/ui';
 
 /** Every supported block/version declared by the actual Scroll renderer registry (D-012). */
 export { SCROLL_RENDERER_CAPABILITIES as SCROLL_CAPABILITIES };
@@ -12,6 +16,9 @@ export { SCROLL_RENDERER_CAPABILITIES as SCROLL_CAPABILITIES };
  */
 export const SCROLL_FOLIO_CAPABILITIES: ClientCapabilities = {
   ...SCROLL_RENDERER_CAPABILITIES,
+  // The web draws a live code picture (a model-written program) in its sandboxed frame (#895, D-477); native has no frame and says nothing,
+  // so it is never sent one. The server sends programs only in a world whose switch is on (dev), whatever a client declares.
+  ...(LIVE_PICTURES ? { livePictures: LIVE_PICTURES_CAPABILITY } : {}),
   documentSchemas: [
     ...SCROLL_RENDERER_CAPABILITIES.documentSchemas,
     SCROLL_DOCUMENT_V2_SCHEMA_VERSION,

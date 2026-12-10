@@ -138,6 +138,13 @@ ks_v2_supply_gap_depth_target: {}
 # Dev since 9 Dec 2026 (#895, D-456), 20 searches a UTC day (at most five planets at four queries each).
 ks_v2_research_search_worlds: [dev]
 ks_v2_research_search_daily_cap: { dev: 20 }
+# Worlds that serve live code pictures (KS_LIVE_PICTURES_ENABLED=1, #895, D-477): model-written interactive programs that draw some pictures of a
+# Scroll, run by the reader's web client in a sandboxed frame (packages/ui/src/scroll/picture/README.md, "Live pictures"). Listing a world does three
+# things and nothing else: its API settings gain KS_LIVE_PICTURES_ENABLED=1 (the document request then carries the stored programs, to a client that
+# declares it can run them), its Caddy site serves /live-frame.html under a policy of its own, and its app policy says frame-src is that one file
+# (every other world keeps frame-src 'none'). Dev only: the roles refuse any other world, and the API refuses the setting outside dev, ci and local.
+# Nothing is served until an operator stores a program (`content live-picture put`); an empty list turns every part of it off.
+ks_v2_live_pictures_worlds: [dev]
 # How many shared Scroll productions Quartermaster's Create may start per UTC day, per world
 # (KS_SUPPLY_CREATE_DAILY_CAP, #239, D-037). Both the API (people's requests) and the worker (the
 # Planner's demand) read it; a world not listed gets 0, which turns Create off.

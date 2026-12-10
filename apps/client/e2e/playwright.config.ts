@@ -90,6 +90,7 @@ export default defineConfig({
         'folio-reader-smoke.spec.ts',
         'covers-smoke.spec.ts',
         'document-v3-serving-smoke.spec.ts',
+        'live-pictures.spec.ts',
         'operator-review-smoke.spec.ts',
         'made-to-order-off-smoke.spec.ts',
       ],

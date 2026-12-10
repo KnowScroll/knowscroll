@@ -100,6 +100,11 @@ export interface ApiConfig extends ReleaseIdentity {
   readonly supplyGrowthEnabled: boolean;
   /** `KS_MADE_TO_ORDER_ENABLED`: the Scrolls made for one person or one branch (You asked, What if, Another perspective). Off unless set to `1`, in every world (D-436). */
   readonly madeToOrderEnabled: boolean;
+  /**
+   * `KS_LIVE_PICTURES_ENABLED`: the document request carries live code programs (model-written interactive pictures, #895, D-477) to a
+   * client that declared it can run them. Off unless set to `1`, and refused outside `dev`, `ci` and `local`: stage and live never serve one.
+   */
+  readonly livePicturesEnabled: boolean;
   /** Ask orders (a short Scroll made for a person's question, D-218) Quartermaster may make per UTC day; 0 turns them off. */
   readonly supplyAskDailyCap: number;
   /** Ask orders one person may have made per UTC day. */
@@ -358,6 +363,12 @@ const supplyGrowthEnabledVariable = z.enum(['0', '1']).default('0');
 const madeToOrderEnabledVariable = z.enum(['0', '1']).default('0');
 
 /**
+ * Worlds that may serve live code pictures (`KS_LIVE_PICTURES_ENABLED=1`, #895, D-477): dev, and the two worlds of tests. Stage and live
+ * refuse the setting, whatever a settings file says: the owner chose dev only for now.
+ */
+const LIVE_PICTURE_WORLDS: readonly string[] = ['dev', 'ci', 'local'];
+
+/**
  * `KS_SUPPLY_GAP_DEPTH_TARGET`: how many released explanations a planet should hold before the loop stops calling it shallow
  * (the one value the depth rule reads, D-414). It is never below the floor of three explanations a planet needs. Default 6.
  */
@@ -488,6 +499,7 @@ export function readApiConfig(env: Environment): ApiConfig {
       KS_SUPPLY_GROWTH_DAILY_CAP: supplyGrowthCapVariable,
       KS_SUPPLY_GROWTH_ENABLED: supplyGrowthEnabledVariable,
       KS_MADE_TO_ORDER_ENABLED: madeToOrderEnabledVariable,
+      KS_LIVE_PICTURES_ENABLED: z.enum(['0', '1']).default('0'),
       KS_SUPPLY_ASK_DAILY_CAP: supplyAskDailyCapVariable,
       KS_SUPPLY_ASK_PERSON_DAILY_CAP: supplyAskPersonCapVariable,
       KS_SUPPLY_QUICK_ANSWER_DAILY_CAP: supplyQuickAnswerDailyCapVariable,
@@ -517,6 +529,7 @@ export function readApiConfig(env: Environment): ApiConfig {
       'KS_SUPPLY_GROWTH_DAILY_CAP',
       'KS_SUPPLY_GROWTH_ENABLED',
       'KS_MADE_TO_ORDER_ENABLED',
+      'KS_LIVE_PICTURES_ENABLED',
       'KS_SUPPLY_ASK_DAILY_CAP',
       'KS_SUPPLY_ASK_PERSON_DAILY_CAP',
       'KS_SUPPLY_QUICK_ANSWER_DAILY_CAP',
@@ -547,6 +560,10 @@ export function readApiConfig(env: Environment): ApiConfig {
     ],
     [parsed.KS_AUTH_ADAPTER === 'test-bearer' && release.nodeEnv !== 'test', 'KS_AUTH_ADAPTER: refused_outside_test'],
     [
+      parsed.KS_LIVE_PICTURES_ENABLED === '1' && !LIVE_PICTURE_WORLDS.includes(release.world),
+      'KS_LIVE_PICTURES_ENABLED: refused_in_this_world',
+    ],
+    [
       parsed.KS_AUTH_ADAPTER === 'test-bearer' && !TEST_ADAPTER_WORLDS.includes(release.world),
       'KS_AUTH_ADAPTER: refused_in_this_world',
     ],
@@ -567,6 +584,7 @@ export function readApiConfig(env: Environment): ApiConfig {
     supplyGrowthDailyCap: parsed.KS_SUPPLY_GROWTH_DAILY_CAP,
     supplyGrowthEnabled: parsed.KS_SUPPLY_GROWTH_ENABLED === '1',
     madeToOrderEnabled: parsed.KS_MADE_TO_ORDER_ENABLED === '1',
+    livePicturesEnabled: parsed.KS_LIVE_PICTURES_ENABLED === '1',
     supplyAskDailyCap: supplyCreateDailyCap(parsed.KS_SUPPLY_ASK_DAILY_CAP, release.world),
     supplyAskPersonDailyCap: parsed.KS_SUPPLY_ASK_PERSON_DAILY_CAP,
     supplyQuickAnswerDailyCap: supplyCreateDailyCap(parsed.KS_SUPPLY_QUICK_ANSWER_DAILY_CAP, release.world),

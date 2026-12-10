@@ -5816,3 +5816,49 @@ Read.
   gives way to today's renderer for good. The cover's plate has its least height (190 px) until the cover is measured, which is
   too small for most drawings, so a styled cover draws its picture only after that measure (`EssayCover`). With no style, the
   cover draws as before.
+
+## D-477 · 2026-12-11 · Live code pictures: a model-written program draws some pictures in a sandboxed frame, on dev only (#895)
+
+**Builds on** D-455 and D-457 (the picture styles). **Adds** one more way to draw a picture, for mechanism pictures only. This
+slice is the reader's side and the storage; the next slice generates the programs (a model writes three, a strict judge must pass
+one, else the fixed picture stays). The number is the next free one in this branch; D-476 (#927) is on `dev` and the coordinator
+renumbers on merge.
+
+- **The owner's words.** Issue #895, Q35 A and Q36: "live code" is one picture style, a small interactive JavaScript program a model
+  writes that draws a mechanism picture (a heart's chambers, a synapse), follows the reader's paragraphs and can be dragged or tapped;
+  only for mechanism pictures; MiniMax writes it (best of three); a strict judge must pass it, else the fixed picture stays; it keeps
+  its own look (the round-5 "Ink sketch" pen); all behind a switch, on dev only. On 11 December, after looking at the prototype: "toggle
+  the live code one on and see how it works".
+- **The security model is the decision.** Model-written code runs in the reader's browser, so it must never reach the app, the reader's
+  data or the network. **The boundary is the frame, not a check of the code.**
+  1. The program runs only in `<iframe sandbox="allow-scripts">` (no `allow-same-origin`: an opaque origin, no cookies, storage or app
+     access; no top navigation, popups or forms). The frame page is a static file of the client export (`live-frame.html`, `live-frame.js`
+     with the prototype's pen byte for byte and a runner), which gets the program by `postMessage` and runs it with `new Function`
+     inside the frame only.
+  2. The frame page has a Content-Security-Policy of its own: `default-src 'none'; script-src 'self' 'unsafe-eval'; style-src
+     'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none';
+     sandbox allow-scripts`. The brief's policy plus the `sandbox` directive (an opaque origin even when the file is opened by itself).
+     It is one file, read by both the Caddy role and the browser smoke's server.
+  3. The app's policy has `frame-src 'none'` in every world but one that serves live pictures, where it names **the one file**
+     (`https://<app host>/live-frame.html`), tighter than `'self'`: a browser test shows a program that navigates its own frame is
+     refused with a `frame-src` violation. A per-world Ansible list, `ks_v2_live_pictures_worlds`, which the role refuses to give any
+     world but dev, drives the app's policy, the Caddy handler for the frame file and `KS_LIVE_PICTURES_ENABLED=1`. Stage and live
+     render byte for byte as before.
+  4. The page validates every message from the frame (the source is its own frame, the origin is `"null"`, five fixed shapes, bounded
+     values, a rate limit) and never evaluates anything it sends. Fonts go to the frame as bytes, not as URLs.
+  5. A store-time check refuses a program over 16 000 characters or using `fetch`, `XMLHttpRequest`, `WebSocket`, `import`, `eval`,
+     `Function`, `parent`, `top`, `opener`, `location`, `cookie`, `localStorage`, `sessionStorage`, `indexedDB`, `postMessage` or
+     `setInterval`, and a plain endless loop. It is defence in depth only; the browser tests run the programs it would refuse.
+- **Delivery.** `ClientCapabilities.livePictures: 1` (optional; the web client declares it), and `ExposureDocumentResponse.livePictures`
+  (`[{ pictureId, program, kitVersion, title?, controls? }]` for the served revision), sent only to a client that declared it, only in a
+  world with `KS_LIVE_PICTURES_ENABLED=1` (the API refuses it outside dev, ci and local). A client whose frame carries another pen
+  version than `kitVersion` draws the fixed picture.
+- **Storage and commands.** `content.live_pictures` (migration 0132): at most one `ready` program a picture, replaced in one
+  transaction; `content live-picture put | list | retire`. No model call in this slice.
+- **When it falls back.** The picture is drawn as always, under the same name, when the frame is not ready in 3 s, reports an error, floods
+  the page, carries another pen, or has too little room.
+- **Not stopped, and said so.** A loop that never ends in a program holds the reader's tab (measured: a frame without `allow-same-origin`
+  still shares the page's process in Chromium). Programs must be run under a time limit before they are stored (the next slice), and a
+  separate site for the frame would isolate it. Only Chromium was exercised.
+- **On for dev, reversible.** `group_vars` lists dev, as the owner asked to see it. `ks_v2_live_pictures_worlds: []` turns every part off; with
+  the switch off nothing changes for a reader. Nothing is served until an operator stores a program.

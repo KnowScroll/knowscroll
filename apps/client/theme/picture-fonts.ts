@@ -1,5 +1,10 @@
 import { loadAsync, type FontFamilyDefinition } from 'expo-font';
-import { setPictureFontLoader, type PictureFontFamily } from '@knowscroll/ui';
+import {
+  setLivePictureFontSource,
+  setPictureFontLoader,
+  type LiveFontFace,
+  type PictureFontFamily,
+} from '@knowscroll/ui';
 import bricolageGrotesque from '@knowscroll/design-tokens/fonts/BricolageGrotesque.ttf';
 import barlowCondensed500 from '@knowscroll/design-tokens/fonts/BarlowCondensed-500.woff2';
 import barlowCondensed600 from '@knowscroll/design-tokens/fonts/BarlowCondensed-600.woff2';
@@ -49,6 +54,58 @@ const families: Record<PictureFontFamily, FontFamilyDefinition> = {
   'Edu SA Beginner': { fontFamily: 'Edu SA Beginner', fontDefinitions: [{ path: eduSaBeginner, weight: '400 700' }] },
 };
 
+/** The two faces the live code pictures' pen draws with (the "Ink sketch" pen: handwriting, and a serif for figures). */
+const LIVE_FAMILIES: readonly PictureFontFamily[] = ['Patrick Hand', 'Source Serif 4'];
+
+/** The font files the page has registered for a family: the URL and the weight (or range) of each `@font-face` rule. */
+function fontFilesOf(family: string): { readonly url: string; readonly weight: string }[] {
+  const found: { url: string; weight: string }[] = [];
+  for (const sheet of Array.from(document.styleSheets)) {
+    let rules: CSSRuleList;
+    try {
+      rules = sheet.cssRules;
+    } catch {
+      continue; // a sheet from another origin cannot be read
+    }
+    for (const rule of Array.from(rules)) {
+      if (!(rule instanceof CSSFontFaceRule)) continue;
+      const name = rule.style
+        .getPropertyValue('font-family')
+        .trim()
+        .replace(/^["']|["']$/gu, '');
+      const file = /url\((['"]?)([^'")]+)\1\)/u.exec(rule.style.getPropertyValue('src'));
+      if (name === family && file?.[2] !== undefined)
+        found.push({ url: file[2], weight: rule.style.getPropertyValue('font-weight') || '400' });
+    }
+  }
+  return found;
+}
+
+/**
+ * The bytes of those two faces, for the sandboxed frame of a live code picture (#895, D-477). The frame has no network and its policy
+ * allows fonts only as data, so the page reads the bundled files (same origin, `connect-src 'self'`) and sends the bytes. The same
+ * `expo-font` registration as above brings each family in and says where its file is, so no asset is named twice. A file that cannot
+ * be read is left out: the picture is drawn with the pen's fallback fonts.
+ */
+async function liveFontFaces(): Promise<readonly LiveFontFace[]> {
+  if (typeof document === 'undefined') return [];
+  const faces: LiveFontFace[] = [];
+  for (const family of LIVE_FAMILIES) {
+    await loadAsync([families[family]]);
+    for (const file of fontFilesOf(family)) {
+      try {
+        // eslint-disable-next-line no-restricted-globals -- A same-origin read of one of the two font files this app bundles, for the live frame; never a model or provider API.
+        const response = await fetch(file.url);
+        if (response.ok) faces.push({ family, weight: file.weight, data: await response.arrayBuffer() });
+      } catch {
+        // left out
+      }
+    }
+  }
+  return faces;
+}
+
 export function registerPictureFonts(): void {
   setPictureFontLoader((family) => loadAsync([families[family]]));
+  setLivePictureFontSource(liveFontFaces);
 }
