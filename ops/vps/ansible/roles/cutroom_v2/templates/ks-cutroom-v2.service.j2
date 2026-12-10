@@ -51,7 +51,9 @@ CPUWeight=20
 IOWeight=20
 Nice=10
 OOMScoreAdjust=700
-TasksMax=512
+# Threads and processes. The render starts five Chrome browsers at once beside the checking one; 512 stopped the
+# first real job (#914, 2026-12-10: pids.max hit 905 times, Chrome aborted, "socket hang up"). Memory is the real cap.
+TasksMax=2048
 
 # Sandbox. RestrictNamespaces is left off on purpose: Chrome's own sandbox needs user namespaces
 # (Ubuntu's AppArmor profile for /opt/google/chrome/chrome allows them). Chrome is never run with --no-sandbox.
