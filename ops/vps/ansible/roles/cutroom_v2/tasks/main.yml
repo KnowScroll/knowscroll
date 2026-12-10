@@ -270,6 +270,25 @@
   notify: Reload systemd for cutroom-v2
 
 # ---- the unit ----
+# The slice the unit runs in (Slice=ks-cutroom.slice). Low CPU weight so the worlds stay responsive while a video
+# encodes; one cap sized for the box (the measured values are in group_vars). No swap: at the cap the kernel kills
+# the render instead of swapping it out and pushing Postgres and the worlds into swap. The file keeps the name
+# ks-cutroom.slice (the old Cutroom role, removed in #914, created it first and the unit already names it).
+- name: Cutroom slice (low CPU weight so the worlds stay responsive while a video encodes)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/ks-cutroom.slice
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=KnowScroll reel renderers (cutroom-v2)
+
+      [Slice]
+      CPUWeight=20
+      MemoryHigh={{ ks_cutroom_v2_memory_high }}
+      MemoryMax={{ ks_cutroom_v2_memory_max }}
+      MemorySwapMax=0
+  notify: Reload systemd for cutroom-v2
+
 - name: cutroom-v2 unit
   ansible.builtin.template:
     src: ks-cutroom-v2.service.j2

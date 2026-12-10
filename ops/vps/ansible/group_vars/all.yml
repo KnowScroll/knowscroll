@@ -52,13 +52,6 @@ ks_live_redirect_hosts: [www.knowscroll.space, app.knowscroll.space]
 # Services each world runs. generation follows the shared Cutroom's runs for the world (#199).
 ks_world_services: [api, worker, maintenance, generation]
 
-# The shared Reel pool (#199, ADR-0050): one Cutroom with the real providers, used by every world
-# marked shared_pool, and one spend record (the knowscroll_pool database) holding their $5.
-ks_cutroom_instance: pool
-ks_cutroom_port: 8797
-ks_cutroom_voice: English_Graceful_Lady
-ks_cutroom_reel_cap: "$0.75"
-
 # v2 (#228, D-004): v2 runs in the existing dev and stage worlds, on the same users, ports, slices
 # and hosts, and replaces v1 in a world when a v2 release is deployed there. Each world listed here
 # gets its own v2 database knowscroll_v2_<world> (role ks2_<world>), media folder media-v2/, env
@@ -182,20 +175,19 @@ ks_deploy_keys:
 # cutroom-v2 (#906, #907): the new Reel maker, in its own service on this server, loopback only. Its code is the
 # public repository, cloned at one full commit into releases/<commit> (root-owned, read-only to the service). The
 # role installs it and its Chrome but starts nothing until ks_cutroom_v2_start is true. The old Cutroom
-# above runs until slice 5 of #906 removes it.
+# role was removed in #914 (D-469); its slice definition lives in the cutroom_v2 role now.
 ks_cutroom_v2_repo: https://github.com/KnowScroll/cutroom-v2
 # The full 40-hex commit to run (origin/main of cutroom-v2 on 10 Dec 2026). Moving it creates a new release
 # folder and moves `current`; the running service keeps the old code until an operator restarts it.
 ks_cutroom_v2_commit: 8b2b822dc1f2eb6cfdded8976cc35ad107d9e5cc
 ks_cutroom_v2_root: /srv/knowscroll/cutroom-v2
-# Loopback only (the service has no other bind). 8797 is the old Cutroom's.
+# Loopback only (the service has no other bind). 8797 was the old Cutroom's.
 ks_cutroom_v2_port: 8798
 # The memory the service may use, Chrome and FFmpeg included (systemd MemoryHigh, then MemoryMax). The server has
 # 5.9 GB and Postgres and the worlds come first. Measured 2026-12-10 on the server (#907): a 45 s breakdown-explainer
 # re-render from checkpoints peaked at 2704 MiB anonymous memory (Chrome, FFmpeg, Node), 3058 MiB with page cache;
 # dev's api, worker and Postgres then used about 0.9 GB. MemoryHigh leaves room above that peak; MemoryMax stops a
-# runaway render before it reaches the worlds: no swap (MemorySwapMax=0), and the old Cutroom shares the same
-# cap through ks-cutroom.slice, so two renderers can never take more than this together. The first full job's
+# runaway render before it reaches the worlds: no swap (MemorySwapMax=0), held by the unit's ks-cutroom.slice. The first full job's
 # memory.peak is to be checked before relying on these values (docs/v2/operations/cutroom-v2.md).
 ks_cutroom_v2_memory_high: 3200M
 ks_cutroom_v2_memory_max: 3584M

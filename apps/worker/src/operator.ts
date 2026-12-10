@@ -16,7 +16,6 @@ import { proposeRecipesCommand, recipesCommand } from './recipes-operator.js';
 import { findPagesCommand, searchLedgerCommand, searchSettleCommand } from './research-search-operator.js';
 import { proposeTopicCommand, topicCandidatesCommand, topicDecisionCommand } from './topic-operator.js';
 import { cutroom2Command } from './cutroom2-operator.js';
-import { reelCommand } from './reel-operator.js';
 import { roomsCommand } from './rooms-operator.js';
 import { backfillLooksCommand } from './scenes-operator.js';
 import {
@@ -73,7 +72,6 @@ import { reconcileCoverageDirty } from '@knowscroll/backend/modules/personal-con
  *   reasoning rejected --attempt <uuid>                    one refused answer with its text and findings
  *   canary run [--personas <ids>] [--base-url <url>] [--speed <1-60|max>] [--many <n>] [--wait <seconds>] [--timeout <minutes>] [--keep] [--strict] [--allow-stage]   post-deploy canary: disposable accounts drive the public API, algorithm invariants are judged, accounts are deleted; a signal or the timeout stops it and deletes them; counts and codes only (canary-operator.ts, #674, D-413)
  *   canary cleanup [--run <id>] [--dry-run]   finds this world's canary-<run>-<persona> accounts again and deletes them through the account flow; counts only
- *   reel check|order|follow|receive|status|write-off|settle  Reels from Cutroom (reel-operator.ts, docs/v2/operations/cutroom-and-spend.md)
  *   cutroom2 follow|import|publish|status|write-off|adopt-test  Reels from cutroom-v2: follow a job, copy and publish an approved cut, write off an unknown attempt, adopt a test cut in ci or local (cutroom2-operator.ts, #911, D-466, D-467)
  *   journey <id> | journey --account <accountId> [--json]    one record's journey across modules (journey-operator.ts, docs/v2/operations/looking-at-the-system.md)
  *   rooms seed [--dry-run] | rooms moderator --room <slug> --account <uuid> [--remove]   idea rooms, one per library system (rooms-operator.ts)
@@ -147,7 +145,6 @@ async function main(): Promise<number> {
   // Its `--run` is a switch, where `content import-cutroom-reel --run` below takes a value, so it parses its own arguments.
   if (process.argv[2] === 'content' && process.argv[3] === 'cleanup-old-scrolls')
     return cleanupOldScrollsCommand(process.argv.slice(2), print, logEvent);
-  if (process.argv[2] === 'reel') return reelCommand(process.argv.slice(3), print, logEvent);
   if (process.argv[2] === 'cutroom2') return cutroom2Command(process.argv.slice(3), print, logEvent);
   if (process.argv[2] === 'journey') return journeyCommand(process.argv.slice(3), print, logEvent);
   if (process.argv[2] === 'rooms') return roomsCommand(process.argv.slice(3), print, logEvent);

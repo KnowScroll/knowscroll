@@ -10,7 +10,6 @@
     - caddy
     - worlds
     - worlds_v2
-    - { role: cutroom, tags: [cutroom] }
     - { role: cutroom_v2, tags: [cutroom_v2] }
     - ops-tools
     - backups

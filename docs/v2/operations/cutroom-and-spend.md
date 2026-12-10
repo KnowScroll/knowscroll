@@ -1,10 +1,12 @@
-# Ordering Reels from Cutroom, and the money
+# Ordering Reels from the old Cutroom, and the money (historical)
 
-Status: **implemented, not yet runtime-verified.** The commands are tested against a labelled fake Cutroom
-and a disposable pool in CI. No real order has been placed. The first real order is the first real test.
+Status: **historical.** The old Cutroom order path was removed in #914 (D-469): the `reel order|follow|receive|write-off|settle|status|check`
+operator commands, their code and the `cutroom` Ansible role no longer exist, and nothing on this page can be run. Reels are made by
+cutroom-v2 now: see `cutroom-v2.md` (hosting) and `cutroom-v2-reels.md` (ordering, following and publishing). The tables, rows, published
+Reels and media files this path made are kept (D-467). The page stays as the record of how the first Reels were ordered and paid for.
 
-This page is for the coordinator. It needs no knowledge of the code. The design is D-041; the behaviour is
-in `packages/backend/src/modules/content/README.md` ("Reels from Cutroom").
+The design was D-041; the removed code is described, as history, in `packages/backend/src/modules/content/README.md`
+("Reels from the old Cutroom").
 
 ## The rules
 
