@@ -45,3 +45,21 @@ From the repository root, run
 The fixtures check refused releases, mutation ordering and backup script behavior without a
 host deployment. An incompatible schema should refuse activation; it must not trigger a data
 restore or weaken a checksum check. Follow the linked runbooks for actual installation/recovery.
+
+## Provider keys the `worlds_v2` role places (not in Git)
+
+The role writes each world's `/etc/knowscroll/<world>.v2.env` whole from `ansible/group_vars/all.yml` and installs the worker and API units
+(`ansible/roles/worlds_v2`). It never holds a key: each provider's key is a root-only file under `/etc/knowscroll/secrets/shared/`, copied
+once from the owner's Mac and never printed, and the role only checks that the file exists and has the right shape (it returns "ok" or "bad",
+never the value).
+
+| Key file | Read by | When the role checks it |
+| --- | --- | --- |
+| `minimax.env` (`MINIMAX_API_KEY`, `sk-cp-…`) | the worker unit, in every world (`EnvironmentFile=`) | always |
+| `serper.env` (`SERPER_API_KEY`) | a drop-in of the worker unit of the worlds in `ks_v2_research_search_worlds` | only when that list is not empty |
+| `anthropic.env` (`ANTHROPIC_API_KEY`, `sk-ant-…`, never an admin key; #895, D-477) | only the worker of a world in `ks_v2_scroll_writer_anthropic_worlds` (dev; stage and live stay off), through a drop-in of its own unit (`ks2-worker@<world>.service.d/anthropic.conf`), as the Serper key; the API unit never; the role also writes `KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1` into that world's v2.env | only when that list is not empty: copy the file first, or the role refuses to run |
+
+A switch that is on with a missing or malformed key would make the worker exit with `config.invalid` and take its other consumers down, so the
+role refuses first. The same list sets the Sonnet writer's and the picture judge's own daily caps (`ks_v2_reasoning_anthropic_writer_*`,
+`ks_v2_reasoning_picture_judge_*`). The production scope's caps for dev (400 requests, 6,000,000 tokens) are already variables there
+(`ks_v2_reasoning_production_*`), so a deploy keeps them.

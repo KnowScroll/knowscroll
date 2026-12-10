@@ -425,6 +425,26 @@ export const OPERATOR_REVIEW = Symbol('content.operatorReview');
 export type { OperatorReelOrders } from './application/cutroom-v2/operator-orders.js';
 export const OPERATOR_REEL_ORDERS = Symbol('content.operatorReelOrders');
 export { libraryRecipes, planLibraryProduction, planRegeneration } from './domain/library/serving.js';
+/**
+ * The picture judge (#895, D-477): one strict reading of pictures and text by Claude Sonnet through the shared engine and ledger, under its own
+ * role id and cap. A caller builds the harness over `withPictures` (reasoning) and asks `judgePictures`.
+ */
+export {
+  judgePictures,
+  PICTURE_JUDGE_ROLE_ID,
+  type PictureJudgement,
+  type PictureJudgeDependencies,
+  type PictureJudgeRequest,
+} from './production/picture-judge.js';
+/** What a Sonnet rewrite of served Scrolls would cost, worked out before anything is sent (#895, D-477). */
+export {
+  estimateRegeneration,
+  SONNET_PRICES,
+  type EstimateLimits,
+  type PriceTable,
+  type RecipeFacts,
+  type RegenerationEstimate,
+} from './domain/regeneration-estimate.js';
 export type {
   CatalogueBrief,
   ChooseRecipeOptions,
@@ -486,8 +506,10 @@ export {
   REQUEST_BOUND_V2_PER_TOPIC,
   requestBoundOf,
   SCROLL_PRODUCTION_VERSION,
+  WRITER_ARMS,
+  WRITER_ROLE_IDS,
 } from './production/topics.js';
-export type { ScrollTopic } from './production/topics.js';
+export type { ScrollTopic, WriterArm } from './production/topics.js';
 /** Every recipe production can run: a code recipe or a stored one (`gen-…`, D-412). */
 export type { ProductionRecipeKey } from './domain/library/serving.js';
 /** The statuses a stored recipe moves through, for the operator's list. */
@@ -549,6 +571,7 @@ import type {
 import type { UnseenFirst } from './domain/unseen-first.js';
 import type { DiscoveryLanes } from './domain/discovery-lanes.js';
 import type { AdmissionTx } from './application/ports.js';
+import type { WriterArm } from './production/topics.js';
 import type {
   CatalogueBrief,
   ChooseRecipeOptions,
@@ -909,6 +932,8 @@ export type EnqueueScrollProduction = (
   recipe: string,
   take: number,
   priority?: number,
+  /** The writer arm whose version the job names (D-477); MiniMax's unless named. */
+  arm?: WriterArm,
 ) => Promise<'queued' | 'already_queued'>;
 export const ENQUEUE_SCROLL_PRODUCTION = Symbol('content.enqueueScrollProduction');
 

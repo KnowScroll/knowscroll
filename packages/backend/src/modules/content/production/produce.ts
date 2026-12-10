@@ -21,8 +21,16 @@ import { subjectOf, type ProductionKey, type ProductionSubject } from './subject
 import { productionStore, type ProductionRow, type ProductionStage } from './store.js';
 import type { ClosingRun, ProduceScrollResult, RoleReceipt } from './types.js';
 import { HELD_FOR_REVIEW_CODE, isHeldForReview } from './review-hold.js';
-import { codeRecipeWriterRefusalOf, planRefusalOf, requestBoundOf, storedPlanRefusalOf } from './topics.js';
-import { makeWriterStage } from './writer-stage.js';
+import {
+  codeRecipeWriterRefusalOf,
+  planRefusalOf,
+  requestBoundOf,
+  scrollV3PlanOf,
+  storedPlanRefusalOf,
+  writerArmOfVersion,
+  type WriterArm,
+} from './topics.js';
+import { makeWriterStage, type WriterArmDependencies } from './writer-stage.js';
 
 export interface ProduceScrollDependencies {
   readonly db: Kysely<Database>;
@@ -30,6 +38,11 @@ export interface ProduceScrollDependencies {
   readonly withScope: WithProductionScope;
   readonly harness: ProductionReasoningHarness;
   readonly model: string;
+  /**
+   * The Sonnet writer arm (#895, D-477): its harness over the Anthropic port, the model string its provenance records and its role cap.
+   * Absent where the world's switch is off; a take asked for the arm then fails before any research or request.
+   */
+  readonly anthropic?: WriterArmDependencies;
   readonly research?: (url: string) => Promise<ResearchPage>;
 }
 
@@ -264,7 +277,7 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
       });
     });
     if (applied.kind !== 'entered') return scopeRefused(subject.key, row.id);
-    const final = await store.read(subject.key);
+    const final = await store.read(subject.key, writerArmOfVersion(row.policy_version));
     if (final === undefined)
       return { outcome: 'in_progress', requestBound: requestBoundOf(subject.key), runId: row.id };
     return applied.value && isHeldForReview(subject) ? { ...summary(final), held: true } : summary(final);
@@ -283,9 +296,10 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
     signal: AbortSignal,
     resume: boolean,
     take: number,
+    arm: WriterArm,
   ): Promise<ProduceScrollResult> {
     const reserved = await deps.withScope(deps.authority, (scope) =>
-      store.create(productionTransactionOf(scope), key, subject.identity.assetId, deps.authority.generation, take),
+      store.create(productionTransactionOf(scope), key, subject.identity.assetId, deps.authority.generation, take, arm),
     );
     if (reserved.kind !== 'entered') return scopeRefused(key);
     if (reserved.value.kind === 'take_refused')
@@ -311,7 +325,7 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
       ({ row, pages } = frozen);
     }
     if (row.state !== 'writer') return summary(row);
-    return writeAndPublish(subject, row, pages, signal);
+    return writeAndPublish(subject, row, pages, signal, arm);
   }
 
   return async (
@@ -320,6 +334,7 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
     signal: AbortSignal,
     resume = false,
     take = 1,
+    arm: WriterArm = 'minimax',
   ): Promise<ProduceScrollResult> => {
     if (dryRun) return { outcome: 'dry_run', requestBound: requestBoundOf(key) };
     const subject = await subjectOf(deps.db, key);
@@ -329,7 +344,10 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
     const refusal = planRefusalOf(key) ?? storedPlanRefusalOf(key, subject) ?? codeRecipeWriterRefusalOf(key, subject);
     if (refusal !== undefined) return { outcome: 'plan_refused', requestBound: requestBoundOf(key), codes: [refusal] };
     // The bound of what an order answers is known only once the order is read (D-250).
-    const result = await runJob(subject, key, signal, resume, take);
+    // The Sonnet arm writes document v3 recipes only: its version exists for no other, and a take of it needs the arm's port.
+    if (arm === 'anthropic' && (scrollV3PlanOf(key) === undefined || deps.anthropic === undefined))
+      return { outcome: 'plan_refused', requestBound: requestBoundOf(key), codes: ['writer_arm_unavailable'] };
+    const result = await runJob(subject, key, signal, resume, take, arm);
     return { ...result, requestBound: requestBoundOf(key, subject.mode) };
   };
 }

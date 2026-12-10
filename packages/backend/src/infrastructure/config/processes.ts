@@ -227,6 +227,9 @@ export interface ResearchSearchSettings {
 /** Text models the MiniMax token-plan key serves (`MiniMax-M3.1-Flash-Preview` is not one). */
 export const MINIMAX_MODELS = ['MiniMax-M3.1-Flash', 'MiniMax-M3', 'MiniMax-M2.7', 'MiniMax-M2.7-highspeed'] as const;
 
+/** Text models the Anthropic key serves for the Scroll writer and the picture judge (a closed list, as for MiniMax). */
+export const ANTHROPIC_MODELS = ['claude-sonnet-5-5'] as const;
+
 /** Daily caps of one budget dimension. */
 export interface ReasoningCap {
   readonly requestsPerDay: number;
@@ -261,6 +264,20 @@ export interface ReasoningSettings {
     readonly model: (typeof MINIMAX_MODELS)[number];
     readonly requestTimeoutMs: number;
     readonly quotaFloorPercent: number;
+  };
+  /**
+   * The Anthropic provider (Claude Sonnet, #895): the Scroll writer's second arm and the picture judge. Present only when
+   * `KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1` (it is then an error to have no valid key); the MiniMax `provider` setting is not
+   * touched by it. `apiKey` is a credential: pass it only to the Anthropic adapter, never to a log. The two role caps are the
+   * writer arm's role (`content.scroll-writer.anthropic`) and the judge's (`content.picture-judge`): each has its own, so
+   * neither shares the MiniMax writer's budget (D-197 amended).
+   */
+  readonly anthropic?: {
+    readonly apiKey: string;
+    readonly model: (typeof ANTHROPIC_MODELS)[number];
+    readonly requestTimeoutMs: number;
+    readonly writerCap: ReasoningCap;
+    readonly judgeCap: ReasoningCap;
   };
   readonly caps: {
     readonly global: ReasoningCap;
@@ -773,6 +790,15 @@ export function readOperatorConfig(env: Environment): OperatorConfig {
  * chains requests must outlast this many of them, so its queue derives its claim time from it.
  */
 export const MINIMAX_REQUEST_TIMEOUT_MAX_MS = 300_000;
+/** The same ceiling for the Anthropic transport (`KS_ANTHROPIC_REQUEST_TIMEOUT_MS`): the queue claim and the orphan sweep are sized by it. */
+export const ANTHROPIC_REQUEST_TIMEOUT_MAX_MS = 300_000;
+
+/**
+ * The shape the worker accepts for `ANTHROPIC_API_KEY` when the Sonnet writer is switched on: a Console key, `sk-ant-` and a body of
+ * letters, digits, hyphens and underscores (the prefix is the `claude-api` documentation's; the body's length is not documented, so
+ * only an empty or obviously short value is refused). An organisation admin key (`sk-ant-admin…`) is refused: it can manage the organisation, and this worker must never hold one. The playbook's check on the key file is the same.
+ */
+const ANTHROPIC_API_KEY_SHAPE = /^sk-ant-(?!admin)[A-Za-z0-9_-]{16,}$/u;
 
 const reasoningVariables = z.object({
   KS_REASONING_PRODUCTION_ENABLED: z.enum(['0', '1']).default('0'),
@@ -788,6 +814,17 @@ const reasoningVariables = z.object({
   KS_MINIMAX_REQUEST_TIMEOUT_MS: positiveInteger(240_000, MINIMAX_REQUEST_TIMEOUT_MAX_MS),
   // At least 1: a floor of 0 would switch the quota check off.
   KS_MINIMAX_QUOTA_FLOOR_PERCENT: z.coerce.number().int().min(1).max(100).default(25),
+  // The Anthropic provider (#895): off by default in every world, and only the worker of a world whose switch is on is given the key.
+  KS_SCROLL_WRITER_ANTHROPIC_ENABLED: z.enum(['0', '1']).default('0'),
+  ANTHROPIC_API_KEY: z.string().optional(),
+  KS_ANTHROPIC_MODEL: z.enum(ANTHROPIC_MODELS).default('claude-sonnet-5-5'),
+  KS_ANTHROPIC_REQUEST_TIMEOUT_MS: positiveInteger(240_000, ANTHROPIC_REQUEST_TIMEOUT_MAX_MS),
+  // The Sonnet writer arm and the picture judge each have a role cap of their own (they are separate role ids), so neither draws on
+  // the MiniMax writer's. The writer's default covers a wave of 11 Scrolls and their repairs; the judge's is small on purpose.
+  KS_REASONING_ANTHROPIC_WRITER_REQUESTS_PER_DAY: positiveInteger(150, 1_000_000),
+  KS_REASONING_ANTHROPIC_WRITER_TOKENS_PER_DAY: positiveInteger(3_000_000, 1_000_000_000),
+  KS_REASONING_PICTURE_JUDGE_REQUESTS_PER_DAY: positiveInteger(40, 1_000_000),
+  KS_REASONING_PICTURE_JUDGE_TOKENS_PER_DAY: positiveInteger(400_000, 1_000_000_000),
   KS_REASONING_GLOBAL_REQUESTS_PER_DAY: positiveInteger(300, 1_000_000),
   KS_REASONING_GLOBAL_TOKENS_PER_DAY: positiveInteger(3_000_000, 1_000_000_000),
   KS_REASONING_SCOPE_REQUESTS_PER_DAY: positiveInteger(60, 1_000_000),
@@ -816,10 +853,12 @@ const reasoningVariables = z.object({
 /**
  * Reasoning variables of the worker (blueprint §15; providers-and-secrets.md). `MINIMAX_API_KEY`
  * is required, and must be a token-plan key (`sk-cp-…`), only when `KS_REASONING_PROVIDER` is
- * `minimax`; it is never echoed in a problem.
+ * `minimax`; `ANTHROPIC_API_KEY` is required, and must be a Console key (`sk-ant-…`), only when
+ * `KS_SCROLL_WRITER_ANTHROPIC_ENABLED` is `1`. Neither is ever echoed in a problem.
  */
 function reasoningSettings(parsed: z.infer<typeof reasoningVariables>): ReasoningSettings {
   const key = parsed.MINIMAX_API_KEY;
+  const anthropicKey = parsed.ANTHROPIC_API_KEY;
   crossChecks([
     [
       parsed.KS_REASONING_PROVIDER === 'minimax' && (key === undefined || key === ''),
@@ -831,6 +870,17 @@ function reasoningSettings(parsed: z.infer<typeof reasoningVariables>): Reasonin
         key !== '' &&
         !/^sk-cp-[A-Za-z0-9_-]{16,}$/.test(key),
       'MINIMAX_API_KEY: invalid_format',
+    ],
+    [
+      parsed.KS_SCROLL_WRITER_ANTHROPIC_ENABLED === '1' && (anthropicKey === undefined || anthropicKey === ''),
+      'ANTHROPIC_API_KEY: missing_or_wrong_type',
+    ],
+    [
+      parsed.KS_SCROLL_WRITER_ANTHROPIC_ENABLED === '1' &&
+        anthropicKey !== undefined &&
+        anthropicKey !== '' &&
+        !ANTHROPIC_API_KEY_SHAPE.test(anthropicKey),
+      'ANTHROPIC_API_KEY: invalid_format',
     ],
   ]);
   return {
@@ -847,6 +897,23 @@ function reasoningSettings(parsed: z.infer<typeof reasoningVariables>): Reasonin
             model: parsed.KS_MINIMAX_MODEL,
             requestTimeoutMs: parsed.KS_MINIMAX_REQUEST_TIMEOUT_MS,
             quotaFloorPercent: parsed.KS_MINIMAX_QUOTA_FLOOR_PERCENT,
+          },
+        }
+      : {}),
+    ...(parsed.KS_SCROLL_WRITER_ANTHROPIC_ENABLED === '1' && anthropicKey !== undefined
+      ? {
+          anthropic: {
+            apiKey: anthropicKey,
+            model: parsed.KS_ANTHROPIC_MODEL,
+            requestTimeoutMs: parsed.KS_ANTHROPIC_REQUEST_TIMEOUT_MS,
+            writerCap: {
+              requestsPerDay: parsed.KS_REASONING_ANTHROPIC_WRITER_REQUESTS_PER_DAY,
+              tokensPerDay: parsed.KS_REASONING_ANTHROPIC_WRITER_TOKENS_PER_DAY,
+            },
+            judgeCap: {
+              requestsPerDay: parsed.KS_REASONING_PICTURE_JUDGE_REQUESTS_PER_DAY,
+              tokensPerDay: parsed.KS_REASONING_PICTURE_JUDGE_TOKENS_PER_DAY,
+            },
           },
         }
       : {}),

@@ -23,7 +23,13 @@ import {
   type ScrollRecipeChoice,
 } from '../domain/library/serving.js';
 import { answerChecksOf } from '../production/answer-check.js';
-import { parseProductionRecipe, planRefusalOf, productionVersionOf, scrollV3PlanOf } from '../production/topics.js';
+import {
+  parseProductionRecipe,
+  planRefusalOf,
+  productionVersionOf,
+  scrollV3PlanOf,
+  type WriterArm,
+} from '../production/topics.js';
 import { codeRecipeOf } from '../application/recipe-book.js';
 import { recipeBookOf } from './stored-recipes.js';
 import { readRetiredTopics } from './retired-topics.js';
@@ -120,11 +126,14 @@ export function isPlannedAsV2OrV3(recipe: string): boolean {
  * version are running, rejected (and may be taken again) or ended for good, or nothing has happened.
  * A recipe the plan marks `scrollV3` is published only once its current revision is a document v3: a Scroll of an earlier
  * schema (a v1 or a stored v2) admitted before does not satisfy it, so the
- * recipe is produced again as a new revision (D-129). Reads shared, nonpersonal tables only.
+ * recipe is produced again as a new revision (D-129). Reads shared, nonpersonal tables only. `arm` says whose jobs are read: a recipe has
+ * its own jobs, takes and counts per writer arm (D-477), while the Scroll that is served and the revision held for review are the
+ * asset's, whichever arm wrote them.
  */
 export async function readLibraryStatus(
   db: Queryable,
   requested: readonly ProductionRecipeKey[],
+  arm: WriterArm = 'minimax',
 ): Promise<readonly LibraryRecipeStatus[]> {
   if (requested.length === 0) return [];
   const identities = await readRecipeIdentities(db, requested);
@@ -135,7 +144,7 @@ export async function readLibraryStatus(
     await sql<RunRow>`select run.topic, run.take, run.state, review.state as review, run.asset_revision as revision, run.outcomes
       from content.scroll_production_runs run
       left join content.revision_reviews review on review.asset_id = run.asset_id and review.revision = run.asset_revision
-      where (run.topic, run.policy_version) in (${sql.join(recipes.map((recipe) => sql`(${recipe}, ${productionVersionOf(recipe)})`))})
+      where (run.topic, run.policy_version) in (${sql.join(recipes.map((recipe) => sql`(${recipe}, ${productionVersionOf(recipe, arm)})`))})
       order by run.topic, run.take`.execute(db)
   ).rows;
   const assetOf = (recipe: ProductionRecipeKey): string => identities.get(recipe)!.assetId;

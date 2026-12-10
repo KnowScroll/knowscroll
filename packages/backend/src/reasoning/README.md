@@ -47,7 +47,8 @@ recording and erasure against disposable PostgreSQL. No provider call is needed 
 | Crash sweep and request purge jobs | Implemented, scheduled in the worker and CI-tested. |
 | Idle-run sweep: personal runs left `admitted` for six hours with no live attempt are closed `cancelled` | Implemented, in the five-minute sweep job and CI-tested (D-052). |
 | Operator commands | Implemented and runtime-verified from the built worker tree (`release/worker-operator-journey.test.ts`). |
-| Tool loops, a second queue, other providers | Not planned (blueprint §15). |
+| Anthropic transport (`claude-sonnet-5-5`): the Scroll writer's second arm and the picture judge (#895, D-477) | Implemented in source and CI with a fake `fetch`; never called for real by CI. Off in every world until `KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1` and a key are given; the first real answer is read by a person (what `model` it carries decides `ANTHROPIC_RESPONSE_MODEL_IDS`). |
+| Tool loops, a second queue, other providers for any other role | Not planned (blueprint §15). MiniMax runs every other role; Anthropic is the Scroll writer's second arm and the picture judge only (D-477). |
 
 ## Using it from a module
 
@@ -537,6 +538,25 @@ applicable, 1 failure. This is the worker tree's `dist/operator.js`; the API tre
   provider's `error.type` if it is one of the known Anthropic-compatible types, otherwise
   `UNRECOGNISED` (never an error message, header or URL from the provider). The key travels in a
   header and is never logged or stored.
+- `messages/`: what the Messages-route transports share (a rename of what was `minimax/reply.ts` and `transport.ts`): the pure reply
+  parser (`parseMessagesReply`, usage, `<think>` framing, the sanitised error type, the MiniMax quota judgement), the bounded read, the
+  deadline and the "nothing left the machine" error codes. A reply's `model` is compared whole with the port's closed list of response ids.
+- `anthropic/`: the Anthropic transport for Claude Sonnet 5.5 (`claude-sonnet-5-5`, #895, D-477), modelled on the MiniMax one. One raw
+  `fetch` to `https://api.anthropic.com/v1/messages` per attempt (no SDK, no retries, `redirect: "manual"`, one deadline, a bounded read),
+  headers `x-api-key` and `anthropic-version: 2026-10-21` (both only in headers). The request is canonical JSON of one user text block, `thinking:
+  {type: "adaptive"}` (the model's own default, written out: `budget_tokens` and `disabled` are 400s on this model) and
+  `output_config.effort` (the role's, else `low`); no temperature, `top_p`, `top_k`, tool or stream. Thinking blocks are dropped from the
+  answer; thinking tokens are counted in the output. A `stop_reason: "refusal"` with no text is an `unreadable` `REPLY_REFUSED`.
+  Mapping as for MiniMax (200, 3xx/4xx/429/500/503/529 conclusive, 502/504, timeout, reset after sending unknown, refused connection not
+  sent). `observeQuota` answers `not_applicable` with no network call: a rate limit shows as `HTTP_429`. The key must be a Console key
+  (`sk-ant-…`; an admin key `sk-ant-admin…` is refused). The reply's `model` must be in `ANTHROPIC_RESPONSE_MODEL_IDS` (today
+  `claude-sonnet-5-5` alone, which the API documents as a complete id); if the first real answer carries another id, add that exact
+  string there, never a prefix match (D-031). Cache reads are reported apart from `input_tokens`, which is how `chargedTokens` adds
+  them, so the double count the MiniMax route may have does not apply.
+  `pictures.ts` (`withPictures`) is the picture judge's carrier: the ledger keeps at most 256 KiB of request (a database check), so the
+  stored and hashed request names each picture by its SHA-256, type and size, and `send` swaps each name for the real image block before the
+  one call; a name whose picture the port does not hold is a request that was **not sent** (`PICTURE_MISSING`). The judge itself is a role of
+  the content module (`modules/content/production/picture-judge.ts`, role `content.picture-judge`, its own cap, no repair).
 - The labelled CI **fixture** model (`success`, `malformed`, `truncated`, `timeout_after_dispatch`,
   `rate_limited`, `not_connected`, `server_error`, `gateway_timeout`, `hold`) is test support
   (`tests/integration/support/fixture-model-port.ts`), not part of this package or its build.
@@ -555,6 +575,16 @@ provider never does, whatever else is in its environment, and CI never exercises
 (tests inject the fixture model). The v2 worker unit sets `minimax` and reads
 `/etc/knowscroll/secrets/shared/minimax.env`; the Ansible role checks that the file exists and
 defines a token-plan key before it installs the unit (`ops/vps/ansible/roles/worlds_v2`).
+
+**The Anthropic provider (D-477)** is not a `KS_REASONING_PROVIDER` value: the MiniMax harness stays the default of every role, the
+checker's included. A world with `KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1` and `ANTHROPIC_API_KEY` (a Console key, `sk-ant-…`, checked for shape,
+never echoed) gets `ReasoningSettings.anthropic`, and the worker provides a second production harness
+(`ANTHROPIC_PRODUCTION_REASONING_HARNESS`, `null` while off) over the Anthropic port: the same engine, ledger, scope, root and caps. The
+Scroll writer's second arm (Content production, "The Sonnet writer arm") and the picture judge use it; nothing else does. The unit reads the
+key from `/etc/knowscroll/secrets/shared/anthropic.env` through a drop-in of the worker unit of each world in `ks_v2_scroll_writer_anthropic_worlds` only (dev; never the API, never stage or live), the role caps are
+`KS_REASONING_ANTHROPIC_WRITER_*` and `KS_REASONING_PICTURE_JUDGE_*`, and the Ansible role checks the file only for the worlds listed in
+`ks_v2_scroll_writer_anthropic_worlds`. A role id may have a third part that names a variant with its own budget
+(`content.scroll-writer.anthropic`): it is counted, capped and braked apart from `content.scroll-writer`.
 
 **Blast radius.** The worker is one process: a missing `minimax.env` stops the unit, and a key of
 the wrong shape (or an invalid `KS_MINIMAX_*`/`KS_REASONING_*` value) makes it exit with
