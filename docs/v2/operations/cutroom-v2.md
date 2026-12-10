@@ -1,7 +1,7 @@
 # cutroom-v2 on the server
 
-Status: **role applied on the server 2026-12-10, service not started.** Slice 3 of #906 (#907).
-Until it is applied and started, the old Cutroom (`cutroom-and-spend.md`) is still the only reel maker.
+Status: **the role starts the service** (2026-12-10, #914) at cutroom-v2 `ba5173b`, after cutroom-v2#97-#101 merged. Slices 3 and 5 of #906 (#907, #914).
+The old Cutroom (`cutroom-and-spend.md`) role stays until #920 removes it; the old Cutroom never moved to this server (#885) and runs nothing here.
 
 cutroom-v2 turns a request into a vertical reel. Its code is the public repository
 `KnowScroll/cutroom-v2`; this page is only about hosting it. It listens on loopback only, runs as its
@@ -44,13 +44,13 @@ ansible-playbook -i inventory.yml -c local --tags cutroom_v2 site.yml --list-tas
 ```
 
 The role needs both key files first and stops with a message naming the missing file or variable
-(it looks only for the variable's name, never its value). It does not start the service while
-`ks_cutroom_v2_start` is false (the default). It never restarts Postgres, Caddy or any `ks2-*` unit.
+(it looks only for the variable's name, never its value). It starts the service only when
+`ks_cutroom_v2_start` is true (it is, since #914). It never restarts Postgres, Caddy or any `ks2-*` unit.
 In a preview, tasks that cannot preview (the Chrome install, the clone, the token, the checks) are skipped.
 
 Before the first start:
 
-1. **Chrome's sandbox.** Ubuntu 24.04 limits unprivileged user namespaces with AppArmor
+1. **Chrome's sandbox.** Ubuntu 24.04 and later limit unprivileged user namespaces with AppArmor
    (`kernel.apparmor_restrict_unprivileged_userns=1`). The `apparmor` package ships a profile
    `chrome` for `/opt/google/chrome/chrome` that allows them, so check `aa-status | grep -w chrome`
    (the profile must be loaded; `/etc/apparmor.d/chrome` must exist) and
@@ -61,8 +61,8 @@ Before the first start:
 2. **Measure one real render's memory** (Chrome, FFmpeg and Node together) and set
    `ks_cutroom_v2_memory_max` and `ks_cutroom_v2_memory_high` (the second a little under the first).
    The server has 5.9 GB and the worlds and Postgres come first.
-3. Set `ks_cutroom_v2_start: true` in a change of its own and apply again, or start the unit by hand:
-   `systemctl enable --now ks-cutroom-v2`.
+3. `ks_cutroom_v2_start: true` (done in #914): apply again with `--tags cutroom,cutroom_v2` (the first tag keeps the
+   shared `ks-cutroom.slice` cap), or start the unit by hand: `systemctl enable --now ks-cutroom-v2`.
 
 ## Look at it
 
@@ -103,8 +103,8 @@ running job is resumed from its checkpoints).
 
 ## Not proved yet
 
-- The role has not run on the server: no clone, no `npm ci`, no Chrome install, no token, no start.
-- Chrome's sandbox under AppArmor for this user is not proved until the role's check passes on the server.
+- The role ran on the server on 2026-12-10 without starting (clone, `npm ci`, Chrome, tokens; its Chrome sandbox check
+  passed). The first start, `/health` and a real job are proved in #914.
 - Memory was measured on a re-render from checkpoints (2704 MiB anonymous peak, 2026-12-10), not yet on a
   full job with model calls and the review's frame gates; recheck the peak after the first real jobs.
 - `CUTROOM_VOICE_MODELS` is the bake-off's passing models (cutroom-v2#96, D-462).
