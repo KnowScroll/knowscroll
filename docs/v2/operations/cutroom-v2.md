@@ -103,5 +103,6 @@ running job is resumed from its checkpoints).
 
 - The role has not run on the server: no clone, no `npm ci`, no Chrome install, no token, no start.
 - Chrome's sandbox under AppArmor for this user is not proved until the role's check passes on the server.
-- The memory of one real render is not measured; the limit in group_vars is a placeholder.
+- Memory was measured on a re-render from checkpoints (2704 MiB anonymous peak, 2026-12-10), not yet on a
+  full job with model calls and the review's frame gates; recheck the peak after the first real jobs.
 - `CUTROOM_VOICE_MODELS` is the bake-off's passing models (cutroom-v2#96, D-462).
