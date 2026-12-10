@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { borderWidth, content, layout, radius, spacing } from '@knowscroll/design-tokens';
-import type { Picture, PictureState } from '@knowscroll/scroll-model';
 import {
   Button,
   PictureDrawing,
@@ -12,17 +11,10 @@ import {
   type PictureStyleId,
 } from '@knowscroll/ui';
 import { newKindSamples } from './new-kind-samples';
+import type { PictureSample } from './picture-sample';
 import samples from './picture-samples.json';
 
-/** One real (or, where it says so, authored) picture and the states the paragraphs of its Scroll put it in. */
-export interface PictureSample {
-  readonly key: string;
-  /** `published`: taken from a published Scroll. `authored`: written for the style checks, never product content. */
-  readonly origin: 'published' | 'authored';
-  readonly scroll: string;
-  readonly picture: Picture;
-  readonly states: readonly PictureState[];
-}
+export type { PictureSample } from './picture-sample';
 
 /** The sample pictures (`picture-samples.json`, then the newer kinds' fixtures), as the engine reads them. */
 export const pictureSamples: readonly PictureSample[] = [

@@ -1,7 +1,7 @@
 import newKinds from '@knowscroll/scroll-model/fixtures/pictures/new-kinds-v3-ci.json';
 import type { Picture, PictureKind, PictureState } from '@knowscroll/scroll-model';
 import authored from './picture-samples-links-slots-exchange-amounts.json';
-import type { PictureSample } from './picture-board';
+import type { PictureSample } from './picture-sample';
 
 /**
  * The kinds added in #895 whose styled drawers have landed, so the pictures board shows them (a kind with no drawer is
