@@ -78,7 +78,7 @@ export interface FormatModel {
   readonly topicStrength: number;
   /** The same for a play-level cell against the rest of its topic (policy v1's prior strength). */
   readonly cellStrength: number;
-  /** A candidate under this many minutes is `short`. A Reel is always short (20 to 60 seconds). */
+  /** A candidate under this many minutes is `short`. A Reel is always short (20 to 120 seconds). */
   readonly shortBelowMinutes: number;
   /** A candidate of at least this many minutes is `long`. */
   readonly longFromMinutes: number;

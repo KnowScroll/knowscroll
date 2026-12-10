@@ -58,7 +58,7 @@ export async function probeReel(path: string, binary = '/usr/bin/ffprobe') {
     a.channels !== 2 ||
     !Number.isFinite(durationMs) ||
     durationMs < 20000 ||
-    durationMs > 60000
+    durationMs > 120000
   )
     throw new Error('media_profile_refused');
   const file = await open(path, 'r');

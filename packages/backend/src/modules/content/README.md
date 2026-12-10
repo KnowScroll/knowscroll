@@ -435,7 +435,7 @@ picture. Wire v1's `used` flag attests inclusion in the completed render; it exp
 nor a take-to-picture relation. Result stills must still join chosen pictures by picture and shot ID,
 and each chosen picture's shot must have a used take or degradation. Import then opens a contained
 regular engine artifact, stream-stages, hashes, ffprobes H264/AAC
-portrait 24fps 48kHz stereo/20–60s/faststart, installs bytes, and commits an immutable revision with
+portrait 24fps 48kHz stereo/20–120s/faststart, installs bytes, and commits an immutable revision with
 internal provenance in one short admission transaction. No network, media copy or probe is inside that
 transaction. Nonfixture imports must match the frozen approved SHA-256 and size; a repeated run is
 unchanged. Engine witness evidence is labelled **engine-attested, not independent**. Absolute paths
@@ -1071,7 +1071,7 @@ publish a job that exists. The worker's `cutroom2` operator commands (`apps/work
 
 | Command                                       | What it does                                                                                                         |
 | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `cutroom2 order --recipe <key> [--research] [--template]` | Orders one Reel for the recipe's twin Scroll: the twin's claims as facts (documented or synthesis, 6 to 48, else `too_few_facts`), `seconds` 45, `max_seconds` 59. Stores the exact request bytes, then sends one POST. Refuses `engine_busy` while another attempt is dispatched, running or unknown, `in_progress`, `already_published` |
+| `cutroom2 order --recipe <key> [--research] [--template]` | Orders one Reel for the recipe's twin Scroll: the twin's claims as facts (documented or synthesis, 6 to 48, else `too_few_facts`), `seconds` 45, `max_seconds` 119. Stores the exact request bytes, then sends one POST. Refuses `engine_busy` while another attempt is dispatched, running or unknown, `in_progress`, `already_published` |
 | `cutroom2 resend --attempt`                    | For an `unknown` attempt: looks the request up by id; a job found is adopted, `not found` sends the stored bytes again under the same request id |
 | `cutroom2 follow --recipe <key> \| --attempt` | Looks up a request that may have been sent (by its request id), reads the job, records its end, cost and verdict, then imports and publishes an approved cut. `--wait-seconds` polls every 20 s |
 | `cutroom2 import --attempt`                   | Copies the selected cut over HTTP into the media store, checks its size and hash against the result, probes it       |
@@ -1097,9 +1097,9 @@ Settings: `readCutroomV2Config` (`KS_WORLD`, `DATABASE_URL`, `KS_MEDIA_ROOT`, `K
 - **Only an approved cut is published** (D-466). The checks are pure (`domain/cutroom-v2/check.ts`) and any finding refuses for good:
   the contract, the job and request ids, `status` done, `approved` true and no blocking fails; the fact sheet equals the one sent
   (research aside); every shot's fact ids are in the result; shots number 1..N, tile the film within 0.05 s and each has a line with a
-  speaker and text inside it; the file's size and hash equal `mp4`, ffprobe finds the Reel profile (9:16, H.264 and AAC, 20 to 60 s,
+  speaker and text inside it; the file's size and hash equal `mp4`, ffprobe finds the Reel profile (9:16, H.264 and AAC, 20 to 120 s,
   30 or 24 fps, streamable, <= 64 MiB) and agrees with `mp4` and `film_s`. What the result itself says is over 64 MiB or outside 20 to
-  60 s is refused before anything is copied (`media_size`, `media_profile_refused`). A refused cut is kept in the ledger and nothing is
+  120 s is refused before anything is copied (`media_size`, `media_profile_refused`). A refused cut is kept in the ledger and nothing is
   deleted.
 - **A unit has one Reel** (D-470). The first approved cut is revision 1 of a new asset in the twin's explanation unit and planet; a later
   approved job for the unit is revision n+1 of the same asset (`assets.revision` moves). The Reel and its twin Scroll are then the
@@ -1128,7 +1128,7 @@ Settings: `readCutroomV2Config` (`KS_WORLD`, `DATABASE_URL`, `KS_MEDIA_ROOT`, `K
 Layers: `domain/cutroom-v2/` (result, checks, provenance, summary), `application/cutroom-v2/` (ports and the commands),
 `adapters/cutroom-v2/` (ledger, HTTP client, media, publisher, the world's recipe and twin, composition).
 
-Related: `docs/v2/decisions.md` D-459 to D-474.
+Related: `docs/v2/decisions.md` D-459 to D-474 and D-477.
 
 ## Shareable content for Social (D-042)
 

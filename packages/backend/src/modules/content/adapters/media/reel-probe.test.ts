@@ -99,6 +99,10 @@ describe('staged MP4 conformance (generated CI fixture, no provider)', () => {
         'media_profile_refused',
       );
   });
+  it('accepts a Reel up to 120 s and refuses one over it (D-477)', async () => {
+    expect((await probeReel(await generate('long-ok', '144x256', '100'))).durationMs).toBeGreaterThan(60000);
+    await expect(probeReel(await generate('too-long', '144x256', '121'))).rejects.toThrow('media_profile_refused');
+  });
   it.each([
     ['wrong-aspect', '256x144', '20', 'libx264', true],
     ['short', '144x256', '2', 'libx264', true],

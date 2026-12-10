@@ -21,7 +21,7 @@ export interface MeasuredMedia {
 
 export const MAX_REEL_BYTES = 64 * 1024 * 1024;
 export const MIN_REEL_SECONDS = 20;
-export const MAX_REEL_SECONDS = 60;
+export const MAX_REEL_SECONDS = 120;
 const EDGE_S = 0.05;
 const END_S = 0.1;
 const DURATION_S = 0.25;
