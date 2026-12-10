@@ -197,7 +197,8 @@ function candidates(
       .filter((object) => object.kind === 'region')
       .map((object) => `${object.parentKey}|${object.conceptId}`),
   );
-  const add = (kind: Candidate['kind'], conceptId: string, parentKey: string, name: string, meaning: string) => {
+  // A place is only ever called by its name (D-476). The catalogue's one-line meaning is not offered as a label.
+  const add = (kind: Candidate['kind'], conceptId: string, parentKey: string, name: string) => {
     const key = semanticKey(kind, conceptId);
     slots.push({
       key,
@@ -206,20 +207,20 @@ function candidates(
       conceptId,
       parentKey,
       truthStatus: 'factual',
-      labels: [name, meaning].filter((x, i, a) => x.length <= 160 && a.indexOf(x) === i),
+      labels: name.length <= 160 ? [name] : [],
     });
   };
   for (const topic of topics) {
     if (topic.parent === null) {
-      add('system', topic.id, 'universe', topic.label ?? label(topic.id), topic.meaning);
-      add('star', topic.id, semanticKey('system', topic.id), topic.label ?? label(topic.id), topic.meaning);
+      add('system', topic.id, 'universe', topic.label ?? label(topic.id));
+      add('star', topic.id, semanticKey('system', topic.id), topic.label ?? label(topic.id));
       continue;
     }
     const planetKey = semanticKey('planet', topic.id);
-    add('planet', topic.id, semanticKey('system', topic.parent), topic.label ?? label(topic.id), topic.meaning);
+    add('planet', topic.id, semanticKey('system', topic.parent), topic.label ?? label(topic.id));
     for (const facet of topic.facets)
       if (supported.has(`${topic.id}|${facet.id}`) || established.has(`${planetKey}|${facet.id}`))
-        add('region', facet.id, planetKey, facet.label ?? label(facet.id), facet.meaning);
+        add('region', facet.id, planetKey, facet.label ?? label(facet.id));
   }
   return slots;
 }

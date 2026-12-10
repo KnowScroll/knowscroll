@@ -110,6 +110,14 @@ export interface FormationFacts {
    */
   readonly contextOnly?: readonly string[];
 }
+/**
+ * The only name a place is called by (D-476): its catalogue name. The current candidate carries it first, and a place whose
+ * candidate is gone (a retired topic) keeps the name it was stored with. A stored place may still list the catalogue's one-line
+ * meaning after its name, from before a candidate offered the name alone; that entry is never a label.
+ */
+export function canonicalLabel(f: FormationFacts, place: Pick<Candidate, 'key' | 'labels'>): string | undefined {
+  return (f.candidates.find((c) => c.key === place.key) ?? place).labels[0];
+}
 export const semanticKey = (kind: PlaceKind, conceptId: string, truthStatus = 'factual') =>
   `${kind}:${conceptId}:${truthStatus}`;
 export function supportsFor(f: FormationFacts, c: Candidate): readonly Support[] {
@@ -309,7 +317,7 @@ export function proposalIssue(proposal: GeographyProposal, f: FormationFacts): s
       if (o && o.truthStatus !== 'factual') return 'unsupported_truth';
       if (!o || touched.has(o.key)) return 'identity_conflict';
       if (!supports.some((s) => supportsFor(f, o).some((x) => x.ref === s.ref))) return 'support_authority';
-      if (op.kind === 'revise_label' && !o.labels.includes(op.label)) return 'label_authority';
+      if (op.kind === 'revise_label' && op.label !== canonicalLabel(f, o)) return 'label_authority';
       if (op.kind === 'revise_label' && o.label === op.label) return 'no_effect';
       if (op.kind === 'set_activity' && o.activity.availability === 'available' && o.activity.state === op.state)
         return 'no_effect';

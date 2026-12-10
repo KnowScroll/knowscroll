@@ -742,19 +742,14 @@ describe('Geography current trusted-coverage consumer (real PostgreSQL CI fixtur
         originTransitionId: planet.originTransitionId,
         activity: { availability: 'available', state: 'quiet' },
       });
-    const rename = runner(p, (ctx) => ({
+    // Authored fixture of a place written before D-476, which took the catalogue's description as its label. The label is one of
+    // the three things a stored place may change; its identity, origin and `labels` stay.
+    await sql`update geography.objects set payload = jsonb_set(payload, '{label}', '"A description, not a name."')
+      where universe_id = ${p.universeId}::uuid and id = ${planet.id}::uuid`.execute(database.db);
+    // The model answers with nothing: the rules put the name back, with support the policy accepts.
+    const rename = runner(p, () => ({
       kind: 'success',
-      text: JSON.stringify({
-        version: 'cartographer-proposal.v1',
-        operations: [
-          {
-            kind: 'revise_label',
-            objectId: planet.id,
-            label: ctx.facts.objects.find((o) => o.id === planet.id)!.labels[1],
-            supportRefs: ctx.facts.supports.map((s) => s.ref),
-          },
-        ],
-      }),
+      text: JSON.stringify({ version: 'cartographer-proposal.v1', operations: [] }),
     }));
     const n = await request(p.authority, { commandId: randomUUID() });
     if (n.kind !== 'accepted') throw new Error('CI request refused');
@@ -766,6 +761,7 @@ describe('Geography current trusted-coverage consumer (real PostgreSQL CI fixtur
     });
     if (final.status === 'ready')
       expect(final.page.objects.find((o) => o.id === planet.id)).toMatchObject({
+        label: planet.label,
         originTransitionId: planet.originTransitionId,
       });
     expect(await deltas(p.authority, { afterGeographyRevision: 0, limit: 1 })).toMatchObject({

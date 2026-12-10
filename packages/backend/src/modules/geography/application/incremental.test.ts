@@ -603,7 +603,7 @@ describe('the review of PR #723 (D-416)', () => {
     expect(calls).toHaveLength(QUIET_SWEEP.pagesPerPass);
   });
 
-  it("applies a model's route and label revision on an incremental context exactly as it would on the whole catalogue (4)", async () => {
+  it("applies a model's route on an incremental context exactly as it would on the whole catalogue (4)", async () => {
     const [a, b] = topics.filter((topic) => topic.parent === firstSystem);
     const world = new World();
     world.read(...planetReadings(world.catalogue, a!.id));
@@ -616,7 +616,6 @@ describe('the review of PR #723 (D-416)', () => {
     const { facts } = prepared.context;
     const keyA = semanticKey('planet', a!.id),
       keyB = semanticKey('planet', b!.id);
-    const placeA = world.objects.get(keyA)!;
     const refsOf = (topicId: string) =>
       facts.supports.filter((support) => support.topicId === topicId).map((support) => support.ref);
     expect(refsOf(a!.id).length).toBeGreaterThan(0);
@@ -630,22 +629,47 @@ describe('the review of PR #723 (D-416)', () => {
           toKey: keyB,
           supportRefs: [...refsOf(a!.id), ...refsOf(b!.id)],
         },
-        {
-          kind: 'revise_label' as const,
-          objectId: placeA.id,
-          label: placeA.labels[1]!,
-          supportRefs: refsOf(a!.id).slice(0, 1),
-        },
       ],
     };
     const applied = await applyProposal(ports, world.cap(), undefined, prepared.context, proposal, () =>
       Promise.resolve(),
     );
     expect(applied.kind).toBe('applied');
-    expect(world.objects.get(keyA)!.label).toBe(placeA.labels[1]);
     expect([...world.routes.values()].map((route) => route.id)).toEqual([
       derivedRouteId(ports.mac, world.secret!, keyA, keyB),
     ]);
     expect(world.keysOfPlaces()).toEqual(wholeCatalogue(world.readings, world.now).keys);
+  });
+  it('offers only the name as a label and puts a stored place that took the meaning back to its name, without a model (D-476)', async () => {
+    const [a] = topics.filter((topic) => topic.parent === firstSystem);
+    const world = new World();
+    world.read(...planetReadings(world.catalogue, a!.id));
+    await runRules(world);
+    const keyA = semanticKey('planet', a!.id);
+    const placeA = world.objects.get(keyA)!;
+    const name = placeA.label;
+    // A place written before a candidate offered the name alone: it holds both labels and carries the meaning.
+    const meaning = 'The description the catalogue gives this topic, in one line.';
+    world.objects.set(keyA, { ...placeA, labels: [name, meaning], label: meaning });
+    world.read(...planetReadings(world.catalogue, a!.id, '2026-10-20T00:00:00.000Z'));
+    const ports = world.ports();
+    const prepared = await prepareGeography(ports, world.cap(), { kind: 'dirty' });
+    if (prepared.kind !== 'prepared') throw new Error('CI expected a context');
+    expect(prepared.context.facts.candidates.every((candidate) => candidate.labels.length === 1)).toBe(true);
+    expect(prepared.context.facts.candidates.find((candidate) => candidate.key === keyA)!.labels).toEqual([name]);
+    const rules = requiredChanges(prepared.context.facts);
+    expect(rules.operations).toEqual([
+      expect.objectContaining({ kind: 'revise_label', objectId: placeA.id, label: name }),
+    ]);
+    const applied = await applyProposal(ports, world.cap(), undefined, prepared.context, rules, () =>
+      Promise.resolve(),
+    );
+    expect(applied.kind).toBe('applied');
+    expect(world.objects.get(keyA)!.label).toBe(name);
+    // Corrected once: a new look at the same reading requires nothing more of the place.
+    world.read(...planetReadings(world.catalogue, a!.id, '2026-10-20T00:00:00.000Z'));
+    const again = await prepareGeography(ports, world.cap(), { kind: 'dirty' });
+    if (again.kind !== 'prepared') throw new Error('CI expected a context');
+    expect(requiredChanges(again.context.facts).operations).toEqual([]);
   });
 });

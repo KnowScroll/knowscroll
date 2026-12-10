@@ -28,7 +28,7 @@ const candidates: Candidate[] = CONCEPTS.flatMap((topic, index): Candidate[] => 
     conceptId,
     parentKey,
     truthStatus: 'factual',
-    labels: [conceptId, `${conceptId} (canonical meaning)`],
+    labels: [conceptId],
   });
   if (topic.parent === null)
     return [slot('system', topic.id, 'universe', 0), slot('star', topic.id, semanticKey('system', topic.id), 1)];
@@ -93,8 +93,19 @@ describe('what the Cartographer is asked', () => {
     const { instructions, version } = cartographerRole(twoUnits);
     expect(instructions).toContain('{"version":"cartographer-proposal.v1","operations":[');
     expect(instructions).toContain('"version" is required and must be exactly cartographer-proposal.v1');
-    // Version 3 (#871) also asks for names of groups of stars.
-    expect(version).toBe('cartographer3');
+    // Version 3 (#871) also asks for names of groups of stars; version 4 (D-476) no longer lets the model choose a label.
+    expect(version).toBe('cartographer4');
+  });
+
+  it('tells the model a place is only ever called by its name, and refuses a label that is not that name', () => {
+    const { instructions } = cartographerRole(twoUnits);
+    expect(instructions).toContain('never choose or change a label');
+    expect(instructions).not.toMatch(/another entry of that candidate/);
+    const role = cartographerRole(twoUnits);
+    const due = requiredChanges(twoUnits.facts).operations.find((operation) => operation.kind === 'create_system')!;
+    const meaning = { ...due, label: 'The planet we live on.' };
+    const result = role.outputSchema.safeParse({ version: 'cartographer-proposal.v1', operations: [meaning] });
+    expect(result.success).toBe(false);
   });
 
   it('asks a context with no groups to name exactly what it asked before, and lists groups last when there are some', () => {
@@ -264,7 +275,7 @@ describe('what the Cartographer is asked', () => {
       const { modelContextSha256 } = geographyContextHashes(twoUnits, 'run-1', hashOf);
       // The harness refuses a run unless the recorded hash is the hash of exactly `{ bundleRef, items }`.
       expect(modelContextSha256).toBe(hashOf({ bundleRef: 'geography:run-1', items }));
-      expect(JSON.parse(items[0]!.text)).toMatchObject({ role: 'cartographer3' });
+      expect(JSON.parse(items[0]!.text)).toMatchObject({ role: 'cartographer4' });
       // What a run claimed under `cartographer2` recorded had no role in its policy item: it no longer matches.
       const before = items.map((item, index) =>
         index === 0 ? { ...item, text: JSON.stringify({ ...JSON.parse(item.text), role: undefined }) } : item,
