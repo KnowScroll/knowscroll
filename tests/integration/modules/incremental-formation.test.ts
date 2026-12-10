@@ -159,7 +159,7 @@ describe('incremental formation on real PostgreSQL (CI fixtures)', () => {
       expect(await dirtyOf(person)).toEqual([]);
     });
 
-    it('puts the stored names right without a model or a run: the operator makes them due, the sweep and settle correct them (D-477)', async () => {
+    it('puts the stored names right without a model or a run: the operator makes them due, the sweep and settle correct them (D-478)', async () => {
       const person = await seedPerson(db());
       await world.observe(person, await world.fixture(undefined, topic, [facet]));
       await world.observe(person, await world.fixture(undefined, topic, [otherFacet]));
@@ -173,7 +173,7 @@ describe('incremental formation on real PostgreSQL (CI fixtures)', () => {
           .execute();
       const formed = await rows();
       const star = formed.find((row) => row.semantic_key.startsWith('star:'))!;
-      // As stored before D-477: the catalogue's description where the name belongs, and a look far off.
+      // As stored before D-478: the catalogue's description where the name belongs, and a look far off.
       await sql`update geography.objects set payload = jsonb_set(payload, '{label}', '"A one-line description, not a name."'),
         quiet_check_at = now() + interval '20 days' where universe_id = ${person.universeId}::uuid and id = ${star.id}::uuid`.execute(
         db(),

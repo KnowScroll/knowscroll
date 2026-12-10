@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import { defineQueue } from '../../../infrastructure/jobs/queues.js';
 import { MINIMAX_REQUEST_TIMEOUT_MAX_MS } from '../../../infrastructure/config/index.js';
-import { MAX_TAKE_NUMBER, productionVersionOf, REQUEST_BOUND_ASK_ORDER, REQUEST_BOUND_V2_PER_TOPIC } from './topics.js';
+import {
+  MAX_TAKE_NUMBER,
+  productionVersionOf,
+  REQUEST_BOUND_ASK_ORDER,
+  REQUEST_BOUND_V2_PER_TOPIC,
+  type WriterArm,
+} from './topics.js';
 
 /**
  * One request to produce the Scroll of a library recipe, or of an order placed from code (`order-…`).
@@ -87,9 +93,9 @@ export const produceAnswerQueue = defineQueue({
   exclusive: true,
 });
 
-/** The job a sender enqueues for `take` of `recipe` under the current recipe version. */
-export function produceScrollJob(recipe: string, take = 1): ProduceScrollJob {
-  return { v: 1, recipe, policyVersion: productionVersionOf(recipe), take };
+/** The job a sender enqueues for `take` of `recipe` under the current recipe version, of the writer's arm (MiniMax's unless named; D-477). */
+export function produceScrollJob(recipe: string, take = 1, arm: WriterArm = 'minimax'): ProduceScrollJob {
+  return { v: 1, recipe, policyVersion: productionVersionOf(recipe, arm), take };
 }
 
 /**

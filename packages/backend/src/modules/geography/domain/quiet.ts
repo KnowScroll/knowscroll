@@ -59,7 +59,7 @@ export function placeSchedules(facts: FormationFacts): PlaceSchedule[] {
       const latest = latestSupportAt(facts, place);
       if (latest === undefined) return { key: place.key, lastSupportAt: null, quietCheckAt: null };
       const implied = activityFor(facts, place)!;
-      // A name that is not the catalogue name is due as well (D-477), so the sweep hands the place to a settle that puts it right.
+      // A name that is not the catalogue name is due as well (D-478), so the sweep hands the place to a settle that puts it right.
       const pending =
         place.activity.availability !== 'available' ||
         place.activity.state !== implied ||

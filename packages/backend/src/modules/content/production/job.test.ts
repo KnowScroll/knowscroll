@@ -38,6 +38,6 @@ describe('the production job and the made-to-order switch (D-436)', () => {
     const produce = vi.fn<ProduceScroll>(() => Promise.resolve({ outcome: 'published' } as never));
     const run = makeRunScrollProduction(produce, { madeToOrderEnabled: true });
     expect(await run(produceScrollJob(orderKey), delivery, true)).toMatchObject({ kind: 'finished' });
-    expect(produce).toHaveBeenCalledWith(orderKey, false, delivery.signal, true, 1);
+    expect(produce).toHaveBeenCalledWith(orderKey, false, delivery.signal, true, 1, 'minimax');
   });
 });

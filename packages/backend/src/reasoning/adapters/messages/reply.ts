@@ -2,8 +2,9 @@ import type { ReportedUsage } from '../../domain/budgets.js';
 import type { ModelReply, QuotaObservation, StopReason } from '../../application/ports.js';
 
 /**
- * Pure parsing of MiniMax responses on the Anthropic-compatible route (providers-and-secrets.md).
- * Nothing here logs or keeps raw provider text beyond the answer the harness validates.
+ * Pure parsing of Anthropic Messages replies, shared by the MiniMax route (Anthropic-compatible) and the Anthropic
+ * API itself (providers-and-secrets.md). `judgeQuota` and the `base_resp` reading are MiniMax's own and are inert for
+ * a reply that has none of them. Nothing here logs or keeps raw provider text beyond the answer the harness validates.
  */
 
 /** Largest token count accepted from a provider (anything larger is treated as not reported). */
@@ -122,10 +123,11 @@ export type ParsedReply =
  * `<think>` block stripped), the stop reason, usage and a safe remote ID. A body that is not a JSON
  * object, or has no text, is an `unreadable` answer (the provider did answer; nothing usable
  * arrived). An error object in a 200 body is a conclusive rejection. So is an answer whose `model`
- * differs from `expectedModel`: the route silently serves an unknown model name with another model
- * (D-031), and its answer is not what the attempt recorded.
+ * is not `expectedModel`: the MiniMax route silently serves an unknown model name with another model
+ * (D-031), and its answer is not what the attempt recorded. `expectedModel` may be a short closed list
+ * of the ids a port's reply may carry (an alias that resolves to a dated id), compared whole, never as a prefix.
  */
-export function parseMessagesReply(text: string, expectedModel: string): ParsedReply {
+export function parseMessagesReply(text: string, expectedModel: string | readonly string[]): ParsedReply {
   const rawBody = text.slice(0, MAX_RAW_BODY_CHARS);
   const unreadable = (code: string, usage = parseUsage(undefined), withId: object = {}): ParsedReply => ({
     kind: 'reply',
@@ -145,7 +147,9 @@ export function parseMessagesReply(text: string, expectedModel: string): ParsedR
   const baseStatus = record(body['base_resp'])?.['status_code'];
   if (body['type'] === 'error' || (typeof baseStatus === 'number' && baseStatus !== 0))
     return { kind: 'rejected', code: `PROVIDER_ERROR_${providerErrorCode(body) ?? 'UNSPECIFIED'}` };
-  if (body['model'] !== expectedModel) return { kind: 'rejected', code: 'MODEL_MISMATCH', usage };
+  const accepted = typeof expectedModel === 'string' ? [expectedModel] : expectedModel;
+  if (typeof body['model'] !== 'string' || !accepted.includes(body['model']))
+    return { kind: 'rejected', code: 'MODEL_MISMATCH', usage };
   const content = Array.isArray(body['content']) ? (body['content'] as unknown[]) : [];
   const texts = content
     .map((block) => record(block))
@@ -155,6 +159,8 @@ export function parseMessagesReply(text: string, expectedModel: string): ParsedR
     // Thinking tokens count against max_tokens, so a long think can cut the reply off before any text.
     if (body['stop_reason'] === 'max_tokens')
       return { kind: 'reply', reply: { ...withId, usage, answer: { kind: 'text', text: '', stop: 'max_tokens' } } };
+    // A safety decline is a normal 200 answer with no text (Anthropic API, `stop_reason: "refusal"`): it is named, not just empty.
+    if (body['stop_reason'] === 'refusal') return unreadable('REPLY_REFUSED', usage, withId);
     return unreadable('REPLY_NO_TEXT', usage, withId);
   }
   const stripped = stripThinkingFraming(texts.join(''));

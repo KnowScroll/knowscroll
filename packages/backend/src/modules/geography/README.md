@@ -56,7 +56,7 @@ only watched Reels forms a system and a planet. A Reel and its Scroll twin are o
    Otherwise the role `geography.cartographer` asks the model for a `cartographer-proposal.v1`. The
    context lists the places the rules entitle as ready `due` operations. Code applies all of them
    whatever the model returns, so the model returns only what it adds, which is a route. It never
-   chooses a label (D-477). An empty answer is the normal reply. The answer is judged
+   chooses a label (D-478). An empty answer is the normal reply. The answer is judged
    with the due operations merged in, so a route to a planet that is only due is valid. No model call happens
    inside a database transaction.
 4. Code picks what to apply (`planFor` in `application/run.ts`) and records it in the run's
@@ -218,12 +218,12 @@ identity uniqueness and duplicate effects. Apply repeats the check on freshly re
 Withdrawn content, a corrected map or a retracted encounter makes an in-flight proposal stale
 even without a new observation. A proposal of at most 32 operations and 60 KiB is accepted.
 
-Labels are neutral and the model does not choose them. A place is only ever called by its catalogue name (D-477): a candidate's
+Labels are neutral and the model does not choose them. A place is only ever called by its catalogue name (D-478): a candidate's
 only label is the name, never the catalogue's one-line meaning, and a `revise_label` is accepted only when it sets that name
 (`canonicalLabel`, otherwise `label_authority`). A stored
-place whose label is not its name (one that took the meaning before D-477) is corrected by the rules: `requiredChanges`
+place whose label is not its name (one that took the meaning before D-478) is corrected by the rules: `requiredChanges`
 includes a `revise_label` back to the name (`labelCorrections`), citing the place's own support, so it applies with a model
-call or without one, and nothing is due once the name is right. It covers the neighbour places a run reads beside its topics (`contextOnly`) as well, because their support is real; only activity skips them. The quiet sweep does the same for places no run is reading: a place whose label is not its name is scheduled due now (`placeSchedules`), and the settle applies `placeChanges` (names, then activity) with no model and no run. The operator's `geography correct-names` makes the places stored before D-477 due at once (`adapters/mark-names-due.ts`), so they are put right within the sweep's passes and not at each person's next reading. A place needing both a name and an activity change gets the
+call or without one, and nothing is due once the name is right. It covers the neighbour places a run reads beside its topics (`contextOnly`) as well, because their support is real; only activity skips them. The quiet sweep does the same for places no run is reading: a place whose label is not its name is scheduled due now (`placeSchedules`), and the settle applies `placeChanges` (names, then activity) with no model and no run. The operator's `geography correct-names` makes the places stored before D-478 due at once (`adapters/mark-names-due.ts`), so they are put right within the sweep's passes and not at each person's next reading. A place needing both a name and an activity change gets the
 name first and the activity on the next run. Stored places keep a `labels` list they were written with, and its second entry is
 ignored. A place that went quiet keeps its ID, label and origin.
 
@@ -392,7 +392,7 @@ Two protocols share the use case, chosen by the request's `version`:
   applied or the run is released as `insufficient/provider_unavailable`; reading never strands.
   An unknown attempt is the only state that holds a run for an operator.
 - A run claimed before a deploy that changed the model-facing context (D-052 added the `due` items) or the role's version
-  (D-446: `cartographer3`, D-477: `cartographer4`, which the model-facing hash names) no longer hashes the way it was recorded and could never send. The next claim retires it
+  (D-446: `cartographer3`, D-478: `cartographer4`, which the model-facing hash names) no longer hashes the way it was recorded and could never send. The next claim retires it
   (`stale/context_changed`) when accounting shows no live attempt, and starts a successor. A run with
   an attempt in flight is left to the ledger's recovery.
 

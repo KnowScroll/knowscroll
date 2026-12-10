@@ -94,7 +94,7 @@ export interface GeographyDryRunReport {
   };
   readonly activityChanges: { readonly toQuiet: number; readonly toActive: number };
   /**
-   * Stored places whose label is not their catalogue name (D-477). The run puts each right, with no model call, and
+   * Stored places whose label is not their catalogue name (D-478). The run puts each right, with no model call, and
    * `activityDeferred` counts the activity changes of those same places that wait for the next run, because a delta changes a
    * place once.
    */

@@ -502,7 +502,7 @@ describe('formation thresholds as the catalogue carries them (D-419)', () => {
   });
 });
 
-describe('a place is only ever called by its name (D-477)', () => {
+describe('a place is only ever called by its name (D-478)', () => {
   const supports = [support('a'), support('b', hemispheres), support('c')];
   const system = candidates.find((candidate) => candidate.key === semanticKey('system', 'earth'))!;
   const meaning = 'The planet we live on, and the methods used to study it.';

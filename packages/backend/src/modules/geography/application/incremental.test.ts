@@ -640,7 +640,7 @@ describe('the review of PR #723 (D-416)', () => {
     ]);
     expect(world.keysOfPlaces()).toEqual(wholeCatalogue(world.readings, world.now).keys);
   });
-  it('offers only the name as a label and puts a stored place that took the meaning back to its name, without a model (D-477)', async () => {
+  it('offers only the name as a label and puts a stored place that took the meaning back to its name, without a model (D-478)', async () => {
     const [a] = topics.filter((topic) => topic.parent === firstSystem);
     const world = new World();
     world.read(...planetReadings(world.catalogue, a!.id));
@@ -672,7 +672,7 @@ describe('the review of PR #723 (D-416)', () => {
     if (again.kind !== 'prepared') throw new Error('CI expected a context');
     expect(requiredChanges(again.context.facts).operations).toEqual([]);
   });
-  it('puts a place that took the meaning back to its name through the quiet sweep and settle, with no run and no model (D-477)', async () => {
+  it('puts a place that took the meaning back to its name through the quiet sweep and settle, with no run and no model (D-478)', async () => {
     const [a] = topics.filter((topic) => topic.parent === firstSystem);
     const world = new World();
     world.read(...planetReadings(world.catalogue, a!.id));
@@ -681,7 +681,7 @@ describe('the review of PR #723 (D-416)', () => {
     const placeA = world.objects.get(keyA)!;
     const name = placeA.label;
     const meaning = 'The description the catalogue gives this topic, in one line.';
-    // As stored before D-477, and not yet looked at again: its next look is long off.
+    // As stored before D-478, and not yet looked at again: its next look is long off.
     world.objects.set(keyA, { ...placeA, labels: [name, meaning], label: meaning, quietCheckAt: undefined });
     // The operator's one pass makes such a place due now; the sweep and the settle do the rest.
     world.objects.get(keyA)!.quietCheckAt = world.now;

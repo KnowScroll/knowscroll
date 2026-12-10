@@ -197,7 +197,7 @@ function candidates(
       .filter((object) => object.kind === 'region')
       .map((object) => `${object.parentKey}|${object.conceptId}`),
   );
-  // A place is only ever called by its name (D-477). The catalogue's one-line meaning is not offered as a label.
+  // A place is only ever called by its name (D-478). The catalogue's one-line meaning is not offered as a label.
   const add = (kind: Candidate['kind'], conceptId: string, parentKey: string, name: string) => {
     const key = semanticKey(kind, conceptId);
     slots.push({

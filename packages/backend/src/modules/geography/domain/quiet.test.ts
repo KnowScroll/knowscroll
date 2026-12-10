@@ -121,7 +121,7 @@ describe('quiet places (authored fixtures only)', () => {
     expect(placeSchedules(waking)[0]!.quietCheckAt).toBe(waking.evaluatedAt);
   });
 
-  it('says now for a place whose name is not its catalogue name, and later once it is (D-477)', () => {
+  it('says now for a place whose name is not its catalogue name, and later once it is (D-478)', () => {
     const supports = [support('a', daysAgo(5)), support('b', daysAgo(6))];
     const described = { ...placed(earthSystem, 'active'), label: 'A one-line description, not a name.' };
     expect(placeSchedules(facts(supports, [described]))[0]!.quietCheckAt).toBe(new Date(NOW).toISOString());

@@ -93,7 +93,7 @@ describe('what the Cartographer is asked', () => {
     const { instructions, version } = cartographerRole(twoUnits);
     expect(instructions).toContain('{"version":"cartographer-proposal.v1","operations":[');
     expect(instructions).toContain('"version" is required and must be exactly cartographer-proposal.v1');
-    // Version 3 (#871) also asks for names of groups of stars; version 4 (D-477) no longer lets the model choose a label.
+    // Version 3 (#871) also asks for names of groups of stars; version 4 (D-478) no longer lets the model choose a label.
     expect(version).toBe('cartographer4');
   });
 

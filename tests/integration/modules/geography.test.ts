@@ -742,7 +742,7 @@ describe('Geography current trusted-coverage consumer (real PostgreSQL CI fixtur
         originTransitionId: planet.originTransitionId,
         activity: { availability: 'available', state: 'quiet' },
       });
-    // Authored fixture of a place written before D-477, which took the catalogue's description as its label. The label is one of
+    // Authored fixture of a place written before D-478, which took the catalogue's description as its label. The label is one of
     // the three things a stored place may change; its identity, origin and `labels` stay.
     await sql`update geography.objects set payload = jsonb_set(payload, '{label}', '"A description, not a name."')
       where universe_id = ${p.universeId}::uuid and id = ${planet.id}::uuid`.execute(database.db);

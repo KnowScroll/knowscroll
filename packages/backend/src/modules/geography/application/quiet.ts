@@ -91,7 +91,7 @@ export function makeSweepQuiet(p: SweepQuietPorts): SweepQuiet {
  * Settles the named places of one universe by the rules and nothing else: the Cartographer's rules for places already
  * stored (`placeChanges`: a name put right, then activity) applied to current support of just those places' topics, in a
  * short transaction with no model call and no network wait. Inactivity changes a place's activity, never its existence, id,
- * label or origin. A name is put back to the catalogue name only when it had become something else (D-477).
+ * label or origin. A name is put back to the catalogue name only when it had become something else (D-478).
  *
  * Authority: runs as a system actor under the personal root lock and rechecks the account, the epoch
  * and the recording generation the sweep saw, as the Cartographer's worker does. Recording paused or
