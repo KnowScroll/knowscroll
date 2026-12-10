@@ -1,7 +1,7 @@
 import { localMediaStore } from '../../../../infrastructure/media-store/index.js';
 import type { InstallResult, ReelMedia } from '../../application/reel/ports.js';
 import { CutroomReadRefusal, cutroomReadClient } from '../cutroom/read-client.js';
-import { probeReel } from '../cutroom/probe.js';
+import { probeReel } from '../media/reel-probe.js';
 
 const definitive = new Set(['media_profile_refused', 'media_faststart_refused']);
 

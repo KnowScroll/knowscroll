@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { probeReel } from './probe.js';
+import { probeReel } from './reel-probe.js';
 
 // Allow the existing 30s generation + 15s probe budgets and fixture I/O under one suite watchdog.
 describe('staged MP4 conformance (generated CI fixture, no provider)', () => {
@@ -15,7 +15,14 @@ describe('staged MP4 conformance (generated CI fixture, no provider)', () => {
   afterAll(async () => {
     await rm(root, { recursive: true, force: true });
   });
-  async function generate(name: string, size = '144x256', seconds = '20', codec = 'libx264', faststart = true) {
+  async function generate(
+    name: string,
+    size = '144x256',
+    seconds = '20',
+    codec = 'libx264',
+    faststart = true,
+    rate = '24',
+  ) {
     const path = join(root, `${name}.mp4`);
     await promisify(execFile)(
       'ffmpeg',
@@ -26,7 +33,7 @@ describe('staged MP4 conformance (generated CI fixture, no provider)', () => {
         '-f',
         'lavfi',
         '-i',
-        `color=c=navy:s=${size}:r=24:d=${seconds}`,
+        `color=c=navy:s=${size}:r=${rate}:d=${seconds}`,
         '-f',
         'lavfi',
         '-i',
@@ -57,6 +64,28 @@ describe('staged MP4 conformance (generated CI fixture, no provider)', () => {
       height: 256,
       faststart: true,
     });
+  });
+  it('accepts 30 fps and records the measured rate (D-468)', async () => {
+    expect(await probeReel(await generate('thirty', '144x256', '20', 'libx264', true, '30'))).toMatchObject({
+      v: 1,
+      fps: 30,
+    });
+  });
+  it('accepts a rate within 0.01 of 30, as a real cutroom-v2 cut reports it, and returns the measured rate', async () => {
+    // 10882560/362747 = 30.0004: ffmpeg writes the frame rate as the rational it is given.
+    expect(
+      await probeReel(await generate('thirty-ish', '144x256', '20', 'libx264', true, '10882560/362747')),
+    ).toMatchObject({
+      fps: 30,
+    });
+  });
+  it('still reports 24 for a 24 fps clip', async () => {
+    expect(await probeReel(await generate('twenty-four'))).toMatchObject({ fps: 24 });
+  });
+  it('refuses 25 fps', async () => {
+    await expect(probeReel(await generate('twenty-five', '144x256', '20', 'libx264', true, '25'))).rejects.toThrow(
+      'media_profile_refused',
+    );
   });
   it.each([
     ['wrong-aspect', '256x144', '20', 'libx264', true],

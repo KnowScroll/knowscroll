@@ -186,7 +186,7 @@ A Reel binds facets by the same kind of code rule, over what its script says. `r
 (`postgresReelPublisher`), as `scroll-recipe-coverage.v1` runs in a Scroll's, with no model call and no network wait:
 
 - A **segment** is one narration sentence of the approved script (one sentence is one shot, as the script check requires),
-  numbered `s1`, `s2` ... Cutroom reports no shot times, so a segment's media window is estimated from its share of the
+  numbered `s1`, `s2` ... This is rule v1, for every Reel made from a script; a cutroom-v2 Reel has rule v2, below. Cutroom reports no shot times, so a segment's media window is estimated from its share of the
   narration's words over the admitted duration: the windows tile the Reel from its first
   millisecond to its last. The cut is part of the rule's version. The estimate is why Evidence judges watching against a widened window.
 - A segment is **eligible** when every claim it cites is listed in the script and rests on the twin Scroll at the revision the
@@ -207,6 +207,17 @@ A Reel binds facets by the same kind of code rule, over what its script says. `r
   states the Scroll rule accepts. A Reel's claims are named locally (`c1`) and rest on the twin revision as a whole, so
   which twin claims a segment depends on cannot be told, and a twin with an interpretation, a disputed, modelled,
   counterfactual or fictional claim leaves every segment unsupported.
+- **Rule `reel-recipe-coverage.v2`** (D-471, #910) is for a Reel cutroom-v2 made (`reel-provenance.v2`, parsed in
+  `domain/cutroom-v2/provenance.ts`), beside v1, which is unchanged. A segment is one **shot**, `s<n>`, with the real times
+  the engine reports (`start_s`, `end_s`, in milliseconds): the first starts at 0, each starts where the one before ended and
+  the last ends at the Reel's duration, so the segments tile it. Shots that are misnumbered or leave a segment no time give no target.
+  A segment is **eligible** claim by claim: it cites at least one fact and every fact it cites is a claim of the twin
+  Scroll (at the revision the Reel rests on, current and served as for v1) that is documented or a synthesis and not a
+  fact the engine derived. An interpretation elsewhere in the twin no longer takes every segment out. Binding is as for v1 (first,
+  middle, last for the primary facet, the last two for the supporting facet, at least three eligible segments). The mapping stays
+  `reel-static-coverage.v1` and Evidence stays `reel-segment-seen.v1`; the head's `semanticReviewReference` names the rule.
+  A **research Reel** (`research: true`, its own unit, D-465) gets `not_admitted: research_reel`, and a fixture Reel
+  (test material) none. `coverage-target-reel.ts` picks the rule by the provenance version; `readmit-coverage` handles both.
 - A re-cut is another asset revision. It has its own head and windows; the earlier revision's readings keep proving what
   they proved, as for a Scroll revision.
 - A Reel never joins a region by its own coverage. The mapping's policy differs from a Scroll's, the derived region lookup
@@ -414,6 +425,8 @@ and coordinator-read media digest/size pins are kept under `approved/`; frozen r
 read or edited. `legacy-cutroom-<script>` is the shared explanation identity of Reel and future Scroll
 siblings. GET-only loopback reads use the actual pinned upstream parsers, compiled to JS at build.
 This importer spends nothing; new Reels are ordered through the Reel commands below.
+The probe (`adapters/media/reel-probe.ts`) is shared by every Reel path; it accepts 24 or 30 fps, `avg_frame_rate` within 0.01
+of either (a cutroom-v2 cut reports `10882560/362747`, 30.0004), and records the measured rate in `probe.fps`. 25 fps is refused.
 
 Import validates terminal/run/request identities, every chosen/used engine check and shot/degradation
 coverage. Cutroom places up to three pictures; other shots can be text-to-video and need no chosen
