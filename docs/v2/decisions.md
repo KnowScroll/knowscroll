@@ -5691,7 +5691,7 @@ at 3 until new pages can be found). **Adds** a provider (Serper) and two tables 
 - **The owner's words** (10 December, the orchestrator's brief): "integrating KnowScroll/cutroom-v2 into KnowScroll as its Reel engine"; "Changing cutroom-v2's design is approved".
 - **Why.** The old Cutroom never moved to the botnix server (#885), so no Reel can be ordered today. cutroom-v2 is KnowScroll's own repository. It turns one request into a vertical Reel, reviews each cut and fixes it up to three times.
 - **What.** KnowScroll changes cutroom-v2 through cutroom-v2's own issues and pull requests, under its `AGENTS.md` and `docs/design.md`. KnowScroll talks to it only over HTTP, through the result contract `cutroom-v2.reel-result.v1` (cutroom-v2#93). KnowScroll pins that version string and records the deployed cutroom-v2 commit. CF-60 stays true of the old Cutroom only.
-- **D-041 for cutroom-v2 orders.** Kept: the twin rule (every fact rests on the twin Scroll at one revision), one send per request id and never a blind resend (D-473), cost recorded once from the real result (D-464). Dropped: the per-script approval line and the finished rehearsal (cutroom-v2 writes its own script from the twin's claims, and its review approves the cut, D-466; it has no plan-only mode), the pool claim (D-464), and the CF-63 repetition fingerprints (they are computed over a script KnowScroll wrote; here one Reel per explanation unit, D-470, keeps a unit from getting two different Reels).
+- **D-041 for cutroom-v2 orders.** Kept: the twin rule (every fact rests on the twin Scroll at one revision), except for a research Reel (D-465); one job per request id, and no resend without a lookup first (D-473); cost recorded once from the real result (D-464). Dropped: the per-script approval line and the finished rehearsal (cutroom-v2 writes its own script from the twin's claims, and its review approves the cut, D-466; it has no plan-only mode), the pool claim (D-464), and the CF-63 repetition fingerprints (they are computed over a script KnowScroll wrote; here one Reel per explanation unit, D-470, keeps a unit from getting two different Reels).
 - **The old path.** wire-v1, the 75-cent pool orders and the `cutroom` server role stay until the first cutroom-v2 Reel is published on dev (D-469).
 
 ## D-460 · 2026-12-10 · cutroom-v2 runs on the botnix server beside dev, on loopback, under limits (#906, #907)
@@ -5786,7 +5786,7 @@ at 3 until new pages can be found). **Adds** a provider (Serper) and two tables 
 
 ## D-473 · 2026-12-10 · A cutroom-v2 order is sent once per request id and looked up, never resent blindly (#906)
 
-**Keeps** D-041's sending rules. **Replaces** its pool claim and settle steps for cutroom-v2.
+**Amends** D-041's "never resent": after a lookup finds nothing, the stored bytes may be sent again under the same request id, because cutroom-v2 returns the first job for a repeated request id and body. **Replaces** D-041's pool claim and settle steps for cutroom-v2.
 
 - **Ledger.** Two new tables: an order per twin revision and an attempt per request id (`ks-<world>-<uuid>`). The exact request bytes are stored and committed before the one POST. The job's cost from its result is stored on the attempt, once.
 - **Unknown outcome.** A POST whose answer never came is looked up by request id (`GET /reels/by-request/<id>`); a job that exists is adopted.
