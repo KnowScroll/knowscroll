@@ -571,7 +571,7 @@ describe('a place is only ever called by its name (D-476)', () => {
     expect(requiredChanges(facts([], [stored(meaning)])).operations).toEqual([]);
   });
 
-  it('puts the name right before the activity of a place that needs both, and then requires nothing', () => {
+  it('puts the name right before the activity of a place that needs both, and the activity is still due after', () => {
     const old = [
       support('a', tilt, seasons, '2026-08-01T00:00:00.000Z'),
       support('b', tilt, seasons, '2026-08-01T00:00:00.000Z'),

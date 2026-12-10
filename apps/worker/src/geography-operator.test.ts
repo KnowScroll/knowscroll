@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { BACKFILL_GROUPS_USAGE, backfillGroupsCommand, parseBackfillGroupsArgs } from './geography-operator.js';
+import {
+  BACKFILL_GROUPS_USAGE,
+  CORRECT_NAMES_USAGE,
+  backfillGroupsCommand,
+  correctNamesCommand,
+  parseBackfillGroupsArgs,
+  parseCorrectNamesArgs,
+} from './geography-operator.js';
 
 describe('geography backfill-groups arguments', () => {
   it('defaults to a real run of 100 universes', () => {
@@ -47,5 +54,45 @@ describe('geography backfill-groups arguments', () => {
     );
     expect(code).toBe(2);
     expect(printed).toEqual([{ result: 'usage', usage: BACKFILL_GROUPS_USAGE }]);
+  });
+});
+
+describe('geography correct-names arguments (D-476)', () => {
+  const universe = '0198F6A0-0000-7000-8000-000000000000';
+
+  it('defaults to a real pass over every universe, and reads --universe and --dry-run', () => {
+    expect(parseCorrectNamesArgs(['geography', 'correct-names'])).toEqual({ universeId: undefined, dryRun: false });
+    expect(parseCorrectNamesArgs(['geography', 'correct-names', '--dry-run', '--universe', universe])).toEqual({
+      universeId: universe.toLowerCase(),
+      dryRun: true,
+    });
+  });
+
+  it.each([
+    ['a universe that is not a UUID', ['--universe', 'me']],
+    ['an empty universe', ['--universe', '']],
+    ['a limit, which this command has none of', ['--limit', '5']],
+    ['a stray word', ['now']],
+  ])('refuses %s', (_name, extra) => {
+    expect(parseCorrectNamesArgs(['geography', 'correct-names', ...extra])).toBeUndefined();
+  });
+
+  it('refuses another command', () => {
+    expect(parseCorrectNamesArgs(['geography', 'reconcile-coverage'])).toBeUndefined();
+    expect(parseCorrectNamesArgs(['planner', 'correct-names'])).toBeUndefined();
+    expect(parseCorrectNamesArgs(['correct-names'])).toBeUndefined();
+  });
+
+  it('prints the usage and exits 2 before reading any configuration or logging anything', async () => {
+    const printed: Record<string, unknown>[] = [];
+    const code = await correctNamesCommand(
+      ['geography', 'correct-names', '--universe', 'me'],
+      (line) => void printed.push(line),
+      () => {
+        throw new Error('CI: a refused command must not log or touch anything');
+      },
+    );
+    expect(code).toBe(2);
+    expect(printed).toEqual([{ result: 'usage', usage: CORRECT_NAMES_USAGE }]);
   });
 });

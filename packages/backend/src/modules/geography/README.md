@@ -223,7 +223,7 @@ only label is the name, never the catalogue's one-line meaning, and a `revise_la
 (`canonicalLabel`, otherwise `label_authority`). A stored
 place whose label is not its name (one that took the meaning before D-476) is corrected by the rules: `requiredChanges`
 includes a `revise_label` back to the name (`labelCorrections`), citing the place's own support, so it applies with a model
-call or without one, and nothing is due once the name is right. A place needing both a name and an activity change gets the
+call or without one, and nothing is due once the name is right. It covers the neighbour places a run reads beside its topics (`contextOnly`) as well, because their support is real; only activity skips them. The quiet sweep does the same for places no run is reading: a place whose label is not its name is scheduled due now (`placeSchedules`), and the settle applies `placeChanges` (names, then activity) with no model and no run. The operator's `geography correct-names` makes the places stored before D-476 due at once (`adapters/mark-names-due.ts`), so they are put right within the sweep's passes and not at each person's next reading. A place needing both a name and an activity change gets the
 name first and the activity on the next run. Stored places keep a `labels` list they were written with, and its second entry is
 ignored. A place that went quiet keeps its ID, label and origin.
 

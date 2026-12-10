@@ -672,4 +672,26 @@ describe('the review of PR #723 (D-416)', () => {
     if (again.kind !== 'prepared') throw new Error('CI expected a context');
     expect(requiredChanges(again.context.facts).operations).toEqual([]);
   });
+  it('puts a place that took the meaning back to its name through the quiet sweep and settle, with no run and no model (D-476)', async () => {
+    const [a] = topics.filter((topic) => topic.parent === firstSystem);
+    const world = new World();
+    world.read(...planetReadings(world.catalogue, a!.id));
+    await runRules(world);
+    const keyA = semanticKey('planet', a!.id);
+    const placeA = world.objects.get(keyA)!;
+    const name = placeA.label;
+    const meaning = 'The description the catalogue gives this topic, in one line.';
+    // As stored before D-476, and not yet looked at again: its next look is long off.
+    world.objects.set(keyA, { ...placeA, labels: [name, meaning], label: meaning, quietCheckAt: undefined });
+    // The operator's one pass makes such a place due now; the sweep and the settle do the rest.
+    world.objects.get(keyA)!.quietCheckAt = world.now;
+    const outcomes = await settleQuiet(world);
+    expect(outcomes).toContain('applied');
+    expect(world.objects.get(keyA)!.label).toBe(name);
+    expect(world.objects.get(keyA)!.objectRevision).toBeGreaterThan(placeA.objectRevision);
+    // Once right, nothing more is due, and a second pass changes nothing.
+    const again = await settleQuiet(world);
+    expect(again).not.toContain('applied');
+    expect(world.objects.get(keyA)!.label).toBe(name);
+  });
 });

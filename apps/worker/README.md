@@ -217,6 +217,12 @@ names no person, session, asset, title or text, calls no model and writes nothin
 pass that marks every topic with a support key dirty for readers who read before dirty tracking existed, so the Cartographer reads each once,
 newest first, in paced batches. It reads no support, calls no model, starts no run and marks nothing twice; it prints counts only (exit 0 done, 2 usage, 1 failure).
 
+`node dist/operator.js geography correct-names [--universe <uuid>] [--dry-run]` (`src/geography-operator.ts`, #929, D-476) is the one-off
+that puts right the place names stored before a place was only ever called by its catalogue name. It makes every factual place whose label is
+not its stored name due now (that place's own `quiet_check_at`, nothing else); the quiet sweep (every 15 minutes) hands them to the settle, which
+revises each label to the catalogue name by the rules, with no model, no run and under each person's own lock. It prints one JSON line of counts
+(`universes`, `places`, `marked`); `--dry-run` writes nothing. Run it again to see that nothing is left. Exit 0 done, 2 usage, 1 failure.
+
 `node dist/operator.js geography dry-run --universe <uuid>` and `planner dry-run --universe <uuid>` (`src/dry-run-operator.ts`,
 `src/dry-run-wiring.ts`, #674, D-411) say what one Cartographer or Planner run would do for one universe now, without doing it:
 READ ONLY, always rolled back, no model, no job. Their ports are built from this worker's own providers (`jobWiring`, through a

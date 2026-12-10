@@ -5841,5 +5841,13 @@ Read.
   same proposal goes first, and the name follows on the next run.
 - **What does not change.** No migration and no contract change: `revise_label` and `labels` were already there. A stored place
   keeps the `labels` it was written with and its second entry is ignored. Ids, origins and activity are untouched.
-- **Fixing stored names.** The operator's `geography reconcile-coverage` marks each person's topics dirty, so each person's
-  Cartographer runs again, corrects the names by rules, and makes no model call.
+- **Fixing stored names, without waiting for each person's next reading.** The quiet sweep and settle (D-104, D-416) now apply
+  the same rules for stored places: `placeChanges`, the names first and then activity. A place whose label is not its catalogue
+  name is scheduled due now (`placeSchedules`), so the sweep hands it to a settle with no model and no run. The operator's
+  `geography correct-names [--universe <uuid>] [--dry-run]` makes the places stored before this decision due at once. It sets each
+  one's own `quiet_check_at` and nothing else, as the migration that introduced that column did; the labels are changed only by
+  the settle, under the person's own lock and authority, through the same `applyProposal`. It is paced by the sweep and safe to
+  run again. `geography reconcile-coverage` is not the fix: it only marks topics dirty and starts no run, so a name is put right
+  by a run only at that person's next reading. A run that forms or settles a place also puts a wrong name right, with a model
+  call only when a place is due or a group needs a name. The dry run reports `nameCorrections` and the activity that waits
+  behind them.
