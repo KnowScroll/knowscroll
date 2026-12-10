@@ -174,12 +174,14 @@ export const PictureFrame = z.strictObject({ picture: Picture, state: PictureSta
 export type PictureFrame = z.infer<typeof PictureFrame>;
 
 /**
- * The picture a document v3 Scroll's cover shows: its first declared picture, in the first state a beat shows it in.
- * Validation requires every declared picture to be shown, so a valid document always has one.
+ * The picture a document v3 Scroll's cover shows: its first declared picture, drawn whole, with every item reached and nothing lit
+ * (the empty state, D-476). The first state a beat shows a picture in is often the emptiest one, two boxes in a frame, and a cover is
+ * the one place a reader sees a picture before the words that explain it. Validation requires every declared picture to be shown by
+ * some beat, so a valid document always has a frame; a picture no beat shows has none.
  */
 export function coverFrameOfV3(document: Pick<ScrollDocumentV3, 'pictures' | 'sections'>): PictureFrame | undefined {
   const picture = document.pictures[0];
   if (picture === undefined) return undefined;
-  const shown = beatsOfV3(document).find((beat) => beat.show?.picture === picture.id)?.show;
-  return shown === undefined ? undefined : { picture, state: shown.state };
+  const shown = beatsOfV3(document).some((beat) => beat.show?.picture === picture.id);
+  return shown ? { picture, state: {} } : undefined;
 }

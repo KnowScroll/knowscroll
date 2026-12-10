@@ -4,6 +4,7 @@ import { borderWidth, spacing } from '@knowscroll/design-tokens';
 import type { Picture, PictureState } from '@knowscroll/scroll-model';
 import { canonicalJson, describePicture, lightItem } from '../model';
 import { useFocusRing } from '../../display/focus-ring';
+import { screenReaderOnly } from '../../display/screen-reader-only';
 import { radioGroupSemantics, radioSemantics, toggleSemantics } from '../../display/semantics';
 import { spaceActivates } from '../../display/space-key';
 import { Text } from '../../text/text';
@@ -33,7 +34,7 @@ const sameState = (first: PictureState, second: PictureState): boolean =>
 /**
  * The control under a picture's figure. `scrub` steps through positions (Previous, Next, a chip for each), `switch` flips
  * between the beat's state and one other, `pick` lights one item and reads its note. Each says its sentence in a polite
- * live region: the picture's words for the state it is in, or the chosen item's note.
+ * live region: the picture's words for the state it is in (screen readers only), or the chosen item's note (shown too).
  */
 export function PictureControl(props: PictureControlProps) {
   const { control } = props;
@@ -47,11 +48,28 @@ export function PictureControl(props: PictureControlProps) {
   }
 }
 
-/** Where the sentence goes: a polite live region, always there, so a change is announced rather than a new region found. */
-function Sentence({ heading, text }: { readonly heading?: string | undefined; readonly text: string }) {
+/**
+ * Where the sentence goes: a polite live region, always there, so a change is announced rather than a new region found.
+ * It is shown only when it is the author's own words (a picked item's note); the picture's words for a scrub's position or
+ * a switch's state are for screen readers alone (D-476), as the control's chips already show what is chosen.
+ */
+function Sentence({
+  heading,
+  text,
+  shown = false,
+}: {
+  readonly heading?: string | undefined;
+  readonly text: string;
+  readonly shown?: boolean;
+}) {
   const page = usePagePalette();
   return (
-    <View role="status" accessibilityLiveRegion="polite" style={styles.sentence} testID="control-sentence">
+    <View
+      role="status"
+      accessibilityLiveRegion="polite"
+      style={shown ? styles.sentence : [styles.sentence, screenReaderOnly.hidden]}
+      testID="control-sentence"
+    >
       {heading === undefined ? null : (
         <Text variant="label" color={page.ink2}>
           {heading}
@@ -150,7 +168,7 @@ function PickControl({
         selected={chosen ?? -1}
         onChoose={choose}
       />
-      <Sentence heading={item?.label} text={item?.note ?? ''} />
+      <Sentence shown heading={item?.label} text={item?.note ?? ''} />
     </View>
   );
 }

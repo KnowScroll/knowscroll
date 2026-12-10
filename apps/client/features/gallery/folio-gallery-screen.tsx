@@ -38,7 +38,7 @@ import {
 } from '@knowscroll/ui';
 import { useDocumentTitle } from '../../platform/document-title';
 import { readPictureBoardParams } from './picture-board-params';
-import { PictureBoard } from './picture-board';
+import { PictureBoard, pictureSamples } from './picture-board';
 
 /** Marker the browser smoke looks for; never in a production export. */
 const folioGalleryMarker = 'ks-folio-gallery';
@@ -118,7 +118,8 @@ const observer: UnitReadingObserver = {
  * name), `stop` (open at that stop), `motion=reduce`, `scale=2` (200 % text), `bare=1` (no fixture toolbar: the screen as
  * a reader sees it), `figures=1` (every figure state of the document on the page, to check a picture kind in each
  * appearance; for a v3 document that is every state its beats show, and each state a scrub, switch or pick can reach),
- * `covers=1` (the cover of a Scroll in each of its cases, one under the other), `style=<id>` (draw the pictures in a picture
+ * `covers=1` (the cover of a Scroll in each of its cases, one under the other; `covers=real` the covers of real Scrolls that once gave way to
+ * the old look on a phone), `style=<id>` (draw the pictures in a picture
  * style: the reader, the figures and the covers; one of `PICTURE_STYLE_IDS`, and a style not ported yet draws as without
  * one), `board=pictures` (the pictures board: every sample picture in the style, with a switch of style) and `live=1` (the
  * board with one held plate per sample, for the browser check).
@@ -181,8 +182,12 @@ export function FolioGalleryScreen() {
             live={live}
             onStyle={(next) => router.setParams({ style: next })}
           />
-        ) : params.covers === '1' ? (
-          <CoverBoard pictureStyle={pictureStyle} />
+        ) : params.covers === '1' || params.covers === 'real' ? (
+          <CoverBoard
+            pictureStyle={pictureStyle}
+            fixtures={params.covers === 'real' ? realHand : hand}
+            asExplore={params.covers === 'real'}
+          />
         ) : params.figures === '1' ? (
           <FigureSheet model={model} pictureStyle={pictureStyle} />
         ) : (
@@ -362,19 +367,46 @@ const hand: readonly CoverFixture[] = [
 ];
 
 /**
+ * The covers of real Scrolls whose picture once gave way to the old look on a phone (`covers=real`, #895): the sample pictures
+ * that carry the words of their cover, each as Explore sets it. A picture drawn whole, as a cover shows it (D-476).
+ */
+const realHand: readonly CoverFixture[] = pictureSamples.flatMap((sample): CoverFixture[] =>
+  sample.cover === undefined
+    ? []
+    : [
+        {
+          id: sample.key,
+          label: `${sample.scroll}: the cover of a real Scroll, as Explore sets it`,
+          ...sample.cover,
+          figure: { ...pictureFigureOf(sample.picture, {}), key: `cover-${sample.key}` },
+          way: 'read',
+        },
+      ],
+);
+
+/**
  * The cover of a Scroll in each of its cases (`covers=1`): the hand's covers one under the other, each as tall as the
  * screen leaves it, so a phone, a desktop and large text show what a person sees. The page and the cover are the Scroll's
  * page, so the appearance in force paints both.
  */
-function CoverBoard({ pictureStyle }: { readonly pictureStyle: PictureStyleId | undefined }) {
+function CoverBoard({
+  pictureStyle,
+  fixtures,
+  asExplore = false,
+}: {
+  readonly pictureStyle: PictureStyleId | undefined;
+  readonly fixtures: readonly CoverFixture[];
+  /** The cover as Explore sets it: the whole screen, clear of the floating tab bar at its foot (`covers=real`). */
+  readonly asExplore?: boolean;
+}) {
   const { height } = useWindowDimensions();
   const { reducedMotion } = useDisplay();
-  const frame = Math.max(480, Math.round(height - 120));
+  const frame = asExplore ? Math.round(height) : Math.max(480, Math.round(height - 120));
   return (
     <ScrollView {...scrollPageSurface()} contentContainerStyle={styles.board} testID="cover-board">
-      {hand.map((fixture, at) => {
-        const following = hand[at + 1];
-        const previous = hand[at - 1];
+      {fixtures.map((fixture, at) => {
+        const following = fixtures[at + 1];
+        const previous = fixtures[at - 1];
         return (
           <View key={fixture.id} style={styles.boardFrame} testID={`cover-fixture-${fixture.id}`}>
             <Text variant="label" color={content.ink} heading={2} style={styles.boardLabel}>
@@ -387,7 +419,7 @@ function CoverBoard({ pictureStyle }: { readonly pictureStyle: PictureStyleId | 
               minutes={fixture.minutes}
               {...(fixture.figure === undefined ? {} : { figure: fixture.figure })}
               way={fixture.way}
-              position={{ index: at + 1, count: hand.length }}
+              position={{ index: at + 1, count: fixtures.length }}
               next={following === undefined ? 'more' : { kicker: following.kicker, title: following.title }}
               onOpen={() => events.covers.push(`${fixture.id}:open`)}
               onNext={() => events.covers.push(`${fixture.id}:next`)}
@@ -395,6 +427,7 @@ function CoverBoard({ pictureStyle }: { readonly pictureStyle: PictureStyleId | 
               reducedMotion={reducedMotion}
               pictureStyle={pictureStyle}
               height={frame}
+              {...(asExplore ? { bottomInset: layout.tabBarSlot } : {})}
               testID={`essay-cover-${fixture.id}`}
             />
           </View>

@@ -57,8 +57,25 @@ function sentenceOf(block: FigureBlock, state: object): string {
   return describePicture(block.figure.picture, state);
 }
 
+/** Whether the control's sentence is for assistive tech alone: a one-pixel clipped box, still announced (D-476). */
+function sentenceIsScreenReaderOnly(): boolean {
+  const style = StyleSheet.flatten(
+    screen.getByTestId('control-sentence').props.style as StyleProp<ViewStyle>,
+  ) as ViewStyle;
+  return style.position === 'absolute' && style.width === 1 && style.height === 1 && style.overflow === 'hidden';
+}
+
 describe('the scrub control (Move Earth through its year)', () => {
   const block = figureWith(seasons, 'scrub');
+
+  it('says its sentence to screen readers only: still announced, not shown as a paragraph', async () => {
+    await show(block);
+    expect(sentenceIsScreenReaderOnly()).toBe(true);
+    expect(screen.getByTestId('control-sentence')).toHaveProp('accessibilityLiveRegion', 'polite');
+    expect(screen.getByTestId('control-sentence')).toHaveTextContent(sentenceOf(block, { lit: ['jun'] }), {
+      exact: false,
+    });
+  });
 
   it('starts where the beat is: its position chosen, the sentence for it said, the picture as given', async () => {
     await show(block);
@@ -128,6 +145,13 @@ describe('the switch control (Whose pump is nearest?)', () => {
   const block = figureWith(broadStreet, 'switch');
   const flipped = { step: 9, region: 'near-broad' };
 
+  it('says its sentence to screen readers only: still announced, not shown as a paragraph', async () => {
+    await show(block);
+    expect(sentenceIsScreenReaderOnly()).toBe(true);
+    expect(screen.getByTestId('control-sentence')).toHaveProp('accessibilityLiveRegion', 'polite');
+    expect(screen.getByTestId('control-sentence')).toHaveTextContent(sentenceOf(block, { step: 9 }), { exact: false });
+  });
+
   it('is one toggle, off at first, that flips the picture to the other state and back', async () => {
     await show(block);
     expect(screen.getAllByRole('togglebutton', { name: 'Whose pump is nearest?' })).toHaveLength(1);
@@ -155,6 +179,12 @@ describe('the switch control (Whose pump is nearest?)', () => {
 
 describe('the pick control (Compare the leans)', () => {
   const block = figureWith(seasons, 'pick');
+
+  it('shows the chosen item’s note: it is the author’s words, found nowhere else on the page', async () => {
+    await show(block);
+    await press('Mars', 'radio');
+    expect(sentenceIsScreenReaderOnly()).toBe(false);
+  });
 
   it('has one button for each item with a note, none chosen and nothing said at first', async () => {
     await show(block);

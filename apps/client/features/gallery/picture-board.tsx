@@ -21,6 +21,8 @@ export interface PictureSample {
   readonly scroll: string;
   readonly picture: Picture;
   readonly states: readonly PictureState[];
+  /** The words of the Scroll's cover, for a sample whose cover is a case of the covers board (`covers=real`). */
+  readonly cover?: { readonly kicker: string; readonly title: string; readonly dek: string; readonly minutes: number };
 }
 
 /** The sample pictures (`picture-samples.json`), as the engine reads them. */

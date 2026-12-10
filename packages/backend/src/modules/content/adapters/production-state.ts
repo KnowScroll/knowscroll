@@ -26,6 +26,7 @@ import { answerChecksOf } from '../production/answer-check.js';
 import { parseProductionRecipe, planRefusalOf, productionVersionOf, scrollV3PlanOf } from '../production/topics.js';
 import { codeRecipeOf } from '../application/recipe-book.js';
 import { recipeBookOf } from './stored-recipes.js';
+import { readRetiredTopics } from './retired-topics.js';
 
 type Queryable = Kysely<Database> | Transaction<Database>;
 
@@ -71,9 +72,10 @@ function standingStateOf(run: RunRow, assetStatus: string | undefined): Producti
   return run.review === 'rejected' ? 'rejected' : 'published';
 }
 
-/** What a recipe key resolves to for its standing: the asset its Scroll is, and whether it may still be produced. */
+/** What a recipe key resolves to for its standing: the asset its Scroll is, the planet it teaches, and whether it may still be produced. */
 interface RecipeIdentity {
   readonly assetId: string;
+  readonly topicId: string;
   readonly retired: boolean;
 }
 
@@ -88,13 +90,14 @@ async function readRecipeIdentities(
     if (isGeneratedRecipeKey(recipe)) stored.push(recipe);
     else {
       const code = codeRecipeOf(recipe);
-      if (code !== undefined) identities.set(recipe, { assetId: code.assetId, retired: false });
+      if (code !== undefined) identities.set(recipe, { assetId: code.assetId, topicId: code.topicId, retired: false });
     }
   }
   if (stored.length > 0) {
-    const { rows } = await sql<{ key: string; asset_id: string; status: string }>`
-      select key, asset_id, status from content.recipes where key in (${sql.join(stored)})`.execute(db);
-    for (const row of rows) identities.set(row.key, { assetId: row.asset_id, retired: row.status === 'retired' });
+    const { rows } = await sql<{ key: string; asset_id: string; topic_id: string; status: string }>`
+      select key, asset_id, topic_id, status from content.recipes where key in (${sql.join(stored)})`.execute(db);
+    for (const row of rows)
+      identities.set(row.key, { assetId: row.asset_id, topicId: row.topic_id, retired: row.status === 'retired' });
   }
   return identities;
 }
@@ -138,6 +141,10 @@ export async function readLibraryStatus(
   const assetOf = (recipe: ProductionRecipeKey): string => identities.get(recipe)!.assetId;
   const assetIds = recipes.map(assetOf);
   const heldRevisions = await readHeldRevisions(db, assetIds);
+  // A recipe of a topic that was turned down is never produced, whatever was queued before (D-476).
+  const turnedDown = await readRetiredTopics(db, [
+    ...new Set(recipes.map((recipe) => identities.get(recipe)!.topicId)),
+  ]);
   const assets = await db
     .selectFrom('content.assets as asset')
     .leftJoin('content.asset_revisions as current', (join) =>
@@ -168,16 +175,26 @@ export async function readLibraryStatus(
     });
     const check = latest === undefined ? undefined : summariseAnswerChecks(answerChecksOf(latest.outcomes));
     const standing = productionStanding(jobStates, admitted);
+    // A Scroll that is served, held for a read or being written is left to finish; every other standing of a recipe of a topic that was
+    // turned down is a stop: no take starts, nothing is chosen, nothing is sent.
+    const topicStopped =
+      !admitted &&
+      !heldRevisions.has(assetOf(recipe)) &&
+      turnedDown.has(identities.get(recipe)!.topicId) &&
+      ['not_started', 'retryable'].includes(standing);
+    const recipeRetired = identities.get(recipe)?.retired === true;
+    const stoppedBy = recipeRetired ? 'recipe_retired' : topicStopped ? 'topic_retired' : undefined;
     return {
       recipe,
       state:
         // A recipe the plan does not allow, or a stored one retired, can start no take: nothing is sent for it and no request chooses it.
-        (!admitted && planRefusalOf(recipe) !== undefined) || identities.get(recipe)?.retired === true
+        (!admitted && planRefusalOf(recipe) !== undefined) || stoppedBy !== undefined
           ? 'stopped'
           : // A revision an earlier production version left held still waits for a decision: no new take piles on it.
             !admitted && heldRevisions.has(assetOf(recipe)) && ['not_started', 'retryable'].includes(standing)
             ? 'held'
             : standing,
+      ...(stoppedBy === undefined ? {} : { stoppedBy }),
       ...(latest === undefined ? {} : { job: standingStateOf(latest, asset?.status) }),
       takes: counted,
       latestTake,

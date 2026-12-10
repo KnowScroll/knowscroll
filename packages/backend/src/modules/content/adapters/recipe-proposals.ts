@@ -2,11 +2,12 @@ import { sql, type Kysely, type Transaction } from 'kysely';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { researchUrl, type ResearchPage } from '../../../infrastructure/research/public-pages.js';
 import type { ContextItem } from '../../../reasoning/public.js';
-import type { RecipeStatus } from '../domain/library/generated.js';
+import { isGeneratedRecipeKey, type RecipeStatus } from '../domain/library/generated.js';
 import type { PageCandidate } from '../domain/library/page-search.js';
 import type { AcceptedRecipe } from '../domain/library/recipe-draft.js';
 import { evidencePassageCount } from '../production/evidence.js';
 import { excerptOf } from '../production/recipe-brief.js';
+import { readRetiredTopics } from './retired-topics.js';
 
 type Queryable = Kysely<Database> | Transaction<Database>;
 
@@ -225,7 +226,14 @@ export interface StoredRecipeListing {
   readonly pages: number;
   readonly pool: number | null;
   readonly createdAt: string;
+  /** Why no take starts, when it is a decision: the operator retired the recipe, or its topic was turned down (D-476). Absent otherwise. */
+  readonly stoppedBy?: 'recipe_retired' | 'topic_retired';
+  /** The reason the operator gave when they retired the recipe by hand; absent when it was not (a topic's turning down gives none). */
+  readonly retiredReason?: string;
 }
+
+/** The most characters of the reason an operator gives for retiring a recipe. */
+export const RETIRE_REASON_MAX = 200;
 
 /** Stored recipes, newest first, optionally of one status. No body text: the list carries no brief and no page address. */
 export async function listStoredRecipes(
@@ -239,8 +247,18 @@ export async function listStoredRecipes(
     .orderBy('key')
     .limit(options.limit ?? 200);
   if (options.status !== undefined) query = query.where('status', '=', options.status);
-  return (await query.execute()).map((row) => {
-    const pool = (row.check_results as { pool?: unknown } | null)?.pool;
+  const rows = await query.execute();
+  const turnedDown = await readRetiredTopics(db, [...new Set(rows.map((row) => row.topic_id))]);
+  return rows.map((row) => {
+    const results = row.check_results as { pool?: unknown; retired?: { reason?: unknown } } | null;
+    const pool = results?.pool;
+    const reason = results?.retired?.reason;
+    const stoppedBy =
+      row.status === 'retired'
+        ? ('recipe_retired' as const)
+        : turnedDown.has(row.topic_id) && row.status !== 'produced'
+          ? ('topic_retired' as const)
+          : undefined;
     return {
       key: row.key,
       origin: row.origin,
@@ -252,6 +270,37 @@ export async function listStoredRecipes(
       pages: row.pages.length,
       pool: typeof pool === 'number' ? pool : null,
       createdAt: row.created_at.toISOString(),
+      ...(stoppedBy === undefined ? {} : { stoppedBy }),
+      ...(typeof reason === 'string' ? { retiredReason: reason } : {}),
     };
   });
+}
+
+export type RetireRecipeResult =
+  /** The recipe now stands retired; `was` is where it stood. A queued job for it ends without research or a model request. */
+  | { readonly kind: 'retired'; readonly key: string; readonly was: RecipeStatus }
+  | { readonly kind: 'already_retired'; readonly key: string }
+  /** The key is a recipe of the library plan (or not a recipe key at all): the plan is edited in code, not retired by hand. */
+  | { readonly kind: 'not_stored'; readonly key: string }
+  | { readonly kind: 'not_found'; readonly key: string };
+
+/**
+ * Retires one stored recipe by hand: it is never chosen again, no take of it starts, and a job already queued for it ends
+ * without research or a model request (D-476). The reason is kept with the row (`check_results.retired`, at most
+ * {@link RETIRE_REASON_MAX} characters). A recipe whose Scroll is served keeps its Scroll: retiring stops new takes, it withdraws nothing. One
+ * statement, so two operators cannot both retire it; shared table only.
+ */
+export async function retireStoredRecipe(db: Queryable, key: string, reason: string): Promise<RetireRecipeResult> {
+  if (!isGeneratedRecipeKey(key)) return { kind: 'not_stored', key };
+  const retired = await sql<{ was: RecipeStatus }>`
+    with held as (select key, status from content.recipes where key = ${key} for update)
+    update content.recipes recipe
+    set status = 'retired', updated_at = now(),
+        check_results = recipe.check_results || jsonb_build_object('retired', jsonb_build_object('reason', ${reason}::text, 'at', now()))
+    from held where recipe.key = held.key and held.status <> 'retired'
+    returning held.status as was`.execute(db);
+  const was = retired.rows[0]?.was;
+  if (was !== undefined) return { kind: 'retired', key, was };
+  const existing = await db.selectFrom('content.recipes').select('status').where('key', '=', key).executeTakeFirst();
+  return existing === undefined ? { kind: 'not_found', key } : { kind: 'already_retired', key };
 }

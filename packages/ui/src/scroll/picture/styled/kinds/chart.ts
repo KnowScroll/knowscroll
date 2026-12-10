@@ -36,7 +36,8 @@ export function drawChart(svg: SVGSVGElement, pic: ChartPicture, states: StateLi
   const n = P.length;
   const isLine = pic.form === 'line';
   const hidden = pic.values === 'hidden';
-  const unit = pic.unit ?? '';
+  // The unit labels the numbers on the plate: with the values hidden there are none to label, so it is not written.
+  const unit = hidden ? '' : (pic.unit ?? '');
   const shortU = !!unit && unit.length <= 2 && !hidden;
   const k = startPen(svg, {
     style: env.style,

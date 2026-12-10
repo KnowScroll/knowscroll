@@ -19,7 +19,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /**
  * The cover of a stored Scroll document of any version, under the cover version the session declared: its kicker and
  * reading minutes and, for an essay, the number of read stops (a v2's paragraphs, a v3's beats) and, for a v3, the first
- * figure when it has one. A v3's figure is a picture frame, which only `offer-cover.v2` can carry; a session that declared
+ * figure when it has one, drawn whole (every item reached, nothing lit: `coverFrameOfV3`, D-476). A v3's figure is a picture frame, which only `offer-cover.v2` can carry; a session that declared
  * only `offer-cover.v1` gets the count and no figure. A stored v2's stage is never read here: no drawing kit is left to
  * draw its first frame (#835), so its cover has the count and no figure, as for the kits deleted before. The schema still
  * accepts a stored stage frame, for an older app that was served one. Read structurally from the revision admission already
