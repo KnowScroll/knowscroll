@@ -191,10 +191,14 @@ ks_cutroom_v2_root: /srv/knowscroll/cutroom-v2
 # Loopback only (the service has no other bind). 8797 is the old Cutroom's.
 ks_cutroom_v2_port: 8798
 # The memory the service may use, Chrome and FFmpeg included (systemd MemoryHigh, then MemoryMax). The server has
-# 5.9 GB and Postgres and the worlds come first. 2G is a placeholder: the orchestrator measures one real render's
-# memory before the first start and sets both values here (MemoryHigh a bit under MemoryMax).
-ks_cutroom_v2_memory_high: 1792M
-ks_cutroom_v2_memory_max: 2G
+# 5.9 GB and Postgres and the worlds come first. Measured 2026-12-10 on the server (#907): a 45 s breakdown-explainer
+# re-render from checkpoints peaked at 2704 MiB anonymous memory (Chrome, FFmpeg, Node), 3058 MiB with page cache;
+# dev's api, worker and Postgres then used about 0.9 GB. MemoryHigh leaves room above that peak; MemoryMax stops a
+# runaway render before it reaches the worlds: no swap (MemorySwapMax=0), and the old Cutroom shares the same
+# cap through ks-cutroom.slice, so two renderers can never take more than this together. The first full job's
+# memory.peak is to be checked before relying on these values (docs/v2/operations/cutroom-v2.md).
+ks_cutroom_v2_memory_high: 3200M
+ks_cutroom_v2_memory_max: 3584M
 # CUTROOM_VOICE_MODELS: the voice engines to try, in order. Allowed names are listed in cutroom-v2 src/config.ts.
 # The bake-off's passing models, in the owner's order (D-462, cutroom-v2#96): needs a cutroom-v2 commit that knows them.
 ks_cutroom_v2_voice_models: [gemini-tts, mai, eleven-v4-turbo, heygen-paid, qwen-tts]

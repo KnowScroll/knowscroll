@@ -110,18 +110,22 @@
   no_log: true
   when: ks_cutroom_keys.stat.exists and not ansible_check_mode
 
+# The old Cutroom and cutroom-v2 (#907) share this slice, so their renders together stay under one cap sized
+# for the box (the values are cutroom-v2's measured ones in group_vars). No swap: at the cap the kernel kills
+# the render instead of swapping it out and pushing Postgres and the worlds into swap.
 - name: Cutroom slice (low CPU weight so the worlds stay responsive while a video encodes)
   ansible.builtin.copy:
     dest: /etc/systemd/system/ks-cutroom.slice
     mode: "0644"
     content: |
       [Unit]
-      Description=KnowScroll shared Cutroom
+      Description=KnowScroll reel renderers (the old Cutroom and cutroom-v2)
 
       [Slice]
       CPUWeight=20
-      MemoryHigh=1536M
-      MemoryMax=2G
+      MemoryHigh={{ ks_cutroom_v2_memory_high }}
+      MemoryMax={{ ks_cutroom_v2_memory_max }}
+      MemorySwapMax=0
   notify: Reload systemd for cutroom
 
 - name: Cutroom unit (started only by ks, never by Ansible)
