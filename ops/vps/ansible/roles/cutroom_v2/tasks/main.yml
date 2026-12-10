@@ -108,12 +108,21 @@
     creates: /usr/share/keyrings/google-chrome.gpg
   when: not ansible_check_mode
 
+# Once installed, Chrome's own package replaces this file with google-chrome.sources (and keeps that one
+# current), so the role writes its bootstrap line only while that file is absent; otherwise every apply would
+# add a second copy of the repository.
+- name: Is Chrome's own repository file there
+  ansible.builtin.stat:
+    path: /etc/apt/sources.list.d/google-chrome.sources
+  register: ks_cutroom_v2_chrome_sources
+
 - name: Google Chrome repository
   ansible.builtin.copy:
     dest: /etc/apt/sources.list.d/google-chrome.list
     mode: "0644"
     content: |
       deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main
+  when: not ks_cutroom_v2_chrome_sources.stat.exists
 
 - name: Google Chrome stable (the engine finds /usr/bin/google-chrome)
   ignore_errors: "{{ ansible_check_mode }}"  # a preview never adds the repository, so the package is unknown
