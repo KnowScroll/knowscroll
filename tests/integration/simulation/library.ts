@@ -2,10 +2,11 @@ import { sql } from 'kysely';
 import { canonicalSha256 } from '@knowscroll/scroll-model';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import type { Kysely } from 'kysely';
-import { COVERAGE_POLICY, CONCEPT_CATALOGUE_VERSION, planSnapshot } from '@knowscroll/backend/modules/content';
+import { COVERAGE_POLICY, CONCEPT_CATALOGUE_VERSION } from '@knowscroll/backend/modules/content';
+import { releaseOneSnapshot } from '../support/release-one.js';
 
-/** The catalogue of the library plan (release 1), which the lab's database seeds. */
-const CONCEPTS = planSnapshot().all();
+/** The catalogue of the library plan (release 1, frozen), which the lab's database seeds; the plan in code has grown past it (D-478). */
+const CONCEPTS = releaseOneSnapshot().all();
 import type { CoverageCommand, CoverageMapping, ImportEditorialScroll } from '@knowscroll/backend/modules/content';
 import {
   admitReelCoverage,
