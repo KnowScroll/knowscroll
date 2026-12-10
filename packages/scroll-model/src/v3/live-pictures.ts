@@ -1,5 +1,5 @@
 /**
- * Live code pictures (#895, D-477): the part of the contract the server, the operator's store and the web client share.
+ * Live code pictures (#895, D-480): the part of the contract the server, the operator's store and the web client share.
  *
  * A live picture is a small interactive JavaScript program a model wrote for one picture of a `scroll-document.v3`. It draws
  * the mechanism the paragraphs describe with the pen of the round-6 prototype, follows the reader's paragraphs, and can be

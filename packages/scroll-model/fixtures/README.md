@@ -57,3 +57,7 @@ pnpm format
 They are not exported as a package entry (tests read the files); the store-time check, the operator command
 and the browser tests run them, so a change to the pen or to the check is proven against programs that were really written.
 They are labelled fixtures, never product content.
+
+## Picture kinds fixture (#895)
+
+`pictures/new-kinds-v3-ci.json` holds sixteen CI samples of the seven picture kinds added to `scroll-document.v3` in #895: a picture, the paragraphs that show it, the state of each and its linked phrases. They were converted from the round 6 prototype's real samples (`tmp/step7/looks6/data-*.js`) into the product shapes, and each sample's `adaptations` lists what could not be kept. They are not documents and are not exported to other packages; `src/v3/newer-kinds-fixtures.test.ts` holds every picture to the validator and every state and phrase to its picture.

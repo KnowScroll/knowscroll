@@ -101,7 +101,7 @@ export interface ApiConfig extends ReleaseIdentity {
   /** `KS_MADE_TO_ORDER_ENABLED`: the Scrolls made for one person or one branch (You asked, What if, Another perspective). Off unless set to `1`, in every world (D-436). */
   readonly madeToOrderEnabled: boolean;
   /**
-   * `KS_LIVE_PICTURES_ENABLED`: the document request carries live code programs (model-written interactive pictures, #895, D-477) to a
+   * `KS_LIVE_PICTURES_ENABLED`: the document request carries live code programs (model-written interactive pictures, #895, D-480) to a
    * client that declared it can run them. Off unless set to `1`, and refused outside `dev`, `ci` and `local`: stage and live never serve one.
    */
   readonly livePicturesEnabled: boolean;
@@ -363,7 +363,7 @@ const supplyGrowthEnabledVariable = z.enum(['0', '1']).default('0');
 const madeToOrderEnabledVariable = z.enum(['0', '1']).default('0');
 
 /**
- * Worlds that may serve live code pictures (`KS_LIVE_PICTURES_ENABLED=1`, #895, D-477): dev, and the two worlds of tests. Stage and live
+ * Worlds that may serve live code pictures (`KS_LIVE_PICTURES_ENABLED=1`, #895, D-480): dev, and the two worlds of tests. Stage and live
  * refuse the setting, whatever a settings file says: the owner chose dev only for now.
  */
 const LIVE_PICTURE_WORLDS: readonly string[] = ['dev', 'ci', 'local'];

@@ -44,7 +44,7 @@ const hintOf = (program: LiveDrawingProps['program']): string | undefined =>
   program.controls === undefined ? undefined : `Try it: ${program.controls}`;
 
 /**
- * The host of a live code picture (web, #895, D-477): a sandboxed frame that runs a model-written program, sized to the program's own
+ * The host of a live code picture (web, #895, D-480): a sandboxed frame that runs a model-written program, sized to the program's own
  * height, that follows the reader's place and answers a touch. **The frame is the security boundary** (`packages/ui/src/scroll/picture/
  * README.md`, "Live pictures"): `<iframe sandbox="allow-scripts">` with no `allow-same-origin`, so it has an opaque origin, no cookies,
  * no storage, no access to this page, no top navigation, popups or forms, and a Content-Security-Policy of its own that allows no network.

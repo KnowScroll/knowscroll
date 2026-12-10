@@ -1,4 +1,4 @@
-// live-frame.js: the pen and the runner of the live code pictures (#895, D-477). Loaded only by live-frame.html, which the app frames
+// live-frame.js: the pen and the runner of the live code pictures (#895, D-480). Loaded only by live-frame.html, which the app frames
 // as <iframe sandbox="allow-scripts"> under a Content-Security-Policy of its own (packages/ui/src/scroll/picture/README.md, "Live pictures").
 //
 // Two parts:

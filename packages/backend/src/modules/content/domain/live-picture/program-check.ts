@@ -1,5 +1,5 @@
 /**
- * The store-time check of a live code picture's program (#895, D-477). It is defence in depth, **not** the boundary: a
+ * The store-time check of a live code picture's program (#895, D-480). It is defence in depth, **not** the boundary: a
  * program runs only in a sandboxed frame with no access to the app, the reader's data or the network, whatever it says
  * (`packages/ui/src/scroll/picture/README.md`, "Live pictures"). This check refuses what an honest program has no use for,
  * so a model that reaches for the network, the page or storage is sent back to try again and a stored program never says so.

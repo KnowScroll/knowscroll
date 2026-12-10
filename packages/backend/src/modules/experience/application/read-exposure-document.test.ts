@@ -76,7 +76,7 @@ describe('the picture style of a read exposure document', () => {
   });
 });
 
-describe('the live code pictures of a read exposure document (#895, D-477)', () => {
+describe('the live code pictures of a read exposure document (#895, D-480)', () => {
   const live: LivePicture = { pictureId: 'orbit', program: 'kit.finish(300);', kitVersion: LIVE_PICTURE_KIT_VERSION };
   const withLive = (
     capabilities: unknown,

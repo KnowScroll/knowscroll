@@ -7,7 +7,7 @@ import { beatsOfV3, describePicture, LIVE_PICTURE_KIT_VERSION, type ScrollDocume
 import { encounterFixture, id, type EncounterFixtureOptions } from './encounter-fixture';
 
 /**
- * Live code pictures (#895, D-477) in a real browser, over the production export served the way the edge serves a world that has them
+ * Live code pictures (#895, D-480) in a real browser, over the production export served the way the edge serves a world that has them
  * on (`serve-export.mjs`: the app's policy names the one frame file, and `/live-frame.html` has a policy of its own), with two real
  * programs a model wrote and the prototype's judge passed (scroll-model's `fixtures/live-pictures`: a heart, and the seasons).
  *

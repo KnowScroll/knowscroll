@@ -103,10 +103,15 @@ is the Scroll's picture style (its primary topic's, D-455), so the cover draws i
 cover with no picture frame never carries one (#895). The title and dek stay in `metadata`.
 `ExposureDocumentResponse` has an optional `livePictures` (`[{ pictureId, program, kitVersion, title?, controls? }]`, at most 24, each program at most
 16 000 characters): the live code programs of the served revision, sent only to a client that declared `livePictures: 1` in
-`ClientCapabilities` and only in a world with the switch on (#895, D-477); an older client ignores it. The
+`ClientCapabilities` and only in a world with the switch on (#895, D-480); an older client ignores it. The
 server sends the newest version a session declared in `capabilities.documentSchemas` (`declaredCoverSchema`); a
 session that declared only v1 never meets a picture frame, and other sessions and every Reel get offers without the
-key. An offer stored without a cover still parses. `ExposureDocumentResponseSchema.document` is a v1, v2 or v3
+key. An offer stored without a cover still parses. `ClientCapabilities` (scroll-model's, re-exported here) has an optional
+`pictureKinds`: the picture kinds a client can draw, at most 32 names of at most 32 characters each, any string, so a newer
+client is never refused for naming one this build does not know. A client that leaves it out draws the first six
+(`ORIGINAL_PICTURE_KINDS`), and the server serves it no document v3 with a picture of another kind (`negotiateV3`, and
+`CannotRenderReason` `unsupported_picture_kind` for a document opened by id); a discovery offer only ever carries a cover
+for a document the same capabilities passed, so a cover never holds a picture the client did not declare (#895, D-476). `ExposureDocumentResponseSchema.document` is a v1, v2 or v3
 document, as the schema names it (`ScrollDocumentV3`, re-exported from scroll-model). Implemented, CI-tested; not
 runtime-verified.
 

@@ -252,7 +252,7 @@ export const ExposureDocumentResponseSchema = z.object({
   degradedEssential: z.array(z.object({ blockId: LocalId, originalType: z.string() })).max(80),
   pictureStyle: z.enum(PICTURE_STYLE_IDS).optional(),
   /**
-   * Live code pictures (#895, D-477): model-written programs that replace the fixed drawing of some pictures of the
+   * Live code pictures (#895, D-480): model-written programs that replace the fixed drawing of some pictures of the
    * document. Sent only to a client that declared `livePictures: 1` when it opened the exposure, only for the revision
    * served, and only in a world whose switch is on (dev); absent otherwise, and an older client never sees it. Each one
    * names a picture of the document; a client that cannot run it draws the picture as always.

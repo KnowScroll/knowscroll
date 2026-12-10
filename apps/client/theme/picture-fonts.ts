@@ -82,7 +82,7 @@ function fontFilesOf(family: string): { readonly url: string; readonly weight: s
 }
 
 /**
- * The bytes of those two faces, for the sandboxed frame of a live code picture (#895, D-477). The frame has no network and its policy
+ * The bytes of those two faces, for the sandboxed frame of a live code picture (#895, D-480). The frame has no network and its policy
  * allows fonts only as data, so the page reads the bundled files (same origin, `connect-src 'self'`) and sends the bytes. The same
  * `expo-font` registration as above brings each family in and says where its file is, so no asset is named twice. A file that cannot
  * be read is left out: the picture is drawn with the pen's fallback fonts.

@@ -113,7 +113,7 @@ export function experienceProviders(
   options: {
     readonly recordingEffects?: symbol;
     /**
-     * The token of the world's `ReadLivePictures` (#895, D-477), given only by a composition root that serves live code programs
+     * The token of the world's `ReadLivePictures` (#895, D-480), given only by a composition root that serves live code programs
      * (`KS_LIVE_PICTURES_ENABLED`, dev only). It may resolve to `undefined` (the switch is off): then nothing is read or sent.
      */
     readonly livePictures?: symbol;

@@ -96,7 +96,7 @@ export interface FolioReaderProps {
    */
   readonly pictureStyle?: PictureStyleId | undefined;
   /**
-   * The live code programs the server sent for this Scroll's pictures (#895, D-477), by picture id. A picture that has one is drawn by
+   * The live code programs the server sent for this Scroll's pictures (#895, D-480), by picture id. A picture that has one is drawn by
    * its program in a sandboxed frame (`picture/README.md`, "Live pictures") and, if the frame cannot draw it, as always. Absent for a
    * client that did not declare the capability, in a world with the switch off, and for a Scroll with none.
    */

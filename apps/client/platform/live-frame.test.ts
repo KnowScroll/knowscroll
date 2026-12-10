@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { LIVE_PICTURE_KIT_VERSION } from '@knowscroll/scroll-model';
 
 /**
- * The static files of the live code frame (`apps/client/public/live-frame.html` and `live-frame.js`, #895, D-477) and the constants
+ * The static files of the live code frame (`apps/client/public/live-frame.html` and `live-frame.js`, #895, D-480) and the constants
  * that name their pen. The pen is the prototype's `kit.js`, byte for byte (the programs a model writes were checked against exactly it),
  * and the frame page runs under a policy with no inline script, so these tests hold the pieces to one another and to the policy.
  */

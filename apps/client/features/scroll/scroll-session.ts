@@ -34,7 +34,7 @@ export interface OpenedScroll {
   /** The style the Scroll's pictures are drawn in, chosen by its topic; the server sends none for a Scroll with no topic. */
   readonly pictureStyle?: PictureStyleId;
   /**
-   * The live code programs the server sent for pictures of this Scroll (#895, D-477): only to a client that declared `livePictures`, only in a
+   * The live code programs the server sent for pictures of this Scroll (#895, D-480): only to a client that declared `livePictures`, only in a
    * world whose switch is on. A picture with one is drawn by it in a sandboxed frame, and as always if the frame cannot.
    */
   readonly livePictures?: readonly LivePicture[];

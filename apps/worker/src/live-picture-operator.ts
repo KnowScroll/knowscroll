@@ -51,7 +51,7 @@ const revisionOf = (value: string | undefined): number | undefined => {
 
 /**
  * `content live-picture put --asset <uuid> --revision <n> --picture <picture id> --file <take.json> [--score <0-10>] [--model <name>]`
- * (#895, D-477): stores a live code program (a prototype take: `{ code, title, controls, ... }`) for one picture of a stored document v3
+ * (#895, D-480): stores a live code program (a prototype take: `{ code, title, controls, ... }`) for one picture of a stored document v3
  * revision. The program is checked first (`checkLiveProgram`: at most 16 000 characters, none of the sixteen words) and refused with its
  * reasons; the revision must be stored, a document v3, and have a picture of that id. A picture has one ready program, so a second put
  * retires the first in the same transaction. Nothing is run and no model is called.

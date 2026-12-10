@@ -82,3 +82,32 @@ describe('a picture that has a live code program (#895)', () => {
     expect(screen.queryByTestId('live-now')).not.toBeOnTheScreen();
   });
 });
+
+describe('a picture of a kind added in #895', () => {
+  const curve: Picture = {
+    id: 'loss',
+    kind: 'curve',
+    title: 'Two step sizes',
+    x: { label: 'Step size' },
+    y: { label: 'Loss' },
+    curves: [{ id: 'main', shape: 'bowl' }],
+    items: [
+      { id: 'small', label: 'Too small', at: 1 },
+      { id: 'large', label: 'Too large', at: 9 },
+    ],
+    lines: [],
+    reveal: 'all',
+  };
+
+  it('is drawn as a list, named by its text version, even when a style is asked for', async () => {
+    await draw({ picture: curve, room: { height: 240, most: 520 }, pictureStyle: 'chalk' });
+    expect(screen.getByTestId('picture-box')).toHaveStyle({ height: 240 });
+    expect(screen.getByLabelText(/A curve of Loss against Step size, a bowl/)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/A sketch, not to scale/)).toBeOnTheScreen();
+  });
+
+  it('gives its words under the text chip', async () => {
+    await draw({ picture: curve, room: { height: 240, most: 520 }, textVersion: true });
+    expect(screen.getByText(/Marked: Too small; Too large/)).toBeOnTheScreen();
+  });
+});

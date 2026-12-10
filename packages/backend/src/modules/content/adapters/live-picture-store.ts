@@ -12,7 +12,7 @@ import { checkLiveProgram } from '../domain/live-picture/program-check.js';
 import type { EncounterRef, ReadLivePictures } from '../public.js';
 
 /**
- * The store of live code pictures (#895, D-477, migration 0132, `content.live_pictures`): model-written programs for the pictures
+ * The store of live code pictures (#895, D-480, migration 0132, `content.live_pictures`): model-written programs for the pictures
  * of a stored document v3 revision. Shared content, nonpersonal. This file only keeps and reads text; nothing here runs a program
  * (the reader's web client runs it in a sandboxed frame, `packages/ui/src/scroll/picture/README.md`).
  */

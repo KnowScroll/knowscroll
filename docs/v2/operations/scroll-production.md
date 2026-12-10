@@ -652,7 +652,7 @@ The rules do not change:
    what it was before search. Removing the world also removes the key drop-in. Pages already found stay candidates and are still listed to the brief role.
 10. **The brake.** At most four queries and six fetches for a planet a UTC day. The daily cap over every search. At most three gaps a pass. The growth caps as before.
 
-## Live code pictures (#895, D-477)
+## Live code pictures (#895, D-480)
 
 A live code picture is a small interactive program a model wrote for one picture of a document v3. It draws the mechanism, follows the
 paragraphs and answers a drag or a tap, in the reader's browser, in a sandboxed frame that cannot reach the app, the reader's data or the

@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, type ReactElement, type ReactNode }
 import type { LivePicture } from '@knowscroll/scroll-model';
 
 /**
- * The live code programs the server sent with a Scroll's document (#895, D-477), by the id of the picture each is for. The reader
+ * The live code programs the server sent with a Scroll's document (#895, D-480), by the id of the picture each is for. The reader
  * puts them here once and a picture asks for its own, so no figure, hold or cover has to pass them along. Without a provider (a
  * client that did not declare the capability, a world with the switch off, a Scroll with none) every picture asks and gets nothing:
  * it is drawn as always.

@@ -239,7 +239,7 @@ export interface ReadExposureDocumentPorts {
   /** The topics of the revision, for the style its pictures are drawn in (public catalogue data, read on the pool). */
   readonly readTopics: ReadRevisionTopics;
   /**
-   * The live code programs of the revision (#895, D-477). Present only in a world whose switch is on (`KS_LIVE_PICTURES_ENABLED`,
+   * The live code programs of the revision (#895, D-480). Present only in a world whose switch is on (`KS_LIVE_PICTURES_ENABLED`,
    * dev only); without it nothing is ever read or served, so a world with the switch off is exactly as it was.
    */
   readonly readLivePictures?: ReadLivePictures;

@@ -135,7 +135,7 @@ Playwright smoke serves the export with the same file and fails on any policy vi
 answers carry their own headers (`default-src 'none'`, no framing, `no-referrer`).
 
 `frame-src` in that policy is `'none'` (the file's `{frame_src}`), except in a world listed in `ks_v2_live_pictures_worlds` (dev only,
-#895, D-477), where it names the one file `https://app.<world>…/live-frame.html`, and Caddy serves that file under the policy of
+#895, D-480), where it names the one file `https://app.<world>…/live-frame.html`, and Caddy serves that file under the policy of
 `roles/caddy/files/live-frame-content-security-policy.txt` (scripts from itself only, no network, no frames, `sandbox allow-scripts`, framed by its own origin) without
 `X-Frame-Options`. With the list empty the rendered Caddyfile is byte for byte what it was.
 

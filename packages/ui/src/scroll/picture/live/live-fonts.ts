@@ -1,5 +1,5 @@
 /**
- * The fonts a live code picture draws with, as bytes (#895, D-477). The sandboxed frame has no network and its policy allows
+ * The fonts a live code picture draws with, as bytes (#895, D-480). The sandboxed frame has no network and its policy allows
  * fonts only as data, so it cannot ask for a font: the page sends it the files and the frame loads them with `FontFace`. The files
  * are the ones the app bundles (Patrick Hand and Source Serif 4, `packages/design-tokens/fonts/`, the "Ink sketch" pen's two faces).
  * The app owns the asset pipeline, so it registers a source once (`setLivePictureFontSource`, the client's `theme/picture-fonts.ts`);

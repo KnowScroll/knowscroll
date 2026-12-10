@@ -128,10 +128,17 @@ const itemFields = (
   ...named(`${noun} ${index + 1} note`, entry.note),
 ];
 
+/** The words of a scatter's axis: its name and the words at its two ends. */
+const axisFields = (name: string, axis: { readonly label: string; readonly low?: string; readonly high?: string }) => [
+  ...named(`${name} label`, axis.label),
+  ...named(`${name} low`, axis.low),
+  ...named(`${name} high`, axis.high),
+];
+
 /**
  * Every reader-facing string of a picture with the name a finding gives it (its title, caption, the label of a step, the
- * text of a cell...). A chart's values are left out when `chartValues` is false, because the strict rule reads them as
- * points (`pointAgrees`), not as prose.
+ * text of a cell...). The figures of a picture (a chart's values, a timeline's dates, a link's or a flow's value) are
+ * left out when `chartValues` is false, because the strict rule reads them as points (`pointAgrees`), not as prose.
  */
 export function pictureFields(picture: Picture, chartValues = true): NamedText[] {
   const head = [...named('title', picture.title), ...named('caption', picture.caption)];
@@ -182,8 +189,137 @@ export function pictureFields(picture: Picture, chartValues = true): NamedText[]
         ...picture.regions.flatMap((region, index) => named(`region ${index + 1} label`, region.label)),
         ...picture.routes.flatMap((route, index) => named(`route ${index + 1} label`, route.label)),
       ];
+    case 'curve':
+      return [
+        ...head,
+        ...named('x axis label', picture.x.label),
+        ...named('y axis label', picture.y.label),
+        ...picture.curves.flatMap((curve, index) => named(`curve ${index + 1} label`, curve.label)),
+        ...picture.items.flatMap((entry, index) => itemFields('item', index, entry)),
+        ...picture.lines.flatMap((line, index) => named(`line ${index + 1} label`, line.label)),
+      ];
+    case 'scatter':
+      return [
+        ...head,
+        ...axisFields('x axis', picture.x),
+        ...axisFields('y axis', picture.y),
+        ...picture.groups.flatMap((group, index) => named(`group ${index + 1} label`, group.label)),
+        ...picture.items.flatMap((entry, index) => itemFields('item', index, entry)),
+      ];
+    case 'timeline':
+      return [
+        ...head,
+        ...named('axis label', picture.axis?.label),
+        ...(chartValues ? [...named('axis start', picture.axis?.from), ...named('axis end', picture.axis?.to)] : []),
+        ...picture.items.flatMap((entry, index) => [
+          ...itemFields('item', index, entry),
+          ...named(`item ${index + 1} when`, entry.when),
+          ...(chartValues
+            ? [...named(`item ${index + 1} date`, entry.at), ...named(`item ${index + 1} end date`, entry.until)]
+            : []),
+        ]),
+      ];
+    case 'links':
+      return [
+        ...head,
+        ...(picture.groups?.flatMap((group, index) => named(`group ${index + 1} label`, group.label)) ?? []),
+        ...picture.nodes.flatMap((node, index) => itemFields('node', index, node)),
+        ...picture.links.flatMap((link, index) => [
+          ...named(`link ${index + 1} label`, link.label),
+          ...named(`link ${index + 1} note`, link.note),
+          ...(chartValues ? named(`link ${index + 1} value`, link.value) : []),
+        ]),
+      ];
+    case 'slots':
+      return [
+        ...head,
+        ...named('row title', picture.rowTitle),
+        ...named('column title', picture.colTitle),
+        ...(picture.rowLabels ?? []).flatMap((label, index) => named(`row ${index + 1} name`, label)),
+        ...(picture.colLabels ?? []).flatMap((label, index) => named(`column ${index + 1} name`, label)),
+        ...picture.frames.flatMap((frame, index) => [
+          ...itemFields('frame', index, frame),
+          ...frame.cells.flatMap((cell, cellIndex) =>
+            named(`frame ${index + 1} cell ${cellIndex + 1} value`, cell.value),
+          ),
+        ]),
+      ];
+    case 'exchange':
+      return [
+        ...head,
+        ...picture.parties.flatMap((party, index) => itemFields('party', index, party)),
+        ...picture.messages.flatMap((message, index) => [
+          ...named(`message ${index + 1} label`, message.label),
+          ...named(`message ${index + 1} note`, message.note),
+        ]),
+      ];
+    case 'amounts':
+      return [
+        ...head,
+        ...named('unit', picture.unit),
+        ...picture.nodes.flatMap((node, index) => itemFields('node', index, node)),
+        ...picture.flows.flatMap((flow, index) => [
+          ...named(`flow ${index + 1} label`, flow.label),
+          ...named(`flow ${index + 1} note`, flow.note),
+          ...(chartValues ? named(`flow ${index + 1} value`, flow.value) : []),
+        ]),
+      ];
   }
 }
+
+/** A figure of a picture that is not prose: where it is (a path inside the picture) and what a finding calls it. */
+export interface PictureFigure {
+  readonly path: string;
+  readonly label: string;
+  readonly value: string;
+}
+
+/**
+ * The figures of a picture that are read as points, not as prose (`pointAgrees`): a chart's values, a timeline's dates
+ * (its axis ends and each item's `at` and `until`), a link's value and a flow's value. Every `FigureText` of a picture.
+ */
+export function pictureFigures(picture: Picture): PictureFigure[] {
+  const of = (path: string, label: string, value: string | undefined): PictureFigure[] =>
+    value === undefined ? [] : [{ path, label, value }];
+  switch (picture.kind) {
+    case 'chart':
+      return picture.points.map((point, index) => ({
+        path: `points.${index}.value`,
+        label: `point ${index + 1}`,
+        value: point.value,
+      }));
+    case 'timeline':
+      return [
+        ...of('axis.from', 'the axis start', picture.axis?.from),
+        ...of('axis.to', 'the axis end', picture.axis?.to),
+        ...picture.items.flatMap((item, index) => [
+          ...of(`items.${index}.at`, `the date of item ${index + 1}`, item.at),
+          ...of(`items.${index}.until`, `the end date of item ${index + 1}`, item.until),
+        ]),
+      ];
+    case 'links':
+      return picture.links.flatMap((link, index) => of(`links.${index}.value`, `link ${index + 1}`, link.value));
+    case 'amounts':
+      return picture.flows.flatMap((flow, index) => of(`flows.${index}.value`, `flow ${index + 1}`, flow.value));
+    case 'statement':
+    case 'flow':
+    case 'cycle':
+    case 'grid':
+    case 'plan':
+    case 'curve':
+    case 'scatter':
+    case 'slots':
+    case 'exchange':
+      return [];
+  }
+}
+
+/** The unit a picture's figures are in: a chart's or an amounts picture's, which every cited passage must also write. */
+export const pictureUnit = (picture: Picture): string | undefined =>
+  picture.kind === 'chart' || picture.kind === 'amounts' ? picture.unit : undefined;
+
+/** What a finding calls a picture whose figures it judges: only a chart is "the chart". */
+const figureNoun = (picture: Picture): string => (picture.kind === 'chart' ? 'chart' : 'picture');
 
 /** Every reader-facing string of a picture: its title, caption, labels, notes, values and cells (see `pictureFields`). */
 export function pictureTexts(picture: Picture, chartValues = true): string[] {
@@ -407,34 +543,37 @@ export function evidenceIssues(
     ];
     if (!supported(headings, everyCite)) issues.push({ code: 'authoring_number_not_in_evidence', path: 'header' });
   }
-  // A chart's unit is words of its passages, as D-208 asks of a v2 chart: "light years" over a passage in kilometres is refused.
+  // A unit (a chart's, an amounts picture's) is words of its passages, as D-208 asks of a v2 chart: "light years" over a
+  // passage in kilometres is refused. A figure of a picture is read as a point (`pointAgrees`), not as prose.
   authored.pictures.forEach(({ picture, cites }, index) => {
-    if (picture.kind !== 'chart') return;
     const passages = cites.map(quoteOf);
-    if (picture.unit !== undefined && !unitInPassages(picture.unit, passages))
+    const noun = figureNoun(picture);
+    const unit = pictureUnit(picture);
+    if (unit !== undefined && !unitInPassages(unit, passages))
       issues.push(
         withDetail(
           `pictures.${index}.picture.unit`,
-          handleOf === undefined ? undefined : numberDetailOfUnit(picture.unit, passagesOfCites(cites), offered),
+          handleOf === undefined ? undefined : numberDetailOfUnit(unit, passagesOfCites(cites), offered, noun),
         ),
       );
     if (!strict) return;
-    const values = new Set(picture.points.map((point) => plainFigure(point.value)));
-    const magnitude = unitMagnitude(picture.unit);
-    picture.points.forEach((point, pointIndex) => {
+    const figures = pictureFigures(picture);
+    const values = new Set(figures.map((figure) => plainFigure(figure.value)));
+    const magnitude = unitMagnitude(unit);
+    figures.forEach((figure) => {
       // `pointAgrees` judges how a stated value is written (its magnitude word, a range's other end) and lets through a value
-      // no passage states, which in v2 the ordinary figure check refused. A chart value is outside that check here, so a
+      // no passage states, which in v2 the ordinary figure check refused. A picture's figures are outside that check here, so a
       // value no cited passage writes at all is refused first.
-      const stated = readingsOf(plainFigure(point.value), passages).length > 0;
-      if (!stated || !pointAgrees({ value: point.value, magnitude }, passages, values))
+      const stated = readingsOf(plainFigure(figure.value), passages).length > 0;
+      if (!stated || !pointAgrees({ value: figure.value, magnitude }, passages, values))
         issues.push(
           withDetail(
-            `pictures.${index}.points.${pointIndex}.value`,
+            `pictures.${index}.${figure.path}`,
             handleOf === undefined
               ? undefined
               : numberDetailOfValue(
-                  `point ${pointIndex + 1}`,
-                  { value: point.value, magnitude, values },
+                  figure.label,
+                  { value: figure.value, magnitude, values, noun },
                   passagesOfCites(cites),
                   offered,
                 ),

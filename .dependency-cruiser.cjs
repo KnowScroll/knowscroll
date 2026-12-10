@@ -48,7 +48,7 @@ const compositionRoots = [
   '^apps/worker/src/topic-growth-jobs\\.ts$',
   // The page-finding commands compose the web search, the research fetch and the search ledger (#895).
   '^apps/worker/src/research-search-operator\\.ts$',
-  // The live code picture commands store, list and retire the programs of a revision's pictures (#895, D-477).
+  // The live code picture commands store, list and retire the programs of a revision's pictures (#895, D-480).
   '^apps/worker/src/live-picture-operator\\.ts$',
   // The cleanup of the v1 and v2 Scrolls composes every module's part of it and selective Clear for every account (#791).
   '^apps/worker/src/old-scroll-cleanup\\.ts$',

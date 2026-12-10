@@ -79,7 +79,7 @@
 		file_server
 	}
 {% if w.name in ks_v2_live_pictures_worlds %}
-	# #895 (D-477): the sandboxed frame of the live code pictures. The app frames this one file (frame-src above) as
+	# #895 (D-480): the sandboxed frame of the live code pictures. The app frames this one file (frame-src above) as
 	# <iframe sandbox="allow-scripts">; it has a Content-Security-Policy of its own (files/live-frame-content-security-policy.txt, also served by the
 	# client's Playwright smoke): scripts from this origin only, no network, no frames, images and fonts as data, framed by this origin alone.
 	# No X-Frame-Options here: frame-ancestors 'self' says who may frame it, and the app's DENY would refuse the app itself.

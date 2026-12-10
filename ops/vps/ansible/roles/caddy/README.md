@@ -6,7 +6,7 @@ Caddy from its official repository: automatic HTTPS for every name, the static w
 
 The v2 web app (an Expo export, recognised by `web/_expo/`) is sent `files/app-content-security-policy.txt` (`{socket_origin}` is the world's `wss://` host) and `X-Frame-Options: DENY`. The client's Playwright smoke serves the export with the very same file (`apps/client/e2e/serve-export.mjs`), so the smoke proves the app runs under the policy that ships.
 
-## Live code pictures (#895, D-477)
+## Live code pictures (#895, D-480)
 
 A world listed in `ks_v2_live_pictures_worlds` (`group_vars/all.yml`; the `worlds_v2` role refuses any world but dev) serves live code pictures: model-written programs that the reader's browser runs in a sandboxed frame. Three things follow from the list, and nothing else:
 

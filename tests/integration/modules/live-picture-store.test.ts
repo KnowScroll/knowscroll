@@ -21,7 +21,7 @@ const take = (name: string) =>
   ) as { code: string; title: string; controls: string };
 
 /**
- * Live code pictures (#895, D-477) on a real PostgreSQL: a program is stored for one picture of a stored document v3 revision after the
+ * Live code pictures (#895, D-480) on a real PostgreSQL: a program is stored for one picture of a stored document v3 revision after the
  * store-time check, a picture has one ready program, retiring is kept as a record, and the reader's read gives the ready ones only.
  * The programs are two real ones a model wrote (scroll-model's labelled fixtures); nothing here runs a program.
  */

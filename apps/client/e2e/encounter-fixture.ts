@@ -62,7 +62,7 @@ export interface EncounterFixtureOptions {
    */
   readonly pictureStyle?: PictureStyleId;
   /**
-   * The live code programs the server sends with each Scroll's document (#895, D-477), as it does in a world whose switch is on to a
+   * The live code programs the server sends with each Scroll's document (#895, D-480), as it does in a world whose switch is on to a
    * client that declared `livePictures: 1`. Absent, as in every other world: the pictures are drawn as they always were.
    */
   readonly livePictures?: readonly LivePicture[];

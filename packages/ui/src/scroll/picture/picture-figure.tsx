@@ -69,7 +69,7 @@ export interface PictureDrawingProps {
 /**
  * What the styled engine found when it drew this picture in this session: how tall the drawing chose to be and the least
  * scale at which its labels are readable (`drawn`), or that it could not draw it. `undefined` when the picture is not
- * drawn by the engine (no style, a style not ported, a plan, native) or has not been drawn yet. A reader that decides
+ * drawn by the engine (no style, a style not ported, a plan or a kind without a styled drawer yet, native) or has not been drawn yet. A reader that decides
  * from it re-renders when it changes (`usePlatesVersion`).
  */
 export function styledPlateOf(
@@ -83,7 +83,7 @@ export function styledPlateOf(
 
 /**
  * One picture of a document v3, drawn to fill whatever box holds it (a held plate, a figure after a beat, a cover). When the
- * server sent a live code program for this picture (`LiveProgramsProvider`, #895, D-477), the picture is a figure in the essay
+ * server sent a live code program for this picture (`LiveProgramsProvider`, #895, D-480), the picture is a figure in the essay
  * (it has a `room`), the reader has not asked for the words, and the page can run a frame (the web), it is drawn by the program in a
  * sandboxed frame (`LiveDrawing`, `live/`); the frame is the security boundary, never this file. If the frame cannot draw it (it did not
  * start in 3 s, reported an error, carries another pen), the picture is drawn as always below, and the wrapper says so

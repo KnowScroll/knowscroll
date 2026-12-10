@@ -17,7 +17,7 @@
     fail_msg: ks_v2_research_search_worlds may name only worlds in ks_v2_worlds.
     quiet: true
 
-- name: Worlds that serve live code pictures are dev (#895, D-477)
+- name: Worlds that serve live code pictures are dev (#895, D-480)
   ansible.builtin.assert:
     that: ks_v2_live_pictures_worlds | difference(['dev']) | length == 0
     fail_msg: ks_v2_live_pictures_worlds may name only dev. Stage and live never serve a live code picture.
@@ -224,7 +224,7 @@
       {% endif %}
       {% if item.name in ks_v2_live_pictures_worlds %}
       # API only: the document request carries live code pictures (model-written interactive programs, run in a sandboxed frame) to a client that
-      # declares it can run them (#895, D-477). Dev only; the API refuses it in every other world. Unset (off) in a world not listed.
+      # declares it can run them (#895, D-480). Dev only; the API refuses it in every other world. Unset (off) in a world not listed.
       KS_LIVE_PICTURES_ENABLED=1
       {% endif %}
       {% if item.name in ks_v2_topic_growth_worlds %}

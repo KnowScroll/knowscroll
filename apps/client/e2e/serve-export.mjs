@@ -4,7 +4,7 @@
 // Content-Security-Policy read from the very file the Caddy role deploys, so the smoke proves
 // the export runs under the policy that ships.
 //
-// Live code pictures (#895, D-477): the app's policy says `frame-src 'none'`, as stage and live ship it. A request that
+// Live code pictures (#895, D-480): the app's policy says `frame-src 'none'`, as stage and live ship it. A request that
 // carries the header `x-ks-e2e-live-pictures: 1` (a test page that sets it with `setExtraHTTPHeaders`) is answered with the
 // policy dev ships: `frame-src` names the one frame file. `/live-frame.html` is answered with the frame's own policy (the
 // file `live-frame-content-security-policy.txt` of the same role) and without `X-Frame-Options`, as Caddy does for a world

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { researchUrl } from '../../../../infrastructure/research/public-pages.js';
 import { canonicalSha256 } from '@knowscroll/scroll-model';
 import { seedSnapshot } from '../catalogue/seed.js';
-import { PICTURE_KINDS, SCROLL_SHAPES } from '@knowscroll/scroll-model';
+import { ORIGINAL_PICTURE_KINDS, SCROLL_SHAPES } from '@knowscroll/scroll-model';
 import { LIBRARY_SERIES } from './continuity.js';
 import { INTERACTIVE_KINDS, PICTURE_KIND_IDS, SCROLL_SHAPE_IDS } from './plan.js';
 import { LIBRARY_SYSTEMS, RECIPES, RECIPE_KEYS, RECIPE_SETS } from './index.js';
@@ -326,8 +326,8 @@ describe('landmarks and the Final call control (D-187, D-188)', () => {
 describe('the document v3 plan (scrollV3, #771)', () => {
   const planned = recipes.filter((recipe) => recipe.scrollV3 !== undefined);
 
-  it('keeps the plan’s picture kinds and shapes in step with scroll-model', () => {
-    expect([...PICTURE_KIND_IDS]).toEqual([...PICTURE_KINDS]);
+  it('keeps the plan’s picture kinds and shapes in step with scroll-model (the writer plans only the first six kinds until it learns the newer ones, #895)', () => {
+    expect([...PICTURE_KIND_IDS]).toEqual([...ORIGINAL_PICTURE_KINDS]);
     expect([...SCROLL_SHAPE_IDS]).toEqual([...SCROLL_SHAPES]);
   });
 

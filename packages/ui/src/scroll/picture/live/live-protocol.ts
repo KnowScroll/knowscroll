@@ -1,7 +1,7 @@
 import type { PictureState } from '@knowscroll/scroll-model';
 
 /**
- * What the page and the sandboxed frame of a live code picture say to each other (#895, D-477). Pure: no DOM, no timer, no program.
+ * What the page and the sandboxed frame of a live code picture say to each other (#895, D-480). Pure: no DOM, no timer, no program.
  *
  * The frame runs model-written code, so **everything it sends is untrusted data** (a program can call `parent.postMessage` whatever the
  * store-time check says). `parseFrameMessage` is the one door: a message is one of five fixed shapes, every field is bounded, and

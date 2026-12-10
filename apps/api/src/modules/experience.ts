@@ -57,7 +57,7 @@ export const experienceWiring: Provider[] = [
     { database: DATABASE, withPersonalScope: WITH_PERSONAL_SCOPE, enqueueJob: ENQUEUE_JOB },
     { recordingEffects: EXPERIENCE_RECORDING_EFFECTS, livePictures: READ_LIVE_PICTURES },
   ),
-  // Live code programs (#895, D-477) are read only in a world whose switch is on (dev); `undefined` reads and sends nothing.
+  // Live code programs (#895, D-480) are read only in a world whose switch is on (dev); `undefined` reads and sends nothing.
   {
     provide: READ_LIVE_PICTURES,
     inject: [DATABASE, API_CONFIG],

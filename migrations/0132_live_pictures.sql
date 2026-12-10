@@ -1,4 +1,4 @@
--- #895 Live code pictures (D-477): a model-written interactive program that draws one picture of a Scroll revision instead of
+-- #895 Live code pictures (D-480): a model-written interactive program that draws one picture of a Scroll revision instead of
 -- the fixed drawing. The reader's web client runs it in a sandboxed frame with no access to the app, the account or the network
 -- (`packages/ui/src/scroll/picture/README.md`, "Live pictures"); this table only keeps the text of the program and who made it.
 --

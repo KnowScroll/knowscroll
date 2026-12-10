@@ -306,8 +306,13 @@ export type {
 export const READ_ADMITTED_COVERAGE_MAPPING = Symbol('content.readAdmittedCoverageMapping');
 export const LOCK_CURRENT_COVERAGE_AUTHORITIES = Symbol('content.lockCurrentCoverageAuthorities');
 
-/** Why a stored revision cannot be rendered for a client. */
-export type CannotRenderReason = 'capabilities_invalid' | 'unsupported_document' | 'missing_baseline';
+/**
+ * Why a stored revision cannot be rendered for a client. `unsupported_picture_kind`: a document v3 has a picture of a kind
+ * the client did not declare in `capabilities.pictureKinds` (without it, the first six), so an app that has not learned the
+ * newer kinds is never sent one (#895).
+ */
+export type CannotRenderReason =
+  'capabilities_invalid' | 'unsupported_document' | 'unsupported_picture_kind' | 'missing_baseline';
 
 export type RenderScrollResult =
   | {
@@ -619,7 +624,7 @@ export type ReadEncounterTopics = (scope: PersonalScopeTx, ref: EncounterRef) =>
  */
 export type ReadRevisionTopics = (ref: EncounterRef) => Promise<readonly TopicAttribution[]>;
 /**
- * The live code programs stored for the pictures of one revision (`content.live_pictures`, #895, D-477), the `ready` ones, read on the
+ * The live code programs stored for the pictures of one revision (`content.live_pictures`, #895, D-480), the `ready` ones, read on the
  * pool for a lock-free read (experience's `readExposureDocument`, which asks only for a client that declared the capability and only
  * in a world whose switch is on). Shared content: it says nothing of the reader. An empty list for a revision with none.
  */

@@ -42,7 +42,7 @@ export type ReadExposureDocumentResult =
  *   fallbacks; essential ones are reported). Nothing is written.
  *   The Scroll's primary topic (public catalogue data) gives the picture style the reader draws it in, so every
  *   Scroll of one topic looks alike; a Scroll with no topic gets none.
- *   Live code programs (#895, D-477) are read only when the world's switch is on (the port exists) and the exposure's declared
+ *   Live code programs (#895, D-480) are read only when the world's switch is on (the port exists) and the exposure's declared
  *   capabilities say `livePictures: 1`; otherwise nothing is read and nothing is sent. They are shared content of the exact revision.
  * Failure/retry: reads are safe to repeat. A document the client's declared capabilities cannot
  *   render at all (no baseline blocks, an unsupported schema) is `cannot_render` with its reason.
