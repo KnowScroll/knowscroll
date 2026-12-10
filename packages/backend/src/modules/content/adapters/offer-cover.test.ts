@@ -118,6 +118,20 @@ describe('the cover of a document v3', () => {
     expect(OfferCoverSchema.safeParse(cover).success).toBe(true);
   });
 
+  it("carries the Scroll's picture style with its picture, so the cover draws as the opened Scroll does", () => {
+    const cover = coverOfDocument(document3, V2, 'chalk');
+    expect(cover).toMatchObject({ version: V2, figure: coverFrameOfV3(document3), pictureStyle: 'chalk' });
+    expect(OfferCoverSchema.safeParse(cover).success).toBe(true);
+    // A Scroll with no topic has no style, and its cover is drawn as it always was.
+    expect(coverOfDocument(document3, V2)).not.toHaveProperty('pictureStyle');
+  });
+
+  it('sends no style with a cover that has no picture to draw in it', () => {
+    expect(coverOfDocument(document3, V1, 'chalk')).not.toHaveProperty('pictureStyle');
+    expect(coverOfDocument(withStage, V2, 'chalk')).not.toHaveProperty('pictureStyle');
+    expect(coverOfDocument(v1, V2, 'chalk')).toEqual({ version: V2, kicker: 'Machine learning', readingMinutes: 2 });
+  });
+
   it('under offer-cover.v1 has the count and no figure: a picture frame is not a stage frame', () => {
     const cover = coverOfDocument(document3, V1);
     expect(cover).toEqual({

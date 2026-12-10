@@ -221,6 +221,7 @@ function ReviewBody({
                 dek={document.dek}
                 minutes={cover?.readingMinutes ?? document.measures.readingMinutes}
                 figure={figure}
+                pictureStyle={pictureStyleOfTopic(review.topic ?? undefined)}
                 way="read"
                 position={{ index: at >= 0 ? at + 1 : 1, count: Math.max(revisions.length, 1) }}
                 next={following === undefined ? 'more' : { kicker: following.kicker, title: following.title }}

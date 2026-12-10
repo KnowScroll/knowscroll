@@ -11,6 +11,7 @@ import {
   callsOf,
   coverFrameOfV3,
   tallyOf,
+  type PictureStyleId,
   type ScrollDocumentV2,
   type ScrollDocumentV3,
 } from '@knowscroll/scroll-model';
@@ -54,6 +55,11 @@ export interface EncounterFixtureOptions {
    * at once) can be proven.
    */
   readonly covers?: { readonly hand?: number; readonly absent?: true };
+  /**
+   * The picture style the server sends with each Scroll (D-455) and with a cover that carries a picture (#895), as it does
+   * for a Scroll with a topic. Absent, as for a Scroll with none: the pictures are drawn as they always were.
+   */
+  readonly pictureStyle?: PictureStyleId;
   /**
    * What this device has chosen in Account, written before the page loads and only where nothing is stored yet, so
    * the app's own later writes survive a reload (`{ textSize: 'largest' }`, for instance).
@@ -240,6 +246,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
       readingMinutes: 4 + n,
       ...(readStops === undefined ? {} : { readStops }),
       ...(figure === undefined ? {} : { figure }),
+      ...(figure === undefined || options.pictureStyle === undefined ? {} : { pictureStyle: options.pictureStyle }),
     };
   };
   const offer = (n: number): EncounterOffer => ({
@@ -651,6 +658,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
           assetRevision: document.revision,
           document: { ...served, assetId: offer(n).assetId, title: offer(n).metadata.title },
           degradedEssential: [],
+          ...(options.pictureStyle === undefined ? {} : { pictureStyle: options.pictureStyle }),
         },
       });
       return;

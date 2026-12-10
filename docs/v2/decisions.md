@@ -5798,3 +5798,21 @@ at 3 until new pages can be found). **Adds** a provider (Serper) and two tables 
 
 - **Measured.** One of the earlier cuts ran 60.6 s; KnowScroll's media check refuses anything over 60 s.
 - **What.** KnowScroll asks for 45 seconds with `max_seconds: 59`. cutroom-v2 makes a cut over it fail a blocking `length` gate, measured on the file, so an approved cut is never longer than 59 s; the spare second covers the container's length, which can differ from the film's by a fraction of a second. KnowScroll's 20 to 60 s check stays.
+
+## D-475 · 2026-12-10 · Explore's covers draw their picture in the Scroll's style (#895)
+
+**Builds on** D-455 (one style per topic, sent with the Scroll) and D-457 (readers see the styles). **Changes** D-457's "Not yet"
+for covers: the cover in Explore was drawn by today's renderer, so a reader saw the old look first and the new one only after
+Read.
+
+- **The owner's words** (10 December, in chat, after looking on dev): "yes it looks great now but here in the starting where we
+  are shown the scroll we see older one only why ?"
+- **What.** An `offer-cover.v2` cover with a picture frame carries an optional `pictureStyle`: the style of the Scroll's primary
+  topic, the same rule as the document (`pictureStyleOfTopics`). `readOfferEncounter` reads it from the topics of the row it
+  already reads, so there is no second query. Explore's `CoverFeed` and the operator's review cover pass it to `EssayCover`. A
+  cover with no picture, or a Scroll with no topic, carries none and draws as before. An older client ignores the field, and an
+  offer stored without it still parses.
+- **When it draws.** A styled drawing checks once, when it is built, that its labels are large enough in its box, and otherwise
+  gives way to today's renderer for good. The cover's plate has its least height (190 px) until the cover is measured, which is
+  too small for most drawings, so a styled cover draws its picture only after that measure (`EssayCover`). With no style, the
+  cover draws as before.

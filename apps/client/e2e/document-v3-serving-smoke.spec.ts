@@ -151,6 +151,18 @@ test.describe('a cover whose figure is a picture (offer-cover.v2)', () => {
     });
   }
 
+  for (const { label, viewport } of viewports)
+    test(`is drawn in its Scroll's picture style, as the opened Scroll is, at ${label}`, async ({ page }) => {
+      await openCovers(page, viewport, { pictureStyle: 'blueprint' });
+      const plate = page.getByTestId('essay-cover-figure');
+      await expect(plate.locator('[data-ks-figure-style="blueprint"]')).toBeVisible();
+      await expect(plate.getByRole('img', { name: coverWords, exact: true })).toBeVisible();
+      await expect(cover(page).locator('[data-ks-figure-style="fallback"]')).toHaveCount(0);
+      await page.getByTestId('essay-cover-read').click();
+      await expect(scroller(page)).toBeVisible();
+      await expect(scroller(page).locator('[data-ks-figure-style="blueprint"]').first()).toBeAttached();
+    });
+
   test('draws its picture in no motion at all under reduced motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openCovers(page, phone);

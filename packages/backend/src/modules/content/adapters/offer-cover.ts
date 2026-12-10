@@ -4,7 +4,12 @@ import {
   type OFFER_COVER_SCHEMA,
   type OfferCover,
 } from '@knowscroll/contracts';
-import { coverFrameOfV3, type ScrollDocumentV2, type ScrollDocumentV3 } from '@knowscroll/scroll-model';
+import {
+  coverFrameOfV3,
+  type PictureStyleId,
+  type ScrollDocumentV2,
+  type ScrollDocumentV3,
+} from '@knowscroll/scroll-model';
 import { isScrollDocumentV2, isScrollDocumentV3 } from './render-scroll.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -20,20 +25,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * accepts a stored stage frame, for an older app that was served one. Read structurally from the revision admission already
  * validated, then checked against the wire schema, so a stored shape this code does not expect gives no cover (the
  * client then opens the offer as it always did) instead of a reply the contract would refuse. Not a Scroll document:
- * no cover.
+ * no cover. `pictureStyle` is the Scroll's picture style (its primary topic's, D-455); the cover carries it only with a
+ * picture frame, so the cover draws its picture as the opened Scroll does (#895).
  */
 export function coverOfDocument(
   document: unknown,
   version: typeof OFFER_COVER_SCHEMA | typeof OFFER_COVER_V2_SCHEMA,
+  pictureStyle?: PictureStyleId,
 ): OfferCover | undefined {
   if (!isRecord(document) || typeof document['kicker'] !== 'string' || !isRecord(document['measures']))
     return undefined;
   const base = { version, kicker: document['kicker'], readingMinutes: document['measures']['readingMinutes'] };
-  const candidate = isScrollDocumentV3(document)
+  const facts: Record<string, unknown> = isScrollDocumentV3(document)
     ? { ...base, ...beatFacts(document as unknown as ScrollDocumentV3, version) }
     : isScrollDocumentV2(document)
       ? { ...base, ...essayFacts(document as ScrollDocumentV2) }
       : base;
+  const pictured = isRecord(facts['figure']) && !('kit' in facts['figure']);
+  const candidate = pictured && pictureStyle !== undefined ? { ...facts, pictureStyle } : facts;
   const parsed = OfferCoverSchema.safeParse(candidate);
   return parsed.success ? parsed.data : undefined;
 }

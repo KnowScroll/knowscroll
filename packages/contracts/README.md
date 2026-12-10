@@ -98,7 +98,9 @@ A Scroll offer may carry a `cover` (`OfferCoverSchema`): the kicker, the reading
 minutes and, for an essay, `readStops` (a v2's paragraphs, a document v3's beats) and a `figure`. `offer-cover.v1`
 (`OFFER_COVER_SCHEMA`) has a stage frame as its figure (the first state of a v2 stage). `offer-cover.v2`
 (`OFFER_COVER_V2_SCHEMA`) is the same cover whose figure is a stage frame or a `PictureFrame` (`{ picture, state }`,
-the first picture of a document v3 in the state its first beat shows). The title and dek stay in `metadata`. The
+the first picture of a document v3 in the state its first beat shows). With a picture frame, an optional `pictureStyle`
+is the Scroll's picture style (its primary topic's, D-455), so the cover draws its picture as the opened Scroll does; a
+cover with no picture frame never carries one (#895). The title and dek stay in `metadata`. The
 server sends the newest version a session declared in `capabilities.documentSchemas` (`declaredCoverSchema`); a
 session that declared only v1 never meets a picture frame, and other sessions and every Reel get offers without the
 key. An offer stored without a cover still parses. `ExposureDocumentResponseSchema.document` is a v1, v2 or v3

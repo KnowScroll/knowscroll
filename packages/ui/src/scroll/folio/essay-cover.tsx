@@ -118,6 +118,10 @@ export function EssayCover({
     drawing = room < FIGURE_LEAST ? undefined : Math.floor(Math.min(bounds.most, room - frame));
   }
 
+  // A styled drawing judges its box once, when it is built, and gives way to today's renderer for good if its labels would be
+  // too small there (`styled/`). The box is final only once the cover is measured, so a styled picture waits for that; the
+  // least height it has before would make it give way when the room it gets is plenty (#895).
+  const settled = measured.main !== undefined && measured.strip !== undefined;
   const column = measure === undefined ? styles.column : [styles.column, { maxWidth: measure }];
   const minutesShown = Math.max(1, Math.round(minutes));
   const plateDrawn = figure !== undefined && drawing !== undefined;
@@ -167,6 +171,7 @@ export function EssayCover({
                   drawing={drawing}
                   reducedMotion={reducedMotion}
                   pictureStyle={pictureStyle}
+                  drawn={pictureStyle === undefined || settled}
                   onPlate={measuring('plate')}
                 />
               )}
@@ -200,12 +205,15 @@ function CoverFigure({
   drawing,
   reducedMotion,
   pictureStyle,
+  drawn,
   onPlate,
 }: {
   readonly figure: Figure;
   readonly drawing: number;
   readonly reducedMotion: boolean;
   readonly pictureStyle?: PictureStyleId | undefined;
+  /** Whether the picture is drawn yet: the plate holds its place either way. */
+  readonly drawn: boolean;
   readonly onPlate: (event: LayoutChangeEvent) => void;
 }) {
   const page = usePagePalette();
@@ -217,14 +225,16 @@ function CoverFigure({
       {...dataSet({ ksFigure: figure.key })}
     >
       <View style={{ height: drawing }}>
-        <PictureDrawing
-          picture={figure.picture}
-          state={figure.state}
-          reducedMotion={reducedMotion}
-          pictureStyle={pictureStyle}
-          states={figure.states}
-          stateIndex={figure.stateIndex}
-        />
+        {drawn ? (
+          <PictureDrawing
+            picture={figure.picture}
+            state={figure.state}
+            reducedMotion={reducedMotion}
+            pictureStyle={pictureStyle}
+            states={figure.states}
+            stateIndex={figure.stateIndex}
+          />
+        ) : null}
       </View>
     </View>
   );

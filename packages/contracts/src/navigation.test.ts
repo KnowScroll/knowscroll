@@ -408,6 +408,21 @@ describe('Explore prerequisite wire contracts', () => {
         expect(EncounterOfferSchema.safeParse({ ...offer, cover: invalid }).success).toBe(false);
     });
 
+    it("carries the Scroll's picture style with a picture frame, and refuses one without a picture or not a style", () => {
+      const styled = { ...picture, pictureStyle: 'blueprint' };
+      expect(EncounterOfferSchema.parse({ ...offer, cover: styled }).cover).toEqual(styled);
+      for (const invalid of [
+        { ...picture, pictureStyle: 'neon' },
+        { version: 'offer-cover.v2', kicker: 'k', readingMinutes: 1, pictureStyle: 'ink' },
+        {
+          ...picture,
+          figure: { kit: 'earth-sky.v1', state: { view: 'sun-earth' }, alt: 'Wire fixture: a stage.' },
+          pictureStyle: 'ink',
+        },
+      ])
+        expect(EncounterOfferSchema.safeParse({ ...offer, cover: invalid }).success).toBe(false);
+    });
+
     it('keeps the v1 cover stage-only: a picture frame is refused under offer-cover.v1', () => {
       expect(
         EncounterOfferSchema.safeParse({ ...offer, cover: { ...picture, version: 'offer-cover.v1' } }).success,

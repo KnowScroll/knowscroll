@@ -21,6 +21,7 @@ import {
   validateDiscoveryLanes,
   validateTopics,
   validateUnseenFirst,
+  pictureStyleOfTopics,
   type DiscoveryLane,
   type EncounterRef,
   type EncounterSnapshot,
@@ -284,13 +285,19 @@ export const readExactEncounter: ReadExactEncounter = async (scope, q) => {
   const row = await exactRow(scope, q);
   return row ? snapshot(row) : undefined;
 };
-/** The same read, with the cover taken from the document the row already holds: no second query. */
+/**
+ * The same read, with the cover taken from the document the row already holds, in the picture style of the topics it
+ * also holds: no second query.
+ */
 export const readOfferEncounter: ReadOfferEncounter = async (scope, q) => {
   const row = await exactRow(scope, q);
   if (!row) return undefined;
   const declared = ClientCapabilities.safeParse(q.capabilities);
   const version = declared.success ? declaredCoverSchema(declared.data.documentSchemas) : undefined;
-  const cover = row.kind === 'scroll' && version !== undefined ? coverOfDocument(row.document, version) : undefined;
+  const cover =
+    row.kind === 'scroll' && version !== undefined
+      ? coverOfDocument(row.document, version, pictureStyleOfTopics(row.topics))
+      : undefined;
   return { encounter: snapshot(row), ...(cover ? { cover } : {}) };
 };
 /** The topics of one revision, read on `db`: public catalogue data, so the same read serves a scope and the pool. */
