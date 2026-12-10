@@ -341,6 +341,15 @@ export { fetchResearchWithLinks } from '../../../infrastructure/research/public-
 export { makeFindPages, countFreshPages, type FindPages, type FindPagesResult } from '../production/find-pages.js';
 export { listSearches, writeOffSearch, SEARCH_STATES, type SearchState } from './research-searches.js';
 export { fetchResearchPage } from '../../../infrastructure/research/public-pages.js';
+export {
+  listLivePictures,
+  makeReadLivePictures,
+  putLivePicture,
+  retireLivePicture,
+  type LivePictureListing,
+  type PutLivePicture,
+  type PutLivePictureResult,
+} from './live-picture-store.js';
 export { serperSearch } from '../../../infrastructure/research/serper.js';
 /** The topic growth pass's session advisory lock: one pass at a time, on one dedicated connection, with no transaction across a model call. */
 export const topicGrowthLock = (db: Kysely<Database>): TopicGrowthLock => ({

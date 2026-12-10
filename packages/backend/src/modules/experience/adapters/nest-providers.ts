@@ -16,6 +16,7 @@ import {
   READ_REVISION_TOPICS,
   CHECK_ASSET_AUDIENCE,
   type CheckAssetAudience,
+  type ReadLivePictures,
   type ReadRevisionTopics,
   type FindAssetForAction,
   type FindOpenableAsset,
@@ -109,7 +110,14 @@ export interface ExperienceDependencyTokens {
  */
 export function experienceProviders(
   tokens: ExperienceDependencyTokens,
-  options: { readonly recordingEffects?: symbol } = {},
+  options: {
+    readonly recordingEffects?: symbol;
+    /**
+     * The token of the world's `ReadLivePictures` (#895, D-480), given only by a composition root that serves live code programs
+     * (`KS_LIVE_PICTURES_ENABLED`, dev only). It may resolve to `undefined` (the switch is off): then nothing is read or sent.
+     */
+    readonly livePictures?: symbol;
+  } = {},
 ) {
   return [
     {
@@ -265,18 +273,26 @@ export function experienceProviders(
     },
     {
       provide: READ_EXPOSURE_DOCUMENT,
-      inject: [tokens.database, RENDER_SCROLL, READ_REVISION_TOPICS, CHECK_ASSET_AUDIENCE],
+      inject: [
+        tokens.database,
+        RENDER_SCROLL,
+        READ_REVISION_TOPICS,
+        CHECK_ASSET_AUDIENCE,
+        ...(options.livePictures === undefined ? [] : [options.livePictures]),
+      ],
       useFactory: (
         db: Kysely<Database>,
         renderScroll: RenderScroll,
         readTopics: ReadRevisionTopics,
         audience: CheckAssetAudience,
+        readLivePictures?: ReadLivePictures,
       ) =>
         makeReadExposureDocument({
           readExposure: makeReadExposureForDocument(db),
           renderScroll,
           readTopics,
           audienceHolds: holdsOne(audience),
+          ...(readLivePictures === undefined ? {} : { readLivePictures }),
         }),
     },
   ];

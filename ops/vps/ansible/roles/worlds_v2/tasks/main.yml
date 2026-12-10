@@ -17,6 +17,12 @@
     fail_msg: ks_v2_research_search_worlds may name only worlds in ks_v2_worlds.
     quiet: true
 
+- name: Worlds that serve live code pictures are dev (#895, D-480)
+  ansible.builtin.assert:
+    that: ks_v2_live_pictures_worlds | difference(['dev']) | length == 0
+    fail_msg: ks_v2_live_pictures_worlds may name only dev. Stage and live never serve a live code picture.
+    quiet: true
+
 - name: The v2 worlds, with their v1 settings (port, host, OOM score)
   ansible.builtin.set_fact:
     ks_v2_world_list: "{{ ks_worlds | selectattr('name', 'in', ks_v2_worlds) | list }}"
@@ -230,6 +236,11 @@
       {% if item.name in ks_v2_supply_gap_depth_target %}
       # Worker: the depth a planet needs before the gap loop stops calling it shallow (D-414, D-454). Unset (6) in a world not listed.
       KS_SUPPLY_GAP_DEPTH_TARGET={{ ks_v2_supply_gap_depth_target[item.name] }}
+      {% endif %}
+      {% if item.name in ks_v2_live_pictures_worlds %}
+      # API only: the document request carries live code pictures (model-written interactive programs, run in a sandboxed frame) to a client that
+      # declares it can run them (#895, D-480). Dev only; the API refuses it in every other world. Unset (off) in a world not listed.
+      KS_LIVE_PICTURES_ENABLED=1
       {% endif %}
       {% if item.name in ks_v2_topic_growth_worlds %}
       # Worker only: new topics grow under existing systems, hidden until approved (D-422). Needs the gap loop. Unset (off) in a world not listed.
