@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { Control, Show } from './document.js';
 import {
   controlIssues,
-  figureValue,
   lightItem,
   orderedItems,
   partIds,
@@ -12,7 +11,7 @@ import {
   revealCount,
   scrubPositions,
 } from './picture-rules.js';
-import { Picture, PictureState } from './pictures.js';
+import { figureValue, Picture, PictureState } from './pictures.js';
 
 const state = (raw: object = {}): PictureState => PictureState.parse(raw);
 const show = (raw: object = {}): Show => Show.parse({ picture: 'figure', state: raw });

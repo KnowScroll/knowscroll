@@ -48,7 +48,10 @@ export const REPAIR_HINTS_V3: Readonly<Record<string, string>> = Object.freeze({
   picture_tally_step_invalid: 'A tally’s step is a position in the plan’s "steps", counted from 0.',
   picture_region_invalid:
     'A region’s nearest place is one of its "among" places, each listed once and each a place of the plan.',
-  picture_value_invalid: 'A bar chart cannot have a negative value. Use a line for a figure below zero.',
+  picture_value_invalid:
+    'A picture value is out of range or out of order for its kind: a bar below zero (use a line), a stretch that ends before it starts, dates out of time order, or the same part named from and to.',
+  picture_form_invalid:
+    'A picture has fields its kind does not allow together, or lacks one it needs: check the kind’s rules, such as exactly one form for an item or a figure on every flow or on none.',
   picture_ids_duplicate: 'Part ids are assigned by code.',
   // What a paragraph shows, links and controls.
   show_picture_unknown:

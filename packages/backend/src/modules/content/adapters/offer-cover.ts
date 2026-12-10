@@ -27,6 +27,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * client then opens the offer as it always did) instead of a reply the contract would refuse. Not a Scroll document:
  * no cover. `pictureStyle` is the Scroll's picture style (its primary topic's, D-455); the cover carries it only with a
  * picture frame, so the cover draws its picture as the opened Scroll does (#895).
+ *
+ * A cover never carries a picture of a kind the client did not declare (`capabilities.pictureKinds`, #895): its only caller
+ * that serves a client, `readOfferEncounter`, builds it from a row that `canRender` has already passed for the same
+ * capabilities, and `negotiateV3` refuses a document with any picture of a kind the client did not declare, whichever picture
+ * the cover shows. The operator's review cover is read by an operator, not drawn by a client.
  */
 export function coverOfDocument(
   document: unknown,
