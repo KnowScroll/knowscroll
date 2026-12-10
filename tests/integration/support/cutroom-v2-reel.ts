@@ -6,7 +6,7 @@ import {
   coverageHeadPorts,
   makeAdmissionStore,
 } from '@knowscroll/backend/modules/content/nest-providers';
-import type { Database } from '@knowscroll/backend/infrastructure/postgres/database';
+import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 
 /** One shot of a cutroom-v2 result: real times in seconds on the film and the fact ids it cites. */
 export interface V2Shot {
@@ -64,8 +64,8 @@ export async function insertCutroomV2Reel(
   const durationMs = options.durationMs ?? 30_000;
   const digest = sha(assetId);
   const unit = options.unit ?? (options.research ? `cutroom-v2-research-${assetId}` : options.twin.unit);
-  const cited = [...new Set(options.shots.flatMap((shot) => shot.facts))];
-  const facts = options.facts ?? cited.map((id) => ({ id }));
+  const cited: string[] = [...new Set(options.shots.flatMap((shot) => [...shot.facts]))];
+  const facts: readonly V2Fact[] = options.facts ?? cited.map((id): V2Fact => ({ id }));
   const document = ReelDocumentSchema.parse({
     schemaVersion: 'reel-document.v1',
     assetId,
