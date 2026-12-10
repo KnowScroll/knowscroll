@@ -24,9 +24,10 @@ function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): Map<string
 }
 
 describe('library plan (code-owned data; fetching is checked by scripts/check-library-sources.mjs)', () => {
-  it('holds 50 to 60 recipes, at least 22 of them interactive, with a spread of interactive kinds', () => {
+  it('holds 50 to 70 recipes, at least 22 of them interactive, with a spread of interactive kinds', () => {
     expect(recipes.length).toBeGreaterThanOrEqual(50);
-    expect(recipes.length).toBeLessThanOrEqual(60);
+    // Ceiling 60 -> 70: the 12 recipes of the three Machine learning topics of #895 make 67 (D-481).
+    expect(recipes.length).toBeLessThanOrEqual(70);
     const interactive = recipes.filter((recipe) => recipe.interactive);
     expect(interactive.length).toBeGreaterThanOrEqual(22);
     const kinds = new Set(interactive.map((recipe) => recipe.interactiveKind));
@@ -67,7 +68,8 @@ describe('library plan (code-owned data; fetching is checked by scripts/check-li
         expect(new Set(own.map((recipe) => recipe.facetId)).size, topic.id).toBeGreaterThanOrEqual(2);
       }
     expect(byTopic.size).toBe(LIBRARY_SYSTEMS.flatMap((system) => system.topics).length);
-    expect(byTopic.size).toBe(17);
+    // 17 -> 20: Recommender systems, Reinforcement learning and Model evaluation (#895, D-481).
+    expect(byTopic.size).toBe(20);
     expect(LIBRARY_SYSTEMS).toHaveLength(6);
   });
 
@@ -232,7 +234,8 @@ describe('the drawing kits of the plan (D-125, D-194; no recipe names one since 
   });
 
   it('plans every recipe of the library as a document v3 Scroll, so no recipe is planned as v1 or v2 (#790)', () => {
-    expect(recipes).toHaveLength(55);
+    // 55 -> 67: the 12 recipes of the three new Machine learning topics (#895, D-481).
+    expect(recipes).toHaveLength(67);
     for (const recipe of recipes) {
       expect(recipe.scrollV3, recipe.key).toBeDefined();
     }
@@ -283,7 +286,8 @@ describe('the waves marked for S-6 (D-199)', () => {
   const waves = WAVE_RECIPES.map((key) => ({ key, ...RECIPES[key] }));
 
   it('covers every recipe of the four systems', () => {
-    expect(waves).toHaveLength(35);
+    // 35 -> 47: Machine learning grew from 12 recipes to 24 (#895, D-481).
+    expect(waves).toHaveLength(47);
   });
 
   it('plans each as a document v3 Scroll with no myth, since #787 for the six a kit drew and #790 for the rest: none of its pages states a common wrong belief', () => {
@@ -384,11 +388,12 @@ describe('the document v3 plan (scrollV3, #771)', () => {
         );
     });
   });
-  describe('the 33 recipes planned as document v3 Scrolls in #790', () => {
+  describe('the recipes planned as document v3 Scrolls without a kit: 33 from #790, 45 with the 12 of #895 (D-481)', () => {
     const plain = planned.filter((recipe) => !isV3(recipe.key));
 
-    it('are the 32 recipes that were plain v2 Scrolls and the v1 recipe "exoplanet-kinds"', () => {
-      expect(plain).toHaveLength(33);
+    it('are the 32 recipes that were plain v2 Scrolls, the v1 recipe "exoplanet-kinds" and the 12 recipes of #895', () => {
+      // 33 -> 45: the 12 new Machine learning recipes are planned as document v3 Scrolls with no kit (D-481).
+      expect(plain).toHaveLength(45);
       expect(plain.map((recipe) => recipe.key)).toContain('exoplanet-kinds');
       expect(plain.map((recipe) => recipe.key)).toContain('seasons-elsewhere');
     });

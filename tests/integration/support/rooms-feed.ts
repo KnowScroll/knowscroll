@@ -1,10 +1,11 @@
 /** Labelled fixtures for the residents' feed and memory tests (v3 R-8): library assets, the heartbeat over a fixture model. */
 import { catalogueOf } from './catalogue.js';
+import { releaseOneSnapshot } from './release-one.js';
 import { randomUUID } from 'node:crypto';
 import { sql, type Kysely } from 'kysely';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { importEditorialScrollUseCase, makeReadLibraryFinds } from '@knowscroll/backend/modules/content/nest-providers';
-import { planSnapshot, type ReadLibraryFinds } from '@knowscroll/backend/modules/content';
+import type { ReadLibraryFinds } from '@knowscroll/backend/modules/content';
 import { composeFeedHeartbeat, composeScoutHeartbeat } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { fixtureModel } from './fixture-model.js';
 import type { FixtureCall, FixtureModelPort, FixtureScenario } from './fixture-model-port.js';
@@ -13,8 +14,8 @@ import { starterSource } from './scroll.js';
 import type { Friend } from './talk.js';
 import { seedReel } from './thread-fixtures.js';
 
-/** The catalogue of the library plan (release 1), which the migrated database seeds: the topics these journeys use. */
-const CONCEPTS = planSnapshot().all();
+/** The catalogue of the library plan (release 1, frozen), which the migrated database seeds: the topics these journeys use (the plan in code has grown past it, D-481). */
+const CONCEPTS = releaseOneSnapshot().all();
 
 const version = 'rooms.v1' as const;
 export const never = new AbortController().signal;

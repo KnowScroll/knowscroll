@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { eraseUniverse } from '@knowscroll/backend/infrastructure/erasure';
 import { geographyStore, makeRunCartographer } from '@knowscroll/backend/modules/geography/nest-providers';
-import { planSnapshot } from '@knowscroll/backend/modules/content';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { personalStores } from '@knowscroll/backend/erasure-registry';
 import type { FixtureScenario } from '../support/fixture-model-port.js';
@@ -12,9 +11,10 @@ import { geographyWorld, topic, facet, otherFacet, type GeographyWorld } from '.
 import { TOPICS } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { storeV1 } from '../support/stored-v1.js';
 import { seedOlderRereads } from '../support/rereads.js';
+import { releaseOneSnapshot } from '../support/release-one.js';
 
 /** The catalogue of the library plan (release 1), which the migrated database seeds: the topics these journeys use. */
-const CONCEPTS = planSnapshot().all();
+const CONCEPTS = releaseOneSnapshot().all();
 
 /**
  * How reading becomes places: dust, then a system with its star, then a planet with its regions.
