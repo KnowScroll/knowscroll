@@ -302,8 +302,13 @@ export type {
 export const READ_ADMITTED_COVERAGE_MAPPING = Symbol('content.readAdmittedCoverageMapping');
 export const LOCK_CURRENT_COVERAGE_AUTHORITIES = Symbol('content.lockCurrentCoverageAuthorities');
 
-/** Why a stored revision cannot be rendered for a client. */
-export type CannotRenderReason = 'capabilities_invalid' | 'unsupported_document' | 'missing_baseline';
+/**
+ * Why a stored revision cannot be rendered for a client. `unsupported_picture_kind`: a document v3 has a picture of a kind
+ * the client did not declare in `capabilities.pictureKinds` (without it, the first six), so an app that has not learned the
+ * newer kinds is never sent one (#895).
+ */
+export type CannotRenderReason =
+  'capabilities_invalid' | 'unsupported_document' | 'unsupported_picture_kind' | 'missing_baseline';
 
 export type RenderScrollResult =
   | {

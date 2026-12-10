@@ -57,7 +57,7 @@ describe('geography backfill-groups arguments', () => {
   });
 });
 
-describe('geography correct-names arguments (D-476)', () => {
+describe('geography correct-names arguments (D-477)', () => {
   const universe = '0198F6A0-0000-7000-8000-000000000000';
 
   it('defaults to a real pass over every universe, and reads --universe and --dry-run', () => {

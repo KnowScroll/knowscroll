@@ -9,7 +9,7 @@ export interface NamesMarked {
 }
 
 /**
- * The operator's one pass for names stored before a place was only ever called by its catalogue name (D-476). It finds the
+ * The operator's one pass for names stored before a place was only ever called by its catalogue name (D-477). It finds the
  * factual places whose label is not the name they were stored with (`labels[0]`, the catalogue name when they were written)
  * and, unless it is a dry run, makes each due now by setting its own `quiet_check_at`, the scheduling time the quiet sweep reads. The sweep then hands
  * the place to a settle, which puts the name right by the rules: no model, no run, and no wait for the person's next reading.

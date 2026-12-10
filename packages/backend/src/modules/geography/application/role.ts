@@ -31,7 +31,7 @@ const SAFE_HINTS = {
 
 /**
  * The role's version, which the ledger records on every run and attempt. Version 3 also asks for the names of groups of
- * stars (D-446); version 4 no longer lets the model choose a label (D-476). The policy item carries it, so it is part of the model-facing hash: a run claimed under an earlier version
+ * stars (D-446); version 4 no longer lets the model choose a label (D-477). The policy item carries it, so it is part of the model-facing hash: a run claimed under an earlier version
  * retires at its next claim (`stale/context_changed`) instead of asking a ledger run opened under the old version, which
  * would refuse it. It must be inside the items: the harness checks the hash of exactly `{ bundleRef, items }`.
  */

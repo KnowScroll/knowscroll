@@ -9,7 +9,7 @@ import { drawStatement } from './statement';
 /**
  * The drawers of the styled picture engine, one per kind. Builds the drawing of a picture into an empty `<svg>`: once, at the plate's own size (360 wide, `height` tall), with
  * every state of `states` ready to be moved between by `update`. Throws when the drawing cannot be made (the host then
- * falls back). `plan` has no drawer here (`canDrawStyled` says so, and the caller keeps today's renderer).
+ * falls back). `plan`, and the seven kinds added in #895 until their drawers land, have no drawer here (`canDrawStyled` says so, and the caller keeps today's renderer).
  */
 export function drawPicture(svg: SVGSVGElement, picture: Picture, states: StateList, env: DrawEnv): StyledDrawing {
   switch (picture.kind) {
@@ -25,5 +25,13 @@ export function drawPicture(svg: SVGSVGElement, picture: Picture, states: StateL
       return drawStatement(svg, picture, states, env);
     case 'plan':
       throw new Error('a plan has no styled drawer');
+    case 'curve':
+    case 'scatter':
+    case 'timeline':
+    case 'links':
+    case 'slots':
+    case 'exchange':
+    case 'amounts':
+      throw new Error(`a ${picture.kind} has no styled drawer yet`);
   }
 }

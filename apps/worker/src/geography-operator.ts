@@ -105,7 +105,7 @@ export function parseCorrectNamesArgs(
 }
 
 /**
- * `geography correct-names [--universe <uuid>] [--dry-run]` (#929, D-476): puts right the place names stored before a place
+ * `geography correct-names [--universe <uuid>] [--dry-run]` (#929, D-477): puts right the place names stored before a place
  * was only ever called by its catalogue name, without waiting for each person's next reading. It makes every factual place
  * whose label is not its stored name due now (its own `quiet_check_at`, nothing else); the quiet sweep, every 15 minutes, hands
  * those places to the settle, which revises each label to the catalogue name by the rules, with no model and no run, under the

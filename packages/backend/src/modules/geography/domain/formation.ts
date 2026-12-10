@@ -54,7 +54,7 @@ export function dueCreations(facts: FormationFacts): CreationOperation[] {
 }
 
 /**
- * Stored places whose label is not their catalogue name (D-476): one that took the catalogue's one-line meaning as its label
+ * Stored places whose label is not their catalogue name (D-477): one that took the catalogue's one-line meaning as its label
  * before a place was only ever called by its name. Each is revised to the name, citing the support the place's own proof
  * cites. A place with no support to cite keeps what it has until something under it is read. Nothing is due once a place
  * carries its name, so the correction applies once. Pure.

@@ -111,7 +111,7 @@ export interface FormationFacts {
   readonly contextOnly?: readonly string[];
 }
 /**
- * The only name a place is called by (D-476): its catalogue name. The current candidate carries it first, and a place whose
+ * The only name a place is called by (D-477): its catalogue name. The current candidate carries it first, and a place whose
  * candidate is gone (a retired topic) keeps the name it was stored with. A stored place may still list the catalogue's one-line
  * meaning after its name, from before a candidate offered the name alone; that entry is never a label.
  */

@@ -6,6 +6,7 @@ import { layoutChart } from './chart';
 import { layoutCycle } from './cycle';
 import { layoutFlow } from './flow';
 import { layoutGrid } from './grid';
+import { layoutList } from './list';
 import { layoutPlan } from './plan';
 import { layoutStatement } from './statement';
 
@@ -80,5 +81,13 @@ function layoutKind(picture: Picture, state: PictureState, box: PictureBox): Pic
       return layoutChart(picture, state, box);
     case 'plan':
       return layoutPlan(picture, state, box);
+    case 'curve':
+    case 'scatter':
+    case 'timeline':
+    case 'links':
+    case 'slots':
+    case 'exchange':
+    case 'amounts':
+      return layoutList(picture, state, box);
   }
 }

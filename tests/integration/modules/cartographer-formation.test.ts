@@ -449,7 +449,7 @@ describe('Cartographer formation from reading (real PostgreSQL CI fixtures)', ()
     expect(await runOf(runId)).toMatchObject({ status: 'accepted', outcome: 'applied_by_rules' });
   });
 
-  it('lets the rules win when the model renames a place to something else and the rules also put it to sleep (D-476)', async () => {
+  it('lets the rules win when the model renames a place to something else and the rules also put it to sleep (D-477)', async () => {
     const { database, coherent, fixture, observe, snapshot } = world;
     const { cartograph, runOf } = steps;
     const person = await seedPerson(database.db);

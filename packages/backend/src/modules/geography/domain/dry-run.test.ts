@@ -164,7 +164,7 @@ describe('the Cartographer dry run report (D-411)', () => {
     });
   });
 
-  it('counts the names it would put right and the activity that waits behind them, with no model call (D-476)', () => {
+  it('counts the names it would put right and the activity that waits behind them, with no model call (D-477)', () => {
     const base = [support('a'), support('b', hemispheres)];
     const [system, star] = candidates
       .filter(
