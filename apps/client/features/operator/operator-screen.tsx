@@ -93,6 +93,7 @@ export function OperatorPanels({ scope }: { readonly scope: AccountScope }) {
             href="/operator/review"
             onNavigate={() => router.push('/operator/review')}
           />
+          <TextLink label="Reel orders" href="/operator/reels" onNavigate={() => router.push('/operator/reels')} />
         </View>
         {state.panels.status === 'ready' && state.panels.stale ? (
           <Note>The last refresh failed. These panels are from the previous read.</Note>

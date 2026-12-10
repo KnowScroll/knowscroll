@@ -17,6 +17,7 @@ export {
   type OperatorSession,
   type OperatorState,
 } from './operator-session';
+export { reelOrdersQueryOptions, operatorReelsKey } from './operator-reels';
 export {
   isReviewNotFound,
   operatorReviewKey,

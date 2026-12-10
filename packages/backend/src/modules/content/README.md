@@ -1076,6 +1076,8 @@ publishes a job that exists. The worker's `cutroom2` operator commands (`apps/wo
 | `cutroom2 write-off --attempt --reason`       | Lets go of an `unknown` attempt, with who and why; proves nothing about the engine                                   |
 | `cutroom2 adopt-test --job [--recipe]`        | CI and local only: takes a test cut in as a fixture (D-467)                                                          |
 
+The operator page `/operator/reels` (#913, `adapters/cutroom-v2/operator-orders.ts`, port `OPERATOR_REEL_ORDERS`) reads the same two tables, read-only: the newest 200 orders with the twin's title and up to 50 attempts each, and the total cost. It carries no request text, facts, job address or file path, and answers `not_operator` (a 404 at the route) outside an operator world.
+
 Settings: `readCutroomV2Config` (`KS_WORLD`, `DATABASE_URL`, `KS_MEDIA_ROOT`, `KS_FFPROBE_PATH`, `KS_CUTROOM_V2_URL` on loopback http,
 `KS_CUTROOM_V2_TOKEN` sent only as the Bearer token). Output is one JSON line; exit 0 done or under way, 2 refused or not ready, 1 failure.
 

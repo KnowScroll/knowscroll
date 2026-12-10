@@ -3,10 +3,17 @@ import {
   catalogueProviders,
   contentProviders,
   contentRenderProviders,
+  makeOperatorReelOrders,
   makeOperatorReview,
   makeReadLibraryFinds,
 } from '@knowscroll/backend/modules/content/nest-providers';
-import { OPERATOR_REVIEW, READ_LIBRARY_FINDS, type OperatorReview } from '@knowscroll/backend/modules/content';
+import {
+  OPERATOR_REEL_ORDERS,
+  OPERATOR_REVIEW,
+  READ_LIBRARY_FINDS,
+  type OperatorReelOrders,
+  type OperatorReview,
+} from '@knowscroll/backend/modules/content';
 import { IS_OPERATOR, type IsOperator } from '@knowscroll/backend/modules/operator';
 import type { Kysely } from 'kysely';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
@@ -34,6 +41,13 @@ export const contentWiring: Provider[] = [
     inject: [DATABASE, IS_OPERATOR, API_CONFIG],
     useFactory: (db: Kysely<Database>, isOperator: IsOperator, config: ApiConfig): OperatorReview =>
       makeOperatorReview({ db, isOperator, world: config.world }),
+  },
+  // The operator's list of cutroom-v2 Reel orders (#913): read-only, behind the same operator check and world.
+  {
+    provide: OPERATOR_REEL_ORDERS,
+    inject: [DATABASE, IS_OPERATOR, API_CONFIG],
+    useFactory: (db: Kysely<Database>, isOperator: IsOperator, config: ApiConfig): OperatorReelOrders =>
+      makeOperatorReelOrders({ db, isOperator, world: config.world }),
   },
 ];
 
