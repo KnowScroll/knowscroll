@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { ImageMime, ImageOutcome, ImagePort } from '../../application/image-port.js';
-import { ReplyTooLargeError, deadline, discard, errorCode, notSentCodes, readBounded } from './transport.js';
+import { ReplyTooLargeError, deadline, discard, errorCode, notSentCodes, readBounded } from '../messages/transport.js';
 
 /** The fixed image route (no endpoint override). Documented at platform.minimax.io/docs/api-reference/image-generation-t2i. */
 export const MINIMAX_IMAGE_URL = 'https://api.minimax.io/v1/image_generation';

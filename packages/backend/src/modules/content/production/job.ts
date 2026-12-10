@@ -1,4 +1,4 @@
-import { parseProductionRecipe, productionVersionOf } from './topics.js';
+import { parseProductionRecipe, productionVersionOf, writerArmOfVersion, type WriterArm } from './topics.js';
 import { isMadeToOrderKey } from '../domain/order-key.js';
 import type { ProductionKey } from './subject.js';
 import type { ProduceScrollJob } from './events.js';
@@ -11,10 +11,17 @@ export type ProduceScroll = (
   signal: AbortSignal,
   resume?: boolean,
   take?: number,
+  arm?: WriterArm,
 ) => Promise<ProduceScrollResult>;
 
 /** What the production job reads from the process's configuration. */
 export interface ScrollProductionSettings {
+  /**
+   * Whether this process holds the Sonnet writer arm (`KS_SCROLL_WRITER_ANTHROPIC_ENABLED`, with its key). A job of that arm that
+   * reaches a process without it is skipped as `writer_unavailable` before anything is read or run: no job row, no request. The
+   * operator sends it again once a worker holds the arm. Default `false`.
+   */
+  readonly anthropicWriterEnabled?: boolean;
   /**
    * `KS_MADE_TO_ORDER_ENABLED` (D-436). Off, a job for an order placed from code (`order-…`: an ask order or a branch) ends at once
    * without producing anything.
@@ -28,7 +35,10 @@ export type ScrollProductionJobOutcome =
    * order while that is switched off (`made_to_order_off`). A skipped job is complete: it is never retried, and no run, attempt or
    * paid request is made for it.
    */
-  | { readonly kind: 'skipped'; readonly reason: 'policy_version' | 'unknown_recipe' | 'made_to_order_off' }
+  | {
+      readonly kind: 'skipped';
+      readonly reason: 'policy_version' | 'unknown_recipe' | 'made_to_order_off' | 'writer_unavailable';
+    }
   /**
    * The delivery is done: the business run is terminal (published, rejected or unknown), or it paused
    * because a daily budget or the provider's quota is used up and waits for a later send, or the take
@@ -65,10 +75,15 @@ export function makeRunScrollProduction(produce: ProduceScroll, settings: Scroll
   ): Promise<ScrollProductionJobOutcome> {
     if (!settings.madeToOrderEnabled && (madeToOrderQueue || isMadeToOrderKey(job.recipe)))
       return { kind: 'skipped', reason: 'made_to_order_off' };
-    if (job.policyVersion !== productionVersionOf(job.recipe)) return { kind: 'skipped', reason: 'policy_version' };
+    // The job's version names its writer arm (D-477); a version that is neither arm's for this recipe is not this build's.
+    const arm = writerArmOfVersion(job.policyVersion);
+    if (job.policyVersion !== productionVersionOf(job.recipe, arm))
+      return { kind: 'skipped', reason: 'policy_version' };
+    if (arm === 'anthropic' && settings.anthropicWriterEnabled !== true)
+      return { kind: 'skipped', reason: 'writer_unavailable' };
     const recipe = parseProductionRecipe(job.recipe) ?? (isMadeToOrderKey(job.recipe) ? job.recipe : undefined);
     if (recipe === undefined) return { kind: 'skipped', reason: 'unknown_recipe' };
-    const result = await produce(recipe, false, delivery.signal, true, job.take);
+    const result = await produce(recipe, false, delivery.signal, true, job.take, arm);
     if (result.outcome === 'unknown_recipe') return { kind: 'skipped', reason: 'unknown_recipe' };
     if (result.outcome === 'scope_refused') throw new Error('SCROLL_PRODUCTION_SCOPE_REFUSED');
     if (result.outcome === 'in_progress') throw new Error('SCROLL_PRODUCTION_IN_PROGRESS');

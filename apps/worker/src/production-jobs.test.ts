@@ -124,3 +124,42 @@ describe('handing the check of a held revision to its queue', () => {
     expect(failures).toHaveLength(1);
   });
 });
+
+describe('the Sonnet writer arm on the production consumers (D-477)', () => {
+  const delivery = { jobId: 'ci-job', retryCount: 0, signal: new AbortController().signal };
+
+  it('ends a job of the arm, as skipped before any run or request, in a process that does not hold the arm', async () => {
+    const { built, logged } = consumers(true);
+    const library = built.find((consumer) => consumer.queue.name === 'content.produce-scroll')!;
+    // The database is unreachable in this fixture: a delivery that went on to produce would throw here instead of ending.
+    await library.handle(produceScrollJob('exoplanet-kinds', 1, 'anthropic'), delivery);
+    expect(logged.map((entry) => [entry.name, entry.fields])).toEqual([
+      [
+        'content.scroll_production_finished',
+        expect.objectContaining({ outcome: 'skipped', reasonCode: 'writer_unavailable' }) as unknown,
+      ],
+    ]);
+  });
+
+  it('lets a job of the arm go on to produce in a process that holds the arm (its harness and its key)', async () => {
+    const logEvent = (() => undefined) as unknown as LogEvent;
+    const built = scrollProductionConsumers({
+      config: {
+        reasoning: {
+          productionEnabled: true,
+          anthropic: { model: 'claude-sonnet-5-5', writerCap: { requestsPerDay: 150, tokensPerDay: 3_000_000 } },
+        },
+        scrollProductionGeneration: 1,
+        madeToOrderEnabled: true,
+      } as unknown as WorkerConfig,
+      db: {} as never,
+      boss: {} as never,
+      harness: {} as never,
+      anthropicHarness: {} as never,
+      withScope: {} as never,
+      logEvent,
+    });
+    const library = built.find((consumer) => consumer.queue.name === 'content.produce-scroll')!;
+    await expect(library.handle(produceScrollJob('exoplanet-kinds', 1, 'anthropic'), delivery)).rejects.toThrow();
+  });
+});
