@@ -211,6 +211,7 @@ export function ScrollReaderSurface({
         <FolioReader
           model={model}
           pictureStyle={scroll.pictureStyle}
+          livePictures={scroll.livePictures}
           observer={observer}
           paused={
             paused === true ||

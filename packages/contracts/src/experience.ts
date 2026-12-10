@@ -1,5 +1,5 @@
 import { oc } from '@orpc/contract';
-import { PICTURE_STYLE_IDS } from '@knowscroll/scroll-model';
+import { LIVE_PICTURES_MAX, LivePicture, PICTURE_STYLE_IDS } from '@knowscroll/scroll-model';
 import { z } from 'zod';
 import { ClientCapabilities, LocalId, ScrollDocument, ScrollDocumentV2, ScrollDocumentV3 } from './content.js';
 import {
@@ -238,7 +238,8 @@ export const activateExposureContract = oc
  * provenance. `degradedEssential` lists essential blocks the client will see only as fallback text,
  * so it can say "this part needs an app update". `NOT_FOUND` for an exposure that is not the
  * caller's. `pictureStyle` is the style the Scroll's pictures are drawn in, chosen by the Scroll's primary topic so every
- * Scroll of one topic looks alike; absent when the Scroll has no topic, and an older client ignores it.
+ * Scroll of one topic looks alike; absent when the Scroll has no topic, and an older client ignores it. `livePictures` is
+ * described on the schema below.
  */
 export const ExposureDocumentRequestSchema = z.object({ exposureId: UuidSchema });
 
@@ -250,6 +251,13 @@ export const ExposureDocumentResponseSchema = z.object({
   document: z.union([ScrollDocument, ScrollDocumentV2, ScrollDocumentV3]),
   degradedEssential: z.array(z.object({ blockId: LocalId, originalType: z.string() })).max(80),
   pictureStyle: z.enum(PICTURE_STYLE_IDS).optional(),
+  /**
+   * Live code pictures (#895, D-480): model-written programs that replace the fixed drawing of some pictures of the
+   * document. Sent only to a client that declared `livePictures: 1` when it opened the exposure, only for the revision
+   * served, and only in a world whose switch is on (dev); absent otherwise, and an older client never sees it. Each one
+   * names a picture of the document; a client that cannot run it draws the picture as always.
+   */
+  livePictures: z.array(LivePicture).max(LIVE_PICTURES_MAX).optional(),
 });
 
 export type ExposureDocumentResponse = z.infer<typeof ExposureDocumentResponseSchema>;

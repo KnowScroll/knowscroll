@@ -661,6 +661,44 @@ The rules do not change:
    what it was before search. Removing the world also removes the key drop-in. Pages already found stay candidates and are still listed to the brief role.
 10. **The brake.** At most four queries and six fetches for a planet a UTC day. The daily cap over every search. At most three gaps a pass. The growth caps as before.
 
+## Live code pictures (#895, D-480)
+
+A live code picture is a small interactive program a model wrote for one picture of a document v3. It draws the mechanism, follows the
+paragraphs and answers a drag or a tap, in the reader's browser, in a sandboxed frame that cannot reach the app, the reader's data or the
+network (the security model is in `packages/ui/src/scroll/picture/README.md`, "Live pictures"). This slice stores a program and serves
+it; a later slice writes them with a model. **It is served only in a world listed in `ks_v2_live_pictures_worlds` (dev), only to a web
+client that declared `livePictures: 1`, and nothing is served until you store a program.** Stage and live never serve one.
+
+Commands (the content operator; the worlds are `local`, `ci`, `dev` and `stage`, as for every content command; no model call, nothing is run):
+
+- `content live-picture put --asset <uuid> --revision <n> --picture <picture id> --file <take.json> [--score <0-10>] [--model <name>]` stores the program in a
+  prototype take file (`{ "code": "...", "title": "...", "controls": "..." }`; the plan and the numbers are not stored; at most 256 KB).
+  The program is checked first and refused with its reasons: over 16 000 characters, or any of `fetch`, `XMLHttpRequest`, `WebSocket`,
+  `import`, `eval`, `Function`, `parent`, `top`, `opener`, `location`, `cookie`, `localStorage`, `sessionStorage`, `indexedDB`,
+  `postMessage`, `setInterval` (as code, not in a string or a comment; `top` and the like are fine as a program's own names), a string
+  given to `setTimeout`, a name written with an escape, or a plain endless loop. The revision must be stored and a document v3, and
+  have a picture with that id (`picture` is the id in the document's `pictures`, for example `orbit`). A picture has one ready program:
+  a second `put` retires the first in the same transaction. Output is `result` and a code (`stored`, `program_refused`,
+  `revision_not_found`, `not_document_v3`, `no_such_picture`, `file_unreadable`, `file_too_large`, `file_not_a_take`), never the program.
+- `content live-picture list [--asset <uuid>]` lists what is stored, newest first (at most 500): id, asset, revision, picture, state,
+  pen version, characters, model, score, title, times. Never the program.
+- `content live-picture retire --asset <uuid> --revision <n> --picture <picture id>` retires the ready program; the reader draws the
+  fixed picture again at the next open. Exit 2 when none was ready.
+
+Exit status: 0 done, 2 refused or bad usage, 1 a failure.
+
+**Turn it on or off for dev.** `ops/vps/ansible/group_vars/all.yml`, `ks_v2_live_pictures_worlds: [dev]` (an empty list turns every part
+off; the role refuses any world but dev). Listing a world writes `KS_LIVE_PICTURES_ENABLED=1` into the API settings, makes the Caddy
+site serve `/live-frame.html` under the frame's own policy, and lets the app's policy name that one file in `frame-src`. Run
+`ops/vps/ansible/run.sh --check --diff` first: the only differences are in the dev site and the dev settings (`caddy/templates/Caddyfile.j2` and
+`worlds_v2` render exactly as before for stage and live). Restart `ks2-api@dev` for the setting; Caddy reloads by itself. The frame page
+and its script are in the client export, so they arrive with the next deploy of the web app.
+
+**To see one.** Store a program for a picture of a released document v3 Scroll on dev, then open the Scroll in a browser (a signed-in
+disposable account) on a screen wide enough for the picture to have its room. If the frame cannot draw (not ready in 3 s, a program
+error, another pen version, too many messages) the fixed picture is drawn; `data-ks-figure-style` and `data-ks-figure-reason` on the
+picture say which. A program that never ends holds the reader's tab: do not store a program you have not run.
+
 ## Running a library wave (S-6a, S-6b, D-197 to D-199, D-217)
 
 A wave is a set of recipes produced, read and released together. The goal of the first waves: at least 20 stage Scrolls and 30 with calls, all admitted, each series whole, each read by a person. The plan marked the Seasons recipes, the thirty-five recipes of Human body, Computing, Machine learning and History (D-199) and the fifteen kit recipes of Earth & sky and Space (D-217). Since #787 the 22 recipes a kit drew are document v3 recipes, and since #790 all the others are: the commands below produce them as v3 Scrolls, and "The kit recipes as document v3 Scrolls, kit by kit" and "The other 33 recipes as document v3 Scrolls, by system" say in what order.
