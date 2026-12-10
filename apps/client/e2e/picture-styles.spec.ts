@@ -19,6 +19,11 @@ import { throughTheFirstHold } from './folio-hold';
  */
 
 const STYLES = ['ink', 'sketch', 'blueprint', 'chalk', 'riso', 'engraving', 'cutout', 'notebook', 'mix'] as const;
+/**
+ * The kinds the board draws with the engine: the five core kinds and the newer kinds whose styled drawers have landed. A
+ * newer kind whose drawer has not landed is drawn as a list by today's renderer and is not part of this check.
+ */
+const DRAWN_KINDS = ['cycle', 'flow', 'grid', 'chart', 'statement', 'curve', 'scatter', 'timeline'];
 const runs = [
   { label: '390 light', viewport: { width: 390, height: 844 }, appearance: 'light' },
   { label: '390 dark', viewport: { width: 390, height: 844 }, appearance: 'dark' },
@@ -167,10 +172,12 @@ for (const style of STYLES) {
         if (message.type() === 'error') errors.push(`console ${message.text().slice(0, 200)}`);
       });
       await openBoard(page, style, run);
-      const samples = await page.evaluate(() => (window as unknown as { __ksPictures: Bridge }).__ksPictures.samples());
-      // The board has the real pictures of the prototype's checker and the authored ones for the forms they lack.
-      expect(samples.length).toBeGreaterThanOrEqual(17);
-      expect(new Set(samples.map((s) => s.kind))).toEqual(new Set(['cycle', 'flow', 'grid', 'chart', 'statement']));
+      const all = await page.evaluate(() => (window as unknown as { __ksPictures: Bridge }).__ksPictures.samples());
+      const samples = all.filter((s) => DRAWN_KINDS.includes(s.kind));
+      // The board has the real pictures of the prototype's checker and the authored ones for the forms they lack, and the real
+      // samples of the newer kinds.
+      expect(samples.length).toBeGreaterThanOrEqual(17 + 7);
+      expect(new Set(samples.map((s) => s.kind))).toEqual(new Set(DRAWN_KINDS));
       const faults: string[] = [];
       let drawn = 0;
       for (const { key, states } of samples) {

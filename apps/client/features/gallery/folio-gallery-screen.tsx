@@ -157,7 +157,9 @@ export function FolioGalleryScreen() {
     <DisplayProvider
       value={{
         ...(params.motion === 'reduce' ? { reducedMotion: true } : {}),
-        ...(params.scale === '2' ? { textScale: 2 } : {}),
+        ...(params.scale === '2' || params.scale === '1.25' || params.scale === '1.5'
+          ? { textScale: Number(params.scale) }
+          : {}),
       }}
     >
       <View testID={folioGalleryMarker} style={[styles.ground, { paddingTop: insets.top }]}>

@@ -1,10 +1,13 @@
 import type { Picture } from '@knowscroll/scroll-model';
 import type { DrawEnv, StateList, StyledDrawing } from '../types';
 import { drawChart } from './chart';
+import { drawCurve } from './curve';
 import { drawCycle } from './cycle';
 import { drawFlow } from './flow';
 import { drawGrid } from './grid';
+import { drawScatter } from './scatter';
 import { drawStatement } from './statement';
+import { drawTimeline } from './timeline';
 
 /**
  * The drawers of the styled picture engine, one per kind. Builds the drawing of a picture into an empty `<svg>`: once, at the plate's own size (360 wide, `height` tall), with
@@ -26,8 +29,11 @@ export function drawPicture(svg: SVGSVGElement, picture: Picture, states: StateL
     case 'plan':
       throw new Error('a plan has no styled drawer');
     case 'curve':
+      return drawCurve(svg, picture, states, env);
     case 'scatter':
+      return drawScatter(svg, picture, states, env);
     case 'timeline':
+      return drawTimeline(svg, picture, states, env);
     case 'links':
     case 'slots':
     case 'exchange':

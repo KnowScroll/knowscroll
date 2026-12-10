@@ -122,12 +122,16 @@ describe('labelled fixtures (CI fixtures, not product content)', () => {
     expect(Object.fromEntries(illustrative)).toEqual({ 'length-sim': true, 'weight-sim': false, 'range-sim': true });
   });
 
-  it('export only consumer documents to other packages (never drafts or internal provenance)', () => {
+  it('export only consumer documents and the picture samples to other packages (never drafts or internal provenance)', () => {
     const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
       exports: Record<string, unknown>;
     };
     const fixtureExports = Object.entries(manifest.exports).filter(([key]) => key.startsWith('./fixtures'));
-    expect(fixtureExports).toEqual([['./fixtures/*.json', './fixtures/documents/*.json']]);
+    // The picture samples (`fixtures/pictures/`) are not documents: the gallery draws them, so they are exported on their own.
+    expect(fixtureExports).toEqual([
+      ['./fixtures/*.json', './fixtures/documents/*.json'],
+      ['./fixtures/pictures/*.json', './fixtures/pictures/*.json'],
+    ]);
   });
 
   it('carry a personal parameter only where the reader enters their own data', () => {

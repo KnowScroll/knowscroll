@@ -11,6 +11,7 @@ import {
   useDisplay,
   type PictureStyleId,
 } from '@knowscroll/ui';
+import newKinds from '@knowscroll/scroll-model/fixtures/pictures/new-kinds-v3-ci.json';
 import samples from './picture-samples.json';
 
 /** One real (or, where it says so, authored) picture and the states the paragraphs of its Scroll put it in. */
@@ -23,8 +24,32 @@ export interface PictureSample {
   readonly states: readonly PictureState[];
 }
 
-/** The sample pictures (`picture-samples.json`), as the engine reads them. */
-export const pictureSamples = samples as unknown as readonly PictureSample[];
+/**
+ * The samples of the seven picture kinds added in #895 (`fixtures/pictures/new-kinds-v3-ci.json` of scroll-model): the
+ * pictures of published Scrolls, each at the state of every paragraph that shows it.
+ */
+const newKindSamples: readonly PictureSample[] = (
+  newKinds as unknown as {
+    readonly samples: readonly {
+      readonly key: string;
+      readonly scroll: string;
+      readonly picture: Picture;
+      readonly beats: readonly { readonly state: PictureState }[];
+    }[];
+  }
+).samples.map((sample) => ({
+  key: sample.key,
+  origin: 'published',
+  scroll: sample.scroll,
+  picture: sample.picture,
+  states: sample.beats.map((beat) => beat.state),
+}));
+
+/** The sample pictures (`picture-samples.json` and the samples of the newer kinds), as the engine reads them. */
+export const pictureSamples: readonly PictureSample[] = [
+  ...(samples as unknown as readonly PictureSample[]),
+  ...newKindSamples,
+];
 
 /** What `window.__ksPictures` offers the browser check. */
 interface PicturesBridge {

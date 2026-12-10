@@ -6,7 +6,7 @@ const ofKind = (kind: PictureKind): Picture => ({ kind }) as unknown as Picture;
 
 describe('canDrawStyled', () => {
   it('is true for the kinds the styled engine has a drawer for', () => {
-    for (const kind of ['statement', 'flow', 'cycle', 'grid', 'chart'] as const)
+    for (const kind of ['statement', 'flow', 'cycle', 'grid', 'chart', 'curve', 'scatter', 'timeline'] as const)
       expect(canDrawStyled(ofKind(kind))).toBe(true);
   });
 
@@ -14,13 +14,13 @@ describe('canDrawStyled', () => {
     expect(canDrawStyled(ofKind('plan'))).toBe(false);
   });
 
-  it('is false for each of the seven kinds added in #895 until its drawer lands, so they are drawn as a list', () => {
-    for (const kind of ['curve', 'scatter', 'timeline', 'links', 'slots', 'exchange', 'amounts'] as const)
+  it('is false for each of the kinds added in #895 until its drawer lands, so they are drawn as a list', () => {
+    for (const kind of ['links', 'slots', 'exchange', 'amounts'] as const)
       expect(canDrawStyled(ofKind(kind))).toBe(false);
   });
 
   it('knows every kind, so a new one is decided here on purpose', () => {
     const drawn = PICTURE_KINDS.filter((kind) => canDrawStyled(ofKind(kind)));
-    expect(drawn).toEqual(['statement', 'flow', 'cycle', 'grid', 'chart']);
+    expect(drawn).toEqual(['statement', 'flow', 'cycle', 'grid', 'chart', 'curve', 'scatter', 'timeline']);
   });
 });
