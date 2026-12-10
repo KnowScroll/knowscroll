@@ -49,6 +49,8 @@ test('every page runs under the Content-Security-Policy with no violation, and r
   // React Native Web and expo-font write their styles into <style> elements at run time.
   expect(policy.get('style-src')).toEqual(["'self'", "'unsafe-inline'"].sort());
   expect(policy.get('frame-ancestors')).toEqual(["'none'"]);
+  // Stage and live: no frame at all. Only a world that serves live code pictures names the one frame file (live-pictures.spec.ts).
+  expect(policy.get('frame-src')).toEqual(["'none'"]);
   expect(policy.get('object-src')).toEqual(["'none'"]);
   expect(policy.get('base-uri')).toEqual(["'none'"]);
   for (const [name, sources] of policy) expect(sources, name).not.toContain("'unsafe-eval'");

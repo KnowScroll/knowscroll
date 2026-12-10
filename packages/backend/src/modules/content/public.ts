@@ -16,6 +16,7 @@ import {
   pictureStyleOfTopic,
   type BlockStateSnapshot,
   type Framing,
+  type LivePicture,
   type PictureStyleId,
   type ScrollDocument,
   type ScrollDocumentV2,
@@ -34,6 +35,9 @@ import { LIBRARY_SYSTEMS } from './domain/library/index.js';
 
 /** The most seconds one find-pages run takes (#895): what the gap loop's brief queue adds to its claim for each gap it may look for pages for. */
 export { FIND_PAGES_WORST_SECONDS } from './domain/library/page-search.js';
+export { checkLiveProgram, FORBIDDEN_PROGRAM_WORDS, type ProgramCheck } from './domain/live-picture/program-check.js';
+/** What a client declares to be sent live code pictures (`ClientCapabilities.livePictures`): experience reads it without importing the model. */
+export { LIVE_PICTURES_CAPABILITY } from '@knowscroll/scroll-model';
 
 export { PROVENANCE_KINDS, type AssetKind, type ProvenanceKind } from './domain/provenance.js';
 export { type ReadingFacts } from './domain/reading-facts.js';
@@ -340,6 +344,9 @@ export const RENDER_SCROLL = Symbol('content.renderScroll');
 /** The picture styles a Scroll can be drawn in, as scroll-model names them (re-exported for modules that may not import it). */
 export type { PictureStyleId };
 
+/** A live code program as it is served (re-exported for modules that may not import the model). */
+export type { LivePicture };
+
 /**
  * The style a Scroll's pictures are drawn in: the style of its primary topic ({@link primaryTopicOf}), the same for every
  * Scroll of one topic. `undefined` for a Scroll with no topic. Pure.
@@ -425,6 +432,26 @@ export const OPERATOR_REVIEW = Symbol('content.operatorReview');
 export type { OperatorReelOrders } from './application/cutroom-v2/operator-orders.js';
 export const OPERATOR_REEL_ORDERS = Symbol('content.operatorReelOrders');
 export { libraryRecipes, planLibraryProduction, planRegeneration } from './domain/library/serving.js';
+/**
+ * The picture judge (#895, D-477): one strict reading of pictures and text by Claude Sonnet through the shared engine and ledger, under its own
+ * role id and cap. A caller builds the harness over `withPictures` (reasoning) and asks `judgePictures`.
+ */
+export {
+  judgePictures,
+  PICTURE_JUDGE_ROLE_ID,
+  type PictureJudgement,
+  type PictureJudgeDependencies,
+  type PictureJudgeRequest,
+} from './production/picture-judge.js';
+/** What a Sonnet rewrite of served Scrolls would cost, worked out before anything is sent (#895, D-477). */
+export {
+  estimateRegeneration,
+  SONNET_PRICES,
+  type EstimateLimits,
+  type PriceTable,
+  type RecipeFacts,
+  type RegenerationEstimate,
+} from './domain/regeneration-estimate.js';
 export type {
   CatalogueBrief,
   ChooseRecipeOptions,
@@ -486,8 +513,10 @@ export {
   REQUEST_BOUND_V2_PER_TOPIC,
   requestBoundOf,
   SCROLL_PRODUCTION_VERSION,
+  WRITER_ARMS,
+  WRITER_ROLE_IDS,
 } from './production/topics.js';
-export type { ScrollTopic } from './production/topics.js';
+export type { ScrollTopic, WriterArm } from './production/topics.js';
 /** Every recipe production can run: a code recipe or a stored one (`gen-…`, D-412). */
 export type { ProductionRecipeKey } from './domain/library/serving.js';
 /** The statuses a stored recipe moves through, for the operator's list. */
@@ -549,6 +578,7 @@ import type {
 import type { UnseenFirst } from './domain/unseen-first.js';
 import type { DiscoveryLanes } from './domain/discovery-lanes.js';
 import type { AdmissionTx } from './application/ports.js';
+import type { WriterArm } from './production/topics.js';
 import type {
   CatalogueBrief,
   ChooseRecipeOptions,
@@ -616,6 +646,13 @@ export type ReadEncounterTopics = (scope: PersonalScopeTx, ref: EncounterRef) =>
  * empty list for a revision that is not admitted, under review or has none.
  */
 export type ReadRevisionTopics = (ref: EncounterRef) => Promise<readonly TopicAttribution[]>;
+/**
+ * The live code programs stored for the pictures of one revision (`content.live_pictures`, #895, D-480), the `ready` ones, read on the
+ * pool for a lock-free read (experience's `readExposureDocument`, which asks only for a client that declared the capability and only
+ * in a world whose switch is on). Shared content: it says nothing of the reader. An empty list for a revision with none.
+ */
+export type ReadLivePictures = (ref: EncounterRef) => Promise<readonly LivePicture[]>;
+export const READ_LIVE_PICTURES = Symbol('content.readLivePictures');
 export type ReadSavedMetadata = (
   scope: PersonalScopeTx,
   refs: readonly EncounterRef[],
@@ -909,6 +946,8 @@ export type EnqueueScrollProduction = (
   recipe: string,
   take: number,
   priority?: number,
+  /** The writer arm whose version the job names (D-477); MiniMax's unless named. */
+  arm?: WriterArm,
 ) => Promise<'queued' | 'already_queued'>;
 export const ENQUEUE_SCROLL_PRODUCTION = Symbol('content.enqueueScrollProduction');
 

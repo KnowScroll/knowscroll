@@ -32,6 +32,7 @@ import {
   CHECK_ROOMS_RECORDING_RUN,
   CHECK_COMPOSER_RECORDING_RUN,
   PRODUCTION_REASONING_HARNESS,
+  ANTHROPIC_PRODUCTION_REASONING_HARNESS,
   ROOM_REASONING_HARNESS,
   WITH_PRODUCTION_SCOPE,
   WITH_ROOM_SCOPE,
@@ -43,6 +44,8 @@ import { guardedModelPort } from './guarded-model.js';
 import { guardedImagePort } from './guarded-image.js';
 import { makeMiniMaxImagePort } from './minimax/minimax-image.js';
 import { makeMiniMaxModelPort } from './minimax/minimax-model.js';
+import { makeAnthropicModelPort } from './anthropic/anthropic-model.js';
+import { MAX_PICTURE_REQUEST_BYTES, withPictures, type PictureAttachment } from './anthropic/pictures.js';
 import { makeAttemptLedger } from './postgres-ledger.js';
 import { makeProductionAttemptLedger } from './postgres-production-ledger.js';
 import { makeRejectedAnswerReader } from './postgres-rejected-answers.js';
@@ -85,6 +88,8 @@ export { guardedModelPort } from './guarded-model.js';
 export { guardedImagePort };
 export { makeMiniMaxImagePort, type MiniMaxImageSettings } from './minimax/minimax-image.js';
 export { makeMiniMaxModelPort, type MiniMaxSettings } from './minimax/minimax-model.js';
+export { makeAnthropicModelPort, type AnthropicSettings } from './anthropic/anthropic-model.js';
+export { type PictureAttachment, type PictureMediaType } from './anthropic/pictures.js';
 export { makeAttemptLedger } from './postgres-ledger.js';
 export { makeProductionAttemptLedger } from './postgres-production-ledger.js';
 
@@ -130,7 +135,11 @@ export function roomHarnessSettings(settings: ReasoningSettings, dispatchedBy: s
  * dispatched; the largest allowed deadline is assumed).
  */
 export function dispatchStaleAfterSeconds(settings: ReasoningSettings): number {
-  return Math.ceil((settings.minimax?.requestTimeoutMs ?? 300_000) / 1000) + 120;
+  // Either provider's deadline may be the longer one; `provider: none` with no Anthropic block assumes the largest allowed.
+  const deadlines = [settings.minimax?.requestTimeoutMs, settings.anthropic?.requestTimeoutMs].filter(
+    (deadline): deadline is number => deadline !== undefined,
+  );
+  return Math.ceil((deadlines.length === 0 ? 300_000 : Math.max(...deadlines)) / 1000) + 120;
 }
 
 /**
@@ -148,6 +157,44 @@ export function configuredModelPort(settings: ReasoningSettings): ModelPort | un
     maxReplyBytes: 524_288,
     maxRequestBytes: settings.maxRequestBytes,
   });
+}
+
+/**
+ * The Anthropic transport (Claude Sonnet) for the Scroll writer's second arm, or `undefined` when the switch is off
+ * (`KS_SCROLL_WRITER_ANTHROPIC_ENABLED`). Never the default of any harness: the arm's own harness is the only user, and
+ * `postgresProductionHarnessPorts` wraps it with the transaction guard.
+ */
+export function configuredAnthropicModelPort(settings: ReasoningSettings): ModelPort | undefined {
+  if (settings.anthropic === undefined) return undefined;
+  return makeAnthropicModelPort({
+    apiKey: settings.anthropic.apiKey,
+    model: settings.anthropic.model,
+    requestTimeoutMs: settings.anthropic.requestTimeoutMs,
+    maxReplyBytes: 524_288,
+    maxRequestBytes: settings.maxRequestBytes,
+  });
+}
+
+/**
+ * The Anthropic transport for the picture judge, showing the model `pictures` (screenshots) with its request, or `undefined` when the
+ * world's switch is off. The ledger keeps the request with each picture named by its hash; the wire request carries the pixels
+ * (`withPictures`), so this port may send far more than the protected store keeps. A reply is a short judgement: its bound is small.
+ */
+export function configuredPictureJudgePort(
+  settings: ReasoningSettings,
+  pictures: readonly PictureAttachment[],
+): ModelPort | undefined {
+  if (settings.anthropic === undefined) return undefined;
+  return withPictures(
+    makeAnthropicModelPort({
+      apiKey: settings.anthropic.apiKey,
+      model: settings.anthropic.model,
+      requestTimeoutMs: settings.anthropic.requestTimeoutMs,
+      maxReplyBytes: 262_144,
+      maxRequestBytes: MAX_PICTURE_REQUEST_BYTES,
+    }),
+    pictures,
+  );
 }
 
 /** An image is made in well under a minute; a longer wait is treated as an unknown outcome and never sent again. */
@@ -456,6 +503,26 @@ export function reasoningProviders(
             settings: productionHarnessSettings(settings, `worker:${process.pid}`),
           }),
         ),
+    },
+    {
+      // The Scroll writer's Anthropic arm (#895): the same ledger, scope and caps over the Anthropic port; `null` while the world's switch is off.
+      provide: ANTHROPIC_PRODUCTION_REASONING_HARNESS,
+      inject: [tokens.database, WITH_PRODUCTION_SCOPE, tokens.logEvent],
+      useFactory: (db: Kysely<Database>, withProductionScope: WithProductionScope, logEvent: LogEvent) => {
+        const model = configuredAnthropicModelPort(settings);
+        if (model === undefined) return null;
+        logEvent('reasoning.provider_configured', { provider: model.provider, model: model.model });
+        return makeProductionReasoningHarness(
+          postgresProductionHarnessPorts({
+            db,
+            withProductionScope,
+            enabled: settings.productionEnabled,
+            model,
+            logEvent,
+            settings: productionHarnessSettings(settings, `worker:${process.pid}`),
+          }),
+        );
+      },
     },
     {
       provide: WITH_ROOM_SCOPE,

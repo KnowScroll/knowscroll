@@ -13,6 +13,7 @@ export * from './validate.js';
 export * from './delivery.js';
 export * from './moment.js';
 export { describePicture } from './describe.js';
+export * from './live-pictures.js';
 export {
   PICTURE_STYLE_IDS,
   pictureStyleOfTopic,

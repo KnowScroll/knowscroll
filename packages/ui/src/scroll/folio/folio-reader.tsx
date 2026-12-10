@@ -24,13 +24,14 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { layout, spacing } from '@knowscroll/design-tokens';
+import type { LivePicture } from '@knowscroll/scroll-model';
 import { dataSet } from '../../display/data-set';
 import { useDisplay } from '../../display/display';
 import { useFocusRing } from '../../display/focus-ring';
 import { scrollPageSurface } from '../../display/scroll-page-surface';
 import { Text } from '../../text/text';
 import { usePagePalette } from '../page/page-palette';
-import { styledPlateOf, usePlatesVersion, type PictureStyleId } from '../picture';
+import { LiveProgramsProvider, styledPlateOf, usePlatesVersion, type PictureStyleId } from '../picture';
 import { useArticleActivity } from '../reading/use-activity';
 import { useReadingViewport } from '../reading/reading-viewport';
 import type { ReadingViewport, UnitReadingObserver } from '../reading/types';
@@ -94,6 +95,12 @@ export interface FolioReaderProps {
    * by the styled engine, moving between the states of their pictures; absent, they are drawn exactly as they always were.
    */
   readonly pictureStyle?: PictureStyleId | undefined;
+  /**
+   * The live code programs the server sent for this Scroll's pictures (#895, D-480), by picture id. A picture that has one is drawn by
+   * its program in a sandboxed frame (`picture/README.md`, "Live pictures") and, if the frame cannot draw it, as always. Absent for a
+   * client that did not declare the capability, in a world with the switch off, and for a Scroll with none.
+   */
+  readonly livePictures?: readonly LivePicture[] | undefined;
   /** What the screen draws under a beat (a Quick answer card). */
   readonly stopFooter?: ((stopId: string) => ReactNode) | undefined;
 }
@@ -153,7 +160,16 @@ function usePulse() {
  * new. Nothing scrolls sideways: Parts and the next idea are buttons and keys, and on a touch screen a pull up past the
  * end is the next idea too (`use-end-pull`).
  */
-export function FolioReader({
+export function FolioReader(props: FolioReaderProps) {
+  return (
+    <LiveProgramsProvider programs={props.livePictures}>
+      <FolioEssay {...props} />
+    </LiveProgramsProvider>
+  );
+}
+
+/** The essay itself: `FolioReader` puts the Scroll's live programs in their context around it. */
+function FolioEssay({
   model,
   observer,
   paused = false,

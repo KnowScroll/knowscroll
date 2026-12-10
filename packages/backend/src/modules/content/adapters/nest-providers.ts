@@ -341,6 +341,15 @@ export { fetchResearchWithLinks } from '../../../infrastructure/research/public-
 export { makeFindPages, countFreshPages, type FindPages, type FindPagesResult } from '../production/find-pages.js';
 export { listSearches, writeOffSearch, SEARCH_STATES, type SearchState } from './research-searches.js';
 export { fetchResearchPage } from '../../../infrastructure/research/public-pages.js';
+export {
+  listLivePictures,
+  makeReadLivePictures,
+  putLivePicture,
+  retireLivePicture,
+  type LivePictureListing,
+  type PutLivePicture,
+  type PutLivePictureResult,
+} from './live-picture-store.js';
 export { serperSearch } from '../../../infrastructure/research/serper.js';
 /** The topic growth pass's session advisory lock: one pass at a time, on one dedicated connection, with no transaction across a model call. */
 export const topicGrowthLock = (db: Kysely<Database>): TopicGrowthLock => ({
@@ -403,6 +412,8 @@ export {
 export { makeRunScrollProduction } from '../production/job.js';
 export { makeEnqueueScrollProduction } from './enqueue-production.js';
 export { readLibraryStatus } from './production-state.js';
+/** The facts the Sonnet rewrite's cost estimate rests on, and the stored recipes it may name (#895, D-477). */
+export { readProducedStoredRecipeKeys, readRegenerationFacts } from './regeneration-facts.js';
 /** The operator's review gate for library v2 Scrolls: list, show, release, reject (D-138). */
 export { makeReviewGate, type ReviewGate } from './review-gate.js';
 /** The review gate on the app's operator screen (#780): the API composition root binds it with its operator check. */

@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { appearanceAttribute, motion, spacing } from '@knowscroll/design-tokens';
+import { motion, spacing } from '@knowscroll/design-tokens';
 import { dataSet } from '../../../display/data-set';
 import { Text } from '../../../text/text';
 import { canonicalJson } from '../../model';
 import { usePagePalette } from '../../page/page-palette';
+import { useDarkAppearance } from '../use-dark-appearance.web';
 import { ease, type StageTransition } from '../use-stage-pictures';
 import { drawPicture } from './kinds';
 import { buildQueue, distanceFromScreen, takeFirstPaintSlot } from './build-queue';
@@ -29,19 +30,6 @@ export const STYLED_PICTURES = true;
 
 /** The most lines of caption under a drawing. */
 const CAPTION_LINES = 3;
-
-/** Whether the page is in its Dark appearance (the app names it on the root, `data-ks-appearance`), following changes. */
-function useDarkAppearance(): boolean {
-  const read = (): boolean =>
-    typeof document !== 'undefined' && document.documentElement.getAttribute(appearanceAttribute) === 'dark';
-  const [dark, setDark] = useState(read);
-  useEffect(() => {
-    const watch = new MutationObserver(() => setDark(read()));
-    watch.observe(document.documentElement, { attributes: true, attributeFilter: [appearanceAttribute] });
-    return () => watch.disconnect();
-  }, []);
-  return dark;
-}
 
 /**
  * The smallest a label may be drawn on the screen, in px: the drawings are made for labels of 14 plate units or more (the

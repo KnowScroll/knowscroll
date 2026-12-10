@@ -5830,3 +5830,87 @@ Read.
 - **New code.** `picture_form_invalid`: a picture has fields its kind does not allow together, or lacks one it needs. Every other finding reuses `picture_ref_unknown`, `picture_ids_duplicate` and `picture_value_invalid`.
 - **Not yet.** The styled drawers, the gallery and the writer. A stored document with one of the new kinds does not exist; the first can only come from a hand-written Scroll.
 - **Undo.** Take the seven kinds out of `PICTURE_KINDS` and `Picture`. No stored document names one.
+
+## D-477 · 2026-12-11 · Claude Sonnet writes Scrolls too, as an arm of the production version, with a role and a cap of its own (#895)
+
+**Builds on** D-032 (the writer is one call, plain-text JSON) and D-197 (takes belong to a production version). **Amends** D-197's
+"the role is the same role, at a new version, with the same budget"; D-031's "the reply's `model` must equal the configured model" (a short
+closed list of response ids per port is allowed, compared whole); the line "other providers: not planned" in the reasoning README and
+`providers-and-secrets.md`; and D-021's wording, which was about personal roles and does not cover this.
+
+- **Why.** On 10 December none of 10 growth Scrolls written by the MiniMax writer passed a read: it pads, and it adds small claims the
+  passages do not state. The owner decided (step 7, question 21) that Claude Sonnet writes Scrolls too, with the owner's Console key, that it
+  rewrites the published Scrolls once the owner has seen a cost estimate, and that it is the strict judge of model-written "live code"
+  pictures.
+- **The writer is part of the job's identity.** A second production version, `scroll-production-v3.v7.sonnet`, is the current v3 version with
+  `.sonnet` (the harness bounds a run's policy version at 32 characters, so `.anthropic` did not fit). It runs the same instructions
+  (`scroll-writer-v3.v5`), schema, limits and repairs. A recipe has three takes per arm (D-197), a take of one writer never spends one of the
+  other, and no column or migration is needed: the job payload already carries `policyVersion`, and the worker picks the writer from it. The
+  version follows the current one when it moves. Only a document v3 recipe has an arm.
+- **A role id and a cap of its own.** The Sonnet writer's requests are counted under `content.scroll-writer.anthropic` (the harness accepts a
+  third part in a role id for a variant), with its own daily cap (`KS_REASONING_ANTHROPIC_WRITER_*`, 150 requests and 3,000,000 tokens by
+  default) and its own failure brake. MiniMax keeps `content.scroll-writer`. The production scope's caps and the world's still bound both.
+- **One provider config, one second harness.** `KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1` and `ANTHROPIC_API_KEY` give a world the Anthropic
+  transport. The worker builds a second production harness over it (same ledger, scope and root); only the writer stage's request goes through
+  it. Everything else, the checker of both writers included, stays on MiniMax, so one checker keeps the comparison fair. A job of the arm that
+  reaches a worker without it is dropped before anything is read or sent (`writer_unavailable`).
+- **The lineage.** A revision the arm writes carries the pair (`.v7.sonnet`, `scroll-writer-v3.v5`), its attempts name provider `anthropic` and
+  `claude-sonnet-5-5`, and its provenance records that model. It is attributed to its planet like any other.
+- **Operator.** `content regenerate | produce-library | production-status | produce-scroll` take `--writer minimax|anthropic` (default
+  `minimax`). `content regenerate --writer anthropic --only <keys|all-published> --estimate` prints the cost with no model call: per recipe and
+  in total, the Sonnet requests, tokens and dollars (a dated price table in code, a `high` case), the MiniMax support-check requests that
+  follow and the days the caps need. It rests on the real counts of the MiniMax take that wrote each served Scroll.
+- **The picture judge.** A small function (`judgePictures`, role `content.picture-judge`, its own cap of 40 requests and 400,000 tokens a day,
+  no repair) sends text and screenshots to Sonnet through the same adapter and ledger and returns its text. The attempt ledger keeps at
+  most 256 KiB of a request, so the stored request names each picture by its SHA-256 and the pixels travel only on the wire.
+- **Data.** Only the writer's brief and public research passages (and, for the judge, screenshots of a picture drawn from such a brief) leave the
+  server for Anthropic. No personal context is sent: the production scope has none, and the personal roles stay on MiniMax.
+- **Not decided here.** How the two writers are compared (the blind read, `export-takes`, a scorecard), which writer is the default for new
+  Scrolls, and what changes for MiniMax come after the first wave, as their own decisions. The first real request settles the open facts in
+  `providers-and-secrets.md` (the reply's `model`, whether a 500 or a 529 is billed, a request's wall time).
+
+## D-480 · 2026-12-11 · Live code pictures: a model-written program draws some pictures in a sandboxed frame, on dev only (#895)
+
+**Builds on** D-455 and D-457 (the picture styles). **Adds** one more way to draw a picture, for mechanism pictures only. This
+slice is the reader's side and the storage; the next slice generates the programs (a model writes three, a strict judge must pass
+one, else the fixed picture stays). The number is the next free one in this branch; D-476 (#927) is on `dev` and the coordinator
+renumbers on merge.
+
+- **The owner's words.** Issue #895, Q35 A and Q36: "live code" is one picture style, a small interactive JavaScript program a model
+  writes that draws a mechanism picture (a heart's chambers, a synapse), follows the reader's paragraphs and can be dragged or tapped;
+  only for mechanism pictures; MiniMax writes it (best of three); a strict judge must pass it, else the fixed picture stays; it keeps
+  its own look (the round-5 "Ink sketch" pen); all behind a switch, on dev only. On 11 December, after looking at the prototype: "toggle
+  the live code one on and see how it works".
+- **The security model is the decision.** Model-written code runs in the reader's browser, so it must never reach the app, the reader's
+  data or the network. **The boundary is the frame, not a check of the code.**
+  1. The program runs only in `<iframe sandbox="allow-scripts">` (no `allow-same-origin`: an opaque origin, no cookies, storage or app
+     access; no top navigation, popups or forms). The frame page is a static file of the client export (`live-frame.html`, `live-frame.js`
+     with the prototype's pen byte for byte and a runner), which gets the program by `postMessage` and runs it with `new Function`
+     inside the frame only.
+  2. The frame page has a Content-Security-Policy of its own: `default-src 'none'; script-src 'self' 'unsafe-eval'; style-src
+     'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none';
+     sandbox allow-scripts`. The brief's policy plus the `sandbox` directive (an opaque origin even when the file is opened by itself).
+     It is one file, read by both the Caddy role and the browser smoke's server.
+  3. The app's policy has `frame-src 'none'` in every world but one that serves live pictures, where it names **the one file**
+     (`https://<app host>/live-frame.html`), tighter than `'self'`: a browser test shows a program that navigates its own frame is
+     refused with a `frame-src` violation. A per-world Ansible list, `ks_v2_live_pictures_worlds`, which the role refuses to give any
+     world but dev, drives the app's policy, the Caddy handler for the frame file and `KS_LIVE_PICTURES_ENABLED=1`. Stage and live
+     render byte for byte as before.
+  4. The page validates every message from the frame (the source is its own frame, the origin is `"null"`, five fixed shapes, bounded
+     values, a rate limit) and never evaluates anything it sends. Fonts go to the frame as bytes, not as URLs.
+  5. A store-time check refuses a program over 16 000 characters or using `fetch`, `XMLHttpRequest`, `WebSocket`, `import`, `eval`,
+     `Function`, `parent`, `top`, `opener`, `location`, `cookie`, `localStorage`, `sessionStorage`, `indexedDB`, `postMessage` or
+     `setInterval`, and a plain endless loop. It is defence in depth only; the browser tests run the programs it would refuse.
+- **Delivery.** `ClientCapabilities.livePictures: 1` (optional; the web client declares it), and `ExposureDocumentResponse.livePictures`
+  (`[{ pictureId, program, kitVersion, title?, controls? }]` for the served revision), sent only to a client that declared it, only in a
+  world with `KS_LIVE_PICTURES_ENABLED=1` (the API refuses it outside dev, ci and local). A client whose frame carries another pen
+  version than `kitVersion` draws the fixed picture.
+- **Storage and commands.** `content.live_pictures` (migration 0132): at most one `ready` program a picture, replaced in one
+  transaction; `content live-picture put | list | retire`. No model call in this slice.
+- **When it falls back.** The picture is drawn as always, under the same name, when the frame is not ready in 3 s, reports an error, floods
+  the page, carries another pen, or has too little room.
+- **Not stopped, and said so.** A loop that never ends in a program holds the reader's tab (measured: a frame without `allow-same-origin`
+  still shares the page's process in Chromium). Programs must be run under a time limit before they are stored (the next slice), and a
+  separate site for the frame would isolate it. Only Chromium was exercised.
+- **On for dev, reversible.** `group_vars` lists dev, as the owner asked to see it. `ks_v2_live_pictures_worlds: []` turns every part off; with
+  the switch off nothing changes for a reader. Nothing is served until an operator stores a program.
