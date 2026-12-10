@@ -1,3 +1,4 @@
+import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import { Readable } from 'node:stream';
 import { assertOutsideTransaction } from '../../../../infrastructure/postgres/transaction-marker.js';
 import { CutroomV2JobSchema } from '../../domain/cutroom-v2/result.js';
@@ -104,7 +105,7 @@ export function cutroomV2Client(settings: CutroomV2ClientSettings): CutroomV2Cli
         await response.body?.cancel().catch(() => undefined);
         return unreachable;
       }
-      const stream = Readable.fromWeb(response.body as import('node:stream/web').ReadableStream);
+      const stream = Readable.fromWeb(response.body as WebReadableStream);
       stream.once('close', end);
       return { kind: 'found', value: stream };
     },

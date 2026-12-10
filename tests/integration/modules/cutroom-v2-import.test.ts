@@ -199,8 +199,8 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
     return { attemptId: reserved.id, jobId, requestId, order };
   }
 
-  const reelsOf = async () =>
-    await db().selectFrom('content.assets').select(['id', 'revision']).where('kind', '=', 'reel').execute();
+  const reelsOf = () =>
+    db().selectFrom('content.assets').select(['id', 'revision']).where('kind', '=', 'reel').execute();
   const mediaFiles = async () =>
     existsSync(join(mediaRoot, 'sha256'))
       ? (await readdir(join(mediaRoot, 'sha256'), { recursive: true })).filter((name) => name.endsWith('.mp4'))
@@ -634,7 +634,7 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
   });
 
   describe('a test cut (D-467)', () => {
-    const testJob = async (id: string, over: Partial<FakeResult> = {}) => {
+    const testJob = (id: string, over: Partial<FakeResult> = {}) => {
       fake.addJob({
         id,
         status: 'done',
@@ -645,7 +645,7 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
     };
 
     it('is adopted only in ci or local, and only into a database named for tests', async () => {
-      await testJob('old-run--cut1');
+      testJob('old-run--cut1');
       expect(await operator('dev').adoptTest({ jobId: 'old-run--cut1' })).toMatchObject({
         kind: 'refused',
         code: 'world',
@@ -679,7 +679,7 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
     });
 
     it('with a recipe joins that Scroll’s unit as a labelled fixture, whatever the engine said, with no coverage and no request id', async () => {
-      await testJob('old-run--cut2');
+      testJob('old-run--cut2');
       const adopted = await operator().adoptTest({ jobId: 'old-run--cut2', recipeKey: FIXTURE_RECIPE_KEY });
       expect(adopted).toMatchObject({ kind: 'adopted' });
       if (adopted.kind !== 'adopted') return;
@@ -731,7 +731,7 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
     });
 
     it('without a recipe has a unit of its own and no topic', async () => {
-      await testJob('old-run--cut3');
+      testJob('old-run--cut3');
       const adopted = await operator().adoptTest({ jobId: 'old-run--cut3' });
       if (adopted.kind !== 'adopted') throw new Error('not adopted');
       const followed = await operator().follow({ attemptId: adopted.attemptId });
@@ -753,7 +753,7 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
 
     it('still holds the cut to the structure checks: a result whose shots do not tile is refused', async () => {
       const good = resultOf('x', null);
-      await testJob('old-run--cut4', {
+      testJob('old-run--cut4', {
         shots: good.shots.map((shot, index) => (index === 1 ? { ...shot, lines: [] } : shot)),
       });
       const adopted = await operator().adoptTest({ jobId: 'old-run--cut4' });

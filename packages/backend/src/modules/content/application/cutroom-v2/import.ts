@@ -53,7 +53,7 @@ export async function importCut(ports: CutroomV2Ports, attemptId: string): Promi
   }
   const recorded = await ports.ledger.recordMedia(attempt.id, installed.media);
   const stored = recorded ?? (await ports.ledger.readAttempt(attempt.id));
-  return stored?.media == null
+  return stored?.media === null || stored?.media === undefined
     ? { kind: 'held', code: 'attempt_conflict' }
     : { kind: 'imported', attempt: stored, copied: recorded !== undefined };
 }

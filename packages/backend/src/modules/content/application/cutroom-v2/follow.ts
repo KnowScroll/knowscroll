@@ -141,8 +141,7 @@ async function conclude(ports: CutroomV2Ports, attempt: AttemptRecord): Promise<
   const imported = await importCut(ports, attempt.id);
   if (imported.kind !== 'imported') return closedOf(attempt, imported);
   const published = await publishAttempt(ports, attempt.id);
-  if (published.kind !== 'published')
-    return closedOf(attempt, published as Extract<PublishOutcome, { kind: 'refused' }>);
+  if (published.kind !== 'published') return closedOf(attempt, published);
   const stored = (await ports.ledger.readAttempt(attempt.id)) ?? attempt;
   return {
     kind: 'published',

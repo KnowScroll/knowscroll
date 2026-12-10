@@ -344,7 +344,7 @@ export async function makeClip(path: string, seconds = 21, ffmpeg = 'ffmpeg'): P
   );
 }
 
-const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8').replace(/^﻿/, ''));
+const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
 
 /** One cut of an old run, as a finished job `<run>--cut<n>` with a contract result built from the cut's own files. */
 function jobOfCut(root: string, run: string, cut: number, ffprobe: string): FakeJob {
