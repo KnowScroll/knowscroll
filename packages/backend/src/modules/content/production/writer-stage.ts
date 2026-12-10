@@ -1,4 +1,5 @@
 import type {
+  BudgetCap,
   ContextItem,
   ProductionAuthority,
   ProductionReasoningHarness,
@@ -14,7 +15,13 @@ import { withAccounting, writerReceipt } from './receipts.js';
 import { hasAnswerCheck } from './review-hold.js';
 import type { ProductionRow } from './store.js';
 import type { ProductionSubject } from './subject.js';
-import { productionVersionOf, REQUEST_BOUND_V3_WRITER, requestBoundOf } from './topics.js';
+import {
+  productionVersionOf,
+  REQUEST_BOUND_V3_WRITER,
+  requestBoundOf,
+  WRITER_ROLE_IDS,
+  type WriterArm,
+} from './topics.js';
 import type { ClosingRun, ProduceScrollResult, RoleReceipt } from './types.js';
 import { writerPlanFor, type WriterPlan } from './writer-plan.js';
 
@@ -45,11 +52,26 @@ export interface JobOperations {
   ) => Promise<ProduceScrollResult>;
 }
 
+/**
+ * A writer arm's own parts (D-477): the harness that sends its requests and the model string its provenance records. The ledger, the
+ * scope and the accounting are the shared ones, so a run one arm opened is read and closed the same way.
+ */
+export interface WriterArmDependencies {
+  readonly harness: ProductionReasoningHarness;
+  /** The model the arm's port serves; recorded in the Scroll's provenance and compared with the attempts' model by the lineage. */
+  readonly model: string;
+  /** The arm's daily cap for its role id; the configured per-role cap when omitted. */
+  readonly budget?: BudgetCap;
+}
+
 export interface WriterStageDependencies {
   readonly authority: ProductionAuthority;
   readonly withScope: WithProductionScope;
+  /** MiniMax's harness: the default writer, and the one that reads the shared ledger's accounting. */
   readonly harness: ProductionReasoningHarness;
   readonly model: string;
+  /** The Sonnet writer arm, when this process holds it. */
+  readonly anthropic?: WriterArmDependencies;
 }
 
 type Compiled = Extract<CompileOutcome, { kind: 'compiled' }>;
@@ -60,6 +82,8 @@ interface Stage {
   readonly subject: ProductionSubject;
   readonly row: ProductionRow;
   readonly plan: WriterPlan;
+  /** The model whose attempts wrote the draft: the arm's. */
+  readonly model: string;
 }
 
 /** One accepted and compiled answer of the writer, with the receipt of the run that wrote it. */
@@ -121,7 +145,7 @@ export function makeWriterStage(deps: WriterStageDependencies, ops: JobOperation
     if (paidAttemptIds.length < 1 || paidAttemptIds.length > REQUEST_BOUND_V3_WRITER)
       return refuse(['attempt_bound_exceeded'], receipt);
     const recorded = withAccounting(receipt, attempts);
-    const compiled = stage.plan.compile(writer.output, { runId, attemptIds: paidAttemptIds, model: deps.model });
+    const compiled = stage.plan.compile(writer.output, { runId, attemptIds: paidAttemptIds, model: stage.model });
     if (compiled.kind === 'refused')
       return refuse(
         compiled.issues.map((issue) => issue.code),
@@ -153,7 +177,11 @@ export function makeWriterStage(deps: WriterStageDependencies, ops: JobOperation
     row: ProductionRow,
     pages: readonly ResearchPage[],
     signal: AbortSignal,
+    arm: WriterArm = 'minimax',
   ): Promise<ProduceScrollResult> {
+    const armDeps = arm === 'anthropic' ? deps.anthropic : { harness: deps.harness, model: deps.model };
+    // A process without the arm's port never sends its job: the job ends nothing and is sent again where the arm is held.
+    if (armDeps === undefined) throw new Error('SCROLL_WRITER_ARM_UNAVAILABLE');
     let passages;
     try {
       passages = evidencePassages(pages);
@@ -164,22 +192,23 @@ export function makeWriterStage(deps: WriterStageDependencies, ops: JobOperation
       subject,
       revision: row.target_revision,
       runId: row.writer_run_id,
-      model: deps.model,
+      model: armDeps.model,
       passages,
       pages,
+      writerRole: { roleId: WRITER_ROLE_IDS[arm], ...(armDeps.budget === undefined ? {} : { budget: armDeps.budget }) },
     });
     const items: readonly ContextItem[] = [
       { ref: `brief:${subject.key}`, kind: 'production_brief', text: subject.brief },
       { ref: `evidence:${row.id}`, kind: 'public_research_passages', text: evidenceText(passages) },
     ];
-    const writer = await deps.harness.proposeProduction(
+    const writer = await armDeps.harness.proposeProduction(
       {
         run: {
           id: row.writer_run_id,
           authority: deps.authority,
           ownerModule: 'content',
           purpose: 'scroll-writer',
-          policyVersion: productionVersionOf(subject.key),
+          policyVersion: productionVersionOf(subject.key, arm),
         },
         role: plan.role,
         context: { bundleRef: `scroll:${row.id}:research`, items },
@@ -205,6 +234,6 @@ export function makeWriterStage(deps: WriterStageDependencies, ops: JobOperation
         [{ runId: row.writer_run_id, state: 'failed' }],
       );
     }
-    return settleFirstDraft({ subject, row, plan }, writer);
+    return settleFirstDraft({ subject, row, plan, model: armDeps.model }, writer);
   };
 }

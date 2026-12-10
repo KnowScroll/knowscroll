@@ -1,6 +1,6 @@
 # Providers and secrets
 
-Status: **reference** (facts verified in v1 runs or by the owner; v2 adapters must be re-verified when built — S2.2 re-verified the MiniMax text rows marked "verified" below on 2026-10-19 with bounded real requests through the v2 adapter, S2.4 and S4.2 still to do). Sources: `../carried-forward-facts.md` CF-09, CF-10, CF-40, CF-50–CF-55 and the 2026-10-19 coding-approach research.
+Status: **reference** (facts verified in v1 runs or by the owner; v2 adapters must be re-verified when built — S2.2 re-verified the MiniMax text rows marked "verified" below on 2026-10-19 with bounded real requests through the v2 adapter, S2.4 and S4.2 still to do; the Anthropic rows come from the `claude-api` reference and no real request has been made yet). Sources: `../carried-forward-facts.md` CF-09, CF-10, CF-40, CF-50–CF-55 and the 2026-10-19 coding-approach research.
 
 ## Secret handling (binding)
 
@@ -26,6 +26,30 @@ Status: **reference** (facts verified in v1 runs or by the owner; v2 adapters mu
 | T2A (speech) is covered by the plan and returns word-level subtitles via a presigned URL | Redaction rule above |
 
 SDK/HTTP retries must be off: one admitted attempt equals one transport invocation (blueprint §15). A timeout after dispatch is `unknown` and is reconciled, never resent.
+
+## Anthropic (Claude Sonnet: the Scroll writer's second arm and the picture judge; #895, D-477)
+
+A **second processor**, for two roles only: the Scroll writer's Sonnet arm (`content.scroll-writer.anthropic`) and the picture judge
+(`content.picture-judge`). MiniMax stays the default of every other role and the checker of both writers. **What leaves the server:** the
+writer's brief and the public research passages of a library recipe (already public pages, chosen by code), and, for the judge, screenshots
+of a picture a model drew from such a brief. Nothing personal: the production scope has no account, universe or personal context (D-021 is
+about the personal roles, which stay on MiniMax). The API terms are the Console's commercial terms, not the consumer ones; the owner reads
+them before the first real run.
+
+| Fact | Consequence for the adapter |
+|---|---|
+| Key: the owner's Console API key, `sk-ant-…`. An organisation admin key (`sk-ant-admin…`) can manage the organisation and is refused. Pay-as-you-go: a call costs money and a spent balance or rate limit is an HTTP error | Config checks the shape and never echoes it (`ANTHROPIC_API_KEY: missing_or_wrong_type` / `invalid_format`); the Ansible role does the same on the key file. The worker reads it from `/etc/knowscroll/secrets/shared/anthropic.env` through an optional `EnvironmentFile=-`; the API unit never does |
+| Route: `POST https://api.anthropic.com/v1/messages`, headers `x-api-key` and `anthropic-version: 2026-10-21` (the `claude-api` reference's raw-HTTP value; the older `2023-06-01` still works). Model `claude-sonnet-5-5`, a complete id (no date suffix) | A closed model list in code; one raw `fetch`, no SDK, no retries (never-resend rule), one deadline (default 240 s, at most 300 s) |
+| Sonnet 5.5 thinks adaptively by default; `thinking: {"type": "disabled"}` and `budget_tokens` are **400s**; `output_config.effort` takes `low` to `max`; `temperature`, `top_p` and `top_k` are 400s on version `2026-10-21` | The adapter sends `thinking: {"type": "adaptive"}` and `output_config.effort` (the role's: `medium` for the writer, `high` for the judge, else `low`); no sampling field, tool or stream. `thinking` blocks arrive with empty text (display omitted) and are dropped; thinking tokens are part of `output_tokens` and of `max_tokens` |
+| `usage.input_tokens` counts new input only; `cache_creation_input_tokens` and `cache_read_input_tokens` are reported apart; `output_tokens` includes thinking | `chargedTokens` (input + cache write + cache read + output) is right for this route: the MiniMax double-count question above does not apply |
+| A reply carries `model`. **Open until the first real answer is read:** whether it is exactly `claude-sonnet-5-5` | A reply whose `model` is not in the port's closed list is a conclusive, charged `MODEL_MISMATCH` (D-031). If the first answer carries a resolved id, add that exact string to `ANTHROPIC_RESPONSE_MODEL_IDS`; never match a prefix |
+| A safety decline is a normal 200 with `stop_reason: "refusal"` and no text (`stop_details.category`) | An `unreadable` answer `REPLY_REFUSED`; the harness records it and a repair is not sent blindly |
+| Error bodies are `{type: "error", error: {type, message}}`; 429 and 529 are conclusive; 502 and 504 are not | As for MiniMax: only the sanitised `error.type` is kept; 502/504, a timeout and a reset after sending are `unknown`. **Open:** a paid API may bill a 500 or 529; watch `reasoning unknown` after the first wave |
+| Prices (the `claude-api` reference, read 2026-12-11; its table is dated 2026-11-03): $2.00 input and $10.00 output per million tokens, cache reads $0.10 | The estimate (`content regenerate --writer anthropic --estimate`) carries a dated price table in code (`SONNET_PRICES`); read the provider's page again before a real run |
+| No quota endpoint | `observeQuota` is `not_applicable` and makes no call; the spend control is our own caps, and the Console's own usage limit, which the owner sets there |
+
+Pictures for the judge are sent inline as base64 image blocks. The attempt ledger keeps at most 256 KiB of a request, so it keeps each
+picture's SHA-256, type and size in the stored request and the pixels only on the wire (`withPictures`).
 
 ## fal (video; used only by Cutroom)
 
