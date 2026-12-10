@@ -5,7 +5,13 @@ import type { ResearchPage } from '../../../infrastructure/research/public-pages
 import type { RoleReceipt } from './types.js';
 import { isGeneratedRecipeKey } from '../domain/library/generated.js';
 import { takeIsRefused } from '../domain/library/serving.js';
-import { MAX_TAKE_NUMBER, MAX_TAKES_PER_RECIPE, productionVersionOf, scrollV3PlanOf } from './topics.js';
+import {
+  MAX_TAKE_NUMBER,
+  MAX_TAKES_PER_RECIPE,
+  productionVersionOf,
+  scrollV3PlanOf,
+  type WriterArm,
+} from './topics.js';
 
 /**
  * A job's state as far as takes and the recipe's standing are concerned. A job whose Scroll the review
@@ -63,10 +69,10 @@ export interface ProductionRow {
 /** The private production store. SQL is parameterised; source material is never logged or returned by a client port. */
 export function productionStore(db: Kysely<Database>) {
   return {
-    /** The recipe's latest take at the current version. */
-    async read(topic: string): Promise<ProductionRow | undefined> {
+    /** The recipe's latest take at the current version, of the writer arm's own version (MiniMax's unless named, D-476). */
+    async read(topic: string, arm: WriterArm = 'minimax'): Promise<ProductionRow | undefined> {
       return (
-        await sql<ProductionRow>`select * from content.scroll_production_runs where topic=${topic} and policy_version=${productionVersionOf(topic)} order by take desc limit 1`.execute(
+        await sql<ProductionRow>`select * from content.scroll_production_runs where topic=${topic} and policy_version=${productionVersionOf(topic, arm)} order by take desc limit 1`.execute(
           db,
         )
       ).rows[0];
@@ -93,12 +99,14 @@ export function productionStore(db: Kysely<Database>) {
       assetId: string,
       generation: number,
       take: number,
+      arm: WriterArm = 'minimax',
     ): Promise<CreateJobResult> {
+      const version = productionVersionOf(topic, arm);
       // The table holds at most MAX_TAKE_NUMBER takes per recipe and version (a check constraint): a later one is refused here first.
       if (!Number.isInteger(take) || take < 1 || take > MAX_TAKE_NUMBER) return { kind: 'take_refused' };
       const read = async () =>
         (
-          await sql<ProductionRow>`select * from content.scroll_production_runs where topic=${topic} and policy_version=${productionVersionOf(topic)} and take=${take} for update`.execute(
+          await sql<ProductionRow>`select * from content.scroll_production_runs where topic=${topic} and policy_version=${version} and take=${take} for update`.execute(
             tx,
           )
         ).rows[0];
@@ -112,7 +120,7 @@ export function productionStore(db: Kysely<Database>) {
           await sql<{
             state: string;
             outcomes: readonly { role?: string; kind?: string; code?: string }[];
-          }>`select ${stateOfEarlier} as state, run.outcomes from content.scroll_production_runs run where run.topic=${topic} and run.policy_version=${productionVersionOf(topic)} and run.take<${take}`.execute(
+          }>`select ${stateOfEarlier} as state, run.outcomes from content.scroll_production_runs run where run.topic=${topic} and run.policy_version=${version} and run.take<${take}`.execute(
             tx,
           )
         ).rows;
@@ -125,7 +133,7 @@ export function productionStore(db: Kysely<Database>) {
         if (counted.length >= MAX_TAKES_PER_RECIPE) return { kind: 'take_refused' };
       }
       const inserted =
-        await sql<ProductionRow>`insert into content.scroll_production_runs (id,topic,policy_version,take,target_revision,scope_generation,state,writer_run_id) values (${randomUUID()},${topic},${productionVersionOf(topic)},${take},(select greatest(coalesce((select revision from content.assets where id=${assetId}),0),coalesce((select max(revision) from content.asset_revisions where asset_id=${assetId}),0))+1),${generation},'research',${randomUUID()}) on conflict (topic,policy_version,take) do nothing returning *`.execute(
+        await sql<ProductionRow>`insert into content.scroll_production_runs (id,topic,policy_version,take,target_revision,scope_generation,state,writer_run_id) values (${randomUUID()},${topic},${version},${take},(select greatest(coalesce((select revision from content.assets where id=${assetId}),0),coalesce((select max(revision) from content.asset_revisions where asset_id=${assetId}),0))+1),${generation},'research',${randomUUID()}) on conflict (topic,policy_version,take) do nothing returning *`.execute(
           tx,
         );
       if (inserted.rows[0]) {

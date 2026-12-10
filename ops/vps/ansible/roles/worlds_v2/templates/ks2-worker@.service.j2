@@ -24,6 +24,11 @@ EnvironmentFile=/etc/knowscroll/secrets/v2-%i/database.env
 # file v1 also reads, copied once from the owner's Mac. Only the worker receives this key; the API
 # unit never does (it makes no model calls).
 EnvironmentFile=/etc/knowscroll/secrets/shared/minimax.env
+# ANTHROPIC_API_KEY, the owner's Console key, for the Sonnet writer arm and the picture judge (#895, D-476): a shared file, copied once
+# from the owner's Mac. The dash makes it optional, so a world whose switch (KS_SCROLL_WRITER_ANTHROPIC_ENABLED, in its v2.env) is off starts
+# without it, and the worker ignores the variable while the switch is off. Only the worker receives this key; the API unit never does
+# (it makes no model calls).
+EnvironmentFile=-/etc/knowscroll/secrets/shared/anthropic.env
 EnvironmentFile=/srv/knowscroll/%i/current/.ks/release.env
 Environment=NODE_ENV=production
 Environment=KS_WORLD=%i

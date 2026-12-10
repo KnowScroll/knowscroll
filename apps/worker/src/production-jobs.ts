@@ -56,6 +56,11 @@ export function scrollProductionConsumers(deps: {
   readonly db: Kysely<Database>;
   readonly boss: ReturnType<typeof createBoss>;
   readonly harness: ProductionReasoningHarness;
+  /**
+   * The Scroll writer's Sonnet arm (#895, D-476): the production harness over the Anthropic port. Given only in a world whose
+   * `KS_SCROLL_WRITER_ANTHROPIC_ENABLED` is on. The checker and every other role keep `harness`.
+   */
+  readonly anthropicHarness?: ProductionReasoningHarness;
   readonly withScope: WithProductionScope;
   readonly logEvent: LogEvent;
 }): readonly JobConsumer<unknown>[] {
@@ -66,6 +71,11 @@ export function scrollProductionConsumers(deps: {
   const recipeOf = async (assetId: string): Promise<string> =>
     (await gate.recipeKeyOf(assetId).catch(() => null)) ?? 'unknown_recipe';
   const authority = { scopeId: 'scroll-supply', generation: config.scrollProductionGeneration } as const;
+  const anthropic = config.reasoning.anthropic;
+  const sonnetArm =
+    deps.anthropicHarness === undefined || anthropic === undefined
+      ? undefined
+      : { harness: deps.anthropicHarness, model: anthropic.model, budget: anthropic.writerCap };
   const run = makeRunScrollProduction(
     produceScrollUseCase({
       db: deps.db,
@@ -73,8 +83,9 @@ export function scrollProductionConsumers(deps: {
       withScope: deps.withScope,
       harness: deps.harness,
       model: config.reasoning.minimax?.model ?? 'none',
+      ...(sonnetArm === undefined ? {} : { anthropic: sonnetArm }),
     }),
-    { madeToOrderEnabled: config.madeToOrderEnabled },
+    { madeToOrderEnabled: config.madeToOrderEnabled, anthropicWriterEnabled: sonnetArm !== undefined },
   );
   const enqueueSupportCheck = makeEnqueueLibrarySupport(deps.boss);
   const runSupportCheck = makeRunLibrarySupportCheck(

@@ -206,6 +206,7 @@ import { RUN_WATCHDOG, watchdogQueue, type RunWatchdog } from '@knowscroll/backe
 import { watchdogProviders } from '@knowscroll/backend/modules/operator/nest-providers';
 import {
   PRODUCTION_REASONING_HARNESS,
+  ANTHROPIC_PRODUCTION_REASONING_HARNESS,
   PURGE_EXPIRED_REQUESTS,
   RECORDING_REASONING_HARNESS,
   SWEEP_DISPATCHED_ATTEMPTS,
@@ -380,6 +381,7 @@ export const jobWiring: Provider[] = [
       RUN_FEED_HEARTBEAT,
       RUN_SCOUT_HEARTBEAT,
       PRODUCTION_REASONING_HARNESS,
+      ANTHROPIC_PRODUCTION_REASONING_HARNESS,
       WITH_PRODUCTION_SCOPE,
       LOG_EVENT,
       DATABASE,
@@ -424,6 +426,7 @@ export const jobWiring: Provider[] = [
       runFeedHeartbeat: RunFeedHeartbeat,
       runScoutHeartbeat: RunScoutHeartbeat,
       productionHarness: ProductionReasoningHarness,
+      anthropicHarness: ProductionReasoningHarness | null,
       withProductionScope: WithProductionScope,
       logEvent: LogEvent,
       db: Kysely<Database>,
@@ -439,6 +442,7 @@ export const jobWiring: Provider[] = [
         db,
         boss,
         harness: productionHarness,
+        ...(anthropicHarness === null ? {} : { anthropicHarness }),
         withScope: withProductionScope,
         logEvent,
       }),

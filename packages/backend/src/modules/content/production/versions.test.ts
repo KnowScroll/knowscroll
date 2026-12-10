@@ -5,6 +5,7 @@ import {
   produceAnswerQueue,
   produceScrollJob,
   produceScrollQueue,
+  produceScrollSingletonKey,
   PRODUCE_ANSWER_CLAIM_SECONDS,
   PRODUCE_SCROLL_CLAIM_SECONDS,
 } from './events.js';
@@ -31,10 +32,13 @@ import {
   SCROLL_PRODUCTION_V3_SECOND_VERSION,
   SCROLL_PRODUCTION_V3_SIXTH_VERSION,
   SCROLL_PRODUCTION_V3_THIRD_VERSION,
+  SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION,
   SCROLL_PRODUCTION_V3_VERSION,
   SCROLL_PRODUCTION_VERSION,
   scrollV3PlanOf,
   TOPICS,
+  WRITER_ROLE_IDS,
+  writerArmOfVersion,
 } from './topics.js';
 import { SCROLL_DOCUMENT_V2_SCHEMA_VERSION, SCROLL_DOCUMENT_V3_SCHEMA_VERSION } from '@knowscroll/scroll-model';
 import { lineagePairsOf } from './publication-topic.js';
@@ -159,6 +163,8 @@ describe('production versions: a recipe the plan marks document v3', () => {
       ['scroll-production-v3.v4', 'scroll-writer-v3.v4'],
       ['scroll-production-v3.v5', 'scroll-writer-v3.v5'],
       ['scroll-production-v3.v6', 'scroll-writer-v3.v5'],
+      // The Sonnet arm (D-476) runs the current writer under its own version.
+      ['scroll-production-v3.v7.sonnet', 'scroll-writer-v3.v5'],
     ]);
     // The pairs are never mixed: a job of one version does not vouch for the prompt of another. `.v6` and `.v7` ran the `.v5` writer (D-450, D-452).
     const accepts = (production: string, prompt: string): boolean =>
@@ -184,7 +190,8 @@ describe('production versions: a recipe the plan marks document v3', () => {
 
   it('is a version a job row may carry, and bounds a take like v2, inside the claim a production delivery holds', () => {
     expect(PRODUCTION_VERSIONS).toContain(SCROLL_PRODUCTION_V3_VERSION);
-    expect(new Set(PRODUCTION_VERSIONS).size).toBe(3);
+    expect(new Set(PRODUCTION_VERSIONS).size).toBe(4);
+    expect(PRODUCTION_VERSIONS).toContain(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION);
     expect(REQUEST_BOUND_V3_PER_TOPIC).toBe(REQUEST_BOUND_V2_PER_TOPIC);
     expect(claimSecondsFor(REQUEST_BOUND_V3_PER_TOPIC)).toBeLessThanOrEqual(PRODUCE_SCROLL_CLAIM_SECONDS);
     markV3('exoplanet-kinds');
@@ -317,5 +324,70 @@ describe('how long a production delivery may hold its claim (D-198, D-267, D-297
     expect(answerClaim).toBeGreaterThan(scrollClaim);
     expect(produceAnswerQueue.payload).toBe(produceScrollQueue.payload);
     expect(produceAnswerQueue.exclusive).toBe(produceScrollQueue.exclusive);
+  });
+});
+
+describe('the Sonnet writer arm of the production version (D-476)', () => {
+  it('is the current version with its own suffix, so the writer is part of the job identity and a recipe has takes per arm', () => {
+    markV3('exoplanet-kinds');
+    expect(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION).toBe('scroll-production-v3.v7.sonnet');
+    // The harness bounds a run's policy version at 32 characters and the job payload at 64.
+    expect(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION.length).toBeLessThanOrEqual(32);
+    expect(productionVersionOf('exoplanet-kinds')).toBe(SCROLL_PRODUCTION_V3_VERSION);
+    expect(productionVersionOf('exoplanet-kinds', 'minimax')).toBe(SCROLL_PRODUCTION_V3_VERSION);
+    expect(productionVersionOf('exoplanet-kinds', 'anthropic')).toBe(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION);
+    expect(produceScrollJob('exoplanet-kinds', 1).policyVersion).toBe(SCROLL_PRODUCTION_V3_VERSION);
+    expect(produceScrollJob('exoplanet-kinds', 2, 'anthropic')).toEqual({
+      v: 1,
+      recipe: 'exoplanet-kinds',
+      policyVersion: SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION,
+      take: 2,
+    });
+    // The queue keeps one job per recipe, version and take: the two writers' takes never share one.
+    expect(produceScrollSingletonKey(produceScrollJob('exoplanet-kinds', 1, 'anthropic'))).not.toBe(
+      produceScrollSingletonKey(produceScrollJob('exoplanet-kinds', 1)),
+    );
+  });
+
+  it('names the arm from the job version, and has an arm for a document v3 recipe only', () => {
+    expect(writerArmOfVersion(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION)).toBe('anthropic');
+    for (const version of [SCROLL_PRODUCTION_V3_VERSION, SCROLL_PRODUCTION_VERSION, SCROLL_PRODUCTION_V2_VERSION])
+      expect(writerArmOfVersion(version)).toBe('minimax');
+    markV1('exoplanet-kinds');
+    expect(productionVersionOf('exoplanet-kinds', 'anthropic')).toBe(SCROLL_PRODUCTION_VERSION);
+  });
+
+  it('counts the Sonnet writer under a role id of its own, and keeps MiniMax’s unchanged', () => {
+    expect(WRITER_ROLE_IDS).toEqual({
+      minimax: 'content.scroll-writer',
+      anthropic: 'content.scroll-writer.anthropic',
+    });
+  });
+
+  it('is skipped by a worker that does not hold the arm, runs where it does, and never produces for a version that is not the recipe’s', async () => {
+    markV3('exoplanet-kinds');
+    const job = produceScrollJob('exoplanet-kinds', 1, 'anthropic');
+    const abort = { signal: new AbortController().signal };
+    const produced: unknown[][] = [];
+    const produce = (...args: unknown[]) => {
+      produced.push(args);
+      return Promise.resolve({ outcome: 'published' } as never);
+    };
+    const without = makeRunScrollProduction(produce, { madeToOrderEnabled: true });
+    expect(await without(job, abort)).toEqual({ kind: 'skipped', reason: 'writer_unavailable' });
+    expect(produced).toHaveLength(0);
+    const holding = makeRunScrollProduction(produce, { madeToOrderEnabled: true, anthropicWriterEnabled: true });
+    expect(await holding(job, abort)).toMatchObject({ kind: 'finished' });
+    expect(produced).toEqual([['exoplanet-kinds', false, abort.signal, true, 1, 'anthropic']]);
+    expect(await holding(produceScrollJob('exoplanet-kinds', 2), abort)).toMatchObject({ kind: 'finished' });
+    expect(produced.at(-1)?.at(-1)).toBe('minimax');
+    // An arm job for a recipe that is not a document v3 recipe names a version that recipe does not have.
+    markV1('exoplanet-kinds');
+    expect(
+      await holding(
+        { v: 1, recipe: 'exoplanet-kinds', policyVersion: SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION, take: 1 },
+        abort,
+      ),
+    ).toEqual({ kind: 'skipped', reason: 'policy_version' });
   });
 });

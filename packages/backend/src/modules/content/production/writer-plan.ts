@@ -1,6 +1,6 @@
 import type { WrittenScrollV3 } from '@knowscroll/scroll-model/producer';
 import type { ResearchPage } from '../../../infrastructure/research/public-pages.js';
-import type { ReasoningRole } from '../../../reasoning/public.js';
+import type { BudgetCap, ReasoningRole } from '../../../reasoning/public.js';
 import type { CompileOutcome } from '../application/ports.js';
 import type { EvidencePassage } from './evidence.js';
 import type { ProductionSubject } from './subject.js';
@@ -29,6 +29,8 @@ export interface WriterPlanInput {
   readonly model: string;
   readonly passages: readonly EvidencePassage[];
   readonly pages: readonly ResearchPage[];
+  /** The writer's role id and its own daily cap (D-476); MiniMax's `content.scroll-writer` and the configured role cap when omitted. */
+  readonly writerRole?: { readonly roleId: string; readonly budget?: BudgetCap };
 }
 
 /**
@@ -42,7 +44,7 @@ export function writerPlanFor(input: WriterPlanInput): WriterPlan {
   if (parseProductionRecipe(input.subject.key) === undefined) throw new Error('SCROLL_V3_REQUIRES_LIBRARY_RECIPE');
   const context = writerContextV3(input.subject.identity, input.revision, plan, input.passages, input.pages);
   return {
-    role: writerRoleV3One(context),
+    role: writerRoleV3One(context, input.writerRole),
     promptVersion: WRITER_V3_PROMPT_VERSION,
     compile: (output, production) => storedScrollV3(output as WrittenScrollV3, context, production),
   };

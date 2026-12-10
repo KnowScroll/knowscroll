@@ -17,12 +17,13 @@ import {
   type WrittenCompileOutcome,
 } from '@knowscroll/scroll-model/producer';
 import type { ResearchPage } from '../../../infrastructure/research/public-pages.js';
-import type { ReasoningRole } from '../../../reasoning/public.js';
+import type { BudgetCap, ReasoningRole } from '../../../reasoning/public.js';
 import type { AdmissionIssue } from '../application/ports.js';
 import { CITATIONS_TOO_MANY, CITATIONS_TOO_MANY_HINT_V3, citationLimitIssuesV3 } from './citation-limits.js';
 import { repairNotesV3, type NoteFinding } from './repair-notes-v3.js';
 import { authoringEvidence, evidenceText, type EvidencePassage } from './evidence.js';
 import { bannedNames, readerStrings, type BannedName } from './banned-names.js';
+import { WRITER_ROLE_IDS } from './topics.js';
 import { writerInstructionsV3, type WriterV3Plan, type WriterV3Step } from './writer-v3-instructions.js';
 
 /**
@@ -329,9 +330,14 @@ const instructionsOf = (context: WriterV3Context, step: WriterV3Step): string =>
 /**
  * Arm (a): one call that reads the passages and the brief and returns the whole Scroll, pictures included. The schema
  * is the reply's shape plus the whole compile, so a refusal reaches the harness as fixed, path-located findings for
- * its single repair. The role id is the writer's: it is the same role (and the same budget) at a new version.
+ * its single repair. The role id is the writer's arm's (`WRITER_ROLE_IDS`): MiniMax keeps `content.scroll-writer`, the Sonnet arm has
+ * `content.scroll-writer.anthropic` with its own daily cap and failure brake (D-476, which amends D-197's "same role, same budget").
+ * The role's version, instructions, schema and limits are the same for both arms, so the comparison is of the model.
  */
-export function writerRoleV3One(context: WriterV3Context): ReasoningRole<WrittenScrollV3> {
+export function writerRoleV3One(
+  context: WriterV3Context,
+  arm: { readonly roleId: string; readonly budget?: BudgetCap } = { roleId: WRITER_ROLE_IDS.minimax },
+): ReasoningRole<WrittenScrollV3> {
   const shared = sharedRole(context);
   const issuesOf = (reply: WrittenScrollV3): readonly AdmissionIssue[] => {
     const outcome = compileGeneratedScrollV3(reply, context, VALIDATION_PRODUCTION);
@@ -339,7 +345,8 @@ export function writerRoleV3One(context: WriterV3Context): ReasoningRole<Written
   };
   return {
     ...shared,
-    id: 'content.scroll-writer',
+    id: arm.roleId,
+    ...(arm.budget === undefined ? {} : { budget: arm.budget }),
     version: WRITER_V3A_VERSION,
     repairNotes: (previousAnswer) =>
       repairNotes(
