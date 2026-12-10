@@ -1,6 +1,6 @@
 # cutroom-v2 on the server
 
-Status: **role written, not yet applied.** Slice 3 of #906 (#907). Nothing here has run on the server.
+Status: **role applied on the server 2026-12-10, service not started.** Slice 3 of #906 (#907).
 Until it is applied and started, the old Cutroom (`cutroom-and-spend.md`) is still the only reel maker.
 
 cutroom-v2 turns a request into a vertical reel. Its code is the public repository
@@ -21,7 +21,9 @@ own user, and may never take memory, CPU or disk time from Postgres or the world
 | Pinned version | `ks_cutroom_v2_commit` in `ops/vps/ansible/group_vars/all.yml` (a full sha) |
 
 Limits in the unit: `MemoryMax` and `MemoryHigh` from `ks_cutroom_v2_memory_max` and
-`ks_cutroom_v2_memory_high` (the group_vars say how they are chosen), `CPUWeight=20`, `IOWeight=20`,
+`ks_cutroom_v2_memory_high` (the group_vars say how they are chosen), `MemorySwapMax=0` (at the cap the
+render is killed, not swapped out), `Slice=ks-cutroom.slice` (shared with the old Cutroom under the same cap, set
+by roles/cutroom), `CPUWeight=20`, `IOWeight=20`,
 `Nice=10`, `OOMScoreAdjust=700` (above every world, so the kernel kills it first), `TasksMax=512`. The sandbox is
 `NoNewPrivileges`, `PrivateTmp`, `ProtectSystem=strict` (writes only to `var/`), `ProtectHome`, and
 `/etc/knowscroll` hidden from the program. `RestrictNamespaces` is not set, because Chrome's sandbox
@@ -103,5 +105,6 @@ running job is resumed from its checkpoints).
 
 - The role has not run on the server: no clone, no `npm ci`, no Chrome install, no token, no start.
 - Chrome's sandbox under AppArmor for this user is not proved until the role's check passes on the server.
-- The memory of one real render is not measured; the limit in group_vars is a placeholder.
+- Memory was measured on a re-render from checkpoints (2704 MiB anonymous peak, 2026-12-10), not yet on a
+  full job with model calls and the review's frame gates; recheck the peak after the first real jobs.
 - `CUTROOM_VOICE_MODELS` is the bake-off's passing models (cutroom-v2#96, D-462).
