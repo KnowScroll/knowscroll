@@ -61,6 +61,7 @@ describe('route map', () => {
         '/gallery-scroll',
         '/gallery-space',
         '/operator',
+        '/operator/reels',
         '/operator/review',
         '/operator/review/[assetId]/[revision]',
         '/recover',

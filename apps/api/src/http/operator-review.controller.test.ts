@@ -50,12 +50,19 @@ function wired(options: { readonly operator: boolean; readonly review?: Partial<
     const override = options.review?.[name];
     if (override !== undefined) review[name].mockImplementation(override as never);
   }
-  const controller = new OperatorController(logEvent, isOperator, vi.fn<ReadOperatorPanels>(), vi.fn<ReadJourney>(), {
-    list: (accountId) => review.list(accountId),
-    show: (accountId, target) => review.show(accountId, target),
-    release: (accountId, target) => review.release(accountId, target),
-    reject: (accountId, target, reason) => review.reject(accountId, target, reason),
-  });
+  const controller = new OperatorController(
+    logEvent,
+    isOperator,
+    vi.fn<ReadOperatorPanels>(),
+    vi.fn<ReadJourney>(),
+    {
+      list: (accountId) => review.list(accountId),
+      show: (accountId, target) => review.show(accountId, target),
+      release: (accountId, target) => review.release(accountId, target),
+      reject: (accountId, target, reason) => review.reject(accountId, target, reason),
+    },
+    { list: () => Promise.resolve({ kind: 'not_operator' }) },
+  );
   return { controller, review, logged };
 }
 

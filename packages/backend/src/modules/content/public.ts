@@ -413,6 +413,12 @@ export type {
   ReviewTarget,
 } from './application/operator-review.js';
 export const OPERATOR_REVIEW = Symbol('content.operatorReview');
+/**
+ * The operator's read-only list of cutroom-v2 Reel orders and their attempts (#913, #906). Bound by the API composition root with its
+ * operator check; every call answers `not_operator` to an account that is not an operator.
+ */
+export type { OperatorReelOrders } from './application/cutroom-v2/operator-orders.js';
+export const OPERATOR_REEL_ORDERS = Symbol('content.operatorReelOrders');
 export { libraryRecipes, planLibraryProduction, planRegeneration } from './domain/library/serving.js';
 export type {
   CatalogueBrief,

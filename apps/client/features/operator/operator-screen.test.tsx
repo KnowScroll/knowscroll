@@ -317,6 +317,11 @@ describe('the Operator screen', () => {
     expect(await screen.findByRole('link', { name: 'Review held Scrolls' })).toBeOnTheScreen();
   });
 
+  it('links to the Reel orders from its header', async () => {
+    await mount(operatorAnswers);
+    expect(await screen.findByRole('link', { name: 'Reel orders' })).toBeOnTheScreen();
+  });
+
   it('lists the reports by kind, reason and what they are about, saying only whether a note exists', async () => {
     await mount(operatorAnswers);
     expect(await screen.findByRole('heading', { name: '7 · Reports' })).toBeOnTheScreen();

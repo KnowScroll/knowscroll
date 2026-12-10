@@ -1,6 +1,7 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { UuidSchema } from './ids.js';
+import { operatorReelsContract } from './operator-reels.js';
 import { operatorReviewContract } from './operator-review.js';
 
 /**
@@ -257,4 +258,5 @@ export const operatorContract = {
   panels: readOperatorPanelsContract,
   journey: readOperatorJourneyContract,
   ...operatorReviewContract,
+  ...operatorReelsContract,
 };

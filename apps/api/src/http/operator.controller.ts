@@ -23,7 +23,9 @@ import {
   type ReadOperatorPanels,
 } from '@knowscroll/backend/modules/operator';
 import {
+  OPERATOR_REEL_ORDERS,
   OPERATOR_REVIEW,
+  type OperatorReelOrders,
   type OperatorReview,
   type ReviewNotFound,
   type ReviewTarget,
@@ -133,7 +135,7 @@ function wireJourney(journey: Journey): JourneyResponse {
 
 /**
  * Operator routes (#248, D-044): the panels of the Operator screen, the journey inspector and the review of held
- * Scrolls (#780: list, read, release, reject). Every call checks, on the server, that the signed-in account is an operator of this world
+ * Scrolls (#780: list, read, release, reject) and the read-only list of cutroom-v2 Reel orders (#913). Every call checks, on the server, that the signed-in account is an operator of this world
  * (`KS_OPERATOR_ACCOUNTS`); anyone else gets the same 404 as an unknown route and the refusal is
  * logged as a code. The panels and journeys only read, from the allowlisted `ops` views; the review's two decisions are the
  * review gate's own and are logged as `content.review_decided`.
@@ -146,6 +148,7 @@ export class OperatorController {
     @Inject(READ_OPERATOR_PANELS) private readonly readPanels: ReadOperatorPanels,
     @Inject(READ_JOURNEY) private readonly readJourney: ReadJourney,
     @Inject(OPERATOR_REVIEW) private readonly review: OperatorReview,
+    @Inject(OPERATOR_REEL_ORDERS) private readonly reelOrders: OperatorReelOrders,
   ) {}
 
   private async requireOperator(request: Request, route: string): Promise<void> {
@@ -272,6 +275,22 @@ export class OperatorController {
       if (result.kind === 'reason_invalid') throw problem('INVALID_REQUEST');
       this.recordDecision(result.recipe, target.revision, result.result);
       return result.result;
+    });
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.operator.reelOrders)
+  reelOrdersRoute(@Req() request: Request) {
+    return implement(apiContract.operator.reelOrders).handler(async () => {
+      const route = '/v1/operator/reels';
+      await this.requireOperator(request, route);
+      const result = await this.reelOrders.list(admittedCaller(request).accountId);
+      if (result.kind === 'not_operator') {
+        this.logEvent('operator.refused', { route, reasonCode: 'not_operator' });
+        throw problem('NOT_FOUND');
+      }
+      this.logEvent('operator.read', { route, outcome: 'read', count: result.orders.orders.length });
+      return result.orders;
     });
   }
 }

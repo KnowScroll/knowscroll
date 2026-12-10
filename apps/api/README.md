@@ -50,6 +50,7 @@ held, and a malformed asset or revision is a 400 only for an operator. The contr
 `OperatorReview` (token `OPERATOR_REVIEW`, wired in `src/modules/content.ts` with `IS_OPERATOR` and the world from `API_CONFIG`: only operator worlds review), which checks the operator
 itself on every call, and logs `content.review_decided` (recipe key, outcome, revision, a refusal's code) for a decision.
 See the content README, "The review gate".
+It also serves `GET /v1/operator/reels` (#913): the cutroom-v2 Reel orders with their attempts, cost, verdict, publish and coverage codes and the published Reel, read from the two ledger tables, newest 200 orders first. Read-only; the same 404 for anyone who is not an operator.
 
 ## Account: sessions, export and deletion (D-043)
 
