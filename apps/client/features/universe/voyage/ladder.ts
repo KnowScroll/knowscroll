@@ -23,8 +23,13 @@ import type { UniverseMapSession, UniverseViewSession } from '../universe-sessio
  * universe", and which group is in view is a {@link GroupStop} held beside the outer flags. For such a universe they
  * take the place of `universe` ("First stars"), which leaves the ladder; its distance stays the reference the web, the
  * outer stop and the fades are measured from. A universe without groups keeps `universe`, as before.
+ *
+ * `galaxy` (#928) is a star that outgrew itself: its topics became stars round a black hole. It stands between where its
+ * star stood (a cluster, or your first stars) and one of its stars. No universe has one yet: the promotion rule waits for
+ * the owner's yes, so today only the developer gallery draws it (`galaxy/`, `/gallery-space?scene=galaxy`), and no view
+ * of the map is at it (`stopOf` never says it).
  */
-export type Stop = 'outer' | 'web' | 'supercluster' | 'cluster' | 'universe' | 'star' | 'planet' | 'ground';
+export type Stop = 'outer' | 'web' | 'supercluster' | 'cluster' | 'universe' | 'galaxy' | 'star' | 'planet' | 'ground';
 
 /** Which supercluster or cluster the camera is at, by the group's id from the groups read. Never stored. */
 export interface GroupStop {
@@ -65,6 +70,8 @@ export const STOPS: Readonly<Record<Stop, StopSpec>> = {
   // A cluster names its stars as the universe stop does, and writes every star's name, however small its sun.
   cluster: { heldAt: 0.455, names: ['system', 'station', 'dust'], written: ['system'], smallStarsNamed: true },
   universe: { heldAt: 0.455, names: ['system', 'station', 'dust'], written: ['system'] },
+  // A galaxy names its stars, however small, and its black hole (the gallery's own buttons for now).
+  galaxy: { heldAt: 0.455, names: ['system', 'station'], written: ['system'], smallStarsNamed: true },
   star: { heldAt: 0.5, names: ['planet', 'station', 'dust'], written: ['planet', 'station'] },
   planet: { heldAt: 0.415, names: ['region', 'landmark'], written: ['region'] },
   ground: { heldAt: 0.45, names: ['region', 'landmark'], written: ['region'] },
