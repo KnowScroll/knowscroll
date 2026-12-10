@@ -8,7 +8,7 @@ const catalogueTopics = LIBRARY_SYSTEMS.flatMap((system) => system.topics.map((t
 describe('the picture style of each library topic', () => {
   it('names every topic of the library plan, and only those', () => {
     expect([...CATALOGUE_PICTURE_STYLE_TOPICS].sort()).toEqual([...catalogueTopics].sort());
-    // 17 -> 20: the three Machine learning topics of #895 (D-478).
+    // 17 -> 20: the three Machine learning topics of #895 (D-481).
     expect(catalogueTopics).toHaveLength(20);
   });
 

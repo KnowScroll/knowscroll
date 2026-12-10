@@ -54,6 +54,9 @@ export default defineConfig(
     'apps/client/playwright-report/**',
     '**/node_modules/**',
     '**/.expo/**',
+    // The live code frame (#895): the prototype's pen, byte for byte, and its runner, plain browser script. Held to one another by
+    // apps/client/platform/live-frame.test.ts, never linted or formatted.
+    'apps/client/public/live-frame.js',
     // Vendored byte-for-byte from Cutroom (CF-61); integrity is checked by the `integrity` job.
     'packages/backend/src/modules/content/adapters/cutroom/wire-v1/**',
     // Owned and checked elsewhere.

@@ -181,4 +181,5 @@ export const migrationRegistry: readonly { readonly name: string; readonly sha25
     name: '0131_cutroom_v2_one_job_at_a_time',
     sha256: '1476b388fb18726a1561b5a60ea1399610412465beec753b53d9122437a8156f',
   },
+  { name: '0132_live_pictures', sha256: 'c9df292a59f317621e371a8f0c5918e90ae8089b1890217a8066eff0c4ba7d95' },
 ];

@@ -5,7 +5,7 @@ import type { Kysely } from 'kysely';
 import { COVERAGE_POLICY, CONCEPT_CATALOGUE_VERSION } from '@knowscroll/backend/modules/content';
 import { releaseOneSnapshot } from '../support/release-one.js';
 
-/** The catalogue of the library plan (release 1, frozen), which the lab's database seeds; the plan in code has grown past it (D-478). */
+/** The catalogue of the library plan (release 1, frozen), which the lab's database seeds; the plan in code has grown past it (D-481). */
 const CONCEPTS = releaseOneSnapshot().all();
 import type { CoverageCommand, CoverageMapping, ImportEditorialScroll } from '@knowscroll/backend/modules/content';
 import {

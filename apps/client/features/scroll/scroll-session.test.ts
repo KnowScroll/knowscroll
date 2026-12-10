@@ -326,6 +326,44 @@ describe('opening a Scroll for the signed-in scope', () => {
     expect(without.scroll).not.toHaveProperty('pictureStyle');
   });
 
+  it('carries the live code programs the server sent into the opened Scroll, and none when it sent none (#895)', async () => {
+    const programs = [
+      { pictureId: 'orbit', program: 'kit.finish(300);', kitVersion: 'ink-sketch-r6.1', title: 'The tilt' },
+    ];
+    const live = fixture({
+      document: () =>
+        json(200, {
+          exposureId: EXPOSURE,
+          assetId: ASSET,
+          assetRevision: 2,
+          document: stageDocument,
+          degradedEssential: [],
+          livePictures: programs,
+        }),
+    });
+    const first = sessionOver(live, true);
+    first.session.start();
+    const withPrograms = await settled(first.session, 'ready');
+    if (withPrograms.status !== 'ready') throw new Error('expected a ready Scroll');
+    expect(withPrograms.scroll.livePictures).toEqual(programs);
+
+    const plain = fixture({
+      document: () =>
+        json(200, {
+          exposureId: EXPOSURE,
+          assetId: ASSET,
+          assetRevision: 2,
+          document: stageDocument,
+          degradedEssential: [],
+        }),
+    });
+    const second = sessionOver(plain, true);
+    second.session.start();
+    const without = await settled(second.session, 'ready');
+    if (without.status !== 'ready') throw new Error('expected a ready Scroll');
+    expect(without.scroll).not.toHaveProperty('livePictures');
+  });
+
   it('a surface that does not draw v2 never opens one: it shows the update state and does not activate', async () => {
     const server = fixture({
       document: () =>

@@ -2,7 +2,7 @@ import { sql } from 'kysely';
 import type { ComposerDecision } from '@knowscroll/backend/modules/composer';
 import { releaseOneSnapshot } from '../support/release-one.js';
 
-/** The catalogue of the library plan (release 1, frozen), which the lab's database seeds; the plan in code has grown past it (D-478). */
+/** The catalogue of the library plan (release 1, frozen), which the lab's database seeds; the plan in code has grown past it (D-481). */
 const CONCEPTS = releaseOneSnapshot().all();
 import { unsettledJobs } from './collect.js';
 import { NO_GROUPS, type FormationPoint, type GroupView } from './model.js';

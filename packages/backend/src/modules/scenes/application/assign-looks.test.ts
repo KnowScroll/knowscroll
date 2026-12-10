@@ -57,7 +57,7 @@ const FACET_ORDER: Readonly<Record<string, readonly string[]>> = {
     'machine-learning.efficiency.sparsity',
     'machine-learning.efficiency.tokens',
   ],
-  // The three planets of #895 (D-478): new, so no stored looks to protect.
+  // The three planets of #895 (D-481): new, so no stored looks to protect.
   'machine-learning.recommender-systems': [
     'machine-learning.recommender-systems.approaches',
     'machine-learning.recommender-systems.similarity',
@@ -187,7 +187,7 @@ describe('the look rule (authored CI subjects over the real catalogue)', () => {
     expect(looks.some((l) => world.subjects.find((s) => s.objectId === l.objectId)?.kind === 'star')).toBe(false);
     for (const look of looks) expect(SceneLookSchema.parse(look)).toEqual(look);
     expect(count('system')).toBe(6);
-    // 17 -> 20: three new Machine learning topics (#895, D-478).
+    // 17 -> 20: three new Machine learning topics (#895, D-481).
     expect(count('planet')).toBe(20);
   });
 
@@ -215,7 +215,7 @@ describe('the look rule (authored CI subjects over the real catalogue)', () => {
       expect(Math.max(...counts) - Math.min(...counts), `after planet ${index + 1}`).toBeLessThanOrEqual(1);
     }
     const final = [...byType(existing).values()].sort();
-    // 20 planets over six types: [2, 3, 3, 3, 3, 3] for 17 became [3, 3, 3, 3, 4, 4] (#895, D-478).
+    // 20 planets over six types: [2, 3, 3, 3, 3, 3] for 17 became [3, 3, 3, 3, 4, 4] (#895, D-481).
     expect(final).toEqual([3, 3, 3, 3, 4, 4]);
     // The nth planet of a type records n - 1 in `variant`.
     for (const type of PLANET_TYPES)

@@ -63,7 +63,7 @@ The other 33 (#790) are `seasons-elsewhere`, `tides-coasts` and `greenhouse-limi
 immune-system recipes (Human body); the nine recipes of Computing; the twelve first Machine learning recipes; and the five of History.
 `docs/v2/operations/scroll-production.md` lists them by batch.
 
-Three Machine learning topics and their 12 recipes were added in #895 (D-478), each recipe planned as a document v3 Scroll from the start (so the library holds 67 recipes, 20 planets and 62 facets):
+Three Machine learning topics and their 12 recipes were added in #895 (D-481), each recipe planned as a document v3 Scroll from the start (so the library holds 67 recipes, 20 planets and 62 facets):
 
 | Planet | Facets | Recipes (series in order, then related moves) |
 |---|---|---|
