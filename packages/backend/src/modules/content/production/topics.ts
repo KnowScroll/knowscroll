@@ -33,6 +33,22 @@ export const SCROLL_PRODUCTION_V2_VERSION = 'scroll-production.v22';
  */
 export const SCROLL_PRODUCTION_V3_VERSION = 'scroll-production-v3.v7';
 /**
+ * The Sonnet writer's arm of the document v3 production version (#895, D-477): the same job, the same plan and the same writer instructions
+ * (`WRITER_V3_PROMPT_VERSION`), with Claude Sonnet writing. It is a version of its own, derived from the current one, so a recipe has three
+ * takes per arm (D-197), a take of one writer never spends a take of the other, and the writer is part of the job's identity: no column and
+ * no migration. It moves with {@link SCROLL_PRODUCTION_V3_VERSION}. Only a recipe the plan marks `scrollV3` has an arm. The suffix is `.sonnet`
+ * and not `.anthropic` because the harness bounds a run's policy version at 32 characters (`scroll-production-v3.v7.anthropic` is 33).
+ */
+export const SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION = `${SCROLL_PRODUCTION_V3_VERSION}.sonnet`;
+/** Who writes a Scroll's take: the job's identity names it (D-477). MiniMax is every job that is not an Anthropic one. */
+export const WRITER_ARMS = ['minimax', 'anthropic'] as const;
+export type WriterArm = (typeof WRITER_ARMS)[number];
+/** The role id the writer's requests are counted under, for its own daily cap and failure brake (D-477 amends D-197's "same role"). */
+export const WRITER_ROLE_IDS: Readonly<Record<WriterArm, string>> = {
+  minimax: 'content.scroll-writer',
+  anthropic: 'content.scroll-writer.anthropic',
+};
+/**
  * The document v3 production version before D-438. No new job is made at it; its revisions stay stored, released and served, and the
  * publication lineage keeps accepting the pair it wrote (`lineagePairsOf`, `publication-topic.ts`).
  */
@@ -161,8 +177,14 @@ export function planRefusalOf(key: string): 'misconception_source_unreviewed' | 
  * recipe and for a Scroll ordered from code. Every place that names a job by recipe and version asks here, so a v1 recipe's jobs are
  * untouched.
  */
-export function productionVersionOf(key: string): string {
-  return scrollV3PlanOf(key) !== undefined ? SCROLL_PRODUCTION_V3_VERSION : SCROLL_PRODUCTION_VERSION;
+export function productionVersionOf(key: string, arm: WriterArm = 'minimax'): string {
+  if (scrollV3PlanOf(key) === undefined) return SCROLL_PRODUCTION_VERSION;
+  return arm === 'anthropic' ? SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION : SCROLL_PRODUCTION_V3_VERSION;
+}
+
+/** The writer arm a job's production version names: the Anthropic one for its own version, MiniMax for every other. */
+export function writerArmOfVersion(version: string): WriterArm {
+  return version === SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION ? 'anthropic' : 'minimax';
 }
 
 /**
@@ -179,4 +201,5 @@ export const PRODUCTION_VERSIONS: readonly string[] = [
   SCROLL_PRODUCTION_VERSION,
   SCROLL_PRODUCTION_V2_VERSION,
   SCROLL_PRODUCTION_V3_VERSION,
+  SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION,
 ];

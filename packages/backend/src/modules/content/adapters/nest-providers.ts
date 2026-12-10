@@ -412,6 +412,8 @@ export {
 export { makeRunScrollProduction } from '../production/job.js';
 export { makeEnqueueScrollProduction } from './enqueue-production.js';
 export { readLibraryStatus } from './production-state.js';
+/** The facts the Sonnet rewrite's cost estimate rests on, and the stored recipes it may name (#895, D-477). */
+export { readProducedStoredRecipeKeys, readRegenerationFacts } from './regeneration-facts.js';
 /** The operator's review gate for library v2 Scrolls: list, show, release, reject (D-138). */
 export { makeReviewGate, type ReviewGate } from './review-gate.js';
 /** The review gate on the app's operator screen (#780): the API composition root binds it with its operator check. */

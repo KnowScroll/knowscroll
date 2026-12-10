@@ -55,7 +55,7 @@ export const MAX_INSTRUCTION_CHARS = 32_768;
  * the applier; the harness only executes.
  */
 export interface ReasoningRole<T> {
-  /** `<module>.<role>`, e.g. `planning.planner`. */
+  /** `<module>.<role>`, e.g. `planning.planner`, or `<module>.<role>.<variant>` for a role that has a variant with its own cap. */
   readonly id: string;
   /** The role's own version (instructions + schema); recorded on every run and attempt. */
   readonly version: string;
@@ -273,7 +273,8 @@ export interface ReasoningHarness<A = PersonalAuthority, S = PersonalScopeTx> {
   ): Promise<'closed' | 'not_open'>;
 }
 
-const roleIdPattern = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;
+// `<module>.<role>`, and optionally a third part that names a variant of the role with its own budget (`content.scroll-writer.anthropic`, D-477).
+const roleIdPattern = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)?$/;
 const versionPattern = /^[A-Za-z0-9._-]{1,32}$/;
 const codePattern = /^[a-z][a-z0-9_-]{0,63}$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

@@ -13,7 +13,7 @@ import {
   ScrollProvenanceV3,
   type ProductionRecord,
 } from '@knowscroll/scroll-model/internal';
-import { MINIMAX_MODELS } from '../../../infrastructure/config/index.js';
+import { ANTHROPIC_MODELS, MINIMAX_MODELS } from '../../../infrastructure/config/index.js';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { productionTransactionOf } from '../../../infrastructure/postgres/index.js';
 import type {
@@ -33,6 +33,7 @@ import { WRITER_V2_PROMPT_VERSION } from './writer-v2-version.js';
 import {
   PRODUCTION_VERSIONS,
   productionVersionOf,
+  SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION,
   SCROLL_PRODUCTION_V3_FIRST_VERSION,
   SCROLL_PRODUCTION_V3_SECOND_VERSION,
   SCROLL_PRODUCTION_V3_THIRD_VERSION,
@@ -54,13 +55,26 @@ const ATTRIBUTION_VERSION = 'published-scroll-brief-taxonomy.v1';
 const SENT_STEP = /^(primary|repair|repair2)(\.[1-9])?$/;
 /** The logical steps of a take's sent attempts, in order: the writer, its first repair and the second repair its roles opt into (D-445). */
 const SENT_STEPS = ['primary', 'repair', 'repair2'] as const;
-const AttemptIdentity = z.object({
-  attemptId: z.uuid(),
-  step: z.string().regex(SENT_STEP),
-  state: z.enum(['succeeded', 'reconciled']),
-  provider: z.literal('minimax'),
-  model: z.enum(MINIMAX_MODELS),
-});
+/**
+ * One sent attempt of a writer run: the provider and model are those of an arm the production versions know (MiniMax, and since D-477 the
+ * Sonnet arm), each with its own closed model list. An attempt of any other provider or model never proves a lineage.
+ */
+const AttemptIdentity = z.discriminatedUnion('provider', [
+  z.object({
+    attemptId: z.uuid(),
+    step: z.string().regex(SENT_STEP),
+    state: z.enum(['succeeded', 'reconciled']),
+    provider: z.literal('minimax'),
+    model: z.enum(MINIMAX_MODELS),
+  }),
+  z.object({
+    attemptId: z.uuid(),
+    step: z.string().regex(SENT_STEP),
+    state: z.enum(['succeeded', 'reconciled']),
+    provider: z.literal('anthropic'),
+    model: z.enum(ANTHROPIC_MODELS),
+  }),
+]);
 /** The writer receipt records every attempt of the run, including those that sent nothing. */
 const WriterReceipt = z.object({
   role: z.literal('writer'),
@@ -203,7 +217,8 @@ function storedLineage(row: PublishedRevisionRow): StoredLineage | undefined {
  * Scroll of this document schema. A pair is the version of the job and the instructions that ran under it, so a Scroll never
  * names a prompt its job did not run. A document v3 of a recipe the plan marks `scrollV3` also accepts the earlier pairs (D-438,
  * D-441, D-444, D-445, D-450, D-452): the revisions `scroll-production-v3.v1` to `.v6` wrote keep their lineage after the version moved, and
- * no new job is made at any of them. `.v5`, `.v6` and the current `.v7` ran the same writer, so their pairs share a prompt version. Pure.
+ * no new job is made at any of them. `.v5`, `.v6` and the current `.v7` ran the same writer, so their pairs share a prompt version. The
+ * Sonnet arm's version (`.v7.sonnet`, D-477) runs that same current writer and is a current pair too. Pure.
  */
 export function lineagePairsOf(
   key: string,
@@ -219,6 +234,8 @@ export function lineagePairsOf(
         [SCROLL_PRODUCTION_V3_FOURTH_VERSION, WRITER_V3_PROMPT_VERSION_V4],
         [SCROLL_PRODUCTION_V3_FIFTH_VERSION, WRITER_V3_PROMPT_VERSION_V5],
         [SCROLL_PRODUCTION_V3_SIXTH_VERSION, WRITER_V3_PROMPT_VERSION_V5],
+        // The Sonnet arm (D-477) runs the current writer under its own production version.
+        [SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION, WRITER_V3_PROMPT_VERSION],
       ]
     : [current];
 }

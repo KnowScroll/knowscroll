@@ -1,5 +1,5 @@
 /**
- * What every MiniMax transport shares: which connection failures mean nothing left the machine, a bounded body read
+ * What every Messages-route transport (MiniMax, Anthropic) shares: which connection failures mean nothing left the machine, a bounded body read
  * and a deadline joined to the caller's signal. No transport retries; the attempt ledger decides whether to send again.
  */
 
