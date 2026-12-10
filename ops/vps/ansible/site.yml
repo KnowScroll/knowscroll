@@ -11,5 +11,6 @@
     - worlds
     - worlds_v2
     - cutroom
+    - { role: cutroom_v2, tags: [cutroom_v2] }
     - ops-tools
     - backups

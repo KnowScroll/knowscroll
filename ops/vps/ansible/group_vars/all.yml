@@ -178,3 +178,28 @@ ks_deploy_keys:
   dev: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEIZnU09yIlTFQWY5mu+wxLw5GKJrROMPbPQaaApcD+f knowscroll-deploy-dev@github-actions
   stage: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFnSPv58u3Jljkh26pK/cV8Q3mbF36t3Fd5JKogii8Um knowscroll-deploy-stage@github-actions
   live: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIG+E+g4XQ27yVn3lRQr/yQ76/5YH7Q2hYnE5eeKTKl2E knowscroll-deploy-live@github-actions
+
+# cutroom-v2 (#906, #907): the new Reel maker, in its own service on this server, loopback only. Its code is the
+# public repository, cloned at one full commit into releases/<commit> (root-owned, read-only to the service). The
+# role installs it and its Chrome but starts nothing until ks_cutroom_v2_start is true. The old Cutroom
+# above runs until slice 5 of #906 removes it.
+ks_cutroom_v2_repo: https://github.com/KnowScroll/cutroom-v2
+# The full 40-hex commit to run (origin/main of cutroom-v2 on 10 Dec 2026). Moving it creates a new release
+# folder and moves `current`; the running service keeps the old code until an operator restarts it.
+ks_cutroom_v2_commit: 8b2b822dc1f2eb6cfdded8976cc35ad107d9e5cc
+ks_cutroom_v2_root: /srv/knowscroll/cutroom-v2
+# Loopback only (the service has no other bind). 8797 is the old Cutroom's.
+ks_cutroom_v2_port: 8798
+# The memory the service may use, Chrome and FFmpeg included (systemd MemoryHigh, then MemoryMax). The server has
+# 5.9 GB and Postgres and the worlds come first. 2G is a placeholder: the orchestrator measures one real render's
+# memory before the first start and sets both values here (MemoryHigh a bit under MemoryMax).
+ks_cutroom_v2_memory_high: 1792M
+ks_cutroom_v2_memory_max: 2G
+# CUTROOM_VOICE_MODELS: the voice engines to try, in order. Allowed names are listed in cutroom-v2 src/config.ts.
+# The bake-off's passing models, in the owner's order (D-462, cutroom-v2#96): needs a cutroom-v2 commit that knows them.
+ks_cutroom_v2_voice_models: [gemini-tts, mai, eleven-v4-turbo, heygen-paid, qwen-tts]
+# Worlds whose worker reads KS_CUTROOM_V2_URL and KS_CUTROOM_V2_TOKEN (a drop-in of the worker unit only). It takes
+# effect at that worker's next restart (the next deploy); Ansible never restarts a ks2-* unit.
+ks_cutroom_v2_worlds: [dev]
+# Enable and start ks-cutroom-v2.service. False until the memory above has been measured.
+ks_cutroom_v2_start: false

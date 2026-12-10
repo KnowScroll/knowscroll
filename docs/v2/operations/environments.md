@@ -522,6 +522,9 @@ Unchanged thresholds and timers. Cleanup now:
 Both units run in the world's slice (`ks-<world>.slice`: CPU weight, 1200M/1536M), the same budget
 v1 had there. Ansible installs them but never enables or starts them; `ks` does, per deploy.
 
+cutroom-v2 (#906) is a separate unit, `ks-cutroom-v2.service`, on loopback port 8798 under its own user and
+limits, started only by an operator; see [cutroom-v2.md](cutroom-v2.md).
+
 ## Caddy (D-008)
 
 `app.<world>` proxies `/v1/*`, `/health`, `/auth/*`, `/media/*`, `/s/*` and `/socket.io/*`
