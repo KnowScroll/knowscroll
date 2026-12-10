@@ -108,9 +108,12 @@ export function makeOrder(ports: CutroomV2Ports) {
       return { kind: 'refused', code: 'engine_busy' };
 
     if (attempt === undefined || attempt.state !== 'reserved') {
+      // Exactly the next take this guard saw: a second operator who saw the same state reserves the same take and is refused.
+      const take = (attempt?.take ?? 0) + 1;
       const requestId = `ks-${ports.world}-${ports.newId().replaceAll('-', '')}`;
       attempt = await ports.ledger.reserve({
         orderId: order.id,
+        take,
         requestId,
         requestUtf8: requestBytes({
           requestText: order.requestText,
@@ -122,7 +125,9 @@ export function makeOrder(ports: CutroomV2Ports) {
       });
       if (attempt === undefined) return { kind: 'refused', code: 'attempt_conflict' };
     }
-    const dispatched = await ports.ledger.advance(attempt.id, { kind: 'dispatching' });
+    const dispatched = await ports.ledger.dispatch(attempt.id);
+    // The database lets one sent request be in flight; the read above is only the polite answer.
+    if (dispatched === 'busy') return { kind: 'refused', code: 'engine_busy', attempt: summaryOf(attempt) };
     if (dispatched === undefined) return { kind: 'refused', code: 'in_progress', attempt: summaryOf(attempt) };
     return settlePost(ports, dispatched, await ports.client.order(dispatched.requestUtf8), order.id);
   };

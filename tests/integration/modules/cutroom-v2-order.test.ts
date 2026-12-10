@@ -292,6 +292,91 @@ describe('ordering a Reel from cutroom-v2 (fake server, real PostgreSQL)', () =>
     });
   });
 
+  describe('two operators at once (D-473)', () => {
+    const order = () => async (key: string, recipe: Awaited<ReturnType<typeof twinOf>>['recipe']) =>
+      ledger().ensureOrder({
+        recipeKey: key,
+        twin: { assetId: recipe.assetId, revision: 1 },
+        explanationUnitId: recipe.explanationUnitId,
+        topicId: recipe.topicId,
+        research: false,
+        facts: claimsOf(8).map((claim) => ({ id: claim.claimId, text: claim.statement })),
+        requestText: 'x',
+        fixture: false,
+      });
+
+    it('lets one of two reservations of the same take stand: the database refuses the second', async () => {
+      const { key, recipe } = await twinOf();
+      const stored = await order()(key, recipe);
+      const first = await ledger().reserve({
+        orderId: stored.id,
+        take: 1,
+        requestId: `ks-ci-${'c'.repeat(32)}`,
+        requestUtf8: '{}',
+      });
+      const second = await ledger().reserve({
+        orderId: stored.id,
+        take: 1,
+        requestId: `ks-ci-${'d'.repeat(32)}`,
+        requestUtf8: '{}',
+      });
+      expect(first).toMatchObject({ take: 1 });
+      expect(second).toBeUndefined();
+    });
+
+    it('lets one sent request be in flight in the world: the database refuses a second dispatch', async () => {
+      const a = await twinOf();
+      const b = await twinOf();
+      const orderA = await order()(a.key, a.recipe);
+      const orderB = await order()(b.key, b.recipe);
+      const first = (await ledger().reserve({
+        orderId: orderA.id,
+        take: 1,
+        requestId: `ks-ci-${'e'.repeat(32)}`,
+        requestUtf8: '{}',
+      }))!;
+      const second = (await ledger().reserve({
+        orderId: orderB.id,
+        take: 1,
+        requestId: `ks-ci-${'f'.repeat(32)}`,
+        requestUtf8: '{}',
+      }))!;
+      expect(await ledger().dispatch(first.id)).toMatchObject({ state: 'dispatched' });
+      expect(await ledger().dispatch(second.id)).toBe('busy');
+      expect((await row(second.id))['state']).toBe('reserved');
+      // Freed once the first is closed.
+      await ledger().advance(first.id, { kind: 'unknown', code: 'no_answer' });
+      expect(await ledger().dispatch(second.id)).toBe('busy');
+      await ledger().advance(first.id, { kind: 'written_off', reason: 'test' });
+      expect(await ledger().dispatch(second.id)).toMatchObject({ state: 'dispatched' });
+    });
+
+    it('sends one POST when the same recipe is ordered by two operators at once, and keeps one attempt', async () => {
+      const { key } = await twinOf();
+      const before = posts();
+      const results = await Promise.all([operator().order({ recipeKey: key }), operator().order({ recipeKey: key })]);
+      expect(posts()).toBe(before + 1);
+      expect(results.filter((result) => result.kind === 'accepted')).toHaveLength(1);
+      expect(results.filter((result) => result.kind === 'refused')).toHaveLength(1);
+      const attempts = await sql<{ n: string }>`select count(*) as n from content.cutroom_v2_attempts a
+        join content.cutroom_v2_orders o on o.id = a.order_id where o.recipe_key = ${key}`.execute(db());
+      expect(Number(attempts.rows[0]!.n)).toBe(1);
+    });
+
+    it('sends one POST when two recipes are ordered at once, and the other is engine_busy', async () => {
+      const a = await twinOf();
+      const b = await twinOf();
+      const before = posts();
+      const results = await Promise.all([
+        operator().order({ recipeKey: a.key }),
+        operator().order({ recipeKey: b.key }),
+      ]);
+      expect(posts()).toBe(before + 1);
+      expect(results.map((result) => result.kind).sort()).toEqual(['accepted', 'refused']);
+      expect(results.find((result) => result.kind === 'refused')).toMatchObject({ code: 'engine_busy' });
+    });
+  });
+
   describe('a request whose answer never came', () => {
     it('is unknown, and a lookup by request id finds the job when the engine had received it (connection dropped)', async () => {
       const { key } = await twinOf();

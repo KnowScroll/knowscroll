@@ -176,8 +176,19 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
     };
   }
 
+  /** One sent request is in flight at a time (migration 0131): close whatever an earlier test left running. */
+  async function settleEarlier() {
+    for (let open = await ledger().inFlight(); open !== undefined; open = await ledger().inFlight()) {
+      if (open.state === 'dispatched') await ledger().advance(open.id, { kind: 'unknown', code: 'test_cleanup' });
+      if (open.state === 'dispatched' || open.state === 'unknown')
+        await ledger().advance(open.id, { kind: 'written_off', reason: 'test cleanup' });
+      else await ledger().finish(open.id, { status: 'failed', code: 'cost_not_reported' });
+    }
+  }
+
   /** What `order` will leave (a later slice): an order, an attempt that was dispatched and accepted, and the job running at the fake. */
   async function sentAttempt(options: { facts?: typeof suppliedFacts; research?: boolean } = {}) {
+    await settleEarlier();
     const order = await ledger().ensureOrder({
       recipeKey: RECIPE_KEY,
       twin: { assetId: recipe.assetId, revision: 1 },
@@ -602,6 +613,7 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
 
   describe('a request that may have been sent', () => {
     async function dispatched() {
+      await settleEarlier();
       const order = await ledger().ensureOrder({
         recipeKey: RECIPE_KEY,
         twin: { assetId: recipe.assetId, revision: 1 },

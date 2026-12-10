@@ -73,6 +73,11 @@ export interface NewAttempt {
   readonly orderId: string;
   readonly requestId: string;
   readonly requestUtf8: string;
+  /**
+   * The take the caller's guard saw as next (`latest take + 1`). The table's unique (order, take) then refuses a second operator who
+   * saw the same state: one intent, one attempt. Left out, the next free take is used (fixtures and tests only).
+   */
+  readonly take?: number;
 }
 
 export interface FinishFacts {
@@ -107,6 +112,11 @@ export interface CutroomV2Ledger {
   /** An adopted test cut (fixture only): accepted at once, its job id known. `undefined` when the request id exists. */
   adopt(attempt: NewAttempt & { readonly jobId: string }): Promise<AttemptRecord | undefined>;
   advance(attemptId: string, move: AttemptMove): Promise<AttemptRecord | undefined>;
+  /**
+   * `reserved -> dispatched`. `'busy'` when another sent attempt of the world is already dispatched, unknown or running: the database allows one
+   * (D-473), so two operators ordering at once cannot both send. `undefined` when the attempt was not `reserved`.
+   */
+  dispatch(attemptId: string): Promise<AttemptRecord | 'busy' | undefined>;
   /** Records how the job ended, once; the stored attempt when it already had. Cost is written here and nowhere else. */
   finish(attemptId: string, facts: FinishFacts): Promise<AttemptRecord | undefined>;
   /** Records the copied file (a media object, inserted if new) once. */

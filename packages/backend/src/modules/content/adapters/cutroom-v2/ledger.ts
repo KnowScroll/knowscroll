@@ -136,7 +136,7 @@ export function postgresCutroomV2Ledger(db: Kysely<Database>, newId: () => strin
     return rows[0] === undefined ? undefined : attemptOf(rows[0]);
   };
   const insertAttempt = async (
-    attempt: { orderId: string; requestId: string; requestUtf8: string },
+    attempt: { orderId: string; requestId: string; requestUtf8: string; take?: number | undefined },
     kind: { origin: 'sent' } | { origin: 'adopted'; jobId: string },
   ) => {
     const id = newId();
@@ -144,7 +144,7 @@ export function postgresCutroomV2Ledger(db: Kysely<Database>, newId: () => strin
     const jobId = kind.origin === 'adopted' ? kind.jobId : null;
     const { rows } = await sql<{ id: string }>`insert into content.cutroom_v2_attempts
         (id, order_id, take, origin, request_id, request_utf8, request_sha256, state, job_id, fixture)
-      select ${id}::uuid, ${attempt.orderId}::uuid, coalesce(max(take), 0) + 1, ${kind.origin}, ${attempt.requestId},
+      select ${id}::uuid, ${attempt.orderId}::uuid, coalesce(${attempt.take ?? null}::int, coalesce(max(take), 0) + 1), ${kind.origin}, ${attempt.requestId},
         ${attempt.requestUtf8}, encode(sha256(convert_to(${attempt.requestUtf8}, 'UTF8')), 'hex'),
         ${adopted ? 'accepted' : 'reserved'}, ${jobId}, ${adopted}
       from content.cutroom_v2_attempts where order_id = ${attempt.orderId}::uuid
@@ -172,6 +172,12 @@ export function postgresCutroomV2Ledger(db: Kysely<Database>, newId: () => strin
         return finishAttempt(attemptId, { status: facts.status, code: 'result_too_large' });
       throw error;
     }
+    return rows[0] === undefined ? undefined : readAttempt(attemptId);
+  }
+  async function advanceAttempt(attemptId: string, move: AttemptMove): Promise<AttemptRecord | undefined> {
+    const { set, when } = updateOf(move);
+    const { rows } = await sql<{ id: string }>`update content.cutroom_v2_attempts set ${set}
+      where id = ${attemptId}::uuid and ${when} returning id`.execute(db);
     return rows[0] === undefined ? undefined : readAttempt(attemptId);
   }
   return {
@@ -203,11 +209,16 @@ export function postgresCutroomV2Ledger(db: Kysely<Database>, newId: () => strin
     reserve: (attempt) => insertAttempt(attempt, { origin: 'sent' }),
     adopt: (attempt) => insertAttempt(attempt, { origin: 'adopted', jobId: attempt.jobId }),
 
-    async advance(attemptId, move) {
-      const { set, when } = updateOf(move);
-      const { rows } = await sql<{ id: string }>`update content.cutroom_v2_attempts set ${set}
-        where id = ${attemptId}::uuid and ${when} returning id`.execute(db);
-      return rows[0] === undefined ? undefined : readAttempt(attemptId);
+    advance: advanceAttempt,
+
+    async dispatch(attemptId) {
+      try {
+        return await advanceAttempt(attemptId, { kind: 'dispatching' });
+      } catch (error) {
+        // The partial unique index of 0131: another sent attempt is in flight.
+        if ((error as { code?: string }).code === '23505') return 'busy';
+        throw error;
+      }
     },
 
     finish: finishAttempt,
