@@ -90,8 +90,11 @@ export interface FakeJob {
   mp4Path: string | null;
 }
 
-/** How `POST /reels` answers: a normal 202, a job made and then the connection dropped, no job and a dropped connection, or a 500. */
-export type PostMode = 'ok' | 'accept-then-drop' | 'drop' | 'error';
+/**
+ * How `POST /reels` answers: a normal 202; a job made and then the connection dropped or left hanging (no answer ever); no job and a
+ * dropped connection; a 500; or a 409 as if the request id had been used with another body.
+ */
+export type PostMode = 'ok' | 'accept-then-drop' | 'accept-then-hang' | 'drop' | 'error' | 'conflict';
 
 export interface FakeCutroomV2 {
   /** `http://127.0.0.1:<port>`: loopback, as the connector requires. */
@@ -100,7 +103,11 @@ export interface FakeCutroomV2 {
   readonly jobs: Map<string, FakeJob>;
   /** `<METHOD> <path>` of every request that passed the token check, in order. */
   readonly calls: string[];
+  /** The exact body of every `POST /reels` that arrived, whatever the server answered. */
+  readonly posts: string[];
   setPostMode(mode: PostMode): void;
+  /** Called with the body of each `POST /reels` before the server answers (a test reads the world's state at that moment). */
+  onPost: ((body: string) => void | Promise<void>) | undefined;
   /** Adds a job. */
   addJob(job: Partial<FakeJob> & { readonly id: string }): FakeJob;
   /** Ends a job: `done` with this result, or `failed` with none (the result route answers 404). */
@@ -141,7 +148,10 @@ export async function startFakeCutroomV2(
   const token = options.token ?? 'fake-cutroom-v2-token-0123456789abcdef';
   const jobs = new Map<string, FakeJob>();
   const calls: string[] = [];
+  const posts: string[] = [];
   let postMode: PostMode = 'ok';
+  // eslint-disable-next-line prefer-const -- Assigned once the server is listening; `handle` reads it only when a request arrives.
+  let fake: FakeCutroomV2;
   if (options.runs !== undefined)
     for (const job of loadTestCuts(options.runs, options.ffprobe ?? 'ffprobe')) jobs.set(job.id, job);
 
@@ -159,6 +169,8 @@ export async function startFakeCutroomV2(
     if (request.method === 'GET' && path === '/health') return json(response, 200, { ok: true });
     if (request.method === 'POST' && path === '/reels') {
       const text = await bodyOf(request);
+      posts.push(text);
+      await fake.onPost?.(text);
       let body: Record<string, unknown>;
       try {
         body = JSON.parse(text) as Record<string, unknown>;
@@ -172,6 +184,7 @@ export async function startFakeCutroomV2(
       )
         return json(response, 400, { error: 'bad body' });
       if (postMode === 'error') return json(response, 500, { error: 'boom' });
+      if (postMode === 'conflict') return json(response, 409, { error: 'request_id reused with a different body' });
       if (postMode === 'drop') return void request.socket.destroy();
       const { request_id: _ignored, ...rest } = body;
       const bodySha = sha256OfText(canonical(rest));
@@ -191,6 +204,7 @@ export async function startFakeCutroomV2(
         mp4Path: null,
       });
       if (postMode === 'accept-then-drop') return void request.socket.destroy();
+      if (postMode === 'accept-then-hang') return;
       return json(response, 202, { id });
     }
     const byRequest = /^\/reels\/by-request\/([^/]+)$/.exec(path);
@@ -230,11 +244,13 @@ export async function startFakeCutroomV2(
   });
   await new Promise<void>((done) => server.listen(options.port ?? 0, '127.0.0.1', done));
   const { port } = server.address() as AddressInfo;
-  return {
+  fake = {
+    onPost: undefined,
     url: `http://127.0.0.1:${port}`,
     token,
     jobs,
     calls,
+    posts,
     setPostMode: (mode) => {
       postMode = mode;
     },
@@ -270,6 +286,7 @@ export async function startFakeCutroomV2(
         server.close(() => done());
       }),
   };
+  return fake;
 }
 
 /** What ffprobe says of an mp4, in the contract's terms. */
