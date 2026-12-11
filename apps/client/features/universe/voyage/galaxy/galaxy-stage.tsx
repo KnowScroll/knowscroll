@@ -31,6 +31,8 @@ export function GalaxyStage({
   redraw,
   onDrawn,
   onFailure,
+  onCanvas,
+  covered = false,
 }: {
   readonly world: GalaxyWorld;
   readonly frameAt: (t: number) => GalaxyFrame;
@@ -40,20 +42,30 @@ export function GalaxyStage({
   readonly redraw: string;
   readonly onDrawn: (draw: GalaxyStageDraw) => void;
   readonly onFailure: (reason: SpaceFailure, detail?: string) => void;
+  /** The canvas the galaxy is drawn on, once there is one: the fall copies it to smear the frame toward the black hole. */
+  readonly onCanvas?: (canvas: HTMLCanvasElement) => void;
+  /**
+   * Something opaque is drawn over the galaxy (the fall, inside the black hole): the clock and the frame still run, so
+   * time and the camera go on, but the galaxy is not drawn, and the last it drew is what `onDrawn` is handed again.
+   */
+  readonly covered?: boolean;
 }) {
   const [renderer, setRenderer] = useState<GalaxyRenderer | null>(null);
   const owned = useRef<GalaxyRenderer | null>(null);
   const generation = useRef(0);
-  const live = useRef({ frameAt, onDrawn, onFailure });
+  const live = useRef({ frameAt, onDrawn, onFailure, onCanvas, covered });
   useEffect(() => {
-    live.current = { frameAt, onDrawn, onFailure };
+    live.current = { frameAt, onDrawn, onFailure, onCanvas, covered };
   });
+  const lastDrawn = useRef<GalaxyDrawn | null>(null);
 
   const drawAt = useCallback((target: GalaxyRenderer, t: number) => {
     const startedMs = performance.now();
     let drawn: GalaxyDrawn;
     try {
-      drawn = target.draw(live.current.frameAt(t));
+      const frame = live.current.frameAt(t);
+      drawn = live.current.covered && lastDrawn.current !== null ? lastDrawn.current : target.draw(frame);
+      lastDrawn.current = drawn;
     } catch (error) {
       live.current.onFailure('render-failed', describe(error));
       return;
@@ -69,6 +81,7 @@ export function GalaxyStage({
       setRenderer(null);
       generation.current += 1;
       const mine = generation.current;
+      live.current.onCanvas?.(surface.canvas as HTMLCanvasElement);
       loadGalaxyRenderer()
         .then(({ createGalaxyRenderer }) => {
           if (generation.current !== mine) return;

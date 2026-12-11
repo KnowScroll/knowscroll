@@ -94,9 +94,20 @@ export interface GalaxyAnchor {
   readonly visible: boolean;
 }
 
+/**
+ * How the black hole's disc is turned on the screen: its axis as a unit direction (y down, toward the camera's side of
+ * the disc) and how much of the axis shows (0 face on, 1 edge on). The fall draws its matter in the disc's plane.
+ */
+export interface GalaxyDisc {
+  readonly axisX: number;
+  readonly axisY: number;
+  readonly axisLength: number;
+}
+
 /** What the frame drew, for the buttons over it and the gallery's readout. */
 export interface GalaxyDrawn {
   readonly anchors: readonly GalaxyAnchor[];
+  readonly disc: GalaxyDisc;
   readonly look: GalaxyLook;
   readonly calls: number;
   readonly triangles: number;
@@ -474,6 +485,11 @@ export function createGalaxyRenderer(surface: SpaceSurface, world: GalaxyWorld):
       }
       return {
         anchors,
+        disc: {
+          axisX: axisX / (axisLength || 1),
+          axisY: -axisY / (axisLength || 1),
+          axisLength: hole.uniforms.axisLength.value,
+        },
         look,
         calls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
