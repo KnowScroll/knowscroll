@@ -303,7 +303,15 @@ export function importEditorialScrollUseCase(db: Kysely<Database>) {
 
 export { makeReadLibraryCalls, makeReadLibraryPassages, makeReadLibraryPassageText } from './library-passages.js';
 /** The operator's `content catalogue sync` and `status` (D-419), and the catalogue over a handle for composition roots and fixtures. */
-export { catalogueStatus, showServableTopics, syncCatalogue, type CatalogueSyncSummary } from './catalogue-sync.js';
+export { isCatalogueQuestion } from '../domain/catalogue/question.js';
+export {
+  catalogueStatus,
+  setCatalogueQuestion,
+  showServableTopics,
+  syncCatalogue,
+  type CatalogueSyncSummary,
+  type SetQuestionSummary,
+} from './catalogue-sync.js';
 export { appendRelease, makeCatalogue, readCatalogueIn } from './catalogue-store.js';
 /**
  * Topic growth (#674, D-422): the scheduled step's pieces and the operator's `content propose-topic` and `content topic-candidates`. A new topic

@@ -1,5 +1,6 @@
 import { closenessKey, isClosenessScore, type SystemCloseness } from '../library/closeness.js';
 import type { NodeDraft } from './plan-import.js';
+import { isCatalogueQuestion } from './question.js';
 import { digestOfRows } from './snapshot.js';
 import {
   CATALOGUE_LIMITS,
@@ -21,7 +22,7 @@ import {
 export type ReleaseChange =
   /** A node the catalogue does not hold. A new topic is not servable until the library has released supply for it. */
   | { readonly kind: 'add'; readonly draft: NodeDraft }
-  /** A new revision of a node it holds: a new meaning or a new label. Its place, kind, silhouette and haze never change. */
+  /** A new revision of a node it holds: a new meaning, a new label or a new question. Its place, kind, silhouette and haze never change. */
   | { readonly kind: 'revise'; readonly draft: NodeDraft }
   /** A topic that now has released supply becomes servable. */
   | { readonly kind: 'show'; readonly nodeId: string }
@@ -36,7 +37,8 @@ export type ReleaseChange =
  * Why code refused a change. Codes only: a refusal never carries the text it refused. `not_approved` is made by the store, which holds the approval the owner
  * gives a topic that grew (D-422): a change that would make such a topic servable before then is refused whole, like any other.
  * The closeness codes are about a plan's scores (#871): a new system with no score to another system, an authored score that differs
- * from the one already stored for a pair, and a score the table does not accept.
+ * from the one already stored for a pair, and a score the table does not accept. The question codes are about a node's question
+ * (#976): text that is not one short question, and a question on a facet, which never has one.
  */
 export const REFUSAL_CODES = [
   'id_shape',
@@ -50,6 +52,8 @@ export const REFUSAL_CODES = [
   'id_duplicate',
   'meaning_length',
   'meaning_text',
+  'question_shape',
+  'question_on_facet',
   'topic_facet_count',
   'identity_changed',
   'look_changed',
@@ -137,6 +141,7 @@ function revisionOf(
     label: draft.label,
     meaning: draft.meaning,
     meaningSha256: hash(draft.meaning),
+    question: draft.question,
     compatibleWith,
     systemUnits: draft.kind === 'system' ? FORMATION_DEFAULTS.systemUnits : null,
     planetUnits: draft.kind === 'topic' ? FORMATION_DEFAULTS.planetUnits : null,
@@ -190,6 +195,11 @@ function textRefusal(draft: NodeDraft): RefusalCode | undefined {
   )
     return 'meaning_length';
   if (FORBIDDEN_TEXT.test(meaning)) return 'meaning_text';
+  if (draft.question !== null) {
+    // Only a subject and a topic have a question (D-490); the table cannot see a node's kind, so this is where a facet's is refused.
+    if (draft.kind === 'facet') return 'question_on_facet';
+    if (!isCatalogueQuestion(draft.question)) return 'question_shape';
+  }
   return undefined;
 }
 
@@ -375,7 +385,7 @@ export function planRelease(
     const text = textRefusal(draft);
     if (text !== undefined) return refuse(text, draft.id);
     const reworded = draft.meaning !== current.meaning;
-    if (!reworded && draft.label === current.label) return;
+    if (!reworded && draft.label === current.label && draft.question === current.question) return;
     if (draft.label !== current.label) {
       const siblings = siblingsOf(node.kind, node.parentId);
       if (siblings.labels.has(normalised(draft.label))) return refuse('label_duplicate', draft.id);

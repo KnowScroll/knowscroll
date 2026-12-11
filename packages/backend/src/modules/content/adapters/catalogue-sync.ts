@@ -1,14 +1,22 @@
-import type { Kysely } from 'kysely';
+import { sql, type Kysely, type Transaction } from 'kysely';
 import type { Database } from '../../../infrastructure/postgres/database.js';
+import { withTransaction } from '../../../infrastructure/postgres/personal-scope.js';
 import { changesToMatch } from '../domain/catalogue/diff.js';
 import { nodesOfPlan } from '../domain/catalogue/plan-import.js';
 import type { RefusalCode, ReleaseChange, ReleaseSummary } from '../domain/catalogue/release.js';
+import { decideSetQuestion } from '../domain/catalogue/set-question.js';
 import { CATALOGUE_LIMITS } from '../domain/catalogue/types.js';
 import { topicsNowServable } from '../domain/catalogue/visibility.js';
 import { SYSTEM_CLOSENESS, type SystemCloseness } from '../domain/library/closeness.js';
 import { LIBRARY_SYSTEMS } from '../domain/library/index.js';
 import type { LibrarySystem } from '../domain/library/plan.js';
-import { appendRelease, planNextRelease, readCatalogueIn, type AppendOutcome } from './catalogue-store.js';
+import {
+  appendRelease,
+  appendReleaseIn,
+  planNextRelease,
+  readCatalogueIn,
+  type AppendOutcome,
+} from './catalogue-store.js';
 import { readReleasedCoverage } from './gap-reads.js';
 import { countAwaitingApproval, readWithheldTopics } from './topic-candidates.js';
 
@@ -167,6 +175,60 @@ export async function syncCatalogue(
     nowServable,
     ...(shown.kind === 'appended' ? { servableReleaseId: shown.releaseId } : {}),
   });
+}
+
+/** What one `content catalogue set-question` did, or would do: a code and the numbers of the releases, never the question's text. */
+export interface SetQuestionSummary {
+  readonly dryRun: boolean;
+  readonly nodeId: string;
+  /**
+   * `appended` (a release was made), `would_append` (dry run), `unchanged` (the node already has this question) or `refused` (nothing
+   * written; `refusal` says why).
+   */
+  readonly result: 'appended' | 'would_append' | 'unchanged' | 'refused';
+  readonly refusal?: RefusalCode | 'question_shape';
+  /** The release the catalogue was at when the command read it. */
+  readonly releaseBefore: number;
+  /** The release this made (or, dry run, would make). */
+  readonly releaseId?: number;
+}
+
+/**
+ * `content catalogue set-question --node <id> --question <text> [--dry-run]` (#976, D-490): sets or changes the question of one system or
+ * topic by a release made by the operator (`operator` source), the way a reworded label is a release. The node's label, meaning, look and
+ * place stay as they are; only its question is new, so no certificate is touched. A facet, a retired node, a node the catalogue does not
+ * hold and a text that is not one short question ending in "?" are refused and nothing is written. Setting the question a node already has
+ * makes no release.
+ *
+ * The lock `content.concept-releases` is taken before the catalogue is read, so the release is judged against the catalogue it is made on:
+ * a label or meaning another release changed meanwhile is never reverted. Shared content only: no provider, no personal root, no network.
+ */
+export async function setCatalogueQuestion(
+  db: Kysely<Database>,
+  request: { readonly nodeId: string; readonly question: string; readonly dryRun: boolean },
+): Promise<SetQuestionSummary> {
+  const { nodeId, question, dryRun } = request;
+  const run = async (trx: Transaction<Database>): Promise<SetQuestionSummary> => {
+    await sql`select pg_advisory_xact_lock(hashtextextended('content.concept-releases', 0))`.execute(trx);
+    const snapshot = await readCatalogueIn(trx);
+    const base = { dryRun, nodeId, releaseBefore: snapshot.releaseId };
+    const decision = decideSetQuestion(snapshot, nodeId, question);
+    if (decision.kind === 'refused') return { ...base, result: 'refused', refusal: decision.code };
+    if (decision.kind === 'unchanged') return { ...base, result: 'unchanged' };
+    if (dryRun) {
+      const plan = await planNextRelease(trx, [decision.change]);
+      if (plan.kind === 'refused')
+        return { ...base, result: 'refused', refusal: plan.refusals[0]?.code ?? 'node_missing' };
+      if (plan.kind === 'unchanged') return { ...base, result: 'unchanged' };
+      return { ...base, result: 'would_append', releaseId: plan.releaseId };
+    }
+    const outcome = await appendReleaseIn(trx, [decision.change], 'operator');
+    if (outcome.kind === 'refused')
+      return { ...base, result: 'refused', refusal: outcome.refusals[0]?.code ?? 'node_missing' };
+    if (outcome.kind === 'unchanged') return { ...base, result: 'unchanged' };
+    return { ...base, result: 'appended', releaseId: outcome.releaseId };
+  };
+  return withTransaction(db, 'content.catalogue-set-question', run);
 }
 
 /** Where the catalogue stands, in counts: what `content catalogue status` prints. No label, meaning or reader. */
