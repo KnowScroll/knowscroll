@@ -47,6 +47,7 @@ const proposal = (overrides: Partial<TopicProposalOutput['topics'][number]> = {}
       systemId: SYSTEM,
       label: 'Moon seas',
       meaning: 'How the seas of a small moon rise and fall under the pull of its planet and its neighbour.',
+      question: 'Why do the seas of a small moon rise and fall?',
       facets: [
         {
           label: 'Daily rhythm',
@@ -198,6 +199,7 @@ describe('the systems a model is offered', () => {
             meaning: `The realm ${String(n)} holds ${n < 15 ? 'zeppelin' : 'nothing'} matters of its own kind.`,
             sceneFamily: 'ridged.v1' as const,
             haze: 'pink' as const,
+            question: null,
             sameMeaningAs: [],
           },
         },
@@ -250,6 +252,16 @@ describe('the proposal role’s answer', () => {
     const noQuote = { ...only, facets: only.facets.map((facet) => ({ label: facet.label, meaning: facet.meaning })) };
     expect(TopicProposalOutputSchema.safeParse({ topics: [noQuote] }).success).toBe(false);
   });
+
+  it('carries the topic’s question, drafted in the same call (#976)', () => {
+    const only = proposal().topics[0]!;
+    const { question: _question, ...noQuestion } = only;
+    expect(TopicProposalOutputSchema.safeParse({ topics: [noQuestion] }).success).toBe(false);
+    expect(TopicProposalOutputSchema.safeParse({ topics: [{ ...only, question: 'Why?' }] }).success).toBe(false);
+    expect(
+      TopicProposalOutputSchema.safeParse({ topics: [{ ...only, question: `${'a'.repeat(120)}?` }] }).success,
+    ).toBe(false);
+  });
 });
 
 describe('admission of a proposal, by code', () => {
@@ -275,6 +287,38 @@ describe('admission of a proposal, by code', () => {
     const next = makeSnapshot(release.rows, canonicalSha256);
     expect(next.concept('earth.moon-seas')).toMatchObject({ parent: 'earth', servable: false });
     expect(next.topics().some((topic) => topic.id === 'earth.moon-seas')).toBe(false);
+  });
+
+  it('stores the drafted question on the topic and none on its facets (#976)', () => {
+    const verdict = admitTopicProposal(proposal(), context());
+    if (verdict.kind !== 'admitted') throw new Error('expected an admission');
+    const drafts = verdict.changes.map((change) => (change.kind === 'add' ? change.draft : undefined));
+    expect(drafts.map((draft) => draft?.question)).toEqual([
+      'Why do the seas of a small moon rise and fall?',
+      null,
+      null,
+      null,
+    ]);
+    const release = planRelease(seedRelease(LIBRARY_SYSTEMS, canonicalSha256).rows, verdict.changes, canonicalSha256);
+    if (release.kind !== 'release') throw new Error('expected a release');
+    expect(makeSnapshot(release.rows, canonicalSha256).concept('earth.moon-seas')?.question).toBe(
+      'Why do the seas of a small moon rise and fall?',
+    );
+  });
+
+  it('refuses a question that is not one sentence ending in a question mark, and one that is the label or meaning again (#976)', () => {
+    for (const question of [
+      'The seas of a small moon rise and fall.',
+      'Why do seas rise? How far do they fall?',
+      'Seas?',
+      'How do <b>seas</b> rise and fall?',
+      'How do seas rise at https://example.org/seas?',
+    ])
+      expect(refusal(proposal({ question })), question).toMatch(/^(question_shape|text_has_address|text_has_markup)$/u);
+    expect(refusal(proposal({ question: 'Moon seas?' }))).toBe('question_copies_label');
+    expect(refusal(proposal({ label: 'Moon seas of Orrin', question: 'Moon, seas, of Orrin?' }))).toBe(
+      'question_copies_label',
+    );
   });
 
   it('says so when the model found no fit', () => {
@@ -453,6 +497,7 @@ describe('topics that are never made servable whatever supply they have (the own
           meaning: 'How the seas of the invented moon Orrin behave.',
           sceneFamily: null,
           haze: null,
+          question: null,
           sameMeaningAs: [],
         },
       },
@@ -466,6 +511,7 @@ describe('topics that are never made servable whatever supply they have (the own
           meaning: `The ${slug} angle on the seas of the invented moon.`,
           sceneFamily: null,
           haze: null,
+          question: null,
           sameMeaningAs: [],
         },
       })),

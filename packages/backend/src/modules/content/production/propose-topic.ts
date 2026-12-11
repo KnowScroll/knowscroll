@@ -140,6 +140,7 @@ const exampleOf = (snapshot: CatalogueSnapshot, systemId: string | undefined): E
     : {
         label: topic.label,
         meaning: topic.meaning,
+        ...(topic.question === null ? {} : { question: topic.question }),
         facets: topic.facets.map((facet) => ({ label: facet.label, meaning: facet.meaning })),
       };
 };

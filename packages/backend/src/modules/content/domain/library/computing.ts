@@ -4,12 +4,14 @@ import type { LibrarySystem, SystemRecipes } from './plan.js';
 export const computingSystem = {
   id: 'computing',
   meaning: 'How the web, browsers and everyday algorithms work.',
+  question: 'What really happens between your screen and the world?',
   sceneFamily: 'terraced.v1',
   haze: 'cobalt',
   topics: [
     {
       id: 'computing.web-requests',
       meaning: 'What happens between typing an address and seeing a page.',
+      question: 'Where does a page come from?',
       sceneFamily: 'archipelago.v1',
       facets: [
         {
@@ -29,6 +31,7 @@ export const computingSystem = {
     {
       id: 'computing.browsers',
       meaning: 'How a browser turns code into a page you can use.',
+      question: 'How does code become a page you can use?',
       facets: [
         {
           id: 'computing.browsers.rendering',
@@ -47,6 +50,7 @@ export const computingSystem = {
     {
       id: 'computing.algorithms',
       meaning: 'Ways of solving problems with code, and how their cost grows with the size of the problem.',
+      question: 'Why are some problems so much harder than others?',
       sceneFamily: 'ridged.v1',
       facets: [
         {

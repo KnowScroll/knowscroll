@@ -126,7 +126,7 @@ export async function proposeTopicCommand(
 /**
  * `content topic-candidates [--status pending|eligible|rejected|proposed|refused|admitted|blocked_unknown]`: the candidate pages code found, newest
  * first, with their status, the verdict code, how many attempts they had, how many passages the page gives a writer and the topic made, with its
- * label, its meaning, its facets' labels and meanings and whether it is servable yet, and the owner's decision on it, so a person can read what the model
+ * label, its meaning, its question (the sentence a galaxy's black hole will show for it, #976), its facets' labels and meanings and whether it is servable yet, and the owner's decision on it, so a person can read what the model
  * wrote and decide (`content topic approve|reject`) before the topic can be served. The page's
  * address is the handle `content propose-topic` takes. No page title and no page text. Read-only; the shared database only.
  */
@@ -162,7 +162,7 @@ export async function topicCandidatesCommand(
 
 /**
  * `content topic approve --topic <id>` and `content topic reject --topic <id>` (#674, D-422): the owner's decision on a topic that grew. A grown topic is
- * not servable until it is approved, in addition to the supply every new topic waits for; read its label, meaning and facets in
+ * not servable until it is approved, in addition to the supply every new topic waits for; read its label, meaning, question and facets in
  * `content topic-candidates --status admitted` first. Approving records who and when and makes the topic servable if it has its supply; rejecting
  * retires the topic by a release (its id is never reused). A decision is made once and never taken back; a topic of the plan has none to make.
  * Shared database only: no provider, no personal root. Output is codes.
