@@ -20,6 +20,7 @@ import {
   type CatalogueTopic,
   type CartographerPorts,
 } from '@knowscroll/backend/modules/geography/nest-providers';
+import { markNamesDue } from '@knowscroll/backend/modules/geography/nest-providers';
 import { reconcileCoverageDirty } from '@knowscroll/backend/modules/personal-context/nest-providers';
 import type { FixtureScenario } from '../support/fixture-model-port.js';
 import { gate, signal } from '../support/fixture-model.js';
@@ -157,6 +158,71 @@ describe('incremental formation on real PostgreSQL (CI fixtures)', () => {
       expect(run.runId).toBe(asked.runId);
       expect(await dirtyOf(person)).toEqual([]);
     });
+
+    it('puts the stored names right without a model or a run: the operator makes them due, the sweep and settle correct them (D-478)', async () => {
+      const person = await seedPerson(db());
+      await world.observe(person, await world.fixture(undefined, topic, [facet]));
+      await world.observe(person, await world.fixture(undefined, topic, [otherFacet]));
+      await cartograph(person);
+      const rows = () =>
+        db()
+          .selectFrom('geography.objects')
+          .select(['id', 'semantic_key', 'quiet_check_at', sql<string>`payload ->> 'label'`.as('label')])
+          .select(sql<string>`payload -> 'labels' ->> 0`.as('name'))
+          .where('universe_id', '=', person.universeId)
+          .execute();
+      const formed = await rows();
+      const star = formed.find((row) => row.semantic_key.startsWith('star:'))!;
+      // As stored before D-478: the catalogue's description where the name belongs, and a look far off.
+      await sql`update geography.objects set payload = jsonb_set(payload, '{label}', '"A one-line description, not a name."'),
+        quiet_check_at = now() + interval '20 days' where universe_id = ${person.universeId}::uuid and id = ${star.id}::uuid`.execute(
+        db(),
+      );
+      const other = await seedPerson(db());
+      expect(await markNamesDue(db(), { universeId: other.universeId, dryRun: false })).toEqual({
+        universes: 0,
+        places: 0,
+        marked: 0,
+      });
+      expect(await markNamesDue(db(), { universeId: person.universeId, dryRun: true })).toEqual({
+        universes: 1,
+        places: 1,
+        marked: 1,
+      });
+      expect((await rows()).find((row) => row.id === star.id)!.quiet_check_at!.getTime()).toBeGreaterThan(Date.now());
+      expect(await markNamesDue(db(), { universeId: person.universeId, dryRun: false })).toEqual({
+        universes: 1,
+        places: 1,
+        marked: 1,
+      });
+      const before = (await rows()).find((row) => row.id === star.id)!;
+      expect(before.quiet_check_at!.getTime()).toBeLessThanOrEqual(Date.now());
+      // Only its schedule moved: no label, no revision, no delta.
+      expect(before.label).toBe('A one-line description, not a name.');
+
+      const now = () => new Date();
+      const sweep = makeSweepQuiet({
+        enabled: () => true,
+        now,
+        store: quietSweepStore({ db: db(), enqueueInTransaction: makeEnqueueInTransaction(world.c.boss) }),
+      });
+      const settle = makeSettleQuiet({ ...world.base, now, enabled: () => true });
+      await sweep();
+      const jobs = (
+        await sql<{ id: string; data: Parameters<typeof settle>[0] }>`select id, data from pgboss.job
+          where name = 'geography.settle-quiet' and data->>'universeId' = ${person.universeId} and state = 'created'
+          order by created_on`.execute(db())
+      ).rows;
+      expect(jobs).toHaveLength(1);
+      expect((await settle(jobs[0]!.data)).outcome).toBe('applied');
+      const after = (await rows()).find((row) => row.id === star.id)!;
+      expect(after.label).toBe(after.name);
+      expect(await markNamesDue(db(), { universeId: person.universeId, dryRun: false })).toEqual({
+        universes: 0,
+        places: 0,
+        marked: 0,
+      });
+    }, 120_000);
 
     it('marks the topics of every reader with support, once, and writes nothing when asked only to count', async () => {
       const reader = await seedPerson(db());

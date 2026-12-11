@@ -127,9 +127,9 @@ describe('labelled fixtures (CI fixtures, not product content)', () => {
       exports: Record<string, unknown>;
     };
     const fixtureExports = Object.entries(manifest.exports).filter(([key]) => key.startsWith('./fixtures'));
-    // The picture samples (`fixtures/pictures/`) are not documents: the gallery draws them, so they are exported on their own.
     expect(fixtureExports).toEqual([
       ['./fixtures/*.json', './fixtures/documents/*.json'],
+      // The picture kinds' CI samples (#895): pictures with their states, which the gallery's pictures board draws.
       ['./fixtures/pictures/*.json', './fixtures/pictures/*.json'],
     ]);
   });

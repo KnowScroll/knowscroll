@@ -1,4 +1,5 @@
 import { Picture, PictureState, pictureStateIssues } from '@knowscroll/scroll-model';
+import { DRAWN_NEW_KINDS } from './new-kind-samples';
 import { pictureSamples } from './picture-board';
 
 /**
@@ -7,9 +8,10 @@ import { pictureSamples } from './picture-board';
  * pictures and valid states of those pictures, or the engine would be checked against data no document can hold.
  */
 describe('the sample pictures of the pictures board', () => {
-  it('has the real pictures of every core kind and the authored ones for the forms they lack', () => {
-    const kinds = new Set(pictureSamples.map((sample) => sample.picture.kind));
-    for (const kind of ['cycle', 'flow', 'grid', 'chart', 'statement']) expect(kinds).toContain(kind);
+  it('has the real pictures of every core kind, of every newer kind with a drawer, and the authored ones for the forms they lack', () => {
+    expect(new Set(pictureSamples.map((sample) => sample.picture.kind))).toEqual(
+      new Set(['cycle', 'flow', 'grid', 'chart', 'statement', ...DRAWN_NEW_KINDS]),
+    );
     expect(pictureSamples.filter((sample) => sample.origin === 'published').length).toBeGreaterThanOrEqual(12);
     const forms = pictureSamples.flatMap((sample) =>
       sample.picture.kind === 'statement'

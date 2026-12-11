@@ -10,12 +10,15 @@ const STYLED_KINDS: ReadonlySet<PictureKind> = new Set<PictureKind>([
   'curve',
   'scatter',
   'timeline',
+  'links',
+  'slots',
+  'exchange',
+  'amounts',
 ]);
 
 /**
- * Whether the styled engine has a drawer for a picture's kind. A `plan` has none, and neither has any of the seven kinds
- * added in #895 (`curve`, `scatter`, `timeline`, `links`, `slots`, `exchange`, `amounts`) until their drawers land: they are
- * always drawn by today's renderer (as a plain list), whatever style is asked for. (Kept apart from the drawers so a
+ * Whether the styled engine has a drawer for a picture's kind. A `plan` has none: it is always drawn by today's
+ * renderer, whatever style is asked for. (Kept apart from the drawers so a
  * caller that only asks does not load them.)
  */
 export function canDrawStyled(picture: Picture): boolean {

@@ -50,6 +50,14 @@ pnpm --filter @knowscroll/scroll-model build && node packages/scroll-model/fixtu
 pnpm format
 ```
 
+## Live code programs (`live-pictures/`)
+
+`live-pictures/heart.json` and `live-pictures/seasons.json` are two real programs a model wrote in the step 7 round 6 prototype
+(`{ title, controls, code }`, the shape `content live-picture put` reads) that the prototype's checker and strict judge passed.
+They are not exported as a package entry (tests read the files); the store-time check, the operator command
+and the browser tests run them, so a change to the pen or to the check is proven against programs that were really written.
+They are labelled fixtures, never product content.
+
 ## Picture kinds fixture (#895)
 
-`pictures/new-kinds-v3-ci.json` holds sixteen CI samples of the seven picture kinds added to `scroll-document.v3` in #895: a picture, the paragraphs that show it, the state of each and its linked phrases. They were converted from the round 6 prototype's real samples (`tmp/step7/looks6/data-*.js`) into the product shapes, and each sample's `adaptations` lists what could not be kept. They are not documents; they are exported to the gallery alone (`@knowscroll/scroll-model/fixtures/pictures/new-kinds-v3-ci.json`), which draws them on its pictures board; `src/v3/newer-kinds-fixtures.test.ts` holds every picture to the validator and every state and phrase to its picture.
+`pictures/new-kinds-v3-ci.json` holds sixteen CI samples of the seven picture kinds added to `scroll-document.v3` in #895: a picture, the paragraphs that show it, the state of each and its linked phrases. They were converted from the round 6 prototype's real samples (`tmp/step7/looks6/data-*.js`) into the product shapes, and each sample's `adaptations` lists what could not be kept. They are not documents, but the gallery's pictures board draws them, so the file is exported as `@knowscroll/scroll-model/fixtures/pictures/new-kinds-v3-ci.json` (`fixtures.test.ts` allows exactly this export beside the documents); `src/v3/newer-kinds-fixtures.test.ts` holds every picture to the validator and every state and phrase to its picture.

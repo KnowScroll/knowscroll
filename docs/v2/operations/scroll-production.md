@@ -20,6 +20,9 @@ KS_MINIMAX_REQUEST_TIMEOUT_MS=300000         # the largest accepted; a writer re
 KS_SCROLL_PRODUCTION_GENERATION=1            # must match the database root
 KS_REASONING_PRODUCTION_REQUESTS_PER_DAY=200 # the production scope's own caps (the defaults; dev sets 400 and 6000000, D-453)
 KS_REASONING_PRODUCTION_TOKENS_PER_DAY=3000000
+KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1         # the Sonnet writer arm and the picture judge (#895, D-477); with ANTHROPIC_API_KEY=… (never on a command line); off by default
+KS_REASONING_ANTHROPIC_WRITER_REQUESTS_PER_DAY=150   # the arm's own role cap (the defaults); KS_REASONING_PICTURE_JUDGE_* is the judge's (40 requests, 400000 tokens)
+KS_REASONING_ANTHROPIC_WRITER_TOKENS_PER_DAY=3000000
 KS_SUPPLY_CREATE_DAILY_CAP=10                # API and worker: productions people's requests may start per day
 KS_SUPPLY_PLANNER_CREATE_DAILY_CAP=5         # API and worker: the part the Planner's demand may use (default 5)
 KS_SUPPLY_GROWTH_DAILY_CAP=10                # API and worker: new Scrolls from stored recipes per day, held for a read (default 10; D-412)
@@ -61,6 +64,11 @@ node dist/operator.js content catalogue status
 node dist/operator.js content regenerate --only seasons,seasons-hemispheres --dry-run
 node dist/operator.js content regenerate --only seasons,seasons-hemispheres
 
+# the Sonnet writer's arm (#895, D-477; see "A Sonnet rewrite of the published Scrolls"): the same commands with --writer anthropic, and a cost estimate that calls no model
+node dist/operator.js content regenerate --writer anthropic --only all-published --estimate
+node dist/operator.js content regenerate --writer anthropic --only $WAVE --dry-run
+node dist/operator.js content production-status --writer anthropic --only $WAVE
+
 # run one job directly through the same use case (debugging)
 node dist/operator.js content produce-scroll --topic seasons --dry-run
 node dist/operator.js content produce-scroll --topic seasons [--take 2]
@@ -87,7 +95,8 @@ A v2 recipe also shows `regeneration` (`not_v2`, `not_published`, `available`, `
 A rejected recipe can be taken again, at most three times in all, because a rejected job is final for its
 take. Take 2 or 3 starts only when every earlier take was rejected: never after a published job or an
 unknown attempt. The one exception is `content regenerate` (below), which makes another take of a v2 recipe whose Scroll an operator released.
-Each take is a new business run, so nothing an earlier take sent is sent again.
+Each take is a new business run, so nothing an earlier take sent is sent again. Since D-477 each writer has its own version, so its own three
+takes: the Sonnet writer's takes (`--writer anthropic`) are counted apart from MiniMax's.
 `produce-library` and Quartermaster send the next take by themselves. Check `reasoning unknown` before
 deciding what to do about a `stopped` recipe: it needs an operator, not another take. A v2 Scroll that an
 operator rejected at the review gate counts as a rejected take; one still held does not, so no new take starts
@@ -652,6 +661,44 @@ The rules do not change:
    what it was before search. Removing the world also removes the key drop-in. Pages already found stay candidates and are still listed to the brief role.
 10. **The brake.** At most four queries and six fetches for a planet a UTC day. The daily cap over every search. At most three gaps a pass. The growth caps as before.
 
+## Live code pictures (#895, D-480)
+
+A live code picture is a small interactive program a model wrote for one picture of a document v3. It draws the mechanism, follows the
+paragraphs and answers a drag or a tap, in the reader's browser, in a sandboxed frame that cannot reach the app, the reader's data or the
+network (the security model is in `packages/ui/src/scroll/picture/README.md`, "Live pictures"). This slice stores a program and serves
+it; a later slice writes them with a model. **It is served only in a world listed in `ks_v2_live_pictures_worlds` (dev), only to a web
+client that declared `livePictures: 1`, and nothing is served until you store a program.** Stage and live never serve one.
+
+Commands (the content operator; the worlds are `local`, `ci`, `dev` and `stage`, as for every content command; no model call, nothing is run):
+
+- `content live-picture put --asset <uuid> --revision <n> --picture <picture id> --file <take.json> [--score <0-10>] [--model <name>]` stores the program in a
+  prototype take file (`{ "code": "...", "title": "...", "controls": "..." }`; the plan and the numbers are not stored; at most 256 KB).
+  The program is checked first and refused with its reasons: over 16 000 characters, or any of `fetch`, `XMLHttpRequest`, `WebSocket`,
+  `import`, `eval`, `Function`, `parent`, `top`, `opener`, `location`, `cookie`, `localStorage`, `sessionStorage`, `indexedDB`,
+  `postMessage`, `setInterval` (as code, not in a string or a comment; `top` and the like are fine as a program's own names), a string
+  given to `setTimeout`, a name written with an escape, or a plain endless loop. The revision must be stored and a document v3, and
+  have a picture with that id (`picture` is the id in the document's `pictures`, for example `orbit`). A picture has one ready program:
+  a second `put` retires the first in the same transaction. Output is `result` and a code (`stored`, `program_refused`,
+  `revision_not_found`, `not_document_v3`, `no_such_picture`, `file_unreadable`, `file_too_large`, `file_not_a_take`), never the program.
+- `content live-picture list [--asset <uuid>]` lists what is stored, newest first (at most 500): id, asset, revision, picture, state,
+  pen version, characters, model, score, title, times. Never the program.
+- `content live-picture retire --asset <uuid> --revision <n> --picture <picture id>` retires the ready program; the reader draws the
+  fixed picture again at the next open. Exit 2 when none was ready.
+
+Exit status: 0 done, 2 refused or bad usage, 1 a failure.
+
+**Turn it on or off for dev.** `ops/vps/ansible/group_vars/all.yml`, `ks_v2_live_pictures_worlds: [dev]` (an empty list turns every part
+off; the role refuses any world but dev). Listing a world writes `KS_LIVE_PICTURES_ENABLED=1` into the API settings, makes the Caddy
+site serve `/live-frame.html` under the frame's own policy, and lets the app's policy name that one file in `frame-src`. Run
+`ops/vps/ansible/run.sh --check --diff` first: the only differences are in the dev site and the dev settings (`caddy/templates/Caddyfile.j2` and
+`worlds_v2` render exactly as before for stage and live). Restart `ks2-api@dev` for the setting; Caddy reloads by itself. The frame page
+and its script are in the client export, so they arrive with the next deploy of the web app.
+
+**To see one.** Store a program for a picture of a released document v3 Scroll on dev, then open the Scroll in a browser (a signed-in
+disposable account) on a screen wide enough for the picture to have its room. If the frame cannot draw (not ready in 3 s, a program
+error, another pen version, too many messages) the fixed picture is drawn; `data-ks-figure-style` and `data-ks-figure-reason` on the
+picture say which. A program that never ends holds the reader's tab: do not store a program you have not run.
+
 ## Running a library wave (S-6a, S-6b, D-197 to D-199, D-217)
 
 A wave is a set of recipes produced, read and released together. The goal of the first waves: at least 20 stage Scrolls and 30 with calls, all admitted, each series whole, each read by a person. The plan marked the Seasons recipes, the thirty-five recipes of Human body, Computing, Machine learning and History (D-199) and the fifteen kit recipes of Earth & sky and Space (D-217). Since #787 the 22 recipes a kit drew are document v3 recipes, and since #790 all the others are: the commands below produce them as v3 Scrolls, and "The kit recipes as document v3 Scrolls, kit by kit" and "The other 33 recipes as document v3 Scrolls, by system" say in what order.
@@ -708,7 +755,47 @@ node dist/operator.js content regenerate --only seasons,seasons-hemispheres
 node dist/operator.js content production-status --only seasons,seasons-hemispheres      # regeneration: held once produced
 ```
 
-`--only` is required. A recipe is skipped with its reason: `not_v2` (v1 recipes are never regenerated), `not_published` (use `produce-library`), `held` (release or reject the waiting revision first), `spent` (its three takes of this production version are used; a new writer version gives new ones, D-197), `stopped` (an attempt of unknown outcome: `reasoning unknown`). Then read, release or reject, and run `admit-continuity` and `readmit-coverage` again, as above.
+`--only` is required (or `all-published`, every recipe whose Scroll is served), and `--writer anthropic` sends the Sonnet arm's takes instead (below, D-477). A recipe is skipped with its reason: `not_v2` (v1 recipes are never regenerated), `not_published` (use `produce-library`), `held` (release or reject the waiting revision first), `spent` (its three takes of this production version are used; a new writer version gives new ones, D-197), `stopped` (an attempt of unknown outcome: `reasoning unknown`). Then read, release or reject, and run `admit-continuity` and `readmit-coverage` again, as above.
+
+### A Sonnet rewrite of the published Scrolls (#895, D-477)
+
+Claude Sonnet is a second writer of the same Scrolls. It is an **arm of the production version**, not a switch: its jobs carry the version
+`scroll-production-v3.v7.sonnet` (the current v3 version and `.sonnet`; the harness bounds a run's policy version at 32 characters), its requests
+are counted under the role id `content.scroll-writer.anthropic` with a daily cap of its own, and its recipe has its own three takes. A take of
+one writer never spends a take of the other, and a MiniMax take that is held does not stop a Sonnet one from being asked for (the waiting
+revision does: nothing more is started until it is released or rejected). The instructions, the schema, the limits (16,000 tokens, `medium`
+effort), the copy, figure and citation checks and the repairs are the same for both arms, so the comparison is of the model. The support check stays on MiniMax for
+both: one checker keeps the comparison fair. A revision the Sonnet arm writes is stored **held** beside the served one; the served Scroll keeps
+serving until you `content release` the new revision (a document v3 over a served v3 is never released by the policy: `replaces_served`).
+
+Every library command that sends or reads production takes `--writer minimax|anthropic` (default `minimax`, so nothing changes without it):
+
+```sh
+node dist/operator.js content produce-library --writer anthropic --only $WAVE --dry-run   # only recipes with no served Scroll (an arm's first production)
+node dist/operator.js content regenerate --writer anthropic --only $WAVE [--dry-run]
+node dist/operator.js content production-status --writer anthropic --only $WAVE           # the Sonnet arm's takes, counts and attempts
+node dist/operator.js content produce-scroll --writer anthropic --topic <recipe key> [--take <n>]   # one take in this shell (needs the key and the switch in this environment)
+```
+
+**What it needs.** The world's worker holds the arm only where `KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1` (dev: `ks_v2_scroll_writer_anthropic_worlds`) and
+`ANTHROPIC_API_KEY` is in `/etc/knowscroll/secrets/shared/anthropic.env` (root, 0600, copied once from the owner's Mac, never printed; copy it **before**
+the playbook runs, or the role refuses). A job of the arm that reaches a worker without it is dropped as `writer_unavailable` (no job row, no request): send it again once a worker holds it.
+The role caps are `KS_REASONING_ANTHROPIC_WRITER_REQUESTS_PER_DAY` and `…_TOKENS_PER_DAY` (dev: 150 and 3,000,000), under the production scope's
+own cap (dev: 400 and 6,000,000) and the world's. The Sonnet role's failure brake (5 failed runs a UTC day) is its own too.
+
+**The runbook.**
+
+1. **Estimate** (no model call, no key needed; the shell reads the production operator's settings for the caps): `content regenerate --writer anthropic --only <keys|all-published> --estimate`.
+   It prints, per recipe and in total, the expected Sonnet writer requests, input and output tokens and dollars at the price table in code (`SONNET_PRICES`, dated),
+   a `high` case, the MiniMax support-check requests that will follow, how many UTC days the caps need, and which recipes rest on the real counts of the MiniMax take that wrote the
+   served Scroll (`basis: ledger`) and which on research size or the default. The owner reads this before anything is sent.
+2. **A first wave of 11** (`--only` eleven recipes, five waves for the 55): `--dry-run`, then send. The dev worker runs the jobs. Read `production-status --writer anthropic`
+   for `held`, `retryable` and the attempts; `reasoning unknown` must stay empty (a paid API may bill a 500 or a 529: an `unknown` attempt is written off, never resent).
+3. **Read** every held revision (`review-list`, `review-show`), the way a wave is read, and compare it with the served one.
+4. **Release or reject** each (`content release`, `content reject --reason`). Releasing replaces the served MiniMax revision.
+5. **Record** the wave's real tokens and cost (the ledger's `attempts` in `production-status`) and the support check's verdicts; they replace the estimate for the next waves.
+
+The support check is the slow step: it runs on MiniMax, a background role capped near 200 requests a day, so 55 Scrolls take about three days however fast Sonnet writes.
 
 **Leaving a wave.** Record the yield (recipes held, released, rejected, unchecked), the tokens (sum the `attempts` of `production-status`) and the top findings of `reasoning rejected` in the tracker.
 

@@ -256,6 +256,21 @@ describe('process configuration', () => {
     expect(api({ KS_WORLD: 'local' }).supplyAskDailyCap).toBe(20);
     expect(api({ KS_WORLD: 'local', KS_MADE_TO_ORDER_ENABLED: '1' }).supplyAskDailyCap).toBe(20);
   });
+  it('serves live code pictures only where the switch is set to 1, and only in dev (and the test worlds)', () => {
+    const api = (env: Record<string, string>) =>
+      readApiConfig({ ...production, ...release, DATABASE_URL: secretUrl, PORT: '4330', ...env });
+    for (const world of ['local', 'dev', 'stage', 'ci'])
+      expect(api({ KS_WORLD: world }).livePicturesEnabled).toBe(false);
+    for (const world of ['dev', 'ci', 'local'])
+      expect(api({ KS_WORLD: world, KS_LIVE_PICTURES_ENABLED: '1' }).livePicturesEnabled).toBe(true);
+    expect(api({ KS_WORLD: 'dev', KS_LIVE_PICTURES_ENABLED: '0' }).livePicturesEnabled).toBe(false);
+    // Stage and live refuse the setting whatever a settings file says; the process does not start.
+    for (const world of ['stage', 'live', 'production'])
+      expect(() => api({ KS_WORLD: world, KS_LIVE_PICTURES_ENABLED: '1' })).toThrow();
+    // Off in those worlds is fine; anything but 0 or 1 is a mistake.
+    expect(api({ KS_WORLD: 'stage', KS_LIVE_PICTURES_ENABLED: '0' }).livePicturesEnabled).toBe(false);
+    expect(() => api({ KS_WORLD: 'dev', KS_LIVE_PICTURES_ENABLED: 'true' })).toThrow();
+  });
   it('keeps the gap loop off in every world until it is switched on, and reads its depth target from one value', () => {
     const worker = (env: Record<string, string>) => readWorkerConfig({ DATABASE_URL: secretUrl, ...env });
     const api = (env: Record<string, string>) =>
@@ -806,6 +821,48 @@ describe('process configuration', () => {
     expect(
       configurationError(() => readWorkerConfig({ ...env, KS_MINIMAX_REQUEST_TIMEOUT_MS: '300001' })).problems,
     ).toEqual(['KS_MINIMAX_REQUEST_TIMEOUT_MS: out_of_range']);
+  });
+
+  it('has the Anthropic provider off by default, and asks for a Console key only when the Sonnet writer is switched on', () => {
+    // Fixture keys only.
+    const base = { DATABASE_URL: secretUrl, KS_WORLD: 'local' };
+    const fixtureKey = 'sk-ant-api03-FIXTUREfixtureFIXTUREfixture0000';
+    expect(readWorkerConfig(base).reasoning.anthropic).toBeUndefined();
+    // A key in the environment without the switch is ignored, and is not even checked.
+    expect(readWorkerConfig({ ...base, ANTHROPIC_API_KEY: 'whatever' }).reasoning.anthropic).toBeUndefined();
+    const problemsOf = (env: Record<string, string>) =>
+      configurationError(() => readWorkerConfig({ ...base, KS_SCROLL_WRITER_ANTHROPIC_ENABLED: '1', ...env }));
+    expect(problemsOf({}).problems).toEqual(['ANTHROPIC_API_KEY: missing_or_wrong_type']);
+    expect(problemsOf({ ANTHROPIC_API_KEY: '' }).problems).toEqual(['ANTHROPIC_API_KEY: missing_or_wrong_type']);
+    for (const wrong of [
+      'sk-cp-hunter2-very-secret-key-000',
+      'sk-ant-hunter2',
+      'sk-ant-admin01-hunter2-secret-000000',
+    ]) {
+      const refused = problemsOf({ ANTHROPIC_API_KEY: wrong });
+      expect(refused.problems).toEqual(['ANTHROPIC_API_KEY: invalid_format']);
+      expect(refused.message).not.toContain('hunter2');
+    }
+    expect(problemsOf({ ANTHROPIC_API_KEY: fixtureKey, KS_ANTHROPIC_MODEL: 'claude-opus-5-5' }).problems).toEqual([
+      'KS_ANTHROPIC_MODEL: not_allowed',
+    ]);
+    expect(problemsOf({ ANTHROPIC_API_KEY: fixtureKey, KS_ANTHROPIC_REQUEST_TIMEOUT_MS: '300001' }).problems).toEqual([
+      'KS_ANTHROPIC_REQUEST_TIMEOUT_MS: out_of_range',
+    ]);
+    const config = readWorkerConfig({
+      ...base,
+      KS_SCROLL_WRITER_ANTHROPIC_ENABLED: '1',
+      ANTHROPIC_API_KEY: fixtureKey,
+      KS_REASONING_ANTHROPIC_WRITER_REQUESTS_PER_DAY: '90',
+    });
+    expect(config.reasoning.provider).toBe('none');
+    expect(config.reasoning.anthropic).toEqual({
+      apiKey: fixtureKey,
+      model: 'claude-sonnet-5-5',
+      requestTimeoutMs: 240_000,
+      writerCap: { requestsPerDay: 90, tokensPerDay: 3_000_000 },
+      judgeCap: { requestsPerDay: 40, tokensPerDay: 400_000 },
+    });
   });
 
   it('has web search off, with a cap of 0 and no key, in every world by default', () => {

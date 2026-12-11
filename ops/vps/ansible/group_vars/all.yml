@@ -138,6 +138,13 @@ ks_v2_supply_gap_depth_target: {}
 # Dev since 9 Dec 2026 (#895, D-456), 20 searches a UTC day (at most five planets at four queries each).
 ks_v2_research_search_worlds: [dev]
 ks_v2_research_search_daily_cap: { dev: 20 }
+# Worlds that serve live code pictures (KS_LIVE_PICTURES_ENABLED=1, #895, D-480): model-written interactive programs that draw some pictures of a
+# Scroll, run by the reader's web client in a sandboxed frame (packages/ui/src/scroll/picture/README.md, "Live pictures"). Listing a world does three
+# things and nothing else: its API settings gain KS_LIVE_PICTURES_ENABLED=1 (the document request then carries the stored programs, to a client that
+# declares it can run them), its Caddy site serves /live-frame.html under a policy of its own, and its app policy says frame-src is that one file
+# (every other world keeps frame-src 'none'). Dev only: the roles refuse any other world, and the API refuses the setting outside dev, ci and local.
+# Nothing is served until an operator stores a program (`content live-picture put`); an empty list turns every part of it off.
+ks_v2_live_pictures_worlds: [dev]
 # How many shared Scroll productions Quartermaster's Create may start per UTC day, per world
 # (KS_SUPPLY_CREATE_DAILY_CAP, #239, D-037). Both the API (people's requests) and the worker (the
 # Planner's demand) read it; a world not listed gets 0, which turns Create off.
@@ -208,3 +215,15 @@ ks_cutroom_v2_voice_models: [gemini-tts, mai, eleven-v4-turbo, heygen-paid, qwen
 ks_cutroom_v2_worlds: [dev]
 # Enable and start ks-cutroom-v2.service. True since the memory above was measured (#907) and the commit knows the voices above.
 ks_cutroom_v2_start: true
+
+# Worlds where Claude Sonnet is the Scroll writer's second arm and the picture judge (KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1, #895, D-477). Dev only:
+# stage and live stay off. The worker unit reads the key from /etc/knowscroll/secrets/shared/anthropic.env (the owner copies it once from the Mac);
+# listing a world here before that file is on the server makes the role refuse to run, so copy the file first. The caps are the arm's own role
+# cap (content.scroll-writer.anthropic: a wave of 11 Scrolls is 11 to 33 requests, 22,000 tokens a request at most) and the judge's (content.picture-judge),
+# beside the production scope's cap above, which bounds both together with the MiniMax checker. A world listed with no cap here gets the defaults
+# (150 requests and 3,000,000 tokens a day for the writer, 40 and 400,000 for the judge).
+ks_v2_scroll_writer_anthropic_worlds: [dev]
+ks_v2_reasoning_anthropic_writer_requests_per_day: { dev: 150 }
+ks_v2_reasoning_anthropic_writer_tokens_per_day: { dev: 3000000 }
+ks_v2_reasoning_picture_judge_requests_per_day: { dev: 40 }
+ks_v2_reasoning_picture_judge_tokens_per_day: { dev: 400000 }

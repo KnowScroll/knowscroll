@@ -19,11 +19,6 @@ import { throughTheFirstHold } from './folio-hold';
  */
 
 const STYLES = ['ink', 'sketch', 'blueprint', 'chalk', 'riso', 'engraving', 'cutout', 'notebook', 'mix'] as const;
-/**
- * The kinds the board draws with the engine: the five core kinds and the newer kinds whose styled drawers have landed. A
- * newer kind whose drawer has not landed is drawn as a list by today's renderer and is not part of this check.
- */
-const DRAWN_KINDS = ['cycle', 'flow', 'grid', 'chart', 'statement', 'curve', 'scatter', 'timeline'];
 const runs = [
   { label: '390 light', viewport: { width: 390, height: 844 }, appearance: 'light' },
   { label: '390 dark', viewport: { width: 390, height: 844 }, appearance: 'dark' },
@@ -165,19 +160,33 @@ for (const style of STYLES) {
     test(`${style} draws every sample at every whole and quarter position with no fault, at ${run.label}`, async ({
       page,
     }) => {
-      test.setTimeout(240_000);
+      test.setTimeout(420_000);
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(`pageerror ${error.message}`));
       page.on('console', (message) => {
         if (message.type() === 'error') errors.push(`console ${message.text().slice(0, 200)}`);
       });
       await openBoard(page, style, run);
-      const all = await page.evaluate(() => (window as unknown as { __ksPictures: Bridge }).__ksPictures.samples());
-      const samples = all.filter((s) => DRAWN_KINDS.includes(s.kind));
-      // The board has the real pictures of the prototype's checker and the authored ones for the forms they lack, and the real
-      // samples of the newer kinds.
-      expect(samples.length).toBeGreaterThanOrEqual(17 + 7);
-      expect(new Set(samples.map((s) => s.kind))).toEqual(new Set(DRAWN_KINDS));
+      const samples = await page.evaluate(() => (window as unknown as { __ksPictures: Bridge }).__ksPictures.samples());
+      // The board has the real pictures of the prototype's checker and the authored ones for the forms they lack, and the
+      // newer kinds, which all have a drawer now (the real samples of the picture kinds fixture, and authored ones for the forms of links, slots, exchange and amounts that they lack).
+      expect(samples.length).toBeGreaterThanOrEqual(17 + 15 + 7);
+      expect(new Set(samples.map((s) => s.kind))).toEqual(
+        new Set([
+          'cycle',
+          'flow',
+          'grid',
+          'chart',
+          'statement',
+          'curve',
+          'scatter',
+          'timeline',
+          'links',
+          'slots',
+          'exchange',
+          'amounts',
+        ]),
+      );
       const faults: string[] = [];
       let drawn = 0;
       for (const { key, states } of samples) {
@@ -205,6 +214,10 @@ for (const style of STYLES) {
     });
   }
 }
+
+// The reader's largest text size (200 %) is not swept here: the board builds every sample at once, which on a loaded runner holds
+// the page past any sane wait, while a reader draws one or two pictures at a time. What 200 % must do (fit with no fault, or fail the
+// audit so the host draws the list) is the pen's audit, unit-tested in packages/ui (styled/), and the host's fallback is tested there.
 
 const words = (() => {
   const document = fence as unknown as ScrollDocumentV3;

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { borderWidth, content, layout, radius, spacing } from '@knowscroll/design-tokens';
-import type { Picture, PictureState } from '@knowscroll/scroll-model';
 import {
   Button,
   PictureDrawing,
@@ -11,41 +10,13 @@ import {
   useDisplay,
   type PictureStyleId,
 } from '@knowscroll/ui';
-import newKinds from '@knowscroll/scroll-model/fixtures/pictures/new-kinds-v3-ci.json';
+import { newKindSamples } from './new-kind-samples';
+import type { PictureSample } from './picture-sample';
 import samples from './picture-samples.json';
 
-/** One real (or, where it says so, authored) picture and the states the paragraphs of its Scroll put it in. */
-export interface PictureSample {
-  readonly key: string;
-  /** `published`: taken from a published Scroll. `authored`: written for the style checks, never product content. */
-  readonly origin: 'published' | 'authored';
-  readonly scroll: string;
-  readonly picture: Picture;
-  readonly states: readonly PictureState[];
-}
+export type { PictureSample } from './picture-sample';
 
-/**
- * The samples of the seven picture kinds added in #895 (`fixtures/pictures/new-kinds-v3-ci.json` of scroll-model): the
- * pictures of published Scrolls, each at the state of every paragraph that shows it.
- */
-const newKindSamples: readonly PictureSample[] = (
-  newKinds as unknown as {
-    readonly samples: readonly {
-      readonly key: string;
-      readonly scroll: string;
-      readonly picture: Picture;
-      readonly beats: readonly { readonly state: PictureState }[];
-    }[];
-  }
-).samples.map((sample) => ({
-  key: sample.key,
-  origin: 'published',
-  scroll: sample.scroll,
-  picture: sample.picture,
-  states: sample.beats.map((beat) => beat.state),
-}));
-
-/** The sample pictures (`picture-samples.json` and the samples of the newer kinds), as the engine reads them. */
+/** The sample pictures (`picture-samples.json`, then the newer kinds' fixtures), as the engine reads them. */
 export const pictureSamples: readonly PictureSample[] = [
   ...(samples as unknown as readonly PictureSample[]),
   ...newKindSamples,

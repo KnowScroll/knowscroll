@@ -176,6 +176,7 @@ function contentSteps(): readonly RemovalStep[] {
     { table: 'content.coverage_heads', action: 'delete', where: revisionOf() },
     { table: 'content.coverage_revisions', action: 'delete', where: revisionOf() },
     { table: 'content.library_support_checks', action: 'delete', where: revisionOf('asset_id', 'revision') },
+    { table: 'content.live_pictures', action: 'delete', where: revisionOf('asset_id', 'revision') },
     { table: 'content.release_policy_looks', action: 'delete', where: revisionOf('asset_id', 'revision') },
     { table: 'content.release_withdrawals', action: 'delete', where: revisionOf('asset_id', 'revision') },
     { table: 'content.release_risk_raises', action: 'delete', where: revisionOf('asset_id', 'revision') },
