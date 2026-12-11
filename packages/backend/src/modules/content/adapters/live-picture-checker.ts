@@ -1,4 +1,5 @@
-import { readFile, readdir, access } from 'node:fs/promises';
+import { access, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LIVE_PICTURE_KIT_VERSION } from '@knowscroll/scroll-model';
 import type { Browser, Frame, Page } from 'playwright-core';
@@ -78,7 +79,11 @@ export interface LiveCheckerSettings {
 
 /** The checker cannot run at all: nothing is wrong with a program. `code` is a short word for the operator. */
 export class LiveCheckerUnavailable extends Error {
-  constructor(readonly code: string) {
+  constructor(
+    readonly code: string,
+    /** What the browser said, when it said something (a launch failure), for the operator. */
+    readonly detail?: string,
+  ) {
     super(`live picture checker unavailable: ${code}`);
     this.name = 'LiveCheckerUnavailable';
   }
@@ -276,15 +281,29 @@ export function makeLiveProgramChecker(settings: LiveCheckerSettings): LiveProgr
     return prepared;
   };
 
+  /**
+   * Chrome writes a profile and caches under HOME, and the world's user has a home it may not write (dev's is root's
+   * `/srv/knowscroll/dev`), so it gets a fresh one of its own, removed when the browser closes. It is given only that home, the
+   * paths it needs and a language: never this process's environment, which holds the provider keys and the database's address.
+   */
   const launch = async (): Promise<Browser> => {
     const { chromium } = await import('playwright-core');
+    const home = await mkdtemp(join(tmpdir(), 'ks-live-chrome-'));
     try {
-      return await chromium.launch({
+      const browser = await chromium.launch({
         executablePath: settings.chromePath,
         headless: true,
         // Playwright starts Chrome without its sandbox unless told: this prefers Chrome's own, as the brief says.
         chromiumSandbox: settings.noSandbox !== true,
         timeout: 30_000,
+        env: {
+          HOME: home,
+          XDG_CONFIG_HOME: join(home, '.config'),
+          XDG_CACHE_HOME: join(home, '.cache'),
+          XDG_DATA_HOME: join(home, '.local', 'share'),
+          PATH: process.env['PATH'] ?? '/usr/bin:/bin',
+          LANG: 'C.UTF-8',
+        },
         args: [
           '--host-resolver-rules=MAP * ~NOTFOUND',
           '--disable-dev-shm-usage',
@@ -296,8 +315,15 @@ export function makeLiveProgramChecker(settings: LiveCheckerSettings): LiveProgr
           '--mute-audio',
         ],
       });
-    } catch {
-      throw new LiveCheckerUnavailable('chrome_launch_failed');
+      browser.on('disconnected', () => {
+        void rm(home, { recursive: true, force: true });
+      });
+      return browser;
+    } catch (error) {
+      await rm(home, { recursive: true, force: true });
+      // The first line of Chrome's own complaint says why (a home it cannot write, a missing library); it holds no secret.
+      const why = error instanceof Error ? (error.message.split('\n').find((line) => line.trim() !== '') ?? '') : '';
+      throw new LiveCheckerUnavailable('chrome_launch_failed', why.slice(0, 300));
     }
   };
 
