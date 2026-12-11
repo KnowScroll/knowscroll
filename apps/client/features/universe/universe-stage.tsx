@@ -24,6 +24,7 @@ import { viewFor, type Size, type UniverseIndex } from './universe-layout';
 import type { UniverseFrame } from './universe-camera';
 import type { SceneProps } from './scene-parts';
 import type { UniverseMapSession, UniverseViewState } from './universe-session';
+import type { OuterStop } from './voyage/outer/outer-stop';
 import type { OuterFriends } from './voyage/outer/use-outer-friends';
 import type { SearchAnswer } from './voyage/search-sky';
 import { VoyageStage } from './voyage/voyage-stage';
@@ -112,6 +113,8 @@ export function UniverseStage({
   voyage = false,
   search,
   desktop = false,
+  outerStop,
+  hasWeb,
   outerFriends,
   onFriend,
   onMap,
@@ -146,6 +149,10 @@ export function UniverseStage({
   readonly search?: SearchAnswer;
   /** The new look only: the screen is on the desktop layout, where the ship parks lower. */
   readonly desktop?: boolean;
+  /** The new look only, on the person's own signed-in Universe: the outer stop's store, as the surface decided it. */
+  readonly outerStop?: OuterStop;
+  /** With `outerStop`: your Universe has a web stop (it has a star). */
+  readonly hasWeb?: boolean;
   /** The new look only, on the person's own signed-in Universe: their friends, for the outer stop. */
   readonly outerFriends?: OuterFriends;
   /** ... and where a tap on a friend's universe goes. */
@@ -237,6 +244,8 @@ export function UniverseStage({
           {...(onMap ? { onMap } : {})}
           {...(search ? { search } : {})}
           {...(landmarksByPlanet ? { landmarksByPlanet } : {})}
+          {...(outerStop ? { outerStop } : {})}
+          {...(hasWeb ? { hasWeb } : {})}
           {...(outerFriends ? { outerFriends } : {})}
           {...(onFriend ? { onFriend } : {})}
         />
