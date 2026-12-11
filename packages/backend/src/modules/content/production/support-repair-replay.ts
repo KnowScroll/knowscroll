@@ -9,7 +9,14 @@ import { countsOf, type LibrarySentenceResult } from '../domain/library-support.
 import { libraryEvidenceOf } from './library-support.js';
 import { libraryCheckStore, type CheckSubject, type StoredLibraryCheck } from './library-support-store.js';
 import { LIBRARY_SUPPORT_V3_CHECK_VERSION, sentencesOfScrollV3 } from './library-support-v3.js';
-import { flaggedOf, SUPPORT_REPAIR_CHECK_VERSION } from './support-repair.js';
+import {
+  drawnNamesOf,
+  flaggedOf,
+  overFlagged,
+  partitionSentences,
+  repairableOf,
+  SUPPORT_REPAIR_CHECK_VERSION,
+} from './support-repair.js';
 import { makeSupportRepairStep, type SupportCheckerParts } from './support-repair-step.js';
 import { SUPPORT_CHECK_BATCH_SENTENCES, SUPPORT_CHECK_MAX_BATCHES } from './topics.js';
 import type { ClosingRun } from './types.js';
@@ -82,6 +89,15 @@ export interface ReplayLine {
   readonly requests: number;
   /** The sentences this check marks, in reading order. */
   readonly marked: readonly MarkedSentence[];
+  /** How many sentences of the revision code set aside as stating no fact (labels, the names of pictures, signposts, D-487): they are not in `sentences` and were not asked about. */
+  readonly skipped: number;
+  /**
+   * What a take would do with the marks (D-487): `held` when the checker marked no `unsupported` sentence, `repair` when it marked some and no more than
+   * 15 % (`SUPPORT_REPAIR_MAX_SHARE`) of the sentences that state a fact, `over_flagged` when it marked more, which a take holds as written, as a check failure.
+   */
+  readonly take: 'held' | 'repair' | 'over_flagged';
+  /** The `unsupported` sentences as a share of `sentences`, to four places. */
+  readonly unsupportedShare: number;
   readonly existing?: ExistingCheck;
 }
 
@@ -102,6 +118,10 @@ export interface ReplaySummary {
   readonly marked: number;
   /** The revisions the check marks no sentence of, which a take would have held as written. */
   readonly clean: number;
+  /** The revisions whose `unsupported` share is over the limit of a repair: a take holds them as written, as a check failure (D-487). */
+  readonly overFlagged: number;
+  /** The sentences code set aside as stating no fact, over every revision checked. */
+  readonly skipped: number;
 }
 
 /** What the replay reads of the store: the newest revision of an asset, a stored revision, and the library support check's result for it. Reads only. */
@@ -191,6 +211,8 @@ export function makeSupportRepairReplay(deps: SupportRepairReplayDependencies) {
     let sentenceTotal = 0;
     let markedTotal = 0;
     let clean = 0;
+    let overFlaggedTotal = 0;
+    let skippedTotal = 0;
     let stopped: ReplayStop | null = null;
     const empty = {
       sentences: 0,
@@ -201,6 +223,9 @@ export function makeSupportRepairReplay(deps: SupportRepairReplayDependencies) {
       batches: 0,
       requests: 0,
       marked: [],
+      skipped: 0,
+      take: 'held',
+      unsupportedShare: 0,
     } as const;
 
     for (const target of input.targets) {
@@ -233,7 +258,12 @@ export function makeSupportRepairReplay(deps: SupportRepairReplayDependencies) {
         skip('not_replayable', listed.code, subject.review);
         continue;
       }
-      const batches = Math.ceil(listed.sentences.length / SUPPORT_CHECK_BATCH_SENTENCES);
+      // Labels, the names of pictures and signposts state no fact, and the check never asks about them (D-487).
+      const { checked: toAsk, skipped: setAside } = partitionSentences(
+        listed.sentences,
+        drawnNamesOf(document.document.pictures),
+      );
+      const batches = Math.ceil(toAsk.length / SUPPORT_CHECK_BATCH_SENTENCES);
       // A check needs its batches and may need one more when the harness repairs an unusable reply.
       if (batches <= SUPPORT_CHECK_MAX_BATCHES && requests + batches + 1 > input.maxRequests) {
         skipped += 1;
@@ -244,7 +274,7 @@ export function makeSupportRepairReplay(deps: SupportRepairReplayDependencies) {
       const outcome = await step.check({
         jobId: stableUuid(`${invocation}:${target.assetId}:${String(revision)}`),
         draft: 1,
-        sentences: listed.sentences,
+        sentences: toAsk,
         passages: evidence.passages,
         maxBatches: SUPPORT_CHECK_MAX_BATCHES,
         signal,
@@ -273,7 +303,8 @@ export function makeSupportRepairReplay(deps: SupportRepairReplayDependencies) {
           outcome: 'unchecked',
           code: outcome.code,
           ...empty,
-          sentences: listed.sentences.length,
+          sentences: toAsk.length,
+          skipped: setAside.length,
           batches: outcome.batches,
           requests: outcome.attempts.length,
           ...(existing === undefined ? {} : { existing }),
@@ -290,6 +321,10 @@ export function makeSupportRepairReplay(deps: SupportRepairReplayDependencies) {
       sentenceTotal += counts.sentences;
       markedTotal += marked.length;
       if (marked.length === 0) clean += 1;
+      const unsupported = repairableOf(outcome.results).length;
+      const over = overFlagged(unsupported, counts.sentences);
+      if (over) overFlaggedTotal += 1;
+      skippedTotal += setAside.length;
       onLine({
         assetId: target.assetId,
         revision,
@@ -303,6 +338,9 @@ export function makeSupportRepairReplay(deps: SupportRepairReplayDependencies) {
         batches: outcome.batches,
         requests: outcome.attempts.length,
         marked,
+        skipped: setAside.length,
+        take: unsupported === 0 ? 'held' : over ? 'over_flagged' : 'repair',
+        unsupportedShare: counts.sentences === 0 ? 0 : Math.round((unsupported / counts.sentences) * 10_000) / 10_000,
         ...(existing === undefined ? {} : { existing }),
       });
     }
@@ -319,6 +357,8 @@ export function makeSupportRepairReplay(deps: SupportRepairReplayDependencies) {
       sentences: sentenceTotal,
       marked: markedTotal,
       clean,
+      overFlagged: overFlaggedTotal,
+      skipped: skippedTotal,
     };
   };
 }

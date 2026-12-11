@@ -19,9 +19,13 @@ import { hasAnswerCheck } from './review-hold.js';
 import type { ProductionRow } from './store.js';
 import type { ProductionSubject } from './subject.js';
 import {
-  flaggedOf,
+  newLabels,
+  OVER_FLAGGED_CODE,
+  overFlagged,
   placesOf,
   rejectingOf,
+  repairableOf,
+  restoreLabels,
   sentencesOfDraft,
   sentencesToRecheck,
   SUPPORT_CHECKER_ROLE_IDS,
@@ -97,6 +101,11 @@ export interface WriterStageDependencies {
    * (`KS_SCROLL_SUPPORT_REPAIR_CHECKER`), the Sonnet check role with its own cap over the Anthropic port.
    */
   readonly supportChecker?: SupportCheckerParts;
+  /**
+   * The off switch of the support repair (`KS_SCROLL_SUPPORT_REPAIR`, D-487): `off` holds a take as it was held before D-484, with no check of its sentences
+   * and no repair; its receipt says `support_repair_off`. Absent means `on`.
+   */
+  readonly supportRepair?: 'on' | 'off';
 }
 
 type Compiled = Extract<CompileOutcome, { kind: 'compiled' }>;
@@ -138,6 +147,9 @@ interface History {
   readonly first?: {
     readonly sentences: readonly LibrarySentence[];
     readonly results: readonly LibrarySentenceResult[];
+    /** The first reply and its labels, which the repair leaves as they are (D-487). */
+    readonly authored: unknown;
+    readonly labels: readonly string[];
   };
 }
 const NO_HISTORY: History = { receipts: [], closing: [] };
@@ -209,13 +221,18 @@ export function makeWriterStage(deps: WriterStageDependencies, ops: JobOperation
     if (paidAttemptIds.length < 1 || paidAttemptIds.length > mostPaidAttempts)
       return refuse(['attempt_bound_exceeded'], receipt);
     const recorded = withAccounting(receipt, attempts);
-    const compiled = stage.plan.compile(writer.output, { runId, attemptIds: paidAttemptIds, model: stage.model });
+    // The repair keeps the first draft's title and headings: a label is not checked, so none is written here (D-487).
+    const output =
+      number === 2 && history.first !== undefined
+        ? restoreLabels(history.first.authored, writer.output)
+        : writer.output;
+    const compiled = stage.plan.compile(output, { runId, attemptIds: paidAttemptIds, model: stage.model });
     if (compiled.kind === 'refused')
       return refuse(
         compiled.issues.map((issue) => issue.code),
         recorded,
       );
-    return { number, runId, authored: writer.output, compiled, receipt: recorded };
+    return { number, runId, authored: output, compiled, receipt: recorded };
   }
 
   /**
@@ -266,15 +283,27 @@ export function makeWriterStage(deps: WriterStageDependencies, ops: JobOperation
   }
 
   /**
-   * Checks every sentence of the draft against the passages it cites and acts on the verdicts (D-484). The first draft: nothing flagged, it is held;
-   * a flagged sentence earns the writer one repair, and the repaired draft is checked in turn (only the sentences it changed). The repaired draft: a
-   * sentence still `unsupported` ends the take `rejected` (`support_unsupported`); nothing left unsupported, it is held. A check that gave nothing usable holds
-   * the draft unchecked, the receipt saying so; a spent budget or quota pauses the job, which resumes from the ledger.
+   * Checks the sentences of the draft that state a fact against the passages they cite and acts on the verdicts (D-484, D-487). Labels, the names of pictures
+   * and signposts are not asked about (`partitionSentences`). The first draft: nothing `unsupported`, it is held; a few `unsupported` sentences earn the
+   * writer one repair, and the repaired draft is checked in turn (only the sentences it changed); more than 15 % of the sentences that state a fact is a check
+   * failure, not a reason to rework the Scroll, and the draft is held as written with a receipt that says so. The repaired draft: a sentence still
+   * `unsupported` ends the take `rejected` (`support_unsupported`), unless the same share is over; nothing left, it is held. A check that gave nothing usable
+   * holds the draft unchecked, the receipt saying so; a spent budget or quota pauses the job, which resumes from the ledger. Sentences the checker could not
+   * verify (`unclear`) never go back and never reject: they are counted in the receipt.
    */
   async function supportCheckDraft(stage: Stage, draft: Draft, history: History): Promise<ProduceScrollResult> {
     const { row } = stage;
     const listed = sentencesOfDraft(draft.compiled);
     if (listed.kind === 'refused') return publishUnchecked(stage, draft, history, listed.code);
+    // A repair never changes the title or a heading (`restoreLabels` puts them back); one that still brings a new label, because the drafts do not line up, ends the take.
+    if (history.first !== undefined && newLabels(history.first.labels, listed.labels).length > 0)
+      return ops.end(
+        row,
+        'rejected',
+        ['support_repair_labels_changed'],
+        [draft.receipt, ...history.receipts],
+        [...history.closing, { runId: draft.runId, state: 'failed' }],
+      );
     const toCheck =
       history.first === undefined
         ? listed.sentences
@@ -299,12 +328,27 @@ export function makeWriterStage(deps: WriterStageDependencies, ops: JobOperation
         results: checked.results,
         rechecked: toCheck.length,
         batches: checked.batches,
+        skipped: listed.skipped.length,
+        checkable: listed.sentences.length,
       }),
       checked.attempts,
     );
-    const flagged = flaggedOf(checked.results);
+    const unsupported = repairableOf(checked.results);
+    // More than the share a repair may be asked about is a checker that has not read the passages as a reader would: held as written, the receipt keeping what it marked.
+    const heldAsWritten = (results: readonly LibrarySentenceResult[]) =>
+      overFlagged(results.length, listed.sentences.length)
+        ? publishDraft(
+            stage,
+            draft,
+            history,
+            [receipt, uncheckedReceipt(draft.number, checker.name, OVER_FLAGGED_CODE, checked.batches)],
+            checked.runs,
+          )
+        : undefined;
     if (draft.number === 1) {
-      if (flagged.length === 0) return publishDraft(stage, draft, history, [receipt], checked.runs);
+      if (unsupported.length === 0) return publishDraft(stage, draft, history, [receipt], checked.runs);
+      const over = heldAsWritten(unsupported);
+      if (over !== undefined) return over;
       // The first draft is superseded by its repair: its writer receipt is kept as history, not as the Scroll's writer.
       const earlier: History = {
         receipts: [
@@ -313,22 +357,19 @@ export function makeWriterStage(deps: WriterStageDependencies, ops: JobOperation
           receipt,
         ],
         closing: [...history.closing, { runId: draft.runId, state: 'failed' }, ...checked.runs],
-        first: { sentences: listed.sentences, results: checked.results },
+        first: {
+          sentences: listed.sentences,
+          results: checked.results,
+          authored: draft.authored,
+          labels: listed.labels,
+        },
       };
-      // A draft with more than thirty sentences the checker found unsupported did not keep to its passages: it is rejected, not repaired. Sentences
-      // the checker could not verify (`unclear`) are the checker's doing as much as the writer's, so they never reject on their count: the repair is told of
-      // the unsupported first and as many of the rest as fit.
-      const unsupported = flagged.filter((result) => result.outcome === 'unsupported');
-      if (unsupported.length > SUPPORT_REPAIR_MAX_SENTENCES)
-        return ops.end(row, 'rejected', ['support_unsupported'], earlier.receipts, earlier.closing);
-      const told = [...unsupported, ...flagged.filter((result) => result.outcome !== 'unsupported')].slice(
-        0,
-        SUPPORT_REPAIR_MAX_SENTENCES,
-      );
-      return repairDraft(stage, draft, listed, told, earlier);
+      return repairDraft(stage, draft, listed, unsupported.slice(0, SUPPORT_REPAIR_MAX_SENTENCES), earlier);
     }
     const rejecting = rejectingOf(checked.results);
     if (rejecting.length === 0) return publishDraft(stage, draft, history, [receipt], checked.runs);
+    const over = heldAsWritten(rejecting);
+    if (over !== undefined) return over;
     return ops.end(
       row,
       'rejected',
@@ -391,7 +432,11 @@ export function makeWriterStage(deps: WriterStageDependencies, ops: JobOperation
   async function settleFirstDraft(stage: Stage, writer: Proposed): Promise<ProduceScrollResult> {
     const draft = await acceptDraft(stage, stage.row.writer_run_id, writer, 1, NO_HISTORY);
     if (isResult(draft)) return draft;
-    if (hasAnswerCheck(stage.subject)) return supportCheckDraft(stage, draft, NO_HISTORY);
+    if (hasAnswerCheck(stage.subject)) {
+      // The off switch (D-487): held as before D-484, with a receipt that says the check did not run.
+      if (deps.supportRepair === 'off') return publishUnchecked(stage, draft, NO_HISTORY, 'support_repair_off');
+      return supportCheckDraft(stage, draft, NO_HISTORY);
+    }
     return ops.publish(stage.subject, stage.row, [draft.receipt], draft.authored, draft.compiled, draft.runId, []);
   }
 

@@ -84,7 +84,14 @@ interface World {
 }
 
 /** A stage over fake ports, and everything the job was told to do with its result. */
-function stageOver(world: World, options: { readonly sonnetChecker?: boolean; readonly sonnetWriter?: boolean } = {}) {
+function stageOver(
+  world: World,
+  options: {
+    readonly sonnetChecker?: boolean;
+    readonly sonnetWriter?: boolean;
+    readonly supportRepair?: 'on' | 'off';
+  } = {},
+) {
   const calls: Call[] = [];
   const published: {
     readonly receipts: readonly RoleReceipt[];
@@ -223,6 +230,7 @@ function stageOver(world: World, options: { readonly sonnetChecker?: boolean; re
       withScope,
       harness: minimax,
       model: 'MiniMax-M3.1-Flash',
+      ...(options.supportRepair === undefined ? {} : { supportRepair: options.supportRepair }),
       ...(options.sonnetWriter === true ? { anthropic: { harness: sonnet, model: 'claude-sonnet-5-5' } } : {}),
       ...(options.sonnetChecker === true
         ? {
@@ -242,6 +250,9 @@ function stageOver(world: World, options: { readonly sonnetChecker?: boolean; re
   return { run, calls, published, ended };
 }
 
+/** The numbers, in the fixture draft, of the sentences code sets aside as stating no fact: labels and the names of pictures. */
+const SET_ASIDE: readonly number[] = [1, 3, 9, 21, 26, 32, 40, 47];
+
 const purposes = (calls: readonly Call[]): string[] => calls.map((call) => call.purpose);
 const checkCalls = (calls: readonly Call[]): Call[] => calls.filter((call) => call.purpose === 'support-repair-check');
 const textOf = (call: Call, ref: string): string => call.items.find((item) => item.ref === ref)?.text ?? '';
@@ -259,8 +270,11 @@ describe('a draft whose every sentence a cited passage states (D-484)', () => {
       'support-repair-check',
     ]);
     const checks = checkCalls(world.calls);
-    expect(checks.map((call) => call.listed.length)).toEqual([25, 25, 11]);
-    expect(checks.flatMap((call) => call.listed)).toEqual(Array.from({ length: 61 }, (_, index) => index + 1));
+    expect(checks.map((call) => call.listed.length)).toEqual([25, 25, 3]);
+    // The draft has 61 sentences; the title, three headings, an aside's title and three picture names (8) state no fact and are not asked about (D-487).
+    expect(checks.flatMap((call) => call.listed)).toEqual(
+      Array.from({ length: 61 }, (_, index) => index + 1).filter((n) => !SET_ASIDE.includes(n)),
+    );
     // The runs are the job's own, one for each batch, and the checker's own role and version are what the ledger names.
     expect(checks.map((call) => call.runId)).toEqual([0, 1, 2].map((batch) => supportCheckRunId(JOB, 1, batch)));
     for (const call of checks) {
@@ -280,11 +294,31 @@ describe('a draft whose every sentence a cited passage states (D-484)', () => {
     );
     expect(held?.receipts.map((receipt) => receipt.role)).toEqual(['writer', 'answer_check', 'support_check']);
     expect(supportReceipts(held?.receipts ?? [])).toMatchObject([
-      { kind: 'checked', draft: 1, checker: 'minimax', sentences: 61, batches: 3, unsupported: [], unclear: 0 },
+      {
+        kind: 'checked',
+        draft: 1,
+        checker: 'minimax',
+        sentences: 53,
+        skipped: 8,
+        checkable: 53,
+        batches: 3,
+        unsupported: [],
+        unclear: 0,
+      },
     ]);
     expect(supportReceipts(held?.receipts ?? [])[0]).not.toHaveProperty('flagged');
   });
 });
+
+/** The paragraphs of the fixture draft, by their place in its reply. */
+const PARAGRAPHS = [2, 3, 5, 6, 7, 9, 10, 12, 13, 14] as const;
+/** The clean draft with `count` sentences no passage states, one to a paragraph. */
+function withInvented(count: number): WrittenScrollV3 {
+  let draft = cleanDraft();
+  for (let i = 0; i < count; i += 1)
+    draft = withSentence(draft, PARAGRAPHS[i]!, `Invented added sentence ${'abcdefghij'[i]!} of a CI fixture.`);
+  return draft;
+}
 
 describe('a draft with a sentence no cited passage states (D-484)', () => {
   const flaggedFirst = withSentence(cleanDraft(), 5, UNCITED);
@@ -334,7 +368,7 @@ describe('a draft with a sentence no cited passage states (D-484)', () => {
     expect(textOf(repair, 'support:passages')).toBe(`[e1] ${passageTexts[0]!}`);
     expect(JSON.parse(textOf(repair, 'support:previous-draft'))).toEqual(JSON.parse(JSON.stringify(flaggedFirst)));
 
-    // The second check reads only what the repair changed: the one sentence it wrote; the sixty others stand as the first check left them.
+    // The second check reads only what the repair changed: the one sentence it wrote; the fifty-three others stand as the first check left them.
     const second = checkCalls(world.calls).at(-1)!;
     expect(second.runId).toBe(supportCheckRunId(JOB, 2, 0));
     expect(JSON.parse(textOf(second, 'support:sentences'))).toMatchObject({ text: MENDED, cites: ['e1'] });
@@ -354,7 +388,8 @@ describe('a draft with a sentence no cited passage states (D-484)', () => {
     const [first, again] = supportReceipts(held?.receipts ?? []);
     expect(first).toMatchObject({
       draft: 1,
-      sentences: 62,
+      sentences: 54,
+      skipped: 8,
       unsupported: [{ number: expect.any(Number) as number, kind: 'not_stated' }],
       flagged: [{ outcome: 'unsupported', text: UNCITED }],
     });
@@ -414,19 +449,46 @@ describe('a draft with a sentence no cited passage states (D-484)', () => {
     expect(second?.flagged?.map((sentence) => sentence.text)).toEqual([UNCITED]);
   });
 
-  it('is not repaired when more than thirty sentences are flagged: its writer did not keep to the passages, and the take is rejected', async () => {
-    const world = stageOver({ unsupported: (_text, n, call) => call <= 3 && n <= 31 });
-    expect(await world.run()).toMatchObject({ outcome: 'rejected', codes: ['support_unsupported'] });
+  it('is not repaired when more than 15 % of the sentences that state a fact are unsupported: that is the checker, not the writer, and the draft is held as written with a code', async () => {
+    // 31 of the 53 sentences it is asked about.
+    const world = stageOver({ unsupported: (_text, n, call) => call <= 3 && n <= 37 });
+    expect(await world.run()).toMatchObject({ outcome: 'published' });
     expect(purposes(world.calls)).not.toContain('scroll-writer-support-repair');
-    const [ended] = world.ended;
-    // The receipt keeps the count whole and the words of a dozen.
-    const [receipt] = supportReceipts(ended?.receipts ?? []);
+    expect(world.ended).toHaveLength(0);
+    const [held] = world.published;
+    // The receipt keeps the count whole and the words of a dozen, and then says the check failed.
+    const [receipt, failed] = supportReceipts(held?.receipts ?? []);
     expect(receipt?.unsupported).toHaveLength(31);
     expect(receipt?.flagged).toHaveLength(12);
+    expect(failed).toMatchObject({ kind: 'unchecked', code: 'support_check_over_flagged', draft: 1 });
+    expect(held?.writerRunId).toBe(WRITER_RUN);
   });
 
-  it('does not reject a draft for how many sentences the checker could not verify: the repair is told of thirty at most, the unsupported first', async () => {
-    // The checker quotes badly for more than forty sentences of the first draft and finds one unsupported: the take is repaired, not rejected.
+  it('repairs a draft whose unsupported sentences are within 15 %: seven of 60 go back, ten of 63 do not', async () => {
+    const within = stageOver({
+      first: withInvented(7),
+      unsupported: (text) => text.startsWith('Invented added sentence'),
+      repaired: cleanDraft(),
+    });
+    expect(await within.run()).toMatchObject({ outcome: 'published' });
+    const repair = within.calls.find((call) => call.purpose === 'scroll-writer-support-repair')!;
+    expect(
+      textOf(repair, 'support:problems')
+        .split('\n')
+        .filter((line) => /^\d+\. /u.test(line)),
+    ).toHaveLength(7);
+    // Ten added to the 53 are 10 of 63 (16 %): over the share, so the draft is held as written and nothing is sent back.
+    const ten = stageOver({
+      first: withInvented(10),
+      unsupported: (text) => text.startsWith('Invented added sentence'),
+      repaired: cleanDraft(),
+    });
+    expect(await ten.run()).toMatchObject({ outcome: 'published' });
+    expect(purposes(ten.calls)).not.toContain('scroll-writer-support-repair');
+  });
+
+  it('never sends a sentence the checker could not verify back: the repair is told of the unsupported ones alone, and the receipt counts the rest', async () => {
+    // The checker quotes badly for many sentences of the first draft and finds one unsupported: the take is repaired for that one only.
     const world = stageOver({
       first: flaggedFirst,
       unsupported: (text, _n, call) => text === UNCITED && call <= 3,
@@ -438,8 +500,23 @@ describe('a draft with a sentence no cited passage states (D-484)', () => {
     const lines = textOf(repair, 'support:problems')
       .split('\n')
       .filter((line) => /^\d+\. /u.test(line));
-    expect(lines).toHaveLength(30);
+    expect(lines).toHaveLength(1);
     expect(lines[0]).toContain(UNCITED);
+    const [first] = supportReceipts(world.published[0]?.receipts ?? []);
+    expect(first?.unclear).toBeGreaterThan(10);
+  });
+
+  it('holds the repaired draft as written when the second check marks more than 15 %, instead of rejecting a take for what the checker did', async () => {
+    // The repair writes ten new sentences and the second check marks them all.
+    const world = stageOver({
+      first: flaggedFirst,
+      unsupported: (text, _n, call) => (call <= 3 ? text === UNCITED : text.startsWith('Invented added sentence')),
+      repaired: withInvented(10),
+    });
+    expect(await world.run()).toMatchObject({ outcome: 'published' });
+    expect(world.ended).toHaveLength(0);
+    const second = supportReceipts(world.published[0]?.receipts ?? []).at(-1);
+    expect(second).toMatchObject({ kind: 'unchecked', code: 'support_check_over_flagged', draft: 2 });
   });
 
   it('keeps a sentence the checker could not verify out of the take’s way after the repair, and says how many in the receipt', async () => {
@@ -489,6 +566,78 @@ describe('what the repair may not spend (D-484)', () => {
     // Two are allowed: the repair and the harness’s one repair of a reply the compile refuses.
     const two = stageOver({ first: flaggedFirst, unsupported: markUncited, repairAttempts: 2 });
     expect(await two.run()).toMatchObject({ outcome: 'published' });
+  });
+});
+
+describe('what a repair may not touch, and the off switch (D-487)', () => {
+  const flaggedFirst = withSentence(cleanDraft(), 5, UNCITED);
+  const markUncited = (text: string) => text === UNCITED;
+
+  it('keeps the title and every heading of the first draft when the writer rewords them in the repair: a label is not checked, so none is written there', async () => {
+    const reworded = JSON.parse(JSON.stringify(cleanDraft())) as { title: string; items: Record<string, string>[] };
+    reworded.title = 'A brand new title that nobody checked';
+    for (const item of reworded.items) if (item['type'] === 'section') item['title'] = `${item['title']!} (reworded)`;
+    const world = stageOver({
+      first: flaggedFirst,
+      unsupported: markUncited,
+      repaired: reworded as unknown as WrittenScrollV3,
+    });
+    expect(await world.run()).toMatchObject({ outcome: 'published' });
+    const held = world.published[0]?.authored as { title: string; items: Record<string, string>[] };
+    const first = flaggedFirst as unknown as { title: string; items: Record<string, string>[] };
+    expect(held.title).toBe(first.title);
+    expect(held.items.filter((item) => item['type'] === 'section').map((item) => item['title'])).toEqual(
+      first.items.filter((item) => item['type'] === 'section').map((item) => item['title']),
+    );
+    // The aside's title is a label too.
+    expect(held.items.filter((item) => item['type'] === 'aside').map((item) => item['title'])).toEqual(
+      first.items.filter((item) => item['type'] === 'aside').map((item) => item['title']),
+    );
+  });
+
+  it('ends the take when a repaired draft still has a label the first did not, because the drafts do not line up and no title can be put back', async () => {
+    // The repair adds an aside, so the asides of the two replies do not line up and `restoreLabels` cannot say which title is which.
+    const extra = JSON.parse(JSON.stringify(cleanDraft())) as { items: Record<string, string>[] };
+    const aside = extra.items.find((item) => item['type'] === 'aside')!;
+    extra.items.splice(extra.items.indexOf(aside) + 2, 0, { ...aside, title: 'An aside nobody checked' });
+    const world = stageOver({
+      first: flaggedFirst,
+      unsupported: markUncited,
+      repaired: extra as unknown as WrittenScrollV3,
+    });
+    expect(await world.run()).toMatchObject({ outcome: 'rejected', codes: ['support_repair_labels_changed'] });
+    expect(world.published).toHaveLength(0);
+    expect(world.ended[0]?.closing.map((run) => run.state)).toContain('failed');
+  });
+
+  it('asks the writer, in the repair’s request, to leave the title and the headings as they are and to change the listed sentences alone', async () => {
+    const world = stageOver({ first: flaggedFirst, unsupported: markUncited, repaired: cleanDraft() });
+    await world.run();
+    const repair = world.calls.find((call) => call.purpose === 'scroll-writer-support-repair')!;
+    expect(repair.role.instructions).toContain(
+      'Keep the title, the dek, every section title and the title of every aside exactly as they were',
+    );
+    expect(repair.role.instructions).toContain('For each listed sentence, and for no other');
+  });
+
+  it('holds a take as it was held before D-484 when the switch is off: no check, no repair, and a receipt that says so', async () => {
+    const world = stageOver({ first: flaggedFirst, unsupported: markUncited }, { supportRepair: 'off' });
+    expect(await world.run()).toMatchObject({ outcome: 'published' });
+    expect(purposes(world.calls)).toEqual(['scroll-writer']);
+    const [held] = world.published;
+    expect(held?.writerRunId).toBe(WRITER_RUN);
+    expect(held?.alsoClose).toEqual([]);
+    expect(supportReceipts(held?.receipts ?? [])).toMatchObject([
+      { kind: 'unchecked', code: 'support_repair_off', draft: 1 },
+    ]);
+  });
+
+  it('checks when the switch is on, and when it is not set', async () => {
+    for (const supportRepair of [undefined, 'on' as const]) {
+      const world = stageOver({}, supportRepair === undefined ? {} : { supportRepair });
+      expect(await world.run()).toMatchObject({ outcome: 'published' });
+      expect(checkCalls(world.calls).length).toBeGreaterThan(0);
+    }
   });
 });
 
