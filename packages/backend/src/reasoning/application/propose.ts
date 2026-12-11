@@ -42,8 +42,11 @@ import {
   type RunDescriptor,
 } from './ports.js';
 
-/** The most a role may ask a provider to produce in one answer. */
-export const MAX_ROLE_OUTPUT_TOKENS = 16_384;
+/**
+ * The most a role may ask a provider to produce in one answer. 32,768 since the live code writer (#895, D-480), whose program and the
+ * thinking before it did not fit in 16,384 (the round-6 prototype's MiniMax calls ran out at 16,000 often); every other role asks for far less.
+ */
+export const MAX_ROLE_OUTPUT_TOKENS = 32_768;
 /** Context bounds (before the request-size check). */
 export const MAX_CONTEXT_ITEMS = 64;
 export const MAX_CONTEXT_ITEM_CHARS = 32_768;

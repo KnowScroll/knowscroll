@@ -351,6 +351,17 @@ export {
   type PutLivePictureResult,
 } from './live-picture-store.js';
 export { serperSearch } from '../../../infrastructure/research/serper.js';
+/**
+ * The live code generator's adapters (#895, D-480): the candidates and the stored document of one (reads only) and the checker, which drives the
+ * installed Chrome. Playwright is loaded when the checker first runs, never at start-up.
+ */
+export {
+  listLivePictureCandidates,
+  readLivePictureSource,
+  type LivePictureCandidate,
+  type LivePictureSource,
+} from './live-picture-candidates.js';
+export { LiveCheckerUnavailable, makeLiveProgramChecker, type LiveProgramChecker } from './live-picture-checker.js';
 /** The topic growth pass's session advisory lock: one pass at a time, on one dedicated connection, with no transaction across a model call. */
 export const topicGrowthLock = (db: Kysely<Database>): TopicGrowthLock => ({
   exclusively: (work) => withSessionLock(db, 'content.grow-topics', work),

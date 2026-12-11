@@ -325,3 +325,22 @@ first layout is exact.
 is the prototype's, by hash; the page has no inline script) and `e2e/live-pictures.spec.ts` (everything above, in a real browser).
 **Updating the pen:** replace the section of `live-frame.js` between the markers, change the recorded sha256, `KIT_VERSION` and
 `LIVE_PICTURE_KIT_VERSION` together (the test fails until they agree), and retire or re-check every stored program.
+
+### Making the programs (D-483)
+
+The server makes the programs: the operator command `content live-picture make` (`apps/worker/src/live-picture-make-operator.ts`,
+runbook in `docs/v2/operations/scroll-production.md`). It is the round-6 prototype's pipeline on the server, so a program is stored only
+after the same things happened to it that the owner saw in the prototype, plus the limits a server needs.
+
+| Step | What happens | Where |
+| --- | --- | --- |
+| Which picture | Of each served document v3 Scroll whose `shape` is `mechanism`, the picture the most beats show, of kind flow, cycle or grid (`content live-picture candidates`). | `production/live-picture/sample.ts`, `adapters/live-picture-candidates.ts` |
+| Write | MiniMax, through the production harness and ledger, role `content.live-picture-writer` (its own daily cap, dev only, off by default), 32,000 output tokens. The request is the prototype's "spec4" (the pen, how a program is built, the checker's rules, a worked example) with the essay's beats, their states and linked phrases, the picture's data, and the two library programs most like it. Three attempts at once; each is repaired up to twice by sending the checker's exact fault lines back. | `domain/live-picture/writer-instructions.ts`, `request.ts`, `production/live-picture/writer.ts`, `make.ts` |
+| Check | Headless Chrome (the installed one, its own sandbox), **every request outside the checker's own four files refused**, the program run inside the very `live-frame.html` and `live-frame.js` the web ships, in the sandboxed frame under the frame's policy, with the real fonts, at 390 px, light and dark, at every state and at quarter steps between. The prototype's faults (error, text outside the plate, text under 13 units, text over text, text on a shape or line that is not its own, too few shapes, a drawing that never changes) plus **time limits**: the drawing must be built within 2 s and each state taken within 250 ms, else the fault is `timeout` and the browser is closed. The store-time check runs first. | `adapters/live-picture-checker.ts`, `live-picture-checker-pages.ts` |
+| Judge | Claude Sonnet (`judgePictures`, role `content.picture-judge`) looks at a screenshot of every clean attempt at each paragraph and scores mechanism, labels, follows, readable and plate from 0 to 2. The best total wins. | `domain/live-picture/judge.ts`, `production/live-picture/judge.ts` |
+| Gate | A total of **6 of 10** or more is stored (above the fixed pictures' about 4 and MiniMax's best-of-three mean of 5.0 in round 6). Under it, or with no clean attempt, nothing is stored and the fixed picture stays. | `LIVE_PICTURE_GATE` |
+| Store | `putLivePicture` with the score, the judge's notes, the model and the pen's version. | `adapters/live-picture-store.ts` |
+
+The example library is a committed fixture (`content/fixtures/live-picture-library/programs.json`, labelled: examples for a request, never
+stored, served or shown to a reader). The checker's own tests run every program in it through the shipped frame.
+

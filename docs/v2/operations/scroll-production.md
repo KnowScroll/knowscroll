@@ -665,9 +665,10 @@ The rules do not change:
 
 A live code picture is a small interactive program a model wrote for one picture of a document v3. It draws the mechanism, follows the
 paragraphs and answers a drag or a tap, in the reader's browser, in a sandboxed frame that cannot reach the app, the reader's data or the
-network (the security model is in `packages/ui/src/scroll/picture/README.md`, "Live pictures"). This slice stores a program and serves
-it; a later slice writes them with a model. **It is served only in a world listed in `ks_v2_live_pictures_worlds` (dev), only to a web
-client that declared `livePictures: 1`, and nothing is served until you store a program.** Stage and live never serve one.
+network (the security model is in `packages/ui/src/scroll/picture/README.md`, "Live pictures"). `put`, `list` and `retire` store, show and
+retire a program by hand; `candidates` and `make` (D-483, below) pick a picture, have a model write a program, check it, judge it and store it.
+**It is served only in a world listed in `ks_v2_live_pictures_worlds` (dev), only to a web client that declared `livePictures: 1`, and
+nothing is served until a program is stored.** Stage and live never serve one.
 
 Commands (the content operator; the worlds are `local`, `ci`, `dev` and `stage`, as for every content command; no model call, nothing is run):
 
@@ -686,6 +687,71 @@ Commands (the content operator; the worlds are `local`, `ci`, `dev` and `stage`,
   fixed picture again at the next open. Exit 2 when none was ready.
 
 Exit status: 0 done, 2 refused or bad usage, 1 a failure.
+
+### Making one: candidates, a dry run, a run, then look (#895, D-483)
+
+`content live-picture make` is the one live-picture command that calls a model. It writes a program with MiniMax (best of three attempts, each
+repaired up to twice from the checker's exact fault lines), runs each in a network-blocked Chrome inside the very frame the web ships, has the
+strict Sonnet judge score every clean attempt from screenshots, and **stores the best only if its total is 6 of 10 or more**; under that, or with
+no clean attempt, nothing is stored and the fixed picture stays (that is the answer, not a failure). The owner's rule (Q35 A) is mechanism pictures
+only, so it works on pictures of kind flow, cycle or grid of served document v3 Scrolls whose shape is `mechanism`.
+
+1. **Which picture.** `node dist/operator.js content live-picture candidates [--limit 20]` prints one JSON line: for each served mechanism Scroll the
+   picture the most beats show (asset, revision, picture id, the Scroll's and the picture's title, kind, beats) and `program`: `ready` when one is stored.
+   Only the revision the asset serves now is listed.
+2. **Dry run.** `node dist/operator.js content live-picture make --asset <uuid> --revision <n> --picture <picture id> --dry-run`. It does everything
+   and stores nothing, and it **spends the same as a real run**: up to 9 MiniMax requests (about 25,000 tokens each, thinking included) and up to
+   3 Sonnet judge requests with screenshots (a few cents at the table in code, `SONNET_PRICES`; at most about $0.20 if every judgement used its 4,000-token ceiling). Allow 5 to 20 minutes: the three attempts write at once, the
+   checker runs one program at a time (about 10 s each), and the judge answers in about 30 s. Progress lines go to stderr; the result is one JSON line on
+   stdout. `--best <1-5>` (default 3) and `--rounds <0-4>` (default 2) change what it tries and spend.
+3. **Make it.** The same command without `--dry-run`. A winner at or above the gate is stored with its score, the judge's notes and the model, and
+   replaces a program already stored for that picture in the same transaction (the old one is retired, so the reader never sees none).
+4. **Read it on dev.** Open the Scroll in a browser as a disposable account on a screen wide enough for the figure (a phone width works): the picture is
+   the program, drawn in the frame. `data-ks-figure-style="live"` is the program, `live-fallback` with `data-ks-figure-reason` says why it was not. Try
+   a drag or a tap on it; scroll through the paragraphs. A picture you do not like: `content live-picture retire ...` and the fixed picture is back.
+
+The result line (`result` is `stored`, `would_store` for a dry run, `not_stored` or `refused`) carries: `decision` (`store`, `below_gate`,
+`no_clean_attempt`, `not_judged`, `stopped`) and `why` in words; `gate` (`total` 6, `passed`); for each attempt the faults left in each round
+(`faultsPerRound`: `[7, 2, 0]` is a first answer with 7 faults, a repair with 2, a second repair clean), what the checker found by kind, whether it ended clean
+and its judge `score` and `scores`; `scores` (every judged total) and the `winner`; `usage` for each role (requests, input and output tokens; for the judge
+also `usd` and the date of the price table); the checker's start-up time and whether the real fonts were found; the library programs shown as examples. It
+never holds a program or a screenshot. Exit status: 0 stored (or would be), 2 nothing stored or refused, 1 a failure.
+
+What it refuses before it spends (`result: refused`, `code`): `configuration` (the world is not dev, ci or local, `KS_LIVE_PICTURES_ENABLED` is not 1, the frame
+folder is not set; `problems` names the settings, never a value), `production_disabled`, `writer_unavailable` (no MiniMax), `judge_unavailable` (no
+Anthropic key or switch), `live_picture_writer_off` (no cap for the writer), `revision_not_found`, `not_document_v3`, `not_served` (the asset serves another
+revision now), `document_unreadable`, `not_a_mechanism`, `no_such_picture`, `picture_kind_not_live`, `picture_not_shown`, and `checker_unavailable` with a
+`reason` (below). The checker is started and run once on its own small program **before any model is asked**, so a server that cannot run it costs nothing.
+
+**What it needs on the server** (Ansible writes it for dev only: `ks_v2_live_picture_writer_worlds`, with the caps and paths in `group_vars/all.yml`):
+
+| Setting | Default | What it is |
+| --- | --- | --- |
+| `KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY`, `..._TOKENS_PER_DAY` | none (the command refuses) | the writer's own role cap, `content.live-picture-writer`; dev: 36 requests and 1,200,000 tokens a UTC day, about four pictures. The production scope's and the world's caps bound it too, and the judge has its own (`KS_REASONING_PICTURE_JUDGE_*`, 40 requests, 400,000 tokens) |
+| `KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1`, `ANTHROPIC_API_KEY` | off | the Sonnet judge, as for the Sonnet Scroll writer (D-477): the key comes from the shell's environment as for `produce-scroll --writer anthropic` |
+| `KS_LIVE_PICTURES_ENABLED=1` | off | already on for dev; the command is refused where it is not |
+| `KS_LIVE_PICTURE_CHROME_PATH` | `/usr/bin/google-chrome` | the Chrome to drive: the one the `cutroom_v2` role installs, with its AppArmor profile |
+| `KS_LIVE_PICTURE_FRAME_DIR` | none (required) | the web export Caddy serves (`/srv/knowscroll/dev/current/web`), which holds `live-frame.html` and `live-frame.js` (the very files a reader gets; a frame whose pen is not the one programs are stored under is refused: `frame_pen_mismatch`) and the two fonts the pen draws with (looked for below it; without them the checker refuses, `fonts_missing`, since labels would be measured in other fonts) |
+| `KS_LIVE_PICTURE_FONT_DIR`, `KS_LIVE_PICTURE_CHROME_NO_SANDBOX` | the frame folder; `0` | where else to look for the fonts; `1` to start Chrome without its own sandbox |
+
+**Chrome on the server.** The command runs as the world's user (`ks2-dev`) and starts Chrome headless **with Chrome's own sandbox** (Playwright's default is to switch it
+off; the checker switches it on). On Ubuntu 24.04 that needs the AppArmor profile `/etc/apparmor.d/chrome` that the `cutroom_v2` role checks for. If Chrome
+cannot start the result is `checker_unavailable` with `chrome_launch_failed`: run `/usr/bin/google-chrome --headless=new --dump-dom about:blank` as `ks2-dev` to see
+why (a missing profile, a home folder it cannot write: try `HOME=/tmp`). Only if the server cannot give Chrome its sandbox, set
+`KS_LIVE_PICTURE_CHROME_NO_SANDBOX=1` in the shell of that one run; the boundary is then the checker's network block (every request outside its own four files is
+refused, and Chrome's resolver is off), the frame's sandbox and policy, and the service user, and the run is for pictures only you have chosen. Other reasons:
+`chrome_missing` (the path), `frame_missing` (the folder or its files are not readable by `ks2-dev`), `frame_pen_mismatch`, `fonts_missing`, `preflight_failed:<kind>`.
+
+**Time limits (D-480's open risk).** The checker starts a program in a frame of Chrome and holds it to 2 seconds to build its drawing (from the frame's
+`ks-init` to its `ks-ready`) and 250 ms to take each change of state. Both limits are timers of the command's own process, because a program that loops forever
+also stops its page's timers; when one passes the browser is closed, the fault is `timeout`, and the attempt is sent back to the writer as a repair with
+that line. A program that never ends therefore costs the command a few seconds and can never reach a reader: it is never judged and never stored.
+
+**Backing out.** Nothing stored is final: `content live-picture retire` returns the fixed picture. To stop all making, remove the world from
+`ks_v2_live_picture_writer_worlds` (the command then refuses with `live_picture_writer_off`), or set the caps to 0 by removing the setting. Run the playbook with
+`ops/vps/ansible/run.sh --check --diff` first: the only difference is six lines in the dev settings file (the two caps, the Chrome path, the frame folder and their
+comment); stage's and live's files and every Caddy file render byte for byte as before. The worker needs a restart to read the caps; an operator shell picks the settings
+up when it reads the file again.
 
 **Turn it on or off for dev.** `ops/vps/ansible/group_vars/all.yml`, `ks_v2_live_pictures_worlds: [dev]` (an empty list turns every part
 off; the role refuses any world but dev). Listing a world writes `KS_LIVE_PICTURES_ENABLED=1` into the API settings, makes the Caddy
