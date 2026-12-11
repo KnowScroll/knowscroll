@@ -23,7 +23,7 @@ render values and report semantic actions; backend authority remains on the serv
 | Talk | [conversations-screen.tsx](conversations/conversations-screen.tsx) | Direct inbox and conversation screen |
 | Threads | [thread-screen.tsx](threads/thread-screen.tsx) | Member-only discussion, coarse shared places and per-person reading |
 | What if | [branch-screen.tsx](scenarios/branch-screen.tsx) | Open a thread branch; choosing a direction is separate from proposing one. Off in every world (D-436): [the switch](../providers/made-to-order.tsx) decides whether any of it is drawn |
-| Rooms | [room-workspace.tsx](rooms/room-workspace.tsx) | The room's layout: one room, its channel list and its people for every screen in it; three panes from 1024 px (D-490) |
+| Rooms | [room-workspace.tsx](rooms/room-workspace.tsx) | The room's layout: one room, its channel list and its people for every screen in it; three panes from 1024 px (D-493) |
 | Notices | [notice-banner.tsx](notices/notice-banner.tsx) | The in-app banner for a mention (D-491) and the reads behind it; the room's Notifications sheet is in `rooms/notify-sheet.tsx` and the row badges in `rooms/room-row.tsx` |
 | Sharing | [shared-links-screen.tsx](sharing/shared-links-screen.tsx) | List/revoke the person's links; API serves the public `/s` landing |
 | Privacy | [guide](privacy/README.md) | Recording, export, Clear and deletion |
@@ -61,7 +61,7 @@ paragraph. The existing first-visit notice and AI here settings explain reading 
 
 Room composers offer a roster in three sections when @ is typed at a word boundary: "Here now" (people with a fresh
 presence lease), "In this room" and "Living here" (the residents; no section in a room without them). The menu is labelled
-"People and residents to mention". "In this room" is the room's other current members, from the people read (`useRoomMembers`, D-490); a room too big to list
+"People and residents to mention". "In this room" is the room's other current members, from the people read (`useRoomMembers`, D-493); a room too big to list
 (more than 20 members) has none. The options filter partial names and
 insert one canonical mention (`@handle ` for a person, `@Name ` for a resident) using pointer/touch or arrows and Enter/Tab.
 Escape dismisses it. Typing and picking only edit the account-scoped draft; Send uses the existing room command. A small
