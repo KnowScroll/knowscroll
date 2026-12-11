@@ -16,6 +16,8 @@
 !/.prettierrc.json
 packages/backend/src/modules/content/adapters/cutroom/wire-v1/
 packages/design-tokens/fonts/
+# The live code frame's pen is the prototype's, byte for byte (#895); its test pins it.
+apps/client/public/live-frame.js
 **/*.md
 **/dist/
 apps/client/dist-gallery/

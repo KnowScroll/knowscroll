@@ -580,7 +580,7 @@ export function makeRunCartographer(p: CartographerPorts): RunCartographer {
       modelContextSha256: run.modelContextSha256!,
       claimId: run.claimId!,
     };
-    // Formation is the rules' decision. A model only chooses labels and routes for places that are
+    // Formation is the rules' decision. A model only adds routes for places that are
     // due, and names groups of stars that formed or gained a star, so with neither a reading-triggered run makes no call.
     if (modelOptional && !placesDue(c.facts) && !c.naming?.groups.length) {
       // Nothing trusted among the topics evaluated is a problem only when nothing is trusted anywhere the reader has been.

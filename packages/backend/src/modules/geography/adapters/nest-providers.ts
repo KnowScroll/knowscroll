@@ -451,6 +451,7 @@ export { makeSettleQuiet, makeSweepQuiet } from '../application/quiet.js';
 export { quietSweepStore } from './quiet-store.js';
 export { makeBackfillGroups } from '../application/backfill-groups.js';
 export { sendBackfillGroups, type BackfillGroupsSent } from './send-backfill-groups.js';
+export { markNamesDue, type NamesMarked } from './mark-names-due.js';
 export function makeCheckGeographyRecordingRun(p: Pick<GeographyPorts, 'store' | 'now'>) {
   return makeOwnerCheck({ ...p, hash: canonicalSha256 });
 }

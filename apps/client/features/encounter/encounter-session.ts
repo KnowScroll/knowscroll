@@ -421,6 +421,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
         ...exposure,
         degradedEssential: loaded.degradedEssential,
         ...(loaded.pictureStyle === undefined ? {} : { pictureStyle: loaded.pictureStyle }),
+        ...(loaded.livePictures === undefined ? {} : { livePictures: loaded.livePictures }),
       };
       const scroll: AnyOpenedScroll =
         parsed.schema === 'v2'

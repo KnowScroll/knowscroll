@@ -161,6 +161,17 @@ describe('negotiate', () => {
     });
   });
 
+  it('takes the live-picture capability as the number 1 or not at all (#895)', () => {
+    const base = { documentSchemas: ['scroll-document.v3'], blocks: { paragraph: [1] } };
+    expect(parseCapabilities(base)).toMatchObject({ kind: 'capabilities' });
+    expect(parseCapabilities({ ...base, livePictures: 1 })).toMatchObject({
+      kind: 'capabilities',
+      capabilities: { livePictures: 1 },
+    });
+    for (const bad of [0, 2, true, '1', null])
+      expect(parseCapabilities({ ...base, livePictures: bad })).toMatchObject({ kind: 'invalid' });
+  });
+
   it('parses the client\u2019s capabilities itself, refusing a huge key set before the schema runs', () => {
     const document = fixture('weight-other-worlds').document;
     expect(negotiate(document, { documentSchemas: [], blocks: {} })).toMatchObject({ kind: 'invalid-capabilities' });

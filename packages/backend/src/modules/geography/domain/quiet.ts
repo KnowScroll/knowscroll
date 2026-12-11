@@ -2,6 +2,7 @@ import {
   MAX_PROPOSAL_OPERATIONS,
   QUIET_AFTER_MS,
   activityFor,
+  canonicalLabel,
   latestSupportAt,
   proofSupports,
   type FormationFacts,
@@ -58,7 +59,11 @@ export function placeSchedules(facts: FormationFacts): PlaceSchedule[] {
       const latest = latestSupportAt(facts, place);
       if (latest === undefined) return { key: place.key, lastSupportAt: null, quietCheckAt: null };
       const implied = activityFor(facts, place)!;
-      const pending = place.activity.availability !== 'available' || place.activity.state !== implied;
+      // A name that is not the catalogue name is due as well (D-478), so the sweep hands the place to a settle that puts it right.
+      const pending =
+        place.activity.availability !== 'available' ||
+        place.activity.state !== implied ||
+        (place.truthStatus === 'factual' && place.label !== canonicalLabel(facts, place));
       // `activityFor` is quiet only once the newest support is strictly more than the window old.
       const at = pending
         ? Date.parse(facts.evaluatedAt)

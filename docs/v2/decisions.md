@@ -5830,3 +5830,198 @@ Read.
 - **New code.** `picture_form_invalid`: a picture has fields its kind does not allow together, or lacks one it needs. Every other finding reuses `picture_ref_unknown`, `picture_ids_duplicate` and `picture_value_invalid`.
 - **Not yet.** The styled drawers, the gallery and the writer. A stored document with one of the new kinds does not exist; the first can only come from a hand-written Scroll.
 - **Undo.** Take the seven kinds out of `PICTURE_KINDS` and `Picture`. No stored document names one.
+
+## D-477 · 2026-12-11 · Claude Sonnet writes Scrolls too, as an arm of the production version, with a role and a cap of its own (#895)
+
+**Builds on** D-032 (the writer is one call, plain-text JSON) and D-197 (takes belong to a production version). **Amends** D-197's
+"the role is the same role, at a new version, with the same budget"; D-031's "the reply's `model` must equal the configured model" (a short
+closed list of response ids per port is allowed, compared whole); the line "other providers: not planned" in the reasoning README and
+`providers-and-secrets.md`; and D-021's wording, which was about personal roles and does not cover this.
+
+- **Why.** On 10 December none of 10 growth Scrolls written by the MiniMax writer passed a read: it pads, and it adds small claims the
+  passages do not state. The owner decided (step 7, question 21) that Claude Sonnet writes Scrolls too, with the owner's Console key, that it
+  rewrites the published Scrolls once the owner has seen a cost estimate, and that it is the strict judge of model-written "live code"
+  pictures.
+- **The writer is part of the job's identity.** A second production version, `scroll-production-v3.v7.sonnet`, is the current v3 version with
+  `.sonnet` (the harness bounds a run's policy version at 32 characters, so `.anthropic` did not fit). It runs the same instructions
+  (`scroll-writer-v3.v5`), schema, limits and repairs. A recipe has three takes per arm (D-197), a take of one writer never spends one of the
+  other, and no column or migration is needed: the job payload already carries `policyVersion`, and the worker picks the writer from it. The
+  version follows the current one when it moves. Only a document v3 recipe has an arm.
+- **A role id and a cap of its own.** The Sonnet writer's requests are counted under `content.scroll-writer.anthropic` (the harness accepts a
+  third part in a role id for a variant), with its own daily cap (`KS_REASONING_ANTHROPIC_WRITER_*`, 150 requests and 3,000,000 tokens by
+  default) and its own failure brake. MiniMax keeps `content.scroll-writer`. The production scope's caps and the world's still bound both.
+- **One provider config, one second harness.** `KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1` and `ANTHROPIC_API_KEY` give a world the Anthropic
+  transport. The worker builds a second production harness over it (same ledger, scope and root); only the writer stage's request goes through
+  it. Everything else, the checker of both writers included, stays on MiniMax, so one checker keeps the comparison fair. A job of the arm that
+  reaches a worker without it is dropped before anything is read or sent (`writer_unavailable`).
+- **The lineage.** A revision the arm writes carries the pair (`.v7.sonnet`, `scroll-writer-v3.v5`), its attempts name provider `anthropic` and
+  `claude-sonnet-5-5`, and its provenance records that model. It is attributed to its planet like any other.
+- **Operator.** `content regenerate | produce-library | production-status | produce-scroll` take `--writer minimax|anthropic` (default
+  `minimax`). `content regenerate --writer anthropic --only <keys|all-published> --estimate` prints the cost with no model call: per recipe and
+  in total, the Sonnet requests, tokens and dollars (a dated price table in code, a `high` case), the MiniMax support-check requests that
+  follow and the days the caps need. It rests on the real counts of the MiniMax take that wrote each served Scroll.
+- **The picture judge.** A small function (`judgePictures`, role `content.picture-judge`, its own cap of 40 requests and 400,000 tokens a day,
+  no repair) sends text and screenshots to Sonnet through the same adapter and ledger and returns its text. The attempt ledger keeps at
+  most 256 KiB of a request, so the stored request names each picture by its SHA-256 and the pixels travel only on the wire.
+- **Data.** Only the writer's brief and public research passages (and, for the judge, screenshots of a picture drawn from such a brief) leave the
+  server for Anthropic. No personal context is sent: the production scope has none, and the personal roles stay on MiniMax.
+- **Not decided here.** How the two writers are compared (the blind read, `export-takes`, a scorecard), which writer is the default for new
+  Scrolls, and what changes for MiniMax come after the first wave, as their own decisions. The first real request settles the open facts in
+  `providers-and-secrets.md` (the reply's `model`, whether a 500 or a 529 is billed, a request's wall time).
+
+## D-478 · 2026-12-11 · A place is only ever called by its catalogue name, and the rules put a wrong name right (#929, part of #928)
+
+**Amends** the Geography rule that "the model chooses between the canonical label and the catalogue meaning". **Builds on** D-038
+(inactivity changes activity, never a place's id or origin) and D-446 (the role version the model-facing hash names).
+
+- **The owner's words** (#928, G0 = A): places are only ever called by their name. Names already stored are fixed through the
+  code's own path, never by hand-written SQL into personal tables.
+- **What was wrong.** `geography/application/context.ts` gave every place two labels, `[name, meaning]`, and the Cartographer
+  could copy either. Some stars, and in principle planets and regions, were stored with the catalogue's one-line description as
+  their label (a Space star read "Stars, planets and black holes, and the methods astronomers use to study them.").
+- **What.** A candidate's only label is its name. The canonical label of a stored place is the name its current candidate offers
+  (`canonicalLabel`), or the first label it was stored with when its candidate is gone. A `revise_label` is accepted only when it
+  sets that label (otherwise `label_authority`). A creation can only copy the name. The role's instructions no longer let the
+  model choose or add a label, and the role is `cartographer4`, so a run claimed under `cartographer3` retires at its next claim
+  (`stale/context_changed`) and a successor takes its reading.
+- **The correction is the rules' own.** `requiredChanges` now includes a `revise_label` back to the name for every stored factual
+  place whose label is not its name and that has support to cite (`labelCorrections`). It applies with or without a model call:
+  the run that skips the model when nothing is due still applies it, and a model proposal has it merged in. A place with no
+  support to cite is left as it is until something under it is read. Once the name is right nothing is due, so it applies once.
+  A delta changes a stored place once, so a place that needs both a name and an activity change gets the name first and the
+  activity on the next run (the activity is still due, so the run asks for another). A model change to the same place in the
+  same proposal goes first, and the name follows on the next run.
+- **What does not change.** No migration and no contract change: `revise_label` and `labels` were already there. A stored place
+  keeps the `labels` it was written with and its second entry is ignored. Ids, origins and activity are untouched.
+- **Fixing stored names, without waiting for each person's next reading.** The quiet sweep and settle (D-104, D-416) now apply
+  the same rules for stored places: `placeChanges`, the names first and then activity. A place whose label is not its catalogue
+  name is scheduled due now (`placeSchedules`), so the sweep hands it to a settle with no model and no run. The operator's
+  `geography correct-names [--universe <uuid>] [--dry-run]` makes the places stored before this decision due at once. It sets each
+  one's own `quiet_check_at` and nothing else, as the migration that introduced that column did; the labels are changed only by
+  the settle, under the person's own lock and authority, through the same `applyProposal`. It is paced by the sweep and safe to
+  run again. `geography reconcile-coverage` is not the fix: it only marks topics dirty and starts no run, so a name is put right
+  by a run only at that person's next reading. A run that forms or settles a place also puts a wrong name right, with a model
+  call only when a place is due or a group needs a name. The dry run reports `nameCorrections` and the activity that waits
+  behind them.
+
+## D-480 · 2026-12-11 · Live code pictures: a model-written program draws some pictures in a sandboxed frame, on dev only (#895)
+
+**Builds on** D-455 and D-457 (the picture styles). **Adds** one more way to draw a picture, for mechanism pictures only. This
+slice is the reader's side and the storage; the next slice generates the programs (a model writes three, a strict judge must pass
+one, else the fixed picture stays). The number is the next free one in this branch; D-476 (#927) is on `dev` and the coordinator
+renumbers on merge.
+
+- **The owner's words.** Issue #895, Q35 A and Q36: "live code" is one picture style, a small interactive JavaScript program a model
+  writes that draws a mechanism picture (a heart's chambers, a synapse), follows the reader's paragraphs and can be dragged or tapped;
+  only for mechanism pictures; MiniMax writes it (best of three); a strict judge must pass it, else the fixed picture stays; it keeps
+  its own look (the round-5 "Ink sketch" pen); all behind a switch, on dev only. On 11 December, after looking at the prototype: "toggle
+  the live code one on and see how it works".
+- **The security model is the decision.** Model-written code runs in the reader's browser, so it must never reach the app, the reader's
+  data or the network. **The boundary is the frame, not a check of the code.**
+  1. The program runs only in `<iframe sandbox="allow-scripts">` (no `allow-same-origin`: an opaque origin, no cookies, storage or app
+     access; no top navigation, popups or forms). The frame page is a static file of the client export (`live-frame.html`, `live-frame.js`
+     with the prototype's pen byte for byte and a runner), which gets the program by `postMessage` and runs it with `new Function`
+     inside the frame only.
+  2. The frame page has a Content-Security-Policy of its own: `default-src 'none'; script-src 'self' 'unsafe-eval'; style-src
+     'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none';
+     sandbox allow-scripts`. The brief's policy plus the `sandbox` directive (an opaque origin even when the file is opened by itself).
+     It is one file, read by both the Caddy role and the browser smoke's server.
+  3. The app's policy has `frame-src 'none'` in every world but one that serves live pictures, where it names **the one file**
+     (`https://<app host>/live-frame.html`), tighter than `'self'`: a browser test shows a program that navigates its own frame is
+     refused with a `frame-src` violation. A per-world Ansible list, `ks_v2_live_pictures_worlds`, which the role refuses to give any
+     world but dev, drives the app's policy, the Caddy handler for the frame file and `KS_LIVE_PICTURES_ENABLED=1`. Stage and live
+     render byte for byte as before.
+  4. The page validates every message from the frame (the source is its own frame, the origin is `"null"`, five fixed shapes, bounded
+     values, a rate limit) and never evaluates anything it sends. Fonts go to the frame as bytes, not as URLs.
+  5. A store-time check refuses a program over 16 000 characters or using `fetch`, `XMLHttpRequest`, `WebSocket`, `import`, `eval`,
+     `Function`, `parent`, `top`, `opener`, `location`, `cookie`, `localStorage`, `sessionStorage`, `indexedDB`, `postMessage` or
+     `setInterval`, and a plain endless loop. It is defence in depth only; the browser tests run the programs it would refuse.
+- **Delivery.** `ClientCapabilities.livePictures: 1` (optional; the web client declares it), and `ExposureDocumentResponse.livePictures`
+  (`[{ pictureId, program, kitVersion, title?, controls? }]` for the served revision), sent only to a client that declared it, only in a
+  world with `KS_LIVE_PICTURES_ENABLED=1` (the API refuses it outside dev, ci and local). A client whose frame carries another pen
+  version than `kitVersion` draws the fixed picture.
+- **Storage and commands.** `content.live_pictures` (migration 0132): at most one `ready` program a picture, replaced in one
+  transaction; `content live-picture put | list | retire`. No model call in this slice.
+- **When it falls back.** The picture is drawn as always, under the same name, when the frame is not ready in 3 s, reports an error, floods
+  the page, carries another pen, or has too little room.
+- **Not stopped, and said so.** A loop that never ends in a program holds the reader's tab (measured: a frame without `allow-same-origin`
+  still shares the page's process in Chromium). Programs must be run under a time limit before they are stored (the next slice), and a
+  separate site for the frame would isolate it. Only Chromium was exercised.
+- **On for dev, reversible.** `group_vars` lists dev, as the owner asked to see it. `ks_v2_live_pictures_worlds: []` turns every part off; with
+  the switch off nothing changes for a reader. Nothing is served until an operator stores a program.
+
+## D-483 · 2026-12-11 · Live code pictures, the generator: MiniMax writes, a locked-down Chrome checks, the strict Sonnet judge decides (#895)
+
+**Builds on** D-480 (the reader's side and the store) and D-477 (the picture judge). **Fills in** D-480's "the next slice generates the programs" and
+its "programs must be run under a time limit before they are stored". **Amends** one bound of the reasoning engine: a role may ask for 32,768
+output tokens (it was 16,384), because the writer's program and its thinking ran past 16,384 often in the prototype. The number is the next free one in
+this branch (D-480 is the last on `dev` at `966910a6`); the coordinator renumbers on merge.
+
+- **What it is.** An operator command, `content live-picture candidates | make` (`apps/worker/src/live-picture-make-operator.ts`, runbook in
+  `docs/v2/operations/scroll-production.md`), that ports the round-6 prototype's pipeline (`tmp/step7/looks6/codegen`: "spec4", `gen3 --best 3 --rounds 2
+  --examples lib`, `check-live.cjs`, the strict judge). Only mechanism pictures (owner, Q35 A): of a served document v3 Scroll whose `shape` is
+  `mechanism`, the picture the most beats show, of kind flow, cycle or grid. It never runs without `KS_LIVE_PICTURES_ENABLED=1` and is refused outside
+  dev, ci and local, like the API.
+- **Write.** MiniMax through the production harness and ledger, a role of its own, `content.live-picture-writer`, with its own daily cap
+  (`KS_REASONING_LIVE_PICTURE_WRITER_*`: no default, so a world without it cannot run the command; Ansible gives dev 36 requests and 1,200,000 tokens,
+  about four full runs). Three independent attempts; each is repaired up to twice by sending the checker's exact fault lines back as a new request that holds
+  the earlier answer (the harness's own repair is off: the checker's faults are the repair). The two library programs most like the picture (word overlap and
+  kind, never its own essay) go in as examples, from a committed fixture labelled as examples and never product content. The prototype's critic round is not
+  ported: redesigns asked of a program that already passed broke MiniMax programs.
+- **Check.** `playwright-core` drives the installed Chrome (`/usr/bin/google-chrome` on dev), headless and **with Chrome's own sandbox** (Playwright's default
+  is none). The program runs inside the very `live-frame.html` and `live-frame.js` of the web export (never a copy: the folder is a setting, the pen version is
+  compared with `LIVE_PICTURE_KIT_VERSION`), framed by a host page that does what the app's does (`sandbox="allow-scripts"`, the frame's own policy, the same
+  messages, the real fonts), at 390 px, light and dark, at every state and at quarter steps. **No network:** every request outside the checker's own four
+  files is refused by a route over the whole browser context, Chrome's host resolver is switched off, and no port is listened on (the pages are answered by
+  the route). The faults are the prototype's, plus `timeout`, `network` and the store-time check's reasons.
+- **Time limits.** The drawing must be built within 2 seconds (from `ks-init` to `ks-ready`) and each state change taken within 250 milliseconds, or the fault
+  is `timeout` and the browser is closed. They are timers of the command's own process, because a program that loops forever also stops its page's timers: the
+  tests run `for (;;) {}` at build and in `onState` and the call returns in seconds. D-480's open risk (a program that holds the reader's tab) is closed for
+  stored programs: none is stored that has not been seen to build and move inside the limits.
+- **Judge.** Every clean attempt, from screenshots at each paragraph (390 px, light, at most eight), by Sonnet through `judgePictures` (role
+  `content.picture-judge`, its own cap), with the prototype's strict rubric (mechanism, labels, follows, readable, plate, 0 to 2 each); the answer is read
+  from plain lines and the total is the sum code computes. The best total wins; a tie goes to the earlier attempt.
+- **The gate: 6 of 10.** In round 6 (six held-out pictures, the same judge) the fixed pictures scored about 4 and MiniMax's best of three 5.0 on average;
+  6 is above both, so a stored live picture is clearly better than the one it replaces. A constant in code (`LIVE_PICTURE_GATE`), with that reason beside it.
+  Under it, or with no clean attempt, nothing is stored and the command says why: the fixed picture stays.
+- **Store.** `putLivePicture` with the score, the judge's notes, the model and the pen version, in the same transaction that retires an earlier program.
+  `--dry-run` does everything and stores nothing; it spends the same.
+- **Data and money.** MiniMax sees the Scroll's own text and the picture's data (public content, no person). Anthropic sees screenshots of the picture the
+  program drew. One run is at most 9 writer requests and 3 judge requests; the printed line gives requests, tokens and Sonnet's dollars (the dated table of
+  D-477). Chrome starts and runs a small program of the checker's own before any model is asked, so a server that cannot run it costs nothing.
+- **Open.** (1) Chrome's sandbox on the dev server is expected to start (the `cutroom_v2` role installs Chrome and checks for its AppArmor profile) but has not
+  been run there; if it cannot, `KS_LIVE_PICTURE_CHROME_NO_SANDBOX=1` is the one-run fallback and the network block and the frame's sandbox stay the boundary.
+  (2) The height a program asked for (`kit.finish`) is measured and reported but not stored, so a figure is still laid out twice as in D-480. (3) One
+  program a picture: a second `make` replaces the first. (4) Only Chromium has run a program; the reader's other browsers are D-480's open point.
+- **Reversible.** Remove the world from `ks_v2_live_picture_writer_worlds` (the command refuses) or `retire` a stored program. Nothing else changes for a reader.
+
+## D-481 · 2026-12-11 · Machine learning gains Recommender systems, Reinforcement learning and Model evaluation, with 12 recipes (#895)
+
+**Builds on** D-419 (the plan is the source of the catalogue) and D-455 (one picture style per topic). **Changes** the library's
+size: 55 recipes become 67, 17 planets become 20 and 53 facets become 62, and the test ceiling of 60 recipes becomes 70.
+
+- **The owner's words** (11 December, in chat, on the proposal of four topics): "all A" and "Q40 A". Q40 A: the three new topics are
+  Recommender systems, Reinforcement learning and Model evaluation, exactly as drafted; Convolutional networks is dropped.
+- **What.** `machine-learning.ts` gains three planets with three facets each and four recipes each. Every recipe is a document v3
+  recipe (`scrollV3`, no myth) with one to three pages on the research list (all `en.wikipedia.org`), and each plan names only today's
+  six picture kinds. Series: `filtering-approaches`, `similar-users`, `latent-factors`; `discounted-reward`, `reward-hacking`;
+  `confusion-matrix`, `precision-recall`, `accuracy-paradox`. Related moves: `cold-start` to `filtering-approaches`,
+  `reinforcement-loop` to `discounted-reward`, `roc-threshold` to `precision-recall`. A recipe has at most one related move, so
+  `reinforcement-loop` leads to one of the two recipes it relates to, and `exploration-exploitation` has none (its brief does not lean on
+  another recipe).
+- **Identities.** Fresh UUID v4 asset ids. Explanation units are `machine-learning-<planet>-<recipe-key>-v1`: the recipe key and not the
+  facet, because three pairs of recipes share a facet.
+- **Picture styles.** The three planets are fixed to `riso`, `cutout` and `notebook`, the only styles no other Machine learning planet
+  uses, since the topics of one system must differ. Twenty topics cannot keep to "no style more than twice" over nine styles (18),
+  so the rule becomes "more than three times".
+- **Passages.** For each recipe the writer is offered 20 to 58 passages (it needs 4), and every figure, number and picture word of
+  its plan sits inside one offered passage (checked with the real `extractResearch` and `evidencePassages`).
+- **Pins changed on purpose.** Recipes 50 to 60 become 50 to 70, and 55 become 67; planets 17 become 20 (library plan, picture styles,
+  match-role, look assignment); the four systems' recipes 35 become 47 and the recipes planned without a kit 33 become 45; the
+  look rule's planet types end at [3, 3, 3, 3, 4, 4]; the look rule's facet order table gains the three planets. The frozen release 1
+  plan keeps its 17.
+- **Not done here.** No recipe is produced and nothing is served. After deploy an operator runs `content catalogue sync --dry-run` and
+  `content catalogue sync`, then `content produce-library --only <keys>`. A topic is servable once it has three released Scrolls
+  over two facets. The better picture kinds the notes name (an exchange, a curve, a scatter, cells) wait for their own pull request.
+- **Watch.** The `reward-hacking` page also carries a dated item the plan does not use; a page edit can change what the writer is
+  offered, so re-check the passages before a batch.
