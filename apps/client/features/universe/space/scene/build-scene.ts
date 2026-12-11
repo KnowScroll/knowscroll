@@ -3,7 +3,12 @@ import { stationCaption, stationMapCaption } from '@knowscroll/client-core';
 import type { PixelImage } from '../texture-data';
 import { distanceOf, FIELD_OF_VIEW, type CameraPose } from '../camera-rig';
 import { planetGenome } from '../planet-genome';
-import type { SpaceDefinition, SpaceStationDefinition, SpaceSystemDefinition } from '../space-definition';
+import {
+  orbitSpeedOf,
+  type SpaceDefinition,
+  type SpaceStationDefinition,
+  type SpaceSystemDefinition,
+} from '../space-definition';
 import { chooseDetail, drawsEverything, type SystemPlaces } from '../detail-set';
 import { createSpriteTextures, pixelTexture, type Built, type PaintCache, type SceneContext } from './context';
 import { makeFarField, type FarField } from './far-field';
@@ -146,10 +151,6 @@ const GROW_SMALLEST = 1e-3;
 export const HALO_REACH = 2.2;
 
 /** Angular speed of a planet: inner planets turn faster. */
-function orbitSpeed(system: SpaceSystemDefinition, orbitRadius: number): number {
-  const innermost = Math.min(...system.planets.map((planet) => planet.orbitRadius));
-  return system.speed * Math.pow(innermost / orbitRadius, system.orbitFalloff);
-}
 
 export interface SystemBuild {
   readonly built: Built;
@@ -247,7 +248,7 @@ export function buildSystem(
     bodies.push({ id: definition.id, systemId: system.id, radius, object: planet.object, planet });
     if (definition.id === shipPlanetId)
       ships.push({ planetId: definition.id, ship: parkShip(planet.object, radius, sunPosition, scoped) });
-    return { definition, planet, pivot, radius, speed: orbitSpeed(system, definition.orbitRadius) };
+    return { definition, planet, pivot, radius, speed: orbitSpeedOf(system, definition.orbitRadius) };
   });
 
   const tick = (t: number): void => {

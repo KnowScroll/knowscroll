@@ -15,6 +15,7 @@ import {
 } from './fill-loops';
 import { focalOf, GROUND_FIELD_OF_VIEW, planetDistances, type ViewSize } from './voyage-chains';
 import { centreOfCell } from './region-centre';
+import { SEA_MARK_LINE_POINTS, seaMarkPlaces, seaMarkShape } from './sea-marks';
 
 /**
  * The planet's surface as pixels. The planet you fly to is one sphere that wears this texture, so
@@ -479,6 +480,52 @@ function waterTasks(sheet: Sheet, input: WorldTextureInput, masks: Masks): Task[
   ];
 }
 
+/** How far past a patch's window a mark's centre may lie and still be drawn, in screen points: the widest mark's half. */
+const SEA_MARK_REACH_POINTS = 12;
+
+/**
+ * The sea's marks on the ground patch (`sea-marks.ts`): each of the world's marks that falls in the window, at its size in
+ * screen points, in the palette's mark ink. Painted before the water and the land, so the coast's shelf and the land lie
+ * over them, as the prototype draws them before its continents. The whole band has none, and neither does a gas giant.
+ */
+function seaMarkTasks(sheet: Sheet, input: WorldTextureInput): Task[] {
+  const { target, draw, stroke } = sheet;
+  const { world, palette, patch } = input;
+  const ink = palette.seaMark;
+  if (patch === undefined || ink === null) return [];
+  const colour = hexAlpha(ink.colour, ink.alpha);
+  const { window } = patch;
+  return [
+    () => {
+      for (const place of seaMarkPlaces(world)) {
+        const shape = seaMarkShape(palette.detail, place.index);
+        if (shape === null) return;
+        // A point is this many band units here: the band is Mercator, so the same across as down.
+        const units = BAND_UNITS_PER_RADIAN / (patch.pointsPerRadian * Math.cos(place.lat));
+        const reach = SEA_MARK_REACH_POINTS * units;
+        const y = bandYOfLatitude(place.lat);
+        if (y + reach < window.y || y - reach > window.y + window.height) continue;
+        for (const turn of [-1, 0, 1]) {
+          const x = (place.turn + turn) * BAND_WIDTH;
+          if (x + reach < window.x || x - reach > window.x + window.width) continue;
+          const loops = shape.loops.map((loop) => loop.map((value, at) => (at % 2 === 0 ? x : y) + value * units));
+          const rows = {
+            from: Math.max(0, Math.floor((y - reach - draw.origin.y) * draw.scale.y)),
+            to: Math.min(target.height, Math.ceil((y + reach - draw.origin.y) * draw.scale.y)),
+          };
+          if (shape.fill) fillLoops(target, loops, colour, { ...draw, rows });
+          else
+            strokeLoops(target, loops, colour, {
+              ...draw,
+              rows,
+              ...stroke(SEA_MARK_LINE_POINTS * units * ((draw.scale.x + draw.scale.y) / 2)),
+            });
+        }
+      }
+    },
+  ];
+}
+
 /**
  * Every continent in its colour. A formed region wears the colour of its site (`site % 4` picks one of
  * the palette's four, as the SVG globe's `byColour`). Land that is not reached is one flat grey, the
@@ -708,6 +755,8 @@ export function createWorldPainter(
   const tasks = [
     // The masks first: they draw nothing, and the ground's coast is laid by them.
     ...maskTasks(sheet, input, masks),
+    // The ground's sea marks next, under everything the coast and the land lay over them.
+    ...seaMarkTasks(sheet, input),
     ...waterTasks(sheet, input, masks),
     ...landTasks(sheet, input),
     ...detailTasks(sheet, input, masks),
