@@ -35,6 +35,7 @@ const cap = (requestsPerDay: number) => ({ requestsPerDay, tokensPerDay: 1_000_0
 const reasoning: ReasoningSettings = {
   provider: 'none',
   supportRepairChecker: 'minimax',
+  supportRepair: 'on',
   productionEnabled: true,
   roomEnabled: false,
   roomGeneration: 1,

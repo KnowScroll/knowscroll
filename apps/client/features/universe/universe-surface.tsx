@@ -179,11 +179,12 @@ export function UniverseSurface({
   const view = viewFor(index, state.focusId, state.landed);
   // The places the stage holds back for a birth in the sky are not counted in the header until they show.
   const held = useHeldPlaces();
+  // `own` is the one answer to "is this your own Universe in the new look": the notes, the maps and the outer stop read it.
+  const own = voyage && !visitor;
   // The outer stop: past the rim among your friends' universes. Only the person's own signed-in Universe has one, and only
-  // in the new look; the screen gives no store otherwise.
+  // in the new look; the screen gives no store otherwise. The stage is handed it, not left to work it out again.
   const outerStore = useOuterStop();
-  const outer =
-    voyage && !visitor && outerStore !== null && onFriend !== undefined ? { store: outerStore, onFriend } : null;
+  const outer = own && outerStore !== null && onFriend !== undefined ? { store: outerStore, onFriend } : null;
   const outerState = useOuterStopState(outer?.store ?? null);
   const atOuter = outer !== null && outerState.on && view.kind === 'universe';
   // Your universe as the whole web, between your first stars and the outer stop (`voyage/web/`): the stage says it has one.
@@ -287,8 +288,8 @@ export function UniverseSurface({
     useCallback(() => setUnavailable((current) => (current === 'context-lost' ? null : current)), []),
   );
   const simple = simpleDrawing || (view.kind === 'planet' && refusedPlanetId === view.planet.objectId);
-  // Whether your Universe has a web stop is worked out here as the stage works it out (your own, 3D drawn, a star on the
-  // map), not read from the store the stage fills in an effect, so no frame of a mount says "All of it" for a stop that is
+  // Whether your Universe has a web stop is worked out here, once (your own, 3D drawn, a star on the map), and handed to the
+  // stage: not read from the store the stage fills in an effect, so no frame of a mount says "All of it" for a stop that is
   // about to be "Your first stars".
   const hasWeb = outer !== null && !simpleDrawing && !emptySky && index.systems.length > 0;
   // Your stars have groups (#871), and the stage that draws them is up: the group in view is the stop at the whole universe.
@@ -307,23 +308,22 @@ export function UniverseSurface({
     session.setSimple(on);
   };
   // The new look's note line (Round 7.3): Lately turned on, and "Home." after the crossing home. Only on your own Universe.
-  const ownNotes = voyage && !visitor;
   const latelyWas = useRef(state.lately);
   useEffect(() => {
     const was = latelyWas.current;
     latelyWas.current = state.lately;
-    if (ownNotes && !was && state.lately) showNote(LATELY_NOTE, 'own');
-  }, [ownNotes, state.lately]);
+    if (own && !was && state.lately) showNote(LATELY_NOTE, 'own');
+  }, [own, state.lately]);
   // The film home asked for "Home." (a friend's screen asks, this one answers once its map is in hand): where you last
   // landed, when that place is still here, else nothing.
   const homeAsked = useSyncExternalStore(subscribeNote, homeNoteAsked, homeNoteAsked);
   const mapKnown = state.read.status !== 'idle' && state.read.status !== 'loading';
   useEffect(() => {
-    if (!ownNotes || !homeAsked || !mapKnown) return;
+    if (!own || !homeAsked || !mapKnown) return;
     const text = homeNote(lastLandedLabel(state.lastPlace, session.places()));
     answerHomeNote();
     if (text !== null) showNote(text, 'own');
-  }, [ownNotes, homeAsked, mapKnown, state.lastPlace, session]);
+  }, [own, homeAsked, mapKnown, state.lastPlace, session]);
   // The ship (Round 7.3): a tap opens its sheet, and a ship let go in empty sky is offered back by "Recentre". Your own
   // Universe only: a friend's map keeps no last place, so a sheet there could not say where you last landed.
   // The sheet is about where the ship last landed: it belongs to the view it was opened in, so a step to another place, a
@@ -335,17 +335,17 @@ export function UniverseSurface({
   const [recentreRun, setRecentreRun] = useState(0);
   const shipHandle = useMemo<ShipHandle | null>(
     () =>
-      ownNotes && !simple
+      own && !simple
         ? {
             onTapped: () => setShipSheetAt((at) => (at === viewKey ? null : viewKey)),
             onLoose: setShipLoose,
             recentre: recentreRun,
           }
         : null,
-    [ownNotes, simple, recentreRun, viewKey],
+    [own, simple, recentreRun, viewKey],
   );
   // The new look's maps of the planet (Round 7.3): only on the person's own landed planet, with 3D drawn.
-  const trialMaps = voyage && !visitor && !simple;
+  const trialMaps = own && !simple;
   const mapPlanet = trialMaps && view.kind === 'planet' && view.landed ? view.planet : undefined;
   const mapRegions = useFormedRegions(index, mapPlanet?.objectId);
   // A map opens only for a planet with a formed region to show: none, and there is nothing to map (D-109).
@@ -716,9 +716,9 @@ export function UniverseSurface({
   const landedAt = lastLandedLabel(state.lastPlace, places);
   // "While you were away": the new look's card for a return after two weeks or more, on your own universe in 3D only.
   const awayCard = useAwayCard({
-    scope: ownNotes ? scope : undefined,
+    scope: own ? scope : undefined,
     index,
-    allowed: ownNotes && !simple && !emptySky,
+    allowed: own && !simple && !emptySky,
     atUniverse: view.kind === 'universe',
     clear: !card && !sheet && !searching && !atOuter && !panel && !settings,
     carryOnTo: returnTo && returnTo.id !== state.focusId ? returnTo.id : undefined,
@@ -933,7 +933,9 @@ export function UniverseSurface({
                   {...(mapOffered ? { onMap: openMap } : {})}
                   mapOpen={mapOpen}
                   {...(searchAnswer ? { search: searchAnswer } : {})}
-                  {...(outer !== null ? { outerFriends, onFriend: openFriendCard } : {})}
+                  {...(outer !== null
+                    ? { outerStop: outer.store, hasWeb, outerFriends, onFriend: openFriendCard }
+                    : {})}
                 />
               </ShipHandleContext.Provider>
             </KeyScopeContext>
