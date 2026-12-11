@@ -486,7 +486,13 @@ export function GalaxyGalleryPage() {
     if (Platform.OS !== 'web') return;
     const onKey = (event: KeyboardEvent): void => {
       const element = screen();
-      if (event.key !== 'Escape' || element === null || !scopeOf(element).contains(event.target)) return;
+      if (
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        element === null ||
+        !scopeOf(element).contains(event.target)
+      )
+        return;
       event.preventDefault();
       back();
     };
@@ -638,7 +644,7 @@ const styles = StyleSheet.create({
   header: { position: 'absolute', left: 16, right: 64, top: 0, gap: 4 },
   backPill: {
     alignSelf: 'flex-start',
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: 16,
     borderRadius: 999,
     justifyContent: 'center',

@@ -233,3 +233,14 @@ describe('a target kept clear of the rail', () => {
     for (const box of rail) expect(overlaps(fallback, 48, box)).toBe(false);
   });
 });
+
+describe('the galaxy stop stays out of every real Universe', () => {
+  // Only the developer gallery sets `reach.galaxy` until a real galaxy exists (#928): no other reach lists it.
+  const REACHES: readonly RailReach[] = [OWN, FRIEND, OWN_WEB, { ...OWN_WEB, groups: true }];
+  const STOPS = ['outer', 'web', 'supercluster', 'cluster', 'universe', 'star', 'planet', 'ground'] as const;
+
+  it('never lists "Galaxy" without the gallery’s reach', () => {
+    for (const reach of REACHES)
+      for (const at of STOPS) expect(railOf(at, reach).some((stop) => stop.stop === 'galaxy')).toBe(false);
+  });
+});

@@ -362,7 +362,11 @@ export function createGalaxyRenderer(surface: SpaceSurface, world: GalaxyWorld):
         star.built.sun.setCloseUp(1 - 0.85 * near, 1 - 0.85 * near, 1 - smooth(0.3, 1, near));
         star.holder.visible = look.stars > 0.02;
         star.built.built.tick(frame.t);
-        const toGround = smooth(Math.log(frame.distances.planet), Math.log(frame.distances.ground), Math.log(frame.distance));
+        const toGround = smooth(
+          Math.log(frame.distances.planet),
+          Math.log(frame.distances.ground),
+          Math.log(frame.distance),
+        );
         for (const [index, body] of star.built.bodies.entries()) {
           const landing = near > 0 && frame.dayside?.index === index ? toGround : 0;
           body.planet.setAtmosphere(1.15 * (1 - 0.8 * landing));
