@@ -76,6 +76,7 @@ written stays.
 
 ## Related
 
+- Decision: D-491 (`docs/v2/decisions.md`), the design `docs/v2/design/rooms-v6.md` (part 5) and the client in `apps/client/features/notices/` and `packages/client-core/src/notices.ts`.
 - Contracts: `packages/contracts/src/notices.ts` (routes under `/v1/notices/*`, sharing Social's problem family and private cache policy).
 - Social ports: `READ_BLOCKERS_AMONG`, `TELL_INBOXES`, `READ_PUBLIC_PEOPLE`, `READ_BLOCKED_AMONG` (`modules/social/README.md`).
 - Rooms: the setting, the sender, and `READ_NOTICE_SUBJECTS` (`modules/rooms/README.md`, "In-app notices and the notification setting").
