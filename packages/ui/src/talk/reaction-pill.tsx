@@ -12,15 +12,26 @@ export interface ReactionPillProps {
   readonly count: number;
   /** One of them is the reader: the pill carries a cobalt outline. */
   readonly mine: boolean;
-  /** "Tap to see who" (T3 kit). */
+  /** "Tap to see who" (T3 kit); a room's pill toggles the reader's own on a tap instead. */
   readonly onPress: () => void;
+  /** A long press, for a pill whose tap does something else: a room's lists who reacted. */
+  readonly onLongPress?: (() => void) | undefined;
+  /** What a tap does, for a screen reader; the default says it shows who reacted. */
+  readonly hint?: string | undefined;
 }
 
 /**
  * A reaction under a bubble: the drawn glyph and how many people chose it. Pressing it lists who.
  * "Spark, 2 people, including you" is its whole name, so a screen reader needs no glyph.
  */
-export function ReactionPill({ kind, count, mine, onPress }: ReactionPillProps) {
+export function ReactionPill({
+  kind,
+  count,
+  mine,
+  onPress,
+  onLongPress,
+  hint = 'Shows who reacted',
+}: ReactionPillProps) {
   const theme = useTalkTheme();
   const focus = useFocusRing('onDark');
   const people = count === 1 ? '1 person' : `${String(count)} people`;
@@ -29,8 +40,9 @@ export function ReactionPill({ kind, count, mine, onPress }: ReactionPillProps) 
       {...focus.props}
       accessibilityRole="button"
       accessibilityLabel={`${REACTION_LABELS[kind]}, ${people}${mine ? ', including you' : ''}`}
-      accessibilityHint="Shows who reacted"
+      accessibilityHint={hint}
       onPress={onPress}
+      onLongPress={onLongPress}
       hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
       testID={`reaction-pill-${kind}`}
       style={[

@@ -5,9 +5,29 @@ import { DisplayProvider } from '@knowscroll/ui';
 import { Composer } from './composer';
 import { insertMention, mentionedOption, mentionQuery, type MentionOption } from './mention-input';
 
+const face = (initial: string) => ({ colour: '#0F2A22', foreground: '#FFFBF0', initial });
+const resident = (id: string, name: string, label: string): MentionOption => ({
+  id,
+  kind: 'resident',
+  name,
+  insert: name,
+  label,
+  section: 'residents',
+  face: face(name.slice(0, 1)),
+});
+const person = (name: string, handle: string, section: 'here' | 'room'): MentionOption => ({
+  id: `person-${handle}`,
+  kind: 'person',
+  name,
+  insert: handle,
+  label: section === 'here' ? 'in the room now' : 'in this room',
+  section,
+  face: face(name.slice(0, 1)),
+});
+
 const residents: readonly MentionOption[] = [
-  { id: 'explainer', name: 'Nova', label: 'AI · Explainer' },
-  { id: 'skeptic', name: 'Halley', label: 'AI · Skeptic' },
+  resident('explainer', 'Nova', 'AI · Explainer'),
+  resident('skeptic', 'Halley', 'AI · Skeptic'),
 ];
 
 function Draft({
@@ -36,11 +56,11 @@ it('uses whole recipient boundaries and replaces only the token at the caret', (
 
 it('filters the actual roster, inserts on touch and shows its AI target without sending', async () => {
   const send = jest.fn();
-  await render(<Draft onSend={send} options={[{ id: 'custom', name: 'Vega', label: 'AI · Explainer' }]} />);
+  await render(<Draft onSend={send} options={[resident('custom', 'Vega', 'AI · Explainer')]} />);
   const input = screen.getByLabelText('Message General');
   await fireEvent(input, 'focus');
   await fireEvent.changeText(input, '@');
-  expect(screen.getByLabelText('AI residents to mention')).toBeOnTheScreen();
+  expect(screen.getByLabelText('People and residents to mention')).toBeOnTheScreen();
   expect(screen.queryByText('@Nova')).not.toBeOnTheScreen();
   await fireEvent.changeText(input, '@ve');
   await fireEvent.press(screen.getByLabelText('Mention Vega, AI · Explainer'));
@@ -64,6 +84,52 @@ it('shows unavailable residents and never picks or commissions them', async () =
   expect(send).not.toHaveBeenCalled();
 });
 
+it('lists who is here, then the room’s other people, then its residents, and inserts a person by handle', async () => {
+  const send = jest.fn();
+  await render(
+    <Draft
+      onSend={send}
+      options={[
+        person('Lena', 'lena', 'here'),
+        person('Omar', 'omar.k', 'here'),
+        person('Kenji', 'kenji', 'room'),
+        resident('explainer', 'Vega', 'AI · Explainer'),
+      ]}
+    />,
+  );
+  const input = screen.getByLabelText('Message General');
+  await fireEvent(input, 'focus');
+  await fireEvent.changeText(input, '@');
+  const titles = screen.getAllByRole('header').map((node) => node.props.children as string);
+  expect(titles).toEqual(['Here now', 'In this room', 'Living here']);
+  expect(screen.getAllByRole('menuitem').map((node) => node.props.accessibilityLabel as string)).toEqual([
+    'Mention Lena, in the room now',
+    'Mention Omar, in the room now',
+    'Mention Kenji, in this room',
+    'Mention Vega, AI · Explainer',
+  ]);
+  // A person is found by what they are called or by their handle.
+  await fireEvent.changeText(input, '@om');
+  expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+  await fireEvent.changeText(input, '@omar.');
+  await fireEvent.press(screen.getByLabelText('Mention Omar, in the room now'));
+  expect(input.props.value).toBe('@omar.k ');
+  // A person is not an AI: nothing says the draft is addressed to a resident.
+  expect(screen.queryByText(/^To /u)).not.toBeOnTheScreen();
+  expect(send).not.toHaveBeenCalled();
+});
+
+it('draws no "Living here" part in a room without residents, and names a handle that is also a resident’s name as the person', async () => {
+  await render(<Draft onSend={jest.fn()} options={[person('Kenji', 'kenji', 'room')]} />);
+  const input = screen.getByLabelText('Message General');
+  await fireEvent(input, 'focus');
+  await fireEvent.changeText(input, '@');
+  expect(screen.getAllByRole('header').map((node) => node.props.children as string)).toEqual(['In this room']);
+  expect(
+    mentionedOption('@vega', [person('Vega Q', 'vega', 'room'), resident('explainer', 'Vega', 'AI · Explainer')]),
+  ).toBeUndefined();
+});
+
 it('selects by keyboard instead of sending, and Escape dismisses without deleting the draft', async () => {
   const original = Platform.OS;
   Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
@@ -79,13 +145,13 @@ it('selects by keyboard instead of sending, and Escape dismisses without deletin
     expect(send).not.toHaveBeenCalled();
     await fireEvent.changeText(input, '@N');
     await fireEvent(input, 'keyPress', { nativeEvent: { key: 'Escape' }, preventDefault: jest.fn() });
-    expect(screen.queryByLabelText('AI residents to mention')).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText('People and residents to mention')).not.toBeOnTheScreen();
     expect(input.props.value).toBe('@N');
     await fireEvent.changeText(input, '@No');
     const preventDefault = jest.fn();
     await fireEvent(input, 'keyPress', { nativeEvent: { key: 'Tab', shiftKey: true }, preventDefault });
     expect(preventDefault).not.toHaveBeenCalled();
-    expect(screen.queryByLabelText('AI residents to mention')).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText('People and residents to mention')).not.toBeOnTheScreen();
   } finally {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: original });
   }

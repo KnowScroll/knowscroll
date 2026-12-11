@@ -1,6 +1,13 @@
-import type { DiscussionView, RoomInhabitantStatus, RoomMessage, SendRoomBody } from '@knowscroll/contracts';
+import type {
+  DiscussionView,
+  MessageReactionKind,
+  RoomInhabitantStatus,
+  RoomMessage,
+  SendRoomBody,
+} from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
 import { apiProblem } from './api-client';
+import { withReaction } from './room-reply';
 import { talkFailure } from './talk-failure';
 
 const VERSION = 'rooms.v1' as const;
@@ -21,6 +28,8 @@ export type InhabitantStatus = RoomInhabitantStatus;
 export interface OutgoingRoomMessage {
   readonly commandId: string;
   readonly body: SendRoomBody;
+  /** The message this one answers, kept so a retry sends the same reply. */
+  readonly replyTo?: string;
   readonly status: 'sending' | 'accepted' | 'unconfirmed' | 'not_sent';
   readonly sequence?: number;
 }
@@ -59,12 +68,18 @@ export interface RoomDiscussionController {
   /** Catches up from the last confirmed change; reads the discussion afresh while an inhabitant is preparing a reply. */
   readonly refresh: () => Promise<void>;
   readonly loadOlder: () => Promise<void>;
-  /** Sends one message once; a failed one stays a single bubble until retried or dismissed. */
-  readonly send: (body: SendRoomBody) => Promise<void>;
+  /** Sends one message once, as a reply when `replyTo` names a message of this discussion; a failed one stays a single bubble until retried or dismissed. */
+  readonly send: (body: SendRoomBody, replyTo?: string) => Promise<void>;
   readonly retry: (commandId: string) => Promise<void>;
   readonly dismiss: (commandId: string) => void;
   /** Challenges a message, asks for the other side, or asks about it (D-167); the kind chooses the resident. */
   readonly askAbout: (kind: PointedAsk, messageId: string) => Promise<AskOutcome>;
+  /**
+   * Puts one of the five reactions on a message, or takes the reader's own back. It shows at once, and the catch-up that
+   * follows brings the server's picture (everyone's reactions) in its place. Returns whether the server accepted it; a
+   * refusal puts the message back as it was.
+   */
+  readonly react: (messageId: string, kind: MessageReactionKind, present: boolean) => Promise<boolean>;
   /** Marks a message Useful, or takes the mark back. The message shows the change at once; returns whether the server accepted it. */
   readonly markUseful: (messageId: string, useful: boolean) => Promise<boolean>;
   /** Votes on a debate's side, or changes the vote until it closes. The discussion is read again; returns whether the server accepted it. */
@@ -298,10 +313,16 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
     }
   }
 
-  async function attempt(commandId: string, body: SendRoomBody): Promise<void> {
+  async function attempt(commandId: string, body: SendRoomBody, replyTo: string | undefined): Promise<void> {
     setOutgoing(commandId, { status: 'sending' });
     try {
-      const accepted = await scope.api.rooms.send({ version: VERSION, commandId, ...ids, body });
+      const accepted = await scope.api.rooms.send({
+        version: VERSION,
+        commandId,
+        ...ids,
+        body,
+        ...(replyTo === undefined ? {} : { replyTo }),
+      });
       setOutgoing(commandId, { status: 'accepted', sequence: accepted.messageSequence });
     } catch (error) {
       const kind = talkFailure(error);
@@ -368,20 +389,53 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
         failed(error);
       }
     },
-    async send(body) {
+    async send(body, replyTo) {
       const commandId = newId();
-      publish({ outgoing: [...state.outgoing, { commandId, body, status: 'sending' }] });
-      await attempt(commandId, body);
+      publish({
+        outgoing: [
+          ...state.outgoing,
+          { commandId, body, ...(replyTo === undefined ? {} : { replyTo }), status: 'sending' },
+        ],
+      });
+      await attempt(commandId, body, replyTo);
     },
     async retry(commandId) {
       const entry = state.outgoing.find((candidate) => candidate.commandId === commandId);
       if (entry && (entry.status === 'unconfirmed' || entry.status === 'not_sent'))
-        await attempt(commandId, entry.body);
+        await attempt(commandId, entry.body, entry.replyTo);
     },
     dismiss(commandId) {
       publish({
         outgoing: state.outgoing.filter((entry) => entry.commandId !== commandId || entry.status !== 'not_sent'),
       });
+    },
+    async react(messageId, kind, present) {
+      const target = state.messages.find((message) => message.messageId === messageId);
+      const reader = state.view?.you;
+      if (target?.status !== 'available' || reader === undefined) return false;
+      const before = target.reactions;
+      const setReactions = (reactions: typeof before) =>
+        publish({
+          messages: state.messages.map((message) => {
+            if (message.messageId !== messageId || message.status !== 'available') return message;
+            const { reactions: _before, ...rest } = message;
+            return reactions === undefined ? rest : { ...rest, reactions };
+          }),
+        });
+      const shown = withReaction(before, kind, present, reader);
+      setReactions(shown);
+      const accepted = await moderate(`react:${messageId}:${kind}:${String(present)}`, (commandId) =>
+        scope.api.rooms.react({ version: VERSION, commandId, ...ids, messageId, kind, present }),
+      );
+      if (accepted === undefined) {
+        // Put the message back as it was, unless a fresh read has already replaced what was shown here.
+        const now = state.messages.find((message) => message.messageId === messageId);
+        if (now?.status === 'available' && now.reactions === shown) setReactions(before);
+        return false;
+      }
+      // A reaction gives the message a fresh change number: the catch-up reads everyone's reactions in place of this one.
+      await catchUp();
+      return true;
     },
     askAbout: (kind, messageId) => requestAsk(`ask:${kind}:${messageId}`, { kind, messageId }),
     async markUseful(messageId, useful) {

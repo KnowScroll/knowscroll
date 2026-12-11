@@ -42,7 +42,7 @@ test('a phone composer suggests actual AI residents and inserts a mention withou
   await page.goto(address);
   const input = page.getByRole('textbox', { name: 'Message General' });
   await input.fill('@');
-  await expect(page.getByRole('menu', { name: 'AI residents to mention' })).toBeVisible();
+  await expect(page.getByRole('menu', { name: 'People and residents to mention' })).toBeVisible();
   await shoot(page, 'mention-phone-options');
   expect(await seriousViolations(page)).toEqual([]);
   await input.fill('@No');
@@ -74,8 +74,9 @@ test('desktop mention selection consumes Enter and Escape dismisses suggestions,
   });
   await page.goto(address);
   const input = page.getByRole('textbox', { name: 'Message General' });
+  // The menu draws the room's people before its residents (Asha, Kenji, then Nova and Halley): three steps down is Halley.
   await input.fill('@');
-  await input.press('ArrowDown');
+  for (let step = 0; step < 3; step += 1) await input.press('ArrowDown');
   await input.press('Enter');
   await expect(input).toHaveValue('@Halley ');
   expect(callsTo(calls, '/v1/rooms/discussions/send')).toHaveLength(0);
@@ -115,6 +116,57 @@ test('AI Off is visible while explicit mentions still work, without sending on s
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+});
+
+test('a member replies to a message, reacts, and mentions a person who is here, and the mention shows as a chip', async ({
+  page,
+}) => {
+  const { calls, address } = await roomFixture(page, desktop, {
+    others: 1,
+    lastMessageMinutesAgo: 30,
+    noticeSeen: true,
+  });
+  await page.goto(address);
+  await expect(page.getByText('Huh. Then what is it?')).toBeVisible();
+
+  // Reply: from the menu, with the bar above the box naming whom it answers.
+  await openOptions(page, 3);
+  await expect(page.getByRole('button', { name: 'Spark', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Reply', exact: true }).click();
+  await expect(page.getByTestId('reply-chip')).toContainText('Replying to Asha');
+  const input = page.getByRole('textbox', { name: 'Message General' });
+
+  // Mention: Asha has the room open, so she is under "Here now"; the draft holds her handle.
+  await input.fill('@ci.');
+  await expect(page.getByRole('heading', { name: 'Here now' })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Mention Asha, in the room now', exact: true }).click();
+  await expect(input).toHaveValue('@ci.asha ');
+  expect(await seriousViolations(page)).toEqual([]);
+  await input.fill('@ci.asha it is both, I think');
+  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await expect.poll(() => callsTo(calls, '/v1/rooms/discussions/send').length).toBe(1);
+  expect(callsTo(calls, '/v1/rooms/discussions/send')[0]?.body).toMatchObject({
+    replyTo: messageIds(3),
+    body: { kind: 'text', text: '@ci.asha it is both, I think' },
+  });
+  await expect(page.getByTestId('reply-chip')).toHaveCount(0);
+  await expect(page.getByLabel('mentions Asha')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Reply to Asha: Huh\. Then what is it\?/u })).toBeVisible();
+
+  // React: from the menu, then a tap on the pill takes it back.
+  await openOptions(page, 3);
+  await page.getByRole('button', { name: 'Spark', exact: true }).click();
+  const pill = page.getByRole('button', { name: 'Spark, 1 person, including you' });
+  await expect(pill).toBeVisible();
+  expect(callsTo(calls, '/v1/rooms/discussions/react')[0]?.body).toMatchObject({
+    messageId: messageIds(3),
+    kind: 'spark',
+    present: true,
+  });
+  await shoot(page, 'reply-reaction-mention-desktop');
+  await pill.click();
+  await expect(pill).toHaveCount(0);
+  expect(callsTo(calls, '/v1/rooms/discussions/react')[1]?.body).toMatchObject({ kind: 'spark', present: false });
 });
 
 test('on a phone a member lands in General under the room’s band, sees the notice once, and says the room is open', async ({
