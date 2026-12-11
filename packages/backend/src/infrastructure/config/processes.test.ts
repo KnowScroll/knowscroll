@@ -720,6 +720,7 @@ describe('process configuration', () => {
     const config = readWorkerConfig({ DATABASE_URL: secretUrl, KS_WORLD: 'local' });
     expect(config.reasoning).toEqual({
       provider: 'none',
+      supportRepairChecker: 'minimax',
       productionEnabled: false,
       roomEnabled: false,
       roomGeneration: 1,
@@ -863,7 +864,33 @@ describe('process configuration', () => {
       requestTimeoutMs: 240_000,
       writerCap: { requestsPerDay: 90, tokensPerDay: 3_000_000 },
       judgeCap: { requestsPerDay: 40, tokensPerDay: 400_000 },
+      supportCheckCap: { requestsPerDay: 120, tokensPerDay: 1_200_000 },
     });
+  });
+
+  it('has the support repair checked by MiniMax unless the world says Sonnet, which needs the Anthropic provider and has a cap of its own (D-484)', () => {
+    const base = { DATABASE_URL: secretUrl, KS_WORLD: 'local' };
+    const fixtureKey = 'sk-ant-api03-FIXTUREfixtureFIXTUREfixture0000';
+    expect(readWorkerConfig(base).reasoning.supportRepairChecker).toBe('minimax');
+    expect(
+      readWorkerConfig({ ...base, KS_SCROLL_SUPPORT_REPAIR_CHECKER: 'minimax' }).reasoning.supportRepairChecker,
+    ).toBe('minimax');
+    // Sonnet without the provider is a configuration error, whatever else is set.
+    expect(
+      configurationError(() => readWorkerConfig({ ...base, KS_SCROLL_SUPPORT_REPAIR_CHECKER: 'anthropic' })).problems,
+    ).toEqual(['KS_SCROLL_SUPPORT_REPAIR_CHECKER: needs_anthropic_enabled']);
+    expect(
+      configurationError(() => readWorkerConfig({ ...base, KS_SCROLL_SUPPORT_REPAIR_CHECKER: 'gpt' })).problems,
+    ).toEqual(['KS_SCROLL_SUPPORT_REPAIR_CHECKER: not_allowed']);
+    const sonnet = readWorkerConfig({
+      ...base,
+      KS_SCROLL_WRITER_ANTHROPIC_ENABLED: '1',
+      ANTHROPIC_API_KEY: fixtureKey,
+      KS_SCROLL_SUPPORT_REPAIR_CHECKER: 'anthropic',
+      KS_REASONING_SUPPORT_CHECK_REQUESTS_PER_DAY: '60',
+    });
+    expect(sonnet.reasoning.supportRepairChecker).toBe('anthropic');
+    expect(sonnet.reasoning.anthropic?.supportCheckCap).toEqual({ requestsPerDay: 60, tokensPerDay: 1_200_000 });
   });
 
   it('has web search off, with a cap of 0 and no key, in every world by default', () => {

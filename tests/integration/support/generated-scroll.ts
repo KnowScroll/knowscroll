@@ -19,6 +19,7 @@ import {
   type CheckerRules,
 } from '../../../packages/backend/src/modules/content/domain/ask-support.js';
 import { LIBRARY_CHECK_RULES } from '../../../packages/backend/src/modules/content/domain/library-support.js';
+import { SUPPORT_REPAIR_CHECK_VERSION } from '../../../packages/backend/src/modules/content/production/support-repair.js';
 import { fixtureModel, fixtureSettings, silent } from './fixture-model.js';
 import type { FixtureCall, FixtureScenario } from './fixture-model-port.js';
 
@@ -78,7 +79,46 @@ export const isSupportCall = (call: FixtureCall): boolean => call.request.system
 
 /** Whether a request is the library support checker's (a stored library Scroll revision, D-415). */
 export const isLibrarySupportCall = (call: FixtureCall): boolean =>
-  call.request.system.includes('content.library-support-check');
+  call.request.system.includes('content.library-support-check') && !isSupportRepairCall(call);
+
+/** Whether a request is the writer stage's support check of a draft (D-484): the library checker's role id under its own version, before the Scroll is held. */
+export const isSupportRepairCall = (call: FixtureCall): boolean =>
+  call.request.system.includes(SUPPORT_REPAIR_CHECK_VERSION);
+
+/**
+ * A script that answers the writer stage's support check of a draft (D-484) as a careful reader would, with every sentence supported, and leaves
+ * every other request to `script`. A production job sends that check after the writer's draft compiles, so a script that answers every request
+ * with the writer's JSON would leave it unusable (the draft is then held unchecked, which a test of the check's absence may want, but not a test
+ * of the writer).
+ */
+export function withSupportRepair(
+  script: (sequence: number, call: FixtureCall) => FixtureScenario | Promise<FixtureScenario>,
+  check: SupportChecker = (_count, call) => supportReply(call, {}, LIBRARY_CHECK_RULES),
+): (sequence: number, call: FixtureCall) => FixtureScenario | Promise<FixtureScenario> {
+  let checks = 0;
+  let others = 0;
+  // `script` counts its own requests from 1: a check sent between two writer requests does not move its count.
+  return (_sequence, call) => {
+    if (!isSupportRepairCall(call)) {
+      others += 1;
+      return script(others, call);
+    }
+    checks += 1;
+    return check(checks, call);
+  };
+}
+
+/**
+ * A view of a fixture model whose `calls` are the writer's requests only (the writer stage's support check left out), so a test that counts what the
+ * writer was asked keeps counting it. The model itself is not changed: hand the original to the harness.
+ */
+export function writerView<Port extends { readonly calls: readonly FixtureCall[] }>(port: Port): Port {
+  return Object.create(port, { calls: { get: () => writerRequestsOf(port.calls) } }) as Port;
+}
+
+/** The requests of a fixture model that are not the writer stage's support check: what the writer was asked, repairs included. */
+export const writerRequestsOf = <Call extends FixtureCall>(calls: readonly Call[]): Call[] =>
+  calls.filter((call) => !isSupportRepairCall(call));
 
 /** The asset and revision a library support request is about, from its context bundle (`scroll:<asset>:<revision>:library-support:<round>:<batch>`). */
 export function librarySupportTarget(call: FixtureCall): {
@@ -204,6 +244,7 @@ export function routedScript(
     verdicts(ids),
   support: SupportChecker = (_check, call) => supportReply(call),
   librarySupport: SupportChecker = (_check, call) => supportReply(call, {}, LIBRARY_CHECK_RULES),
+  supportRepair: SupportChecker = (_check, call) => supportReply(call, {}, LIBRARY_CHECK_RULES),
 ): {
   readonly script: (sequence: number, call: FixtureCall) => FixtureScenario | Promise<FixtureScenario>;
   /** The writer's requests so far (live). */
@@ -214,12 +255,19 @@ export function routedScript(
   readonly supportCalls: FixtureCall[];
   /** The library support checker's requests so far (live, D-415). */
   readonly librarySupportCalls: FixtureCall[];
+  /** The writer stage's support check of a draft, so far (live, D-484). */
+  readonly supportRepairCalls: FixtureCall[];
 } {
   const writerCalls: FixtureCall[] = [];
   const checkerCalls: FixtureCall[] = [];
   const supportCalls: FixtureCall[] = [];
   const librarySupportCalls: FixtureCall[] = [];
+  const supportRepairCalls: FixtureCall[] = [];
   const script = (_sequence: number, call: FixtureCall) => {
+    if (isSupportRepairCall(call)) {
+      supportRepairCalls.push(call);
+      return supportRepair(supportRepairCalls.length, call);
+    }
     if (isLibrarySupportCall(call)) {
       librarySupportCalls.push(call);
       return librarySupport(librarySupportCalls.length, call);
@@ -235,7 +283,7 @@ export function routedScript(
     writerCalls.push(call);
     return writer(writerCalls.length, call);
   };
-  return { script, writerCalls, checkerCalls, supportCalls, librarySupportCalls };
+  return { script, writerCalls, checkerCalls, supportCalls, librarySupportCalls, supportRepairCalls };
 }
 
 /**

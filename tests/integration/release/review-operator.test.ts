@@ -5,13 +5,13 @@ import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/
 import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import type { ScrollV3Plan } from '../../../packages/backend/src/modules/content/domain/library/plan.js';
 import { spikePlanV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/plans.js';
-import { fixtureReplyV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/writer-v3.fixture.js';
 import { TOPICS } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { createEmptyDatabase } from '../support/empty-database.js';
 import { signal } from '../support/fixture-model.js';
 import { answerWith, enableProductionScope, fixtureProduction } from '../support/generated-scroll.js';
 import { orrinResearchFor } from '../support/scroll-v2.js';
 import { releaseDirectory, startReleaseProcess } from '../support/processes.js';
+import { orrinV3 } from '../support/scroll-v3.js';
 
 /**
  * The review gate's commands from the built worker tree (D-138), as an operator runs them on a server:
@@ -40,7 +40,7 @@ describe('the review gate commands from the built release', () => {
     );
     await enableProductionScope(handle.db);
     planned.scrollV3 = spikePlanV3('seasons');
-    const produced = await fixtureProduction(handle.db, () => answerWith(fixtureReplyV3()), orrinResearchFor).produce(
+    const produced = await fixtureProduction(handle.db, () => answerWith(orrinV3()), orrinResearchFor).produce(
       'seasons-elsewhere',
       false,
       signal(),
@@ -222,7 +222,7 @@ describe('the review gate commands from the built release', () => {
     expect(lastLine(dry.stdout)).toMatchObject({
       command: 'content regenerate',
       dryRun: true,
-      requestBoundPerTake: 6,
+      requestBoundPerTake: 16,
       wouldQueue: [{ recipe: 'seasons-elsewhere', take: 2 }],
       skipped: [{ recipe: 'exoplanet-kinds', reason: 'not_published' }],
     });

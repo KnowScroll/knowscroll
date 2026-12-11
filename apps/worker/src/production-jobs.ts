@@ -20,6 +20,8 @@ import {
   makeRunScrollProduction,
   makeSweepLibrarySupport,
   produceScrollUseCase,
+  SUPPORT_CHECKER_ROLE_IDS,
+  type SupportCheckerParts,
 } from '@knowscroll/backend/modules/content/nest-providers';
 import type { ProductionReasoningHarness, WithProductionScope } from '@knowscroll/backend/reasoning';
 
@@ -76,6 +78,19 @@ export function scrollProductionConsumers(deps: {
     deps.anthropicHarness === undefined || anthropic === undefined
       ? undefined
       : { harness: deps.anthropicHarness, model: anthropic.model, budget: anthropic.writerCap };
+  // The checker of a draft's sentences (D-484): MiniMax's library support check role unless the world says Sonnet, which is a text-only Sonnet check
+  // under a role and a cap of its own. Config refuses `anthropic` without the Anthropic provider, so the harness is there whenever it is asked for.
+  const supportChecker: SupportCheckerParts | undefined =
+    config.reasoning.supportRepairChecker === 'anthropic' &&
+    deps.anthropicHarness !== undefined &&
+    anthropic !== undefined
+      ? {
+          name: 'anthropic',
+          harness: deps.anthropicHarness,
+          roleId: SUPPORT_CHECKER_ROLE_IDS.anthropic,
+          budget: anthropic.supportCheckCap,
+        }
+      : undefined;
   const run = makeRunScrollProduction(
     produceScrollUseCase({
       db: deps.db,
@@ -84,6 +99,7 @@ export function scrollProductionConsumers(deps: {
       harness: deps.harness,
       model: config.reasoning.minimax?.model ?? 'none',
       ...(sonnetArm === undefined ? {} : { anthropic: sonnetArm }),
+      ...(supportChecker === undefined ? {} : { supportChecker }),
     }),
     { madeToOrderEnabled: config.madeToOrderEnabled, anthropicWriterEnabled: sonnetArm !== undefined },
   );

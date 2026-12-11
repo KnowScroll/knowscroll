@@ -30,7 +30,7 @@ import {
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureModel, fixtureSettings, signal, silent } from '../support/fixture-model.js';
 import type { FixtureScenario } from '../support/fixture-model-port.js';
-import { answerWith, enableProductionScope } from '../support/generated-scroll.js';
+import { answerWith, enableProductionScope, withSupportRepair, writerRequestsOf } from '../support/generated-scroll.js';
 import { orrinResearchFor } from '../support/scroll-v2.js';
 import { orrinV3 } from '../support/scroll-v3.js';
 
@@ -69,7 +69,10 @@ describe('the Sonnet writer arm (labelled CI fixtures, real PostgreSQL)', () => 
   }) {
     const withScope = makeWithProductionScope(database.db, { enabled: true, lockTimeoutMs: 5000 });
     const harnessOver = (provider: string, model: string, script: (sequence: number) => FixtureScenario) => {
-      const fixture = fixtureModel((sequence) => script(sequence), { label: `${provider}-CI-fixture` });
+      const fixture = fixtureModel(
+        withSupportRepair((sequence) => script(sequence)),
+        { label: `${provider}-CI-fixture` },
+      );
       const port = guardedModelPort({ ...fixture, provider, model });
       return {
         fixture,
@@ -106,7 +109,16 @@ describe('the Sonnet writer arm (labelled CI fixtures, real PostgreSQL)', () => 
           }),
       research: (url) => Promise.resolve(orrinResearchFor(url)),
     });
-    return { produce, minimaxCalls: minimax.fixture.calls, sonnetCalls: sonnet?.fixture.calls ?? [] };
+    return {
+      produce,
+      /** What the writers were asked, live; the writer stage's support check of a draft (D-484) is left out. MiniMax's checks a Sonnet draft too. */
+      get minimaxCalls() {
+        return writerRequestsOf(minimax.fixture.calls);
+      },
+      get sonnetCalls() {
+        return writerRequestsOf(sonnet?.fixture.calls ?? []);
+      },
+    };
   }
 
   const standing = async (arm: WriterArm) => (await readLibraryStatus(database.db, [key], arm))[0]!;
@@ -190,7 +202,7 @@ describe('the Sonnet writer arm (labelled CI fixtures, real PostgreSQL)', () => 
     expect(provenance.rows[0]?.provenance.production).toMatchObject({
       kind: 'model',
       model: 'claude-sonnet-5-5',
-      promptVersion: 'scroll-writer-v3.v5',
+      promptVersion: 'scroll-writer-v3.v6',
     });
   });
 
@@ -247,7 +259,7 @@ describe('the Sonnet writer arm (labelled CI fixtures, real PostgreSQL)', () => 
       held: true,
     });
     const used = await sql<{ role_id: string; n: string }>`
-      select role_id, count(*) as n from reasoning.production_attempts group by role_id order by role_id`.execute(
+      select role_id, count(*) as n from reasoning.production_attempts where role_id like 'content.scroll-writer%' group by role_id order by role_id`.execute(
       database.db,
     );
     // MiniMax's two takes, each one request, and none for the Sonnet role: its paused take reserved nothing.

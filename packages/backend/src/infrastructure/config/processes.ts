@@ -283,7 +283,15 @@ export interface ReasoningSettings {
     readonly requestTimeoutMs: number;
     readonly writerCap: ReasoningCap;
     readonly judgeCap: ReasoningCap;
+    /** The Sonnet support check's own role cap (`content.library-support-check.anthropic`, D-484): used only when `supportRepairChecker` is `anthropic`. */
+    readonly supportCheckCap: ReasoningCap;
   };
+  /**
+   * Who checks a draft's sentences against their passages before a Scroll is held (`KS_SCROLL_SUPPORT_REPAIR_CHECKER`, D-484): `minimax` (the default) is
+   * the library support check's role over MiniMax; `anthropic` is a text-only Sonnet check under a role of its own with its own small cap, and needs the
+   * Anthropic provider (`KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1`). A world's choice, not a writer's: both writer arms are checked by it.
+   */
+  readonly supportRepairChecker: 'minimax' | 'anthropic';
   /**
    * The live code writer's own role cap (`content.live-picture-writer`, #895, D-480): `KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY` and
    * `..._TOKENS_PER_DAY`, both or neither. Absent (the default, in every world) the writer may not run: `content live-picture make` refuses.
@@ -863,6 +871,11 @@ const reasoningVariables = z.object({
   KS_REASONING_ANTHROPIC_WRITER_TOKENS_PER_DAY: positiveInteger(3_000_000, 1_000_000_000),
   KS_REASONING_PICTURE_JUDGE_REQUESTS_PER_DAY: positiveInteger(40, 1_000_000),
   KS_REASONING_PICTURE_JUDGE_TOKENS_PER_DAY: positiveInteger(400_000, 1_000_000_000),
+  // The support repair's checker (D-484): MiniMax's library support check role unless the world says Sonnet. The Sonnet check has a role cap of its
+  // own: a Scroll's check is four or five requests of about 10,000 tokens, so 120 requests a day cover about 25 takes and their rechecks.
+  KS_SCROLL_SUPPORT_REPAIR_CHECKER: z.enum(['minimax', 'anthropic']).default('minimax'),
+  KS_REASONING_SUPPORT_CHECK_REQUESTS_PER_DAY: positiveInteger(120, 1_000_000),
+  KS_REASONING_SUPPORT_CHECK_TOKENS_PER_DAY: positiveInteger(1_200_000, 1_000_000_000),
   // The live code writer (MiniMax, #895, D-480) has no default: a world with no cap cannot run it. Both or neither.
   KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY: z.coerce.number().int().min(1).max(1_000_000).optional(),
   KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY: z.coerce.number().int().min(1).max(1_000_000_000).optional(),
@@ -945,9 +958,14 @@ function reasoningSettings(parsed: z.infer<typeof reasoningVariables>): Reasonin
         !ANTHROPIC_API_KEY_SHAPE.test(anthropicKey),
       'ANTHROPIC_API_KEY: invalid_format',
     ],
+    [
+      parsed.KS_SCROLL_SUPPORT_REPAIR_CHECKER === 'anthropic' && parsed.KS_SCROLL_WRITER_ANTHROPIC_ENABLED !== '1',
+      'KS_SCROLL_SUPPORT_REPAIR_CHECKER: needs_anthropic_enabled',
+    ],
   ]);
   return {
     provider: parsed.KS_REASONING_PROVIDER,
+    supportRepairChecker: parsed.KS_SCROLL_SUPPORT_REPAIR_CHECKER,
     productionEnabled: parsed.KS_REASONING_PRODUCTION_ENABLED === '1',
     roomEnabled: parsed.KS_REASONING_ROOM_ENABLED === '1',
     roomGeneration: parsed.KS_REASONING_ROOM_GENERATION,
@@ -976,6 +994,10 @@ function reasoningSettings(parsed: z.infer<typeof reasoningVariables>): Reasonin
             judgeCap: {
               requestsPerDay: parsed.KS_REASONING_PICTURE_JUDGE_REQUESTS_PER_DAY,
               tokensPerDay: parsed.KS_REASONING_PICTURE_JUDGE_TOKENS_PER_DAY,
+            },
+            supportCheckCap: {
+              requestsPerDay: parsed.KS_REASONING_SUPPORT_CHECK_REQUESTS_PER_DAY,
+              tokensPerDay: parsed.KS_REASONING_SUPPORT_CHECK_TOKENS_PER_DAY,
             },
           },
         }

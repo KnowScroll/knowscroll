@@ -15,6 +15,7 @@ import { summariseAnswerChecks, withoutCallText, type AnswerCheckSummary } from 
 import { codeRecipes } from '../application/recipe-book.js';
 import { answerChecksOf } from '../production/answer-check.js';
 import { LIBRARY_SUPPORT_CHECK_VERSION } from '../production/library-support.js';
+import { checkerVersionOfDocument } from '../production/library-support-kinds.js';
 import { libraryCheckStore, type StoredLibraryCheck } from '../production/library-support-store.js';
 import {
   LIBRARY_SUPPORT_POLICY,
@@ -249,16 +250,25 @@ function listingOf(row: ListingRow, support: SupportView): ReviewListing | undef
   });
 }
 
-/** The support check results of the current checker version for the revisions of these rows, by `assetId:revision`. */
-export function readSupportChecks(
+/**
+ * The support check results of the checker version that reads each revision's document, for the revisions of these rows, by `assetId:revision`: the v2
+ * check's version for a document v2 and the v3 check's for a document v3 (D-435). It read the v2 version for every row until D-484, so a document v3
+ * revision, whose result is stored under the v3 version, showed "Support: not run" in the app and no verdict in `review-list --show-check` even when the
+ * check had run and flagged it.
+ */
+export async function readSupportChecks(
   db: Kysely<Database> | Transaction<Database>,
   rows: readonly ListingRow[],
 ): Promise<ReadonlyMap<string, StoredLibraryCheck>> {
-  return libraryCheckStore.readMany(
-    db,
-    LIBRARY_SUPPORT_CHECK_VERSION,
-    rows.map((row) => ({ assetId: row.asset_id, revision: row.revision })),
+  const byVersion = new Map<string, { assetId: string; revision: number }[]>();
+  for (const row of rows) {
+    const version = checkerVersionOfDocument(row.document_version) ?? LIBRARY_SUPPORT_CHECK_VERSION;
+    byVersion.set(version, [...(byVersion.get(version) ?? []), { assetId: row.asset_id, revision: row.revision }]);
+  }
+  const found = await Promise.all(
+    [...byVersion].map(([version, revisions]) => libraryCheckStore.readMany(db, version, revisions)),
   );
+  return new Map(found.flatMap((results) => [...results]));
 }
 
 /** The review rows of one asset or of every asset, with what the operator's list needs. */

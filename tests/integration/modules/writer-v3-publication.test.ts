@@ -13,7 +13,6 @@ import { RELEASE_POLICY } from '../../../packages/backend/src/modules/content/do
 import { makeCheckLibrarySupport } from '../../../packages/backend/src/modules/content/production/library-support-check.js';
 import { LIBRARY_SUPPORT_V3_CHECK_VERSION } from '../../../packages/backend/src/modules/content/production/library-support-v3.js';
 import { spikePlanV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/plans.js';
-import { fixtureReplyV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/writer-v3.fixture.js';
 import {
   productionVersionOf,
   REQUEST_BOUND_V3_PER_TOPIC,
@@ -21,6 +20,8 @@ import {
   SCROLL_PRODUCTION_V3_FOURTH_VERSION,
   SCROLL_PRODUCTION_V3_FIFTH_VERSION,
   SCROLL_PRODUCTION_V3_SIXTH_VERSION,
+  SCROLL_PRODUCTION_V3_SEVENTH_ANTHROPIC_VERSION,
+  SCROLL_PRODUCTION_V3_SEVENTH_VERSION,
   SCROLL_PRODUCTION_V3_SECOND_VERSION,
   SCROLL_PRODUCTION_V3_THIRD_VERSION,
   SCROLL_PRODUCTION_V3_VERSION,
@@ -36,7 +37,7 @@ import { quotablePassages } from '../support/held-v3.js';
 import { fixtureProductionWorker, type QuotaScript } from '../support/production-worker.js';
 import { orrinResearchFor } from '../support/scroll-v2.js';
 import { storeV1 } from '../support/stored-v1.js';
-import { v3Client } from '../support/scroll-v3.js';
+import { v3Client, orrinV3 } from '../support/scroll-v3.js';
 
 const key = 'seasons';
 const recipe = TOPICS[key];
@@ -48,14 +49,14 @@ const on = { enabled: true, dailyCap: 5 } as const;
 
 /** The recorded reply with its first paragraph opening by pointing back, which the writer's own check refuses. */
 function pointingBack(): unknown {
-  const draft = JSON.parse(JSON.stringify(fixtureReplyV3())) as { items: { text?: string }[] };
+  const draft = JSON.parse(JSON.stringify(orrinV3())) as { items: { text?: string }[] };
   draft.items[1] = { ...draft.items[1], text: `This ${draft.items[1]?.text ?? ''}` };
   return draft;
 }
 
 /** The recorded reply with two links that cannot be placed (an unknown part, a phrase the paragraph never says) on a paragraph that shows nothing of its own. */
 function misplacedLinks(): unknown {
-  const draft = JSON.parse(JSON.stringify(fixtureReplyV3())) as { items: { text?: string; links?: unknown[] }[] };
+  const draft = JSON.parse(JSON.stringify(orrinV3())) as { items: { text?: string; links?: unknown[] }[] };
   const words = (draft.items[2]?.text ?? '').split(' ').slice(0, 3).join(' ');
   draft.items[2] = {
     ...draft.items[2],
@@ -69,7 +70,7 @@ function misplacedLinks(): unknown {
 
 /** The recorded reply with a paragraph that copies a sentence of the research, the only fault it has. */
 function copyingParagraph(): { items: { text?: string }[]; pictures: Record<string, unknown>[] } {
-  const draft = JSON.parse(JSON.stringify(fixtureReplyV3())) as {
+  const draft = JSON.parse(JSON.stringify(orrinV3())) as {
     items: { text?: string }[];
     pictures: Record<string, unknown>[];
   };
@@ -104,7 +105,7 @@ function copyingParagraphAndChartWithoutMarks(): unknown {
 
 /** The recorded reply with the paragraph that states "31 degrees" citing a passage that does not hold the figure: the only fault it has (D-444). */
 function miscitedFigure(): { items: { text?: string; cites?: string[] }[]; pictures: Record<string, unknown>[] } {
-  const draft = JSON.parse(JSON.stringify(fixtureReplyV3())) as {
+  const draft = JSON.parse(JSON.stringify(orrinV3())) as {
     items: { text?: string; cites?: string[] }[];
     pictures: Record<string, unknown>[];
   };
@@ -163,7 +164,7 @@ describe('A document v3 library recipe is written, held, attributed, covered, ch
       research: (url) => Promise.resolve(orrinResearchFor(url)),
       ...(quota === undefined ? {} : { quota }),
     });
-  const good = () => answerWith(fixtureReplyV3());
+  const good = () => answerWith(orrinV3());
   const bad = () => answerWith(pointingBack());
 
   const produce = async () => {
@@ -324,8 +325,10 @@ describe('A document v3 library recipe is written, held, attributed, covered, ch
     ['fourth', SCROLL_PRODUCTION_V3_FOURTH_VERSION, 'scroll-writer-v3.v4'],
     ['fifth', SCROLL_PRODUCTION_V3_FIFTH_VERSION, 'scroll-writer-v3.v5'],
     ['sixth', SCROLL_PRODUCTION_V3_SIXTH_VERSION, 'scroll-writer-v3.v5'],
+    ['seventh', SCROLL_PRODUCTION_V3_SEVENTH_VERSION, 'scroll-writer-v3.v5'],
+    ['seventh Sonnet', SCROLL_PRODUCTION_V3_SEVENTH_ANTHROPIC_VERSION, 'scroll-writer-v3.v5'],
   ])(
-    'still releases, serves and reads as published a revision written at the %s v3 version, after the version moved (D-438, D-441, D-444, D-445, D-450, D-452)',
+    'still releases, serves and reads as published a revision written at the %s v3 version, after the version moved (D-438, D-441, D-444, D-445, D-450, D-452, D-484)',
     async (_which, earlier, earlierPrompt) => {
       await produce();
       // Make the stored revision what an earlier production version wrote: its job's policy version and the prompt version it named.

@@ -240,3 +240,8 @@ ks_v2_reasoning_anthropic_writer_requests_per_day: { dev: 150 }
 ks_v2_reasoning_anthropic_writer_tokens_per_day: { dev: 3000000 }
 ks_v2_reasoning_picture_judge_requests_per_day: { dev: 40 }
 ks_v2_reasoning_picture_judge_tokens_per_day: { dev: 400000 }
+# Who checks a draft's sentences against their passages before a Scroll is held (D-484): `minimax` (the default) or `anthropic`, a Sonnet check with its own role cap
+# (content.library-support-check.anthropic; a Scroll's check is four or five requests of about 10,000 tokens). Only worlds listed above have the Anthropic provider.
+ks_v2_scroll_support_repair_checker: { dev: minimax }
+ks_v2_reasoning_support_check_requests_per_day: { dev: 120 }
+ks_v2_reasoning_support_check_tokens_per_day: { dev: 1200000 }

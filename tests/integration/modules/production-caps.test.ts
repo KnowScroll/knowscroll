@@ -27,18 +27,20 @@ import {
 } from '../support/fixture-model.js';
 import { seedPerson } from '../support/fixtures.js';
 import { orrinResearchFor } from '../support/scroll-v2.js';
+import { withSupportRepair, writerRequestsOf } from '../support/generated-scroll.js';
 import { orrinV3 } from '../support/scroll-v3.js';
 
 const cap = (requestsPerDay: number) => ({ requestsPerDay, tokensPerDay: 1_000_000_000 });
-/** One request a day for a person, two for the production scope, and the global and role caps out of the way. */
+/** One request a day for a person, eight for the production scope (two takes of a writer and its three support checks, D-484), and the global and role caps out of the way. */
 const reasoning: ReasoningSettings = {
   provider: 'none',
+  supportRepairChecker: 'minimax',
   productionEnabled: true,
   roomEnabled: false,
   roomGeneration: 1,
   roomFeedEnabled: false,
   roomScoutsEnabled: false,
-  caps: { global: cap(10_000), scope: cap(1), productionScope: cap(2), roomScope: cap(2), roleDefault: cap(10_000) },
+  caps: { global: cap(10_000), scope: cap(1), productionScope: cap(8), roomScope: cap(2), roleDefault: cap(10_000) },
   backgroundSharePercent: 100,
   ambientSharePercent: 100,
   maxRequestBytes: 262_144,
@@ -68,9 +70,12 @@ describe('the production scope has its own daily cap (D-037)', () => {
   });
 
   it('bounds a production run by the production cap, not the per-person cap, and pauses it instead of rejecting it', async () => {
-    const fixture = fixtureModel(() => ({ kind: 'success', text: JSON.stringify(orrinV3()) }), {
-      label: 'production-caps-CI-fixture',
-    });
+    const fixture = fixtureModel(
+      withSupportRepair(() => ({ kind: 'success', text: JSON.stringify(orrinV3()) })),
+      {
+        label: 'production-caps-CI-fixture',
+      },
+    );
     const model = guardedModelPort({ ...fixture, provider: 'minimax', model: 'MiniMax-M3.1-Flash' });
     const withScope = makeWithProductionScope(database.db, { enabled: true, lockTimeoutMs: 5000 });
     const produce = produceScrollUseCase({
@@ -90,12 +95,13 @@ describe('the production scope has its own daily cap (D-037)', () => {
       model: model.model,
       research: (url) => Promise.resolve(orrinResearchFor(url)),
     });
-    // The person cap is one request; the production scope gets through two writers.
+    // The person cap is one request; the production scope gets through two writers and their support checks.
     expect(await produce('stars-fusion', false, signal())).toMatchObject({ outcome: 'published' });
     expect(await produce('tides', false, signal())).toMatchObject({ outcome: 'published' });
     const third = await produce('greenhouse-radiation', false, signal());
     expect(third).toMatchObject({ outcome: 'paused', codes: ['budget_scope_requests'] });
-    expect(fixture.calls).toHaveLength(2);
+    expect(writerRequestsOf(fixture.calls)).toHaveLength(2);
+    expect(fixture.calls).toHaveLength(8);
     // Paused is not a verdict: the job is open at the writer stage, and a send on a later day resumes it.
     expect(
       await database.db
