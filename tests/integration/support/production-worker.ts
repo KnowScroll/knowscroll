@@ -10,7 +10,7 @@ import type { TestDatabase } from './database.js';
 import { fixtureModel, fixtureSettings, silent } from './fixture-model.js';
 import type { FixtureCall, FixtureScenario } from './fixture-model-port.js';
 import type { ResearchPage } from '../../../packages/backend/src/infrastructure/research/public-pages.js';
-import { fixtureResearchFor, routedScript } from './generated-scroll.js';
+import { fixtureResearchFor, routedScript, writerView } from './generated-scroll.js';
 
 /** The fixture model's quota observation per attempt. */
 export type QuotaScript = NonNullable<Parameters<typeof fixtureModel>[1]>['quota'];
@@ -62,7 +62,9 @@ export function fixtureProductionWorker(
       research: options.research ?? ((url) => Promise.resolve(fixtureResearchFor(url))),
     });
   return {
-    fixture,
+    /** The model, whose `calls` are the writer's requests only (the writer stage's support check, D-484, is in `supportRepairCalls`). */
+    fixture: writerView(fixture),
+    supportRepairCalls: routed.supportRepairCalls,
     /** The writer's requests only, the answer checker's only, the support checker's only and the library support checker's only (live). `fixture.calls` holds all. */
     writerCalls: routed.writerCalls,
     checkerCalls: routed.checkerCalls,

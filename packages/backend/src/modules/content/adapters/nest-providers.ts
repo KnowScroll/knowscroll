@@ -384,6 +384,21 @@ export { runSpikeJobs, SPIKE_MAX_CONCURRENCY, SPIKE_MODEL } from '../production/
 /** The most paid requests the document v3 writer sends for one run: the writer and its two repairs (D-445). */
 export { REQUEST_BOUND_V3_WRITER } from '../production/topics.js';
 /**
+ * The support repair of the writer stage (D-484): the checker a world chose (its harness, role id and cap), the role ids of the two checkers, and the
+ * operator's replay of the check on stored revisions.
+ */
+export { SUPPORT_CHECKER_ROLE_IDS, SUPPORT_CHECKERS, type SupportChecker } from '../production/support-repair.js';
+export type { SupportCheckerParts } from '../production/support-repair-step.js';
+export {
+  makeSupportRepairReplay,
+  readerOver as supportReplayReaderOver,
+  SUPPORT_REPLAY_MAX_REQUESTS,
+  SUPPORT_REPLAY_MAX_REVISIONS,
+  type ReplayLine as SupportRepairReplayLine,
+  type ReplaySummary as SupportRepairReplaySummary,
+  type SupportReplayTarget,
+} from '../production/support-repair-replay.js';
+/**
  * The operator's writer spike for the document v3 writer (#771): the ten recipes' plans, the two arms, the spike that
  * writes one recipe in one arm, and what the blind-read page needs of a stored document. Nothing is admitted or published.
  */

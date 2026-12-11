@@ -109,8 +109,8 @@ describe('the three roles', () => {
     const one = writerRoleV3One(context());
     const prose = writerRoleV3Prose(context());
     const stager = stagerRoleV3(context(), fixtureProseV3());
-    expect([one.id, one.version]).toEqual(['content.scroll-writer', 'scroll-writer-v3a.v4']);
-    expect([prose.id, prose.version]).toEqual(['content.scroll-writer', 'scroll-writer-v3b.v4']);
+    expect([one.id, one.version]).toEqual(['content.scroll-writer', 'scroll-writer-v3a.v5']);
+    expect([prose.id, prose.version]).toEqual(['content.scroll-writer', 'scroll-writer-v3b.v5']);
     expect([stager.id, stager.version]).toEqual(['content.scroll-stager', 'scroll-stager-v3.v4']);
     expect([WRITER_V3A_VERSION, WRITER_V3B_VERSION, STAGER_V3_VERSION]).toEqual([
       one.version,

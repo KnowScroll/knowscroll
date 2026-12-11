@@ -7,14 +7,13 @@ import { cleanupOldScrolls } from '../../../apps/worker/src/old-scroll-cleanup.j
 import type { ScrollV3Plan } from '../../../packages/backend/src/modules/content/domain/library/plan.js';
 import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { spikePlanV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/plans.js';
-import { fixtureReplyV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/writer-v3.fixture.js';
 import { TOPICS } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { signal } from '../support/fixture-model.js';
 import { answerWith, enableProductionScope } from '../support/generated-scroll.js';
 import { fixtureProductionWorker } from '../support/production-worker.js';
 import { orrinResearchFor } from '../support/scroll-v2.js';
-import { seedDocumentV2, seedDocumentV3 } from '../support/scroll-v3.js';
+import { seedDocumentV2, seedDocumentV3, orrinV3 } from '../support/scroll-v3.js';
 
 /**
  * #800, D-439 over real PostgreSQL. The cleanup of the v1 and v2 Scrolls used to withdraw an asset that was left with only a rejected
@@ -49,7 +48,7 @@ describe('the cleanup holds an asset left with a rejected v3, repairs the ones i
   });
   const db = () => database.db;
   const worker = () =>
-    fixtureProductionWorker(database, () => answerWith(fixtureReplyV3()), {
+    fixtureProductionWorker(database, () => answerWith(orrinV3()), {
       research: (url) => Promise.resolve(orrinResearchFor(url)),
     });
   const gate = () => makeReviewGate(db());
@@ -263,7 +262,7 @@ describe('the cleanup holds an asset left with a rejected v3, repairs the ones i
   describe('takes that ended asset_conflict', () => {
     /** One take against an asset that conflicts: the Scroll passes every check and `publish` refuses it. */
     const refusedTake = async (take: number) => {
-      const worker = fixtureProductionWorker(database, () => answerWith(fixtureReplyV3()), {
+      const worker = fixtureProductionWorker(database, () => answerWith(orrinV3()), {
         research: (url) => Promise.resolve(orrinResearchFor(url)),
       });
       expect(await worker.producer()(key, false, signal(), false, take)).toMatchObject({ outcome: 'rejected', take });
@@ -318,7 +317,7 @@ describe('the cleanup holds an asset left with a rejected v3, repairs the ones i
         database,
         async () => {
           await setStatus('withdrawn');
-          return answerWith(fixtureReplyV3());
+          return answerWith(orrinV3());
         },
         { research: (url) => Promise.resolve(orrinResearchFor(url)) },
       );

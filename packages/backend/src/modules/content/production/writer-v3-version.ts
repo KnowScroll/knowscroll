@@ -9,14 +9,16 @@
  * instructions say that a picture's short texts are the writer's own words and how a figure that ends a range is read.
  * v5 (D-445): a refusal that only has copies left after the first repair gets a second repair (the roles' `secondRepairOnlyFor`), the repair notes' headers and the
  * instructions say a repair changes only the parts its notes name and returns every other item and picture exactly as it was.
- * The role's own version (`scroll-writer-v3a.v4`, since D-445) is different on purpose: it names the arm in the attempt ledger and the
+ * v6 (D-484): the instructions gain a SUPPORT rule (write only what a cited passage says; a connecting sentence adds no fact; no definition, frequency or
+ * advice a passage does not give), and the writer stage checks the draft against its passages and sends the unsupported sentences back once.
+ * The role's own version (`scroll-writer-v3a.v5`, since D-484) is different on purpose: it names the arm in the attempt ledger and the
  * contract of its instructions, hints and schema (it moved with this version, because those changed); the attempts of a take are told
  * apart by the run's policy version.
  * `versions.test.ts` pairs this string with `SCROLL_PRODUCTION_V3_VERSION`, so a new writer cannot reuse the old writer's takes. A production
  * version may also move without a new writer, when the plan changes (D-450, D-452: `.v6` and `.v7` run this same `.v5` writer).
  * Kept in a module of its own so the production versions and the lineage can name it without loading the writer.
  */
-export const WRITER_V3_PROMPT_VERSION = 'scroll-writer-v3.v5';
+export const WRITER_V3_PROMPT_VERSION = 'scroll-writer-v3.v6';
 
 /** The prompt version of the writer that ran under `scroll-production-v3.v1`: the revisions it wrote (the first five on dev) still name it. */
 export const WRITER_V3_PROMPT_VERSION_V1 = 'scroll-writer-v3.v1';
@@ -31,8 +33,7 @@ export const WRITER_V3_PROMPT_VERSION_V3 = 'scroll-writer-v3.v3';
 export const WRITER_V3_PROMPT_VERSION_V4 = 'scroll-writer-v3.v4';
 
 /**
- * The prompt version of the writer that ran under `scroll-production-v3.v5` (D-445) and `.v6` (D-450): the revisions it wrote still name it.
- * It is also the current writer under `scroll-production-v3.v7` (D-452; `.v6` and `.v7` are plan changes, not writer changes); this name
- * keeps those pairs fixed when the writer moves on.
+ * The prompt version of the writer that ran under `scroll-production-v3.v5` (D-445), `.v6` (D-450) and `.v7` (D-452; `.v6` and `.v7` are plan
+ * changes, not writer changes), and under `.v7.sonnet`: the revisions it wrote still name it. The current writer is the next one (D-484).
  */
 export const WRITER_V3_PROMPT_VERSION_V5 = 'scroll-writer-v3.v5';

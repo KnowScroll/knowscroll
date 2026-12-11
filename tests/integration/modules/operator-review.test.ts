@@ -16,7 +16,7 @@ import { admitRecipeCoverage } from '../../../packages/backend/src/modules/conte
 import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { LIBRARY_SUPPORT_POLICY } from '../../../packages/backend/src/modules/content/domain/library-support.js';
 import { compileEditorialSourceV3 } from '../../../packages/backend/src/modules/content/adapters/scroll-compiler-v3.js';
-import { LIBRARY_SUPPORT_CHECK_VERSION } from '../../../packages/backend/src/modules/content/production/library-support.js';
+import { LIBRARY_SUPPORT_V3_CHECK_VERSION } from '../../../packages/backend/src/modules/content/production/library-support-v3.js';
 import { libraryCheckStore } from '../../../packages/backend/src/modules/content/production/library-support-store.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
@@ -103,7 +103,8 @@ describe('the operator review of held Scrolls (real PostgreSQL, hand-written fix
       libraryCheckStore.write(trx, {
         assetId: held.assetId,
         revision: 1,
-        checkerVersion: LIBRARY_SUPPORT_CHECK_VERSION,
+        // A document v3's result is stored under the v3 checker's version, and the list reads that one (D-484: it read the v2 version for every row).
+        checkerVersion: LIBRARY_SUPPORT_V3_CHECK_VERSION,
         state: 'checked',
         code: null,
         verdict: 'flagged',

@@ -2,6 +2,7 @@ import { ConfigurationError, readScrollProductionOperatorConfig } from '@knowscr
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import { createDatabase, makeWithProductionScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import {
+  configuredAnthropicModelPort,
   configuredModelPort,
   makeProductionReasoningHarness,
   postgresProductionHarnessPorts,
@@ -12,6 +13,15 @@ import {
   LIBRARY_SUPPORT_REPLAY_MAX_REVISIONS,
   makeCheckLibrarySupport,
   makeLibrarySupportReplay,
+  makeSupportRepairReplay,
+  supportReplayReaderOver,
+  SUPPORT_CHECKER_ROLE_IDS,
+  SUPPORT_CHECKERS,
+  SUPPORT_REPLAY_MAX_REQUESTS,
+  SUPPORT_REPLAY_MAX_REVISIONS,
+  type SupportChecker,
+  type SupportCheckerParts,
+  type SupportReplayTarget,
 } from '@knowscroll/backend/modules/content/nest-providers';
 
 type Print = (result: Record<string, unknown>) => void;
@@ -25,12 +35,19 @@ export interface SupportCheckReplayOptions {
   readonly maxRequests: string | undefined;
   /** `--fail-on-partial`: exit 2 when some decided revisions were skipped for the cap, so a script cannot mistake a partial measure for a whole one. */
   readonly failOnPartial?: boolean;
+  /**
+   * `--assets <id[:revision],…>`: replay the writer stage's support check (D-484) on these stored revisions instead of measuring the library check against
+   * the operator's decisions. The newest revision of an asset when no revision is given.
+   */
+  readonly assets?: string | undefined;
+  /** `--checker minimax|anthropic`: which checker reads them; the world's own (`KS_SCROLL_SUPPORT_REPAIR_CHECKER`) when absent. Only with `--assets`. */
+  readonly checker?: string | undefined;
   readonly dispatchedBy: string;
 }
 
 const DEFAULT_LIMIT = 50;
 const COMMAND = 'content support-check-replay';
-const USAGE = `${COMMAND} [--since <ISO date>] [--limit <1-${String(LIBRARY_SUPPORT_REPLAY_MAX_REVISIONS)}>] --max-requests <0-${String(LIBRARY_SUPPORT_REPLAY_MAX_REQUESTS)}> [--fail-on-partial]`;
+const USAGE = `${COMMAND} [--since <ISO date>] [--limit <1-${String(LIBRARY_SUPPORT_REPLAY_MAX_REVISIONS)}>] --max-requests <0-${String(LIBRARY_SUPPORT_REPLAY_MAX_REQUESTS)}> [--fail-on-partial] | ${COMMAND} --assets <id[:revision],…> --max-requests <0-${String(SUPPORT_REPLAY_MAX_REQUESTS)}> [--checker ${SUPPORT_CHECKERS.join('|')}]`;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2}))?$/u;
 
@@ -77,6 +94,8 @@ export async function supportCheckReplayCommand(
   print: Print,
   logEvent: LogEvent,
 ): Promise<number> {
+  if (options.assets !== undefined || options.checker !== undefined)
+    return supportRepairReplayCommand(options, print, logEvent);
   const limit =
     options.limit === undefined ? DEFAULT_LIMIT : wholeNumber(options.limit, 1, LIBRARY_SUPPORT_REPLAY_MAX_REVISIONS);
   const maxRequests =
@@ -154,6 +173,130 @@ export async function supportCheckReplayCommand(
   } catch (error) {
     if (error instanceof ConfigurationError) logEvent('config.invalid', { problems: error.problems });
     else logEvent('process.crashed', { reasonCode: 'support_check_replay_failed', error });
+    return 1;
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+
+/** The targets of `--assets`: `<asset id>` or `<asset id>:<revision>`, comma separated, at most `SUPPORT_REPLAY_MAX_REVISIONS`; `undefined` when any is malformed. */
+export function parseSupportReplayTargets(raw: string): readonly SupportReplayTarget[] | undefined {
+  const parts = raw.split(',').map((part) => part.trim());
+  if (parts.length < 1 || parts.length > SUPPORT_REPLAY_MAX_REVISIONS) return undefined;
+  const targets: SupportReplayTarget[] = [];
+  for (const part of parts) {
+    const [assetId, revision, ...rest] = part.split(':');
+    if (assetId === undefined || !UUID.test(assetId) || rest.length > 0) return undefined;
+    if (revision === undefined) targets.push({ assetId });
+    else {
+      const parsed = wholeNumber(revision, 1, 1_000);
+      if (parsed === undefined) return undefined;
+      targets.push({ assetId, revision: parsed });
+    }
+  }
+  return targets;
+}
+
+/**
+ * `content support-check-replay --assets <id[:revision],…> --max-requests <n> [--checker minimax|anthropic]` (D-484): runs the check a take now meets
+ * before it is held on stored revisions (held, released, rejected or served) and prints, for each, the sentences it marks `unsupported` or `unclear`
+ * with the words, the checker's note, and what the library support check had stored for the same revision. Nothing is repaired, stored, released,
+ * rejected or served; the only writes are the ledger's own attempts. Unlike the replay that measures the library check, it prints sentences, for
+ * the operator to set beside the readers' reasons; the output is for the terminal, not for an issue.
+ *
+ * It calls the production harness (`KS_REASONING_PRODUCTION_ENABLED=1`), MiniMax's, or Anthropic's with `--checker anthropic` (and
+ * `KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1` with its key). `--max-requests` bounds it: a revision whose check might pass it is skipped, not started
+ * (a revision costs five or six requests).
+ *
+ * Exit status: 0 for `done` and `partial`, 2 when it was refused or stopped early (a spent budget or quota, an attempt of unknown outcome, a
+ * revoked production root, bad usage, the checker unavailable), 1 on a failure.
+ */
+async function supportRepairReplayCommand(
+  options: SupportCheckReplayOptions,
+  print: Print,
+  logEvent: LogEvent,
+): Promise<number> {
+  const targets = options.assets === undefined ? undefined : parseSupportReplayTargets(options.assets);
+  const maxRequests =
+    options.maxRequests === undefined ? undefined : wholeNumber(options.maxRequests, 0, SUPPORT_REPLAY_MAX_REQUESTS);
+  const requested =
+    options.checker === undefined ? undefined : SUPPORT_CHECKERS.find((name) => name === options.checker);
+  if (
+    targets === undefined ||
+    maxRequests === undefined ||
+    (options.checker !== undefined && requested === undefined) ||
+    options.since !== undefined ||
+    options.limit !== undefined ||
+    options.failOnPartial === true
+  ) {
+    print({ result: 'usage', usage: USAGE });
+    return 2;
+  }
+  try {
+    const config = readScrollProductionOperatorConfig(process.env);
+    const name: SupportChecker = requested ?? config.reasoning.supportRepairChecker;
+    const port =
+      name === 'anthropic' ? configuredAnthropicModelPort(config.reasoning) : configuredModelPort(config.reasoning);
+    const anthropic = config.reasoning.anthropic;
+    if (port === undefined || (name === 'anthropic' && anthropic === undefined)) {
+      print({ command: COMMAND, result: 'model_unavailable', checker: name });
+      return 2;
+    }
+    const database = createDatabase<Database>(config.database, {
+      onIdleClientError: (error) => logEvent('database.idle_client_error', { error }),
+    });
+    const abort = new AbortController();
+    const stop = () => abort.abort();
+    process.once('SIGTERM', stop);
+    process.once('SIGINT', stop);
+    try {
+      const withScope = makeWithProductionScope(database.db, {
+        enabled: config.reasoning.productionEnabled,
+        lockTimeoutMs: config.scopeLockTimeoutMs,
+      });
+      const checker: SupportCheckerParts = {
+        name,
+        harness: makeProductionReasoningHarness(
+          postgresProductionHarnessPorts({
+            db: database.db,
+            withProductionScope: withScope,
+            enabled: config.reasoning.productionEnabled,
+            model: port,
+            logEvent,
+            settings: productionHarnessSettings(config.reasoning, options.dispatchedBy),
+          }),
+        ),
+        roleId: SUPPORT_CHECKER_ROLE_IDS[name],
+        ...(name === 'anthropic' && anthropic !== undefined ? { budget: anthropic.supportCheckCap } : {}),
+      };
+      const replay = makeSupportRepairReplay({
+        reader: supportReplayReaderOver(database.db),
+        authority: { scopeId: 'scroll-supply', generation: config.productionGeneration },
+        withScope,
+        checker,
+      });
+      print({
+        command: COMMAND,
+        result: 'starting',
+        checker: name,
+        model: port.model,
+        revisions: targets.length,
+        maxRequests,
+      });
+      const summary = await replay({ targets, maxRequests }, abort.signal, (line) =>
+        print({ command: COMMAND, result: 'revision', ...line }),
+      );
+      const { status, ...rest } = summary;
+      print({ command: COMMAND, result: status, ...rest });
+      return replayExitCode(status, false);
+    } finally {
+      process.off('SIGTERM', stop);
+      process.off('SIGINT', stop);
+      await database.close();
+    }
+  } catch (error) {
+    if (error instanceof ConfigurationError) logEvent('config.invalid', { problems: error.problems });
+    else logEvent('process.crashed', { reasonCode: 'support_repair_replay_failed', error });
     return 1;
   }
 }

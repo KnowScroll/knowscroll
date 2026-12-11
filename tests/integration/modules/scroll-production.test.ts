@@ -28,7 +28,7 @@ import {
 import { WRITER_V3A_VERSION } from '../../../packages/backend/src/modules/content/production/writer-v3.js';
 import { WRITER_V3_PROMPT_VERSION } from '../../../packages/backend/src/modules/content/production/writer-v3-version.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
-import { FIXTURE_SOURCE } from '../support/generated-scroll.js';
+import { FIXTURE_SOURCE, withSupportRepair, writerView } from '../support/generated-scroll.js';
 import { fixtureModel, fixtureSettings, gate, signal, silent } from '../support/fixture-model.js';
 import type { FixtureScenario } from '../support/fixture-model-port.js';
 import { orrinResearchFor } from '../support/scroll-v2.js';
@@ -74,12 +74,12 @@ describe('Scroll production (CI fixture + real PostgreSQL; no provider network)'
   });
 
   function setup(script: (sequence: number) => FixtureScenario | Promise<FixtureScenario>, minimaxIdentity = true) {
-    const fixture = fixtureModel(script, { label: 'scroll-production-CI-fixture' });
+    const fixture = fixtureModel(withSupportRepair(script), { label: 'scroll-production-CI-fixture' });
     // No transport is real: the MiniMax stand-in identity lets the publication attribute its model.
     const model = guardedModelPort(
       minimaxIdentity ? { ...fixture, provider: 'minimax', model: 'MiniMax-M3.1-Flash' } : fixture,
     );
-    return { fixture, ...wire(model) };
+    return { fixture: writerView(fixture), ...wire(model) };
   }
 
   function wire(
@@ -122,7 +122,7 @@ describe('Scroll production (CI fixture + real PostgreSQL; no provider network)'
   it('publishes once from one writer call, keeps provenance private and does no further work on rerun', async () => {
     const p = setup(() => answer(authored()));
     const first = await p.produce('stars-fusion', false, signal());
-    expect(first).toMatchObject({ outcome: 'published', requestBound: 6, revision: 1 });
+    expect(first).toMatchObject({ outcome: 'published', requestBound: 16, revision: 1 });
     expect(p.fixture.calls).toHaveLength(1);
     // The first delivery holds the Scroll for review; the delivery after it reports the settled job.
     const { held, ...settled } = first;
@@ -258,7 +258,7 @@ describe('Scroll production (CI fixture + real PostgreSQL; no provider network)'
 
   it('reports the bound on a dry run and does no database or provider work', async () => {
     const p = setup(() => answer(authored()));
-    expect(await p.produce('stars-fusion', true, signal())).toEqual({ outcome: 'dry_run', requestBound: 6 });
+    expect(await p.produce('stars-fusion', true, signal())).toEqual({ outcome: 'dry_run', requestBound: 16 });
     expect(p.fixture.calls).toHaveLength(0);
     expect(await database.db.selectFrom('content.scroll_production_runs').select('id').execute()).toEqual([]);
   });
@@ -438,7 +438,7 @@ describe('Scroll production (CI fixture + real PostgreSQL; no provider network)'
       for (const topic of ['greenhouse-radiation', 'greenhouse-balance', 'greenhouse-limits'] as const) {
         const result = await publishOnce(topic).publish();
         expect(result.outcome).toBe('published');
-        expect(result.requestBound).toBe(6);
+        expect(result.requestBound).toBe(16);
         assets.push(result.assetId ?? '');
       }
       const topics = await database.db

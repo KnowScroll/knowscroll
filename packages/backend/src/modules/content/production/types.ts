@@ -8,7 +8,10 @@ import type { RuleCode, UnsupportedKind } from '../domain/ask-support.js';
  * kept on the private job for the operator who reads the Scroll (D-198).
  */
 export interface RoleReceipt {
-  /** `answer_check`: what the answer check said about one draft (D-198). `support_check`: what the support check of an ask order's answer said (D-250). */
+  /**
+   * `answer_check`: what the answer check said about one draft (D-198). `support_check`: what the support check of a draft said (an ask order's answer, D-250;
+   * a document v3 library draft, D-484).
+   */
   readonly role: 'writer' | 'checks' | 'answer_check' | 'support_check';
   readonly kind: string;
   /** For the receipt of a superseded draft: the writer run that wrote it, which the job no longer names. */
@@ -31,6 +34,21 @@ export interface RoleReceipt {
    * receipt: how many links of a document v3 the compile left out because it could not place them (D-438). A number, never a sentence or a phrase.
    */
   readonly dropped?: number;
+  /**
+   * For a `support_check` receipt of a document v3 draft (D-484): which checker read it (`minimax` or `anthropic`), how many of the sentences the checker
+   * could not verify (`unclear`: its quote was not found in a cited passage or was about something else), and the flagged sentences with their words, at most a
+   * dozen and clipped: a rejected take stores no draft, so this is how the operator sees what it was rejected for. Model words, private to the operator.
+   */
+  readonly checker?: string;
+  readonly unclear?: number;
+  readonly flagged?: readonly {
+    readonly n: number;
+    readonly part: string;
+    readonly outcome: 'unsupported' | 'unclear';
+    readonly kind?: UnsupportedKind;
+    readonly code?: RuleCode;
+    readonly text: string;
+  }[];
   /**
    * For an `answer_trimmed` receipt: how many sentences code took out of the writer's draft before it was checked, because they copied
    * a passage (`copied`) or leaned on a sentence that was taken out or on nothing (`leaning`) (D-348, D-349). Numbers only, never a sentence.
