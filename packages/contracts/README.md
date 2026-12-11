@@ -587,7 +587,7 @@ Positions preserve fractional milliseconds for Reel and fractional logical pixel
 inside a canonical top-level Scroll `LocalId` block. Finite nonnegative values up
 to `Number.MAX_SAFE_INTEGER` are a **transport representation bound only**.
 Position validation uses the actual immutable media port/duration (the current Reel
-document validator permits 20–60 seconds); a future codec must not inherit a copied
+document validator permits 20–120 seconds); a future codec must not inherit a copied
 60-second universal limit. The renderer clamps Scroll offset after layout to its
 actual measured block/viewport. Server code cannot invent geometry from private
 font/viewport assumptions or reinterpret a nested child offset as a parent offset.

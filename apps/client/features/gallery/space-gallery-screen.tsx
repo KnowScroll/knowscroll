@@ -13,6 +13,7 @@ import { SpaceView } from '../universe/space/space-view';
 import { SpaceGalleryRecorder, type SpaceGalleryStats } from './space-gallery-recorder';
 import { BirthGalleryPage } from './birth-gallery-page';
 import { CrossingGalleryPage } from './crossing-gallery-page';
+import { GalaxyGalleryPage } from './galaxy-gallery-page';
 import { MapsGalleryPage } from './maps-gallery-page';
 import { OuterGalleryPage } from './outer-gallery-page';
 import { VoyageGalleryPage } from './voyage-gallery-page';
@@ -44,6 +45,8 @@ const SCENES: ReadonlyMap<string, SceneOf> = new Map<string, SceneOf>([
   ['crossing', () => <CrossingGalleryPage />],
   // The drawing of a star being born: one still at a birth time, or the birth playing, over a dark sky.
   ['birth', () => <BirthGalleryPage />],
+  // A galaxy and its black hole from outside, over a labelled sample (#928): no universe has one yet.
+  ['galaxy', () => <GalaxyGalleryPage />],
   // The Universe stage over the sample universe (`birth=1` rehearses a first star's birth).
   ['voyage', (birth) => <VoyageGalleryPage birth={birth} />],
 ]);

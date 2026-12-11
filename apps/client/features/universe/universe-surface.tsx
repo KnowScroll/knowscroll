@@ -248,6 +248,10 @@ export function UniverseSurface({
     </View>
   ) : null;
   const openSearch = () => session.showOverlay('search');
+  // The new look on a desktop keeps the phone's tools in the header (#951, the owner's G7.3 answer): the search circle
+  // opens Browse (its search and the whole list, as the Browse chip did), Lately is a chip, and Settings is the last of
+  // them and keeps Simple drawing. The old look, and the plain lists of Simple drawing, keep the Browse and Settings chips.
+  const desktopTools = wide && voyage;
   // The new look lights the systems that hold a match for what is typed: the search card reports them.
   const [litSystems, setLitSystems] = useState<readonly string[] | null>(null);
   const keepLit = useCallback(
@@ -382,17 +386,23 @@ export function UniverseSurface({
       previous === 'settings'
         ? 'universe-settings'
         : previous === 'outline' || previous === 'search'
-          ? 'universe-browse'
+          ? // The new look's desktop opens Browse from the search circle (#951): the keyboard goes back to it.
+            desktopTools && !simple
+            ? 'universe-search'
+            : 'universe-browse'
           : undefined;
     if (!trigger) return;
     // Wait until the modal has released its focus trap and the map's own focus effect has run.
-    const frame = requestAnimationFrame(() =>
-      (surface.current as unknown as HTMLElement | null)
-        ?.querySelector<HTMLElement>(`[data-testid="${trigger}"]`)
-        ?.focus(),
-    );
+    // A stop with no search circle (past your rim) has no trigger on screen: the Browse chip, if any, takes it.
+    const frame = requestAnimationFrame(() => {
+      const root = surface.current as unknown as HTMLElement | null;
+      (
+        root?.querySelector<HTMLElement>(`[data-testid="${trigger}"]`) ??
+        root?.querySelector<HTMLElement>('[data-testid="universe-browse"]')
+      )?.focus();
+    });
     return () => cancelAnimationFrame(frame);
-  }, [state.overlay, wide, mapOpen]);
+  }, [state.overlay, wide, mapOpen, desktopTools, simple]);
   // The three steps down are animated (D-114); none plays under reduced motion, with Simple drawing or on the desktop layout (D02).
   const [stageSize, setStageSize] = useState<Size>({ width: 390, height: 640 });
   const placement = useMemo(() => {
@@ -554,7 +564,8 @@ export function UniverseSurface({
           state={state}
           view={shown}
           hasPlaces={places.length > 0 || state.dust.cues.length > 0}
-          onSearch={openSearch}
+          onSearch={desktopTools ? () => session.showOverlay('outline') : openSearch}
+          {...(desktopTools ? { onSettings: () => session.showOverlay('settings') } : {})}
           {...(visitor ? { visitor: { ownerName: visitor.ownerName } } : {})}
           {...(systemFacts ? { systemFacts } : {})}
           {...(voyage ? { starLine: starLineOf(shown), universeLine: universeLineOf(shown) } : {})}
@@ -589,7 +600,7 @@ export function UniverseSurface({
               }
             : {})}
         />
-        {controls}
+        {desktopTools ? null : controls}
         {globeLandmarkOf(shown)}
       </View>
     );
@@ -1136,6 +1147,7 @@ export function UniverseSurface({
           state={state}
           simple={simpleOn}
           visitor={visitor !== undefined}
+          latelyChip={desktopTools && !simple}
           onSimple={turnSimple}
         />
       ) : null}

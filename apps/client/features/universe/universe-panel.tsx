@@ -118,17 +118,22 @@ export function UniverseSettings({
   state,
   simple,
   visitor,
+  latelyChip = false,
   onSimple,
 }: {
   readonly session: UniverseMapSession;
   readonly state: UniverseViewState;
   readonly simple: boolean;
   readonly visitor: boolean;
+  /** Lately is a chip beside Settings (the new look on a desktop, #951), so Settings does not offer it a second time. */
+  readonly latelyChip?: boolean;
   readonly onSimple: (on: boolean) => void;
 }) {
   return (
     <MapDialog title="Settings" testID="universe-settings-panel" onClose={() => session.back()}>
-      {visitor ? null : <SwitchRow label="Lately" on={state.lately} onChange={(on) => session.setLately(on)} />}
+      {visitor || latelyChip ? null : (
+        <SwitchRow label="Lately" on={state.lately} onChange={(on) => session.setLately(on)} />
+      )}
       <SwitchRow label="Simple drawing" on={simple} onChange={onSimple} />
       <Button label="Return to map" onPress={() => session.back()} />
     </MapDialog>

@@ -13,7 +13,7 @@ export const ReelDocumentSchema = z.strictObject({
   fixture: z.boolean(),
   captions: z.literal('burned_in'),
   mediaKey: z.string().regex(/^sha256\/[0-9a-f]{2}\/[0-9a-f]{64}\.mp4$/),
-  durationMs: z.number().int().min(20000).max(60000),
+  durationMs: z.number().int().min(20000).max(120000),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
 });

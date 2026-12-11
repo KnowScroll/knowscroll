@@ -6128,7 +6128,18 @@ change to every role"): the transport now has an opt-in stream, and one role use
   (2) The same port option exists for the Anthropic transport and is tested, but no role uses it.
 - **Reversible.** Take `stream` out of `configuredLivePictureWriterPort` (or set the idle and ceiling to the smallest values); nothing else changes.
 
-## D-486 · 2026-12-11 · Rooms v6: two kinds of room on one engine, and the room extras the screens do not draw are deleted (#958, #959)
+## D-486 · 2026-12-11 · A cutroom-v2 Reel may run up to 120 seconds (#906, #939, cutroom-v2#107)
+
+**Amends** D-474 (a Reel under 60 seconds) and the 20 to 60 s Reel length in the media contract.
+
+- **The owner's words** (in chat, after the fourth real job): "Let the length grow with fixes (not an issue for now) (make it to max 120s)".
+- **Measured.** The haemoglobin job's cuts were 56, 57, 71 and 73 s: each fix round lengthened the film, and the best cut (no fact errors) was refused at 71 s.
+- **What.** KnowScroll still asks for 45 seconds, now with `max_seconds: 119`. cutroom-v2 accepts `max_seconds` up to 120 and keeps its blocking `length` gate on the file, so an approved cut is never longer than 119 s; the spare second is D-474's. KnowScroll's Reel checks (the cutroom-v2 result check, the media probe, the reading facts and the shared media contract) accept 20 to 120 s.
+- **Not changed.** The target length, the four-cut limit (D-464) and the review gate (D-466). A long cut must still pass review.
+- **Clients.** The media contract is shared, so a client built before this refuses a Reel over 60 s until it updates. Only dev has such Reels.
+- **Undo.** Set the limits back to 59 and 60 s. A published Reel over 60 s would then fail the media contract: unpublish it first, never delete it (D-467).
+
+## D-487 · 2026-12-11 · Rooms v6: two kinds of room on one engine, and the room extras the screens do not draw are deleted (#958, #959)
 
 **Amends** D-051 (who makes rooms), D-295 (General, Feed and Topics as tabs) and D-396 (residents never continue each other). Each is replaced by the record of the pull request that changes it (#963, #961 and #964). **Retires** D-170 and D-171 (backdrop painting), the kit approval step, and the records of Today, Spot the flaw, polls and quizzes, Launch, scouts and flair, as far as they describe something a person can still do. The design is `docs/v2/design/rooms-v6.md`.
 

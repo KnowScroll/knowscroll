@@ -27,13 +27,24 @@ const NAMES: Readonly<Record<Stop, string>> = {
   supercluster: 'Supercluster',
   cluster: 'Cluster',
   universe: 'Universe',
+  galaxy: 'Galaxy',
   star: 'Star',
   planet: 'Planet',
   ground: 'Ground',
 };
 const FIRST_STARS = 'First stars';
 
-const ORDER: readonly Stop[] = ['outer', 'web', 'supercluster', 'cluster', 'universe', 'star', 'planet', 'ground'];
+const ORDER: readonly Stop[] = [
+  'outer',
+  'web',
+  'supercluster',
+  'cluster',
+  'universe',
+  'galaxy',
+  'star',
+  'planet',
+  'ground',
+];
 
 /** What the screen allows beyond the ladder itself. */
 export interface RailReach {
@@ -45,6 +56,8 @@ export interface RailReach {
   readonly web?: boolean;
   /** Your stars have groups (#871): the supercluster and the cluster stand where "First stars" was. */
   readonly groups?: boolean;
+  /** The star you are at or in is a galaxy (#928; only the developer gallery so far): listed once you are in it. */
+  readonly galaxy?: boolean;
 }
 
 /**
@@ -68,6 +81,8 @@ export function railOf(at: Stop, reach: RailReach): RailStop[] {
         return reach.groups === true && depth >= ORDER.indexOf('cluster');
       case 'universe':
         return reach.groups !== true;
+      case 'galaxy':
+        return reach.galaxy === true && depth >= ORDER.indexOf('galaxy');
       case 'star':
         return depth >= ORDER.indexOf('star');
       case 'planet':
@@ -135,6 +150,9 @@ export function goToStop(
         return outer !== null;
       }
       return climbToUniverse(session, view);
+    case 'galaxy':
+      // No map has a galaxy yet (#928): the gallery that draws one goes to its own stops.
+      return false;
     case 'star':
       return view.kind === 'planet' ? session.focus(view.planet.parentId) : false;
     case 'planet':
