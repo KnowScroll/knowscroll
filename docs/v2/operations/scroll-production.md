@@ -724,12 +724,14 @@ also `usd` and the date of the price table); the checker's start-up time and whe
 never holds a program or a screenshot. Exit status: 0 stored (or would be), 2 nothing stored or refused, 1 a failure.
 
 **An answer that does not come in time (`unknown`).** MiniMax answers a long program in about 75 s at the median but sometimes in over 300 s (round 6: 15 of 200
-took over 300 s, the slowest 810 s). The command's deadline for one request is `KS_MINIMAX_REQUEST_TIMEOUT_MS` (dev has 300000, the ceiling; the default is 240000). A request that was sent and not answered in time has an
+took over 300 s, the slowest 810 s). **The writer's answers are streamed (D-485)**, as round 6's were: the call survives as long as events keep arriving, and is
+`unknown` only when nothing arrives for `KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS` (120 s) or the whole call passes `KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS` (900 s);
+the codes are `STREAM_IDLE_TIMEOUT`, `STREAM_CEILING_TIMEOUT`, `BODY_READ_INTERRUPTED` and `STREAM_ENDED_EARLY`. (The judge keeps `KS_ANTHROPIC_REQUEST_TIMEOUT_MS`.) A request that was sent and not answered in time has an
 *unknown* outcome: it may have been paid for and is **never sent again**, but it ends **only its own attempt** (round 0 of an attempt is not retried either); the
 other attempts go on to be checked and judged, and the result line says `ended on an answer that did not come in time` when that is why nothing was stored. A cap
-that is used up, a quota that is not there and a refusal by the harness still stop the whole run (`decision: stopped`, `stoppedBy`). The deadline is not
-longer for this command because it cannot soundly be: see D-483 (Node's own `fetch` waits at most 300 s for the first byte of a non-streaming answer, the
-transport has no streaming, and the 300 s ceiling also sizes the orphan sweep and the queue claims). A late answer costs nothing at the ledger until you write it
+that is used up, a quota that is not there and a refusal by the harness still stop the whole run (`decision: stopped`, `stoppedBy`). A plain request's deadline could not be longer for this command (D-483:
+Node's own `fetch` waits at most 300 s for the first byte of a non-streaming answer); streaming is what got round it. The orphan sweep in this world waits the
+ceiling plus 120 s (D-485), so an attempt left `dispatched` by a crashed command becomes `unknown` after about 17 minutes, not 7. A late answer costs nothing at the ledger until you write it
 off (`reasoning unknown list` / `write-off`, as for any unknown attempt); do not run the same picture again at once to "get it back".
 
 **What a round's faults mean.** The checker looks at the picture at every state and at three quarter steps between each pair, in light and dark: a picture of
@@ -753,6 +755,7 @@ revision now), `document_unreadable`, `not_a_mechanism`, `no_such_picture`, `pic
 
 | Setting | Default | What it is |
 | --- | --- | --- |
+| `KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS`, `KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS` | 120000, 900000 | the idle limit and overall ceiling of the writer's streamed call (D-485), bounds 10 to 240 s and 60 s to 30 min |
 | `KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY`, `..._TOKENS_PER_DAY` | none (the command refuses) | the writer's own role cap, `content.live-picture-writer`; dev: 36 requests and 1,200,000 tokens a UTC day, about four pictures. The production scope's and the world's caps bound it too, and the judge has its own (`KS_REASONING_PICTURE_JUDGE_*`, 40 requests, 400,000 tokens) |
 | `KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1`, `ANTHROPIC_API_KEY` | off | the Sonnet judge, as for the Sonnet Scroll writer (D-477): the key comes from the shell's environment as for `produce-scroll --writer anthropic` |
 | `KS_LIVE_PICTURES_ENABLED=1` | off | already on for dev; the command is refused where it is not |

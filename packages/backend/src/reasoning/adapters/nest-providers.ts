@@ -45,6 +45,7 @@ import { guardedImagePort } from './guarded-image.js';
 import { makeMiniMaxImagePort } from './minimax/minimax-image.js';
 import { makeMiniMaxModelPort } from './minimax/minimax-model.js';
 import { makeAnthropicModelPort } from './anthropic/anthropic-model.js';
+import { dispatchStaleAfterSeconds } from './streamed-call.js';
 import { MAX_PICTURE_REQUEST_BYTES, withPictures, type PictureAttachment } from './anthropic/pictures.js';
 import { makeAttemptLedger } from './postgres-ledger.js';
 import { makeProductionAttemptLedger } from './postgres-production-ledger.js';
@@ -89,6 +90,7 @@ export { guardedImagePort };
 export { makeMiniMaxImagePort, type MiniMaxImageSettings } from './minimax/minimax-image.js';
 export { makeMiniMaxModelPort, type MiniMaxSettings } from './minimax/minimax-model.js';
 export { makeAnthropicModelPort, type AnthropicSettings } from './anthropic/anthropic-model.js';
+export { configuredLivePictureWriterPort, dispatchStaleAfterSeconds } from './streamed-call.js';
 export { type PictureAttachment, type PictureMediaType } from './anthropic/pictures.js';
 export { makeAttemptLedger } from './postgres-ledger.js';
 export { makeProductionAttemptLedger } from './postgres-production-ledger.js';
@@ -127,19 +129,6 @@ export function productionHarnessSettings(settings: ReasoningSettings, dispatche
 export function roomHarnessSettings(settings: ReasoningSettings, dispatchedBy: string): HarnessSettings {
   const personal = harnessSettings(settings, dispatchedBy);
   return { ...personal, caps: { ...personal.caps, scope: settings.caps.roomScope } };
-}
-
-/**
- * How long an attempt may stay `dispatched` before the sweep treats it as orphaned: the provider
- * request deadline plus two minutes for settlement (for `provider: none`, nothing is ever
- * dispatched; the largest allowed deadline is assumed).
- */
-export function dispatchStaleAfterSeconds(settings: ReasoningSettings): number {
-  // Either provider's deadline may be the longer one; `provider: none` with no Anthropic block assumes the largest allowed.
-  const deadlines = [settings.minimax?.requestTimeoutMs, settings.anthropic?.requestTimeoutMs].filter(
-    (deadline): deadline is number => deadline !== undefined,
-  );
-  return Math.ceil((deadlines.length === 0 ? 300_000 : Math.max(...deadlines)) / 1000) + 120;
 }
 
 /**

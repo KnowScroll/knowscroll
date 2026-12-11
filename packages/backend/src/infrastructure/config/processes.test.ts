@@ -1046,6 +1046,46 @@ describe('process configuration', () => {
   });
 });
 
+describe('the live code writer’s streamed call (#895, D-485)', () => {
+  const env = {
+    KS_WORLD: 'dev',
+    DATABASE_URL: secretUrl,
+    KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY: '36',
+    KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY: '1200000',
+  };
+  const stream = (extra: Record<string, string> = {}) =>
+    readScrollProductionOperatorConfig({ ...env, ...extra }).reasoning.livePictureWriterStream;
+
+  it('is there exactly when the role has a cap, with an idle limit of 120 s and a ceiling of 900 s by default', () => {
+    expect(stream()).toEqual({ idleTimeoutMs: 120_000, ceilingMs: 900_000 });
+    expect(
+      readScrollProductionOperatorConfig({ KS_WORLD: 'dev', DATABASE_URL: secretUrl }).reasoning
+        .livePictureWriterStream,
+    ).toBeUndefined();
+  });
+
+  it('takes both limits from settings, within their bounds, and the ceiling may not be below the idle limit', () => {
+    expect(
+      stream({ KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS: '60000', KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS: '1200000' }),
+    ).toEqual({
+      idleTimeoutMs: 60_000,
+      ceilingMs: 1_200_000,
+    });
+    for (const [name, value] of [
+      ['KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS', '9999'],
+      ['KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS', '240001'],
+      ['KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS', '59999'],
+      ['KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS', '1800001'],
+    ] as const)
+      expect(() => stream({ [name]: value }), `${name}=${value}`).toThrow(ConfigurationError);
+    expect(
+      configurationError(() =>
+        stream({ KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS: '200000', KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS: '100000' }),
+      ).problems,
+    ).toEqual(['KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS: below_idle_timeout']);
+  });
+});
+
 describe('the live code generator’s configuration (#895, D-480)', () => {
   const env = {
     KS_WORLD: 'dev',

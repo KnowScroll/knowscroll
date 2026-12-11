@@ -8,7 +8,20 @@ import {
   type QuotaObservation,
 } from '../../application/ports.js';
 import { parseMessagesReply, providerErrorCode } from '../messages/reply.js';
-import { ReplyTooLargeError, deadline, discard, errorCode, notSentCodes, readBounded } from '../messages/transport.js';
+import { streamedReply } from '../messages/stream.js';
+import {
+  ReplyTooLargeError,
+  deadline,
+  discard,
+  errorCode,
+  interruptionCode,
+  isJsonResponse,
+  isStreamDeadline,
+  notSentCodes,
+  readBounded,
+  streamDeadline,
+  type StreamSettings,
+} from '../messages/transport.js';
 
 /** The Messages route of the Anthropic API (no endpoint override: the key only ever goes here). */
 export const ANTHROPIC_MESSAGES_URL = 'https://api.anthropic.com/v1/messages';
@@ -38,6 +51,11 @@ export interface AnthropicSettings {
   readonly requestTimeoutMs: number;
   /** Largest response body read; a larger 200 answer is recorded as unreadable, not parsed. */
   readonly maxReplyBytes: number;
+  /**
+   * Opt-in streaming (D-485): ask for `"stream": true` and read the answer from its events, under an idle limit and an overall ceiling
+   * that replace `requestTimeoutMs`. Absent (the default), the call is one JSON body under `requestTimeoutMs`, as always.
+   */
+  readonly stream?: StreamSettings;
   /** Largest request body sent. The protected store's limit for a text port; a picture judge sends its pictures inline and sets more. */
   readonly maxRequestBytes: number;
 }
@@ -56,7 +74,7 @@ const DEFAULT_EFFORT = 'low';
  *
  * - `encode`: canonical JSON (sorted keys) of `{model, max_tokens, system, messages, thinking, output_config}`: one user message of one
  *   text block, `thinking: {type: "adaptive"}` (the model's own default, written out; `budget_tokens` is a 400 on this model) and
- *   `output_config.effort` (the role's, else `low`). No tools, no streaming, no sampling parameters. Thinking blocks are dropped from the
+ *   `output_config.effort` (the role's, else `low`). No tools, no sampling parameters, and no streaming unless the port is configured with `stream` (D-485: then `stream: true` is added and the answer read from its events, `messages/stream.ts`). Thinking blocks are dropped from the
  *   answer in `messages/reply.ts`; thinking tokens count against `max_tokens` and are part of the reported output tokens.
  * - `send`: exactly one `fetch` (no SDK, no retries, `redirect: "manual"`), one deadline over the whole exchange, a bounded body read.
  *   Mapping as for MiniMax: 200 → answer (or `unreadable`; a reply whose `model` is not one of the port's response ids is a conclusive
@@ -84,6 +102,7 @@ export function makeAnthropicModelPort(settings: AnthropicSettings, fetchImpl: t
           max_tokens: request.maxOutputTokens,
           system: request.system,
           messages: [{ role: 'user', content: [{ type: 'text', text: request.user }] }],
+          ...(settings.stream === undefined ? {} : { stream: true }),
           thinking: { type: 'adaptive' },
           output_config: { effort: request.effort ?? DEFAULT_EFFORT },
         }),
@@ -103,11 +122,11 @@ export function makeAnthropicModelPort(settings: AnthropicSettings, fetchImpl: t
       if (signal.aborted) throw new ModelNotSentError('ABORTED_BEFORE_DISPATCH');
       // Snapshot once: fetch sees the same bytes even if the caller mutates its array.
       const frozenBody = new Uint8Array(body);
-      const limit = deadline(signal, settings.requestTimeoutMs);
-      const uncertain = (fallback: string) =>
-        new ModelOutcomeUnknownError(
-          limit.timedOut() ? 'TIMEOUT_AFTER_DISPATCH' : limit.callerAborted() ? 'ABORTED_AFTER_DISPATCH' : fallback,
-        );
+      const limit =
+        settings.stream === undefined
+          ? deadline(signal, settings.requestTimeoutMs)
+          : streamDeadline(signal, settings.stream);
+      const uncertain = (fallback: string) => new ModelOutcomeUnknownError(interruptionCode(limit, fallback));
       try {
         let response: Response;
         try {
@@ -115,6 +134,7 @@ export function makeAnthropicModelPort(settings: AnthropicSettings, fetchImpl: t
             method: 'POST',
             headers: {
               'content-type': 'application/json',
+              ...(settings.stream === undefined ? {} : { accept: 'text/event-stream' }),
               'anthropic-version': ANTHROPIC_API_VERSION,
               'x-api-key': settings.apiKey,
             },
@@ -145,6 +165,16 @@ export function makeAnthropicModelPort(settings: AnthropicSettings, fetchImpl: t
           if (status === 502 || status === 504) throw new ModelOutcomeUnknownError(code);
           if (status >= 300 && status < 600) throw new ModelRejectedError(code);
           throw new ModelOutcomeUnknownError(code);
+        }
+
+        // A streamed call reads its events; a server that answered a plain JSON body anyway is read as it always was.
+        if (isStreamDeadline(limit)) {
+          limit.touch();
+          if (!isJsonResponse(response))
+            return await streamedReply(response, limit, {
+              maxReplyBytes: settings.maxReplyBytes,
+              expectedModel: responseIds,
+            });
         }
 
         let bytes: Uint8Array;

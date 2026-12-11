@@ -5993,7 +5993,7 @@ this branch (D-480 is the last on `dev` at `966910a6`); the coordinator renumber
   of `small` faults. (1) **An unknown outcome ends only its own attempt.** The writer's request left, the 300 s deadline passed, the harness says `unknown` (it may
   have been paid for; it is never resent, and the first request of an attempt is not retried after it either). It no longer ends the other attempts: they are
   separate requests. A used-up cap, no quota and a refusal by the harness still stop the run. The same for the judge: an unknown judgement leaves that attempt
-  not judged. (2) **The deadline stays 300 s.** Round 6 saw 15 of 200 MiniMax answers over 300 s and streamed them; the product is not streaming (the shared
+  not judged. (2) **The deadline stays 300 s** (for a plain request; the writer then streams, D-485). Round 6 saw 15 of 200 MiniMax answers over 300 s and streamed them; the product is not streaming (the shared
   transport has no stream, and adding one is a change to every role), and Node's `fetch` (undici) gives up on the first byte of a response after 300 s
   (`headersTimeout`, a default the transport does not change), so a longer `requestTimeoutMs` would only move the failure from our timer to the socket's and could
   not be honoured without a new dependency and a custom dispatcher. The ceiling also sizes the orphan sweep (`dispatchStaleAfterSeconds`: the configured deadline, at most 300 s, plus 120 s) and the
@@ -6099,7 +6099,36 @@ the gap loop agree; a recipe retired by hand is stopped and says why) with `reci
 - **The replay.** `content support-check-replay --assets <id[:revision],…> --max-requests <n> [--checker minimax|anthropic]` runs the check on stored revisions (held, rejected, released or served) and prints each sentence it marks, with the stored result of the library support check beside it. It repairs and stores nothing.
 - **Not done here.** No real model has run the check. The first measure is the replay on the 40 revisions the readers read (the numbers to look for are in the runbook: the readers' sentences it marks, the readers' sentences it misses, and the fair sentences it would send back). Until it is measured, a take made at `.v8` is as unproven as the check. The library support check still runs on the held revision, so a Scroll is read twice by a model; merging the two results is a later step.
 
-## D-485 · 2026-12-11 · A cutroom-v2 Reel may run up to 120 seconds (#906, #939, cutroom-v2#107)
+## D-485 · 2026-12-11 · The live code writer streams its answers, so a MiniMax answer over 300 s survives (#895)
+
+**Builds on** D-483 (the generator) and D-031 (an unknown outcome is never resent). **Amends** D-483 (2) ("the transport has no stream, and adding one is a
+change to every role"): the transport now has an opt-in stream, and one role uses it. The number is the next free one on `dev` at `049fc809`; the coordinator renumbers on merge.
+
+- **Why.** On dev 3 of 5 writer calls ended `unknown` ("no answer in time"), every repair round lost, and the failure brake (five a day per role) then refused the next run.
+  Round 6's prototype saw 15 of 200 MiniMax answers take over 300 s (the slowest 810 s) and survived them because it streamed.
+- **What.** `makeMiniMaxModelPort` and `makeAnthropicModelPort` take an optional `stream: { idleTimeoutMs, ceilingMs }`. With it the request gains `"stream": true`
+  (and `accept: text/event-stream`), the answer is read from the server-sent events (`messages/stream.ts`, event shapes from the Anthropic streaming reference;
+  MiniMax's Anthropic-compatible page lists `stream` as supported) and assembled into the body a plain call returns, which the one `parseMessagesReply` reads: a role sees
+  no difference (text blocks, thinking dropped, usage, stop reason, model check, refusal). A port without `stream` is byte for byte what it was.
+- **Only the live writer.** `configuredLivePictureWriterPort` is given to the live code writer's harness (`content live-picture make`) alone: the judge, every Scroll
+  writer and every other role keep their ports. The setting travels with the port rather than with the role, because the operator's writer harness serves that one role.
+- **Two limits replace the request deadline of that call:** idle (no byte for `KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS`, default 120 s, 10 to 240 s) and an overall ceiling
+  (`KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS`, default 900 s, 60 s to 30 min, not below the idle limit). The idle limit is below undici's own 300 s wait between two chunks,
+  so ours fires first; the response headers of a stream arrive at once, so undici's 300 s header wait no longer applies. Either limit, a cut connection, a caller abort and a
+  body that ends before `message_stop` are `unknown`, exactly as a timeout was: never resent, never retried. An error event is a conclusive rejection that keeps the usage seen.
+- **What a ceiling above 300 s touches.** The queues: nothing. The live writer is never queued, and `MINIMAX_REQUEST_TIMEOUT_MAX_MS` (300 s), which sizes every claim, is unchanged.
+  The orphan sweep: yes. It moves a `dispatched` attempt older than `dispatchStaleAfterSeconds` to `unknown`; with a 300 s limit that would hit a streamed attempt that is
+  still being read, and the answer could not then be settled. So the threshold now counts the streamed ceiling in a world that has the writer's cap (dev): 900 + 120 = 1,020 s
+  for every role there, where it was 360 s. The cost is that an attempt orphaned by a crash waits about ten minutes longer for the sweep in dev. Stage and live have no cap and are unchanged.
+- **The failure brake counts `unknown`, and that is right.** `canStartRoleRun` counts a role's receipts of the day that are `held`, `unknown` or `written_off`, or a conclusive
+  failure: five a day. An unknown call may have been paid for, so it keeps its slot until someone writes it off. It is not loosened. The effect of this change is fewer
+  `unknown` calls (a long answer arrives instead of timing out), so fewer slots are used for the same work; a valid or invalid answer that arrives is `succeeded` and counts for nothing.
+- **Open.** (1) Nothing has called MiniMax's stream from this code: the first real answer shows whether its `message_start` carries `model` (an answer with none is a `MODEL_MISMATCH`
+  rejection with its usage, never guessed) and whether it sends keep-alive events while it thinks (if it is silent for over 120 s while thinking, raise the idle limit).
+  (2) The same port option exists for the Anthropic transport and is tested, but no role uses it.
+- **Reversible.** Take `stream` out of `configuredLivePictureWriterPort` (or set the idle and ceiling to the smallest values); nothing else changes.
+
+## D-486 · 2026-12-11 · A cutroom-v2 Reel may run up to 120 seconds (#906, #939, cutroom-v2#107)
 
 **Amends** D-474 (a Reel under 60 seconds) and the 20 to 60 s Reel length in the media contract.
 

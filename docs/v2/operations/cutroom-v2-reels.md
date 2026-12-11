@@ -27,7 +27,7 @@ way. Exit 2: refused or not ready yet. Exit 1: failure. `order` and `resend` wor
 
 - The facts are the twin Scroll's claims at its **current** revision (documented or synthesis, in provenance order, at most 48). Fewer than 6
   is `too_few_facts` and nothing is sent. The request text is the Scroll's title and dek. It asks for 45 seconds and the engine refuses a cut
-  over 119 (D-485, which amends D-474).
+  over 119 (D-486, which amends D-474).
 - `--research` sends no facts and `research: true`. The Reel is not the twin's: it gets a unit of its own (`cutroom-v2-research-<order id>`),
   no region and no coverage (D-465).
 - The exact request bytes are stored on the attempt and committed before the one POST (D-473). One job per request id (`ks-<world>-<hex>`).

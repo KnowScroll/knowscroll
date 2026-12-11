@@ -505,7 +505,7 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
       });
     });
 
-    it('refuses a film over 120 seconds (D-485) and a file over 64 MiB before copying either', async () => {
+    it('refuses a film over 120 seconds (D-486) and a file over 64 MiB before copying either', async () => {
       const long = join(root, 'long.mp4');
       await makeClip(long, 121);
       const longMp4 = await measureMp4(long, ffprobe);
