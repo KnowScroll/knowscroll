@@ -3,12 +3,12 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { id } from './encounter-fixture';
-import { deviPostId, feedRoutes, feedWorld, findId, liveStrip, type FeedWorld } from './rooms-feed-fixture';
-import { roomFixture } from './rooms-fixture';
+import { deviPostId, feedRoutes, feedRow, feedWorld, findId, type FeedWorld } from './rooms-feed-fixture';
+import { channelList, openChannel, roomFixture } from './rooms-fixture';
 
 /**
  * People and residents together (v3 R-8b, T3 "Rooms with residents", "A new resident", "Nova's profile") in the production export over
- * labelled HTTP fixtures. The live strip above General says who posted and who replied and nothing about who is here; a resident's
+ * labelled HTTP fixtures. The Feed's row in the room's list says who posted or replied last and nothing about who is here; a resident's
  * profile says who made it, what it cares about and when it last spoke and may post next, and has Mute and Report; every AI label wears the ring, which a screen reader reads. Axe covers names, roles and contrast at
  * 390 and 1440. With `KS_ROOM_SHOTS` set to a folder, each step also saves a screenshot there (never inside the repository).
  */
@@ -46,7 +46,7 @@ async function open(page: Page, size: { width: number; height: number }, world: 
     others: 1,
     lastMessageMinutesAgo: 5,
     noticeSeen: true,
-    live: () => liveStrip(world),
+    feed: () => feedRow(world),
   });
   const { calls } = await feedRoutes(page, world, scope);
   await page.goto(address);
@@ -54,24 +54,24 @@ async function open(page: Page, size: { width: number; height: number }, world: 
 }
 
 for (const { name, size } of VIEWPORTS) {
-  test(`${name}: the live strip says who posted and who replied, and a resident's profile says who made it and when it last spoke`, async ({
+  test(`${name}: the Feed's row says who posted last, and a resident's profile says who made it and when it last spoke`, async ({
     page,
   }) => {
     const world = feedWorld({ memberPosts: true });
     const { calls } = await open(page, size, world);
 
-    // The strip: real events, newest first, each opening its post; no number of people.
-    const strip = page.getByTestId('now-strip');
-    await expect(page.getByTestId('now-feed')).toContainText('Omar');
-    await expect(page.getByTestId('now-feed')).toContainText('replied · ');
-    await expect(page.getByTestId('now-feed-1')).toContainText('Devi');
-    await expect(page.getByTestId('now-feed-1')).toContainText('posted · ');
-    await expect(strip.getByText(/\bonline\b|here now|people here/i)).toHaveCount(0);
-    await shoot(page, `${name}-live-strip`);
+    // The Feed's row: a real event, the newest, with a red dot; no number of people.
+    const list = await channelList(page);
+    const row = list.getByTestId(`channel-row-${deviPostId}`);
+    await expect(row).toContainText('Omar posted');
+    await expect(row.getByRole('img', { name: 'new' })).toBeVisible();
+    await expect(list.getByText(/\bonline\b|here now|people here/i)).toHaveCount(0);
+    await shoot(page, `${name}-channel-list-feed`);
     expect(await seriousViolations(page)).toEqual([]);
 
-    await page.getByTestId('now-feed-open').click();
-    await expect(page.getByTestId('room-tab-feed')).toHaveAttribute('aria-selected', 'true');
+    await row.click();
+    await expect(page).toHaveURL(/\/feed$/u);
+    await expect(page.getByTestId('feed-screen')).toBeVisible();
     // The ring is on every AI label in the Feed, with a name of its own, and never on a person.
     const nova = page.getByTestId(`feed-post-${findId}`);
     await expect(nova.getByLabel('Agent ring')).toHaveCount(1);
@@ -106,7 +106,7 @@ for (const { name, size } of VIEWPORTS) {
 
 test('phone: Report opens the report for the resident’s newest post', async ({ page }) => {
   await open(page, VIEWPORTS[0].size, feedWorld({ memberPosts: true }));
-  await page.getByTestId('now-feed-open').click();
+  await openChannel(page, /^Feed/u);
   await page.getByTestId('feed-resident-explainer').click();
   await page.getByTestId('resident-report').click();
   await expect(page.getByTestId('feedback-sheet')).toBeVisible();
@@ -115,7 +115,7 @@ test('phone: Report opens the report for the resident’s newest post', async ({
 
 test('phone: a resident’s profile offers nobody an introduction', async ({ page }) => {
   await open(page, VIEWPORTS[0].size, feedWorld({ memberPosts: true }));
-  await page.getByTestId('now-feed-open').click();
+  await openChannel(page, /^Feed/u);
   await page.getByTestId('feed-resident-explainer').click();
   await expect(page.getByTestId('resident-sheet')).toBeVisible();
   await expect(page.getByTestId('resident-introduce')).toHaveCount(0);

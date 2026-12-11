@@ -69,32 +69,19 @@ export const feedWorld = (patch: Partial<FeedWorld> = {}): FeedWorld => ({
 const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
 
 /**
- * The live strip's events for this reader (v3 R-8b): who posted and who replied, newest first, at most three. A reader whose AI is Off
- * is told only of people.
+ * The Feed's row in the room's channel list for this reader (Rooms v6, V5_P02): the newest post or reply and who made it, with the
+ * red dot. A reader whose AI is Off is told only of people. Absent while the room has no post a reader may see.
  */
-export const liveStrip = (world: FeedWorld) => {
-  const agents =
-    world.aiLevel === 'off' || !world.posts
-      ? []
-      : [{ kind: 'posted', by: nova, at: hoursAgo(2), discussionId: findId }];
-  const people = world.memberPosts
-    ? [
-        {
-          kind: 'replied',
-          by: { kind: 'person', person: omar, you: false },
-          at: hoursAgo(0.1),
-          discussionId: deviPostId,
-        },
-        {
-          kind: 'posted',
-          by: { kind: 'person', person: devi, you: false },
-          at: hoursAgo(0.2),
-          discussionId: deviPostId,
-        },
-      ]
-    : [];
-  const events = [...people, ...agents].slice(0, 3);
-  return events.length === 0 ? undefined : events;
+export const feedRow = (world: FeedWorld) => {
+  if (world.memberPosts)
+    return {
+      discussionId: deviPostId,
+      isNew: true,
+      lastReplyBy: { name: 'Omar', ai: false },
+      lastActivityAt: hoursAgo(0.1),
+    };
+  if (world.aiLevel === 'off' || !world.posts) return undefined;
+  return { discussionId: findId, isNew: true, lastReplyBy: { name: 'Nova', ai: true }, lastActivityAt: hoursAgo(2) };
 };
 
 const REEL = {

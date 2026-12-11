@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { AccountScope, RoomController, RoomState } from '@knowscroll/client-core';
@@ -10,14 +10,12 @@ import type {
   RoomView,
 } from '@knowscroll/contracts';
 import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
-import { Button, Icon, printedSurface, Tag, Text } from '@knowscroll/ui';
+import { Button, Icon, Tag, Text } from '@knowscroll/ui';
 import { afterPendingBack } from '../../platform/after-pending-back';
 import { closeThen } from '../../platform/close-then';
 import { TAGS, TAG_WORDS } from './ask-words';
 import { useGroundInk } from './identity/room-ground';
-import { discussionHref, roomHref } from './room-links';
-import { useRoomTabOpen } from './room-tab-open';
-import { PanelScroll } from './room-tabs';
+import { discussionHref } from './room-links';
 import { ShareIntoRoomSheet } from './share-into-room-sheet';
 import { StartTopicSheet } from './start-topic-sheet';
 import { topicFigures } from './topic-card';
@@ -62,13 +60,10 @@ function Chip({
 function DiscussionRow({
   roomId,
   item,
-  selected,
   closeSheet,
 }: {
   readonly roomId: string;
   readonly item: RoomDiscussionSummary & Partial<Pick<RoomTopicItem, 'usefulCount'>>;
-  /** The discussion open beside the list (D04). */
-  readonly selected?: boolean;
   /** The sheet this list sits in, closed before the discussion opens. */
   readonly closeSheet?: (() => void) | undefined;
 }) {
@@ -101,10 +96,7 @@ function DiscussionRow({
       role="link"
       accessibilityLabel={`${item.pinned ? 'Pinned by the moderator. ' : ''}${item.title}, ${subtitle}`}
       onPress={() => (closeSheet === undefined ? router.push(href) : closeThen(closeSheet, () => router.push(href)))}
-      aria-current={selected === true ? 'true' : undefined}
-      // The yellow selected row carries ink in both appearances (#666).
-      {...(selected === true ? printedSurface() : {})}
-      style={[styles.row, item.pinned ? styles.rowPinned : null, selected === true ? styles.rowSelected : null]}
+      style={[styles.row, item.pinned ? styles.rowPinned : null]}
       testID={`discussion-${item.discussionId}`}
     >
       {item.pinned ? (
@@ -141,46 +133,16 @@ function DiscussionRow({
   );
 }
 
-/** General's own row: it is where a member lands, so it leads the list and is never pinned or counted as a topic. */
-function GeneralRow({ roomId, selected }: { readonly roomId: string; readonly selected: boolean }) {
-  const router = useRouter();
-  return (
-    <Pressable
-      role="link"
-      accessibilityLabel="General"
-      onPress={() => router.replace(roomHref(roomId))}
-      aria-current={selected ? 'true' : undefined}
-      {...(selected ? printedSurface() : {})}
-      style={[styles.row, selected ? styles.rowSelected : null]}
-      testID="general-row"
-    >
-      <View style={styles.rowMain}>
-        <View style={styles.tile} aria-hidden>
-          <Icon name="talk" size={20} color={content.onAccent} />
-        </View>
-        <View style={styles.rowText}>
-          <Text variant="ui">General</Text>
-          <Text variant="meta" color={content.ink2}>
-            Where the room talks
-          </Text>
-        </View>
-      </View>
-    </Pressable>
-  );
-}
-
 /**
  * The room's discussions other than General, pinned first, and the ways to start one: share a Reel or Scroll into
- * the room, which starts a content thread. With `general` the list opens with General's own row, marked when it is
- * the discussion open beside the list. Honestly empty when nothing has been started, and never filled.
+ * the room, which starts a content thread. It is the full thread page behind the channel list's "All N", where the Hot, New and
+ * Unanswered sorts and the tags live, and the room menu's Pins. Honestly empty when nothing has been started, and never filled.
  */
 export function TopicsList({
   scope,
   view,
   controller,
   state,
-  selectedDiscussionId,
-  general,
   pinnedOnly,
   canShare = true,
   closeSheet,
@@ -189,8 +151,6 @@ export function TopicsList({
   readonly view: Member;
   readonly controller: RoomController;
   readonly state: RoomState;
-  readonly selectedDiscussionId?: string;
-  readonly general?: { readonly selected: boolean };
   /** Only the pinned discussions: the room menu's Pins. */
   readonly pinnedOnly?: boolean;
   /** Whether this list offers sharing into the room (the room menu opens that sheet itself, never inside its own). */
@@ -200,7 +160,8 @@ export function TopicsList({
 }) {
   const router = useRouter();
   const ink = useGroundInk(content.ink2);
-  const tabOpen = useRoomTabOpen();
+  // A page behind another screen reads nothing; it is read once when it is shown again.
+  const focused = useIsFocused();
   const [sharing, setSharing] = useState(false);
   const [starting, setStarting] = useState(false);
   const [sort, setSort] = useState<RoomTopicSort>('hot');
@@ -212,7 +173,7 @@ export function TopicsList({
     tag,
     refreshKey: view.discussions,
     enabled: !pinned,
-    paused: !tabOpen,
+    paused: !focused,
   });
   const items: readonly (RoomDiscussionSummary & Partial<Pick<RoomTopicItem, 'usefulCount'>>)[] = pinned
     ? view.discussions.filter((item) => item.pinned)
@@ -265,7 +226,6 @@ export function TopicsList({
           </View>
         </View>
       )}
-      {general === undefined ? null : <GeneralRow roomId={view.room.roomId} selected={general.selected} />}
       {items.length === 0 ? (
         <View style={styles.quiet}>
           <Text variant="ui">
@@ -281,12 +241,7 @@ export function TopicsList({
         <View role="list" accessibilityLabel="Discussions in this room" style={styles.rows}>
           {items.map((item) => (
             <View key={item.discussionId} role="listitem">
-              <DiscussionRow
-                roomId={view.room.roomId}
-                item={item}
-                selected={item.discussionId === selectedDiscussionId}
-                closeSheet={closeSheet}
-              />
+              <DiscussionRow roomId={view.room.roomId} item={item} closeSheet={closeSheet} />
             </View>
           ))}
         </View>
@@ -331,25 +286,6 @@ export function TopicsList({
   );
 }
 
-/** The room's Topics tab: the forum list on the room's ground, with the ways to start one. */
-export function RoomTopicsPanel({
-  scope,
-  view,
-  controller,
-  state,
-}: {
-  readonly scope: AccountScope;
-  readonly view: Member;
-  readonly controller: RoomController;
-  readonly state: RoomState;
-}) {
-  return (
-    <PanelScroll testID="topics-screen">
-      <TopicsList scope={scope} view={view} controller={controller} state={state} />
-    </PanelScroll>
-  );
-}
-
 const styles = StyleSheet.create({
   listHeader: {
     flexDirection: 'row',
@@ -382,7 +318,6 @@ const styles = StyleSheet.create({
     backgroundColor: content.paper,
   },
   rowPinned: { backgroundColor: content.paper2 },
-  rowSelected: { backgroundColor: content.continue },
   pinnedLabel: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
   rowMain: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   tile: {

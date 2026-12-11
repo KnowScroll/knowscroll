@@ -448,24 +448,6 @@ export const RoomFeedPersonSchema = z.strictObject({
 });
 export type RoomFeedPerson = z.infer<typeof RoomFeedPersonSchema>;
 
-/** The most events the live strip above General shows. */
-export const ROOM_LIVE_EVENTS_MAX = 3;
-
-/**
- * One thing that happened in the Feed lately, for the live strip above General (v3 R-8b, D-276): who posted, or who replied under a
- * post, and when. It is read from the rows the Feed already holds, so it is never made up: no event without a post or a reply, no
- * count of people, nothing about who is here. A resident's post is left out for a reader whose AI level is Off, and a
- * person the reader blocked is left out.
- */
-export const RoomLiveEventSchema = z.strictObject({
-  kind: z.enum(['posted', 'replied']),
-  by: z.discriminatedUnion('kind', [AiAuthorSchema, RoomFeedPersonSchema]),
-  at: z.iso.datetime(),
-  /** The post it is about: the strip opens it. */
-  discussionId: UuidSchema,
-});
-export type RoomLiveEvent = z.infer<typeof RoomLiveEventSchema>;
-
 /**
  * Read the room's Feed. `sort` is Hot unless the member asks for another; `window` only matters for Top and is a week unless
  * asked (D-274). Reading is not an event: it creates no evidence.
@@ -658,8 +640,6 @@ export const RoomViewSchema = z.discriminatedUnion('status', [
     sky: RoomSkySchema,
     /** Whether a Reel can be watched together, or one is on (v3 R-10). Absent when the room's topic has no Reel. Names no person and no number. */
     watch: RoomWatchStripSchema.optional(),
-    /** The newest find a resident posted that this reader may see (v3 R-8). Absent when there is none, or the reader's AI is Off. */
-    live: z.array(RoomLiveEventSchema).max(ROOM_LIVE_EVENTS_MAX).optional(),
     /** Questions waiting for a person, and the caller's own that a person answered (v3 R-7). Absent when both are none. */
     questions: RoomQuestionsSchema.optional(),
   }),

@@ -16,7 +16,6 @@ import {
   type RoomAway,
   type RoomDiscussionSummary,
   type RoomHere,
-  type RoomLiveEvent,
   type RoomWatchStrip,
   type RoomQuestions,
   type RoomWelcome,
@@ -31,7 +30,6 @@ import { COUNT_FROM, hereOf } from '../domain/presence.js';
 import { reportedOnDay } from '../domain/reports.js';
 import { orderTopics } from '../domain/topics.js';
 import { titlesFor } from './discussion-titles.js';
-import { liveStrip } from './live-strip.js';
 import { enterRoom, type EnteredRoom } from './gate.js';
 import { watchStrip } from './watch-view.js';
 import { questionsView } from './questions.js';
@@ -202,7 +200,6 @@ async function awayOf(p: RoomPorts, entered: EnteredRoom, member: MemberRow): Pr
 
 const awayFor = (away: RoomAway | undefined) => (away === undefined ? {} : { away });
 const watchFor = (watch: RoomWatchStrip | undefined) => (watch === undefined ? {} : { watch });
-const liveFor = (live: readonly RoomLiveEvent[] | undefined) => (live === undefined ? {} : { live: [...live] });
 const questionsFor = (questions: RoomQuestions | undefined) => (questions === undefined ? {} : { questions });
 
 /** A member's view of the room: General, the other discussions, their own settings, who is here and how quiet it is. */
@@ -243,7 +240,6 @@ async function memberView(p: RoomPorts, scope: PersonalScopeTx, entered: Entered
     ...awayFor(await awayOf(p, entered, entered.member)),
     sky: await skyOfRoom(p, lock),
     ...watchFor(await watchStrip(p, scope, lock, room.topic, p.now())),
-    ...liveFor(await liveStrip(p, scope, lock, entered.member, room.cast, p.now())),
     ...questionsFor(await questionsView(p, scope, entered)),
   };
 }

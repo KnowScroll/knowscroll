@@ -31,15 +31,7 @@ import type { StarAct } from '../domain/sky.js';
 import type { MessageTrigger, SpeechTrigger } from '../domain/triggers.js';
 import type { CastDueJob, CastPassJob, SummariseJob } from '../events.js';
 import type { ChannelReadFacts, FeedReadFacts } from '../domain/channels.js';
-import type {
-  FindQuery,
-  FindRow,
-  LiveEventRow,
-  MemoryStaleCause,
-  MemoryView,
-  PostAuthor,
-  ResidentFacts,
-} from './feed-ports.js';
+import type { FindQuery, FindRow, MemoryStaleCause, MemoryView, PostAuthor, ResidentFacts } from './feed-ports.js';
 
 export type RoomRefusal = 'invalid_input' | 'unavailable' | 'command_key_reused' | 'rate_limited';
 export type Result<T> =
@@ -996,8 +988,6 @@ export interface FeedReadStore {
   finds(lock: RoomLock, query: FindQuery): Promise<readonly FindRow[]>;
   /** One resident's facts for its profile (v3 R-8b). */
   residentFacts(lock: RoomLock, inhabitant: InhabitantId): Promise<ResidentFacts>;
-  /** The posts and the replies under them made since `since`, newest first, at most `limit`: what the live strip chooses among. */
-  liveEvents(lock: RoomLock, since: Date, limit: number): Promise<readonly LiveEventRow[]>;
   memory(lock: RoomLock): Promise<MemoryView | undefined>;
   /** Erases the words of a derived memory that read what was just removed, kept out or deleted. */
   markMemoryStale(lock: RoomLock, cause: MemoryStaleCause): Promise<void>;

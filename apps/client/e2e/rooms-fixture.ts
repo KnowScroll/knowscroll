@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { ROOM_NOT_COVERED_LINE, type RoomIdentity, type RoomYou } from '@knowscroll/contracts';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { id } from './encounter-fixture';
@@ -105,8 +105,15 @@ export interface RoomFixtureOptions {
   readonly sky?: () => Record<string, unknown>;
   /** R-5: the person's recording is paused (D-083), as a reader's own setting says it. */
   readonly recordingPaused?: boolean;
-  /** R-8b: the live strip's events (who posted, who replied), newest first; read afresh each time. Absent says nothing. */
-  readonly live?: () => readonly Record<string, unknown>[] | undefined;
+  /**
+   * Rooms v6: the Feed's row in the channel list (its newest post, whether it is new and who posted last), read afresh each time.
+   * Absent leaves the Feed out of the list, as a room with no find and no post has it.
+   */
+  readonly feed?: () => Record<string, unknown> | undefined;
+  /** Rooms v6: the discussions that start with a red dot, until a mark of the reader's clears them. */
+  readonly newDiscussions?: readonly string[];
+  /** Rooms v6: the live Watch together session as the channel list names it, read afresh each time; absent says there is none. */
+  readonly watchRow?: () => { readonly sessionId: string; readonly title: string } | undefined;
   /** R-10: the room view's word for Watch together (ready or live), read afresh each time; absent says nothing. */
   readonly watch?: () => Record<string, unknown> | undefined;
   /** R-7: the member view's questions, read afresh each time; absent says nothing. */
@@ -256,6 +263,22 @@ export async function roomFixture(
     },
   ];
   const summaries = topics.map(({ usefulCount: _useful, answered: _answered, ...summary }) => summary);
+  // What the room read lists as discussions, and the channel list built from the same rows.
+  const listed = options.topics ? summaries : [summaries[0]!];
+  const unseen = new Set(options.newDiscussions ?? []);
+  const channelRow = (topic: (typeof summaries)[number]) => ({
+    discussionId: topic.discussionId,
+    kind: topic.pinned
+      ? ('pinned' as const)
+      : topic.tag === 'question' || topic.tag === 'debate'
+        ? topic.tag
+        : ('topic' as const),
+    title: topic.title,
+    isNew: unseen.has(topic.discussionId),
+    lastActivityAt: topic.lastActivityAt,
+    replyCount: topic.replyCount,
+    ...(topic.lastReplyBy === undefined ? {} : { lastReplyBy: topic.lastReplyBy }),
+  });
   const state: { you: RoomYou; away: boolean } = {
     away: options.away !== undefined,
     you: {
@@ -311,7 +334,6 @@ export async function roomFixture(
           memberTotal: 24,
           sky: options.sky?.() ?? { lit: 0, of: 7, state: 'forming', finished: 0 },
           ...(options.watch?.() === undefined ? {} : { watch: options.watch() }),
-          ...(options.live?.() === undefined ? {} : { live: options.live() }),
           ...(options.questions?.() === undefined ? {} : { questions: options.questions() }),
           limits: {
             asked: { perPersonPerHour: 10, perRoomPerDay: 80 },
@@ -345,6 +367,63 @@ export async function roomFixture(
             : {}),
         },
       });
+    if (path === '/v1/rooms/channels/read') {
+      const feed = options.feed?.();
+      const watching = options.watchRow?.();
+      const pinned = listed.filter((topic) => topic.pinned).map(channelRow);
+      const threads = listed.filter((topic) => !topic.pinned).map(channelRow);
+      return route.fulfill({
+        json: {
+          ...base,
+          status: 'ready',
+          roomId: room.roomId,
+          ...(watching === undefined ? {} : { watch: { ...watching, live: true } }),
+          channels: [
+            {
+              discussionId: generalId,
+              kind: 'general',
+              title: 'General',
+              isNew: unseen.has(generalId),
+              lastActivityAt: lastAt,
+            },
+            ...(feed === undefined ? [] : [{ kind: 'feed', title: 'Feed', lastActivityAt: lastAt, ...feed }]),
+            ...pinned,
+          ],
+          threads: { rows: threads, total: threads.length },
+        },
+      });
+    }
+    if (path === '/v1/rooms/members/read') {
+      const hereIds = new Set(faces.map((entry) => entry.person.personId));
+      return route.fulfill({
+        json: {
+          ...base,
+          status: 'ready',
+          roomId: room.roomId,
+          here: faces,
+          notHere: [asha, kenji]
+            .filter((member) => !hereIds.has(member.personId))
+            .map((member, index) => ({
+              person: member,
+              lastHere: index === 0 ? { kind: 'last_night' } : { kind: 'days', days: 2 },
+            })),
+          residents: inhabitants,
+          memberCount: 5,
+        },
+      });
+    }
+    if (path === '/v1/rooms/discussions/mark-read') {
+      unseen.delete(body['discussionId'] as string);
+      return route.fulfill({
+        json: {
+          version: 'rooms.v1',
+          scope,
+          roomId: room.roomId,
+          discussionId: body['discussionId'],
+          readThroughSequence: body['throughSequence'],
+        },
+      });
+    }
     if (path === '/v1/rooms/discussions/send') {
       const words = (body['body'] as { text: string }).text;
       // As the server stores them: the people the text names by handle (a resident's name stays plain here), and the quote of a reply.
@@ -559,4 +638,23 @@ export async function roomFixture(
     return route.fulfill({ status: 404, json: {} });
   });
   return { calls, address: `/rooms/${room.roomId}` };
+}
+
+/**
+ * The room's list of channels and threads: on a phone it is the sheet the title opens (opened here if it is not already), on a desktop
+ * it is the left pane. Returns the list so a test can look in it.
+ */
+export async function channelList(page: Page): Promise<Locator> {
+  const list = page.getByRole('navigation', { name: /: channels and threads$/u });
+  if (!(await list.isVisible())) {
+    await page.getByRole('button', { name: 'Channels and threads in this room' }).click();
+    await expect(list).toBeVisible();
+  }
+  return list;
+}
+
+/** Opens a channel or thread by its row in the list (its name starts with `name`). */
+export async function openChannel(page: Page, name: string | RegExp) {
+  const list = await channelList(page);
+  await list.getByRole('link', { name: typeof name === 'string' ? new RegExp(`^${name}`, 'u') : name }).click();
 }

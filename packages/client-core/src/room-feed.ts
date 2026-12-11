@@ -6,14 +6,12 @@ import {
   type RoomFeed,
   type RoomFeedPost,
   type RoomFeedSort,
-  type RoomLiveEvent,
   type RoomFeedWindow,
   type RoomMemory,
 } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
 import { apiProblem } from './api-client';
 import { intentRunner } from './intent-runner';
-import { agoWords } from './room-presence';
 import { talkFailure } from './talk-failure';
 
 const VERSION = 'rooms.v1' as const;
@@ -68,40 +66,6 @@ export const timeOfDayWords = (iso: string): string =>
 /** A day as a person says it: "2 Oct". */
 export const dayWords = (iso: string): string =>
   new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-
-/**
- * One chip of the live strip above General: who did what in the Feed, and how long ago. Never a count. `agent` says the chip is an
- * AI's, so the screen draws the ring; `spoken` is the whole chip in words for a screen reader, which always says what an AI is.
- */
-export interface LiveChip {
-  readonly key: string;
-  readonly label: string;
-  readonly detail: string;
-  readonly spoken: string;
-  readonly agent?: 'resident';
-  readonly discussionId: string;
-}
-
-/**
- * The live strip's chips (v3 R-8b, D-276, D-279): "Nova posted · 12 min ago", "Asha replied · 20 min ago". Nothing here is a number of
- * people. A resident's chip is marked as an agent and is read as one: "AI resident Nova posted · 12 min ago".
- */
-export function liveChips(events: readonly RoomLiveEvent[] | undefined, now: Date): LiveChip[] {
-  return (events ?? []).map((event) => {
-    const label = feedAuthorName(event.by);
-    const detail = `${event.kind === 'posted' ? 'posted' : 'replied'} · ${agoWords(now.getTime() - new Date(event.at).getTime())}`;
-    const agent = event.by.kind === 'ai' ? 'resident' : undefined;
-    const who = event.by.kind === 'ai' ? `AI resident ${label}` : label;
-    return {
-      key: `${event.kind}:${event.discussionId}`,
-      label,
-      detail,
-      spoken: `${who} ${detail}`,
-      ...(agent === undefined ? {} : { agent }),
-      discussionId: event.discussionId,
-    };
-  });
-}
 
 // --- Sorts, votes and a member's own post (v3 R-8b) ----------------------------------------------
 
