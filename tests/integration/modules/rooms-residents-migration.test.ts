@@ -48,7 +48,7 @@ describe('migration 0071 over existing rooms (real PostgreSQL)', () => {
       [roomId, 'old-both-room', ['explainer', 'skeptic']],
       [onlyExplainerRoom, 'old-one-room', ['explainer']],
     ] as const)
-      // The `inhabitants` column existed at schema 0069 and is gone from the generated types (0133), so this row is written in SQL.
+      // The `inhabitants` column existed at schema 0069 and is gone from the generated types (0137), so this row is written in SQL.
       await sql`
         insert into rooms.rooms (room_id, slug, name, description, topic_kind, topic_id, join_rule, inhabitants, created_at)
         values (${id}::uuid, ${slug}, ${slug}, 'A room made before the cast', 'system', 'machine-learning', 'open',
