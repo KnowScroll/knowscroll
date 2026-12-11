@@ -44,6 +44,8 @@ export type { GeographyRegionConstraint, ReadOwnRegionConstraint } from './appli
 export const READ_OWN_REGION_CONSTRAINT = Symbol('geography.readOwnRegionConstraint');
 export type { ReadOwnSystemTopic } from './application/ports.js';
 export const READ_OWN_SYSTEM_TOPIC = Symbol('geography.readOwnSystemTopic');
+export type { ReadOwnGalaxies, OwnGalaxy } from './application/ports.js';
+export const READ_OWN_GALAXIES = Symbol('geography.readOwnGalaxies');
 export { GeographyRegionConstraintSchema } from './application/region-constraint.js';
 
 export { CHECK_GEOGRAPHY_RECORDING_RUN } from '../../reasoning/public.js';

@@ -305,6 +305,10 @@ are distinct from deployed disposable-account and native/media acceptance.
 
 The central `apiControllers` registry mounts `RegionEncounterController` exactly once. Both POST `/v1/experience/region/preview` and `/v1/experience/region/open` use the normal session/native caller and current scope guard, and receive `private, no-store` before Origin/auth/body parsing. Closed problem projection masks rejected values and unrecognized paths. Preview is provider-free and read-only; Open composes the existing session/offer/activation engine with actual Geography and canonical Content ports. The response must echo the exact caller scope, request target, capabilities, displayed expectation and command/session identity. No client geometry, renderer position, operational approval or global fallback enters this API.
 
+The galaxy moment (#982, D-493) mounts `/v1/universe/galaxy-moments/read`, `/claim` and `/finish` through `GalaxyMomentController`:
+own scope only, `private, no-store`, the normal session and X-KS-Scope, and an answer that must name the caller's own universe and
+epoch. Scenes owns the mark; no job, model or provider is called.
+
 U05 (#363) mounts the three strict private POSTs `/v1/universe/formation/read`, `/claim` and
 `/acknowledge` through the central controller index and existing Scenes wiring. Cache and closed
 problem-family selection occur before Origin/auth/body parsing. All calls still require the

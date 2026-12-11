@@ -13,8 +13,10 @@ import {
 } from '../../../infrastructure/receipts/index.js';
 import { makeEnqueueJob } from '../../../infrastructure/jobs/enqueue.js';
 import { makeFormationPresentations, makeRecordFormation } from '../application/formation-presentation.js';
+import { makeGalaxyMoments } from '../application/galaxy-moment.js';
+import { galaxyMomentStore } from './galaxy-moment-store.js';
 import { formationStore, formationRecoveryPage, formationProjectionPending } from './formation-store.js';
-import { FORMATION_PRESENTATIONS } from '../public.js';
+import { FORMATION_PRESENTATIONS, GALAXY_MOMENTS } from '../public.js';
 import type { FormationPorts } from '../application/ports.js';
 import { expireFormationQueue } from '../events.js';
 import { randomBytes } from 'node:crypto';
@@ -23,6 +25,8 @@ import {
   GEOGRAPHY_APPLIED,
   READ_GEOGRAPHY_SCENE_INPUT,
   READ_GEOGRAPHY_CHANGED_SYSTEMS,
+  READ_OWN_GALAXIES,
+  type ReadOwnGalaxies,
   type GeographyApplied,
   type ReadGeographyChangedSystems,
   type ReadGeographySceneInput,
@@ -211,3 +215,30 @@ export {
   formationOfCommitted,
 } from '../application/formation-presentation.js';
 export type { FormationPorts, FormationRecord, FormationUseCases } from '../application/ports.js';
+
+/** Own-scope read, claim and finish of a galaxy's moment (#982, D-493); no queue, job or provider. */
+export function galaxyMomentProviders(t: { readonly withPersonalScope: symbol }) {
+  return [
+    {
+      provide: GALAXY_MOMENTS,
+      inject: [t.withPersonalScope, CHECK_PERSONAL_OWNER_ACTIVE, READ_OWN_GALAXIES],
+      useFactory: (
+        withScope: WithPersonalScope,
+        ownerActive: CheckPersonalOwnerActive,
+        readGalaxies: ReadOwnGalaxies,
+      ) =>
+        makeGalaxyMoments({
+          withScope,
+          ownerActive,
+          readGalaxies,
+          store: galaxyMomentStore,
+          advance: advanceScopeRevision,
+          notify: (scope, revision) => notifyScopeChanged(scope, { revision, eventId: uuidv7() }),
+          newId: uuidv7,
+          now: () => new Date(),
+        }),
+    },
+  ];
+}
+export { galaxyMomentStore } from './galaxy-moment-store.js';
+export { makeGalaxyMoments } from '../application/galaxy-moment.js';

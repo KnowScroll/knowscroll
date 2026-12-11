@@ -2389,6 +2389,18 @@ export interface ScenesFormationPresentations {
   universe_id: string;
 }
 
+export interface ScenesGalaxyMoments {
+  claim_expires_at: Timestamp;
+  claim_id: string;
+  claimed_at: Timestamp;
+  device_token: string;
+  disposition: string | null;
+  finished_at: Timestamp | null;
+  privacy_epoch: number;
+  system_id: string;
+  universe_id: string;
+}
+
 export interface ScenesLooks {
   kind: string;
   object_id: string;
@@ -2972,6 +2984,7 @@ export interface DB {
   "scenarios.nodes": ScenariosNodes;
   "scenes.chunks": ScenesChunks;
   "scenes.formation_presentations": ScenesFormationPresentations;
+  "scenes.galaxy_moments": ScenesGalaxyMoments;
   "scenes.looks": ScenesLooks;
   "scenes.manifests": ScenesManifests;
   "scenes.objects": ScenesObjects;
