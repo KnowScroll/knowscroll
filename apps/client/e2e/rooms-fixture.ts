@@ -62,8 +62,6 @@ export const FACES = {
     },
   },
 } as const satisfies Record<string, RoomIdentity>;
-/** The address a fixture backdrop is served from; the test answers it with a labelled one-pixel image. */
-export const BACKDROP_PATH = `/media/room/${'ab'.repeat(32)}`;
 const inhabitants = [
   { inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked' },
   { inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic', blurb: 'Pushes back on claims' },
@@ -103,8 +101,6 @@ export interface RoomFixtureOptions {
   readonly away?: 'preparing' | 'ready' | 'folded';
   /** R-4: the room's face. Default: the Space room's. `none` is a server that sends no face. */
   readonly face?: keyof typeof FACES | 'none';
-  /** R-4: an operator approved a painted backdrop. */
-  readonly backdrop?: boolean;
   /** R-5: the room's sky as every read of the room carries it; a function so a later read can say more. Default: no stars. */
   readonly sky?: () => Record<string, unknown>;
   /** R-5: the person's recording is paused (D-083), as a reader's own setting says it. */
@@ -130,12 +126,7 @@ export async function roomFixture(
 ) {
   await page.setViewportSize(viewport);
   const face = options.face ?? 'space';
-  const faced = {
-    ...room,
-    ...(face === 'none'
-      ? {}
-      : { identity: { ...FACES[face], ...(options.backdrop ? { backdrop: { path: BACKDROP_PATH } } : {}) } }),
-  };
+  const faced = { ...room, ...(face === 'none' ? {} : { identity: FACES[face] }) };
   await page.route('**/auth/session', (route) =>
     route.fulfill({ json: { account, client: 'web', expiresAt: '2099-10-24T00:00:00.000Z' } }),
   );

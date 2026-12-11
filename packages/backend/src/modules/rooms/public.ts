@@ -238,18 +238,6 @@ export type HoldCast = (hint: {
 export const HOLD_CAST = Symbol('rooms.holdCast');
 
 /**
- * The picture of an approved painted backdrop, by the digest in its address (D-166): where it is in the media store and
- * what it is. Only an approved backdrop answers; a pending, rejected or replaced one is `undefined`, so a picture nobody
- * reviewed is never served. The API's media route reads it.
- */
-export type ReadRoomBackdrop = (
-  sha256: string,
-) => Promise<
-  { readonly key: string; readonly mime: 'image/jpeg' | 'image/png' | 'image/webp'; readonly size: number } | undefined
->;
-export const READ_ROOM_BACKDROP = Symbol('rooms.readRoomBackdrop');
-
-/**
  * The worker's consumer of `rooms.feed-heartbeat` (v3 R-8, D-248): three times a day each open room with someone listening gets
  * a look from its residents. A look writes the room's memory again when due (one call, as an `ambient` role) and posts a find about
  * a library asset the room has not seen (one call, the model writing only the note; code chose the asset). Both run under the

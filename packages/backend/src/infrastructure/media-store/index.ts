@@ -5,9 +5,9 @@ import { dirname, join, resolve } from 'node:path';
 import type { Readable } from 'node:stream';
 
 export const MAX_MEDIA_BYTES = 64 * 1024 * 1024;
-/** A painted still is a few hundred KB; this keeps a runaway answer from filling the disk. */
+/** A still is a few hundred KB; this keeps a runaway answer from filling the disk. */
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
-/** What the store holds: Reel video and the stills of room backdrops (D-166). The type decides the key's extension. */
+/** What the store holds: Reel video and stills. The type decides the key's extension. */
 export type MediaMime = 'video/mp4' | 'image/jpeg' | 'image/png' | 'image/webp';
 const EXTENSIONS: Readonly<Record<MediaMime, string>> = {
   'video/mp4': 'mp4',

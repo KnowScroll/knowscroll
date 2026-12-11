@@ -1,4 +1,4 @@
-import { ConfigurationError, readRoomFaceOperatorConfig } from '@knowscroll/backend/infrastructure/config';
+import { ConfigurationError, readRoomOperatorConfig } from '@knowscroll/backend/infrastructure/config';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import { createDatabase, makeWithProductionScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import {
@@ -37,7 +37,7 @@ export async function roomsFeedCommand(
   }
   const label = `rooms ${command}`;
   try {
-    const config = readRoomFaceOperatorConfig(process.env);
+    const config = readRoomOperatorConfig(process.env);
     const database = createDatabase<Database>(config.database, {
       onIdleClientError: (error) => logEvent('database.idle_client_error', { error }),
     });

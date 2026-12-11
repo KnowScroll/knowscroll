@@ -182,7 +182,7 @@ export const RoomSummarySchema = z.strictObject({
   topic: RoomTopicSchema,
   joinRule: RoomJoinRuleSchema,
   status: RoomStatusSchema,
-  /** The room's face (D-170): its emblem, palette, motif, motion and cast skins, and an approved painted backdrop if any. */
+  /** The room's face (D-170): its emblem, palette, motif, motion and cast skins. */
   identity: RoomIdentitySchema.optional(),
 });
 export type RoomSummary = z.infer<typeof RoomSummarySchema>;

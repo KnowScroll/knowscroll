@@ -54,6 +54,5 @@ See the handover ("Known gaps", "Waiting for owner") and #462 "Waiting for owner
 ## Code to improve as you touch it
 
 - `reasoning/application/execute-attempt.ts`: `executeAttempt` is one 300-line function. Split it into named steps like `propose.ts`.
-- Room backdrops: the image model signs its prints whatever the prompt says; the band hides the outer tenth (D-177). A server-side crop would make the stored picture clean too.
 - The social inbox reads a thread's series with a few queries per root (`seriesOfRoots`); batch them.
 - A native build older than #651 reads a document with stage figures or a reveal as invalid; there is no capability gate (D-384).

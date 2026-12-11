@@ -1,7 +1,7 @@
 # Local media storage
 
-This adapter stores Reel MP4s and painted room backdrops under a configured, owner-controlled
-root. Content importers and room backdrop commands stage bytes, validate them, then commit the
+This adapter stores Reel MP4s (and, as a capability kept from the removed room backdrops, JPEG, PNG and WebP stills) under a configured, owner-controlled
+root. Content importers stage bytes, validate them, then commit the
 object before a ready database row refers to it. API handlers check access before opening bytes.
 The store owns files, not account authority or database publication.
 
