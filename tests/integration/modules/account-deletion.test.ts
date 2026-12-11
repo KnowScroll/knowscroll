@@ -66,6 +66,8 @@ const NOT_SEEDED = new Set([
   'rooms.message_snippets',
   // Reached only through its discussion, which has a starter column of its own: `rooms-sky.test.ts` proves it stays.
   'rooms.debates',
+  // Keyed by the room, which names no person since the moderator link went: the room keeps it, and `rooms-memory.test.ts` proves a derived text that read the person's words is erased.
+  'rooms.room_memory',
   // Keyed by the thread, which names no person: it is kept with the thread, and the test below proves it stays.
   'social.thread_call_reveals',
 ]);

@@ -47,6 +47,8 @@ const LIFECYCLE = {
   'rooms.read_positions':
     'the place where the account left off is deleted; it also goes when they leave or are removed',
   'rooms.debates': 'kept with its discussion: two sides and a close time, no account',
+  'rooms.room_memory':
+    'holds no account since the moderator link went; the words of a derived memory that read what the account wrote are erased (stale) before their messages become tombstones, and written again from what is left',
   'rooms.constellation_votes':
     'the account votes on constellation names are deleted; they also go when they leave or are removed',
   'rooms.debate_votes': 'the account votes on debates are deleted; they also go when they leave or are removed',
@@ -150,6 +152,7 @@ export const roomsErasure: ModuleErasure = declareErasure({
     { schema: 'rooms', table: 'message_useful', ownerColumn: 'account_id' },
     { schema: 'rooms', table: 'read_positions', ownerColumn: 'account_id' },
     { schema: 'rooms', table: 'debates', ownerColumn: 'discussion_id' },
+    { schema: 'rooms', table: 'room_memory', ownerColumn: 'room_id' },
     { schema: 'rooms', table: 'constellation_votes', ownerColumn: 'account_id' },
     { schema: 'rooms', table: 'debate_votes', ownerColumn: 'account_id' },
     { schema: 'rooms', table: 'watch_sessions', ownerColumn: 'started_by' },
