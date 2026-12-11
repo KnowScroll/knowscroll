@@ -240,6 +240,9 @@
       # Who checks a draft's sentences against their passages before a Scroll is held (D-484): MiniMax's library support check role unless the world says anthropic,
       # which is a Sonnet check under its own role (content.library-support-check.anthropic) and its own cap. Both writer arms are checked by it.
       KS_SCROLL_SUPPORT_REPAIR_CHECKER={{ ks_v2_scroll_support_repair_checker[item.name] | default('minimax') }}
+      # The off switch of the whole support repair (D-487): on unless a world lists itself off in ks_v2_scroll_support_repair (a map of world to on|off). Off holds a take as it
+      # was held before D-484: no check of its sentences and no repair. The block is dev only (ks_v2_scroll_writer_anthropic_worlds), so stage's and live's files do not change.
+      KS_SCROLL_SUPPORT_REPAIR={{ ks_v2_scroll_support_repair[item.name] | default('on') }}
       KS_REASONING_SUPPORT_CHECK_REQUESTS_PER_DAY={{ ks_v2_reasoning_support_check_requests_per_day[item.name] | default(120) }}
       KS_REASONING_SUPPORT_CHECK_TOKENS_PER_DAY={{ ks_v2_reasoning_support_check_tokens_per_day[item.name] | default(1200000) }}
       {% endif %}

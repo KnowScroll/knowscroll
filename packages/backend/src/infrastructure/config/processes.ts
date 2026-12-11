@@ -284,6 +284,12 @@ export interface ReasoningSettings {
    */
   readonly supportRepairChecker: 'minimax' | 'anthropic';
   /**
+   * The off switch of the writer stage's support repair (`KS_SCROLL_SUPPORT_REPAIR`, D-487): `on` (the default) checks a draft's sentences against their
+   * passages and sends the unsupported ones back once; `off` holds a take as it was held before D-484, with no check and no repair. The Ansible role sets it
+   * for the dev world only.
+   */
+  readonly supportRepair: 'on' | 'off';
+  /**
    * The live code writer's own role cap (`content.live-picture-writer`, #895, D-480): `KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY` and
    * `..._TOKENS_PER_DAY`, both or neither. Absent (the default, in every world) the writer may not run: `content live-picture make` refuses.
    * Ansible gives it to dev only.
@@ -858,6 +864,8 @@ const reasoningVariables = z.object({
   // The support repair's checker (D-484): MiniMax's library support check role unless the world says Sonnet. The Sonnet check has a role cap of its
   // own: a Scroll's check is four or five requests of about 10,000 tokens, so 120 requests a day cover about 25 takes and their rechecks.
   KS_SCROLL_SUPPORT_REPAIR_CHECKER: z.enum(['minimax', 'anthropic']).default('minimax'),
+  // The support repair's off switch (D-487): on unless the world says off.
+  KS_SCROLL_SUPPORT_REPAIR: z.enum(['on', 'off']).default('on'),
   KS_REASONING_SUPPORT_CHECK_REQUESTS_PER_DAY: positiveInteger(120, 1_000_000),
   KS_REASONING_SUPPORT_CHECK_TOKENS_PER_DAY: positiveInteger(1_200_000, 1_000_000_000),
   // The live code writer (MiniMax, #895, D-480) has no default: a world with no cap cannot run it. Both or neither.
@@ -950,6 +958,7 @@ function reasoningSettings(parsed: z.infer<typeof reasoningVariables>): Reasonin
   return {
     provider: parsed.KS_REASONING_PROVIDER,
     supportRepairChecker: parsed.KS_SCROLL_SUPPORT_REPAIR_CHECKER,
+    supportRepair: parsed.KS_SCROLL_SUPPORT_REPAIR,
     productionEnabled: parsed.KS_REASONING_PRODUCTION_ENABLED === '1',
     roomEnabled: parsed.KS_REASONING_ROOM_ENABLED === '1',
     roomGeneration: parsed.KS_REASONING_ROOM_GENERATION,

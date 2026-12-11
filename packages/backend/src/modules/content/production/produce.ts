@@ -30,7 +30,7 @@ import {
   writerArmOfVersion,
   type WriterArm,
 } from './topics.js';
-import { makeWriterStage, type WriterArmDependencies } from './writer-stage.js';
+import { makeWriterStage, type WriterArmDependencies, type WriterStageDependencies } from './writer-stage.js';
 
 export interface ProduceScrollDependencies {
   readonly db: Kysely<Database>;
@@ -43,6 +43,9 @@ export interface ProduceScrollDependencies {
    * Absent where the world's switch is off; a take asked for the arm then fails before any research or request.
    */
   readonly anthropic?: WriterArmDependencies;
+  /** The checker of the writer stage's support repair and its off switch (D-484, D-487): see `WriterStageDependencies`. */
+  readonly supportChecker?: WriterStageDependencies['supportChecker'];
+  readonly supportRepair?: WriterStageDependencies['supportRepair'];
   readonly research?: (url: string) => Promise<ResearchPage>;
 }
 
