@@ -65,6 +65,12 @@ export type {
 export const PRODUCTION_REASONING_HARNESS = Symbol('reasoning.production-harness');
 export const WITH_PRODUCTION_SCOPE = Symbol('reasoning.with-production-scope');
 /**
+ * The Scroll writer's second arm (#895): the production harness over the Anthropic transport, or `null` in a world whose
+ * `KS_SCROLL_WRITER_ANTHROPIC_ENABLED` is off. Same engine, ledger and scope as `PRODUCTION_REASONING_HARNESS`; only the model
+ * port differs. The MiniMax harness stays the checker's and every other role's. Worker-only.
+ */
+export const ANTHROPIC_PRODUCTION_REASONING_HARNESS = Symbol('reasoning.anthropic-production-harness');
+/**
  * The room scope (D-162): the harness that pays for residents speaking on their own, and the scope function
  * that closes their runs. Same engine and ledger as production, bound to the `rooms` root, with its own enable
  * switch and daily caps. Worker-only.

@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
-import { planSnapshot } from '@knowscroll/backend/modules/content';
 import {
   countFreshPages,
   fetchResearchPage,
@@ -25,6 +24,7 @@ import { SCROLL_PRODUCTION_VERSION } from '../../../packages/backend/src/modules
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { signal } from '../support/fixture-model.js';
 import { enableProductionScope } from '../support/generated-scroll.js';
+import { releaseOneSnapshot } from '../support/release-one.js';
 
 /**
  * Page search for the gap loop (#895, D-013): web search finds pages, only on the research host list, and code fetches and counts every one
@@ -549,7 +549,7 @@ describe('Page search (labelled CI fixtures, real PostgreSQL)', () => {
     it('keeps the gap loop from asking again for seven days after an answered look that stored no page, and for nothing else', async () => {
       const now = nextDay();
       const daysAgo = (days: number) => dayOf(new Date(now.getTime() - days * 86_400_000));
-      const [, , , quiet, found, boundary, past, failed, unknown] = planSnapshot()
+      const [, , , quiet, found, boundary, past, failed, unknown] = releaseOneSnapshot()
         .all()
         .filter((concept) => concept.kind === 'topic' && concept.id !== PLANET)
         .map((concept) => concept.id);
@@ -597,7 +597,7 @@ describe('Page search (labelled CI fixtures, real PostgreSQL)', () => {
 
     it('does not let an eligible page whose host left the list keep a planet from being looked for', async () => {
       const now = nextDay();
-      const [, , , , , , , , , stalled] = planSnapshot()
+      const [, , , , , , , , , stalled] = releaseOneSnapshot()
         .all()
         .filter((concept) => concept.kind === 'topic' && concept.id !== PLANET)
         .map((concept) => concept.id);
@@ -626,7 +626,7 @@ describe('Page search (labelled CI fixtures, real PostgreSQL)', () => {
 
     it('has the gap loop look once a day, and not at all while an unused page found by search waits', async () => {
       const now = nextDay();
-      const [, waiting, searched] = planSnapshot()
+      const [, waiting, searched] = releaseOneSnapshot()
         .all()
         .filter((concept) => concept.kind === 'topic' && concept.id !== PLANET)
         .map((concept) => concept.id);
@@ -672,7 +672,7 @@ describe('Page search (labelled CI fixtures, real PostgreSQL)', () => {
 
     it('counts the fresh pages of a planet as the dry run and the brief role see them: eligible, still on the list, and used by no recipe of the planet', async () => {
       const now = nextDay();
-      const [, , , , , , , , , , , counted] = planSnapshot()
+      const [, , , , , , , , , , , counted] = releaseOneSnapshot()
         .all()
         .filter((concept) => concept.kind === 'topic' && concept.id !== PLANET)
         .map((concept) => concept.id);

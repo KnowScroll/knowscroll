@@ -42,8 +42,11 @@ import {
   type RunDescriptor,
 } from './ports.js';
 
-/** The most a role may ask a provider to produce in one answer. */
-export const MAX_ROLE_OUTPUT_TOKENS = 16_384;
+/**
+ * The most a role may ask a provider to produce in one answer. 32,768 since the live code writer (#895, D-480), whose program and the
+ * thinking before it did not fit in 16,384 (the round-6 prototype's MiniMax calls ran out at 16,000 often); every other role asks for far less.
+ */
+export const MAX_ROLE_OUTPUT_TOKENS = 32_768;
 /** Context bounds (before the request-size check). */
 export const MAX_CONTEXT_ITEMS = 64;
 export const MAX_CONTEXT_ITEM_CHARS = 32_768;
@@ -55,7 +58,7 @@ export const MAX_INSTRUCTION_CHARS = 32_768;
  * the applier; the harness only executes.
  */
 export interface ReasoningRole<T> {
-  /** `<module>.<role>`, e.g. `planning.planner`. */
+  /** `<module>.<role>`, e.g. `planning.planner`, or `<module>.<role>.<variant>` for a role that has a variant with its own cap. */
   readonly id: string;
   /** The role's own version (instructions + schema); recorded on every run and attempt. */
   readonly version: string;
@@ -273,7 +276,8 @@ export interface ReasoningHarness<A = PersonalAuthority, S = PersonalScopeTx> {
   ): Promise<'closed' | 'not_open'>;
 }
 
-const roleIdPattern = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;
+// `<module>.<role>`, and optionally a third part that names a variant of the role with its own budget (`content.scroll-writer.anthropic`, D-477).
+const roleIdPattern = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)?$/;
 const versionPattern = /^[A-Za-z0-9._-]{1,32}$/;
 const codePattern = /^[a-z][a-z0-9_-]{0,63}$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

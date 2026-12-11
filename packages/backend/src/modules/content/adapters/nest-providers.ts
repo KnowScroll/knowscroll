@@ -341,7 +341,27 @@ export { fetchResearchWithLinks } from '../../../infrastructure/research/public-
 export { makeFindPages, countFreshPages, type FindPages, type FindPagesResult } from '../production/find-pages.js';
 export { listSearches, writeOffSearch, SEARCH_STATES, type SearchState } from './research-searches.js';
 export { fetchResearchPage } from '../../../infrastructure/research/public-pages.js';
+export {
+  listLivePictures,
+  makeReadLivePictures,
+  putLivePicture,
+  retireLivePicture,
+  type LivePictureListing,
+  type PutLivePicture,
+  type PutLivePictureResult,
+} from './live-picture-store.js';
 export { serperSearch } from '../../../infrastructure/research/serper.js';
+/**
+ * The live code generator's adapters (#895, D-480): the candidates and the stored document of one (reads only) and the checker, which drives the
+ * installed Chrome. Playwright is loaded when the checker first runs, never at start-up.
+ */
+export {
+  listLivePictureCandidates,
+  readLivePictureSource,
+  type LivePictureCandidate,
+  type LivePictureSource,
+} from './live-picture-candidates.js';
+export { LiveCheckerUnavailable, makeLiveProgramChecker, type LiveProgramChecker } from './live-picture-checker.js';
 /** The topic growth pass's session advisory lock: one pass at a time, on one dedicated connection, with no transaction across a model call. */
 export const topicGrowthLock = (db: Kysely<Database>): TopicGrowthLock => ({
   exclusively: (work) => withSessionLock(db, 'content.grow-topics', work),
@@ -358,7 +378,7 @@ export { makeProposeRecipes, previewRecipeProposal, type ProposeRecipesResult } 
 export { readGapRecipes, readRecipeStates, readReleasedCoverage } from './gap-reads.js';
 export { chooseScrollRecipeIn, readScrollProductionIn } from './production-state.js';
 export { MAX_PROPOSAL_RETRY } from '../production/recipe-brief.js';
-export { listStoredRecipes } from './recipe-proposals.js';
+export { listStoredRecipes, retireStoredRecipe, RETIRE_REASON_MAX } from './recipe-proposals.js';
 /** What the operator's writer spike shares: the one model it accepts, the most jobs that run at once and the batch that runs them (#771). */
 export { runSpikeJobs, SPIKE_MAX_CONCURRENCY, SPIKE_MODEL } from '../production/spike-run.js';
 /** The most paid requests the document v3 writer sends for one run: the writer and its two repairs (D-445). */
@@ -403,6 +423,8 @@ export {
 export { makeRunScrollProduction } from '../production/job.js';
 export { makeEnqueueScrollProduction } from './enqueue-production.js';
 export { readLibraryStatus } from './production-state.js';
+/** The facts the Sonnet rewrite's cost estimate rests on, and the stored recipes it may name (#895, D-477). */
+export { readProducedStoredRecipeKeys, readRegenerationFacts } from './regeneration-facts.js';
 /** The operator's review gate for library v2 Scrolls: list, show, release, reject (D-138). */
 export { makeReviewGate, type ReviewGate } from './review-gate.js';
 /** The review gate on the app's operator screen (#780): the API composition root binds it with its operator check. */

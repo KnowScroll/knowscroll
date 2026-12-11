@@ -23,9 +23,16 @@ import {
   type ScrollRecipeChoice,
 } from '../domain/library/serving.js';
 import { answerChecksOf } from '../production/answer-check.js';
-import { parseProductionRecipe, planRefusalOf, productionVersionOf, scrollV3PlanOf } from '../production/topics.js';
+import {
+  parseProductionRecipe,
+  planRefusalOf,
+  productionVersionOf,
+  scrollV3PlanOf,
+  type WriterArm,
+} from '../production/topics.js';
 import { codeRecipeOf } from '../application/recipe-book.js';
 import { recipeBookOf } from './stored-recipes.js';
+import { readRetiredTopics } from './retired-topics.js';
 
 type Queryable = Kysely<Database> | Transaction<Database>;
 
@@ -71,9 +78,10 @@ function standingStateOf(run: RunRow, assetStatus: string | undefined): Producti
   return run.review === 'rejected' ? 'rejected' : 'published';
 }
 
-/** What a recipe key resolves to for its standing: the asset its Scroll is, and whether it may still be produced. */
+/** What a recipe key resolves to for its standing: the asset its Scroll is, the planet it teaches, and whether it may still be produced. */
 interface RecipeIdentity {
   readonly assetId: string;
+  readonly topicId: string;
   readonly retired: boolean;
 }
 
@@ -88,13 +96,14 @@ async function readRecipeIdentities(
     if (isGeneratedRecipeKey(recipe)) stored.push(recipe);
     else {
       const code = codeRecipeOf(recipe);
-      if (code !== undefined) identities.set(recipe, { assetId: code.assetId, retired: false });
+      if (code !== undefined) identities.set(recipe, { assetId: code.assetId, topicId: code.topicId, retired: false });
     }
   }
   if (stored.length > 0) {
-    const { rows } = await sql<{ key: string; asset_id: string; status: string }>`
-      select key, asset_id, status from content.recipes where key in (${sql.join(stored)})`.execute(db);
-    for (const row of rows) identities.set(row.key, { assetId: row.asset_id, retired: row.status === 'retired' });
+    const { rows } = await sql<{ key: string; asset_id: string; topic_id: string; status: string }>`
+      select key, asset_id, topic_id, status from content.recipes where key in (${sql.join(stored)})`.execute(db);
+    for (const row of rows)
+      identities.set(row.key, { assetId: row.asset_id, topicId: row.topic_id, retired: row.status === 'retired' });
   }
   return identities;
 }
@@ -117,11 +126,14 @@ export function isPlannedAsV2OrV3(recipe: string): boolean {
  * version are running, rejected (and may be taken again) or ended for good, or nothing has happened.
  * A recipe the plan marks `scrollV3` is published only once its current revision is a document v3: a Scroll of an earlier
  * schema (a v1 or a stored v2) admitted before does not satisfy it, so the
- * recipe is produced again as a new revision (D-129). Reads shared, nonpersonal tables only.
+ * recipe is produced again as a new revision (D-129). Reads shared, nonpersonal tables only. `arm` says whose jobs are read: a recipe has
+ * its own jobs, takes and counts per writer arm (D-477), while the Scroll that is served and the revision held for review are the
+ * asset's, whichever arm wrote them.
  */
 export async function readLibraryStatus(
   db: Queryable,
   requested: readonly ProductionRecipeKey[],
+  arm: WriterArm = 'minimax',
 ): Promise<readonly LibraryRecipeStatus[]> {
   if (requested.length === 0) return [];
   const identities = await readRecipeIdentities(db, requested);
@@ -132,12 +144,16 @@ export async function readLibraryStatus(
     await sql<RunRow>`select run.topic, run.take, run.state, review.state as review, run.asset_revision as revision, run.outcomes
       from content.scroll_production_runs run
       left join content.revision_reviews review on review.asset_id = run.asset_id and review.revision = run.asset_revision
-      where (run.topic, run.policy_version) in (${sql.join(recipes.map((recipe) => sql`(${recipe}, ${productionVersionOf(recipe)})`))})
+      where (run.topic, run.policy_version) in (${sql.join(recipes.map((recipe) => sql`(${recipe}, ${productionVersionOf(recipe, arm)})`))})
       order by run.topic, run.take`.execute(db)
   ).rows;
   const assetOf = (recipe: ProductionRecipeKey): string => identities.get(recipe)!.assetId;
   const assetIds = recipes.map(assetOf);
   const heldRevisions = await readHeldRevisions(db, assetIds);
+  // A recipe of a topic that was turned down is never produced, whatever was queued before (D-482).
+  const turnedDown = await readRetiredTopics(db, [
+    ...new Set(recipes.map((recipe) => identities.get(recipe)!.topicId)),
+  ]);
   const assets = await db
     .selectFrom('content.assets as asset')
     .leftJoin('content.asset_revisions as current', (join) =>
@@ -168,16 +184,26 @@ export async function readLibraryStatus(
     });
     const check = latest === undefined ? undefined : summariseAnswerChecks(answerChecksOf(latest.outcomes));
     const standing = productionStanding(jobStates, admitted);
+    // A Scroll that is served, held for a read or being written is left to finish; every other standing of a recipe of a topic that was
+    // turned down is a stop: no take starts, nothing is chosen, nothing is sent.
+    const topicStopped =
+      !admitted &&
+      !heldRevisions.has(assetOf(recipe)) &&
+      turnedDown.has(identities.get(recipe)!.topicId) &&
+      ['not_started', 'retryable'].includes(standing);
+    const recipeRetired = identities.get(recipe)?.retired === true;
+    const stoppedBy = recipeRetired ? 'recipe_retired' : topicStopped ? 'topic_retired' : undefined;
     return {
       recipe,
       state:
         // A recipe the plan does not allow, or a stored one retired, can start no take: nothing is sent for it and no request chooses it.
-        (!admitted && planRefusalOf(recipe) !== undefined) || identities.get(recipe)?.retired === true
+        (!admitted && planRefusalOf(recipe) !== undefined) || stoppedBy !== undefined
           ? 'stopped'
           : // A revision an earlier production version left held still waits for a decision: no new take piles on it.
             !admitted && heldRevisions.has(assetOf(recipe)) && ['not_started', 'retryable'].includes(standing)
             ? 'held'
             : standing,
+      ...(stoppedBy === undefined ? {} : { stoppedBy }),
       ...(latest === undefined ? {} : { job: standingStateOf(latest, asset?.status) }),
       takes: counted,
       latestTake,

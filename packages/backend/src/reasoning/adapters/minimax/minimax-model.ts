@@ -7,8 +7,8 @@ import {
   type ModelReply,
   type QuotaObservation,
 } from '../../application/ports.js';
-import { judgeQuota, parseMessagesReply, providerErrorCode } from './reply.js';
-import { ReplyTooLargeError, deadline, discard, errorCode, notSentCodes, readBounded } from './transport.js';
+import { judgeQuota, parseMessagesReply, providerErrorCode } from '../messages/reply.js';
+import { ReplyTooLargeError, deadline, discard, errorCode, notSentCodes, readBounded } from '../messages/transport.js';
 
 /** The fixed Anthropic-compatible messages route of the token plan (no endpoint override). */
 export const MINIMAX_MESSAGES_URL = 'https://api.minimax.io/anthropic/v1/messages';

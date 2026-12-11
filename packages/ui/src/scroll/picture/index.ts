@@ -6,3 +6,6 @@ export type { PictureBox, PictureScene, PictureShape } from './scene';
 export { setPictureFontLoader, type PictureFontLoader } from './styled/font-loader';
 export { PICTURE_STYLE_IDS, type PictureFontFamily, type PictureStyleId } from './styled/types';
 export { portedStyleIds } from './styled/styles';
+export { LIVE_PICTURES } from './live/live-drawing';
+export { LiveProgramsProvider } from './live/live-programs';
+export { setLivePictureFontSource, type LiveFontFace, type LiveFontSource } from './live/live-fonts';

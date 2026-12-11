@@ -8,7 +8,7 @@ interface TwinClaim {
   readonly truthState: string;
 }
 
-/** What KnowScroll asks of cutroom-v2 for a Reel (D-474): a 45 second film, refused by the engine's own gate above 119 (D-477; was 59 in D-474). */
+/** What KnowScroll asks of cutroom-v2 for a Reel (D-474): a 45 second film, refused by the engine's own gate above 119 (D-485; was 59 in D-474). */
 export const REEL_SECONDS = 45;
 export const REEL_MAX_SECONDS = 119;
 /** A factual order needs this many of the twin's claims (the engine itself needs 3; a Reel of 6 to 8 shots needs more to cite). */

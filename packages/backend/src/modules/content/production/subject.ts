@@ -31,6 +31,8 @@ export interface ProductionSubject {
    * is a hypothetical or a lens on someone's content and never grows the real-world map (D-049).
    */
   readonly attribution: 'library' | 'none';
+  /** The planet a library recipe teaches; absent for an order, which belongs to no planet. */
+  readonly topicId?: string;
   /** Present when the library plan marks the recipe as a `scroll-document.v3` (#771); absent for v1 recipes and orders. */
   readonly scrollV3?: ScrollV3Plan;
 }
@@ -45,6 +47,7 @@ export function librarySubject(recipe: BookRecipe): ProductionSubject {
     pages: recipe.pages,
     format: writerFormatOf(recipe),
     attribution: 'library',
+    topicId: recipe.topicId,
     ...(recipe.scrollV3 === undefined ? {} : { scrollV3: recipe.scrollV3 }),
   };
 }

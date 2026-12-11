@@ -134,6 +134,17 @@ describe('The document read of an exposure', () => {
     const body = await call(plain.exposureDocumentRoute(request), { exposureId: id });
     expect(body).not.toHaveProperty('pictureStyle');
   });
+
+  it('sends the live code programs the use case found, and nothing when it found none (#895)', async () => {
+    const request = await admittedRequest();
+    const program = { pictureId: 'orbit', program: 'kit.finish(300);', kitVersion: 'ink-sketch-r6.1' };
+    const live = controllerReading(() => Promise.resolve({ ...served, livePictures: [program] }));
+    expect(await call(live.exposureDocumentRoute(request), { exposureId: id })).toMatchObject({
+      livePictures: [program],
+    });
+    const plain = controllerReading(() => Promise.resolve(served));
+    expect(await call(plain.exposureDocumentRoute(request), { exposureId: id })).not.toHaveProperty('livePictures');
+  });
 });
 
 describe('Explore wire dispatch and legacy compatibility', () => {

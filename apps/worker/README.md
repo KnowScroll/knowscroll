@@ -217,6 +217,12 @@ names no person, session, asset, title or text, calls no model and writes nothin
 pass that marks every topic with a support key dirty for readers who read before dirty tracking existed, so the Cartographer reads each once,
 newest first, in paced batches. It reads no support, calls no model, starts no run and marks nothing twice; it prints counts only (exit 0 done, 2 usage, 1 failure).
 
+`node dist/operator.js geography correct-names [--universe <uuid>] [--dry-run]` (`src/geography-operator.ts`, #929, D-478) is the one-off
+that puts right the place names stored before a place was only ever called by its catalogue name. It makes every factual place whose label is
+not its stored name due now (that place's own `quiet_check_at`, nothing else); the quiet sweep (every 15 minutes) hands them to the settle, which
+revises each label to the catalogue name by the rules, with no model, no run and under each person's own lock. It prints one JSON line of counts
+(`universes`, `places`, `marked`); `--dry-run` writes nothing. Run it again to see that nothing is left. Exit 0 done, 2 usage, 1 failure.
+
 `node dist/operator.js geography dry-run --universe <uuid>` and `planner dry-run --universe <uuid>` (`src/dry-run-operator.ts`,
 `src/dry-run-wiring.ts`, #674, D-411) say what one Cartographer or Planner run would do for one universe now, without doing it:
 READ ONLY, always rolled back, no model, no job. Their ports are built from this worker's own providers (`jobWiring`, through a
@@ -264,7 +270,7 @@ when the recorded total plus its estimate would pass $1 in all. `--dry-run` call
 
 `node dist/operator.js content produce-library [--only <keys>] [--interactive-first] [--dry-run]` sends
 the production jobs of recipes that need one (a rejected recipe gets its next take, at most three) and
-`content catalogue sync [--dry-run]` and `content catalogue status` (`src/catalogue-operator.ts`, D-419) import the library plan as the next release of the topic catalogue (and make servable the topics whose supply has been released) and print the release and its counts; shared tables only, no provider. `content propose-recipes --topic <planet id> [--facet <facet id>] [--dry-run]` and `content recipes [--status]` (`src/recipes-operator.ts`, D-412) propose recipes for a planet that exists (one model request and at most one repair, no job sent) and list the stored ones with no body text. `content production-status [--only <keys>]` lists every recipe's standing, and for a v2 recipe its regeneration state, the takes it has
+`content catalogue sync [--dry-run]` and `content catalogue status` (`src/catalogue-operator.ts`, D-419) import the library plan as the next release of the topic catalogue (and make servable the topics whose supply has been released) and print the release and its counts; shared tables only, no provider. `content propose-recipes --topic <planet id> [--facet <facet id>] [--dry-run]` and `content recipes [--status]` (`src/recipes-operator.ts`, D-412) propose recipes for a planet that exists (one model request and at most one repair, no job sent) and list the stored ones with no body text (and why one is stopped: `stoppedBy`); `content recipe retire --key <key> --reason "<why>"` (D-482) retires one stored recipe by hand, so no take of it starts and a job already queued for it ends without a model request, as it does for every recipe of a topic that was turned down. `content production-status [--only <keys>]` lists every recipe's standing, and for a v2 recipe its regeneration state, the takes it has
 left and what the answer check said. `content regenerate --only <keys> [--dry-run]` (`src/library-operator.ts`, D-197) sends the next take of a
 v2 recipe whose Scroll is served; the new take is stored held. These touch only the shared database and pg-boss; no provider is called. (`content ask-check`, which ran the "You asked" support check again over stored ask answers, is deleted with the v1 writer, #818, D-443.) `content admit-continuity [--dry-run]` admits the library
 plan's series (Part tabs) and related moves (Related tab) between the published Scrolls: idempotent,

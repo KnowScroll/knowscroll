@@ -12,7 +12,6 @@ import {
   makeProductionReasoningHarness,
   postgresProductionHarnessPorts,
 } from '@knowscroll/backend/reasoning/nest-providers';
-import { planSnapshot } from '@knowscroll/backend/modules/content';
 import type { WithProductionScope } from '@knowscroll/backend/reasoning';
 import {
   chooseScrollRecipeIn,
@@ -56,9 +55,10 @@ import { plannedIntent, realSupply } from '../support/planned-demand.js';
 import { scrollUseCases } from '../support/scroll.js';
 import { orrinResearchFor, v2Capabilities } from '../support/scroll-v2.js';
 import { orrinV3, storedFormatsOf, V3_FORMATS } from '../support/scroll-v3.js';
+import { releaseOneSnapshot } from '../support/release-one.js';
 
 /** The catalogue of the library plan (release 1), which the migrated database seeds: the topics these journeys use. */
-const CONCEPTS = planSnapshot().all();
+const CONCEPTS = releaseOneSnapshot().all();
 
 /**
  * The gap loop (#674, slice 3.1, D-414): where content runs out is noticed by code and new recipes are proposed within budget,

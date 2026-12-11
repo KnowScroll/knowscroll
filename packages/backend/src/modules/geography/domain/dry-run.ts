@@ -1,6 +1,5 @@
-import { dueCreations } from './formation.js';
+import { dueCreations, placeChanges } from './formation.js';
 import { MAX_PROPOSAL_OPERATIONS, type FormationFacts } from './policy.js';
-import { activityChanges } from './quiet.js';
 
 /**
  * What one Cartographer run would do for one universe if it ran now (D-411).
@@ -10,8 +9,8 @@ import { activityChanges } from './quiet.js';
  * - `would_fail`: building the context throws a coded fault, so the job would fail and retry.
  * - `stops`: the run settles with no model call and applies nothing: the role is off, no context can be
  *   frozen, or nothing is due.
- * - `applies_rules`: the rules apply what is due with no model call: only activity changes, or a context too
- *   large for one model request.
+ * - `applies_rules`: the rules apply what is due with no model call: only names put right or activity changes, or a context
+ *   too large for one model request.
  * - `calls_model`: places are due, or groups of stars wait for a name (#871), and the context fits one request, so the run
  *   asks the model. Code then applies everything due and groups every star no group holds.
  */
@@ -94,6 +93,12 @@ export interface GeographyDryRunReport {
     readonly appliedByNextRun: number;
   };
   readonly activityChanges: { readonly toQuiet: number; readonly toActive: number };
+  /**
+   * Stored places whose label is not their catalogue name (D-478). The run puts each right, with no model call, and
+   * `activityDeferred` counts the activity changes of those same places that wait for the next run, because a delta changes a
+   * place once.
+   */
+  readonly nameCorrections: { readonly total: number; readonly activityDeferred: number };
   readonly contextBytes: number | null;
   readonly modelItems: number | null;
   /** Superclusters and clusters the run would ask the model to name. */
@@ -144,10 +149,12 @@ function decide(
 export function shapeGeographyDryRun(facts: GeographyDryRunFacts): GeographyDryRunReport {
   const { prepared } = facts;
   const due = prepared === undefined ? [] : dueCreations(prepared.formation);
-  const changes = prepared === undefined ? [] : activityChanges(prepared.formation);
+  const stored = prepared === undefined ? undefined : placeChanges(prepared.formation);
+  const changes = stored?.activity ?? [];
+  const names = stored?.labels ?? [];
   const byKind = { system: 0, star: 0, planet: 0, region: 0 };
   for (const operation of due) byKind[DUE_KIND[operation.kind]] += 1;
-  const decided = decide(facts, due.length, changes.length);
+  const decided = decide(facts, due.length, changes.length + names.length);
   return {
     trigger: 'reading',
     ...decided,
@@ -165,12 +172,13 @@ export function shapeGeographyDryRun(facts: GeographyDryRunFacts): GeographyDryR
     due: {
       ...byKind,
       total: due.length,
-      appliedByNextRun: Math.min(due.length + changes.length, MAX_PROPOSAL_OPERATIONS),
+      appliedByNextRun: Math.min(due.length + names.length + changes.length, MAX_PROPOSAL_OPERATIONS),
     },
     activityChanges: {
       toQuiet: changes.filter((change) => change.state === 'quiet').length,
       toActive: changes.filter((change) => change.state === 'active').length,
     },
+    nameCorrections: { total: names.length, activityDeferred: stored?.deferred.length ?? 0 },
     contextBytes: prepared?.contextBytes ?? null,
     modelItems: typeof prepared?.modelItems === 'number' ? prepared.modelItems : null,
     groupsToName: prepared?.groupsToName ?? null,

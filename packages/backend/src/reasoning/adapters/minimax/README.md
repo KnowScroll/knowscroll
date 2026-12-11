@@ -1,6 +1,7 @@
 # MiniMax transport
 
-The adapter sends one bounded Anthropic-compatible messages request per attempt and reads one reply.
+The adapter sends one bounded Anthropic-compatible messages request per attempt and reads one reply. The reply parser and the
+transport helpers (bounded read, deadline, not-sent codes) are shared with the Anthropic transport and live in `../messages/`.
 It has no tools, no retries and no second request: the attempt ledger, not the transport, decides
 whether anything is ever sent again.
 

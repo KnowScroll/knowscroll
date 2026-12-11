@@ -17,6 +17,23 @@
     fail_msg: ks_v2_research_search_worlds may name only worlds in ks_v2_worlds.
     quiet: true
 
+- name: Worlds that serve live code pictures are dev (#895, D-480)
+  ansible.builtin.assert:
+    that: ks_v2_live_pictures_worlds | difference(['dev']) | length == 0
+    fail_msg: ks_v2_live_pictures_worlds may name only dev. Stage and live never serve a live code picture.
+    quiet: true
+
+- name: Worlds that may make live code pictures are dev, serve them and have the Sonnet judge (#895, D-483)
+  ansible.builtin.assert:
+    that:
+      - ks_v2_live_picture_writer_worlds | difference(['dev']) | length == 0
+      - ks_v2_live_picture_writer_worlds | difference(ks_v2_live_pictures_worlds) | length == 0
+      - ks_v2_live_picture_writer_worlds | difference(ks_v2_scroll_writer_anthropic_worlds) | length == 0
+    fail_msg: >-
+      ks_v2_live_picture_writer_worlds may name only dev, and only a world that is also in ks_v2_live_pictures_worlds and
+      ks_v2_scroll_writer_anthropic_worlds (the strict judge is Claude Sonnet).
+    quiet: true
+
 - name: The v2 worlds, with their v1 settings (port, host, OOM score)
   ansible.builtin.set_fact:
     ks_v2_world_list: "{{ ks_worlds | selectattr('name', 'in', ks_v2_worlds) | list }}"
@@ -208,6 +225,21 @@
       KS_REASONING_PRODUCTION_REQUESTS_PER_DAY={{ ks_v2_reasoning_production_requests_per_day[item.name] }}
       KS_REASONING_PRODUCTION_TOKENS_PER_DAY={{ ks_v2_reasoning_production_tokens_per_day[item.name] | default(3000000) }}
       {% endif %}
+      {% if item.name in ks_v2_scroll_writer_anthropic_worlds %}
+      # Worker and production operator only: Claude Sonnet is the Scroll writer's second arm and the picture judge (#895, D-477). Unset (off)
+      # in a world not listed in ks_v2_scroll_writer_anthropic_worlds, so stage's and live's files do not change. The key is in
+      # secrets/shared/anthropic.env, read through a drop-in of this world's worker unit (the API never reads it). The caps are the arm's and
+      # the judge's own role caps; a world not listed in group_vars keeps the defaults.
+      KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1
+      KS_ANTHROPIC_MODEL=claude-sonnet-5-5
+      # A Scroll is one long answer (up to 16,000 tokens with thinking) and a request cut off after it left is never resent, so the longest
+      # deadline the worker accepts (300 s). Measure the first wave's wall time before lowering it.
+      KS_ANTHROPIC_REQUEST_TIMEOUT_MS=300000
+      KS_REASONING_ANTHROPIC_WRITER_REQUESTS_PER_DAY={{ ks_v2_reasoning_anthropic_writer_requests_per_day[item.name] | default(150) }}
+      KS_REASONING_ANTHROPIC_WRITER_TOKENS_PER_DAY={{ ks_v2_reasoning_anthropic_writer_tokens_per_day[item.name] | default(3000000) }}
+      KS_REASONING_PICTURE_JUDGE_REQUESTS_PER_DAY={{ ks_v2_reasoning_picture_judge_requests_per_day[item.name] | default(40) }}
+      KS_REASONING_PICTURE_JUDGE_TOKENS_PER_DAY={{ ks_v2_reasoning_picture_judge_tokens_per_day[item.name] | default(400000) }}
+      {% endif %}
       {% if item.name in ks_v2_supply_growth_worlds %}
       # API and worker: the gap loop proposes recipes where planets are thin (D-414). Unset (off) in a world not listed.
       KS_SUPPLY_GROWTH_ENABLED=1
@@ -215,6 +247,19 @@
       {% if item.name in ks_v2_supply_gap_depth_target %}
       # Worker: the depth a planet needs before the gap loop stops calling it shallow (D-414, D-454). Unset (6) in a world not listed.
       KS_SUPPLY_GAP_DEPTH_TARGET={{ ks_v2_supply_gap_depth_target[item.name] }}
+      {% endif %}
+      {% if item.name in ks_v2_live_pictures_worlds %}
+      # API only: the document request carries live code pictures (model-written interactive programs, run in a sandboxed frame) to a client that
+      # declares it can run them (#895, D-480). Dev only; the API refuses it in every other world. Unset (off) in a world not listed.
+      KS_LIVE_PICTURES_ENABLED=1
+      {% endif %}
+      {% if item.name in ks_v2_live_picture_writer_worlds %}
+      # Operator only: `content live-picture make` writes live code pictures with MiniMax under its own role cap (content.live-picture-writer), checks them in the
+      # installed Chrome inside the web export's live frame and has Claude Sonnet judge them (#895, D-483). Dev only; unset (the command refuses) in a world not listed.
+      KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY={{ ks_v2_reasoning_live_picture_writer_requests_per_day[item.name] | default(36) }}
+      KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY={{ ks_v2_reasoning_live_picture_writer_tokens_per_day[item.name] | default(1200000) }}
+      KS_LIVE_PICTURE_CHROME_PATH={{ ks_v2_live_picture_chrome_path[item.name] | default('/usr/bin/google-chrome') }}
+      KS_LIVE_PICTURE_FRAME_DIR=/srv/knowscroll/{{ item.name }}/current/web
       {% endif %}
       {% if item.name in ks_v2_topic_growth_worlds %}
       # Worker only: new topics grow under existing systems, hidden until approved (D-422). Needs the gap loop. Unset (off) in a world not listed.
@@ -360,6 +405,50 @@
       print its contents) and run this role again.
   when: ks_v2_research_search_worlds | length > 0 and not ansible_check_mode and ks_v2_serper_shape.stdout != 'ok'
 
+# #895, D-477: the Anthropic key for the Sonnet writer arm and the picture judge. Only a world listed in ks_v2_scroll_writer_anthropic_worlds turns
+# the switch on in its v2.env and reads the key, through a drop-in of its own worker unit (below); stage and live never hold it. With no world
+# listed none of these tasks does anything. A switch that is on with a
+# missing file or a key of the wrong shape makes the worker exit with config.invalid, which takes its other consumers down with it, so the
+# role refuses first. The test returns only ok or bad: the value is never printed, never registered with output, never logged.
+- name: The Anthropic key file is on the server (only where a world may use the Sonnet writer; copied once from the owner's Mac, never in Git)
+  ansible.builtin.stat:
+    path: /etc/knowscroll/secrets/shared/anthropic.env
+    get_checksum: false
+  register: ks_v2_anthropic
+  when: ks_v2_scroll_writer_anthropic_worlds | length > 0
+
+- name: Refuse to enable the Sonnet writer without it
+  ansible.builtin.fail:
+    msg: >-
+      /etc/knowscroll/secrets/shared/anthropic.env is missing. A world in ks_v2_scroll_writer_anthropic_worlds reads
+      ANTHROPIC_API_KEY from it (#895) and its worker would not start, taking its other consumers with it; copy
+      the file once from the owner's Mac (root, 0600, never printed) and run this role again.
+      See docs/v2/operations/scroll-production.md ("A Sonnet rewrite of the published Scrolls").
+  when: ks_v2_scroll_writer_anthropic_worlds | length > 0 and not ks_v2_anthropic.stat.exists and not ansible_check_mode
+
+# No `export ` prefix: systemd's EnvironmentFile= does not read such a line, so the worker would start without the key. The shape is the
+# worker's (sk-ant- and 16 or more letters, digits, hyphens or underscores) and an organisation admin key (sk-ant-admin…) is refused.
+- name: The file defines ANTHROPIC_API_KEY in the shape the worker accepts (returns only ok or bad; the value is never printed)
+  ansible.builtin.shell: |
+    set -eu
+    if grep -Eq "^ANTHROPIC_API_KEY=[\"']?sk-ant-[A-Za-z0-9_-]{16,}[\"']?[[:space:]]*\$" /etc/knowscroll/secrets/shared/anthropic.env && ! grep -Eq "^ANTHROPIC_API_KEY=[\"']?sk-ant-admin" /etc/knowscroll/secrets/shared/anthropic.env; then
+      echo ok
+    else
+      echo bad
+    fi
+  register: ks_v2_anthropic_shape
+  changed_when: false
+  no_log: true
+  when: ks_v2_scroll_writer_anthropic_worlds | length > 0 and not ansible_check_mode
+
+- name: Refuse to enable the Sonnet writer with a missing or malformed key
+  ansible.builtin.fail:
+    msg: >-
+      /etc/knowscroll/secrets/shared/anthropic.env does not define ANTHROPIC_API_KEY as a Console key (sk-ant-…, 16 or more
+      characters after the prefix, not an admin key), on a line of its own with no `export` in front (systemd does not read it).
+      The worker would exit with config.invalid. Fix the file on the server (never print its contents) and run this role again.
+  when: ks_v2_scroll_writer_anthropic_worlds | length > 0 and not ansible_check_mode and ks_v2_anthropic_shape.stdout != 'ok'
+
 - name: V2 units (the instance name is the world; installed, not enabled)
   ansible.builtin.template:
     src: "{{ item }}.j2"
@@ -411,6 +500,29 @@
     path: /etc/systemd/system/ks2-worker@{{ item.name }}.service.d/serper.conf
     state: absent
   loop: "{{ ks_v2_world_list | rejectattr('name', 'in', ks_v2_research_search_worlds) | list }}"
+  loop_control:
+    label: ks2-worker@{{ item.name }}
+  notify: Reload systemd for v2
+
+# #895, D-477: a world whose Sonnet writer is on reads the Anthropic key; any other world does not (and loses the drop-in if it was taken off
+# the list). With no world listed the second task finds nothing to remove, so applying the playbook changes nothing.
+- name: Worlds with the Sonnet writer read the Anthropic key (a drop-in of the worker unit only; the API never gets it)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/ks2-worker@{{ item.name }}.service.d/anthropic.conf
+    mode: "0644"
+    content: |
+      [Service]
+      EnvironmentFile=/etc/knowscroll/secrets/shared/anthropic.env
+  loop: "{{ ks_v2_world_list | selectattr('name', 'in', ks_v2_scroll_writer_anthropic_worlds) | list }}"
+  loop_control:
+    label: ks2-worker@{{ item.name }}
+  notify: Reload systemd for v2
+
+- name: Worlds without the Sonnet writer do not read the Anthropic key
+  ansible.builtin.file:
+    path: /etc/systemd/system/ks2-worker@{{ item.name }}.service.d/anthropic.conf
+    state: absent
+  loop: "{{ ks_v2_world_list | rejectattr('name', 'in', ks_v2_scroll_writer_anthropic_worlds) | list }}"
   loop_control:
     label: ks2-worker@{{ item.name }}
   notify: Reload systemd for v2
