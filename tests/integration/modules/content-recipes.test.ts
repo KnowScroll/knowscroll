@@ -13,7 +13,7 @@ import {
   postgresProductionHarnessPorts,
   guardedModelPort,
 } from '@knowscroll/backend/reasoning/nest-providers';
-import { planSnapshot, planLibraryProduction } from '@knowscroll/backend/modules/content';
+import { planLibraryProduction } from '@knowscroll/backend/modules/content';
 import type { WithProductionScope } from '@knowscroll/backend/reasoning';
 import {
   makeProposeRecipes,
@@ -53,9 +53,10 @@ import { markRecipesV1, orrinResearchFor, v2Capabilities } from '../support/scro
 import { quotablePassages } from '../support/held-v3.js';
 import { fixtureProductionWorker } from '../support/production-worker.js';
 import { orrinV3, storedFormatsOf, v3Client, V3_FORMATS } from '../support/scroll-v3.js';
+import { releaseOneSnapshot } from '../support/release-one.js';
 
 /** The catalogue of the library plan (release 1), which the migrated database seeds: the topics these journeys use. */
-const CONCEPTS = planSnapshot().all();
+const CONCEPTS = releaseOneSnapshot().all();
 
 /**
  * Recipes stored in the database (#674, slice 2.2, D-412): proposed by the brief role, checked by code, chosen by Create and the

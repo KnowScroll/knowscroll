@@ -21,7 +21,7 @@ export type PictureStyleId = (typeof PICTURE_STYLE_IDS)[number];
 
 /**
  * The fixed style of each topic of today's catalogue. Fixed so a reader never sees a topic change its look. The topics of
- * one system all differ, and no style is used more than twice.
+ * one system all differ, and no style is used more than three times (twenty topics over nine styles; D-481).
  */
 const STYLE_OF_CATALOGUE_TOPIC: Readonly<Record<string, PictureStyleId>> = {
   'earth.seasons': 'notebook',
@@ -34,6 +34,11 @@ const STYLE_OF_CATALOGUE_TOPIC: Readonly<Record<string, PictureStyleId>> = {
   'machine-learning.transformers': 'blueprint',
   'machine-learning.training': 'chalk',
   'machine-learning.efficiency': 'sketch',
+  // The three topics of #895 (D-481): every style that suits Machine learning was taken by its first four topics, so the
+  // new three take the styles no other Machine learning topic draws in (riso, cutout, notebook).
+  'machine-learning.recommender-systems': 'riso',
+  'machine-learning.reinforcement-learning': 'cutout',
+  'machine-learning.model-evaluation': 'notebook',
   'human-body.heart-and-blood': 'notebook',
   'human-body.nervous-system': 'sketch',
   'human-body.immune-system': 'cutout',
