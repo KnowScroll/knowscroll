@@ -31,6 +31,8 @@ async function header(
     universeLine?: string;
     systemFacts?: string;
     absent?: boolean;
+    onSettings?: () => void;
+    group?: { name: string; level: 'supercluster' | 'cluster'; backLabel: string; onBack: () => void };
   } = {},
 ) {
   const onSearch = jest.fn();
@@ -49,6 +51,8 @@ async function header(
         {...(extra.starLine ? { starLine: extra.starLine } : {})}
         {...(extra.universeLine ? { universeLine: extra.universeLine } : {})}
         {...(extra.systemFacts ? { systemFacts: extra.systemFacts } : {})}
+        {...(extra.onSettings ? { onSettings: extra.onSettings } : {})}
+        {...(extra.group ? { group: extra.group } : {})}
       />
     </DisplayProvider>,
   );
@@ -78,9 +82,51 @@ describe('search from every stop in the new look', () => {
     expect(screen.queryByRole('button', { name: /^Search / })).toBeNull();
   });
 
-  it('is not there on the desktop, where Browse carries search', async () => {
-    await header(views[0]![1], { voyage: true, desktop: true });
+  it('is not there on the desktop in the old look, where Browse carries search', async () => {
+    await header(views[0]![1], { desktop: true });
     expect(screen.queryByRole('button', { name: /^Search / })).toBeNull();
+  });
+});
+
+describe('the desktop tools row in the new look (#951)', () => {
+  const universe: UniverseView = { kind: 'universe' };
+
+  it('reads search, Lately, Settings at your universe, as a phone has search and Lately there', async () => {
+    const onSettings = jest.fn();
+    const onSearch = await header(universe, { voyage: true, desktop: true, onSettings });
+    expect(screen.getByTestId('universe-search')).toBeOnTheScreen();
+    expect(screen.getByTestId('universe-lately')).toBeOnTheScreen();
+    expect(screen.getByTestId('universe-settings')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('universe-settings'));
+    expect(onSettings).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Search your universe' }));
+    expect(onSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps them at a supercluster or a cluster, beside the Back pill', async () => {
+    await header(universe, {
+      voyage: true,
+      desktop: true,
+      onSettings: jest.fn(),
+      group: { name: 'How things work', level: 'supercluster', backLabel: 'Your universe', onBack: jest.fn() },
+    });
+    expect(screen.getByTestId('universe-search')).toBeOnTheScreen();
+    expect(screen.getByTestId('universe-lately')).toBeOnTheScreen();
+    expect(screen.getByTestId('universe-settings')).toBeOnTheScreen();
+  });
+
+  it.each(views)('keeps the search circle and Settings at %s, each once', async (_name, view) => {
+    await header(view, { voyage: true, desktop: true, onSettings: jest.fn() });
+    expect(screen.getAllByTestId('universe-search')).toHaveLength(1);
+    expect(screen.getAllByTestId('universe-settings')).toHaveLength(1);
+    expect(screen.queryAllByTestId('universe-lately').length).toBeLessThanOrEqual(1);
+  });
+
+  it('has no Settings in the header on a phone or in the old look, which keep theirs elsewhere', async () => {
+    await header(universe, { voyage: true });
+    expect(screen.queryByTestId('universe-settings')).toBeNull();
+    await header(universe, { desktop: true });
+    expect(screen.queryByTestId('universe-settings')).toBeNull();
   });
 });
 
