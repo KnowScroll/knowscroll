@@ -66,10 +66,10 @@ insert one canonical mention (`@handle ` for a person, `@Name ` for a resident) 
 Escape dismisses it. Typing and picking only edit the account-scoped draft; Send uses the existing room command. A small
 "To ... · AI" line confirms a resident recipient. Paused, resting, busy and Off states remain visible without changing any
 setting. The menu unmounts with the discussion/account scope; neither its roster nor selection is persisted. Other
-conversation composers receive no mention roster. The server checks and stores the mentions (D-488): the client draws a chip
+conversation composers receive no mention roster. The server checks and stores the mentions (D-489): the client draws a chip
 in the person's or resident's colour, and tints a message that mentions you with a "Mentions you" tag. D-399 governs the
 related social reply.
 
-Room messages reuse Talk's reply and reaction pieces (D-488): swipe or long-press to reply, the five reactions in the
+Room messages reuse Talk's reply and reaction pieces (D-489): swipe or long-press to reply, the five reactions in the
 press-and-hold menu, a reply quote above the bubble and reaction pills under it. A pill lists up to 50 people in a room (Talk
 lists 9).

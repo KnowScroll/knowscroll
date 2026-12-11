@@ -1461,7 +1461,7 @@ Rooms also carries `conversation_starter` as an unprompted speech trigger (D-396
 shape and AI-level visibility rules. Readers must recognise this trigger to display a starter; no member identity,
 prompt or model reasoning is added to the wire. The backend rooms README owns admission and suppression rules.
 
-Replies, reactions and mentions in rooms (D-488, `rooms.ts`): `SendRoomMessageSchema` takes an optional `replyTo` (a message
+Replies, reactions and mentions in rooms (D-489, `rooms.ts`): `SendRoomMessageSchema` takes an optional `replyTo` (a message
 ID of the same discussion; text messages only). `ReactToRoomMessageSchema` (`POST /v1/rooms/discussions/react`) states the wanted
 state of one of Talk's five kinds (`MessageReactionKindSchema`), and `RoomReactionAcceptanceSchema` (`operation: 'message.react'`)
 says whether anything `changed`. An available `RoomMessage` may carry `reactions` (each kind once, with the reader's own mark and
