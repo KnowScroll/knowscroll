@@ -115,7 +115,6 @@ describe('the Reel orders page', () => {
   it('shows each order with its attempts, the verdict, the cost, the codes and the total', async () => {
     await mount(() => json(200, fixture));
     expect(await screen.findByRole('header', { name: 'Reel orders' })).toBeOnTheScreen();
-    // The header shows before the orders arrive; wait for the orders, not only the header (it raced on a loaded runner).
     expect(await screen.findByText('3 orders · total cost $2.00')).toBeOnTheScreen();
     expect(screen.getByText('broad-street')).toBeOnTheScreen();
     expect(screen.getAllByText(/The pump on Broad Street · no research · ordered 2026-12-01 08:00 UTC/)).toHaveLength(

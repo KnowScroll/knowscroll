@@ -27,22 +27,21 @@ owner's picture styles when a `pictureStyle` is passed; without one nothing here
 | grid      | cells under row and column headings; a `large` cell outweighs the rest                        | `upTo` (rows), `lit`    |
 | chart     | bars or a line of cited values, marks, values printed or not                                  | `upTo`, `lit`           |
 | plan      | a schematic plan: ways, places, tallies by step, a "nearest to" region, routes                | `step`, `lit`, `region` |
-| curve     | a quantity along something: named curves, marked points, stretches and hops (#895)             | `upTo`, `lit`           |
-| scatter   | where things sit in a two-way space: groups of points, a fit line, one point that moves (#895) | `upTo`, `lit`           |
-| timeline  | when things happen, or how long each lasts, time running down the plate (#895)                 | `upTo`, `lit`           |
+| curve     | a quantity along something: named curves, marked points, stretches and hops (#895; styled engine)   | `upTo`, `lit`           |
+| scatter   | where things sit in a two-way space: groups of points, a fit line, one point that moves (#895; styled engine) | `upTo`, `lit`           |
+| timeline  | when things happen, or how long each lasts, time running down the plate (#895; styled engine)                 | `upTo`, `lit`           |
 | links     | who is joined to whom and how strongly: nodes in columns, rows or a sentence (#895; styled engine)            | `upTo` (links), `lit`   |
 | slots     | the same cells holding values that change: a stack of rows or one table (#895; styled engine)                 | `upTo` (frames), `lit`  |
 | exchange  | who sends what to whom, in order, between two or three parties (#895; styled engine)                          | `upTo` (messages), `lit` |
 | amounts   | how much of something goes where, band widths as amounts (#895; styled engine)                                | `upTo` (flows), `lit`   |
 
 The seven kinds added in #895 (`curve` to `amounts`) have a styled drawer each (`styled/kinds/`, "Styles" below); this renderer
-draws them only **as a list**: for a reader who has no style, when the engine's audit refuses a drawing, and for the kinds whose
-drawer has not landed yet (`curve`, `scatter` and `timeline`: `styled/can-draw.ts` is false for them). The one layout
+draws them only **as a list**: for a reader who has no style, and when the engine's audit refuses a drawing. The one layout
 `layout/list.ts` (`layoutList`) draws what the kind's `orderedItems` walks, a marker and a label for each (a link as
 "A to B", a message as "Client to Server: Hello", a flow by its label), in one to three columns at the largest size that
 fits, the lit item in `mark` and bold, items past `upTo` at opacity 0 as the other layouts do, and "Sketch, not to scale"
 at the foot for a kind that is a sketch (`isSketch`). A lit part that is not an item (a node, a curve, a party) does not
-make the items recede.
+make the items recede. A list is also what a styled drawer falls back to when the pen's audit finds a fault.
 
 Every layout keeps every shape inside the box and no text over another text at 320 × 190, 390 × 287, 560 × 380 and
 360 × 140, at text scale 1 and 2 (the layout tests check it). Items not yet reached by `upTo` or `step` stay in the
@@ -70,11 +69,10 @@ scroll-model come through `../model.ts` (and the allow-list in `../prepare.test.
 The owner chose a library of nine picture styles: `ink`, `sketch`, `blueprint`, `chalk`, `riso`, `engraving`, `cutout`,
 `notebook` and `mix` (`PICTURE_STYLE_IDS`, a closed set). Every Scroll's pictures are drawn in one style, and all Scrolls of a
 topic share it. The engine in `styled/` is a port of the round-6 prototype (`tmp/step7/looks6`, `kit.js` and `kind-core.js`):
-the pen, all nine styles (`styled/styles/`) and the drawers of nine kinds: flow, cycle, grid, chart and statement, and, of the
-kinds added in #895, links, slots, exchange and amounts (`styled/kinds/{links,slots,exchange,amounts}.ts`, ported from round 6's
+the pen, all nine styles (`styled/styles/`) and the drawers of twelve kinds: flow, cycle, grid, chart and statement, and all
+seven kinds added in #895 (`styled/kinds/{curve,scatter,timeline,links,slots,exchange,amounts}.ts`, ported from round 6's
 `kind-<kind>.js`). A style that was not ported would resolve to `null` (`pictureStyleOf`) and a caller would draw as without a style;
-none is missing now. A `plan`, and each of `curve`, `scatter` and `timeline` (until its drawer lands), has no styled drawer and is
-always drawn by the renderer above.
+none is missing now. A `plan` has no styled drawer and is always drawn by the renderer above.
 
 | Style       | Look                                                                                                         | Fonts (bundled)                    | Accent(s)                       | Extras               |
 | ----------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------- | ------------------------------- | -------------------- |
@@ -205,7 +203,9 @@ is drawn, so the six new ones cost a reader nothing until a Scroll uses them.
 **Adding a style.** Add `styled/styles/<id>.ts` with `defineStyle({ id, ... })`, say which bundled fonts it needs (a new face goes
 in `design-tokens/fonts/` with its licence, in `PICTURE_FONT_FAMILIES` and in the client's `theme/picture-fonts.ts`), put it in
 the registry in `styles/index.ts` (replacing its `null`), and run `e2e/picture-styles.spec.ts` (add the id to its list of styles).
-**Adding a kind** (curve, scatter and timeline are for another slice): a drawer in `styled/kinds/`, its case in `kinds/index.ts`, its
+**The plotted kinds** (`curve`, `scatter`, `timeline`; `styled/kinds/{curve,scatter,timeline}.ts`) read the product's shape, not the prototype's: a whole step 0 to 10 is a tenth, a scatter group's `extent`, `form`, `lean` and `bend` and a timeline's `length` are words that `kinds/plot.ts` turns into the prototype's sizes, tilts and shares of the line (pinned by `plot.test.ts`). A cloud's points are seeded by the picture's and the group's ids, so they are the same in every style and every state. A timeline with dates places each item at its date (and shows the date when the item has no `when`); one without spaces its items in order and gives a `length` its share of the line. Curves, reference lines and clouds that no item picks out can be named by a linked phrase and lit by a state, as items can. The two plotted kinds that label freely (`curve`, `scatter`) share `kinds/placer.ts`: a label is tried around the piece it names, then in the free air of the plate, and the box at each spot is worked out from the label's measured shape, so the search costs no layout. A label that still cannot be written whole is cut on the plate and written whole in the caption. The ball (curve, timeline) marks the place the reader has come to, so it is hidden while a state shows the whole picture (no `upTo`).
+
+**Adding a kind**: a drawer in `styled/kinds/`, its case in `kinds/index.ts`, its
 kind in `can-draw.ts`, and the same spec's samples (`apps/client/features/gallery/picture-samples.json`, real pictures plus authored
 ones for forms they lack; a kind added in #895 takes its real samples from the picture kinds fixture, `new-kind-samples.ts`, once its
 kind is in `DRAWN_NEW_KINDS`).

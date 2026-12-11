@@ -169,10 +169,23 @@ for (const style of STYLES) {
       await openBoard(page, style, run);
       const samples = await page.evaluate(() => (window as unknown as { __ksPictures: Bridge }).__ksPictures.samples());
       // The board has the real pictures of the prototype's checker and the authored ones for the forms they lack, and the
-      // newer kinds that have a drawer: links, slots, exchange and amounts (the real samples of the picture kinds fixture).
-      expect(samples.length).toBeGreaterThanOrEqual(17 + 15);
+      // newer kinds, which all have a drawer now (the real samples of the picture kinds fixture, and authored ones for the forms of links, slots, exchange and amounts that they lack).
+      expect(samples.length).toBeGreaterThanOrEqual(17 + 15 + 7);
       expect(new Set(samples.map((s) => s.kind))).toEqual(
-        new Set(['cycle', 'flow', 'grid', 'chart', 'statement', 'links', 'slots', 'exchange', 'amounts']),
+        new Set([
+          'cycle',
+          'flow',
+          'grid',
+          'chart',
+          'statement',
+          'curve',
+          'scatter',
+          'timeline',
+          'links',
+          'slots',
+          'exchange',
+          'amounts',
+        ]),
       );
       const faults: string[] = [];
       let drawn = 0;

@@ -12,6 +12,9 @@ describe('canDrawStyled', () => {
       'cycle',
       'grid',
       'chart',
+      'curve',
+      'scatter',
+      'timeline',
       'links',
       'slots',
       'exchange',
@@ -24,12 +27,8 @@ describe('canDrawStyled', () => {
     expect(canDrawStyled(ofKind('plan'))).toBe(false);
   });
 
-  it('is false for each of the kinds added in #895 whose drawer has not landed, so they are drawn as a list', () => {
-    for (const kind of ['curve', 'scatter', 'timeline'] as const) expect(canDrawStyled(ofKind(kind))).toBe(false);
-  });
-
   it('knows every kind, so a new one is decided here on purpose', () => {
     const drawn = PICTURE_KINDS.filter((kind) => canDrawStyled(ofKind(kind)));
-    expect(drawn).toEqual(['statement', 'flow', 'cycle', 'grid', 'chart', 'links', 'slots', 'exchange', 'amounts']);
+    expect(drawn).toEqual(PICTURE_KINDS.filter((kind) => kind !== 'plan'));
   });
 });
