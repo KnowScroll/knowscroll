@@ -1208,6 +1208,19 @@ export interface IdentityUniverses {
   status: Generated<string>;
 }
 
+export interface NoticesNotices {
+  account_id: string;
+  actor_account_id: string | null;
+  actor_resident: string | null;
+  created_at: Timestamp;
+  discussion_id: string | null;
+  kind: string;
+  message_sequence: Int8 | null;
+  notice_id: string;
+  read_at: Timestamp | null;
+  room_id: string;
+}
+
 export interface OpsBusinessRuns {
   closed_at: Timestamp | null;
   created_at: Timestamp | null;
@@ -1994,6 +2007,7 @@ export interface RoomsMembers {
   joined_at: Timestamp;
   keep_out: Generated<boolean>;
   notice_seen_at: Timestamp | null;
+  notify: Generated<string>;
   role: Generated<string>;
   room_id: string;
 }
@@ -2749,6 +2763,7 @@ export interface DB {
   "identity.sessions": IdentitySessions;
   "identity.sign_in_links": IdentitySignInLinks;
   "identity.universes": IdentityUniverses;
+  "notices.notices": NoticesNotices;
   "ops.business_runs": OpsBusinessRuns;
   "ops.feedback_reports": OpsFeedbackReports;
   "ops.geography_runs": OpsGeographyRuns;

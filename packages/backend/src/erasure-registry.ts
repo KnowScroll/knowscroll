@@ -17,6 +17,7 @@ import { experienceErasure } from './modules/experience/adapters/erasure.js';
 import { feedbackErasure } from './modules/feedback/adapters/erasure.js';
 import { geographyErasure } from './modules/geography/adapters/erasure.js';
 import { identityErasure } from './modules/identity/adapters/erasure.js';
+import { noticesErasure } from './modules/notices/adapters/erasure.js';
 import { playErasure } from './modules/play/adapters/erasure.js';
 import { personalContextErasure } from './modules/personal-context/adapters/erasure.js';
 import { scenariosErasure } from './modules/scenarios/adapters/erasure.js';
@@ -46,6 +47,8 @@ import { receiptsErasure } from './infrastructure/receipts/erasure.js';
  */
 const moduleErasures = [
   roomsErasure,
+  // Notices point at room messages and name accounts; nothing refers to them, so they follow Rooms and come before Identity.
+  noticesErasure,
   feedbackErasure,
   // Play is the person's own game record and nothing else reads it (D-063), so it has no dependants.
   playErasure,

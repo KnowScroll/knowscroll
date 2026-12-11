@@ -1481,3 +1481,14 @@ the coarse step (`today_hours`, `last_night`, `days`, `weeks`, `long_ago`), neve
 (`POST /v1/rooms/discussions/mark-read`) moves the reader's mark forward only. `RoomView.live`, `RoomLiveEventSchema` and
 `ROOM_LIVE_EVENTS_MAX` (the live strip) are gone. Each new count or activity field is in `ROOM_COUNT_AND_ACTIVITY_FIELDS` with its
 reason.
+
+In-app notices and a room's notification setting (#962, `notices.ts` and `rooms.ts`): `RoomNotifySchema` (`all`, `mentions`, `off`) is a member's own
+setting; `SetRoomPreferencesSchema` takes it as `notify`, and `RoomYouSchema` carries it back as `you.notify`. A `RoomListItem` carries `notify` for a room
+the caller is a member of, `unread` (with All messages only) and `mentions` (with All messages or Only when someone mentions me), each the reader's own
+figure and at most `ROOM_BADGE_COUNT_MAX` = 99 (the client shows "99+"); an invitation carries none. `unread` and `mentions` are in
+`ROOM_COUNT_AND_ACTIVITY_FIELDS` ("the reader's own unread and mentions, never anyone else's"), and the contract test's detector counts a number
+named `mentions` as a count. `NoticesPageSchema` (`POST /v1/notices/read`, route key `notices.read`) lists the caller's notices newest first, at most
+`NOTICES_PAGE_MAX` = 20, with `next` while there is more; a `NoticeSchema` names the kind, the room (ID and name), for a mention the discussion and message
+number, the actor (a person's public profile, or a resident's ID), the first words of the message while it can still be read (at most
+`NOTICE_PREVIEW_MAX_CHARS` = 120), when it came and when it was read. `MarkNoticesReadSchema` (`POST /v1/notices/mark-read`) marks the notices named (at
+most `NOTICES_MARK_MAX` = 50) or every mention of one room read; it is private bookkeeping with no receipt. Both routes share Social's closed problem set.

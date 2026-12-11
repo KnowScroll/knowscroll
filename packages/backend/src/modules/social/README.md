@@ -49,6 +49,14 @@ and `READ_REPORTABLE_MESSAGE` (a conversation or thread message the caller still
 and reuse `snippetCard`, the rule that turns a stored snippet anchor into a card. They never read conversations or
 threads, and friend threads never reach a room (D-051).
 
+Two ports serve the in-app notices of Rooms v6 (`modules/notices`, #962). `READ_BLOCKERS_AMONG` is the other direction of
+`READ_BLOCKED_AMONG`: of some accounts, which have blocked the caller. It is **server-only**: its answer decides only whether a notice is
+written for the blocker, and it is never returned to any client, logged or turned into a visible difference, because a person must never
+learn that another blocked them. `TELL_INBOXES` bumps each named account's `inbox_heads` revision and queues the one disposable hint to
+that person's own universe, inside the caller's open personal transaction, in canonical account order (the order `bumpInboxHeads` always
+takes the heads in); the hint carries the revision only. Neither port decides who may take part in anything, and neither reads a pick on
+a call: `notices` is on the allow-list of the import wall for that reason (see `.dependency-cruiser.cjs`).
+
 Dependency direction: `domain/` (pure rules and cursors) <- `application/` (use cases over ports) <-
 `adapters/` (PostgreSQL, Nest providers, erasure). Other modules and the API import only `public.ts`.
 Content metadata for cards comes from the Content module's `READ_SHAREABLE_CONTENT` and

@@ -394,3 +394,9 @@ kit that was not the approved one), erases the summaries and the room memory tha
 three review columns of `room_identity` (a room's kit is now its highest revision) and `room_memory.edited_by_account_id` and `edited_at`. The CHECKs
 that listed a removed value (`discussions.kind`, `stars.act`, the message author and trigger sets, the turn trigger and cap sets, `room_memory.source`)
 are replaced by narrower ones, `NOT VALID` then validated. Not backward compatible by design: apply it with the binary that no longer writes these.
+
+0136 adds in-app notices and a room's notification setting (#962). `notices.notices` (a new schema and table) holds one row for each notice left for a
+person: its kind (`mention`, `match_invite`, `member_joined`), the room (a plain ID), for a mention the discussion and message number, the actor (an account or
+a resident's ID), and the times it came and was read. It holds no message text. Indexed by (account, read time, created time) and by actor. `rooms.members.notify`
+(`all`, `mentions` by default, `off`) is the member's own setting. Additive: older processes read and write neither. Account-keyed; a Clear keeps both; account
+deletion deletes the person's notices and every notice whose actor is that account.

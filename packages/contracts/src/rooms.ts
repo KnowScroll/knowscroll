@@ -215,6 +215,16 @@ export type RoomAskKind = z.infer<typeof RoomAskKindSchema>;
 export const RoomAiLevelSchema = z.enum(['lively', 'quieter', 'off']);
 export type RoomAiLevel = z.infer<typeof RoomAiLevelSchema>;
 
+/**
+ * What a member wants to be told about a room, inside the app (Rooms v6, #962): every message (`all`), only a message that names them
+ * (`mentions`, the default) or nothing (`off`). It is the member's own and private: nobody else can read it.
+ */
+export const RoomNotifySchema = z.enum(['all', 'mentions', 'off']);
+export type RoomNotify = z.infer<typeof RoomNotifySchema>;
+
+/** The most an unread or mention count says: past it the client shows "99+". */
+export const ROOM_BADGE_COUNT_MAX = 99;
+
 /** A discussion in a room list: a content thread when it has a root, a plain discussion otherwise. */
 export const RoomDiscussionSummarySchema = z.strictObject({
   discussionId: UuidSchema,
@@ -331,6 +341,18 @@ export const ReadRoomListSchema = z.strictObject({ ...Read });
 export const RoomListItemSchema = z.strictObject({
   room: RoomSummarySchema,
   standing: z.enum(['member', 'moderator', 'invited']),
+  /** The member's own notification setting for the room; absent for a room the caller is only invited to. */
+  notify: RoomNotifySchema.optional(),
+  /**
+   * With "All messages" only: how many shown messages from other people came after the reader's marks across the room's discussions,
+   * at most `ROOM_BADGE_COUNT_MAX`. The reader's own figure, never anyone else's.
+   */
+  unread: z.number().int().min(0).max(ROOM_BADGE_COUNT_MAX).optional(),
+  /**
+   * With "All messages" or "Only when someone mentions me": how many unread notices of a mention of the reader the room holds, at most
+   * `ROOM_BADGE_COUNT_MAX`. The reader's own figure, never anyone else's.
+   */
+  mentions: z.number().int().min(0).max(ROOM_BADGE_COUNT_MAX).optional(),
 });
 export type RoomListItem = z.infer<typeof RoomListItemSchema>;
 export const RoomListSchema = z.strictObject({
@@ -342,6 +364,8 @@ export const RoomListSchema = z.strictObject({
 /** The caller's own place in a room: their AI level, whether their messages are kept out of what AI reads, and the notice. */
 export const RoomYouSchema = z.strictObject({
   aiLevel: RoomAiLevelSchema,
+  /** What they are told about the room inside the app. */
+  notify: RoomNotifySchema,
   /** Their messages are replaced by a placeholder before any model reads the room (R3 question 6). */
   keepOut: z.boolean(),
   /** When they acknowledged the AI notice; absent until they do, and then the notice shows only in the room menu. */
@@ -691,7 +715,7 @@ export const RoomModerationAcceptanceSchema = z.strictObject({
 
 /**
  * Changes the caller's own settings in a room: the AI level, whether their messages are kept out of what AI
- * reads, and that they have read the AI notice. Each field is optional and the same value again is accepted, so a
+ * reads, what they are told about the room inside the app, and that they have read the AI notice. Each field is optional and the same value again is accepted, so a
  * retry or a second tap is harmless. At least one field is required.
  */
 export const SetRoomPreferencesSchema = z
@@ -700,10 +724,18 @@ export const SetRoomPreferencesSchema = z
     roomId: UuidSchema,
     aiLevel: RoomAiLevelSchema.optional(),
     keepOut: z.boolean().optional(),
+    /** What they want to be told about this room inside the app. */
+    notify: RoomNotifySchema.optional(),
     /** Only ever `true`: an acknowledged notice is not taken back. */
     noticeSeen: z.literal(true).optional(),
   })
-  .refine((command) => command.aiLevel !== undefined || command.keepOut !== undefined || command.noticeSeen === true);
+  .refine(
+    (command) =>
+      command.aiLevel !== undefined ||
+      command.keepOut !== undefined ||
+      command.notify !== undefined ||
+      command.noticeSeen === true,
+  );
 export const RoomPreferencesAcceptanceSchema = z.strictObject({
   ...Receipt,
   operation: z.literal('room.preferences'),
@@ -1550,6 +1582,18 @@ export const ROOM_COUNT_AND_ACTIVITY_FIELDS: readonly {
   },
   { route: 'read', view: 'member', path: 'memberTotal', why: 'current members, for the room menu' },
   { route: 'read', view: 'member', path: 'you.noticeSeenAt', why: 'when the caller read the AI notice: their own' },
+  {
+    route: 'list',
+    view: 'ready',
+    path: 'items.unread',
+    why: "the reader's own unread and mentions, never anyone else's: how many messages from others came after their read marks (only with All messages, at most 99)",
+  },
+  {
+    route: 'list',
+    view: 'ready',
+    path: 'items.mentions',
+    why: "the reader's own unread and mentions, never anyone else's: how many unread notices of a mention of them the room holds (at most 99)",
+  },
   {
     route: 'read',
     view: 'member',

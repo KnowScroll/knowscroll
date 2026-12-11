@@ -5,8 +5,10 @@ import {
   resolveMentions,
   type ResolvedMention,
 } from '../../messages/public.js';
+import { mentionRecipients, type NewNotice } from '../../notices/public.js';
 import type { CastMember } from '../domain/cast.js';
 import type { InhabitantId } from '../domain/contribution.js';
+import type { NotifySetting } from '../domain/membership.js';
 
 /** Only this many `@words` of a text are looked at, so a text made of them cannot cost a long lookup. */
 const MENTION_WORDS_CHECKED = MAX_STORED_MENTIONS * 5;
@@ -51,4 +53,57 @@ export function askedResident(
     if (member !== undefined) return member.inhabitant;
   }
   return undefined;
+}
+
+/** The three things a send does to tell the people it names: read their settings, read who blocked the author, and leave the notices. */
+export interface MentionNoticeReads {
+  /** The notification setting of each of these accounts that is a current member. */
+  notifyAmong(accountIds: readonly string[]): Promise<ReadonlyMap<string, NotifySetting>>;
+  /** Which of these accounts blocked the author. Server-only: used to leave a notice out and for nothing else. */
+  blockers(accountIds: readonly string[]): Promise<ReadonlySet<string>>;
+  record(notices: readonly NewNotice[], now: Date): Promise<void>;
+}
+
+/**
+ * Leaves a notice for each person a just-stored message names who should hear of it: a current member, not the author, with the room
+ * not turned Off, and who has not blocked the author (so the author can never tell). The blocks are asked only about the people
+ * who would otherwise be told. Runs in the send's transaction after the mentions are stored, so a message that fails leaves no
+ * notice. A resident named in the text is asked, not told: it is no person to leave a notice for.
+ */
+export async function recordMentionNotices(
+  reads: MentionNoticeReads,
+  input: {
+    readonly mentions: readonly ResolvedMention[];
+    readonly authorAccountId: string;
+    readonly roomId: string;
+    readonly discussionId: string;
+    readonly messageSequence: number;
+    readonly now: Date;
+  },
+): Promise<void> {
+  const named = [
+    ...new Set(input.mentions.flatMap((mention) => (mention.kind === 'person' ? [mention.accountId] : []))),
+  ];
+  if (named.length === 0) return;
+  const settings = await reads.notifyAmong(named);
+  const candidates = named.filter((accountId) => {
+    const setting = settings.get(accountId);
+    return setting !== undefined && setting !== 'off' && accountId !== input.authorAccountId;
+  });
+  if (candidates.length === 0) return;
+  const blockedAuthor = await reads.blockers(candidates);
+  const notices: NewNotice[] = mentionRecipients({
+    authorAccountId: input.authorAccountId,
+    mentioned: named,
+    settings,
+    blockedAuthor,
+  }).map((accountId) => ({
+    accountId,
+    kind: 'mention',
+    roomId: input.roomId,
+    discussionId: input.discussionId,
+    messageSequence: input.messageSequence,
+    actor: { kind: 'person', accountId: input.authorAccountId },
+  }));
+  if (notices.length > 0) await reads.record(notices, input.now);
 }

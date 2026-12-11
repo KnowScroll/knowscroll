@@ -29,7 +29,7 @@ import { askDecisionFor, queueAsk } from './ask-turn.js';
 import { scheduleCastCheck } from './cast-schedule.js';
 import { receiptBase, runCommand } from './command.js';
 import { isGreetingOnly } from './greetings.js';
-import { askedResident, storedMentionsOf } from './mentions.js';
+import { askedResident, recordMentionNotices, storedMentionsOf } from './mentions.js';
 import { awardStar } from './sky.js';
 import {
   ok,
@@ -269,7 +269,7 @@ export function makeDiscussionCommands(p: RoomPorts) {
      * Sends a text message, a card for current content, or a snippet. A snippet is checked against
      * the exact current revision and the discussion's own content; the message and its anchor commit
      * together. A text message may answer another message of the same discussion, and it stores the people and residents its
-     * text names (the members and cast of the room now). A text message that names a resident (@Nova, @Halley) asks it, within the asked-turn bounds (D-167);
+     * text names (the members and cast of the room now) and leaves an in-app notice for each person it names who should hear of it. A text message that names a resident (@Nova, @Halley) asks it, within the asked-turn bounds (D-167);
      * one that reads as a question or a strong claim queues the check of whether a resident answers it, in the same
      * transaction (D-164). Sending is not consumption evidence for anyone.
      */
@@ -350,6 +350,23 @@ export function makeDiscussionCommands(p: RoomPorts) {
                 currentMembers: (accountIds) => p.rooms.membersAmong(lock, accountIds),
               });
               await p.discussions.saveMentions(lock, command.discussionId, stored.sequence, mentions);
+              // The people it names who should hear of it get an in-app notice in this same transaction, after the message and its
+              // mentions are written; each recipient's inbox is hinted last, in account order (see the rooms README, "Lock order").
+              await recordMentionNotices(
+                {
+                  notifyAmong: (accountIds) => p.rooms.notifyAmong(lock, accountIds),
+                  blockers: (accountIds) => p.blockers(scope, owner.accountId, accountIds),
+                  record: (notices, at) => p.notices.record(scope, notices, at),
+                },
+                {
+                  mentions,
+                  authorAccountId: owner.accountId,
+                  roomId: command.roomId,
+                  discussionId: command.discussionId,
+                  messageSequence: stored.sequence,
+                  now,
+                },
+              );
               const mention = askedResident(mentions, standing.room.cast);
               // A message that names a resident is addressed to it: it is an ask (within the asked bounds), and no
               // resident also decides on its own whether to answer the same words.

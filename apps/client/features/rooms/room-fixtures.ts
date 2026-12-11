@@ -60,7 +60,7 @@ export const member = (patch: Partial<Member> = {}): Member => ({
   },
   discussions: [],
   canPost: true,
-  you: { aiLevel: 'lively', keepOut: false, noticeSeenAt: '2026-10-24T08:00:00.000Z' },
+  you: { aiLevel: 'lively', notify: 'mentions', keepOut: false, noticeSeenAt: '2026-10-24T08:00:00.000Z' },
   here: { faces: [face(10, 'Ravi', true)] },
   memberTotal: 24,
   sky: { lit: 3, of: 7 as const, state: 'forming' as const, finished: 0 },

@@ -62,7 +62,9 @@ describe('the AI notice', () => {
 describe('AI here', () => {
   it('sets Lively, Quieter or Off and the keep-out switch, each on its own', async () => {
     const onChange = jest.fn();
-    await wrap(<AiHere you={{ aiLevel: 'lively', keepOut: false }} working={false} onChange={onChange} />);
+    await wrap(
+      <AiHere you={{ aiLevel: 'lively', notify: 'mentions', keepOut: false }} working={false} onChange={onChange} />,
+    );
     expect(screen.getByRole('radio', { name: 'Lively' })).toBeChecked();
     await fireEvent.press(screen.getByRole('radio', { name: 'Quieter' }));
     expect(onChange).toHaveBeenLastCalledWith({ aiLevel: 'quieter' });
@@ -74,7 +76,9 @@ describe('AI here', () => {
 
   it('shows the person’s saved choices, and does not resend the level that is already set', async () => {
     const onChange = jest.fn();
-    await wrap(<AiHere you={{ aiLevel: 'off', keepOut: true }} working={false} onChange={onChange} />);
+    await wrap(
+      <AiHere you={{ aiLevel: 'off', notify: 'mentions', keepOut: true }} working={false} onChange={onChange} />,
+    );
     expect(screen.getByRole('radio', { name: 'Off' })).toBeChecked();
     expect(screen.getByRole('switch', { name: 'Keep my messages out of what AI reads' })).toBeChecked();
     await fireEvent.press(screen.getByRole('radio', { name: 'Off' }));
@@ -122,7 +126,12 @@ describe('the room menu (V5_P12)', () => {
 
   it('keeps the AI notice, and the person’s choices, under AI here', async () => {
     const c = controller();
-    await open(member({ you: { aiLevel: 'quieter', keepOut: false, noticeSeenAt: '2026-10-24T08:00:00.000Z' } }), c);
+    await open(
+      member({
+        you: { aiLevel: 'quieter', notify: 'mentions', keepOut: false, noticeSeenAt: '2026-10-24T08:00:00.000Z' },
+      }),
+      c,
+    );
     await fireEvent.press(screen.getByTestId('menu-ai'));
     expect(screen.getByRole('radio', { name: 'Quieter' })).toBeChecked();
     expect(screen.getByText(/always labelled AI/)).toBeOnTheScreen();

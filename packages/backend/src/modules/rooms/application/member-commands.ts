@@ -26,9 +26,10 @@ import { youOf } from './view.js';
 export function makeMemberCommands(p: RoomPorts) {
   return {
     /**
-     * Sets the caller's AI level, their keep-out choice and the acknowledgement of the AI notice, each on its own.
-     * The same value again is accepted, so a retry, a replay and a second tap all end in the same state. Keeping
-     * messages out takes effect for the next thing an AI reads, and erases any "while you were away" that read them.
+     * Sets the caller's AI level, their keep-out choice, what they are told about the room inside the app and the acknowledgement
+     * of the AI notice, each on its own. The same value again is accepted, so a retry, a replay and a second tap all end in the
+     * same state. Keeping messages out takes effect for the next thing an AI reads, and erases any "while you were away" that read
+     * them. The notification setting is private to the member: it changes nothing anyone else sees and sends no hint.
      */
     setPreferences(
       authority: PersonalAuthority,
@@ -54,6 +55,7 @@ export function makeMemberCommands(p: RoomPorts) {
                 {
                   ...(command.aiLevel === undefined ? {} : { aiLevel: command.aiLevel }),
                   ...(command.keepOut === undefined ? {} : { keepOut: command.keepOut }),
+                  ...(command.notify === undefined ? {} : { notify: command.notify }),
                   ...(command.noticeSeen === true ? { noticeSeen: true as const } : {}),
                 },
                 now,

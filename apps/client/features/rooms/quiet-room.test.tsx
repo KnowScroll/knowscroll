@@ -143,7 +143,7 @@ const memberView = (patch: Partial<Member> = {}): Member => ({
   },
   discussions: [],
   canPost: true,
-  you: { aiLevel: 'lively', keepOut: false },
+  you: { aiLevel: 'lively', notify: 'mentions', keepOut: false },
   here: { faces: [{ person: person(10, 'Ravi'), you: true }] },
   memberTotal: 24,
   sky: { lit: 3, of: 7, state: 'forming', finished: 0 },
@@ -248,7 +248,7 @@ describe('leaving a question', () => {
   });
 
   it('never asks a resident for a member who keeps their messages out of what AI reads', async () => {
-    const { controller } = await sheet(memberView({ you: { aiLevel: 'lively', keepOut: true } }));
+    const { controller } = await sheet(memberView({ you: { aiLevel: 'lively', notify: 'mentions', keepOut: true } }));
     await fireEvent.press(screen.getByTestId('question-compose'));
     await fireEvent.changeText(screen.getByTestId('question-text'), 'What is a light-year, exactly?');
     expect(screen.getByRole('switch', { name: 'Ask Nova to answer now' })).not.toBeChecked();

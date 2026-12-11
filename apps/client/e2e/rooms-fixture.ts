@@ -283,6 +283,7 @@ export async function roomFixture(
     away: options.away !== undefined,
     you: {
       aiLevel: 'lively',
+      notify: 'mentions',
       keepOut: false,
       ...(options.noticeSeen ? { noticeSeenAt: '2026-10-24T08:00:00.000Z' } : {}),
     },
@@ -610,6 +611,7 @@ export async function roomFixture(
         ...state.you,
         ...(body['aiLevel'] === undefined ? {} : { aiLevel: body['aiLevel'] as RoomYou['aiLevel'] }),
         ...(body['keepOut'] === undefined ? {} : { keepOut: body['keepOut'] as boolean }),
+        ...(body['notify'] === undefined ? {} : { notify: body['notify'] as RoomYou['notify'] }),
         ...(body['noticeSeen'] === true ? { noticeSeenAt: '2026-10-24T08:00:00.000Z' } : {}),
       };
       return route.fulfill({

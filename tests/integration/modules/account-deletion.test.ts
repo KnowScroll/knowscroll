@@ -483,6 +483,9 @@ describe('account deletion (real database)', () => {
             account_id: erasedAsFriend.accountId,
           })
           .execute();
+        // A mention in each direction leaves an in-app notice: one the person was left, and one that names them as the actor.
+        unwrap(await say(rooms, stayer, room.roomId, discussionId, `a mention of @${erasedAsFriend.person.handle}`));
+        unwrap(await say(rooms, erasedAsFriend, room.roomId, discussionId, `a mention of @${stayer.person.handle}`));
         // The person is the room's moderator, so deleting them also covers a moderator's standing.
         await makeModerator(rooms, room.slug, erasedAsFriend);
         // The sky: a debate they started and voted on, seven stars from answers the person who stays wrote and they found useful, and
