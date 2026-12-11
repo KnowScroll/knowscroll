@@ -1,3 +1,4 @@
+import { sql } from 'kysely';
 import { sharedTransactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import type { PresenceStore } from '../application/ports.js';
 
@@ -30,6 +31,48 @@ export const presenceStore: PresenceStore = {
       .where('account_id', '=', accountId)
       .executeTakeFirst();
     return deleted.numDeletedRows > 0n;
+  },
+
+  async end(lock, accountId, now, leaseMs) {
+    const trx = sharedTransactionOf(lock.shared);
+    const earlier = await trx
+      .selectFrom('rooms.room_presence')
+      .select('last_seen_at')
+      .where('room_id', '=', lock.roomId)
+      .where('account_id', '=', accountId)
+      .executeTakeFirst();
+    if (earlier === undefined) return false;
+    const seen = new Date(earlier.last_seen_at).getTime();
+    const held = now.getTime() - seen < leaseMs;
+    // The lease is "fresh" while it is newer than the lease length. Moving the time back to exactly that length ends it at once and
+    // keeps the row, so the people panel can still say how long ago they were here (to the minute, at most). Never moved forward.
+    if (held)
+      await trx
+        .updateTable('rooms.room_presence')
+        .set({ last_seen_at: new Date(now.getTime() - leaseMs) })
+        .where('room_id', '=', lock.roomId)
+        .where('account_id', '=', accountId)
+        .execute();
+    return held;
+  },
+
+  async roster(lock, limit) {
+    const rows = await sharedTransactionOf(lock.shared)
+      .selectFrom('rooms.members as member')
+      .leftJoin('rooms.room_presence as presence', (join) =>
+        join.onRef('presence.room_id', '=', 'member.room_id').onRef('presence.account_id', '=', 'member.account_id'),
+      )
+      .select(['member.account_id', 'presence.last_seen_at'])
+      .where('member.room_id', '=', lock.roomId)
+      .where('member.ended_at', 'is', null)
+      .orderBy(sql`presence.last_seen_at desc nulls last`)
+      .orderBy('member.account_id')
+      .limit(limit)
+      .execute();
+    return rows.map((row) => ({
+      accountId: row.account_id,
+      lastSeenAt: row.last_seen_at === null ? undefined : new Date(row.last_seen_at),
+    }));
   },
 
   async fresh(lock, since, limit) {

@@ -362,6 +362,16 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     );
     unwrap(await setPresence(world, person, roomId));
     unwrap(await setPresence(world, staying, roomId));
+    // How far each has read in General: their own bookkeeping, with no words in it.
+    for (const reader of [person, staying])
+      unwrap(
+        await world.rooms.markRead(reader.authority, {
+          version,
+          roomId,
+          discussionId: general,
+          throughSequence: theirs.messageSequence,
+        }),
+      );
     const written = await world.db
       .selectFrom('rooms.messages')
       .select('recorded_at')
@@ -414,6 +424,9 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     expect(await marks(theirs.messageId)).toEqual([]);
     expect(await countOf('rooms.read_positions', 'account_id', person.accountId)).toBe(0);
     expect(await countOf('rooms.read_positions', 'account_id', staying.accountId)).toBe(1);
+    // How far they had read goes with them, and the other member's mark stays.
+    expect(await countOf('rooms.discussion_reads', 'account_id', person.accountId)).toBe(0);
+    expect(await countOf('rooms.discussion_reads', 'account_id', staying.accountId)).toBe(1);
     expect(
       await world.db
         .selectFrom('rooms.summaries')
@@ -600,6 +613,7 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     await clearRecordingPerson(database, boss, person);
     expect(await countOf('rooms.message_useful', 'account_id', person.accountId)).toBe(1);
     expect(await countOf('rooms.read_positions', 'account_id', person.accountId)).toBe(1);
+    expect(await countOf('rooms.discussion_reads', 'account_id', person.accountId)).toBe(1);
     expect(
       await world.db.selectFrom('rooms.summaries').select('state').where('summary_id', '=', summaryId).execute(),
     ).toEqual([{ state: 'ready' }]);

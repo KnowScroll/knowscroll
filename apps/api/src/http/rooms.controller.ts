@@ -103,6 +103,30 @@ export class RoomsController {
   }
 
   @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.channels)
+  channelsRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.channels).handler(async ({ input }) =>
+      value(await this.useCases.channels(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.people)
+  membersRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.people).handler(async ({ input }) =>
+      value(await this.useCases.members(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.markRead)
+  markReadRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.markRead).handler(async ({ input }) =>
+      value(await this.useCases.markRead(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
   @Implement(apiContract.rooms.createDiscussion)
   createDiscussionRoute(@Req() request: Request) {
     return implement(apiContract.rooms.createDiscussion).handler(async ({ input }) =>

@@ -30,7 +30,7 @@ const QUEUES = [contributeQueue.name, castDueQueue.name, castPassQueue.name, sum
  * An AI contribution a deleted person asked for stays: it belongs to the room. An unprompted turn never had an asker,
  * and its message belongs to the room. `room_cast` (a room's residents) and `typing_holds` (a discussion and a few
  * seconds) hold no account, so they have no owner to erase for. Account deletion also deletes the person's marks of
- * Useful and the marks on the messages that become tombstones, deletes the place where they left off, and erases the
+ * Useful and the marks on the messages that become tombstones, deletes the place where they left off and how far they have read in each discussion, and erases the
  * words of every "while you were away" that covered a message they wrote (D-167, D-169). `summaries` hold a window's
  * words and no account; a queued one whose job is erased with a universe ends as failed, like a queued turn.
  */
@@ -50,6 +50,8 @@ const LIFECYCLE = {
   'rooms.message_useful': 'the account marks are deleted, and so are the marks on messages that become tombstones',
   'rooms.read_positions':
     'the place where the account left off is deleted; it also goes when they leave or are removed',
+  'rooms.discussion_reads':
+    'the places where the account has read up to in each discussion are deleted; they also go when they leave or are removed; a Clear keeps them as it keeps the room (a mark holds a message number and a time, no words and no reading of the library)',
   'rooms.debates': 'kept with its discussion: two sides and a close time, no account',
   'rooms.room_memory':
     'holds no account since the moderator link went; the words of a derived memory that read what the account wrote are erased (stale) before their messages become tombstones, and written again from what is left',
@@ -207,6 +209,7 @@ export const roomsErasure: ModuleErasure = declareErasure({
     { schema: 'rooms', table: 'room_presence', ownerColumn: 'account_id' },
     { schema: 'rooms', table: 'message_useful', ownerColumn: 'account_id' },
     { schema: 'rooms', table: 'read_positions', ownerColumn: 'account_id' },
+    { schema: 'rooms', table: 'discussion_reads', ownerColumn: 'account_id' },
     { schema: 'rooms', table: 'debates', ownerColumn: 'discussion_id' },
     { schema: 'rooms', table: 'room_memory', ownerColumn: 'room_id' },
     { schema: 'rooms', table: 'constellation_votes', ownerColumn: 'account_id' },
@@ -227,6 +230,7 @@ export const roomsErasure: ModuleErasure = declareErasure({
     { schema: 'rooms', table: 'room_presence', column: 'account_id' },
     { schema: 'rooms', table: 'message_useful', column: 'account_id' },
     { schema: 'rooms', table: 'read_positions', column: 'account_id' },
+    { schema: 'rooms', table: 'discussion_reads', column: 'account_id' },
     { schema: 'rooms', table: 'constellation_votes', column: 'account_id' },
     { schema: 'rooms', table: 'debate_votes', column: 'account_id' },
     { schema: 'rooms', table: 'watch_sessions', column: 'started_by' },
@@ -282,6 +286,7 @@ export const roomsErasure: ModuleErasure = declareErasure({
           and person_post)`.execute(trx),
     );
     removed += count(await sql`delete from rooms.read_positions where account_id = ${account}::uuid`.execute(trx));
+    removed += count(await sql`delete from rooms.discussion_reads where account_id = ${account}::uuid`.execute(trx));
     removed += count(await sql`delete from rooms.constellation_votes where account_id = ${account}::uuid`.execute(trx));
     removed += count(await sql`delete from rooms.debate_votes where account_id = ${account}::uuid`.execute(trx));
     removed += count(await sql`delete from rooms.watch_viewers where account_id = ${account}::uuid`.execute(trx));
@@ -411,7 +416,7 @@ function exportRooms(declaration: ModuleErasure): ModuleExport {
       'rooms.watch_viewers',
       'rooms.post_votes',
     ],
-    "A mention names the person in someone else's words, so it is theirs and not the person's; what the residents remember belongs to the room and is derived from many people; an invitation is a notice between two members and holds no words of the person; a presence lease lasts a minute and records only that the room was open; the place where they left off is private bookkeeping that holds no words; a summary holds a window of the room and no one of its own; the job queue is delivery bookkeeping.",
+    "A mention names the person in someone else's words, so it is theirs and not the person's; what the residents remember belongs to the room and is derived from many people; an invitation is a notice between two members and holds no words of the person; a presence lease lasts a minute and records only that the room was open; the place where they left off, and how far they have read in each discussion, are private bookkeeping that holds no words; a summary holds a window of the room and no one of its own; the job queue is delivery bookkeeping.",
     async (scope, person) => {
       const trx = transactionOf(scope);
       const rooms = await sql<{

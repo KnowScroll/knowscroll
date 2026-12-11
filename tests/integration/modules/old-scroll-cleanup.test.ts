@@ -484,6 +484,12 @@ describe('content cleanup-old-scrolls (real PostgreSQL)', () => {
       .insertInto('rooms.post_votes')
       .values({ account_id: b.accountId, discussion_id: removedDiscussion, voted_at: new Date() })
       .execute();
+    // How far a member has read in a discussion that goes, and in one that stays.
+    for (const discussionId of [removedDiscussion, keptDiscussion])
+      await db()
+        .insertInto('rooms.discussion_reads')
+        .values({ account_id: b.accountId, discussion_id: discussionId, read_through_sequence: 1, read_at: new Date() })
+        .execute();
     // A resident's find of an old Scroll that never reached a discussion, and the answer of a kept turn that cites one.
     await sql`insert into rooms.ai_turns
         (turn_id, room_id, inhabitant, trigger, state, decided_by, dispatched, find_asset_id, find_asset_revision, created_at, settled_at)
@@ -690,6 +696,7 @@ describe('content cleanup-old-scrolls (real PostgreSQL)', () => {
       'rooms.debate_votes',
       'rooms.debates',
       'rooms.post_votes',
+      'rooms.discussion_reads',
       'rooms.messages',
       'rooms.discussions',
       'scenarios.nodes',
@@ -962,6 +969,10 @@ describe('content cleanup-old-scrolls (real PostgreSQL)', () => {
       const rows = await sql<{ n: string }>`select count(*)::text as n from ${sql.table(table)}`.execute(db());
       expect({ table, rows: rows.rows[0]?.n }).toEqual({ table, rows: '0' });
     }
+    // The mark in the discussion that stays is left alone.
+    expect(
+      (await sql<{ discussion_id: string }>`select discussion_id from rooms.discussion_reads`.execute(db())).rows,
+    ).toEqual([{ discussion_id: keptDiscussion }]);
     const summary = await sql<{ state: string; body: string | null }>`select state, body from rooms.summaries`.execute(
       db(),
     );

@@ -56,7 +56,7 @@ const FRIEND_LOOKUP_LIMIT = 1000;
 /** The most discussions a room view lists. */
 export const DISCUSSIONS_PER_ROOM_VIEW = DISCUSSIONS_LISTED_MAX;
 /** The most topics one list read ranks before it keeps the first `DISCUSSIONS_LISTED_MAX` of them. */
-const TOPICS_RANKED = 200;
+export const TOPICS_RANKED = 200;
 /** The most fresh leases one read looks at; a room with more people here than this counts this many. */
 const PRESENCE_READ_LIMIT = 200;
 /** The most reported messages a moderator's list shows. */
@@ -70,7 +70,7 @@ const keyOf = (ref: { assetId: string; assetRevision: number }) => `${ref.assetI
  * reader has blocked them, as in every other part of a room (D-051). A title made from a message is shown only while the
  * reader may read that message (D-168).
  */
-async function discussionSummaries(
+export async function discussionSummaries(
   p: RoomPorts,
   scope: PersonalScopeTx,
   entered: EnteredRoom,

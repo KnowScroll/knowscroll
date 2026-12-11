@@ -59,10 +59,12 @@ import { makeCastDue, type CastDuePorts } from '../application/cast-due.js';
 import { makeCastPass, type CastPassPorts } from '../application/cast-pass.js';
 import { makeCheckRoomsRecordingRun } from '../application/check-recording-run.js';
 import { makeContribute, type ContributePorts } from '../application/contribute.js';
+import { makeChannels } from '../application/channels.js';
 import { makeDiscussionCommands } from '../application/discussion-commands.js';
 import { makeDiscussionReads } from '../application/discussion-reads.js';
 import { makeInhabitantCommands } from '../application/inhabitant-commands.js';
 import { makeMemberCommands } from '../application/member-commands.js';
+import { makeMembersRead } from '../application/members-read.js';
 import type { RoomPorts } from '../application/ports.js';
 import { makeRoomCommands } from '../application/room-commands.js';
 import { makeRoomReads } from '../application/room-reads.js';
@@ -92,6 +94,7 @@ import {
 } from '../public.js';
 import { aiStore } from './postgres-ai.js';
 import { castStore } from './postgres-cast.js';
+import { channelStore } from './postgres-channels.js';
 import { holdCast } from './typing-holds.js';
 import { positionStore } from './postgres-positions.js';
 import { presenceStore } from './postgres-presence.js';
@@ -158,6 +161,7 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
     ai: aiStore,
     cast: castStore,
     positions: positionStore,
+    channels: channelStore,
     summaries: summaryStore,
     sky: skyStore,
     debates: debateStore,
@@ -250,6 +254,8 @@ export function roomUseCases(deps: RoomsDeps): RoomUseCases {
   const ports = roomPorts(deps);
   return {
     ...makeRoomReads(ports),
+    ...makeChannels(ports),
+    ...makeMembersRead(ports),
     ...makeRoomCommands(ports),
     ...makeMemberCommands(ports),
     ...makeDiscussionCommands(ports),
