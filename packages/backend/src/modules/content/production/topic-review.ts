@@ -20,6 +20,8 @@ import {
 export interface GrownTopicText {
   readonly label: string;
   readonly meaning: string;
+  /** The question the growth call drafted (#976, D-490), which the owner approves with the topic: what a galaxy's black hole will show for it. `null` when it has none. */
+  readonly question: string | null;
   readonly servable: boolean;
   readonly facets: readonly { readonly label: string; readonly meaning: string }[];
 }
@@ -27,8 +29,8 @@ export interface GrownTopicText {
 export type ReviewedCandidate = CandidateListing & { readonly topic?: GrownTopicText };
 
 /**
- * The candidates for `content topic-candidates`: each with its codes and counts and, for one that made a topic, the topic's label, meaning and
- * facets (label and meaning of each) and whether it is servable, so the operator reads what the model wrote before approving it. A page's own text
+ * The candidates for `content topic-candidates`: each with its codes and counts and, for one that made a topic, the topic's label, meaning,
+ * question and facets (label and meaning of each) and whether it is servable, so the operator reads what the model wrote before approving it. A page's own text
  * and title are never shown.
  */
 export async function reviewCandidates(
@@ -47,6 +49,7 @@ export async function reviewCandidates(
           topic: {
             label: topic.label,
             meaning: topic.meaning,
+            question: topic.question,
             servable: topic.servable,
             facets: topic.facets.map((facet) => ({ label: facet.label, meaning: facet.meaning })),
           },
