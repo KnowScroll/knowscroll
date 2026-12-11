@@ -55,6 +55,7 @@ import {
   READ_LIBRARY_PASSAGE_TEXT,
   READ_LIBRARY_CALLS,
   READ_LIBRARY_REELS,
+  READ_RELEASED_FACET_SCROLLS,
   READ_LIBRARY_FINDS,
   CATALOGUE,
   type Catalogue,
@@ -104,6 +105,7 @@ import { readRegionEncounterCandidates, lockRegionEncounterCandidates } from './
 import { makeCatalogue } from './catalogue-store.js';
 import { makeReadLibraryCalls, makeReadLibraryPassages, makeReadLibraryPassageText } from './library-passages.js';
 import { readLibraryReels } from './library-reels.js';
+import { readReleasedFacetScrolls } from './facet-scrolls.js';
 import { makeReadLibraryFinds } from './library-finds.js';
 
 /**
@@ -127,6 +129,7 @@ export function contentProviders() {
     { provide: READ_SAVED_PAGE_METADATA, useValue: readSavedPageMetadata },
     { provide: READ_SHAREABLE_CONTENT, useValue: readShareableContent },
     { provide: READ_LIBRARY_REELS, useValue: readLibraryReels },
+    { provide: READ_RELEASED_FACET_SCROLLS, useValue: readReleasedFacetScrolls },
     { provide: READ_CONTENT_SEQUENCE, useValue: readContentSequence },
     { provide: VALIDATE_SNIPPET_ANCHOR, useValue: validateSnippetAnchor },
     { provide: RESOLVE_SNIPPET_ANCHOR, useValue: resolveSnippetAnchor },
@@ -367,6 +370,7 @@ export const topicGrowthLock = (db: Kysely<Database>): TopicGrowthLock => ({
   exclusively: (work) => withSessionLock(db, 'content.grow-topics', work),
 });
 export { readLibraryReels } from './library-reels.js';
+export { readReleasedFacetScrolls } from './facet-scrolls.js';
 export { makeReadLibraryFinds } from './library-finds.js';
 export { makeCutroomReelImporter, type CutroomImportSettings } from './import-cutroom-reel.js';
 export { makeMediaAccess } from './media-access.js';
