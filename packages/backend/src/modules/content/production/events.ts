@@ -5,7 +5,7 @@ import {
   MAX_TAKE_NUMBER,
   productionVersionOf,
   REQUEST_BOUND_ASK_ORDER,
-  REQUEST_BOUND_V2_PER_TOPIC,
+  REQUEST_BOUND_V3_PER_TOPIC,
   type WriterArm,
 } from './topics.js';
 
@@ -43,10 +43,12 @@ export const claimSecondsFor = (requests: number): number =>
   requests * (MINIMAX_REQUEST_TIMEOUT_MAX_MS / 1000 + REQUEST_OVERHEAD_SECONDS) + TAKE_MARGIN_SECONDS;
 
 /**
- * A library recipe's worst case is six requests: 6 x 320 s + 180 s = 2,100 s. The document v3 writer sends at most three of them (the
- * writer and its two repairs, `REQUEST_BOUND_V3_WRITER`, D-445: 3 x 320 s + 180 s = 1,140 s), so the second repair needed no longer claim.
+ * A library recipe's worst case is sixteen requests (D-484): the writer and its two repairs (3), the support repair and its one repair (2) and
+ * the two support checks (7 and 4, each with the harness's one repair of an unusable reply, `REQUEST_BOUND_V3_PER_TOPIC`): 16 x 320 s + 180 s =
+ * 5,300 s. It was six (2,100 s) until the support repair. A take rarely needs a tenth of that; the claim only says how long a delivery may run
+ * before pg-boss treats it as lost, so a worker that dies in the middle of a take is retried after 88 minutes, not 35.
  */
-export const PRODUCE_SCROLL_CLAIM_SECONDS = claimSecondsFor(REQUEST_BOUND_V2_PER_TOPIC);
+export const PRODUCE_SCROLL_CLAIM_SECONDS = claimSecondsFor(REQUEST_BOUND_V3_PER_TOPIC);
 
 /** The answer to a question sends up to fourteen requests, its support check in batches (D-267, D-297): 14 x 320 s + 180 s = 4,660 s. */
 export const PRODUCE_ANSWER_CLAIM_SECONDS = claimSecondsFor(REQUEST_BOUND_ASK_ORDER);
@@ -63,8 +65,8 @@ export const productionPolicy = (expireInSeconds: number) =>
   }) as const;
 
 /**
- * Shared, nonpersonal work. A take of a library recipe is claimed for six model requests (the document v3 writer sends three at most: the
- * writer and its two repairs, D-445) and also fetches research, so a claim runs as long as the worst case
+ * Shared, nonpersonal work. A take of a library recipe is claimed for sixteen model requests (the document v3 writer sends three at most: the
+ * writer and its two repairs, D-445, then the support repair and the support checks, D-484) and also fetches research, so a claim runs as long as the worst case
  * before pg-boss treats it as lost. Retries cover an unavailable database or a lost claim; every delivery resumes the
  * same business run, and an attempt whose outcome is unknown is never resent.
  */

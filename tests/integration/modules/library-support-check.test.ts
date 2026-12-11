@@ -37,7 +37,6 @@ import {
 import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import type { ScrollV3Plan } from '../../../packages/backend/src/modules/content/domain/library/plan.js';
 import { spikePlanV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/plans.js';
-import { fixtureReplyV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/writer-v3.fixture.js';
 import { TOPICS, type ScrollTopic } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { signal } from '../support/fixture-model.js';
@@ -53,6 +52,7 @@ import {
 import { fixtureProductionWorker } from '../support/production-worker.js';
 import { storeV1Order } from '../support/stored-v1.js';
 import { storeV2 } from '../support/stored-v2.js';
+import { orrinV3 } from '../support/scroll-v3.js';
 
 /**
  * The writer's recorded answer: the labelled Orrin fixture (an invented planet) with six sentences reworded. The library check takes no "no fact"
@@ -127,7 +127,7 @@ describe('the support check of a library Scroll (labelled CI fixtures, real Post
   beforeAll(async () => {
     database = await createTestDatabase<Database>('library_support');
     await enableProductionScope(database.db);
-    worker = fixtureProductionWorker(database, () => answerWith(fixtureReplyV3()), {
+    worker = fixtureProductionWorker(database, () => answerWith(orrinV3()), {
       research: (url) => Promise.resolve(orrinPageFor(url)),
       librarySupport: (n, call) => librarySupport(n, call),
       quota: () => ({

@@ -23,13 +23,19 @@ import {
   PRODUCTION_VERSIONS,
   REQUEST_BOUND_V2_PER_TOPIC,
   REQUEST_BOUND_V3_PER_TOPIC,
+  REQUEST_BOUND_V3_SUPPORT_CHECKS,
+  REQUEST_BOUND_V3_SUPPORT_REPAIR,
   REQUEST_BOUND_V3_WRITER,
+  SUPPORT_CHECK_MAX_BATCHES,
+  SUPPORT_RECHECK_MAX_BATCHES,
   requestBoundOf,
   SCROLL_PRODUCTION_V2_VERSION,
   SCROLL_PRODUCTION_V3_FIRST_VERSION,
   SCROLL_PRODUCTION_V3_FIFTH_VERSION,
   SCROLL_PRODUCTION_V3_FOURTH_VERSION,
   SCROLL_PRODUCTION_V3_SECOND_VERSION,
+  SCROLL_PRODUCTION_V3_SEVENTH_ANTHROPIC_VERSION,
+  SCROLL_PRODUCTION_V3_SEVENTH_VERSION,
   SCROLL_PRODUCTION_V3_SIXTH_VERSION,
   SCROLL_PRODUCTION_V3_THIRD_VERSION,
   SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION,
@@ -118,20 +124,24 @@ describe('production versions: a recipe the plan marks document v3', () => {
       'scroll-writer-v3.v2': 'scroll-production-v3.v2',
       'scroll-writer-v3.v3': 'scroll-production-v3.v3',
       'scroll-writer-v3.v4': 'scroll-production-v3.v4',
-      // D-450, D-452: plans changed and the writer did not, so the writer of `.v5` runs under `.v7`. A new writer still needs a new version.
+      // D-450, D-452: plans changed and the writer did not, so the writer of `.v5` ran under `.v5`, `.v6` and `.v7`. A new writer still needs a new version.
       'scroll-writer-v3.v5': 'scroll-production-v3.v7',
+      // D-484: the SUPPORT rule and the support repair are a new writer.
+      'scroll-writer-v3.v6': 'scroll-production-v3.v8',
     };
     expect(productionVersionOfWriter[WRITER_V3_PROMPT_VERSION]).toBe(SCROLL_PRODUCTION_V3_VERSION);
-    // A production version ran one writer only: a later writer must not take `.v6` or `.v7`, which the `.v5` writer already ran under.
+    // A production version ran one writer only: a later writer must not take `.v6`, `.v7` or `.v8`, which an earlier writer already ran under.
     const versions = Object.values(productionVersionOfWriter);
     expect(new Set(versions).size).toBe(versions.length);
   });
 
-  it('moved to v7 when a plan changed with the writer kept, and no job is made at the first six versions (D-438, D-441, D-444, D-445, D-450, D-452)', () => {
+  it('moved to v8 with the support repair and its writer rule, and no job is made at the first seven versions (D-438, D-441, D-444, D-445, D-450, D-452, D-484)', () => {
     expect([WRITER_V3_PROMPT_VERSION, SCROLL_PRODUCTION_V3_VERSION]).toEqual([
-      'scroll-writer-v3.v5',
-      'scroll-production-v3.v7',
+      'scroll-writer-v3.v6',
+      'scroll-production-v3.v8',
     ]);
+    expect(SCROLL_PRODUCTION_V3_SEVENTH_VERSION).toBe('scroll-production-v3.v7');
+    expect(SCROLL_PRODUCTION_V3_SEVENTH_ANTHROPIC_VERSION).toBe('scroll-production-v3.v7.sonnet');
     expect(SCROLL_PRODUCTION_V3_FIRST_VERSION).toBe('scroll-production-v3.v1');
     expect(SCROLL_PRODUCTION_V3_SECOND_VERSION).toBe('scroll-production-v3.v2');
     expect(SCROLL_PRODUCTION_V3_THIRD_VERSION).toBe('scroll-production-v3.v3');
@@ -146,6 +156,8 @@ describe('production versions: a recipe the plan marks document v3', () => {
       SCROLL_PRODUCTION_V3_FOURTH_VERSION,
       SCROLL_PRODUCTION_V3_FIFTH_VERSION,
       SCROLL_PRODUCTION_V3_SIXTH_VERSION,
+      SCROLL_PRODUCTION_V3_SEVENTH_VERSION,
+      SCROLL_PRODUCTION_V3_SEVENTH_ANTHROPIC_VERSION,
     ]) {
       expect(productionVersionOf('exoplanet-kinds')).not.toBe(earlier);
       expect(PRODUCTION_VERSIONS).not.toContain(earlier);
@@ -153,31 +165,33 @@ describe('production versions: a recipe the plan marks document v3', () => {
     expect(produceScrollJob('exoplanet-kinds', 1).policyVersion).toBe(SCROLL_PRODUCTION_V3_VERSION);
   });
 
-  it('keeps the lineage of a revision written at v1 to v6: its job and prompt pair is accepted next to the current one (D-445, D-450, D-452)', () => {
+  it('keeps the lineage of a revision written at v1 to v7: its job and prompt pair is accepted next to the current one (D-445, D-450, D-452, D-484)', () => {
     markV3('exoplanet-kinds');
     expect(lineagePairsOf('exoplanet-kinds', SCROLL_DOCUMENT_V3_SCHEMA_VERSION)).toEqual([
-      ['scroll-production-v3.v7', 'scroll-writer-v3.v5'],
+      ['scroll-production-v3.v8', 'scroll-writer-v3.v6'],
       ['scroll-production-v3.v1', 'scroll-writer-v3.v1'],
       ['scroll-production-v3.v2', 'scroll-writer-v3.v2'],
       ['scroll-production-v3.v3', 'scroll-writer-v3.v3'],
       ['scroll-production-v3.v4', 'scroll-writer-v3.v4'],
       ['scroll-production-v3.v5', 'scroll-writer-v3.v5'],
       ['scroll-production-v3.v6', 'scroll-writer-v3.v5'],
-      // The Sonnet arm (D-477) runs the current writer under its own version.
+      ['scroll-production-v3.v7', 'scroll-writer-v3.v5'],
+      // The Sonnet arm (D-477) ran the `.v5` writer under `.v7.sonnet` and runs the current writer under its own version.
       ['scroll-production-v3.v7.sonnet', 'scroll-writer-v3.v5'],
+      ['scroll-production-v3.v8.sonnet', 'scroll-writer-v3.v6'],
     ]);
     // The pairs are never mixed: a job of one version does not vouch for the prompt of another. `.v6` and `.v7` ran the `.v5` writer (D-450, D-452).
     const accepts = (production: string, prompt: string): boolean =>
       lineagePairsOf('exoplanet-kinds', SCROLL_DOCUMENT_V3_SCHEMA_VERSION).some(
         ([policy, version]) => policy === production && version === prompt,
       );
-    for (const version of ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7'])
+    for (const version of ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8'])
       for (const other of ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7'])
         expect(accepts(`scroll-production-v3.${version}`, `scroll-writer-v3.${other}`), `${version} ${other}`).toBe(
-          version === 'v6' || version === 'v7' ? other === 'v5' : version === other,
+          version === 'v6' || version === 'v7' ? other === 'v5' : version === 'v8' ? other === 'v6' : version === other,
         );
     // A version that never existed is not accepted.
-    expect(accepts('scroll-production-v3.v8', 'scroll-writer-v3.v8')).toBe(false);
+    expect(accepts('scroll-production-v3.v9', 'scroll-writer-v3.v9')).toBe(false);
   });
 
   it('accepts only the current pair for a recipe the plan does not mark document v3; a stored v2 document names the v2 writer’s prompt', () => {
@@ -192,7 +206,14 @@ describe('production versions: a recipe the plan marks document v3', () => {
     expect(PRODUCTION_VERSIONS).toContain(SCROLL_PRODUCTION_V3_VERSION);
     expect(new Set(PRODUCTION_VERSIONS).size).toBe(4);
     expect(PRODUCTION_VERSIONS).toContain(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION);
-    expect(REQUEST_BOUND_V3_PER_TOPIC).toBe(REQUEST_BOUND_V2_PER_TOPIC);
+    // The support repair (D-484) lifted the bound from a v2 take's six: the writer run, the repair's run and the two support checks.
+    expect(REQUEST_BOUND_V3_PER_TOPIC).toBe(
+      REQUEST_BOUND_V3_WRITER + REQUEST_BOUND_V3_SUPPORT_REPAIR + REQUEST_BOUND_V3_SUPPORT_CHECKS,
+    );
+    expect(REQUEST_BOUND_V3_PER_TOPIC).toBe(
+      3 + 2 + (SUPPORT_CHECK_MAX_BATCHES + 1) + (SUPPORT_RECHECK_MAX_BATCHES + 1),
+    );
+    expect(REQUEST_BOUND_V3_PER_TOPIC).toBe(16);
     expect(claimSecondsFor(REQUEST_BOUND_V3_PER_TOPIC)).toBeLessThanOrEqual(PRODUCE_SCROLL_CLAIM_SECONDS);
     markV3('exoplanet-kinds');
     expect(requestBoundOf('exoplanet-kinds')).toBe(REQUEST_BOUND_V3_PER_TOPIC);
@@ -253,7 +274,7 @@ describe('takes are counted per production version, so a writer bump gives new o
     expect(REQUEST_BOUND_PER_TOPIC).toBe(2);
   });
 
-  it('reports the bound of the recipe asked about: six for a library recipe, fourteen for the answer to a question, two for every other', () => {
+  it('reports the bound of the recipe asked about: sixteen for a library recipe, fourteen for the answer to a question, two for every other', () => {
     expect(requestBoundOf('seasons')).toBe(REQUEST_BOUND_V3_PER_TOPIC);
     markV1('exoplanet-kinds');
     expect(requestBoundOf('exoplanet-kinds')).toBe(REQUEST_BOUND_PER_TOPIC);
@@ -291,15 +312,28 @@ describe('how long a production delivery may hold its claim (D-198, D-267, D-297
     requests * (10 + deadlineSeconds + 10) + 180;
   const deadlineSeconds = MINIMAX_REQUEST_TIMEOUT_MAX_MS / 1000;
 
-  it('gives a library recipe the claim of its six requests, at the largest timeout', () => {
+  it('gives a library recipe the claim of its sixteen requests, at the largest timeout (D-484)', () => {
     expect(deadlineSeconds).toBe(300);
-    expect(PRODUCE_SCROLL_CLAIM_SECONDS).toBe(claimNeeded(6, deadlineSeconds));
-    expect(PRODUCE_SCROLL_CLAIM_SECONDS).toBe(2100);
-    expect(produceScrollQueue.policy.expireInSeconds).toBe(2100);
+    expect(PRODUCE_SCROLL_CLAIM_SECONDS).toBe(claimNeeded(16, deadlineSeconds));
+    expect(PRODUCE_SCROLL_CLAIM_SECONDS).toBe(5300);
+    expect(produceScrollQueue.policy.expireInSeconds).toBe(5300);
+  });
+
+  it('holds the claim for the writer, its repair for support and both checks one after the other (D-484)', () => {
+    // The writer run (3), the support repair run (2), the first check (6 batches and the harness repair) and the second (3 and its repair).
+    const worst =
+      REQUEST_BOUND_V3_WRITER +
+      REQUEST_BOUND_V3_SUPPORT_REPAIR +
+      SUPPORT_CHECK_MAX_BATCHES +
+      1 +
+      SUPPORT_RECHECK_MAX_BATCHES +
+      1;
+    expect(worst).toBe(REQUEST_BOUND_V3_PER_TOPIC);
+    expect(produceScrollQueue.policy.expireInSeconds).toBeGreaterThanOrEqual(claimNeeded(worst, deadlineSeconds));
   });
 
   it('holds the claim of a library take for the document v3 writer’s three requests: the writer and its two repairs (D-445)', () => {
-    // One more paid request than before the second repair, and the claim is sized by the bound of six, so it needed no change.
+    // One more paid request than before the second repair; the claim is sized by the take's bound, which holds it with room to spare.
     expect(REQUEST_BOUND_V3_WRITER).toBe(1 + 2);
     expect(REQUEST_BOUND_V3_WRITER).toBeLessThanOrEqual(REQUEST_BOUND_V3_PER_TOPIC);
     expect(claimNeeded(REQUEST_BOUND_V3_WRITER, deadlineSeconds)).toBe(1140);
@@ -321,7 +355,7 @@ describe('how long a production delivery may hold its claim (D-198, D-267, D-297
     const { expireInSeconds: scrollClaim, ...scrollPolicy } = produceScrollQueue.policy;
     const { expireInSeconds: answerClaim, ...answerPolicy } = produceAnswerQueue.policy;
     expect(answerPolicy).toEqual(scrollPolicy);
-    expect(answerClaim).toBeGreaterThan(scrollClaim);
+    expect(answerClaim).not.toBe(scrollClaim);
     expect(produceAnswerQueue.payload).toBe(produceScrollQueue.payload);
     expect(produceAnswerQueue.exclusive).toBe(produceScrollQueue.exclusive);
   });
@@ -330,7 +364,7 @@ describe('how long a production delivery may hold its claim (D-198, D-267, D-297
 describe('the Sonnet writer arm of the production version (D-477)', () => {
   it('is the current version with its own suffix, so the writer is part of the job identity and a recipe has takes per arm', () => {
     markV3('exoplanet-kinds');
-    expect(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION).toBe('scroll-production-v3.v7.sonnet');
+    expect(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION).toBe('scroll-production-v3.v8.sonnet');
     // The harness bounds a run's policy version at 32 characters and the job payload at 64.
     expect(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION.length).toBeLessThanOrEqual(32);
     expect(productionVersionOf('exoplanet-kinds')).toBe(SCROLL_PRODUCTION_V3_VERSION);

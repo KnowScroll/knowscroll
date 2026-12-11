@@ -30,8 +30,11 @@ export const SCROLL_PRODUCTION_V2_VERSION = 'scroll-production.v22';
  * all their takes at v5 failed on the plan, which by D-197 is a new production version: three new takes again.
  * v7 (D-452): the writer is unchanged again; `industrial-towns` gained a 19th-century page after its three takes at v6 failed on a plan
  * with too few period passages: three new takes again.
+ * v8 (D-484): the writer's instructions gain a support rule (`scroll-writer-v3.v6`) and the writer stage checks every sentence of a draft against
+ * the passages it cites before the take is held, sends the unsupported ones back once and rejects a take that still has one
+ * (`support-repair.ts`): three new takes again, for both writer arms.
  */
-export const SCROLL_PRODUCTION_V3_VERSION = 'scroll-production-v3.v7';
+export const SCROLL_PRODUCTION_V3_VERSION = 'scroll-production-v3.v8';
 /**
  * The Sonnet writer's arm of the document v3 production version (#895, D-477): the same job, the same plan and the same writer instructions
  * (`WRITER_V3_PROMPT_VERSION`), with Claude Sonnet writing. It is a version of its own, derived from the current one, so a recipe has three
@@ -66,6 +69,13 @@ export const SCROLL_PRODUCTION_V3_FOURTH_VERSION = 'scroll-production-v3.v4';
 export const SCROLL_PRODUCTION_V3_FIFTH_VERSION = 'scroll-production-v3.v5';
 /** The document v3 production version of D-450, before D-452: kept like {@link SCROLL_PRODUCTION_V3_FIFTH_VERSION}, with the same writer. */
 export const SCROLL_PRODUCTION_V3_SIXTH_VERSION = 'scroll-production-v3.v6';
+/**
+ * The document v3 production version of D-452, before D-484: kept like {@link SCROLL_PRODUCTION_V3_FIFTH_VERSION}, with the same writer
+ * (`scroll-writer-v3.v5`). Its revisions, and those of its Sonnet arm ({@link SCROLL_PRODUCTION_V3_SEVENTH_ANTHROPIC_VERSION}), are stored and held.
+ */
+export const SCROLL_PRODUCTION_V3_SEVENTH_VERSION = 'scroll-production-v3.v7';
+/** The Sonnet arm of {@link SCROLL_PRODUCTION_V3_SEVENTH_VERSION} (D-477): kept for the revisions it wrote, which name the `.v5` writer. */
+export const SCROLL_PRODUCTION_V3_SEVENTH_ANTHROPIC_VERSION = `${SCROLL_PRODUCTION_V3_SEVENTH_VERSION}.sonnet`;
 /** One writer call and at most one repair, per take. */
 export const REQUEST_BOUND_PER_TOPIC = 2;
 /**
@@ -76,19 +86,35 @@ export const REQUEST_BOUND_PER_TOPIC = 2;
  */
 export const REQUEST_BOUND_V2_PER_TOPIC = 6;
 /**
- * The most paid requests the document v3 writer sends for one take: the writer once, the harness's first repair and the second repair
+ * The most paid requests the document v3 writer sends for one writer run: the writer once, the harness's first repair and the second repair
  * its roles opt into when copies are all that is left (D-445). The writer's roles name `secondRepairOnlyFor`, and `writer-stage.ts`
- * refuses a take whose run was charged more.
+ * refuses a take whose run was charged more. A take has two such runs at most since D-484: the first draft's, and the support repair's
+ * ({@link REQUEST_BOUND_V3_SUPPORT_REPAIR}).
  */
 export const REQUEST_BOUND_V3_WRITER = 3;
 /**
- * The most paid requests a document v3 library recipe's take may send. The v3 writer is one reply (arm (a)): the writer once and the
- * harness's repairs, so three at most ({@link REQUEST_BOUND_V3_WRITER}: one more than before D-445), and the answer check of a v3 has no
- * calls and sends none. The bound is kept at a v2 take's, an upper bound that the queue's claim (`PRODUCE_SCROLL_CLAIM_SECONDS`, which
- * is sized by it) already covers, so a writer that grows a step (the two-step arm (b), say) or a repair needs no new claim;
- * `versions.test.ts` holds both the bound and the claim for the writer's three requests.
+ * The most paid requests the support repair's writer run sends (D-484): the repair itself and the harness's one repair of an answer the
+ * compile refused. Its role has no second repair for copies, so the run is bound by two, and `writer-stage.ts` refuses a run charged more.
  */
-export const REQUEST_BOUND_V3_PER_TOPIC = 6;
+export const REQUEST_BOUND_V3_SUPPORT_REPAIR = 2;
+/**
+ * The most paid requests the support check of a draft sends (D-484): at most {@link SUPPORT_CHECK_MAX_BATCHES} batches of
+ * {@link SUPPORT_CHECK_BATCH_SENTENCES} sentences for the first draft and at most {@link SUPPORT_RECHECK_MAX_BATCHES} for the sentences of the
+ * repaired draft that were not already supported, and, for each of the two checks, the harness's one repair of an unusable reply.
+ */
+export const SUPPORT_CHECK_BATCH_SENTENCES = 25;
+export const SUPPORT_CHECK_MAX_BATCHES = 6;
+export const SUPPORT_RECHECK_MAX_BATCHES = 3;
+export const REQUEST_BOUND_V3_SUPPORT_CHECKS = SUPPORT_CHECK_MAX_BATCHES + 1 + (SUPPORT_RECHECK_MAX_BATCHES + 1);
+/**
+ * The most paid requests a document v3 library recipe's take may send: the writer run ({@link REQUEST_BOUND_V3_WRITER}), the support
+ * repair's run ({@link REQUEST_BOUND_V3_SUPPORT_REPAIR}) and the two support checks ({@link REQUEST_BOUND_V3_SUPPORT_CHECKS}): 3 + 2 + 11 = 16
+ * (D-484; it was the six of a v2 take until then, and the v3 answer check sends none). A take rarely sends more than 7: the writer, one
+ * check of four or five batches and, when a sentence is flagged, the repair and a check of its few changed sentences. The bound sizes the
+ * queue's claim (`PRODUCE_SCROLL_CLAIM_SECONDS`), and `versions.test.ts` holds the sum.
+ */
+export const REQUEST_BOUND_V3_PER_TOPIC =
+  REQUEST_BOUND_V3_WRITER + REQUEST_BOUND_V3_SUPPORT_REPAIR + REQUEST_BOUND_V3_SUPPORT_CHECKS;
 /**
  * The answer to a person's question sends at most fourteen paid requests a take: the writer's first draft and the validator's
  * repair of it (2), the revision a support check earns (1) and its repair, for a length out of range, an opening paragraph taken out whole or a copied run the trim could not place (1), and the support check for

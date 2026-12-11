@@ -2,12 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { readLibraryStatus } from '@knowscroll/backend/modules/content/nest-providers';
 import type { ScrollV3Plan } from '../../../packages/backend/src/modules/content/domain/library/plan.js';
-import { fixtureReplyV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/writer-v3.fixture.js';
 import { TOPICS } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { signal } from '../support/fixture-model.js';
 import { answerWith, enableProductionScope, fixtureProduction } from '../support/generated-scroll.js';
 import { markScrollV1, orrinResearchFor } from '../support/scroll-v2.js';
+import { orrinV3 } from '../support/scroll-v3.js';
 
 /**
  * A recipe whose misconception source no person has reviewed is refused before any job or request (D-129). The library admits only
@@ -37,7 +37,7 @@ describe('A document v3 recipe whose misconception source is unreviewed (labelle
   });
 
   it('is refused before any job is reserved or any request is sent, and nothing is stored', async () => {
-    const run = fixtureProduction(database.db, () => answerWith(fixtureReplyV3()), orrinResearchFor);
+    const run = fixtureProduction(database.db, () => answerWith(orrinV3()), orrinResearchFor);
     const result = await run.produce('greenhouse', false, signal());
     expect(result).toMatchObject({ outcome: 'plan_refused', codes: ['misconception_source_unreviewed'] });
     expect(run.calls).toHaveLength(0);
@@ -79,7 +79,7 @@ describe('A code recipe with no document v3 plan has no writer (labelled CI fixt
 
   it('is refused as recipe_plan_not_v3 before any job or request, and nothing is stored', async () => {
     expect(TOPICS.greenhouse).not.toHaveProperty('scrollV3');
-    const run = fixtureProduction(database.db, () => answerWith(fixtureReplyV3()), orrinResearchFor);
+    const run = fixtureProduction(database.db, () => answerWith(orrinV3()), orrinResearchFor);
     expect(await run.produce('greenhouse', false, signal())).toMatchObject({
       outcome: 'plan_refused',
       codes: ['recipe_plan_not_v3'],

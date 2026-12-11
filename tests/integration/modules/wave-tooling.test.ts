@@ -109,7 +109,7 @@ describe('regenerating a served library Scroll (labelled CI fixtures, real Postg
       const again = fixtureProduction(database.db, writing(), orrinResearchFor);
       const result = await again.produce(key, false, signal(), true, 2);
       expect(result).toMatchObject({ outcome: 'published', held: true, take: 2, revision: 2, assetId });
-      expect(result.requestBound).toBe(6);
+      expect(result.requestBound).toBe(16);
 
       expect(await assetOf(key)).toEqual({ status: 'admitted', revision: 1 });
       expect(await gate().list({ all: false })).toMatchObject([

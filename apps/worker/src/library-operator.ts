@@ -14,7 +14,7 @@ import {
   parseProductionRecipe,
   planLibraryProduction,
   planRegeneration,
-  REQUEST_BOUND_V2_PER_TOPIC,
+  REQUEST_BOUND_V3_PER_TOPIC,
   WRITER_ARMS,
 } from '@knowscroll/backend/modules/content';
 import type { ProductionRecipeKey, ProductionSend, WriterArm } from '@knowscroll/backend/modules/content';
@@ -228,7 +228,7 @@ export async function regenerateCommand(
           command: 'content regenerate',
           writer: arm,
           dryRun: true,
-          requestBoundPerTake: REQUEST_BOUND_V2_PER_TOPIC,
+          requestBoundPerTake: REQUEST_BOUND_V3_PER_TOPIC,
           wouldQueue: plan.queue,
           resuming,
           skipped: plan.skipped,
@@ -239,7 +239,7 @@ export async function regenerateCommand(
       print({
         command: 'content regenerate',
         writer: arm,
-        requestBoundPerTake: REQUEST_BOUND_V2_PER_TOPIC,
+        requestBoundPerTake: REQUEST_BOUND_V3_PER_TOPIC,
         queued,
         alreadyQueued,
         resuming,

@@ -12,7 +12,7 @@ import {
 } from '@knowscroll/scroll-model';
 import { SCROLL_PROVENANCE_V3_SCHEMA_VERSION } from '@knowscroll/scroll-model/internal';
 import type { WrittenScrollV3 } from '@knowscroll/scroll-model/producer';
-import { fixtureReplyV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/writer-v3.fixture.js';
+import { cleanDraft } from '../../../packages/backend/src/modules/content/production/support-repair.fixture.js';
 import { textCapabilities } from './scroll.js';
 
 /** A client that declares exactly these document schemas, with the v1 blocks the thin journey draws. */
@@ -123,9 +123,11 @@ export async function seedDocumentV2(
 /**
  * The labelled Orrin reply in the document v3 reply shape (`WrittenScrollV3`, arm (a)): the model's answer to the production writer of a
  * stored (`gen-`) recipe, which is a document v3 recipe (#781). It cites the passages `e1` to `e8` of the Orrin page, so a test serves it
- * the research of `orrinResearchFor`. The v2 tests answered with `plainOrrin()`; this is the same invented subject in the v3 shape.
+ * the research of `orrinResearchFor`. The v2 tests answered with `plainOrrin()`; this is the same invented subject in the v3 shape. It is
+ * `cleanDraft()`: the Orrin essay with the few connecting sentences that share no word with their passages reworded, so that the writer stage's
+ * support check (D-484) finds a quote for every sentence and a take is held at its first draft, as it was before the check.
  */
-export const orrinV3 = (): WrittenScrollV3 => fixtureReplyV3();
+export const orrinV3 = (): WrittenScrollV3 => cleanDraft();
 
 /**
  * The plan columns of a stored recipe row inserted by hand: the document v3 plan the proposal carries (migration 0124) and no v2 plan, which the
