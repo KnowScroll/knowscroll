@@ -408,17 +408,23 @@ export async function roomFixture(
           catchUpCursor: cursor(messages.length),
         },
       });
-    if (path === '/v1/rooms/discussions/changes')
+    if (path === '/v1/rooms/discussions/changes') {
+      // The client shows a sent message as its stored copy only once catch-up brings it (its own bubble has no chips, quote
+      // or mentions): so hand over every message numbered after the cursor, as the server does.
+      const seen = Number(/(\d+)$/u.exec(String(body['cursor']))?.[1] ?? messages.length);
       return route.fulfill({
         json: {
           ...base,
           status: 'ready',
           limit: body['limit'],
           requestCursor: body['cursor'],
-          changes: [],
+          changes: messages
+            .filter((message) => message.sequence > seen)
+            .map((message) => ({ changeSequence: message.sequence, message })),
           continuation: { kind: 'caught_up', cursor: cursor(messages.length) },
         },
       });
+    }
     if (path === '/v1/rooms/topics/list') {
       const wanted = topics
         .filter((topic) => body['tag'] === undefined || topic.tag === body['tag'])

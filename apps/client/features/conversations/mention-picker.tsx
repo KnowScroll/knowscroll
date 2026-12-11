@@ -26,51 +26,70 @@ export function MentionPicker({
   readonly id: string;
   readonly onPick: (option: MentionOption) => void;
 }) {
+  // The menu may own only groups and menuitems, so each part is a group named by its title and the visible title is hidden
+  // from assistive technology (the group's name already says it). Nothing else sits directly in the menu: with no match
+  // it holds one disabled item that says so.
+  const parts = options.reduce<{ section: MentionSection; items: { option: MentionOption; index: number }[] }[]>(
+    (found, option, index) => {
+      const last = found[found.length - 1];
+      if (last !== undefined && last.section === option.section) last.items.push({ option, index });
+      else found.push({ section: option.section, items: [{ option, index }] });
+      return found;
+    },
+    [],
+  );
   return (
     <View nativeID={id} role="menu" accessibilityLabel="People and residents to mention" style={styles.menu}>
-      {options.length === 0 ? (
-        <Text variant="meta">No matching people or residents in this room.</Text>
+      {parts.length === 0 ? (
+        <View accessible role="menuitem" accessibilityState={{ disabled: true }} style={styles.empty}>
+          <Text variant="meta">No matching people or residents in this room.</Text>
+        </View>
       ) : (
-        options.map((option, index) => (
-          <View key={option.id}>
-            {index === 0 || options[index - 1]!.section !== option.section ? (
-              <View style={styles.title}>
-                <Text variant="monoXs" color={content.ink2} heading={3}>
-                  {SECTION_TITLES[option.section]}
-                </Text>
-              </View>
-            ) : null}
-            <Pressable
-              nativeID={`${id}-${option.id}`}
-              role="menuitem"
-              accessibilityLabel={`Mention ${option.name}, ${option.label}${option.status === undefined ? '' : `, ${option.status}`}`}
-              accessibilityState={{ disabled: option.disabled === true }}
-              disabled={option.disabled}
-              onPointerDown={(event) => {
-                if (Platform.OS === 'web') event.preventDefault();
-              }}
-              onPress={() => onPick(option)}
-              style={[styles.option, index === active ? styles.active : null, option.disabled ? styles.disabled : null]}
-            >
-              <View
-                aria-hidden
-                importantForAccessibility="no-hide-descendants"
+        parts.map((part) => (
+          <View key={part.section} role="group" accessibilityLabel={SECTION_TITLES[part.section]} style={styles.part}>
+            <View aria-hidden importantForAccessibility="no-hide-descendants" style={styles.title}>
+              <Text variant="monoXs" color={content.ink2}>
+                {SECTION_TITLES[part.section]}
+              </Text>
+            </View>
+            {part.items.map(({ option, index }) => (
+              <Pressable
+                key={option.id}
+                nativeID={`${id}-${option.id}`}
+                role="menuitem"
+                accessibilityLabel={`Mention ${option.name}, ${option.label}${option.status === undefined ? '' : `, ${option.status}`}`}
+                accessibilityState={{ disabled: option.disabled === true }}
+                disabled={option.disabled}
+                onPointerDown={(event) => {
+                  if (Platform.OS === 'web') event.preventDefault();
+                }}
+                onPress={() => onPick(option)}
                 style={[
-                  styles.face,
-                  option.kind === 'resident' ? styles.tile : null,
-                  { backgroundColor: option.face.colour },
+                  styles.option,
+                  index === active ? styles.active : null,
+                  option.disabled ? styles.disabled : null,
                 ]}
               >
-                <Text variant="label" color={option.face.foreground}>
-                  {option.face.initial}
-                </Text>
-              </View>
-              <View style={styles.who}>
-                <Text variant="ui">{`@${option.name}`}</Text>
-                <Text variant="metaS">{option.label}</Text>
-              </View>
-              {option.status === undefined ? null : <Text variant="metaS">{option.status}</Text>}
-            </Pressable>
+                <View
+                  aria-hidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={[
+                    styles.face,
+                    option.kind === 'resident' ? styles.tile : null,
+                    { backgroundColor: option.face.colour },
+                  ]}
+                >
+                  <Text variant="label" color={option.face.foreground}>
+                    {option.face.initial}
+                  </Text>
+                </View>
+                <View style={styles.who}>
+                  <Text variant="ui">{`@${option.name}`}</Text>
+                  <Text variant="metaS">{option.label}</Text>
+                </View>
+                {option.status === undefined ? null : <Text variant="metaS">{option.status}</Text>}
+              </Pressable>
+            ))}
           </View>
         ))
       )}
@@ -87,6 +106,8 @@ const styles = StyleSheet.create({
     padding: spacing[2],
     gap: spacing[1],
   },
+  empty: { padding: spacing[2] },
+  part: { gap: spacing[1] },
   title: { paddingHorizontal: spacing[2], paddingTop: spacing[2], paddingBottom: spacing[1] },
   option: {
     flexDirection: 'row',

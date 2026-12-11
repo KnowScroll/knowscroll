@@ -138,7 +138,11 @@ test('a member replies to a message, reacts, and mentions a person who is here, 
 
   // Mention: Asha has the room open, so she is under "Here now"; the draft holds her handle.
   await input.fill('@ci.');
-  await expect(page.getByRole('heading', { name: 'Here now' })).toBeVisible();
+  await expect(
+    page
+      .getByRole('menu', { name: 'People and residents to mention' })
+      .getByRole('group', { name: 'Here now', exact: true }),
+  ).toBeVisible();
   await page.getByRole('menuitem', { name: 'Mention Asha, in the room now', exact: true }).click();
   await expect(input).toHaveValue('@ci.asha ');
   expect(await seriousViolations(page)).toEqual([]);

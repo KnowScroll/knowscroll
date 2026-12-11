@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Platform } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { DisplayProvider } from '@knowscroll/ui';
 import { Composer } from './composer';
 import { insertMention, mentionedOption, mentionQuery, type MentionOption } from './mention-input';
@@ -24,6 +24,24 @@ const person = (name: string, handle: string, section: 'here' | 'room'): Mention
   section,
   face: face(name.slice(0, 1)),
 });
+
+/** The roles of what the menu owns directly: the web checker wants only groups and menu items there. */
+const menuChildRoles = () =>
+  screen
+    .getByLabelText('People and residents to mention')
+    .children.map((child) => (typeof child === 'string' ? 'text' : (child.props.role as string | undefined)));
+
+/** A group is a container, not one thing to focus, so it is found by its name and checked for its role. */
+const groupNamed = (name: string) => {
+  const found = screen.queryAllByLabelText(name).filter((node) => node.props.role === 'group');
+  return found.length === 0 ? undefined : found[0];
+};
+const groupNames = () =>
+  screen
+    .getByLabelText('People and residents to mention')
+    .children.flatMap((child) =>
+      typeof child !== 'string' && child.props.role === 'group' ? [child.props.accessibilityLabel as string] : [],
+    );
 
 const residents: readonly MentionOption[] = [
   resident('explainer', 'Nova', 'AI · Explainer'),
@@ -100,8 +118,13 @@ it('lists who is here, then the room’s other people, then its residents, and i
   const input = screen.getByLabelText('Message General');
   await fireEvent(input, 'focus');
   await fireEvent.changeText(input, '@');
-  const titles = screen.getAllByRole('header').map((node) => node.props.children as string);
-  expect(titles).toEqual(['Here now', 'In this room', 'Living here']);
+  // Each part is a group named by its title; the menu owns only groups, and the written title is not read a second time.
+  expect(groupNames()).toEqual(['Here now', 'In this room', 'Living here']);
+  expect(menuChildRoles()).toEqual(['group', 'group', 'group']);
+  expect(screen.queryAllByRole('header')).toHaveLength(0);
+  expect(within(groupNamed('Here now')!).getAllByRole('menuitem')).toHaveLength(2);
+  expect(within(groupNamed('In this room')!).getAllByRole('menuitem')).toHaveLength(1);
+  expect(within(groupNamed('Living here')!).getAllByRole('menuitem')).toHaveLength(1);
   expect(screen.getAllByRole('menuitem').map((node) => node.props.accessibilityLabel as string)).toEqual([
     'Mention Lena, in the room now',
     'Mention Omar, in the room now',
@@ -124,10 +147,21 @@ it('draws no "Living here" part in a room without residents, and names a handle 
   const input = screen.getByLabelText('Message General');
   await fireEvent(input, 'focus');
   await fireEvent.changeText(input, '@');
-  expect(screen.getAllByRole('header').map((node) => node.props.children as string)).toEqual(['In this room']);
+  expect(groupNames()).toEqual(['In this room']);
+  expect(groupNamed('Living here')).toBeUndefined();
   expect(
     mentionedOption('@vega', [person('Vega Q', 'vega', 'room'), resident('explainer', 'Vega', 'AI · Explainer')]),
   ).toBeUndefined();
+});
+
+it('with nothing to match, the menu holds one disabled item that says so, and no bare text', async () => {
+  await render(<Draft onSend={jest.fn()} options={residents} />);
+  const input = screen.getByLabelText('Message General');
+  await fireEvent(input, 'focus');
+  await fireEvent.changeText(input, '@zzz');
+  expect(menuChildRoles()).toEqual(['menuitem']);
+  expect(screen.getByRole('menuitem', { name: /No matching people/u })).toBeDisabled();
+  expect(groupNames()).toEqual([]);
 });
 
 it('selects by keyboard instead of sending, and Escape dismisses without deleting the draft', async () => {
