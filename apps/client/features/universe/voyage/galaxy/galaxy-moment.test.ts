@@ -116,6 +116,18 @@ describe.each(MOMENT_VERSIONS)('version %s of the moment a star becomes a galaxy
     expect(galaxyLook({ ...input, shares: at(plan, plan.seconds).look })).toEqual(galaxyLook(input));
   });
 
+  it('holds back what the moment has not shown yet, and the cluster’s other stars stay whole until it steps them back', () => {
+    const distances = galaxyDistances(SCALE_A, { width: 390, height: 844 });
+    const input = { distance: distances.galaxy, galaxyPx: 170, holePx: 6.5, distances };
+    const start = galaxyLook({ ...input, shares: at(planOf(version), 0).look });
+    expect(start).toMatchObject({ haze: 0, points: 0, hole: 0, starNames: 0, heartName: 0, neighbours: 1 });
+    const half = galaxyLook({ ...input, shares: { haze: 0.5, points: 0.5, hole: 0.5, names: 0.5, dim: 0.5 } });
+    const whole = galaxyLook(input);
+    expect(half.haze).toBeCloseTo(whole.haze * 0.5, 9);
+    expect(half.hole).toBeCloseTo(whole.hole * 0.5, 9);
+    expect(half.neighbours).toBeCloseTo((1 + whole.neighbours) / 2, 9);
+  });
+
   it('goes through the named stages in order, and never back', () => {
     const plan = planOf(version);
     const order =

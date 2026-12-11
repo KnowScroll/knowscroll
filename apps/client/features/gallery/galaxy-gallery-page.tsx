@@ -345,7 +345,7 @@ export function GalaxyGalleryPage() {
         distance = link.distance;
         heldAt = STOPS[ladderStop(resting.stop)].heldAt;
       }
-      const dt = lastT.current === null ? 0 : Math.min(0.1, Math.max(0, t - lastT.current));
+      const dt = lastT.current === null || play?.cut() === true ? 0 : Math.min(0.1, Math.max(0, t - lastT.current));
       lastT.current = t;
       camera.current = { t, focus, distance };
       // Near a planet (the one flown to or from, or the one you are at), the camera turns toward its day side.

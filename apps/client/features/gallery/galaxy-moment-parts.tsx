@@ -18,7 +18,8 @@ export function momentWords(moment: MomentState, fixture: GalaxyFixture) {
     line: forming
       ? `A galaxy · ${planets} stars turning round one black hole`
       : `A star · ${planets} ${planets === 1 ? 'planet' : 'planets'}`,
-    back: null,
+    // The pill stands where the galaxy's will, so the header does not move when the moment ends.
+    back: fixture.clusterName,
   };
 }
 

@@ -55,6 +55,34 @@ describe('the moment a star becomes a galaxy, played on the gallery page', () =>
     expect(moment.at(BEGAN + 1 + MOMENT_TAIL + 0.5)).toBeUndefined();
   });
 
+  it('marks the frame after a skip or a replay as a cut, so the deep field does not read the jump as speed', async () => {
+    const view = await play(false);
+    const moment = view.result.current!;
+    moment.at(BEGAN + 1);
+    expect(moment.cut()).toBe(false);
+    moment.skip();
+    moment.at(BEGAN + 1.03);
+    expect(moment.cut()).toBe(true);
+    moment.at(BEGAN + 1.06);
+    expect(moment.cut()).toBe(false);
+    moment.replay();
+    moment.at(BEGAN + 1.09);
+    expect(moment.cut()).toBe(true);
+    moment.at(BEGAN + 1.12);
+    expect(moment.cut()).toBe(false);
+  });
+
+  it('cuts at the moment a tap made by the address falls', async () => {
+    const view = await play(false, 2.6);
+    const moment = view.result.current!;
+    moment.at(BEGAN + 2.5);
+    expect(moment.cut()).toBe(false);
+    moment.at(BEGAN + 2.6);
+    expect(moment.cut()).toBe(true);
+    moment.at(BEGAN + 2.7);
+    expect(moment.cut()).toBe(false);
+  });
+
   it('plays again from the star on a replay', async () => {
     const view = await play(false);
     const moment = view.result.current!;

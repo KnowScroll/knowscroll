@@ -31,6 +31,11 @@ export interface GalaxyMoment {
   readonly at: (t: number) => MomentState | undefined;
   /** The state of the frame last asked for: what the screen over the canvas shows. */
   readonly last: () => MomentState | undefined;
+  /**
+   * This frame is a cut: a skip or a replay has just moved the camera in one step. The deep field must not read that jump
+   * as speed (it would streak), so the frame is drawn as if no time had passed.
+   */
+  readonly cut: () => boolean;
   /** Goes to the end: the galaxy is there already, so nothing is cancelled. Ignored once it has ended. */
   readonly skip: () => void;
   /** Plays it again from the star. */
@@ -88,10 +93,17 @@ export function useGalaxyMoment({
   /** The star has been drawn once: the reduced-motion timer runs from then, not from the page opening. */
   const [drawn, setDrawn] = useState(false);
   const drawnOnce = useRef(false);
+  /** A skip or a replay has been asked for and the next frame is its cut. */
+  const cutNext = useRef(false);
+  const cutNow = useRef(false);
 
   const at = useCallback(
     (t: number): MomentState | undefined => {
       if (plan === null) return undefined;
+      // The cut is the first frame at or after a skip: one asked for by hand, or by the address at its own time.
+      const autoCut = skippedAt.current !== null && sceneNow.current < skippedAt.current && t >= skippedAt.current;
+      cutNow.current = cutNext.current || autoCut;
+      cutNext.current = false;
       sceneNow.current = t;
       if (!drawnOnce.current) {
         drawnOnce.current = true;
@@ -106,15 +118,18 @@ export function useGalaxyMoment({
     [plan, state, still],
   );
   const last = useCallback(() => live.current, []);
+  const cut = useCallback(() => cutNow.current, []);
 
   const skip = useCallback(() => {
     if (live.current?.done !== false) return;
     if (plan?.reducedMotion === true) setStill(1);
     else skippedAt.current = sceneNow.current;
+    cutNext.current = true;
   }, [plan]);
   const replay = useCallback(() => {
     skippedAt.current = null;
     startedAt.current = sceneNow.current + REPLAY_LEAD;
+    cutNext.current = true;
     setStill(0);
   }, []);
 
@@ -127,7 +142,7 @@ export function useGalaxyMoment({
   }, [plan, drawn, still]);
 
   return useMemo(
-    () => (plan === null ? null : { plan, at, last, skip, replay, still }),
-    [plan, at, last, skip, replay, still],
+    () => (plan === null ? null : { plan, at, last, cut, skip, replay, still }),
+    [plan, at, last, cut, skip, replay, still],
   );
 }
