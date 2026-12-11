@@ -113,6 +113,7 @@ export interface ContentConceptNodeRevisions {
   node_id: string;
   planet_facets: number | null;
   planet_units: number | null;
+  question: string | null;
   revision: number;
   scene_family: string | null;
   system_units: number | null;
