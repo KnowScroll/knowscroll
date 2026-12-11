@@ -386,7 +386,7 @@ star's cluster. Personal, erased with the universe and on Clear, before the plac
 group's key, level, supercluster and order are never changed (triggers); only its name and `name_source` may change, when the group gains a star.
 Additive for older processes, which never read them; a star an older process forms is grouped by the next run of this release.
 
-0133 deletes the room features Rooms v6 removed (#959, D-487). It deletes their rows first (the `today` and `intro` discussions and everything on them,
+0133 deletes the room features Rooms v6 removed (#959, D-488). It deletes their rows first (the `today` and `intro` discussions and everything on them,
 the finds a scout posted, the scout, Spot the flaw and Launch stars with the constellations they no longer fill, a moderator's memory text, and every
 kit that was not the approved one), erases the summaries and the room memory that read a deleted message, then drops `ops.room_faces` and eleven tables
 (`activities`, `poll_votes`, `rituals`, `ritual_solves`, `launches`, `launch_players`, `launch_answers`, `scouts`, `backdrop_attempts`, `room_backdrops`,

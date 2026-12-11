@@ -23,7 +23,7 @@ render values and report semantic actions; backend authority remains on the serv
 | Talk | [conversations-screen.tsx](conversations/conversations-screen.tsx) | Direct inbox and conversation screen |
 | Threads | [thread-screen.tsx](threads/thread-screen.tsx) | Member-only discussion, coarse shared places and per-person reading |
 | What if | [branch-screen.tsx](scenarios/branch-screen.tsx) | Open a thread branch; choosing a direction is separate from proposing one. Off in every world (D-436): [the switch](../providers/made-to-order.tsx) decides whether any of it is drawn |
-| Rooms | [room-workspace.tsx](rooms/room-workspace.tsx) | The room's layout: one room, its channel list and its people for every screen in it; three panes from 1024 px (D-489) |
+| Rooms | [room-workspace.tsx](rooms/room-workspace.tsx) | The room's layout: one room, its channel list and its people for every screen in it; three panes from 1024 px (D-490) |
 | Sharing | [shared-links-screen.tsx](sharing/shared-links-screen.tsx) | List/revoke the person's links; API serves the public `/s` landing |
 | Privacy | [guide](privacy/README.md) | Recording, export, Clear and deletion |
 | Visibility | [guide](visibility/README.md) | Choose what friends may see; current server revisions govern writes |
@@ -60,16 +60,16 @@ paragraph. The existing first-visit notice and AI here settings explain reading 
 
 Room composers offer a roster in three sections when @ is typed at a word boundary: "Here now" (people with a fresh
 presence lease), "In this room" and "Living here" (the residents; no section in a room without them). The menu is labelled
-"People and residents to mention". "In this room" is the room's other current members, from the people read (`useRoomMembers`, D-489); a room too big to list
+"People and residents to mention". "In this room" is the room's other current members, from the people read (`useRoomMembers`, D-490); a room too big to list
 (more than 20 members) has none. The options filter partial names and
 insert one canonical mention (`@handle ` for a person, `@Name ` for a resident) using pointer/touch or arrows and Enter/Tab.
 Escape dismisses it. Typing and picking only edit the account-scoped draft; Send uses the existing room command. A small
 "To ... · AI" line confirms a resident recipient. Paused, resting, busy and Off states remain visible without changing any
 setting. The menu unmounts with the discussion/account scope; neither its roster nor selection is persisted. Other
-conversation composers receive no mention roster. The server checks and stores the mentions (D-488): the client draws a chip
+conversation composers receive no mention roster. The server checks and stores the mentions (D-489): the client draws a chip
 in the person's or resident's colour, and tints a message that mentions you with a "Mentions you" tag. D-399 governs the
 related social reply.
 
-Room messages reuse Talk's reply and reaction pieces (D-488): swipe or long-press to reply, the five reactions in the
+Room messages reuse Talk's reply and reaction pieces (D-489): swipe or long-press to reply, the five reactions in the
 press-and-hold menu, a reply quote above the bubble and reaction pills under it. A pill lists up to 50 people in a room (Talk
 lists 9).

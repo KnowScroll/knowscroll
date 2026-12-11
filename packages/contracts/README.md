@@ -1461,7 +1461,7 @@ Rooms also carries `conversation_starter` as an unprompted speech trigger (D-396
 shape and AI-level visibility rules. Readers must recognise this trigger to display a starter; no member identity,
 prompt or model reasoning is added to the wire. The backend rooms README owns admission and suppression rules.
 
-Replies, reactions and mentions in rooms (D-488, `rooms.ts`): `SendRoomMessageSchema` takes an optional `replyTo` (a message
+Replies, reactions and mentions in rooms (D-489, `rooms.ts`): `SendRoomMessageSchema` takes an optional `replyTo` (a message
 ID of the same discussion; text messages only). `ReactToRoomMessageSchema` (`POST /v1/rooms/discussions/react`) states the wanted
 state of one of Talk's five kinds (`MessageReactionKindSchema`), and `RoomReactionAcceptanceSchema` (`operation: 'message.react'`)
 says whether anything `changed`. An available `RoomMessage` may carry `reactions` (each kind once, with the reader's own mark and
@@ -1471,7 +1471,7 @@ a person or a resident with UTF-16 `start` and `length` into the text) and `ment
 and never for a reader who blocked the author). The message objects are strict, so a client that does not know these fields
 refuses such a page until it updates. The rules behind them are in the backend `messages` module.
 
-The channel list, the people and read marks in rooms (D-489, `rooms.ts`): `RoomChannelsSchema` (`POST /v1/rooms/channels/read`) is the
+The channel list, the people and read marks in rooms (D-490, `rooms.ts`): `RoomChannelsSchema` (`POST /v1/rooms/channels/read`) is the
 room's list in the order the screen draws: an optional `watch` row (a live session), `channels` (general, the Feed once it holds a
 post, pinned topics) and `threads` (`rows`, at most `ROOM_THREADS_LISTED_MAX` = 6, and `total` for "All N"). A `RoomChannelRowSchema`
 row has the same shape for every kind and carries `isNew`, the server's answer for this reader; for the Feed `discussionId` is its
