@@ -51,10 +51,12 @@ describe('promotion at apply (D-489)', () => {
     await readTopics(world, [topicIds(6)[4]!]);
     expect(planets(world)).toHaveLength(5);
     const [system] = [...world.objects.values()].filter((place) => place.kind === 'system');
-    expect([...world.galaxies.values()]).toEqual([
+    const written = [...world.galaxies.values()];
+    expect(Number.isNaN(Date.parse(written[0]!.formedAt))).toBe(false);
+    expect(written).toEqual([
       {
         systemObjectId: system!.id,
-        formedAt: expect.any(String),
+        formedAt: written[0]!.formedAt,
         revision: world.state.revision,
         ruleVersion: GALAXY_RULE_VERSION,
         planetsRequired: 5,

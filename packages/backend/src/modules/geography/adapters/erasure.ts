@@ -83,18 +83,18 @@ export const geographyErasure = declareErasure({
           where universe_id = ${scope.authority.universeId}::uuid
           order by privacy_epoch, formed_order
           limit ${EXPORT_LIST_LIMIT + 1}`.execute(transactionOf(scope));
-        const galaxies = await sql<{ subject: string; formed_at: Date }>`
-          select o.payload ->> 'label' as subject, g.formed_at
+        const galaxies = await sql<{ name: string; formed_at: Date }>`
+          select o.payload ->> 'label' as name, g.formed_at
           from geography.galaxies g
           join geography.objects o on o.universe_id = g.universe_id and o.id = g.system_id
-          where g.universe_id = ${scope.authority.universeId}::uuid
+          where g.universe_id = ${scope.authority.universeId}::uuid and o.payload ? 'label'
           order by g.privacy_epoch, g.formed_at, g.system_id
           limit ${EXPORT_LIST_LIMIT + 1}`.execute(transactionOf(scope));
         return {
           places: boundedSection(places.rows),
           groups: boundedSection(groups.rows),
           galaxies: boundedSection(
-            galaxies.rows.map((row) => ({ subject: row.subject, formedAt: row.formed_at.toISOString() })),
+            galaxies.rows.map((row) => ({ name: row.name, formedAt: row.formed_at.toISOString() })),
           ),
         };
       },

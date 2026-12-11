@@ -109,10 +109,11 @@ describe('Galaxies (real PostgreSQL CI fixtures)', () => {
     const stored = await galaxiesOf(person);
     const system = await systemIdOf(person, 'machine-learning');
     const state = await world.state(person);
+    expect(stored[0]!.formed_at).toBeInstanceOf(Date);
     expect(stored).toEqual([
       {
         system_id: system,
-        formed_at: expect.any(Date),
+        formed_at: stored[0]!.formed_at,
         revision: state.revision,
         rule_version: 'galaxy-rule.v1',
         planets_required: 3,
@@ -151,7 +152,7 @@ describe('Galaxies (real PostgreSQL CI fixtures)', () => {
         sql
           .raw(`update geography.galaxies set ${change} where universe_id = '${person.universeId}'::uuid`)
           .execute(db()),
-      ).rejects.toMatchObject({ message: expect.stringContaining('GEOGRAPHY_GALAXY_IMMUTABLE') });
+      ).rejects.toThrow('GEOGRAPHY_GALAXY_IMMUTABLE');
     expect(await galaxiesOf(person)).toEqual(written);
   });
 
