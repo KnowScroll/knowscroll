@@ -35,7 +35,8 @@ or model labels never establish membership. _Implemented; migration 0117 seeds r
   label; it is **outside the release digest** (the digest holds ids, parents and meanings, what a certificate was decided against; a question changes
   no meaning), so a release that only sets questions keeps the digest and touches no certificate. The owner approves each text. The plan in code carries
   the questions of the nodes it defines (`question` on a system or a topic); a plan that names none never takes away the catalogue's own (an operator's or a
-  grown topic's). Nothing reads `question` yet.
+  grown topic's). A plan that names one wins: the next sync puts the plan's text back over an operator's `set-question` on that node, so
+  change a plan node's question in the plan. Nothing reads `question` yet.
 - **Snapshots.** `CatalogueSnapshot` is one release, immutable and synchronous: `concept(id)`, `systems()`, `topics()`, `allTopics()`, `children(system)`,
   `slice(ids)`, `systemOf`, `meaning`, `meaningSha256`, `acceptsMeaning`, `label`, `sceneFamilyOf`, `hazeOf`, with formation thresholds on each node
   (defaults 2, 3 and 2). A use case reads one snapshot and everything from it, so a rule that looks twice never sees two releases. A lookup by id finds
