@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { makeWithPersonalScope } from '@knowscroll/backend/infrastructure/postgres';
 import {
-  makeReadLibraryCalls,
   makeReadLibraryPassages,
   readDiscoveryCandidates,
   readExactEncounter,
@@ -368,22 +367,6 @@ describe('serving a document v3 (real PostgreSQL CI fixtures)', () => {
       // Its older v2 revision had calls, and the document v3 that followed retired it (D-435): the facts follow the exact revision, and a retired one is absent.
       expect(await inScope((scope) => readScrollPlayFacts(scope, threeAges.assetId, 2))).toBeUndefined();
       expect(await inScope((scope) => readScrollPlayFacts(scope, threeAges.assetId, 3))).toBeUndefined();
-    });
-
-    it('offers a room’s Launch no calls from a library Scroll that is a document v3, and does not fail', async () => {
-      const seasons = await seedDocumentV3(database.db, 'seasons-v3-ci');
-      await database.db
-        .insertInto('content.encounter_topics')
-        .values({
-          asset_id: seasons.assetId,
-          asset_revision: 1,
-          topic_id: 'earth.seasons',
-          role: 'primary',
-          weight: 0.8,
-        })
-        .execute();
-      const calls = await makeReadLibraryCalls(database.db)({ kind: 'planet', id: 'earth.seasons' }, 100);
-      expect(calls.map((entry) => entry.assetId)).not.toContain(seasons.assetId);
     });
   });
 });

@@ -52,8 +52,6 @@ import {
   ENQUEUE_SCROLL_PRODUCTION,
   READ_PLAY_LEVEL,
   READ_LIBRARY_PASSAGES,
-  READ_LIBRARY_PASSAGE_TEXT,
-  READ_LIBRARY_CALLS,
   READ_LIBRARY_REELS,
   READ_LIBRARY_FINDS,
   CATALOGUE,
@@ -102,7 +100,7 @@ import { chooseScrollRecipe, chooseScrollRecipeIn, readScrollProduction } from '
 import { readGapRecipes, readRecipeStates, readReleasedCoverage } from './gap-reads.js';
 import { readRegionEncounterCandidates, lockRegionEncounterCandidates } from './region-candidates.js';
 import { makeCatalogue } from './catalogue-store.js';
-import { makeReadLibraryCalls, makeReadLibraryPassages, makeReadLibraryPassageText } from './library-passages.js';
+import { makeReadLibraryPassages } from './library-passages.js';
 import { readLibraryReels } from './library-reels.js';
 import { makeReadLibraryFinds } from './library-finds.js';
 
@@ -200,16 +198,6 @@ export function libraryPassageProviders(tokens: { readonly database: symbol }) {
       useFactory: (db: Kysely<Database>) => makeReadLibraryPassages(db),
     },
     {
-      provide: READ_LIBRARY_PASSAGE_TEXT,
-      inject: [tokens.database],
-      useFactory: (db: Kysely<Database>) => makeReadLibraryPassageText(db),
-    },
-    {
-      provide: READ_LIBRARY_CALLS,
-      inject: [tokens.database],
-      useFactory: (db: Kysely<Database>) => makeReadLibraryCalls(db),
-    },
-    {
       provide: READ_LIBRARY_FINDS,
       inject: [tokens.database],
       useFactory: (db: Kysely<Database>) => makeReadLibraryFinds(db),
@@ -298,7 +286,7 @@ export function importEditorialScrollUseCase(db: Kysely<Database>) {
   });
 }
 
-export { makeReadLibraryCalls, makeReadLibraryPassages, makeReadLibraryPassageText } from './library-passages.js';
+export { makeReadLibraryPassages } from './library-passages.js';
 /** The operator's `content catalogue sync` and `status` (D-419), and the catalogue over a handle for composition roots and fixtures. */
 export { catalogueStatus, showServableTopics, syncCatalogue, type CatalogueSyncSummary } from './catalogue-sync.js';
 export { appendRelease, makeCatalogue, readCatalogueIn } from './catalogue-store.js';

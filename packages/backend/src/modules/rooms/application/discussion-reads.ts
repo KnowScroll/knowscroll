@@ -46,8 +46,7 @@ const viewerOf = (entered: EnteredRoom) => ({
 });
 
 /**
- * What people's votes made of a post, for its own page (D-273): only a find (a resident's or a member's post) has any; a
- * resident's introduction takes no votes (D-300). A member cannot vote on their own post, and nobody is told who voted.
+ * What people's votes made of a post, for its own page (D-273): only a find (a resident's or a member's post) has any. A member cannot vote on their own post, and nobody is told who voted.
  */
 async function postFigures(
   p: RoomPorts,

@@ -739,9 +739,8 @@ Status: **implemented**; runtime-verified on real PostgreSQL with labelled fixtu
 - **Beats as places (document v3, #763).** A beat id is accepted wherever a stop id is: the kept place, Ask
   (`scroll-ask-facts.ts` gives the beat's text and the Scroll's suggestions), Quick answer (the beats up to and
   including the reader's, and that beat's `simple`), Share a moment and Report. A beat's text is its passage for
-  a room's daily items (`proseBlocksOf`). A document v3 has **no calls** (decision I1): `ReadScrollPlayFacts`
-  is `undefined` for it, `callsOfStored` and a room's Launch (`ReadLibraryCalls`) list none, so a lock, a
-  Talk challenge and the Launch deck find nothing and never fail. Traits (`traitsOfDocument`) read it as a
+  a room's residents (`proseBlocksOf`). A document v3 has **no calls** (decision I1): `ReadScrollPlayFacts`
+  is `undefined` for it, so a lock and a Talk challenge find nothing and never fail. Traits (`traitsOfDocument`) read it as a
   `stage` Scroll with its misconception claim; no ranking constant changes.
 - **Series total** (`readSeriesTotal`): the exposure context's `series.total` is the count of
   `series_units` of the series revision (D-130).
@@ -1155,25 +1154,22 @@ It reads only the asset's status and kind, each revision's title and language, a
 document, a reading fact or any personal state, and it creates no evidence. One SQL statement serves up to 100 refs.
 *Implemented.*
 
-## The library's prose for a room's daily items (v3 R-5, D-176)
+## The library's prose for a room's residents (v3 R-5, D-176)
 
 Status: implemented, CI-tested against real PostgreSQL. Not runtime-verified on dev.
 
-Rooms reads the library's own words for its residents' finds and answers (it once also drafted a day's question and Spot the flaw; both were removed in v6). It reads them through two ports in `public.ts`
+Rooms reads the library's own words for its residents' finds and answers. It reads them through ports in `public.ts`
 (`libraryPassageProviders`, built over the pool, no personal scope), never through Content's tables.
 
 | Port | Answers |
 | --- | --- |
-| `READ_LIBRARY_PASSAGES` (`makeReadLibraryPassages(db)(topic, limit, only?)`) | The current revision of each admitted library Scroll whose **primary** encounter topic falls under a room's topic (a system covers every planet of it), with its title, summary and prose blocks. At most 100, by asset ID. With `only` (an exact asset and revision) it answers for that one Scroll alone, which is how an operator's approval re-checks a question: by its own address, not by finding it among the first hundred |
-| `READ_LIBRARY_PASSAGE_TEXT` (`makeReadLibraryPassageText(db)(ref)`) | The text of one block of an exact revision, only while that revision is still the current one anyone may be served; absent when the Scroll was corrected, withdrawn or held |
+| `READ_LIBRARY_PASSAGES` (`makeReadLibraryPassages(db)(topic, limit, only?)`) | The current revision of each admitted library Scroll whose **primary** encounter topic falls under a room's topic (a system covers every planet of it), with its title, summary and prose blocks. At most 100, by asset ID. With `only` (an exact asset and revision) it answers for that one Scroll alone, however many others the topic has |
 
 A block is a paragraph of a v1 document, or one stop's paragraph and line blocks joined by a space for a v2 document (its `blockId`
 is the stop's ID). A Scroll held or rejected by the review gate, withdrawn, or made for a thread (D-049) is never returned. Reads
-only; no evidence, no personal state. The second port had one reader, the operator's approval of a ritual item, which is removed; nothing but its own test reads it now. *Implemented.*
+only; no evidence, no personal state. *Implemented.*
 
-A room's Launch (v3 R-6, D-179) reads the same Scrolls for their **calls** through a third port, `READ_LIBRARY_CALLS` (`makeReadLibraryCalls(db)(topic, limit, only?)`, in `libraryPassageProviders`): the `call_it` and `final_call` stops of each admitted `scroll-document.v2` under the topic, each with its stop ID, question, options, right option and reason as written. A v1 document and a Scroll with no call are not listed; the same Scrolls are excluded as for the prose. The operator's approval of a deck reads one exact revision with `only`. Reads only. *Implemented.*
-
-A room's Watch together (v3 R-10, D-256) reads the library **Reels** under a topic through a fourth port, `READ_LIBRARY_REELS` (`readLibraryReels(scope, topic, limit, only?)`, in `contentProviders`, inside the caller's transaction): the current revision of each admitted `reel-document.v1` whose primary encounter topic is the topic (the same rule that places a Scroll under one: a system covers its planets), not a fixture, not under review and with a stored length, by title, at most 50. With `only` it checks one Reel. It gives the Reel, its title and its length and nothing else; a Reel is opened only by a person's own device, through the ordinary exposure. Reads only. *Implemented.*
+A room's Watch together (v3 R-10, D-256) reads the library **Reels** under a topic through its own port, `READ_LIBRARY_REELS` (`readLibraryReels(scope, topic, limit, only?)`, in `contentProviders`, inside the caller's transaction): the current revision of each admitted `reel-document.v1` whose primary encounter topic is the topic (the same rule that places a Scroll under one: a system covers its planets), not a fixture, not under review and with a stored length, by title, at most 50. With `only` it checks one Reel. It gives the Reel, its title and its length and nothing else; a Reel is opened only by a person's own device, through the ordinary exposure. Reads only. *Implemented.*
 
 ## Thread sequences and snippet anchors (#243, D-046)
 

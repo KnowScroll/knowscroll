@@ -4,7 +4,7 @@ import { storedOrrinV2 } from '../production/orrin.fixture.js';
 import { fixtureSnapshot } from '../public.js';
 import { readFileSync } from 'node:fs';
 import { beatsOfV3, type ScrollDocumentV2, type ScrollDocumentV3 } from '@knowscroll/scroll-model';
-import { callsOfStored, proseBlocksOf, topicIdsOf } from './library-passages.js';
+import { proseBlocksOf, topicIdsOf } from './library-passages.js';
 
 /** A labelled CI fixture: the stored v2 Scroll of the seasons recipe, as the v2 writer stored it. */
 function fixtureDocument(): ScrollDocumentV2 {
@@ -14,7 +14,7 @@ function fixtureDocument(): ScrollDocumentV2 {
   }).document as unknown as ScrollDocumentV2;
 }
 
-describe('the prose of a stored Scroll, for a room’s daily items', () => {
+describe('the prose of a stored Scroll, for what a room’s residents say', () => {
   it('gives a v2 Scroll one block per read stop: its paragraphs and lines, never a heading or a call', () => {
     const document = fixtureDocument();
     const blocks = proseBlocksOf(document);
@@ -35,7 +35,7 @@ describe('the prose of a stored Scroll, for a room’s daily items', () => {
       expect(blocks.some((block) => block.text.includes(call))).toBe(false);
   });
 
-  it('gives a document v3 one block per beat, its text, and no calls', () => {
+  it('gives a document v3 one block per beat, its text', () => {
     const document = JSON.parse(
       readFileSync(
         new URL('../../../../../scroll-model/fixtures/documents/seasons-v3-ci.json', import.meta.url),
@@ -45,7 +45,6 @@ describe('the prose of a stored Scroll, for a room’s daily items', () => {
     const beats = beatsOfV3(document);
     expect(proseBlocksOf(document)).toEqual(beats.map((beat) => ({ blockId: beat.id, text: beat.text })));
     expect(beats.length).toBeGreaterThanOrEqual(9);
-    expect(callsOfStored(document)).toEqual([]);
     expect(proseBlocksOf({ ...document, sections: 'nope' })).toEqual([]);
   });
 

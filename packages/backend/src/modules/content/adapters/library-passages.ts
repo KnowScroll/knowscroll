@@ -3,7 +3,6 @@ import {
   SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
   SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
   beatsOfV3,
-  callsOf,
   parseDocument,
   parseDocumentV2,
   parseDocumentV3,
@@ -13,13 +12,7 @@ import {
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import type { CatalogueSnapshot } from '../domain/catalogue/snapshot.js';
 import { readCatalogueIn } from './catalogue-store.js';
-import type {
-  LibraryCallSource,
-  LibraryPassageSource,
-  ReadLibraryCalls,
-  ReadLibraryPassageText,
-  ReadLibraryPassages,
-} from '../public.js';
+import type { LibraryPassageSource, ReadLibraryPassages } from '../public.js';
 import { notUnderReview } from './review-gate-sql.js';
 
 interface Row {
@@ -107,55 +100,5 @@ export const makeReadLibraryPassages =
       return blocks.length === 0
         ? []
         : [{ assetId: row.asset_id, assetRevision: row.revision, title: row.title, summary: row.summary, blocks }];
-    });
-  };
-
-/** The text of one block of an exact revision, while that revision is still the current one anyone may be served. */
-export const makeReadLibraryPassageText =
-  (db: Kysely<Database>): ReadLibraryPassageText =>
-  async (ref) => {
-    const result = await sql<Row>`select r.asset_id, r.revision, r.title, d.summary, r.document
-      ${servedScrolls} and r.asset_id = ${ref.assetId}::uuid and r.revision = ${ref.assetRevision}`.execute(db);
-    const [row] = result.rows;
-    return row === undefined
-      ? undefined
-      : proseBlocksOf(row.document).find((block) => block.blockId === ref.blockId)?.text;
-  };
-
-/** The calls of a stored Scroll document: those of a `scroll-document.v2`. A v1 or v3 document, and one that does not parse, has none. */
-export function callsOfStored(stored: unknown): LibraryCallSource['calls'] {
-  if ((stored as { schemaVersion?: unknown } | null)?.schemaVersion !== SCROLL_DOCUMENT_V2_SCHEMA_VERSION) return [];
-  const parsed = parseDocumentV2(stored);
-  if (parsed.kind !== 'valid') return [];
-  return callsOf(parsed.document).map((call) => ({
-    stopId: call.id,
-    prompt: call.prompt,
-    options: call.options,
-    answer: call.answer,
-    explain: call.explain,
-  }));
-}
-
-/**
- * The library Scrolls under a topic with their calls (see `ReadLibraryCalls`): the same Scrolls, from the same query, as
- * `makeReadLibraryPassages`, so a Scroll counts under a topic by the same rule. Reads the pool outside any transaction.
- */
-export const makeReadLibraryCalls =
-  (db: Kysely<Database>): ReadLibraryCalls =>
-  async (topic, limit, only) => {
-    if (!Number.isSafeInteger(limit) || limit < 1 || limit > READ_LIMIT_MAX) throw new Error('LIBRARY_CALLS_LIMIT');
-    const topicIds = topicIdsOf(await readCatalogueIn(db), topic);
-    if (topicIds.length === 0) return [];
-    const result = await sql<Row>`select r.asset_id, r.revision, r.title, d.summary, r.document
-      ${servedScrolls}
-      ${only === undefined ? sql`` : sql`and r.asset_id = ${only.assetId}::uuid and r.revision = ${only.assetRevision}`}
-      and exists (select 1 from content.encounter_topics t where t.asset_id = r.asset_id
-        and t.asset_revision = r.revision and t.role = 'primary' and t.topic_id = any(${topicIds}::text[]))
-      order by r.asset_id limit ${limit}`.execute(db);
-    return result.rows.flatMap((row): LibraryCallSource[] => {
-      const calls = callsOfStored(row.document);
-      return calls.length === 0
-        ? []
-        : [{ assetId: row.asset_id, assetRevision: row.revision, title: row.title, calls }];
     });
   };

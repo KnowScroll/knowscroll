@@ -1,24 +1,23 @@
 # Local media storage
 
-This adapter stores Reel MP4s (and, as a capability kept from the removed room backdrops, JPEG, PNG and WebP stills) under a configured, owner-controlled
+This adapter stores Reel MP4s under a configured, owner-controlled
 root. Content importers stage bytes, validate them, then commit the
 object before a ready database row refers to it. API handlers check access before opening bytes.
 The store owns files, not account authority or database publication.
 
 ## Follow an import
 
-[localMediaStore](index.ts) returns `stage(stream, mime?)` and `open(key)`:
+[localMediaStore](index.ts) returns `stage(stream)` and `open(key)`:
 
 1. `stage` creates an exclusive temporary file, bounds and hashes the stream, then fsyncs it.
-   MP4 is the default, limited to 64 MiB. JPEG, PNG and WebP stills are limited to 8 MiB.
+   An MP4 is limited to 64 MiB.
 2. The caller validates the staged file in the worker. A rejected import calls `discard()`.
 3. `commit()` checks any existing object with the same digest, renames atomically and fsyncs the
    directory. It returns a logical key, digest, size, MIME type and `backend: local`.
 4. The caller publishes the database reference. No absolute file path enters a consumer contract.
 
-A logical key has the form `sha256/<first-two-hex>/<64-hex-digest>.mp4`; image keys use `.jpg`,
-`.png` or `.webp`. The declared type determines the extension, so identical bytes declared as
-different types have different keys. A filename alone never proves an existing file's checksum.
+A logical key has the form `sha256/<first-two-hex>/<64-hex-digest>.mp4`; any other key is refused.
+A filename alone never proves an existing file's checksum.
 
 ## Filesystem authority and recovery
 

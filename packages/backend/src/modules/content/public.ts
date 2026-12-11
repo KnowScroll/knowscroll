@@ -803,7 +803,7 @@ export interface ContentRef {
 export { madeToOrderKey } from './domain/order-key.js';
 
 /**
- * One admitted library Scroll's prose, for a room's daily items (v3 R-5): the current revision of a Scroll that anyone may
+ * One admitted library Scroll's prose, for what a room's residents say (v3 R-5): the current revision of a Scroll that anyone may
  * be served (not held by the review gate, not made for a thread), with the text of its prose blocks. A block is a
  * paragraph of a v1 document, or one stop's paragraph and line blocks joined by a space for a v2 document, and its
  * `blockId` is the block's own ID (a v2 stop's ID). Shared public content: no person, no scope.
@@ -827,45 +827,6 @@ export type ReadLibraryPassages = (
   only?: { readonly assetId: string; readonly assetRevision: number },
 ) => Promise<readonly LibraryPassageSource[]>;
 export const READ_LIBRARY_PASSAGES = Symbol('content.readLibraryPassages');
-
-/**
- * The text of one block of the exact revision, only while that revision is still the current admitted one that anyone may
- * be served: the re-check that a cited passage still says what it did. Absent when the Scroll was corrected, withdrawn or
- * held, or the block is gone.
- */
-export type ReadLibraryPassageText = (ref: ContentRef & { readonly blockId: string }) => Promise<string | undefined>;
-export const READ_LIBRARY_PASSAGE_TEXT = Symbol('content.readLibraryPassageText');
-
-/**
- * One admitted library Scroll's calls, for a room's Launch (v3 R-6): the current revision of a `scroll-document.v2` that anyone may
- * be served (the same Scrolls as `LibraryPassageSource`), with each call's question, options, right answer and reason as its authors
- * wrote and reviewed them. Shared public content: no person, no scope. A Scroll with no call is not listed.
- */
-export interface LibraryCallSource {
-  readonly assetId: string;
-  readonly assetRevision: number;
-  readonly title: string;
-  readonly calls: readonly {
-    readonly stopId: string;
-    readonly prompt: string;
-    readonly options: readonly string[];
-    /** Zero-based index of the right option. Never sent to another module's ranking or planning (D-063). */
-    readonly answer: number;
-    readonly explain: string;
-  }[];
-}
-
-/**
- * The library Scrolls under a topic with their calls: a system covers every planet of it, a planet is its own. At most `limit` (1 to
- * 100), by asset ID. With `only` the read is for that one exact revision, found only while it is still a served library Scroll under
- * the topic, so a check of one Scroll never depends on how many others the topic has.
- */
-export type ReadLibraryCalls = (
-  topic: { readonly kind: 'system' | 'planet'; readonly id: string },
-  limit: number,
-  only?: { readonly assetId: string; readonly assetRevision: number },
-) => Promise<readonly LibraryCallSource[]>;
-export const READ_LIBRARY_CALLS = Symbol('content.readLibraryCalls');
 
 /** One library Reel a room may watch together (v3 R-10): the current revision of an admitted Reel, as it is stored. */
 export interface LibraryReel {

@@ -367,11 +367,10 @@ delivery ever comes back (a crash after dispatch). An answer that arrives for an
 is recorded as `reconciled`; for a `written_off` attempt only its usage is recorded (on the
 receipt) and the answer is never applied.
 
-The image transport is not a reasoning role either (v3 R-4, D-166). Painted room backdrops were its only caller and were removed in Rooms v6; the transport stays, with its tests, until the room writer says whether it needs a picture. `ImagePort` (`application/image-port.ts`, exported as a type) is the transport
+The image transport is not a reasoning role either (v3 R-4, D-166). **No production role uses it now:** painted room backdrops were its only caller and were removed in Rooms v6. The transport stays, with its tests, until the room writer (D-487) says whether it needs a picture. `ImagePort` (`application/image-port.ts`, exported as a type) is the transport
 behind one still: it sends one request and says what happened (`image`, `rejected`, `not_sent`, `unknown` or `unusable`), has no role, schema, tokens or
 repair, and refuses to run inside a database transaction (`guardedImagePort`). `makeMiniMaxImagePort` calls `POST /v1/image_generation` with the
-same token-plan key; `configuredImagePort` is the composition root's choice. The attempt ledger and the $1 cap were the rooms module's own
-(`rooms.backdrop_attempts`, no longer written), in the same states as the Reel ledger.
+same token-plan key; `configuredImagePort` is the composition root's choice.
 
 Cutroom is not a reasoning role. Its Reel orders keep a ledger of the same states in Content
 (`content.reel_attempts`), because a Reel request is a content production request with its own

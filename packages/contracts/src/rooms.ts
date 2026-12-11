@@ -933,7 +933,7 @@ export const DiscussionViewSchema = z.discriminatedUnion('status', [
         startedBy: PublicPersonRefSchema.optional(),
         /** The address a member's post cites in place of a library asset (v3 R-8b), shown as a plain link; erased with the account. */
         source: RoomSourceSchema.optional(),
-        /** For a post of the Feed (a find, a member's post or an introduction): what people's votes made of it, for the reader (D-273). */
+        /** For a post of the Feed (a find or a member's post): what people's votes made of it, for the reader (D-273). */
         post: z.strictObject({ votes: Counter, youVoted: z.boolean(), canVote: z.boolean() }).optional(),
       }),
       /** The message a topic began from, as this reader may see it: its first item. Absent for any other discussion. */
