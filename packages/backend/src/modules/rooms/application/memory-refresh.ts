@@ -106,12 +106,11 @@ export function makeMemoryRefresh(
       return { kind: 'dropped', reason: locked.listeners === 0 ? 'nobody_listening' : 'room_closed' };
     const memory = await store.memory(scope, room.roomId);
     const newSince =
-      memory?.source === 'derived' && memory.state === 'ready' && memory.coversThrough !== undefined
+      memory?.state === 'ready' && memory.coversThrough !== undefined
         ? window.filter((message) => message.recordedAt > memory.coversThrough!).length
         : 0;
     const trigger = memoryDue({
       state: memory?.state ?? 'none',
-      source: memory?.source,
       readable: window.length,
       newSince,
     });
@@ -173,7 +172,7 @@ export function makeMemoryRefresh(
       const words =
         locked !== undefined &&
         retained === window.length &&
-        memoryProblem(text, 'residents', await store.memberNames(scope, call.room.roomId)) === undefined;
+        memoryProblem(text, await store.memberNames(scope, call.room.roomId)) === undefined;
       if (words)
         await store.storeMemory(scope, {
           roomId: call.room.roomId,

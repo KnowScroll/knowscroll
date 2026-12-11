@@ -216,7 +216,7 @@ export function TopicsList({
   });
   const items: readonly (RoomDiscussionSummary & Partial<Pick<RoomTopicItem, 'usefulCount'>>)[] = pinned
     ? view.discussions.filter((item) => item.pinned)
-    : (forum ?? view.discussions.filter((item) => item.kind !== 'today' && (tag === undefined || item.tag === tag)));
+    : (forum ?? view.discussions.filter((item) => tag === undefined || item.tag === tag));
   return (
     <>
       <View style={styles.listHeader}>

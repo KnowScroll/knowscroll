@@ -51,12 +51,13 @@ const CAST_JSON = sql<RoomColumns['residents']>`(
   from rooms.room_cast resident where resident.room_id = room.room_id)`;
 
 /**
- * The room's face as one JSON value (migration 0079): the approved kit, if any. A room with none shows its default.
+ * The room's face as one JSON value (migration 0079): its kit, which is the highest revision stored (migration 0133 removed the
+ * review state, so a kit is current from the moment it is written), if any. A room with none shows its default.
  */
 const FACE_JSON = sql<RoomColumns['face']>`(
   select json_build_object(
     'kit', (select identity.kit from rooms.room_identity identity
-      where identity.room_id = room.room_id and identity.review_state = 'approved')))`;
+      where identity.room_id = room.room_id order by identity.revision desc limit 1)))`;
 
 /** A room row as the use cases read it; the row type stays inside this adapter. */
 export const roomOf = (row: RoomColumns): RoomRow => ({

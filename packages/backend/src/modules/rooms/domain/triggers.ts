@@ -10,10 +10,8 @@ export type SpeechTrigger = 'unanswered_question' | 'overstated_claim' | 'answer
 
 /**
  * Why a message exists when nobody asked for it: a reply the router allowed, or a find the residents' heartbeat posted (v3 R-8).
- * `scout_find` is only ever read from a stored row: scouts are gone and nothing writes it; the migration that drops the old rows
- * also drops this value.
  */
-export type MessageTrigger = SpeechTrigger | 'feed_find' | 'scout_find';
+export type MessageTrigger = SpeechTrigger | 'feed_find';
 
 const wordCount = (text: string): number => text.split(/\s+/u).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 

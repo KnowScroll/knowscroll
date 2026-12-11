@@ -78,7 +78,7 @@ describe('the words of the sky', () => {
 
   it('takes the stars of the constellation being made, oldest first', () => {
     const stars = [
-      { act: 'daily_solved' as const, day: '2026-10-31', constellation: 2 },
+      { act: 'answer_useful' as const, day: '2026-10-31', constellation: 2 },
       { act: 'debate_closed' as const, day: '2026-10-30', constellation: 1 },
       { act: 'answer_useful' as const, day: '2026-10-29', constellation: 1 },
     ];
@@ -169,24 +169,17 @@ describe('what earned each star, in words (R3 E5)', () => {
     expect(starMomentWords({ act: 'debate_closed', day: '2026-10-24', constellation: 1 })).toBe(
       'Debate closed \u00b7 24 Oct',
     );
-    expect(starMomentWords({ act: 'daily_solved', day: '2026-10-23', constellation: 1 })).toBe(
-      'Spot the flaw found \u00b7 23 Oct',
-    );
-    expect(starMomentWords({ act: 'launch_finished', day: '2026-10-26', constellation: 1, played: 5 })).toBe(
-      'Launch, 26 Oct \u00b7 5 played',
-    );
-    expect(starMomentWords({ act: 'launch_finished', day: '2026-10-26', constellation: 1 })).toBe('Launch, 26 Oct');
   });
 
   it('reads a day in UTC, so a star keeps its day wherever the reader is', () => {
-    expect(starMomentWords({ act: 'daily_solved', day: '2026-11-01', constellation: 1 })).toBe(
-      'Spot the flaw found \u00b7 1 Nov',
+    expect(starMomentWords({ act: 'debate_closed', day: '2026-11-01', constellation: 1 })).toBe(
+      'Debate closed \u00b7 1 Nov',
     );
   });
 
   it('lists the constellation being made, newest first', () => {
     const stars = [
-      { act: 'daily_solved' as const, day: '2026-10-31', constellation: 1 },
+      { act: 'answer_useful' as const, day: '2026-10-31', constellation: 1 },
       { act: 'debate_closed' as const, day: '2026-10-30', constellation: 1 },
       { act: 'answer_useful' as const, day: '2026-10-29', constellation: 1 },
     ];

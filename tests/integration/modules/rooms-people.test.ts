@@ -97,61 +97,10 @@ describe('people and residents in the Feed (real PostgreSQL, CI fixture model)',
     );
   const live = async (reader: Friend, roomId: string) => (await memberView(world, reader, roomId)).live;
 
-  describe('an introduction from before the command went', () => {
-    /** The rows the removed command used to make, written directly: an `intro` discussion with the resident's one message. */
-    async function storedIntro(roomId: string, startedBy: Friend) {
-      const discussionId = randomUUID();
-      const now = world.clock.now;
-      await world.db
-        .insertInto('rooms.discussions')
-        .values({
-          discussion_id: discussionId,
-          room_id: roomId,
-          kind: 'intro',
-          title: 'Meet Nova',
-          intro_inhabitant: 'explainer',
-          started_by_account_id: startedBy.accountId,
-          last_sequence: 1,
-          last_change_sequence: 1,
-          last_activity_at: now,
-          created_at: now,
-        })
-        .execute();
-      await world.db
-        .insertInto('rooms.messages')
-        .values({
-          discussion_id: discussionId,
-          sequence: 1,
-          change_sequence: 1,
-          message_id: randomUUID(),
-          author_kind: 'ai',
-          inhabitant: 'explainer',
-          ai_kind: 'explanation',
-          body_text: "Hi, I'm Nova. I say what I do once.",
-          recorded_at: now,
-        })
-        .execute();
-      return discussionId;
-    }
-
+  describe('resident introductions', () => {
+    // Migration 0133 deleted the `intro` discussions and their kind; the database refuses a new one and nothing makes one.
     it('has no command: a moderator cannot have a resident introduce itself', () => {
       expect('introduceResident' in world.rooms).toBe(false);
-    });
-
-    it('is listed nowhere: not in the Feed for any AI level, not in the live strip, not among the topics', async () => {
-      const { roomId, slug, people } = await scene(4);
-      const [moderator, lively, quieter, off] = people as [Friend, Friend, Friend, Friend];
-      await makeModerator(world, slug, moderator);
-      const discussionId = await storedIntro(roomId, moderator);
-      unwrap(await setPreferences(world, quieter, roomId, { aiLevel: 'quieter' }));
-      unwrap(await setPreferences(world, off, roomId, { aiLevel: 'off' }));
-      for (const reader of [lively, quieter, off]) {
-        expect((await readFeed(world, reader, roomId)).posts).toEqual([]);
-        expect(await live(reader, roomId)).toBeUndefined();
-        expect((await memberView(world, reader, roomId)).discussions.map((entry) => entry.discussionId)).not.toContain(
-          discussionId,
-        );
-      }
     });
   });
 

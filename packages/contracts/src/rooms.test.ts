@@ -3,7 +3,10 @@ import type { z } from 'zod';
 import {
   ROOM_COUNT_AND_ACTIVITY_FIELDS,
   ROOM_HERE_COUNT_FROM,
+  RoomDiscussionKindSchema,
   RoomHereSchema,
+  RoomMemorySchema,
+  RoomSpeechTriggerSchema,
   RoomViewSchema,
   SetRoomPreferencesSchema,
   SetRoomPresenceSchema,
@@ -193,5 +196,25 @@ describe('the allow-list of counts and activity (D-069)', () => {
         found().filter((entry) => entry.startsWith(`${route}|`)),
         route,
       ).toEqual([]);
+  });
+});
+
+describe('the values stored rows may no longer hold (migration 0133)', () => {
+  it('has no Today or introduction discussion', () => {
+    expect(RoomDiscussionKindSchema.options).toEqual(['general', 'topic', 'find']);
+  });
+
+  it('has no scout among the reasons a resident speaks', () => {
+    expect(RoomSpeechTriggerSchema.safeParse('scout_find').success).toBe(false);
+    expect(RoomSpeechTriggerSchema.safeParse('feed_find').success).toBe(true);
+  });
+
+  it('says the residents wrote what is remembered, never a moderator', () => {
+    expect(
+      RoomMemorySchema.safeParse({ state: 'ready', text: 'People compared tides.', by: 'residents' }).success,
+    ).toBe(true);
+    expect(
+      RoomMemorySchema.safeParse({ state: 'ready', text: 'People compared tides.', by: 'moderator' }).success,
+    ).toBe(false);
   });
 });

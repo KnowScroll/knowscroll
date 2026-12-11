@@ -29,7 +29,7 @@ describe('the Now strip and the room’s sky', () => {
     sky: sky(),
     starsPerDay: 3,
     stars: [
-      { act: 'daily_solved', day: '2026-10-27', constellation: 1 },
+      { act: 'answer_useful', day: '2026-10-27', constellation: 1 },
       { act: 'debate_closed', day: '2026-10-26', constellation: 1 },
       { act: 'answer_useful', day: '2026-10-25', constellation: 1 },
     ],
@@ -68,7 +68,7 @@ describe('the Now strip and the room’s sky', () => {
   describe('how each star was earned (R3 E5)', () => {
     const asha = { kind: 'person' as const, personId: id(70), handle: 'ci.asha', displayName: 'Asha' };
     const moments = [
-      { act: 'launch_finished', day: '2026-10-26', constellation: 1, played: 5 },
+      { act: 'answer_useful', day: '2026-10-26', constellation: 1 },
       { act: 'answer_useful', day: '2026-10-25', constellation: 1, by: asha, opens: { discussionId: id(80) } },
       {
         act: 'debate_closed',
@@ -77,7 +77,7 @@ describe('the Now strip and the room’s sky', () => {
         title: 'Is Pluto a planet?',
         opens: { discussionId: id(81) },
       },
-      { act: 'daily_solved', day: '2026-10-23', constellation: 1 },
+      { act: 'debate_closed', day: '2026-10-23', constellation: 1 },
       { act: 'answer_useful', day: '2026-10-22', constellation: 1 },
     ];
     const openSky = async (state: Partial<RoomSkyState>, controller: Partial<RoomSkyController> = {}) => {
@@ -97,10 +97,10 @@ describe('the Now strip and the room’s sky', () => {
     it('lists each lit star’s moment below the art, newest first, in the words the server read for this reader', async () => {
       await openSky({});
       const lines = [
-        'Launch, 26 Oct · 5 played',
+        'An answer marked useful · 26 Oct',
         'Asha’s answer marked useful · 25 Oct',
         'Debate closed: Is Pluto a planet? · 24 Oct',
-        'Spot the flaw found · 23 Oct',
+        'Debate closed · 23 Oct',
         'An answer marked useful · 22 Oct',
       ];
       lines.forEach((words, index) =>
@@ -111,7 +111,7 @@ describe('the Now strip and the room’s sky', () => {
 
     it('opens the discussion of a moment that has one, and leaves the others as words', async () => {
       await openSky({});
-      expect(screen.queryByRole('link', { name: /Launch, 26 Oct/ })).not.toBeOnTheScreen();
+      expect(screen.queryByRole('link', { name: /An answer marked useful · 26 Oct/ })).not.toBeOnTheScreen();
       expect(screen.queryByRole('link', { name: /An answer marked useful · 22 Oct/ })).not.toBeOnTheScreen();
       await fireEvent.press(screen.getByRole('link', { name: 'Asha’s answer marked useful · 25 Oct, open it' }));
       expect(mockPush).toHaveBeenLastCalledWith(`/rooms/${id(1)}/t/${id(80)}`);

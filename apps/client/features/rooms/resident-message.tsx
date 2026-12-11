@@ -33,8 +33,6 @@ export const WHY_WORDS = {
   overstated_claim: 'Asking about something said very strongly',
   answer_overstated: 'Replying to something said very strongly above',
   feed_find: 'Found something in the library that this room has not seen',
-  // Only an old stored row carries this; scouts are gone and nothing writes it (dropped with the rows in the v6 migration).
-  scout_find: 'Found something in the library that this room has not seen',
 } as const satisfies Record<RoomSpeechTrigger, string>;
 
 /**

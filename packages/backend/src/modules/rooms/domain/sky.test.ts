@@ -25,7 +25,7 @@ describe('what earns a star (D-174)', () => {
     expect([...STAR_ACTS]).toEqual(['answer_useful', 'debate_closed']);
     expect(isStarAct('answer_useful')).toBe(true);
     expect(isStarAct('debate_closed')).toBe(true);
-    // The acts of removed features stay readable on old stars but never earn a new one.
+    // The acts of the removed features have no stars left (migration 0133) and never earn a new one.
     expect(isStarAct('daily_solved')).toBe(false);
     expect(isStarAct('launch_finished')).toBe(false);
     // @ts-expect-error a removed act is not a star act
@@ -42,14 +42,14 @@ describe('what earns a star (D-174)', () => {
   });
 
   const facts = (over: Record<string, unknown> = {}) => ({
-    discussion: { kind: 'today' as const, tag: null, startedByAccountId: null },
+    discussion: { kind: 'topic' as const, tag: 'question' as const, startedByAccountId: KENJI as string | null },
     authorAccountId: ASHA,
     giverAccountId: RAVI,
     hasWords: true,
     ...over,
   });
 
-  it('counts a person words in Today that someone else marked', () => {
+  it('counts a person words in a question topic that someone else marked', () => {
     expect(usefulEarnsStar(facts())).toBe(true);
   });
 

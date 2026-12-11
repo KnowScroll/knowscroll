@@ -385,3 +385,12 @@ third refuses a pair that is not of two systems. The scores are outside the rele
 star's cluster. Personal, erased with the universe and on Clear, before the places they name. Set once: a membership is never updated, and a
 group's key, level, supercluster and order are never changed (triggers); only its name and `name_source` may change, when the group gains a star.
 Additive for older processes, which never read them; a star an older process forms is grouped by the next run of this release.
+
+0133 deletes the room features Rooms v6 removed (#959, D-486). It deletes their rows first (the `today` and `intro` discussions and everything on them,
+the finds a scout posted, the scout, Spot the flaw and Launch stars with the constellations they no longer fill, a moderator's memory text, and every
+kit that was not the approved one), erases the summaries and the room memory that read a deleted message, then drops `ops.room_faces` and eleven tables
+(`activities`, `poll_votes`, `rituals`, `ritual_solves`, `launches`, `launch_players`, `launch_answers`, `scouts`, `backdrop_attempts`, `room_backdrops`,
+`memory_edits`) and the columns `members.flair_choice`, `messages.agent_owner_account_id`, `discussions.intro_inhabitant`, `rooms.inhabitants`, the
+three review columns of `room_identity` (a room's kit is now its highest revision) and `room_memory.edited_by_account_id` and `edited_at`. The CHECKs
+that listed a removed value (`discussions.kind`, `stars.act`, the message author and trigger sets, the turn trigger and cap sets, `room_memory.source`)
+are replaced by narrower ones, `NOT VALID` then validated. Not backward compatible by design: apply it with the binary that no longer writes these.

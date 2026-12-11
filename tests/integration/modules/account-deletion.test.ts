@@ -447,8 +447,8 @@ describe('account deletion (real database)', () => {
         unwrap(await markUseful(rooms, erasedAsFriend, room.roomId, discussionId, others.messageId));
         // The person is the room's moderator, so deleting them also covers a moderator's standing.
         await makeModerator(rooms, room.slug, erasedAsFriend);
-        // The sky: a debate they started and voted on, an old tap on the removed Spot the flaw (a labelled fixture row), seven stars from
-        // answers the person who stays wrote and they found useful, and their vote on the constellation's name.
+        // The sky: a debate they started and voted on, seven stars from answers the person who stays wrote and they found useful, and
+        // their vote on the constellation's name.
         const debate = unwrap(
           await rooms.rooms.create(erasedAsFriend.authority, {
             version: 'rooms.v1',
@@ -471,46 +471,6 @@ describe('account deletion (real database)', () => {
             side: 'a',
           }),
         );
-        const ritualId = randomUUID();
-        await rooms.db
-          .insertInto('rooms.rituals')
-          .values({
-            ritual_id: ritualId,
-            room_id: room.roomId,
-            day: '2026-10-24',
-            kind: 'flaw',
-            payload: JSON.stringify({
-              sentences: ['One sentence.', 'Another sentence that was altered.', 'A third sentence.'],
-              flawIndex: 1,
-              original: 'Another sentence that was not altered.',
-              source: {
-                assetId: randomUUID(),
-                assetRevision: 1,
-                blockId: 'b1',
-                start: 0,
-                end: 80,
-                quoteHash: 'a'.repeat(64),
-              },
-            }),
-            payload_version: 'ritual.v1',
-            state: 'approved',
-            made_by: 'template',
-            created_at: new Date('2026-10-24T07:00:00Z'),
-            decided_at: new Date('2026-10-24T07:30:00Z'),
-            decided_by: 'cli:ci',
-          })
-          .execute();
-        // An old tap on the removed Spot the flaw, as a fixture row: its table stays until a later migration drops it.
-        await rooms.db
-          .insertInto('rooms.ritual_solves')
-          .values({
-            ritual_id: ritualId,
-            account_id: erasedAsFriend.accountId,
-            picked: 1,
-            correct: true,
-            solved_at: new Date('2026-10-24T08:00:00Z'),
-          })
-          .execute();
         // Seven answers by the person who stays, in a question the person asked and found each answer useful: seven stars.
         const question = unwrap(
           await rooms.rooms.create(erasedAsFriend.authority, {
@@ -535,66 +495,6 @@ describe('account deletion (real database)', () => {
         );
         unwrap(await setPresence(rooms, stayer, room.roomId));
         unwrap(await setPresence(rooms, erasedAsFriend, room.roomId));
-        // A finished Launch they played and the first question they answered, as labelled fixture rows: a place and an answer. The
-        // Launch itself is gone from the product; its tables are dropped by a later migration, until when erasure still clears them.
-        const deckId = randomUUID();
-        const launchId = randomUUID();
-        const startedAt = new Date('2026-10-24T08:00:00Z');
-        await rooms.db
-          .insertInto('rooms.rituals')
-          .values({
-            ritual_id: deckId,
-            room_id: room.roomId,
-            day: '2026-10-24',
-            kind: 'launch',
-            payload: JSON.stringify({ questions: [] }),
-            payload_version: 'ritual.v1',
-            state: 'approved',
-            made_by: 'template',
-            created_at: new Date('2026-10-24T07:00:00Z'),
-            decided_at: new Date('2026-10-24T07:30:00Z'),
-            decided_by: 'cli:ci',
-          })
-          .execute();
-        await rooms.db
-          .insertInto('rooms.launches')
-          .values({
-            launch_id: launchId,
-            room_id: room.roomId,
-            deck_ritual_id: deckId,
-            questions: JSON.stringify(
-              Array.from({ length: 5 }, (_, index) => ({
-                prompt: `Fixture question ${String(index + 1)}?`,
-                options: ['First option', 'Second option'],
-                answer: 0,
-                explain: 'Because the fixture says so.',
-                source: { assetId: talkContent.assetId, assetRevision: 1, stopId: `s${String(index + 1)}` },
-              })),
-            ),
-            starts_at: startedAt,
-            created_at: startedAt,
-            state: 'finished',
-            finished_at: new Date(startedAt.getTime() + 120_000),
-            played: 1,
-            star: false,
-          })
-          .execute();
-        await rooms.db
-          .insertInto('rooms.launch_players')
-          .values({ launch_id: launchId, account_id: erasedAsFriend.accountId, joined_at: startedAt })
-          .execute();
-        await rooms.db
-          .insertInto('rooms.launch_answers')
-          .values({
-            launch_id: launchId,
-            round: 1,
-            account_id: erasedAsFriend.accountId,
-            choice: 0,
-            elapsed_ms: 3_000,
-            correct: true,
-            answered_at: new Date(startedAt.getTime() + 10_000),
-          })
-          .execute();
         // A Reel they shared to watch together and joined: the link that says they shared it, and their place among the viewers
         // (a labelled fixture row: the use cases are proved in rooms-watch.test.ts).
         const watched = randomUUID();
@@ -619,20 +519,6 @@ describe('account deletion (real database)', () => {
             account_id: erasedAsFriend.accountId,
           })
           .execute();
-        // What the room remembers, in words the person chose as its moderator, and the audit of that edit (D-247): labelled
-        // fixture rows; `rooms-memory.test.ts` proves the real path and that the edit stays when the account goes.
-        await rooms.db
-          .insertInto('rooms.room_memory')
-          .values({
-            room_id: room.roomId,
-            state: 'ready',
-            source: 'moderator',
-            body: 'A fixture memory a moderator wrote.',
-            edited_by_account_id: erased.accountId,
-            edited_at: rooms.clock.now,
-            updated_at: rooms.clock.now,
-          })
-          .execute();
         // A post to the Feed with a source of their own, a post of someone who stays that they voted on, and a vote on theirs
         // (D-271 to D-273): the post's words, its source and the votes are theirs to erase.
         unwrap(
@@ -648,17 +534,6 @@ describe('account deletion (real database)', () => {
           }),
         );
         unwrap(await votePost(rooms, erasedAsFriend, room.roomId, stayersPost.discussionId));
-        await rooms.db
-          .insertInto('rooms.memory_edits')
-          .values({
-            edit_id: randomUUID(),
-            room_id: room.roomId,
-            by_account_id: erased.accountId,
-            action: 'replace',
-            body_sha256: 'a'.repeat(64),
-            at: rooms.clock.now,
-          })
-          .execute();
       } finally {
         await rooms.close();
       }

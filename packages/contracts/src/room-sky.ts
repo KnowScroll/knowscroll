@@ -24,10 +24,9 @@ export const ROOM_DEBATE_MAX_HOURS = 168;
 
 /**
  * What earns a star (R3 E): a human answer marked Useful by someone else, and a debate closed by vote. An AI never earns one.
- * `daily_solved` (Spot the flaw) and `launch_finished` are stars of removed features: old rows are still read, nothing earns
- * a new one, and the migration that deletes them narrows this list.
+ * Spot the flaw and Launch earned stars once; migration 0133 deleted those stars with the features.
  */
-export const RoomStarActSchema = z.enum(['answer_useful', 'debate_closed', 'daily_solved', 'launch_finished']);
+export const RoomStarActSchema = z.enum(['answer_useful', 'debate_closed']);
 export type RoomStarAct = z.infer<typeof RoomStarActSchema>;
 
 const Counter = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
@@ -63,7 +62,6 @@ export type RoomSky = z.infer<typeof RoomSkySchema>;
  * - `by`: the person whose answer was marked useful (R3 names them). Absent when that person is blocked by the reader, the
  *   answer was removed or its author's account is gone. Who marked it is never said (D-168).
  * - `title`: the debate that closed, by the title rules of a topic (D-168).
- * - `played`: how many people answered the Launch. The podium is gone after the night (D-221), so no one is named.
  * - `opens`: the discussion a tap opens, present only when this reader may read it.
  */
 export const RoomStarSchema = z
@@ -73,14 +71,12 @@ export const RoomStarSchema = z
     constellation: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
     by: PublicPersonRefSchema.optional(),
     title: z.string().min(1).max(80).refine(isPublicLabel).optional(),
-    played: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional(),
     opens: z.strictObject({ discussionId: UuidSchema }).optional(),
   })
   .refine(
     (star) =>
       (star.by === undefined || star.act === 'answer_useful') &&
       (star.title === undefined || star.act === 'debate_closed') &&
-      (star.played === undefined || star.act === 'launch_finished') &&
       (star.opens === undefined || star.act === 'answer_useful' || star.act === 'debate_closed'),
   );
 export type RoomStar = z.infer<typeof RoomStarSchema>;

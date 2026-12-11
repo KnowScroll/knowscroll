@@ -38,7 +38,7 @@ export function memoryAnswerSchema(memberNames: readonly string[]): z.ZodType<Me
     .strictObject({ kind: z.enum(['memory', 'nothing_to_add']), text: z.string().max(4000) })
     .superRefine((answer, context) => {
       if (answer.kind === 'nothing_to_add') return;
-      const problem = memoryProblem(answer.text, 'residents', memberNames);
+      const problem = memoryProblem(answer.text, memberNames);
       if (problem !== undefined)
         context.addIssue({ code: 'custom', path: ['text'], message: 'Invalid text', params: { safeCode: problem } });
     });

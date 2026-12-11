@@ -309,9 +309,9 @@ describe('a resident’s profile', () => {
     expect(screen.queryByTestId('memory-editor')).not.toBeOnTheScreen();
   });
 
-  it('says that a moderator wrote it when one did', async () => {
-    await open(feed({ memory: { state: 'ready', text: 'Beginners are welcome.', by: 'moderator' } }));
-    expect(screen.getByTestId('resident-memory')).toHaveTextContent(has('A moderator wrote this.'));
+  it('says how it was written when there is something remembered', async () => {
+    await open(feed({ memory: { state: 'ready', text: 'Beginners are welcome.', by: 'residents' } }));
+    expect(screen.getByTestId('resident-memory')).toHaveTextContent(has('Written from what members said.'));
   });
 });
 

@@ -40,25 +40,6 @@ const START = new Date(Date.UTC(2026, 9, 26, 10, 0, 0));
 const HOUR = 3_600_000;
 const dayOf = (at: Date) => at.toISOString().slice(0, 10);
 
-/** A labelled fixture of a stored Spot the flaw, which the removed feature once approved. Not provider output. */
-const FIXTURE_FLAW = {
-  sentences: [
-    'Seasons come from the tilt of the Earth.',
-    'The Earth is closest to the Sun in July.',
-    'So the northern summer is warm because of the tilt.',
-  ],
-  flawIndex: 1,
-  original: 'The Earth is closest to the Sun in January.',
-  source: {
-    assetId: '0199b000-0000-7000-8000-000000000001',
-    assetRevision: 1,
-    blockId: 'b1',
-    start: 0,
-    end: 120,
-    quoteHash: 'a'.repeat(64),
-  },
-};
-
 describe('the sky (real PostgreSQL)', () => {
   let database: TestDatabase<Database>;
   let world: RoomWorld;
@@ -131,25 +112,6 @@ describe('the sky (real PostgreSQL)', () => {
     const sent = unwrap(await say(w, author, roomId, question, text));
     unwrap(await markUseful(w, giver, roomId, question, sent.messageId));
     return sent.messageId;
-  }
-
-  /** A stored Spot the flaw of the removed feature, as a fixture row: its tap table is dropped by a later migration. */
-  async function fixtureFlawRitual(roomId: string, day = dayOf(world.clock.now)) {
-    const ritualId = randomUUID();
-    await sql`
-      insert into rooms.rituals (ritual_id, room_id, day, kind, payload, payload_version, state, made_by, created_at,
-        decided_at, decided_by)
-      values (${ritualId}::uuid, ${roomId}::uuid, ${day}::date, 'flaw', ${JSON.stringify(FIXTURE_FLAW)}::jsonb,
-        'ritual.v1', 'approved', 'template', ${world.clock.now}, ${world.clock.now}, 'cli:ci')`.execute(world.db);
-    return ritualId;
-  }
-
-  /** An old tap on that Spot the flaw: leaving, a Clear and a deletion still take it back while its table exists. */
-  async function fixtureOldTap(roomId: string, accountId: string) {
-    const ritualId = await fixtureFlawRitual(roomId);
-    await sql`
-      insert into rooms.ritual_solves (ritual_id, account_id, picked, correct, solved_at)
-      values (${ritualId}::uuid, ${accountId}::uuid, 1, true, ${world.clock.now})`.execute(world.db);
   }
 
   describe('what earns a star', () => {
@@ -723,7 +685,6 @@ describe('the sky (real PostgreSQL)', () => {
           side: 'a',
         }),
       );
-      await fixtureOldTap(roomId, person.accountId);
       for (let index = 0; index < 7; index++) await usefulAnswer(roomy, roomId, asha, ravi, `Fill ${String(index)}`);
       unwrap(
         await roomy.rooms.nameConstellation(person.authority, {
@@ -737,18 +698,18 @@ describe('the sky (real PostgreSQL)', () => {
       return { roomId, person };
     }
 
-    it('deletes votes and taps when they leave, and keeps the stars', async () => {
+    it('deletes votes when they leave, and keeps the stars', async () => {
       at(180);
       const { roomId, person } = await actedMember();
       const stars = await starTotal(roomId);
       expect(stars).toBeGreaterThan(0);
       unwrap(await world.rooms.leave(person.authority, { version, commandId: randomUUID(), roomId }));
-      for (const table of ['rooms.debate_votes', 'rooms.constellation_votes', 'rooms.ritual_solves'])
+      for (const table of ['rooms.debate_votes', 'rooms.constellation_votes'])
         expect(await countFor(table, person.accountId), table).toBe(0);
       expect(await starTotal(roomId)).toBe(stars);
     });
 
-    it('erases the tap with a Clear, keeps the votes, then deletes everything with the account and exports it first', async () => {
+    it('keeps the votes through a Clear, then deletes everything with the account and exports it first', async () => {
       at(190);
       const { roomId, person } = await actedMember();
       const exported = await makeWithPersonalScope(database.db, { lockTimeoutMs: 5_000 })(person.authority, (scope) =>
@@ -756,12 +717,10 @@ describe('the sky (real PostgreSQL)', () => {
       );
       if (exported.kind !== 'entered') throw new Error('export refused');
       const section = JSON.stringify(exported.value.sections['rooms']);
-      expect(section).toContain('spotTheFlawTaps');
       expect(section).toContain('debateVotes');
       expect(section).toContain('constellationNameVotes');
 
       await clearRecordingPerson(database, boss, person);
-      expect(await countFor('rooms.ritual_solves', person.accountId)).toBe(0);
       expect(await countFor('rooms.debate_votes', person.accountId)).toBe(1);
       expect(await countFor('rooms.constellation_votes', person.accountId)).toBe(1);
 
@@ -773,7 +732,7 @@ describe('the sky (real PostgreSQL)', () => {
       });
       expect((await deleting.request(cleared.authority, { receiptId })).kind).toBe('accepted');
       expect(await deleting.process({ v: 1, deletionId: receiptId })).toBe('completed');
-      for (const table of ['rooms.debate_votes', 'rooms.constellation_votes', 'rooms.ritual_solves'])
+      for (const table of ['rooms.debate_votes', 'rooms.constellation_votes'])
         expect(await countFor(table, person.accountId), table).toBe(0);
       expect(await starTotal(roomId)).toBeGreaterThan(0);
     });

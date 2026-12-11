@@ -94,9 +94,8 @@ export function ResidentSheet({
                 'Nothing yet. Residents write this from what members talk about, once there is enough to remember.'}
             </Text>
             <Text variant="metaS" color={content.ink2}>
-              {feed.memory.state === 'ready' && feed.memory.by === 'moderator'
-                ? 'A moderator wrote this.'
-                : 'Written from what members said. It never has a name, and it leaves out anyone who keeps their messages out of what AI reads.'}
+              Written from what members said. It never has a name, and it leaves out anyone who keeps their messages out
+              of what AI reads.
             </Text>
           </View>
           <View style={styles.section} testID="resident-rhythm">

@@ -151,7 +151,7 @@ for (const { name, size } of VIEWPORTS) {
     await expect(page.getByTestId('sky-line')).toHaveText('7 of 7 stars');
     await expect(page.getByTestId('constellation').getByRole('button')).toHaveCount(7);
     await page.getByRole('button', { name: 'Star 1 of 7' }).click();
-    await expect(page.getByTestId('sky-moment')).toContainText('Spot the flaw found · 21 Oct');
+    await expect(page.getByTestId('sky-moment')).toContainText('Asha’s answer marked useful · 21 Oct');
     await expect(page.getByText('Name this constellation')).toBeVisible();
     await expect(page.getByText(/\d votes?$/)).toHaveCount(0);
     await shoot(page, `${name}-sky-naming`);
@@ -204,10 +204,10 @@ for (const { name, size } of VIEWPORTS) {
     await expect(moments).toBeVisible();
     await expect(page.getByTestId('star-moment-0')).toContainText('Asha’s answer marked useful · 27 Oct');
     await expect(page.getByTestId('star-moment-1')).toContainText('Debate closed: Is Pluto a planet? · 26 Oct');
-    await expect(page.getByTestId('star-moment-2')).toContainText('Spot the flaw found · 25 Oct');
-    await expect(page.getByTestId('star-moment-3')).toContainText('Launch, 24 Oct · 5 played');
+    await expect(page.getByTestId('star-moment-2')).toContainText('Asha’s answer marked useful · 25 Oct');
+    await expect(page.getByTestId('star-moment-3')).toContainText('Debate closed: Is Pluto a planet? · 24 Oct');
     await expect(page.getByTestId('star-moment-4')).toContainText('Asha’s answer marked useful · 23 Oct');
-    await expect(moments.getByRole('link')).toHaveCount(3);
+    await expect(moments.getByRole('link')).toHaveCount(5);
     await shoot(page, `${name}-sky`);
     expect(await seriousViolations(page)).toEqual([]);
 

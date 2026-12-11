@@ -84,7 +84,6 @@ export interface NewFind {
 /** The memory a room has, as a pass reads it. */
 export interface MemoryRow {
   readonly state: 'ready' | 'stale';
-  readonly source: 'derived' | 'moderator';
   readonly body: string | null;
   readonly coversThrough: Date | undefined;
 }
@@ -233,7 +232,6 @@ export interface LiveEventRow {
 
 export interface MemoryView {
   readonly state: 'ready' | 'stale';
-  readonly source: 'derived' | 'moderator';
   readonly body: string | null;
 }
 

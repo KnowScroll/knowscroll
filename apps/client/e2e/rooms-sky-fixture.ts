@@ -28,20 +28,13 @@ export const skyWorld = (stars: number): SkyWorld => ({
 
 /**
  * The moment of the nth newest star, as the server reads it for this reader: an answer of Asha's (named, and it opens her question topic), a debate
- * with its title, and, as stars of the removed Today and Launch stay readable, a Spot the flaw and a Launch with how many played. Authored examples.
+ * with its title: the two acts that earn a star. Authored examples.
  */
 function momentOf(index: number) {
   const day = `2026-10-${String(27 - index).padStart(2, '0')}`;
-  switch (index % 4) {
-    case 0:
-      return { act: 'answer_useful', day, by: person(1, 'Asha'), opens: { discussionId: answerTopicId } };
-    case 1:
-      return { act: 'debate_closed', day, title: 'Is Pluto a planet?', opens: { discussionId: answerTopicId } };
-    case 2:
-      return { act: 'daily_solved', day };
-    default:
-      return { act: 'launch_finished', day, played: 5 };
-  }
+  return index % 2 === 0
+    ? { act: 'answer_useful', day, by: person(1, 'Asha'), opens: { discussionId: answerTopicId } }
+    : { act: 'debate_closed', day, title: 'Is Pluto a planet?', opens: { discussionId: answerTopicId } };
 }
 
 /** The sky as every read of the room carries it, worked out from the star count by the rule the server uses. */

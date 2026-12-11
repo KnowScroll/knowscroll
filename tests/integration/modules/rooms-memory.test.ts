@@ -7,11 +7,10 @@
 import { randomUUID } from 'node:crypto';
 import { sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { eraseCurrentAccount, exportCurrentPerson } from '@knowscroll/backend/erasure-registry';
+import { eraseCurrentAccount } from '@knowscroll/backend/erasure-registry';
 import { createBoss } from '@knowscroll/backend/infrastructure/jobs';
-import { makeWithPersonalScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
+import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { deleteAccountFor } from '@knowscroll/backend/modules/identity/nest-providers';
-import { openToEveryone } from '../support/audience.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { gate } from '../support/fixture-model.js';
 import {
@@ -558,99 +557,14 @@ describe('what the residents remember (real PostgreSQL, CI fixture model)', () =
     });
   });
 
-  describe('a moderator’s own words from before the command went', () => {
-    /** The rows the removed command used to make, written directly: a moderator's text and its audit row. */
-    async function moderatorText(r: Room, by: Friend, text: string) {
-      const now = new Date('2026-11-01T00:40:00Z');
-      await database.db
-        .insertInto('rooms.room_memory')
-        .values({
-          room_id: r.roomId,
-          state: 'ready',
-          source: 'moderator',
-          body: text,
-          messages_read: 0,
-          edited_by_account_id: by.accountId,
-          edited_at: now,
-          updated_at: now,
-        })
-        .execute();
-      await database.db
-        .insertInto('rooms.memory_edits')
-        .values({
-          edit_id: randomUUID(),
-          room_id: r.roomId,
-          by_account_id: by.accountId,
-          action: 'replace',
-          body_sha256: 'a'.repeat(64),
-          at: now,
-        })
-        .execute();
-    }
-
+  describe('a moderator’s own words', () => {
+    // Migration 0133 deleted the moderator's texts and the table that audited them; the column only holds a derived text now.
     it('has no command: a moderator cannot replace or clear what the residents remember', async () => {
       const r = await room();
       expect('replaceMemory' in world.rooms).toBe(false);
       const feed = await readFeed(world, r.moderator, r.roomId);
       expect(feed).not.toHaveProperty('canEditMemory');
       expect(await memoryRow(world.db, r.roomId)).toBeUndefined();
-    });
-
-    it('still stands, read as the moderator’s, and no removal or refresh replaces it', async () => {
-      const r = await room();
-      await talk(r, 12);
-      await moderatorText(r, r.moderator, 'The room is for beginners. Please be patient with questions.');
-      const { look, model } = feedHeartbeat(world);
-      expect(await readFeed(world, r.members[0]!, r.roomId)).toMatchObject({
-        memory: {
-          state: 'ready',
-          by: 'moderator',
-          text: 'The room is for beginners. Please be patient with questions.',
-        },
-      });
-      const sent = await talk(r, 30, 'after');
-      unwrap(await hideMessage(world, r.moderator, r.roomId, r.general, sent[0]!));
-      unwrap(await setPreferences(world, r.members[1]!, r.roomId, { keepOut: true }));
-      expect(await memoryRow(world.db, r.roomId)).toMatchObject({ state: 'ready', source: 'moderator' });
-      at('2026-11-01T09:10:00Z');
-      expect((await look(r.slug)).memory).toEqual({ kind: 'dropped', reason: 'not_due' });
-      expect(model.calls).toHaveLength(0);
-    });
-
-    it('keeps its audit when the moderator’s account is deleted, and the export names the edit without its words', async () => {
-      const r = await room();
-      const editor = await namedPerson();
-      expect(await joinRoom(world, editor, r.roomId)).toMatchObject({ kind: 'ok' });
-      await makeModerator(world, r.slug, editor);
-      await moderatorText(r, editor, 'Words only the moderator chose.');
-      const exported = await makeWithPersonalScope(database.db, { lockTimeoutMs: 5_000 })(editor.authority, (scope) =>
-        exportCurrentPerson(scope, { accountId: editor.accountId }, openToEveryone),
-      );
-      if (exported.kind !== 'entered') throw new Error('export refused');
-      const section = JSON.stringify(exported.value.sections['rooms']);
-      expect(section).toContain('"memoryEdits":[{"room":"Fixture room","action":"replaced"');
-      expect(section).not.toContain('Words only the moderator chose.');
-      const receiptId = randomUUID();
-      const deleting = deleteAccountFor(database.db, boss, {
-        eraseAccountData: eraseCurrentAccount,
-        lockTimeoutMs: 5_000,
-      });
-      expect((await deleting.request(editor.authority, { receiptId })).kind).toBe('accepted');
-      expect(await deleting.process({ v: 1, deletionId: receiptId })).toBe('completed');
-      const row = await memoryRow(world.db, r.roomId);
-      expect(row).toMatchObject({
-        state: 'ready',
-        source: 'moderator',
-        body: 'Words only the moderator chose.',
-        edited_by_account_id: null,
-      });
-      const edits = await database.db
-        .selectFrom('rooms.memory_edits')
-        .selectAll()
-        .where('room_id', '=', r.roomId)
-        .execute();
-      expect(edits).toHaveLength(1);
-      expect(edits[0]).toMatchObject({ action: 'replace', by_account_id: null });
     });
   });
 

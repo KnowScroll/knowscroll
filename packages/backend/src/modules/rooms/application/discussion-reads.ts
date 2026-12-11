@@ -103,7 +103,7 @@ async function postStanding(
   lock: RoomLock,
   discussion: Pick<DiscussionRow, 'discussionId' | 'kind' | 'personPost'>,
 ): Promise<PostStanding> {
-  if (discussion.kind !== 'find' && discussion.kind !== 'intro') return 'shown';
+  if (discussion.kind !== 'find') return 'shown';
   const [first] = await p.discussions.messages(lock, discussion.discussionId, { before: 2, limit: 1 });
   if (first === undefined || first.hidden) return 'removed';
   return discussion.personPost && first.text === null ? 'author_deleted' : 'shown';

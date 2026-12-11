@@ -303,13 +303,12 @@ export function feedStore(db: Kysely<Database>): FeedStore {
     async memory(scope, roomId) {
       const row = await productionTransactionOf(scope)
         .selectFrom('rooms.room_memory')
-        .select(['state', 'source', 'body', 'covers_through'])
+        .select(['state', 'body', 'covers_through'])
         .where('room_id', '=', roomId)
         .executeTakeFirst();
       if (row === undefined) return undefined;
       return {
         state: row.state === 'ready' ? 'ready' : 'stale',
-        source: row.source === 'moderator' ? 'moderator' : 'derived',
         body: row.body,
         coversThrough: row.covers_through === null ? undefined : new Date(row.covers_through),
       };
@@ -375,15 +374,13 @@ export function feedStore(db: Kysely<Database>): FeedStore {
     },
 
     async storeMemory(scope, memory) {
-      // A moderator's text stands: only a derived row (or none) is written over.
       await sql`
         insert into rooms.room_memory (room_id, state, source, body, covers_from, covers_through, messages_read, turn_id, updated_at)
         values (${memory.roomId}::uuid, 'ready', 'derived', ${memory.body}, ${memory.coversFrom}, ${memory.coversThrough},
           ${memory.messagesRead}, ${memory.turnId}::uuid, ${memory.at})
         on conflict (room_id) do update set state = 'ready', source = 'derived', body = excluded.body,
           covers_from = excluded.covers_from, covers_through = excluded.covers_through, messages_read = excluded.messages_read,
-          turn_id = excluded.turn_id, edited_by_account_id = null, edited_at = null, updated_at = excluded.updated_at
-        where rooms.room_memory.source = 'derived'`.execute(productionTransactionOf(scope));
+          turn_id = excluded.turn_id, updated_at = excluded.updated_at`.execute(productionTransactionOf(scope));
     },
   };
 }
@@ -549,14 +546,13 @@ export const feedReadStore: FeedReadStore = {
   async memory(lock) {
     const row = await sharedTransactionOf(lock.shared)
       .selectFrom('rooms.room_memory')
-      .select(['state', 'source', 'body'])
+      .select(['state', 'body'])
       .where('room_id', '=', lock.roomId)
       .executeTakeFirst();
     return row === undefined
       ? undefined
       : {
           state: row.state === 'ready' ? 'ready' : 'stale',
-          source: row.source === 'moderator' ? 'moderator' : 'derived',
           body: row.body,
         };
   },

@@ -150,9 +150,8 @@ export async function skyOfRoom(p: RoomPorts, lock: RoomLock): Promise<RoomSky> 
 /**
  * The stars as a member reads them, each with the moment that earned it (R3 E5, D-341). A star holds no account, so everything
  * here is read from the act's own rows for this reader: an answer's author is named only while the answer is shown and the
- * reader has not blocked them (and never who marked it, D-168); a debate's title follows the title rules of a topic (D-168);
- * a Launch says how many played and nobody by name, as its podium is gone after the night (D-221). A star opens a discussion only
- * when there is one this reader may read.
+ * reader has not blocked them (and never who marked it, D-168); a debate's title follows the title rules of a topic (D-168).
+ * A star opens a discussion only when there is one this reader may read.
  */
 export async function momentsOfStars(
   p: RoomPorts,
@@ -162,7 +161,7 @@ export async function momentsOfStars(
   stars: readonly { act: StarActName; sourceKey: string; day: string; constellation: number }[],
 ): Promise<RoomStar[]> {
   const keysOf = (act: StarActName) => stars.filter((star) => star.act === act).map((star) => star.sourceKey);
-  const sources = await p.sky.sources(lock, { answers: keysOf('answer_useful'), launches: keysOf('launch_finished') });
+  const sources = await p.sky.sources(lock, { answers: keysOf('answer_useful') });
   const authorIds = [
     ...new Set(
       [...sources.answers.values()].flatMap((source) =>
@@ -192,15 +191,8 @@ export async function momentsOfStars(
         ...(hidden ? {} : { opens: { discussionId: source.discussionId } }),
       };
     }
-    if (star.act === 'debate_closed') {
-      const title = titles.get(star.sourceKey);
-      return title === undefined ? base : { ...base, title, opens: { discussionId: star.sourceKey } };
-    }
-    if (star.act === 'launch_finished') {
-      const played = sources.launches.get(star.sourceKey);
-      return played === undefined || played < 1 ? base : { ...base, played };
-    }
-    return base;
+    const title = titles.get(star.sourceKey);
+    return title === undefined ? base : { ...base, title, opens: { discussionId: star.sourceKey } };
   });
 }
 

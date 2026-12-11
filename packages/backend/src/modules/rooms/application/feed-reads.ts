@@ -24,7 +24,7 @@ import type { FindQuery, FindRow } from './feed-ports.js';
 /** What a reader is told the residents remember: the words while they stand, nothing once they were erased. */
 const memoryShown = (memory: MemoryView | undefined): RoomMemory =>
   memory?.state === 'ready' && memory.body !== null
-    ? { state: 'ready', text: memory.body, by: memory.source === 'moderator' ? 'moderator' : 'residents' }
+    ? { state: 'ready', text: memory.body, by: 'residents' }
     : { state: 'none' };
 
 /** The posts a reader is listed, in the order they asked for: Hot ranked by code, New and Top ordered by the store. */

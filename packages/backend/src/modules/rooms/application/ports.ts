@@ -26,7 +26,7 @@ import type { CastMember } from '../domain/cast.js';
 import type { ContributionKind, InhabitantId } from '../domain/contribution.js';
 import type { AiLevel, EarlierPlace, JoinRule, RoomRole, RoomStatus } from '../domain/membership.js';
 import type { CapCounts, RefusalCap } from '../domain/router.js';
-import type { StarAct, StoredStarAct } from '../domain/sky.js';
+import type { StarAct } from '../domain/sky.js';
 import type { MessageTrigger, SpeechTrigger } from '../domain/triggers.js';
 import type { CastDueJob, CastPassJob, SummariseJob } from '../events.js';
 import type { FindQuery, FindRow, LiveEventRow, MemoryStaleCause, MemoryView, ResidentFacts } from './feed-ports.js';
@@ -183,10 +183,9 @@ export interface DiscussionRow {
   readonly discussionId: string;
   readonly roomId: string;
   /**
-   * `general` is the room's own place to talk (one per room); `topic` is any other. Stored `today` and `intro` rows are still read
-   * until the v6 migration removes them; nothing makes one now.
+   * `general` is the room's own place to talk (one per room); `topic` is any other; `find` is a post of the Feed.
    */
-  readonly kind: 'general' | 'topic' | 'today' | 'find' | 'intro';
+  readonly kind: 'general' | 'topic' | 'find';
   readonly title: string;
   /**
    * The title is the first words of the message the topic began from, not what the starter typed. It is then another
@@ -295,7 +294,7 @@ export interface DiscussionFigures {
 /** A shown message of the room's recent window, and the kind of discussion it sits in (never that discussion's title). */
 export interface WindowMessage {
   readonly message: MessageRow;
-  readonly discussionKind: 'general' | 'topic' | 'today' | 'find' | 'intro';
+  readonly discussionKind: 'general' | 'topic' | 'find';
 }
 
 /**
@@ -645,8 +644,8 @@ export interface SummaryStore {
 
 // --- The sky and debates (migration 0085) ------------------------------------------
 
-/** The act of a stored star: the two that earn now, and the two of the removed Today and Launch that old stars keep. */
-export type StarActName = StoredStarAct;
+/** The act of a stored star: a Useful answer or a closed debate. */
+export type StarActName = StarAct;
 
 export interface StarRecord {
   readonly starId: string;
@@ -688,13 +687,10 @@ export interface SkyStore {
     limit: number,
   ): Promise<readonly { act: StarActName; sourceKey: string; day: string; constellation: number }[]>;
   /**
-   * The rows that stars of these acts point at: the marked answers and the Launches' player counts. Read only for a sky read, which
-   * has no star's account to give: a star holds none, so who wrote an answer is found from the message itself (D-341).
+   * The rows that stars of these acts point at: the marked answers. Read only for a sky read, which has no star's account to give:
+   * a star holds none, so who wrote an answer is found from the message itself (D-341).
    */
-  sources(
-    lock: RoomLock,
-    keys: { readonly answers: readonly string[]; readonly launches: readonly string[] },
-  ): Promise<StarSources>;
+  sources(lock: RoomLock, keys: { readonly answers: readonly string[] }): Promise<StarSources>;
   /**
    * Where each of these messages stands among the stars of its constellation, for the answers that earned one (D-346): the
    * first star of a constellation is place 1. A message that earned none is absent.
@@ -709,7 +705,7 @@ export interface SkyStore {
   setVote(lock: RoomLock, no: number, accountId: string, candidate: 0 | 1 | 2, now: Date): Promise<void>;
   /**
    * Deletes what a member contributed here that is theirs to take back when they leave or are removed: their votes on
-   * constellation names and debates and their taps on the removed Spot the flaw. A star they earned has no account and stays.
+   * constellation names and debates. A star they earned has no account and stays.
    */
   forgetMember(lock: RoomLock, accountId: string): Promise<void>;
   /** The sky of each of these rooms, for the stations of a map. */
@@ -873,7 +869,7 @@ export interface FeedReadStore {
   /** The posts and the replies under them made since `since`, newest first, at most `limit`: what the live strip chooses among. */
   liveEvents(lock: RoomLock, since: Date, limit: number): Promise<readonly LiveEventRow[]>;
   memory(lock: RoomLock): Promise<MemoryView | undefined>;
-  /** Erases the words of a derived memory that read what was just removed, kept out or deleted. A moderator's text is not touched. */
+  /** Erases the words of a derived memory that read what was just removed, kept out or deleted. */
   markMemoryStale(lock: RoomLock, cause: MemoryStaleCause): Promise<void>;
 }
 

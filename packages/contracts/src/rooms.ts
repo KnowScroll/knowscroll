@@ -144,8 +144,6 @@ export const RoomSpeechTriggerSchema = z.enum([
   'overstated_claim',
   'answer_overstated',
   'feed_find',
-  /** Read only, from rows stored before scouts were deleted; nothing writes it. The migration that drops those rows drops this. */
-  'scout_find',
 ]);
 export type RoomSpeechTrigger = z.infer<typeof RoomSpeechTriggerSchema>;
 
@@ -190,10 +188,10 @@ export type RoomSummary = z.infer<typeof RoomSummarySchema>;
 /**
  * What a discussion is for. Every room has one `general`, its place to talk, made with the room. A `topic` is
  * any other discussion, and a `find` is a resident's post about one library asset: it has a root, no starter, and lives in
- * the room's Feed (v3 R-8). `today` is the removed daily channel: old rows keep the value until the migration that deletes
- * them, and nothing makes a new one.
+ * the room's Feed (v3 R-8). The daily channel (`today`) and the resident introductions (`intro`) were deleted with their rows
+ * by migration 0133.
  */
-export const RoomDiscussionKindSchema = z.enum(['general', 'topic', 'today', 'find', 'intro']);
+export const RoomDiscussionKindSchema = z.enum(['general', 'topic', 'find']);
 export type RoomDiscussionKind = z.infer<typeof RoomDiscussionKindSchema>;
 
 /**
@@ -562,15 +560,15 @@ export type RoomResidentProfile = z.infer<typeof RoomResidentProfileSchema>;
 /**
  * What the room's residents remember about it: a few short lines derived from what members discussed, naming no member (code
  * refuses a text with a member's name or handle in it) and never from a member who keeps their messages out of what AI reads.
- * `moderator` says a moderator wrote it (a text from before moderators lost the command to replace it). It goes (`none`) when a message it read is removed,
- * kept out or deleted, and is written again from what is left.
+ * It goes (`none`) when a message it read is removed, kept out or deleted, and is written again from what is left. `by` is
+ * `residents` because moderators no longer write it.
  */
 export const RoomMemorySchema = z.discriminatedUnion('state', [
   z.strictObject({ state: z.literal('none') }),
   z.strictObject({
     state: z.literal('ready'),
     text: z.string().min(1).max(ROOM_MEMORY_MAX_CHARS),
-    by: z.enum(['residents', 'moderator']),
+    by: z.literal('residents'),
   }),
 ]);
 export type RoomMemory = z.infer<typeof RoomMemorySchema>;

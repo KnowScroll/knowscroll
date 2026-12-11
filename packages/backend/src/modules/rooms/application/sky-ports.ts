@@ -12,9 +12,7 @@ export interface AnswerSource {
   readonly authorAccountId: string | null;
 }
 
-/** The room's own rows that a star of each act points at. */
+/** The room's own rows that a star points at. A debate's star is read from the debate itself. */
 export interface StarSources {
   readonly answers: ReadonlyMap<string, AnswerSource>;
-  /** How many people answered a finished Launch, by Launch. */
-  readonly launches: ReadonlyMap<string, number>;
 }

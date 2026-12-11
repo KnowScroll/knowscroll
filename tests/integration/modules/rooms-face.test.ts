@@ -1,7 +1,7 @@
 /**
- * Every room has a face (v3 R-4, D-170) over real PostgreSQL. A room wears the kit already stored as approved, or the
- * default its ID gives it. Nothing proposes or approves a kit any more (Rooms v6), so the rows here are written the way
- * an earlier operator left them, and the test reads what a member and a preview are shown.
+ * Every room has a face (v3 R-4, D-170) over real PostgreSQL. A room wears the highest revision of the kit stored for it, or the
+ * default its ID gives it. Nothing proposes or approves a kit any more (Rooms v6, migration 0133 removed the review state), so
+ * the rows here are written directly, and the test reads what a member and a preview are shown.
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
@@ -23,8 +23,6 @@ const KIT = {
   cast: { explainer: 'atom', skeptic: 'gear' },
 };
 
-type ReviewState = 'pending' | 'approved' | 'rejected' | 'superseded';
-
 describe('every room has a face (real PostgreSQL)', () => {
   let database: TestDatabase<Database>;
   let world: RoomWorld;
@@ -40,9 +38,8 @@ describe('every room has a face (real PostgreSQL)', () => {
 
   const room = async (topicId = 'machine-learning') => seedRoom(world, { topic: { kind: 'system', id: topicId } });
 
-  /** A kit row as an earlier operator's review left it. */
-  async function storeKit(roomId: string, revision: number, state: ReviewState, kit: object = KIT): Promise<void> {
-    const reviewed = state === 'pending' ? null : START;
+  /** A kit row as a later room writer will leave it: one revision of the room's kit. */
+  async function storeKit(roomId: string, revision: number, kit: object = KIT): Promise<void> {
     await world.db
       .insertInto('rooms.room_identity')
       .values({
@@ -50,13 +47,10 @@ describe('every room has a face (real PostgreSQL)', () => {
         revision,
         kit: JSON.stringify(kit),
         kit_version: 'station-kit.v1',
-        review_state: state,
         role_version: 'station-kit.2',
         model: 'ci-fixture',
         attempt_id: null,
         proposed_at: START,
-        reviewed_at: reviewed,
-        reviewed_by: reviewed === null ? null : 'cli:ci',
       })
       .execute();
   }
@@ -67,7 +61,7 @@ describe('every room has a face (real PostgreSQL)', () => {
     return (await memberView(world, member!, roomId)).room.identity;
   }
 
-  it('wears the default its ID gives it when no kit is approved, and the default always validates', async () => {
+  it('wears the default its ID gives it when no kit is stored, and the default always validates', async () => {
     const { roomId } = await room();
     const first = await shown(roomId);
     expect(RoomKitSchema.safeParse(first?.kit).success).toBe(true);
@@ -77,19 +71,11 @@ describe('every room has a face (real PostgreSQL)', () => {
     expect((await shown(other.roomId))?.kit).not.toEqual(first?.kit);
   });
 
-  it('shows a stored approved kit to members and previews, and never one that waits or was rejected', async () => {
+  it('shows the stored kit to members and previews', async () => {
     const { roomId } = await room();
-    const unchanged = await shown(roomId);
-    await storeKit(roomId, 1, 'rejected');
-    expect(await shown(roomId)).toEqual(unchanged);
-    await storeKit(roomId, 2, 'pending');
-    expect(await shown(roomId)).toEqual(unchanged);
-
-    await sql`update rooms.room_identity set review_state = 'rejected', reviewed_at = now(), reviewed_by = 'cli:ci'
-      where room_id = ${roomId}::uuid and revision = 2`.execute(world.db);
-    await storeKit(roomId, 3, 'approved');
-    const approved = (await shown(roomId))?.kit as RoomKit;
-    expect(approved).toMatchObject(KIT);
+    await storeKit(roomId, 1);
+    const kit = (await shown(roomId))?.kit as RoomKit;
+    expect(kit).toMatchObject(KIT);
     // A person who has not joined sees the same face in the room's preview.
     const stranger = await seedFriend(world.db, world.friends);
     const preview = unwrap(
@@ -98,22 +84,25 @@ describe('every room has a face (real PostgreSQL)', () => {
     expect(preview).toMatchObject({ status: 'preview', room: { identity: { kit: { emblem: KIT.emblem } } } });
   });
 
-  it('shows the approved kit and not the one it superseded', async () => {
+  it('shows the highest revision and not an earlier one', async () => {
     const { roomId } = await room();
-    await storeKit(roomId, 1, 'superseded');
-    await storeKit(roomId, 2, 'approved', {
+    await storeKit(roomId, 1);
+    await storeKit(roomId, 2, {
       ...KIT,
       motion: 'ripple',
       emblem: { frame: 'arch', glyph: 'book' },
     });
     expect((await shown(roomId))?.kit).toMatchObject({ motion: 'ripple', emblem: { frame: 'arch', glyph: 'book' } });
+    // A new revision takes the place of the earlier ones, whatever the order they were written in.
+    await storeKit(roomId, 3, { ...KIT, motion: 'blink' });
+    expect((await shown(roomId))?.kit).toMatchObject({ motion: 'blink' });
   });
 
-  it('draws the default again when an approved kit no longer passes today’s rules', async () => {
+  it('draws the default again when a stored kit no longer passes today’s rules', async () => {
     const { roomId } = await room();
     const first = (await shown(roomId))?.kit;
-    // Approved earlier and broken later (as if a swatch changed): the room shows its default instead.
-    await storeKit(roomId, 1, 'approved', { ...KIT, palette: { ...KIT.palette, ink: 'forest' } });
+    // Stored earlier and broken later (as if a swatch changed): the room shows its default instead.
+    await storeKit(roomId, 1, { ...KIT, palette: { ...KIT.palette, ink: 'forest' } });
     const broken = await shown(roomId);
     expect(RoomKitSchema.safeParse(broken?.kit).success).toBe(true);
     expect(broken?.kit).toEqual(first);

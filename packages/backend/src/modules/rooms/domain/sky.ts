@@ -16,12 +16,6 @@ export const STAR_ACTS = ['answer_useful', 'debate_closed'] as const;
 /** What earns a star now. */
 export type StarAct = (typeof STAR_ACTS)[number];
 
-/**
- * The act of a star as it may be stored. Stars of the removed Today and Launch keep their old acts until the migration that
- * deletes them (the contract's `RoomStarAct`); no new star has one.
- */
-export type StoredStarAct = StarAct | 'daily_solved' | 'launch_finished';
-
 /** Whether a name is an act that earns a star now. */
 export const isStarAct = (act: string): act is StarAct => (STAR_ACTS as readonly string[]).includes(act);
 
@@ -59,7 +53,7 @@ export function starDecision(input: {
 /** The facts of a Useful mark that decide whether the message it marks is a human answer worth a star. */
 export interface UsefulStarFacts {
   readonly discussion: {
-    readonly kind: 'general' | 'topic' | 'today' | 'find' | 'intro';
+    readonly kind: 'general' | 'topic' | 'find';
     readonly tag: 'question' | 'debate' | 'explainer' | 'share' | null;
     readonly startedByAccountId: string | null;
   };
@@ -73,14 +67,12 @@ export interface UsefulStarFacts {
 /**
  * A human answer marked Useful by someone else. The answer is a person's words in a topic tagged a question, by someone
  * other than the person who asked it. A resident's words never earn (an AI is not a person who answered), nor does a mark
- * on one's own message, a card, General chat, a debate or a find (a resident's post about a library asset). A stored Today
- * channel from before v6 still counts, as it did, until the migration deletes those rows; nothing makes a new one.
+ * on one's own message, a card, General chat, a debate or a find (a resident's post about a library asset).
  */
 export function usefulEarnsStar(facts: UsefulStarFacts): boolean {
   if (facts.authorAccountId === null || !facts.hasWords) return false;
   if (facts.authorAccountId === facts.giverAccountId) return false;
   const { discussion } = facts;
-  if (discussion.kind === 'today') return true;
   return (
     discussion.kind === 'topic' &&
     discussion.tag === 'question' &&

@@ -73,7 +73,7 @@ const shortDay = (day: string): string =>
 
 /**
  * What earned a star, in the words R3 E5 uses under the sky ("Asha’s answer marked useful · 25 Oct"). A person is named only
- * where the server named one for this reader; a debate by its title; a Launch by how many played and nobody by name. Without a
+ * where the server named one for this reader; a debate by its title. Without a
  * moment the act's own words stand in, so an answer that was removed or whose author the reader blocked still reads as one found
  * useful.
  */
@@ -84,11 +84,6 @@ export function starMomentWords(star: RoomStar): string {
       return `${star.by === undefined ? 'An answer' : `${star.by.displayName}’s answer`} marked useful · ${day}`;
     case 'debate_closed':
       return `${star.title === undefined ? 'Debate closed' : `Debate closed: ${star.title}`} · ${day}`;
-    // The next two acts earned stars before Today and the Launch were removed; those stars stay readable.
-    case 'daily_solved':
-      return `Spot the flaw found · ${day}`;
-    case 'launch_finished':
-      return star.played === undefined ? `Launch, ${day}` : `Launch, ${day} · ${String(star.played)} played`;
   }
 }
 

@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { RoomStationSchema, RoomSkyViewSchema } from './rooms.js';
-import { NewDebateSchema, RoomDebateSchema, RoomNamingSchema, RoomSkySchema } from './room-sky.js';
+import { NewDebateSchema, RoomDebateSchema, RoomNamingSchema, RoomSkySchema, RoomStarActSchema } from './room-sky.js';
+
+describe('what earns a star', () => {
+  it('is a Useful answer or a closed debate, and nothing a removed feature earned', () => {
+    expect(RoomStarActSchema.options).toEqual(['answer_useful', 'debate_closed']);
+    for (const removed of ['daily_solved', 'launch_finished'])
+      expect(RoomStarActSchema.safeParse(removed).success).toBe(false);
+  });
+});
 
 describe('the sky of a room (D-174)', () => {
   const sky = (over: object) => RoomSkySchema.safeParse({ lit: 3, of: 7, state: 'forming', finished: 0, ...over });
@@ -129,7 +137,6 @@ describe('every number a room shows about its sky', () => {
       'sky.finished',
       'sky.lit',
       'stars.constellation',
-      'stars.played',
       'starsPerDay',
     ]);
     expect(of(RoomDebateSchema)).toEqual(['sides.votes']);
