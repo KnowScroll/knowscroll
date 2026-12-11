@@ -399,3 +399,9 @@ kit that was not the approved one), erases the summaries and the room memory tha
 three review columns of `room_identity` (a room's kit is now its highest revision) and `room_memory.edited_by_account_id` and `edited_at`. The CHECKs
 that listed a removed value (`discussions.kind`, `stars.act`, the message author and trigger sets, the turn trigger and cap sets, `room_memory.source`)
 are replaced by narrower ones, `NOT VALID` then validated. Not backward compatible by design: apply it with the binary that no longer writes these.
+
+0138 adds replies, reactions and mentions to room messages (#960, D-489). `rooms.messages.reply_to_sequence` points at a message of the same
+discussion through a composite foreign key, comes after its original and is set only on a person's message with an author (each check `NOT VALID`,
+then validated). `rooms.message_reactions` holds one row per person, kind and message, with Talk's five kinds. `rooms.message_mentions` holds the
+mentions of a message as the server checked them (a person by account or a resident by name, with the offset and length in the text). Both new
+tables are declared for erasure. Additive for older processes, which never write them.
