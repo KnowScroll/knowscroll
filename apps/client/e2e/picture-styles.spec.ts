@@ -215,6 +215,34 @@ for (const style of STYLES) {
   }
 }
 
+/**
+ * A grid of three columns at 390 px keeps room around its words (#895). The cells of three columns are narrow, so a few plate units
+ * either side decide whether the words look set in a card or jammed against its edge: it used to leave 3 to 6 px. The sample is the
+ * board's `authored-grid-3`, short cells such as a Scroll writes. At the plate's scale of 0.96 the table's roomy setting leaves about
+ * 9 px; the check asks for 7, and for no fallback.
+ */
+for (const style of STYLES) {
+  test(`${style} keeps the words of a grid of three columns off the edges of their cards, at 390`, async ({ page }) => {
+    await openBoard(page, style, runs[0]);
+    expect(await settle(page, 'authored-grid-3', 1)).toBe('ok');
+    const air = await page.evaluate(() => {
+      const svg = document.querySelector('[data-testid="picture-sample-authored-grid-3"] [data-ks-figure-at] svg');
+      if (!(svg instanceof SVGSVGElement)) return null;
+      const sides: number[] = [];
+      for (const label of svg.querySelectorAll('text[data-own^="g3s-x"]')) {
+        const card = svg.querySelector(`[data-part="${label.getAttribute('data-own')}"]`)?.getBoundingClientRect();
+        if (card === undefined) continue;
+        const box = label.getBoundingClientRect();
+        sides.push(box.left - card.left, card.right - box.right);
+      }
+      return { least: Math.min(...sides), cells: sides.length / 2 };
+    });
+    expect(air).not.toBeNull();
+    expect(air?.cells).toBe(12);
+    expect(air?.least, "the least air between a cell's words and its card, in px").toBeGreaterThanOrEqual(7);
+  });
+}
+
 // The reader's largest text size (200 %) is not swept here: the board builds every sample at once, which on a loaded runner holds
 // the page past any sane wait, while a reader draws one or two pictures at a time. What 200 % must do (fit with no fault, or fail the
 // audit so the host draws the list) is the pen's audit, unit-tested in packages/ui (styled/), and the host's fallback is tested there.

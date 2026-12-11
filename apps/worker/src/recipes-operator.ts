@@ -17,12 +17,15 @@ import {
   makeProposeRecipes,
   MAX_PROPOSAL_RETRY,
   previewRecipeProposal,
+  RETIRE_REASON_MAX,
+  retireStoredRecipe,
 } from '@knowscroll/backend/modules/content/nest-providers';
 
 type Print = (result: Record<string, unknown>) => void;
 
 const USAGE_PROPOSE = 'content propose-recipes --topic <planet id> [--facet <facet id>] [--retry <1-2>] [--dry-run]';
 const USAGE_LIST = `content recipes [--status ${RECIPE_STATUSES.join('|')}]`;
+const USAGE_RETIRE = 'content recipe retire --key <recipe key> --reason "<why>"';
 
 export interface ProposeRecipesOptions {
   readonly topic: string | undefined;
@@ -162,6 +165,55 @@ export async function recipesCommand(
   } catch (error) {
     if (error instanceof ConfigurationError) logEvent('config.invalid', { problems: error.problems });
     else logEvent('process.crashed', { reasonCode: 'recipes_list_failed', error });
+    return 1;
+  }
+}
+
+/**
+ * `content recipe retire --key <key> --reason "<why>"` (D-482): retires one stored recipe by hand. It is never chosen again, no take of it
+ * starts and a job already queued for it ends without research or a model request; its Scroll, if it has one, is left as it is. The reason
+ * (1 to {@link RETIRE_REASON_MAX} characters, one line) is kept with the recipe and shown by `content recipes`. A recipe of the library
+ * plan is not retired here: the plan is edited in code. Shared database only: no provider, no personal root. Output is codes.
+ *
+ * Exit status: 0 retired, 2 bad usage, no such stored recipe or already retired, 1 a failure.
+ */
+export async function retireRecipeCommand(
+  options: {
+    readonly subcommand: string | undefined;
+    readonly key: string | undefined;
+    readonly reason: string | undefined;
+  },
+  print: Print,
+  logEvent: LogEvent,
+): Promise<number> {
+  const reason = options.reason?.trim();
+  if (
+    options.subcommand !== 'retire' ||
+    options.key === undefined ||
+    !/^gen-[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(options.key) ||
+    reason === undefined ||
+    reason === '' ||
+    reason.length > RETIRE_REASON_MAX ||
+    /\p{C}/u.test(reason)
+  ) {
+    print({ result: 'usage', usage: USAGE_RETIRE });
+    return 2;
+  }
+  try {
+    const config = readContentOperatorConfig(process.env);
+    const database = createDatabase<Database>(config.database, {
+      onIdleClientError: (error) => logEvent('database.idle_client_error', { error }),
+    });
+    try {
+      const result = await retireStoredRecipe(database.db, options.key, reason);
+      print({ command: 'content recipe retire', ...result });
+      return result.kind === 'retired' ? 0 : 2;
+    } finally {
+      await database.close();
+    }
+  } catch (error) {
+    if (error instanceof ConfigurationError) logEvent('config.invalid', { problems: error.problems });
+    else logEvent('process.crashed', { reasonCode: 'recipe_retire_failed', error });
     return 1;
   }
 }

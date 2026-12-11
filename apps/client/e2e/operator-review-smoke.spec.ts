@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import broadStreet from '@knowscroll/scroll-model/fixtures/broad-street-v3-ci.json';
-import { coverFrameOfV3, describePicture, type ScrollDocumentV3 } from '@knowscroll/scroll-model';
+import { beatsOfV3, coverFrameOfV3, describePicture, type ScrollDocumentV3 } from '@knowscroll/scroll-model';
 import { signedInAccount } from './account-fixture';
 import { id } from './encounter-fixture';
 
@@ -18,6 +18,10 @@ const document = broadStreet as unknown as ScrollDocumentV3;
 const frame = coverFrameOfV3(document);
 if (frame === undefined) throw new Error('the fixture shows a picture');
 const coverWords = describePicture(frame.picture, frame.state);
+// The cover draws the picture whole; the essay draws it as its first beat shows it. The same picture, in the state each draws it in (D-482).
+const firstShown = beatsOfV3(document).find((beat) => beat.show?.picture === frame.picture.id)?.show;
+if (firstShown === undefined) throw new Error('a beat of the fixture shows the cover picture');
+const essayWords = describePicture(frame.picture, firstShown.state);
 
 const ASSET = id(700);
 const OTHER = id(701);
@@ -254,7 +258,7 @@ for (const appearance of appearances) {
         await expect(scroller(page)).toBeVisible();
         await expect(cover(page)).toHaveCount(0);
         await expect(scroller(page).getByRole('heading', { level: 1, name: document.title })).toBeVisible();
-        await expect(scroller(page).getByRole('img', { name: coverWords, exact: true }).first()).toBeAttached();
+        await expect(scroller(page).getByRole('img', { name: essayWords, exact: true }).first()).toBeAttached();
         // No sources until they are asked for.
         await expect(page.getByTestId(`review-sources-${FIRST_BEAT}`)).toHaveCount(0);
         await page.getByTestId('review-sources-toggle').click();

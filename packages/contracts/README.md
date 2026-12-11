@@ -98,7 +98,7 @@ A Scroll offer may carry a `cover` (`OfferCoverSchema`): the kicker, the reading
 minutes and, for an essay, `readStops` (a v2's paragraphs, a document v3's beats) and a `figure`. `offer-cover.v1`
 (`OFFER_COVER_SCHEMA`) has a stage frame as its figure (the first state of a v2 stage). `offer-cover.v2`
 (`OFFER_COVER_V2_SCHEMA`) is the same cover whose figure is a stage frame or a `PictureFrame` (`{ picture, state }`,
-the first picture of a document v3 in the state its first beat shows). With a picture frame, an optional `pictureStyle`
+the first picture of a document v3, drawn whole: every item reached, nothing lit, D-482). With a picture frame, an optional `pictureStyle`
 is the Scroll's picture style (its primary topic's, D-455), so the cover draws its picture as the opened Scroll does; a
 cover with no picture frame never carries one (#895). The title and dek stay in `metadata`.
 `ExposureDocumentResponse` has an optional `livePictures` (`[{ pictureId, program, kitVersion, title?, controls? }]`, at most 24, each program at most

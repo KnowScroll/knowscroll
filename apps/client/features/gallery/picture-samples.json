@@ -671,7 +671,61 @@
         "lit": ["p1-s4"],
         "upTo": 4
       }
-    ]
+    ],
+    "cover": {
+      "kicker": "A closer look",
+      "title": "How a key finds its slot in a hash table",
+      "dek": "A hash function turns a key into a position in an array. Collisions are handled, and a fuller table answers more slowly.",
+      "minutes": 3.6
+    }
+  },
+  {
+    "key": "held-decoder",
+    "origin": "published",
+    "scroll": "How a decoder-only model writes, one token at a time",
+    "picture": {
+      "id": "p1",
+      "kind": "flow",
+      "steps": [
+        {
+          "id": "p1-s1",
+          "note": "The material available before the next token is chosen.",
+          "tone": "mark",
+          "label": "Prompt and earlier tokens"
+        },
+        {
+          "id": "p1-s2",
+          "note": "Earlier pieces of text receive scores for this prediction.",
+          "label": "Attention weighs the past"
+        },
+        {
+          "id": "p1-s3",
+          "note": "The model extends the sequence by a single token.",
+          "label": "One token is produced"
+        },
+        {
+          "id": "p1-s4",
+          "note": "The longer sequence becomes the input for another pass.",
+          "label": "Token joins the text"
+        }
+      ],
+      "title": "One token at a time",
+      "caption": "The model works with the text that already exists."
+    },
+    "states": [
+      {
+        "upTo": 2
+      },
+      {
+        "upTo": 4
+      }
+    ],
+    "cover": {
+      "kicker": "A closer look",
+      "title": "How a decoder-only model writes, one token at a time",
+      "dek": "Why a model first learns to guess, then adds one token at a time before task training and human feedback shape its behaviour.",
+      "minutes": 3.1
+    }
   },
   {
     "key": "held-horizon",
@@ -968,6 +1022,276 @@
       },
       {
         "upTo": 8
+      }
+    ]
+  },
+  {
+    "key": "authored-grid-3",
+    "origin": "authored",
+    "scroll": "Authored for the style checks: a grid of three columns",
+    "picture": {
+      "id": "g3s",
+      "kind": "grid",
+      "rows": [
+        {
+          "id": "g3s-r1",
+          "label": "Scheme"
+        },
+        {
+          "id": "g3s-r2",
+          "label": "Host"
+        },
+        {
+          "id": "g3s-r3",
+          "label": "Port"
+        },
+        {
+          "id": "g3s-r4",
+          "label": "Path"
+        }
+      ],
+      "cells": [
+        {
+          "id": "g3s-x1",
+          "row": "g3s-r1",
+          "text": "The protocol",
+          "column": "g3s-k1"
+        },
+        {
+          "id": "g3s-x2",
+          "row": "g3s-r1",
+          "text": "http or https",
+          "column": "g3s-k2"
+        },
+        {
+          "id": "g3s-x3",
+          "row": "g3s-r1",
+          "text": "https, not http",
+          "column": "g3s-k3"
+        },
+        {
+          "id": "g3s-x4",
+          "row": "g3s-r2",
+          "text": "The server name",
+          "column": "g3s-k1"
+        },
+        {
+          "id": "g3s-x5",
+          "row": "g3s-r2",
+          "text": "Which site it is",
+          "column": "g3s-k2"
+        },
+        {
+          "id": "g3s-x6",
+          "row": "g3s-r2",
+          "text": "The shop, not the blog",
+          "column": "g3s-k3"
+        },
+        {
+          "id": "g3s-x7",
+          "row": "g3s-r3",
+          "text": "The number after the colon",
+          "column": "g3s-k1"
+        },
+        {
+          "id": "g3s-x8",
+          "row": "g3s-r3",
+          "text": "Which program answers",
+          "column": "g3s-k2"
+        },
+        {
+          "id": "g3s-x9",
+          "row": "g3s-r3",
+          "text": "8080, not 443",
+          "column": "g3s-k3"
+        },
+        {
+          "id": "g3s-x10",
+          "row": "g3s-r4",
+          "text": "Where the page sits",
+          "column": "g3s-k1"
+        },
+        {
+          "id": "g3s-x11",
+          "row": "g3s-r4",
+          "text": "Not part of the check",
+          "column": "g3s-k2"
+        },
+        {
+          "id": "g3s-x12",
+          "row": "g3s-r4",
+          "text": "Free to differ",
+          "column": "g3s-k3"
+        }
+      ],
+      "title": "What an origin check compares",
+      "caption": "Three parts must match; the path never counts.",
+      "columns": [
+        {
+          "id": "g3s-k1",
+          "label": "What is compared"
+        },
+        {
+          "id": "g3s-k2",
+          "label": "Why it matters"
+        },
+        {
+          "id": "g3s-k3",
+          "label": "An example"
+        }
+      ]
+    },
+    "states": [
+      {
+        "lit": ["g3s-r1"],
+        "upTo": 1
+      },
+      {
+        "lit": ["g3s-r2"],
+        "upTo": 2
+      },
+      {
+        "lit": ["g3s-r3"],
+        "upTo": 3
+      },
+      {
+        "lit": ["g3s-r4"],
+        "upTo": 4
+      }
+    ]
+  },
+  {
+    "key": "authored-grid-3-long",
+    "origin": "authored",
+    "scroll": "Authored for the style checks: a grid of three columns, long cells",
+    "picture": {
+      "id": "g3l",
+      "kind": "grid",
+      "rows": [
+        {
+          "id": "g3l-r1",
+          "label": "Scheme"
+        },
+        {
+          "id": "g3l-r2",
+          "label": "Host"
+        },
+        {
+          "id": "g3l-r3",
+          "label": "Port"
+        },
+        {
+          "id": "g3l-r4",
+          "label": "Path"
+        }
+      ],
+      "cells": [
+        {
+          "id": "g3l-x1",
+          "row": "g3l-r1",
+          "text": "The protocol in front of the address",
+          "column": "g3l-k1"
+        },
+        {
+          "id": "g3l-x2",
+          "row": "g3l-r1",
+          "text": "A page on http can be read on the way",
+          "column": "g3l-k2"
+        },
+        {
+          "id": "g3l-x3",
+          "row": "g3l-r1",
+          "text": "https, not http",
+          "column": "g3l-k3"
+        },
+        {
+          "id": "g3l-x4",
+          "row": "g3l-r2",
+          "text": "The name of the server",
+          "column": "g3l-k1"
+        },
+        {
+          "id": "g3l-x5",
+          "row": "g3l-r2",
+          "text": "Another site must not read your data",
+          "column": "g3l-k2"
+        },
+        {
+          "id": "g3l-x6",
+          "row": "g3l-r2",
+          "text": "The shop, not the blog",
+          "column": "g3l-k3"
+        },
+        {
+          "id": "g3l-x7",
+          "row": "g3l-r3",
+          "text": "The number after the colon",
+          "column": "g3l-k1"
+        },
+        {
+          "id": "g3l-x8",
+          "row": "g3l-r3",
+          "text": "Two programs on one machine differ",
+          "column": "g3l-k2"
+        },
+        {
+          "id": "g3l-x9",
+          "row": "g3l-r3",
+          "text": "8080, not 443",
+          "column": "g3l-k3"
+        },
+        {
+          "id": "g3l-x10",
+          "row": "g3l-r4",
+          "text": "Where in the site the page sits",
+          "column": "g3l-k1"
+        },
+        {
+          "id": "g3l-x11",
+          "row": "g3l-r4",
+          "text": "Not part of the check at all",
+          "column": "g3l-k2"
+        },
+        {
+          "id": "g3l-x12",
+          "row": "g3l-r4",
+          "text": "Two pages may share an origin",
+          "column": "g3l-k3"
+        }
+      ],
+      "title": "What an origin check compares",
+      "caption": "Three parts must match; the path never counts.",
+      "columns": [
+        {
+          "id": "g3l-k1",
+          "label": "What is compared"
+        },
+        {
+          "id": "g3l-k2",
+          "label": "Why it matters"
+        },
+        {
+          "id": "g3l-k3",
+          "label": "An example"
+        }
+      ]
+    },
+    "states": [
+      {
+        "lit": ["g3l-r1"],
+        "upTo": 1
+      },
+      {
+        "lit": ["g3l-r2"],
+        "upTo": 2
+      },
+      {
+        "lit": ["g3l-r3"],
+        "upTo": 3
+      },
+      {
+        "lit": ["g3l-r4"],
+        "upTo": 4
       }
     ]
   }

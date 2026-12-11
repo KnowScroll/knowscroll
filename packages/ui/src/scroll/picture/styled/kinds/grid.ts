@@ -7,12 +7,32 @@ import { accTint, probeOf, toneOf, type PictureOf } from './common';
 type GridPicture = PictureOf<'grid'>;
 type Cell = GridPicture['cells'][number];
 
-interface Config {
+/**
+ * How much room the table keeps around its words, in plate units: `hp` and `cp` are the total side padding of a row heading and of a
+ * cell, `vp` the padding above and below the words of a row, `rowMin` the least row, `head` the total side padding of a column heading
+ * and `gap` the gap between cells. `roomy` is for three columns, whose cells are narrow enough that a few units either side decide
+ * whether the words look set in a box or jammed against its edge (390 px, #895); `tight` is for lettering so wide that the others
+ * cannot keep every word whole.
+ */
+interface Tier {
+  readonly hp: number;
+  readonly cp: number;
+  readonly vp: number;
+  readonly rowMin: number;
+  readonly head: number;
+  /** The height a column heading takes besides its lines: the air above it, and the underline's below. */
+  readonly headV: number;
+  readonly gap: number;
+}
+const ROOMY: Tier = { hp: 18, cp: 20, vp: 18, rowMin: 44, head: 16, headV: 16, gap: 6 };
+const MIDDLING: Tier = { hp: 14, cp: 16, vp: 14, rowMin: 40, head: 12, headV: 13, gap: 5 };
+const NORMAL: Tier = { hp: 10, cp: 12, vp: 12, rowMin: 36, head: 6, headV: 10, gap: 4 };
+const TIGHT: Tier = { hp: 6, cp: 8, vp: 8, rowMin: 30, head: 6, headV: 10, gap: 4 };
+
+interface Config extends Tier {
   readonly s: number;
   readonly wh: number;
   readonly cw: number;
-  readonly hp: number;
-  readonly cp: number;
   readonly hy: boolean;
   readonly cap: number;
   readonly headH: number;
@@ -49,26 +69,21 @@ export function drawGrid(svg: SVGSVGElement, pic: GridPicture, states: StateList
   );
   const rowCells = (i: number): readonly (Cell | null)[] => at(cellAt, i);
   const PAD = 6;
-  const GAP = 4;
   const LH = 1.1;
   const TOP = 10;
   const pr = probeOf(k);
   const sizeOf = (c: Cell | null, s: number): number => (c && c.size === 'large' ? Math.min(s + 2.5, 19) : s);
-  // tight: smaller inner padding, for lettering so wide that the roomy layout cannot keep every word whole
-  const evalCfg = (s: number, wh: number, tight: boolean, hy = false, cap = 99): Config => {
+  const evalCfg = (s: number, wh: number, tier: Tier, hy = false, cap = 99): Config => {
+    const { hp, cp, vp, rowMin, head, headV, gap } = tier;
     const T0 = (str: string, size: number, width: number): string => (hy ? pr.hyph(str, size, width) : str);
-    const hp = tight ? 6 : 10;
-    const cp = tight ? 8 : 12;
-    const vp = tight ? 8 : 12;
-    const rowMin = tight ? 30 : 36;
-    const cw = (360 - 2 * PAD - wh - nC * GAP) / nC;
+    const cw = (360 - 2 * PAD - wh - nC * gap) / nC;
     let ok = true;
     const hl = cols.map((c) => {
-      const r = pr.wrapN(T0(c.label, s, cw - 6), s, cw - 6);
+      const r = pr.wrapN(T0(c.label, s, cw - head), s, cw - head);
       ok = ok && r.ok;
       return Math.min(r.rows.length, cap);
     });
-    const headH = Math.max(...hl) * s * ts * LH + 10;
+    const headH = Math.max(...hl) * s * ts * LH + headV;
     const rowH = rows.map((r, i) => {
       const h0 = pr.wrapN(T0(r.label, s, wh - hp), s, wh - hp);
       ok = ok && h0.ok;
@@ -83,16 +98,17 @@ export function drawGrid(svg: SVGSVGElement, pic: GridPicture, states: StateList
       });
       return Math.max(rowMin, h);
     });
-    return { s, wh, cw, hp, cp, hy, cap, headH, rowH, ok, total: TOP + headH + sum(rowH) + nR * GAP + 6 };
+    return { ...tier, s, wh, cw, hy, cap, headH, rowH, ok, total: TOP + headH + sum(rowH) + nR * gap + 6 };
   };
   let cfg: Config | null = null;
   const WHS = [66, 74, 84, 96, 108, 120];
   const WHT = [56, 62, 66, 74, 84, 96, 108, 120, 132, 144];
-  for (const tight of [false, true]) {
+  // The roomy tiers are tried first, for three columns only; a table that cannot keep every word whole in them is set as it always was.
+  for (const tier of nC >= 3 ? [ROOMY, MIDDLING, NORMAL, TIGHT] : [NORMAL, TIGHT]) {
     for (const s of [17, 16, 15, 14.5, 14]) {
       let best: Config | null = null;
-      for (const wh of tight ? WHT : WHS) {
-        const c = evalCfg(s, wh, tight);
+      for (const wh of tier === TIGHT ? WHT : WHS) {
+        const c = evalCfg(s, wh, tier);
         if (c.ok && c.total <= 352 && (!best || c.total < best.total)) best = c;
       }
       if (best) {
@@ -105,14 +121,14 @@ export function drawGrid(svg: SVGSVGElement, pic: GridPicture, states: StateList
   if (!cfg) {
     // nothing keeps every word whole inside the plate: whole words first, then the shortest table
     let best: Config | null = null;
-    for (const tight of [false, true])
+    for (const tier of [NORMAL, TIGHT])
       for (const wh of WHT) {
-        const c = evalCfg(14, wh, tight);
+        const c = evalCfg(14, wh, tier);
         if (c.ok && (!best || c.total < best.total)) best = c;
       }
     if (!best)
       for (const wh of WHT) {
-        const c = evalCfg(14, wh, true, true); // hyphenate
+        const c = evalCfg(14, wh, TIGHT, true); // hyphenate
         if (!best || c.total < best.total) best = c;
       }
     // still taller than the plate (far more words than a table can hold in this lettering): cut each cell at a few lines
@@ -121,7 +137,7 @@ export function drawGrid(svg: SVGSVGElement, pic: GridPicture, states: StateList
         let cut: Config | null = null;
         for (const hy of [false, true])
           for (const wh of WHT) {
-            const c = evalCfg(14, wh, true, hy, cap);
+            const c = evalCfg(14, wh, TIGHT, hy, cap);
             if (c.ok && c.total <= 352 && (!cut || c.total < cut.total)) cut = c;
           }
         if (cut) {
@@ -132,11 +148,10 @@ export function drawGrid(svg: SVGSVGElement, pic: GridPicture, states: StateList
     cfg = best;
   }
   if (!cfg) throw new Error('grid: no layout');
-  const { s, wh, cw, hp, cp } = cfg;
+  const { s, wh, cw, hp, cp, vp, head, gap } = cfg;
   const HY = (str: string, size: number, width: number): string => (cfg.hy ? pr.hyph(str, size, width) : str);
   // Rows from the labels as the browser sets them: a lettering whose boxes are taller than the line estimate, or that wraps one
   // more line on another system, grows its row instead of spilling onto the row below (seen on Linux, #900).
-  const vp = hp === 6 ? 8 : 12;
   const real = (str: string, size: number, maxW: number, lines: number): number => {
     const t = k.text('labels', str, { x: 0, y: 0, size, maxW, lines, min: size, lh: LH, halo: false });
     const b = t.box();
@@ -159,7 +174,7 @@ export function drawGrid(svg: SVGSVGElement, pic: GridPicture, states: StateList
   const extra = Math.max(0, H - base);
   rowH = rowH.map((h) => h + Math.min(extra / nR, 34));
   let y = TOP + (H - (base + Math.min(extra, 34 * nR))) / 2;
-  const colX = (j: number): number => PAD + wh + GAP + j * (cw + GAP);
+  const colX = (j: number): number => PAD + wh + gap + j * (cw + gap);
   /** Sets a label in a row of height h at y0, centred by the box the browser gives it (not the line estimate). */
   const centreIn = (lab: Label, x: number, y0: number, h: number, anchor: 'start' | 'middle'): void => {
     const y1 = y0 + (h - lab.height) / 2 + lab.ascent;
@@ -170,18 +185,18 @@ export function drawGrid(svg: SVGSVGElement, pic: GridPicture, states: StateList
   // column headings
   const hy = y;
   cols.map((c, j) => {
-    const lab = k.text('labels', HY(c.label, s, cw - 6), {
+    const lab = k.text('labels', HY(c.label, s, cw - head), {
       x: colX(j) + cw / 2,
       y: 0,
       size: s,
-      maxW: cw - 6,
+      maxW: cw - head,
       lines: cfg.cap < 99 ? Math.min(4, cfg.cap) : 4,
       min: s,
       lh: LH,
       tone: 'ink2',
       halo: false,
     });
-    lab.move(colX(j) + cw / 2, hy + 4 + lab.ascent, 'middle');
+    lab.move(colX(j) + cw / 2, hy + 4 + (cfg.headV - 10) / 2 + lab.ascent, 'middle');
     return lab;
   });
   const headH = cfg.headH;
@@ -199,7 +214,7 @@ export function drawGrid(svg: SVGSVGElement, pic: GridPicture, states: StateList
       k.layer('lines'),
     );
   });
-  y += headH + GAP;
+  y += headH + gap;
   interface Row {
     readonly id: string;
     readonly head: Part;
@@ -210,7 +225,7 @@ export function drawGrid(svg: SVGSVGElement, pic: GridPicture, states: StateList
     const pen = k.penFor(r.id);
     const h = at(rowH, i);
     const y0 = y;
-    y += h + GAP;
+    y += h + gap;
     const head = k.part(r.id, { d: pen.rect(PAD, y0, wh, h, 9) });
     const hl = k.text('labels', HY(r.label, s, wh - hp), {
       x: PAD + wh / 2,

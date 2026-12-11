@@ -55,6 +55,13 @@ const FIGURE_WIDE = { least: 190, most: 360 } as const;
 const FIGURE_LEAST = 140;
 const GAP = spacing[4];
 const PAD = spacing[4];
+/**
+ * What a phone's cover keeps clear above and below its content, and above its opening: less than a wide screen's. The picture is
+ * what gives way when the words take the height, and a drawing in a style needs its own height at the least scale its labels can be
+ * read at (its label floor), so every unit not spent on air is a unit the picture may keep. Two covers of real Scrolls fell back to
+ * the old look on a phone 820 to 832 px tall for want of 3 to 15 px (#895); these 24 px give both their picture.
+ */
+const PHONE_PAD = spacing[2];
 const BUTTON = 44;
 
 interface Measured {
@@ -102,6 +109,7 @@ export function EssayCover({
   const [measured, setMeasured] = useState<Partial<Measured>>({});
   const bounds = wide ? FIGURE_WIDE : FIGURE_PHONE;
   const frame = 2 * borderWidth.regular;
+  const pad = wide ? PAD : PHONE_PAD;
 
   // What is left for the picture once everything else is measured at its own size (large text included). Before the first
   // measure the picture has its least height, and the measure then settles it.
@@ -114,7 +122,7 @@ export function EssayCover({
     const others =
       measured.main -
       (!measured.mainHasPlate || measured.plate === undefined || measured.plate === 0 ? 0 : measured.plate + GAP);
-    const room = height - bottomInset - (others + measured.strip + 2 * PAD + GAP) - GAP;
+    const room = height - bottomInset - (others + measured.strip + 2 * pad + GAP) - GAP;
     drawing = room < FIGURE_LEAST ? undefined : Math.floor(Math.min(bounds.most, room - frame));
   }
 
@@ -138,7 +146,12 @@ export function EssayCover({
 
   return (
     <View style={[styles.cover, { height, backgroundColor: page.ground }]} testID={testID} {...scrollPageSurface()}>
-      <ScrollView contentContainerStyle={[styles.content, { minHeight: height, paddingBottom: PAD + bottomInset }]}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { minHeight: height, paddingTop: pad, paddingBottom: pad + bottomInset },
+        ]}
+      >
         <View style={column}>
           <View style={styles.main} onLayout={measuringMain} testID="essay-cover-body">
             <View style={styles.topRow}>
@@ -164,7 +177,12 @@ export function EssayCover({
             </View>
             {/* A tap anywhere on the opening or the picture opens the Scroll; the Read button is the one control for it. */}
             <Pressable accessible={false} focusable={false} tabIndex={-1} onPress={onOpen} style={styles.touch}>
-              <EssayOpening kicker={kicker} title={title} dek={dek} style={styles.opening} />
+              <EssayOpening
+                kicker={kicker}
+                title={title}
+                dek={dek}
+                style={wide ? styles.opening : styles.openingPhone}
+              />
               {figure === undefined || drawing === undefined ? null : (
                 <CoverFigure
                   figure={figure}
@@ -282,7 +300,7 @@ function NextStrip({
 
 const styles = StyleSheet.create({
   cover: { width: '100%', overflow: 'hidden' },
-  content: { paddingHorizontal: layout.gutter, paddingVertical: PAD, alignItems: 'center', flexGrow: 1 },
+  content: { paddingHorizontal: layout.gutter, alignItems: 'center', flexGrow: 1 },
   // Fills the cover's height, so the strip rests at its foot when the rest is short.
   column: { width: '100%', flexGrow: 1, justifyContent: 'space-between', gap: GAP },
   main: { gap: GAP },
@@ -290,6 +308,8 @@ const styles = StyleSheet.create({
   moves: { flexDirection: 'row', gap: spacing[2] },
   touch: { gap: GAP },
   opening: { paddingTop: spacing[2] },
+  // The opening's own air above it (24 px) is not kept on a phone, where the position row and its gap are above it already.
+  openingPhone: { paddingTop: 0 },
   plate: { width: '100%', borderWidth: borderWidth.regular, borderRadius: radius.lg, overflow: 'hidden' },
   wayIn: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[3] },
   strip: {
