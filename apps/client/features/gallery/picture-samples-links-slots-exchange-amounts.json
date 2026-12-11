@@ -494,5 +494,285 @@
         "lit": ["top"]
       }
     ]
+  },
+  {
+    "key": "curve-follow",
+    "origin": "authored",
+    "scroll": "Authored for the style checks: a curve inked as it goes, marked points, a level line and a drop line",
+    "picture": {
+      "id": "c1",
+      "kind": "curve",
+      "title": "Filling a tank",
+      "caption": "The level rises fast, then slows as it nears the top.",
+      "x": {
+        "label": "Time"
+      },
+      "y": {
+        "label": "Water level"
+      },
+      "curves": [
+        {
+          "id": "c1-a",
+          "shape": "log",
+          "label": "Level",
+          "tone": "cool"
+        }
+      ],
+      "items": [
+        {
+          "id": "c1-i1",
+          "label": "Fast at first",
+          "note": "The tap runs full.",
+          "span": {
+            "from": 0,
+            "to": 3
+          }
+        },
+        {
+          "id": "c1-i2",
+          "label": "Half full",
+          "at": 5
+        },
+        {
+          "id": "c1-i3",
+          "label": "Slows near the top",
+          "span": {
+            "from": 6,
+            "to": 10
+          }
+        }
+      ],
+      "lines": [
+        {
+          "id": "c1-l1",
+          "axis": "y",
+          "at": 9,
+          "label": "overflow",
+          "with": "c1-i3"
+        },
+        {
+          "id": "c1-l2",
+          "axis": "x",
+          "at": 5,
+          "label": "half time",
+          "with": "c1-i2"
+        }
+      ],
+      "reveal": "follow"
+    },
+    "states": [
+      {
+        "upTo": 1,
+        "lit": ["c1-i1"]
+      },
+      {
+        "upTo": 2,
+        "lit": ["c1-i2"]
+      },
+      {
+        "upTo": 3,
+        "lit": ["c1-i3"]
+      },
+      {
+        "upTo": 3,
+        "lit": ["c1-a"]
+      },
+      {}
+    ]
+  },
+  {
+    "key": "scatter-smooth",
+    "origin": "authored",
+    "scroll": "Authored for the style checks: an upright cloud, a smooth fit, a hollow set held back",
+    "picture": {
+      "id": "s1",
+      "kind": "scatter",
+      "title": "Fitting a trend",
+      "caption": "A smooth curve follows the trend; a wiggle chases every dot.",
+      "x": {
+        "label": "Hours of practice",
+        "low": "fewer",
+        "high": "more"
+      },
+      "y": {
+        "label": "Skill"
+      },
+      "groups": [
+        {
+          "id": "s1-g1",
+          "label": "Learners",
+          "at": {
+            "x": 5,
+            "y": 5
+          },
+          "extent": "large",
+          "form": "band",
+          "lean": "rising",
+          "bend": "bowl",
+          "count": 22
+        },
+        {
+          "id": "s1-g2",
+          "at": {
+            "x": 8,
+            "y": 2
+          },
+          "extent": "small",
+          "form": "blob",
+          "count": 8,
+          "marker": "hollow"
+        },
+        {
+          "id": "s1-g3",
+          "at": {
+            "x": 2,
+            "y": 8
+          },
+          "extent": "medium",
+          "form": "band",
+          "lean": "upright",
+          "count": 10
+        }
+      ],
+      "items": [
+        {
+          "id": "s1-i1",
+          "label": "Smooth fit",
+          "fit": {
+            "form": "smooth",
+            "group": "s1-g1"
+          }
+        },
+        {
+          "id": "s1-i2",
+          "label": "Held back",
+          "group": "s1-g2"
+        },
+        {
+          "id": "s1-i3",
+          "label": "One learner",
+          "path": [
+            {
+              "x": 1,
+              "y": 2
+            },
+            {
+              "x": 4,
+              "y": 5
+            }
+          ]
+        }
+      ]
+    },
+    "states": [
+      {
+        "upTo": 1,
+        "lit": ["s1-i1"]
+      },
+      {
+        "upTo": 2,
+        "lit": ["s1-i2"]
+      },
+      {
+        "upTo": 3,
+        "lit": ["s1-i3"]
+      },
+      {
+        "lit": ["s1-g3"]
+      }
+    ]
+  },
+  {
+    "key": "timeline-dated",
+    "origin": "authored",
+    "scroll": "Authored for the style checks: a dated timeline whose items give dates and no words, and one stretch",
+    "picture": {
+      "id": "t1",
+      "kind": "timeline",
+      "title": "Three reigns",
+      "caption": "Each bar is one reign.",
+      "axis": {
+        "label": "Year",
+        "from": "1,000",
+        "to": "1,300"
+      },
+      "items": [
+        {
+          "id": "t1-i1",
+          "label": "First reign",
+          "at": "1,000",
+          "until": "1,090"
+        },
+        {
+          "id": "t1-i2",
+          "label": "A short one",
+          "at": "1,120"
+        },
+        {
+          "id": "t1-i3",
+          "label": "Last reign",
+          "note": "The longest.",
+          "at": "1,150",
+          "until": "1,300"
+        }
+      ]
+    },
+    "states": [
+      {
+        "upTo": 1
+      },
+      {
+        "upTo": 2,
+        "lit": ["t1-i2"]
+      },
+      {
+        "upTo": 3
+      }
+    ]
+  },
+  {
+    "key": "timeline-undated",
+    "origin": "authored",
+    "scroll": "Authored for the style checks: an undated timeline of lengths, with a moment",
+    "picture": {
+      "id": "t2",
+      "kind": "timeline",
+      "title": "A day",
+      "axis": {
+        "label": "The day"
+      },
+      "items": [
+        {
+          "id": "t2-i1",
+          "label": "Wake up",
+          "length": "moment"
+        },
+        {
+          "id": "t2-i2",
+          "label": "School",
+          "when": "most of the day",
+          "length": "long"
+        },
+        {
+          "id": "t2-i3",
+          "label": "Games",
+          "length": "short"
+        },
+        {
+          "id": "t2-i4",
+          "label": "Dinner",
+          "length": "medium"
+        }
+      ]
+    },
+    "states": [
+      {
+        "upTo": 2
+      },
+      {
+        "upTo": 4,
+        "lit": ["t2-i4"]
+      }
+    ]
   }
 ]

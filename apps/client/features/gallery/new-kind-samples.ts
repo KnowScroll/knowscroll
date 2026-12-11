@@ -7,7 +7,15 @@ import type { PictureSample } from './picture-sample';
  * The kinds added in #895 whose styled drawers have landed, so the pictures board shows them (a kind with no drawer is
  * drawn as a plain list, which the board's browser check counts as a fallback). Add a kind here when its drawer lands.
  */
-export const DRAWN_NEW_KINDS: readonly PictureKind[] = ['links', 'slots', 'exchange', 'amounts'];
+export const DRAWN_NEW_KINDS: readonly PictureKind[] = [
+  'curve',
+  'scatter',
+  'timeline',
+  'links',
+  'slots',
+  'exchange',
+  'amounts',
+];
 
 interface FixtureSample {
   readonly key: string;

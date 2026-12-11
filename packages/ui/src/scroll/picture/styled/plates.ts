@@ -126,7 +126,9 @@ export function provisionalHeight(picture: Picture): number {
     case 'plan':
     case 'curve':
     case 'scatter':
+      return 344;
     case 'timeline':
+      return 330;
     case 'links':
     case 'slots':
     case 'exchange':
