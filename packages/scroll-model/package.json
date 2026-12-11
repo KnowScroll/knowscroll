@@ -30,7 +30,8 @@
       "types": "./dist/admission/index.d.ts",
       "default": "./dist/admission/index.js"
     },
-    "./fixtures/*.json": "./fixtures/documents/*.json"
+    "./fixtures/*.json": "./fixtures/documents/*.json",
+    "./fixtures/pictures/*.json": "./fixtures/pictures/*.json"
   },
   "files": [
     "dist"
