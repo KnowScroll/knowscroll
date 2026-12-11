@@ -334,6 +334,10 @@ export const diagnosticCatalogue = {
   'geography.groups_backfilled': { severity: 'info', module: 'geography', fields: ['count'] },
   // A room's look by the residents' heartbeat failed for one room: its slug and the sanitised error. The other rooms are still looked at and the job retries.
   'rooms.feed_room_failed': { severity: 'warn', module: 'rooms', fields: ['context', 'error'] },
+  // A deleted room's rows were removed (#963): how many. No room, no person, no word.
+  'rooms.room_purged': { severity: 'info', module: 'rooms', fields: ['count'] },
+  // The sweep found deleted rooms that still held rows and handed them to their purge: how many rooms.
+  'rooms.deleted_rooms_swept': { severity: 'info', module: 'rooms', fields: ['count'] },
   // The daily purge removed reports about deleted accounts whose 90 days were over (D-055).
   'feedback.reports_purged': { severity: 'info', module: 'feedback', fields: ['count'] },
   // The scheduled purge removed Quick answers whose day was over (D-253).

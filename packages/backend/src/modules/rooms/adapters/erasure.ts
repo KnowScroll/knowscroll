@@ -49,6 +49,8 @@ const LIFECYCLE = {
   'rooms.room_presence':
     'the account lease stays after the room is closed, as the coarse "last here" other members read, so it is a standing record: a Clear deletes it too, and so do leaving, removal and deleting the account',
   'rooms.invitations': 'invitations made to or by the account are removed',
+  'rooms.invite_links':
+    'the links the account made are deleted with it (each holds the hash of a secret and the room it opens, never a word); a link of a room that is deleted goes with the room; a Clear keeps them, as it keeps the room',
   'rooms.discussions':
     'the starter link is cleared; the discussion stays for the others; the starter\'s "tell me when a person answers" switch and the marker of the answer they noticed are cleared by a Clear too, and when they leave or are removed',
   'rooms.messages': 'the account authored messages become tombstones (no author, no words, same place and number)',
@@ -125,7 +127,9 @@ async function lockRoomsOf(trx: ReturnType<typeof transactionOf>, account: strin
       where kind = 'private' and (
         maker_account_id = ${account}::uuid
         or (status <> 'deleted'
-          and room_id in (select room_id from rooms.members where account_id = ${account}::uuid and ended_at is null)))
+          and room_id in (select room_id from rooms.members where account_id = ${account}::uuid and ended_at is null))
+        -- A room the account made a link in, even one they have left, so the link goes under the room's lock like every other write to it.
+        or room_id in (select room_id from rooms.invite_links where created_by_account_id = ${account}::uuid))
       union all
       select discussion.room_id, false from rooms.messages message
       join rooms.discussions discussion on discussion.discussion_id = message.discussion_id
@@ -275,6 +279,7 @@ export const roomsErasure: ModuleErasure = declareErasure({
     { schema: 'rooms', table: 'rooms', ownerColumn: 'maker_account_id' },
     { schema: 'rooms', table: 'members', ownerColumn: 'account_id' },
     { schema: 'rooms', table: 'invitations', ownerColumn: 'invitee_account_id,inviter_account_id' },
+    { schema: 'rooms', table: 'invite_links', ownerColumn: 'created_by_account_id' },
     { schema: 'rooms', table: 'discussions', ownerColumn: 'started_by_account_id' },
     { schema: 'rooms', table: 'messages', ownerColumn: 'author_account_id' },
     { schema: 'rooms', table: 'message_snippets', ownerColumn: 'message_id' },
@@ -303,6 +308,7 @@ export const roomsErasure: ModuleErasure = declareErasure({
     { schema: 'rooms', table: 'members', column: 'account_id' },
     { schema: 'rooms', table: 'invitations', column: 'invitee_account_id' },
     { schema: 'rooms', table: 'invitations', column: 'inviter_account_id' },
+    { schema: 'rooms', table: 'invite_links', column: 'created_by_account_id' },
     { schema: 'rooms', table: 'discussions', column: 'started_by_account_id' },
     { schema: 'rooms', table: 'messages', column: 'author_account_id' },
     { schema: 'rooms', table: 'message_reactions', column: 'account_id' },
@@ -433,6 +439,10 @@ export const roomsErasure: ModuleErasure = declareErasure({
       await sql`delete from rooms.invitations
         where invitee_account_id = ${account}::uuid or inviter_account_id = ${account}::uuid`.execute(trx),
     );
+    // The links the person made go with them: a room is communication and goes on, but a link is the person's own door.
+    removed += count(
+      await sql`delete from rooms.invite_links where created_by_account_id = ${account}::uuid`.execute(trx),
+    );
     removed += await settlePrivateRooms(trx, account);
     removed += count(await sql`delete from rooms.members where account_id = ${account}::uuid`.execute(trx));
     return { module: 'rooms', status: 'completed', removed };
@@ -505,7 +515,7 @@ function exportRooms(declaration: ModuleErasure): ModuleExport {
       'rooms.post_votes',
       'rooms.room_presence',
     ],
-    "A mention names the person in someone else's words, so it is theirs and not the person's; what the residents remember belongs to the room and is derived from many people; an invitation is a notice between two members and holds no words of the person; the place where they left off, and how far they have read in each discussion, are private bookkeeping that holds no words; a summary holds a window of the room and no one of its own; a private room's name and look are the room's, and the account that made it is not named in the file; the job queue is delivery bookkeeping.",
+    "A mention names the person in someone else's words, so it is theirs and not the person's; what the residents remember belongs to the room and is derived from many people; an invitation is a notice between two members and holds no words of the person; an invite link holds the hash of a secret and the room it opens, never a word of the person; the place where they left off, and how far they have read in each discussion, are private bookkeeping that holds no words; a summary holds a window of the room and no one of its own; a private room's name and look are the room's, and the account that made it is not named in the file; the job queue is delivery bookkeeping.",
     async (scope, person) => {
       const trx = transactionOf(scope);
       const rooms = await sql<{

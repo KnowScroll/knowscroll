@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import type {
   AwayDismissalSchema,
   ConstellationVoteAcceptanceSchema,
+  CreateRoomLinkResultSchema,
   DebateVoteAcceptanceSchema,
   DiscussionChangesPageSchema,
   DiscussionCreationSchema,
@@ -17,7 +18,10 @@ import type {
   RoomReactionAcceptanceSchema,
   QuestionNoticeAcceptanceSchema,
   PrivateRoomCreationSchema,
+  RoomDeletionAcceptanceSchema,
   RoomInviteAcceptanceSchema,
+  RoomLinkPreviewSchema,
+  RoomLinkRevocationSchema,
   RoomInvitesOpenAcceptanceSchema,
   RoomLookAcceptanceSchema,
   RoomMemberRemovalAcceptanceSchema,
@@ -45,6 +49,7 @@ import type {
   WatchReelsSchema,
   WatchStartedAcceptanceSchema,
   WatchStoppedAcceptanceSchema,
+  JoinRoomByLinkResult,
 } from '@knowscroll/contracts';
 import type { PersonalAuthority, PersonalScopeTx } from '../identity/public.js';
 import type { CastDueJob, CastPassJob, ContributeJob, SummariseJob } from './events.js';
@@ -57,21 +62,28 @@ export {
   ContributeJobSchema,
   SummariseJobSchema,
   FeedHeartbeatJobSchema,
+  PurgeRoomJobSchema,
+  SweepDeletedRoomsJobSchema,
   castDueQueue,
   castPassQueue,
   contributeQueue,
   summariseQueue,
   feedHeartbeatQueue,
+  purgeRoomQueue,
+  sweepDeletedRoomsQueue,
   type CastDueJob,
   type CastPassJob,
   type ContributeJob,
   type SummariseJob,
   type FeedHeartbeatJob,
+  type PurgeRoomJob,
+  type SweepDeletedRoomsJob,
 } from './events.js';
 export { libraryRoomSeeds } from './application/library-rooms.js';
 export { DEFAULT_CAST, type CastMember } from './domain/cast.js';
 export { UNPROMPTED_CAPS } from './domain/router.js';
 export type { RoomSeed } from './application/seeds.js';
+export type { PurgeRoom, SweepDeletedRooms } from './application/purge-room.js';
 
 /**
  * Idea rooms: a room bound to a library topic, its members, the discussions held in it and the
@@ -167,6 +179,38 @@ export interface RoomUseCases {
     authority: PersonalAuthority,
     input: unknown,
   ): Promise<Result<z.infer<typeof RoomMemberRemovalAcceptanceSchema>>>;
+  /**
+   * The maker deletes their private room. It is gone for every member at once and a worker job deletes its rows; a second delete finds
+   * no room and answers `unavailable`.
+   */
+  deleteRoom(
+    authority: PersonalAuthority,
+    input: unknown,
+  ): Promise<Result<z.infer<typeof RoomDeletionAcceptanceSchema>>>;
+  /**
+   * A member makes the room's invite link (any member while invites are on, the maker always), which replaces the link there was. The
+   * first answer carries the secret, once.
+   */
+  createRoomLink(
+    authority: PersonalAuthority,
+    input: unknown,
+  ): Promise<Result<z.infer<typeof CreateRoomLinkResultSchema>>>;
+  /** The maker, or the member who made it, takes the room's link back. */
+  revokeRoomLink(
+    authority: PersonalAuthority,
+    input: unknown,
+  ): Promise<Result<z.infer<typeof RoomLinkRevocationSchema>>>;
+  /**
+   * What a link shows its holder before they join: the room's name and look, who made the link, up to three people inside and how many.
+   * Every link that cannot be used reads the same `unavailable`.
+   */
+  resolveRoomLink(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomLinkPreviewSchema>>>;
+  /**
+   * Joins a private room by a link's secret and sends the person who made the link a friend request when the rules allow one. A real
+   * link that ran out, was taken back or points at a full room is answered exactly (as an answer, not a refusal); everything else that
+   * keeps the holder out is `unavailable`.
+   */
+  joinRoomByLink(authority: PersonalAuthority, input: unknown): Promise<Result<JoinRoomByLinkResult>>;
   moderate(
     authority: PersonalAuthority,
     input: unknown,
@@ -277,6 +321,14 @@ export const RUN_CAST_PASS = Symbol('rooms.runCastPass');
  */
 export type Summarise = (job: SummariseJob, signal: AbortSignal) => Promise<void>;
 export const SUMMARISE = Symbol('rooms.summarise');
+
+/**
+ * The worker's consumer of `rooms.purge-room`: it deletes every row of a deleted room in small batches, children before parents. It
+ * acts as a system actor with no personal scope, because the rows are the room's and no person's; it does nothing for a room that
+ * is not deleted. And the scheduled `rooms.sweep-deleted-rooms`, which hands each deleted room that still holds rows to it.
+ */
+export const PURGE_ROOM = Symbol('rooms.purgeRoom');
+export const SWEEP_DELETED_ROOMS = Symbol('rooms.sweepDeletedRooms');
 
 /**
  * Port for the socket gateway: a member of the room is typing in a discussion, which only holds back an AI turn

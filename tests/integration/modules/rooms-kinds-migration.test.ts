@@ -4,7 +4,7 @@
  * had (no maker, invitations on, its topic), and the new checks hold the kinds to their shape: a private room has a maker and no topic, a
  * room of any other kind has a topic and no maker, and a deleted room may have lost its maker with the account.
  *
- * The rooms are written in SQL: the generated database types describe the schema after 0137.
+ * The rooms are written in SQL: the generated database types describe the schema after 0138, which drops `join_rule`, so this test stops at 0137.
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
@@ -57,15 +57,22 @@ describe('migration 0137 over existing rooms (real PostgreSQL)', () => {
     await sql`insert into rooms.members (room_id, account_id, role, joined_at)
       values (${rooms[0].roomId}::uuid, ${accountId}::uuid, 'moderator', ${created})`.execute(handle.db);
 
-    const rest = await migrateToLatest(migrator.db, migrations);
+    // Through 0137 only: the next migration drops `join_rule`, which this test still reads and writes.
+    const through = migrations.slice(
+      0,
+      migrations.findIndex((migration) => migration.name.startsWith('0138_')),
+    );
+    const rest = await migrateToLatest(migrator.db, through);
     expect(rest).toMatchObject({ kind: 'migrated' });
     expect(rest.kind === 'migrated' && rest.applied).toContain('0137_room_kinds_private');
 
-    const after = await handle.db
-      .selectFrom('rooms.rooms')
-      .select(['slug', 'kind', 'maker_account_id', 'invites_open', 'topic_kind', 'topic_id', 'status', 'join_rule'])
-      .orderBy('slug')
-      .execute();
+    // Raw SQL: the generated types describe the schema after 0138, which has no `join_rule`.
+    const after = (
+      await sql<
+        Record<string, unknown>
+      >`select slug, kind, maker_account_id, invites_open, topic_kind, topic_id, status, join_rule
+        from rooms.rooms order by slug`.execute(handle.db)
+    ).rows;
     expect(after).toEqual([
       {
         slug: 'old-open-room',
@@ -85,7 +92,7 @@ describe('migration 0137 over existing rooms (real PostgreSQL)', () => {
         topic_kind: 'system',
         topic_id: 'machine-learning',
         status: 'paused',
-        // Kept, and read by nothing: 5b drops it.
+        // Kept, and read by nothing: migration 0138 drops it.
         join_rule: 'invite_only',
       },
     ]);

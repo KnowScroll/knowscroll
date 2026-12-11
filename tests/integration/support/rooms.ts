@@ -33,16 +33,20 @@ import {
   castPassQueue,
   contributeQueue,
   libraryRoomSeeds as seedsOfCatalogue,
+  purgeRoomQueue,
   summariseQueue,
   type CastDueJob,
   type CastPassJob,
   type ContributeJob,
+  type PurgeRoomJob,
   type RoomSeed,
   type SummariseJob,
 } from '@knowscroll/backend/modules/rooms';
 import {
   contributeAsInhabitant,
   decideCast,
+  deletedRoomsSweeper,
+  roomPurger,
   roomUseCases,
   runCastPass,
   runSummarise,
@@ -55,6 +59,7 @@ import {
   readBlockersAmong,
   readFriendAccounts,
   readPublicPeople,
+  requestFriendshipIfAllowed,
   tellInboxes,
 } from '@knowscroll/backend/modules/social/nest-providers';
 import { makeCheckAssetAudience } from '../../../packages/backend/src/modules/content/adapters/made-to-order.js';
@@ -97,6 +102,8 @@ export interface RoomWorld {
   readonly castPasses: { readonly job: CastPassJob; readonly startAfter: Date | undefined }[];
   /** The model calls that write a window's "while you were away", as queued, in order. */
   readonly summaries: SummariseJob[];
+  /** The jobs that delete a deleted room's rows, as queued, in order. */
+  readonly purges: PurgeRoomJob[];
   readonly boss: PgBoss;
   /** The worker's consumer over the recording-aware harness (a fixture model in tests). */
   contribute(harness: RecordingReasoningHarness): (job: ContributeJob, signal?: AbortSignal) => Promise<void>;
@@ -112,6 +119,10 @@ export interface RoomWorld {
     harness: ProductionReasoningHarness,
     withRoomScope: WithProductionScope,
   ): (job: SummariseJob, signal?: AbortSignal) => Promise<void>;
+  /** The worker's consumer that deletes a deleted room's rows (no model, no personal scope). */
+  purge(options?: { readonly batchSize?: number }): (job: PurgeRoomJob) => Promise<{ readonly removed: number }>;
+  /** The worker's sweep that hands every deleted room still holding rows to a purge job; the jobs are written to the queue, not run. */
+  sweepDeleted(): Promise<{ readonly handedOver: number }>;
   close(): Promise<void>;
 }
 
@@ -206,6 +217,8 @@ export interface RoomWorldOptions {
   readonly starsPerDay?: number;
   /** What a private room allows (`KS_ROOMS_PRIVATE_MAX_MEMBERS`, `KS_ROOMS_PRIVATE_PER_MAKER`); the defaults are twenty and five. */
   readonly privateRooms?: { readonly maxMembers: number; readonly perMaker: number };
+  /** How many days a private room's invite link works (`KS_ROOMS_INVITE_LINK_DAYS`); the default is seven. */
+  readonly inviteLinkDays?: number;
 }
 
 export async function roomWorld(
@@ -220,6 +233,7 @@ export async function roomWorld(
   const castChecks: RoomWorld['castChecks'] = [];
   const castPasses: RoomWorld['castPasses'] = [];
   const summaries: SummariseJob[] = [];
+  const purges: PurgeRoomJob[] = [];
   const enqueue: EnqueueJob = async (scope, queue, payload, enqueueOptions) => {
     if (queue.name === contributeQueue.name) queued.push(payload as ContributeJob);
     if (queue.name === castDueQueue.name)
@@ -227,6 +241,7 @@ export async function roomWorld(
     if (queue.name === castPassQueue.name)
       castPasses.push({ job: payload as CastPassJob, startAfter: enqueueOptions?.startAfter });
     if (queue.name === summariseQueue.name) summaries.push(payload as SummariseJob);
+    if (queue.name === purgeRoomQueue.name) purges.push(payload as PurgeRoomJob);
     // The queue refuses a start more than a day ahead of now: the same rule is held against the test clock, so a job queued too far
     // ahead still fails here. The test clock itself runs ahead of the real one and nothing consumes these jobs, so a start that is
     // valid by the test clock is forwarded as "now" to pass the real queue's check against the real time.
@@ -254,6 +269,8 @@ export async function roomWorld(
     catalogue: catalogueOf(database.db),
     withScope,
     fenceOwn: access.fenceOwnAccount,
+    fencePair: access.fenceAccountPair,
+    requestFriendship: requestFriendshipIfAllowed,
     fenceRecording: fencePersonalRecording,
     readPeople: readPublicPeople,
     readFriends: readFriendAccounts,
@@ -274,6 +291,7 @@ export async function roomWorld(
     residentsEnabled: options.residentsEnabled ?? false,
     starsPerDay: options.starsPerDay ?? ROOM_STARS_PER_DAY_DEFAULT,
     ...(options.privateRooms === undefined ? {} : { privateRooms: options.privateRooms }),
+    ...(options.inviteLinkDays === undefined ? {} : { inviteLinkDays: options.inviteLinkDays }),
   };
   const ownerActive: CheckPersonalOwnerActive = identityScopeOwnerProviders()[0]!.useValue;
   const cases = talkCases(database.db, clock);
@@ -288,7 +306,14 @@ export async function roomWorld(
     castChecks,
     castPasses,
     summaries,
+    purges,
     boss,
+    purge(purgeOptions = {}) {
+      return roomPurger({ db: database.db, ...purgeOptions });
+    },
+    async sweepDeleted() {
+      return deletedRoomsSweeper({ db: database.db, boss })();
+    },
     decide() {
       const decision = decideCast({ ...deps, enqueue, ownerActive, residentsEnabled: true });
       return (job) => decision(job);

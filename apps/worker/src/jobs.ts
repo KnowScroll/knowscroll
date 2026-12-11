@@ -45,25 +45,32 @@ import { REFRESH_VISIT_PUBLICATION, type RefreshVisitPublication } from '@knowsc
 import { socialPeopleProviders, visitRefreshProviders } from '@knowscroll/backend/modules/social/nest-providers';
 import {
   roomsFeedProviders,
+  roomsPurgeProviders,
   roomsRecordingOwnerProviders,
   roomsWorkerProviders,
 } from '@knowscroll/backend/modules/rooms/nest-providers';
 import {
   CONTRIBUTE_AS_INHABITANT,
   DECIDE_CAST,
+  PURGE_ROOM,
   RUN_CAST_PASS,
   RUN_FEED_HEARTBEAT,
   SUMMARISE,
+  SWEEP_DELETED_ROOMS,
   castDueQueue,
   castPassQueue,
   feedHeartbeatQueue,
+  purgeRoomQueue,
   summariseQueue,
+  sweepDeletedRoomsQueue,
   contributeQueue,
   type ContributeAsInhabitant,
   type DecideCast,
+  type PurgeRoom,
   type RunCastPass,
   type RunFeedHeartbeat,
   type Summarise,
+  type SweepDeletedRooms,
 } from '@knowscroll/backend/modules/rooms';
 import {
   askOrderAudienceProviders,
@@ -247,6 +254,8 @@ export const jobWiring: Provider[] = [
   // Residents' finds about library assets and the room's memory, on a heartbeat (v3 R-8, D-248). They read the library's prose.
   ...libraryPassageProviders({ database: DATABASE }),
   ...roomsFeedProviders({ database: DATABASE, workerConfig: WORKER_CONFIG }),
+  // A deleted private room's rows, and the sweep that finds a deleted room nobody queued (#963). Database only: no model, no person.
+  ...roomsPurgeProviders({ database: DATABASE, boss: PG_BOSS, logEvent: LOG_EVENT }),
   ...cartographerWorkerProviders({ workerConfig: WORKER_CONFIG }),
   ...quietSweepProviders({ database: DATABASE, boss: PG_BOSS, workerConfig: WORKER_CONFIG }),
   {
@@ -353,6 +362,8 @@ export const jobWiring: Provider[] = [
       DECIDE_CAST,
       RUN_CAST_PASS,
       SUMMARISE,
+      PURGE_ROOM,
+      SWEEP_DELETED_ROOMS,
       APPLY_ACTION_EVIDENCE,
       PROJECT_SCROLL_READING,
       PROJECT_ENCOUNTER_ACTIVITY,
@@ -395,6 +406,8 @@ export const jobWiring: Provider[] = [
       decideCast: DecideCast,
       runCastPass: RunCastPass,
       summarise: Summarise,
+      purgeRoom: PurgeRoom,
+      sweepDeletedRooms: SweepDeletedRooms,
       applyActionEvidence: ApplyActionEvidence,
       projectScrollReading: ProjectScrollReading,
       projectActivity: ProjectEncounterActivity,
@@ -568,6 +581,14 @@ export const jobWiring: Provider[] = [
             }),
           ]
         : []),
+      // A deleted private room's rows, a few hundred at a time (#963). The room is hidden already; this only removes what it held.
+      jobConsumer(purgeRoomQueue, async (payload) => {
+        await purgeRoom(payload);
+      }),
+      // Every ten minutes: a deleted room nobody queued a purge for (account deletion deletes one without a job) is handed to one.
+      jobConsumer(sweepDeletedRoomsQueue, async () => {
+        await sweepDeletedRooms();
+      }),
       jobConsumer(applyActionEvidenceQueue, async (payload) => {
         const result = await applyActionEvidence(payload);
         if (result.kind === 'skipped')

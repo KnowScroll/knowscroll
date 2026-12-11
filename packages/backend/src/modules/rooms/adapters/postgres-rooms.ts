@@ -378,8 +378,6 @@ export const roomStore: RoomStore = {
         name: room.name,
         description: room.description,
         kind: 'private',
-        // The column is kept until 5b drops it; nothing reads it, and a private room is joined by invitation.
-        join_rule: 'invite_only',
         maker_account_id: room.makerAccountId,
         created_at: room.now,
       })

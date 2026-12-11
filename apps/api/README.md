@@ -394,7 +394,9 @@ installed API, a typed client, a Socket.IO hint, recovery after a missed hint an
 
 Private rooms (Rooms v6, #963) add five commands under `/v1/rooms/private/`: `create` (name, look, friends to invite), `rename`, `look`, `invites-open` and `members/remove`; the last four are the maker's alone. The
 sixth room a person tries to make is `limit_reached` in the use case and answers as the closed problem `UNPROCESSABLE_REQUEST`; every other refusal is the usual one. The use case reads `KS_ROOMS_PRIVATE_MAX_MEMBERS`,
-`KS_ROOMS_PRIVATE_PER_MAKER` and (from the next change) `KS_ROOMS_INVITE_LINK_DAYS` from `ApiConfig`.
+`KS_ROOMS_PRIVATE_PER_MAKER` and `KS_ROOMS_INVITE_LINK_DAYS` from `ApiConfig`.
+
+Invite links and delete (5b) add `POST /v1/rooms/private/delete` (the maker's), `/v1/rooms/private/links/create` (any member while invites are on; the first answer carries the secret once, `delivery: available`, the same command again does not) and `/v1/rooms/private/links/revoke` (the maker, or the member who made the link), and `POST /v1/rooms/links/resolve` (the page of a link: a name, a look, who made it, up to three faces and a count, or one `unavailable` for every link that cannot be used) and `/v1/rooms/links/join`. The secret is a bearer token in a JSON body, never in a path or a header, and no answer but the first carries it. A join answers a real link that ran out, was taken back or points at a full room with `outcome: 'refused'` and a `reason` (`link_expired`, `link_revoked`, `room_full`) as a normal 200 answer, because Social's closed problem set has no word for them; a block, a removal, a room that is gone and a missing sharing profile are the closed problem `SHARING_UNAVAILABLE`. All five answer `Cache-Control: private, no-store`.
 
 ### Content threads (#243, D-046)
 

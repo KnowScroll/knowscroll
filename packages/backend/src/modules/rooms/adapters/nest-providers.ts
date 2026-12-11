@@ -1,8 +1,10 @@
 import type { Kysely } from 'kysely';
+import { createHash, randomBytes } from 'node:crypto';
 import type { ApiConfig, WorkerConfig } from '../../../infrastructure/config/index.js';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { uuidv7, stableUuid } from '../../../infrastructure/ids/index.js';
-import type { EnqueueJob } from '../../../infrastructure/jobs/index.js';
+import { makeEnqueueInTransaction, type EnqueueJob } from '../../../infrastructure/jobs/index.js';
+import type { LogEvent } from '../../../infrastructure/observability/index.js';
 import { requestHash, type CanonicalJson } from '../../../infrastructure/receipts/index.js';
 import {
   CHECK_ROOMS_RECORDING_RUN,
@@ -36,9 +38,11 @@ import { READ_VISITED_ASSETS, type ReadVisitedAssets } from '../../experience/pu
 import { READ_GEOGRAPHY_SCENE_INPUT, type ReadGeographySceneInput } from '../../geography/public.js';
 import {
   CHECK_PERSONAL_OWNER_ACTIVE,
+  FENCE_ACCOUNT_PAIR,
   FENCE_OWN_ACCOUNT,
   FENCE_PERSONAL_RECORDING,
   type CheckPersonalOwnerActive,
+  type FenceAccountPair,
   type FenceOwnAccount,
   type FencePersonalRecording,
   type WithPersonalScope,
@@ -49,10 +53,12 @@ import {
   READ_BLOCKERS_AMONG,
   READ_FRIEND_ACCOUNTS,
   READ_PUBLIC_PEOPLE,
+  REQUEST_FRIENDSHIP_IF_ALLOWED,
   type ReadBlockedAmong,
   type ReadBlockersAmong,
   type ReadFriendAccounts,
   type ReadPublicPeople,
+  type RequestFriendshipIfAllowed,
 } from '../../social/public.js';
 import { makeReadGround, type ReadGround } from '../application/answer-ground.js';
 import { makeDebateVotes } from '../application/debates.js';
@@ -70,25 +76,35 @@ import { makeMemberCommands } from '../application/member-commands.js';
 import { makeMembersRead } from '../application/members-read.js';
 import type { RoomPorts } from '../application/ports.js';
 import { makePrivateRooms } from '../application/private-rooms.js';
+import {
+  makePurgeRoom,
+  makeSweepDeletedRooms,
+  type PurgeRoom,
+  type SweepDeletedRooms,
+} from '../application/purge-room.js';
+import { makeRoomLinks } from '../application/room-links.js';
 import { makeRoomCommands } from '../application/room-commands.js';
 import { makeRoomReads } from '../application/room-reads.js';
 import { PRIVATE_ROOM_DEFAULTS } from '../domain/kinds.js';
+import { INVITE_LINK_DAYS_DEFAULT } from '../domain/room-links.js';
 import { makeSkyUseCases } from '../application/sky.js';
 import { makeStationReads } from '../application/stations.js';
 import { makeSummarise, type SummarisePorts } from '../application/summarise.js';
 import { makeWatch } from '../application/watch.js';
 import { makeQuestions } from '../application/questions.js';
-import { castDueQueue, castPassQueue, contributeQueue, summariseQueue } from '../events.js';
+import { castDueQueue, castPassQueue, contributeQueue, purgeRoomQueue, summariseQueue } from '../events.js';
 import {
   CONTRIBUTE_AS_INHABITANT,
   DECIDE_CAST,
   HOLD_CAST,
+  PURGE_ROOM,
   READ_REPORTABLE_ROOM_MESSAGE,
   READ_ROOM_MEMBERSHIP,
   READ_ROOM_REPORTS,
   ROOM_USE_CASES,
   RUN_CAST_PASS,
   SUMMARISE,
+  SWEEP_DELETED_ROOMS,
   type ContributeAsInhabitant,
   type DecideCast,
   type HoldCast,
@@ -107,6 +123,8 @@ import { readRoomMembership } from './membership-reads.js';
 import { readNoticeSubjects } from './notice-subjects.js';
 import { discussionStore } from './postgres-discussions.js';
 import { roomStore } from './postgres-rooms.js';
+import { linkStore } from './postgres-links.js';
+import { purgeRoomStore, sweepDeletedRoomsStore } from './postgres-purge.js';
 import { feedReadStore } from './postgres-feed.js';
 import { postStore } from './postgres-posts.js';
 import { watchStore } from './postgres-watch.js';
@@ -122,7 +140,11 @@ export interface RoomsDeps {
   readonly catalogue: Catalogue;
   readonly withScope: WithPersonalScope;
   readonly fenceOwn: FenceOwnAccount;
-  /** Only the API serves the command that reads it; the worker's jobs never ask. */
+  /** Only the API serves the command that joins by a link, which fences the person who made it with the caller. */
+  readonly fencePair?: FenceAccountPair;
+  /** Only the API's join by a link asks for it: Social's "request friendship if allowed". */
+  readonly requestFriendship?: RequestFriendshipIfAllowed;
+  /** Only the API's recording-aware commands ask; the worker's jobs never do. */
   readonly fenceRecording?: FencePersonalRecording;
   readonly readPeople: ReadPublicPeople;
   readonly readFriends: ReadFriendAccounts;
@@ -162,6 +184,8 @@ export interface RoomsDeps {
    * process that leaves it out gets the design's defaults, which are what the settings default to.
    */
   readonly privateRooms?: { readonly maxMembers: number; readonly perMaker: number };
+  /** How many days an invite link works (`KS_ROOMS_INVITE_LINK_DAYS`); the same default as the setting. */
+  readonly inviteLinkDays?: number;
   readonly now?: () => Date;
   readonly newId?: () => string;
 }
@@ -172,8 +196,10 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
     catalogue: deps.catalogue,
     withScope: deps.withScope,
     fenceOwn: deps.fenceOwn,
+    fencePair: deps.fencePair ?? (() => Promise.resolve({ kind: 'unavailable' as const })),
     fenceRecording: deps.fenceRecording ?? (() => Promise.resolve({ kind: 'unavailable' as const })),
     rooms: roomStore,
+    links: linkStore,
     discussions: discussionStore,
     presence: presenceStore,
     ai: aiStore,
@@ -251,6 +277,23 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
     residentsEnabled: deps.residentsEnabled ?? false,
     starsPerDay: deps.starsPerDay,
     privateRooms: deps.privateRooms ?? PRIVATE_ROOM_DEFAULTS,
+    inviteLinkDays: deps.inviteLinkDays ?? INVITE_LINK_DAYS_DEFAULT,
+    linkSecrets: {
+      mint: () => `ksri_${randomBytes(32).toString('base64url')}`,
+      digest: (secret) => createHash('sha256').update(secret).digest('hex'),
+    },
+    requestFriendship: (scope, pair, now) => {
+      if (deps.requestFriendship === undefined) throw new Error('ROOMS_FRIENDSHIP_NOT_CONFIGURED');
+      return deps.requestFriendship(scope, pair, now);
+    },
+    enqueuePurgeRoom: async (scope, job) => {
+      if (deps.enqueue === undefined) throw new Error('ROOMS_ENQUEUE_NOT_CONFIGURED');
+      await deps.enqueue(scope, purgeRoomQueue, job, {
+        // One job for one room: a room is deleted once, and a redelivery of the command cannot queue a second.
+        jobId: stableUuid(`rooms-purge:${job.roomId}`),
+        duplicate: 'ignore',
+      });
+    },
     enqueueCastDue: async (scope, job, startAfter) => {
       if (deps.enqueue === undefined) throw new Error('ROOMS_ENQUEUE_NOT_CONFIGURED');
       await deps.enqueue(scope, castDueQueue, job, {
@@ -288,6 +331,7 @@ export function roomUseCases(deps: RoomsDeps): RoomUseCases {
     ...makeMembersRead(ports),
     ...makeRoomCommands(ports),
     ...makePrivateRooms(ports),
+    ...makeRoomLinks(ports),
     ...makeMemberCommands(ports),
     ...makeDiscussionCommands(ports),
     ...makeDiscussionReads(ports),
@@ -371,6 +415,58 @@ export function runSummarise(
   return makeSummarise(ports, deps.harness, deps.withRoomScope);
 }
 
+/**
+ * The worker's consumer of `rooms.purge-room`: it deletes a deleted room's rows over the database alone, in small batches, as a system
+ * actor with no personal scope (the rows are the room's, no person's). `logEvent` and `batchSize` are for the worker and for tests.
+ */
+export function roomPurger(deps: {
+  readonly db: Kysely<Database>;
+  readonly logEvent?: LogEvent;
+  readonly batchSize?: number;
+}): PurgeRoom {
+  return makePurgeRoom({
+    store: purgeRoomStore(deps.db),
+    logEvent: deps.logEvent ?? (() => undefined),
+    ...(deps.batchSize === undefined ? {} : { batchSize: deps.batchSize }),
+  });
+}
+
+/** The scheduled sweep that hands every deleted room that still holds rows to a purge job, written through the database's own transaction. */
+export function deletedRoomsSweeper(deps: {
+  readonly db: Kysely<Database>;
+  readonly boss: Parameters<typeof makeEnqueueInTransaction>[0];
+  readonly logEvent?: LogEvent;
+}): SweepDeletedRooms {
+  return makeSweepDeletedRooms({
+    store: sweepDeletedRoomsStore({ db: deps.db, enqueueInTransaction: makeEnqueueInTransaction(deps.boss) }),
+    logEvent: deps.logEvent ?? (() => undefined),
+  });
+}
+
+/** Nest wiring of the room purge and its sweep for the worker's composition root. */
+export function roomsPurgeProviders(tokens: {
+  readonly database: symbol;
+  readonly boss: symbol;
+  readonly logEvent: symbol;
+}) {
+  return [
+    {
+      provide: PURGE_ROOM,
+      inject: [tokens.database, tokens.logEvent],
+      useFactory: (db: Kysely<Database>, logEvent: LogEvent): PurgeRoom => roomPurger({ db, logEvent }),
+    },
+    {
+      provide: SWEEP_DELETED_ROOMS,
+      inject: [tokens.database, tokens.boss, tokens.logEvent],
+      useFactory: (
+        db: Kysely<Database>,
+        boss: Parameters<typeof makeEnqueueInTransaction>[0],
+        logEvent: LogEvent,
+      ): SweepDeletedRooms => deletedRoomsSweeper({ db, boss, logEvent }),
+    },
+  ];
+}
+
 export { seedRooms, setRoomModerator, type ModeratorOutcome } from './seed.js';
 export { makeReadGround, type ReadGround } from '../application/answer-ground.js';
 export { holdCast } from './typing-holds.js';
@@ -422,6 +518,8 @@ export function roomsProviders(tokens: {
         CATALOGUE,
         READ_BLOCKERS_AMONG,
         NOTICES,
+        FENCE_ACCOUNT_PAIR,
+        REQUEST_FRIENDSHIP_IF_ALLOWED,
       ],
       useFactory: (
         withScope: WithPersonalScope,
@@ -444,11 +542,15 @@ export function roomsProviders(tokens: {
         catalogue: Catalogue,
         readBlockers: ReadBlockersAmong,
         notices: Notices,
+        fencePair: FenceAccountPair,
+        requestFriendship: RequestFriendshipIfAllowed,
       ) =>
         roomUseCases({
           catalogue,
           withScope,
           fenceOwn,
+          fencePair,
+          requestFriendship,
           fenceRecording,
           readPeople,
           readFriends,
@@ -468,6 +570,7 @@ export function roomsProviders(tokens: {
           residentsEnabled: config.roomResidentsEnabled,
           starsPerDay: config.roomStarsPerDay,
           privateRooms: config.privateRooms,
+          inviteLinkDays: config.roomInviteLinkDays,
         }),
     },
   ];

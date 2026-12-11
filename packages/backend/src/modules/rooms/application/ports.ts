@@ -11,6 +11,7 @@ import type {
 import type { ReadVisitedAssets } from '../../experience/public.js';
 import type { ReadGeographySceneInput } from '../../geography/public.js';
 import type {
+  FenceAccountPair,
   FenceOwnAccount,
   FencePersonalRecording,
   PersonalScopeTx,
@@ -21,6 +22,7 @@ import type { MessageRef, ReactionKey, ResolvedMention } from '../../messages/pu
 import type { Notices } from '../../notices/public.js';
 import type { WatchSessionRow } from './watch-ports.js';
 import type { UnnoticedQuestion } from './question-ports.js';
+import type { LinkRow, NewLink } from './link-ports.js';
 import type { StarSources } from './sky-ports.js';
 import type { AnswerSupportRecord } from '../domain/answer-support.js';
 import type { AskKind } from '../domain/asks.js';
@@ -31,7 +33,8 @@ import type { AiLevel, EarlierPlace, NotifySetting, RoomRole, RoomStatus } from 
 import type { CapCounts, RefusalCap } from '../domain/router.js';
 import type { StarAct } from '../domain/sky.js';
 import type { MessageTrigger, SpeechTrigger } from '../domain/triggers.js';
-import type { CastDueJob, CastPassJob, SummariseJob } from '../events.js';
+import type { RequestFriendshipIfAllowed } from '../../social/public.js';
+import type { CastDueJob, CastPassJob, PurgeRoomJob, SummariseJob } from '../events.js';
 import type { ChannelReadFacts, FeedReadFacts } from '../domain/channels.js';
 import type { FindQuery, FindRow, MemoryStaleCause, MemoryView, PostAuthor, ResidentFacts } from './feed-ports.js';
 
@@ -166,6 +169,28 @@ export interface NewPrivateRoom {
   /** The look the maker chose, already checked against the vocabulary and the contrast rule. */
   readonly kit: object;
   readonly now: Date;
+}
+
+/**
+ * Invite link rows. Writes and locked reads take a `RoomLock`, obtained after the caller's gates; the one unlocked read says which
+ * room a secret belongs to, so the caller knows which room to lock.
+ */
+export interface LinkStore {
+  /** The link a secret's hash names, and the room it is for, whether or not it still works. An unlocked read; nothing is decided by it. */
+  byHash(scope: PersonalScopeTx, tokenHash: string): Promise<LinkRow | undefined>;
+  /** The same read under the room's lock, to decide on. A link of another room is absent. */
+  byHashIn(lock: RoomLock, tokenHash: string): Promise<LinkRow | undefined>;
+  /** The room's link that has not been replaced or taken back (it may have run out). */
+  standing(lock: RoomLock): Promise<LinkRow | undefined>;
+  /**
+   * Makes a link the room's one live link: whichever link had not been taken back is taken back first (run out or not), and the links
+   * that ended more than the retention ago are deleted.
+   */
+  replace(lock: RoomLock, link: NewLink): Promise<void>;
+  /** Takes back the room's link that has not been taken back. Returns whether there was one. */
+  revokeStanding(lock: RoomLock, now: Date): Promise<boolean>;
+  /** Takes back every link this member made in this room: they left or were removed. */
+  revokeMadeBy(lock: RoomLock, accountId: string, now: Date): Promise<void>;
 }
 
 export interface ReceiptKey {
@@ -1142,9 +1167,16 @@ export interface RoomPorts {
   readonly catalogue: Catalogue;
   readonly withScope: WithPersonalScope;
   readonly fenceOwn: FenceOwnAccount;
+  /**
+   * The caller's own account and one other's, both held in share mode, for the friend request that follows joining by a link (to the
+   * person who made it). It opens a transaction of its own: a transaction holds one shared row, and the room is the one the join holds.
+   */
+  readonly fencePair: FenceAccountPair;
   /** Whether the person's recording is on, for the commands whose result the server stores as a play result (D-083). */
   readonly fenceRecording: FencePersonalRecording;
   readonly rooms: RoomStore;
+  /** The invite links of private rooms (migration 0138). */
+  readonly links: LinkStore;
   readonly discussions: DiscussionStore;
   readonly presence: PresenceStore;
   readonly ai: AiStore;
@@ -1196,6 +1228,19 @@ export interface RoomPorts {
   readonly starsPerDay: number;
   /** What a private room allows in this world: most members and most rooms one person makes (`KS_ROOMS_PRIVATE_*`). */
   readonly privateRooms: { readonly maxMembers: number; readonly perMaker: number };
+  /** How many days a link works from the day it is made (`KS_ROOMS_INVITE_LINK_DAYS`). */
+  readonly inviteLinkDays: number;
+  /** The secret of an invite link and its hash: made by code, shown once, and only the hash is kept. */
+  readonly linkSecrets: {
+    /** A new secret: `ksri_` and 32 random bytes in base64url. */
+    mint(): string;
+    /** The SHA-256 of a secret, in hex. */
+    digest(secret: string): string;
+  };
+  /** Opens a friend request from the caller to the person behind a fenced pair, when Social's rules allow it, and says nothing otherwise. */
+  readonly requestFriendship: RequestFriendshipIfAllowed;
+  /** Queues the job that deletes a deleted room's rows, in the caller's open transaction. One job for one room. */
+  enqueuePurgeRoom(scope: PersonalScopeTx, job: PurgeRoomJob): Promise<void>;
   /** Queues the check that decides whether a resident answers a message, to run at `startAfter`. */
   enqueueCastDue(scope: PersonalScopeTx, job: CastDueJob, startAfter: Date): Promise<void>;
   /** Queues the model call of an allowed unprompted turn, now or at `startAfter`. */

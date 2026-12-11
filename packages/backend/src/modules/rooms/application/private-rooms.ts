@@ -1,10 +1,12 @@
 import {
   CreatePrivateRoomSchema,
+  DeleteRoomSchema,
   PrivateRoomCreationSchema,
   RemoveRoomMemberSchema,
   RenameRoomSchema,
   RoomInvitesOpenAcceptanceSchema,
   RoomLookAcceptanceSchema,
+  RoomDeletionAcceptanceSchema,
   RoomMemberRemovalAcceptanceSchema,
   RoomRenameAcceptanceSchema,
   SetInvitesOpenSchema,
@@ -22,14 +24,14 @@ import {
 import { receiptBase, runCommand, runEntered } from './command.js';
 import { enterLocked } from './gate.js';
 import { kitOfDraft, kitProblem } from './kit.js';
-import { sendOut } from './member-exit.js';
+import { deleteRoomNow, sendOut } from './member-exit.js';
 import { ok, refuse, type Result, type RoomPorts } from './ports.js';
 
 /**
  * The commands of a private room: making one, and what its maker does with it (rename, change the look, turn invitations by other
- * members on or off, remove a person). A private room has no topic and no AI. Each command runs in the caller's personal scope and the
+ * members on or off, remove a person, delete it). A private room has no topic and no AI. Each command runs in the caller's personal scope and the
  * room's write lock and commits its effect and receipt together, like the commands that change who is in a room. Inviting friends
- * and leaving are the ordinary room commands; deleting the room is its own step.
+ * and leaving are the ordinary room commands.
  */
 export function makePrivateRooms(p: RoomPorts) {
   return {
@@ -250,6 +252,43 @@ export function makePrivateRooms(p: RoomPorts) {
               roomId: command.roomId,
             });
           });
+        },
+      });
+    },
+
+    /**
+     * The maker deletes the room. It is hidden from every member in the same transaction (its status becomes `deleted`, and from then on
+     * every read and command treats it as a room that is not there), and the job that deletes its rows is queued in it too. A second
+     * delete finds no room and is `unavailable`, and queues nothing.
+     */
+    deleteRoom(
+      authority: PersonalAuthority,
+      input: unknown,
+    ): Promise<Result<z.infer<typeof RoomDeletionAcceptanceSchema>>> {
+      const parsed = DeleteRoomSchema.safeParse(input);
+      if (!parsed.success) return Promise.resolve(refuse('invalid_input'));
+      const command = parsed.data;
+      return runCommand(p, authority, {
+        operation: 'rooms.room-delete',
+        commandId: command.commandId,
+        roomId: command.roomId,
+        request: command,
+        acceptance: RoomDeletionAcceptanceSchema,
+        requires: 'maker',
+        mode: 'write',
+        decide({ scope, entered, now }) {
+          return Promise.resolve(
+            ok(async () => {
+              await deleteRoomNow(p, scope, entered.lock);
+              // Open devices read the room again and find it gone.
+              await p.rooms.announce(entered.lock, now);
+              return RoomDeletionAcceptanceSchema.parse({
+                ...receiptBase(scope, now, command.commandId),
+                operation: 'room.delete',
+                roomId: command.roomId,
+              });
+            }),
+          );
         },
       });
     },

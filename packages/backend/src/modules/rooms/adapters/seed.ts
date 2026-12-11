@@ -65,8 +65,6 @@ export async function seedRooms(
         topic_kind: seed.topic.kind,
         topic_id: seed.topic.id,
         kind: 'library',
-        // The column is kept until 5b drops it; nothing reads it.
-        join_rule: 'open',
         created_at: now,
       })
       .onConflict((conflict) => conflict.column('slug').doNothing())

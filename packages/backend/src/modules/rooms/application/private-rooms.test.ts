@@ -1,6 +1,7 @@
 import { ROOM_PRIVATE_MEMBERS_DEFAULT, ROOM_PRIVATE_PER_MAKER_DEFAULT } from '@knowscroll/contracts';
 import { describe, expect, it } from 'vitest';
 import { planSnapshot } from '../../content/public.js';
+import type { PersonalScopeTx } from '../../identity/public.js';
 import { DEFAULT_CAST } from '../domain/cast.js';
 import { PRIVATE_ROOM_DEFAULTS, RULES } from '../domain/kinds.js';
 import { maxMembersOf, startingAiLevel } from './joining.js';
@@ -118,33 +119,38 @@ describe('what a private room does when a person has gone', () => {
           return Promise.resolve();
         },
       },
+      enqueuePurgeRoom: (_scope: PersonalScopeTx, job: { roomId: string }) => {
+        calls.push(`purge:${job.roomId}`);
+        return Promise.resolve();
+      },
     } as unknown as RoomPorts;
-    return { p, lock, calls };
+    const scope = {} as PersonalScopeTx;
+    return { p, lock, calls, scope };
   }
   const at = (iso: string) => new Date(iso);
 
-  it('deletes the room when nobody is left', async () => {
-    const { p, lock, calls } = ports([]);
-    await settleAfterExit(p, lock, room(), 'maker');
-    expect(calls).toEqual(['deleted']);
+  it('deletes the room when nobody is left, and queues the job that deletes its rows in the same breath', async () => {
+    const { p, lock, calls, scope } = ports([]);
+    await settleAfterExit(p, scope, lock, room(), 'maker');
+    expect(calls).toEqual(['deleted', 'purge:room']);
   });
 
   it('passes the maker’s role to the member who joined earliest', async () => {
-    const { p, lock, calls } = ports([
+    const { p, lock, calls, scope } = ports([
       { accountId: 'late', joinedAt: at('2026-12-03T00:00:00Z') },
       { accountId: 'early', joinedAt: at('2026-12-01T00:00:00Z') },
     ]);
-    await settleAfterExit(p, lock, room(), 'maker');
+    await settleAfterExit(p, scope, lock, room(), 'maker');
     expect(calls).toEqual(['maker:early']);
   });
 
   it('leaves the role alone when someone else goes, and touches no other kind of room', async () => {
-    const { p, lock, calls } = ports([{ accountId: 'maker', joinedAt: at('2026-12-01T00:00:00Z') }]);
-    await settleAfterExit(p, lock, room(), 'someone');
-    await settleAfterExit(p, lock, libraryRoom, 'maker');
+    const { p, lock, calls, scope } = ports([{ accountId: 'maker', joinedAt: at('2026-12-01T00:00:00Z') }]);
+    await settleAfterExit(p, scope, lock, room(), 'someone');
+    await settleAfterExit(p, scope, lock, libraryRoom, 'maker');
     expect(calls).toEqual([]);
     const empty = ports([]);
-    await settleAfterExit(empty.p, empty.lock, libraryRoom, 'anyone');
+    await settleAfterExit(empty.p, empty.scope, empty.lock, libraryRoom, 'anyone');
     expect(empty.calls).toEqual([]);
   });
 });
