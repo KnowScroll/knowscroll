@@ -33,7 +33,6 @@ import type { StarAct } from '../domain/sky.js';
 import type { MessageTrigger, SpeechTrigger } from '../domain/triggers.js';
 import type { CastDueJob, CastPassJob, LaunchSettleJob, SummariseJob } from '../events.js';
 import type { FindQuery, FindRow, LiveEventRow, MemoryStaleCause, MemoryView, ResidentFacts } from './feed-ports.js';
-import type { ScoutCadence } from '../domain/scout.js';
 
 export type RoomRefusal = 'invalid_input' | 'unavailable' | 'command_key_reused' | 'rate_limited';
 export type Result<T> =
@@ -199,7 +198,7 @@ export interface DiscussionRow {
   readonly root: ContentRef | null;
   /** The address a person's post cites instead of a library asset (v3 R-8b); erased with the account that wrote it. */
   readonly source: string | null;
-  /** A person wrote this find (a post, not a resident's or a scout's find). It stays true when the account is gone. */
+  /** A person wrote this find (a post, not a resident's find). It stays true when the account is gone. */
   readonly personPost: boolean;
   /** The resident this discussion introduces (kind `intro`, v3 R-8b); none for every other discussion. */
   readonly introInhabitant: InhabitantId | null;
@@ -245,8 +244,6 @@ export interface MessageRow {
   readonly hidden: boolean;
   /** The author's account, null for an AI inhabitant and for a tombstone. */
   readonly authorAccountId: string | null;
-  /** The member whose scout wrote it (v3 R-9); the note's words are the scout's and it is signed with this member's name. */
-  readonly agentOwnerAccountId: string | null;
   readonly inhabitant: InhabitantId | null;
   readonly aiKind: ContributionKind | null;
   readonly text: string | null;
@@ -1061,17 +1058,6 @@ export interface FeedReadStore {
   markMemoryStale(lock: RoomLock, cause: MemoryStaleCause): Promise<void>;
 }
 
-// --- A member's own scout, inside the personal scope and the room's lock ---------------------------
-
-/** A member's scout in one room, as they set it and as a moderator may have stopped it. */
-export interface ScoutRow {
-  readonly scoutId: string;
-  readonly interests: readonly string[];
-  readonly cadence: ScoutCadence;
-  readonly paused: boolean;
-  readonly stopped: boolean;
-}
-
 /** A person's posts to the Feed and the votes on every post (migration 0098), inside the personal scope and the room's lock. */
 export interface PostStore {
   /** How many posts this member has made in this room since `since`. */
@@ -1083,7 +1069,7 @@ export interface PostStore {
   ): Promise<string | undefined>;
   /**
    * A post that people may vote on: a find of this room whose first message is shown (a resident's introduction takes no votes, D-300). Its author is the member who wrote it, or
-   * none for a resident's or a scout's find.
+   * none for a resident's find.
    */
   votable(lock: RoomLock, discussionId: string): Promise<{ readonly authorAccountId: string | null } | undefined>;
   /** Records or takes back this member's vote on a post. One per member per post; the same value again changes nothing. */
@@ -1100,42 +1086,6 @@ export interface PostStore {
   introductionOf(lock: RoomLock, inhabitant: InhabitantId): Promise<string | undefined>;
   /** Deletes the member's votes in this room (leaving, removal). What they posted stays. */
   forgetMember(lock: RoomLock, accountId: string): Promise<void>;
-}
-
-export interface ScoutReadStore {
-  /** The member's own scout in the room, if they sent one. */
-  scoutOf(lock: RoomLock, accountId: string): Promise<ScoutRow | undefined>;
-  /** Whether the member's own recording is on: a scout posts nothing while it is paused (D-259). */
-  recordingOn(lock: RoomLock, accountId: string): Promise<boolean>;
-  /** When the member's scout last had a find counted in this room; none when it has not posted. */
-  lastPostOf(lock: RoomLock, accountId: string): Promise<Date | undefined>;
-  /** Sends a scout, or changes the one that stands; a moderator's stop is kept. */
-  save(
-    lock: RoomLock,
-    input: {
-      readonly scoutId: string;
-      readonly accountId: string;
-      readonly interests: readonly string[];
-      readonly cadence: ScoutCadence;
-      readonly paused: boolean;
-      readonly now: Date;
-    },
-  ): Promise<void>;
-  /**
-   * Ends the member's scout with their membership (leaving, removal): the row goes, a moderator's stop with it. It posts nothing
-   * more; what it posted stays.
-   */
-  forgetMember(lock: RoomLock, accountId: string): Promise<void>;
-  /**
-   * The member takes their scout back. It posts nothing more; what it posted stays. A scout a moderator stopped is not deleted but
-   * paused, with the stop kept, so sending it again cannot undo a moderator's stop (D-261).
-   */
-  takeBack(lock: RoomLock, accountId: string, now: Date): Promise<void>;
-  /** A moderator stops a member's scout, or lets it post again. False when the member has none. */
-  setStopped(
-    lock: RoomLock,
-    input: { readonly accountId: string; readonly stopped: boolean; readonly byAccountId: string; readonly now: Date },
-  ): Promise<boolean>;
 }
 
 /** Everything the room use cases need. Built once by the composition root; nothing here is global. */
@@ -1182,8 +1132,6 @@ export interface RoomPorts {
   readonly watches: WatchStore;
   /** The residents' feed and the room's memory, as a member reads and a moderator changes them (migration 0091). */
   readonly feed: FeedReadStore;
-  /** A member's own scout in a room (migration 0095). */
-  readonly scouts: ScoutReadStore;
   /** A member's posts to the Feed and the votes on posts (migration 0098). */
   readonly posts: PostStore;
   /** The notice state of the questions left for people (migration 0089). */
@@ -1216,8 +1164,6 @@ export interface RoomPorts {
    * leaves residents off queues no job.
    */
   readonly residentsEnabled: boolean;
-  /** Whether members may send scouts in this world (`KS_ROOMS_SCOUTS_ENABLED`, D-259). Off, a scout cannot be set and none is shown. */
-  readonly scoutsEnabled: boolean;
   /** The most stars a room earns on one UTC day (D-174); the same in every process of a world. */
   readonly starsPerDay: number;
   /** The rest between the start of one Launch and the next, in milliseconds (`KS_ROOMS_LAUNCH_GAP_MINUTES`, D-178). */

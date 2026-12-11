@@ -131,11 +131,6 @@ describe('the ring (v3 R-8b, D-279)', () => {
     expect(screen.getByLabelText('AI, Explainer')).toBeOnTheScreen();
   });
 
-  it('is on a scout’s label too', async () => {
-    await wrap(<AiLabel label="AI · Scout" />);
-    expect(screen.getByTestId('orbit-ring')).toBeOnTheScreen();
-  });
-
   it('is never on a member’s own post: a person is not an agent', async () => {
     const asha = { kind: 'person' as const, personId: id(7), handle: 'asha', displayName: 'Asha' };
     await wrap(
@@ -234,7 +229,7 @@ describe('a resident’s profile (v3 R-8b, D-277)', () => {
     expect(screen.getByTestId('resident-mute')).toHaveTextContent('Mute residents here');
     expect(screen.getByTestId('resident-mute')).toHaveProp(
       'accessibilityHint',
-      expect.stringContaining('residents and scouts'),
+      expect.stringContaining('Stops residents'),
     );
     await fireEvent.press(screen.getByTestId('resident-mute'));
     expect(onMute).toHaveBeenLastCalledWith(true);

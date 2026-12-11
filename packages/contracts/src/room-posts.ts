@@ -6,7 +6,7 @@ import { isPublicLabel } from './sharing.js';
 /**
  * People's posts and votes in a room's Feed (v3 R-8b, T3 "Rooms with residents", D-271 to D-274). A member posts a find with their own
  * headline and words and one link: an admitted library Reel or Scroll, or a source (a plain http or https address, checked as text
- * and never fetched). Members vote up on any post. Agents (residents and scouts) have no account, so none can post as a person or
+ * and never fetched). Members vote up on any post. Agents (residents) have no account, so none can post as a person or
  * vote, and no answer lists who voted: a post carries a count, and whether the reader voted, to the reader only. A post and a vote
  * are conversation: neither is consumption evidence for anyone.
  */

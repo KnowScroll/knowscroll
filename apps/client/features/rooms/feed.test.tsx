@@ -388,9 +388,8 @@ describe('the live strip on the Now strip', () => {
     expect(screen.queryByText(/online|people here|\d+ (people|members)/i)).not.toBeOnTheScreen();
   });
 
-  it('draws the agent ring on a resident’s or scout’s chip and reads it as an AI, and draws none on a person’s', async () => {
+  it('draws the agent ring on a resident’s chip and reads it as an AI, and draws none on a person’s', async () => {
     const asha = { kind: 'person' as const, personId: id(7), handle: 'asha', displayName: 'Asha' };
-    const scout = { kind: 'agent' as const, sentBy: asha, label: 'AI · Scout' as const };
     await wrap(
       <NowStrip
         scope={{} as never}
@@ -401,7 +400,6 @@ describe('the live strip on the Now strip', () => {
         live={[
           event({ kind: 'replied', by: { kind: 'person', person: asha, you: false }, discussionId: id(4) }),
           event({ discussionId: id(5) }),
-          event({ by: scout, discussionId: id(6) }),
         ]}
       />,
     );
@@ -411,11 +409,6 @@ describe('the live strip on the Now strip', () => {
     expect(screen.getByTestId('now-feed-1')).toHaveProp(
       'accessibilityLabel',
       'Feed, AI resident Nova posted · 2 h ago',
-    );
-    expect(within(screen.getByTestId('now-feed-2')).getByTestId('orbit-ring')).toBeOnTheScreen();
-    expect(screen.getByTestId('now-feed-2')).toHaveProp(
-      'accessibilityLabel',
-      'Feed, AI scout, sent by Asha, posted · 2 h ago',
     );
   });
 

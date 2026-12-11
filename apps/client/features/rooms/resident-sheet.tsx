@@ -15,7 +15,7 @@ type Ready = Extract<RoomFeed, { status: 'ready' }>;
  * A resident's profile (T3 "Nova's profile", v3 R-8, R-8b): who made it (KnowScroll), what it cares about, how long the room it lives
  * in has been there, what the residents remember about this room, the rhythm it posts by (when it last spoke and, only while it is
  * still ahead, when it may post next) and its latest posts. Every word is the product's own or a fact of the room's ledger, never a
- * model's. Mute is the member's own AI level for the room (D-277): there is one switch and it silences the residents and scouts
+ * model's. Mute is the member's own AI level for the room (D-277): there is one switch and it silences the residents
  * together, so the button says so. Report goes to the same report as any message, about the resident's newest post. A moderator may
  * replace what the residents remember, or have this resident introduce itself, once. A resident never has a vote, a message to send
  * or a place to be messaged: it is a labelled AI that posts finds and answers when asked.
@@ -185,8 +185,8 @@ export function ResidentSheet({
                 onPress={() => onMute(!muted)}
                 accessibilityHint={
                   muted
-                    ? 'Lets residents and scouts speak to you in this room again'
-                    : 'Stops residents and scouts from speaking to you in this room. It is your AI level for the room.'
+                    ? 'Lets residents speak to you in this room again'
+                    : 'Stops residents from speaking to you in this room. It is your AI level for the room.'
                 }
                 testID="resident-mute"
               />

@@ -8,7 +8,6 @@ import type { FeedStore, FeedTurn, MemoryMessage, PostAuthor } from '../applicat
 import type { FeedReadStore } from '../application/ports.js';
 import { dayStartOf } from '../domain/feed.js';
 import { inhabitantOf, statusOf, topicKindOf } from './columns.js';
-import { scoutLooks } from './postgres-scouts.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -43,7 +42,7 @@ async function seenIn(
         where discussion.room_id = ${roomId}::uuid and message.asset_id is not null and message.hidden_at is null
       union
       select turn.find_asset_id as asset_id from rooms.ai_turns turn
-        where turn.room_id = ${roomId}::uuid and turn.trigger in ('feed_find', 'scout_find') and turn.find_asset_id is not null
+        where turn.room_id = ${roomId}::uuid and turn.trigger = 'feed_find' and turn.find_asset_id is not null
           and ${COUNTED}
     )
     select candidate.asset_id from unnest(${ids}::uuid[]) as candidate(asset_id)
@@ -60,7 +59,7 @@ const READABLE = sql`message.author_kind = 'person' and message.author_account_i
   and message.hidden_at is null and message.topic_discussion_id is null and member.keep_out = false`;
 
 const turnKindOf = (value: string): FeedTurn['kind'] => {
-  if (value === 'feed_find' || value === 'memory_refresh' || value === 'scout_find') return value;
+  if (value === 'feed_find' || value === 'memory_refresh') return value;
   throw new Error('ROOMS_COLUMN_OUT_OF_RANGE: trigger');
 };
 const turnStateOf = (value: string): FeedTurn['state'] => {
@@ -132,7 +131,7 @@ export function feedStore(db: Kysely<Database>): FeedStore {
 
     async lapseLost(scope, roomId, before, at) {
       await sql`update rooms.ai_turns set state = 'failed', settled_at = ${at}, dispatched = true
-        where room_id = ${roomId}::uuid and trigger in ('feed_find', 'memory_refresh', 'scout_find') and state = 'queued'
+        where room_id = ${roomId}::uuid and trigger in ('feed_find', 'memory_refresh') and state = 'queued'
           and created_at < ${before}`.execute(productionTransactionOf(scope));
     },
 
@@ -150,18 +149,13 @@ export function feedStore(db: Kysely<Database>): FeedStore {
           'created_at',
         ])
         .where('turn_id', '=', turnId)
-        .where('trigger', 'in', ['feed_find', 'memory_refresh', 'scout_find'])
+        .where('trigger', 'in', ['feed_find', 'memory_refresh'])
         .executeTakeFirst();
       if (row === undefined) return undefined;
       return {
         turnId: row.turn_id,
         kind: turnKindOf(row.trigger),
-        // The owner link of a scout's turn is cleared with the owner's account, and every queued turn of it is ended first: an
-        // empty owner is only ever read from a turn that is already over.
-        author:
-          row.trigger === 'scout_find'
-            ? { kind: 'scout', ownerAccountId: row.requested_by_account_id ?? '' }
-            : { kind: 'resident', inhabitant: inhabitantOf(row.inhabitant) },
+        author: { kind: 'resident', inhabitant: inhabitantOf(row.inhabitant) },
         state: turnStateOf(row.state),
         asset:
           row.find_asset_id === null || row.find_asset_revision === null
@@ -208,8 +202,7 @@ export function feedStore(db: Kysely<Database>): FeedStore {
         .values({
           turn_id: turn.turnId,
           room_id: turn.roomId,
-          inhabitant: turn.author.kind === 'resident' ? turn.author.inhabitant : null,
-          requested_by_account_id: turn.author.kind === 'scout' ? turn.author.ownerAccountId : null,
+          inhabitant: turn.author.inhabitant,
           trigger: turn.kind,
           state: refused ? 'refused' : 'queued',
           decided_by: turn.decision.kind === 'refused' ? turn.decision.cap : 'caps_clear',
@@ -278,10 +271,10 @@ export function feedStore(db: Kysely<Database>): FeedStore {
           sequence: '1',
           change_sequence: '1',
           message_id: find.messageId,
-          // A scout's note names its owner and has no resident; a resident's note names the resident and no person.
-          ...(find.author.kind === 'resident'
-            ? { author_kind: 'ai', inhabitant: find.author.inhabitant, trigger: 'feed_find' }
-            : { author_kind: 'agent', agent_owner_account_id: find.author.ownerAccountId, trigger: 'scout_find' }),
+          // A resident's note names the resident and no person.
+          author_kind: 'ai',
+          inhabitant: find.author.inhabitant,
+          trigger: 'feed_find',
           ai_kind: 'find',
           body_text: find.note,
           recorded_at: find.at,
@@ -392,8 +385,6 @@ export function feedStore(db: Kysely<Database>): FeedStore {
           turn_id = excluded.turn_id, edited_by_account_id = null, edited_at = null, updated_at = excluded.updated_at
         where rooms.room_memory.source = 'derived'`.execute(productionTransactionOf(scope));
     },
-
-    ...scoutLooks(db),
   };
 }
 
@@ -416,14 +407,9 @@ export const staleMemoryOf = (
           where discussion.room_id = memory.room_id and message.author_account_id = ${cause.byAccount}::uuid
             and message.recorded_at >= memory.covers_from and message.recorded_at <= memory.covers_through)`;
 
-/** Who wrote a post's first message: a resident, a member's scout, or the member. */
-function authorOf(row: {
-  readonly inhabitant: string | null;
-  readonly agent_owner_account_id: string | null;
-  readonly author_account_id: string | null;
-}): PostAuthor {
+/** Who wrote a post's first message: a resident or the member. */
+function authorOf(row: { readonly inhabitant: string | null; readonly author_account_id: string | null }): PostAuthor {
   if (row.author_account_id !== null) return { kind: 'person', accountId: row.author_account_id };
-  if (row.agent_owner_account_id !== null) return { kind: 'scout', ownerAccountId: row.agent_owner_account_id };
   return { kind: 'resident', inhabitant: inhabitantOf(row.inhabitant) };
 }
 
@@ -434,8 +420,8 @@ export const feedReadStore: FeedReadStore = {
       query.by === 'people'
         ? sql`note.author_kind = 'person' and note.author_account_id is not null`
         : query.by === 'agents'
-          ? sql`note.author_kind in ('ai', 'agent')`
-          : sql`(note.author_kind in ('ai', 'agent') or note.author_account_id is not null)`;
+          ? sql`note.author_kind = 'ai'`
+          : sql`(note.author_kind = 'ai' or note.author_account_id is not null)`;
     const since = query.since === undefined ? sql`true` : sql`discussion.created_at >= ${query.since}`;
     const order =
       query.sort === 'top'
@@ -450,7 +436,6 @@ export const feedReadStore: FeedReadStore = {
       title: string;
       created_at: Date | string;
       inhabitant: string | null;
-      agent_owner_account_id: string | null;
       author_account_id: string | null;
       body_text: string;
       reply_groups: readonly { signer: string | null; own_voice: boolean; count: number }[];
@@ -458,14 +443,14 @@ export const feedReadStore: FeedReadStore = {
       voted: boolean;
     }>`
       select discussion.discussion_id, discussion.root_asset_id, discussion.root_asset_revision, discussion.source_url,
-        discussion.intro_inhabitant, discussion.title, discussion.created_at, note.inhabitant, note.agent_owner_account_id, note.author_account_id, note.body_text,
+        discussion.intro_inhabitant, discussion.title, discussion.created_at, note.inhabitant, note.author_account_id, note.body_text,
         (select coalesce(json_agg(json_build_object('signer', grouped.signer, 'own_voice', grouped.own_voice, 'count', grouped.n)), '[]'::json)
-          from (select coalesce(reply.author_account_id, reply.agent_owner_account_id) as signer,
-              (reply.author_kind in ('ai', 'agent') and (reply.agent_owner_account_id is not null or reply.trigger is not null)) as own_voice,
+          from (select reply.author_account_id as signer,
+              (reply.author_kind = 'ai' and reply.trigger is not null) as own_voice,
               count(*) as n
             from rooms.messages reply
             where reply.discussion_id = discussion.discussion_id and reply.sequence > 1 and reply.hidden_at is null
-              and (reply.author_account_id is not null or reply.author_kind in ('ai', 'agent'))
+              and (reply.author_account_id is not null or reply.author_kind = 'ai')
             group by 1, 2) grouped) as reply_groups,
         (select count(*) from rooms.post_votes vote where vote.discussion_id = discussion.discussion_id) as votes,
         exists (select 1 from rooms.post_votes mine
@@ -540,19 +525,18 @@ export const feedReadStore: FeedReadStore = {
       discussion_id: string;
       at: Date | string;
       author_account_id: string | null;
-      agent_owner_account_id: string | null;
       inhabitant: string | null;
     }>`
-      select events.kind, events.discussion_id, events.at, events.author_account_id, events.agent_owner_account_id, events.inhabitant
+      select events.kind, events.discussion_id, events.at, events.author_account_id, events.inhabitant
       from (
         select 'posted' as kind, discussion.discussion_id, discussion.created_at as at, first.author_account_id,
-          first.agent_owner_account_id, first.inhabitant
+          first.inhabitant
         from rooms.discussions discussion
         join rooms.messages first on first.discussion_id = discussion.discussion_id and first.sequence = 1
         where discussion.room_id = ${lock.roomId}::uuid and discussion.kind in ('find', 'intro')
           and first.hidden_at is null and first.body_text is not null and discussion.created_at >= ${since}
         union all
-        select 'replied', discussion.discussion_id, reply.recorded_at, reply.author_account_id, null::uuid, null::text
+        select 'replied', discussion.discussion_id, reply.recorded_at, reply.author_account_id, null::text
         from rooms.messages reply
         join rooms.discussions discussion on discussion.discussion_id = reply.discussion_id
         join rooms.messages first on first.discussion_id = discussion.discussion_id and first.sequence = 1

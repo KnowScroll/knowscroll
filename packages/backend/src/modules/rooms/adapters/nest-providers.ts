@@ -59,7 +59,6 @@ import { makeDebateVotes } from '../application/debates.js';
 import { makeFeed } from '../application/feed-reads.js';
 import { makeIntroductionCommands } from '../application/introduction-commands.js';
 import { makePostCommands } from '../application/post-commands.js';
-import { makeScoutCommands } from '../application/scout-commands.js';
 import { makeCastDue, type CastDuePorts } from '../application/cast-due.js';
 import { makeLaunchSettle, type LaunchSettlePorts } from '../application/launch-settle.js';
 import { makeCastPass, type CastPassPorts } from '../application/cast-pass.js';
@@ -119,7 +118,6 @@ import { discussionStore } from './postgres-discussions.js';
 import { roomStore } from './postgres-rooms.js';
 import { feedReadStore } from './postgres-feed.js';
 import { postStore } from './postgres-posts.js';
-import { scoutReadStore } from './postgres-scouts.js';
 import { launchStore } from './postgres-launch.js';
 import { watchStore } from './postgres-watch.js';
 import { questionStore } from './postgres-questions.js';
@@ -131,7 +129,7 @@ import { gateSnippetAnchors } from './snippet-audience.js';
 
 /** What every room use case needs from the rest of the system, chosen by the composition root. */
 export interface RoomsDeps {
-  /** The topic catalogue (D-419): a room's topic meaning and label, and the planets a scout may look in. */
+  /** The topic catalogue (D-419): a room's topic meaning and label. */
   readonly catalogue: Catalogue;
   readonly withScope: WithPersonalScope;
   readonly fenceOwn: FenceOwnAccount;
@@ -161,8 +159,6 @@ export interface RoomsDeps {
   readonly enqueue?: EnqueueJob;
   /** Residents may speak unprompted in this world (`KS_REASONING_ROOM_ENABLED`, D-162). Off queues nothing. */
   readonly residentsEnabled?: boolean;
-  /** Members may send scouts in this world (`KS_ROOMS_SCOUTS_ENABLED`, v3 R-9, D-259). Off, no scout can be set. */
-  readonly scoutsEnabled?: boolean;
   /** The most stars a room earns on one UTC day (`KS_ROOMS_STARS_PER_DAY`, D-174): a process's configuration always names it, so none can fall back to another number. */
   readonly starsPerDay: number;
   /** The rest between the start of one Launch and the next, in minutes (`KS_ROOMS_LAUNCH_GAP_MINUTES`, D-178); the default is two hours. */
@@ -192,7 +188,6 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
     launches: launchStore,
     watches: watchStore,
     feed: feedReadStore,
-    scouts: scoutReadStore,
     posts: postStore,
     questions: questionStore,
     flair: flairStore,
@@ -243,7 +238,6 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
       );
     },
     residentsEnabled: deps.residentsEnabled ?? false,
-    scoutsEnabled: deps.scoutsEnabled ?? false,
     starsPerDay: deps.starsPerDay,
     launchGapMs: (deps.launchGapMinutes ?? LAUNCH_GAP_MINUTES_DEFAULT) * 60_000,
     enqueueCastDue: async (scope, job, startAfter) => {
@@ -303,7 +297,6 @@ export function roomUseCases(deps: RoomsDeps): RoomUseCases {
     ...makeQuestions(ports),
     ...makeDebateVotes(ports),
     ...makeFeed(ports),
-    ...makeScoutCommands(ports),
     ...makePostCommands(ports),
     ...makeIntroductionCommands(ports),
   };
@@ -437,12 +430,7 @@ export { makeReadGround, type ReadGround } from '../application/answer-ground.js
 export { holdCast } from './typing-holds.js';
 export { readApprovedBackdrop } from './postgres-face.js';
 export { composeRitualOperator, roomsRitualProviders } from './ritual-providers.js';
-export {
-  composeFeedHeartbeat,
-  composeScoutHeartbeat,
-  roomsFeedProviders,
-  roomsScoutProviders,
-} from './feed-providers.js';
+export { composeFeedHeartbeat, roomsFeedProviders } from './feed-providers.js';
 
 /** The API's room use cases, and the room read the report use cases ask for. */
 export function roomsProviders(tokens: {
@@ -530,7 +518,6 @@ export function roomsProviders(tokens: {
           readReports,
           enqueue,
           residentsEnabled: config.roomResidentsEnabled,
-          scoutsEnabled: config.roomScoutsEnabled,
           starsPerDay: config.roomStarsPerDay,
           launchGapMinutes: config.roomLaunchGapMinutes,
         }),

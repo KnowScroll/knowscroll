@@ -12,7 +12,6 @@ import {
   dayKey,
   dayLabel,
   feedAuthorName,
-  scoutSignature,
   type OutgoingRoomMessage,
   type PointedAsk,
   type RoomDiscussionController,
@@ -210,15 +209,13 @@ function Bubble({
     );
   // An AI contribution is an ordinary message in the conversation (R3 C1): its resident's colour as a thick edge. It is
   // labelled above, in words and for a screen reader, so the edge is never what says it is an AI.
-  if (message.author.kind === 'ai' || message.author.kind === 'agent')
+  if (message.author.kind === 'ai')
     return (
       <View
         style={[
           styles.bubble,
           styles.aiBubble,
-          kit === undefined || message.author.kind === 'agent'
-            ? null
-            : { borderLeftColor: residentColourOf(kit, message.author.inhabitant) },
+          kit === undefined ? null : { borderLeftColor: residentColourOf(kit, message.author.inhabitant) },
           align,
         ]}
         testID="ai-message"
@@ -475,13 +472,12 @@ export function RoomMessages({
                       <ResidentHeader
                         name={feedAuthorName(message.author)}
                         label={message.author.label}
-                        signature={scoutSignature(message.author)}
                         suggestion={message.suggestion}
                         trigger={message.trigger}
                         ask={message.ask}
                         ownPersonId={ownPersonId}
                         kit={state.view?.room.identity?.kit}
-                        inhabitant={message.author.kind === 'ai' ? message.author.inhabitant : undefined}
+                        inhabitant={message.author.inhabitant}
                       />
                     ) : mine ? null : (
                       <View style={styles.nameLine}>

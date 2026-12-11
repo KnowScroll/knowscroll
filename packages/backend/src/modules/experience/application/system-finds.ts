@@ -46,8 +46,8 @@ export function makeReadSystemFinds(p: SystemFindsPorts) {
       try {
         const of = { kind: 'system', id: topic.topicId } as const;
         const [reels, scrolls] = await Promise.all([
-          p.readFinds(of, LOOK, undefined, undefined, 'reel'),
-          p.readFinds(of, LOOK, undefined, undefined, 'scroll'),
+          p.readFinds(of, LOOK, undefined, 'reel'),
+          p.readFinds(of, LOOK, undefined, 'scroll'),
         ]);
         sources = [...reels, ...scrolls];
       } catch {

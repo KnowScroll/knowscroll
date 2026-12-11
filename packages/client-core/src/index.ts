@@ -257,18 +257,12 @@ export {
   rhythmLines,
   sortWords,
   voteWords,
-  scoutCadenceWords,
-  scoutDraftOf,
-  scoutSignature,
-  scoutStatusWords,
-  toggleInterest,
   type PostDraft,
   type PostOutcome,
   type LiveChip,
   type RoomFeedController,
   type RoomFeedOptions,
   type RoomFeedState,
-  type ScoutDraft,
 } from './room-feed';
 export {
   START_BLOCK_WORDS,

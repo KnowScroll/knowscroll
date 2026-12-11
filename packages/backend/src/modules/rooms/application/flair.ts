@@ -16,7 +16,7 @@ import { ok, refuse, roomEnvelope, type Result, type RoomLock, type RoomPorts } 
  * The flair each of these people shows beside their name to this reader (R3 E5, D-342 to D-344): only a current member who has
  * earned a mark and has not hidden it, and not someone the reader blocked. A block is the blocker's own wish, as everywhere in a
  * room (D-051): the blocked person's reads are unchanged and nothing here asks who blocked the reader (D-345). Counts the acts of
- * the authors of one page, never more than a mark needs. Only person authors are asked about, so an AI inhabitant or a scout never
+ * the authors of one page, never more than a mark needs. Only person authors are asked about, so an AI inhabitant never
  * reaches here.
  */
 export async function flairShownTo(

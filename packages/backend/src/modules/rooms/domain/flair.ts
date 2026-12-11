@@ -3,7 +3,7 @@
  * which acts earn which mark and what shows beside a name; reading the acts and storing the choice are the adapters' work.
  *
  * Nothing here is a score. A mark is earned or it is not, there is no total across marks and no rank between people, and what
- * counts toward one is only what the person did in this room with their own account. An AI inhabitant, a scout and a resident
+ * counts toward one is only what the person did in this room with their own account. An AI inhabitant and a resident
  * have no account to count, so they cannot earn one.
  */
 

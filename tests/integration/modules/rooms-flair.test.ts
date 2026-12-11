@@ -187,17 +187,16 @@ describe('flair and the sky’s star moments (real PostgreSQL)', () => {
   }
 
   /**
-   * Fixture messages of a resident (`ai`) and of a scout (`agent`, owned by `owner`) at the end of a discussion, as the router and the
-   * scout's heartbeat would have left them: the rows, and the discussion's counters that make a read reach them.
+   * A fixture message of a resident (`ai`) at the end of a discussion, as the router would have left it: the row, and the
+   * discussion's counters that make a read reach it.
    */
-  async function fixtureAiMessages(discussionId: string, owner: Friend) {
+  async function fixtureAiMessages(discussionId: string) {
     const last = await world.db
       .selectFrom('rooms.discussions')
       .select(['last_sequence', 'last_change_sequence'])
       .where('discussion_id', '=', discussionId)
       .executeTakeFirstOrThrow();
     const resident = randomUUID();
-    const scout = randomUUID();
     const next = Number(last.last_sequence) + 1;
     const change = Number(last.last_change_sequence) + 1;
     await sql`
@@ -206,14 +205,9 @@ describe('flair and the sky’s star moments (real PostgreSQL)', () => {
       values (${resident}::uuid, ${discussionId}::uuid, ${next}, ${change}, 'ai', 'explainer', 'explanation',
         'An explanation', ${world.clock.now})`.execute(world.db);
     await sql`
-      insert into rooms.messages (message_id, discussion_id, sequence, change_sequence, author_kind, agent_owner_account_id,
-        ai_kind, trigger, body_text, recorded_at)
-      values (${scout}::uuid, ${discussionId}::uuid, ${next + 1}, ${change + 1}, 'agent', ${owner.accountId}::uuid, 'find',
-        'scout_find', 'A find from a scout', ${world.clock.now})`.execute(world.db);
-    await sql`
-      update rooms.discussions set last_sequence = ${next + 1}, last_change_sequence = ${change + 1}
+      update rooms.discussions set last_sequence = ${next}, last_change_sequence = ${change}
       where discussion_id = ${discussionId}::uuid`.execute(world.db);
-    return { resident, scout };
+    return { resident };
   }
 
   const leaveQuestion = async (person: Friend, roomId: string, text: string) =>
@@ -383,30 +377,28 @@ describe('flair and the sky’s star moments (real PostgreSQL)', () => {
   });
 
   describe('who never earns one', () => {
-    it('is never on a resident’s message or a scout’s note, whatever the owner of the scout earned', async () => {
+    it('is never on a resident’s message', async () => {
       begin();
       const { roomId } = await seedRoom(world);
       const [asha, ravi] = (await joined(world, roomId, 2)) as [Friend, Friend];
       const today = await todayOf(roomId);
       unwrap(await say(world, asha, roomId, today, 'A person’s answer'));
       expect((await flairCard(asha, roomId)).earned).toEqual(['first_answer']);
-      const { resident, scout } = await fixtureAiMessages(today, asha);
+      const { resident } = await fixtureAiMessages(today);
       const view = await readDiscussion(world, ravi, roomId, today);
       if (view.status !== 'ready') throw new Error('expected a ready discussion');
       const byId = (id: string) => view.messages.find((message) => message.messageId === id);
-      for (const id of [resident, scout]) {
-        const message = byId(id);
-        expect(message?.status).toBe('available');
-        expect(message).not.toHaveProperty('flair');
-        expect(message).not.toHaveProperty('star');
-      }
+      const message = byId(resident);
+      expect(message?.status).toBe('available');
+      expect(message).not.toHaveProperty('flair');
+      expect(message).not.toHaveProperty('star');
     });
 
-    it('counts nothing a resident or a scout said toward a person’s marks', async () => {
+    it('counts nothing a resident said toward a person’s marks', async () => {
       begin();
       const { roomId } = await seedRoom(world);
       const [asha] = (await joined(world, roomId, 1)) as [Friend];
-      await fixtureAiMessages(await todayOf(roomId), asha);
+      await fixtureAiMessages(await todayOf(roomId));
       expect(await flairCard(asha, roomId)).toMatchObject({ earned: [], coming: [] });
     });
 
@@ -719,7 +711,7 @@ describe('flair and the sky’s star moments (real PostgreSQL)', () => {
       unwrap(await markUseful(world, ravi, roomId, today, answer.messageId));
       unwrap(await markUseful(world, ravi, roomId, today, answer.messageId, false));
       expect(await messageAs(ravi, roomId, today, answer.messageId)).toMatchObject({ star: { place: 1 } });
-      const { resident } = await fixtureAiMessages(today, asha);
+      const { resident } = await fixtureAiMessages(today);
       expect(unwrap(await markUseful(world, ravi, roomId, today, resident))).not.toHaveProperty('star');
       expect(await messageAs(ravi, roomId, today, resident)).not.toHaveProperty('star');
     });

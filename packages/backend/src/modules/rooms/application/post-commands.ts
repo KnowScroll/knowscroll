@@ -127,7 +127,7 @@ export function makePostCommands(p: RoomPorts) {
     /**
      * Votes up on a post, or takes the vote back. One vote per member per post and up only. Refused for the member's own post
      * (`invalid_input`), for a post that is not there, is not shown or whose author the member blocked, and in a room that is not
-     * open. Residents and scouts have no account, so they cannot vote at all. The same value again changes nothing. The answer
+     * open. Residents have no account, so they cannot vote at all. The same value again changes nothing. The answer
      * carries the post's votes as a number, never who.
      */
     votePost(

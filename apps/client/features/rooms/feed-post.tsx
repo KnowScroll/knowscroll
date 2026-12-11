@@ -7,7 +7,6 @@ import {
   postCard,
   postKindWord,
   postTitleWords,
-  scoutSignature,
 } from '@knowscroll/client-core';
 import type { RoomFeedPost, RoomIdentity, RoomSource } from '@knowscroll/contracts';
 import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
@@ -17,7 +16,6 @@ import { PersonAvatar } from '../conversations/person-avatar';
 import { AiLabel } from './ai-label';
 import { FeedVote } from './feed-vote';
 import { ResidentMark } from './identity/room-emblem';
-import { ScoutMark } from './scout-mark';
 
 type Find = Extract<RoomFeedPost, { kind: 'find' }>;
 type MemberPost = Extract<RoomFeedPost, { kind: 'post' }>;
@@ -106,7 +104,6 @@ function FindPost({
   href,
   onOpen,
   onVote,
-  onStopScout,
 }: {
   readonly post: Find;
   readonly identity: RoomIdentity | undefined;
@@ -114,13 +111,11 @@ function FindPost({
   readonly href: string;
   readonly onOpen: () => void;
   readonly onVote: (voted: boolean) => void;
-  readonly onStopScout?: ((personId: string) => void) | undefined;
 }) {
   const { author } = post;
   const name = feedAuthorName(author);
-  const signature = scoutSignature(author);
   const age = agoWords(now.getTime() - new Date(post.postedAt).getTime());
-  const spoken = `${name}, ${author.label.replace(/\s·\s/g, ', ')}, ${signature === undefined ? '' : `${signature}, `}`;
+  const spoken = `${name}, ${author.label.replace(/\s·\s/g, ', ')}, `;
   return (
     <View
       style={styles.post}
@@ -129,9 +124,7 @@ function FindPost({
       testID={`feed-post-${post.discussionId}`}
     >
       <View style={styles.head} testID="feed-post-head">
-        {author.kind === 'agent' ? (
-          <ScoutMark testID="feed-post-mark" />
-        ) : identity === undefined ? null : (
+        {identity === undefined ? null : (
           <ResidentMark kit={identity.kit} resident={author.inhabitant} testID="feed-post-mark" />
         )}
         <Text variant="ui">{name}</Text>
@@ -140,11 +133,6 @@ function FindPost({
           {age}
         </Text>
       </View>
-      {signature === undefined ? null : (
-        <View style={styles.signature} testID="feed-post-signature">
-          <Text variant="metaS">{signature}</Text>
-        </View>
-      )}
       {post.note === undefined ? (
         <Text variant="bodyS" color={content.ink2} testID="feed-post-folded">
           {`${name} found something. The note is in the talk.`}
@@ -163,16 +151,6 @@ function FindPost({
         title={findTitleWords(post)}
         noteHeldBack={post.note === undefined}
       />
-      {author.kind === 'agent' && onStopScout !== undefined ? (
-        <Button
-          label="Stop this scout"
-          size="sm"
-          variant="ghost"
-          onPress={() => onStopScout(author.sentBy.personId)}
-          accessibilityHint={`Stops ${name} from posting in this room until a moderator lets it`}
-          testID="feed-post-stop-scout"
-        />
-      ) : null}
     </View>
   );
 }
@@ -271,12 +249,12 @@ function IntroPost({
 }
 
 /**
- * One post in the room's Feed (T3 "A resident's post", "A scout's find", "People and residents mixed"): a resident's or scout's find, or
- * a member's own post. A find shows who posted it, labelled AI, its short note, the library asset it is about and the way into the
- * discussion; a scout's find is signed "Sent by <owner>" so it is never read as the owner's own words. A member's post shows their
+ * One post in the room's Feed (T3 "A resident's post", "People and residents mixed"): a resident's find, or a member's own
+ * post. A find shows who posted it, labelled AI, its short note, the library asset it is about and the way into the
+ * discussion. A member's post shows their
  * headline and words and one link, a library asset or a plain source link. The mark of an AI is drawn for the eye only; the AI label
- * says what the author is, and a screen reader reads the name, then "AI, Explainer" or "AI, Scout", then who sent it, then the words.
- * Every post carries a vote and a count of people (D-273): a resident or a scout cannot vote, and a member cannot vote on their own.
+ * says what the author is, and a screen reader reads the name, then "AI, Explainer", then the words.
+ * Every post carries a vote and a count of people (D-273): a resident cannot vote, and a member cannot vote on their own.
  */
 export function FeedPost({
   post,
@@ -285,7 +263,6 @@ export function FeedPost({
   href,
   onOpen,
   onVote,
-  onStopScout,
 }: {
   readonly post: RoomFeedPost;
   readonly identity: RoomIdentity | undefined;
@@ -294,20 +271,10 @@ export function FeedPost({
   readonly href: string;
   readonly onOpen: () => void;
   readonly onVote: (voted: boolean) => void;
-  /** A moderator's way to stop the scout that sent a find; absent for everyone else (D-261). */
-  readonly onStopScout?: ((personId: string) => void) | undefined;
 }) {
   if (post.kind === 'intro') return <IntroPost post={post} identity={identity} now={now} />;
   return post.kind === 'find' ? (
-    <FindPost
-      post={post}
-      identity={identity}
-      now={now}
-      href={href}
-      onOpen={onOpen}
-      onVote={onVote}
-      onStopScout={onStopScout}
-    />
+    <FindPost post={post} identity={identity} now={now} href={href} onOpen={onOpen} onVote={onVote} />
   ) : (
     <PersonPost post={post} now={now} href={href} onOpen={onOpen} onVote={onVote} />
   );
@@ -325,13 +292,6 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing[2] },
   age: { marginLeft: 'auto' },
   foot: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing[2] },
-  signature: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: spacing[2],
-    paddingVertical: spacing[1],
-    borderRadius: radius.pill,
-    backgroundColor: content.highlight,
-  },
   source: {
     minHeight: 44,
     flexDirection: 'row',

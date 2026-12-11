@@ -39,7 +39,6 @@ const reasoning: ReasoningSettings = {
   roomEnabled: false,
   roomGeneration: 1,
   roomFeedEnabled: false,
-  roomScoutsEnabled: false,
   caps: { global: cap(10_000), scope: cap(1), productionScope: cap(8), roomScope: cap(2), roleDefault: cap(10_000) },
   backgroundSharePercent: 100,
   ambientSharePercent: 100,

@@ -5,8 +5,8 @@ import { ROOM_STARS_PER_CONSTELLATION } from './room-sky.js';
 
 /**
  * Flair (v3 R-11, R3 E5, D-342 to D-346): a small mark a person earns in one room by their own acts there. It is worked out when
- * it is read, by code, from rows that already exist; no model, no score and no total. It is for people only: an AI inhabitant,
- * a scout and a resident never earn one. It is not evidence for anyone and never feeds ranking, planning or formation (D-063).
+ * it is read, by code, from rows that already exist; no model, no score and no total. It is for people only: an AI inhabitant or
+ * a resident never earns one. It is not evidence for anyone and never feeds ranking, planning or formation (D-063).
  * "Called it" is not here: it counts calls in Scrolls, which a room never reads.
  */
 

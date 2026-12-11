@@ -415,14 +415,6 @@ export class RoomsController {
   }
 
   @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.setScout)
-  setScoutRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.setScout).handler(async ({ input }) =>
-      value(await this.useCases.setScout(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
   @Implement(apiContract.rooms.introduceResident)
   introduceResidentRoute(@Req() request: Request) {
     return implement(apiContract.rooms.introduceResident).handler(async ({ input }) =>

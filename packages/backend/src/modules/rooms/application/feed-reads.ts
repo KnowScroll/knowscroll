@@ -23,7 +23,6 @@ import { roomAcceptsPosts } from '../domain/membership.js';
 import { authorsOf, type Signed } from './feed-authors.js';
 import { residentProfiles } from './resident-profiles.js';
 import { identityOf, inhabitantsOf, limitsOf } from './view.js';
-import { scoutViewOf } from './scout-commands.js';
 import type { FindQuery, FindRow } from './feed-ports.js';
 
 /** What a reader is told the residents remember: the words while they stand, nothing once they were erased. */
@@ -40,7 +39,7 @@ async function listedRows(
   order: { readonly sort: FeedSort; readonly window: RoomFeedWindow },
   now: Date,
 ): Promise<readonly FindRow[]> {
-  // A reader whose AI is Off is listed no find a resident or a scout posted, and still every post a member made.
+  // A reader whose AI is Off is listed no find a resident posted, and still every post a member made.
   const query: FindQuery = {
     sort: order.sort,
     since: order.sort === 'top' ? windowStart(order.window, now) : undefined,
@@ -113,7 +112,7 @@ export function makeFeed(p: RoomPorts) {
   return {
     /**
      * The room's Feed for a member: at most `ROOM_FEED_POSTS_MAX` posts in the order they asked for (Hot unless they say
-     * otherwise; Top counts a window), residents' and scouts' finds and members' own posts side by side, each with the library
+     * otherwise; Top counts a window), residents' finds and members' own posts side by side, each with the library
      * asset it is about as a card or its source, its words, its replies and its votes as a number, and what the residents remember.
      * A reader whose AI level is Off is listed no find; for Quieter the note of a find is held back until they ask for it. A
      * post by someone the reader blocked is left out, and the order and the counts are the same for every reader. A stranger, a
@@ -168,9 +167,6 @@ export function makeFeed(p: RoomPorts) {
             canEditMemory: member.role === 'moderator',
             aiLevel: member.aiLevel,
             limits: limitsOf().feed,
-            ...(p.scoutsEnabled
-              ? { scout: await scoutViewOf(p, lock, entered.owner.accountId, entered.standing.room.topic) }
-              : {}),
           }),
         );
       });

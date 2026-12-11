@@ -15,26 +15,6 @@ const scrollId = id(533);
 const nova = { kind: 'ai' as const, inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer' };
 const halley = { kind: 'ai' as const, inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic' };
 
-/** The member who sent a scout, as a find signs it: an authored example, never product data. */
-export const asha = { kind: 'person' as const, personId: id(540), handle: 'asha', displayName: 'Asha' };
-export const scoutFindId = id(541);
-const scoutAuthor = { kind: 'agent' as const, sentBy: asha, label: 'AI · Scout' as const };
-const CHOICES = [
-  { id: 'astro.dark-matter', label: 'Dark matter' },
-  { id: 'astro.galaxies', label: 'Galaxies' },
-  { id: 'astro.lensing', label: 'Gravitational lensing' },
-  { id: 'astro.pulsars', label: 'Pulsars' },
-];
-
-/** The reader's own scout as the server would say it; absent while scouts are off in the world. */
-export interface ScoutWorld {
-  state: 'none' | 'on';
-  interests: string[];
-  cadence: 'daily' | 'weekly';
-  paused: boolean;
-  stopped: boolean;
-}
-
 /** Members' posts (v3 R-8b): authored examples, never product data. */
 export const deviPostId = id(550);
 export const sourcePostId = id(551);
@@ -71,10 +51,6 @@ export interface FeedWorld {
   nextPost?: 'already_there' | 'rate_limited';
   /** The reader is a moderator and each resident's introduction (v3 R-8b): made or not yet. */
   introduced: { explainer: boolean; skeptic: boolean };
-  /** The reader's scout; absent while scouts are not switched on. */
-  scout?: ScoutWorld;
-  /** A find a scout posted, signed by Asha, is in the feed. */
-  scoutPost: boolean;
   aiLevel: 'lively' | 'quieter' | 'off';
   canEditMemory: boolean;
   memory: { state: 'none' } | { state: 'ready'; text: string; by: 'residents' | 'moderator' };
@@ -94,21 +70,8 @@ export const feedWorld = (patch: Partial<FeedWorld> = {}): FeedWorld => ({
   canEditMemory: false,
   memory: { state: 'none' },
   posts: true,
-  scoutPost: false,
   ...patch,
 });
-
-const scoutView = (scout: ScoutWorld) =>
-  scout.state === 'none'
-    ? { state: 'none' as const, choices: CHOICES }
-    : {
-        state: 'on' as const,
-        choices: CHOICES,
-        interests: scout.interests,
-        cadence: scout.cadence,
-        paused: scout.paused,
-        stopped: scout.stopped,
-      };
 
 const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
 
@@ -120,11 +83,7 @@ export const liveStrip = (world: FeedWorld) => {
   const agents =
     world.aiLevel === 'off' || !world.posts
       ? []
-      : [
-          world.scoutPost
-            ? { kind: 'posted', by: scoutAuthor, at: hoursAgo(1), discussionId: scoutFindId }
-            : { kind: 'posted', by: nova, at: hoursAgo(2), discussionId: findId },
-        ];
+      : [{ kind: 'posted', by: nova, at: hoursAgo(2), discussionId: findId }];
   const people = world.memberPosts
     ? [
         {
@@ -176,7 +135,7 @@ function postsOf(world: FeedWorld) {
   };
   const find = (
     discussionId: string,
-    author: typeof nova | typeof halley | typeof scoutAuthor,
+    author: typeof nova | typeof halley,
     postedAt: string,
     content: typeof REEL | typeof SCROLL,
     text: string,
@@ -197,19 +156,6 @@ function postsOf(world: FeedWorld) {
     !world.posts || world.aiLevel === 'off'
       ? []
       : [
-          ...(world.scoutPost
-            ? [
-                find(
-                  scoutFindId,
-                  scoutAuthor,
-                  hoursAgo(1),
-                  SCROLL,
-                  'A short walk through the two ways to weigh a galaxy, and where they differ.',
-                  0,
-                  0,
-                ),
-              ]
-            : []),
           find(
             findId,
             nova,
@@ -490,42 +436,8 @@ export async function feedRoutes(page: Page, world: FeedWorld, scope: { accountI
           canEditMemory: world.canEditMemory,
           aiLevel: world.aiLevel,
           limits: { postsPerDay: 3, restHours: 6, memberPostsPerDay: 3 },
-          ...(world.scout === undefined ? {} : { scout: scoutView(world.scout) }),
         },
       });
-    if (path === '/v1/rooms/scout/set' && world.scout !== undefined) {
-      const chosen = body['scout'] as { interests: string[]; cadence: 'daily' | 'weekly'; paused: boolean } | null;
-      world.scout =
-        chosen === null
-          ? { ...world.scout, state: 'none', interests: [], paused: false }
-          : { ...world.scout, state: 'on', ...chosen };
-      return route.fulfill({
-        json: {
-          ...base,
-          commandId: body['commandId'],
-          recordedAt: new Date().toISOString(),
-          replayed: false,
-          outcome: 'accepted',
-          operation: 'room.scout-set',
-          roomId: room.roomId,
-          scout: scoutView(world.scout),
-        },
-      });
-    }
-    if (path === '/v1/rooms/moderate') {
-      return route.fulfill({
-        json: {
-          ...base,
-          commandId: body['commandId'],
-          recordedAt: new Date().toISOString(),
-          replayed: false,
-          outcome: 'accepted',
-          operation: 'room.moderate',
-          roomId: room.roomId,
-          action: (body['action'] as { kind: string }).kind,
-        },
-      });
-    }
     if (path === '/v1/rooms/memory/replace') {
       const text = body['text'] as string | null;
       world.memory = text === null ? { state: 'none' } : { state: 'ready', text, by: 'moderator' };
@@ -544,8 +456,7 @@ export async function feedRoutes(page: Page, world: FeedWorld, scope: { accountI
     }
     return route.fulfill({ status: 404, json: {} });
   };
-  await page.route('**/v1/rooms/{feed,memory,scout}/**', answer);
+  await page.route('**/v1/rooms/{feed,memory}/**', answer);
   await page.route('**/v1/rooms/preferences', answer);
-  await page.route('**/v1/rooms/moderate', answer);
   return { calls };
 }

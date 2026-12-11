@@ -21,7 +21,6 @@ import { ResidentMark } from './identity/room-emblem';
 import { useGroundInk, useQuietButton } from './identity/room-ground';
 import { PostSheet } from './post-sheet';
 import { ResidentSheet } from './resident-sheet';
-import { ScoutSheet } from './scout-sheet';
 import { discussionHref } from './room-links';
 import { PanelScroll } from './room-tabs';
 import { useRoomFeed } from './use-room';
@@ -131,7 +130,6 @@ function Body({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState<RoomInhabitant>();
-  const [scoutOpen, setScoutOpen] = useState(false);
   const [postOpen, setPostOpen] = useState(false);
   const [reporting, setReporting] = useState<FeedbackTarget>();
   const view = state.view;
@@ -143,16 +141,6 @@ function Body({
     <>
       {state.offline ? <Banner kind="offline" lead="Offline." message="This may be out of date." /> : null}
       <Residents residents={view.residents} identity={identity} onOpen={setOpen} />
-      {view.scout === undefined ? null : (
-        <Button
-          label={view.scout.state === 'on' ? 'Your scout' : 'Send your scout'}
-          variant="default"
-          size="sm"
-          onPress={() => setScoutOpen(true)}
-          accessibilityHint="Choose which of this room’s topics your own agent looks in"
-          testID="feed-scout-open"
-        />
-      )}
       <SortBar state={state} controller={controller} canPost={view.canPost} onPost={() => setPostOpen(true)} />
       {view.posts.length === 0 ? (
         <View style={styles.empty} accessibilityLiveRegion="polite" testID="feed-empty">
@@ -174,7 +162,6 @@ function Body({
                 href={discussionHref(roomId, post.discussionId)}
                 onOpen={() => router.push(discussionHref(roomId, post.discussionId))}
                 onVote={(voted) => void controller.vote(post.discussionId, voted)}
-                onStopScout={view.canEditMemory ? (personId) => void controller.stopScout(personId, true) : undefined}
               />
             </View>
           ))}
@@ -189,17 +176,6 @@ function Body({
         onOpenExisting={(discussionId) => router.push(discussionHref(roomId, discussionId))}
         onClose={() => setPostOpen(false)}
       />
-      {scoutOpen && view.scout !== undefined ? (
-        <ScoutSheet
-          scout={view.scout}
-          working={state.working}
-          refused={state.refused}
-          visible
-          now={now}
-          onSave={(draft) => controller.setScout(draft)}
-          onClose={() => setScoutOpen(false)}
-        />
-      ) : null}
       <ResidentSheet
         resident={open}
         feed={view}
@@ -227,7 +203,7 @@ function Body({
 
 /**
  * The room's Feed (T3 "Rooms with residents"): what members and residents posted, in the order the reader picks (Hot, New or Top).
- * A member's post links a Reel, a Scroll or a source; a resident's or scout's find is a real library asset with a short labelled note.
+ * A member's post links a Reel, a Scroll or a source; a resident's find is a real library asset with a short labelled note.
  * Only people vote, and a vote is a count and never a name; there is no karma and no leaderboard, and no resident can be messaged. A
  * reader whose AI is Off is listed no find but still every post a member made; a room with nothing new is told that, and nothing is
  * made up to fill it. It is the room's Feed tab: it stands on the room's ground, so what is not a card is drawn in the kit's ink.

@@ -20,8 +20,8 @@ const choiceOf = (value: string | null): FlairChoice =>
 /**
  * Flair's reads (migration 0102). A member's flair is four counts over rows that exist, so a Clear, leaving, removal and an
  * account deletion take it with the rows they already erase and nothing here has to remember to forget. Each count is a
- * subquery bounded by what its mark needs (`limit`), so a person who did far more costs no more to read. An AI inhabitant, a
- * scout and a resident have no account on any of these rows, so none of them is ever a member counted here.
+ * subquery bounded by what its mark needs (`limit`), so a person who did far more costs no more to read. An AI inhabitant and a
+ * resident have no account on any of these rows, so none of them is ever a member counted here.
  *
  * - answers: words by a person in Today, or in a question topic someone else left (D-174's first act, without the mark).
  * - good questions: question topics the member left whose first message another member marked Useful.
