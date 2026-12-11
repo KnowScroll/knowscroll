@@ -6215,7 +6215,7 @@ change to every role"): the transport now has an opt-in stream, and one role use
 - **Consequence.** The room view and the room contracts are strict, so a client built before this refuses a room that carries the new fields until it updates. Only dev has rooms in use. The migration (0135) is additive; the previous server shows no dot.
 - **Undo.** Bring back the tab bar from this pull request's parent. The marks and the kept `last_seen_at` stay; nothing reads them.
 
-## D-491 · 2026-12-12 · Room notices, in-app only (#958, #962)
+## D-494 · 2026-12-12 · Room notices, in-app only (#958, #962)
 
 **Builds on** D-489 (stored mentions) and D-493 (read marks), and on D-488 (Rooms v6, step 4 of the design). It also relies on D-051 (a person must never learn that another blocked them) and D-042 (Clear keeps what other people said to you). **Amends** nothing earlier. The screens are `V6_P08` (the banner and the Notifications sheet) and `V5_P12` (the menu row).
 
