@@ -3,7 +3,9 @@ import type { AccountScope } from '@knowscroll/client-core';
 import { FormationPresentation } from '../../formation-presentation';
 import { formationFixture, pathCalls } from '../../formation-presentation.fixture';
 import { fixtureId as id } from '../../universe.fixture';
+import { DESKTOP_WIDTH } from '../label-bands';
 import { createSkyBirth, SkyBirthContext, type SkyBirthStore } from './sky-birth';
+import { birthLineTop } from './sky-birth-presenter';
 
 // Native UUID stub is replaced only in these authored HTTP/component fixtures.
 jest.mock('../../../../platform/command-id', () => {
@@ -116,4 +118,12 @@ it('a story the stage cannot play is the card, and stays the card when the stage
   expect(screen.getByTestId('formation-presentation')).toBeOnTheScreen();
   expect(screen.queryByTestId('universe-birth')).toBeNull();
   expect(store.getState().play).toBeNull();
+});
+
+it("the line stands as on a desktop from the Universe's shared desktop width, not from 1024", () => {
+  expect(DESKTOP_WIDTH).toBe(900);
+  expect(birthLineTop(DESKTOP_WIDTH - 1, 800)).toBe(226);
+  expect(birthLineTop(DESKTOP_WIDTH, 800)).toBe(160);
+  expect(birthLineTop(960, 800)).toBe(160);
+  expect(birthLineTop(1024, 800)).toBe(160);
 });
