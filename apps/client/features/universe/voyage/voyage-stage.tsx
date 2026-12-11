@@ -68,7 +68,7 @@ import { createVoyageController, type VoyageController, type VoyageInputs } from
 import { FallInContext } from './fall-in';
 import { clampPan, type Point } from './outer/friend-field';
 import { OuterField } from './outer/outer-field';
-import { useOuterStop, useOuterStopState } from './outer/outer-stop';
+import { useOuterStopState, type OuterStop } from './outer/outer-stop';
 import { WebHere } from './web/web-here';
 import { BODIES_NAMED_FROM, BODIES_NAMED_FULL } from './web/web-look';
 import type { OuterFriends } from './outer/use-outer-friends';
@@ -138,6 +138,8 @@ export function VoyageStage({
   landmarksByPlanet,
   search,
   desktop = false,
+  outerStop,
+  hasWeb = false,
   outerFriends,
   onFriend,
   onMap,
@@ -159,6 +161,13 @@ export function VoyageStage({
   readonly search?: SearchAnswer;
   /** The screen is on the product's desktop layout (not a width of this stage): the ship parks and leans as on a desktop. */
   readonly desktop?: boolean;
+  /**
+   * The outer stop's store, given only on the person's own signed-in Universe in the new look (the surface decides it once; a
+   * friend's Universe and the gallery have none).
+   */
+  readonly outerStop?: OuterStop;
+  /** Your own Universe has a web stop: the surface says so, as it has a star. Never given without `outerStop`. */
+  readonly hasWeb?: boolean;
   /** Your friends, as the outer stop draws and lists them: read only while the person is at the stop. Never given to a friend's Universe. */
   readonly outerFriends?: OuterFriends;
   /** A tap on a friend's universe at the outer stop: where to go (the visit route). */
@@ -201,20 +210,17 @@ export function VoyageStage({
   const recordFlight = useFlightRecorder();
   const recordGesture = useGestureRecorder();
   const [flying, setFlying] = useState(false);
-  // The outer stop belongs to the person's own signed-in Universe: a friend's has none, and nor has the trial off.
-  const outerStore = useOuterStop();
-  const outer = visitor || outerStore === null ? null : outerStore;
+  const outer = outerStop ?? null;
   const outerState = useOuterStopState(outer);
   const outerOn = outerState.on;
   const webOn = outerState.web;
-  // Your own Universe has a web stop while it has a star: the web is drawn, and the outer stop is measured from it. The
-  // store is told, and tells the header, the rail and Back; it is not told that a stage that goes has none.
-  const hasWeb = outer !== null && index.systems.length > 0;
+  // The store is told whether the web stop is there (the surface says: the web is drawn, and the outer stop is measured from
+  // it), and tells the header, the rail and Back; it is not told that a stage that goes has none.
   useEffect(() => outer?.allowWeb(hasWeb), [outer, hasWeb]);
   useEffect(() => () => outer?.allowWeb(false), [outer]);
-  // Worked out here, in the render, and not read back from the store the effect above fills: the first frame of a mount has the
+  // Taken from the surface's render, and not read back from the store the effect above fills: the first frame of a mount has the
   // web stop, the rail's three dots and the web's distances.
-  const webAllowed = hasWeb;
+  const webAllowed = outer !== null && hasWeb;
   // Your own Universe has group stops while the read holds a star and a web stop is drawn: the store is told (Back reads it).
   const groupsOn = hasWeb && groups !== null;
   useEffect(() => outer?.allowGroups(groupsOn), [outer, groupsOn]);

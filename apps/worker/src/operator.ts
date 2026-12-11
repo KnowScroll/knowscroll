@@ -323,6 +323,7 @@ async function main(): Promise<number> {
           withScope,
           harness,
           model: model?.model ?? 'none',
+          supportRepair: contentConfig.reasoning.supportRepair,
           ...(sonnet === undefined || sonnetHarness === undefined || anthropicConfig === undefined
             ? {}
             : {

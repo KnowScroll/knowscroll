@@ -201,10 +201,10 @@ ks_deploy_keys:
 # above stays until #920 removes it.
 ks_cutroom_v2_repo: https://github.com/KnowScroll/cutroom-v2
 # The full 40-hex commit to run: origin/main of cutroom-v2 after cutroom-v2#97-#101 (API, facts, Lyria, voices) and
-# #105-#106 (supplied facts in the subject check, short fact ids), #108 (max_seconds up to 120) and #115-#119
+# #105-#106 (supplied facts in the subject check, short fact ids), #108 (max_seconds up to 120) and #115-#120
 # (review quality). Moving it creates a new release folder and moves `current`; the running service keeps the old
 # code until an operator restarts it.
-ks_cutroom_v2_commit: 04b961a7b0fc0d82a3102a99eeef6e9b7b17e495
+ks_cutroom_v2_commit: 32f74298e44b34605512e629533dfb34d5091a79
 ks_cutroom_v2_root: /srv/knowscroll/cutroom-v2
 # Loopback only (the service has no other bind). 8797 is the old Cutroom's.
 ks_cutroom_v2_port: 8798
@@ -240,5 +240,7 @@ ks_v2_reasoning_picture_judge_tokens_per_day: { dev: 400000 }
 # Who checks a draft's sentences against their passages before a Scroll is held (D-484): `minimax` (the default) or `anthropic`, a Sonnet check with its own role cap
 # (content.library-support-check.anthropic; a Scroll's check is four or five requests of about 10,000 tokens). Only worlds listed above have the Anthropic provider.
 ks_v2_scroll_support_repair_checker: { dev: minimax }
+# The off switch of the whole support repair (D-487): `on` (the default) or `off`, which holds a take as it was held before D-484, with no check and no repair. Dev only, like the block it is in.
+ks_v2_scroll_support_repair: { dev: 'on' }
 ks_v2_reasoning_support_check_requests_per_day: { dev: 120 }
 ks_v2_reasoning_support_check_tokens_per_day: { dev: 1200000 }

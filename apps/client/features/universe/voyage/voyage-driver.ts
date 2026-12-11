@@ -23,6 +23,7 @@ import { STOPS, targetKey, type Stop, type VoyageTarget } from './ladder';
 import { createPlanetCloseUp } from './planet-close-up';
 import { createMotesLayer, motesShare, type MotesFrame } from './play/motes-layer';
 import { createStarPlayScene } from './play/star-play-scene';
+import { projectDisc, projectToScreen } from './screen-projection';
 import { createShipLayer } from './ship-layer';
 import { createSkyBend } from './sky-bend';
 import { createStandApart } from './stand-apart-scene';
@@ -419,10 +420,10 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   const universeOnScreen = (space: BuiltSpace, size: ViewSize): UniverseOnScreen | null => {
     if (sighting === null) return null;
     const { point, restDistance, distance, focal, reach, look } = sighting;
-    const centre = universeCentre.set(...point).project(space.camera);
+    const centre = projectToScreen(universeCentre.set(...point), space.camera, size);
     return {
-      x: (centre.x * 0.5 + 0.5) * size.width,
-      y: (-centre.y * 0.5 + 0.5) * size.height,
+      x: centre.x,
+      y: centre.y,
       radiusPx: (reach * focal) / Math.max(distance, 1e-6),
       fade: smooth(FIELD_GONE_AT, FIELD_FULL_AT, distance / restDistance),
       ...(look === null ? {} : { web: look.web, bodies: look.bodies }),
@@ -432,8 +433,6 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   /** The star whose core the stage draws this frame (`birth/`), and the birth's time; null for none. */
   let coreWanted: { readonly systemId: string; readonly t: number; readonly first: boolean } | null = null;
   const corePoint = new THREE.Vector3();
-  const coreEdge = new THREE.Vector3();
-  const coreRight = new THREE.Vector3();
   /** Where the held or opening star's sun stands on screen, and its size there at full growth; null off screen. */
   const placeCore = (space: BuiltSpace, size: ViewSize) => {
     const holder = control.birth;
@@ -447,45 +446,23 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       holder.placeCore(null);
       return;
     }
-    coreRight.setFromMatrixColumn(space.camera.matrixWorld, 0);
     anchor.object.getWorldPosition(corePoint);
-    coreEdge.copy(corePoint).addScaledVector(coreRight, anchor.radius);
-    corePoint.project(space.camera);
-    coreEdge.project(space.camera);
-    if (corePoint.z >= 1) {
+    const disc = projectDisc(corePoint, anchor.radius, space.camera, size);
+    if (disc === null) {
       holder.placeCore(null);
       return;
     }
-    const x = (corePoint.x * 0.5 + 0.5) * size.width;
-    holder.placeCore({
-      x,
-      y: (-corePoint.y * 0.5 + 0.5) * size.height,
-      sunPx: Math.abs((coreEdge.x * 0.5 + 0.5) * size.width - x),
-      t: wanted.t,
-      first: wanted.first,
-    });
+    holder.placeCore({ x: disc.x, y: disc.y, sunPx: disc.radiusPx, t: wanted.t, first: wanted.first });
   };
   const sunPoint = new THREE.Vector3();
-  const sunEdge = new THREE.Vector3();
-  const cameraRight = new THREE.Vector3();
   /** The sun of the star the camera is at, on screen as the camera was just posed; null anywhere but a star stop. */
   const sunOnScreen = (space: BuiltSpace, size: ViewSize): GlobeOnScreen | null => {
     const { stop, systemId } = control.target;
     if (stop !== 'star' || systemId === null) return null;
     const anchor = space.anchors.find((candidate) => candidate.kind === 'system' && candidate.id === systemId);
     if (anchor === undefined) return null;
-    cameraRight.setFromMatrixColumn(space.camera.matrixWorld, 0);
     anchor.object.getWorldPosition(sunPoint);
-    sunEdge.copy(sunPoint).addScaledVector(cameraRight, anchor.radius);
-    sunPoint.project(space.camera);
-    sunEdge.project(space.camera);
-    if (sunPoint.z >= 1) return null;
-    const x = (sunPoint.x * 0.5 + 0.5) * size.width;
-    return {
-      x,
-      y: (-sunPoint.y * 0.5 + 0.5) * size.height,
-      radiusPx: Math.abs((sunEdge.x * 0.5 + 0.5) * size.width - x),
-    };
+    return projectDisc(sunPoint, anchor.radius, space.camera, size);
   };
 
   /**
@@ -524,8 +501,6 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
     groupLayer.attach(space, groupsDrawn === null ? [] : specsOf(groupsDrawn.index, groupsDrawn.placement));
   };
   const centreInView = new THREE.Vector3();
-  const edgeInView = new THREE.Vector3();
-  const rightInView = new THREE.Vector3();
   /** A group's centre on the ground on screen, with its nominal radius there; null when it is behind the camera. */
   const discOnScreen = (
     space: BuiltSpace,
@@ -533,19 +508,8 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
     spot: { readonly x: number; readonly z: number; readonly radius: number },
     size: ViewSize,
   ): GroupOnScreen | null => {
-    rightInView.setFromMatrixColumn(space.camera.matrixWorld, 0);
-    centreInView.set(spot.x, 0, spot.z);
-    edgeInView.copy(centreInView).addScaledVector(rightInView, spot.radius);
-    centreInView.project(space.camera);
-    edgeInView.project(space.camera);
-    if (centreInView.z >= 1) return null;
-    const x = (centreInView.x * 0.5 + 0.5) * size.width;
-    return {
-      id,
-      x,
-      y: (-centreInView.y * 0.5 + 0.5) * size.height,
-      radiusPx: Math.abs((edgeInView.x * 0.5 + 0.5) * size.width - x),
-    };
+    const disc = projectDisc(centreInView.set(spot.x, 0, spot.z), spot.radius, space.camera, size);
+    return disc === null ? null : { id, ...disc };
   };
   /**
    * The groups' centres on screen while a group stop is in play (the camera is at the web, a supercluster or a cluster, or a
