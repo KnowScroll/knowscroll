@@ -318,6 +318,15 @@ epoch and hold together (every cluster in a known supercluster, every star in a 
 the answer and drops it with its scope. A friend's visit has no such read. *Implemented; unit-tested
 (`universe-groups.test.ts`).*
 
+## The facet Scrolls read (#977)
+
+`readFacetScrolls(scope, { regionId }, signal?)` (`universe-facet-scrolls.ts`) calls `POST /v1/universe/region/scrolls/read` and
+returns `ready` with the Scrolls the person read under that region's facet (at most 24, in the order first read; each a Scroll route
+`assetId` and a title) and `more`, a yes or no for released Scrolls of the facet they have not read, or a typed `unavailable` reason
+(`not_found` for a region that is not the person's own, `network`, `authority`, `invalid`, `temporarily_unavailable`). The reply must
+name this universe, epoch and region. It names and counts no unread Scroll (D-078, D-491). Nothing is cached, retried or written here.
+No screen calls it yet. A friend's visit has no such read. *Implemented; unit-tested (`universe-facet-scrolls.test.ts`).*
+
 ## The collection read (S-4, D-214 to D-216)
 
 `readCollection(scope, signal?)` (`universe-collection.ts`) reads the person's landmarks and this week's Orbit from `play`, the

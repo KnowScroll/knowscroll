@@ -14,8 +14,12 @@ const sameLook = (draft: NodeDraft, concept: CatalogueConcept) =>
 
 /**
  * The changes that make the catalogue match an authored list of nodes (the library plan, today): a node the catalogue does
- * not hold is added, one whose label or meaning differs is revised, and everything that already matches is left alone, so
+ * not hold is added, one whose label, meaning or question differs is revised, and everything that already matches is left alone, so
  * running it twice makes one release. Drafts are expected in plan order, parents before the nodes under them.
+ *
+ * A draft that names no question (`null`) never removes the one the catalogue has: a question is also set by `content catalogue set-question`
+ * and by topic growth, so a plan that is silent about it is not a decision (D-490). A revision it makes for another reason carries the
+ * catalogue's question over.
  */
 export function changesToMatch(snapshot: CatalogueSnapshot, drafts: readonly NodeDraft[]): PlanDifference {
   const changes: ReleaseChange[] = [];
@@ -37,8 +41,13 @@ export function changesToMatch(snapshot: CatalogueSnapshot, drafts: readonly Nod
       if (!snapshot.has(draft.id)) changes.push({ kind: 'add', draft });
     } else if (concept.retired) {
       continue;
-    } else if (concept.label !== draft.label || concept.meaning !== draft.meaning || !sameLook(draft, concept)) {
-      changes.push({ kind: 'revise', draft });
+    } else if (
+      concept.label !== draft.label ||
+      concept.meaning !== draft.meaning ||
+      !sameLook(draft, concept) ||
+      (draft.question !== null && draft.question !== concept.question)
+    ) {
+      changes.push({ kind: 'revise', draft: { ...draft, question: draft.question ?? concept.question } });
     }
   }
   const missingFromPlan = snapshot

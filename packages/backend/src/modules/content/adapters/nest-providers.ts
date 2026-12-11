@@ -53,6 +53,7 @@ import {
   READ_PLAY_LEVEL,
   READ_LIBRARY_PASSAGES,
   READ_LIBRARY_REELS,
+  READ_RELEASED_FACET_SCROLLS,
   READ_LIBRARY_FINDS,
   CATALOGUE,
   type Catalogue,
@@ -102,6 +103,7 @@ import { readRegionEncounterCandidates, lockRegionEncounterCandidates } from './
 import { makeCatalogue } from './catalogue-store.js';
 import { makeReadLibraryPassages } from './library-passages.js';
 import { readLibraryReels } from './library-reels.js';
+import { readReleasedFacetScrolls } from './facet-scrolls.js';
 import { makeReadLibraryFinds } from './library-finds.js';
 
 /**
@@ -125,6 +127,7 @@ export function contentProviders() {
     { provide: READ_SAVED_PAGE_METADATA, useValue: readSavedPageMetadata },
     { provide: READ_SHAREABLE_CONTENT, useValue: readShareableContent },
     { provide: READ_LIBRARY_REELS, useValue: readLibraryReels },
+    { provide: READ_RELEASED_FACET_SCROLLS, useValue: readReleasedFacetScrolls },
     { provide: READ_CONTENT_SEQUENCE, useValue: readContentSequence },
     { provide: VALIDATE_SNIPPET_ANCHOR, useValue: validateSnippetAnchor },
     { provide: RESOLVE_SNIPPET_ANCHOR, useValue: resolveSnippetAnchor },
@@ -288,7 +291,15 @@ export function importEditorialScrollUseCase(db: Kysely<Database>) {
 
 export { makeReadLibraryPassages } from './library-passages.js';
 /** The operator's `content catalogue sync` and `status` (D-419), and the catalogue over a handle for composition roots and fixtures. */
-export { catalogueStatus, showServableTopics, syncCatalogue, type CatalogueSyncSummary } from './catalogue-sync.js';
+export { isCatalogueQuestion } from '../domain/catalogue/question.js';
+export {
+  catalogueStatus,
+  setCatalogueQuestion,
+  showServableTopics,
+  syncCatalogue,
+  type CatalogueSyncSummary,
+  type SetQuestionSummary,
+} from './catalogue-sync.js';
 export { appendRelease, makeCatalogue, readCatalogueIn } from './catalogue-store.js';
 /**
  * Topic growth (#674, D-422): the scheduled step's pieces and the operator's `content propose-topic` and `content topic-candidates`. A new topic
@@ -355,6 +366,7 @@ export const topicGrowthLock = (db: Kysely<Database>): TopicGrowthLock => ({
   exclusively: (work) => withSessionLock(db, 'content.grow-topics', work),
 });
 export { readLibraryReels } from './library-reels.js';
+export { readReleasedFacetScrolls } from './facet-scrolls.js';
 export { makeReadLibraryFinds } from './library-finds.js';
 export { makeCutroomReelImporter, type CutroomImportSettings } from './import-cutroom-reel.js';
 export { makeMediaAccess } from './media-access.js';

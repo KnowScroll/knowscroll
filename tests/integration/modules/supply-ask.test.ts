@@ -1348,6 +1348,7 @@ describe('Ask orders (real PostgreSQL, CI fixture models)', () => {
           meaning: `${label}: an invented topic for a test, long enough to be admitted.`,
           sceneFamily: null,
           haze: null,
+          question: null,
           sameMeaningAs: [],
         },
       });

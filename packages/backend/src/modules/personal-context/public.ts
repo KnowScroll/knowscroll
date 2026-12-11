@@ -41,10 +41,13 @@ export type {
   CoverageProbe,
   ReadCoverageDirty,
   ReadCoverageInputs,
+  ReadFacetFirstReads,
   ClearCoverageDirty,
   MarkCoverageDirty,
 } from './application/coverage-ports.js';
 export const READ_COVERAGE_INPUTS = Symbol('personal-context.readCoverageInputs');
+/** The units read under one facet, in the order first read (#977): candidates for the trusted read, never a support. */
+export const READ_FACET_FIRST_READS = Symbol('personal-context.readFacetFirstReads');
 export const READ_COVERAGE_DIRTY = Symbol('personal-context.readCoverageDirty');
 export const CLEAR_COVERAGE_DIRTY = Symbol('personal-context.clearCoverageDirty');
 export const MARK_COVERAGE_DIRTY = Symbol('personal-context.markCoverageDirty');

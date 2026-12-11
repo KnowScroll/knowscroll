@@ -392,6 +392,7 @@ export { PRIVACY_CLEAR_ACKNOWLEDGEMENT, type PrivacyClearState, type PrivacyClea
 
 export { readDustCues, type DustCue, type DustRead } from './universe-emerging';
 export { readPlaceGroups, type PlaceGroups, type PlaceGroupsRead } from './universe-groups';
+export { readFacetScrolls, type FacetScroll, type FacetScrollsRead } from './universe-facet-scrolls';
 export { readSystemFinds, type SystemFind, type SystemFindsRead } from './universe-system-finds';
 export {
   NO_COLLECTION,

@@ -31,6 +31,7 @@ function large(topics: number): CatalogueSnapshot {
       meaning: `About ${word(n)} and how it behaves in the world, number ${String(n)}.`,
       sceneFamily: null,
       haze: null,
+      question: null,
       sameMeaningAs: [],
     });
     drafts.push(draft(id, 'topic', 'earth', 0), draft(`${id}.a`, 'facet', id, 1), draft(`${id}.b`, 'facet', id, 2));
@@ -79,6 +80,7 @@ describe('the shortlist a prompt is shown instead of the whole catalogue', () =>
       meaning: 'A topic about zorblax that nobody can be offered yet.',
       sceneFamily: null,
       haze: null,
+      question: null,
       sameMeaningAs: [],
     }));
     const planned = planRelease(
@@ -103,6 +105,7 @@ describe('when a new topic becomes servable', () => {
       meaning: 'A topic that waits for released supply.',
       sceneFamily: null,
       haze: null,
+      question: null,
       sameMeaningAs: [],
     },
     {
@@ -113,6 +116,7 @@ describe('when a new topic becomes servable', () => {
       meaning: 'The first angle on the waiting topic.',
       sceneFamily: null,
       haze: null,
+      question: null,
       sameMeaningAs: [],
     },
     {
@@ -123,6 +127,7 @@ describe('when a new topic becomes servable', () => {
       meaning: 'The second angle on the waiting topic.',
       sceneFamily: null,
       haze: null,
+      question: null,
       sameMeaningAs: [],
     },
   ];
