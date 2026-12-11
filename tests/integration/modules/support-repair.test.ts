@@ -26,10 +26,9 @@ import {
   answerWith,
   enableProductionScope,
   routedScript,
-  supportReply,
+  supportRepairReply,
   supportRequestOf,
 } from '../support/generated-scroll.js';
-import { LIBRARY_CHECK_RULES } from '../../../packages/backend/src/modules/content/domain/library-support.js';
 import { orrinResearchFor } from '../support/scroll-v2.js';
 
 /**
@@ -77,7 +76,7 @@ describe('the support repair of a take (labelled CI fixtures, real PostgreSQL)',
           .sentences.filter((sentence) => sentence.text === UNCITED)
           .map((sentence) => [sentence.n, { kind: 'not_stated', problem: 'No cited passage says this.' }]),
       );
-      return supportReply(call, { unsupported: flagged }, LIBRARY_CHECK_RULES);
+      return supportRepairReply(call, { unsupported: flagged });
     });
     const fixture = fixtureModel(routed.script, { label: 'support-repair-CI-fixture' });
     const model = guardedModelPort({ ...fixture, provider: 'minimax', model: 'MiniMax-M3.1-Flash' });

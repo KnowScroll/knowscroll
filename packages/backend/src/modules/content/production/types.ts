@@ -36,11 +36,15 @@ export interface RoleReceipt {
   readonly dropped?: number;
   /**
    * For a `support_check` receipt of a document v3 draft (D-484): which checker read it (`minimax` or `anthropic`), how many of the sentences the checker
-   * could not verify (`unclear`: its quote was not found in a cited passage or was about something else), and the flagged sentences with their words, at most a
+   * gave a verdict code could not use (`unclear`: the passage it named is not one the sentence cites, or its words are not in it), and the flagged sentences with their words, at most a
    * dozen and clipped: a rejected take stores no draft, so this is how the operator sees what it was rejected for. Model words, private to the operator.
    */
   readonly checker?: string;
+  /** For a `support_check` receipt (D-484a): the version of the checker that judged the draft (`support-repair-check.v2`), so a stored receipt never reads as the check that came before it. */
+  readonly checkVersion?: string;
   readonly unclear?: number;
+  /** For a `support_check` receipt (D-484a): how many sentences code found claim nothing (a title, a heading, a picture's own words, a signpost) and did not ask the checker about. */
+  readonly claimFree?: number;
   readonly flagged?: readonly {
     readonly n: number;
     readonly part: string;

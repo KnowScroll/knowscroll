@@ -15,12 +15,9 @@ import { fixtureResearchPageV2 } from './orrin.fixture.js';
 import { spikePlanV3 } from './spike-v3/plans.js';
 import type { ProductionRow } from './store.js';
 import { librarySubject } from './subject.js';
-import { bestQuote, cleanDraft, MENDED, UNCITED, UNCITED_TOO, withSentence } from './support-repair.fixture.js';
-import {
-  SUPPORT_CHECKER_ROLE_IDS,
-  SUPPORT_REPAIR_CHECK_VERSION,
-  SUPPORT_REPAIR_WRITER_VERSION,
-} from './support-repair.js';
+import { bestSupport, cleanDraft, MENDED, UNCITED, UNCITED_TOO, withSentence } from './support-repair.fixture.js';
+import { SUPPORT_REPAIR_CHECK_VERSION } from './support-repair-check.js';
+import { SUPPORT_CHECKER_ROLE_IDS, SUPPORT_REPAIR_WRITER_VERSION } from './support-repair.js';
 import { supportCheckRunId, supportRepairRunId } from './support-repair-step.js';
 import {
   REQUEST_BOUND_V3_SUPPORT_REPAIR,
@@ -129,16 +126,16 @@ function stageOver(world: World, options: { readonly sonnetChecker?: boolean; re
           kind: 'not_stated' as const,
           problem: 'No cited passage states this.',
         };
-      if (sentence.label === true && sentence.text.split(/\s+/u).length <= 4)
-        return { n: sentence.n, verdict: 'no_claim' as const };
-      const cited = sentence.cites.flatMap((handle) => passages.get(handle) ?? []);
-      const quote =
+      const cited = new Map(
+        sentence.cites.flatMap((handle) => (passages.has(handle) ? [[handle, passages.get(handle)!] as const] : [])),
+      );
+      const support =
         world.unquotable?.(sentence.text, call) === true
-          ? 'words that no passage of this fixture holds'
-          : bestQuote(sentence.text, cited);
-      return quote === undefined
+          ? { passage: sentence.cites[0]!, quote: 'words that no passage of this fixture holds' }
+          : bestSupport(sentence.text, cited);
+      return support === undefined
         ? { n: sentence.n, verdict: 'no_claim' as const }
-        : { n: sentence.n, verdict: 'supported' as const, quote };
+        : { n: sentence.n, verdict: 'supported' as const, ...support };
     });
     return proposed(input.role.outputSchema.parse({ sentences: verdicts }));
   }
@@ -259,8 +256,12 @@ describe('a draft whose every sentence a cited passage states (D-484)', () => {
       'support-repair-check',
     ]);
     const checks = checkCalls(world.calls);
-    expect(checks.map((call) => call.listed.length)).toEqual([25, 25, 11]);
-    expect(checks.flatMap((call) => call.listed)).toEqual(Array.from({ length: 61 }, (_, index) => index + 1));
+    // 61 sentences are read; ten of them claim nothing (the title, the dek, section titles, an aside's title and the picture's own words) and are not asked about.
+    expect(checks.map((call) => call.listed.length)).toEqual([25, 25, 1]);
+    const asked = checks.flatMap((call) => call.listed);
+    expect(asked).toHaveLength(51);
+    expect(asked).toEqual([...asked].sort((a, b) => a - b));
+    expect(asked).not.toContain(1);
     // The runs are the job's own, one for each batch, and the checker's own role and version are what the ledger names.
     expect(checks.map((call) => call.runId)).toEqual([0, 1, 2].map((batch) => supportCheckRunId(JOB, 1, batch)));
     for (const call of checks) {
@@ -280,7 +281,17 @@ describe('a draft whose every sentence a cited passage states (D-484)', () => {
     );
     expect(held?.receipts.map((receipt) => receipt.role)).toEqual(['writer', 'answer_check', 'support_check']);
     expect(supportReceipts(held?.receipts ?? [])).toMatchObject([
-      { kind: 'checked', draft: 1, checker: 'minimax', sentences: 61, batches: 3, unsupported: [], unclear: 0 },
+      {
+        kind: 'checked',
+        draft: 1,
+        checker: 'minimax',
+        checkVersion: SUPPORT_REPAIR_CHECK_VERSION,
+        sentences: 61,
+        claimFree: 10,
+        batches: 3,
+        unsupported: [],
+        unclear: 0,
+      },
     ]);
     expect(supportReceipts(held?.receipts ?? [])[0]).not.toHaveProperty('flagged');
   });
@@ -415,18 +426,18 @@ describe('a draft with a sentence no cited passage states (D-484)', () => {
   });
 
   it('is not repaired when more than thirty sentences are flagged: its writer did not keep to the passages, and the take is rejected', async () => {
-    const world = stageOver({ unsupported: (_text, n, call) => call <= 3 && n <= 31 });
+    const world = stageOver({ unsupported: (_text, n, call) => call <= 3 && n <= 45 });
     expect(await world.run()).toMatchObject({ outcome: 'rejected', codes: ['support_unsupported'] });
     expect(purposes(world.calls)).not.toContain('scroll-writer-support-repair');
     const [ended] = world.ended;
     // The receipt keeps the count whole and the words of a dozen.
     const [receipt] = supportReceipts(ended?.receipts ?? []);
-    expect(receipt?.unsupported).toHaveLength(31);
+    expect(receipt?.unsupported?.length).toBeGreaterThan(30);
     expect(receipt?.flagged).toHaveLength(12);
   });
 
-  it('does not reject a draft for how many sentences the checker could not verify: the repair is told of thirty at most, the unsupported first', async () => {
-    // The checker quotes badly for more than forty sentences of the first draft and finds one unsupported: the take is repaired, not rejected.
+  it('never sends back a sentence whose verdict code could not use: the repair is told of the unsupported one only, and the take is repaired, not rejected', async () => {
+    // The checker quotes words that are in no passage for more than forty sentences of the first draft and finds one unsupported (D-484a).
     const world = stageOver({
       first: flaggedFirst,
       unsupported: (text, _n, call) => text === UNCITED && call <= 3,
@@ -438,8 +449,18 @@ describe('a draft with a sentence no cited passage states (D-484)', () => {
     const lines = textOf(repair, 'support:problems')
       .split('\n')
       .filter((line) => /^\d+\. /u.test(line));
-    expect(lines).toHaveLength(30);
+    expect(lines).toHaveLength(1);
     expect(lines[0]).toContain(UNCITED);
+  });
+
+  it('holds a draft whose only fault is sentences the checker’s verdict could not be used for, with no repair, and counts them in the receipt', async () => {
+    const world = stageOver({ unquotable: (text) => text.length % 4 === 0 });
+    expect(await world.run()).toMatchObject({ outcome: 'published' });
+    expect(purposes(world.calls)).not.toContain('scroll-writer-support-repair');
+    const [receipt] = supportReceipts(world.published[0]?.receipts ?? []);
+    expect(receipt?.unclear).toBeGreaterThan(0);
+    expect(receipt?.unsupported).toEqual([]);
+    expect(receipt).not.toHaveProperty('flagged');
   });
 
   it('keeps a sentence the checker could not verify out of the take’s way after the repair, and says how many in the receipt', async () => {
@@ -457,8 +478,8 @@ describe('a draft with a sentence no cited passage states (D-484)', () => {
       draft: 2,
       unsupported: [],
       unclear: 1,
-      flagged: [{ outcome: 'unclear', text: UNCITED }],
     });
+    expect(second).not.toHaveProperty('flagged');
   });
 });
 

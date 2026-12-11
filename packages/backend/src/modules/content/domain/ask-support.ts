@@ -437,7 +437,16 @@ export type NoClaimGround =
   /** A sentence of at most {@link MAX_SHORT_NO_CLAIM_WORDS} words with no figure: a signpost or a turn, whatever key words it shares (D-307). Only with `shortNoClaim`. */
   | 'short'
   /** A longer sentence with no figure that shares no key word with the passages it cites: a transition, nothing a passage could support. */
-  | 'unshared';
+  | 'unshared'
+  /**
+   * The writer stage's check only (support-repair-check.v2, D-484a): a part that names or points and claims nothing (a title, the dek, a heading, an aside's
+   * title, the words a picture's code writes, a picture's own title or caption) is not asked about.
+   */
+  | 'structure'
+  /** The writer stage's check only (D-484a): a signpost or an imperative that only points at the picture or the next step ("Look at the eight picks."). */
+  | 'signpost'
+  /** The writer stage's check only (D-484a): the checker said the sentence adds no fact and code found nothing against it (no figure, not most of the batch). */
+  | 'checker';
 
 /** The most words a label may have and still be marked as stating no fact on its place in the document alone (D-266). */
 export const MAX_LABEL_WORDS = 4;

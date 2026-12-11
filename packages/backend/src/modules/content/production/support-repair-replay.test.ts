@@ -13,8 +13,9 @@ import { LIBRARY_SUPPORT_V3_CHECK_VERSION } from './library-support-v3.js';
 import { fixtureResearchPageV2 } from './orrin.fixture.js';
 import { spikePlanV3 } from './spike-v3/plans.js';
 import { storedScrollV3 } from './stored-v3.js';
-import { bestQuote, cleanDraft, UNCITED, withSentence } from './support-repair.fixture.js';
-import { SUPPORT_CHECKER_ROLE_IDS, SUPPORT_REPAIR_CHECK_VERSION } from './support-repair.js';
+import { bestSupport, cleanDraft, UNCITED, withSentence } from './support-repair.fixture.js';
+import { SUPPORT_REPAIR_CHECK_VERSION } from './support-repair-check.js';
+import { SUPPORT_CHECKER_ROLE_IDS } from './support-repair.js';
 import { makeSupportRepairReplay, type SupportReplayReader } from './support-repair-replay.js';
 import { writerContextV3 } from './writer-v3.js';
 
@@ -112,18 +113,18 @@ function world(
               kind: 'not_stated' as const,
               problem: 'No cited passage says it.',
             };
-          if (sentence.label === true && sentence.text.split(/\s+/u).length <= 4)
-            return { n: sentence.n, verdict: 'no_claim' as const };
-          const quote =
+          const cited = new Map(
+            sentence.cites.flatMap((handle) =>
+              passageLines.has(handle) ? [[handle, passageLines.get(handle)!] as const] : [],
+            ),
+          );
+          const support =
             flag === 'unclear'
-              ? 'words in no passage of this fixture'
-              : bestQuote(
-                  sentence.text,
-                  sentence.cites.flatMap((handle) => passageLines.get(handle) ?? []),
-                );
-          return quote === undefined
+              ? { passage: sentence.cites[0]!, quote: 'words in no passage of this fixture' }
+              : bestSupport(sentence.text, cited);
+          return support === undefined
             ? { n: sentence.n, verdict: 'no_claim' as const }
-            : { n: sentence.n, verdict: 'supported' as const, quote };
+            : { n: sentence.n, verdict: 'supported' as const, ...support };
         });
       return Promise.resolve({
         kind: 'proposed',
@@ -221,14 +222,24 @@ describe('the replay of the support repair’s check (D-484)', () => {
     expect(summary).toMatchObject({ checked: 1, clean: 1, marked: 0 });
   });
 
-  it('marks a sentence the checker could not quote as unclear, with the rule its verdict broke', async () => {
+  it('shows a sentence the checker could not quote as unclear, with the rule its verdict broke, apart from the marks (D-484a): it is never sent back', async () => {
     const { run, lines } = world({ checker: (text) => (text === UNCITED ? 'unclear' : undefined) });
-    await run([{ assetId: A, revision: 2 }]);
+    const summary = await run([{ assetId: A, revision: 2 }]);
     expect(lines[0]).toMatchObject({
       unsupported: 0,
       unclear: 1,
-      marked: [{ outcome: 'unclear', code: 'quote_not_in_cited_passages', text: UNCITED }],
+      marked: [],
+      unclearMarked: [{ outcome: 'unclear', code: 'quote_not_in_cited_passages', text: UNCITED }],
     });
+    expect(summary).toMatchObject({ checkVersion: 'support-repair-check.v2', marked: 0, unclear: 1, clean: 1 });
+  });
+
+  it('does not ask about the sentences that claim nothing, and counts them', async () => {
+    const { run, lines } = world();
+    const summary = await run([{ assetId: A, revision: 3 }]);
+    expect(lines[0]?.claimFree).toBe(10);
+    expect(lines[0]?.noClaim).toBeGreaterThanOrEqual(10);
+    expect(summary.claimFree).toBe(10);
   });
 
   it('closes every run it used and gives each replay runs of its own, so a second replay is a new measurement', async () => {

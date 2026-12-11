@@ -199,8 +199,9 @@ export function parseSupportReplayTargets(raw: string): readonly SupportReplayTa
 
 /**
  * `content support-check-replay --assets <id[:revision],…> --max-requests <n> [--checker minimax|anthropic]` (D-484): runs the check a take now meets
- * before it is held on stored revisions (held, released, rejected or served) and prints, for each, the sentences it marks `unsupported` or `unclear`
- * with the words, the checker's note, and what the library support check had stored for the same revision. Nothing is repaired, stored, released,
+ * before it is held on stored revisions (held, released, rejected or served) and prints, for each, the sentences it marks `unsupported` (the ones a take
+ * would send back) with the words and the checker's note, the sentences whose verdict code could not use (`unclearMarked`), how many sentences code did not
+ * ask about (`claimFree`), and what the library support check had stored for the same revision. The check is `support-repair-check.v2` (D-484a). Nothing is repaired, stored, released,
  * rejected or served; the only writes are the ledger's own attempts. Unlike the replay that measures the library check, it prints sentences, for
  * the operator to set beside the readers' reasons; the output is for the terminal, not for an issue.
  *

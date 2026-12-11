@@ -9,17 +9,13 @@ import type {
   ReasoningRole,
   WithProductionScope,
 } from '../../../reasoning/public.js';
-import { batchesOf, type SentenceVerdict } from '../domain/ask-support.js';
-import { resultsOf, type LibrarySentence, type LibrarySentenceResult } from '../domain/library-support.js';
+import { batchesOf } from '../domain/ask-support.js';
+import type { LibrarySentence, LibrarySentenceResult } from '../domain/library-support.js';
 import { pauseCode, uncheckedCode } from './answer-check-step.js';
 import { librarySupportContext, underCheck } from './library-support.js';
 import { writerReceipt, withAccounting } from './receipts.js';
-import {
-  SUPPORT_REPAIR_CHECK_VERSION,
-  SUPPORT_REPAIR_RULES,
-  supportRepairCheckRole,
-  type SupportChecker,
-} from './support-repair.js';
+import { SUPPORT_REPAIR_CHECK_VERSION, supportRepairCheckRole, type JudgedSentence } from './support-repair-check.js';
+import type { SupportChecker } from './support-repair.js';
 import { SUPPORT_CHECK_BATCH_SENTENCES } from './topics.js';
 import type { ClosingRun, RoleReceipt } from './types.js';
 
@@ -56,7 +52,7 @@ export interface SupportRepairStepDependencies {
 export interface SupportCheckInput {
   readonly jobId: string;
   readonly draft: 1 | 2;
-  /** The sentences to ask about, with the numbers they have in the draft. */
+  /** The draft's sentences with the numbers they have in the draft. Those marked `claimFree` are not asked about; their result is `no_claim` (D-484a). */
   readonly sentences: readonly LibrarySentence[];
   /** The passages the draft cites, as the check names them. */
   readonly passages: readonly { readonly handle: string; readonly text: string }[];
@@ -89,12 +85,7 @@ export type SupportCheckOutcome =
   | { readonly kind: 'advanced' };
 
 type BatchOutcome =
-  | {
-      readonly kind: 'verdicts';
-      readonly verdicts: readonly SentenceVerdict[];
-      readonly quotes: readonly (readonly [number, string])[];
-      readonly repaired: boolean;
-    }
+  | { readonly kind: 'verdicts'; readonly judged: readonly JudgedSentence[]; readonly repaired: boolean }
   | { readonly kind: 'nothing'; readonly code: string }
   | { readonly kind: 'paused'; readonly code: string }
   | { readonly kind: 'advanced' };
@@ -135,6 +126,43 @@ async function attemptsOf(deps: SupportRepairStepDependencies, harness: Producti
   return accounted.kind === 'entered' && accounted.value.kind === 'accounted' ? accounted.value.attempts : [];
 }
 
+/**
+ * What became of one sentence: a sentence code found claim nothing is `no_claim` on that ground; an asked sentence has what the checker's verdict came to
+ * once code judged it (`judgeRepairVerdicts`). A sentence with no verdict cannot happen after the shape of the reply is checked, and is never counted as supported.
+ */
+function resultOf(sentence: LibrarySentence, judged: ReadonlyMap<number, JudgedSentence>): LibrarySentenceResult {
+  const base = {
+    n: sentence.number,
+    part: sentence.part,
+    field: sentence.field,
+    text: sentence.text,
+    ...(sentence.label === true ? { label: true as const } : {}),
+  };
+  if (sentence.claimFree !== undefined) return { ...base, outcome: 'no_claim', ground: sentence.claimFree };
+  const entry = judged.get(sentence.number);
+  if (entry === undefined) return { ...base, outcome: 'unclear' };
+  switch (entry.outcome) {
+    case 'unsupported':
+      return {
+        ...base,
+        outcome: 'unsupported',
+        ...(entry.kind === undefined ? {} : { kind: entry.kind }),
+        ...(entry.problem === undefined ? {} : { problem: entry.problem }),
+      };
+    case 'unclear':
+      return {
+        ...base,
+        outcome: 'unclear',
+        ...(entry.code === undefined ? {} : { code: entry.code }),
+        ...(entry.quote === undefined ? {} : { quote: entry.quote }),
+      };
+    case 'supported':
+      return { ...base, outcome: 'supported', ...(entry.quote === undefined ? {} : { quote: entry.quote }) };
+    case 'no_claim':
+      return { ...base, outcome: 'no_claim', ground: 'checker' };
+  }
+}
+
 export function makeSupportRepairStep(deps: SupportRepairStepDependencies) {
   const { checker } = deps;
 
@@ -171,25 +199,21 @@ export function makeSupportRepairStep(deps: SupportRepairStepDependencies) {
     if (result.kind === 'budget_exhausted' || result.kind === 'quota_unavailable')
       return { kind: 'paused', code: pauseCode(result) };
     if (result.kind !== 'proposed') return { kind: 'nothing', code: uncheckedCode(result) };
-    return {
-      kind: 'verdicts',
-      verdicts: result.output.sentences,
-      quotes: result.output.quotes,
-      repaired: result.repaired,
-    };
+    return { kind: 'verdicts', judged: result.output.sentences, repaired: result.repaired };
   }
 
   /**
-   * Asks the checker about the sentences a batch at a time, in order, one request and one run each. The first batch with no usable reply makes the
-   * check unusable and the later batches are not asked; the harness repairs one unusable reply in the whole check; a list of more than `maxBatches`
-   * batches is not checked. A batch answered before a pause is read back from the ledger for nothing when the job resumes.
+   * Asks the checker about the sentences that can claim something, a batch at a time, in order, one request and one run each; the ones code found claim
+   * nothing (`claimFree`) are not asked and have a `no_claim` result of their own. The first batch with no usable reply makes the check unusable and the
+   * later batches are not asked; the harness repairs one unusable reply in the whole check; a list that needs more than `maxBatches` batches is not
+   * checked. A batch answered before a pause is read back from the ledger for nothing when the job resumes. A draft with nothing to ask sends nothing.
    */
   async function check(input: SupportCheckInput): Promise<SupportCheckOutcome> {
-    const batches = batchesOf(input.sentences, SUPPORT_CHECK_BATCH_SENTENCES);
+    const asked = input.sentences.filter((sentence) => sentence.claimFree === undefined);
+    const batches = batchesOf(asked, SUPPORT_CHECK_BATCH_SENTENCES);
     if (batches.length > input.maxBatches)
       return { kind: 'unchecked', code: 'too_long', batches: batches.length, attempts: [], runs: [] };
-    const verdicts: SentenceVerdict[] = [];
-    const quotes = new Map<number, string>();
+    const judged = new Map<number, JudgedSentence>();
     const runs: ClosingRun[] = [];
     const attempts: ProductionAttemptAccounting[] = [];
     let repairAllowed = true;
@@ -204,17 +228,12 @@ export function makeSupportRepairStep(deps: SupportRepairStepDependencies) {
         return { kind: 'unchecked', code: outcome.code, batches: batches.length, attempts, runs };
       }
       runs.push({ runId, state: 'completed' });
-      verdicts.push(...outcome.verdicts);
-      for (const [number, quote] of outcome.quotes) quotes.set(number, quote);
+      for (const entry of outcome.judged) judged.set(entry.number, entry);
       repairAllowed = repairAllowed && !outcome.repaired;
     }
     return {
       kind: 'checked',
-      results: resultsOf(input.sentences, verdicts, {
-        quotes,
-        passageTexts: new Map(input.passages.map((passage) => [passage.handle, passage.text])),
-        rules: SUPPORT_REPAIR_RULES,
-      }),
+      results: input.sentences.map((sentence) => resultOf(sentence, judged)),
       batches: batches.length,
       attempts,
       runs,

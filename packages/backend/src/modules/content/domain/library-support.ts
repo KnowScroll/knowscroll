@@ -62,6 +62,11 @@ export type LibraryField = (typeof LIBRARY_FIELDS)[number];
 export interface LibrarySentence extends SentenceUnderCheck {
   readonly part: string;
   readonly field: LibraryField;
+  /**
+   * Set only by the writer stage's check (D-484a): code found the sentence claims nothing, so it is not asked about and its result is `no_claim` with this
+   * ground. The library check never sets or reads it.
+   */
+  readonly claimFree?: 'structure' | 'signpost';
 }
 
 /**

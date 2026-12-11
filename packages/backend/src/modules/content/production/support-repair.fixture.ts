@@ -6,8 +6,8 @@ import { fixtureReplyV3 } from './spike-v3/writer-v3.fixture.js';
  * CI FIXTURES for the support repair, never product content and never provider output. The draft is the invented Orrin essay of
  * `spike-v3/writer-v3.fixture.ts` with eight sentences reworded so that each shares a word with the passage it cites (the fixture's connecting
  * sentences, "Slant is the key.", share none, and a paraphrase that keeps one word of a long sentence is not enough for the check; it never takes such a sentence for granted: it is the kind this check exists for).
- * The fake checker answers as a careful reader would: every sentence supported with the stretch of its passages that shares most words with it,
- * a short label as stating no fact, and a sentence the test marks as unsupported.
+ * The fake checker answers as a careful reader would: every sentence supported with the passage and the stretch of it that shares most words with the
+ * sentence, a sentence that shares none as stating no fact, and a sentence the test marks as unsupported.
  */
 
 const REWORDED: readonly (readonly [item: number, from: string, to: string])[] = [
@@ -60,18 +60,24 @@ export const UNCITED_TOO = 'The difference between the two is easy to miss.';
 /** What a repair that says it from the passage writes in place of `UNCITED`: a sentence of its own that passage e1 states. */
 export const MENDED = 'The lean keeps pointing the same way all year.';
 
-/** The words of the passages, as a quote of 6 to 24 words (at most 240 characters) that shares the most key words with the sentence, or none when no stretch shares one. */
-export function bestQuote(sentence: string, passages: readonly string[]): string | undefined {
-  let best: { readonly quote: string; readonly shared: number } | undefined;
-  for (const passage of passages) {
-    const words = passage.split(/\s+/u);
+/**
+ * The passage and the words of it that share the most key words with the sentence (a stretch of 6 to 24 words, at most 240 characters), or none when no
+ * stretch shares one. The fake checker answers with them, as a careful reader would name the passage that states a sentence.
+ */
+export function bestSupport(
+  sentence: string,
+  cited: ReadonlyMap<string, string>,
+): { readonly passage: string; readonly quote: string } | undefined {
+  let best: { readonly passage: string; readonly quote: string; readonly shared: number } | undefined;
+  for (const [passage, text] of cited) {
+    const words = text.split(/\s+/u);
     for (let start = 0; start < words.length; start += 1)
       for (const size of [6, 10, 16, 24]) {
         const quote = words.slice(start, start + size).join(' ');
         if (quote.length > 240 || wordsOf(quote).length < 3) continue;
         const shared = sharedStems(quote, sentence);
-        if (best === undefined || shared > best.shared) best = { quote, shared };
+        if (best === undefined || shared > best.shared) best = { passage, quote, shared };
       }
   }
-  return best === undefined || best.shared === 0 ? undefined : best.quote;
+  return best === undefined || best.shared === 0 ? undefined : { passage: best.passage, quote: best.quote };
 }

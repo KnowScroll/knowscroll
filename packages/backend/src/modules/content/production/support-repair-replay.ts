@@ -9,13 +9,14 @@ import { countsOf, type LibrarySentenceResult } from '../domain/library-support.
 import { libraryEvidenceOf } from './library-support.js';
 import { libraryCheckStore, type CheckSubject, type StoredLibraryCheck } from './library-support-store.js';
 import { LIBRARY_SUPPORT_V3_CHECK_VERSION, sentencesOfScrollV3 } from './library-support-v3.js';
-import { flaggedOf, SUPPORT_REPAIR_CHECK_VERSION } from './support-repair.js';
+import { SUPPORT_REPAIR_CHECK_VERSION } from './support-repair-check.js';
+import { flaggedOf, withClaimFree } from './support-repair.js';
 import { makeSupportRepairStep, type SupportCheckerParts } from './support-repair-step.js';
 import { SUPPORT_CHECK_BATCH_SENTENCES, SUPPORT_CHECK_MAX_BATCHES } from './topics.js';
 import type { ClosingRun } from './types.js';
 
 /**
- * The replay of the writer stage's support check on stored revisions (`content support-check-replay --assets`, #895, D-484): it runs the check a
+ * The replay of the writer stage's support check on stored revisions (`content support-check-replay --assets`, #895, D-484, D-484a): it runs the check a
  * take now meets before it is held on revisions that are already stored (held, released, rejected or served) and says, for each, which sentences it
  * marks. It measures; it repairs, stores, releases, rejects and serves nothing. Its requests are attempts in the production ledger under the check's
  * own role, so they spend the production caps and the checker's daily cap, and `maxRequests` bounds them.
@@ -36,7 +37,7 @@ export interface SupportReplayTarget {
   readonly revision?: number;
 }
 
-/** A sentence a check marked, with where it stands and why. The words are the Scroll's own and the note is the checker's. */
+/** A sentence a check marked, with where it stands and why. The words are the Scroll's own and the note is the checker's. `unsupported` is what the writer stage sends back; `unclear` is shown for the measure and never sent. */
 export interface MarkedSentence {
   readonly n: number;
   readonly part: string;
@@ -77,11 +78,15 @@ export interface ReplayLine {
   readonly unsupported: number;
   readonly unclear: number;
   readonly noClaim: number;
+  /** How many of the `noClaim` sentences code decided claim nothing and did not ask the checker about (a title, a heading, a picture's own words, a signpost). */
+  readonly claimFree: number;
   readonly batches: number;
   /** The paid attempts the ledger holds for the revision's check runs. */
   readonly requests: number;
-  /** The sentences this check marks, in reading order. */
+  /** The sentences this check marks `unsupported`, which the writer stage would send back, in reading order. */
   readonly marked: readonly MarkedSentence[];
+  /** The sentences whose verdict code could not use (`unclear`): never sent back, shown so the measure can see what the checker's answers were. */
+  readonly unclearMarked: readonly MarkedSentence[];
   readonly existing?: ExistingCheck;
 }
 
@@ -99,7 +104,10 @@ export interface ReplaySummary {
   readonly skippedForCap: number;
   readonly stopped: ReplayStop | null;
   readonly sentences: number;
+  /** The sentences marked `unsupported` over every checked revision, and how many code did not ask about, and how many were `unclear`. */
   readonly marked: number;
+  readonly claimFree: number;
+  readonly unclear: number;
   /** The revisions the check marks no sentence of, which a take would have held as written. */
   readonly clean: number;
 }
@@ -125,17 +133,26 @@ export interface SupportRepairReplayDependencies {
   readonly checker: SupportCheckerParts;
 }
 
+const markedWith = (
+  results: readonly LibrarySentenceResult[],
+  outcomes: readonly LibrarySentenceResult['outcome'][],
+): readonly MarkedSentence[] =>
+  results
+    .filter((result) => outcomes.includes(result.outcome))
+    .map((result) => ({
+      n: result.n,
+      part: result.part,
+      field: result.field,
+      outcome: result.outcome as 'unsupported' | 'unclear',
+      ...(result.kind === undefined ? {} : { kind: result.kind }),
+      ...(result.code === undefined ? {} : { code: result.code }),
+      text: result.text,
+      ...(result.problem === undefined ? {} : { problem: result.problem }),
+    }));
+
+/** What this check sends back to the writer: the sentences found `unsupported`. */
 const markedOf = (results: readonly LibrarySentenceResult[]): readonly MarkedSentence[] =>
-  flaggedOf(results).map((result) => ({
-    n: result.n,
-    part: result.part,
-    field: result.field,
-    outcome: result.outcome as 'unsupported' | 'unclear',
-    ...(result.kind === undefined ? {} : { kind: result.kind }),
-    ...(result.code === undefined ? {} : { code: result.code }),
-    text: result.text,
-    ...(result.problem === undefined ? {} : { problem: result.problem }),
-  }));
+  markedWith(flaggedOf(results), ['unsupported']);
 
 function existingOf(stored: StoredLibraryCheck | undefined): ExistingCheck | undefined {
   if (stored === undefined) return undefined;
@@ -148,7 +165,8 @@ function existingOf(stored: StoredLibraryCheck | undefined): ExistingCheck | und
     sentences: stored.sentenceCount,
     unsupported: counts.unsupported,
     unclear: counts.unclear,
-    marked: markedOf(stored.sentences),
+    // The library check's own marks: it sends nothing back, so its unclear sentences are shown beside its unsupported ones.
+    marked: markedWith(stored.sentences, ['unsupported', 'unclear']),
   };
 }
 
@@ -190,6 +208,8 @@ export function makeSupportRepairReplay(deps: SupportRepairReplayDependencies) {
     let checked = 0;
     let sentenceTotal = 0;
     let markedTotal = 0;
+    let claimFreeTotal = 0;
+    let unclearTotal = 0;
     let clean = 0;
     let stopped: ReplayStop | null = null;
     const empty = {
@@ -198,9 +218,11 @@ export function makeSupportRepairReplay(deps: SupportRepairReplayDependencies) {
       unsupported: 0,
       unclear: 0,
       noClaim: 0,
+      claimFree: 0,
       batches: 0,
       requests: 0,
       marked: [],
+      unclearMarked: [],
     } as const;
 
     for (const target of input.targets) {
@@ -228,12 +250,15 @@ export function makeSupportRepairReplay(deps: SupportRepairReplayDependencies) {
         continue;
       }
       const evidence = libraryEvidenceOf(provenance.data);
-      const listed = sentencesOfScrollV3(document.document, evidence);
-      if (listed.kind === 'refused') {
-        skip('not_replayable', listed.code, subject.review);
+      const read = sentencesOfScrollV3(document.document, evidence);
+      if (read.kind === 'refused') {
+        skip('not_replayable', read.code, subject.review);
         continue;
       }
-      const batches = Math.ceil(listed.sentences.length / SUPPORT_CHECK_BATCH_SENTENCES);
+      // The sentences code finds claim nothing are not asked about, so a revision costs requests only for the rest.
+      const listed = { sentences: withClaimFree(document.document, read.sentences) };
+      const asked = listed.sentences.filter((sentence) => sentence.claimFree === undefined).length;
+      const batches = Math.ceil(asked / SUPPORT_CHECK_BATCH_SENTENCES);
       // A check needs its batches and may need one more when the harness repairs an unusable reply.
       if (batches <= SUPPORT_CHECK_MAX_BATCHES && requests + batches + 1 > input.maxRequests) {
         skipped += 1;
@@ -286,9 +311,15 @@ export function makeSupportRepairReplay(deps: SupportRepairReplayDependencies) {
       }
       const counts = countsOf(outcome.results);
       const marked = markedOf(outcome.results);
+      const unclearMarked = markedWith(outcome.results, ['unclear']);
+      const claimFree = outcome.results.filter(
+        (result) => result.outcome === 'no_claim' && (result.ground === 'structure' || result.ground === 'signpost'),
+      ).length;
       checked += 1;
       sentenceTotal += counts.sentences;
       markedTotal += marked.length;
+      claimFreeTotal += claimFree;
+      unclearTotal += unclearMarked.length;
       if (marked.length === 0) clean += 1;
       onLine({
         assetId: target.assetId,
@@ -300,9 +331,11 @@ export function makeSupportRepairReplay(deps: SupportRepairReplayDependencies) {
         unsupported: counts.unsupported,
         unclear: counts.unclear,
         noClaim: counts.noClaim,
+        claimFree,
         batches: outcome.batches,
         requests: outcome.attempts.length,
         marked,
+        unclearMarked,
         ...(existing === undefined ? {} : { existing }),
       });
     }
@@ -318,6 +351,8 @@ export function makeSupportRepairReplay(deps: SupportRepairReplayDependencies) {
       stopped,
       sentences: sentenceTotal,
       marked: markedTotal,
+      claimFree: claimFreeTotal,
+      unclear: unclearTotal,
       clean,
     };
   };

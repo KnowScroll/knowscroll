@@ -9,7 +9,8 @@ import type {
   WithProductionScope,
 } from '../../../reasoning/public.js';
 import type { LibrarySentence } from '../domain/library-support.js';
-import { SUPPORT_CHECKER_ROLE_IDS, SUPPORT_REPAIR_CHECK_VERSION, supportRepairWriterRole } from './support-repair.js';
+import { SUPPORT_REPAIR_CHECK_VERSION } from './support-repair-check.js';
+import { SUPPORT_CHECKER_ROLE_IDS, supportRepairWriterRole } from './support-repair.js';
 import { makeSupportRepairStep, supportCheckRunId, supportRepairRunId } from './support-repair-step.js';
 import { SUPPORT_CHECK_BATCH_SENTENCES } from './topics.js';
 
@@ -58,12 +59,12 @@ const supportedReply = (input: ProductionProposeInput<unknown>, repaired = false
   const listed = input.context.items.find((item) => item.ref === 'support:sentences')!.text.split('\n');
   const verdicts = listed.map((line) => ({
     number: (JSON.parse(line) as { n: number }).n,
-    verdict: 'supported' as const,
+    outcome: 'supported' as const,
     quote: 'a few words in it',
   }));
   return {
     kind: 'proposed',
-    output: { sentences: verdicts, quotes: verdicts.map((verdict) => [verdict.number, 'a few words in it']) },
+    output: { sentences: verdicts },
     attemptId: 'attempt',
     usage: { inputTokens: 1, outputTokens: 1, reasoningTokens: null, cachedTokens: null },
     repaired,

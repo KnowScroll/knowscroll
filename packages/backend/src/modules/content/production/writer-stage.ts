@@ -21,7 +21,6 @@ import type { ProductionSubject } from './subject.js';
 import {
   flaggedOf,
   placesOf,
-  rejectingOf,
   sentencesOfDraft,
   sentencesToRecheck,
   SUPPORT_CHECKER_ROLE_IDS,
@@ -315,20 +314,13 @@ export function makeWriterStage(deps: WriterStageDependencies, ops: JobOperation
         closing: [...history.closing, { runId: draft.runId, state: 'failed' }, ...checked.runs],
         first: { sentences: listed.sentences, results: checked.results },
       };
-      // A draft with more than thirty sentences the checker found unsupported did not keep to its passages: it is rejected, not repaired. Sentences
-      // the checker could not verify (`unclear`) are the checker's doing as much as the writer's, so they never reject on their count: the repair is told of
-      // the unsupported first and as many of the rest as fit.
-      const unsupported = flagged.filter((result) => result.outcome === 'unsupported');
-      if (unsupported.length > SUPPORT_REPAIR_MAX_SENTENCES)
+      // A draft with more than thirty sentences the checker found unsupported did not keep to its passages: it is rejected, not repaired. Only `unsupported`
+      // goes back: a sentence whose verdict code could not use (`unclear`) is counted in the receipt and never sent, never rejects (D-484a).
+      if (flagged.length > SUPPORT_REPAIR_MAX_SENTENCES)
         return ops.end(row, 'rejected', ['support_unsupported'], earlier.receipts, earlier.closing);
-      const told = [...unsupported, ...flagged.filter((result) => result.outcome !== 'unsupported')].slice(
-        0,
-        SUPPORT_REPAIR_MAX_SENTENCES,
-      );
-      return repairDraft(stage, draft, listed, told, earlier);
+      return repairDraft(stage, draft, listed, flagged, earlier);
     }
-    const rejecting = rejectingOf(checked.results);
-    if (rejecting.length === 0) return publishDraft(stage, draft, history, [receipt], checked.runs);
+    if (flagged.length === 0) return publishDraft(stage, draft, history, [receipt], checked.runs);
     return ops.end(
       row,
       'rejected',

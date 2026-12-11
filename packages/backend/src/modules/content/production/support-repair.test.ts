@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ScrollProvenanceV3 } from '@knowscroll/scroll-model/internal';
-import { LIBRARY_CHECK_RULES, type LibrarySentence, type LibrarySentenceResult } from '../domain/library-support.js';
+import type { LibrarySentence, LibrarySentenceResult } from '../domain/library-support.js';
 import { RECIPES } from '../domain/library/index.js';
 import { evidencePassages } from './evidence.js';
-import { LIBRARY_SUPPORT_ROLE_ID } from './library-support.js';
 import { fixtureResearchPageV2 } from './orrin.fixture.js';
 import { spikePlanV3 } from './spike-v3/plans.js';
 import { storedScrollV3 } from './stored-v3.js';
@@ -13,21 +12,16 @@ import {
   placesOf,
   RECEIPT_MAX_SENTENCES,
   RECEIPT_SENTENCE_CHARS,
-  rejectingOf,
   sentenceKey,
   sentencesOfDraft,
   sentencesToRecheck,
-  SUPPORT_CHECKER_ROLE_IDS,
-  SUPPORT_REPAIR_CHECK_VERSION,
-  SUPPORT_REPAIR_INSTRUCTIONS,
-  SUPPORT_REPAIR_RULES,
   SUPPORT_REPAIR_WRITER_VERSION,
   supportReceipt,
-  supportRepairCheckRole,
   supportRepairItems,
   supportRepairWriterRole,
   uncheckedReceipt,
 } from './support-repair.js';
+import { SUPPORT_REPAIR_CHECK_VERSION } from './support-repair-check.js';
 import { writerContextV3, writerRoleV3One } from './writer-v3.js';
 
 const passages = evidencePassages([fixtureResearchPageV2]);
@@ -52,69 +46,14 @@ const result = (n: number, overrides: Partial<LibrarySentenceResult>): LibrarySe
   ...overrides,
 });
 
-describe('the checker of the writer stage (D-484)', () => {
-  it('keeps the library check’s rules: a connecting sentence that shares nothing with its passages is never "no fact" on that ground', () => {
-    expect(SUPPORT_REPAIR_RULES).toBe(LIBRARY_CHECK_RULES);
-    expect(SUPPORT_REPAIR_RULES.noClaimUnshared).toBe(false);
-    expect(SUPPORT_REPAIR_RULES.ownPassagesOnly).toBe(true);
-  });
-
-  it('says in its instructions that a true but uncited connecting sentence is unsupported, and names what a fluent writer adds', () => {
-    // The ask check's judgement is the base, and what this check adds comes last.
-    expect(SUPPORT_REPAIR_INSTRUCTIONS).toContain('"unsupported": the sentence gives a fact');
-    expect(SUPPORT_REPAIR_INSTRUCTIONS).toContain('A DRAFT IS BEING READ BEFORE ANYONE ELSE SEES IT');
-    expect(SUPPORT_REPAIR_INSTRUCTIONS).toContain(
-      'true, or plainly likely, but that no cited passage states is "unsupported"',
-    );
-    expect(SUPPORT_REPAIR_INSTRUCTIONS).toContain('A sentence that only connects two ideas is judged by what it says');
-    for (const word of ['definition', 'frequency', '"often"', 'advice', '"goes_beyond"'])
-      expect(SUPPORT_REPAIR_INSTRUCTIONS).toContain(word);
-    // The worked examples are invented and share no subject with a library Scroll.
-    expect(SUPPORT_REPAIR_INSTRUCTIONS).toContain('Passage: "Some ferries run in fog."');
-    expect(SUPPORT_REPAIR_INSTRUCTIONS).not.toContain('Orrin');
-    // Its introduction names a draft and its parts, not an ask order's answer.
-    expect(SUPPORT_REPAIR_INSTRUCTIONS).toContain('draft Scroll');
-  });
-
-  it('is a role of the world’s checker: MiniMax’s library check role, or a Sonnet role of its own with its own cap', () => {
-    const sentences = [{ number: 1, text: 'A sentence of a labelled CI fixture.', cites: ['e1'] }];
-    const minimax = supportRepairCheckRole(sentences, [{ handle: 'e1', text: 'A passage.' }], {
-      roleId: SUPPORT_CHECKER_ROLE_IDS.minimax,
-    });
-    expect([minimax.id, minimax.version]).toEqual([LIBRARY_SUPPORT_ROLE_ID, SUPPORT_REPAIR_CHECK_VERSION]);
-    expect(minimax).not.toHaveProperty('budget');
-    expect(minimax).not.toHaveProperty('budgetClass');
-    const sonnet = supportRepairCheckRole(sentences, [{ handle: 'e1', text: 'A passage.' }], {
-      roleId: SUPPORT_CHECKER_ROLE_IDS.anthropic,
-      budget: { requestsPerDay: 120, tokensPerDay: 1_200_000 },
-    });
-    expect(sonnet.id).toBe('content.library-support-check.anthropic');
-    expect(sonnet.budget).toEqual({ requestsPerDay: 120, tokensPerDay: 1_200_000 });
-    expect(sonnet.instructions).toBe(minimax.instructions);
-    expect(SUPPORT_REPAIR_CHECK_VERSION.length).toBeLessThanOrEqual(32);
-  });
-
-  it('judges each verdict by the library’s code rules: a quote that is in no cited passage sets the verdict aside', () => {
-    const sentences = [{ number: 1, text: 'Nothing needs to be broken at either end.', cites: ['e1'] }];
-    const role = supportRepairCheckRole(sentences, [{ handle: 'e1', text: 'Orrin’s axis leans by 31 degrees.' }], {
-      roleId: SUPPORT_CHECKER_ROLE_IDS.minimax,
-    });
-    const answer = role.outputSchema.parse({
-      sentences: [{ n: 1, verdict: 'supported', quote: 'nothing needs to break at either end' }],
-    });
-    expect(answer.sentences).toMatchObject([
-      { number: 1, verdict: 'unsupported', code: 'quote_not_in_cited_passages' },
-    ]);
-    // A reply that skips a sentence is refused whole, for the harness's one repair.
-    expect(() => role.outputSchema.parse({ sentences: [] })).toThrow();
-  });
-});
-
 describe('the sentences of a draft', () => {
   it('are the library check’s for a document v3, numbered in reading order, each with the passages its own part cites', () => {
     const listed = sentencesOfDraft(compiledOf());
     if (listed.kind !== 'sentences') throw new Error('CI expected sentences');
     expect(listed.sentences).toHaveLength(61);
+    // The ones that claim nothing are listed too, marked, so every sentence a reader reads has a number and a result.
+    expect(listed.sentences.filter((sentence) => sentence.claimFree !== undefined).length).toBeGreaterThan(0);
+    expect(listed.sentences.find((sentence) => sentence.part === 'title')?.claimFree).toBe('structure');
     expect(listed.sentences.map((sentence) => sentence.number)).toEqual(Array.from({ length: 61 }, (_, i) => i + 1));
     expect(listed.sentences[0]).toMatchObject({ part: 'title', cites: listed.evidence.cited, label: true });
     // The check names its passages in the order of the provenance and says which claim each is, so a handle can be put back into the writer's.
@@ -343,19 +282,19 @@ describe('the receipt of a check', () => {
       kind: 'unchecked',
       draft: 1,
       checker: 'minimax',
+      checkVersion: SUPPORT_REPAIR_CHECK_VERSION,
       code: 'support_check_invalid_output',
       batches: 2,
     });
   });
 
-  it('flags unsupported and unclear sentences for the repair, and rejects the take only for the unsupported', () => {
+  it('sends back, and rejects for, only the sentences the checker found unsupported: an unclear one is counted and never sent (D-484a)', () => {
     const results = [
       result(1, {}),
       result(2, { outcome: 'unsupported' }),
       result(3, { outcome: 'unclear' }),
       result(4, { outcome: 'no_claim' }),
     ];
-    expect(flaggedOf(results).map((entry) => entry.n)).toEqual([2, 3]);
-    expect(rejectingOf(results).map((entry) => entry.n)).toEqual([2]);
+    expect(flaggedOf(results).map((entry) => entry.n)).toEqual([2]);
   });
 });

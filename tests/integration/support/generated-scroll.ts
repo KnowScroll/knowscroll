@@ -19,7 +19,7 @@ import {
   type CheckerRules,
 } from '../../../packages/backend/src/modules/content/domain/ask-support.js';
 import { LIBRARY_CHECK_RULES } from '../../../packages/backend/src/modules/content/domain/library-support.js';
-import { SUPPORT_REPAIR_CHECK_VERSION } from '../../../packages/backend/src/modules/content/production/support-repair.js';
+import { SUPPORT_REPAIR_CHECK_VERSION } from '../../../packages/backend/src/modules/content/production/support-repair-check.js';
 import { fixtureModel, fixtureSettings, silent } from './fixture-model.js';
 import type { FixtureCall, FixtureScenario } from './fixture-model-port.js';
 
@@ -93,7 +93,7 @@ export const isSupportRepairCall = (call: FixtureCall): boolean =>
  */
 export function withSupportRepair(
   script: (sequence: number, call: FixtureCall) => FixtureScenario | Promise<FixtureScenario>,
-  check: SupportChecker = (_count, call) => supportReply(call, {}, LIBRARY_CHECK_RULES),
+  check: SupportChecker = (_count, call) => supportRepairReply(call),
 ): (sequence: number, call: FixtureCall) => FixtureScenario | Promise<FixtureScenario> {
   let checks = 0;
   let others = 0;
@@ -228,6 +228,41 @@ export function supportReply(
   });
 }
 
+/**
+ * The writer stage's support check's reply (support-repair-check.v2, D-484a), as a careful reader would give it: every sentence supported, naming the
+ * cited passage whose words are about it (or, when no words are, the first words of the first cited passage: the check judges by meaning and code only
+ * needs the words to be real), except the ones the script finds unsupported or marks as stating no fact. Titles, signposts and a picture's own words are
+ * never listed by the check, so a script numbers only sentences a draft's claims make.
+ */
+export function supportRepairReply(call: FixtureCall, script: SupportScript = {}): FixtureScenario {
+  const { sentences, passages } = supportRequestOf(call);
+  return answerWith({
+    sentences: sentences.map((sentence) => {
+      const flagged = script.unsupported?.[sentence.n];
+      if (flagged !== undefined) return { n: sentence.n, verdict: 'unsupported', ...flagged };
+      if (script.noClaim?.includes(sentence.n) === true) return { n: sentence.n, verdict: 'no_claim' };
+      let best: { readonly passage: string; readonly quote: string; readonly shared: number } | undefined;
+      for (const handle of sentence.cites) {
+        const text = passages.get(handle);
+        const quote = text === undefined ? undefined : quoteAbout(sentence.text, [text], LIBRARY_CHECK_RULES);
+        if (text === undefined || quote === undefined) continue;
+        const shared = sharedStems(quote, sentence.text);
+        if (best === undefined || shared > best.shared) best = { passage: handle, quote, shared };
+      }
+      if (best !== undefined) return { n: sentence.n, verdict: 'supported', passage: best.passage, quote: best.quote };
+      const first = sentence.cites.find((handle) => passages.has(handle));
+      if (first === undefined)
+        throw new Error(`CI fixture: sentence ${String(sentence.n)} cites no passage of the request`);
+      return {
+        n: sentence.n,
+        verdict: 'supported',
+        passage: first,
+        quote: passages.get(first)!.split(/\s+/u).slice(0, 8).join(' '),
+      };
+    }),
+  });
+}
+
 /** The support checker's script: its own request count from 1, the request, and a reply (by default every sentence supported). */
 export type SupportChecker = (check: number, call: FixtureCall) => FixtureScenario | Promise<FixtureScenario>;
 
@@ -244,7 +279,7 @@ export function routedScript(
     verdicts(ids),
   support: SupportChecker = (_check, call) => supportReply(call),
   librarySupport: SupportChecker = (_check, call) => supportReply(call, {}, LIBRARY_CHECK_RULES),
-  supportRepair: SupportChecker = (_check, call) => supportReply(call, {}, LIBRARY_CHECK_RULES),
+  supportRepair: SupportChecker = (_check, call) => supportRepairReply(call),
 ): {
   readonly script: (sequence: number, call: FixtureCall) => FixtureScenario | Promise<FixtureScenario>;
   /** The writer's requests so far (live). */
