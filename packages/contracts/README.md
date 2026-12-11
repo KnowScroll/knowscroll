@@ -1470,3 +1470,14 @@ author, which may be a resident, and its first 120 characters, or `unavailable`)
 a person or a resident with UTF-16 `start` and `length` into the text) and `mentionsYou` (never on the reader's own message
 and never for a reader who blocked the author). The message objects are strict, so a client that does not know these fields
 refuses such a page until it updates. The rules behind them are in the backend `messages` module.
+
+The channel list, the people and read marks in rooms (D-489, `rooms.ts`): `RoomChannelsSchema` (`POST /v1/rooms/channels/read`) is the
+room's list in the order the screen draws: an optional `watch` row (a live session), `channels` (general, the Feed once it holds a
+post, pinned topics) and `threads` (`rows`, at most `ROOM_THREADS_LISTED_MAX` = 6, and `total` for "All N"). A `RoomChannelRowSchema`
+row has the same shape for every kind and carries `isNew`, the server's answer for this reader; for the Feed `discussionId` is its
+newest post. `RoomMembersSchema` (route key `people`, path `/v1/rooms/members/read`) has `here` (the reader first), `notHere`
+(present only in a room of at most `ROOM_MEMBERS_LISTED_MAX` = 20 members), `residents` and `memberCount`. `RoomLastHereSchema` is
+the coarse step (`today_hours`, `last_night`, `days`, `weeks`, `long_ago`), never a time. `MarkRoomReadSchema`
+(`POST /v1/rooms/discussions/mark-read`) moves the reader's mark forward only. `RoomView.live`, `RoomLiveEventSchema` and
+`ROOM_LIVE_EVENTS_MAX` (the live strip) are gone. Each new count or activity field is in `ROOM_COUNT_AND_ACTIVITY_FIELDS` with its
+reason.
