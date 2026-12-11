@@ -62,6 +62,7 @@ import { goToStop, placeTargets, railOf, type Box, type OuterSwitch } from './ra
 import { LevelRail, railBoxes, railTargets } from './level-rail';
 import { NOWHERE, type Stands } from './ground-home';
 import { GROUND_SIZE, shipBoxOf } from './ship-ground';
+import { KeyScopeContext } from './key-scope';
 import { useStageKeys } from './use-stage-keys';
 import { createVoyageController, type VoyageController, type VoyageInputs } from './voyage-controller';
 import { FallInContext } from './fall-in';
@@ -482,7 +483,12 @@ export function VoyageStage({
   // The Universe's keys work wherever the keyboard is on this screen, not only on the stage (`stage-keys.ts`). They are off
   // while another tab is in front and while a search, list, settings or map covers the sky.
   const inFront = useIsFocused();
-  useStageKeys((name) => controller.key(name), inFront && (state.overlay === null || state.overlay === 'place'));
+  const keyScope = useContext(KeyScopeContext);
+  useStageKeys(
+    (name) => controller.key(name),
+    inFront && (state.overlay === null || state.overlay === 'place'),
+    () => (keyScope?.current ?? stage.current) as HTMLElement | null,
+  );
   const measure = () => {
     const node = stage.current as unknown as {
       measureInWindow?: (callback: (x: number, y: number) => void) => void;

@@ -73,33 +73,62 @@ describe('trying 3D again after the browser dropped it (#932)', () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it('does not try a second time until 3D has drawn: a retry that fails stays in the lists', () => {
+  it('tries again after a retry whose stage lost its context too, on each later page return', () => {
     const back = createContextReturn();
-    const retry = jest.fn();
     const page = pageStub(false);
-    const first = canvas();
-    back.hold(first);
-    const stopFirst = back.watch(page.page, retry);
+    const retry = jest.fn();
+    back.hold(canvas());
+    back.watch(page.page, retry);
     page.back();
     expect(retry).toHaveBeenCalledTimes(1);
-    stopFirst();
-    // The fresh stage lost its context too, and the lists stand in again.
-    const second = canvas();
-    back.hold(second);
-    const again = jest.fn();
-    const stopSecond = back.watch(page.page, again);
-    restore(second);
+    // The fresh stage lost its context before drawing: the lists stand in, and the next return tries once more.
+    back.hold(canvas());
+    page.away();
     page.back();
-    expect(again).not.toHaveBeenCalled();
-    stopSecond();
-    // 3D drew once more: a later loss may be tried again.
+    expect(retry).toHaveBeenCalledTimes(2);
+    page.away();
+    page.back();
+    expect(retry).toHaveBeenCalledTimes(3);
+  });
+
+  it('tries again when the fresh stage\u2019s canvas is restored too, but only twice in a row without 3D drawing', () => {
+    const back = createContextReturn();
+    const page = pageStub();
+    const retry = jest.fn();
+    const stop = back.watch(page.page, retry);
+    for (let round = 0; round < 4; round++) {
+      const lost = canvas();
+      back.hold(lost);
+      restore(lost);
+    }
+    expect(retry).toHaveBeenCalledTimes(2);
+    // 3D drew once more: the cap starts again.
     back.drew();
-    const third = canvas();
-    back.hold(third);
-    const later = jest.fn();
-    back.watch(page.page, later);
-    restore(third);
-    expect(later).toHaveBeenCalledTimes(1);
+    const next = canvas();
+    back.hold(next);
+    restore(next);
+    expect(retry).toHaveBeenCalledTimes(3);
+    stop();
+  });
+
+  it('does not retry by itself: a failed stage with no restore and no return waits', () => {
+    const back = createContextReturn();
+    const retry = jest.fn();
+    const page = pageStub();
+    back.hold(canvas());
+    back.watch(page.page, retry);
+    expect(retry).not.toHaveBeenCalled();
+  });
+
+  it('lets go of every held canvas when the Universe goes', () => {
+    const back = createContextReturn();
+    const lost = canvas();
+    back.hold(lost);
+    back.release();
+    restore(lost);
+    const retry = jest.fn();
+    back.watch(pageStub().page, retry);
+    expect(retry).not.toHaveBeenCalled();
   });
 
   it('stops listening to a canvas once 3D has drawn, and when the watch ends', () => {

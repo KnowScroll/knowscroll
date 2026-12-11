@@ -21,6 +21,8 @@ export function useContextReturn(lost: boolean, retry: () => void): void {
   useEffect(() => {
     latest.current = retry;
   });
+  // No canvas that lost its context outlives the Universe screen.
+  useEffect(() => () => contextReturn.release(), []);
   useEffect(() => {
     if (!lost) return;
     return contextReturn.watch(PAGE, () => latest.current());

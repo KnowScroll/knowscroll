@@ -12,8 +12,9 @@ describe('the Universe keys, wherever the keyboard is on its screen (#932)', () 
     taken.push(name);
     return '+-wasdijklpty'.includes(name.toLowerCase());
   };
+  let screen: HTMLElement;
   function Host({ enabled }: { enabled: boolean }) {
-    useStageKeys(take, enabled);
+    useStageKeys(take, enabled, () => screen);
     return null;
   }
   /** Sends a key from `target` (it bubbles up to the window); says whether the page's own action was prevented. */
@@ -22,15 +23,18 @@ describe('the Universe keys, wherever the keyboard is on its screen (#932)', () 
     target.dispatchEvent(event);
     return event.defaultPrevented;
   };
-  const add = <T extends HTMLElement>(tag: string, attributes: Record<string, string> = {}): T => {
+  /** Adds an element inside the Universe screen, or to the page outside it (`outside`), and focuses it. */
+  const add = <T extends HTMLElement>(tag: string, attributes: Record<string, string> = {}, outside = false): T => {
     const node = document.createElement(tag) as T;
     for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
-    document.body.append(node);
+    (outside ? document.body : screen).append(node);
     node.focus();
     return node;
   };
   beforeEach(() => {
     taken = [];
+    screen = document.createElement('main');
+    document.body.append(screen);
     root = createRoot();
     act(() => root.render(<Host enabled />));
   });
@@ -45,8 +49,8 @@ describe('the Universe keys, wherever the keyboard is on its screen (#932)', () 
     expect(taken).toEqual(['-']);
   });
 
-  it('takes the key from a place button, a chip and the page itself', () => {
-    for (const target of [add('button'), add('a', { href: '#x' }), document.body]) press(target, 'w');
+  it('takes the key from a place button, a chip and the screen itself', () => {
+    for (const target of [add('button'), add('a', { href: '#x' }), screen]) press(target, 'w');
     expect(taken).toEqual(['w', 'w', 'w']);
   });
 
@@ -77,11 +81,24 @@ describe('the Universe keys, wherever the keyboard is on its screen (#932)', () 
     expect(taken).toEqual([]);
   });
 
-  it('is silent while a dialog or sheet is open, wherever the focus is', () => {
+  it('is silent while a dialog or sheet of the screen is open, wherever the focus is in it', () => {
     add('div', { role: 'dialog' });
-    const outside = add('button');
-    press(outside, '+');
+    press(add('button'), '+');
     expect(taken).toEqual([]);
+  });
+
+  it('is silent on the tab bar, another screen and the page itself (WCAG 2.1.4)', () => {
+    const tabBar = add('button', {}, true);
+    press(tabBar, '+');
+    press(document.body, '+');
+    press(add('input', {}, true), 'w');
+    expect(taken).toEqual([]);
+  });
+
+  it('is not blocked by a dialog in another screen that stays mounted out of sight', () => {
+    add('div', { role: 'dialog' }, true);
+    press(add('button'), '+');
+    expect(taken).toEqual(['+']);
   });
 
   it('is silent while it is not enabled, and ends with the screen', () => {

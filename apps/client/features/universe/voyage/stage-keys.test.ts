@@ -1,4 +1,4 @@
-import { dialogIsOpen, stageKeyOf, type StageKeyEvent } from './stage-keys';
+import { scopeOf, stageKeyOf, type StageKeyEvent } from './stage-keys';
 
 /** An element that answers `closest` for the selectors it is told it matches. */
 const element = (matches: readonly string[] = []) => ({
@@ -9,7 +9,8 @@ const press = (key: string, extra: Partial<StageKeyEvent> = {}): StageKeyEvent =
   target: element(),
   ...extra,
 });
-const noDialog = { dialogOpen: () => false };
+/** A Universe screen that holds every element the tests make, and has no dialog open. */
+const noDialog = { contains: () => true, dialogOpen: () => false };
 
 describe('the keys the voyage takes from the whole page (#932)', () => {
   it.each(['+', '=', '-', 'w', 'A', 's', 'D', 'i', 'J', 'k', 'l', 'p', 'T', 'y', 'm', 'ArrowLeft', 'ArrowUp', 'Home'])(
@@ -37,7 +38,7 @@ describe('the keys the voyage takes from the whole page (#932)', () => {
 
   it('leaves a key to a sheet that has it, and to every key while a dialog is open anywhere', () => {
     expect(stageKeyOf({ key: '+', target: element(['role="dialog"']) }, noDialog)).toBeNull();
-    expect(stageKeyOf(press('+'), { dialogOpen: () => true })).toBeNull();
+    expect(stageKeyOf(press('+'), { ...noDialog, dialogOpen: () => true })).toBeNull();
   });
 
   it('leaves Ctrl, Cmd and Alt presses to the person (Alt+Arrow is the browser’s Back)', () => {
@@ -52,13 +53,26 @@ describe('the keys the voyage takes from the whole page (#932)', () => {
     expect(stageKeyOf(press('w', { isComposing: true }), noDialog)).toBeNull();
   });
 
-  it('takes a press whose target is not an element (the window, the document)', () => {
-    expect(stageKeyOf({ key: '+', target: null }, noDialog)).toBe('+');
-    expect(stageKeyOf({ key: '+', target: {} }, noDialog)).toBe('+');
+  it('leaves a press from outside the Universe screen: the tab bar, another screen, the page, the window', () => {
+    const outside = { ...noDialog, contains: () => false };
+    expect(stageKeyOf(press('+'), outside)).toBeNull();
+    expect(stageKeyOf({ key: '+', target: null }, outside)).toBeNull();
   });
 
-  it('knows whether the page has a dialog open', () => {
-    expect(dialogIsOpen({ querySelector: () => null })).toBe(false);
-    expect(dialogIsOpen({ querySelector: () => ({}) })).toBe(true);
+  it('knows its own screen by what the element contains, and a dialog open only inside it', () => {
+    const inside = {};
+    const elsewhere = {};
+    let dialogs: unknown = null;
+    const scope = scopeOf({
+      contains: (target: unknown) => target === inside,
+      querySelector: () => dialogs,
+    });
+    expect(stageKeyOf({ key: 'w', target: inside }, scope)).toBe('w');
+    expect(stageKeyOf({ key: 'w', target: elsewhere }, scope)).toBeNull();
+    expect(stageKeyOf({ key: 'w', target: null }, scope)).toBeNull();
+    // A dialog elsewhere (a hidden screen kept mounted) is not in this element's tree, so it does not block.
+    expect(stageKeyOf({ key: 'w', target: inside }, scope)).toBe('w');
+    dialogs = {};
+    expect(stageKeyOf({ key: 'w', target: inside }, scope)).toBeNull();
   });
 });

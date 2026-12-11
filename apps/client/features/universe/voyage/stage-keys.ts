@@ -22,18 +22,30 @@ const OWN_KEYS =
 /** An open sheet, card or search holds the keyboard: the page behind it is not steered. */
 const OPEN_DIALOG = '[role="dialog"], [aria-modal="true"]';
 
-/** What an element answers to the two questions the rules ask of the page. */
+/**
+ * The part of the page the keys belong to: the Universe screen's own element (`key-scope.ts`). A key counts only while
+ * the keyboard is inside it, so it never fires from the tab bar, another screen or the page itself (WCAG 2.1.4).
+ */
+export interface KeyScope {
+  /** Whether the event's target is inside the Universe screen. */
+  readonly contains: (target: unknown) => boolean;
+  /** Whether a dialog or sheet inside the Universe screen is open. */
+  readonly dialogOpen: () => boolean;
+}
+
+/** What an element answers to the question the rules ask of it. */
 interface PageElement {
   closest?: (selector: string) => unknown;
 }
 
 /**
- * The name to hand the controller (`controller.key`), or null when the press is not the Universe's: a key meant for a
- * field being typed in, a press with Ctrl, Cmd or Alt (the person's own shortcuts, and Alt+Arrow is the browser's Back),
- * Enter and Space (they activate the button that has focus), Tab and Escape (their own jobs), a press something else
- * already took, anything while a dialog is open, and any key the Universe has no use for.
+ * The name to hand the controller (`controller.key`), or null when the press is not the Universe's: a key from outside
+ * the Universe screen, a key meant for a field being typed in, a press with Ctrl, Cmd or Alt (the person's own
+ * shortcuts, and Alt+Arrow is the browser's Back), Enter and Space (they activate the button that has focus), Tab and
+ * Escape (their own jobs), a press something else already took, anything while a dialog of the screen is open, and any
+ * key the Universe has no use for.
  */
-export function stageKeyOf(event: StageKeyEvent, page: { readonly dialogOpen: () => boolean }): string | null {
+export function stageKeyOf(event: StageKeyEvent, scope: KeyScope): string | null {
   const { key } = event;
   if (event.defaultPrevented === true || event.isComposing === true) return null;
   if (event.altKey === true || event.ctrlKey === true || event.metaKey === true) return null;
@@ -41,12 +53,19 @@ export function stageKeyOf(event: StageKeyEvent, page: { readonly dialogOpen: ()
   // One character (a letter, + - =) or an arrow or Home: the controller's whole list, and nothing it would only answer
   // by stopping the camera.
   if (key.length !== 1 && !key.startsWith('Arrow') && key !== 'Home') return null;
-  const target = event.target as PageElement | null;
-  if (typeof target?.closest === 'function' && (target.closest(OWN_KEYS) || target.closest(OPEN_DIALOG))) return null;
-  return page.dialogOpen() ? null : key;
+  if (!scope.contains(event.target)) return null;
+  const target = event.target as PageElement;
+  if (typeof target.closest === 'function' && (target.closest(OWN_KEYS) || target.closest(OPEN_DIALOG))) return null;
+  return scope.dialogOpen() ? null : key;
 }
 
-/** Whether the page has a dialog open anywhere: a sheet or card that took the keyboard when it opened. */
-export function dialogIsOpen(doc: { querySelector: (selector: string) => unknown }): boolean {
-  return doc.querySelector(OPEN_DIALOG) !== null;
+/** The scope of a screen's element: its descendants, and the dialogs open inside it. */
+export function scopeOf(root: {
+  contains: (target: never) => boolean;
+  querySelector: (selector: string) => unknown;
+}): KeyScope {
+  return {
+    contains: (target) => typeof target === 'object' && target !== null && root.contains(target as never),
+    dialogOpen: () => root.querySelector(OPEN_DIALOG) !== null,
+  };
 }

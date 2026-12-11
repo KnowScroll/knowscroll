@@ -1,22 +1,28 @@
 import { useEffect, useRef } from 'react';
-import { dialogIsOpen, stageKeyOf } from './stage-keys';
+import { scopeOf, stageKeyOf } from './stage-keys';
 
 /**
  * Listens on the window for the Universe's keys while `enabled` (the Universe screen is in front and nothing holds the
- * keyboard), whichever of its own controls has focus (#932). `take` is the controller's `key`: true when it was the
- * Universe's key, which then does not also scroll or type. The rules are in `stage-keys.ts`.
+ * keyboard), whichever of the screen's own controls has focus (#932), and only while the keyboard is inside the element
+ * `screen` gives: never on the tab bar, another screen or the page itself (WCAG 2.1.4). `take` is the controller's `key`:
+ * true when it was the Universe's key, which then does not also scroll or type. The rules are in `stage-keys.ts`.
  */
-export function useStageKeys(take: (name: string) => boolean, enabled: boolean): void {
-  const latest = useRef(take);
+export function useStageKeys(
+  take: (name: string) => boolean,
+  enabled: boolean,
+  screen: () => HTMLElement | null,
+): void {
+  const latest = useRef({ take, screen });
   useEffect(() => {
-    latest.current = take;
+    latest.current = { take, screen };
   });
   useEffect(() => {
     if (!enabled) return;
-    const page = { dialogOpen: () => dialogIsOpen(document) };
     const onKeyDown = (event: KeyboardEvent) => {
-      const name = stageKeyOf(event, page);
-      if (name !== null && latest.current(name)) event.preventDefault();
+      const root = latest.current.screen();
+      if (root === null) return;
+      const name = stageKeyOf(event, scopeOf(root));
+      if (name !== null && latest.current.take(name)) event.preventDefault();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);

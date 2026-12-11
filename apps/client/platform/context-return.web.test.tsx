@@ -42,7 +42,7 @@ describe('3D coming back after a lost context, in the browser', () => {
     act(() => view.root.unmount());
   });
 
-  it('retries when the tab comes back in front, though the context never returned, and only once', () => {
+  it('retries when the tab comes back in front, though the context never returned, on each return', () => {
     const retry = jest.fn();
     contextReturn.hold(document.createElement('canvas'));
     const view = mount(true, retry);
@@ -52,8 +52,20 @@ describe('3D coming back after a lost context, in the browser', () => {
     expect(retry).toHaveBeenCalledTimes(1);
     act(() => show('hidden'));
     act(() => show('visible'));
-    expect(retry).toHaveBeenCalledTimes(1);
+    expect(retry).toHaveBeenCalledTimes(2);
     act(() => view.root.unmount());
+  });
+
+  it('holds no lost canvas once the Universe unmounts', () => {
+    const retry = jest.fn();
+    const canvas = document.createElement('canvas');
+    contextReturn.hold(canvas);
+    const view = mount(false, retry);
+    act(() => view.root.unmount());
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    const later = mount(true, retry);
+    expect(retry).not.toHaveBeenCalled();
+    act(() => later.root.unmount());
   });
 
   it('watches nothing while 3D is not lost', () => {

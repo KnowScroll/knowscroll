@@ -21,6 +21,7 @@ import type { AnimationPlayer } from './animation/player';
 import { stepChrome } from './animation/step-chrome';
 import { useUniverseAnimation } from './animation/use-universe-animation';
 import { useContextReturn } from './use-context-return';
+import { KeyScopeContext } from './voyage/key-scope';
 import { CollectionSection, CollectionSheet, LandmarkCard } from './collection/collection-parts';
 import { collectionViewOf } from './collection/collection-view';
 import { OrbitDial } from './dial/orbit-dial';
@@ -896,33 +897,35 @@ export function UniverseSurface({
       ) : (
         <>
           <StageRoomContext value={room}>
-            <ShipHandleContext.Provider value={shipHandle}>
-              <UniverseStage
-                session={session}
-                state={state}
-                index={index}
-                landmarksByPlanet={collection.byPlanet}
-                {...(regionCard && !panel && cardTopInStack !== undefined
-                  ? { coveredBottom: bottomStackHeight - cardTopInStack }
-                  : {})}
-                onSearch={openSearch}
-                onDust={() => setDustNote(true)}
-                stations={stations}
-                onStation={onStation}
-                visitor={visitor !== undefined}
-                onRefused={setRefusedPlanetId}
-                onUnavailable={setUnavailable}
-                pickPlanets={wide && visitor === undefined}
-                animation={animation}
-                onSize={setStageSize}
-                voyage={voyage}
-                desktop={wide}
-                {...(mapOffered ? { onMap: openMap } : {})}
-                mapOpen={mapOpen}
-                {...(searchAnswer ? { search: searchAnswer } : {})}
-                {...(outer !== null ? { outerFriends, onFriend: openFriendCard } : {})}
-              />
-            </ShipHandleContext.Provider>
+            <KeyScopeContext value={surface}>
+              <ShipHandleContext.Provider value={shipHandle}>
+                <UniverseStage
+                  session={session}
+                  state={state}
+                  index={index}
+                  landmarksByPlanet={collection.byPlanet}
+                  {...(regionCard && !panel && cardTopInStack !== undefined
+                    ? { coveredBottom: bottomStackHeight - cardTopInStack }
+                    : {})}
+                  onSearch={openSearch}
+                  onDust={() => setDustNote(true)}
+                  stations={stations}
+                  onStation={onStation}
+                  visitor={visitor !== undefined}
+                  onRefused={setRefusedPlanetId}
+                  onUnavailable={setUnavailable}
+                  pickPlanets={wide && visitor === undefined}
+                  animation={animation}
+                  onSize={setStageSize}
+                  voyage={voyage}
+                  desktop={wide}
+                  {...(mapOffered ? { onMap: openMap } : {})}
+                  mapOpen={mapOpen}
+                  {...(searchAnswer ? { search: searchAnswer } : {})}
+                  {...(outer !== null ? { outerFriends, onFriend: openFriendCard } : {})}
+                />
+              </ShipHandleContext.Provider>
+            </KeyScopeContext>
           </StageRoomContext>
           {/* A tap outside a friend's card puts it away. Out of the tab order and of assistive technology: Escape and Close do
           the same, and the card holds the keyboard. */}
