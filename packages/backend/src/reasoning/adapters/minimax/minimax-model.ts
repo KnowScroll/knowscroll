@@ -8,7 +8,20 @@ import {
   type QuotaObservation,
 } from '../../application/ports.js';
 import { judgeQuota, parseMessagesReply, providerErrorCode } from '../messages/reply.js';
-import { ReplyTooLargeError, deadline, discard, errorCode, notSentCodes, readBounded } from '../messages/transport.js';
+import { streamedReply } from '../messages/stream.js';
+import {
+  ReplyTooLargeError,
+  deadline,
+  discard,
+  errorCode,
+  interruptionCode,
+  isJsonResponse,
+  isStreamDeadline,
+  notSentCodes,
+  readBounded,
+  streamDeadline,
+  type StreamSettings,
+} from '../messages/transport.js';
 
 /** The fixed Anthropic-compatible messages route of the token plan (no endpoint override). */
 export const MINIMAX_MESSAGES_URL = 'https://api.minimax.io/anthropic/v1/messages';
@@ -34,6 +47,11 @@ export interface MiniMaxSettings {
   readonly quotaFloorPercent: number;
   /** Largest response body read; a larger 200 answer is recorded as unreadable, not parsed. */
   readonly maxReplyBytes: number;
+  /**
+   * Opt-in streaming (D-485): ask for `"stream": true` and read the answer from its events, under an idle limit and an overall ceiling
+   * that replace `requestTimeoutMs`. Absent (the default), the call is one JSON body under `requestTimeoutMs`, as always.
+   */
+  readonly stream?: StreamSettings;
   /** Largest request body sent (the protected store's limit). */
   readonly maxRequestBytes: number;
 }
@@ -77,6 +95,10 @@ const DEFAULT_EFFORT = 'low';
  *   sending → `ModelNotSentError`; a timeout, reset or interrupted read after the request may have
  *   left → `ModelOutcomeUnknownError`. Error bodies are read (bounded) only for a sanitised error
  *   type; messages, headers and URLs from the provider are never kept.
+ * - Streaming (D-485), only for a port configured with `stream` (the live-picture writer's): `encode` adds `stream: true`, the one deadline
+ *   becomes an idle limit (reset by every byte) plus an overall ceiling, and the answer is assembled from the server-sent events
+ *   (`messages/stream.ts`) into the same reply. After the request left, an idle stall, the ceiling, a cut connection or a body that ends
+ *   before `message_stop` is `ModelOutcomeUnknownError`, exactly as for a timeout (never resent, D-031); an error event is a conclusive rejection.
  * - `observeQuota`: one bounded GET of the token-plan quota, judged by `judgeQuota`; never throws.
  *
  * The key is sent only in headers. Nothing here logs.
@@ -96,6 +118,7 @@ export function makeMiniMaxModelPort(settings: MiniMaxSettings, fetchImpl: typeo
           max_tokens: request.maxOutputTokens,
           system: request.system,
           messages: [{ role: 'user', content: [{ type: 'text', text: request.user }] }],
+          ...(settings.stream === undefined ? {} : { stream: true }),
           ...(thinkingParameter(settings.model) === undefined ? {} : { thinking: thinkingParameter(settings.model) }),
           ...(thinksAdaptively(settings.model) ? { output_config: { effort: request.effort ?? DEFAULT_EFFORT } } : {}),
         }),
@@ -150,11 +173,11 @@ export function makeMiniMaxModelPort(settings: MiniMaxSettings, fetchImpl: typeo
       if (signal.aborted) throw new ModelNotSentError('ABORTED_BEFORE_DISPATCH');
       // Snapshot once: fetch sees the same bytes even if the caller mutates its array.
       const frozenBody = new Uint8Array(body);
-      const limit = deadline(signal, settings.requestTimeoutMs);
-      const uncertain = (fallback: string) =>
-        new ModelOutcomeUnknownError(
-          limit.timedOut() ? 'TIMEOUT_AFTER_DISPATCH' : limit.callerAborted() ? 'ABORTED_AFTER_DISPATCH' : fallback,
-        );
+      const limit =
+        settings.stream === undefined
+          ? deadline(signal, settings.requestTimeoutMs)
+          : streamDeadline(signal, settings.stream);
+      const uncertain = (fallback: string) => new ModelOutcomeUnknownError(interruptionCode(limit, fallback));
       try {
         let response: Response;
         try {
@@ -162,6 +185,7 @@ export function makeMiniMaxModelPort(settings: MiniMaxSettings, fetchImpl: typeo
             method: 'POST',
             headers: {
               'content-type': 'application/json',
+              ...(settings.stream === undefined ? {} : { accept: 'text/event-stream' }),
               'anthropic-version': '2023-06-01',
               'x-api-key': settings.apiKey,
             },
@@ -192,6 +216,16 @@ export function makeMiniMaxModelPort(settings: MiniMaxSettings, fetchImpl: typeo
           if (status === 502 || status === 504) throw new ModelOutcomeUnknownError(code);
           if (status >= 300 && status < 600) throw new ModelRejectedError(code);
           throw new ModelOutcomeUnknownError(code);
+        }
+
+        // A streamed call reads its events; a server that answered a plain JSON body anyway is read as it always was.
+        if (isStreamDeadline(limit)) {
+          limit.touch();
+          if (!isJsonResponse(response))
+            return await streamedReply(response, limit, {
+              maxReplyBytes: settings.maxReplyBytes,
+              expectedModel: settings.model,
+            });
         }
 
         let bytes: Uint8Array;
