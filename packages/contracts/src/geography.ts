@@ -533,3 +533,63 @@ export const readSystemFindsContract = oc
   .route({ method: 'POST', path: '/v1/universe/system/finds/read', successStatus: 200 })
   .input(ReadSystemFindsSchema)
   .output(SystemFindsSchema);
+
+/** The most Scrolls one facet read returns (#977): the earliest the person read, in the order they first read them. */
+export const FACET_SCROLLS_LIMIT = 24;
+
+/** One of the person's own region places, named by its map id. Never a command. */
+export const ReadFacetScrollsSchema = z.strictObject({
+  version: z.literal('universe-facet-scrolls.v1'),
+  regionId: UuidSchema,
+});
+
+/** A Scroll the person read, as a row that opens it: `assetId` is the address of the app's Scroll route. */
+export const FacetScrollSchema = z.strictObject({
+  assetId: AssetIdSchema,
+  title: z.string().min(1).max(240),
+});
+
+const FacetScrollsFields = {
+  version: z.literal('universe-facet-scrolls.v1'),
+  ...ScopeFields,
+  /** The geography this was read against. */
+  geography: GeographyRevisionsSchema,
+  regionId: UuidSchema,
+};
+
+/**
+ * The Scrolls the person read under one region's facet (#977), for the galaxy view where a facet is a planet and a Scroll read
+ * under it is a region. `scrolls` holds only Scrolls the person read and that can still be opened (released, not withdrawn or
+ * held), in the order they first read them, at most {@link FACET_SCROLLS_LIMIT}: when they read more, the earliest are listed.
+ * `more` is true when the library has at least one released Scroll mapped to that facet that the person has not read.
+ *
+ * Unread land is never named and its exact count stays hidden (D-078, the owner's Q10, D-491): `more` is the only hint, so
+ * nothing here says how many Scrolls are unread, what they are called, or how many the facet holds. A region id that is not the
+ * caller's own region place answers `NOT_FOUND`, the same whether it is another person's, not a region, or unknown. `unavailable`
+ * is a gap a later read closes (the person's reading could not be checked just now), never an empty facet.
+ *
+ * Own Universe only: a friend's visit has no such read (`sharing.ts` carries none). A read only: it records no exposure, evidence
+ * or demand, and opening a Scroll goes through its own address, where the real encounter starts.
+ */
+export const FacetScrollsSchema = z.discriminatedUnion('status', [
+  z.strictObject({
+    ...FacetScrollsFields,
+    status: z.literal('ready'),
+    scrolls: z.array(FacetScrollSchema).max(FACET_SCROLLS_LIMIT),
+    more: z.boolean(),
+  }),
+  z.strictObject({
+    ...FacetScrollsFields,
+    status: z.literal('unavailable'),
+    reason: z.literal('temporarily_unavailable'),
+  }),
+]);
+export type ReadFacetScrolls = z.infer<typeof ReadFacetScrollsSchema>;
+export type FacetScroll = z.infer<typeof FacetScrollSchema>;
+export type FacetScrolls = z.infer<typeof FacetScrollsSchema>;
+
+/** Read-only: the Scrolls the person read under a region's facet (#977). Never a command. */
+export const readFacetScrollsContract = oc
+  .route({ method: 'POST', path: '/v1/universe/region/scrolls/read', successStatus: 200 })
+  .input(ReadFacetScrollsSchema)
+  .output(FacetScrollsSchema);
