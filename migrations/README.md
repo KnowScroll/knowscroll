@@ -386,6 +386,12 @@ star's cluster. Personal, erased with the universe and on Clear, before the plac
 group's key, level, supercluster and order are never changed (triggers); only its name and `name_source` may change, when the group gains a star.
 Additive for older processes, which never read them; a star an older process forms is grouped by the next run of this release.
 
+0136 adds `content.concept_node_revisions.question` (#976, D-490): the question of a system or a topic, which a galaxy's black hole shows, a nullable
+text of 8 to 120 characters that ends in "?" (a check, added `NOT VALID` and validated in the same step; every existing row is null). Only a system or a topic has one:
+the table cannot see a node's kind, so the release planner refuses a question on a facet. A new question is a new revision made by a release; the immutability trigger
+of 0117 still refuses any rewrite of an old one. The question is outside the release digest. Additive for older processes, which never name the column: their
+inserts leave it null and they read the catalogue as before. Tests: `tests/integration/modules/catalogue-release.test.ts`.
+
 0137 adds `geography.galaxies` (#975, D-492): a subject that became a galaxy for one person, one row per person per subject (`universe_id`,
 `system_id`), with `formed_at`, the Geography `revision` it was written in, `rule_version`, `planets_required` and `planets_at_formation`. Personal,
 erased with the universe and on Clear, before the places it names. Written once in a Cartographer run's apply transaction and never updated (a trigger

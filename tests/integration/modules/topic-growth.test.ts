@@ -216,6 +216,7 @@ describe('Topic growth (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
           meaning:
             overrides.meaning ??
             'How the two small seas of the invented moon Orrin rise and fall under the pull of their planet.',
+          question: 'Why do the seas of a small moon rise and fall?',
           facets: [
             {
               label: 'Daily rhythm',
@@ -630,6 +631,7 @@ describe('Topic growth (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
             systemId: 'earth',
             label: 'Orrin shape',
             meaning: 'How the shape of the invented moon Orrin follows from its slow spin.',
+            question: 'Why do the seas of a small moon rise and fall?',
             facets: [
               { label: 'Spin', meaning: 'How a moon spins once in its orbit.', quote: QUOTES[0] },
               { label: 'Bulges', meaning: 'Why a moon bulges toward its planet.', quote: QUOTES[1] },
@@ -1039,6 +1041,7 @@ describe('The scheduled topic growth step (labelled CI fixtures, real PostgreSQL
               label: 'Orrin seas',
               meaning:
                 'How the two small seas of the invented moon Orrin rise and fall under the pull of their planet.',
+              question: 'Why do the seas of a small moon rise and fall?',
               facets: [
                 {
                   label: 'Daily rhythm',
@@ -1128,6 +1131,7 @@ describe('The scheduled topic growth step (labelled CI fixtures, real PostgreSQL
               systemId: 'earth',
               label: 'Orrin waiting',
               meaning: 'A topic the model put under a system that was not offered to it, which code refuses.',
+              question: 'Why do the seas of a small moon rise and fall?',
               facets: [
                 { label: 'One', meaning: 'The first angle on the invented subject.', quote: QUOTES[0] },
                 { label: 'Two', meaning: 'The second angle on the invented subject.', quote: QUOTES[1] },

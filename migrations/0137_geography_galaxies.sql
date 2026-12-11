@@ -15,12 +15,12 @@
 -- pinned, so it is deterministic. It is outside the release digest, like the thresholds beside it. A trigger refuses it on a topic or a
 -- facet.
 --
--- Query shapes: the read `universe-place-groups.v1` and the apply step read one universe's galaxies in formed order (the index
+-- Query shapes: the read `universe-place-groups.v2` and the apply step read one universe's galaxies in formed order (the index
 -- below); the apply step inserts galaxies. Growth: at most one row per system, and a universe holds at most 1000 places, so a few rows
 -- per person. Retention: for as long as the places. Erasure and Clear delete them with Geography's other tables, before the places
 -- they name (`geography/adapters/erasure.ts`); the personal data export lists the subject's name and when it formed. Lock order:
 -- written only inside a Cartographer run's apply transaction, after the personal root, and only by a delta that changes structure
--- (its `structure_revision` moves): a delta that only sets activity never writes one, because inactivity changes activity only.
+-- (its `structureRevision` moves): a delta that only sets activity never writes one, because inactivity changes activity only.
 -- Rollout: additive. A process from before this change neither reads nor writes the table or the column; a person who qualified under
 -- it is promoted by their next structural delta under this release. While a galaxy row exists, the foreign key to `geography.objects`
 -- blocks an older process's erasure or Clear of the places: it fails closed and the job retries (as 0128 did) until this release's

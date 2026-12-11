@@ -18,6 +18,11 @@ export interface NodeDraft {
   readonly parentId: string | null;
   readonly label: string;
   readonly meaning: string;
+  /**
+   * The question of a system or a topic (#976, D-490), or `null` for a facet and for a node with none. In a plan import, `null` means
+   * the plan names none, and the catalogue's own question is kept (see `changesToMatch`).
+   */
+  readonly question: string | null;
   /** Set on a system, and on a topic that overrides its system's; `null` otherwise. */
   readonly sceneFamily: SceneFamilyName | null;
   /** Set on a system only. */
@@ -65,6 +70,7 @@ export function nodesOfPlan(systems: readonly LibrarySystem[]): readonly NodeDra
       parentId: null,
       label: labelOfId(system.id),
       meaning: system.meaning,
+      question: system.question ?? null,
       sceneFamily: system.sceneFamily ?? assignedSceneFamily(system.id),
       haze: system.haze ?? assignedHaze(system.id),
       sameMeaningAs: system.sameMeaningAs ?? [],
@@ -76,6 +82,7 @@ export function nodesOfPlan(systems: readonly LibrarySystem[]): readonly NodeDra
         parentId: system.id,
         label: labelOfId(topic.id),
         meaning: topic.meaning,
+        question: topic.question ?? null,
         sceneFamily: topic.sceneFamily ?? null,
         haze: null,
         sameMeaningAs: topic.sameMeaningAs ?? [],
@@ -86,6 +93,7 @@ export function nodesOfPlan(systems: readonly LibrarySystem[]): readonly NodeDra
         parentId: topic.id,
         label: labelOfId(facet.id),
         meaning: facet.meaning,
+        question: null,
         sceneFamily: null,
         haze: null,
         sameMeaningAs: facet.sameMeaningAs ?? [],
