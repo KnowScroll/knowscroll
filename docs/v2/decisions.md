@@ -5989,6 +5989,24 @@ this branch (D-480 is the last on `dev` at `966910a6`); the coordinator renumber
 - **Data and money.** MiniMax sees the Scroll's own text and the picture's data (public content, no person). Anthropic sees screenshots of the picture the
   program drew. One run is at most 9 writer requests and 3 judge requests; the printed line gives requests, tokens and Sonnet's dollars (the dated table of
   D-477). Chrome starts and runs a small program of the checker's own before any model is asked, so a server that cannot run it costs nothing.
+- **Amended, after the first run on dev (#895).** That run (the heartbeat picture, 3 attempts) ended `stopped (unknown)` with no picture judged, and with thousands
+  of `small` faults. (1) **An unknown outcome ends only its own attempt.** The writer's request left, the 300 s deadline passed, the harness says `unknown` (it may
+  have been paid for; it is never resent, and the first request of an attempt is not retried after it either). It no longer ends the other attempts: they are
+  separate requests. A used-up cap, no quota and a refusal by the harness still stop the run. The same for the judge: an unknown judgement leaves that attempt
+  not judged. (2) **The deadline stays 300 s.** Round 6 saw 15 of 200 MiniMax answers over 300 s and streamed them; the product is not streaming (the shared
+  transport has no stream, and adding one is a change to every role), and Node's `fetch` (undici) gives up on the first byte of a response after 300 s
+  (`headersTimeout`, a default the transport does not change), so a longer `requestTimeoutMs` would only move the failure from our timer to the socket's and could
+  not be honoured without a new dependency and a custom dispatcher. The ceiling also sizes the orphan sweep (`dispatchStaleAfterSeconds`: the configured deadline, at most 300 s, plus 120 s) and the
+  queues' claims (`MINIMAX_REQUEST_TIMEOUT_MAX_MS`). So the answer is more attempts that can fail separately, not a longer wait. (3) **The cause of the `small`
+  faults.** The checker measured a text in pixels on the phone (the font size times 358/360, the frame's width over the plate's) against 13, while the writer is
+  told "never under 13" in the picture's units: a text of exactly 13 was `12.9 px`, a fault the writer could not see how to fix (the message gave a pixel size it
+  never writes). The round-6 prototype had the same rule but never met it. Counting made it look enormous: a picture of 12 states is looked at in 45 places in two
+  schemes, so each such text is 90 faults, which is why every number in the dev run is a multiple of 90 (1,620 small = 18 texts). The rule is now in units
+  (13, or 11 with `small: true`), the message names the size (`small: "Label" is size 12, the least is 13`), the repair request says what to do, and every round
+  reports `distinct` faults next to `faults`. Programs of the library and of the prototype's takes give the same faults as before (the checker was compared on
+  the heart, attention, reflex and coasts takes: 8, 92, 36 and 58 faults in both). What the dev run's own programs were is not known (nothing was kept): that is
+  what (4) is for. (4) **`make --save-dir <dir>`** writes each attempt's program per round, its first 50 fault lines, its screenshots, and the judge's pictures
+  and verdicts, as the run goes.
 - **Open.** (1) Chrome's sandbox on the dev server is expected to start (the `cutroom_v2` role installs Chrome and checks for its AppArmor profile) but has not
   been run there; if it cannot, `KS_LIVE_PICTURE_CHROME_NO_SANDBOX=1` is the one-run fallback and the network block and the frame's sandbox stay the boundary.
   (2) The height a program asked for (`kit.finish`) is measured and reported but not stored, so a figure is still laid out twice as in D-480. (3) One
@@ -6025,3 +6043,38 @@ size: 55 recipes become 67, 17 planets become 20 and 53 facets become 62, and th
   over two facets. The better picture kinds the notes name (an exchange, a curve, a scatter, cells) wait for their own pull request.
 - **Watch.** The `reward-hacking` page also carries a dated item the plan does not use; a page edit can change what the writer is
   offered, so re-check the passages before a batch.
+
+## D-482 · 2026-12-11 · Control sentences are for screen readers; a turned-down topic's recipes are not produced; a cover shows its picture whole (#895)
+
+**Builds on** D-433 (the cover's picture), D-422 (the owner's decision on a topic that grew), D-412 (stored recipes) and D-414 (the gap
+loop). **Changes** D-433's rule for which state a cover shows, and the "no command yet to retire a recipe" of
+`docs/v2/operations/scroll-production.md`.
+
+- **The owner's words.** On #798 (control sentences): "for screen readers only". After the reads of 8 to 10 December,
+  in chat: "fix all".
+- **Control sentences.** Under a scrub or a switch the picture's words for its state ("The origin check. In order: Compare schemes;
+  ...") were shown as a paragraph and read as machine text. They are still said, in the same polite live region, and are no longer
+  shown. A picked item's note stays shown: it is the author's own line and is found nowhere else on the page.
+- **A turned-down topic.** `content topic reject` retires a topic, but its recipes that were already queued were still produced. A topic is
+  turned down when its catalogue node is retired, or when the owner rejected it as a grown topic (the decision is kept even if its release
+  was refused). A recipe of such a topic that is not served, held for a read or being written is `stopped` (`stoppedBy: topic_retired` in
+  `content production-status` and `content recipes`): Create, the gap loop and a person's ask never choose or commission it. A queued job
+  for it ends at its research stage as `rejected` with the code `topic_retired`, before any research and before any model request. A take
+  already at its writer stage is left to finish.
+- **Retiring a recipe by hand.** `content recipe retire --key <key> --reason "<why>"` retires one stored recipe: it is never chosen again
+  and a job for it ends as above (`stoppedBy: recipe_retired`). The reason (200 characters) is kept with the recipe and shown by
+  `content recipes`. A recipe of the library plan is edited in code, not retired here. Its Scroll, if it has one, is left as it is.
+  Nothing else is new: the status already existed (D-412), only no command set it.
+- **The cover shows the picture whole.** D-433 had the cover draw the picture in the first state a beat shows it in. That state is often the
+  emptiest, two boxes in an empty frame, and a cover is the one place a reader sees a picture before the words that explain it. The cover
+  now draws the first declared picture with every item reached and nothing lit (the empty state, `coverFrameOfV3`), on the Explore
+  cover and on the operator's review cover alike. A cover already offered keeps the state it was made with until it expires.
+- **Not decisions, fixes.** A chart whose values are hidden no longer prints its unit; a grid of three columns keeps 8 to 10 px around its
+  words at 390 px; a phone's cover keeps 24 px less air above and below its words, so two covers that fell back to the old look by a few
+  pixels (the label floor stayed at 12 px) draw their picture.
+
+Confirmed by: `picture-control.test.tsx` and `folio-v3-smoke.spec.ts` (the sentence is announced and not shown), `chart-unit.web.test.ts`,
+`grid-room.web.test.ts` and `picture-styles.spec.ts` (grids of three columns), `essay-cover.test.tsx` and `folio-gallery.spec.ts` (the
+covers of two real Scrolls in nine styles at 820, 832 and 844 px), `cover-frame.test.ts` and `offer-cover.test.ts` (the whole picture), and on
+real PostgreSQL `retired-topic-recipes.test.ts` (a queued recipe of a retired topic ends without a request; the standing, the lists and
+the gap loop agree; a recipe retired by hand is stopped and says why) with `recipes-operator.test.ts` (the command's usage).

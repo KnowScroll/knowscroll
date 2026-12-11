@@ -1,4 +1,7 @@
-import { describe, expect, it, vi, type Mock } from 'vitest';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it, vi, type Mock } from 'vitest';
 import { readLivePictureMakeConfig } from '@knowscroll/backend/infrastructure/config';
 import {
   LIVE_PICTURE_MAKE_USAGE,
@@ -202,6 +205,7 @@ describe('content live-picture candidates', () => {
       ['content', 'live-picture', 'candidates', '--asset', asset],
       ['content', 'live-picture', 'candidates', '--dry-run'],
       ['content', 'live-picture', 'candidates', '--best', '2'],
+      ['content', 'live-picture', 'candidates', '--save-dir', '/tmp/x'],
     ])
       expect(await run(argv, ENV)).toMatchObject({
         code: 2,
@@ -223,6 +227,8 @@ describe('content live-picture make: what it refuses before it spends', () => {
       [...make, '--rounds', '5'],
       [...make, '--rounds', '-1'],
       [...make, '--limit', '3'],
+      [...make, '--save-dir'],
+      [...make, '--save-dir', ' '],
       [...make, '--wat'],
       ['content', 'live-picture', 'mend'],
     ])
@@ -435,5 +441,100 @@ describe('the real session', () => {
     const session = await openSession(config, () => undefined, 'cli:test');
     expect(() => session.generator()).toThrow('live picture generator: not configured');
     await session.close();
+  });
+});
+
+describe('content live-picture make --save-dir: what was written can be looked at', () => {
+  const folders: string[] = [];
+  afterAll(async () => {
+    for (const folder of folders) await rm(folder, { recursive: true, force: true });
+  });
+  const fresh = async (): Promise<string> => {
+    const folder = await mkdtemp(join(tmpdir(), 'ks-live-save-'));
+    folders.push(folder);
+    return folder;
+  };
+
+  it('saves each round’s program, answer, first 50 fault lines and screenshots, and the judge’s pictures and verdict, and keeps the printed line', async () => {
+    const dir = await fresh();
+    const fake = fakes({ total: 7 });
+    // Round 0 of the one attempt has 60 faults (one text at 60 places); round 1 is clean.
+    const faulty = Array.from({ length: 60 }, (_, index) => ({
+      kind: 'small' as const,
+      text: 'small: "Label" is size 12, the least is 13',
+      scheme: 'light' as const,
+      place: { state: index % 3, offset: Math.floor(index / 3) / 20 },
+    }));
+    fake.check.mockReturnValueOnce(
+      Promise.resolve({ faults: faulty, shots: [], fonts: 'real', millis: 5, schemes: ['light', 'dark'] }),
+    );
+    const out = await run([...make, '--best', '1', '--rounds', '1', '--save-dir', dir], ENV, fake);
+    expect(out.code).toBe(0);
+    expect(out.printed[0]).toMatchObject({ result: 'stored', savedTo: dir });
+
+    const round0 = join(dir, 'attempt-1', 'round-0');
+    expect(await readFile(join(round0, 'program.js'), 'utf8')).toBe(`${PROGRAM}\n`);
+    expect(JSON.parse(await readFile(join(round0, 'answer.json'), 'utf8'))).toEqual({
+      title: 'The strokes',
+      controls: 'Drag the piston',
+    });
+    const faults = (await readFile(join(round0, 'faults.txt'), 'utf8')).trimEnd().split('\n');
+    expect(faults[0]).toBe('60 faults, 1 distinct (a text seen in light and dark and at every quarter step is one)');
+    expect(faults).toHaveLength(1 + 50 + 1);
+    expect(faults[1]).toBe('light paragraph 1: small: "Label" is size 12, the least is 13');
+    expect(faults.at(-1)).toBe('... and 10 more');
+    // The shots of the clean round are there for every whole state, the faulty round had none.
+    expect(await readdir(round0)).not.toContain('state-01.jpg');
+    expect((await readdir(join(dir, 'attempt-1', 'round-1'))).filter((name) => name.endsWith('.jpg'))).toEqual([
+      'state-01.jpg',
+      'state-02.jpg',
+      'state-03.jpg',
+    ]);
+    // What the judge saw and said.
+    expect(JSON.parse(await readFile(join(dir, 'attempt-1', 'judge', 'verdict.json'), 'utf8'))).toMatchObject({
+      judged: true,
+      total: 7,
+      fixes: ['enlarge the labels'],
+    });
+    expect((await readdir(join(dir, 'attempt-1', 'judge'))).sort()).toEqual([
+      'paragraph-01.jpg',
+      'paragraph-02.jpg',
+      'paragraph-03.jpg',
+      'verdict.json',
+    ]);
+    expect(JSON.parse(await readFile(join(dir, 'result.json'), 'utf8'))).toMatchObject({ result: 'stored' });
+  });
+
+  it('keeps what a stopped run had, and a folder that cannot be written never changes the result', async () => {
+    const dir = await fresh();
+    const fake = fakes();
+    fake.judge.mockReturnValueOnce(
+      Promise.resolve({
+        kind: 'not_judged',
+        code: 'budget_exhausted_role_tokens',
+        usage: { requests: 0, inputTokens: 0, outputTokens: 0 },
+        stop: true,
+      }),
+    );
+    const stopped = await run([...make, '--best', '1', '--rounds', '0', '--save-dir', dir], ENV, fake);
+    expect(stopped.code).toBe(2);
+    expect(stopped.printed[0]).toMatchObject({ result: 'not_stored', savedTo: dir });
+    expect(JSON.parse(await readFile(join(dir, 'attempt-1', 'judge', 'verdict.json'), 'utf8'))).toMatchObject({
+      judged: false,
+      code: 'budget_exhausted_role_tokens',
+      stopsTheRun: true,
+    });
+    expect(JSON.parse(await readFile(join(dir, 'result.json'), 'utf8'))).toMatchObject({ result: 'not_stored' });
+
+    // A path under a file cannot be made: the run still goes to its end and prints what it would have.
+    const blocked = join(dir, 'result.json', 'inside');
+    const unsaved = await run([...make, '--best', '1', '--rounds', '0', '--save-dir', blocked], ENV, fakes());
+    expect(unsaved.code).toBe(0);
+    expect(unsaved.printed[0]).toMatchObject({ result: 'stored' });
+  });
+
+  it('writes nothing when no folder is asked for', async () => {
+    const out = await run([...make, '--best', '1', '--rounds', '0'], ENV);
+    expect(out.printed[0]).not.toHaveProperty('savedTo');
   });
 });

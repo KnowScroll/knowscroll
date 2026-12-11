@@ -2,7 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Fault } from '../../domain/live-picture/faults.js';
 import { LIVE_PICTURE_GATE, type Verdict } from '../../domain/live-picture/judge.js';
 import type { LibraryExample, WriteSample } from '../../domain/live-picture/request.js';
-import { boundedOptions, makeLivePicture, MAX_BEST, MAX_ROUNDS, type MakeDependencies } from './make.js';
+import {
+  boundedOptions,
+  makeLivePicture,
+  MAX_BEST,
+  MAX_ROUNDS,
+  type JudgementSeen,
+  type MakeDependencies,
+  type RoundSeen,
+} from './make.js';
 import type {
   CheckRequest,
   CheckResult,
@@ -246,6 +254,101 @@ describe('the generator’s loop', () => {
     expect(alone.why).toBe(
       'the run was stopped (budget_role_requests) before a picture was judged: the fixed picture stays',
     );
+  });
+
+  it('ends only its own attempt when an answer does not come in time: the others are checked and judged, and the late one is never resent', async () => {
+    const late: WriteOutcome = { kind: 'failed', code: 'unknown', usage: usage(1, 0, 0), stop: false, unknown: true };
+    // Attempt 0's first request is late (round 0, which would otherwise be retried), attempt 1 is late on its repair, attempt 2 is clean.
+    const { write } = scriptedWriter({ 0: [late], 1: ['BAD 1', late], 2: ['clean 2'] });
+    const judge = vi.fn((): Promise<JudgeOutcome> =>
+      Promise.resolve({ kind: 'judged', verdict: verdict(8), usage: usage(1, 2_000, 300) }),
+    );
+    const result = await makeLivePicture(dependencies({ write, judge }), sample(), { best: 3, rounds: 2 }, never);
+    expect(result.decision).toBe('store');
+    expect(result.stoppedBy).toBeUndefined();
+    expect(result.winner?.attempt).toBe(2);
+    // Attempt 0: the one request, not retried; attempt 1: the program and the late repair; attempt 2: one.
+    expect(write).toHaveBeenCalledTimes(4);
+    expect(result.attempts[0]?.rounds.map((round) => round.result)).toEqual(['unknown']);
+    expect(result.attempts[1]?.rounds.map((round) => round.result)).toEqual(['checked', 'unknown']);
+    expect(judge).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so when every attempt ended on a late answer, and stops nothing', async () => {
+    const late: WriteOutcome = { kind: 'failed', code: 'unknown', usage: usage(1, 0, 0), stop: false, unknown: true };
+    const result = await makeLivePicture(
+      dependencies({ write: vi.fn(() => Promise.resolve(late)) }),
+      sample(),
+      { best: 3, rounds: 2 },
+      never,
+    );
+    expect(result.decision).toBe('no_clean_attempt');
+    expect(result.stoppedBy).toBeUndefined();
+    expect(result.why).toContain('3 attempts ended on an answer that did not come in time and was never resent');
+  });
+
+  it('counts distinct faults apart from the places they were seen at, so one text too small in a picture of 12 states is one', async () => {
+    const many: Fault[] = ['light', 'dark'].flatMap((scheme) =>
+      Array.from({ length: 45 }, (_, index) => ({
+        kind: 'small' as const,
+        text: 'small: "Label" is size 12, the least is 13',
+        scheme: scheme as 'light' | 'dark',
+        place: { state: Math.floor(index / 4), offset: (index % 4) / 4 },
+      })),
+    );
+    const { write } = scriptedWriter({ 0: ['BAD'] });
+    const result = await makeLivePicture(
+      dependencies({ write, check: vi.fn(() => Promise.resolve(faulty(many))) }),
+      sample(),
+      { best: 1, rounds: 0 },
+      never,
+    );
+    expect(result.attempts[0]?.rounds[0]).toMatchObject({
+      faults: 90,
+      kinds: { small: 90 },
+      distinct: 1,
+      distinctKinds: { small: 1 },
+    });
+  });
+
+  it('shows an observer every round and every judgement, and a failing observer never fails the run', async () => {
+    const { write } = scriptedWriter({ 0: ['BAD 0', 'clean 0'] });
+    const rounds: RoundSeen[] = [];
+    const judgements: JudgementSeen[] = [];
+    const lines: string[] = [];
+    const result = await makeLivePicture(
+      dependencies({
+        write,
+        progress: (line) => lines.push(line),
+        observe: {
+          round: (seen) => {
+            rounds.push(seen);
+          },
+          judgement: (seen) => {
+            judgements.push(seen);
+            throw new Error('disk full');
+          },
+        },
+      }),
+      sample(),
+      { best: 1, rounds: 1 },
+      never,
+    );
+    expect(result.decision).toBe('store');
+    expect(rounds.map((seen) => [seen.attempt, seen.round, seen.answer.code, seen.faults.length])).toEqual([
+      [0, 0, 'BAD 0', 1],
+      [0, 1, 'clean 0', 0],
+    ]);
+    expect([...(rounds[0]?.paragraphStates ?? [])]).toEqual([0, 2, 3, 4]);
+    expect(rounds[1]?.shots).toHaveLength(5);
+    expect(judgements).toHaveLength(1);
+    expect(judgements[0]?.pictures.map((picture) => picture.label)).toEqual([
+      'Paragraph 1',
+      'Paragraph 3',
+      'Paragraph 4',
+      'Paragraph 5',
+    ]);
+    expect(lines).toContain('could not save what was written (the run goes on)');
   });
 
   it('reports attempts that ended clean but could not be judged, and what the judge said', async () => {

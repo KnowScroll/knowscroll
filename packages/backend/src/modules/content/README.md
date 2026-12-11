@@ -500,14 +500,15 @@ live in `content.recipes`, and the system can propose new ones for planets and f
   every later one sends, so a redelivery never pays twice and never meets `request_mismatch`. A run that ended without recipes reports `closed_failed`
   with `nextRetry`: ask again the same day with `--retry` (at most twice). An attempt of unknown outcome, a refusal of the harness and a scope that
   refused leave the run open and are never resent. A planet with no page held, or an unknown planet, facet or retry, costs nothing.
-  `content recipes [--status]` lists the stored recipes without any body text.
+  `content recipes [--status]` lists the stored recipes without any body text, with `stoppedBy` (`recipe_retired` or `topic_retired`) and, for a recipe retired by
+  hand, its reason. `content recipe retire --key <key> --reason "<why>"` retires one stored recipe (`retireStoredRecipe`, `adapters/recipe-proposals.ts`, D-482).
 - **Choosing**: `chooseScrollRecipe` may choose a stored recipe (any non-retired one whose standing is open) for Create and for the Planner's demand,
   after the plan's own recipes. A code recipe the plan marks v2 or document v3 is still skipped (D-138). `ChooseRecipeOptions.allow` carries what each cap leaves
   open, and `plannedUnit` the explanation unit a Planner opportunity aimed at: it only puts that recipe's facet first, and is kept nowhere. Supply
   counts growth (`KS_SUPPLY_GROWTH_DAILY_CAP`, default 10) apart from a person's and the Planner's Create caps.
 - **Held**: a stored recipe's Scroll goes through the review gate below like any document v3 library Scroll, so nobody is served it before `content release`.
   The recipe's status moves with its job: `checked` to `queued` when the first job row is created, `queued` to `produced` in the transaction that stores
-  the Scroll (`production/store.ts`). A recipe whose three counted takes were rejected is `stopped` and never chosen again. A take that ended `asset_conflict` on an asset that is not withdrawn does not count (D-439).
+  the Scroll (`production/store.ts`). A recipe whose three counted takes were rejected is `stopped` and never chosen again, and so is a recipe of a topic that was turned down (retired in the catalogue, or rejected by the owner as a grown topic: `readRetiredTopics`) unless its Scroll is served, held or being written; a queued job for one ends at its research stage as `rejected` with the code `topic_retired`, before any research or model request (`production/produce.ts`, D-482). Every reader of a standing (Create, the gap loop, a person's ask) goes through `readLibraryStatus`, which names the cause in `stoppedBy`. A take that ended `asset_conflict` on an asset that is not withdrawn does not count (D-439).
 - **Flow**: `content propose-recipes`, then `content produce-library --only <key>`, then `content review-list` and `review-show`, then `content release`.
   See the [runbook](../../../../../docs/v2/operations/scroll-production.md).
 
@@ -766,8 +767,7 @@ offer's cover, taken from the document of the row it already read (no second que
 opened Scroll does (#895). `coverOfDocument`
 (`adapters/offer-cover.ts`) reads the kicker and reading minutes from a Scroll document of any version and,
 for a v2 Scroll, the number of read stops and no figure (its stored stage names a kit that no code draws any more, #835); for a document v3 the number
-of beats and, under `offer-cover.v2` only, its first picture in the state its first beat shows (`coverFrameOfV3`,
-a `PictureFrame`). The cover version is the newest the session declared (`declaredCoverSchema`): a session that
+of beats and, under `offer-cover.v2` only, its first picture drawn whole, every item reached and nothing lit (`coverFrameOfV3`, a `PictureFrame`, D-482). The cover version is the newest the session declared (`declaredCoverSchema`): a session that
 declared only `offer-cover.v1` gets a v3's count and no figure (a picture frame is not a stage frame), and one that
 declared neither gets no cover. It checks the result against `OfferCoverSchema`; a Reel, an unexpected stored shape
 or an over-long kicker gives no cover, never an error. Implemented, CI-tested; not runtime-verified.

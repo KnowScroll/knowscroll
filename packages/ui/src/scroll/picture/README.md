@@ -157,6 +157,12 @@ unit from the ones measured at plate scale), not against line estimates (rows ti
 box exceeds by an amount that differs between faces and platforms. A quote's speaker under its words, its work under the speaker, a
 flow step's note and a list item's note use it.
 
+**Three columns and a hidden value (#895).** A grid of three columns is set in roomy tiers first (`ROOMY`, then `MIDDLING`, in `kinds/grid.ts`): 8 to 10 px
+of air between a cell's words and its card (the same in a row heading and under a column heading) and a taller row, because the cells of three columns are
+narrow and a few units either side decide whether the words look set in a card or jammed against its edge. A table that cannot keep every word whole at a size of
+14 or more in a roomy tier is set as it always was (`NORMAL`, then `TIGHT`); two columns have only those. The label floor does not move. A chart whose
+`values` are `hidden` prints no unit either (`kinds/chart.ts`; the classic layout never did): the unit labels numbers, and there are none to read.
+
 **The safety net.** A picture is never blank and never wrong because of the engine. After building, the host runs the pen's
 audit at every whole state: text outside the plate, text under 13 px (11 for a note marked `data-small`), text over text, text on
 a stroke (walked along its centre line) or on a filled part that is not its own. If it reports a fault, if anything throws, if the
@@ -232,6 +238,7 @@ or any picture that fell back; it also checks the reader (`?style=<id>`) for the
 motion, a control's state and a linked phrase. `e2e/picture-styles-fit.spec.ts` checks the fit in the reader: every styled
 figure of the three fixtures draws in ink and sketch at 390 and 1440 px, light and dark (broad-street's 360-unit chart too),
 its caption is under it in the reading font, no figure overlaps text, and a held figure keeps its height and the page keeps
+still while it changes state. Unit tests: `styled/kinds/grid-room.web.test.ts` and `chart-unit.web.test.ts` draw a drawer in jsdom with a stand-in text measure (`test-support/svg-measure.ts`: a character is half its font size wide, a line 1.2 times), enough to test where the drawers put things and what they print; `e2e/picture-styles.spec.ts` checks the air in a real grid of three columns (`authored-grid-3` of the board) in every style; `styled/plates.test.ts` (the height rule and the plates a session keeps),
 still while it changes state. The pictures board also draws the real samples of links, slots, exchange and amounts from the picture
 kinds fixture (`@knowscroll/scroll-model/fixtures/pictures/new-kinds-v3-ci.json`, one plate for each change of state) and six authored
 ones for the forms those lack, so `e2e/picture-styles.spec.ts` checks them in all nine styles at the three sizes, and again at the

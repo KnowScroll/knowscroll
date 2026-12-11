@@ -194,6 +194,11 @@ export interface LibraryRecipeStatus {
   readonly takesLeft?: number;
   /** What the answer check said about the latest take; absent when no check ran for it. */
   readonly check?: AnswerCheckSummary;
+  /**
+   * Why no take can start, when the recipe was stopped by a decision and not by its takes: `recipe_retired` (an operator retired it) or
+   * `topic_retired` (its topic was turned down: retired in the catalogue or rejected by the owner, D-482).
+   */
+  readonly stoppedBy?: 'recipe_retired' | 'topic_retired';
 }
 
 /** Which kinds of recipe a Create decision may choose, by what each kind's daily cap leaves open (D-037, D-412). */

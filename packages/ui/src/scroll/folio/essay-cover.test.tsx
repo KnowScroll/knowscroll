@@ -162,6 +162,27 @@ describe('a Scroll as a cover', () => {
       expect(screen.getByLabelText(words)).toBeOnTheScreen();
     });
 
+    it('leaves a picture drawn in a style the height its labels need on a phone 820 px tall (#895)', async () => {
+      const laid = (testID: string, height: number) =>
+        fireEvent(screen.getByTestId(testID), 'layout', {
+          nativeEvent: { layout: { x: 0, y: 0, width: 350, height } },
+        });
+      // A real cover: "How a decoder-only model writes, one token at a time". The tab bar takes 96 px at the foot; the opening, the
+      // buttons and the position row measure 340 px with the plate's 16 px gap, and the strip 50. Its drawing in the Blueprint
+      // style is 329 plate units tall and can be read from a scale of 12 / 14.5, so on a 346 px plate it needs 273 px. The
+      // cover has to leave that: with less the drawing is refused and the old look takes its place.
+      const NEEDED = Math.ceil(329 * (12 / 14.5));
+      await cover({ figure: pictureFigure, pictureStyle: 'blueprint', height: 820, bottomInset: 96 });
+      await laid('essay-cover-figure', 266);
+      await laid('essay-cover-body', 340 + 16 + 266);
+      await laid('essay-cover-next', 50);
+      const plate = screen.getByTestId('essay-cover-figure');
+      const drawing = (plate.props.children as { props: { style: { height: number } } }).props.style.height;
+      expect(drawing).toBeGreaterThanOrEqual(NEEDED);
+      // and it never takes more than a phone's cap
+      expect(drawing).toBeLessThanOrEqual(300);
+    });
+
     it('drops the picture where the text leaves no room for it, whichever way the cover is built', async () => {
       const laid = (testID: string, height: number) =>
         fireEvent(screen.getByTestId(testID), 'layout', {

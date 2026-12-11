@@ -248,6 +248,8 @@ test('the scrub control of seasons: Next changes the sentence it announces, and 
   const sentence = scrub.getByTestId('control-sentence');
   await expect(sentence).not.toHaveText('');
   await expect(sentence).toHaveAttribute('role', 'status');
+  // The sentence is for screen readers: announced, not shown as a paragraph (D-482).
+  expect(await sentence.boundingBox()).toMatchObject({ width: 1, height: 1 });
   const start = (await sentence.textContent()) ?? '';
   const chosen = scrub.getByRole('radio', { checked: true });
   const startLabel = await chosen.innerText();
@@ -279,6 +281,7 @@ test('the switch of broad-street toggles aria-pressed and the sentence it announ
   const toggle = page.getByRole('button', { name: control.label, exact: true });
   await toggle.scrollIntoViewIfNeeded();
   const sentence = page.getByTestId('picture-control-switch').getByTestId('control-sentence');
+  expect(await sentence.boundingBox()).toMatchObject({ width: 1, height: 1 });
   const start = (await sentence.textContent()) ?? '';
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await toggle.click();

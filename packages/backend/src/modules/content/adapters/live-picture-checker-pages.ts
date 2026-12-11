@@ -72,10 +72,13 @@ export const FRAME_PROBE = String.raw`(function () {
 })()`;
 
 /**
- * The measurement of the prototype's checker (`check-live.cjs`, `inFrame`), unchanged in what it finds. It returns { out: [{ k, t }], sig }:
+ * The measurement of the prototype's checker (`check-live.cjs`, `inFrame`), unchanged in what it finds except that a text's size is read in the
+ * picture's units (see `small`). It returns { out: [{ k, t }], sig }:
  * the faults at this moment (kind and the words the writer is told) and a signature of the drawing.
  *   outside     a text box leaves the svg
- *   small       a text under 13 px on the phone (a data-small text may be 11 to 12 px)
+ *   small       a text under 13 units (a data-small text may be 11 to 12 units). Measured in the picture's own units, as the writer is told the rule
+ *               ("never under 13") and as the frame's own audit measures: the prototype measured pixels in a 358 px frame over a 360-unit plate, which
+ *               made a text of exactly 13 units 12.9 px and a fault the writer could not see how to fix
  *   text/text   two texts overlap by more than 6 px squared
  *   text/shape  a text sits on a shape or line that is not its own (3 or more of 27 sample points)
  *   empty       fewer than 3 visible shapes besides the ground
@@ -87,13 +90,12 @@ export const MEASURE = String.raw`(function () {
   var clear = function (c) { return c === 'none' || /^rgba\(.*,\s*0(\.0+)?\)$/.test(c) || c === 'transparent'; };
   var painted = function (e) { var cs = getComputedStyle(e); var f = !clear(cs.fill) && +cs.fillOpacity > 0.15; var s = !clear(cs.stroke) && +cs.strokeOpacity > 0.15 && parseFloat(cs.strokeWidth) > 0; return f || s; };
   var texts = Array.prototype.slice.call(svg.querySelectorAll('text')).filter(function (t) { return t.textContent.trim() && vis(t); }).map(function (t) { return { t: t, r: t.getBoundingClientRect() }; });
-  var scale = sr.width / (svg.viewBox.baseVal.width || 360);
   var inter = function (a, c) { return Math.max(0, Math.min(a.right, c.right) - Math.max(a.left, c.left)) * Math.max(0, Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top)); };
   for (var i = 0; i < texts.length; i++) {
     var A = texts[i]; var label = A.t.textContent.trim().slice(0, 40);
     if (A.r.left < sr.left - 1 || A.r.right > sr.right + 1 || A.r.top < sr.top - 1 || A.r.bottom > sr.bottom + 1) out.push({ k: 'outside', t: 'outside: "' + label + '"' });
-    var px = parseFloat(getComputedStyle(A.t).fontSize) * scale;
-    if (px < 11 - 0.01 || (px < 13 - 0.01 && !A.t.hasAttribute('data-small'))) out.push({ k: 'small', t: 'small: "' + label + '" ' + px.toFixed(1) + ' px' });
+    var size = parseFloat(getComputedStyle(A.t).fontSize);
+    if (size < 11 - 0.01 || (size < 13 - 0.01 && !A.t.hasAttribute('data-small'))) out.push({ k: 'small', t: 'small: "' + label + '" is size ' + +size.toFixed(1) + ', the least is 13' });
     for (var j = i + 1; j < texts.length; j++) { var B = texts[j]; if (A.t.contains(B.t) || B.t.contains(A.t)) continue; if (inter(A.r, B.r) > 6) out.push({ k: 'text/text', t: 'text/text: "' + label + '" over "' + B.t.textContent.trim().slice(0, 40) + '"' }); }
     var own = A.t.getAttribute('data-own'); var hits = 0; var what = '';
     for (var gx = 1; gx <= 9; gx++) for (var gy = 1; gy <= 3; gy++) {
