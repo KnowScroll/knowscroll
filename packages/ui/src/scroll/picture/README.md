@@ -30,18 +30,19 @@ owner's picture styles when a `pictureStyle` is passed; without one nothing here
 | curve     | a quantity along something: named curves, marked points, stretches and hops (#895)             | `upTo`, `lit`           |
 | scatter   | where things sit in a two-way space: groups of points, a fit line, one point that moves (#895) | `upTo`, `lit`           |
 | timeline  | when things happen, or how long each lasts, time running down the plate (#895)                 | `upTo`, `lit`           |
-| links     | who is joined to whom and how strongly: nodes in columns, rows or a sentence (#895)            | `upTo` (links), `lit`   |
-| slots     | the same cells holding values that change: a stack of rows or one table (#895)                 | `upTo` (frames), `lit`  |
-| exchange  | who sends what to whom, in order, between two or three parties (#895)                          | `upTo` (messages), `lit` |
-| amounts   | how much of something goes where, band widths as amounts (#895)                                | `upTo` (flows), `lit`   |
+| links     | who is joined to whom and how strongly: nodes in columns, rows or a sentence (#895; styled engine)            | `upTo` (links), `lit`   |
+| slots     | the same cells holding values that change: a stack of rows or one table (#895; styled engine)                 | `upTo` (frames), `lit`  |
+| exchange  | who sends what to whom, in order, between two or three parties (#895; styled engine)                          | `upTo` (messages), `lit` |
+| amounts   | how much of something goes where, band widths as amounts (#895; styled engine)                                | `upTo` (flows), `lit`   |
 
-The seven kinds added in #895 (`curve` to `amounts`) are **drawn as a list until their styled drawer lands**: the one layout
+The seven kinds added in #895 (`curve` to `amounts`) have a styled drawer each (`styled/kinds/`, "Styles" below); this renderer
+draws them only **as a list**: for a reader who has no style, when the engine's audit refuses a drawing, and for the kinds whose
+drawer has not landed yet (`curve`, `scatter` and `timeline`: `styled/can-draw.ts` is false for them). The one layout
 `layout/list.ts` (`layoutList`) draws what the kind's `orderedItems` walks, a marker and a label for each (a link as
 "A to B", a message as "Client to Server: Hello", a flow by its label), in one to three columns at the largest size that
 fits, the lit item in `mark` and bold, items past `upTo` at opacity 0 as the other layouts do, and "Sketch, not to scale"
 at the foot for a kind that is a sketch (`isSketch`). A lit part that is not an item (a node, a curve, a party) does not
-make the items recede. `styled/can-draw.ts` is false for all seven, so even with a style they are drawn here; a styled
-drawer for each is the next slices (K-2 to K-4).
+make the items recede.
 
 Every layout keeps every shape inside the box and no text over another text at 320 × 190, 390 × 287, 560 × 380 and
 360 × 140, at text scale 1 and 2 (the layout tests check it). Items not yet reached by `upTo` or `step` stay in the
@@ -69,9 +70,11 @@ scroll-model come through `../model.ts` (and the allow-list in `../prepare.test.
 The owner chose a library of nine picture styles: `ink`, `sketch`, `blueprint`, `chalk`, `riso`, `engraving`, `cutout`,
 `notebook` and `mix` (`PICTURE_STYLE_IDS`, a closed set). Every Scroll's pictures are drawn in one style, and all Scrolls of a
 topic share it. The engine in `styled/` is a port of the round-6 prototype (`tmp/step7/looks6`, `kit.js` and `kind-core.js`):
-the pen, all nine styles (`styled/styles/`) and the drawers of five kinds (flow, cycle, grid, chart, statement). A style that
-was not ported would resolve to `null` (`pictureStyleOf`) and a caller would draw as without a style; none is missing now. A
-`plan`, and each of the seven kinds added in #895 (until its drawer lands), has no styled drawer and is always drawn by the renderer above.
+the pen, all nine styles (`styled/styles/`) and the drawers of nine kinds: flow, cycle, grid, chart and statement, and, of the
+kinds added in #895, links, slots, exchange and amounts (`styled/kinds/{links,slots,exchange,amounts}.ts`, ported from round 6's
+`kind-<kind>.js`). A style that was not ported would resolve to `null` (`pictureStyleOf`) and a caller would draw as without a style;
+none is missing now. A `plan`, and each of `curve`, `scatter` and `timeline` (until its drawer lands), has no styled drawer and is
+always drawn by the renderer above.
 
 | Style       | Look                                                                                                         | Fonts (bundled)                    | Accent(s)                       | Extras               |
 | ----------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------- | ------------------------------- | -------------------- |
@@ -196,8 +199,30 @@ is drawn, so the six new ones cost a reader nothing until a Scroll uses them.
 **Adding a style.** Add `styled/styles/<id>.ts` with `defineStyle({ id, ... })`, say which bundled fonts it needs (a new face goes
 in `design-tokens/fonts/` with its licence, in `PICTURE_FONT_FAMILIES` and in the client's `theme/picture-fonts.ts`), put it in
 the registry in `styles/index.ts` (replacing its `null`), and run `e2e/picture-styles.spec.ts` (add the id to its list of styles).
-**Adding a kind** (the other prototype kinds are for later slices): a drawer in `styled/kinds/`, its case in `kinds/index.ts`, and
-the same spec's samples (`apps/client/features/gallery/picture-samples.json`, real pictures plus authored ones for forms they lack).
+**Adding a kind** (curve, scatter and timeline are for another slice): a drawer in `styled/kinds/`, its case in `kinds/index.ts`, its
+kind in `can-draw.ts`, and the same spec's samples (`apps/client/features/gallery/picture-samples.json`, real pictures plus authored
+ones for forms they lack; a kind added in #895 takes its real samples from the picture kinds fixture, `new-kind-samples.ts`, once its
+kind is in `DRAWN_NEW_KINDS`).
+
+**The four newer drawers (links, slots, exchange, amounts; #895).** Ports of round 6's `kind-<kind>.js` that read the product shape:
+coarse steps and closed sets in place of numbers, no hand placement, no `off`, `isSketch` in place of a `sketch` flag, and every
+stop of the story through the shared timeline (`tl.blend`, `focusFn`).
+- **links** (`kinds/links.ts`): pills in columns, in rows or in one sentence, measured to their words (a pill's lines come from the
+  real lettering, so a wide face wraps or shrinks its padding before it shrinks the text); arcs over a sentence are as high as
+  they are long; a link's width is its figure (in proportion to the largest) or its weight; a node is inked from its first link
+  (or `always`). A links picture is never a sketch, so it never carries the note. The prototype's packets along directed links
+  are left out.
+- **slots** (`kinds/slots.ts`): a stack puts each frame under the last on the same base columns, so a merged cell (`span`) sits
+  under the cells it swallowed and is shaded as new; a grid shows the frame reached, its values fading from one to the next and a
+  cell's `level` (0 to 4) as a bar that grows, which makes it a sketch (the note, or the caption when the plate has no room).
+- **exchange** (`kinds/exchange.ts`): heads (a person, a window, a server, a building) over dotted lanes, one arrow a row with its
+  label above, a padlock, the eavesdropper's open or crossed-out eye and a cross where a message stops short; a party is inked once
+  a message touches it.
+- **amounts** (`kinds/amounts.ts`): ribbons whose width is the amount (the figure when every flow has one, else its size), nodes
+  stacked in levels by the flows that feed them, a flow that enters or leaves the picture ending at an invisible node, and a `back`
+  flow climbing up the side. Each label is tried in several wordings and places against every band, bar and earlier label; if one
+  finds no clear spot the picture is drawn again with more height between the levels (up to five times), and what still does not fit
+  fails the audit, so the reader gets the list.
 
 **Checking.** Unit tests: `styled/*.test.ts` (the pen against the prototype's paths, the position and state maths, the registry)
 and `folio/from-v3.test.ts` (the lists of states). In the browser: `e2e/picture-styles.spec.ts` (a port of the prototype's
@@ -207,7 +232,12 @@ or any picture that fell back; it also checks the reader (`?style=<id>`) for the
 motion, a control's state and a linked phrase. `e2e/picture-styles-fit.spec.ts` checks the fit in the reader: every styled
 figure of the three fixtures draws in ink and sketch at 390 and 1440 px, light and dark (broad-street's 360-unit chart too),
 its caption is under it in the reading font, no figure overlaps text, and a held figure keeps its height and the page keeps
-still while it changes state. Unit tests: `styled/plates.test.ts` (the height rule and the plates a session keeps),
+still while it changes state. The pictures board also draws the real samples of links, slots, exchange and amounts from the picture
+kinds fixture (`@knowscroll/scroll-model/fixtures/pictures/new-kinds-v3-ci.json`, one plate for each change of state) and six authored
+ones for the forms those lack, so `e2e/picture-styles.spec.ts` checks them in all nine styles at the three sizes, and again at the
+largest text size (`scale=2`), where a drawing must either have no fault or fall back, never draw over itself. Unit tests:
+`styled/kinds/newer-helpers.test.ts` (link widths, stack spans, grid levels, party lanes, amount sizes and levels),
+`styled/plates.test.ts` (the height rule and the plates a session keeps),
 `picture-figure.test.tsx` (the box with and without `room`) and `folio/essay-layout.test.ts` (the room by place).
 
 ## Live pictures (#895, D-480)
@@ -288,3 +318,22 @@ first layout is exact.
 is the prototype's, by hash; the page has no inline script) and `e2e/live-pictures.spec.ts` (everything above, in a real browser).
 **Updating the pen:** replace the section of `live-frame.js` between the markers, change the recorded sha256, `KIT_VERSION` and
 `LIVE_PICTURE_KIT_VERSION` together (the test fails until they agree), and retire or re-check every stored program.
+
+### Making the programs (D-483)
+
+The server makes the programs: the operator command `content live-picture make` (`apps/worker/src/live-picture-make-operator.ts`,
+runbook in `docs/v2/operations/scroll-production.md`). It is the round-6 prototype's pipeline on the server, so a program is stored only
+after the same things happened to it that the owner saw in the prototype, plus the limits a server needs.
+
+| Step | What happens | Where |
+| --- | --- | --- |
+| Which picture | Of each served document v3 Scroll whose `shape` is `mechanism`, the picture the most beats show, of kind flow, cycle or grid (`content live-picture candidates`). | `production/live-picture/sample.ts`, `adapters/live-picture-candidates.ts` |
+| Write | MiniMax, through the production harness and ledger, role `content.live-picture-writer` (its own daily cap, dev only, off by default), 32,000 output tokens. The request is the prototype's "spec4" (the pen, how a program is built, the checker's rules, a worked example) with the essay's beats, their states and linked phrases, the picture's data, and the two library programs most like it. Three attempts at once; each is repaired up to twice by sending the checker's exact fault lines back. | `domain/live-picture/writer-instructions.ts`, `request.ts`, `production/live-picture/writer.ts`, `make.ts` |
+| Check | Headless Chrome (the installed one, its own sandbox), **every request outside the checker's own four files refused**, the program run inside the very `live-frame.html` and `live-frame.js` the web ships, in the sandboxed frame under the frame's policy, with the real fonts, at 390 px, light and dark, at every state and at quarter steps between. The prototype's faults (error, text outside the plate, text under 13 units, text over text, text on a shape or line that is not its own, too few shapes, a drawing that never changes) plus **time limits**: the drawing must be built within 2 s and each state taken within 250 ms, else the fault is `timeout` and the browser is closed. The store-time check runs first. | `adapters/live-picture-checker.ts`, `live-picture-checker-pages.ts` |
+| Judge | Claude Sonnet (`judgePictures`, role `content.picture-judge`) looks at a screenshot of every clean attempt at each paragraph and scores mechanism, labels, follows, readable and plate from 0 to 2. The best total wins. | `domain/live-picture/judge.ts`, `production/live-picture/judge.ts` |
+| Gate | A total of **6 of 10** or more is stored (above the fixed pictures' about 4 and MiniMax's best-of-three mean of 5.0 in round 6). Under it, or with no clean attempt, nothing is stored and the fixed picture stays. | `LIVE_PICTURE_GATE` |
+| Store | `putLivePicture` with the score, the judge's notes, the model and the pen's version. | `adapters/live-picture-store.ts` |
+
+The example library is a committed fixture (`content/fixtures/live-picture-library/programs.json`, labelled: examples for a request, never
+stored, served or shown to a reader). The checker's own tests run every program in it through the shipped frame.
+

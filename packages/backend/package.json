@@ -259,6 +259,7 @@
     "pg": "catalog:",
     "pg-boss": "catalog:",
     "pino": "catalog:",
+    "playwright-core": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
