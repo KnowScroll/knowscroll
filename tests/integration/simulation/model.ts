@@ -107,8 +107,6 @@ export interface PlaceView {
   readonly label: string;
   /** The catalogue id of the system the place is or sits under. */
   readonly subject: string;
-  /** The whole stored payload as text, for a place outside a subject that became a galaxy: nothing of it may differ. */
-  readonly payload: string;
 }
 
 /** What a person's stored visit copy holds, as visitors would be drawn it: the systems shared and their planets, by the owner's ids. */

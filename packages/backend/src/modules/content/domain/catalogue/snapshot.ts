@@ -44,7 +44,7 @@ export interface CatalogueConcept {
   /** The formation thresholds the node carries (D-419). */
   readonly policy: FormationPolicy;
   /**
-   * A system's override of the planets a person must form for it to become their galaxy (D-489): `null` leaves it to the rule
+   * A system's override of the planets a person must form for it to become their galaxy (D-492): `null` leaves it to the rule
    * (`geography/domain/galaxy.ts`), `0` is never, 1 to 12 is that number. Always `null` on a topic.
    */
   readonly galaxyPlanets: number | null;

@@ -8,7 +8,7 @@ import { evaluationOf, prepareGeography } from './context.js';
 import { promoteSubjects } from './galaxies.js';
 
 /**
- * The galaxy promotion at the Cartographer's apply (#975, D-489), over the in-memory world: authored readings of a fixture
+ * The galaxy promotion at the Cartographer's apply (#975, D-492), over the in-memory world: authored readings of a fixture
  * catalogue, the real prepare and apply code, no model. The rule itself is in `domain/galaxy.test.ts`.
  */
 const SYSTEM = 'astro';
@@ -41,7 +41,7 @@ const readTopics = async (world: World, ids: readonly string[]) => {
   await runRules(world);
 };
 
-describe('promotion at apply (D-489)', () => {
+describe('promotion at apply (D-492)', () => {
   it('writes one galaxy when the planets reach N, with the rule and the numbers in force', async () => {
     const world = new World({ snapshot: six() });
     await readTopics(world, topicIds(6).slice(0, 4));
@@ -91,7 +91,7 @@ describe('promotion at apply (D-489)', () => {
     expect([...world.galaxies.values()].map((g) => g.planetsRequired)).toEqual([3]);
   });
 
-  it('takes a lowered N at the next applied delta, and counts the planets of a topic a release retired', async () => {
+  it('takes a lowered N at the next structural delta, and counts the planets of a topic a release retired', async () => {
     const world = new World({ snapshot: six() });
     await readTopics(world, topicIds(6).slice(0, 3));
     expect(world.galaxies.size).toBe(0);
@@ -103,6 +103,28 @@ describe('promotion at apply (D-489)', () => {
     expect(planets(world)).toHaveLength(4);
     expect([...world.galaxies.values()]).toEqual([
       expect.objectContaining({ planetsRequired: 3, planetsAtFormation: 4 }),
+    ]);
+  });
+
+  it('never promotes on a delta that only sets activity, and promotes at the next one that changes structure', async () => {
+    const world = new World({ snapshot: six() });
+    await readTopics(world, topicIds(6).slice(0, 4));
+    expect(world.galaxies.size).toBe(0);
+    // A release lowers the number to 3: the four planets already reach it.
+    world.release(fixtureSnapshot(concepts(6), 2, {}, { [SYSTEM]: { galaxyPlanets: 3 } }));
+    // Forty days pass with no reading: every place goes quiet. That delta sets activity and nothing else.
+    const before = world.state;
+    world.now = new Date(Date.parse(world.now) + 40 * 86_400_000).toISOString();
+    for (const topic of topicIds(6).slice(0, 4)) world.touch(topic);
+    await runRules(world);
+    expect(world.state.activityRevision).toBeGreaterThan(before.activityRevision);
+    expect(world.state.structureRevision).toBe(before.structureRevision);
+    expect(world.galaxies.size).toBe(0);
+    // The next delta that changes structure promotes.
+    await readTopics(world, [topicIds(6)[4]!]);
+    expect(world.state.structureRevision).toBeGreaterThan(before.structureRevision);
+    expect([...world.galaxies.values()]).toEqual([
+      expect.objectContaining({ planetsRequired: 3, planetsAtFormation: 5 }),
     ]);
   });
 

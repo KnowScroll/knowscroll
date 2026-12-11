@@ -1,14 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureSnapshot, planSnapshot } from '../../content/public.js';
+import { fixtureSnapshot } from '../../content/public.js';
 import { planetsRequired } from '../domain/galaxy.js';
 import { pinCatalogue } from './catalogue.js';
 
-describe('what the galaxy rule reads of a pinned release (D-489)', () => {
-  it('counts the servable topics of release 1: Machine learning has 4, so N is 3', () => {
-    const basis = pinCatalogue(planSnapshot()).galaxyBasis('machine-learning');
+describe('what the galaxy rule reads of a pinned release (D-492)', () => {
+  it('counts the servable topics: four give N = 3 and three give never', () => {
+    // Authored fixture shaped like release 1 (the plan in code has grown past it, D-481): a four-topic and a three-topic subject.
+    const topics = (system: string, ids: readonly string[]) =>
+      ids.map((id) => ({ id: `${system}.${id}`, parent: system, facets: [`${system}.${id}.x`, `${system}.${id}.y`] }));
+    const pinned = pinCatalogue(
+      fixtureSnapshot([
+        { id: 'big', parent: null },
+        ...topics('big', ['a', 'b', 'c', 'd']),
+        { id: 'small', parent: null },
+        ...topics('small', ['a', 'b', 'c']),
+      ]),
+    );
+    const basis = pinned.galaxyBasis('big');
     expect(basis).toEqual({ servableTopics: 4, galaxyPlanets: null });
     expect(planetsRequired(basis)).toBe(3);
-    expect(planetsRequired(pinCatalogue(planSnapshot()).galaxyBasis('earth'))).toBeNull();
+    expect(planetsRequired(pinned.galaxyBasis('small'))).toBeNull();
   });
 
   it('leaves out retired and waiting topics, and reads the override of the release', () => {

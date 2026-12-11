@@ -54,13 +54,13 @@ or model labels never establish membership. _Implemented; migration 0117 seeds r
   stored one (`closeness_changed`, as a changed haze is) or one outside 0 to 1 with three decimals (`closeness_score`); any refusal writes nothing, and a sync with
   nothing to add still checks the stored scores. A system added by another path (`appendRelease` without scores) has none until a release brings them.
   `closeness.test.ts` fails until every pair of the plan's systems has one score, so the pull request that adds a star adds its scores for review.
-- **A subject's galaxy policy (#975, D-489).** A system's revision may carry `galaxy_planets` (`CatalogueConcept.galaxyPlanets`, migration 0135): how many of its
+- **A subject's galaxy policy (#975, D-492).** A system's revision may carry `galaxy_planets` (`CatalogueConcept.galaxyPlanets`, migration 0135): how many of its
   planets a person must form for the subject to become their galaxy. `null` (the default of every system) leaves it to Geography's rule (the servable topics less one,
   from 3 to 6, never for a subject with fewer than 4 servable topics: `geography/domain/galaxy.ts`), `0` is never, and 1 to 12 is that fixed number. A release sets
   it through `planRelease`: a `revise` whose `NodeDraft` names `galaxyPlanets` makes a new revision (a revision that names none keeps the node's own, so rewording
   never resets it), and an `add` of a system may carry it. Only a system may (a trigger and the code's `galaxy_planets` refusal), as a whole number from 0 to 12. It is outside the release
   digest, and Geography keeps it out of the `policy` a run freezes, so setting it changes no context and no coverage mapping; the plan import does not
-  carry it yet. Setting or lowering it promotes no one at once: a person's galaxy is written at their next applied Cartographer delta, and a galaxy once written is never taken away.
+  carry it yet. Setting or lowering it promotes no one at once: a person's galaxy is written at their next Cartographer delta that changes structure, and a galaxy once written is never taken away.
 - **A new topic waits for supply.** It is added not servable (not offered, matched, listed or made a room) until the library has released, coverage-mapped supply
   for it: at least three distinct explanations over two of its own facets by default (its own thresholds), counted from `content.region_bindings` of admitted
   Scrolls only (`readReleasedCoverage`), and only the bindings whose pinned meaning the catalogue still accepts (a facet whose meaning changed is not supplied by a Scroll mapped to the old one). `showServableTopics` makes such topics servable in a release of its own; the gap loop's scan runs it each pass, and

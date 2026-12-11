@@ -4,7 +4,7 @@ import { GALAXY_RULE_VERSION, galaxiesToForm } from '../domain/galaxy.js';
 import type { GeographyPorts } from './ports.js';
 
 /**
- * Turns subjects into galaxies for one person (#975, D-489): each system whose stored planets have reached the number the pinned
+ * Turns subjects into galaxies for one person (#975, D-492): each system whose stored planets have reached the number the pinned
  * catalogue release asks of it gets one galaxy row, once.
  *
  * Authority: the caller's recording scope, inside the apply transaction, after the delta's places are written. Effects: inserts
@@ -13,8 +13,8 @@ import type { GeographyPorts } from './ports.js';
  * can be partial) and the galaxies they already hold. Failures: none of its own; a conflict on a galaxy row would be a defect and
  * aborts the apply with the rest.
  *
- * It runs at every applied delta, not only one that forms a planet, so a lowered number takes effect at the person's next applied
- * delta. A raised number promotes no one new and takes no one's galaxy away: a galaxy is never read back against the count.
+ * It runs at every applied delta that changes structure (`structureRevision` moves), not only one that forms a planet, so a lowered
+ * number takes effect at the person's next structural delta. A delta that only sets activity never calls it. A raised number promotes no one new and takes no one's galaxy away: a galaxy is never read back against the count.
  */
 export async function promoteSubjects(
   p: Pick<GeographyPorts, 'store'>,

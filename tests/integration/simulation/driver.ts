@@ -607,7 +607,6 @@ export class PersonaRun {
         originTransitionId: row.payload['originTransitionId'] ?? '',
         label: row.payload['label'] ?? '',
         subject: (row.payload['conceptId'] ?? '').split('.')[0]!,
-        payload: JSON.stringify(row.payload),
       })),
       visit: {
         ...(publication.rows[0] ? { drawnFrom: Number(publication.rows[0].geography_revision) } : {}),

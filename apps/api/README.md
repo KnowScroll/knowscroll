@@ -182,7 +182,7 @@ requests both answer `NOT_FOUND`; refusals disclose no private request body or b
 These routes do not authorize production or wait for a provider.
 
 `POST /v1/universe/places/groups/read` serves the person's own superclusters and clusters (`PlaceGroupsSchema`, #871) from the
-admitted caller alone, as `places/concepts/read` serves planet topics: no input, a refusal answers `UNIVERSE_UNAVAILABLE`, and
+admitted caller alone, as `places/concepts/read` serves planet topics: no account or scope in the input (only an optional `version: 'universe-place-groups.v2'`, which also lists the person's galaxies, #975; no version answers v1 as before), a refusal answers `UNIVERSE_UNAVAILABLE`, and
 the read never forms, moves or names anything.
 
 Geography's read-only `POST /v1/universe/geography/read` and

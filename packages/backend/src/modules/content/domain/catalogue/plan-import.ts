@@ -23,7 +23,7 @@ export interface NodeDraft {
   /** Set on a system only. */
   readonly haze: HazeFamilyName | null;
   /**
-   * A system's override of the planets a person must form for it to become their galaxy (D-489): `null` leaves it to the rule, `0`
+   * A system's override of the planets a person must form for it to become their galaxy (D-492): `null` leaves it to the rule, `0`
    * is never, 1 to 12 is that number. Absent, a new node has none and a revision keeps the one the node has. Systems only.
    */
   readonly galaxyPlanets?: number | null;

@@ -227,7 +227,7 @@ export interface StoredGrouping {
   readonly groups: readonly StoredGroup[];
   readonly members: readonly StoredMember[];
 }
-/** A galaxy as stored (#975, D-489): a subject that became a galaxy for this person. Written once, never changed. */
+/** A galaxy as stored (#975, D-492): a subject that became a galaxy for this person. Written once, never changed. */
 export interface StoredGalaxy {
   /** The subject's system on the map. */
   readonly systemObjectId: string;
@@ -327,7 +327,7 @@ export interface GeographyStore {
     },
   ): Promise<void>;
   /**
-   * The universe's factual systems with the planets stored under each (#975, D-489): the whole universe, whatever the planets' topics
+   * The universe's factual systems with the planets stored under each (#975, D-492): the whole universe, whatever the planets' topics
    * became, in semantic-key order. One query, bounded by the 1,000-place limit.
    */
   systemPlanets(scope: PersonalScopeTx): Promise<readonly SystemPlanets[]>;
@@ -496,7 +496,7 @@ export type ReadOwnPlaceConcepts = (
   | { readonly kind: 'refused'; readonly reason: 'scope_refused' }
 >;
 /**
- * Own superclusters and clusters (#871, D-446), and with `version: 'universe-place-groups.v2'` the person's galaxies (#975, D-489):
+ * Own superclusters and clusters (#871, D-446), and with `version: 'universe-place-groups.v2'` the person's galaxies (#975, D-492):
  * the answer is the version asked for. Read-only: it never wakes a run, calls a model or writes.
  */
 export type ReadOwnPlaceGroups = (

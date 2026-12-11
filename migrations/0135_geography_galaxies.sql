@@ -1,10 +1,10 @@
--- #975 (D-489) A person's galaxies. Owner: geography (`geography.galaxies`: personal, authoritative, erased with the universe and on
+-- #975 (D-492) A person's galaxies. Owner: geography (`geography.galaxies`: personal, authoritative, erased with the universe and on
 -- Clear). The same migration adds `galaxy_planets` to the catalogue's revision table (owner: content, shared, nonpersonal).
 --
 -- Why. The owner agreed that a subject becomes a galaxy for one person once that person has formed enough of its planets, and that the
 -- number is worked out by a rule with a floor of three, which the catalogue's policy for a subject may override (#928, comment
 -- 7610268933). When the person's planets under a subject reach that number, the Cartographer's apply step, in the same transaction
--- that forms a planet or applies any other delta, writes one row here for that person and subject. The row is written once and never
+-- that forms a planet or applies any other delta that changes structure, writes one row here for that person and subject. The row is written once and never
 -- undone: a later change of the number, a retired topic or a person who stops reading does not touch it, and no code path deletes it
 -- but erasure. A friend's visit never shows it (the visit contract is unchanged). Nothing else is written: no place row, id, group or
 -- payload is touched, so the stored map is the same with or without the galaxy.
@@ -19,15 +19,22 @@
 -- below); the apply step inserts galaxies. Growth: at most one row per system, and a universe holds at most 1000 places, so a few rows
 -- per person. Retention: for as long as the places. Erasure and Clear delete them with Geography's other tables, before the places
 -- they name (`geography/adapters/erasure.ts`); the personal data export lists the subject's name and when it formed. Lock order:
--- written only inside a Cartographer run's apply transaction, after the personal root. Rollout: additive. A process from before this
--- change neither reads nor writes the table or the column; a person who qualified under it is promoted by the next applied delta of
--- this release.
+-- written only inside a Cartographer run's apply transaction, after the personal root, and only by a delta that changes structure
+-- (its `structure_revision` moves): a delta that only sets activity never writes one, because inactivity changes activity only.
+-- Rollout: additive. A process from before this change neither reads nor writes the table or the column; a person who qualified under
+-- it is promoted by their next structural delta under this release. While a galaxy row exists, the foreign key to `geography.objects`
+-- blocks an older process's erasure or Clear of the places: it fails closed and the job retries (as 0128 did) until this release's
+-- erasure, which deletes galaxies first, runs. The read that carries galaxies is `universe-place-groups.v2`; a read that names no
+-- version still answers v1, without them.
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 
 alter table content.concept_node_revisions add column galaxy_planets integer;
 alter table content.concept_node_revisions add constraint concept_node_revisions_galaxy_planets_check
-  check (galaxy_planets is null or galaxy_planets between 0 and 12);
+  check (galaxy_planets is null or galaxy_planets between 0 and 12) not valid;
+-- The column is new and every row holds null, and the table is the catalogue's few hundred revisions, so validating takes no noticeable lock.
+-- squawk-ignore constraint-missing-not-valid
+alter table content.concept_node_revisions validate constraint concept_node_revisions_galaxy_planets_check;
 comment on column content.concept_node_revisions.galaxy_planets is
   'A system''s override of how many of its planets a person must form for the subject to become their galaxy: null = by the rule, 0 = never, 1 to 12 = that number. Systems only.';
 

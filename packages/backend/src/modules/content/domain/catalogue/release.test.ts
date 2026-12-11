@@ -202,7 +202,7 @@ describe('revisions, visibility and retirement', () => {
     ).toContain('node_missing');
   });
 
-  describe('a system’s galaxy override (D-489)', () => {
+  describe('a system’s galaxy override (D-492)', () => {
     const earth = nodesOfPlan(RELEASE_1_PLAN).find((node) => node.id === 'earth')!;
     const galaxyOf = (rows: ReleaseRows, id: string) => makeSnapshot(rows, canonicalSha256).concept(id)?.galaxyPlanets;
 

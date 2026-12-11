@@ -13,7 +13,7 @@ import {
  * The readers who go deep, so places form: a reader who follows links to three Scrolls of one planet (a planet must
  * form), one who finishes a topic and returns to it (the Planner then asks Supply for more of it), an explicit topic switcher who opens a region of their map, and a focused deep reader beside a neighbour who
  * likes and saves (their rows must never change each other's). The galaxy reader reads every Scroll of Machine learning, which has four
- * topics in release 1, so the subject becomes their galaxy at the third planet (D-489); its outcome is stated.
+ * topics in release 1, so the subject becomes their galaxy at the third planet (D-492); its outcome is stated.
  */
 defineLab({
   group: 'formation',

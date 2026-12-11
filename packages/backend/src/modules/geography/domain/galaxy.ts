@@ -1,7 +1,7 @@
 import type { Catalogue } from './catalogue.js';
 
 /**
- * A subject becomes a galaxy for one person (#975, D-489). Plain code decides it, once, from the catalogue release a run pinned and
+ * A subject becomes a galaxy for one person (#975, D-492). Plain code decides it, once, from the catalogue release a run pinned and
  * the person's own planets: no model is asked, none can propose it, and the answer is the same every time for the same inputs.
  * Pure: no clock, no store, no randomness.
  *

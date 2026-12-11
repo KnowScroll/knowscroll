@@ -261,8 +261,10 @@ export async function applyProposal(
   }
   await p.store.writeDelta(scope, runId, hash, delta);
   await p.store.writeState(scope, { ...state, ...geography });
-  // After the places: the subjects whose planets have reached their number become galaxies, in the same transaction.
-  await promoteSubjects(p, scope, catalogue, { revision, recordedAt: delta.recordedAt });
+  // After the places: the subjects whose planets have reached their number become galaxies, in the same transaction. Only a delta that
+  // changes structure promotes: inactivity changes activity only (AGENTS.md), so an activity-only delta never writes a galaxy.
+  if (geography.structureRevision === revision)
+    await promoteSubjects(p, scope, catalogue, { revision, recordedAt: delta.recordedAt });
   const settled = await commitEvaluation(
     p,
     scope,

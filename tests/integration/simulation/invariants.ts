@@ -52,7 +52,7 @@ export const INVARIANTS: Readonly<Record<InvariantId, { readonly name: string; r
   I7: {
     name: 'galaxies',
     statement:
-      "(a) A galaxy fact is never removed or changed, whatever is read afterwards. (b) Writing one changes no place id, no place payload and no group membership. (c) No place outside that subject moved. (d) The person's stored visit copy holds no galaxy and is the same as without one. (e) A galaxy fact exists only when the person's planets under that subject had reached the number the catalogue release asks of it when it was written.",
+      "(a) A galaxy fact is never removed or changed, whatever is read afterwards. (b) Writing one changes no place id, key, kind, topic, parent, truth or origin, and no group membership. (c) No place outside that subject moved: where a galaxy was first written, every place of another subject keeps its id, key, kind, parent and label and every star its cluster (activity is not compared, so a legitimate activity change elsewhere in the same drain is not a move). (d) The person's stored visit copy holds no galaxy and is the same as without one. (e) A galaxy fact exists only when the person's planets under that subject had reached the number the catalogue release asks of it when it was written.",
   },
 };
 
@@ -607,7 +607,7 @@ export function groupViolations(persona: string, points: readonly FormationPoint
 
 /**
  * The number of planets a person must hold under a subject for it to become their galaxy, stated again here from the rule of
- * `geography/domain/galaxy.ts` (D-489), as I2 states the formation thresholds: the servable topics of the subject less one, from 3 to 6,
+ * `geography/domain/galaxy.ts` (D-492), as I2 states the formation thresholds: the servable topics of the subject less one, from 3 to 6,
  * and never for a subject with fewer than 4. The lab's database holds release 1 of the catalogue, in which every topic is servable
  * and no subject has an override. When the rule changes, change it there and here in the same pull request.
  */
@@ -634,13 +634,13 @@ const sameGalaxy = (a: GalaxyView, b: GalaxyView) =>
   a.planetsAtFormation === b.planetsAtFormation;
 
 /**
- * A person's galaxies, judged over the formation points the lab took after each drain (#975, D-489):
+ * A person's galaxies, judged over the formation points the lab took after each drain (#975, D-492):
  *
  * (a) a galaxy seen at one point is at every later point, with every column the same (`galaxy_removed`, `galaxy_changed`);
  * (b) once a galaxy exists, no place of an earlier point has gone or differs in its id, key, kind, topic, parent, truth or origin, and
  *     no star is in another cluster than before (`place_removed_with_galaxy`, `place_changed_with_galaxy`, `star_moved_with_galaxy`);
- * (c) at a point where a galaxy was first written, no place outside the promoted subjects has a different stored payload at all, and no
- *     star outside them is in another cluster (`outside_place_moved`, `outside_star_moved`);
+ * (c) at a point where a galaxy was first written, no place outside the promoted subjects differs in id, key, kind, parent or label (not
+ *     activity: another place may legitimately change activity in the same drain), and no star outside them is in another cluster (`outside_place_moved`, `outside_star_moved`);
  * (d) the stored visit copy (`social.visit_systems`, `social.visit_planets`) is what the person's places give and nothing more: every
  *     shared system is a stored factual system under its own name, its planets are exactly the stored factual planets under it, whenever the
  *     copy was drawn from the map as it stands; and at a point where a galaxy was first written, a system or planet the copy held keeps its
@@ -701,11 +701,15 @@ export function galaxyViolations(persona: string, points: readonly FormationPoin
             key: was.key,
             changed,
           });
-        if (written.length > 0 && !promoted.has(was.subject) && was.payload !== is.payload)
+        if (
+          written.length > 0 &&
+          !promoted.has(was.subject) &&
+          (['id', 'key', 'kind', 'parentKey', 'label'] as const).some((field) => was[field] !== is[field])
+        )
           add(
             'outside_place_moved',
             after.encounter,
-            `place ${was.key} of subject ${was.subject}, outside the subject that became a galaxy, differs in its stored payload.`,
+            `place ${was.key} of subject ${was.subject}, outside the subject that became a galaxy, differs in its id, key, kind, parent or label.`,
             { key: was.key, subject: was.subject },
           );
       }

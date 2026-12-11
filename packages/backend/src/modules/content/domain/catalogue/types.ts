@@ -53,7 +53,7 @@ export interface RevisionRow {
   readonly planetUnits: number | null;
   readonly planetFacets: number | null;
   /**
-   * A system's override of how many of its planets a person must form for the subject to become their galaxy (D-489): `null` leaves it
+   * A system's override of how many of its planets a person must form for the subject to become their galaxy (D-492): `null` leaves it
    * to the rule, `0` is never, 1 to 12 is that number. Always `null` on a topic and a facet. Outside the release digest.
    */
   readonly galaxyPlanets: number | null;

@@ -12,7 +12,7 @@ import { befriend, seedFriend, type Friend } from '../support/talk.js';
 import { expectAccepted, setVisibility, visit, visitCases } from '../support/visit-world.js';
 
 /**
- * Galaxies (#975, D-489) on real PostgreSQL: a subject becomes a galaxy for one person when their planets under it reach the
+ * Galaxies (#975, D-492) on real PostgreSQL: a subject becomes a galaxy for one person when their planets under it reach the
  * number the catalogue release asks of it, once, in the Cartographer's apply transaction, and nothing else changes. Sources are
  * authored CI fixtures over release 1 of the catalogue, which the test database seeds: Machine learning has 4 servable topics, so
  * by the rule its number is 3, and Earth has 3, so it never becomes a galaxy.
@@ -200,7 +200,7 @@ describe('Galaxies (real PostgreSQL CI fixtures)', () => {
     expect(await galaxiesOf(person)).toEqual([]);
   });
 
-  it('takes a lowered number at the next applied delta, and the friend visit copy is the same before and after', async () => {
+  it('takes a lowered number at the next structural delta, and the friend visit copy is the same before and after', async () => {
     const person = await seedPerson(db());
     for (const topic of LEARNING.slice(0, 2)) {
       await readPlanet(person, topic);

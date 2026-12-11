@@ -37,7 +37,7 @@ export type ReleaseChange =
  * gives a topic that grew (D-422): a change that would make such a topic servable before then is refused whole, like any other.
  * The closeness codes are about a plan's scores (#871): a new system with no score to another system, an authored score that differs
  * from the one already stored for a pair, and a score the table does not accept. `galaxy_planets` is a galaxy override on a node that is
- * not a system, or one that is not a whole number from 0 to 12 (D-489).
+ * not a system, or one that is not a whole number from 0 to 12 (D-492).
  */
 export const REFUSAL_CODES = [
   'id_shape',

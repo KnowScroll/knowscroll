@@ -247,7 +247,7 @@ function everyScrollOfOneSubject(library: Library) {
 
 /**
  * Reads every Scroll of Machine learning in full (after three of another subject), so its planets form one topic after another and the
- * subject becomes this person's galaxy (D-489). It lets friends visit once two systems exist, before the promotion, so the stored visit
+ * subject becomes this person's galaxy (D-492). It lets friends visit once two systems exist, before the promotion, so the stored visit
  * copy is there to show that a galaxy never reaches it, and it goes on reading to the last Scroll, so a galaxy written once is judged
  * against everything read afterwards. Its outcome is stated: one galaxy, for Machine learning, at the number the rule gives (3).
  */

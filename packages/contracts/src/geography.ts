@@ -428,7 +428,7 @@ export const readPlaceConceptsContract = oc
 
 /**
  * No account or scope in the input: everything is derived from the authenticated own scope. `version: 'universe-place-groups.v2'`
- * (#975, D-489) also asks for the person's galaxies. Absent, the read answers `universe-place-groups.v1` exactly as it did, because a
+ * (#975, D-492) also asks for the person's galaxies. Absent, the read answers `universe-place-groups.v1` exactly as it did, because a
  * client built before galaxies parses the answer strictly and would refuse one with a field it does not know.
  */
 export const ReadPlaceGroupsSchema = z.strictObject({ version: z.literal('universe-place-groups.v2').optional() });
@@ -483,7 +483,7 @@ export const PlaceGroupsSchema = z
   .superRefine(checkPlaceGroups);
 
 /**
- * The same, with the subjects that became the person's galaxies (#975, D-489), answered to a read that asked for
+ * The same, with the subjects that became the person's galaxies (#975, D-492), answered to a read that asked for
  * `universe-place-groups.v2`. `systemId` is the subject's system on the map (the id a star in `stars` has); `formedAt` is when the
  * galaxy was written. The list is in the order they formed. A galaxy is written once and never undone, so a client may keep one it
  * has read; a subject that is not yet a galaxy is simply absent. A friend's visit never carries one.

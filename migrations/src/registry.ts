@@ -182,5 +182,5 @@ export const migrationRegistry: readonly { readonly name: string; readonly sha25
     sha256: '1476b388fb18726a1561b5a60ea1399610412465beec753b53d9122437a8156f',
   },
   { name: '0132_live_pictures', sha256: 'c9df292a59f317621e371a8f0c5918e90ae8089b1890217a8066eff0c4ba7d95' },
-  { name: '0135_geography_galaxies', sha256: '8f7cd46fc785b493d2056ab9bca76ac14a6b2096addd1ecfc94729219746a2aa' },
+  { name: '0135_geography_galaxies', sha256: 'cefe1f964db89496a64d497c2abaebd20e0a7fa809c70fbcb3ea90f39327f851' },
 ];

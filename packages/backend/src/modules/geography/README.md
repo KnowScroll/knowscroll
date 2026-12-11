@@ -284,7 +284,7 @@ PostgreSQL (`place-groups.test.ts`); planned for runtime verification on dev._
   superclusters, the clusters with their supercluster, and each grouped star's system id with its cluster, each list in the
   order it formed. Read-only. A friend's universe has none: the visit carries no groups.
 
-## Galaxies (#975, D-489)
+## Galaxies (#975, D-492)
 
 A subject (a system) becomes a **galaxy** for one person once their planets under it reach a number. Plain code decides it, from the
 catalogue release the run pinned and the person's own planets; no model is asked and none can propose it.
@@ -301,8 +301,13 @@ catalogue release the run pinned and the person's own planets; no model is asked
   query, not the subset the evaluation read, which can be partial), N is worked out from the pinned release, and a galaxy row is
   inserted when the count has reached N and none exists (`store.galaxies`, one query; `store.saveGalaxies`). The planets of a topic a
   release has since retired still count: places are never removed. Nothing else is written: no place row, id, group or payload.
-- **Every applied delta, not only one that forms a planet.** So a lowered N, or one set for the first time, takes effect at the
-  person's next applied delta, not at once; a raised N promotes no one new and takes no one's galaxy away.
+- **Every structural delta, not only one that forms a planet.** It runs when an applied delta changes structure (its
+  `structureRevision` moves), not when a delta only sets activity: inactivity changes activity only (AGENTS.md), so an
+  activity-only delta never writes a galaxy. So a lowered N, or one set for the first time, takes effect at the person's next
+  structural delta, not at once; a raised N promotes no one new and takes no one's galaxy away.
+- **The client must re-read groups when a planet forms**, not only when a system forms: a galaxy is written with a planet (the
+  delta that brings the count to N), and a read made before it does not list it. The client does not do this yet (`readWanted`
+  reads when the set of systems changes); that is left for the slice that draws galaxies.
 - **The fact** (`geography.galaxies`, migration 0135). One row per person per subject: the subject's system, `formed_at`, the
   Geography `revision` it was written in, `rule_version`, `planets_required` (the N in force) and `planets_at_formation`. A trigger
   refuses every update, so the row is written once and never undone; nothing but erasure deletes it. A later N, a retired topic or a

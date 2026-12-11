@@ -12,7 +12,7 @@ export interface CatalogueTopic {
    */
   readonly policy?: { readonly systemUnits?: number; readonly planetUnits?: number; readonly planetFacets?: number };
   /**
-   * A system's override of how many of its planets a person must form for it to become their galaxy (D-489): 0 is never, 1 to 12 that
+   * A system's override of how many of its planets a person must form for it to become their galaxy (D-492): 0 is never, 1 to 12 that
    * number, absent leaves it to the rule (`domain/galaxy.ts`). Not part of `policy`, so it never enters the facts a run freezes:
    * a galaxy is decided at apply, from the catalogue release the run pinned.
    */
@@ -43,7 +43,7 @@ export interface Catalogue {
    */
   closeness(systemA: string, systemB: string): number;
   /**
-   * What the galaxy rule reads of a system in this release (D-489): how many of its topics are servable (never a retired one) and
+   * What the galaxy rule reads of a system in this release (D-492): how many of its topics are servable (never a retired one) and
    * its override. Zero topics and no override for an id that is not a system.
    */
   galaxyBasis(systemId: string): { readonly servableTopics: number; readonly galaxyPlanets: number | null };

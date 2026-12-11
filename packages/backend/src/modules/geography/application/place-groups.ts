@@ -4,7 +4,7 @@ import type { GeographyPorts, ReadOwnPlaceGroups } from './ports.js';
 /**
  * Own superclusters and clusters (#871, D-446): which cluster each of the person's stars is in, and the groups' names, every
  * list in the order it formed, so the Universe can draw the levels between the web and a star and keep each group where it is.
- * A read that asks for `universe-place-groups.v2` (#975, D-489) also gets the subjects that became the person's galaxies, in the order
+ * A read that asks for `universe-place-groups.v2` (#975, D-492) also gets the subjects that became the person's galaxies, in the order
  * they formed; any other read gets `universe-place-groups.v1` as it always was, since a client built before galaxies would refuse
  * the new field.
  *

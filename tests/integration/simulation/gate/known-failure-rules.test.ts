@@ -200,14 +200,7 @@ describe('known failure rules', () => {
   });
 
   it("judges a person's galaxies over consecutive points (I7)", () => {
-    const place = (
-      id: string,
-      kind: string,
-      conceptId: string,
-      parentKey = 'universe',
-      label = id,
-      extra = '',
-    ): PlaceView => ({
+    const place = (id: string, kind: string, conceptId: string, parentKey = 'universe', label = id): PlaceView => ({
       id,
       key: `${kind}:${conceptId}:factual`,
       kind,
@@ -217,7 +210,6 @@ describe('known failure rules', () => {
       originTransitionId: 't1',
       label,
       subject: conceptId.split('.')[0]!,
-      payload: `{"id":"${id}"${extra}}`,
     });
     const learning = place('s-ml', 'system', 'machine-learning');
     const earth = place('s-earth', 'system', 'earth');
@@ -285,7 +277,7 @@ describe('known failure rules', () => {
         point(2, { places: [learning, earth, planets[0]!], galaxies: [galaxy({ planetsAtFormation: 3 })] }, stars),
       ]),
     ).toContain('place_removed_with_galaxy');
-    const renamed = place('s-earth', 'system', 'earth', 'universe', 'Earth', ',"x":1');
+    const renamed = place('s-earth', 'system', 'earth', 'universe', 'Earth, renamed');
     expect(
       codes([
         before,

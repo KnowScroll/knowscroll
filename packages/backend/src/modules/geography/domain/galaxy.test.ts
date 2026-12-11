@@ -5,7 +5,7 @@ import { GALAXY, galaxiesToForm, planetsRequired } from './galaxy.js';
 const rule = (servableTopics: number, galaxyPlanets: number | null = null) =>
   planetsRequired({ servableTopics, galaxyPlanets });
 
-describe('the galaxy rule (D-489)', () => {
+describe('the galaxy rule (D-492)', () => {
   it('never promotes a subject with fewer than 4 servable topics', () => {
     expect(rule(0)).toBeNull();
     expect(rule(1)).toBeNull();

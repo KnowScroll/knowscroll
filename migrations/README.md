@@ -386,9 +386,9 @@ star's cluster. Personal, erased with the universe and on Clear, before the plac
 group's key, level, supercluster and order are never changed (triggers); only its name and `name_source` may change, when the group gains a star.
 Additive for older processes, which never read them; a star an older process forms is grouped by the next run of this release.
 
-0135 adds `geography.galaxies` (#975, D-489): a subject that became a galaxy for one person, one row per person per subject (`universe_id`,
+0135 adds `geography.galaxies` (#975, D-492): a subject that became a galaxy for one person, one row per person per subject (`universe_id`,
 `system_id`), with `formed_at`, the Geography `revision` it was written in, `rule_version`, `planets_required` and `planets_at_formation`. Personal,
 erased with the universe and on Clear, before the places it names. Written once in a Cartographer run's apply transaction and never updated (a trigger
 refuses every update); only erasure deletes it. It also adds the nullable `galaxy_planets` (0 to 12) to `content.concept_node_revisions`, a system's override
 of the planets a person must form for a galaxy, with a trigger that refuses it on a topic or a facet. Additive for older processes, which neither read nor
-write either; a person who qualified under an older process is promoted by the next applied delta of this release.
+write either; a person who qualified under an older process is promoted by their next structural delta of this release (a delta that only sets activity never writes a galaxy). While a galaxy row exists, the foreign key to `geography.objects` blocks an older process's erasure or Clear of the places: it fails closed and the job retries, as with 0128, until this release's erasure (which deletes galaxies first) runs.

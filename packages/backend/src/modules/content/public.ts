@@ -245,7 +245,7 @@ export function fixtureSnapshot(
         readonly systemUnits?: number;
         readonly planetUnits?: number;
         readonly planetFacets?: number;
-        /** A system's galaxy override (D-489): 0 is never, 1 to 12 that number; absent leaves it to the rule. */
+        /** A system's galaxy override (D-492): 0 is never, 1 to 12 that number; absent leaves it to the rule. */
         readonly galaxyPlanets?: number;
       }
     >
