@@ -1,6 +1,6 @@
 /**
  * Every room has a face (v3 R-4, D-170) over real PostgreSQL. A room wears the highest revision of the kit stored for it, or the
- * default its ID gives it. Nothing proposes or approves a kit any more (Rooms v6, migration 0133 removed the review state), so
+ * default its ID gives it. Nothing proposes or approves a kit any more (Rooms v6, migration 0137 removed the review state), so
  * the rows here are written directly, and the test reads what a member and a preview are shown.
  */
 import { randomUUID } from 'node:crypto';
