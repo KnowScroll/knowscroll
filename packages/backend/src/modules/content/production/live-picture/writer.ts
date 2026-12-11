@@ -13,7 +13,8 @@ import { NO_SPEND, type Usage, type WriteOutcome, type WriteProgram, type WriteR
  * The live code writer (#895, D-480): MiniMax writes a program for one picture through the production harness and its ledger, under a role id
  * and a daily cap of its own. One call is one run with one attempt and no harness repair: the generator's own repair rounds (the checker's exact
  * fault lines, sent as a new request) are the loop; a repair the harness did on its own would send the request again for a schema fault the
- * checker will find anyway. The role asks for 32,000 output tokens, as the prototype had to (thinking used up 16,000 often).
+ * checker will find anyway. The role asks for 32,000 output tokens, as the prototype had to (thinking used up 16,000 often). Its harness is
+ * given the streamed MiniMax port (`configuredLivePictureWriterPort`, D-485), so an answer that takes over 300 s still arrives.
  */
 
 export const LIVE_PICTURE_WRITER_ROLE_ID = 'content.live-picture-writer';

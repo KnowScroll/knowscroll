@@ -10,7 +10,7 @@ import {
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import { createDatabase, makeWithProductionScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import {
-  configuredModelPort,
+  configuredLivePictureWriterPort,
   configuredPictureJudgePort,
   makeProductionReasoningHarness,
   postgresProductionHarnessPorts,
@@ -103,7 +103,7 @@ export const openSession: OpenSession = (config, logEvent, source) => {
     lockTimeoutMs: config.scopeLockTimeoutMs,
   });
   const authority = { scopeId: 'scroll-supply', generation: config.productionGeneration } as const;
-  const harnessOver = (model: NonNullable<ReturnType<typeof configuredModelPort>>) =>
+  const harnessOver = (model: NonNullable<ReturnType<typeof configuredLivePictureWriterPort>>) =>
     makeProductionReasoningHarness(
       postgresProductionHarnessPorts({
         db,
@@ -119,7 +119,8 @@ export const openSession: OpenSession = (config, logEvent, source) => {
     readSource: (target) => readLivePictureSource(db, target),
     store: (put) => putLivePicture(db, put),
     generator() {
-      const writerPort = configuredModelPort(config.reasoning);
+      // Streamed (D-485): MiniMax answers take up to 810 s, past the 300 s a plain request may wait. No other role gets this port.
+      const writerPort = configuredLivePictureWriterPort(config.reasoning);
       const writerCap = config.reasoning.livePictureWriterCap;
       const judgeCap = config.reasoning.anthropic?.judgeCap;
       if (writerPort === undefined || writerCap === undefined || judgeCap === undefined)

@@ -290,6 +290,11 @@ export interface ReasoningSettings {
    * Ansible gives it to dev only.
    */
   readonly livePictureWriterCap?: ReasoningCap;
+  /**
+   * The live code writer streams its answers (D-485): the idle limit and the overall ceiling of a streamed call, replacing the request
+   * deadline for that role alone. Present exactly when `livePictureWriterCap` is (the role cannot run without a cap); defaults 120 s and 900 s.
+   */
+  readonly livePictureWriterStream?: { readonly idleTimeoutMs: number; readonly ceilingMs: number };
   readonly caps: {
     readonly global: ReasoningCap;
     /** Per personal scope (one person's universe). */
@@ -816,6 +821,15 @@ export function readOperatorConfig(env: Environment): OperatorConfig {
 export const MINIMAX_REQUEST_TIMEOUT_MAX_MS = 300_000;
 /** The same ceiling for the Anthropic transport (`KS_ANTHROPIC_REQUEST_TIMEOUT_MS`): the queue claim and the orphan sweep are sized by it. */
 export const ANTHROPIC_REQUEST_TIMEOUT_MAX_MS = 300_000;
+/**
+ * The bounds of a streamed call (D-485). The idle limit stays under undici's own 300 s wait between two chunks of a body, so our timer is the one
+ * that fires; the ceiling is the most a streamed call may take in all. Only the live code writer streams, and it is never queued, so
+ * `MINIMAX_REQUEST_TIMEOUT_MAX_MS`, which sizes every queue claim, does not change.
+ */
+export const STREAM_IDLE_TIMEOUT_MIN_MS = 10_000;
+export const STREAM_IDLE_TIMEOUT_MAX_MS = 240_000;
+export const STREAM_CEILING_MIN_MS = 60_000;
+export const STREAM_CEILING_MAX_MS = 1_800_000;
 
 /**
  * The shape the worker accepts for `ANTHROPIC_API_KEY` when the Sonnet writer is switched on: a Console key, `sk-ant-` and a body of
@@ -852,6 +866,19 @@ const reasoningVariables = z.object({
   // The live code writer (MiniMax, #895, D-480) has no default: a world with no cap cannot run it. Both or neither.
   KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY: z.coerce.number().int().min(1).max(1_000_000).optional(),
   KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY: z.coerce.number().int().min(1).max(1_000_000_000).optional(),
+  // The live code writer's answers are streamed (D-485): no byte for this long, or this long in all, and the call is `unknown` (never resent).
+  KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS: z.coerce
+    .number()
+    .int()
+    .min(STREAM_IDLE_TIMEOUT_MIN_MS)
+    .max(STREAM_IDLE_TIMEOUT_MAX_MS)
+    .default(120_000),
+  KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS: z.coerce
+    .number()
+    .int()
+    .min(STREAM_CEILING_MIN_MS)
+    .max(STREAM_CEILING_MAX_MS)
+    .default(900_000),
   KS_REASONING_GLOBAL_REQUESTS_PER_DAY: positiveInteger(300, 1_000_000),
   KS_REASONING_GLOBAL_TOKENS_PER_DAY: positiveInteger(3_000_000, 1_000_000_000),
   KS_REASONING_SCOPE_REQUESTS_PER_DAY: positiveInteger(60, 1_000_000),
@@ -902,6 +929,10 @@ function reasoningSettings(parsed: z.infer<typeof reasoningVariables>): Reasonin
       (parsed.KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY === undefined) !==
         (parsed.KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY === undefined),
       'KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY: set_both_or_neither_cap',
+    ],
+    [
+      parsed.KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS < parsed.KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS,
+      'KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS: below_idle_timeout',
     ],
     [
       parsed.KS_SCROLL_WRITER_ANTHROPIC_ENABLED === '1' && (anthropicKey === undefined || anthropicKey === ''),
@@ -955,6 +986,10 @@ function reasoningSettings(parsed: z.infer<typeof reasoningVariables>): Reasonin
           livePictureWriterCap: {
             requestsPerDay: parsed.KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY,
             tokensPerDay: parsed.KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY,
+          },
+          livePictureWriterStream: {
+            idleTimeoutMs: parsed.KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS,
+            ceilingMs: parsed.KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS,
           },
         }
       : {}),
