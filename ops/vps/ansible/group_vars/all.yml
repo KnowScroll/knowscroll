@@ -145,6 +145,19 @@ ks_v2_research_search_daily_cap: { dev: 20 }
 # (every other world keeps frame-src 'none'). Dev only: the roles refuse any other world, and the API refuses the setting outside dev, ci and local.
 # Nothing is served until an operator stores a program (`content live-picture put`); an empty list turns every part of it off.
 ks_v2_live_pictures_worlds: [dev]
+# Worlds whose operator may MAKE live code pictures (`content live-picture make`, #895, D-483): MiniMax writes a program (best of three), Chrome runs it
+# in a network-blocked checker under hard time limits, and the strict Sonnet judge scores it; a score of 6 of 10 or more is stored, else the fixed picture
+# stays. Dev only, and only a world that also serves live pictures (above) and has the Sonnet judge (ks_v2_scroll_writer_anthropic_worlds, below): the role
+# refuses any other. Listing a world writes four settings into its settings file and nothing else; the command refuses to run without the writer's cap
+# (the writer is `content.live-picture-writer`, its own role: it never draws on the Scroll writer's cap). A full run with three attempts and two repairs is up
+# to 9 writer requests (about 25,000 tokens each with MiniMax's thinking) and up to 3 judge requests, so 36 requests and 1,200,000 tokens a day is
+# about four pictures; the judge keeps its own cap below. Chrome is the one the cutroom_v2 role installs (/usr/bin/google-chrome, with its AppArmor
+# profile, so Chrome's own sandbox starts for the service user; do not add --no-sandbox: see docs/v2/operations/scroll-production.md). The frame folder
+# is the web export Caddy serves, so the checker runs the very live-frame.html and live-frame.js a reader gets, and finds the two fonts the pen draws with.
+ks_v2_live_picture_writer_worlds: [dev]
+ks_v2_reasoning_live_picture_writer_requests_per_day: { dev: 36 }
+ks_v2_reasoning_live_picture_writer_tokens_per_day: { dev: 1200000 }
+ks_v2_live_picture_chrome_path: { dev: /usr/bin/google-chrome }
 # How many shared Scroll productions Quartermaster's Create may start per UTC day, per world
 # (KS_SUPPLY_CREATE_DAILY_CAP, #239, D-037). Both the API (people's requests) and the worker (the
 # Planner's demand) read it; a world not listed gets 0, which turns Create off.

@@ -32,7 +32,7 @@ SDK/HTTP retries must be off: one admitted attempt equals one transport invocati
 A **second processor**, for two roles only: the Scroll writer's Sonnet arm (`content.scroll-writer.anthropic`) and the picture judge
 (`content.picture-judge`). MiniMax stays the default of every other role and the checker of both writers. **What leaves the server:** the
 writer's brief and the public research passages of a library recipe (already public pages, chosen by code), and, for the judge, screenshots
-of a picture a model drew from such a brief. Nothing personal: the production scope has no account, universe or personal context (D-021 is
+of a picture a model drew from such a brief (and, since D-483, of a live code picture the MiniMax writer made, drawn in a checker's Chrome from a brief of the same kind). Nothing personal: the production scope has no account, universe or personal context (D-021 is
 about the personal roles, which stay on MiniMax). The API terms are the Console's commercial terms, not the consumer ones; the owner reads
 them before the first real run.
 

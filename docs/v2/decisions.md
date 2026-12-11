@@ -5914,3 +5914,48 @@ renumbers on merge.
   separate site for the frame would isolate it. Only Chromium was exercised.
 - **On for dev, reversible.** `group_vars` lists dev, as the owner asked to see it. `ks_v2_live_pictures_worlds: []` turns every part off; with
   the switch off nothing changes for a reader. Nothing is served until an operator stores a program.
+
+## D-483 · 2026-12-11 · Live code pictures, the generator: MiniMax writes, a locked-down Chrome checks, the strict Sonnet judge decides (#895)
+
+**Builds on** D-480 (the reader's side and the store) and D-477 (the picture judge). **Fills in** D-480's "the next slice generates the programs" and
+its "programs must be run under a time limit before they are stored". **Amends** one bound of the reasoning engine: a role may ask for 32,768
+output tokens (it was 16,384), because the writer's program and its thinking ran past 16,384 often in the prototype. The number is the next free one in
+this branch (D-480 is the last on `dev` at `966910a6`); the coordinator renumbers on merge.
+
+- **What it is.** An operator command, `content live-picture candidates | make` (`apps/worker/src/live-picture-make-operator.ts`, runbook in
+  `docs/v2/operations/scroll-production.md`), that ports the round-6 prototype's pipeline (`tmp/step7/looks6/codegen`: "spec4", `gen3 --best 3 --rounds 2
+  --examples lib`, `check-live.cjs`, the strict judge). Only mechanism pictures (owner, Q35 A): of a served document v3 Scroll whose `shape` is
+  `mechanism`, the picture the most beats show, of kind flow, cycle or grid. It never runs without `KS_LIVE_PICTURES_ENABLED=1` and is refused outside
+  dev, ci and local, like the API.
+- **Write.** MiniMax through the production harness and ledger, a role of its own, `content.live-picture-writer`, with its own daily cap
+  (`KS_REASONING_LIVE_PICTURE_WRITER_*`: no default, so a world without it cannot run the command; Ansible gives dev 36 requests and 1,200,000 tokens,
+  about four full runs). Three independent attempts; each is repaired up to twice by sending the checker's exact fault lines back as a new request that holds
+  the earlier answer (the harness's own repair is off: the checker's faults are the repair). The two library programs most like the picture (word overlap and
+  kind, never its own essay) go in as examples, from a committed fixture labelled as examples and never product content. The prototype's critic round is not
+  ported: redesigns asked of a program that already passed broke MiniMax programs.
+- **Check.** `playwright-core` drives the installed Chrome (`/usr/bin/google-chrome` on dev), headless and **with Chrome's own sandbox** (Playwright's default
+  is none). The program runs inside the very `live-frame.html` and `live-frame.js` of the web export (never a copy: the folder is a setting, the pen version is
+  compared with `LIVE_PICTURE_KIT_VERSION`), framed by a host page that does what the app's does (`sandbox="allow-scripts"`, the frame's own policy, the same
+  messages, the real fonts), at 390 px, light and dark, at every state and at quarter steps. **No network:** every request outside the checker's own four
+  files is refused by a route over the whole browser context, Chrome's host resolver is switched off, and no port is listened on (the pages are answered by
+  the route). The faults are the prototype's, plus `timeout`, `network` and the store-time check's reasons.
+- **Time limits.** The drawing must be built within 2 seconds (from `ks-init` to `ks-ready`) and each state change taken within 250 milliseconds, or the fault
+  is `timeout` and the browser is closed. They are timers of the command's own process, because a program that loops forever also stops its page's timers: the
+  tests run `for (;;) {}` at build and in `onState` and the call returns in seconds. D-480's open risk (a program that holds the reader's tab) is closed for
+  stored programs: none is stored that has not been seen to build and move inside the limits.
+- **Judge.** Every clean attempt, from screenshots at each paragraph (390 px, light, at most eight), by Sonnet through `judgePictures` (role
+  `content.picture-judge`, its own cap), with the prototype's strict rubric (mechanism, labels, follows, readable, plate, 0 to 2 each); the answer is read
+  from plain lines and the total is the sum code computes. The best total wins; a tie goes to the earlier attempt.
+- **The gate: 6 of 10.** In round 6 (six held-out pictures, the same judge) the fixed pictures scored about 4 and MiniMax's best of three 5.0 on average;
+  6 is above both, so a stored live picture is clearly better than the one it replaces. A constant in code (`LIVE_PICTURE_GATE`), with that reason beside it.
+  Under it, or with no clean attempt, nothing is stored and the command says why: the fixed picture stays.
+- **Store.** `putLivePicture` with the score, the judge's notes, the model and the pen version, in the same transaction that retires an earlier program.
+  `--dry-run` does everything and stores nothing; it spends the same.
+- **Data and money.** MiniMax sees the Scroll's own text and the picture's data (public content, no person). Anthropic sees screenshots of the picture the
+  program drew. One run is at most 9 writer requests and 3 judge requests; the printed line gives requests, tokens and Sonnet's dollars (the dated table of
+  D-477). Chrome starts and runs a small program of the checker's own before any model is asked, so a server that cannot run it costs nothing.
+- **Open.** (1) Chrome's sandbox on the dev server is expected to start (the `cutroom_v2` role installs Chrome and checks for its AppArmor profile) but has not
+  been run there; if it cannot, `KS_LIVE_PICTURE_CHROME_NO_SANDBOX=1` is the one-run fallback and the network block and the frame's sandbox stay the boundary.
+  (2) The height a program asked for (`kit.finish`) is measured and reported but not stored, so a figure is still laid out twice as in D-480. (3) One
+  program a picture: a second `make` replaces the first. (4) Only Chromium has run a program; the reader's other browsers are D-480's open point.
+- **Reversible.** Remove the world from `ks_v2_live_picture_writer_worlds` (the command refuses) or `retire` a stored program. Nothing else changes for a reader.
