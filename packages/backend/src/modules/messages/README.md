@@ -12,7 +12,7 @@ Start at [public.ts](public.ts).
 | ------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Reply target              | [replies.ts](application/replies.ts)                         | A reply must point at an available message of the same conversation or discussion. Anything else is `unavailable`, never a hint about other scopes. |
 | Reaction plan             | [reactions.ts](application/reactions.ts)                     | Whether a reaction changes anything. A repeat (retry, double tap, second device) changes nothing, so it is idempotent by state.                   |
-| Reactions and quotes read | [extras.ts](application/extras.ts)                           | Groups a page's reactions by kind (the order of `MESSAGE_REACTION_KINDS`), marks the reader's own, and quotes each reply's original (first 120 characters).      |
+| Reactions and quotes read | [extras.ts](application/extras.ts)                           | Groups a page's reactions by kind (the order of `MESSAGE_REACTION_KINDS`), marks the reader's own, and quotes each reply's original: its first 120 UTF-16 units, never splitting a character ([quote.ts](domain/quote.ts)), because the wire schemas count units.      |
 | Mentions                  | [mentions.ts](domain/mentions.ts)                            | Finds `@tokens` at a word start, skips `@everyone` and `@here`, and resolves them against a roster: a person handle first, then a resident name. Keeps the first 10. |
 
 `scopeId` is the conversation ID for Talk and the discussion ID for rooms.

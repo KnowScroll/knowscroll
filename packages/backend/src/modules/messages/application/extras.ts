@@ -1,8 +1,6 @@
 import { MESSAGE_REACTION_KINDS, type MessageReactionKind, type PublicPersonRef } from '@knowscroll/contracts';
+import { quotePreview } from '../domain/quote.js';
 import type { ExtrasStore, QuoteRow } from './ports.js';
-
-/** The longest quote shown above a reply: the first words of the original. */
-const QUOTE_PREVIEW_LENGTH = 120;
 
 export type GroupedReactions = { kind: MessageReactionKind; mine: boolean; people: PublicPersonRef[] }[];
 
@@ -74,11 +72,7 @@ export async function readExtras<R, Author>(
   return { reactions, quotes: new Map(quoteRows.map((row) => [row.sequence, row])) };
 }
 
-const previewOf = (row: QuoteRow<unknown>): string => {
-  const words = (row.text ?? row.note ?? '').replace(/\s+/gu, ' ').trim();
-  const letters = [...words];
-  return letters.length <= QUOTE_PREVIEW_LENGTH ? words : `${letters.slice(0, QUOTE_PREVIEW_LENGTH - 1).join('')}…`;
-};
+const previewOf = (row: QuoteRow<unknown>): string => quotePreview(row.text ?? row.note ?? '');
 
 function quoteOf<Author>(replyToSequence: number, extras: MessageExtras<Author>): Quote<Author> | undefined {
   const row = extras.quotes.get(replyToSequence);
