@@ -64,11 +64,10 @@ const BLOCKS: Record<RoomJoinBlock, { tag?: string; title: string; body: string;
     body: 'If a friend is in it, they can send you an invite from the room.',
     action: 'talk',
   },
-  friend_of_member_needed: {
-    tag: 'Friends of members',
-    title: 'A friend of a member can join',
-    body: 'Someone you’re friends with needs to be in this room first, or a member can invite you.',
-    action: 'friends',
+  full: {
+    tag: 'Full',
+    title: 'This room is full',
+    body: 'It already has as many people as it takes. You can join if someone leaves.',
   },
   profile_needed: {
     title: 'Choose a name first',

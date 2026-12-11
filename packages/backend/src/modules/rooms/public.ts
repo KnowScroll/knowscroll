@@ -16,7 +16,12 @@ import type {
   QuestionLeftAcceptanceSchema,
   RoomReactionAcceptanceSchema,
   QuestionNoticeAcceptanceSchema,
+  PrivateRoomCreationSchema,
   RoomInviteAcceptanceSchema,
+  RoomInvitesOpenAcceptanceSchema,
+  RoomLookAcceptanceSchema,
+  RoomMemberRemovalAcceptanceSchema,
+  RoomRenameAcceptanceSchema,
   RoomJoinAcceptanceSchema,
   RoomLeaveAcceptanceSchema,
   RoomListSchema,
@@ -140,6 +145,28 @@ export interface RoomUseCases {
   join(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomJoinAcceptanceSchema>>>;
   leave(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomLeaveAcceptanceSchema>>>;
   invite(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomInviteAcceptanceSchema>>>;
+  /**
+   * Makes a private room: the caller is its maker and first member and the named friends are invited. No topic, no AI. Refused with
+   * `limit_reached` at the most rooms a person may make (a deleted one frees a place).
+   */
+  createPrivateRoom(
+    authority: PersonalAuthority,
+    input: unknown,
+  ): Promise<Result<z.infer<typeof PrivateRoomCreationSchema>>>;
+  /** The maker renames their private room. */
+  renameRoom(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomRenameAcceptanceSchema>>>;
+  /** The maker gives their private room a new look from the kit's vocabulary (the palette must read). */
+  setRoomLook(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomLookAcceptanceSchema>>>;
+  /** The maker turns invitations by other members on or off (the maker may always invite). */
+  setInvitesOpen(
+    authority: PersonalAuthority,
+    input: unknown,
+  ): Promise<Result<z.infer<typeof RoomInvitesOpenAcceptanceSchema>>>;
+  /** The maker removes a member of their private room, who cannot come back. */
+  removeMember(
+    authority: PersonalAuthority,
+    input: unknown,
+  ): Promise<Result<z.infer<typeof RoomMemberRemovalAcceptanceSchema>>>;
   moderate(
     authority: PersonalAuthority,
     input: unknown,

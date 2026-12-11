@@ -7,7 +7,8 @@ import { productionTransactionOf } from '../../../infrastructure/postgres/produc
 import type { FeedStore, FeedTurn, MemoryMessage, PostAuthor } from '../application/feed-ports.js';
 import type { FeedReadStore } from '../application/ports.js';
 import { dayStartOf } from '../domain/feed.js';
-import { inhabitantOf, statusOf, topicKindOf } from './columns.js';
+import { kindsWithResidents } from '../domain/kinds.js';
+import { inhabitantOf, requiredTopicOf, statusOf } from './columns.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -76,16 +77,16 @@ const turnStateOf = (value: string): FeedTurn['state'] => {
 export function feedStore(db: Kysely<Database>): FeedStore {
   return {
     async roomsToLook(limit) {
-      const rows = await sql<{ room_id: string; slug: string; topic_kind: string; topic_id: string }>`
+      const rows = await sql<{ room_id: string; slug: string; topic_kind: string | null; topic_id: string | null }>`
         select room.room_id, room.slug, room.topic_kind, room.topic_id from rooms.rooms room
-        where room.status = 'open'
+        where room.status = 'open' and room.kind = any(${[...kindsWithResidents()]}::text[])
           and exists (select 1 from rooms.room_cast resident where resident.room_id = room.room_id)
           and ${listenersOf(sql.ref('room.room_id'))} > 0
         order by room.room_id limit ${limit}`.execute(db);
       return rows.rows.map((row) => ({
         roomId: row.room_id,
         slug: row.slug,
-        topic: { kind: topicKindOf(row.topic_kind), id: row.topic_id },
+        topic: requiredTopicOf(row.topic_kind, row.topic_id),
       }));
     },
 
@@ -94,10 +95,13 @@ export function feedStore(db: Kysely<Database>): FeedStore {
         .selectFrom('rooms.rooms')
         .select(['room_id', 'slug', 'topic_kind', 'topic_id'])
         .where('slug', '=', slug)
+        // Residents work only in the kinds that have them; a room of any other kind is not one an operator may name.
+        .where('kind', 'in', [...kindsWithResidents()])
+        .where('status', '<>', 'deleted')
         .executeTakeFirst();
       return row === undefined
         ? undefined
-        : { roomId: row.room_id, slug: row.slug, topic: { kind: topicKindOf(row.topic_kind), id: row.topic_id } };
+        : { roomId: row.room_id, slug: row.slug, topic: requiredTopicOf(row.topic_kind, row.topic_id) };
     },
 
     seenAmong: (roomId, assetIds) => seenIn(db, roomId, assetIds),
@@ -108,6 +112,8 @@ export function feedStore(db: Kysely<Database>): FeedStore {
         .selectFrom('rooms.rooms')
         .select(['room_id', 'slug', 'name', 'topic_kind', 'topic_id', 'status'])
         .where('room_id', '=', roomId)
+        .where('kind', 'in', [...kindsWithResidents()])
+        .where('status', '<>', 'deleted')
         .forUpdate()
         .executeTakeFirst();
       if (room === undefined) return undefined;
@@ -122,7 +128,7 @@ export function feedStore(db: Kysely<Database>): FeedStore {
         roomId: room.room_id,
         slug: room.slug,
         name: room.name,
-        topic: { kind: topicKindOf(room.topic_kind), id: room.topic_id },
+        topic: requiredTopicOf(room.topic_kind, room.topic_id),
         status: statusOf(room.status),
         cast: cast.map((member) => ({ inhabitant: inhabitantOf(member.inhabitant), name: member.name })),
         listeners: Number(listeners.rows[0]?.n ?? 0),

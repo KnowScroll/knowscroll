@@ -2128,13 +2128,16 @@ export interface RoomsRooms {
   created_at: Timestamp;
   description: string;
   guidelines: string | null;
+  invites_open: Generated<boolean>;
   join_rule: string;
+  kind: string;
+  maker_account_id: string | null;
   name: string;
   room_id: string;
   slug: string;
   status: Generated<string>;
-  topic_id: string;
-  topic_kind: string;
+  topic_id: string | null;
+  topic_kind: string | null;
 }
 
 export interface RoomsStars {

@@ -45,6 +45,7 @@ const room = {
   name: 'Machine learning room',
   description: 'How computers learn patterns from data.',
   topic: { kind: 'system' as const, id: 'machine-learning', label: 'Machine learning' },
+  kind: 'library' as const,
   joinRule: 'open' as const,
   status: 'open' as const,
 };
@@ -104,7 +105,7 @@ describe('a room preview (R01)', () => {
 
   it.each([
     ['invite_only', 'This room is invite-only. Ask a member.'],
-    ['friend_of_member_needed', 'A friend of a member can join'],
+    ['full', 'This room is full'],
     ['profile_needed', 'Choose a name first'],
     ['paused', 'Paused by the moderator'],
     ['closed', 'This room is closed'],

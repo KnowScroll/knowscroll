@@ -375,6 +375,23 @@ describe('process configuration', () => {
     expect(configurationError(() => worker({ KS_ROOMS_STARS_PER_DAY: '51' })).problems).toHaveLength(1);
   });
 
+  it('reads the three settings of private rooms, with the design defaults, and refuses a number outside its range', () => {
+    const api = (extra: Record<string, string>) =>
+      readApiConfig({ ...production, ...release, DATABASE_URL: secretUrl, PORT: '4330', KS_WORLD: 'local', ...extra });
+    expect(api({}).privateRooms).toEqual({ maxMembers: 20, perMaker: 5 });
+    expect(api({}).roomInviteLinkDays).toBe(7);
+    const set = api({
+      KS_ROOMS_PRIVATE_MAX_MEMBERS: '12',
+      KS_ROOMS_PRIVATE_PER_MAKER: '2',
+      KS_ROOMS_INVITE_LINK_DAYS: '3',
+    });
+    expect(set.privateRooms).toEqual({ maxMembers: 12, perMaker: 2 });
+    expect(set.roomInviteLinkDays).toBe(3);
+    for (const name of ['KS_ROOMS_PRIVATE_MAX_MEMBERS', 'KS_ROOMS_PRIVATE_PER_MAKER', 'KS_ROOMS_INVITE_LINK_DAYS'])
+      for (const bad of ['0', '-1', '2.5', 'many', '1000'])
+        expect(configurationError(() => api({ [name]: bad })).problems, `${name}=${bad}`).toHaveLength(1);
+  });
+
   it('keeps half of every daily cap for roles a person asks for, and reads the share as whole percent', () => {
     const env = { DATABASE_URL: secretUrl, KS_WORLD: 'local' };
     expect(readWorkerConfig(env).reasoning.backgroundSharePercent).toBe(50);

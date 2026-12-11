@@ -10,7 +10,15 @@ import {
 import { roomAcceptsPosts } from '../domain/membership.js';
 import type { AwayMaterial } from './away-role.js';
 import { reduceMessages } from './inhabitant-context.js';
-import { hasResident, type MemberRow, type RoomLock, type RoomPorts, type RoomRow, type SummaryRow } from './ports.js';
+import {
+  hasResident,
+  residentTopicOf,
+  type MemberRow,
+  type RoomLock,
+  type RoomPorts,
+  type RoomRow,
+  type SummaryRow,
+} from './ports.js';
 
 /**
  * A member's device has the room open now, and was last open at `previous`. If they were away long enough, to enough
@@ -80,7 +88,7 @@ export async function assembleAway(
     { also: [], refs: [] },
   );
   const placeOf = new Map(window.map((entry) => [entry.message.messageId, entry]));
-  const topic = (await p.catalogue.current()).concept(room.topic.id);
+  const topic = (await p.catalogue.current()).concept(residentTopicOf(room).id);
   return {
     summaryId: summary.summaryId,
     roomName: room.name,

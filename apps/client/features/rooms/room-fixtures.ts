@@ -28,6 +28,7 @@ export const room = {
   name: 'Space room',
   description: 'Stars, planets, black holes.',
   topic: { kind: 'system' as const, id: 'astronomy', label: 'Astronomy' },
+  kind: 'library' as const,
   joinRule: 'open' as const,
   status: 'open' as const,
 };

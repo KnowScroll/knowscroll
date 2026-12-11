@@ -34,6 +34,7 @@ const roomOf = (roomId: string, name: string, accent: string) => ({
   name,
   description: 'A room about the first system.',
   topic: { kind: 'system', id: 'ci-topic', label: 'CI topic' },
+  kind: 'library',
   joinRule: 'open',
   status: 'open',
   identity: {

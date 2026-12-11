@@ -189,4 +189,5 @@ export const migrationRegistry: readonly { readonly name: string; readonly sha25
   },
   { name: '0135_room_discussion_reads', sha256: '02a8fa58a5fd0f3b0e0529646b34778f52125849c38632f80741222a99d07dfb' },
   { name: '0136_notices', sha256: '788381e8689e216de898cea1802eee87ca5686c003eeab1caaf009d12cf9bec1' },
+  { name: '0137_room_kinds_private', sha256: 'e94aa7ba64d8c1f4828820666078912fb0a18156edf0d70377272001a1c340a9' },
 ];

@@ -30,7 +30,7 @@ import { scheduleCastCheck } from './cast-schedule.js';
 import { receiptBase, runCommand } from './command.js';
 import { isGreetingOnly } from './greetings.js';
 import { askedResident, recordMentionNotices, storedMentionsOf } from './mentions.js';
-import { awardStar } from './sky.js';
+import { awardStar, skyTopicOf } from './sky.js';
 import {
   ok,
   refuse,
@@ -497,7 +497,8 @@ export function makeDiscussionCommands(p: RoomPorts) {
               });
             const awarded =
               earnsStar &&
-              (await awardStar(p, lock, standing.room.topic.id, 'answer_useful', command.messageId, now)) === 'awarded';
+              (await awardStar(p, lock, skyTopicOf(standing.room), 'answer_useful', command.messageId, now)) ===
+                'awarded';
             return UsefulAcceptanceSchema.parse({
               ...receiptBase(scope, now, command.commandId),
               operation: 'message.useful',

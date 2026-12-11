@@ -26,7 +26,8 @@ import type { AnswerSupportRecord } from '../domain/answer-support.js';
 import type { AskKind } from '../domain/asks.js';
 import type { CastMember } from '../domain/cast.js';
 import type { ContributionKind, InhabitantId } from '../domain/contribution.js';
-import type { AiLevel, EarlierPlace, JoinRule, NotifySetting, RoomRole, RoomStatus } from '../domain/membership.js';
+import { RULES, type RoomKind } from '../domain/kinds.js';
+import type { AiLevel, EarlierPlace, NotifySetting, RoomRole, RoomStatus } from '../domain/membership.js';
 import type { CapCounts, RefusalCap } from '../domain/router.js';
 import type { StarAct } from '../domain/sky.js';
 import type { MessageTrigger, SpeechTrigger } from '../domain/triggers.js';
@@ -34,7 +35,8 @@ import type { CastDueJob, CastPassJob, SummariseJob } from '../events.js';
 import type { ChannelReadFacts, FeedReadFacts } from '../domain/channels.js';
 import type { FindQuery, FindRow, MemoryStaleCause, MemoryView, PostAuthor, ResidentFacts } from './feed-ports.js';
 
-export type RoomRefusal = 'invalid_input' | 'unavailable' | 'command_key_reused' | 'rate_limited';
+/** `limit_reached`: the person already has the most private rooms they may make. It is the only refusal that tells the person why. */
+export type RoomRefusal = 'invalid_input' | 'unavailable' | 'command_key_reused' | 'rate_limited' | 'limit_reached';
 export type Result<T> =
   { readonly kind: 'ok'; readonly value: T } | { readonly kind: 'refused'; readonly code: RoomRefusal };
 export const refuse = (code: RoomRefusal): Result<never> => ({ kind: 'refused', code });
@@ -57,23 +59,47 @@ export const roomEnvelope = (scope: PersonalScopeTx) => {
 
 // --- Rooms and members --------------------------------------------------------------------
 
+/** The library topic a room is about. */
+export interface RoomTopic {
+  readonly kind: 'system' | 'planet';
+  readonly id: string;
+}
+
 export interface RoomRow {
   readonly roomId: string;
   readonly name: string;
   readonly description: string;
   readonly guidelines: string | null;
-  readonly topic: { readonly kind: 'system' | 'planet'; readonly id: string };
-  readonly joinRule: JoinRule;
+  /** What the room is; `RULES[kind]` decides its rules. */
+  readonly kind: RoomKind;
+  /** The library topic of a library or engine room; none for a private room. */
+  readonly topic: RoomTopic | null;
+  /** The person who looks after a private room; none for any other kind. */
+  readonly makerAccountId: string | null;
+  /** Whether any member may invite a friend; the maker always may. Read only for a private room. */
+  readonly invitesOpen: boolean;
   readonly status: RoomStatus;
-  /** The residents that live here, in the order they are shown (D-163). */
+  /** The residents that live here, in the order they are shown (D-163). Always empty when `RULES[kind].residents` is false. */
   readonly cast: readonly CastMember[];
   /** The approved kit as stored; none until one is (D-170). Checked when shown. */
   readonly face: { readonly kit: unknown };
 }
 
-/** Whether the room has this resident. */
+/**
+ * Whether the room has this resident. A kind without residents has none, whatever its cast rows say: this is the one question
+ * every place a resident might speak, be asked or be named puts to the room.
+ */
 export const hasResident = (room: RoomRow, inhabitant: InhabitantId): boolean =>
-  room.cast.some((member) => member.inhabitant === inhabitant);
+  RULES[room.kind].residents && room.cast.some((member) => member.inhabitant === inhabitant);
+
+/**
+ * The library topic of a room where residents work. Only such a room has residents, and its kind always has a topic, so a
+ * private room reaching this is a bug, not a case: it fails loudly instead of reading a topic that is not there.
+ */
+export function residentTopicOf(room: RoomRow): RoomTopic {
+  if (room.topic === null || !RULES[room.kind].residents) throw new Error('ROOMS_NO_RESIDENT_TOPIC');
+  return room.topic;
+}
 
 export interface MemberRow {
   readonly accountId: string;
@@ -130,6 +156,18 @@ export interface RoomStationRow {
   readonly standing: 'member' | 'moderator' | 'invited' | 'none';
 }
 
+/** A private room as it is first written. */
+export interface NewPrivateRoom {
+  readonly roomId: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly description: string;
+  readonly makerAccountId: string;
+  /** The look the maker chose, already checked against the vocabulary and the contrast rule. */
+  readonly kit: object;
+  readonly now: Date;
+}
+
 export interface ReceiptKey {
   readonly commandId: string;
   readonly operation: string;
@@ -151,8 +189,6 @@ export interface RoomStore {
   standing(lock: RoomLock, accountId: string): Promise<Standing>;
   /** The locked room's own row, for work that has no caller (a resident's check). */
   roomRow(lock: RoomLock): Promise<RoomRow>;
-  /** Whether any of these accounts is a current member. */
-  anyMember(lock: RoomLock, accountIds: readonly string[]): Promise<boolean>;
   /** Which of these accounts are current members: not left and not removed. */
   membersAmong(lock: RoomLock, accountIds: readonly string[]): Promise<ReadonlySet<string>>;
   memberOf(lock: RoomLock, accountId: string): Promise<MemberRow | undefined>;
@@ -187,6 +223,33 @@ export interface RoomStore {
     accountId: string,
     topics: readonly { readonly kind: 'system' | 'planet'; readonly id: string }[],
   ): Promise<readonly RoomStationRow[]>;
+  /**
+   * How many private rooms this person made and has not deleted: what counts against their limit. One unlocked read of rows keyed by
+   * the caller's own account.
+   */
+  madeBy(scope: PersonalScopeTx, accountId: string): Promise<number>;
+  /** Whether a room row with this ID exists, deleted or not. An unlocked read that tells making a room from entering one. */
+  exists(scope: PersonalScopeTx, roomId: string): Promise<boolean>;
+  /**
+   * Writes a new private room: its row, its General and its look, in the caller's transaction, before the room is locked. The
+   * room has no member, topic or cast; the caller locks it next and joins its maker.
+   */
+  createPrivate(scope: PersonalScopeTx, room: NewPrivateRoom): Promise<void>;
+  /** Changes the room's name. */
+  rename(lock: RoomLock, name: string): Promise<void>;
+  /** Gives the room a new look: a kit of the closed vocabulary, stored as the room's next revision. */
+  setLook(lock: RoomLock, kit: object, now: Date): Promise<void>;
+  /** Turns invitations by members other than the maker on or off. */
+  setInvitesOpen(lock: RoomLock, open: boolean): Promise<void>;
+  /** Gives the maker's role to a current member. */
+  setMaker(lock: RoomLock, accountId: string): Promise<void>;
+  /** The current members, with when each joined, oldest first: who the maker's role may pass to. */
+  currentMembers(lock: RoomLock): Promise<readonly { readonly accountId: string; readonly joinedAt: Date }[]>;
+  /**
+   * Hides the room from everyone and refuses every command from now on (status `deleted`). The room lock is gone for good: no
+   * later read finds the room. Idempotent. A job removes the rows later.
+   */
+  markDeleted(lock: RoomLock): Promise<void>;
   /** Joins (or rejoins) as an ordinary member. A new member starts at `aiLevel`; a person who comes back keeps their own settings. */
   join(lock: RoomLock, accountId: string, aiLevel: AiLevel, now: Date): Promise<RoomRole>;
   end(lock: RoomLock, accountId: string, by: 'left' | 'removed', now: Date): Promise<void>;
@@ -1000,8 +1063,6 @@ export type BlockedLookup = (
 export type BlockersLookup = BlockedLookup;
 
 export interface FriendLookup {
-  /** The caller's current friends' account IDs, at most `limit`. */
-  accounts(scope: PersonalScopeTx, accountId: string, limit: number): Promise<readonly string[]>;
   /** The friend with this public person ID, if the caller and that person are current friends. */
   byPerson(scope: PersonalScopeTx, accountId: string, personId: string): Promise<string | undefined>;
 }
@@ -1133,6 +1194,8 @@ export interface RoomPorts {
   readonly residentsEnabled: boolean;
   /** The most stars a room earns on one UTC day (D-174); the same in every process of a world. */
   readonly starsPerDay: number;
+  /** What a private room allows in this world: most members and most rooms one person makes (`KS_ROOMS_PRIVATE_*`). */
+  readonly privateRooms: { readonly maxMembers: number; readonly perMaker: number };
   /** Queues the check that decides whether a resident answers a message, to run at `startAfter`. */
   enqueueCastDue(scope: PersonalScopeTx, job: CastDueJob, startAfter: Date): Promise<void>;
   /** Queues the model call of an allowed unprompted turn, now or at `startAfter`. */

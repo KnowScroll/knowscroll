@@ -5,6 +5,7 @@
  * their room (Lively in an open room, Quieter otherwise) with nothing kept out and the notice unread.
  */
 import { randomUUID } from 'node:crypto';
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, migrateToLatest, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import { loadMigrations } from '@knowscroll/migrations';
@@ -45,20 +46,11 @@ describe('migration 0069 over existing rooms (real PostgreSQL)', () => {
       { roomId: randomUUID(), slug: 'old-open-room', joinRule: 'open' },
       { roomId: randomUUID(), slug: 'old-invite-room', joinRule: 'invite_only' },
     ] as const;
+    // Written in SQL: the generated types describe the schema after 0137, which this database has not reached.
     for (const room of rooms)
-      await handle.db
-        .insertInto('rooms.rooms')
-        .values({
-          room_id: room.roomId,
-          slug: room.slug,
-          name: room.slug,
-          description: 'A room made before General',
-          topic_kind: 'system',
-          topic_id: 'machine-learning',
-          join_rule: room.joinRule,
-          created_at: created,
-        })
-        .execute();
+      await sql`insert into rooms.rooms (room_id, slug, name, description, topic_kind, topic_id, join_rule, created_at)
+        values (${room.roomId}::uuid, ${room.slug}, ${room.slug}, 'A room made before General', 'system',
+          'machine-learning', ${room.joinRule}, ${created})`.execute(handle.db);
     const accountId = randomUUID();
     await handle.db.insertInto('identity.accounts').values({ id: accountId }).execute();
     for (const room of rooms)

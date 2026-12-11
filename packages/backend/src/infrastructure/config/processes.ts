@@ -1,4 +1,11 @@
-import { ROOM_STARS_PER_DAY_DEFAULT, ROOM_STARS_PER_DAY_MAX } from '@knowscroll/contracts';
+import {
+  ROOM_PRIVATE_MEMBERS_DEFAULT,
+  ROOM_PRIVATE_MEMBERS_MAX,
+  ROOM_PRIVATE_PER_MAKER_DEFAULT,
+  ROOM_PRIVATE_PER_MAKER_MAX,
+  ROOM_STARS_PER_DAY_DEFAULT,
+  ROOM_STARS_PER_DAY_MAX,
+} from '@knowscroll/contracts';
 import { z } from 'zod';
 import {
   ConfigurationError,
@@ -124,6 +131,13 @@ export interface ApiConfig extends ReleaseIdentity {
   readonly roomResidentsEnabled: boolean;
   /** `KS_ROOMS_STARS_PER_DAY`: the most stars one room earns on a UTC day (D-174); three unless a world raises it. */
   readonly roomStarsPerDay: number;
+  /**
+   * What a private room allows: `KS_ROOMS_PRIVATE_MAX_MEMBERS` (people in one room, 20) and `KS_ROOMS_PRIVATE_PER_MAKER` (rooms one
+   * person may make, 5).
+   */
+  readonly privateRooms: { readonly maxMembers: number; readonly perMaker: number };
+  /** `KS_ROOMS_INVITE_LINK_DAYS`: how long a private room's invite link works (7). */
+  readonly roomInviteLinkDays: number;
   /** `KS_COMPOSER_POLICY`: the policy navigation ranks new decisions under (D-190). */
   readonly composerPolicy: 'v0' | 'v1' | 'v2' | 'v3';
 }
@@ -541,6 +555,9 @@ export function readApiConfig(env: Environment): ApiConfig {
       KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP: supplyScenarioThreadCapVariable,
       KS_REASONING_ROOM_ENABLED: z.enum(['0', '1']).default('0'),
       KS_ROOMS_STARS_PER_DAY: positiveInteger(ROOM_STARS_PER_DAY_DEFAULT, ROOM_STARS_PER_DAY_MAX),
+      KS_ROOMS_PRIVATE_MAX_MEMBERS: positiveInteger(ROOM_PRIVATE_MEMBERS_DEFAULT, ROOM_PRIVATE_MEMBERS_MAX),
+      KS_ROOMS_PRIVATE_PER_MAKER: positiveInteger(ROOM_PRIVATE_PER_MAKER_DEFAULT, ROOM_PRIVATE_PER_MAKER_MAX),
+      KS_ROOMS_INVITE_LINK_DAYS: positiveInteger(7, 90),
       KS_COMPOSER_POLICY: composerPolicyVariable,
     }),
     pick(env, [
@@ -569,6 +586,9 @@ export function readApiConfig(env: Environment): ApiConfig {
       'KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP',
       'KS_REASONING_ROOM_ENABLED',
       'KS_ROOMS_STARS_PER_DAY',
+      'KS_ROOMS_PRIVATE_MAX_MEMBERS',
+      'KS_ROOMS_PRIVATE_PER_MAKER',
+      'KS_ROOMS_INVITE_LINK_DAYS',
       'KS_COMPOSER_POLICY',
     ]),
   );
@@ -622,6 +642,8 @@ export function readApiConfig(env: Environment): ApiConfig {
     supplyScenarioThreadDailyCap: parsed.KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP,
     roomResidentsEnabled: parsed.KS_REASONING_ROOM_ENABLED === '1',
     roomStarsPerDay: parsed.KS_ROOMS_STARS_PER_DAY,
+    privateRooms: { maxMembers: parsed.KS_ROOMS_PRIVATE_MAX_MEMBERS, perMaker: parsed.KS_ROOMS_PRIVATE_PER_MAKER },
+    roomInviteLinkDays: parsed.KS_ROOMS_INVITE_LINK_DAYS,
     composerPolicy: parsed.KS_COMPOSER_POLICY,
     ...(parsed.KS_MEDIA_ROOT === undefined ? {} : { mediaRoot: parsed.KS_MEDIA_ROOT }),
   };
