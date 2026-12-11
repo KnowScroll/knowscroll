@@ -81,6 +81,11 @@ const text = (sequence: number, author: typeof asha, value: string, minutesAgo: 
 export interface RoomFixtureOptions {
   /** How many people have the room open besides the reader: 0 and 1 give faces only, 2 and more a number. */
   readonly others: 0 | 1 | 2 | 3;
+  /**
+   * How many more members the room has who are not here now, each seen in the room before (so the people panel's "Not here now"
+   * lists them with a coarse "last here"). Asha and Kenji are there already while they are not among `others`. Default 0.
+   */
+  readonly absent?: 0 | 1 | 2;
   /** Minutes since the last message; a long time makes the room quiet. */
   readonly lastMessageMinutesAgo: number;
   /** Whether the AI notice was already read. */
@@ -130,19 +135,38 @@ export interface RoomCall {
   readonly body: Record<string, unknown>;
 }
 
+/** One room, seen by a member, as a page of its own: the viewport, the session and every room read and command. */
 export async function roomFixture(
   page: Page,
   viewport: { width: number; height: number },
   options: RoomFixtureOptions,
 ) {
   await page.setViewportSize(viewport);
-  const face = options.face ?? 'space';
-  const faced = { ...room, ...(face === 'none' ? {} : { identity: FACES[face] }) };
   await page.route('**/auth/session', (route) =>
     route.fulfill({ json: { account, client: 'web', expiresAt: '2099-10-24T00:00:00.000Z' } }),
   );
+  return serveRoom(page, options);
+}
+
+/** Where a room's routes stand inside another fixture's world (the Universe, where a station opens a room). */
+export interface ServeRoomPlacement {
+  /** The room's id and name, when the room is not the fixture's own Space room. */
+  readonly room?: { readonly roomId: string; readonly name: string };
+  /** A path that is the other fixture's to answer: the routes pass it on to whatever was registered before them. */
+  readonly passThrough?: (path: string) => boolean;
+}
+
+/**
+ * Answers the room's reads and commands (`/v1/**`) for one member: the room, its channel list and people, General, the Feed's row, the
+ * settings and presence. Register it after any fixture whose routes it should sit in front of; a `passThrough` path is left to those.
+ */
+export async function serveRoom(page: Page, options: RoomFixtureOptions, placement: ServeRoomPlacement = {}) {
+  const theRoom = { ...room, ...placement.room };
+  const face = options.face ?? 'space';
+  const faced = { ...theRoom, ...(face === 'none' ? {} : { identity: FACES[face] }) };
   const calls: RoomCall[] = [];
   const others = [asha, kenji, person(3, 'Lena')].slice(0, options.others);
+  const absentMembers = [person(4, 'Mira'), person(5, 'Joon')].slice(0, options.absent ?? 0);
   const faces = [{ person: ravi, you: true }, ...others.map((other) => ({ person: other, you: false }))];
   const spoken = [
     text(1, asha, 'Wait, is dark matter just black holes we can’t see?', options.lastMessageMinutesAgo + 6),
@@ -309,6 +333,7 @@ export async function roomFixture(
   await page.route('**/v1/**', (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
+    if (placement.passThrough?.(path) === true) return route.fallback();
     const body = (request.postDataJSON() ?? {}) as Record<string, unknown>;
     calls.push({ path, body });
     const base = { version: 'rooms.v1', readId: body['readId'], scope };
@@ -422,7 +447,7 @@ export async function roomFixture(
         json: {
           ...base,
           status: 'ready',
-          roomId: room.roomId,
+          roomId: theRoom.roomId,
           ...(watching === undefined ? {} : { watch: { ...watching, live: true } }),
           channels: [
             {
@@ -445,9 +470,9 @@ export async function roomFixture(
         json: {
           ...base,
           status: 'ready',
-          roomId: room.roomId,
+          roomId: theRoom.roomId,
           here: faces,
-          notHere: [asha, kenji]
+          notHere: [asha, kenji, ...absentMembers]
             .filter((member) => !hereIds.has(member.personId))
             .map((member, index) => ({
               person: member,
@@ -464,7 +489,7 @@ export async function roomFixture(
         json: {
           version: 'rooms.v1',
           scope,
-          roomId: room.roomId,
+          roomId: theRoom.roomId,
           discussionId: body['discussionId'],
           readThroughSequence: body['throughSequence'],
         },
@@ -506,7 +531,7 @@ export async function roomFixture(
           replayed: false,
           outcome: 'accepted',
           operation: 'discussion.send',
-          roomId: room.roomId,
+          roomId: theRoom.roomId,
           discussionId: generalId,
           messageId: sent.messageId,
           messageSequence: sent.sequence,
@@ -558,7 +583,7 @@ export async function roomFixture(
         json: {
           ...base,
           status: 'ready',
-          roomId: room.roomId,
+          roomId: theRoom.roomId,
           sort: body['sort'],
           canPost: true,
           topics: wanted,
@@ -575,7 +600,7 @@ export async function roomFixture(
           replayed: false,
           outcome: 'accepted',
           operation: 'room.away-dismiss',
-          roomId: room.roomId,
+          roomId: theRoom.roomId,
         },
       });
     }
@@ -595,7 +620,7 @@ export async function roomFixture(
           replayed: false,
           outcome: 'accepted',
           operation: 'message.react',
-          roomId: room.roomId,
+          roomId: theRoom.roomId,
           discussionId: body['discussionId'],
           messageId,
           kind,
@@ -613,7 +638,7 @@ export async function roomFixture(
           replayed: false,
           outcome: 'accepted',
           operation: 'message.useful',
-          roomId: room.roomId,
+          roomId: theRoom.roomId,
           discussionId: body['discussionId'],
           messageId: body['messageId'],
           useful: body['useful'],
@@ -629,7 +654,7 @@ export async function roomFixture(
           replayed: false,
           outcome: 'accepted',
           operation: 'inhabitant.ask',
-          roomId: room.roomId,
+          roomId: theRoom.roomId,
           discussionId: body['discussionId'],
           inhabitant: about === undefined ? body['inhabitant'] : about.kind === 'about' ? 'explainer' : 'skeptic',
           kind: about === undefined ? 'ask' : about.kind,
@@ -645,12 +670,12 @@ export async function roomFixture(
           replayed: false,
           outcome: 'accepted',
           operation: 'discussion.create',
-          roomId: room.roomId,
+          roomId: theRoom.roomId,
           discussionId: id(510),
         },
       });
     if (path === '/v1/rooms/presence')
-      return route.fulfill({ json: { version: 'rooms.v1', scope, roomId: room.roomId, state: body['state'] } });
+      return route.fulfill({ json: { version: 'rooms.v1', scope, roomId: theRoom.roomId, state: body['state'] } });
     if (path === '/v1/rooms/preferences') {
       state.you = {
         ...state.you,
@@ -667,7 +692,7 @@ export async function roomFixture(
           replayed: false,
           outcome: 'accepted',
           operation: 'room.preferences',
-          roomId: room.roomId,
+          roomId: theRoom.roomId,
           you: state.you,
         },
       });
@@ -686,7 +711,7 @@ export async function roomFixture(
   });
   return {
     calls,
-    address: `/rooms/${room.roomId}`,
+    address: `/rooms/${theRoom.roomId}`,
     /** Omar mentions the reader in General; the app learns of it at its next read of Talk (a focus, a hint or the poll). */
     mentionArrives: () => {
       mention.arrived = true;
@@ -696,12 +721,16 @@ export async function roomFixture(
 
 /**
  * The room's list of channels and threads: on a phone it is the sheet the title opens (opened here if it is not already), on a desktop
- * it is the left pane. Returns the list so a test can look in it.
+ * it is the left pane and there is nothing to open. Returns the list so a test can look in it.
  */
 export async function channelList(page: Page): Promise<Locator> {
   const list = page.getByRole('navigation', { name: /: channels and threads$/u });
+  const opener = page.getByRole('button', { name: 'Channels and threads in this room' });
+  // The room has to load first: a desktop shows the list as a pane and has no button, a phone has the button and no list. Wait for
+  // whichever the width gives, so the width decides and not the moment the page was looked at.
+  await list.or(opener).first().waitFor({ state: 'visible' });
   if (!(await list.isVisible())) {
-    await page.getByRole('button', { name: 'Channels and threads in this room' }).click();
+    await opener.click();
     await expect(list).toBeVisible();
   }
   return list;

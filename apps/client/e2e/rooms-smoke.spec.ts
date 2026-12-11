@@ -375,7 +375,13 @@ test('the room menu holds About and guidelines, AI here, Pins and Room sky, and 
 test('on a desktop the list has # general first and marked, the people are on the right, and your rooms are above the list', async ({
   page,
 }) => {
-  const { address } = await roomFixture(page, desktop, { others: 2, lastMessageMinutesAgo: 1, noticeSeen: true });
+  // Ravi, Asha and Kenji are here; Mira is a member who was in the room before and is not here now.
+  const { address } = await roomFixture(page, desktop, {
+    others: 2,
+    absent: 1,
+    lastMessageMinutesAgo: 1,
+    noticeSeen: true,
+  });
   await page.goto(address);
   await expect(page.getByTestId('room-workspace')).toBeVisible();
   await expect(page.getByTestId(`channel-row-${generalId}`)).toHaveAttribute('aria-current', 'page');
@@ -386,7 +392,9 @@ test('on a desktop the list has # general first and marked, the people are on th
   const people = page.getByTestId('people-panel');
   await expect(people).toContainText('Here now · 3');
   await expect(people).toContainText('Ravi (you)');
-  await expect(people).toContainText('Not here now');
+  await expect(people).toContainText('Not here now · 1');
+  await expect(people).toContainText('Mira');
+  await expect(people).toContainText('here last night');
   await expect(page.getByText(/online/i)).toHaveCount(0);
   await shoot(page, 'desktop-1-room');
   expect(await seriousViolations(page)).toEqual([]);

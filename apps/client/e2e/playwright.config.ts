@@ -67,7 +67,7 @@ export default defineConfig({
         'rooms-sky-smoke.spec.ts',
         'rooms-watch-smoke.spec.ts',
         'rooms-feed-smoke.spec.ts',
-        'rooms-tabs-smoke.spec.ts',
+        'rooms-channels-smoke.spec.ts',
         'rooms-posts-smoke.spec.ts',
         'rooms-people-smoke.spec.ts',
         'rooms-quiet-smoke.spec.ts',
