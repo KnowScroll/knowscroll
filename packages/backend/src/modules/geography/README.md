@@ -55,15 +55,15 @@ only watched Reels forms a system and a planet. A Reel and its Scroll twin are o
    skip the model.
    Otherwise the role `geography.cartographer` asks the model for a `cartographer-proposal.v1`. The
    context lists the places the rules entitle as ready `due` operations. Code applies all of them
-   whatever the model returns, so the model returns only what it adds: another canonical label for a
-   due place, a route, a label revision. An empty answer is the normal reply. The answer is judged
+   whatever the model returns, so the model returns only what it adds, which is a route. It never
+   chooses a label (D-478). An empty answer is the normal reply. The answer is judged
    with the due operations merged in, so a route to a planet that is only due is valid. No model call happens
    inside a database transaction.
 4. Code picks what to apply (`planFor` in `application/run.ts`) and records it in the run's
    `outcome`:
    - `applied`: a valid proposal that already covers what the rules require;
    - `applied_with_rules`: a valid proposal plus every place or activity change the rules require
-     that it left out (`reconcileWithRules`). An empty answer, the normal reply, lands here;
+     that it left out (`reconcileWithRules`), label corrections included. An empty answer, the normal reply, lands here;
    - `applied_by_rules`: the rules alone (`requiredChanges`, canonical catalogue labels), when the
      model gave nothing usable (invalid output after one repair, provider failure, quota, budget,
      the role's failure brake), or when its proposal conflicts with the rules (two operations on one
@@ -111,7 +111,7 @@ history holds, so it works for a person with thousands of topics and years of re
 - **Facts** (`facts`): the catalogue entries of the topics with support or a stored place and their systems (`facts.catalogue`, with every
   facet of each topic, from one release of the topic catalogue, D-419; a node's formation thresholds `systemUnits`, `planetUnits`,
   `planetFacets` are in the slice only where they are not the defaults 2, 3 and 2, and `formationEligible` reads them), the supports,
-  the candidates (a slot with a derived id and its labels) for each system, star, planet and the regions that are supported or
+  the candidates (a slot with a derived id and its name as the only label) for each system, star, planet and the regions that are supported or
   established, the stored places loaded by semantic key (a topic's system, star, planet and the regions of its facets), and the
   routes already joining those planets. A system's and a star's stored last support is carried in `carriedSupportAt`, so reading
   one topic never makes the system look older than reading of another under it.
@@ -218,8 +218,14 @@ identity uniqueness and duplicate effects. Apply repeats the check on freshly re
 Withdrawn content, a corrected map or a retracted encounter makes an in-flight proposal stale
 even without a new observation. A proposal of at most 32 operations and 60 KiB is accepted.
 
-Labels are neutral: the model chooses between the canonical label and the catalogue meaning, never
-a mastery or belief claim. A place that went quiet keeps its ID, label and origin.
+Labels are neutral and the model does not choose them. A place is only ever called by its catalogue name (D-478): a candidate's
+only label is the name, never the catalogue's one-line meaning, and a `revise_label` is accepted only when it sets that name
+(`canonicalLabel`, otherwise `label_authority`). A stored
+place whose label is not its name (one that took the meaning before D-478) is corrected by the rules: `requiredChanges`
+includes a `revise_label` back to the name (`labelCorrections`), citing the place's own support, so it applies with a model
+call or without one, and nothing is due once the name is right. It covers the neighbour places a run reads beside its topics (`contextOnly`) as well, because their support is real; only activity skips them. The quiet sweep does the same for places no run is reading: a place whose label is not its name is scheduled due now (`placeSchedules`), and the settle applies `placeChanges` (names, then activity) with no model and no run. The operator's `geography correct-names` makes the places stored before D-478 due at once (`adapters/mark-names-due.ts`), so they are put right within the sweep's passes and not at each person's next reading. A place needing both a name and an activity change gets the
+name first and the activity on the next run. Stored places keep a `labels` list they were written with, and its second entry is
+ignored. A place that went quiet keeps its ID, label and origin.
 
 Beside the operations, the model may name the groups of stars the context asks about (`groupNames`, D-446). These are the
 only free-text names it writes. They are never operations, and code checks each one at settle (see Superclusters and clusters).
@@ -386,7 +392,7 @@ Two protocols share the use case, chosen by the request's `version`:
   applied or the run is released as `insufficient/provider_unavailable`; reading never strands.
   An unknown attempt is the only state that holds a run for an operator.
 - A run claimed before a deploy that changed the model-facing context (D-052 added the `due` items) or the role's version
-  (D-446: `cartographer3`, which the model-facing hash names) no longer hashes the way it was recorded and could never send. The next claim retires it
+  (D-446: `cartographer3`, D-478: `cartographer4`, which the model-facing hash names) no longer hashes the way it was recorded and could never send. The next claim retires it
   (`stale/context_changed`) when accounting shows no live attempt, and starts a successor. A run with
   an attempt in flight is left to the ledger's recovery.
 
