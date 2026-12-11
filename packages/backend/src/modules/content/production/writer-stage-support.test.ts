@@ -84,7 +84,10 @@ interface World {
 }
 
 /** A stage over fake ports, and everything the job was told to do with its result. */
-function stageOver(world: World, options: { readonly sonnetChecker?: boolean; readonly sonnetWriter?: boolean } = {}) {
+function stageOver(
+  world: World,
+  options: { readonly sonnetChecker?: boolean; readonly sonnetWriter?: boolean; readonly supportRepair?: boolean } = {},
+) {
   const calls: Call[] = [];
   const published: {
     readonly receipts: readonly RoleReceipt[];
@@ -223,6 +226,7 @@ function stageOver(world: World, options: { readonly sonnetChecker?: boolean; re
       withScope,
       harness: minimax,
       model: 'MiniMax-M3.1-Flash',
+      ...(options.supportRepair === undefined ? {} : { supportRepair: options.supportRepair }),
       ...(options.sonnetWriter === true ? { anthropic: { harness: sonnet, model: 'claude-sonnet-5-5' } } : {}),
       ...(options.sonnetChecker === true
         ? {
@@ -283,6 +287,17 @@ describe('a draft whose every sentence a cited passage states (D-484)', () => {
       { kind: 'checked', draft: 1, checker: 'minimax', sentences: 61, batches: 3, unsupported: [], unclear: 0 },
     ]);
     expect(supportReceipts(held?.receipts ?? [])[0]).not.toHaveProperty('flagged');
+  });
+});
+
+describe('with the support repair switched off (KS_SCROLL_SUPPORT_REPAIR=0, D-484 amended)', () => {
+  it('holds the draft as before D-484: no check request, no repair, and a receipt saying the check is off', async () => {
+    const world = stageOver({}, { supportRepair: false });
+    expect(await world.run()).toMatchObject({ outcome: 'published' });
+    expect(purposes(world.calls)).toEqual(['scroll-writer']);
+    const [held] = world.published;
+    expect(held?.receipts.map((receipt) => receipt.role)).toEqual(['writer', 'answer_check', 'support_check']);
+    expect(JSON.stringify(supportReceipts(held?.receipts ?? []))).toContain('support_repair_off');
   });
 });
 

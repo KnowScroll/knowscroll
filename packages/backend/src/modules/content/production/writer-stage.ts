@@ -97,6 +97,11 @@ export interface WriterStageDependencies {
    * (`KS_SCROLL_SUPPORT_REPAIR_CHECKER`), the Sonnet check role with its own cap over the Anthropic port.
    */
   readonly supportChecker?: SupportCheckerParts;
+  /**
+   * Whether the support repair runs (`KS_SCROLL_SUPPORT_REPAIR`, D-484 amended). Off: every draft is held as before D-484, its receipt saying
+   * the check is off, no check request is sent and no take is rejected for it. On when omitted.
+   */
+  readonly supportRepair?: boolean;
 }
 
 type Compiled = Extract<CompileOutcome, { kind: 'compiled' }>;
@@ -273,6 +278,7 @@ export function makeWriterStage(deps: WriterStageDependencies, ops: JobOperation
    */
   async function supportCheckDraft(stage: Stage, draft: Draft, history: History): Promise<ProduceScrollResult> {
     const { row } = stage;
+    if (deps.supportRepair === false) return publishUnchecked(stage, draft, history, 'support_repair_off');
     const listed = sentencesOfDraft(draft.compiled);
     if (listed.kind === 'refused') return publishUnchecked(stage, draft, history, listed.code);
     const toCheck =

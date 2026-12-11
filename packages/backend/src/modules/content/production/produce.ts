@@ -44,6 +44,8 @@ export interface ProduceScrollDependencies {
    */
   readonly anthropic?: WriterArmDependencies;
   readonly research?: (url: string) => Promise<ResearchPage>;
+  /** Whether the writer's support repair runs (`KS_SCROLL_SUPPORT_REPAIR`, D-484 amended); on when omitted. */
+  readonly supportRepair?: boolean;
 }
 
 const TERMINAL_STATES: readonly ProductionRow['state'][] = ['published', 'rejected', 'unknown'];

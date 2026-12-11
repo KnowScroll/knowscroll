@@ -6099,6 +6099,13 @@ the gap loop agree; a recipe retired by hand is stopped and says why) with `reci
 - **The replay.** `content support-check-replay --assets <id[:revision],…> --max-requests <n> [--checker minimax|anthropic]` runs the check on stored revisions (held, rejected, released or served) and prints each sentence it marks, with the stored result of the library support check beside it. It repairs and stores nothing.
 - **Not done here.** No real model has run the check. The first measure is the replay on the 40 revisions the readers read (the numbers to look for are in the runbook: the readers' sentences it marks, the readers' sentences it misses, and the fair sentences it would send back). Until it is measured, a take made at `.v8` is as unproven as the check. The library support check still runs on the held revision, so a Scroll is read twice by a model; merging the two results is a later step.
 
+- **Amended (11 December): a switch, off on dev.** `KS_SCROLL_SUPPORT_REPAIR` (`1` by default, `0` off) turns the repair off: a draft is then held as
+  before this decision, its receipt saying `support_repair_off`, no check request is sent and no take is rejected for it. The replay on the 18
+  revisions the readers read on 10-11 December marked 22 to 51 sentences a Scroll as unsupported with either checker, the two released
+  Scrolls included: titles, signposts ("Check its work."), captions, the picture's own state words and fair paraphrases of a definition. A
+  wrongly rejected take spends one of a recipe's three, so the repair is off on dev until the check skips sentences that claim nothing and
+  judges support by meaning, and the replay agrees with the readers.
+
 ## D-485 · 2026-12-11 · The live code writer streams its answers, so a MiniMax answer over 300 s survives (#895)
 
 **Builds on** D-483 (the generator) and D-031 (an unknown outcome is never resent). **Amends** D-483 (2) ("the transport has no stream, and adding one is a

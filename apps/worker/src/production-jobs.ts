@@ -98,6 +98,7 @@ export function scrollProductionConsumers(deps: {
       withScope: deps.withScope,
       harness: deps.harness,
       model: config.reasoning.minimax?.model ?? 'none',
+      supportRepair: config.reasoning.supportRepair,
       ...(sonnetArm === undefined ? {} : { anthropic: sonnetArm }),
       ...(supportChecker === undefined ? {} : { supportChecker }),
     }),

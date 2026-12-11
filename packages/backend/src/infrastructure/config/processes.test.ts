@@ -721,6 +721,7 @@ describe('process configuration', () => {
     expect(config.reasoning).toEqual({
       provider: 'none',
       supportRepairChecker: 'minimax',
+      supportRepair: true,
       productionEnabled: false,
       roomEnabled: false,
       roomGeneration: 1,
