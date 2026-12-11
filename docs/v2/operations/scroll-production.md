@@ -409,6 +409,9 @@ is inside one batch; the kit batches are all done, the last (Earth & sky) with t
 | 5 | Machine learning, attention and its neighbours | `attention-mechanism`, `attention-example`, `attention-limits`, `transformer-architecture`, `token-embeddings`, `next-token-generation` | `attention-mechanism,attention-example,attention-limits,transformer-architecture,token-embeddings,next-token-generation` |
 | 6 | Machine learning, training and cost | `training-by-example`, `gradient-descent`, `overfitting`, `long-input-cost`, `mixture-of-experts`, `subword-tokens` | `training-by-example,gradient-descent,overfitting,long-input-cost,mixture-of-experts,subword-tokens` |
 | 7 | Earth & sky, after the kit batches | `tides-coasts`, `greenhouse-limits`, `seasons-elsewhere` | `tides-coasts,greenhouse-limits,seasons-elsewhere` |
+| 8 | Machine learning, recommender systems (#895, D-481) | `filtering-approaches`, `similar-users`, `latent-factors`, `cold-start` | `filtering-approaches,similar-users,latent-factors,cold-start` |
+| 9 | Machine learning, reinforcement learning (#895, D-481) | `reinforcement-loop`, `exploration-exploitation`, `discounted-reward`, `reward-hacking` | `reinforcement-loop,exploration-exploitation,discounted-reward,reward-hacking` |
+| 10 | Machine learning, model evaluation (#895, D-481) | `confusion-matrix`, `precision-recall`, `roc-threshold`, `accuracy-paradox` | `confusion-matrix,precision-recall,roc-threshold,accuracy-paradox` |
 
 One batch, the exact command (the first batch of three recipes, number 2; nothing is sent by the dry run):
 
