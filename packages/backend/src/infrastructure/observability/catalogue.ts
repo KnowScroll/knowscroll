@@ -332,7 +332,7 @@ export const diagnosticCatalogue = {
   'geography.quiet_settled': { severity: 'info', module: 'geography', fields: ['outcome', 'count'] },
   // The operator's backfill of groups for one universe (#871): how many stars it grouped. No person, no star, no group name.
   'geography.groups_backfilled': { severity: 'info', module: 'geography', fields: ['count'] },
-  // The night's room items (D-176) failed for one room: its slug and the sanitised error. The other rooms are still drafted and the job retries.
+  // A room's look by the residents' heartbeat failed for one room: its slug and the sanitised error. The other rooms are still looked at and the job retries.
   'rooms.feed_room_failed': { severity: 'warn', module: 'rooms', fields: ['context', 'error'] },
   // The daily purge removed reports about deleted accounts whose 90 days were over (D-055).
   'feedback.reports_purged': { severity: 'info', module: 'feedback', fields: ['count'] },

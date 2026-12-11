@@ -11,7 +11,7 @@ import type { RoomLock, RoomPorts } from './ports.js';
  * "last". `nextAfter` is only a time still ahead: a resident free to post has none, and the screen does not promise a post.
  *
  * A reader whose AI is Off is told nothing of what residents do on their own (D-249, D-276), so their profile keeps who made it, what
- * it cares about, the room's age and whether it was introduced, and carries no last time, no next time and no latest posts.
+ * it cares about, the room's age, and carries no last time, no next time and no latest posts.
  */
 export async function residentProfiles(
   p: RoomPorts,

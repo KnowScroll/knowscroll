@@ -144,7 +144,6 @@ describe('what the residents remember (real PostgreSQL, CI fixture model)', () =
         expect((await readFeed(world, member, r.roomId)).memory).toEqual({
           state: 'ready',
           text: MEMORY_TEXT,
-          by: 'residents',
         });
     });
 

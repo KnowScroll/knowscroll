@@ -48,7 +48,7 @@ export interface FeedWorld {
   /** The next post the reader makes is one the room already has (`already_there`), or is refused as too many. */
   nextPost?: 'already_there' | 'rate_limited';
   aiLevel: 'lively' | 'quieter' | 'off';
-  memory: { state: 'none' } | { state: 'ready'; text: string; by: 'residents' };
+  memory: { state: 'none' } | { state: 'ready'; text: string };
   /** Whether the library has had anything new for the room: an empty feed says so honestly. */
   posts: boolean;
 }

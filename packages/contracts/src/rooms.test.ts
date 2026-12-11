@@ -210,9 +210,7 @@ describe('the values stored rows may no longer hold (migration 0133)', () => {
   });
 
   it('says the residents wrote what is remembered, never a moderator', () => {
-    expect(
-      RoomMemorySchema.safeParse({ state: 'ready', text: 'People compared tides.', by: 'residents' }).success,
-    ).toBe(true);
+    expect(RoomMemorySchema.safeParse({ state: 'ready', text: 'People compared tides.' }).success).toBe(true);
     expect(
       RoomMemorySchema.safeParse({ state: 'ready', text: 'People compared tides.', by: 'moderator' }).success,
     ).toBe(false);

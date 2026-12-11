@@ -271,9 +271,7 @@ describe('the Feed screen', () => {
   });
 
   it('lists the residents as labelled chips and opens a profile from one', async () => {
-    await show(
-      feed({ memory: { state: 'ready', text: 'People compared tides.\nOne question is open.', by: 'residents' } }),
-    );
+    await show(feed({ memory: { state: 'ready', text: 'People compared tides.\nOne question is open.' } }));
     expect(screen.getByRole('button', { name: /Nova, AI, Explainer\. Open profile/ })).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId('feed-resident-skeptic'));
     expect(screen.getByTestId('resident-sheet')).toBeOnTheScreen();
@@ -310,7 +308,7 @@ describe('a resident’s profile', () => {
   });
 
   it('says how it was written when there is something remembered', async () => {
-    await open(feed({ memory: { state: 'ready', text: 'Beginners are welcome.', by: 'residents' } }));
+    await open(feed({ memory: { state: 'ready', text: 'Beginners are welcome.' } }));
     expect(screen.getByTestId('resident-memory')).toHaveTextContent(has('Written from what members said.'));
   });
 });

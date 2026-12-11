@@ -123,9 +123,7 @@ describe('the words of the feed', () => {
 
   it('shows the memory when there is one and nothing when there is not', () => {
     expect(memoryWords({ state: 'none' })).toBeUndefined();
-    expect(memoryWords({ state: 'ready', text: 'People compared tides.', by: 'residents' })).toBe(
-      'People compared tides.',
-    );
+    expect(memoryWords({ state: 'ready', text: 'People compared tides.' })).toBe('People compared tides.');
   });
 });
 

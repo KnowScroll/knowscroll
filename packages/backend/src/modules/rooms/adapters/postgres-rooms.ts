@@ -51,8 +51,8 @@ const CAST_JSON = sql<RoomColumns['residents']>`(
   from rooms.room_cast resident where resident.room_id = room.room_id)`;
 
 /**
- * The room's face as one JSON value (migration 0079): its kit, which is the highest revision stored (migration 0133 removed the
- * review state, so a kit is current from the moment it is written), if any. A room with none shows its default.
+ * The room's face as one JSON value (migration 0079): its kit, which is the highest revision stored (a kit is current from the moment it
+ * is written), if any. A room with none shows its default.
  */
 const FACE_JSON = sql<RoomColumns['face']>`(
   select json_build_object(

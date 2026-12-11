@@ -24,7 +24,6 @@ export const ROOM_DEBATE_MAX_HOURS = 168;
 
 /**
  * What earns a star (R3 E): a human answer marked Useful by someone else, and a debate closed by vote. An AI never earns one.
- * Spot the flaw and Launch earned stars once; migration 0133 deleted those stars with the features.
  */
 export const RoomStarActSchema = z.enum(['answer_useful', 'debate_closed']);
 export type RoomStarAct = z.infer<typeof RoomStarActSchema>;

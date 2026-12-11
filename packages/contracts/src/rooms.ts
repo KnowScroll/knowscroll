@@ -188,8 +188,7 @@ export type RoomSummary = z.infer<typeof RoomSummarySchema>;
 /**
  * What a discussion is for. Every room has one `general`, its place to talk, made with the room. A `topic` is
  * any other discussion, and a `find` is a resident's post about one library asset: it has a root, no starter, and lives in
- * the room's Feed (v3 R-8). The daily channel (`today`) and the resident introductions (`intro`) were deleted with their rows
- * by migration 0133.
+ * the room's Feed (v3 R-8).
  */
 export const RoomDiscussionKindSchema = z.enum(['general', 'topic', 'find']);
 export type RoomDiscussionKind = z.infer<typeof RoomDiscussionKindSchema>;
@@ -560,15 +559,13 @@ export type RoomResidentProfile = z.infer<typeof RoomResidentProfileSchema>;
 /**
  * What the room's residents remember about it: a few short lines derived from what members discussed, naming no member (code
  * refuses a text with a member's name or handle in it) and never from a member who keeps their messages out of what AI reads.
- * It goes (`none`) when a message it read is removed, kept out or deleted, and is written again from what is left. `by` is
- * `residents` because moderators no longer write it.
+ * It goes (`none`) when a message it read is removed, kept out or deleted, and is written again from what is left.
  */
 export const RoomMemorySchema = z.discriminatedUnion('state', [
   z.strictObject({ state: z.literal('none') }),
   z.strictObject({
     state: z.literal('ready'),
     text: z.string().min(1).max(ROOM_MEMORY_MAX_CHARS),
-    by: z.literal('residents'),
   }),
 ]);
 export type RoomMemory = z.infer<typeof RoomMemorySchema>;

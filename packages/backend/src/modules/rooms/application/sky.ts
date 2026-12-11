@@ -30,7 +30,6 @@ import {
   constellationOfStar,
   dayOf,
   finishesConstellation,
-  isStarAct,
   namingClosesAt,
   skyOf,
   starDecision,
@@ -49,7 +48,7 @@ export type AwardOutcome = 'awarded' | 'duplicate' | 'day_full';
  * (same source) earns once; a full day earns nothing more and the act is not remembered; the seventh star of a
  * constellation finishes it and offers its three names. A star names no person. The caller decided that the act is one that
  * earns (a human answer marked useful, a debate with voters); this decides only whether the room has room for it. Only
- * those two acts earn: Today and the Launch are gone (v6), so any other act is a programming error and throws.
+ * the two acts of `StarAct` earn; the type says so.
  */
 export async function awardStar(
   p: RoomPorts,
@@ -59,7 +58,6 @@ export async function awardStar(
   sourceKey: string,
   now: Date,
 ): Promise<AwardOutcome> {
-  if (!isStarAct(act)) throw new Error(`rooms: ${String(act)} does not earn a star`);
   await p.sky.lock(lock);
   const day = dayOf(now);
   const decision = starDecision({

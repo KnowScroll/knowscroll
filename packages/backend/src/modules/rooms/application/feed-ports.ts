@@ -161,7 +161,7 @@ export interface FeedStore {
   memberNames(scope: ProductionScopeTx, roomId: string): Promise<readonly string[]>;
   /** When the room's last refresh that made a call and wrote nothing ended, if one did lately. */
   lastUnwrittenRefreshAt(scope: ProductionScopeTx, roomId: string, since: Date): Promise<Date | undefined>;
-  /** Stores the derived text, unless a moderator's text stands. */
+  /** Stores the derived text, replacing what stood. */
   storeMemory(scope: ProductionScopeTx, memory: NewMemory): Promise<void>;
 }
 

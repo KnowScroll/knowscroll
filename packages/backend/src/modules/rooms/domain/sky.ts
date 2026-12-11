@@ -16,9 +16,6 @@ export const STAR_ACTS = ['answer_useful', 'debate_closed'] as const;
 /** What earns a star now. */
 export type StarAct = (typeof STAR_ACTS)[number];
 
-/** Whether a name is an act that earns a star now. */
-export const isStarAct = (act: string): act is StarAct => (STAR_ACTS as readonly string[]).includes(act);
-
 /** The UTC day of an instant, as `YYYY-MM-DD`: the unit the stars' daily cap is counted in. */
 export const dayOf = (at: Date): string => at.toISOString().slice(0, 10);
 

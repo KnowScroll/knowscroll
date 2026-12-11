@@ -154,7 +154,7 @@ test('phone: a member who is not a moderator sees what the residents remember an
   await open(
     page,
     VIEWPORTS[0].size,
-    feedWorld({ memory: { state: 'ready', text: 'People compared lensing with modified gravity.', by: 'residents' } }),
+    feedWorld({ memory: { state: 'ready', text: 'People compared lensing with modified gravity.' } }),
   );
   await page.getByTestId('now-feed-open').click();
   await page.getByTestId('feed-resident-skeptic').click();

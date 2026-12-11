@@ -88,15 +88,12 @@ describe('a resident’s find in the feed (v3 R-8, D-248)', () => {
 describe('what the residents remember (v3 R-8, D-247)', () => {
   it('says nothing, or says a bounded text and who wrote it', () => {
     expect(RoomMemorySchema.safeParse({ state: 'none' }).success).toBe(true);
-    expect(
-      RoomMemorySchema.safeParse({ state: 'ready', text: 'People compared tides.', by: 'residents' }).success,
-    ).toBe(true);
+    expect(RoomMemorySchema.safeParse({ state: 'ready', text: 'People compared tides.' }).success).toBe(true);
     expect(RoomMemorySchema.safeParse({ state: 'ready', text: 'x', by: 'a moderator' }).success).toBe(false);
-    expect(RoomMemorySchema.safeParse({ state: 'ready', text: '', by: 'residents' }).success).toBe(false);
-    expect(
-      RoomMemorySchema.safeParse({ state: 'ready', text: 'x'.repeat(ROOM_MEMORY_MAX_CHARS + 1), by: 'residents' })
-        .success,
-    ).toBe(false);
+    expect(RoomMemorySchema.safeParse({ state: 'ready', text: '' }).success).toBe(false);
+    expect(RoomMemorySchema.safeParse({ state: 'ready', text: 'x'.repeat(ROOM_MEMORY_MAX_CHARS + 1) }).success).toBe(
+      false,
+    );
   });
 });
 

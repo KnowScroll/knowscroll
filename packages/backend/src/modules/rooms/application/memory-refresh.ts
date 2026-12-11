@@ -76,10 +76,10 @@ export function memoryMaterial(
  * something it read was removed, kept out or deleted, and again after enough new messages. The same three steps as every
  * resident call, in the room scope's transaction and outside it: (1) with the room locked, code decides from rows whether a
  * refresh is due and allowed, and writes the turn's ledger row; (2) one call, plus at most one repair; (3) one transaction
- * checks that everything the call read is still retained, checks the words, stores them (unless a moderator's text stands now)
+ * checks that everything the call read is still retained, checks the words, stores them
  * and settles the turn. The words are bounded and replace what stood: nothing is appended.
  *
- * Zero calls: fewer than a handful of readable messages, nothing removed or new, a moderator's text standing, a room nobody
+ * Zero calls: fewer than a handful of readable messages, nothing removed or new, a room nobody
  * listens to, a rest after a refresh that wrote nothing, and a cap all end before step 2.
  */
 export function makeMemoryRefresh(
