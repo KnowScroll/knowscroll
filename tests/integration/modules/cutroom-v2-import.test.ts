@@ -500,9 +500,9 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
       });
     });
 
-    it('refuses a film over 60 seconds and a file over 64 MiB before copying either', async () => {
+    it('refuses a film over 120 seconds (D-477) and a file over 64 MiB before copying either', async () => {
       const long = join(root, 'long.mp4');
-      await makeClip(long, 61);
+      await makeClip(long, 121);
       const longMp4 = await measureMp4(long, ffprobe);
       const over = await refused({}, { fixtureMp4: longMp4, clipFile: long });
       expect(over.result).toMatchObject({ kind: 'closed', code: 'media_profile_refused' });
@@ -514,8 +514,8 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
 
     it('refuses a file that is longer than the result says, after copying it', async () => {
       const long = join(root, 'long-2.mp4');
-      await makeClip(long, 61);
-      // The result claims a 21 s film for a 61 s file: the profile check finds it once the file is in the store's staging area.
+      await makeClip(long, 121);
+      // The result claims a 21 s film for a 121 s file: the profile check finds it once the file is in the store's staging area.
       const claimed = {
         ...clip,
         sha256: (await measureMp4(long, ffprobe)).sha256,
