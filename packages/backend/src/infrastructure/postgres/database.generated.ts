@@ -113,6 +113,9 @@ export interface ContentConceptNodeRevisions {
   node_id: string;
   planet_facets: number | null;
   planet_units: number | null;
+  /**
+   * The question of a system or a topic, one sentence ending in "?" (8 to 120 characters), shown by a galaxy's black hole; null when the node has none. Never set on a facet (the release planner refuses it). Outside the release digest.
+   */
   question: string | null;
   revision: number;
   scene_family: string | null;
