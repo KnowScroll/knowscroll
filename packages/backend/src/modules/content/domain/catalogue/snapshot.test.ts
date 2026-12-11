@@ -144,6 +144,7 @@ describe('the catalogue after releases', () => {
     meaning,
     sceneFamily: null,
     haze: null,
+    question: null,
     sameMeaningAs: [],
   });
   const newTopic = [
@@ -302,6 +303,7 @@ describe('what a revision does to the certificates decided against the old wordi
   const semantic = {
     ...earthTides!,
     meaning: 'A coast is where land meets the sea and tides are higher in bays.',
+    question: null,
     sameMeaningAs: [],
   };
 
