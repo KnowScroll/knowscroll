@@ -57,6 +57,22 @@ const FACET_ORDER: Readonly<Record<string, readonly string[]>> = {
     'machine-learning.efficiency.sparsity',
     'machine-learning.efficiency.tokens',
   ],
+  // The three planets of #895 (D-481): new, so no stored looks to protect.
+  'machine-learning.recommender-systems': [
+    'machine-learning.recommender-systems.approaches',
+    'machine-learning.recommender-systems.similarity',
+    'machine-learning.recommender-systems.cold-start',
+  ],
+  'machine-learning.reinforcement-learning': [
+    'machine-learning.reinforcement-learning.loop',
+    'machine-learning.reinforcement-learning.exploration',
+    'machine-learning.reinforcement-learning.rewards',
+  ],
+  'machine-learning.model-evaluation': [
+    'machine-learning.model-evaluation.errors',
+    'machine-learning.model-evaluation.tradeoffs',
+    'machine-learning.model-evaluation.pitfalls',
+  ],
   'human-body.heart-and-blood': [
     'human-body.heart-and-blood.pumping',
     'human-body.heart-and-blood.pressure',
@@ -171,7 +187,8 @@ describe('the look rule (authored CI subjects over the real catalogue)', () => {
     expect(looks.some((l) => world.subjects.find((s) => s.objectId === l.objectId)?.kind === 'star')).toBe(false);
     for (const look of looks) expect(SceneLookSchema.parse(look)).toEqual(look);
     expect(count('system')).toBe(6);
-    expect(count('planet')).toBe(17);
+    // 17 -> 20: three new Machine learning topics (#895, D-481).
+    expect(count('planet')).toBe(20);
   });
 
   it('takes each system haze from the library plan: six systems, six families', () => {
@@ -198,7 +215,8 @@ describe('the look rule (authored CI subjects over the real catalogue)', () => {
       expect(Math.max(...counts) - Math.min(...counts), `after planet ${index + 1}`).toBeLessThanOrEqual(1);
     }
     const final = [...byType(existing).values()].sort();
-    expect(final).toEqual([2, 3, 3, 3, 3, 3]);
+    // 20 planets over six types: [2, 3, 3, 3, 3, 3] for 17 became [3, 3, 3, 3, 4, 4] (#895, D-481).
+    expect(final).toEqual([3, 3, 3, 3, 4, 4]);
     // The nth planet of a type records n - 1 in `variant`.
     for (const type of PLANET_TYPES)
       expect(

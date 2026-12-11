@@ -5995,6 +5995,37 @@ this branch (D-480 is the last on `dev` at `966910a6`); the coordinator renumber
   program a picture: a second `make` replaces the first. (4) Only Chromium has run a program; the reader's other browsers are D-480's open point.
 - **Reversible.** Remove the world from `ks_v2_live_picture_writer_worlds` (the command refuses) or `retire` a stored program. Nothing else changes for a reader.
 
+## D-481 · 2026-12-11 · Machine learning gains Recommender systems, Reinforcement learning and Model evaluation, with 12 recipes (#895)
+
+**Builds on** D-419 (the plan is the source of the catalogue) and D-455 (one picture style per topic). **Changes** the library's
+size: 55 recipes become 67, 17 planets become 20 and 53 facets become 62, and the test ceiling of 60 recipes becomes 70.
+
+- **The owner's words** (11 December, in chat, on the proposal of four topics): "all A" and "Q40 A". Q40 A: the three new topics are
+  Recommender systems, Reinforcement learning and Model evaluation, exactly as drafted; Convolutional networks is dropped.
+- **What.** `machine-learning.ts` gains three planets with three facets each and four recipes each. Every recipe is a document v3
+  recipe (`scrollV3`, no myth) with one to three pages on the research list (all `en.wikipedia.org`), and each plan names only today's
+  six picture kinds. Series: `filtering-approaches`, `similar-users`, `latent-factors`; `discounted-reward`, `reward-hacking`;
+  `confusion-matrix`, `precision-recall`, `accuracy-paradox`. Related moves: `cold-start` to `filtering-approaches`,
+  `reinforcement-loop` to `discounted-reward`, `roc-threshold` to `precision-recall`. A recipe has at most one related move, so
+  `reinforcement-loop` leads to one of the two recipes it relates to, and `exploration-exploitation` has none (its brief does not lean on
+  another recipe).
+- **Identities.** Fresh UUID v4 asset ids. Explanation units are `machine-learning-<planet>-<recipe-key>-v1`: the recipe key and not the
+  facet, because three pairs of recipes share a facet.
+- **Picture styles.** The three planets are fixed to `riso`, `cutout` and `notebook`, the only styles no other Machine learning planet
+  uses, since the topics of one system must differ. Twenty topics cannot keep to "no style more than twice" over nine styles (18),
+  so the rule becomes "more than three times".
+- **Passages.** For each recipe the writer is offered 20 to 58 passages (it needs 4), and every figure, number and picture word of
+  its plan sits inside one offered passage (checked with the real `extractResearch` and `evidencePassages`).
+- **Pins changed on purpose.** Recipes 50 to 60 become 50 to 70, and 55 become 67; planets 17 become 20 (library plan, picture styles,
+  match-role, look assignment); the four systems' recipes 35 become 47 and the recipes planned without a kit 33 become 45; the
+  look rule's planet types end at [3, 3, 3, 3, 4, 4]; the look rule's facet order table gains the three planets. The frozen release 1
+  plan keeps its 17.
+- **Not done here.** No recipe is produced and nothing is served. After deploy an operator runs `content catalogue sync --dry-run` and
+  `content catalogue sync`, then `content produce-library --only <keys>`. A topic is servable once it has three released Scrolls
+  over two facets. The better picture kinds the notes name (an exchange, a curve, a scatter, cells) wait for their own pull request.
+- **Watch.** The `reward-hacking` page also carries a dated item the plan does not use; a page edit can change what the writer is
+  offered, so re-check the passages before a batch.
+
 ## D-482 · 2026-12-11 · Control sentences are for screen readers; a turned-down topic's recipes are not produced; a cover shows its picture whole (#895)
 
 **Builds on** D-433 (the cover's picture), D-422 (the owner's decision on a topic that grew), D-412 (stored recipes) and D-414 (the gap

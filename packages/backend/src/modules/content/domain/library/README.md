@@ -43,7 +43,7 @@ It lives in `domain/` because the catalogue's import and its seed are pure funct
   authoring source of `content.system_closeness`. `closeness.test.ts` checks every pair of the plan has exactly one.
 - `index.ts`: assembles the systems and the `RECIPES` record. `../../production/topics.ts` is a thin
   index over it.
-- `library.test.ts`: the plan's acceptance rules (50 to 60 recipes, at least 22 interactive over all
+- `library.test.ts`: the plan's acceptance rules (50 to 70 recipes, at least 22 interactive over all
   six kinds, at least three recipes and two facets per planet, a recipe for every facet, unique identities,
   allowlisted pages). `serving.test.ts` covers the serving rules.
 
@@ -60,8 +60,21 @@ a document v3 Scroll** and none is planned as v1 or v2. None names a drawing kit
 has no kit: its pictures come from the closed set of six kinds (`statement`, `flow`, `cycle`, `grid`, `chart`, `plan`). Every drawing kit is deleted from the code (the last, `earth-sky.v1`, whose recipes were `seasons`, `seasons-hemispheres` and `seasons-limits`, with #835).
 
 The other 33 (#790) are `seasons-elsewhere`, `tides-coasts` and `greenhouse-limits` (Earth & sky); `exoplanet-kinds` (Space); the three
-immune-system recipes (Human body); the nine recipes of Computing; the twelve of Machine learning; and the five of History.
+immune-system recipes (Human body); the nine recipes of Computing; the twelve first Machine learning recipes; and the five of History.
 `docs/v2/operations/scroll-production.md` lists them by batch.
+
+Three Machine learning topics and their 12 recipes were added in #895 (D-481), each recipe planned as a document v3 Scroll from the start (so the library holds 67 recipes, 20 planets and 62 facets):
+
+| Planet | Facets | Recipes (series in order, then related moves) |
+|---|---|---|
+| `machine-learning.recommender-systems` | `approaches`, `similarity`, `cold-start` | Series `filtering-approaches`, `similar-users`, `latent-factors`; `cold-start` leads to `filtering-approaches` |
+| `machine-learning.reinforcement-learning` | `loop`, `exploration`, `rewards` | Series `discounted-reward`, `reward-hacking`; `reinforcement-loop` leads to `discounted-reward`; `exploration-exploitation` stands alone |
+| `machine-learning.model-evaluation` | `errors`, `tradeoffs`, `pitfalls` | Series `confusion-matrix`, `precision-recall`, `accuracy-paradox`; `roc-threshold` leads to `precision-recall` |
+
+Two recipes share a facet in three places (`similar-users` and `latent-factors` on `similarity`; `discounted-reward` and `reward-hacking` on
+`rewards`; `precision-recall` and `roc-threshold` on `tradeoffs`), so these recipes' explanation units are named by the recipe key
+(`machine-learning-<planet>-<recipe-key>-v1`), not by the facet. Their plans name only today's six picture kinds; the research notes found
+that some pictures (a loop between an agent and its environment, a curve, a scatter, cells of a table) would be drawn better by new kinds.
 
 **Marking a recipe changes nothing a reader is served.** The recipe's current v1 or v2 revision keeps serving until a v3 revision
 is produced, read and released; the release policy releases a v3 that replaces a served v1 or v2 when every check passes. Until

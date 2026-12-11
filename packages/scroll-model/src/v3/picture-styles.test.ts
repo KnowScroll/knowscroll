@@ -33,8 +33,9 @@ describe('picture styles', () => {
     expect(pictureStyleOfTopic(undefined)).toBeUndefined();
   });
 
-  it('fixes the style of each of the seventeen catalogue topics', () => {
-    expect(CATALOGUE_PICTURE_STYLE_TOPICS).toHaveLength(17);
+  it('fixes the style of each of the twenty catalogue topics', () => {
+    // 17 -> 20: the three Machine learning topics of #895 (D-481).
+    expect(CATALOGUE_PICTURE_STYLE_TOPICS).toHaveLength(20);
     expect(Object.fromEntries(CATALOGUE_PICTURE_STYLE_TOPICS.map((topic) => [topic, styleOf(topic)]))).toEqual({
       'earth.seasons': 'notebook',
       'earth.tides': 'cutout',
@@ -46,6 +47,9 @@ describe('picture styles', () => {
       'machine-learning.transformers': 'blueprint',
       'machine-learning.training': 'chalk',
       'machine-learning.efficiency': 'sketch',
+      'machine-learning.recommender-systems': 'riso',
+      'machine-learning.reinforcement-learning': 'cutout',
+      'machine-learning.model-evaluation': 'notebook',
       'human-body.heart-and-blood': 'notebook',
       'human-body.nervous-system': 'sketch',
       'human-body.immune-system': 'cutout',
@@ -56,7 +60,7 @@ describe('picture styles', () => {
     });
   });
 
-  it('gives the topics of one system different styles, and uses no style more than twice', () => {
+  it('gives the topics of one system different styles, and uses no style more than three times', () => {
     const bySystem = new Map<string, PictureStyleId[]>();
     const uses = new Map<PictureStyleId, number>();
     for (const topic of CATALOGUE_PICTURE_STYLE_TOPICS) {
@@ -65,7 +69,8 @@ describe('picture styles', () => {
       uses.set(style, (uses.get(style) ?? 0) + 1);
     }
     for (const styles of bySystem.values()) expect(new Set(styles).size).toBe(styles.length);
-    for (const count of uses.values()) expect(count).toBeLessThanOrEqual(2);
+    // Twice -> three times: twenty topics cannot fit nine styles at two each (18), and the new Machine learning topics could only take styles its first four did not use (D-481).
+    for (const count of uses.values()) expect(count).toBeLessThanOrEqual(3);
   });
 
   it('lists the styles that suit each system, and all nine for any other', () => {

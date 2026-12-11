@@ -47,6 +47,18 @@ export const LIBRARY_SERIES: readonly LibrarySeries[] = [
     id: 'library.machine-learning.training',
     parts: ['training-by-example', 'gradient-descent', 'overfitting'],
   },
+  // How a service chooses what to suggest, then how similar users and hidden factors find it. Cold start is a related move, not a part.
+  {
+    id: 'library.machine-learning.recommender-systems',
+    parts: ['filtering-approaches', 'similar-users', 'latent-factors'],
+  },
+  // A reward that scores a good move badly now, then what goes wrong when the reward is only a stand-in.
+  { id: 'library.machine-learning.reinforcement-learning', parts: ['discounted-reward', 'reward-hacking'] },
+  // Count the mistakes by kind, then the two rates built on them, then why one score (accuracy) can mislead.
+  {
+    id: 'library.machine-learning.model-evaluation',
+    parts: ['confusion-matrix', 'precision-recall', 'accuracy-paradox'],
+  },
   // A neuron's signal, then the step from one neuron to the next.
   { id: 'library.human-body.nervous-system', parts: ['action-potential', 'synapse-signalling'] },
   // The first response, the learned response, then the memory that makes a second exposure faster.
@@ -86,6 +98,9 @@ export const LIBRARY_RELATED: readonly LibraryRelatedLink[] = [
   { from: 'mixture-of-experts', to: 'long-input-cost', label: 'Another way to keep models affordable' },
   { from: 'token-embeddings', to: 'subword-tokens', label: 'How text is cut into tokens' },
   { from: 'subword-tokens', to: 'token-embeddings', label: 'How tokens become numbers' },
+  { from: 'cold-start', to: 'filtering-approaches', label: 'The two ways a service picks what to suggest' },
+  { from: 'reinforcement-loop', to: 'discounted-reward', label: 'Why a good move can score badly at first' },
+  { from: 'roc-threshold', to: 'precision-recall', label: 'Two rates that pull against each other' },
   { from: 'cardiac-cycle', to: 'blood-pressure', label: 'What sets the pressure in the vessels' },
   { from: 'blood-pressure', to: 'cardiac-cycle', label: 'How each beat pushes blood' },
   { from: 'oxygen-transport', to: 'cardiac-cycle', label: 'The pump that moves it' },
