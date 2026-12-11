@@ -32,32 +32,51 @@ export interface GalaxyLook {
   readonly neighbours: number;
 }
 
+/**
+ * How much of each layer the moment of promotion lets show (`galaxy-moment.ts`): the galaxy is held back while its star
+ * becomes it. All 1 once the galaxy is whole, which is what a galaxy at rest is.
+ */
+export interface LookShares {
+  readonly haze: number;
+  readonly points: number;
+  readonly hole: number;
+  /** The names of the galaxy's stars and of its heart. */
+  readonly names: number;
+  /** How far the cluster's other stars have stepped back toward their dimmed look: 0 whole, 1 as at the galaxy. */
+  readonly dim: number;
+}
+
+const WHOLE: LookShares = { haze: 1, points: 1, hole: 1, names: 1, dim: 1 };
+
 /** The camera's distance, and the galaxy's and the hole's radii on screen in layout points. */
 export interface LookInput {
   readonly distance: number;
   readonly galaxyPx: number;
   readonly holePx: number;
   readonly distances: GalaxyDistances;
+  /** Layers a moment holds back; absent at rest. */
+  readonly shares?: LookShares;
 }
 
 /** `smooth` over the logarithm of a distance, so a share runs evenly across a flight that changes distance tenfold. */
 const smoothLog = (from: number, to: number, value: number): number =>
   smooth(Math.log(from), Math.log(to), Math.log(Math.max(value, 1e-9)));
 
-export function galaxyLook({ distance, galaxyPx, holePx, distances }: LookInput): GalaxyLook {
+export function galaxyLook({ distance, galaxyPx, holePx, distances, shares = WHOLE }: LookInput): GalaxyLook {
   const stars = 1 - smooth(distances.galaxy * 1.6, distances.galaxy * 4, distance);
   return {
     haze:
       (1 - smooth(900, 7000, galaxyPx)) *
       smooth(0.5, 2, galaxyPx) *
-      lerp(0.3, 1, smooth(distances.star * 3, distances.galaxy * 0.5, distance)),
-    points: lerp(0.6, 1, smooth(24, 50, galaxyPx)) * (1 - smooth(30000, 60000, galaxyPx)),
-    hole: smooth(60, 120, galaxyPx),
+      lerp(0.3, 1, smooth(distances.star * 3, distances.galaxy * 0.5, distance)) *
+      shares.haze,
+    points: lerp(0.6, 1, smooth(24, 50, galaxyPx)) * (1 - smooth(30000, 60000, galaxyPx)) * shares.points,
+    hole: smooth(60, 120, galaxyPx) * shares.hole,
     stars,
-    starNames: smooth(60, 110, galaxyPx) * stars,
-    heartName: smooth(60, 120, galaxyPx) * 0.9 * (1 - smooth(12, 30, holePx)),
+    starNames: smooth(60, 110, galaxyPx) * stars * shares.names,
+    heartName: smooth(60, 120, galaxyPx) * 0.9 * (1 - smooth(12, 30, holePx)) * shares.names,
     galaxyName: (1 - smooth(34, 70, galaxyPx)) * smooth(3.5, 7, galaxyPx),
-    neighbours: lerp(NEIGHBOUR_DIM, 1, smoothLog(distances.galaxy, distances.cluster, distance)),
+    neighbours: lerp(1, lerp(NEIGHBOUR_DIM, 1, smoothLog(distances.galaxy, distances.cluster, distance)), shares.dim),
   };
 }
 
