@@ -160,7 +160,7 @@ for (const style of STYLES) {
     test(`${style} draws every sample at every whole and quarter position with no fault, at ${run.label}`, async ({
       page,
     }) => {
-      test.setTimeout(240_000);
+      test.setTimeout(420_000);
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(`pageerror ${error.message}`));
       page.on('console', (message) => {
@@ -168,9 +168,12 @@ for (const style of STYLES) {
       });
       await openBoard(page, style, run);
       const samples = await page.evaluate(() => (window as unknown as { __ksPictures: Bridge }).__ksPictures.samples());
-      // The board has the real pictures of the prototype's checker and the authored ones for the forms they lack.
-      expect(samples.length).toBeGreaterThanOrEqual(17);
-      expect(new Set(samples.map((s) => s.kind))).toEqual(new Set(['cycle', 'flow', 'grid', 'chart', 'statement']));
+      // The board has the real pictures of the prototype's checker and the authored ones for the forms they lack, and the
+      // newer kinds that have a drawer: links, slots, exchange and amounts (the real samples of the picture kinds fixture).
+      expect(samples.length).toBeGreaterThanOrEqual(17 + 15);
+      expect(new Set(samples.map((s) => s.kind))).toEqual(
+        new Set(['cycle', 'flow', 'grid', 'chart', 'statement', 'links', 'slots', 'exchange', 'amounts']),
+      );
       const faults: string[] = [];
       let drawn = 0;
       for (const { key, states } of samples) {
@@ -198,6 +201,10 @@ for (const style of STYLES) {
     });
   }
 }
+
+// The reader's largest text size (200 %) is not swept here: the board builds every sample at once, which on a loaded runner holds
+// the page past any sane wait, while a reader draws one or two pictures at a time. What 200 % must do (fit with no fault, or fail the
+// audit so the host draws the list) is the pen's audit, unit-tested in packages/ui (styled/), and the host's fallback is tested there.
 
 const words = (() => {
   const document = fence as unknown as ScrollDocumentV3;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PICTURE_KINDS, SCROLL_SHAPES } from '@knowscroll/scroll-model';
+import { ORIGINAL_PICTURE_KINDS, SCROLL_SHAPES } from '@knowscroll/scroll-model';
 import { PICTURE_KIND_IDS, SCROLL_SHAPE_IDS } from '../../domain/library/plan.js';
 import { TOPICS } from '../topics.js';
 import { parseSpikeArms, parseSpikeTopicsV3, SPIKE_TOPICS_V3, spikePlanV3 } from './plans.js';
@@ -63,8 +63,8 @@ describe('the plan table of the v3 spike', () => {
     ]);
   });
 
-  it('uses the kinds and shapes of the document, so a plan the writer reads is one the compile can check', () => {
-    expect([...PICTURE_KIND_IDS]).toEqual([...PICTURE_KINDS]);
+  it('uses the kinds and shapes of the document the writer can make (the first six kinds, #895), so a plan the writer reads is one the compile can check', () => {
+    expect([...PICTURE_KIND_IDS]).toEqual([...ORIGINAL_PICTURE_KINDS]);
     expect([...SCROLL_SHAPE_IDS]).toEqual([...SCROLL_SHAPES]);
   });
 });

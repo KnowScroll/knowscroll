@@ -8,11 +8,13 @@ import {
   regenerateCommand,
 } from './library-operator.js';
 import { dryRunCommand } from './dry-run-operator.js';
-import { backfillGroupsCommand, reconcileCoverageCommand } from './geography-operator.js';
+import { backfillGroupsCommand, correctNamesCommand, reconcileCoverageCommand } from './geography-operator.js';
 import { journeyCommand } from './journey-operator.js';
 import { catalogueCommand } from './catalogue-operator.js';
 import { cleanupOldScrollsCommand } from './old-scroll-cleanup-operator.js';
 import { proposeRecipesCommand, recipesCommand } from './recipes-operator.js';
+import { livePictureCommand } from './live-picture-operator.js';
+import { livePictureMakeCommand } from './live-picture-make-operator.js';
 import { findPagesCommand, searchLedgerCommand, searchSettleCommand } from './research-search-operator.js';
 import { proposeTopicCommand, topicCandidatesCommand, topicDecisionCommand } from './topic-operator.js';
 import { cutroom2Command } from './cutroom2-operator.js';
@@ -47,6 +49,7 @@ import { createDatabase, makeWithProductionScope, type Database } from '@knowscr
 import {
   reasoningOperatorFor,
   configuredModelPort,
+  configuredAnthropicModelPort,
   makeProductionReasoningHarness,
   productionHarnessSettings,
   postgresProductionHarnessPorts,
@@ -58,6 +61,7 @@ import {
   requestBoundOf,
 } from '@knowscroll/backend/modules/content';
 import { produceScrollUseCase, readmitCoverageUseCase } from '@knowscroll/backend/modules/content/nest-providers';
+import { writerArmOf } from './library-operator.js';
 import { reconcileCoverageDirty } from '@knowscroll/backend/modules/personal-context/nest-providers';
 
 /**
@@ -81,6 +85,7 @@ import { reconcileCoverageDirty } from '@knowscroll/backend/modules/personal-con
  *   composer prune-backfill [--max-universes <1-5000>]   one-off: delete old expired Composer decisions nothing holds, no lookback, in bounded batches; counts only (composer-operator.ts, #674)
  *   geography dry-run --universe <uuid> | planner dry-run --universe <uuid>   what one Cartographer or Planner run would do for one universe now: READ ONLY, rolled back, no model, counts and codes only (dry-run-operator.ts, D-411)
  *   geography reconcile-coverage [--universe <uuid>] [--dry-run]   one-time: mark every topic that has a support key dirty, so the Cartographer reads each once, newest first, in paced batches; counts only, no model, no run (geography-operator.ts, D-416)
+ *   geography correct-names [--universe <uuid>] [--dry-run]   one-off: make every place whose label is not its catalogue name due now, so the quiet sweep and settle put each name right by the rules, with no model and no run; counts only (geography-operator.ts, #929, D-477)
  *   geography backfill-groups [--dry-run] [--limit <n>]   one-off: group every person's existing stars at once, by code and with no model, instead of at their next Cartographer run; a new group takes its first star's name (geography-operator.ts, #871, D-446)
  *   composer replay-policy --since <date> [--limit <n>] [--intent-weight <x>] [--recent-topic-penalty <x>] [--sweep]   stored vertical decisions re-run under Composer policy v0 and v1; counts only (composer-operator.ts, D-190)
  *   rooms kit|kit-list|kit-review|backdrop|backdrop-list|backdrop-review|spend|backdrop-reconcile|backdrop-write-off   every room's face and painted backdrops within $1 (rooms-face-operator.ts, D-166, D-170)
@@ -99,8 +104,11 @@ import { reconcileCoverageDirty } from '@knowscroll/backend/modules/personal-con
  *   content find-pages --topic <planet id> [--facet <facet id>] [--dry-run]   new research pages for a planet by web search, on the research host list only; off unless KS_RESEARCH_SEARCH_ENABLED=1 and a daily cap above 0; --dry-run prints the queries and sends nothing (research-search-operator.ts, #895)
  *   content search-ledger [--day <YYYY-MM-DD>] [--state <s>] [--limit <n>]   the ledger of web searches, counts by state and no query text (research-search-operator.ts, #895)
  *   content search-settle --id <search id> --reason <text>   write off a search of unknown outcome; sends nothing (research-search-operator.ts, #895)
+ *   content live-picture put --asset <uuid> --revision <n> --picture <picture id> --file <take.json> [--score <0-10>] [--model <name>] | list [--asset <uuid>] | retire --asset <uuid> --revision <n> --picture <picture id>   live code pictures (D-480): store a model-written program (a prototype take file) for one picture of a stored document v3 revision after the store-time check, list the stored ones, or retire one so the fixed picture is drawn again; no model call, nothing is run (live-picture-operator.ts, #895)
+ *   content live-picture candidates [--limit <1-500>]   the pictures of served mechanism Scrolls that may get a live program, with whether one is stored; reads only (live-picture-make-operator.ts, #895, D-483)
+ *   content live-picture make --asset <uuid> --revision <n> --picture <picture id> [--best <1-5>] [--rounds <0-4>] [--dry-run]   MiniMax writes a live program (best of three, repaired from the checker's fault lines), the checker runs it in a network-blocked Chrome under time limits, the strict Sonnet judge scores it, and it is stored at 6 of 10 or more; dev, ci and local only (live-picture-make-operator.ts, #895, D-483)
  *   content catalogue sync [--dry-run] | content catalogue status   the topic catalogue as data: import the library plan as the next release, make topics with released supply servable (catalogue-operator.ts, D-419)
- *   content regenerate --only <keys> [--dry-run]            another take of a served v2 library Scroll, stored held until release (library-operator.ts, D-197)
+ *   content regenerate --only <keys|all-published> [--writer minimax|anthropic] [--dry-run | --estimate]   another take of a served library Scroll, stored held until release; `--writer anthropic` sends the Sonnet writer's takes (its own three per recipe, D-477) and `--estimate` prints their cost with no model call (library-operator.ts, D-197, D-477)
  *   content review-list [--all] [--show-check] | review-show --asset <id> [--revision <n>] [--sources] [--show-check]   library v2 Scrolls held for review, and their text with the answer check (review-operator.ts, D-138, D-198)
  *   content release --asset <id> --revision <n> | reject --asset <id> --revision <n> --reason <text>   the two decisions; both are recorded with who and when
  *   content policy approve-topic --topic <id> | revoke-topic --topic <id> | withdraw --asset <id> --revision <n> | status   the release policy of held library Scrolls (off until KS_CONTENT_AUTO_RELEASE_ENABLED=1): approve or revoke a topic once, withdraw a Scroll the policy released and revoke its topic, and counts (policy-operator.ts, D-418)
@@ -111,7 +119,7 @@ import { reconcileCoverageDirty } from '@knowscroll/backend/modules/personal-con
  * unresolved liability and its reason, and does not prove that the provider stopped work.
  */
 const usage =
-  'usage: operator.js geography dry-run --universe <uuid> | operator.js geography reconcile-coverage [--universe <uuid>] [--dry-run] | operator.js geography backfill-groups [--dry-run] [--limit <1-1000>] | operator.js planner dry-run --universe <uuid> | operator.js evidence rebuild-interest-rollups [--max-universes <1-5000>] | operator.js composer prune-backfill [--max-universes <1-5000>] | operator.js composer replay-policy --since <ISO date> [--limit <1-20000>] [--intent-weight <0-1>] [--recent-topic-penalty <0-1>] [--sweep] | operator.js scenes backfill-looks [--dry-run] [--limit <1-1000>] | operator.js rooms seed [--dry-run] | rooms moderator --room <slug> --account <uuid> [--remove] | rooms kit | kit-list | kit-review | backdrop | backdrop-list | backdrop-review | spend | backdrop-reconcile | backdrop-write-off | rituals | ritual-list | ritual-review | feed | scout (see `rooms` for its options) | operator.js journey <id> | journey --account <accountId> [--json] | operator.js reel <check | order | follow | receive | status | write-off | settle> (see `reel` for its options) | operator.js cutroom2 <follow | import | publish | status | write-off | adopt-test> (see `cutroom2` for its options) | operator.js content produce-scroll --topic <recipe key> [--take <1-6>] [--dry-run] [--resume] | operator.js content writer-spike-v3 --topics <recipe keys> --arms <a,b> [--raw-dir <absolute dir>] [--out <file>] [--concurrency <1-4>] [--spike-id <id>] | operator.js content writer-spike-v3-blind --in <out file> --page <html file> --key <key file> [--seed <n>] | operator.js content produce-library [--only <keys>] [--interactive-first] [--dry-run] | operator.js content cleanup-old-scrolls (--dry-run | --run) | operator.js content propose-recipes --topic <planet id> [--facet <facet id>] [--retry <1-2>] [--dry-run] | operator.js content propose-recipes --topic <planet id> [--facet <facet id>] [--dry-run] | operator.js content recipes [--status checked | queued | produced | retired] | operator.js content propose-topic --page <url> [--dry-run] | operator.js content topic-candidates [--status pending | eligible | operator.js content catalogue sync [--dry-run] | content catalogue status | operator.js content regenerate --only <keys> [--dry-run] | operator.js content production-status [--only <keys>] | operator.js supply recover-open-demand [--dry-run] | operator.js supply expire-stale-planned-demand [--dry-run] [--limit <1-1000>] | operator.js supply gaps [--status open | briefed | commissioned | closed | rejected | proposed | refused | admitted | blocked_unknown] | operator.js content topic approve --topic <topic id> | content topic reject --topic <topic id> | operator.js content find-pages --topic <planet id> [--facet <facet id>] [--dry-run] | operator.js content search-ledger [--day <YYYY-MM-DD>] [--state reserved | ok | failed | unknown | written_off] [--limit <1-500>] | operator.js content search-settle --id <search id> --reason <text> | supply gaps settle --key <hex> [--reopen | --close] | operator.js content readmit-coverage [--dry-run] | operator.js content admit-continuity [--dry-run] | operator.js content review-list [--all] [--show-check] | content review-show --asset <uuid> [--revision <n>] [--sources] [--show-check] | operator.js content review-list [--all] | content review-show --asset <uuid> [--revision <n>] [--sources] | content release --asset <uuid> --revision <n> | content reject --asset <uuid> --revision <n> --reason <text> | operator.js content policy approve-topic --topic <id> | content policy revoke-topic --topic <id> | content policy withdraw --asset <uuid> --revision <n> | content policy status | operator.js content support-check-replay [--since <ISO date>] [--limit <1-500>] --max-requests <0-1000> [--fail-on-partial] | operator.js content support-check-replay [--since <ISO date>] [--limit <1-500>] --max-requests <0-1000> | operator.js reasoning write-off --attempt <uuid> --reason <text> | reasoning unknown [--limit <n>] | reasoning sweep-dispatched [--older-than-seconds <n>] | reasoning purge-expired | reasoning rejected [--limit <n>] [--attempt <uuid>] | operator.js canary run [--personas <ids>] [--base-url <url>] [--speed <1-60 | max>] [--many <1-60>] [--wait <seconds>] [--timeout <minutes>] [--keep] [--strict] [--allow-stage] | operator.js canary cleanup [--run <id>] [--dry-run] | max>] [--many <1-60>] [--wait <seconds>] [--keep]';
+  'usage: operator.js geography dry-run --universe <uuid> | operator.js geography reconcile-coverage [--universe <uuid>] [--dry-run] | operator.js geography correct-names [--universe <uuid>] [--dry-run] | operator.js geography backfill-groups [--dry-run] [--limit <1-1000>] | operator.js planner dry-run --universe <uuid> | operator.js evidence rebuild-interest-rollups [--max-universes <1-5000>] | operator.js composer prune-backfill [--max-universes <1-5000>] | operator.js composer replay-policy --since <ISO date> [--limit <1-20000>] [--intent-weight <0-1>] [--recent-topic-penalty <0-1>] [--sweep] | operator.js scenes backfill-looks [--dry-run] [--limit <1-1000>] | operator.js rooms seed [--dry-run] | rooms moderator --room <slug> --account <uuid> [--remove] | rooms kit | kit-list | kit-review | backdrop | backdrop-list | backdrop-review | spend | backdrop-reconcile | backdrop-write-off | rituals | ritual-list | ritual-review | feed | scout (see `rooms` for its options) | operator.js journey <id> | journey --account <accountId> [--json] | operator.js reel <check | order | follow | receive | status | write-off | settle> (see `reel` for its options) | operator.js cutroom2 <follow | import | publish | status | write-off | adopt-test> (see `cutroom2` for its options) | operator.js content produce-scroll --topic <recipe key> [--take <1-6>] [--writer minimax|anthropic] [--dry-run] [--resume] | operator.js content writer-spike-v3 --topics <recipe keys> --arms <a,b> [--raw-dir <absolute dir>] [--out <file>] [--concurrency <1-4>] [--spike-id <id>] | operator.js content writer-spike-v3-blind --in <out file> --page <html file> --key <key file> [--seed <n>] | operator.js content produce-library [--only <keys>] [--writer minimax|anthropic] [--interactive-first] [--dry-run] | operator.js content cleanup-old-scrolls (--dry-run | --run) | operator.js content propose-recipes --topic <planet id> [--facet <facet id>] [--retry <1-2>] [--dry-run] | operator.js content propose-recipes --topic <planet id> [--facet <facet id>] [--dry-run] | operator.js content recipes [--status checked | queued | produced | retired] | operator.js content propose-topic --page <url> [--dry-run] | operator.js content topic-candidates [--status pending | eligible | operator.js content catalogue sync [--dry-run] | content catalogue status | operator.js content regenerate --only <keys|all-published> [--writer minimax|anthropic] [--dry-run | --estimate] | operator.js content production-status [--only <keys>] [--writer minimax|anthropic] | operator.js supply recover-open-demand [--dry-run] | operator.js supply expire-stale-planned-demand [--dry-run] [--limit <1-1000>] | operator.js supply gaps [--status open | briefed | commissioned | closed | rejected | proposed | refused | admitted | blocked_unknown] | operator.js content topic approve --topic <topic id> | content topic reject --topic <topic id> | operator.js content find-pages --topic <planet id> [--facet <facet id>] [--dry-run] | operator.js content search-ledger [--day <YYYY-MM-DD>] [--state reserved | ok | failed | unknown | written_off] [--limit <1-500>] | operator.js content search-settle --id <search id> --reason <text> | supply gaps settle --key <hex> [--reopen | --close] | operator.js content readmit-coverage [--dry-run] | operator.js content admit-continuity [--dry-run] | operator.js content review-list [--all] [--show-check] | content review-show --asset <uuid> [--revision <n>] [--sources] [--show-check] | operator.js content review-list [--all] | content review-show --asset <uuid> [--revision <n>] [--sources] | content release --asset <uuid> --revision <n> | content reject --asset <uuid> --revision <n> --reason <text> | operator.js content policy approve-topic --topic <id> | content policy revoke-topic --topic <id> | content policy withdraw --asset <uuid> --revision <n> | content policy status | operator.js content support-check-replay [--since <ISO date>] [--limit <1-500>] --max-requests <0-1000> [--fail-on-partial] | operator.js content support-check-replay [--since <ISO date>] [--limit <1-500>] --max-requests <0-1000> | operator.js reasoning write-off --attempt <uuid> --reason <text> | reasoning unknown [--limit <n>] | reasoning sweep-dispatched [--older-than-seconds <n>] | reasoning purge-expired | reasoning rejected [--limit <n>] [--attempt <uuid>] | operator.js canary run [--personas <ids>] [--base-url <url>] [--speed <1-60 | max>] [--many <1-60>] [--wait <seconds>] [--timeout <minutes>] [--keep] [--strict] [--allow-stage] | operator.js canary cleanup [--run <id>] [--dry-run] | max>] [--many <1-60>] [--wait <seconds>] [--keep] | operator.js content live-picture put --asset <uuid> --revision <n> --picture <picture id> --file <take.json> [--score <0-10>] [--model <name>] | content live-picture list [--asset <uuid>] | content live-picture retire --asset <uuid> --revision <n> --picture <picture id> | content live-picture candidates [--limit <1-500>] | content live-picture make --asset <uuid> --revision <n> --picture <picture id> [--best <1-5>] [--rounds <0-4>] [--dry-run]';
 
 const operatorName = /^[a-z_][a-z0-9_.-]{0,31}$/;
 
@@ -147,12 +155,20 @@ async function main(): Promise<number> {
   // Its `--run` is a switch, where `content import-cutroom-reel --run` below takes a value, so it parses its own arguments.
   if (process.argv[2] === 'content' && process.argv[3] === 'cleanup-old-scrolls')
     return cleanupOldScrollsCommand(process.argv.slice(2), print, logEvent);
+  if (process.argv[2] === 'content' && process.argv[3] === 'live-picture') {
+    // `candidates` and `make` read the world's reasoning settings and drive Chrome (#895, D-483); `put`, `list` and `retire` call no model.
+    if (process.argv[4] === 'candidates' || process.argv[4] === 'make')
+      return livePictureMakeCommand(process.argv.slice(2), print, logEvent, { source: operatorSource(process.env) });
+    return livePictureCommand(process.argv.slice(2), print, logEvent);
+  }
   if (process.argv[2] === 'reel') return reelCommand(process.argv.slice(3), print, logEvent);
   if (process.argv[2] === 'cutroom2') return cutroom2Command(process.argv.slice(3), print, logEvent);
   if (process.argv[2] === 'journey') return journeyCommand(process.argv.slice(3), print, logEvent);
   if (process.argv[2] === 'rooms') return roomsCommand(process.argv.slice(3), print, logEvent);
   if (process.argv[2] === 'geography' && process.argv[3] === 'reconcile-coverage')
     return reconcileCoverageCommand(process.argv.slice(2), print, logEvent);
+  if (process.argv[2] === 'geography' && process.argv[3] === 'correct-names')
+    return correctNamesCommand(process.argv.slice(2), print, logEvent);
   if (process.argv[2] === 'geography' && process.argv[3] === 'backfill-groups')
     return backfillGroupsCommand(process.argv.slice(2), print, logEvent);
   if (process.argv[2] === 'geography' || process.argv[2] === 'planner')
@@ -171,6 +187,8 @@ async function main(): Promise<number> {
         reopen: { type: 'boolean', default: false },
         close: { type: 'boolean', default: false },
         only: { type: 'string' },
+        writer: { type: 'string' },
+        estimate: { type: 'boolean', default: false },
         'interactive-first': { type: 'boolean', default: false },
         'dry-run': { type: 'boolean', default: false },
         resume: { type: 'boolean', default: false },
@@ -225,11 +243,21 @@ async function main(): Promise<number> {
       print({ result: 'take_refused', maxTakeNumber: MAX_TAKE_NUMBER });
       return 2;
     }
+    const arm = writerArmOf(args.values.writer);
+    if (arm === undefined) {
+      print({ result: 'writer_refused', writers: ['minimax', 'anthropic'] });
+      return 2;
+    }
     try {
       // Both dry and real paths validate the allowlisted world before touching the database/provider.
       if (args.values['dry-run']) {
         readContentOperatorConfig(process.env);
-        print({ command: 'content produce-scroll', outcome: 'dry_run', requestBound: requestBoundOf(topic) });
+        print({
+          command: 'content produce-scroll',
+          writer: arm,
+          outcome: 'dry_run',
+          requestBound: requestBoundOf(topic),
+        });
         return 0;
       }
       const contentConfig = readScrollProductionOperatorConfig(process.env);
@@ -256,16 +284,50 @@ async function main(): Promise<number> {
             settings: productionHarnessSettings(contentConfig.reasoning, operatorSource(process.env)),
           }),
         );
+        // The Sonnet writer's harness: the same ledger, scope and caps over the Anthropic port, built only for `--writer anthropic`,
+        // and only when this shell holds the key and the switch (the same variables the worker reads).
+        const sonnet = arm === 'anthropic' ? configuredAnthropicModelPort(contentConfig.reasoning) : undefined;
+        if (arm === 'anthropic' && (sonnet === undefined || contentConfig.reasoning.anthropic === undefined)) {
+          print({
+            result: 'writer_unavailable',
+            writer: arm,
+            needs: 'KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1 and ANTHROPIC_API_KEY',
+          });
+          return 2;
+        }
         const produce = produceScrollUseCase({
           db: contentDatabase.db,
           authority: { scopeId: 'scroll-supply', generation: contentConfig.productionGeneration },
           withScope,
           harness,
           model: model?.model ?? 'none',
+          ...(sonnet === undefined || contentConfig.reasoning.anthropic === undefined
+            ? {}
+            : {
+                anthropic: {
+                  harness: makeProductionReasoningHarness(
+                    postgresProductionHarnessPorts({
+                      db: contentDatabase.db,
+                      withProductionScope: withScope,
+                      enabled: contentConfig.reasoning.productionEnabled,
+                      model: sonnet,
+                      logEvent,
+                      settings: productionHarnessSettings(contentConfig.reasoning, operatorSource(process.env)),
+                    }),
+                  ),
+                  model: sonnet.model,
+                  budget: contentConfig.reasoning.anthropic.writerCap,
+                },
+              }),
         });
-        print({ command: 'content produce-scroll', requestBound: requestBoundOf(topic), outcome: 'starting' });
-        const result = await produce(topic, false, abort.signal, args.values.resume, take);
-        print({ command: 'content produce-scroll', ...result });
+        print({
+          command: 'content produce-scroll',
+          writer: arm,
+          requestBound: requestBoundOf(topic),
+          outcome: 'starting',
+        });
+        const result = await produce(topic, false, abort.signal, args.values.resume, take, arm);
+        print({ command: 'content produce-scroll', writer: arm, ...result });
         return result.outcome === 'published' ? 0 : 2;
       } finally {
         process.off('SIGTERM', stop);
@@ -302,6 +364,7 @@ async function main(): Promise<number> {
     return produceLibraryCommand(
       {
         ...(args.values.only === undefined ? {} : { only: args.values.only }),
+        ...(args.values.writer === undefined ? {} : { writer: args.values.writer }),
         interactiveFirst: args.values['interactive-first'],
         dryRun: args.values['dry-run'],
       },
@@ -358,7 +421,12 @@ async function main(): Promise<number> {
     );
   if (area === 'content' && command === 'regenerate' && args.positionals.length === 2)
     return regenerateCommand(
-      { ...(args.values.only === undefined ? {} : { only: args.values.only }), dryRun: args.values['dry-run'] },
+      {
+        ...(args.values.only === undefined ? {} : { only: args.values.only }),
+        ...(args.values.writer === undefined ? {} : { writer: args.values.writer }),
+        dryRun: args.values['dry-run'],
+        estimate: args.values.estimate,
+      },
       print,
       logEvent,
     );
@@ -457,7 +525,14 @@ async function main(): Promise<number> {
       logEvent,
     );
   if (area === 'content' && command === 'production-status' && args.positionals.length === 2)
-    return productionStatusCommand(args.values.only === undefined ? {} : { only: args.values.only }, print, logEvent);
+    return productionStatusCommand(
+      {
+        ...(args.values.only === undefined ? {} : { only: args.values.only }),
+        ...(args.values.writer === undefined ? {} : { writer: args.values.writer }),
+      },
+      print,
+      logEvent,
+    );
   if (area === 'content' && command === 'admit-continuity' && args.positionals.length === 2)
     return admitContinuityCommand({ dryRun: args.values['dry-run'] }, print, logEvent);
   if (area === 'content' && command === 'readmit-coverage' && args.positionals.length === 2) {

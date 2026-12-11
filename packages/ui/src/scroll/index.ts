@@ -23,10 +23,14 @@ export * from './reader';
 export * from './calls';
 export * from './folio';
 export {
+  LIVE_PICTURES,
   PICTURE_STYLE_IDS,
   PictureDrawing,
   portedStyleIds,
+  setLivePictureFontSource,
   setPictureFontLoader,
+  type LiveFontFace,
+  type LiveFontSource,
   type PictureFontFamily,
   type PictureFontLoader,
   type PictureStyleId,

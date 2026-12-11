@@ -12,6 +12,8 @@ import { layoutPicture } from './layout';
 import { pictureColours } from './palette';
 import { PictureSvg } from './picture-svg';
 import type { PictureScene } from './scene';
+import { LIVE_PICTURES, LiveDrawing } from './live/live-drawing';
+import { useLiveProgram } from './live/live-programs';
 import { canDrawStyled } from './styled/can-draw';
 import { plateKey, plateOf, type Plate } from './styled/plates';
 import { StyledPicture, STYLED_PICTURES } from './styled/styled-picture';
@@ -67,7 +69,7 @@ export interface PictureDrawingProps {
 /**
  * What the styled engine found when it drew this picture in this session: how tall the drawing chose to be and the least
  * scale at which its labels are readable (`drawn`), or that it could not draw it. `undefined` when the picture is not
- * drawn by the engine (no style, a style not ported, a plan, native) or has not been drawn yet. A reader that decides
+ * drawn by the engine (no style, a style not ported, a plan or a kind without a styled drawer yet, native) or has not been drawn yet. A reader that decides
  * from it re-renders when it changes (`usePlatesVersion`).
  */
 export function styledPlateOf(
@@ -80,13 +82,80 @@ export function styledPlateOf(
 }
 
 /**
+ * One picture of a document v3, drawn to fill whatever box holds it (a held plate, a figure after a beat, a cover). When the
+ * server sent a live code program for this picture (`LiveProgramsProvider`, #895, D-480), the picture is a figure in the essay
+ * (it has a `room`), the reader has not asked for the words, and the page can run a frame (the web), it is drawn by the program in a
+ * sandboxed frame (`LiveDrawing`, `live/`); the frame is the security boundary, never this file. If the frame cannot draw it (it did not
+ * start in 3 s, reported an error, carries another pen), the picture is drawn as always below, and the wrapper says so
+ * (`data-ks-figure-style="live-fallback"`). Without a program, and everywhere else, nothing here changes.
+ */
+export function PictureDrawing(props: PictureDrawingProps) {
+  const {
+    picture,
+    state,
+    states,
+    stateIndex,
+    textVersion = false,
+    textScale = 1,
+    reducedMotion,
+    pictureStyle,
+    room,
+    board,
+  } = props;
+  const program = useLiveProgram(picture.id);
+  const alt = useMemo(() => describePicture(picture, state), [picture, state]);
+  const [here, setHere] = useState<{ readonly key: string; readonly reason: string } | undefined>(undefined);
+  const live = LIVE_PICTURES && program !== undefined && !textVersion && room !== undefined && board === undefined;
+  if (!live) return <FixedDrawing {...props} />;
+  const key = liveKey(picture.id, program.program);
+  const reason = failedLive.get(key) ?? (here?.key === key ? here.reason : undefined);
+  if (reason === undefined)
+    return (
+      <LiveDrawing
+        picture={picture}
+        program={program}
+        states={states ?? [state]}
+        stateIndex={stateIndex ?? 0}
+        textScale={textScale}
+        reducedMotion={reducedMotion}
+        alt={alt}
+        most={room.most}
+        plateStyle={pictureStyle}
+        onFallback={(why, cause) => {
+          if (cause === 'program') rememberFailedLive(key, why);
+          setHere({ key, reason: why });
+        }}
+      />
+    );
+  return (
+    <View style={styles.wrapper} {...dataSet({ ksFigureStyle: 'live-fallback', ksFigureReason: reason })}>
+      <FixedDrawing {...props} />
+    </View>
+  );
+}
+
+/**
+ * The live programs that could not draw in this session, by picture and program, and why: a program that did not start, reported an
+ * error, or flooded the page, never the room (a pinned figure with too little room gives up and its twin laid flat may draw). A figure is
+ * laid out again when the engine learns a picture's height, which makes a new instance of the same picture: it must not start a frame its
+ * twin has just given up on, so the fixed picture is drawn at once. A reload tries again.
+ */
+const failedLive = new Map<string, string>();
+const FAILED_KEPT = 64;
+const liveKey = (pictureId: string, program: string): string => `${pictureId}\n${program}`;
+function rememberFailedLive(key: string, reason: string): void {
+  if (failedLive.size >= FAILED_KEPT) failedLive.clear();
+  failedLive.set(key, reason);
+}
+
+/**
  * One picture of a document v3, drawn to fill whatever box holds it (a held plate, a figure after a beat, a cover). With a
  * `pictureStyle` it is drawn by the styled engine; otherwise, and whenever the engine falls back (it could not draw, or
  * its audit found a fault, or its fonts did not load), by today's renderer below (`ClassicDrawing`). Its words, derived by
  * code from the same data (`describePicture`), name the image for assistive tech and replace it as the text version, so
  * the two can never disagree.
  */
-export function PictureDrawing(props: PictureDrawingProps) {
+function FixedDrawing(props: PictureDrawingProps) {
   const {
     picture,
     state,
@@ -213,4 +282,5 @@ function ClassicDrawing({
 
 const styles = StyleSheet.create({
   text: { padding: spacing[3] },
+  wrapper: { width: '100%' },
 });

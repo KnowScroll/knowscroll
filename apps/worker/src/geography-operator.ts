@@ -7,7 +7,7 @@ import {
 import { createBoss } from '@knowscroll/backend/infrastructure/jobs';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import { createDatabase, type Database } from '@knowscroll/backend/infrastructure/postgres';
-import { sendBackfillGroups } from '@knowscroll/backend/modules/geography/nest-providers';
+import { markNamesDue, sendBackfillGroups } from '@knowscroll/backend/modules/geography/nest-providers';
 import { reconcileCoverageDirty } from '@knowscroll/backend/modules/personal-context/nest-providers';
 
 type Print = (result: Record<string, unknown>) => void;
@@ -76,6 +76,66 @@ export async function reconcileCoverageCommand(
   } catch (error) {
     if (error instanceof ConfigurationError) logEvent('config.invalid', { problems: error.problems });
     else logEvent('process.crashed', { reasonCode: 'reconcile_coverage_failed', error });
+    return 1;
+  }
+}
+
+export const CORRECT_NAMES_USAGE = 'usage: operator.js geography correct-names [--universe <uuid>] [--dry-run]';
+
+/** The options of `geography correct-names`, or `undefined` for anything else: an unknown option, a stray word, a universe that is not a UUID. */
+export function parseCorrectNamesArgs(
+  argv: readonly string[],
+): { readonly universeId: string | undefined; readonly dryRun: boolean } | undefined {
+  let args;
+  try {
+    args = parseArgs({
+      args: [...argv],
+      options: { universe: { type: 'string' }, 'dry-run': { type: 'boolean', default: false } },
+      allowPositionals: true,
+      strict: true,
+    });
+  } catch {
+    return undefined;
+  }
+  if (args.positionals.length !== 2 || args.positionals[0] !== 'geography' || args.positionals[1] !== 'correct-names')
+    return undefined;
+  const universeId = args.values.universe?.toLowerCase();
+  if (universeId !== undefined && !UUID.test(universeId)) return undefined;
+  return { universeId, dryRun: args.values['dry-run'] === true };
+}
+
+/**
+ * `geography correct-names [--universe <uuid>] [--dry-run]` (#929, D-478): puts right the place names stored before a place
+ * was only ever called by its catalogue name, without waiting for each person's next reading. It makes every factual place
+ * whose label is not its stored name due now (its own `quiet_check_at`, nothing else); the quiet sweep, every 15 minutes, hands
+ * those places to the settle, which revises each label to the catalogue name by the rules, with no model and no run, under the
+ * person's own lock and authority. Paced by the sweep, safe to run again, and prints one JSON line of counts only
+ * `{command, result, universes, places, marked}`. Shared database only. Exit 0 done, 2 bad usage, 1 failure.
+ */
+export async function correctNamesCommand(argv: readonly string[], print: Print, logEvent: LogEvent): Promise<number> {
+  const options = parseCorrectNamesArgs(argv);
+  if (options === undefined) {
+    print({ result: 'usage', usage: CORRECT_NAMES_USAGE });
+    return 2;
+  }
+  try {
+    const config = readWorkerOperatorConfig(process.env);
+    const database = createDatabase<Database>(config.database, {
+      onIdleClientError: (error) => logEvent('database.idle_client_error', { error }),
+    });
+    try {
+      const result = await markNamesDue(database.db, {
+        ...(options.universeId === undefined ? {} : { universeId: options.universeId }),
+        dryRun: options.dryRun,
+      });
+      print({ command: 'geography correct-names', result: options.dryRun ? 'would_mark' : 'marked', ...result });
+      return 0;
+    } finally {
+      await database.close();
+    }
+  } catch (error) {
+    if (error instanceof ConfigurationError) logEvent('config.invalid', { problems: error.problems });
+    else logEvent('process.crashed', { reasonCode: 'geography_correct_names_failed', error });
     return 1;
   }
 }

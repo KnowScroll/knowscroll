@@ -36,7 +36,7 @@ const candidates: Candidate[] = CONCEPTS.flatMap((topic, index): Candidate[] => 
     conceptId,
     parentKey,
     truthStatus: 'factual',
-    labels: [conceptId, `${conceptId} (canonical meaning)`],
+    labels: [conceptId],
   });
   if (topic.parent === null)
     return [slot('system', topic.id, 'universe', 0), slot('star', topic.id, semanticKey('system', topic.id), 1)];
@@ -173,7 +173,7 @@ describe('what the formation rules require, without a model', () => {
     const system = candidates.find((candidate) => candidate.key === semanticKey('system', 'earth'))!;
     const established: Place = {
       ...system,
-      label: 'Earth',
+      label: system.labels[0]!,
       objectRevision: 1,
       originTransitionId: '20000000-0000-4000-8000-000000000001',
       activity: { availability: 'available', state: 'active' },
@@ -217,34 +217,37 @@ describe('reconciling a model proposal with what the rules require', () => {
     });
   });
 
-  it('applies the rules alone when the model touches a place the rules also change', () => {
+  it('leaves a name correction to the next run when the model already changed that place', () => {
     const quietSupports = [
       support('a', tilt, seasons, '2026-08-01T00:00:00.000Z'),
       support('b', tilt, seasons, '2026-08-01T00:00:00.000Z'),
     ];
     const system = candidates.find((candidate) => candidate.key === semanticKey('system', 'earth'))!;
+    const meaning = 'The planet we live on.';
     const established: Place = {
       ...system,
-      label: system.labels[0]!,
+      labels: [system.labels[0]!, meaning],
+      label: meaning,
       objectRevision: 1,
       originTransitionId: '20000000-0000-4000-8000-000000000001',
       activity: { availability: 'available', state: 'active' },
     };
     const aged = facts(quietSupports, [established]);
-    const relabel: GeographyProposal = {
+    const quieter: GeographyProposal = {
       version: 'cartographer-proposal.v1',
       operations: [
         {
-          kind: 'revise_label',
+          kind: 'set_activity',
           objectId: system.id,
-          label: system.labels[1]!,
+          state: 'quiet',
           supportRefs: quietSupports.map((entry) => entry.ref),
         },
       ],
     };
-    expect(proposalIssue(relabel, aged)).toBeUndefined();
-    const plan = reconcileWithRules(relabel, aged);
-    expect(plan.source).toBe('rules');
+    // The rules want the name put right and the star formed; the activity is the model's, and a place takes one change a delta.
+    expect(kindsOf(requiredChanges(aged))).toEqual(['establish_star', 'revise_label']);
+    const plan = reconcileWithRules(quieter, aged);
+    expect(plan.source).toBe('model_with_rules');
     expect(kindsOf(plan.proposal)).toEqual(['establish_star', 'set_activity']);
     expect(proposalIssue(plan.proposal, aged)).toBeUndefined();
   });
@@ -496,5 +499,96 @@ describe('formation thresholds as the catalogue carries them (D-419)', () => {
         system,
       ),
     ).toBe(false);
+  });
+});
+
+describe('a place is only ever called by its name (D-478)', () => {
+  const supports = [support('a'), support('b', hemispheres), support('c')];
+  const system = candidates.find((candidate) => candidate.key === semanticKey('system', 'earth'))!;
+  const meaning = 'The planet we live on, and the methods used to study it.';
+  const stored = (label: string, labels = [system.labels[0]!, meaning]): Place => ({
+    ...system,
+    labels,
+    label,
+    objectRevision: 1,
+    originTransitionId: '20000000-0000-4000-8000-000000000001',
+    activity: { availability: 'available', state: 'active' },
+  });
+  const revise = (label: string): GeographyProposal => ({
+    version: 'cartographer-proposal.v1',
+    operations: [
+      { kind: 'revise_label', objectId: system.id, label, supportRefs: supports.slice(0, 2).map((entry) => entry.ref) },
+    ],
+  });
+  const labelOps = (proposal: GeographyProposal) =>
+    proposal.operations.filter((operation) => operation.kind === 'revise_label');
+
+  it('offers only the name on every candidate of the fixture, so the meaning cannot be copied from one', () => {
+    expect(candidates.every((candidate) => candidate.labels.length === 1)).toBe(true);
+  });
+
+  it('refuses a creation labelled with anything but the name', () => {
+    const f = facts(supports);
+    const creation = requiredChanges(f).operations.find((operation) => operation.kind === 'create_system')!;
+    expect(proposalIssue({ version: 'cartographer-proposal.v1', operations: [creation] }, f)).toBeUndefined();
+    expect(
+      proposalIssue({ version: 'cartographer-proposal.v1', operations: [{ ...creation, label: meaning }] }, f),
+    ).toBe('label_authority');
+  });
+
+  it('refuses a revision to the meaning, even for a place stored with it in its labels', () => {
+    const f = facts(supports, [stored(system.labels[0]!)]);
+    expect(proposalIssue(revise(meaning), f)).toBe('label_authority');
+  });
+
+  it('refuses a revision to a place that already carries its name, as it changes nothing', () => {
+    const f = facts(supports, [stored(system.labels[0]!)]);
+    expect(proposalIssue(revise(system.labels[0]!), f)).toBe('no_effect');
+  });
+
+  it('requires a stored place that took the meaning to be named again, with support the policy accepts', () => {
+    const f = facts(supports, [stored(meaning)]);
+    const corrections = labelOps(requiredChanges(f));
+    expect(corrections).toEqual([
+      expect.objectContaining({ kind: 'revise_label', objectId: system.id, label: system.labels[0] }),
+    ]);
+    expect(proposalIssue(requiredChanges(f), f)).toBeUndefined();
+  });
+
+  it('requires nothing of a place that carries its name, whether or not it also lists the meaning', () => {
+    expect(labelOps(requiredChanges(facts(supports, [stored(system.labels[0]!)])))).toEqual([]);
+    expect(labelOps(requiredChanges(facts(supports, [stored(system.labels[0]!, [system.labels[0]!])])))).toEqual([]);
+  });
+
+  it('names a place by the name its candidate offers now, and by its stored first label when the candidate is gone', () => {
+    const renamed = { ...facts(supports, [stored(meaning)]), candidates: [{ ...system, labels: ['Earth'] }] };
+    expect(labelOps(requiredChanges(renamed))).toEqual([expect.objectContaining({ label: 'Earth' })]);
+    const retired = { ...facts(supports, [stored(meaning)]), candidates: [] };
+    expect(labelOps(requiredChanges(retired))).toEqual([expect.objectContaining({ label: system.labels[0] })]);
+  });
+
+  it('leaves a place with nothing to cite as it is, until something under it is read', () => {
+    expect(requiredChanges(facts([], [stored(meaning)])).operations).toEqual([]);
+  });
+
+  it('puts the name right before the activity of a place that needs both, and the activity is still due after', () => {
+    const old = [
+      support('a', tilt, seasons, '2026-08-01T00:00:00.000Z'),
+      support('b', tilt, seasons, '2026-08-01T00:00:00.000Z'),
+    ];
+    const aged = facts(old, [stored(meaning)]);
+    const first = requiredChanges(aged);
+    expect(kindsOf(first)).toEqual(['establish_star', 'revise_label']);
+    expect(proposalIssue(first, aged)).toBeUndefined();
+    const named = { ...aged, objects: [stored(system.labels[0]!)] };
+    expect(kindsOf(requiredChanges(named))).toEqual(['establish_star', 'set_activity']);
+  });
+
+  it('adds a correction to a model proposal that left it out, and the correction survives an empty answer', () => {
+    const f = facts(supports, [stored(meaning)]);
+    const plan = reconcileWithRules({ version: 'cartographer-proposal.v1', operations: [] }, f);
+    expect(plan.source).toBe('rules');
+    expect(labelOps(plan.proposal)).toHaveLength(1);
+    expect(proposalIssue(plan.proposal, f)).toBeUndefined();
   });
 });
