@@ -139,6 +139,7 @@ Fix every fault and keep the drawing and the interaction. How:
 - text on a line or shape: make sure EVERY shape and line is registered with kit.blockPart (or kit.block for things you drew with kit.el) BEFORE any kit.place, then place the label on a free side; give a label that sits inside its own shape { own: '<part id>' } and draw that shape with kit.part('<part id>').
 - text over text: place every label with kit.place at build time (all states at once), never at the same spot for two states.
 - outside: give the label a maxW so it wraps, or place it on another side, or raise the height in kit.finish.
+- small: the size is in the picture's units (the plate is 360 wide): a text needs size 13 or more, and the kit's labels are 15. Do not shrink text to make it fit: give it a maxW (it wraps to the lines you allow), use fewer or shorter words, or raise the height in kit.finish (up to 360).
 - static: onState must change the drawing from paragraph to paragraph.
 - timeout: the program must build in under 2 seconds and take each state in under a quarter of a second: no loop that waits, no work in onState but setting attributes.
 Answer with the full JSON object again (same keys), nothing else.`;

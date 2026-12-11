@@ -56,6 +56,12 @@ function whereOf(place: FaultPlace | undefined, paragraphStates: ReadonlySet<num
   return `${name} ${String(place.state + 1)}${between}`;
 }
 
+/** One fault as an operator reads it: `light paragraph 3 (+0.25): small: "Label" 12 units`. */
+export function faultLine(fault: Fault, paragraphStates: ReadonlySet<number>): string {
+  const where = whereOf(fault.place, paragraphStates);
+  return `${fault.scheme ?? 'both'} ${where}: ${fault.text}`;
+}
+
 /**
  * The lines of a repair request: the faults grouped by what they say (the same fault in light and in dark, at several places, is one line
  * with its places), each `- <fault> (<places>)`, at most {@link MAX_REPAIR_LINES}. `paragraphStates` says which states a paragraph sets.
@@ -78,6 +84,25 @@ export function countByKind(faults: readonly Fault[]): Readonly<Record<string, n
   const counts: Record<string, number> = {};
   for (const fault of faults) counts[fault.kind] = (counts[fault.kind] ?? 0) + 1;
   return counts;
+}
+
+/**
+ * How many different faults there are, with the place and the colour scheme left out: the same text seen in light and dark and at every
+ * quarter step is one. A picture of 12 states is checked at 45 places in two schemes, so one fixed text that is too small is 90 faults and
+ * one fault; this is the number to read a run by.
+ */
+export function distinctFaults(faults: readonly Fault[]): {
+  readonly total: number;
+  readonly kinds: Readonly<Record<string, number>>;
+} {
+  const seen = new Set<string>();
+  const kinds: Record<string, number> = {};
+  for (const fault of faults) {
+    if (seen.has(fault.text)) continue;
+    seen.add(fault.text);
+    kinds[fault.kind] = (kinds[fault.kind] ?? 0) + 1;
+  }
+  return { total: seen.size, kinds };
 }
 
 /** The store-time check's refusal as faults the writer can act on. */

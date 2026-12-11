@@ -154,10 +154,17 @@ describe('what the writer reports when nothing usable comes back', () => {
     [{ kind: 'invalid_output', attemptId: 'a', reason: 'schema' }, 'invalid_output', false],
     [{ kind: 'refused', reason: 'provider_unavailable' }, 'refused_provider_unavailable', true],
     [{ kind: 'quota_unavailable', attemptId: 'a' }, 'quota_unavailable', true],
-    [{ kind: 'unknown', attemptId: 'a' }, 'unknown', true],
+    [{ kind: 'unknown', attemptId: 'a' }, 'unknown', false],
   ])('maps %o to %s (stop the run: %s)', async (outcome, code, stop) => {
     const { write } = fixture(outcome);
     expect(await write(first, signal)).toMatchObject({ kind: 'failed', code, stop });
+  });
+
+  it('marks an unknown outcome as unknown, and no other: it ends its own attempt, is never resent and stops no other', async () => {
+    const late = await fixture({ kind: 'unknown', attemptId: 'a' }).write(first, signal);
+    expect(late).toMatchObject({ kind: 'failed', code: 'unknown', stop: false, unknown: true });
+    const refused = await fixture({ kind: 'failed', attemptId: 'a', code: 'HTTP_500' }).write(first, signal);
+    expect(refused).not.toHaveProperty('unknown');
   });
 
   it('closes the run as failed, except an unknown attempt (nothing may resend it) and a run already closed', async () => {
@@ -173,8 +180,8 @@ describe('what the writer reports when nothing usable comes back', () => {
   });
 
   it('knows which outcomes end a whole run', () => {
-    for (const outcome of ['budget_exhausted', 'unknown', 'quota_unavailable', 'refused'])
-      expect(stopsTheRun(outcome)).toBe(true);
-    for (const outcome of ['failed', 'invalid_output', 'proposed']) expect(stopsTheRun(outcome)).toBe(false);
+    for (const outcome of ['budget_exhausted', 'quota_unavailable', 'refused']) expect(stopsTheRun(outcome)).toBe(true);
+    // An unknown outcome ends only the attempt that made it (D-483): the others' requests are separate calls.
+    for (const outcome of ['unknown', 'failed', 'invalid_output', 'proposed']) expect(stopsTheRun(outcome)).toBe(false);
   });
 });
