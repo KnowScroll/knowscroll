@@ -18,8 +18,9 @@ const QUEUES = [contributeQueue.name, castDueQueue.name, castPassQueue.name, sum
 
 /**
  * Every Rooms store is keyed by account, not universe: a room, its members and its discussions are
- * explicit communication, not exploration evidence, so selective Clear keeps all of them. What Clear
- * (and a full erasure of the universe) does remove is the queued work that names the universe: the
+ * explicit communication, not exploration evidence, so selective Clear keeps all of them, except two records of where the person
+ * was: who they were watching with and when they were last in each room (`room_presence`, which other members read as "here 2 days
+ * ago"). What Clear (and a full erasure of the universe) also removes is the queued work that names the universe: the
  * pending ask jobs, and with them the asks they would have answered, which end as failed so no
  * discussion waits for an inhabitant that will not come.
  *
@@ -36,7 +37,8 @@ const QUEUES = [contributeQueue.name, castDueQueue.name, castPassQueue.name, sum
  */
 const LIFECYCLE = {
   'rooms.members': 'the account membership is removed, with its AI level, keep-out choice and notice mark',
-  'rooms.room_presence': 'the lease is deleted with the membership; it also ends by itself after a minute',
+  'rooms.room_presence':
+    'the account lease stays after the room is closed, as the coarse "last here" other members read, so it is a standing record: a Clear deletes it too, and so do leaving, removal and deleting the account',
   'rooms.invitations': 'invitations made to or by the account are removed',
   'rooms.discussions':
     'the starter link is cleared; the discussion stays for the others; the starter\'s "tell me when a person answers" switch and the marker of the answer they noticed are cleared by a Clear too, and when they leave or are removed',
@@ -361,6 +363,8 @@ export const roomsErasure: ModuleErasure = declareErasure({
       ...Object.fromEntries(Object.keys(LIFECYCLE).map((store) => [store, 'preserve' as const])),
       // Who is watching is the person's own and a Clear erases it; the link that says they shared a session is emptied too (D-258).
       'rooms.watch_viewers': 'erase' as const,
+      // The lease outlives the open room as "last here", a record of when the person was there that other members read, so a Clear erases it.
+      'rooms.room_presence': 'erase' as const,
       ...Object.fromEntries(QUEUES.map((name) => [`store:pgboss/${name}`, 'erase' as const])),
     },
     async erase(scope) {
@@ -372,7 +376,11 @@ export const roomsErasure: ModuleErasure = declareErasure({
       const shared = await sql`update rooms.watch_sessions set started_by = null where started_by = ${owner}`.execute(
         trx,
       );
-      const played = Number(watching.numAffectedRows ?? 0) + Number(shared.numAffectedRows ?? 0);
+      const lastHere = await sql`delete from rooms.room_presence where account_id = ${owner}`.execute(trx);
+      const played =
+        Number(watching.numAffectedRows ?? 0) +
+        Number(shared.numAffectedRows ?? 0) +
+        Number(lastHere.numAffectedRows ?? 0);
       // The topics stay with the room; the starter's switch and the answer they noticed are their own and go. Rows are taken in id order,
       // as account deletion takes them, so this waits on a send in flight in the same order.
       const notices = await sql`
@@ -415,8 +423,9 @@ function exportRooms(declaration: ModuleErasure): ModuleExport {
       'rooms.watch_sessions',
       'rooms.watch_viewers',
       'rooms.post_votes',
+      'rooms.room_presence',
     ],
-    "A mention names the person in someone else's words, so it is theirs and not the person's; what the residents remember belongs to the room and is derived from many people; an invitation is a notice between two members and holds no words of the person; a presence lease lasts a minute and records only that the room was open; the place where they left off, and how far they have read in each discussion, are private bookkeeping that holds no words; a summary holds a window of the room and no one of its own; the job queue is delivery bookkeeping.",
+    "A mention names the person in someone else's words, so it is theirs and not the person's; what the residents remember belongs to the room and is derived from many people; an invitation is a notice between two members and holds no words of the person; the place where they left off, and how far they have read in each discussion, are private bookkeeping that holds no words; a summary holds a window of the room and no one of its own; the job queue is delivery bookkeeping.",
     async (scope, person) => {
       const trx = transactionOf(scope);
       const rooms = await sql<{
@@ -527,6 +536,13 @@ function exportRooms(declaration: ModuleErasure): ModuleExport {
         join rooms.rooms room on room.room_id = session.room_id
         where viewer.account_id = ${person.accountId}::uuid
         order by day desc limit 500`.execute(trx);
+      // When the person was last in each room they are in: what other members read as "here 2 days ago", in steps. The file has the stored
+      // time itself, which is theirs. After they close a room it is set back to just past the one-minute lease, so it is within a minute.
+      const lastHere = await sql<{ room: string; last_seen_at: Date }>`
+        select room.name as room, presence.last_seen_at
+        from rooms.room_presence presence join rooms.rooms room on room.room_id = presence.room_id
+        where presence.account_id = ${person.accountId}::uuid
+        order by presence.last_seen_at desc limit 500`.execute(trx);
       const messageCount = Number(written.rows[0]?.n ?? 0);
       const askCount = Number(asks.rows[0]?.n ?? 0);
       // A person who never took part in a room has no section: the file does not name the module.
@@ -540,6 +556,7 @@ function exportRooms(declaration: ModuleErasure): ModuleExport {
         skyVotes.rows.length === 0 &&
         debateVotes.rows.length === 0 &&
         watching.rows.length === 0 &&
+        lastHere.rows.length === 0 &&
         postVotes.rows.length === 0
       )
         return {};
@@ -601,6 +618,7 @@ function exportRooms(declaration: ModuleErasure): ModuleExport {
           votedAt: row.voted_at.toISOString(),
         })),
         watchTogether: watching.rows.map((row) => ({ room: row.room, day: row.day, you: row.role })),
+        lastHereInRooms: lastHere.rows.map((row) => ({ room: row.room, lastHereAt: row.last_seen_at.toISOString() })),
       };
     },
   );

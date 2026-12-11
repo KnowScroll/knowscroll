@@ -1336,7 +1336,7 @@ export type RoomChannels = z.infer<typeof RoomChannelsSchema>;
  * The server picks the step; no answer carries the time.
  */
 export const RoomLastHereSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('today_hours'), hours: z.number().int().min(1).max(12) }),
+  z.strictObject({ kind: z.literal('today_hours'), hours: z.number().int().min(1).max(23) }),
   z.strictObject({ kind: z.literal('last_night') }),
   z.strictObject({ kind: z.literal('days'), days: z.number().int().min(1).max(6) }),
   z.strictObject({ kind: z.literal('weeks'), weeks: z.number().int().min(1).max(4) }),

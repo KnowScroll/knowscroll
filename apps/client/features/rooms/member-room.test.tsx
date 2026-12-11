@@ -97,17 +97,20 @@ function Layout({ ws, children }: { readonly ws: ReturnType<typeof workspaceValu
     </RoomWorkspaceContext.Provider>
   );
 }
+const tree = (
+  ws: ReturnType<typeof workspaceValue>,
+  channel: React.ComponentProps<typeof MemberRoom>['channel'] = { kind: 'general' },
+) => (
+  <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+    <Layout ws={ws}>
+      <MemberRoom scope={scope} view={ws.state.view as ReturnType<typeof member>} channel={channel} onBack={onBack} />
+    </Layout>
+  </DisplayProvider>
+);
 const room = (
   ws: ReturnType<typeof workspaceValue>,
   channel: React.ComponentProps<typeof MemberRoom>['channel'] = { kind: 'general' },
-) =>
-  render(
-    <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
-      <Layout ws={ws}>
-        <MemberRoom scope={scope} view={ws.state.view as ReturnType<typeof member>} channel={channel} onBack={onBack} />
-      </Layout>
-    </DisplayProvider>,
-  );
+) => render(tree(ws, channel));
 
 beforeEach(() => {
   mockPush.mockClear();
@@ -436,6 +439,33 @@ describe('Watch together in the room', () => {
     expect(actions.loadReels).toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId(`watch-reel-${reel.assetId}`));
     expect(actions.start).toHaveBeenCalledWith(reel.assetId);
+  });
+
+  it('closes the Watch sheet when a Reel starts under it, without updating the layout while rendering, and does not bring it back', async () => {
+    const errors = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const actions = { load: jest.fn(), loadReels: jest.fn(), start: jest.fn() };
+      serve({ start: { allowed: true } }, actions);
+      const ws = workspaceValue({ view: member({ watch: { state: 'ready' } }) });
+      const screenOf = await room(ws);
+      await fireEvent.press(screen.getByRole('button', { name: 'Channels and threads in this room' }));
+      await fireEvent.press(screen.getByTestId('channel-watch'));
+      expect(screen.getByText('Nothing on stage right now')).toBeOnTheScreen();
+      // Someone starts a Reel: it is on the stage and the sheet has nothing left to say.
+      serve({ session }, actions);
+      await screenOf.rerender(tree(ws));
+      expect(screen.getByTestId('watch-stage')).toBeOnTheScreen();
+      expect(screen.queryByText('Nothing on stage right now')).toBeNull();
+      // The Reel ends: the sheet that was closed for it stays closed.
+      serve({ start: { allowed: true } }, actions);
+      await screenOf.rerender(tree(ws));
+      expect(screen.queryByTestId('watch-stage')).toBeNull();
+      expect(screen.queryByText('Nothing on stage right now')).toBeNull();
+      const warned = errors.mock.calls.filter((call) => String(call[0]).includes('Cannot update a component'));
+      expect(warned).toEqual([]);
+    } finally {
+      errors.mockRestore();
+    }
   });
 
   it('takes the person to General from the Watch row in another channel', async () => {

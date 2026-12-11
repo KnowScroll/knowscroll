@@ -90,6 +90,7 @@ const controllerOf = (over: object = {}) =>
     join: jest.fn(() => Promise.resolve(true)),
     leave: jest.fn(() => Promise.resolve(true)),
     stop: jest.fn(() => Promise.resolve(true)),
+    getState: jest.fn(() => stateOf()),
     ...over,
   }) as unknown as RoomWatchController & Record<'load' | 'loadReels' | 'start' | 'join' | 'leave' | 'stop', jest.Mock>;
 const scope = { active: true } as unknown as AccountScope;
@@ -296,6 +297,22 @@ describe('the stage for someone who joined', () => {
     expect(controller.leave).toHaveBeenCalledTimes(1);
   });
 
+  it('gives up the person’s place when the stage goes away while they are still in, and only then', async () => {
+    opened();
+    const controller = controllerOf({ getState: jest.fn(() => joinedState()) });
+    const view = await wrap(
+      <WatchStage scope={scope} session={joined()} state={joinedState()} controller={controller} />,
+    );
+    expect(controller.leave).not.toHaveBeenCalled();
+    await view.unmount();
+    expect(controller.leave).toHaveBeenCalledTimes(1);
+    // A person who never joined here has no place to give up.
+    const idle = controllerOf();
+    const invitation = await wrap(<WatchStage scope={scope} session={playing()} state={stateOf()} controller={idle} />);
+    await invitation.unmount();
+    expect(idle.leave).not.toHaveBeenCalled();
+  });
+
   it('pauses the player when another screen takes focus', async () => {
     opened();
     mockFocused = false;
@@ -418,8 +435,10 @@ describe('a device opens the Reel only after its own Join (D-258)', () => {
     await fireEvent.press(screen.getByTestId('watch-join'));
     await act(() => Promise.resolve());
     expect(mockStart).toHaveBeenCalledTimes(1);
-    // The room is closed and opened again: a new screen, a new controller. The server still holds the person's place.
+    // The app is closed before the screen can leave: a new screen, a new controller. The server still holds the person's place.
     await view.unmount();
+    await act(() => Promise.resolve());
+    row.youIn = true;
     mockStart.mockClear();
     mockPlayer.mockClear();
     mockUseExposure.mockClear();
@@ -432,6 +451,34 @@ describe('a device opens the Reel only after its own Join (D-258)', () => {
     expect(mockUseExposure).not.toHaveBeenCalled();
     expect(mockStart).not.toHaveBeenCalled();
     expect(mockPlayer).not.toHaveBeenCalled();
+  });
+
+  it('sends the leave once when the stage unmounts while joined (another channel), and not again after a Leave pressed here', async () => {
+    openedExposure();
+    const { live, sent, row } = server(false);
+    const controller = open(live);
+    await act(() => controller.load());
+    const view = await wrap(<Device live={live} controller={controller} />);
+    await fireEvent.press(screen.getByTestId('watch-join'));
+    await act(() => Promise.resolve());
+    expect(sent).toEqual(['join']);
+    // Another channel is opened: the stage goes away and the person's place with it.
+    await view.unmount();
+    await act(() => Promise.resolve());
+    expect(sent).toEqual(['join', 'leave']);
+    expect(row.youIn).toBe(false);
+
+    // A Leave pressed on the stage is sent once; the stage going away after it sends nothing more.
+    const again = open(live);
+    await act(() => again.load());
+    const next = await wrap(<Device live={live} controller={again} />);
+    await fireEvent.press(screen.getByTestId('watch-join'));
+    await act(() => Promise.resolve());
+    await fireEvent.press(screen.getByTestId('watch-leave'));
+    await act(() => Promise.resolve());
+    await next.unmount();
+    await act(() => Promise.resolve());
+    expect(sent).toEqual(['join', 'leave', 'join', 'leave']);
   });
 
   it('shows Join again after leaving, and a place that was taken away does not come back on its own', async () => {

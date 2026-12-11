@@ -288,7 +288,7 @@ function Waiting({
 /**
  * The stage of a person who joined. It opens the Reel as an ordinary encounter of their own (the same open, grant and activation as
  * any Reel, with the same recorder), only now, because they joined; leaving unmounts it, so a Reel watched again is a new encounter and
- * nothing is left open. It plays from the shared clock and moves to it when it drifts. Mounted only while this device joined (`joinedHere`).
+ * nothing is left open. Unmounting it while still joined (another channel, or leaving the room) sends the leave. It plays from the shared clock and moves to it when it drifts. Mounted only while this device joined (`joinedHere`).
  */
 function JoinedStage({
   scope,
@@ -308,6 +308,16 @@ function JoinedStage({
   const since = now - state.receivedAt;
   const phase = watchPhaseNow(session, since);
   const line = positionWords(session, since);
+  // The person's place among the watchers does not end by itself: it stays until they leave, the session ends or they leave the room.
+  // So when this stage goes away while they are still in (they opened another channel, or left the room) their place is given up.
+  // After a Leave that was pressed here the controller no longer holds the session as joined, so nothing is sent twice.
+  const sessionId = session.sessionId;
+  useEffect(
+    () => () => {
+      if (controller.getState().joinedHere.includes(sessionId)) void controller.leave();
+    },
+    [controller, sessionId],
+  );
   // Opening the Reel is the person's own encounter beginning; it is asked for once, by their joining, and never again by a re-render.
   const began = useRef(false);
   useEffect(() => {

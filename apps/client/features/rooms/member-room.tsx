@@ -103,12 +103,11 @@ export function GeneralStage({
   const { controller: watchController, state: watchState } = useRoomWatch(scope, roomId, view.watch !== undefined);
   const watching = watchState.view?.session;
   // A session that begins while the sheet is open is on the stage itself now: the sheet has nothing left to say, and does not come back
-  // when the session is over. (State adjusted while rendering, as React's guide for state that follows a prop.)
-  const [onStage, setOnStage] = useState(false);
-  if ((watching !== undefined) !== onStage) {
-    setOnStage(watching !== undefined);
-    if (watching !== undefined) onStaging(false);
-  }
+  // when the session is over. The sheet's state belongs to the room's layout, so it is closed in an effect, never while rendering.
+  const onStage = watching !== undefined;
+  useEffect(() => {
+    if (onStage) onStaging(false);
+  }, [onStage, onStaging]);
   useEffect(() => {
     if (staging) void watchController.load();
   }, [staging, watchController]);

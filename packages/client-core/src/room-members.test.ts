@@ -57,6 +57,7 @@ function scopeOf(read: () => Promise<unknown>) {
 describe('how long ago someone was last here, in words', () => {
   it.each([
     [{ kind: 'today_hours', hours: 3 }, 'here 3 h ago'],
+    [{ kind: 'today_hours', hours: 23 }, 'here 23 h ago'],
     [{ kind: 'last_night' }, 'here last night'],
     [{ kind: 'days', days: 1 }, 'here yesterday'],
     [{ kind: 'days', days: 2 }, 'here 2 days ago'],

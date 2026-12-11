@@ -376,6 +376,7 @@ describe('the channel list, the people panel and the read mark', () => {
     for (const lastHere of [
       { kind: 'today_hours', hours: 1 },
       { kind: 'today_hours', hours: 12 },
+      { kind: 'today_hours', hours: 23 },
       { kind: 'last_night' },
       { kind: 'days', days: 6 },
       { kind: 'weeks', weeks: 4 },
@@ -384,7 +385,7 @@ describe('the channel list, the people panel and the read mark', () => {
       expect(RoomLastHereSchema.safeParse(lastHere).success, JSON.stringify(lastHere)).toBe(true);
     for (const lastHere of [
       { kind: 'today_hours', hours: 0 },
-      { kind: 'today_hours', hours: 13 },
+      { kind: 'today_hours', hours: 24 },
       { kind: 'days', days: 7 },
       { kind: 'weeks', weeks: 5 },
       { kind: 'last_night', at: '2026-10-23T21:00:00.000Z' },

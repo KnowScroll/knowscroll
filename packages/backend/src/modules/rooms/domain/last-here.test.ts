@@ -20,6 +20,20 @@ describe('how long ago someone was last here', () => {
     expect(lastHere(new Date(now.getTime() + minutes(5)), now)).toEqual({ kind: 'today_hours', hours: 1 });
   });
 
+  it('keeps saying hours for the rest of the same UTC day, up to 23, not "yesterday"', () => {
+    // Seen 03:00, read at 15:00 the same day: twelve hours, but still today.
+    expect(lastHere(at('2026-12-11T03:00:00'), at('2026-12-11T15:00:00'))).toEqual({ kind: 'today_hours', hours: 12 });
+    expect(lastHere(at('2026-12-11T03:00:00'), at('2026-12-11T18:30:00'))).toEqual({ kind: 'today_hours', hours: 15 });
+    expect(lastHere(at('2026-12-11T00:00:00'), at('2026-12-11T23:59:59'))).toEqual({ kind: 'today_hours', hours: 23 });
+  });
+
+  it('says "1 day" once the UTC day has turned and the visit is twelve hours or more back', () => {
+    // Seen 03:00 yesterday, read at 15:00 today: thirty-six hours and a different day.
+    expect(lastHere(at('2026-12-10T03:00:00'), at('2026-12-11T15:00:00'))).toEqual({ kind: 'days', days: 1 });
+    // Seen yesterday evening, read in the afternoon: no longer "last night" (it is past noon) and not today.
+    expect(lastHere(at('2026-12-10T20:00:00'), at('2026-12-11T13:00:00'))).toEqual({ kind: 'days', days: 1 });
+  });
+
   it('counts whole hours up to the last one before twelve', () => {
     expect(lastHere(new Date(now.getTime() - hours(11) - minutes(59)), now)).toEqual({
       kind: 'today_hours',
@@ -28,7 +42,7 @@ describe('how long ago someone was last here', () => {
   });
 
   it('says last night for yesterday evening from six, in the morning, even when it was twelve hours ago', () => {
-    // Seen yesterday 21:00, read at 09:00: twelve hours, the first moment that is no longer "hours today".
+    // Seen yesterday 21:00, read at 09:00: twelve hours on another day, so not "hours today".
     expect(lastHere(at('2026-12-10T21:00:00'), at('2026-12-11T09:00:00'))).toEqual({ kind: 'last_night' });
     expect(lastHere(at('2026-12-10T18:00:00'), at('2026-12-11T06:00:00'))).toEqual({ kind: 'last_night' });
     expect(lastHere(at('2026-12-10T23:59:59'), at('2026-12-11T11:59:59'))).toEqual({ kind: 'last_night' });
