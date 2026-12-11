@@ -356,7 +356,7 @@ a spent budget, `failed` with an unknown or open run an attempt never to be rese
 `topic-proposal.ts`, `propose-topic.ts`, `topic-seeds.ts`, `grow-topics.ts` and `topic-growth-events.ts` are topic growth (#674, D-422): new topics under the
 systems that exist, from pages code finds. `topic-seeds.ts` reads the links of the research pages of every recipe that is not retired (once each) and the candidate
 pages they lead to, outside any transaction and through the research URL rule, and stores each candidate with a verdict (`content.topic_candidates`). The role
-`content.topic-proposal` (version `topic-proposal.v1`, background class, one request and at most one repair, `repairWithPreviousAnswer`) runs on the production harness
+`content.topic-proposal` (version `topic-proposal.v3`: since #976, D-490 the topic carries a `question`, drafted in the same call and checked by `admitTopicProposal`; background class, one request and at most one repair, `repairWithPreviousAnswer`) runs on the production harness
 through `proposeProduction` exactly as `content.recipe-brief` does: its run is `stableUuid("content.topic-proposal:<version>|<candidate page>|<UTC day of the attempt>|<attempt>")`,
 the candidate pins the day of an attempt in flight, and `content.topic_proposals` freezes the context and the systems offered on the first delivery, so a redelivery sends
 exactly that and the ledger answers it. The outcomes follow the same convention (`settlementOf`): a kept answer completes the run, an answer invalid after its repair or a

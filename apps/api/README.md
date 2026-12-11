@@ -185,6 +185,13 @@ These routes do not authorize production or wait for a provider.
 admitted caller alone, as `places/concepts/read` serves planet topics: no input, a refusal answers `UNIVERSE_UNAVAILABLE`, and
 the read never forms, moves or names anything.
 
+`POST /v1/universe/region/scrolls/read` serves the Scrolls the person read under one of their own regions' facet
+(`FacetScrollsSchema`, #977, D-491) from the admitted caller and a region id alone: at most 24, in the order first read, each as the
+address of the Scroll route and a title, with `more` (a yes or no) for released Scrolls of the facet they have not read. It names and
+counts no unread Scroll. A refusal of scope answers `UNIVERSE_UNAVAILABLE`; another person's region, a place that is not a region and an
+unknown id all answer `NOT_FOUND`. A gap in the reading proof answers 200 with `status: 'unavailable'`. A read only: no friend's visit
+has it, and it records no exposure.
+
 Geography's read-only `POST /v1/universe/geography/read` and
 `POST /v1/universe/geography/deltas/read` use the existing strict bounded snapshot/cursor and
 contiguous delta contracts. POST preserves their nested JSON bodies and retains the same origin,
