@@ -9,7 +9,6 @@ import { Banner, BottomSheet, Skeleton, Text } from '@knowscroll/ui';
 import { closeThen } from '../../platform/close-then';
 import { ChoiceRow } from './choice-row';
 import { ConstellationView } from './constellation-view';
-import { FlairCard } from './flair-card';
 import { discussionHref } from './room-links';
 import { StarMoments } from './star-moments';
 import { closesWords } from './sky-words';
@@ -81,12 +80,10 @@ function NamingVote({
 function SkyBody({
   state,
   controller,
-  roomName,
   onOpenMoment,
 }: {
   readonly state: RoomSkyState;
   readonly controller: RoomSkyController;
-  readonly roomName: string | undefined;
   readonly onOpenMoment: (discussionId: string) => void;
 }) {
   const [selected, setSelected] = useState<number>();
@@ -101,9 +98,6 @@ function SkyBody({
   const star = selected === undefined ? undefined : stars[selected];
   return (
     <View style={styles.body}>
-      {state.flair === undefined ? null : (
-        <FlairCard roomName={roomName} card={state.flair} controller={controller} working={state.working} />
-      )}
       <Text variant="ui" testID="sky-line">{`${skyLine(view.sky)} stars`}</Text>
       <ConstellationView
         lit={view.sky.lit}
@@ -128,32 +122,29 @@ function SkyBody({
 }
 
 /**
- * The room's sky (R3 E5): the person's own flair, the constellation being made, a tap on a star for its moment, how each star was
+ * The room's sky (R3 E5): the constellation being made, a tap on a star for its moment, how each star was
  * earned and the name vote while one is open. A star says what happened, on which day and, where the room names them, whose answer
  * it was; no number counts people.
  */
 export function SkySheet({
   scope,
   roomId,
-  roomName,
   visible,
   onClose,
 }: {
   readonly scope: AccountScope;
   readonly roomId: string;
-  readonly roomName?: string | undefined;
   readonly visible: boolean;
   readonly onClose: () => void;
 }) {
   const router = useRouter();
   return (
-    // `fit`: the title and Close stay in view and the sky scrolls under them, whatever the text size (the flair card and the list of
-    // moments make it taller than a phone).
+    // `fit`: the title and Close stay in view and the sky scrolls under them, whatever the text size (the list of
+    // moments makes it taller than a phone).
     <BottomSheet visible={visible} title="Room sky" onClose={onClose} testID="sky-sheet" fit>
       <SkyContent
         scope={scope}
         roomId={roomId}
-        roomName={roomName}
         onOpenMoment={(discussionId) => closeThen(onClose, () => router.push(discussionHref(roomId, discussionId)))}
       />
     </BottomSheet>
@@ -167,12 +158,10 @@ export function SkySheet({
 export function SkyContent({
   scope,
   roomId,
-  roomName,
   onOpenMoment,
 }: {
   readonly scope: AccountScope;
   readonly roomId: string;
-  readonly roomName?: string | undefined;
   readonly onOpenMoment: (discussionId: string) => void;
 }) {
   const { controller, state } = useRoomSky(scope, roomId);
@@ -187,7 +176,7 @@ export function SkyContent({
       aria-label="Room sky"
       showsVerticalScrollIndicator={false}
     >
-      <SkyBody state={state} controller={controller} roomName={roomName} onOpenMoment={onOpenMoment} />
+      <SkyBody state={state} controller={controller} onOpenMoment={onOpenMoment} />
     </ScrollView>
   );
 }

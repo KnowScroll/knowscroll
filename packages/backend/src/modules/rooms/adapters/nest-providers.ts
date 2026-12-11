@@ -72,7 +72,6 @@ import { makeRoomCommands } from '../application/room-commands.js';
 import { makeRoomReads } from '../application/room-reads.js';
 import { BACKDROP_MONEY, makeFaceBackdropOperator, type BackdropMoney } from '../application/face-backdrop.js';
 import { makeFaceKitOperator } from '../application/face-kit.js';
-import { makeFlairUseCases } from '../application/flair.js';
 import { makeSkyUseCases } from '../application/sky.js';
 import { makeStationReads } from '../application/stations.js';
 import { makeSummarise, type SummarisePorts } from '../application/summarise.js';
@@ -113,7 +112,6 @@ import { feedReadStore } from './postgres-feed.js';
 import { postStore } from './postgres-posts.js';
 import { watchStore } from './postgres-watch.js';
 import { questionStore } from './postgres-questions.js';
-import { flairStore } from './postgres-flair.js';
 import { debateStore, skyStore } from './postgres-sky.js';
 import { summaryStore } from './postgres-summaries.js';
 import { readReportableRoomMessage } from './report-reads.js';
@@ -178,7 +176,6 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
     feed: feedReadStore,
     posts: postStore,
     questions: questionStore,
-    flair: flairStore,
     people: {
       async byAccounts(scope, accountIds) {
         const people = await deps.readPeople(scope, { accountIds });
@@ -268,7 +265,6 @@ export function roomUseCases(deps: RoomsDeps): RoomUseCases {
     ...makeStationReads(ports),
     ...makeActivities(ports),
     ...makeSkyUseCases(ports),
-    ...makeFlairUseCases(ports),
     ...makeWatch(ports),
     ...makeQuestions(ports),
     ...makeDebateVotes(ports),

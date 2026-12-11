@@ -42,14 +42,13 @@ import {
   VoteRoomPostSchema,
 } from './room-posts.js';
 import {
-  ChooseRoomFlairSchema,
-  ReadRoomFlairSchema,
-  RoomFlairChosenAcceptanceSchema,
-  RoomFlairKindSchema,
-  RoomFlairViewSchema,
+  NewDebateSchema,
+  RoomDebateSchema,
   RoomMessageStarSchema,
-} from './room-flair.js';
-import { NewDebateSchema, RoomDebateSchema, RoomNamingSchema, RoomSkySchema, RoomStarSchema } from './room-sky.js';
+  RoomNamingSchema,
+  RoomSkySchema,
+  RoomStarSchema,
+} from './room-sky.js';
 import { PublicPersonRefSchema } from './sharing.js';
 import { roomsPost } from './social-problems.js';
 import { ResolvedSnippetAnchorSchema, SnippetAnchorSchema, SnippetCardSchema, ThreadEpisodeSchema } from './threads.js';
@@ -863,11 +862,6 @@ export const RoomMessageSchema = z.discriminatedUnion('status', [
     folded: z.literal(true).optional(),
     /** The reader marked this message Useful. No count is ever sent with a message, and an author is never told who marked theirs. */
     usefulByYou: z.literal(true).optional(),
-    /**
-     * The flair the author chose to show beside their name (R3 E5, D-342, D-344): present only on a person's message, only while they are
-     * a member, and never for a person the reader has blocked or who has blocked the reader. An AI inhabitant never has one.
-     */
-    flair: RoomFlairKindSchema.optional(),
     /** This answer earned the room a star, and it was the `place`th of its constellation (R3 F4, D-346). */
     star: RoomMessageStarSchema.optional(),
     /**
@@ -1513,12 +1507,10 @@ export const roomsActivityContract = {
   ),
 };
 
-/** The room's sky, a member's flair and a debate's vote (v3 R-5, R-11). */
+/** The room's sky and a debate's vote (v3 R-5). */
 export const roomsSkyContract = {
   sky: roomsPost('/v1/rooms/sky/read', ReadRoomSkySchema, RoomSkyViewSchema),
   nameConstellation: roomsPost('/v1/rooms/sky/name', NameConstellationSchema, ConstellationVoteAcceptanceSchema),
-  flair: roomsPost('/v1/rooms/flair/read', ReadRoomFlairSchema, RoomFlairViewSchema),
-  chooseFlair: roomsPost('/v1/rooms/flair/choose', ChooseRoomFlairSchema, RoomFlairChosenAcceptanceSchema),
   voteDebate: roomsPost('/v1/rooms/debates/vote', VoteDebateSchema, DebateVoteAcceptanceSchema),
 };
 

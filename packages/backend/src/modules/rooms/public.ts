@@ -31,8 +31,6 @@ import type {
   RoomPreferencesAcceptanceSchema,
   RoomPresenceAckSchema,
   RoomReportsSchema,
-  RoomFlairChosenAcceptanceSchema,
-  RoomFlairViewSchema,
   RoomSkyViewSchema,
   RoomSnippetOpeningSchema,
   RoomStationsSchema,
@@ -119,13 +117,6 @@ export interface RoomUseCases {
     authority: PersonalAuthority,
     input: unknown,
   ): Promise<Result<z.infer<typeof ConstellationVoteAcceptanceSchema>>>;
-  /** The member's own flair card for the room: what they have earned, how far they are on the rest, and what shows beside their name (v3 R-11, D-342). */
-  flair(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomFlairViewSchema>>>;
-  /** The member chooses which earned flair shows beside their name, hides it, or leaves it automatic (v3 R-11, D-344). */
-  chooseFlair(
-    authority: PersonalAuthority,
-    input: unknown,
-  ): Promise<Result<z.infer<typeof RoomFlairChosenAcceptanceSchema>>>;
   /**
    * The room's stage for a member: the Reel being watched together (the time on the server's clock, whether they joined, "N watching"
    * only from three) or, when none is, whether they may start one and what was last on the stage (v3 R-10, D-256). No answer carries

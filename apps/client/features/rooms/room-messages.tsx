@@ -29,7 +29,6 @@ import { borderWidth, content, layout, radius, spacing, status } from '@knowscro
 import { Button, IconButton, Tag, Text } from '@knowscroll/ui';
 import { SnippetCard } from '../threads/snippet-card';
 import { residentColourOf } from './identity/room-emblem';
-import { FlairChip } from './flair-chip';
 import { useGroundColour, useGroundInk, useQuietButton } from './identity/room-ground';
 import { FoldedResident, ResidentHeader } from './resident-message';
 import { StarCard } from './star-card';
@@ -484,9 +483,6 @@ export function RoomMessages({
                         <Text variant="metaS" color={ink}>
                           {message.author.displayName}
                         </Text>
-                        {message.flair === undefined ? null : (
-                          <FlairChip flair={message.flair} testID={`flair-${message.messageId}`} />
-                        )}
                       </View>
                     )
                   ) : null}

@@ -217,11 +217,8 @@ export {
 } from './room-activity';
 export {
   CONSTELLATION_POINTS,
-  FLAIR_HOW,
-  FLAIR_WORDS,
   createRoomSky,
   currentConstellation,
-  flairProgressWords,
   momentsOfCurrent,
   skyLine,
   starMomentWords,

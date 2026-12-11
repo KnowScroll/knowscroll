@@ -277,7 +277,6 @@ export function GeneralStage({
           <NowStrip
             scope={scope}
             roomId={roomId}
-            roomName={view.room.name}
             sky={view.sky}
             live={view.live}
             onOpenFeed={onOpenFeed}

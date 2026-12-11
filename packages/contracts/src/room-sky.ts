@@ -11,6 +11,12 @@ import { PublicPersonRefSchema, isPublicLabel } from './sharing.js';
 
 /** Seven stars make a constellation. */
 export const ROOM_STARS_PER_CONSTELLATION = 7;
+
+/** Where a star sits among the seven of its constellation. A message that earned the room a star carries it (R3 F4). */
+export const RoomMessageStarSchema = z.strictObject({
+  place: z.number().int().min(1).max(ROOM_STARS_PER_CONSTELLATION),
+});
+export type RoomMessageStar = z.infer<typeof RoomMessageStarSchema>;
 /** How long the room has to choose a constellation's name after its seventh star. */
 export const ROOM_NAMING_HOURS = 24;
 /** The longest a debate may run, in hours. */

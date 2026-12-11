@@ -67,7 +67,6 @@ function Chip({
 export function NowStrip({
   scope,
   roomId,
-  roomName,
   sky,
   live,
   onOpenFeed,
@@ -79,8 +78,6 @@ export function NowStrip({
 }: {
   readonly scope: AccountScope;
   readonly roomId: string;
-  /** The room's name, for the person's own flair card in the sky ("You in Space room"). */
-  readonly roomName?: string | undefined;
   readonly sky: RoomSky;
   /** What happened in the Feed lately, newest first, at most three: who posted and who replied (D-276). Absent when nothing did. */
   readonly live?: readonly RoomLiveEvent[] | undefined;
@@ -142,7 +139,7 @@ export function NowStrip({
           testID="now-sky"
         />
       </ScrollView>
-      <SkySheet scope={scope} roomId={roomId} roomName={roomName} visible={open} onClose={() => setOpen(false)} />
+      <SkySheet scope={scope} roomId={roomId} visible={open} onClose={() => setOpen(false)} />
     </View>
   );
 }

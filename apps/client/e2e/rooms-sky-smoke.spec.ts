@@ -185,7 +185,7 @@ for (const { name, size } of VIEWPORTS) {
 }
 
 for (const { name, size } of VIEWPORTS) {
-  test(`${name}: the sky lists how each star was earned, the person chooses and hides their flair, and the answer carries both marks`, async ({
+  test(`${name}: the sky lists how each star was earned, and the answer it opens carries the star`, async ({
     page,
   }) => {
     const world = skyWorld(5);
@@ -195,18 +195,9 @@ for (const { name, size } of VIEWPORTS) {
       noticeSeen: true,
       sky: () => skyOf(world),
     });
-    const { calls } = await skyRoutes(page, world, scope);
+    await skyRoutes(page, world, scope);
     await page.goto(address);
     await page.getByTestId('now-sky').click();
-
-    // The person's own flair: the one showing, the one earned, and the one partway with how far. No total, no rank.
-    await expect(page.getByTestId('flair-card')).toBeVisible();
-    await expect(page.getByText('You in Space room')).toBeVisible();
-    await expect(page.getByTestId('flair-shown')).toHaveText('First answer · Showing');
-    await expect(page.getByTestId('flair-earned-launch_regular')).toHaveText('Launch regular');
-    await expect(page.getByTestId('flair-coming-flaw_finder')).toHaveText('Flaw finder · 2/3');
-    await expect(page.getByTestId('flair-coming-good_question')).toHaveCount(0);
-    await expect(page.getByText(/karma|leaderboard|rank|level|points/i)).toHaveCount(0);
 
     // Each lit star says what earned it, newest first, naming a person only where the room does, and never who marked it.
     const moments = page.getByTestId('star-moments');
@@ -217,35 +208,17 @@ for (const { name, size } of VIEWPORTS) {
     await expect(page.getByTestId('star-moment-3')).toContainText('Launch, 24 Oct · 5 played');
     await expect(page.getByTestId('star-moment-4')).toContainText('Asha’s answer marked useful · 23 Oct');
     await expect(moments.getByRole('link')).toHaveCount(3);
-    await shoot(page, `${name}-sky-flair`);
+    await shoot(page, `${name}-sky`);
     expect(await seriousViolations(page)).toEqual([]);
 
-    // Choosing: hide it, then show another earned mark. Each is one command, and the card reads again.
-    await page.getByTestId('flair-choose').click();
-    await expect(page.getByRole('radio', { name: 'The first on the card' })).toBeChecked();
-    await shoot(page, `${name}-sky-flair-choosing`);
-    expect(await seriousViolations(page)).toEqual([]);
-    await page.getByRole('radio', { name: 'Nothing' }).click();
-    await expect(page.getByTestId('flair-hidden')).toBeVisible();
-    await expect(page.getByTestId('flair-shown')).toHaveCount(0);
-    expect(calls.filter((call) => call.path === '/v1/rooms/flair/choose').at(-1)?.body).toMatchObject({
-      flair: 'none',
-    });
-    await page.getByRole('radio', { name: 'Launch regular' }).click();
-    await expect(page.getByTestId('flair-shown')).toHaveText('Launch regular · Showing');
-    expect(calls.filter((call) => call.path === '/v1/rooms/flair/choose').at(-1)?.body).toMatchObject({
-      flair: 'launch_regular',
-    });
-
-    // A moment that has a place opens it: Asha's answer is in a question topic, where her mark stands beside her name and her answer
+    // A moment that has a place opens it: Asha's answer is in a question topic, where it
     // carries "+1 star for the room".
     await page.getByTestId('star-moment-0').click();
     await expect(page).toHaveURL(new RegExp(`/t/${answerTopicId}$`));
     await expect(page.getByText('Because the universe has a beginning')).toBeVisible();
-    await expect(page.getByTestId(`flair-${id(700)}`)).toHaveText('First answer');
     await expect(page.getByTestId('star-card')).toContainText('+1 star for the room');
     await expect(page.getByTestId('star-card')).toContainText('Star 6 of 7');
-    await shoot(page, `${name}-answer-flair-star`);
+    await shoot(page, `${name}-answer-star`);
     expect(await seriousViolations(page)).toEqual([]);
   });
 }
@@ -298,7 +271,6 @@ test('320 px: the sky fits the sheet and the room menu page, with the whole targ
   await skyRoutes(page, world, scope);
   await page.goto(address);
   await page.getByTestId('now-sky').click();
-  await expect(page.getByTestId('flair-card')).toBeVisible();
   await expectSkyFits(page);
   await shoot(page, 'small-sky-sheet');
   expect(await seriousViolations(page)).toEqual([]);

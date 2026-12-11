@@ -1,8 +1,5 @@
 import {
   ROOM_STARS_PER_CONSTELLATION,
-  type RoomFlairChoice,
-  type RoomFlairKind,
-  type RoomFlairView,
   type RoomSky,
   type RoomSkyView,
   type RoomStar,
@@ -15,7 +12,6 @@ import { talkFailure } from './talk-failure';
 const VERSION = 'rooms.v1' as const;
 
 type SkyReady = Extract<RoomSkyView, { status: 'ready' }>;
-type FlairReady = Extract<RoomFlairView, { status: 'ready' }>;
 
 // --- Words and shape (pure) -----------------------------------------------------------------
 
@@ -96,26 +92,6 @@ export function starMomentWords(star: RoomStar): string {
   }
 }
 
-/** The marks a person can earn, as a chip says them (R3 E5). Fixed words, never a model's. */
-export const FLAIR_WORDS: Record<RoomFlairKind, string> = {
-  first_answer: 'First answer',
-  good_question: 'Good question',
-  flaw_finder: 'Flaw finder',
-  launch_regular: 'Launch regular',
-};
-
-/** What earns each mark, in one line, for the person's own card. The numbers are the server's (`of`), never stated here. */
-export const FLAIR_HOW: Record<RoomFlairKind, string> = {
-  first_answer: 'You answered a question, or Today’s.',
-  good_question: 'Questions you left that someone found useful.',
-  flaw_finder: 'Flaws you found in Spot the flaw.',
-  launch_regular: 'Launches you played this week.',
-};
-
-/** A mark that is partway: "Flaw finder · 2/3". */
-export const flairProgressWords = (coming: FlairReady['coming'][number]): string =>
-  `${FLAIR_WORDS[coming.flair]} · ${String(coming.have)}/${String(coming.of)}`;
-
 /**
  * The constellation being made now: the finished one while it is at seven (it stays full until the next star), the next
  * one otherwise.
@@ -150,11 +126,6 @@ export interface RoomSkyOptions {
 export interface RoomSkyState {
   readonly phase: 'loading' | 'ready' | 'unavailable' | 'failed';
   readonly view: SkyReady | undefined;
-  /**
-   * The person's own flair card for the room (R3 E5), read with the sky. Absent while it loads or when it could not be read: the
-   * sky does not wait for it, and a sheet without it simply has no card.
-   */
-  readonly flair: FlairReady | undefined;
   readonly offline: boolean;
   readonly working: boolean;
   readonly refused: boolean;
@@ -170,17 +141,11 @@ export interface RoomSkyController {
    * for nothing and the sky is read again.
    */
   readonly name: (constellation: number, candidate: number) => Promise<boolean>;
-  /**
-   * Chooses what shows beside the person's name: a mark they have earned, `none` to hide it, or `auto`. The same choice again is
-   * accepted; a mark that is no longer earned is refused and the card is read again to say so.
-   */
-  readonly chooseFlair: (choice: RoomFlairChoice | 'auto') => Promise<boolean>;
 }
 
 const initialSky: RoomSkyState = {
   phase: 'loading',
   view: undefined,
-  flair: undefined,
   offline: false,
   working: false,
   refused: false,
@@ -198,34 +163,19 @@ export function createRoomSky(options: RoomSkyOptions): RoomSkyController {
     for (const listener of [...listeners]) listener();
   };
 
-  /** The flair card is read beside the sky and never holds it up: a card that cannot be read is no card, and the sky is still there. */
-  async function loadFlair(): Promise<void> {
-    try {
-      const card = await scope.api.rooms.flair({ version: VERSION, readId: newId(), roomId });
-      publish({ flair: card.status === 'ready' ? card : undefined });
-    } catch {
-      // Not a failure of the sky; the card stays as it was.
-    }
-  }
-
-  async function loadSky(): Promise<void> {
+  async function load(): Promise<void> {
     try {
       const answer = await scope.api.rooms.sky({ version: VERSION, readId: newId(), roomId });
-      if (answer.status === 'unavailable')
-        publish({ phase: 'unavailable', view: undefined, flair: undefined, offline: false });
+      if (answer.status === 'unavailable') publish({ phase: 'unavailable', view: undefined, offline: false });
       else publish({ phase: 'ready', view: answer, offline: false });
     } catch (error) {
       const failure = talkFailure(error);
       if (failure === 'ended') return;
-      if (failure === 'unavailable') publish({ phase: 'unavailable', view: undefined, flair: undefined });
+      if (failure === 'unavailable') publish({ phase: 'unavailable', view: undefined });
       else if (state.phase === 'loading') publish({ phase: 'failed', offline: failure === 'offline' });
       else publish({ offline: true });
     }
   }
-
-  const load = async (): Promise<void> => {
-    await Promise.all([loadSky(), loadFlair()]);
-  };
 
   return {
     getState: () => state,
@@ -248,21 +198,6 @@ export function createRoomSky(options: RoomSkyOptions): RoomSkyController {
       }
       if (outcome.kind === 'refused') publish({ refused: true });
       await load();
-      return outcome.kind === 'ok';
-    },
-    async chooseFlair(choice) {
-      if (state.working) return false;
-      publish({ working: true });
-      const outcome = await run(`flair:${choice}`, (commandId) =>
-        scope.api.rooms.chooseFlair({ version: VERSION, commandId, roomId, flair: choice }),
-      );
-      publish({ working: false });
-      if (outcome.kind === 'ended') return false;
-      if (outcome.kind === 'offline') {
-        publish({ offline: true });
-        return false;
-      }
-      await loadFlair();
       return outcome.kind === 'ok';
     },
   };

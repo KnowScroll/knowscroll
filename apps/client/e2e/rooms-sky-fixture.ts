@@ -18,35 +18,13 @@ export interface SkyWorld {
   vote: number | undefined;
   /** The name the room settled on, once the vote closed. */
   named: string | undefined;
-  /** What the reader has earned in the room (R3 E5) and what they chose to show beside their name. */
-  readonly flair: {
-    earned: readonly string[];
-    coming: readonly { flair: string; have: number; of: number }[];
-    choice: string | undefined;
-  };
 }
 
 export const skyWorld = (stars: number): SkyWorld => ({
   stars,
   vote: undefined,
   named: undefined,
-  flair: {
-    earned: ['first_answer', 'launch_regular'],
-    // A partway count is only for a mark made of the person's own acts (D-342); Good question shows once it is earned.
-    coming: [{ flair: 'flaw_finder', have: 2, of: 3 }],
-    choice: undefined,
-  },
 });
-
-/** What shows beside the reader's name now, by the server's rule: hidden, a chosen mark that is earned, or the first earned. */
-const shownFlair = (flair: SkyWorld['flair']) =>
-  flair.choice === 'none'
-    ? undefined
-    : flair.choice === undefined
-      ? flair.earned[0]
-      : flair.earned.includes(flair.choice)
-        ? flair.choice
-        : undefined;
 
 /**
  * The moment of the nth newest star, as the server reads it for this reader: an answer of Asha's (named, and it opens her question topic), a debate
@@ -103,12 +81,12 @@ export interface SkyCall {
 }
 
 /**
- * Answers the sky, the flair, the debate vote and the question topic a star opens, for one person. Register it after `roomFixture`: its
+ * Answers the sky, the debate vote and the question topic a star opens, for one person. Register it after `roomFixture`: its
  * routes are matched first and everything else falls through to the room's own fixture.
  */
 export async function skyRoutes(page: Page, world: SkyWorld, scope: { accountId: string; privacyEpoch: number }) {
   const calls: SkyCall[] = [];
-  await page.route('**/v1/rooms/{sky,debates,flair}/**', (route) => {
+  await page.route('**/v1/rooms/{sky,debates}/**', (route) => {
     const path = new URL(route.request().url()).pathname;
     const body = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
     calls.push({ path, body });
@@ -140,26 +118,6 @@ export async function skyRoutes(page: Page, world: SkyWorld, scope: { accountId:
         },
       });
     }
-    if (path === '/v1/rooms/flair/read') {
-      const shown = shownFlair(world.flair);
-      return route.fulfill({
-        json: {
-          ...base,
-          status: 'ready',
-          earned: world.flair.earned,
-          coming: world.flair.coming,
-          ...(world.flair.choice === undefined ? {} : { choice: world.flair.choice }),
-          ...(shown === undefined ? {} : { shown }),
-        },
-      });
-    }
-    if (path === '/v1/rooms/flair/choose') {
-      const flair = body['flair'] as string;
-      world.flair.choice = flair === 'auto' ? undefined : flair;
-      return route.fulfill({
-        json: { ...receipt(body, scope, 'room.flair'), roomId: body['roomId'], flair },
-      });
-    }
     if (path === '/v1/rooms/sky/name') {
       world.vote = body['candidate'] as number;
       return route.fulfill({
@@ -173,7 +131,7 @@ export async function skyRoutes(page: Page, world: SkyWorld, scope: { accountId:
     }
     return route.fulfill({ status: 404, json: { code: 'NOT_FOUND' } });
   });
-  // The question topic Asha's answer is in: one answer, marked by her flair and by the star it earned.
+  // The question topic Asha's answer is in: one answer, marked by the star it earned.
   await page.route('**/v1/rooms/discussions/read', (route) => {
     const body = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
     if (body['discussionId'] !== answerTopicId) return route.fallback();
@@ -215,8 +173,7 @@ export async function skyRoutes(page: Page, world: SkyWorld, scope: { accountId:
               kind: 'text',
               text: 'Because the universe has a beginning, so the light from far stars has not arrived yet.',
             },
-            // What the room draws beside Asha's name, and under her answer once someone found it useful (R3 E5, F4).
-            flair: 'first_answer',
+            // What the room draws under her answer once someone found it useful (R3 F4).
             star: { place: 6 },
           },
         ],

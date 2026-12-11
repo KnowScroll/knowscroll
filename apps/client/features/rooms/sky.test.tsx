@@ -65,7 +65,7 @@ describe('the Now strip and the room’s sky', () => {
     expect(screen.getByText(/up to 3 a day/)).toBeOnTheScreen();
   });
 
-  describe('how each star was earned, and flair (R3 E5)', () => {
+  describe('how each star was earned (R3 E5)', () => {
     const asha = { kind: 'person' as const, personId: id(70), handle: 'ci.asha', displayName: 'Asha' };
     const moments = [
       { act: 'launch_finished', day: '2026-10-26', constellation: 1, played: 5 },
@@ -90,18 +90,9 @@ describe('the Now strip and the room’s sky', () => {
           ...state,
         },
       };
-      await wrap(<NowStrip scope={scope} roomId={id(1)} roomName="Space room" sky={sky({ lit: 5 })} />);
+      await wrap(<NowStrip scope={scope} roomId={id(1)} sky={sky({ lit: 5 })} />);
       await fireEvent.press(screen.getByTestId('now-sky'));
     };
-    const card = (patch: Record<string, unknown> = {}) =>
-      ({
-        status: 'ready',
-        earned: ['first_answer', 'launch_regular'],
-        // The server sends a partway count only for a mark made of the person's own acts (D-342), never Good question.
-        coming: [{ flair: 'flaw_finder', have: 2, of: 3 }],
-        shown: 'first_answer',
-        ...patch,
-      }) as never;
 
     it('lists each lit star’s moment below the art, newest first, in the words the server read for this reader', async () => {
       await openSky({});
@@ -137,53 +128,6 @@ describe('the Now strip and the room’s sky', () => {
       await openSky({});
       await fireEvent.press(screen.getByRole('button', { name: 'Star 3 of 7' }));
       expect(screen.getByTestId('sky-moment')).toHaveTextContent('Debate closed: Is Pluto a planet? · 24 Oct');
-    });
-
-    it('draws the person’s own flair: the one showing, the ones earned and the one partway with how far', async () => {
-      await openSky({ flair: card() });
-      expect(screen.getByText('You in Space room')).toBeOnTheScreen();
-      expect(screen.getByTestId('flair-shown')).toHaveTextContent('First answer · Showing');
-      expect(screen.getByTestId('flair-earned-launch_regular')).toHaveTextContent('Launch regular');
-      expect(screen.getByTestId('flair-coming-flaw_finder')).toHaveTextContent('Flaw finder · 2/3');
-      expect(screen.queryByTestId('flair-coming-good_question')).not.toBeOnTheScreen();
-      expect(screen.getByText('Only you see this card. Others see the one mark beside your name.')).toBeOnTheScreen();
-      // No karma, no total, no ranking of people.
-      expect(screen.queryByText(/karma|leaderboard|rank|level|points|total/i)).not.toBeOnTheScreen();
-    });
-
-    it('says how flair is earned when there is none yet, and offers no choice', async () => {
-      await openSky({ flair: card({ earned: [], coming: [], shown: undefined }) });
-      expect(screen.getByTestId('flair-empty')).toBeOnTheScreen();
-      expect(screen.queryByTestId('flair-choose')).not.toBeOnTheScreen();
-    });
-
-    it('chooses what shows beside the name: a mark, the first on the card, or nothing, as a radio group', async () => {
-      const chooseFlair = jest.fn(() => Promise.resolve(true));
-      await openSky({ flair: card() }, { chooseFlair });
-      expect(screen.queryByTestId('flair-chooser')).not.toBeOnTheScreen();
-      await fireEvent.press(screen.getByTestId('flair-choose'));
-      expect(screen.getByRole('radio', { name: 'The first on the card' })).toBeChecked();
-      expect(screen.getByRole('radio', { name: 'First answer' })).not.toBeChecked();
-      await fireEvent.press(screen.getByRole('radio', { name: 'Launch regular' }));
-      expect(chooseFlair).toHaveBeenLastCalledWith('launch_regular');
-      await fireEvent.press(screen.getByRole('radio', { name: 'Nothing' }));
-      expect(chooseFlair).toHaveBeenLastCalledWith('none');
-      await fireEvent.press(screen.getByRole('radio', { name: 'The first on the card' }));
-      expect(chooseFlair).toHaveBeenLastCalledWith('auto');
-    });
-
-    it('says it plainly when the flair is hidden, and checks the choice that was made', async () => {
-      await openSky({ flair: card({ choice: 'none', shown: undefined }) });
-      expect(screen.getByTestId('flair-hidden')).toBeOnTheScreen();
-      expect(screen.queryByTestId('flair-shown')).not.toBeOnTheScreen();
-      await fireEvent.press(screen.getByTestId('flair-choose'));
-      expect(screen.getByRole('radio', { name: 'Nothing' })).toBeChecked();
-    });
-
-    it('still shows the sky when the flair card could not be read', async () => {
-      await openSky({ flair: undefined });
-      expect(screen.queryByTestId('flair-card')).not.toBeOnTheScreen();
-      expect(screen.getByTestId('sky-line')).toHaveTextContent('5 of 7 stars');
     });
   });
 

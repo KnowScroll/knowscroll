@@ -215,7 +215,6 @@ export function RoomMenu({
           <SkyContent
             scope={scope}
             roomId={view.room.roomId}
-            roomName={view.room.name}
             onOpenMoment={(discussionId) =>
               closeThen(close, () => router.push(discussionHref(view.room.roomId, discussionId)))
             }
