@@ -177,6 +177,10 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
       async hasProfile(scope, accountId) {
         return (await deps.readPeople(scope, { accountIds: [accountId] })).length > 0;
       },
+      async byHandles(scope, handles) {
+        const people = await deps.readPeople(scope, { handles });
+        return people.map((entry) => ({ accountId: entry.accountId, handle: entry.person.handle }));
+      },
     },
     blocked: (scope, accountId, candidates) => deps.readBlocked(scope, accountId, candidates),
     friends: {

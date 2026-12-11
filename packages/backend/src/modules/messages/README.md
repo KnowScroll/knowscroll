@@ -21,13 +21,18 @@ Start at [public.ts](public.ts).
 
 - An `@` starts a mention only at a word start, so `a@nova.example` names no one.
 - A person is named by their handle, a resident by its name. Both match whole and in any case.
+- A handle may contain dots, so `@Vega.thanks` reads as one token. A token that names no one is tried again without its last
+  `.part`, repeatedly. The mention then covers only the part that matched (`@Vega`), and `@asha.rao.` still names `asha.rao`.
 - Anything not in the roster stays plain text.
+- `namesToResolve` lists every name a token may match, so a store can look up only those handles; `withoutMentions`
+  blanks the mentions of a text (rooms uses it to tell social words from a question).
 - Offsets are UTF-16 code units into the stored text, the same units JavaScript string indices use.
 
 ## How a module uses it
 
 The module implements the ports in [ports.ts](application/ports.ts) over its tables, then calls the rules with its own
-lock and reader. Social does this in `social/application/reactions.ts` and `message-extras.ts`.
+lock and reader. Social does this in `social/application/reactions.ts` and `message-extras.ts`; rooms does it in
+`rooms/application/discussion-commands.ts` (reply, react, mentions) and `room-extras.ts` (reactions and quotes of a page).
 
 Run the rules' tests from the repository root with
 `pnpm --filter @knowscroll/backend exec vitest run src/modules/messages`.

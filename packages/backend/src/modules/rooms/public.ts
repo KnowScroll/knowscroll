@@ -13,6 +13,7 @@ import type {
   RoomFindPostedAcceptanceSchema,
   RoomPostVoteAcceptanceSchema,
   QuestionLeftAcceptanceSchema,
+  RoomReactionAcceptanceSchema,
   QuestionNoticeAcceptanceSchema,
   RoomInviteAcceptanceSchema,
   RoomJoinAcceptanceSchema,
@@ -163,6 +164,11 @@ export interface RoomUseCases {
   ): Promise<Result<z.infer<typeof RoomMessageHidingAcceptanceSchema>>>;
   /** The caller marks a message Useful, or takes the mark back: one per member per message, never their own (D-167). */
   markUseful(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof UsefulAcceptanceSchema>>>;
+  /**
+   * The caller puts one of the five reactions on a message, or takes it off; the wanted state again changes nothing. Only people react
+   * (Talk's kinds, as in a chat).
+   */
+  react(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomReactionAcceptanceSchema>>>;
   /** The reports on this room's messages, for its moderators alone (D-055). */
   reports(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomReportsSchema>>>;
   readDiscussion(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof DiscussionViewSchema>>>;

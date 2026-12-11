@@ -384,6 +384,36 @@ export const say = (world: RoomWorld, person: Friend, roomId: string, discussion
     body: { kind: 'text', text },
   });
 
+/** Sends a text message that answers another message of the same discussion. */
+export const replyTo = (
+  world: RoomWorld,
+  person: Friend,
+  roomId: string,
+  discussionId: string,
+  messageId: string,
+  text: string,
+) =>
+  world.rooms.send(person.authority, {
+    version,
+    commandId: randomUUID(),
+    roomId,
+    discussionId,
+    replyTo: messageId,
+    body: { kind: 'text', text },
+  });
+
+/** Puts one of the five reactions on a message, or takes it off (`present: false`), under a fresh command ID unless one is given. */
+export const reactTo = (
+  world: RoomWorld,
+  person: Friend,
+  roomId: string,
+  discussionId: string,
+  messageId: string,
+  kind: 'spark' | 'mind_blown' | 'ha' | 'heart' | 'question',
+  present = true,
+  commandId: string = randomUUID(),
+) => world.rooms.react(person.authority, { version, commandId, roomId, discussionId, messageId, kind, present });
+
 export const readDiscussion = async (world: RoomWorld, person: Friend, roomId: string, discussionId: string) =>
   unwrap(
     await world.rooms.readDiscussion(person.authority, {

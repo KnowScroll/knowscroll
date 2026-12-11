@@ -114,6 +114,49 @@ describe('RoomsController', () => {
     expect(dismissAway).toHaveBeenCalledExactlyOnceWith(authority, dismissal);
   });
 
+  it('serves a reaction to its use case as the caller, and a refusal as one of Social’s problems', async () => {
+    const react = vi.fn<RoomUseCases['react']>(() =>
+      Promise.resolve({
+        kind: 'ok',
+        value: {
+          version: 'rooms.v1',
+          scope,
+          commandId,
+          recordedAt: '2026-10-24T08:00:00.000Z',
+          replayed: false,
+          outcome: 'accepted',
+          operation: 'message.react',
+          roomId,
+          discussionId,
+          messageId: id(8),
+          kind: 'heart',
+          present: true,
+          changed: false,
+        },
+      }),
+    );
+    const request = await admitted();
+    const reaction = {
+      version: 'rooms.v1' as const,
+      commandId,
+      roomId,
+      discussionId,
+      messageId: id(8),
+      kind: 'heart' as const,
+      present: true,
+    };
+    expect(await call(controllerOver({ react }).reactRoute(request), reaction)).toMatchObject({
+      operation: 'message.react',
+      changed: false,
+    });
+    expect(react).toHaveBeenCalledExactlyOnceWith(authority, reaction);
+    const refusing = vi.fn<RoomUseCases['react']>(() => refused('unavailable'));
+    const failure = await call(controllerOver({ react: refusing }).reactRoute(request), reaction).catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toMatchObject({ status: problemDetails('SHARING_UNAVAILABLE').status });
+  });
+
   it('serves the stations of a map and a refused command by the same rules', async () => {
     const stations = vi.fn<RoomUseCases['stations']>(() =>
       Promise.resolve({

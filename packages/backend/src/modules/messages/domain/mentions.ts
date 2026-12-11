@@ -28,6 +28,11 @@ const MENTION_PATTERN = /(?<![\p{L}\p{N}_.])@([\p{L}\p{N}_]+(?:\.[\p{L}\p{N}_]+)
 /** Group chat words that address no one in particular: plain text, never a mention. */
 const BROADCAST_WORDS: ReadonlySet<string> = new Set(['everyone', 'here']);
 
+/** The text with every `@word` at a word start (including `@everyone` and `@here`) replaced by a space. */
+export function withoutMentions(text: string): string {
+  return text.includes('@') ? text.replaceAll(MENTION_PATTERN, ' ') : text;
+}
+
 /** Every `@token` at a word start, in text order, except `@everyone` and `@here`. */
 export function parseMentions(text: string): readonly ParsedMention[] {
   if (!text.includes('@')) return [];
@@ -40,21 +45,46 @@ export function parseMentions(text: string): readonly ParsedMention[] {
   return found;
 }
 
+/** Without its last `.part`: `asha.rao.thanks` becomes `asha.rao`. None once there is no dot left. */
+const shorter = (name: string): string | undefined => {
+  const dot = name.lastIndexOf('.');
+  return dot === -1 ? undefined : name.slice(0, dot);
+};
+
+/**
+ * Every name the resolver may try for these tokens, lower-cased, longest first and each once: the token, then the token
+ * without its last `.part`, and so on. A caller that looks names up in a store asks for exactly these.
+ */
+export function namesToResolve(parsed: readonly ParsedMention[]): readonly string[] {
+  const names = new Set<string>();
+  for (const mention of parsed)
+    for (let name: string | undefined = mention.token.toLowerCase(); name !== undefined; name = shorter(name))
+      names.add(name);
+  return [...names];
+}
+
 /**
  * The mentions that name someone in the roster, whole and in any case. A handle that matches a person wins over
- * a resident's name. Anything else stays plain text. Only the first {@link MAX_STORED_MENTIONS} are kept.
+ * a resident's name. A handle may contain dots, so `@Vega.thanks` reads as one token: when a token names no one it is
+ * tried again without its last `.part`, repeatedly, and the mention then covers only the part that matched
+ * (`@Vega`). Anything that still names no one stays plain text. Only the first {@link MAX_STORED_MENTIONS} are kept.
  */
 export function resolveMentions(parsed: readonly ParsedMention[], roster: MentionRoster): readonly ResolvedMention[] {
   const people = new Map(roster.people.map((person) => [person.handle.toLowerCase(), person.accountId]));
   const residents = new Map(roster.residents.map((resident) => [resident.name.toLowerCase(), resident.residentId]));
   const resolved: ResolvedMention[] = [];
   for (const mention of parsed) {
-    const key = mention.token.toLowerCase();
-    const accountId = people.get(key);
-    const residentId = residents.get(key);
-    const place = { start: mention.start, length: mention.length };
-    if (accountId !== undefined) resolved.push({ kind: 'person', accountId, ...place });
-    else if (residentId !== undefined) resolved.push({ kind: 'resident', residentId, ...place });
+    // The length comes from the text as written: lower-casing can change a letter's length in code units.
+    for (let written: string | undefined = mention.token; written !== undefined; written = shorter(written)) {
+      const name = written.toLowerCase();
+      const accountId = people.get(name);
+      const residentId = residents.get(name);
+      const place = { start: mention.start, length: written.length + 1 };
+      if (accountId !== undefined) resolved.push({ kind: 'person', accountId, ...place });
+      else if (residentId !== undefined) resolved.push({ kind: 'resident', residentId, ...place });
+      else continue;
+      break;
+    }
     if (resolved.length === MAX_STORED_MENTIONS) break;
   }
   return resolved;

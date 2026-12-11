@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseMentions, resolveMentions } from './mentions.js';
+import { namesToResolve, parseMentions, resolveMentions, withoutMentions } from './mentions.js';
 
 const roster = {
   people: [{ accountId: 'a1', handle: 'mira' }],
@@ -22,6 +22,10 @@ describe('parseMentions', () => {
       { token: 'kenji', start: 7, length: 6 },
       { token: 'mira', start: 15, length: 5 },
     ]);
+  });
+
+  it('reads a dotted handle as one token, so a trailing dot is not part of it', () => {
+    expect(parseMentions('@Vega.thanks')).toEqual([{ token: 'Vega.thanks', start: 0, length: 12 }]);
   });
 
   it('counts offsets in UTF-16 code units', () => {
@@ -58,5 +62,64 @@ describe('resolveMentions', () => {
     expect(kept.map((mention) => (mention.kind === 'person' ? mention.accountId : ''))).toEqual(
       people.slice(0, 10).map((person) => person.accountId),
     );
+  });
+});
+
+describe('resolveMentions with a dot after the name', () => {
+  const dotted = {
+    people: [
+      { accountId: 'a1', handle: 'mira' },
+      { accountId: 'a2', handle: 'asha.rao' },
+    ],
+    residents: roster.residents,
+  };
+
+  it('retries a token that names no one without its last .part, so a missing space after a full stop still mentions', () => {
+    expect(resolveMentions(parseMentions('@Vega.thanks!'), dotted)).toEqual([
+      { kind: 'resident', residentId: 'explainer', start: 0, length: 5 },
+    ]);
+    expect(resolveMentions(parseMentions('@mira.what.now'), dotted)).toEqual([
+      { kind: 'person', accountId: 'a1', start: 0, length: 5 },
+    ]);
+  });
+
+  it('keeps a dotted handle whole and ignores a final dot', () => {
+    expect(resolveMentions(parseMentions('@asha.rao.'), dotted)).toEqual([
+      { kind: 'person', accountId: 'a2', start: 0, length: 9 },
+    ]);
+    expect(resolveMentions(parseMentions('@asha.rao.thanks'), dotted)).toEqual([
+      { kind: 'person', accountId: 'a2', start: 0, length: 9 },
+    ]);
+  });
+
+  it('prefers the longest name that matches', () => {
+    const both = { people: [...dotted.people, { accountId: 'a3', handle: 'asha' }], residents: [] };
+    expect(resolveMentions(parseMentions('@asha.rao'), both)).toEqual([
+      { kind: 'person', accountId: 'a2', start: 0, length: 9 },
+    ]);
+    expect(resolveMentions(parseMentions('@asha.lee'), both)).toEqual([
+      { kind: 'person', accountId: 'a3', start: 0, length: 5 },
+    ]);
+  });
+
+  it('drops a token whose every shorter form names no one', () => {
+    expect(resolveMentions(parseMentions('@kenji.rao'), dotted)).toEqual([]);
+  });
+});
+
+describe('namesToResolve', () => {
+  it('lists each token and every shorter form the resolver may match, lower-cased, once', () => {
+    expect(namesToResolve(parseMentions('@Asha.Rao.x @asha'))).toEqual(['asha.rao.x', 'asha.rao', 'asha']);
+    expect(namesToResolve([])).toEqual([]);
+  });
+});
+
+describe('withoutMentions', () => {
+  it('blanks every @word, including @everyone, and leaves an address alone', () => {
+    expect(withoutMentions('@Nova thanks @everyone, mail a@nova.example')).toBe('  thanks  , mail a@nova.example');
+  });
+
+  it('leaves a text with no @ as it is', () => {
+    expect(withoutMentions('thanks')).toBe('thanks');
   });
 });

@@ -266,13 +266,17 @@ export interface PublicPerson {
 }
 
 /**
- * Port: the public profiles of people, by account or by public person ID, read inside the caller's
+ * Port: the public profiles of people, by account, by public person ID or by handle, read inside the caller's
  * personal transaction. Only a claimed profile of an active account is returned; a person with none
  * is absent. It decides nothing about who may see whom.
  */
 export type ReadPublicPeople = (
   scope: PersonalScopeTx,
-  query: { readonly accountIds: readonly string[] } | { readonly personIds: readonly string[] },
+  query:
+    | { readonly accountIds: readonly string[] }
+    | { readonly personIds: readonly string[] }
+    /** Handles in lower case, as the handle rule makes them. */
+    | { readonly handles: readonly string[] },
 ) => Promise<readonly PublicPerson[]>;
 export const READ_PUBLIC_PEOPLE = Symbol('social.readPublicPeople');
 

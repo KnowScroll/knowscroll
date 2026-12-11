@@ -167,6 +167,18 @@ export const roomStore: RoomStore = {
     return row !== undefined;
   },
 
+  async membersAmong(lock, accountIds) {
+    if (accountIds.length === 0) return new Set();
+    const rows = await sharedTransactionOf(lock.shared)
+      .selectFrom('rooms.members')
+      .select('account_id')
+      .where('room_id', '=', lock.roomId)
+      .where('account_id', 'in', [...accountIds])
+      .where('ended_at', 'is', null)
+      .execute();
+    return new Set(rows.map((row) => row.account_id));
+  },
+
   async memberOf(lock, accountId) {
     const row = await sharedTransactionOf(lock.shared)
       .selectFrom('rooms.members')

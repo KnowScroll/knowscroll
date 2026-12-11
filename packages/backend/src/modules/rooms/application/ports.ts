@@ -1,4 +1,4 @@
-import type { ConversationContentProjectionSchema, PublicPersonRef } from '@knowscroll/contracts';
+import type { ConversationContentProjectionSchema, MessageReactionKind, PublicPersonRef } from '@knowscroll/contracts';
 import type { z } from 'zod';
 import type {
   Catalogue,
@@ -17,6 +17,7 @@ import type {
   SharedScopeTx,
   WithPersonalScope,
 } from '../../identity/public.js';
+import type { MessageRef, ReactionKey, ResolvedMention } from '../../messages/public.js';
 import type { WatchSessionRow } from './watch-ports.js';
 import type { UnnoticedQuestion } from './question-ports.js';
 import type { StarSources } from './sky-ports.js';
@@ -143,6 +144,8 @@ export interface RoomStore {
   roomRow(lock: RoomLock): Promise<RoomRow>;
   /** Whether any of these accounts is a current member. */
   anyMember(lock: RoomLock, accountIds: readonly string[]): Promise<boolean>;
+  /** Which of these accounts are current members: not left and not removed. */
+  membersAmong(lock: RoomLock, accountIds: readonly string[]): Promise<ReadonlySet<string>>;
   memberOf(lock: RoomLock, accountId: string): Promise<MemberRow | undefined>;
   /** The caller's open rooms and open invitations, newest first. */
   listFor(scope: PersonalScopeTx, accountId: string): Promise<readonly RoomListRow[]>;
@@ -248,7 +251,35 @@ export interface MessageRow {
   readonly trigger: MessageTrigger | null;
   /** The topic a card names; set only on the card a topic started from a message leaves (D-167). */
   readonly topicDiscussionId: string | null;
+  /** The sequence of the message of this discussion it answers; set only on a person's reply. */
+  readonly replyToSequence: number | null;
 }
+
+/**
+ * A message found by ID inside one discussion, for a reply or a reaction. `removed` is true for a message a moderator hid, for a
+ * tombstone and for a topic card (which has no words to answer): none of them can be replied to or reacted to.
+ */
+export interface RoomMessageRef extends MessageRef {
+  /** The author's account, null for a resident and for a tombstone. */
+  readonly authorAccountId: string | null;
+}
+
+/** One mention of a person or a resident that a message stores, with the sequence of the message it is on. */
+export type StoredMention =
+  | {
+      readonly kind: 'person';
+      readonly accountId: string;
+      readonly start: number;
+      readonly length: number;
+      readonly sequence: number;
+    }
+  | {
+      readonly kind: 'resident';
+      readonly residentId: InhabitantId;
+      readonly start: number;
+      readonly length: number;
+      readonly sequence: number;
+    };
 
 export type NewMessage =
   | {
@@ -262,6 +293,8 @@ export type NewMessage =
       readonly note?: string;
       /** A topic card: the discussion started from a message of this one. It has no words of its own. */
       readonly topicDiscussionId?: string;
+      /** The sequence of the message of this discussion that this one answers. */
+      readonly replyToSequence?: number;
     }
   | {
       readonly kind: 'ai';
@@ -360,6 +393,32 @@ export interface DiscussionStore {
     query: { readonly before?: number; readonly after?: number; readonly limit: number },
   ): Promise<readonly MessageRow[]>;
   messageById(lock: RoomLock, discussionId: string, messageId: string): Promise<MessageRow | undefined>;
+  /** The message with this ID in this discussion (never another one's, nor another room's), for a reply or a reaction. */
+  messageRef(lock: RoomLock, discussionId: string, messageId: string): Promise<RoomMessageRef | undefined>;
+  /** The messages of this discussion at these sequences (what replies quote); one that does not exist is absent. */
+  messagesAt(lock: RoomLock, discussionId: string, sequences: readonly number[]): Promise<readonly MessageRow[]>;
+  /** Whether the person holds this reaction on this message now. `scopeId` is the discussion. */
+  hasReaction(lock: RoomLock, reaction: ReactionKey): Promise<boolean>;
+  /**
+   * Puts the reaction on or takes it off, and gives the message a fresh change number so catch-up carries it again.
+   * The caller has already seen that the state differs.
+   */
+  setReaction(lock: RoomLock, reaction: ReactionKey & { readonly present: boolean; readonly now: Date }): Promise<void>;
+  /** The reactions on these messages of a discussion: who put which kind on which message. Nobody's blocks are applied here. */
+  reactionsOf(
+    lock: RoomLock,
+    discussionId: string,
+    sequences: readonly number[],
+  ): Promise<readonly { readonly sequence: number; readonly kind: MessageReactionKind; readonly accountId: string }[]>;
+  /** Stores the mentions of the message just appended at `sequence`, in the send's transaction. */
+  saveMentions(
+    lock: RoomLock,
+    discussionId: string,
+    sequence: number,
+    mentions: readonly ResolvedMention[],
+  ): Promise<void>;
+  /** The stored mentions of these messages, in text order for each message. */
+  mentionsOf(lock: RoomLock, discussionId: string, sequences: readonly number[]): Promise<readonly StoredMention[]>;
   /** A message of this room, in any discussion, by its ID (for starting a discussion from a card). */
   messageInRoom(
     lock: RoomLock,
@@ -833,6 +892,11 @@ export interface PersonLookup {
   accountOf(scope: PersonalScopeTx, personId: string): Promise<string | undefined>;
   /** Whether the account has a claimed sharing profile. */
   hasProfile(scope: PersonalScopeTx, accountId: string): Promise<boolean>;
+  /** The accounts that hold these handles (lower case): only a claimed profile of an active account is found. */
+  byHandles(
+    scope: PersonalScopeTx,
+    handles: readonly string[],
+  ): Promise<readonly { readonly accountId: string; readonly handle: string }[]>;
 }
 
 /** Which of these accounts the caller has blocked (their words are collapsed for the caller only). */

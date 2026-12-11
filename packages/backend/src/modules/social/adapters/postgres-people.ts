@@ -26,13 +26,15 @@ const personOf = (row: PersonColumns): PublicPerson => ({
   }),
 });
 
-/** Claimed profiles of active accounts, by account ID or by public person ID. A person with no claimed profile is absent. */
+/** Claimed profiles of active accounts, by account ID, by public person ID or by handle. A person with no claimed profile is absent. */
 export const readPublicPeople: ReadPublicPeople = async (scope, query) => {
-  const wanted =
+  const [wanted, count] =
     'accountIds' in query
-      ? sql`profile.account_id = any(${[...query.accountIds]}::uuid[])`
-      : sql`profile.person_id = any(${[...query.personIds]}::uuid[])`;
-  if (('accountIds' in query ? query.accountIds : query.personIds).length === 0) return [];
+      ? [sql`profile.account_id = any(${[...query.accountIds]}::uuid[])`, query.accountIds.length]
+      : 'personIds' in query
+        ? [sql`profile.person_id = any(${[...query.personIds]}::uuid[])`, query.personIds.length]
+        : [sql`profile.handle = any(${[...query.handles]}::text[])`, query.handles.length];
+  if (count === 0) return [];
   const rows = await sql<PersonColumns>`
     select profile.account_id, profile.person_id, profile.handle, profile.display_name
     from social.profiles profile

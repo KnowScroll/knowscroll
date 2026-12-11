@@ -5,8 +5,14 @@ import {
   ROOM_HERE_COUNT_FROM,
   RoomDiscussionKindSchema,
   RoomHereSchema,
+  ROOM_REACTION_PEOPLE_MAX,
+  ReactToRoomMessageSchema,
   RoomMemorySchema,
+  RoomMentionSchema,
+  RoomMessageSchema,
+  RoomReactionsSchema,
   RoomSpeechTriggerSchema,
+  SendRoomMessageSchema,
   RoomViewSchema,
   SetRoomPreferencesSchema,
   SetRoomPresenceSchema,
@@ -213,6 +219,96 @@ describe('the values stored rows may no longer hold (migration 0133)', () => {
     expect(RoomMemorySchema.safeParse({ state: 'ready', text: 'People compared tides.' }).success).toBe(true);
     expect(
       RoomMemorySchema.safeParse({ state: 'ready', text: 'People compared tides.', by: 'moderator' }).success,
+    ).toBe(false);
+  });
+});
+
+describe('replies, reactions and mentions on room messages', () => {
+  const command = { version: 'rooms.v1' as const, commandId: id(9), roomId: id(3), discussionId: id(4) };
+  const person = face(1).person;
+  const resident = { kind: 'ai' as const, inhabitant: 'explainer' as const, name: 'Vega', label: 'AI · Explainer' };
+  const available = {
+    messageId: id(20),
+    sequence: 5,
+    status: 'available' as const,
+    author: person,
+    recordedAt: '2026-10-24T08:00:00.000Z',
+    body: { kind: 'text' as const, text: 'hello @vega' },
+  };
+
+  it('lets a text message reply to a message and refuses a reply from a card', () => {
+    const text = { kind: 'text' as const, text: 'yes' };
+    expect(SendRoomMessageSchema.safeParse({ ...command, body: text, replyTo: id(20) }).success).toBe(true);
+    expect(SendRoomMessageSchema.safeParse({ ...command, body: text }).success).toBe(true);
+    const card = { kind: 'content' as const, target: { assetId: id(30), assetRevision: 1 } };
+    expect(SendRoomMessageSchema.safeParse({ ...command, body: card }).success).toBe(true);
+    expect(SendRoomMessageSchema.safeParse({ ...command, body: card, replyTo: id(20) }).success).toBe(false);
+    expect(SendRoomMessageSchema.safeParse({ ...command, body: text, replyTo: 'not-an-id' }).success).toBe(false);
+  });
+
+  it('reacts with one of the five kinds, present or not', () => {
+    const react = { ...command, messageId: id(20), kind: 'heart' as const, present: true };
+    expect(ReactToRoomMessageSchema.safeParse(react).success).toBe(true);
+    expect(ReactToRoomMessageSchema.safeParse({ ...react, kind: 'thumbs_up' }).success).toBe(false);
+    expect(ReactToRoomMessageSchema.safeParse({ ...react, present: undefined }).success).toBe(false);
+    expect(Object.keys(roomsContract)).toContain('react');
+  });
+
+  it('lists each kind once and at most as many people as a pill may show', () => {
+    const pill = (kind: 'heart' | 'spark', people: number) => ({
+      kind,
+      mine: false,
+      people: Array.from({ length: people }, (_, index) => face(index + 1).person),
+    });
+    expect(RoomReactionsSchema.safeParse([pill('spark', 1), pill('heart', ROOM_REACTION_PEOPLE_MAX)]).success).toBe(
+      true,
+    );
+    expect(RoomReactionsSchema.safeParse([pill('heart', ROOM_REACTION_PEOPLE_MAX + 1)]).success).toBe(false);
+    expect(RoomReactionsSchema.safeParse([pill('heart', 0)]).success).toBe(false);
+    expect(RoomReactionsSchema.safeParse([pill('heart', 1), pill('heart', 2)]).success).toBe(false);
+    expect(RoomReactionsSchema.safeParse([]).success).toBe(false);
+  });
+
+  it('names a person or a resident in a mention, never an unchecked name', () => {
+    expect(RoomMentionSchema.safeParse({ kind: 'person', person, start: 6, length: 5 }).success).toBe(true);
+    expect(RoomMentionSchema.safeParse({ kind: 'resident', resident, start: 6, length: 5 }).success).toBe(true);
+    expect(RoomMentionSchema.safeParse({ kind: 'resident', resident: person, start: 6, length: 5 }).success).toBe(
+      false,
+    );
+    expect(RoomMentionSchema.safeParse({ kind: 'person', person, start: 6, length: 1 }).success).toBe(false);
+    expect(RoomMentionSchema.safeParse({ kind: 'person', person, start: -1, length: 5 }).success).toBe(false);
+    expect(RoomMentionSchema.safeParse({ kind: 'person', name: 'Mira', start: 0, length: 5 }).success).toBe(false);
+  });
+
+  it('carries a quote whose original may be a resident, and the other extras, on an available message', () => {
+    const quote = (author: unknown) => ({
+      messageId: id(21),
+      sequence: 4,
+      original: { status: 'available', author, preview: 'the first words' },
+    });
+    expect(RoomMessageSchema.safeParse({ ...available, replyTo: quote(resident) }).success).toBe(true);
+    expect(RoomMessageSchema.safeParse({ ...available, replyTo: quote(person) }).success).toBe(true);
+    expect(
+      RoomMessageSchema.safeParse({
+        ...available,
+        replyTo: { messageId: id(21), sequence: 4, original: { status: 'unavailable' } },
+      }).success,
+    ).toBe(true);
+    expect(
+      RoomMessageSchema.safeParse({
+        ...available,
+        reactions: [{ kind: 'spark', mine: true, people: [person] }],
+        mentions: [{ kind: 'resident', resident, start: 6, length: 5 }],
+        mentionsYou: true,
+      }).success,
+    ).toBe(true);
+    expect(RoomMessageSchema.safeParse({ ...available, mentionsYou: false }).success).toBe(false);
+    expect(RoomMessageSchema.safeParse({ ...available, mentions: [] }).success).toBe(false);
+  });
+
+  it('puts none of these on a marker', () => {
+    expect(
+      RoomMessageSchema.safeParse({ messageId: id(20), sequence: 5, status: 'removed', reactions: [] }).success,
     ).toBe(false);
   });
 });
