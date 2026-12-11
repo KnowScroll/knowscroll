@@ -1,0 +1,247 @@
+{
+  "label": "Example programs for the live code writer (#895, D-480). Round 6 of the picture prototype: each passed the prototype checker and the strict Sonnet judge (judgeTotal, of 10). Examples for a request only: never stored, served or shown to a reader, and not product content.",
+  "version": "live-library.v1",
+  "entries": [
+    {
+      "key": "heart",
+      "essay": "How one heartbeat fills, squeezes, and sends blood onward",
+      "kind": "cycle",
+      "labels": [
+        "Ventricles relax and fill",
+        "Atria contract",
+        "Ventricles contract",
+        "Ventricular ejection",
+        "Relaxation and refill"
+      ],
+      "paragraphs": [
+        "A heartbeat is not a single squeeze. It is a timed cycle: the heart first relaxes and fills, then contracts to push blood onward through arteries.",
+        "As the ventricles soften and widen, blood enters them through both atria. Near the end of filling, each atrium contracts and sends an extra push into the chamber beneath it. The ventricles then hold a fuller load while the atria relax and refill. This gives contraction a fuller chamber to work with.",
+        "Next, the ventricles contract. Rising pressure closes the mitral and tricuspid valves, so no blood can flow back into the atria while those chambers squeeze. Blood still inside the ventricles is briefly trapped as pressure rises toward the point of ejection.",
+        "Once pressure inside a ventricle rises above the pressure in the artery ahead of it, its outflow valve opens. The aortic valve releases blood into the aorta, and the pulmonary valve releases blood toward the lungs. Each side ejects its own separate supply.",
+        "As ventricular pressure drops, the aortic and pulmonary valves shut again. The relaxed ventricles begin expanding while the atrioventricular valves open. Blood returns from the body to the right atrium and from the lungs to the left atrium. The cycle is ready to begin again.",
+        "During the filling phase, the ventricles receive blood with the outflow valves closed. The atria fill first, then pass blood into the ventricles. Near filling’s end, atrial contraction adds one more delivery before the next ventricular squeeze. This period is called ventricular diastole."
+      ],
+      "pictureId": "p1",
+      "states": [
+        {
+          "lit": ["p1-i1"],
+          "upTo": 1
+        },
+        {
+          "lit": ["p1-i2"],
+          "upTo": 2
+        },
+        {
+          "lit": ["p1-i3"],
+          "upTo": 3
+        },
+        {
+          "lit": ["p1-i4"],
+          "upTo": 4
+        },
+        {
+          "lit": ["p1-i5"],
+          "upTo": 5
+        },
+        {}
+      ],
+      "title": "The chamber-and-valve sequence of one heartbeat",
+      "controls": "Tap a valve to highlight what it controls.",
+      "judgeTotal": 9,
+      "source": "round 6, v4b",
+      "code": "const P = kit.pen;\n\nconst chamber = {};\nchamber.ra = kit.part('p1-ra', { d: P.poly([[90,52],[139,50],[148,76],[141,116],[96,119],[87,82]], true), fill: 'light' });\nchamber.la = kit.part('p1-la', { d: P.poly([[220,50],[269,52],[273,82],[264,119],[219,116],[212,76]], true), fill: 'light' });\nchamber.rv = kit.part('p1-rv', { d: P.poly([[104,132],[176,132],[180,251],[155,273],[117,263],[103,247]], true), fill: 'light' });\nchamber.lv = kit.part('p1-lv', { d: P.poly([[184,132],[256,132],[257,247],[243,263],[205,273],[180,251]], true), fill: 'light' });\n\nconst parts = {};\nparts.septum = kit.part('p1-septum', { kind: 'line', d: P.line(180,131,180,265), width: 3 });\nparts.pa = kit.part('p1-pulmonary-artery', {\n  d: P.poly([[151,133],[169,133],[166,105],[163,74],[165,24],[151,18],[143,72],[146,104]], true),\n  fill: 'light'\n});\nparts.ao = kit.part('p1-aorta', {\n  d: P.poly([[190,133],[207,133],[206,104],[210,72],[217,40],[239,17],[280,12],[309,19],[305,31],[267,27],[239,34],[226,53],[222,91],[220,133]], true),\n  fill: 'light'\n});\n\nfunction arrowPart(id, points, width, tone) {\n  const a = P.arrow(points, { head: 11 });\n  return kit.part(id, { kind: 'line', d: a.shaft, head: a.head, width: width || 4, tone: tone || undefined });\n}\n\nconst stage = {};\nstage.i1 = arrowPart('p1-i1', [[115,112],[115,154]], 4, 'cool');\nparts.i1side = arrowPart('p1-i1-side', [[239,112],[239,154]], 4, 'cool');\nstage.i2 = arrowPart('p1-i2', [[110,91],[110,121]], 4);\nparts.i2side = arrowPart('p1-i2-side', [[249,91],[249,121]], 4);\nstage.i3 = arrowPart('p1-i3', [[221,188],[191,188]], 4);\nparts.i3side = arrowPart('p1-i3-side', [[139,188],[169,188]], 4);\nstage.i4 = arrowPart('p1-i4', [[198,151],[198,91]], 4, 'warm');\nparts.i4side = arrowPart('p1-i4-side', [[160,151],[160,91]], 4, 'warm');\nstage.i5 = arrowPart('p1-i5', [[318,83],[276,87]], 4);\nparts.i5side = arrowPart('p1-i5-side', [[42,83],[84,87]], 4);\n\nconst valveSpec = {\n  tricuspid: { x: 126, y: 126 },\n  pulmonary: { x: 160, y: 130 },\n  aortic: { x: 198, y: 130 },\n  mitral: { x: 239, y: 126 }\n};\nconst flaps = {};\nObject.keys(valveSpec).forEach(name => {\n  const v = valveSpec[name];\n  const left = kit.part('p1-' + name + '-left', {\n    d: P.poly([[v.x - 12, v.y], [v.x - 9, v.y], [v.x - 1, v.y + 20]], true)\n  });\n  const right = kit.part('p1-' + name + '-right', {\n    d: P.poly([[v.x + 12, v.y], [v.x + 9, v.y], [v.x + 1, v.y + 20]], true)\n  });\n  flaps[name] = { left, right, v };\n});\n\nconst allParts = Object.values(chamber)\n  .concat(Object.values(parts), Object.values(stage))\n  .concat(Object.values(flaps).flatMap(f => [f.left, f.right]));\nallParts.forEach(part => kit.blockPart(part));\n\nconst labels = {};\n[\n  ['ra', 'Right atrium', 'p1-ra'],\n  ['la', 'Left atrium', 'p1-la'],\n  ['rv', 'Right ventricle', 'p1-rv'],\n  ['lv', 'Left ventricle', 'p1-lv']\n].forEach(([id, text, own]) => {\n  const label = kit.text('labels', text, { size: 16, maxW: 56, lines: 2, own: own, halo: false });\n  kit.place(label, chamber[id].bbox(), ['inside'], 2, own);\n  labels[id] = label;\n});\n\nconst stageText = {\n  i1: 'Ventricles relax and fill',\n  i2: 'Atria contract',\n  i3: 'Ventricles contract',\n  i4: 'Ventricular ejection',\n  i5: 'Relaxation and refill'\n};\nconst stageLabels = {};\nconst stageY = { i1: 18, i2: 72, i3: 128, i4: 184, i5: 240 };\nObject.keys(stageText).forEach(id => {\n  const label = kit.text('labels', stageText[id], { size: 16, maxW: 64, lines: 3 });\n  kit.place(label, { x: 4, y: stageY[id], width: 1, height: 1 }, ['right'], 4);\n  stageLabels[id] = label;\n});\n\nconst note = kit.text('labels', 'Not to scale', { size: 14, maxW: 90 });\nkit.place(note, { x: 320, y: 332, width: 1, height: 1 }, ['left'], 3);\n\nconst swipes = {};\nObject.keys(stageLabels).forEach(id => {\n  swipes[id] = kit.swipe(stageLabels[id].box());\n});\nkit.finish(350);\n\nlet selected = null;\nlet lastBeat = -1;\nlet lastState = null;\n\nfunction avOpen(r) {\n  if (r < 2.25) return 1;\n  if (r < 2.75) return 1 - (r - 2.25) / 0.5;\n  if (r < 4.25) return 0;\n  if (r < 4.75) return (r - 4.25) / 0.5;\n  return 1;\n}\nfunction outOpen(r) {\n  if (r < 3.25) return 0;\n  if (r < 3.75) return (r - 3.25) / 0.5;\n  if (r < 4.25) return 1;\n  if (r < 4.75) return 1 - (r - 4.25) / 0.5;\n  return 0;\n}\nfunction setValve(name, open, focus) {\n  const f = flaps[name];\n  const angle = 78 * open;\n  f.left.g.setAttribute('transform', `rotate(${angle.toFixed(2)} ${f.v.x - 12} ${f.v.y})`);\n  f.right.g.setAttribute('transform', `rotate(${(-angle).toFixed(2)} ${f.v.x + 12} ${f.v.y})`);\n  f.left.set(1, focus);\n  f.right.set(1, focus);\n}\nfunction update(s) {\n  lastState = s;\n  const reached = MIX.reached(s, 5);\n  const r = s.reduced ? Math.round(reached) : reached;\n  const cycleR = s.beat === 5 ? 1 : r;\n\n  Object.values(chamber).forEach(part => part.set(1, 0));\n  Object.values(parts).forEach(part => part.set(1, 0));\n  labels.ra.tone('ink');\n  labels.la.tone('ink');\n  labels.rv.tone('ink');\n  labels.lv.tone('ink');\n\n  for (let i = 1; i <= 5; i++) {\n    const id = 'p1-i' + i;\n    const key = 'i' + i;\n    const level = MIX.clamp(cycleR - (i - 1));\n    const lit = (s.lit || []).indexOf(id) !== -1;\n    const focus = lit || (!s.lit.length && i === Math.ceil(cycleR)) ? 1 : 0;\n    stage[key].set(level, focus);\n    if (key === 'i1') parts.i1side.set(level, focus);\n    if (key === 'i2') parts.i2side.set(level, focus);\n    if (key === 'i3') parts.i3side.set(level, focus);\n    if (key === 'i4') parts.i4side.set(level, focus);\n    if (key === 'i5') parts.i5side.set(level, focus);\n    stageLabels[key].tone(focus && level > 0.5 ? 'acc' : level > 0.5 ? 'ink' : 'faint');\n    swipes[key].set(focus * level);\n  }\n\n  const av = avOpen(cycleR);\n  const out = outOpen(cycleR);\n  setValve('tricuspid', av, selected === 'tricuspid' ? 1 : 0);\n  setValve('mitral', av, selected === 'mitral' ? 1 : 0);\n  setValve('pulmonary', out, selected === 'pulmonary' ? 1 : 0);\n  setValve('aortic', out, selected === 'aortic' ? 1 : 0);\n  note.tone('faint');\n\n  if (!selected) {\n    if (s.beat === 5) setNow('Ventricular diastole: the chambers fill again');\n    else if (r < 1.5) setNow('Ventricles relax as blood fills them');\n    else if (r < 2.5) setNow('Atria contract to add a final push');\n    else if (r < 3.5) setNow('Ventricles squeeze with all valves shut');\n    else setNow('Outflow valves open and blood leaves');\n  }\n}\n\nonState(s => {\n  if (s.beat !== lastBeat) {\n    selected = null;\n    lastBeat = s.beat;\n  }\n  update(s);\n});\n\nconst hit = kit.el('rect', {\n  x: 98, y: 101, width: 156, height: 67,\n  fill: 'transparent', style: 'cursor:pointer;touch-action:manipulation'\n}, kit.layer('top'));\nconst valveMessages = {\n  tricuspid: 'Tricuspid valve controls blood entering the right ventricle',\n  mitral: 'Mitral valve controls blood entering the left ventricle',\n  aortic: 'Aortic valve releases blood into the aorta',\n  pulmonary: 'Pulmonary valve releases blood toward the lungs'\n};\nhit.addEventListener('pointerdown', e => {\n  e.preventDefault();\n  const point = svg.createSVGPoint();\n  point.x = e.clientX;\n  point.y = e.clientY;\n  const q = point.matrixTransform(svg.getScreenCTM().inverse());\n  let nearest = 'tricuspid';\n  let best = 1e9;\n  Object.keys(valveSpec).forEach(name => {\n    const v = valveSpec[name];\n    const distance = Math.hypot(q.x - v.x, q.y - v.y);\n    if (distance < best) {\n      best = distance;\n      nearest = name;\n    }\n  });\n  selected = nearest;\n  if (lastState) update(lastState);\n  setNow(valveMessages[nearest]);\n});"
+    },
+    {
+      "key": "transit",
+      "essay": "How planets reveal themselves through starlight",
+      "kind": "grid",
+      "labels": ["radial velocity (wobble)", "transit (dip)", "microlensing (spike)", "direct imaging"],
+      "paragraphs": [
+        "Planet hunters use several distinct methods, and each one looks for a different signal. Some measure a change in starlight. Others track motion, a temporary magnification, or light from the planet itself. The results are not the same for every method.",
+        "The wobble method, also called radial velocity, measures motion along our line of sight. It revealed many early hot Jupiters with tight, blistering orbits. The transit method instead catches repeated brightness dips, and it showed that small planets are very common.",
+        "Microlensing uses the gravity of a foreground star to magnify light from a background star. As the background star lines up behind it, the brightness can spike. A planet produces a smaller spike nearby. That paired signal reveals a planet around the foreground star.",
+        "Direct imaging takes light from the planet itself rather than inferring the planet from its effect. Instruments suppress the much stronger glare of the star. So far, such images have mainly caught giant planets still hot enough to shine by their own heat."
+      ],
+      "pictureId": "p2",
+      "states": [
+        {
+          "lit": ["p2-r1"],
+          "upTo": 1
+        },
+        {
+          "lit": ["p2-r2"],
+          "upTo": 2
+        },
+        {
+          "lit": ["p2-r3"],
+          "upTo": 3
+        },
+        {
+          "lit": ["p2-r4"],
+          "upTo": 4
+        }
+      ],
+      "title": "Four ways to catch a planet",
+      "controls": "Drag across the picture to scrub time in every method",
+      "judgeTotal": 8,
+      "source": "round 6, s6",
+      "code": "const P = kit.pen;\nconst cys = [56, 140, 224, 308];\nconst TAU = Math.PI * 2;\nconst mk = (id, d, o) => kit.part(id, Object.assign({ d }, o || {}));\nconst names = ['radial velocity (wobble)', 'transit (dip)', 'microlensing (spike)', 'direct imaging'];\n// functions of phase for the curves\nconst f2 = (p) => { const px = 40 + 60 * p; return Math.max(0, 1 - Math.abs(px - 70) / 24); };\nconst f3 = (p) => 1 / (1 + Math.pow((p - 0.4) / 0.1, 2)) + 0.4 / (1 + Math.pow((p - 0.75) / 0.04, 2));\nconst curveY = [\n  (p) => cys[0] - 16 * Math.sin(TAU * p),\n  (p) => cys[1] - 12 + 20 * f2(p),\n  (p) => cys[2] + 18 - 34 * Math.min(1, f3(p)) * 0.9,\n];\nconst pts = (i) => { const a = []; for (let k = 0; k <= 40; k++) { const p = k / 40; a.push([190 + 150 * p, curveY[i](p)]); } return a; };\nconst sig = [0, 1, 2].map((i) => mk('p2-r' + (i + 1), P.curve(pts(i)), { kind: 'line', width: 3 }));\nconst ar = P.arrow([[172, cys[3]], [340, cys[3]]], { head: 11 });\nsig.push(kit.part('p2-r4', { kind: 'line', d: ar.shaft, head: ar.head, width: 4 }));\n// band 1\nconst s1 = mk('s1', P.circle(0, 0, 16), { fill: 'light' });\nconst pl1 = mk('pl1', P.circle(0, 0, 5));\nconst or1 = mk('or1', P.ellipse(120, cys[0], 52, 8), { kind: 'line', width: 1.5 });\n// band 2\nconst s2 = mk('s2', P.circle(70, cys[1], 20), { fill: 'light' });\nconst pl2 = mk('pl2', P.circle(0, 0, 6));\n// band 3\nconst bg3 = mk('bg3', P.circle(0, 0, 5));\nconst s3 = mk('s3', P.circle(70, cys[2], 14), { fill: 'light' });\nconst pl3 = mk('pl3', P.circle(94, cys[2] - 18, 4));\n// band 4\nconst g4a = mk('g4a', P.circle(60, cys[3], 28), { kind: 'line', width: 1.2 });\nconst g4b = mk('g4b', P.circle(60, cys[3], 38), { kind: 'line', width: 1.2 });\nconst s4 = mk('s4', P.circle(60, cys[3], 17), { fill: 'light' });\nconst pl4 = mk('pl4', P.circle(0, 0, 7), { tone: 'warm' });\nconst mk1 = [0, 1, 2].map((i) => mk('m' + i, P.circle(0, 0, 4.5)));\nconst all = [...sig, s1, pl1, or1, s2, pl2, bg3, s3, pl3, g4a, g4b, s4, pl4, ...mk1];\nall.forEach((p) => kit.blockPart(p));\nconst labs = sig.map((p, i) => kit.label(p, names[i], { sides: ['above'], size: 15, maxW: 170, lines: 2 }));\nkit.finish(352);\nconst items = sig.map((p, i) => ({ id: 'p2-r' + (i + 1), part: p, label: labs[i] }));\nconst extra = [[s1, pl1, or1, mk1[0]], [s2, pl2, mk1[1]], [bg3, s3, pl3, mk1[2]], [g4a, g4b, s4, pl4]];\nitems.forEach((it, i) => { it.parts = [it.part, ...extra[i]]; delete it.part; });\nlet phase = 0.1, manual = false, res = [], reduced = false;\nconst tr = (p, x, y) => p.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);\nconst draw = () => {\n  const s = Math.sin(TAU * phase);\n  tr(s1, 70 + 9 * s, cys[0]); tr(pl1, 120 - 52 * Math.cos(TAU * phase), cys[0] + 8 * Math.sin(TAU * phase));\n  tr(mk1[0], 190 + 150 * phase, curveY[0](phase));\n  tr(pl2, 40 + 60 * phase, cys[1]); tr(mk1[1], 190 + 150 * phase, curveY[1](phase));\n  tr(bg3, 30 + 80 * phase, cys[2]); tr(mk1[2], 190 + 150 * phase, curveY[2](phase));\n  const pulse = 1 + 0.15 * Math.sin(TAU * phase * 2);\n  tr(pl4, 140, cys[3]); pl4.g.setAttribute('transform', `translate(140 ${cys[3]}) scale(${pulse.toFixed(2)})`);\n};\nconst run = () => {\n  if (reduced) { draw(); return; }\n  kit.animate((t) => { if (!manual) phase = (0.1 + t * 0.12) % 1; draw(); return !reduced; });\n};\nonState((st) => {\n  res = kit.follow(st, items);\n  reduced = st.reduced; manual = false;\n  const r = MIX.reached(st, 4);\n  or1.set(MIX.clamp(r), 0);\n  run();\n  setNow(['Four methods, four kinds of signal', 'Star wobble and brightness dips', 'A lens star magnifies, a planet adds a spike', 'Planet light seen beside the glare'][Math.min(3, Math.max(0, Math.round(r) - 1))]);\n});\nkit.drag({ x: 10, y: 10, width: 340, height: 336 }, (p, ph) => {\n  manual = true; phase = MIX.clamp((p.x - 10) / 340); draw();\n});\ndraw();\n"
+    },
+    {
+      "key": "attention",
+      "essay": "Attention reaches everywhere, but pays for the reach",
+      "kind": "statement",
+      "labels": [],
+      "paragraphs": [
+        "Order is not automatic. Without positional encoding, attention is permutation-invariant: swapping token positions does not change the attention result. The operation can connect the same tokens, yet it cannot by itself tell which word came first.",
+        "Transformers therefore add positional information. They may use static or learned encodings, while causal masking can also supply an implicit positional signal. Position helps the network distinguish an arrangement of the same tokens from another.",
+        "Autoregressive decoding adds a different limit. A decoder must not attend to outputs that have not yet been made. Causal masking blocks those future connections by setting the relevant attention weights to zero.",
+        "The strongest objection is that direct access should remove every need for such limits. It does not. Direct access tells a token where it may draw information; causal rules still decide which future outputs do not yet exist. Masking preserves that boundary while allowing attention across the available context.",
+        "The price is all-to-all comparison. In encoder self-attention, every position can draw from every other position. A long sentence therefore creates many more token pairs for the mechanism to evaluate.",
+        "Those pair counts create the scaling problem. Computation and memory demands rise with the square of sequence length. The increase is much faster than a straight-line rise in the amount of text.",
+        "Attention still offers a real advantage. Transformers can process positions in parallel during training more readily than recurrent networks, which process one token at a time. That parallel work helped attention become central to large language models.",
+        "Parallel processing does not erase the scaling cost, and the problem remains unsolved. The design trade is clear: every token gets broad access and stronger training parallelism, while long sequences demand more computation and memory. Attention gains broad access because it connects the tokens, but the connection itself has a price."
+      ],
+      "pictureId": "p2",
+      "states": [
+        {
+          "lit": ["p2-i1"]
+        },
+        {
+          "lit": ["p2-i1"]
+        },
+        {
+          "lit": ["p2-i2"]
+        },
+        {
+          "lit": ["p2-i2"]
+        },
+        {
+          "lit": ["p2-i3"]
+        },
+        {
+          "lit": ["p2-i3"]
+        },
+        {
+          "lit": ["p2-i3"]
+        },
+        {
+          "lit": ["p2-i3"]
+        }
+      ],
+      "title": "Attention reaches everywhere, but pays for the reach",
+      "controls": "Drag across the grid to change the sequence length",
+      "judgeTotal": 6,
+      "source": "round 6, s6",
+      "code": "const P = kit.pen;\nconst GX = 56, GY = 92, C = 34, N = 6;\nconst grid = kit.part('p2-i3', { d: P.rect(GX, GY, C * N, C * N, 4), fill: 'light' });\nconst cells = []; const masks = [];\nconst cl = kit.layer('shapes');\nfor (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {\n  const r = kit.el('rect', { x: GX + j * C + 2, y: GY + i * C + 2, width: C - 4, height: C - 4, rx: 3, fill: kit.pal.acc, opacity: 0 }, cl);\n  const m = kit.el('rect', { x: GX + j * C + 2, y: GY + i * C + 2, width: C - 4, height: C - 4, rx: 3, fill: kit.pal.ink2, opacity: 0 }, cl);\n  cells.push(r); masks.push(m);\n}\nconst rowBox = kit.part('p2-i1', { d: P.rect(GX - 4, 36, C * N + 8, 50, 6), kind: 'line', width: 2 });\nconst bars = [];\nconst tl = kit.layer('lines');\nfor (let j = 0; j < N; j++) {\n  const x = GX + j * C + C / 2;\n  const t = kit.part('tokT' + j, { d: P.circle(x, 52, 8), fill: 'light' });\n  t.set(1, 0);\n  kit.blockPart(t);\n  bars.push(kit.el('rect', { x: x - 4, y: 84 - (4 + j * 2.6), width: 8, height: 4 + j * 2.6, fill: kit.pal.ink2, opacity: 0 }, tl));\n  const q = kit.part('tokL' + j, { d: P.circle(GX - 20, GY + j * C + C / 2, 8), fill: 'light' });\n  q.set(1, 0);\n  kit.blockPart(q);\n}\nconst tri = kit.part('p2-i2', { d: P.poly([[GX + 2, GY + 2], [GX + C * N - 2, GY + 2], [GX + C * N - 2, GY + C * N - 2]], true), kind: 'line', width: 2 });\n[grid, rowBox, tri].forEach((p) => kit.blockPart(p));\nkit.block({ x: GX - 4, y: 36, width: C * N + 8, height: 50 });\nconst lab = {\n  a: kit.label(rowBox, 'Token order', { sides: ['above', 'right'] }),\n  b: kit.label(tri, 'Future outputs', { sides: ['right'], maxW: 84, lines: 2 }),\n  c: kit.label(grid, 'Long sequences', { sides: ['below', 'right'] }),\n};\nconst note = kit.text('labels', '', { size: 15, maxW: 330 });\nkit.place(note, { x: 14, y: GY + C * N + 4, width: 332, height: 1 }, ['below'], 36);\nkit.finish(GY + C * N + 76);\nconst items = [\n  { id: 'p2-i1', part: rowBox, label: lab.a },\n  { id: 'p2-i2', part: tri, label: lab.b },\n  { id: 'p2-i3', part: grid, label: lab.c },\n];\nlet cm = 0, cp = 0, cn = N, tm = 0, tp = 0, tn = N, userN = 0, lastBeat = -1, beat = 0, pulse = 0;\nconst draw = () => {\n  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {\n    const k = i * N + j;\n    const inside = Math.max(0, Math.min(1, cn - Math.max(i, j)));\n    const base = beat >= 4 ? 0.45 : 0.3;\n    const wave = beat === 6 ? 0.15 * Math.sin(pulse * 3 - j * 0.5) : 0;\n    cells[k].setAttribute('opacity', ((base + wave) * inside + 0.04 * (1 - inside)).toFixed(3));\n    masks[k].setAttribute('opacity', j > i ? (0.6 * cm * inside).toFixed(3) : 0);\n  }\n  bars.forEach((b) => b.setAttribute('opacity', (0.7 * cp).toFixed(3)));\n};\nconst sync = () => {\n  note.tone(beat >= 4 ? 'ink' : 'faint');\n};\nonState((s) => {\n  if (s.beat !== lastBeat) { userN = 0; lastBeat = s.beat; }\n  beat = s.beat;\n  kit.follow(s, items);\n  grid.set(1, beat >= 4 ? 1 : 0);\n  tm = beat === 2 || beat === 3 ? 1 : 0;\n  tp = beat >= 1 ? 1 : 0;\n  tn = userN || N;\n  const txt = beat < 2 ? 'Same pairs, but no sense of order' : beat < 4 ? 'Masked: no looking at future outputs' : beat < 6 ? 'Every position compares with every other' : beat < 7 ? 'Pairs grow with the square of length' : 'Broad access, paid for in computation';\n  note.move(180, GY + C * N + 24, 'middle');\n  setNow(txt);\n  if (s.reduced) { cm = tm; cp = tp; cn = tn; draw(); return; }\n  kit.animate((t) => {\n    pulse = t;\n    cm += (tm - cm) * 0.15; cp += (tp - cp) * 0.15; cn += (tn - cn) * 0.2;\n    const moving = Math.abs(tm - cm) > 0.01 || Math.abs(tp - cp) > 0.01 || Math.abs(tn - cn) > 0.01;\n    if (!moving) { cm = tm; cp = tp; cn = tn; }\n    draw();\n    return moving || beat === 6;\n  });\n});\nkit.drag({ x: GX, y: GY, width: C * N, height: C * N }, (p) => {\n  userN = Math.max(2, Math.min(N, Math.ceil(p.u * N)));\n  tn = userN;\n  kit.animate((t) => {\n    cn += (tn - cn) * 0.25;\n    const moving = Math.abs(tn - cn) > 0.02;\n    if (!moving) cn = tn;\n    draw();\n    return moving;\n  });\n  setNow(userN + ' tokens make ' + userN * userN + ' pairs');\n});\nsync();\ndraw();\n"
+    },
+    {
+      "key": "descent",
+      "essay": "Walking downhill in the fog",
+      "kind": "cycle",
+      "labels": ["Measure the slope", "Step opposite the gradient", "Measure again"],
+      "paragraphs": [
+        "The walk has a repeating rhythm: measure the slope where you stand, move opposite the gradient, then measure again. The gradient tells you which way is steepest downhill; it does not draw the whole route.",
+        "How far you travel between readings sets the step size, also called the learning rate. Small movements mean frequent checks of the slope. Larger movements cover more ground before the next check.",
+        "After a measurement, the parameters move against the gradient toward a local minimum. Then the algorithm starts again from the new position. The step size may change at every iteration, so the walk does not have to be rigid."
+      ],
+      "pictureId": "p1",
+      "states": [
+        {
+          "upTo": 1
+        },
+        {
+          "upTo": 2
+        },
+        {
+          "upTo": 3
+        }
+      ],
+      "title": "Walking downhill in the fog",
+      "controls": "Drag the slider to change the step size.",
+      "judgeTotal": 10,
+      "source": "round 6, s6",
+      "code": "const P = kit.pen;\nconst MINX = 260, X0 = 40;\nconst Y = (x) => 290 - 0.0026 * (x - MINX) * (x - MINX);\nconst angOf = (x) => Math.atan(0.0052 * (MINX - x));\nlet k = 0.35;\nconst pts = [];\nfor (let x = 0; x <= 360; x += 12) pts.push([x, Y(x)]);\nconst hill = kit.part('hill', { d: P.poly(pts.concat([[360, 308], [0, 308]]), true), fill: 'light' });\nconst mark = kit.part('p1-c', { d: P.circle(MINX, 296, 6) });\nconst tan1 = kit.part('p1-i1', { kind: 'line', d: P.line(-45, 0, 45, 0), width: 3.5 });\nconst ar = P.arrow([[0, 0], [60, 0]], { head: 12 });\nconst step = kit.part('p1-i2', { kind: 'line', d: ar.shaft, head: ar.head, width: 5 });\nconst tan2 = kit.part('p1-i3', { kind: 'line', d: P.line(-45, 0, 45, 0), width: 3.5 });\nconst ghost = kit.part('ghost', { d: P.circle(0, 0, 6) });\nconst walker = kit.part('walker', { d: P.circle(0, 0, 9) });\nconst track = kit.part('track', { kind: 'line', d: P.line(40, 328, 320, 328), width: 2.5 });\nconst knob = kit.part('knob', { d: P.circle(0, 0, 11) });\n[hill, mark, track].forEach((p) => kit.blockPart(p));\nconst lab = {\n  m: kit.label({ x: 28, y: 138, width: 24, height: 24 }, 'Measure the slope', { sides: ['right', 'above'], maxW: 150, size: 16 }),\n  s: kit.label({ x: 84, y: 176, width: 24, height: 20 }, 'Step opposite the gradient', { sides: ['right', 'above'], maxW: 150, lines: 2, size: 16 }),\n  a: kit.label({ x: 108, y: 226, width: 24, height: 20 }, 'Measure again', { sides: ['right', 'above'], maxW: 120, size: 16 }),\n  c: kit.label({ x: 248, y: 276, width: 24, height: 22 }, 'Minimum sought', { sides: ['above', 'left'], maxW: 130, size: 16 }),\n};\nconst note = kit.text('labels', 'Drag to change step size', { size: 15, maxW: 300 });\nkit.place(note, { x: 20, y: 330, width: 300, height: 1 }, ['below'], 4);\nkit.finish(360);\nconst items = [\n  { id: 'p1-i1', part: tan1, label: lab.m },\n  { id: 'p1-i2', part: step, label: lab.s },\n  { id: 'p1-i3', parts: [tan2, ghost], label: lab.a },\n];\nconst at = (part, x, y, a, sx) => part.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(a * 180 / Math.PI).toFixed(1)}) scale(${(sx || 1).toFixed(3)} 1)`);\nlet r = 0.5;\nconst draw = () => {\n  const x1 = X0 + k * (MINX - X0);\n  const x2 = x1 + k * (MINX - x1);\n  const f = MIX.ease(MIX.clamp(r - 2));\n  const wx = MIX.lerp(X0, x1, f);\n  at(walker, wx, Y(wx) - 12, 0);\n  at(tan1, X0, Y(X0), angOf(X0));\n  at(tan2, x1, Y(x1), angOf(x1));\n  const a0 = angOf(X0);\n  const len = (x1 - X0) / Math.cos(a0);\n  at(step, X0 - 8, Y(X0) - 20, a0, len / 60);\n  at(ghost, x2, Y(x2) - 10, 0);\n  at(knob, MIX.lerp(40, 320, (k - 0.15) / 0.55), 328, 0);\n};\nonState((s) => {\n  kit.follow(s, items);\n  r = MIX.reached(s, 3);\n  [walker, mark, hill, track, knob].forEach((p) => p.set(1, 0));\n  lab.c.tone('ink2');\n  note.tone('ink2');\n  draw();\n  setNow(r < 1.5 ? 'Measure the slope where you stand' : r < 2.5 ? 'Step size sets how far you move' : 'Moved downhill, then measure again');\n});\nkit.drag({ x: 30, y: 308, width: 300, height: 46 }, (p) => {\n  k = MIX.lerp(0.15, 0.7, MIX.clamp((p.x - 40) / 280));\n  draw();\n  setNow(k < 0.3 ? 'Small steps: frequent slope checks' : 'Larger steps: more ground per check');\n});\ndraw();\n"
+    },
+    {
+      "key": "live-synapse",
+      "essay": "How a nerve signal crosses to the next cell",
+      "kind": "flow",
+      "labels": [
+        "Electrical activity in sending cell",
+        "Neurotransmitter release",
+        "Crossing the synaptic gap",
+        "Receptor binding on next cell",
+        "Next cell excited or inhibited"
+      ],
+      "paragraphs": [
+        "A nerve signal crosses a microscopic gap as a chemical message rather than as electricity continuing along a wire. At many such junctions, the sending cell releases a neurotransmitter that carries the signal to a receptor on the next cell.",
+        "At a chemical synapse, the sending cell’s membrane lies close to the receiving cell’s membrane. The sending side often sits at the end of an axon, while the receiving side often sits on a dendrite or the cell body. Molecular machinery connects the two sides and carries out the transfer.",
+        "Electrical activity reaches the sending terminal. It activates voltage-gated calcium channels, which causes a chemical messenger to be released from the cell. That release is the conversion point where electrical activity becomes a chemical signal.",
+        "The released neurotransmitter moves across the synaptic gap. It reaches the membrane of the next cell and fits into a receptor located there. The chemical itself does not need to enter the receiving cell to begin the response.",
+        "Receptor binding starts the receiving cell’s response. It may cause an electrical change directly, or it may begin a secondary messenger pathway inside the cell. Either way, the receptor links the arriving chemical to a response in the target."
+      ],
+      "pictureId": "p1",
+      "states": [
+        {
+          "upTo": 1
+        },
+        {
+          "upTo": 2
+        },
+        {
+          "upTo": 3
+        },
+        {
+          "upTo": 4
+        },
+        {
+          "upTo": 5
+        }
+      ],
+      "title": "How a nerve signal crosses to the next cell",
+      "controls": "Tap the sending cell to replay the release.",
+      "judgeTotal": 9,
+      "source": "round 6, s6",
+      "code": "const P = kit.pen;\nconst sender = kit.part('sender', { d: P.rect(14, 10, 332, 110, 36), fill: 'light' });\nconst receiver = kit.part('receiver', { d: P.rect(14, 190, 332, 110, 24), fill: 'light' });\nconst sa = P.arrow([[180, 18], [180, 50]], { head: 10 });\nconst signal = kit.part('p1-s1', { kind: 'line', d: sa.shaft, head: sa.head, width: 4 });\nconst chd = [130, 210].map((x) => P.rect(x - 11, 110, 6, 20, 2) + ' ' + P.rect(x + 5, 110, 6, 20, 2)).join(' ');\nconst channels = kit.part('p1-s2', { d: chd });\nconst vx = [90, 170, 250];\nconst vesicles = kit.part('p1-s3', { d: vx.map((x) => P.circle(x, 88, 13)).join(' '), fill: 'light' });\nconst gap = kit.part('gap', { kind: 'line', d: P.line(335, 124, 335, 186) + ' ' + P.line(327, 124, 343, 124) + ' ' + P.line(327, 186, 343, 186), width: 2.5 });\nconst receptors = kit.part('p1-s4', { d: vx.map((x) => P.poly([[x - 14, 176], [x - 8, 190], [x + 8, 190], [x + 14, 176]], true)).join(' ') });\nconst ra = P.arrow([[180, 222], [180, 272]], { head: 11 });\nconst response = kit.part('p1-s5', { kind: 'line', d: ra.shaft, head: ra.head, width: 4 });\n[sender, receiver, signal, channels, vesicles, gap, receptors, response].forEach((p) => kit.blockPart(p));\nconst lSend = kit.text('labels', 'Sending cell', { size: 16, maxW: 100, own: 'sender' });\nlSend.move(76, 38, 'middle');\nconst lRec = kit.text('labels', 'Receiving cell', { size: 16, maxW: 110, own: 'receiver' });\nlRec.move(80, 262, 'middle');\nconst lGap = kit.label(gap, 'Synaptic gap', { sides: ['left'], maxW: 70, lines: 2 });\nconst lCh = kit.label({ x: 119, y: 110, width: 104, height: 20 }, 'Calcium channels', { sides: ['below'], maxW: 150 });\nconst lRc = kit.label(receptors, 'Receptors', { sides: ['above', 'below'] });\nconst lResp = kit.label(response, 'Excited or inhibited', { sides: ['right'], maxW: 120, lines: 2 });\nconst note = kit.text('labels', 'Not to scale', { size: 14, maxW: 120 });\nkit.place(note, { x: 14, y: 300, width: 120, height: 1 }, ['below'], 6);\nkit.finish(335);\nconst items = [\n  { id: 'p1-s0', parts: [sender, receiver], label: lSend },\n  { id: 'gap', part: gap, label: lGap },\n  { id: 'p1-s2', parts: [channels, signal], label: lCh },\n  { id: 'p1-s4', part: receptors, label: lRc },\n  { id: 'p1-s5', part: response, label: lResp },\n];\nconst dl = kit.layer('top');\nconst dots = vx.map(() => kit.el('circle', { r: 5.5, fill: kit.pal.acc, stroke: kit.pal.ink, 'stroke-width': 1.2 }, dl));\nlet v = 0; let burst = null;\nconst draw = () => {\n  let p = v < 2 ? 0 : v < 3 ? (v - 2) * 0.2 : v < 4 ? 0.2 + (v - 3) * 0.8 : 1;\n  if (burst !== null) p = burst;\n  dots.forEach((d, i) => {\n    const y = 88 + (181 - 88) * p;\n    const wob = Math.sin(p * 9 + i * 2) * 7 * Math.sin(p * Math.PI) * (p < 1 ? 1 : 0);\n    d.setAttribute('cx', (vx[i] + wob).toFixed(1)); d.setAttribute('cy', y.toFixed(1));\n  });\n};\nonState((s) => {\n  burst = null; kit.animate(null);\n  kit.follow(s, items);\n  lRec.tone('ink2');\n  v = s.beat + (s.reduced ? 0 : s.t);\n  draw();\n  setNow(['Cells talk by a chemical message', 'Two membranes lie close together', 'Calcium channels trigger release', 'The messenger fits into receptors', 'Receptors start the response'][Math.min(4, s.beat)]);\n});\nkit.tap({ x: 14, y: 10, width: 332, height: 110 }, () => {\n  burst = 0;\n  kit.animate((sec) => { burst = Math.min(1, sec / 2.5); draw(); if (burst >= 1) { burst = null; return false; } return true; });\n  setNow('Release and crossing replayed');\n});\ndraw();\n"
+    },
+    {
+      "key": "live-seasons",
+      "essay": "The four turning points that give the world two seasons",
+      "kind": "cycle",
+      "labels": ["March equinox", "June solstice", "September equinox", "December solstice"],
+      "paragraphs": [
+        "The year has four turning points. Two are solstices, when one hemisphere leans toward the Sun as far as it ever will. Two are equinoxes, when the Sun stands directly overhead at the Equator.",
+        "The ring runs March equinox, June solstice, September equinox, December solstice. The northern tip reaches most toward the Sun on about June 21, and the southern tip takes its turn around December 21.",
+        "At an equinox the Sun sits straight above the Equator. Both poles rest on the terminator, the line dividing day from night, so each hemisphere gets an equal share of daylight and darkness.",
+        "Around the March equinox, spring runs in the north while its daylight stretches longer. Autumn runs in the south at the same time, with its hours of daylight pulling shorter.",
+        "From about March 20 to about September 22, the north holds its lean toward the Sun. That stretch opens at one equinox and closes at the other, and then the south takes over the lean."
+      ],
+      "pictureId": "p1",
+      "states": [
+        {
+          "lit": ["p1-i1", "p1-i2"],
+          "upTo": 2
+        },
+        {
+          "upTo": 4
+        },
+        {
+          "lit": ["p1-i1", "p1-i3"],
+          "upTo": 4
+        },
+        {
+          "lit": ["p1-i1"]
+        },
+        {
+          "lit": ["p1-i3"]
+        }
+      ],
+      "title": "The four turning points of the year",
+      "controls": "Drag the Earth around its orbit to move through the year",
+      "judgeTotal": 7,
+      "source": "round 6, s6",
+      "code": "const P = kit.pen;\nconst C = { x: 180, y: 170 }, RX = 125, RY = 92;\nconst orbit = kit.part('orbit', { kind: 'line', d: P.ellipse(C.x, C.y, RX, RY), width: 2 });\nconst sun = kit.part('sun', { d: P.circle(C.x, C.y, 24), fill: 'light', tone: 'warm' });\nconst pos = [[C.x + RX, C.y], [C.x, C.y - RY], [C.x - RX, C.y], [C.x, C.y + RY]];\nconst ids = ['p1-i1', 'p1-i2', 'p1-i3', 'p1-i4'];\nconst names = ['March equinox', 'June solstice', 'September equinox', 'December solstice'];\nconst earths = pos.map((p, i) => kit.part(ids[i], { d: P.circle(p[0], p[1], 16), fill: 'light', tone: i === 1 ? 'warm' : i === 3 ? 'cool' : undefined }));\nconst axes = pos.map((p, i) => kit.part('axis' + i, { kind: 'line', d: P.line(p[0] - 8, p[1] + 26, p[0] + 8, p[1] - 26), width: 2 }));\nconst mk = kit.part('marker', { d: P.circle(0, 0, 6) });\nmk.g.setAttribute('transform', 'translate(' + pos[0][0] + ' ' + pos[0][1] + ')');\n[orbit, sun, ...earths, ...axes].forEach((p) => kit.blockPart(p));\nconst sunLab = kit.label(sun, 'Sun', { inside: true, size: 15 });\nconst labs = earths.map((e, i) => kit.label(e, names[i], { sides: i === 0 ? ['below', 'above'] : i === 2 ? ['below', 'above'] : i === 1 ? ['right', 'left'] : ['right', 'left'], size: 15, maxW: 120 }));\nconst note = kit.text('labels', 'Tilted Earth, axis leaning the same way all year', { size: 14, maxW: 300 });\nkit.place(note, { x: 30, y: 300, width: 300, height: 1 }, ['below'], 4);\nkit.finish(345);\nconst items = ids.map((id, i) => ({ id, part: earths[i], label: labs[i] }));\nlet ang = 0, dragged = false, lastBeat = -1;\nconst setMk = () => {\n  mk.g.setAttribute('transform', 'translate(' + (C.x + RX * Math.cos(ang)).toFixed(1) + ' ' + (C.y - RY * Math.sin(ang)).toFixed(1) + ')');\n};\nonState((s) => {\n  if (s.beat !== lastBeat) { dragged = false; lastBeat = s.beat; }\n  kit.follow(s, items);\n  const r = MIX.reached(s, 4);\n  orbit.set(MIX.clamp(r), 0);\n  sun.set(1, 0);\n  sunLab.tone('ink');\n  axes.forEach((a, i) => a.set(1, 0));\n  note.tone(s.beat >= 2 ? 'ink' : 'faint');\n  if (!dragged) {\n    const t = [0, Math.PI / 2, Math.PI, Math.PI * 1.5];\n    const b = Math.min(s.beat, 4);\n    const pick = [1, 1, 0, 0, 2][b];\n    ang = t[pick];\n    setMk();\n  }\n  setNow(['Four turning points in the year', 'March, June, September, December', 'Sun overhead at the Equator', 'Spring north, autumn south', 'North leans from March to September'][Math.min(s.beat, 4)]);\n});\nkit.drag({ x: 20, y: 60, width: 320, height: 220 }, (p) => {\n  dragged = true;\n  ang = Math.atan2(-(p.y - C.y) / RY, (p.x - C.x) / RX);\n  setMk();\n  const k = Math.round(((ang + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 2)) % 4;\n  setNow('Nearest: ' + names[k]);\n});\nsetMk();\n"
+    }
+  ]
+}

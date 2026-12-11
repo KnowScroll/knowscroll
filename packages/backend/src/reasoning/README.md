@@ -557,6 +557,9 @@ applicable, 1 failure. This is the worker tree's `dist/operator.js`; the API tre
   stored and hashed request names each picture by its SHA-256, type and size, and `send` swaps each name for the real image block before the
   one call; a name whose picture the port does not hold is a request that was **not sent** (`PICTURE_MISSING`). The judge itself is a role of
   the content module (`modules/content/production/picture-judge.ts`, role `content.picture-judge`, its own cap, no repair).
+  A role may ask for at most `MAX_ROLE_OUTPUT_TOKENS` (32,768 since the live code writer, D-483: its program and the thinking before it ran
+  past 16,384 on MiniMax; every other role asks for far less). The live code writer (`content.live-picture-writer`, MiniMax) and the judge
+  are the two roles of `content live-picture make`.
 - The labelled CI **fixture** model (`success`, `malformed`, `truncated`, `timeout_after_dispatch`,
   `rate_limited`, `not_connected`, `server_error`, `gateway_timeout`, `hold`) is test support
   (`tests/integration/support/fixture-model-port.ts`), not part of this package or its build.

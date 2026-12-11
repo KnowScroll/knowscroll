@@ -9,6 +9,7 @@ import {
   readWorkerConfig,
   readWorkerOperatorConfig,
   readReelOperatorConfig,
+  readLivePictureMakeConfig,
   readScrollProductionOperatorConfig,
   readResearchSearchOperatorConfig,
   readTopicGrowthOperatorConfig,
@@ -991,6 +992,91 @@ describe('process configuration', () => {
     expect(
       configurationError(() => readScrollProductionOperatorConfig({ ...env, KS_WORLD: 'live' })).problems,
     ).toContain('KS_WORLD: operator_command_refused_in_this_world');
+  });
+
+  it('gives the live code writer a cap of its own only when both halves are set, and no default in any world (#895, D-480)', () => {
+    const env = { KS_WORLD: 'dev', DATABASE_URL: secretUrl };
+    expect(readScrollProductionOperatorConfig(env).reasoning.livePictureWriterCap).toBeUndefined();
+    expect(
+      readScrollProductionOperatorConfig({
+        ...env,
+        KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY: '36',
+        KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY: '1200000',
+      }).reasoning.livePictureWriterCap,
+    ).toEqual({ requestsPerDay: 36, tokensPerDay: 1_200_000 });
+    expect(
+      configurationError(() =>
+        readScrollProductionOperatorConfig({ ...env, KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY: '36' }),
+      ).problems,
+    ).toEqual(['KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY: set_both_or_neither_cap']);
+    expect(() =>
+      readScrollProductionOperatorConfig({
+        ...env,
+        KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY: '0',
+        KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY: '1',
+      }),
+    ).toThrow(ConfigurationError);
+  });
+});
+
+describe('the live code generator’s configuration (#895, D-480)', () => {
+  const env = {
+    KS_WORLD: 'dev',
+    DATABASE_URL: secretUrl,
+    KS_LIVE_PICTURES_ENABLED: '1',
+    KS_LIVE_PICTURE_FRAME_DIR: '/srv/knowscroll/dev/current/web',
+  };
+
+  it('reads where Chrome and the frame are, with Chrome’s own sandbox on unless said otherwise', () => {
+    expect(readLivePictureMakeConfig(env).livePictures).toEqual({
+      chromePath: '/usr/bin/google-chrome',
+      frameDir: '/srv/knowscroll/dev/current/web',
+      noSandbox: false,
+    });
+    expect(
+      readLivePictureMakeConfig({
+        ...env,
+        KS_LIVE_PICTURE_CHROME_PATH: '/opt/chrome/chrome',
+        KS_LIVE_PICTURE_FONT_DIR: '/srv/fonts',
+        KS_LIVE_PICTURE_CHROME_NO_SANDBOX: '1',
+      }).livePictures,
+    ).toEqual({
+      chromePath: '/opt/chrome/chrome',
+      frameDir: '/srv/knowscroll/dev/current/web',
+      fontDir: '/srv/fonts',
+      noSandbox: true,
+    });
+    // It carries the production operator's settings too: world, database, the harness and the writer's cap.
+    expect(readLivePictureMakeConfig(env)).toMatchObject({ world: 'dev', productionGeneration: 1 });
+  });
+
+  it('refuses a world that does not serve live pictures, and a world where the switch is not on, whatever else is set', () => {
+    for (const world of ['stage', 'live'])
+      expect(
+        configurationError(() => readLivePictureMakeConfig({ ...env, KS_WORLD: world })).problems.length,
+      ).toBeGreaterThan(0);
+    expect(configurationError(() => readLivePictureMakeConfig({ ...env, KS_WORLD: 'stage' })).problems).toContain(
+      'KS_WORLD: live_pictures_refused_in_this_world',
+    );
+    expect(configurationError(() => readLivePictureMakeConfig({ ...env, KS_WORLD: 'live' })).problems).toContain(
+      'KS_WORLD: operator_command_refused_in_this_world',
+    );
+    expect(readLivePictureMakeConfig({ ...env, KS_WORLD: 'ci' }).world).toBe('ci');
+    expect(readLivePictureMakeConfig({ ...env, KS_WORLD: 'local' }).world).toBe('local');
+    const { KS_LIVE_PICTURES_ENABLED: _on, ...off } = env;
+    expect(configurationError(() => readLivePictureMakeConfig(off)).problems).toEqual([
+      'KS_LIVE_PICTURES_ENABLED: not_enabled',
+    ]);
+    expect(
+      configurationError(() => readLivePictureMakeConfig({ ...env, KS_LIVE_PICTURES_ENABLED: '0' })).problems,
+    ).toEqual(['KS_LIVE_PICTURES_ENABLED: not_enabled']);
+  });
+
+  it('needs the frame folder', () => {
+    const { KS_LIVE_PICTURE_FRAME_DIR: _dir, ...without } = env;
+    expect(configurationError(() => readLivePictureMakeConfig(without)).problems).toEqual([
+      'KS_LIVE_PICTURE_FRAME_DIR: missing',
+    ]);
   });
 });
 

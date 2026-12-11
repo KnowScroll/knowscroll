@@ -23,6 +23,17 @@
     fail_msg: ks_v2_live_pictures_worlds may name only dev. Stage and live never serve a live code picture.
     quiet: true
 
+- name: Worlds that may make live code pictures are dev, serve them and have the Sonnet judge (#895, D-483)
+  ansible.builtin.assert:
+    that:
+      - ks_v2_live_picture_writer_worlds | difference(['dev']) | length == 0
+      - ks_v2_live_picture_writer_worlds | difference(ks_v2_live_pictures_worlds) | length == 0
+      - ks_v2_live_picture_writer_worlds | difference(ks_v2_scroll_writer_anthropic_worlds) | length == 0
+    fail_msg: >-
+      ks_v2_live_picture_writer_worlds may name only dev, and only a world that is also in ks_v2_live_pictures_worlds and
+      ks_v2_scroll_writer_anthropic_worlds (the strict judge is Claude Sonnet).
+    quiet: true
+
 - name: The v2 worlds, with their v1 settings (port, host, OOM score)
   ansible.builtin.set_fact:
     ks_v2_world_list: "{{ ks_worlds | selectattr('name', 'in', ks_v2_worlds) | list }}"
@@ -241,6 +252,14 @@
       # API only: the document request carries live code pictures (model-written interactive programs, run in a sandboxed frame) to a client that
       # declares it can run them (#895, D-480). Dev only; the API refuses it in every other world. Unset (off) in a world not listed.
       KS_LIVE_PICTURES_ENABLED=1
+      {% endif %}
+      {% if item.name in ks_v2_live_picture_writer_worlds %}
+      # Operator only: `content live-picture make` writes live code pictures with MiniMax under its own role cap (content.live-picture-writer), checks them in the
+      # installed Chrome inside the web export's live frame and has Claude Sonnet judge them (#895, D-483). Dev only; unset (the command refuses) in a world not listed.
+      KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY={{ ks_v2_reasoning_live_picture_writer_requests_per_day[item.name] | default(36) }}
+      KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY={{ ks_v2_reasoning_live_picture_writer_tokens_per_day[item.name] | default(1200000) }}
+      KS_LIVE_PICTURE_CHROME_PATH={{ ks_v2_live_picture_chrome_path[item.name] | default('/usr/bin/google-chrome') }}
+      KS_LIVE_PICTURE_FRAME_DIR=/srv/knowscroll/{{ item.name }}/current/web
       {% endif %}
       {% if item.name in ks_v2_topic_growth_worlds %}
       # Worker only: new topics grow under existing systems, hidden until approved (D-422). Needs the gap loop. Unset (off) in a world not listed.
