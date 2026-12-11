@@ -1,0 +1,33 @@
+# Messages: the rules Talk and rooms share
+
+Talk (`social`) and idea rooms (`rooms`) both let people reply to a message, react to it and mention others. The
+rules for that are the same in both, so they live here once. This module has no tables, no adapters and no Nest
+providers. Each module passes in a store over its own tables and keeps its own use cases, locks and views.
+
+Start at [public.ts](public.ts).
+
+## What it holds
+
+| Rule                      | File                                                         | What it decides                                                                                                                                   |
+| ------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reply target              | [replies.ts](application/replies.ts)                         | A reply must point at an available message of the same conversation or discussion. Anything else is `unavailable`, never a hint about other scopes. |
+| Reaction plan             | [reactions.ts](application/reactions.ts)                     | Whether a reaction changes anything. A repeat (retry, double tap, second device) changes nothing, so it is idempotent by state.                   |
+| Reactions and quotes read | [extras.ts](application/extras.ts)                           | Groups a page's reactions by kind (the order of `MESSAGE_REACTION_KINDS`), marks the reader's own, and quotes each reply's original (first 120 characters).      |
+| Mentions                  | [mentions.ts](domain/mentions.ts)                            | Finds `@tokens` at a word start, skips `@everyone` and `@here`, and resolves them against a roster: a person handle first, then a resident name. Keeps the first 10. |
+
+`scopeId` is the conversation ID for Talk and the discussion ID for rooms.
+
+## Mentions
+
+- An `@` starts a mention only at a word start, so `a@nova.example` names no one.
+- A person is named by their handle, a resident by its name. Both match whole and in any case.
+- Anything not in the roster stays plain text.
+- Offsets are UTF-16 code units into the stored text, the same units JavaScript string indices use.
+
+## How a module uses it
+
+The module implements the ports in [ports.ts](application/ports.ts) over its tables, then calls the rules with its own
+lock and reader. Social does this in `social/application/reactions.ts` and `message-extras.ts`.
+
+Run the rules' tests from the repository root with
+`pnpm --filter @knowscroll/backend exec vitest run src/modules/messages`.

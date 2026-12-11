@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { ConversationContentProjectionSchema, MessageReactionKind, PublicPersonRef } from '@knowscroll/contracts';
 import type { ReadScrollPlayFacts } from '../../content/public.js';
+import type { QuoteRow as SharedQuoteRow, ReactionRow } from '../../messages/public.js';
 import type { FencePersonalRecording, PersonalScopeTx } from '../../identity/public.js';
 import type { PairLock, SharedLock, SocialPorts } from './ports.js';
 
@@ -111,21 +112,10 @@ export interface ChallengePickStored extends ChallengeCall {
 }
 
 /** One person's reaction on one message, as the reader may see it (their blocks already left out). */
-export interface ReactionRow {
-  readonly sequence: number;
-  readonly kind: MessageReactionKind;
-  readonly accountId: string;
-  readonly person: PublicPersonRef;
-}
+export type { ReactionRow };
 
 /** The words a reply quotes: the original's author (null once removed) and its text or note. */
-export interface QuoteRow {
-  readonly sequence: number;
-  readonly messageId: string;
-  readonly author: PublicPersonRef | null;
-  readonly text: string | null;
-  readonly note: string | null;
-}
+export type QuoteRow = SharedQuoteRow<PublicPersonRef>;
 
 export interface InboxChange {
   readonly accountId: string;
