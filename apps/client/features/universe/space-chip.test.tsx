@@ -21,4 +21,10 @@ describe('SpaceChip', () => {
     await chip({ variant: 'solid', glass: true });
     expect(screen.getByTestId('chip')).not.toHaveStyle({ backgroundColor: FILL });
   });
+
+  it('is drawn 44 px tall with a press area raised to 48, ghost or solid (#932)', async () => {
+    await chip();
+    expect(screen.getByTestId('chip')).toHaveProp('hitSlop', { top: 2, bottom: 2 });
+    expect(screen.getByTestId('chip')).toHaveStyle({ minHeight: 44 });
+  });
 });

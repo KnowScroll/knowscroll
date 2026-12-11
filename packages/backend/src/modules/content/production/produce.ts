@@ -13,6 +13,7 @@ import type {
   WithProductionScope,
 } from '../../../reasoning/public.js';
 import { inAdmissionTransaction, makeAdmissionStore } from '../adapters/postgres-store.js';
+import { readRetiredTopics } from '../adapters/retired-topics.js';
 import type { CompileOutcome } from '../application/ports.js';
 import { completeWriterPublication } from './publication-topic.js';
 import { withAccounting } from './receipts.js';
@@ -53,6 +54,12 @@ const TERMINAL_STATES: readonly ProductionRow['state'][] = ['published', 'reject
  * it can come back. An order that reaches production is refused before any research or model request.
  */
 export const MADE_TO_ORDER_UNAVAILABLE = 'made_to_order_unavailable';
+
+/**
+ * The code a take ends with when its recipe's topic was turned down (retired in the catalogue, or rejected by the owner) before the take
+ * began its research: the recipe was queued while the topic was still alive. Nothing is researched and no model is asked (D-482).
+ */
+const TOPIC_RETIRED = 'topic_retired';
 
 /**
  * Research failures that say nothing about the recipe: the network, a slow or erroring host. They leave
@@ -307,6 +314,9 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
 
     let pages: readonly ResearchPage[] = row.research;
     if (row.state === 'research') {
+      // A recipe queued before its topic was turned down ends before any research and any request (D-482).
+      if (subject.topicId !== undefined && (await readRetiredTopics(deps.db, [subject.topicId])).has(subject.topicId))
+        return end(row, 'research', 'rejected', [TOPIC_RETIRED], []);
       // A take of an asset that `publish` would refuse is ended before the research and the writer send anything (#800, D-439).
       if (await assetRefusesTake(subject.identity.assetId))
         return end(row, 'research', 'rejected', ['asset_conflict'], []);

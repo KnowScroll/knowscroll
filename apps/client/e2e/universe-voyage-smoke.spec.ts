@@ -206,6 +206,33 @@ test('with the trial on, a lost WebGL context at a star swaps in the plain lists
   await expect(page.getByRole('button', { name: 'CI planet 2, a planet in CI system 0', exact: true })).toBeVisible();
 });
 
+test('with the trial on, a lost WebGL context that the browser restores brings 3D back, and never turns the Simple view switch on (#932)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await openVoyage(page, [], { calm: true });
+  await page.getByRole('button', { name: 'CI system 0, a star', exact: true }).click({ timeout: 60_000 });
+  await expect(page.getByRole('button', { name: 'CI planet 2, a planet', exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+    const extension = canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context');
+    if (!extension) throw new Error('Context loss extension must be available for this browser check');
+    (window as unknown as { __restore: () => void }).__restore = () => extension.restoreContext();
+    extension.loseContext();
+  });
+  await expect(page.getByTestId('universe-simple')).toBeVisible();
+  // The lists stand in, and the person's own switch does not say they chose them.
+  await expect(page.getByRole('switch', { name: 'Simple view' })).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as { __restore: () => void }).__restore());
+  await expect(page.getByTestId('universe-simple')).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.getByTestId('voyage-stage')).toBeVisible();
+  await expect(page.locator('canvas')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'CI planet 2, a planet', exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+});
+
 /**
  * What the Universe screen paints, in page order: the colour of each visible piece of text, each background that is not
  * transparent, each border that has a width, and each SVG shape's fill and stroke. The tab bar and the rest of the app

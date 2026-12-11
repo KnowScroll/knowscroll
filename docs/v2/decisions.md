@@ -6026,6 +6026,41 @@ size: 55 recipes become 67, 17 planets become 20 and 53 facets become 62, and th
 - **Watch.** The `reward-hacking` page also carries a dated item the plan does not use; a page edit can change what the writer is
   offered, so re-check the passages before a batch.
 
+## D-482 · 2026-12-11 · Control sentences are for screen readers; a turned-down topic's recipes are not produced; a cover shows its picture whole (#895)
+
+**Builds on** D-433 (the cover's picture), D-422 (the owner's decision on a topic that grew), D-412 (stored recipes) and D-414 (the gap
+loop). **Changes** D-433's rule for which state a cover shows, and the "no command yet to retire a recipe" of
+`docs/v2/operations/scroll-production.md`.
+
+- **The owner's words.** On #798 (control sentences): "for screen readers only". After the reads of 8 to 10 December,
+  in chat: "fix all".
+- **Control sentences.** Under a scrub or a switch the picture's words for its state ("The origin check. In order: Compare schemes;
+  ...") were shown as a paragraph and read as machine text. They are still said, in the same polite live region, and are no longer
+  shown. A picked item's note stays shown: it is the author's own line and is found nowhere else on the page.
+- **A turned-down topic.** `content topic reject` retires a topic, but its recipes that were already queued were still produced. A topic is
+  turned down when its catalogue node is retired, or when the owner rejected it as a grown topic (the decision is kept even if its release
+  was refused). A recipe of such a topic that is not served, held for a read or being written is `stopped` (`stoppedBy: topic_retired` in
+  `content production-status` and `content recipes`): Create, the gap loop and a person's ask never choose or commission it. A queued job
+  for it ends at its research stage as `rejected` with the code `topic_retired`, before any research and before any model request. A take
+  already at its writer stage is left to finish.
+- **Retiring a recipe by hand.** `content recipe retire --key <key> --reason "<why>"` retires one stored recipe: it is never chosen again
+  and a job for it ends as above (`stoppedBy: recipe_retired`). The reason (200 characters) is kept with the recipe and shown by
+  `content recipes`. A recipe of the library plan is edited in code, not retired here. Its Scroll, if it has one, is left as it is.
+  Nothing else is new: the status already existed (D-412), only no command set it.
+- **The cover shows the picture whole.** D-433 had the cover draw the picture in the first state a beat shows it in. That state is often the
+  emptiest, two boxes in an empty frame, and a cover is the one place a reader sees a picture before the words that explain it. The cover
+  now draws the first declared picture with every item reached and nothing lit (the empty state, `coverFrameOfV3`), on the Explore
+  cover and on the operator's review cover alike. A cover already offered keeps the state it was made with until it expires.
+- **Not decisions, fixes.** A chart whose values are hidden no longer prints its unit; a grid of three columns keeps 8 to 10 px around its
+  words at 390 px; a phone's cover keeps 24 px less air above and below its words, so two covers that fell back to the old look by a few
+  pixels (the label floor stayed at 12 px) draw their picture.
+
+Confirmed by: `picture-control.test.tsx` and `folio-v3-smoke.spec.ts` (the sentence is announced and not shown), `chart-unit.web.test.ts`,
+`grid-room.web.test.ts` and `picture-styles.spec.ts` (grids of three columns), `essay-cover.test.tsx` and `folio-gallery.spec.ts` (the
+covers of two real Scrolls in nine styles at 820, 832 and 844 px), `cover-frame.test.ts` and `offer-cover.test.ts` (the whole picture), and on
+real PostgreSQL `retired-topic-recipes.test.ts` (a queued recipe of a retired topic ends without a request; the standing, the lists and
+the gap loop agree; a recipe retired by hand is stopped and says why) with `recipes-operator.test.ts` (the command's usage).
+
 ## D-484 · 2026-12-11 · The writer stage checks every sentence against its passages before a Scroll is held, and sends the unsupported ones back once (#895)
 
 **Builds on** D-197 (a writer change is a new production version), D-415 and D-435 (the library support check and its document v3 version), D-445 (the writer's repairs and their bound) and D-477 (the Sonnet arm). **Changes** the writer stage, the writer's instructions, the production version and the bound of a take. Numbered 484 on this branch (D-483 is the last on `dev` at `df22ac55`); the coordinator renumbers on merge.

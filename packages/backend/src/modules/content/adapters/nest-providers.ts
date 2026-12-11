@@ -378,7 +378,7 @@ export { makeProposeRecipes, previewRecipeProposal, type ProposeRecipesResult } 
 export { readGapRecipes, readRecipeStates, readReleasedCoverage } from './gap-reads.js';
 export { chooseScrollRecipeIn, readScrollProductionIn } from './production-state.js';
 export { MAX_PROPOSAL_RETRY } from '../production/recipe-brief.js';
-export { listStoredRecipes } from './recipe-proposals.js';
+export { listStoredRecipes, retireStoredRecipe, RETIRE_REASON_MAX } from './recipe-proposals.js';
 /** What the operator's writer spike shares: the one model it accepts, the most jobs that run at once and the batch that runs them (#771). */
 export { runSpikeJobs, SPIKE_MAX_CONCURRENCY, SPIKE_MODEL } from '../production/spike-run.js';
 /** The most paid requests the document v3 writer sends for one run: the writer and its two repairs (D-445). */
