@@ -386,7 +386,7 @@ star's cluster. Personal, erased with the universe and on Clear, before the plac
 group's key, level, supercluster and order are never changed (triggers); only its name and `name_source` may change, when the group gains a star.
 Additive for older processes, which never read them; a star an older process forms is grouped by the next run of this release.
 
-0133 deletes the room features Rooms v6 removed (#959, D-488). It deletes their rows first (the `today` and `intro` discussions and everything on them,
+0137 deletes the room features Rooms v6 removed (#959, D-488). It deletes their rows first (the `today` and `intro` discussions and everything on them,
 the finds a scout posted, the scout, Spot the flaw and Launch stars with the constellations they no longer fill, a moderator's memory text, and every
 kit that was not the approved one), erases the summaries and the room memory that read a deleted message, then drops `ops.room_faces` and eleven tables
 (`activities`, `poll_votes`, `rituals`, `ritual_solves`, `launches`, `launch_players`, `launch_answers`, `scouts`, `backdrop_attempts`, `room_backdrops`,
@@ -395,13 +395,13 @@ three review columns of `room_identity` (a room's kit is now its highest revisio
 that listed a removed value (`discussions.kind`, `stars.act`, the message author and trigger sets, the turn trigger and cap sets, `room_memory.source`)
 are replaced by narrower ones, `NOT VALID` then validated. Not backward compatible by design: apply it with the binary that no longer writes these.
 
-0136 adds in-app notices and a room's notification setting (#962). `notices.notices` (a new schema and table) holds one row for each notice left for a
+0140 adds in-app notices and a room's notification setting (#962). `notices.notices` (a new schema and table) holds one row for each notice left for a
 person: its kind (`mention`, `match_invite`, `member_joined`), the room (a plain ID), for a mention the discussion and message number, the actor (an account or
 a resident's ID), and the times it came and was read. It holds no message text. Indexed by (account, read time, created time) and by actor. `rooms.members.notify`
 (`all`, `mentions` by default, `off`) is the member's own setting. Additive: older processes read and write neither. Account-keyed; a Clear keeps both; account
 deletion deletes the person's notices and every notice whose actor is that account.
 
-0137 gives a room a kind and lets people make private rooms (#963). `rooms.rooms.kind` (`engine`, `private`, `library`) is the room's rule set; the six public rooms
+0141 gives a room a kind and lets people make private rooms (#963). `rooms.rooms.kind` (`engine`, `private`, `library`) is the room's rule set; the six public rooms
 become `library`, so they behave as before, and every rule the code read from `join_rule` it now reads from the kind (the column stays until 5b drops it).
 `maker_account_id` names the person who looks after a private room (a CHECK ties it to the kind; a deleted room may have none), `invites_open` says whether any
 member may invite, `topic_kind` and `topic_id` are null for a private room (a CHECK ties them to the kind), and `status` gains `deleted`, which hides a room from

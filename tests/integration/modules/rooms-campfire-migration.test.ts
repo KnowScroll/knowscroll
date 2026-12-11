@@ -46,7 +46,7 @@ describe('migration 0069 over existing rooms (real PostgreSQL)', () => {
       { roomId: randomUUID(), slug: 'old-open-room', joinRule: 'open' },
       { roomId: randomUUID(), slug: 'old-invite-room', joinRule: 'invite_only' },
     ] as const;
-    // Written in SQL: the generated types describe the schema after 0137, which this database has not reached.
+    // Written in SQL: the generated types describe the schema after 0141, which this database has not reached.
     for (const room of rooms)
       await sql`insert into rooms.rooms (room_id, slug, name, description, topic_kind, topic_id, join_rule, created_at)
         values (${room.roomId}::uuid, ${room.slug}, ${room.slug}, 'A room made before General', 'system',
