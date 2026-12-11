@@ -32,6 +32,7 @@ const member = {
   inhabitants: [],
   discussions: [],
   canPost: true,
+  you: { aiLevel: 'lively' as const, notify: 'mentions' as const, keepOut: false },
 };
 
 const unavailable = () =>
@@ -387,6 +388,80 @@ describe('the maker of a private room', () => {
     expect(await controller.removeMember(id(40))).toBe(true);
     expect(scope.calls.find((call) => call.name === 'removeMember')?.input).toMatchObject({ roomId, personId: id(40) });
     expect(scope.calls.filter((call) => call.name === 'read')).toHaveLength(2);
+  });
+
+  it('makes the maker a link and reads the room again, and gives the secret to the caller alone', async () => {
+    const token = `ksri_${'T'.repeat(43)}`;
+    const scope = scopeOf({
+      read: () => Promise.resolve(mine),
+      createLink: () =>
+        Promise.resolve({
+          acceptance: { operation: 'room.link-create', roomId, linkId: id(9), expiresAt: '2026-12-19T10:00:00.000Z' },
+          delivery: { status: 'available', token },
+        }),
+    });
+    const controller = createRoom({ scope, roomId, newId });
+    await controller.load();
+    expect(await controller.createLink()).toEqual({
+      status: 'made',
+      token,
+      expiresAt: '2026-12-19T10:00:00.000Z',
+    });
+    expect(scope.calls.filter((call) => call.name === 'read')).toHaveLength(2);
+    expect(JSON.stringify(controller.getState())).not.toContain(token);
+  });
+
+  it('stops links and reads the room again, and a retry of an unconfirmed stop is the same command', async () => {
+    let attempts = 0;
+    const scope = scopeOf({
+      read: () => Promise.resolve(mine),
+      revokeLink: () =>
+        ++attempts === 1
+          ? Promise.reject(new TypeError('network'))
+          : Promise.resolve({ operation: 'room.link-revoke', roomId }),
+    });
+    const controller = createRoom({ scope, roomId, newId });
+    await controller.load();
+    expect(await controller.stopLinks()).toBe(false);
+    expect(await controller.stopLinks()).toBe(true);
+    const commands = scope.calls
+      .filter((call) => call.name === 'revokeLink')
+      .map((call) => (call.input as { commandId: string }).commandId);
+    expect(commands[0]).toBe(commands[1]);
+    expect(scope.calls.filter((call) => call.name === 'read')).toHaveLength(2);
+  });
+
+  it('deletes the room and has Talk read its list again, without reading the room that is gone', async () => {
+    const scope = scopeOf({
+      read: () => Promise.resolve(mine),
+      deleteRoom: () => Promise.resolve({ operation: 'room.delete', roomId }),
+    });
+    const invalidate = vi.spyOn(scope.queryClient, 'invalidateQueries');
+    const controller = createRoom({ scope, roomId, newId });
+    await controller.load();
+    expect(await controller.deleteRoom()).toBe(true);
+    expect(scope.calls.find((call) => call.name === 'deleteRoom')?.input).toMatchObject({ roomId });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: roomListKey(scope) });
+    expect(scope.calls.filter((call) => call.name === 'read')).toHaveLength(1);
+  });
+
+  it('keeps the member’s own link in the view when their preferences change', async () => {
+    const withLink = { ...mine, you: { ...mine.you, link: { expiresAt: '2026-12-19T10:00:00.000Z' } } };
+    const scope = scopeOf({
+      read: () => Promise.resolve(withLink),
+      preferences: () =>
+        Promise.resolve({
+          operation: 'room.preferences',
+          roomId,
+          you: { aiLevel: 'off', notify: 'all', keepOut: false },
+        }),
+    });
+    const controller = createRoom({ scope, roomId, newId });
+    await controller.load();
+    expect(await controller.setPreferences({ notify: 'all' })).toBe(true);
+    expect(controller.getState().view).toMatchObject({
+      you: { notify: 'all', link: { expiresAt: '2026-12-19T10:00:00.000Z' } },
+    });
   });
 
   it('leaves Talk’s list alone when a rename is not accepted, and retries an unconfirmed one with the same command', async () => {

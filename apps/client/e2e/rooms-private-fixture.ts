@@ -4,7 +4,8 @@ import { id } from './encounter-fixture';
 
 /**
  * A private room over labelled HTTP fixtures (no backend): Talk with no room, the "New private room" sheet's friends, the commands that
- * make a room and invite into it, and then the room as a maker or another member reads it (no topic, no residents, no limits). Authored
+ * make a room and invite into it, and then the room as a maker or another member reads it (no topic, no residents, no limits). The
+ * room's links: making one, stopping it, what the page of a link shows and what joining by it answers; and deleting the room. Authored
  * names, never product data.
  */
 const account = { accountId: id(1), universeId: id(2), privacyEpoch: 1, email: 'private-room@fixture.test' };
@@ -20,6 +21,10 @@ const ravi = person(1, 'Ravi');
 const asha = person(2, 'Asha');
 const omar = person(3, 'Omar');
 const generalId = id(701);
+const linkId = id(702);
+
+/** The one secret the fixture's room link carries. Made up for the test; no real link ever looks like this. */
+export const privateRoomLinkToken = `ksri_${'T'.repeat(43)}`;
 
 /** The room as the fixture makes it: Mira's, with the first look unless the request chose another. */
 export const privateRoomId = id(700);
@@ -34,6 +39,14 @@ export interface PrivateRoomFixtureOptions {
   readonly viewer: 'maker' | 'member';
   /** The room exists from the start (the member's case); otherwise the person makes it from Talk. */
   readonly exists: boolean;
+  /**
+   * What the page of the room's link answers: what it shows (`resolve`, `available` by default) and what joining by it does (`join`,
+   * `accepted` by default). A person who joins by it becomes a member, so Talk lists the room and the room reads as theirs.
+   */
+  readonly link?: {
+    readonly resolve?: 'available' | 'unavailable';
+    readonly join?: 'accepted' | 'link_expired' | 'link_revoked' | 'room_full';
+  };
 }
 
 export async function privateRoomFixture(
@@ -60,6 +73,10 @@ export async function privateRoomFixture(
       cast: { explainer: 'star', skeptic: 'hourglass' },
     } as Record<string, unknown>,
     invitesOpen: true,
+    deleted: false,
+    /** When the reader's own link ends, once they made one in this fixture. */
+    ownLinkEnds: undefined as string | undefined,
+    otherLinks: 0,
   };
   const summary = () => ({
     roomId: privateRoomId,
@@ -130,6 +147,56 @@ export async function privateRoomFixture(
       state.invitesOpen = body['open'] === true;
       return route.fulfill({ json: { ...receipt(body, 'room.invites-open'), open: state.invitesOpen } });
     }
+    if (path === '/v1/rooms/private/links/create') {
+      state.ownLinkEnds = '2026-10-31T08:00:00.000Z';
+      return route.fulfill({
+        json: {
+          acceptance: {
+            ...receipt(body, 'room.link-create'),
+            linkId,
+            expiresAt: state.ownLinkEnds,
+          },
+          delivery: { status: 'available', token: privateRoomLinkToken },
+        },
+      });
+    }
+    if (path === '/v1/rooms/private/links/revoke') {
+      state.ownLinkEnds = undefined;
+      state.otherLinks = 0;
+      return route.fulfill({ json: receipt(body, 'room.link-revoke') });
+    }
+    if (path === '/v1/rooms/private/delete') {
+      state.exists = false;
+      state.deleted = true;
+      return route.fulfill({ json: receipt(body, 'room.delete') });
+    }
+    if (path === '/v1/rooms/links/resolve') {
+      const shown = body['token'] === privateRoomLinkToken && options.link?.resolve !== 'unavailable';
+      return route.fulfill({
+        json: shown
+          ? {
+              ...base,
+              status: 'available',
+              name: state.name,
+              identity: summary().identity,
+              maker: mira,
+              faces: [mira, asha, omar],
+              memberCount: 3,
+            }
+          : { ...base, status: 'unavailable' },
+      });
+    }
+    if (path === '/v1/rooms/links/join') {
+      const answer = options.link?.join ?? 'accepted';
+      if (answer !== 'accepted')
+        return route.fulfill({
+          json: { version: 'rooms.v1', scope, commandId: body['commandId'], outcome: 'refused', reason: answer },
+        });
+      // Joining makes the person a member: Talk lists the room and the room reads as theirs.
+      state.exists = true;
+      return route.fulfill({ json: { ...receipt(body, 'room.link-join'), joined: true } });
+    }
+    if (path === '/v1/rooms/read' && state.deleted) return route.fulfill({ json: { ...base, status: 'unavailable' } });
     if (path === '/v1/rooms/read')
       return route.fulfill({
         json: {
@@ -155,11 +222,13 @@ export async function privateRoomFixture(
             keepOut: false,
             noticeSeenAt: '2026-10-24T08:00:00.000Z',
             ...(maker ? { isMaker: true } : {}),
+            ...(state.ownLinkEnds === undefined ? {} : { link: { expiresAt: state.ownLinkEnds } }),
           },
           here: { faces: [{ person: me, you: true }] },
           memberTotal: 3,
           maker: mira,
           invitesOpen: state.invitesOpen,
+          ...(maker ? { activeLinks: (state.ownLinkEnds === undefined ? 0 : 1) + state.otherLinks } : {}),
           sky: { lit: 0, of: 7, state: 'forming', finished: 0 },
         },
       });

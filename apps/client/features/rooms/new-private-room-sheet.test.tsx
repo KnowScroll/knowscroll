@@ -6,6 +6,16 @@ import { DisplayProvider } from '@knowscroll/ui';
 import { id, person } from './room-fixtures';
 import { NewPrivateRoomSheet } from './new-private-room-sheet';
 
+jest.mock('expo-linking', () => ({ createURL: (route: string) => `knowscroll://${route}` }));
+const mockCopied: string[] = [];
+let mockCopyFails = false;
+jest.mock('expo-clipboard', () => ({
+  setStringAsync: (value: string) => {
+    if (mockCopyFails) return Promise.reject(new Error('no clipboard'));
+    mockCopied.push(value);
+    return Promise.resolve(true);
+  },
+}));
 jest.mock('../../platform/command-id', () => ({
   newCommandId: () => jest.requireActual<{ randomUUID: () => string }>('node:crypto').randomUUID(),
 }));
@@ -13,9 +23,24 @@ jest.mock('../../platform/command-id', () => ({
 type Create = (input: { name: string; look: unknown; friendPersonIds: string[] }) => Promise<unknown>;
 type Sent = { commandId: string; name: string; look: unknown; friendPersonIds: string[] };
 
+const token = `ksri_${'T'.repeat(43)}`;
+const linkMade = {
+  acceptance: {
+    operation: 'room.link-create',
+    roomId: id(77),
+    linkId: id(78),
+    expiresAt: '2026-12-19T12:00:00.000Z',
+  },
+  delivery: { status: 'available', token },
+};
+
 /** A scope whose friends are Ravi and Asha (Asha is the one the person talks to), and whose server makes the room it is told to. */
-function scopeOf(create: Create) {
+function scopeOf(
+  create: Create,
+  createLink: (input: { roomId: string }) => Promise<unknown> = () => Promise.resolve(linkMade),
+) {
   const calls: Sent[] = [];
+  const linkCalls: { commandId: string; roomId: string }[] = [];
   const queryClient = new QueryClient();
   const scope = {
     active: true,
@@ -40,10 +65,14 @@ function scopeOf(create: Create) {
           calls.push(input);
           return create(input);
         },
+        createLink: (input: { commandId: string; roomId: string }) => {
+          linkCalls.push(input);
+          return createLink(input);
+        },
       },
     },
   } as unknown as AccountScope;
-  return { scope, calls };
+  return { scope, calls, linkCalls };
 }
 
 const wrap = (node: React.ReactNode) =>
@@ -55,8 +84,13 @@ const open = (scope: AccountScope, onMade = jest.fn(), onClose = jest.fn()) =>
     </QueryClientProvider>,
   );
 
+beforeEach(() => {
+  mockCopied.length = 0;
+  mockCopyFails = false;
+});
+
 describe('the New private room sheet (V6_P09)', () => {
-  it('says what a private room is, lists the looks and the friends, and offers no link yet', async () => {
+  it('says what a private room is, lists the looks and the friends, and offers no link before the room is made', async () => {
     const { scope } = scopeOf(() => Promise.resolve({ roomId: id(77) }));
     await open(scope);
     expect(screen.getByText('New private room')).toBeOnTheScreen();
@@ -75,7 +109,7 @@ describe('the New private room sheet (V6_P09)', () => {
     expect(screen.queryByText(/link/i)).toBeNull();
   });
 
-  it('makes nothing until the room has a name, then makes it with the look and the friends chosen and says where it is', async () => {
+  it('makes nothing until the room has a name, then makes it with the look and the friends chosen and offers the way in', async () => {
     const { scope, calls } = scopeOf(() => Promise.resolve({ roomId: id(77) }));
     const onMade = jest.fn();
     await open(scope, onMade);
@@ -85,7 +119,7 @@ describe('the New private room sheet (V6_P09)', () => {
     await fireEvent.press(screen.getByRole('radio', { name: 'Blue world' }));
     await fireEvent.press(await screen.findByRole('checkbox', { name: 'Ravi' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Make the room' }));
-    await waitFor(() => expect(onMade).toHaveBeenCalledWith(id(77)));
+    expect(await screen.findByText('Sunday physics gang is ready.')).toBeOnTheScreen();
     expect(calls).toEqual([
       expect.objectContaining({
         name: 'Sunday physics gang',
@@ -93,6 +127,68 @@ describe('the New private room sheet (V6_P09)', () => {
         friendPersonIds: [id(20)],
       }),
     ]);
+    // The person goes into the room when they say so, not before.
+    expect(onMade).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Open the room' }));
+    expect(onMade).toHaveBeenCalledTimes(1);
+    expect(onMade).toHaveBeenCalledWith(id(77));
+  });
+
+  describe('once the room is made', () => {
+    const made = async (create: Parameters<typeof scopeOf>[1]) => {
+      const world = scopeOf(() => Promise.resolve({ roomId: id(77) }), create);
+      const onMade = jest.fn();
+      await open(world.scope, onMade);
+      await fireEvent.changeText(screen.getByLabelText('Name'), 'Gang');
+      await fireEvent.press(screen.getByRole('button', { name: 'Make the room' }));
+      await screen.findByText('Gang is ready.');
+      return { ...world, onMade };
+    };
+
+    it('says the link works for 7 days and makes no link until Copy is pressed', async () => {
+      const { linkCalls } = await made(undefined);
+      expect(screen.getByText('Or send a link')).toBeOnTheScreen();
+      expect(screen.getByText('The link works for 7 days.')).toBeOnTheScreen();
+      expect(linkCalls).toEqual([]);
+    });
+
+    it('makes the link once, puts it on the clipboard with the secret only after the #, and says when it ends', async () => {
+      const { linkCalls } = await made(undefined);
+      await fireEvent.press(screen.getByRole('button', { name: 'Copy link' }));
+      expect(await screen.findByRole('button', { name: 'Copied' })).toBeDisabled();
+      expect(linkCalls).toEqual([expect.objectContaining({ roomId: id(77) })]);
+      expect(mockCopied).toHaveLength(1);
+      expect(mockCopied[0]!.endsWith(`/rooms/join#invite=${token}`)).toBe(true);
+      expect(mockCopied[0]!.split('#')[0]).not.toContain(token);
+      expect(screen.getByText(/Link copied\. It works until .*Send it only to people you choose\./)).toBeOnTheScreen();
+      // The secret is not drawn anywhere, and Copy cannot be pressed again: a second link would end the one just sent.
+      expect(screen.queryByText(new RegExp(token))).toBeNull();
+      await fireEvent.press(screen.getByRole('button', { name: 'Copied' }));
+      expect(linkCalls).toHaveLength(1);
+    });
+
+    it('says so when the link could not be made, and a second try makes a new one', async () => {
+      let attempts = 0;
+      const { linkCalls } = await made(() =>
+        ++attempts === 1 ? Promise.reject(new TypeError('network')) : Promise.resolve(linkMade),
+      );
+      await fireEvent.press(screen.getByRole('button', { name: 'Copy link' }));
+      expect(await screen.findByText(/Couldn’t make the link/)).toBeOnTheScreen();
+      await fireEvent.press(screen.getByRole('button', { name: 'Copy link' }));
+      expect(await screen.findByRole('button', { name: 'Copied' })).toBeOnTheScreen();
+      expect(linkCalls[0]?.commandId).not.toBe(linkCalls[1]?.commandId);
+    });
+
+    it('says so when the clipboard refused, and the next try makes a link that replaces the one nobody saw', async () => {
+      mockCopyFails = true;
+      const { linkCalls } = await made(undefined);
+      await fireEvent.press(screen.getByRole('button', { name: 'Copy link' }));
+      expect(await screen.findByText(/Couldn’t copy the link/)).toBeOnTheScreen();
+      mockCopyFails = false;
+      await fireEvent.press(screen.getByRole('button', { name: 'Copy link' }));
+      expect(await screen.findByRole('button', { name: 'Copied' })).toBeOnTheScreen();
+      expect(linkCalls).toHaveLength(2);
+    });
   });
 
   it('says so when the answer was lost, and the next try is for the same room', async () => {
@@ -135,7 +231,8 @@ describe('the New private room sheet (V6_P09)', () => {
     await dismissEveryWay();
     expect(onClose).not.toHaveBeenCalled();
     await act(() => answer({ roomId: id(77) }));
-    await waitFor(() => expect(onMade).toHaveBeenCalledWith(id(77)));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Open the room' }));
+    expect(onMade).toHaveBeenCalledWith(id(77));
   });
 
   it('keeps the sheet when the answer was lost, so trying again is for the same room', async () => {
@@ -159,7 +256,7 @@ describe('the New private room sheet (V6_P09)', () => {
     const view = await open(scope, first);
     await fireEvent.changeText(screen.getByLabelText('Name'), 'Gang');
     await fireEvent.press(screen.getByRole('button', { name: 'Make the room' }));
-    await waitFor(() => expect(first).toHaveBeenCalledTimes(1));
+    await screen.findByRole('button', { name: 'Open the room' });
     // The room list is refreshed by making the room, so the parent renders again with a handler of its own making.
     await view.rerender(
       <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
@@ -169,8 +266,11 @@ describe('the New private room sheet (V6_P09)', () => {
       </DisplayProvider>,
     );
     await act(() => undefined);
-    expect(first).toHaveBeenCalledTimes(1);
-    expect(second).not.toHaveBeenCalled();
+    expect(first).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Open the room' }));
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(second).toHaveBeenCalledWith(id(77));
   });
 
   it('says so when the person has no friends yet, and still lets them make the room', async () => {

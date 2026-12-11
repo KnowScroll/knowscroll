@@ -3,8 +3,8 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { notifyWords, type AccountScope, type RoomController, type RoomState } from '@knowscroll/client-core';
 import type { RoomAiLevel, RoomView } from '@knowscroll/contracts';
-import { borderWidth, content, spacing } from '@knowscroll/design-tokens';
-import { BottomSheet, Button, Icon, Text } from '@knowscroll/ui';
+import { borderWidth, content, spacing, status } from '@knowscroll/design-tokens';
+import { Banner, BottomSheet, Button, Icon, Text } from '@knowscroll/ui';
 import { closeThen } from '../../platform/close-then';
 import { AiHere } from './ai-here';
 import { NotifyChoices } from './notify-sheet';
@@ -27,7 +27,8 @@ type Page =
   | 'moderation'
   | 'invite'
   | 'members'
-  | 'name-look';
+  | 'name-look'
+  | 'delete';
 
 const LEVEL_WORDS: Record<RoomAiLevel, string> = { lively: 'Lively', quieter: 'Quieter', off: 'Off' };
 
@@ -35,6 +36,7 @@ function MenuRow({
   label,
   hint,
   value,
+  danger = false,
   onPress,
   testID,
 }: {
@@ -42,13 +44,17 @@ function MenuRow({
   /** A small line under the label that says what the row does. */
   readonly hint?: string;
   readonly value?: string;
+  /** A row that does something that cannot be undone, drawn in the danger colour. */
+  readonly danger?: boolean;
   readonly onPress?: () => void;
   readonly testID?: string;
 }) {
   const inner = (
     <>
       <View style={styles.rowWords}>
-        <Text variant="ui">{label}</Text>
+        <Text variant="ui" color={danger ? status.danger.foreground : content.ink}>
+          {label}
+        </Text>
         {hint === undefined ? null : (
           <Text variant="metaS" color={content.ink2}>
             {hint}
@@ -97,6 +103,50 @@ function PageFrame({
         <Text variant="ui">{title}</Text>
       </Pressable>
       {children}
+    </View>
+  );
+}
+
+/**
+ * The maker's last word before a room goes (V6_P12 "Only you, as its maker"): what is lost is said plainly, and nothing happens until
+ * the person says so. The room disappears for everyone at once; it is not read again, because it is gone.
+ */
+function DeleteRoomPage({
+  name,
+  controller,
+  onDeleted,
+  onKeep,
+}: {
+  readonly name: string;
+  readonly controller: RoomController;
+  readonly onDeleted: () => void;
+  readonly onKeep: () => void;
+}) {
+  const [deleting, setDeleting] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const remove = async () => {
+    setDeleting(true);
+    setFailed(false);
+    const done = await controller.deleteRoom();
+    setDeleting(false);
+    if (done) onDeleted();
+    else setFailed(true);
+  };
+  return (
+    <View style={styles.page} testID="delete-room-page">
+      <Text variant="bodyS">{`Delete ${name}? Its messages go for everyone. This can’t be undone.`}</Text>
+      {failed ? (
+        <Banner kind="error" lead="Couldn’t delete the room." message="Nothing was deleted. Try again." />
+      ) : null}
+      <Button
+        label="Delete room"
+        variant="danger"
+        busy={deleting}
+        busyLabel="Deleting"
+        onPress={() => void remove()}
+        testID="delete-room-confirm"
+      />
+      <Button label="Keep the room" variant="ghost" disabled={deleting} onPress={onKeep} />
     </View>
   );
 }
@@ -160,7 +210,7 @@ export function RoomMenu({
           {maker || view.invitesOpen === true ? (
             <MenuRow
               label="Invite friends"
-              hint="Pick friends"
+              hint="Pick friends or copy the link"
               onPress={() => setPage('invite')}
               testID="menu-invite"
             />
@@ -195,7 +245,28 @@ export function RoomMenu({
             }}
             testID="leave-room"
           />
+          {maker ? (
+            <MenuRow
+              label="Delete room"
+              hint="Only you, as its maker"
+              danger
+              onPress={() => setPage('delete')}
+              testID="menu-delete"
+            />
+          ) : null}
         </View>
+      ) : page === 'delete' ? (
+        <PageFrame title="Delete room" onBack={() => setPage('root')}>
+          <DeleteRoomPage
+            name={view.room.name}
+            controller={controller}
+            onDeleted={() => {
+              close();
+              router.replace('/conversations');
+            }}
+            onKeep={() => setPage('root')}
+          />
+        </PageFrame>
       ) : page === 'leave-last' ? (
         <PageFrame title="Leave room" onBack={() => setPage('root')}>
           <Text variant="bodyS">You’re the last one here. Leaving deletes the room and its messages.</Text>

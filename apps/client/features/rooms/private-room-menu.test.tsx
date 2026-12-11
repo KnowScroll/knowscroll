@@ -5,9 +5,20 @@ import { DisplayProvider } from '@knowscroll/ui';
 import { id, membersHandle, person, privateMember, privateMembers, roomState, type Member } from './room-fixtures';
 import { RoomMenu } from './room-menu';
 
+const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ navigate: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: () => false }),
+  useRouter: () => ({ navigate: jest.fn(), push: jest.fn(), replace: mockReplace, canGoBack: () => false }),
   useIsFocused: () => true,
+}));
+jest.mock('expo-linking', () => ({ createURL: (route: string) => `knowscroll://${route}` }));
+const mockCopied: string[] = [];
+let mockCopyFails = false;
+jest.mock('expo-clipboard', () => ({
+  setStringAsync: (value: string) => {
+    if (mockCopyFails) return Promise.reject(new Error('no clipboard'));
+    mockCopied.push(value);
+    return Promise.resolve(true);
+  },
 }));
 jest.mock('./use-room', () => ({
   ...jest.requireActual<object>('./use-room'),
@@ -37,6 +48,7 @@ const scope = {
   },
 } as unknown as AccountScope;
 
+const token = `ksri_${'T'.repeat(43)}`;
 const controller = () => {
   const done = () => jest.fn().mockResolvedValue(true);
   return {
@@ -49,12 +61,26 @@ const controller = () => {
     setLook: done(),
     setInvitesOpen: done(),
     removeMember: done(),
+    createLink: jest.fn().mockResolvedValue({ status: 'made', token, expiresAt: '2026-12-19T12:00:00.000Z' }),
+    stopLinks: done(),
+    deleteRoom: done(),
   } as unknown as RoomController &
-    Record<'invite' | 'rename' | 'setLook' | 'setInvitesOpen' | 'removeMember' | 'leave', jest.Mock>;
+    Record<
+      | 'invite'
+      | 'rename'
+      | 'setLook'
+      | 'setInvitesOpen'
+      | 'removeMember'
+      | 'leave'
+      | 'createLink'
+      | 'stopLinks'
+      | 'deleteRoom',
+      jest.Mock
+    >;
 };
 const wrap = (node: React.ReactNode) =>
   render(<DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>{node}</DisplayProvider>);
-const open = async (view: Member, c = controller(), as: 'maker' | 'member' = 'maker') => {
+const open = async (view: Member, c = controller(), as: 'maker' | 'member' = 'maker', onClose = jest.fn()) => {
   const members = membersHandle(privateMembers(as));
   await wrap(
     <RoomMenu
@@ -64,10 +90,10 @@ const open = async (view: Member, c = controller(), as: 'maker' | 'member' = 'ma
       state={roomState()}
       members={members}
       visible
-      onClose={jest.fn()}
+      onClose={onClose}
     />,
   );
-  return { c, members };
+  return { c, members, onClose };
 };
 
 describe('a private room’s menu for its maker (V6_P12)', () => {
@@ -77,14 +103,134 @@ describe('a private room’s menu for its maker (V6_P12)', () => {
     for (const testID of ['menu-invite', 'menu-members', 'menu-name-look', 'menu-pins', 'menu-notify', 'leave-room'])
       expect(screen.getByTestId(testID)).toBeOnTheScreen();
     expect(screen.getByTestId('menu-members')).toHaveTextContent(/^Members.*3$/);
-    for (const gone of ['menu-ai', 'menu-about', 'menu-sky', 'menu-moderation', 'menu-delete'])
+    for (const gone of ['menu-ai', 'menu-about', 'menu-sky', 'menu-moderation'])
       expect(screen.queryByTestId(gone)).toBeNull();
     expect(screen.queryByText(/Invite-only/)).toBeNull();
   });
 
-  it('has no Delete room row until the server can delete a room', async () => {
+  it('says Invite friends is for picking friends or copying the link, and has a Delete room row for the maker only', async () => {
     await open(privateMember('maker'));
-    expect(screen.queryByText('Delete room')).toBeNull();
+    expect(screen.getByText('Pick friends or copy the link')).toBeOnTheScreen();
+    expect(screen.getByTestId('menu-delete')).toHaveTextContent(/Delete room.*Only you, as its maker/);
+    await screen.unmount();
+    await open(privateMember('member'), controller(), 'member');
+    expect(screen.queryByTestId('menu-delete')).toBeNull();
+  });
+});
+
+describe('Delete room', () => {
+  const confirm = async (maker: ReturnType<typeof privateMember> = privateMember('maker')) => {
+    const world = await open(maker);
+    await fireEvent.press(screen.getByTestId('menu-delete'));
+    return world;
+  };
+
+  it('asks first, in words that say what goes, and deletes nothing until the person says so', async () => {
+    const { c } = await confirm();
+    expect(
+      screen.getByText('Delete Sunday physics gang? Its messages go for everyone. This can’t be undone.'),
+    ).toBeOnTheScreen();
+    expect(c.deleteRoom).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep the room' }));
+    expect(c.deleteRoom).not.toHaveBeenCalled();
+    expect(screen.getByTestId('menu-delete')).toBeOnTheScreen();
+  });
+
+  it('deletes the room, closes the menu and goes back to Talk, where the room is gone', async () => {
+    mockReplace.mockClear();
+    const { c, onClose } = await confirm();
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete room' }));
+    await waitFor(() => expect(c.deleteRoom).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/conversations'));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('says so and stays when the room could not be deleted', async () => {
+    mockReplace.mockClear();
+    const c = controller();
+    c.deleteRoom.mockResolvedValue(false);
+    await open(privateMember('maker'), c);
+    await fireEvent.press(screen.getByTestId('menu-delete'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete room' }));
+    expect(await screen.findByText(/Couldn’t delete the room/)).toBeOnTheScreen();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+});
+
+describe('the link on the Invite friends page', () => {
+  beforeEach(() => {
+    mockCopied.length = 0;
+    mockCopyFails = false;
+  });
+  const openInvite = async (
+    view: Member,
+    as: 'maker' | 'member' = 'maker',
+    c: ReturnType<typeof controller> = controller(),
+  ) => {
+    const world = await open(view, c, as);
+    await fireEvent.press(screen.getByTestId('menu-invite'));
+    return world;
+  };
+  const ends = '2026-12-19T12:00:00.000Z';
+
+  it('copies a link when there is none: one press makes it and puts it on the clipboard, secret only after the #', async () => {
+    const { c } = await openInvite(privateMember('maker'));
+    expect(screen.getByText('Or copy a link')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Copy a link' }));
+    await waitFor(() => expect(c.createLink).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockCopied).toHaveLength(1));
+    expect(mockCopied[0]!.endsWith(`/rooms/join#invite=${token}`)).toBe(true);
+    expect(mockCopied[0]!.split('#')[0]).not.toContain(token);
+    expect(await screen.findByText(/Link copied\./)).toBeOnTheScreen();
+    expect(screen.queryByText(new RegExp(token))).toBeNull();
+  });
+
+  it('says when the person’s own link ends, and a new copy replaces it after saying so', async () => {
+    const { c } = await openInvite(
+      privateMember('member', { you: { ...privateMember('member').you, link: { expiresAt: ends } } }),
+      'member',
+    );
+    expect(screen.getByText(/Your link works until .*\./)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Copy a link' })).toBeNull();
+    expect(screen.getByText('A new link replaces this one.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Copy a new link' }));
+    await waitFor(() => expect(c.createLink).toHaveBeenCalledTimes(1));
+  });
+
+  it('lets a member stop their own link, and gives them no way to stop everyone’s', async () => {
+    const view = privateMember('member', { you: { ...privateMember('member').you, link: { expiresAt: ends } } });
+    const { c } = await openInvite(view, 'member');
+    expect(screen.queryByRole('button', { name: /Stop all links/ })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Stop my link' }));
+    await waitFor(() => expect(c.stopLinks).toHaveBeenCalledTimes(1));
+  });
+
+  it('lets the maker stop every link of the room after a confirm, saying how many, and only while there are some', async () => {
+    const { c } = await openInvite(privateMember('maker', { activeLinks: 3 }));
+    // Stopping the maker's own link would stop them all, so the maker has one control for it.
+    expect(screen.queryByRole('button', { name: 'Stop my link' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Stop all links (3)' }));
+    expect(screen.getByText('Stop all 3 links? Nobody can join with them any more.')).toBeOnTheScreen();
+    expect(c.stopLinks).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep the links' }));
+    expect(c.stopLinks).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Stop all links (3)' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Yes, stop them' }));
+    await waitFor(() => expect(c.stopLinks).toHaveBeenCalledTimes(1));
+    await screen.unmount();
+    await openInvite(privateMember('maker', { activeLinks: 0 }));
+    expect(screen.queryByRole('button', { name: /Stop all links/ })).toBeNull();
+  });
+
+  it('says so when the link could not be made or copied', async () => {
+    const c = controller();
+    c.createLink.mockResolvedValueOnce({ status: 'failed' });
+    await openInvite(privateMember('maker'), 'maker', c);
+    await fireEvent.press(screen.getByRole('button', { name: 'Copy a link' }));
+    expect(await screen.findByText(/Couldn’t make the link/)).toBeOnTheScreen();
+    mockCopyFails = true;
+    await fireEvent.press(screen.getByRole('button', { name: 'Copy a link' }));
+    expect(await screen.findByText(/Couldn’t copy the link/)).toBeOnTheScreen();
   });
 });
 

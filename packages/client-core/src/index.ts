@@ -569,6 +569,15 @@ export {
   type QuickAnswerSnapshot,
   type QuickAnswerUnavailable,
 } from './quick-answer-session';
+export { makeRoomLink, type MadeRoomLink } from './room-link-make';
+export {
+  createRoomLinkPage,
+  type RoomLinkCard,
+  type RoomLinkPage,
+  type RoomLinkPageOptions,
+  type RoomLinkPageState,
+  type RoomLinkRefusal,
+} from './room-links';
 export { readFriendChoices, type FriendChoices } from './friend-choices';
 export { PRIVATE_ROOM_LOOKS, lookOfKit, type PrivateRoomLook } from './private-room-looks';
 export {

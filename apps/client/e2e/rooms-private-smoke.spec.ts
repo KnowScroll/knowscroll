@@ -41,6 +41,11 @@ test('a person makes a private room from Talk, invites a friend, lands in # gene
   await sheet.getByRole('checkbox', { name: 'Asha' }).click();
   await sheet.getByRole('button', { name: 'Make the room' }).click();
 
+  // The sheet then offers the link and the way in: the person opens the room from it.
+  await expect(sheet.getByText('Sunday gang is ready.')).toBeVisible();
+  await expect(sheet.getByText('The link works for 7 days.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Open the room' }).click();
+
   // The command carries the trimmed name, the look and the friend; the person lands in the room's # general.
   await expect(page).toHaveURL(new RegExp(`/rooms/${privateRoomId}$`, 'u'));
   const made = callsTo(calls, '/v1/rooms/private/create');
