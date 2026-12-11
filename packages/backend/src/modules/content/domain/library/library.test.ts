@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { researchUrl } from '../../../../infrastructure/research/public-pages.js';
 import { canonicalSha256 } from '@knowscroll/scroll-model';
+import { isCatalogueQuestion } from '../catalogue/question.js';
 import { seedSnapshot } from '../catalogue/seed.js';
 import { ORIGINAL_PICTURE_KINDS, SCROLL_SHAPES } from '@knowscroll/scroll-model';
 import { LIBRARY_SERIES } from './continuity.js';
@@ -435,5 +436,33 @@ describe('the document v3 plan (scrollV3, #771)', () => {
         'https://en.wikipedia.org/wiki/Attention_(machine_learning)',
       ]);
     });
+  });
+});
+
+describe('the questions the plan carries (#976, D-490)', () => {
+  const questions = Object.fromEntries(
+    CONCEPTS.filter((concept) => concept.question !== null).map((concept) => [concept.id, concept.question]),
+  );
+
+  it('are the ones the owner approved, on the subjects and topics the plan holds, and only those', () => {
+    expect(questions).toEqual({
+      'machine-learning': 'Can a machine come to understand?',
+      'machine-learning.attention': 'How does a model decide what to look at?',
+      'machine-learning.transformers': 'Why did one design take over almost every language model?',
+      'machine-learning.training': 'How does a model learn from its mistakes?',
+      'machine-learning.efficiency': 'How do you make a huge model cheap enough to use?',
+      'machine-learning.reinforcement-learning': 'How can a machine learn from reward alone?',
+      'machine-learning.recommender-systems': 'How does an app guess what you will want next?',
+      'machine-learning.model-evaluation': 'How do we know a model really works?',
+      computing: 'What really happens between your screen and the world?',
+      'computing.algorithms': 'Why are some problems so much harder than others?',
+      'computing.browsers': 'How does code become a page you can use?',
+      'computing.web-requests': 'Where does a page come from?',
+    });
+  });
+
+  it('each pass the rules a release holds a question to, and no two are the same', () => {
+    for (const [id, question] of Object.entries(questions)) expect(isCatalogueQuestion(question!), id).toBe(true);
+    expect(new Set(Object.values(questions)).size).toBe(Object.keys(questions).length);
   });
 });

@@ -29,6 +29,11 @@ export interface CatalogueConcept {
   /** A short plain name, for a person's list or a room: "Greenhouse effect". */
   readonly label: string;
   readonly meaning: string;
+  /**
+   * The question of the node (#976, D-490): one sentence ending in "?" that a galaxy's black hole shows (a system's is its title, a
+   * topic's floats inside), or `null` when it has none. Outside the digest: it changes no meaning.
+   */
+  readonly question: string | null;
   /** The angles a topic can be explained from; always empty for a system. */
   readonly facets: readonly CatalogueFacet[];
   readonly retired: boolean;
@@ -149,6 +154,10 @@ function newestRevisions(rows: readonly RevisionRow[]): Map<string, RevisionRow>
  * (`content-concepts.v1`), so the digest of the seeded release is the one every earlier coverage mapping recorded. It also covers
  * the topics that are not yet servable and the nodes that are retired, and only when there are any, so the first release's
  * digest is unchanged by them.
+ *
+ * It holds what a coverage certificate was decided against: ids, parents and meanings. A label, a look, a threshold and a question
+ * are not in it (#976, D-490): none of them changes what a topic means, and putting one in would change the digest of every release
+ * made before it. So a release that only sets or changes questions keeps the digest of the release before it.
  */
 export function digestOfRows(rows: Omit<ReleaseRows, 'digest'>, hash: JsonHash): string {
   const snapshot = makeSnapshot({ ...rows, digest: '' }, hash);
@@ -217,6 +226,7 @@ export function makeSnapshot(rows: ReleaseRows, hash: JsonHash): CatalogueSnapsh
       parent: node.parentId,
       label: revision.label,
       meaning: revision.meaning,
+      question: revision.question,
       facets: node.kind === 'topic' ? facetsOf(node) : [],
       retired: retiredAt(node),
       servable: servableAt(node),

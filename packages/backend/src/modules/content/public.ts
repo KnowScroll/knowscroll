@@ -250,6 +250,8 @@ export function fixtureSnapshot(
       }
     >
   > = {},
+  /** The question of a system or a topic, by node id (#976): a node not named has none. */
+  questions: Readonly<Record<string, string>> = {},
 ): CatalogueSnapshot {
   const nodes: NodeRow[] = [];
   const revisions: RevisionRow[] = [];
@@ -272,6 +274,7 @@ export function fixtureSnapshot(
       label: labelOfId(id),
       meaning,
       meaningSha256: canonicalSha256(meaning),
+      question: kind === 'facet' ? null : (questions[id] ?? null),
       compatibleWith: [],
       systemUnits: policies[id]?.systemUnits ?? null,
       planetUnits: policies[id]?.planetUnits ?? null,

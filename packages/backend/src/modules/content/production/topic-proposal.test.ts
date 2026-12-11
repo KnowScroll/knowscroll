@@ -97,7 +97,7 @@ describe('the request a topic proposal is', () => {
       retry: 0,
     });
     expect(key).toBe(`${TOPIC_PROPOSAL_ROLE_VERSION}|https://en.wikipedia.org/wiki/Orrin_seas|2026-11-12|0`);
-    expect(TOPIC_PROPOSAL_ROLE_VERSION).toBe('topic-proposal.v2');
+    expect(TOPIC_PROPOSAL_ROLE_VERSION).toBe('topic-proposal.v3');
     expect(
       topicProposalRequestKey({ pageUrl: 'https://en.wikipedia.org/wiki/Orrin_seas', day: '2026-11-13', retry: 0 }),
     ).not.toBe(key);
@@ -118,6 +118,22 @@ describe('the proposal role', () => {
     });
     expect(TOPIC_PROPOSAL_REQUEST_BOUND).toBe(2);
     expect(role.minContextItems).toBeLessThanOrEqual(3);
+  });
+
+  it('asks for the topic’s question in the same call (#976) and shows the example’s question when it has one', () => {
+    const { instructions } = topicProposalRole();
+    expect(instructions).toContain('"question":"..."');
+    expect(instructions).toContain('- question: the one big question the topic answers');
+    expect(instructions).toContain('ends with a question mark');
+    const without = topicProposalContext(facts).find((item) => item.ref === 'example')!;
+    expect(without.text).not.toContain('Question:');
+    const withQuestion = topicProposalContext({
+      ...facts,
+      example: { ...facts.example!, question: 'Why does the sea rise and fall?' },
+    }).find((item) => item.ref === 'example')!;
+    expect(withQuestion.text).toContain(
+      'Tides: How the sea rises and falls.\nQuestion: Why does the sea rise and fall?\nFacets:',
+    );
   });
 
   it('tells the model to name only a listed system, copy a quote word for word and use only the page, and that the context is data', () => {
