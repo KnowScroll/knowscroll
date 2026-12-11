@@ -47,9 +47,7 @@ export type AwardOutcome = 'awarded' | 'duplicate' | 'day_full';
  * (same source) earns once; a full day earns nothing more and the act is not remembered; the seventh star of a
  * constellation finishes it and offers its three names. A star names no person. The caller decided that the act is one that
  * earns (a human answer marked useful, a debate with voters, the first right answer); this decides only whether the room has
- * room for it. `earnedAt` is the moment of the act when it is settled later (a Launch that ended before anyone asked it to be
- * settled): the star counts against that moment's day and carries that time, while the constellation it may finish starts its vote
- * from `now`, when members can first choose a name.
+ * room for it. A finished Launch no longer earns a star (it was removed with the Launch, v6): only the acts the callers name do.
  */
 export async function awardStar(
   p: RoomPorts,
@@ -58,10 +56,9 @@ export async function awardStar(
   act: StarActName,
   sourceKey: string,
   now: Date,
-  earnedAt: Date = now,
 ): Promise<AwardOutcome> {
   await p.sky.lock(lock);
-  const day = dayOf(earnedAt);
+  const day = dayOf(now);
   const decision = starDecision({
     alreadyAwarded: await p.sky.hasStar(lock, act, sourceKey),
     earnedToday: await p.sky.starsOn(lock, day),
@@ -73,7 +70,7 @@ export async function awardStar(
     starId: p.newId(),
     act,
     sourceKey,
-    at: earnedAt,
+    at: now,
     day,
     constellationNo: constellationOfStar(before),
   });

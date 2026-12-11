@@ -17,7 +17,7 @@ import { WatchStage } from './watch-stage';
 let mockFocused = true;
 jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused }));
 const mockNow = { current: 0 };
-jest.mock('./use-launch', () => ({ useSteadyNow: () => mockNow.current, steadyClock: () => mockNow.current }));
+jest.mock('./use-steady-clock', () => ({ useSteadyNow: () => mockNow.current, steadyClock: () => mockNow.current }));
 const mockStart = jest.fn();
 const mockExposure: { current: object } = { current: { status: 'idle' } };
 const mockUseExposure = jest.fn();
@@ -491,37 +491,25 @@ describe('a device opens the Reel only after its own Join (D-258)', () => {
 
 describe('the stage when nothing is on it (R3 A2 "Nothing live")', () => {
   const view = (over: object = {}) =>
-    ready({ start: { allowed: true }, last: { kind: 'launch', at: '2026-10-31T21:30:00.000Z' }, ...over });
+    ready({
+      start: { allowed: true },
+      last: { kind: 'reel', at: '2026-10-31T21:30:00.000Z', title: 'Tilt, not distance' },
+      ...over,
+    });
   const sheet = (state: RoomWatchState, controller = controllerOf(), extra: object = {}) => (
-    <WatchSheet
-      visible
-      state={state}
-      controller={controller}
-      canStartQuiz={false}
-      onStartQuiz={jest.fn()}
-      onClose={jest.fn()}
-      {...extra}
-    />
+    <WatchSheet visible state={state} controller={controller} onClose={jest.fn()} {...extra} />
   );
 
   it('says there is nothing on stage and what was last on it, and offers a Reel', async () => {
     await wrap(sheet(stateOf({ view: view() })));
     expect(screen.getByText('Nothing on stage right now')).toBeOnTheScreen();
-    expect(screen.getByTestId('watch-last')).toHaveTextContent(/^Last on stage: the Launch, /);
+    expect(screen.getByTestId('watch-last')).toHaveTextContent(/^Last on stage: the Reel “Tilt, not distance”, /);
     expect(screen.getByRole('button', { name: 'Watch a Reel together' })).toBeOnTheScreen();
-    expect(screen.queryByTestId('watch-quiz')).not.toBeOnTheScreen();
   });
 
   it('says so, without a time, for a room whose stage never had anything', async () => {
     await wrap(sheet(stateOf({ view: view({ last: undefined }) })));
     expect(screen.getByTestId('watch-last')).toHaveTextContent('Nothing has been on this room’s stage yet.');
-  });
-
-  it('offers a quiz beside it only when one can be started, and hands over to the Launch', async () => {
-    const onStartQuiz = jest.fn();
-    await wrap(sheet(stateOf({ view: view() }), controllerOf(), { canStartQuiz: true, onStartQuiz }));
-    await fireEvent.press(screen.getByTestId('watch-quiz'));
-    expect(onStartQuiz).toHaveBeenCalledTimes(1);
   });
 
   it('lists the Reels the room’s topic rests on, with their length, and starts the one that is tapped', async () => {

@@ -9,7 +9,7 @@ import {
   type RoomWatchState,
 } from '@knowscroll/client-core';
 import { newCommandId } from '../../platform/command-id';
-import { steadyClock } from './use-launch';
+import { steadyClock } from './use-steady-clock';
 
 /** How often an open room asks about its stage in case no hint did: the longest a lost hint can cost. */
 const POLL_MS = 20_000;

@@ -122,8 +122,6 @@ export interface ApiConfig extends ReleaseIdentity {
    * is on, so a world that leaves it off queues nothing. The worker reads the same variable.
    */
   readonly roomResidentsEnabled: boolean;
-  /** `KS_ROOMS_LAUNCH_GAP_MINUTES`: the rest between the start of one Launch and the next in a room (D-178); two hours unless a world changes it. */
-  readonly roomLaunchGapMinutes: number;
   /** `KS_ROOMS_STARS_PER_DAY`: the most stars one room earns on a UTC day (D-174); three unless a world raises it. */
   readonly roomStarsPerDay: number;
   /** `KS_COMPOSER_POLICY`: the policy navigation ranks new decisions under (D-190). */
@@ -199,7 +197,7 @@ export interface WorkerConfig extends ReleaseIdentity {
   readonly scrollProductionGeneration: number;
   /** The release policy of held library Scrolls (D-418): off unless `KS_CONTENT_AUTO_RELEASE_ENABLED=1`. */
   readonly contentAutoRelease: ContentAutoReleaseSettings;
-  /** `KS_ROOMS_STARS_PER_DAY`, as the API reads it: the job that settles a Launch awards its star under the same cap (D-174, D-298). */
+  /** `KS_ROOMS_STARS_PER_DAY`, as the API reads it: the worker's jobs that can light a star act under the same cap (D-174). */
   readonly roomStarsPerDay: number;
   readonly database: DatabaseSettings;
   readonly shutdownGraceMs: number;
@@ -537,7 +535,6 @@ export function readApiConfig(env: Environment): ApiConfig {
       KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP: supplyScenarioThreadCapVariable,
       KS_REASONING_ROOM_ENABLED: z.enum(['0', '1']).default('0'),
       KS_ROOMS_STARS_PER_DAY: positiveInteger(ROOM_STARS_PER_DAY_DEFAULT, ROOM_STARS_PER_DAY_MAX),
-      KS_ROOMS_LAUNCH_GAP_MINUTES: positiveInteger(120, 1440),
       KS_COMPOSER_POLICY: composerPolicyVariable,
     }),
     pick(env, [
@@ -566,7 +563,6 @@ export function readApiConfig(env: Environment): ApiConfig {
       'KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP',
       'KS_REASONING_ROOM_ENABLED',
       'KS_ROOMS_STARS_PER_DAY',
-      'KS_ROOMS_LAUNCH_GAP_MINUTES',
       'KS_COMPOSER_POLICY',
     ]),
   );
@@ -620,7 +616,6 @@ export function readApiConfig(env: Environment): ApiConfig {
     supplyScenarioThreadDailyCap: parsed.KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP,
     roomResidentsEnabled: parsed.KS_REASONING_ROOM_ENABLED === '1',
     roomStarsPerDay: parsed.KS_ROOMS_STARS_PER_DAY,
-    roomLaunchGapMinutes: parsed.KS_ROOMS_LAUNCH_GAP_MINUTES,
     composerPolicy: parsed.KS_COMPOSER_POLICY,
     ...(parsed.KS_MEDIA_ROOT === undefined ? {} : { mediaRoot: parsed.KS_MEDIA_ROOT }),
   };

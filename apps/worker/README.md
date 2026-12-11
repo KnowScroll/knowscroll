@@ -252,13 +252,11 @@ answers a message; the second makes the model call of an allowed turn under the 
 `rooms.summarise` (v3 R-3, D-169): one call per room and 12-hour window that writes "while you were away", under the same scope as an
 `ambient` role, with kept-out members and removed messages left out of what it reads.
 
-The `rooms.launch-settle` consumer (v3 R-6, D-298) is registered in every worker, with no model grant: queued by a Launch's start for the end of its play time, it marks the Launch finished at that end, awards the room's star under `KS_ROOMS_STARS_PER_DAY` and tells the room. A redelivery changes nothing.
-
 The ritual commands (`src/rooms-ritual-operator.ts`, v3 R-5, D-176) are `rooms rituals --room <slug> [--day YYYY-MM-DD] [--dry-run]`, `ritual-list [--state ...]` and
 `ritual-review --ritual <uuid> --approve|--reject`: they draft, list and approve a room's daily question (a template, no call) and Spot the flaw (one call of the
 `rooms.ambient-ritual` role under the `rooms` scope, so they need `KS_REASONING_ROOM_ENABLED=1` and a provider). The `rooms.nightly-rituals` consumer (cron `10 3 * * *`,
 registered with the other room jobs only while `KS_REASONING_ROOM_ENABLED=1`) drafts today's day for every open room with a member; nothing it drafts is
-shown to a member before an operator approves it (the rooms README, "Today's ritual items"). The same commands draft and approve a room's **Launch deck** (v3 R-6, D-179): five calls of the room topic's library Scrolls chosen by code, with no model call, listed with their right answers for the operator and re-read from their Scrolls when approved.
+shown to a member before an operator approves it (the rooms README, "Today's ritual items").
 
 
 The `rooms.feed-heartbeat` consumer (cron `7 0,8,16 * * *`, v3 R-8, D-248) gives each open room that has someone listening one look by its residents: it writes the room's memory again when due and posts a find about a library asset the room has not seen (two roles, `rooms.ambient-memory` and `rooms.ambient-find-explainer` or `-skeptic`, under the nonpersonal `rooms` scope; no call when there is nothing to do). It is registered only where `KS_REASONING_ROOM_ENABLED=1` **and** `KS_ROOMS_FEED_ENABLED=1`, so a world that has residents on does not start posting until its own switch is on. `rooms feed --room <slug> [--dry-run]` (`src/rooms-feed-operator.ts`) makes one look at one room exactly as the heartbeat does, or prints the assets code would choose from; one JSON line. The room face commands (`src/rooms-face-operator.ts`, v3 R-4, D-166, D-170, D-171) are `rooms kit`, `kit-list`, `kit-review`, `backdrop`,

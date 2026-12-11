@@ -27,7 +27,7 @@ import { useDevicePreferences } from '../../providers/device-preferences';
 import { ActivatedReelView } from '../reel/activated-reel-view';
 import { useReelExposure, type ReelExposure } from '../threads/reel-encounter';
 import { useRoomTabOpen } from './room-tab-open';
-import { steadyClock, useSteadyNow } from './use-launch';
+import { steadyClock, useSteadyNow } from './use-steady-clock';
 
 /** After the player is moved to the shared clock, it is left alone this long, so a slow seek is never chased. */
 const SEEK_COOLDOWN_MS = 3_000;

@@ -535,23 +535,21 @@ describe('account deletion (real database)', () => {
             candidate: 1,
           }),
         );
-        // A Launch they started with the person who stays, and the first question they answered: a place and an answer.
+        unwrap(await setPresence(rooms, stayer, room.roomId));
+        unwrap(await setPresence(rooms, erasedAsFriend, room.roomId));
+        // A finished Launch they played and the first question they answered, as labelled fixture rows: a place and an answer. The
+        // Launch itself is gone from the product; its tables are dropped by a later migration, until when erasure still clears them.
+        const deckId = randomUUID();
+        const launchId = randomUUID();
+        const startedAt = new Date('2026-10-24T08:00:00Z');
         await rooms.db
           .insertInto('rooms.rituals')
           .values({
-            ritual_id: randomUUID(),
+            ritual_id: deckId,
             room_id: room.roomId,
             day: '2026-10-24',
             kind: 'launch',
-            payload: JSON.stringify({
-              questions: Array.from({ length: 5 }, (_, index) => ({
-                prompt: `Fixture question ${String(index + 1)}?`,
-                options: ['First option', 'Second option'],
-                answer: 0,
-                explain: 'Because the fixture says so.',
-                source: { assetId: talkContent.assetId, assetRevision: 1, stopId: `s${String(index + 1)}` },
-              })),
-            }),
+            payload: JSON.stringify({ questions: [] }),
             payload_version: 'ritual.v1',
             state: 'approved',
             made_by: 'template',
@@ -560,29 +558,45 @@ describe('account deletion (real database)', () => {
             decided_by: 'cli:ci',
           })
           .execute();
-        unwrap(await setPresence(rooms, stayer, room.roomId));
-        unwrap(await setPresence(rooms, erasedAsFriend, room.roomId));
-        const launch = unwrap(
-          await rooms.rooms.startLaunch(erasedAsFriend.authority, {
-            version: 'rooms.v1',
-            commandId: randomUUID(),
-            roomId: room.roomId,
-            recordingGeneration: 1,
-          }),
-        );
-        if (launch.outcome !== 'accepted') throw new Error('the Launch did not start');
-        rooms.clock.now = new Date(rooms.clock.now.getTime() + launch.startsInMs + 500);
-        unwrap(
-          await rooms.rooms.answerLaunch(erasedAsFriend.authority, {
-            version: 'rooms.v1',
-            commandId: randomUUID(),
-            roomId: room.roomId,
-            launchId: launch.launchId,
+        await rooms.db
+          .insertInto('rooms.launches')
+          .values({
+            launch_id: launchId,
+            room_id: room.roomId,
+            deck_ritual_id: deckId,
+            questions: JSON.stringify(
+              Array.from({ length: 5 }, (_, index) => ({
+                prompt: `Fixture question ${String(index + 1)}?`,
+                options: ['First option', 'Second option'],
+                answer: 0,
+                explain: 'Because the fixture says so.',
+                source: { assetId: talkContent.assetId, assetRevision: 1, stopId: `s${String(index + 1)}` },
+              })),
+            ),
+            starts_at: startedAt,
+            created_at: startedAt,
+            state: 'finished',
+            finished_at: new Date(startedAt.getTime() + 120_000),
+            played: 1,
+            star: false,
+          })
+          .execute();
+        await rooms.db
+          .insertInto('rooms.launch_players')
+          .values({ launch_id: launchId, account_id: erasedAsFriend.accountId, joined_at: startedAt })
+          .execute();
+        await rooms.db
+          .insertInto('rooms.launch_answers')
+          .values({
+            launch_id: launchId,
             round: 1,
+            account_id: erasedAsFriend.accountId,
             choice: 0,
-            recordingGeneration: 1,
-          }),
-        );
+            elapsed_ms: 3_000,
+            correct: true,
+            answered_at: new Date(startedAt.getTime() + 10_000),
+          })
+          .execute();
         // A Reel they shared to watch together and joined: the link that says they shared it, and their place among the viewers
         // (a labelled fixture row: the use cases are proved in rooms-watch.test.ts).
         const watched = randomUUID();

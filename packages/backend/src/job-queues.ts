@@ -30,7 +30,6 @@ import {
   castPassQueue,
   contributeQueue,
   feedHeartbeatQueue,
-  launchSettleQueue,
   nightlyRitualsQueue,
   summariseQueue,
 } from './modules/rooms/public.js';
@@ -97,7 +96,6 @@ export const releaseQueuesFor = (options: { readonly pageSearch: boolean }) =>
     contributeQueue,
     castDueQueue,
     castPassQueue,
-    launchSettleQueue,
     summariseQueue,
     nightlyRitualsQueue,
     feedHeartbeatQueue,

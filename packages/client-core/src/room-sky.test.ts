@@ -98,8 +98,7 @@ describe('the words of the sky', () => {
 });
 
 describe('a station caption on the map', () => {
-  it('says what is live, a Launch or a Reel, keeping the sky line and the name', () => {
-    expect(stationCaption(sky(), 'launch')).toBe('3 of 7 · Launch live');
+  it('says what is live, a Reel, keeping the sky line and the name', () => {
     expect(stationCaption(sky(), 'reel')).toBe('3 of 7 · Reel live');
     expect(stationCaption(sky(), undefined)).toBe('3 of 7');
     expect(stationCaption(sky({ lit: 7, state: 'named', finished: 1, constellationName: 'The Lantern' }), 'reel')).toBe(
@@ -115,7 +114,6 @@ describe('a station label on the map', () => {
       stationMapCaption(sky({ lit: 7, state: 'named', finished: 1, constellationName: 'The Lantern' }), undefined),
     ).toBe('7 of 7');
     expect(stationMapCaption(sky(), 'reel')).toBe('3 of 7 · Reel live');
-    expect(stationMapCaption(sky(), 'launch')).toBe('3 of 7 · Launch live');
   });
 });
 

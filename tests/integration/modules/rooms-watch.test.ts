@@ -814,54 +814,12 @@ describe('Watch together (real PostgreSQL, labelled CI fixtures)', () => {
   });
 
   describe('the stage is one thing at a time', () => {
-    /** A Launch in its lobby or running, as the Launch use cases leave one: a deck ritual, then the Launch itself. */
-    async function runningLaunch(roomId: string, startsAt: Date) {
-      const ritualId = randomUUID();
-      const when = world.clock.now;
-      await sql`
-        insert into rooms.rituals (ritual_id, room_id, day, kind, payload, payload_version, state, made_by, created_at, decided_at, decided_by)
-        values (${ritualId}::uuid, ${roomId}::uuid, ${when.toISOString().slice(0, 10)}::date, 'launch', '{}'::jsonb, 'ritual.v1', 'approved',
-          'template', ${when}, ${when}, 'cli:ci')`.execute(world.db);
-      await world.db
-        .insertInto('rooms.launches')
-        .values({
-          launch_id: randomUUID(),
-          room_id: roomId,
-          deck_ritual_id: ritualId,
-          questions: JSON.stringify([{}, {}, {}, {}, {}]),
-          starts_at: startsAt,
-          created_at: when,
-          state: 'live',
-        })
-        .execute();
-    }
-
-    it('keeps a Reel from starting while a Launch is on, and a Launch from starting while a Reel is on', async () => {
-      const t0 = begin();
+    it('keeps a second Reel from starting while one is on', async () => {
+      begin();
       const { roomId, people, reel } = await readyRoom(2);
-      const [asha] = people as [Friend, Friend];
-      await runningLaunch(roomId, new Date(t0.getTime() + 20_000));
-      expect((await stage(asha, roomId)).start).toEqual({ allowed: false, reason: 'stage_busy' });
-      expect(await start(asha, roomId, reel.assetId)).toEqual({ kind: 'refused', code: 'unavailable' });
-
-      const other = await readyRoom(2);
-      const [lena] = other.people as [Friend, Friend];
-      sessionIdOf(await start(lena, other.roomId, other.reel.assetId));
-      const launch = unwrap(
-        await world.rooms.launch(lena.authority, { version, readId: randomUUID(), roomId: other.roomId }),
-      );
-      if (launch.status !== 'ready') throw new Error('expected ready');
-      expect(launch.start).toEqual({ allowed: false, reason: 'stage_busy' });
-      expect(
-        (
-          await world.rooms.startLaunch(lena.authority, {
-            version,
-            commandId: randomUUID(),
-            roomId: other.roomId,
-            recordingGeneration: 1,
-          })
-        ).kind,
-      ).toBe('refused');
+      const [asha, ravi] = people as [Friend, Friend];
+      sessionIdOf(await start(asha, roomId, reel.assetId));
+      expect(await start(ravi, roomId, reel.assetId)).toEqual({ kind: 'refused', code: 'unavailable' });
     });
 
     it('says on a member’s station that a Reel is on, and on no one else’s, and not once it is over', async () => {

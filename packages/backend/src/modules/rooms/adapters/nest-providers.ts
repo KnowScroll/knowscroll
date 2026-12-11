@@ -60,7 +60,6 @@ import { makeFeed } from '../application/feed-reads.js';
 import { makeIntroductionCommands } from '../application/introduction-commands.js';
 import { makePostCommands } from '../application/post-commands.js';
 import { makeCastDue, type CastDuePorts } from '../application/cast-due.js';
-import { makeLaunchSettle, type LaunchSettlePorts } from '../application/launch-settle.js';
 import { makeCastPass, type CastPassPorts } from '../application/cast-pass.js';
 import { makeCheckRoomsRecordingRun } from '../application/check-recording-run.js';
 import { makeContribute, type ContributePorts } from '../application/contribute.js';
@@ -77,13 +76,10 @@ import { makeFlairUseCases } from '../application/flair.js';
 import { makeSkyUseCases } from '../application/sky.js';
 import { makeStationReads } from '../application/stations.js';
 import { makeSummarise, type SummarisePorts } from '../application/summarise.js';
-import { makeLaunch } from '../application/launch.js';
 import { makeWatch } from '../application/watch.js';
 import { makeQuestions } from '../application/questions.js';
-import { makeReplay } from '../application/replay.js';
 import { makeToday } from '../application/today.js';
-import { LAUNCH_GAP_MINUTES_DEFAULT } from '../domain/launch.js';
-import { castDueQueue, castPassQueue, contributeQueue, launchSettleQueue, summariseQueue } from '../events.js';
+import { castDueQueue, castPassQueue, contributeQueue, summariseQueue } from '../events.js';
 import {
   CONTRIBUTE_AS_INHABITANT,
   DECIDE_CAST,
@@ -94,7 +90,6 @@ import {
   READ_ROOM_REPORTS,
   ROOM_USE_CASES,
   RUN_CAST_PASS,
-  SETTLE_LAUNCH,
   SUMMARISE,
   type ContributeAsInhabitant,
   type DecideCast,
@@ -102,7 +97,6 @@ import {
   type ReadRoomReports,
   type RoomUseCases,
   type RunCastPass,
-  type SettleLaunch,
   type Summarise,
 } from '../public.js';
 import { localBackdropMedia } from './backdrop-media.js';
@@ -118,7 +112,6 @@ import { discussionStore } from './postgres-discussions.js';
 import { roomStore } from './postgres-rooms.js';
 import { feedReadStore } from './postgres-feed.js';
 import { postStore } from './postgres-posts.js';
-import { launchStore } from './postgres-launch.js';
 import { watchStore } from './postgres-watch.js';
 import { questionStore } from './postgres-questions.js';
 import { flairStore } from './postgres-flair.js';
@@ -161,8 +154,6 @@ export interface RoomsDeps {
   readonly residentsEnabled?: boolean;
   /** The most stars a room earns on one UTC day (`KS_ROOMS_STARS_PER_DAY`, D-174): a process's configuration always names it, so none can fall back to another number. */
   readonly starsPerDay: number;
-  /** The rest between the start of one Launch and the next, in minutes (`KS_ROOMS_LAUNCH_GAP_MINUTES`, D-178); the default is two hours. */
-  readonly launchGapMinutes?: number;
   readonly now?: () => Date;
   readonly newId?: () => string;
 }
@@ -185,7 +176,6 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
     sky: skyStore,
     debates: debateStore,
     today: todayStore,
-    launches: launchStore,
     watches: watchStore,
     feed: feedReadStore,
     posts: postStore,
@@ -239,20 +229,11 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
     },
     residentsEnabled: deps.residentsEnabled ?? false,
     starsPerDay: deps.starsPerDay,
-    launchGapMs: (deps.launchGapMinutes ?? LAUNCH_GAP_MINUTES_DEFAULT) * 60_000,
     enqueueCastDue: async (scope, job, startAfter) => {
       if (deps.enqueue === undefined) throw new Error('ROOMS_ENQUEUE_NOT_CONFIGURED');
       await deps.enqueue(scope, castDueQueue, job, {
         // One job per message, trigger and look: a redelivery of the send or of a look cannot queue a second.
         jobId: stableUuid(`rooms-cast-due:${job.causeMessageId}:${job.trigger}:${String(job.round)}`),
-        duplicate: 'ignore',
-        startAfter,
-      });
-    },
-    enqueueLaunchSettle: async (scope, job, startAfter) => {
-      if (deps.enqueue === undefined) throw new Error('ROOMS_ENQUEUE_NOT_CONFIGURED');
-      await deps.enqueue(scope, launchSettleQueue, job, {
-        jobId: stableUuid(`rooms-launch-settle:${job.launchId}`),
         duplicate: 'ignore',
         startAfter,
       });
@@ -291,9 +272,7 @@ export function roomUseCases(deps: RoomsDeps): RoomUseCases {
     ...makeSkyUseCases(ports),
     ...makeFlairUseCases(ports),
     ...makeToday(ports),
-    ...makeLaunch(ports),
     ...makeWatch(ports),
-    ...makeReplay(ports),
     ...makeQuestions(ports),
     ...makeDebateVotes(ports),
     ...makeFeed(ports),
@@ -328,12 +307,6 @@ export function contributeAsInhabitant(
 export function decideCast(deps: RoomsDeps & { readonly ownerActive: CheckPersonalOwnerActive }): DecideCast {
   const ports: CastDuePorts = { ...roomPorts(deps), ownerActive: deps.ownerActive };
   return makeCastDue(ports);
-}
-
-/** The worker's settlement of a Launch whose play time has ended: no model, no harness. */
-export function settleLaunch(deps: RoomsDeps & { readonly ownerActive: CheckPersonalOwnerActive }): SettleLaunch {
-  const ports: LaunchSettlePorts = { ...roomPorts(deps), ownerActive: deps.ownerActive };
-  return makeLaunchSettle(ports);
 }
 
 /** The worker's model call of an allowed unprompted turn, under the room scope. */
@@ -519,7 +492,6 @@ export function roomsProviders(tokens: {
           enqueue,
           residentsEnabled: config.roomResidentsEnabled,
           starsPerDay: config.roomStarsPerDay,
-          launchGapMinutes: config.roomLaunchGapMinutes,
         }),
     },
   ];
@@ -584,61 +556,6 @@ export function roomsWorkerProviders(tokens: {
         catalogue: Catalogue,
       ) =>
         decideCast({
-          catalogue,
-          withScope,
-          fenceOwn,
-          readPeople,
-          readFriends,
-          readContent,
-          readSequence,
-          readVisited,
-          validateSnippet,
-          resolveSnippet,
-          checkAudience,
-          readBlocked,
-          ownerActive,
-          enqueue,
-          residentsEnabled: config.reasoning.roomEnabled,
-          starsPerDay: config.roomStarsPerDay,
-        }),
-    },
-    {
-      provide: SETTLE_LAUNCH,
-      inject: [
-        tokens.withPersonalScope,
-        FENCE_OWN_ACCOUNT,
-        READ_PUBLIC_PEOPLE,
-        READ_FRIEND_ACCOUNTS,
-        READ_SHAREABLE_CONTENT,
-        READ_CONTENT_SEQUENCE,
-        READ_VISITED_ASSETS,
-        VALIDATE_SNIPPET_ANCHOR,
-        RESOLVE_SNIPPET_ANCHOR,
-        CHECK_ASSET_AUDIENCE,
-        READ_BLOCKED_AMONG,
-        CHECK_PERSONAL_OWNER_ACTIVE,
-        tokens.enqueueJob,
-        tokens.workerConfig,
-        CATALOGUE,
-      ],
-      useFactory: (
-        withScope: WithPersonalScope,
-        fenceOwn: FenceOwnAccount,
-        readPeople: ReadPublicPeople,
-        readFriends: ReadFriendAccounts,
-        readContent: ReadShareableContent,
-        readSequence: ReadContentSequence,
-        readVisited: ReadVisitedAssets,
-        validateSnippet: ValidateSnippetAnchor,
-        resolveSnippet: ResolveSnippetAnchor,
-        checkAudience: CheckAssetAudience,
-        readBlocked: ReadBlockedAmong,
-        ownerActive: CheckPersonalOwnerActive,
-        enqueue: EnqueueJob,
-        config: WorkerConfig,
-        catalogue: Catalogue,
-      ) =>
-        settleLaunch({
           catalogue,
           withScope,
           fenceOwn,

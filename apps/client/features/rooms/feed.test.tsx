@@ -1,13 +1,7 @@
 import type * as React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { RoomFeedController, RoomFeedState } from '@knowscroll/client-core';
-import type {
-  ConversationContentProjection,
-  RoomFeed,
-  RoomFeedPost,
-  RoomLiveEvent,
-  RoomLaunchStrip,
-} from '@knowscroll/contracts';
+import type { ConversationContentProjection, RoomFeed, RoomFeedPost, RoomLiveEvent } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { RoomFeedPanel } from './feed-screen';
 import { FeedPost } from './feed-post';
@@ -351,7 +345,6 @@ describe('the live strip on the Now strip', () => {
     ...patch,
   });
   const sky = { lit: 2, of: 7 as const, state: 'forming' as const, finished: 0 };
-  const noLaunch: RoomLaunchStrip | undefined = undefined;
 
   it('shows who posted and who replied and how long ago, each opening its post, and a Feed chip that opens the feed', async () => {
     const asha = { kind: 'person' as const, personId: id(7), handle: 'asha', displayName: 'Asha' };
@@ -362,7 +355,6 @@ describe('the live strip on the Now strip', () => {
         roomId={roomId}
         today={undefined}
         sky={sky}
-        launch={noLaunch}
         onOpenFeed={onOpenFeed}
         live={[
           event({
@@ -396,7 +388,6 @@ describe('the live strip on the Now strip', () => {
         roomId={roomId}
         today={undefined}
         sky={sky}
-        launch={noLaunch}
         live={[
           event({ kind: 'replied', by: { kind: 'person', person: asha, you: false }, discussionId: id(4) }),
           event({ discussionId: id(5) }),

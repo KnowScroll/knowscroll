@@ -14,10 +14,6 @@ import type {
   DiscussionViewSchema,
   FlawSolvedAcceptanceSchema,
   InhabitantAskAcceptanceSchema,
-  LaunchAnsweredAcceptanceSchema,
-  LaunchFinishedAcceptanceSchema,
-  LaunchJoinedAcceptanceSchema,
-  LaunchStartedAcceptanceSchema,
   PollVoteAcceptanceSchema,
   RoomFeedSchema,
   ResidentIntroducedAcceptanceSchema,
@@ -27,9 +23,6 @@ import type {
   QuestionNoticeAcceptanceSchema,
   RoomInviteAcceptanceSchema,
   RoomJoinAcceptanceSchema,
-  ReplayRoundSchema,
-  RoomLaunchSchema,
-  RoomReplaySchema,
   RoomLeaveAcceptanceSchema,
   RoomListSchema,
   RoomMessageAcceptanceSchema,
@@ -56,7 +49,7 @@ import type {
   WatchStoppedAcceptanceSchema,
 } from '@knowscroll/contracts';
 import type { PersonalAuthority, PersonalScopeTx } from '../identity/public.js';
-import type { CastDueJob, CastPassJob, ContributeJob, LaunchSettleJob, SummariseJob } from './events.js';
+import type { CastDueJob, CastPassJob, ContributeJob, SummariseJob } from './events.js';
 import type { Result } from './application/ports.js';
 
 export type { Result as RoomResult, RoomRefusal, ReadRoomReports, RoomReportRow } from './application/ports.js';
@@ -64,21 +57,18 @@ export {
   CastDueJobSchema,
   CastPassJobSchema,
   ContributeJobSchema,
-  LaunchSettleJobSchema,
   SummariseJobSchema,
   NightlyRitualsJobSchema,
   FeedHeartbeatJobSchema,
   castDueQueue,
   castPassQueue,
   contributeQueue,
-  launchSettleQueue,
   summariseQueue,
   nightlyRitualsQueue,
   feedHeartbeatQueue,
   type CastDueJob,
   type CastPassJob,
   type ContributeJob,
-  type LaunchSettleJob,
   type SummariseJob,
   type NightlyRitualsJob,
   type FeedHeartbeatJob,
@@ -146,31 +136,6 @@ export interface RoomUseCases {
     input: unknown,
   ): Promise<Result<z.infer<typeof RoomFlairChosenAcceptanceSchema>>>;
   /**
-   * The room's Launch for a member: the one running or, for a day, the last one's podium, and whether they may start one now
-   * (v3 R-6, D-178). A question that is open carries no key, no count and no name. Writes nothing.
-   */
-  launch(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomLaunchSchema>>>;
-  /** A member starts a Launch from the newest approved deck; refused while recording is paused (D-178, D-220). */
-  startLaunch(
-    authority: PersonalAuthority,
-    input: unknown,
-  ): Promise<Result<z.infer<typeof LaunchStartedAcceptanceSchema>>>;
-  /** A member says they are in a Launch that is on. */
-  joinLaunch(
-    authority: PersonalAuthority,
-    input: unknown,
-  ): Promise<Result<z.infer<typeof LaunchJoinedAcceptanceSchema>>>;
-  /** A player's answer to the open question; the server's clock decides whether it is in time and how long it took. */
-  answerLaunch(
-    authority: PersonalAuthority,
-    input: unknown,
-  ): Promise<Result<z.infer<typeof LaunchAnsweredAcceptanceSchema>>>;
-  /** A device found the Launch over: it is settled now, with the room's star when two people played. */
-  finishLaunch(
-    authority: PersonalAuthority,
-    input: unknown,
-  ): Promise<Result<z.infer<typeof LaunchFinishedAcceptanceSchema>>>;
-  /**
    * The room's stage for a member: the Reel being watched together (the time on the server's clock, whether they joined, "N watching"
    * only from three) or, when none is, whether they may start one and what was last on the stage (v3 R-10, D-256). No answer carries
    * anyone's playback position. Writes nothing.
@@ -192,13 +157,6 @@ export interface RoomUseCases {
     authority: PersonalAuthority,
     input: unknown,
   ): Promise<Result<z.infer<typeof WatchStoppedAcceptanceSchema>>>;
-  /**
-   * The finished Launch this member may replay and its five questions without their keys, or none (v3 R-7, D-241). Writes nothing:
-   * nothing about the person replaying is kept.
-   */
-  replay(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomReplaySchema>>>;
-  /** One question of the replay shown: the key and reason, and who got it right, in an order that says nothing of speed. Writes nothing. */
-  replayRound(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ReplayRoundSchema>>>;
   /** Leaves a question for the next person: a topic, a card in General and, when asked, a resident's answer (v3 R-7, D-242). */
   leaveQuestion(
     authority: PersonalAuthority,
@@ -307,13 +265,6 @@ export type DecideCast = (job: CastDueJob) => Promise<void>;
 export const DECIDE_CAST = Symbol('rooms.decideCast');
 export type RunCastPass = (job: CastPassJob, signal: AbortSignal) => Promise<void>;
 export const RUN_CAST_PASS = Symbol('rooms.runCastPass');
-
-/**
- * The worker's consumer of `rooms.launch-settle` (D-298): marks a Launch finished and awards the room's star when its play time
- * has ended, with no one's device asking. Needs no model grant, so it is registered in every worker.
- */
-export type SettleLaunch = (job: LaunchSettleJob) => Promise<void>;
-export const SETTLE_LAUNCH = Symbol('rooms.settleLaunch');
 
 /**
  * The worker's consumer of `rooms.summarise` (D-169): the model call that writes one window's "while you were away", under

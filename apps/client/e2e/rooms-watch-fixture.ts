@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { LAUNCH_HOST } from '@knowscroll/contracts';
 import { id } from './encounter-fixture';
 
 /**
@@ -37,7 +36,7 @@ export class WatchWorld {
   startsAt: number | undefined;
   stoppedAt: number | undefined;
   startedBy: Who | undefined;
-  /** What was on the stage before: a Launch, yesterday. Read when nothing is on. */
+  /** What was on the stage before: another Reel, yesterday. Read when nothing is on. */
   readonly lastAt = new Date(Date.now() - 20 * 3_600_000).toISOString();
   readonly viewers = new Set<Who>();
   /** Who has the room open: a person's lease, which a test ends by closing the person's tab. */
@@ -84,10 +83,11 @@ export class WatchWorld {
     if (at === undefined || at >= this.reel.durationMs)
       return {
         start: { allowed: true },
-        last:
-          this.startsAt === undefined
-            ? { kind: 'launch', at: this.lastAt }
-            : { kind: 'reel', at: this.lastAt, title: this.reel.title },
+        last: {
+          kind: 'reel',
+          at: this.lastAt,
+          title: this.startsAt === undefined ? 'Tilt, not distance' : this.reel.title,
+        },
       };
     const common = {
       sessionId,
@@ -234,18 +234,6 @@ export async function watchRoutes(
 ) {
   world.present.add(who);
   await reelRoutes(page, world, who, scope);
-  await page.route('**/v1/rooms/launch/read', (route) =>
-    route.fulfill({
-      json: {
-        version: 'rooms.v1',
-        readId: (route.request().postDataJSON() as { readId: string }).readId,
-        scope,
-        status: 'ready',
-        host: LAUNCH_HOST,
-        start: { allowed: true },
-      },
-    }),
-  );
   const state = { dropped: false };
   await page.route('**/v1/rooms/watch/**', (route) => {
     const path = new URL(route.request().url()).pathname;

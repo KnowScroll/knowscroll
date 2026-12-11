@@ -52,13 +52,11 @@ import {
 import {
   CONTRIBUTE_AS_INHABITANT,
   DECIDE_CAST,
-  SETTLE_LAUNCH,
   RUN_CAST_PASS,
   RUN_FEED_HEARTBEAT,
   RUN_NIGHTLY_RITUALS,
   SUMMARISE,
   castDueQueue,
-  launchSettleQueue,
   castPassQueue,
   feedHeartbeatQueue,
   nightlyRitualsQueue,
@@ -66,7 +64,6 @@ import {
   contributeQueue,
   type ContributeAsInhabitant,
   type DecideCast,
-  type SettleLaunch,
   type RunCastPass,
   type RunFeedHeartbeat,
   type RunNightlyRituals,
@@ -360,7 +357,6 @@ export const jobWiring: Provider[] = [
       PRUNE_COVER_OUTCOMES,
       CONTRIBUTE_AS_INHABITANT,
       DECIDE_CAST,
-      SETTLE_LAUNCH,
       RUN_CAST_PASS,
       SUMMARISE,
       APPLY_ACTION_EVIDENCE,
@@ -404,7 +400,6 @@ export const jobWiring: Provider[] = [
       pruneCoverOutcomes: PruneCoverOutcomes,
       contributeAsInhabitant: ContributeAsInhabitant,
       decideCast: DecideCast,
-      settleLaunch: SettleLaunch,
       runCastPass: RunCastPass,
       summarise: Summarise,
       applyActionEvidence: ApplyActionEvidence,
@@ -555,10 +550,6 @@ export const jobWiring: Provider[] = [
       }),
       jobConsumer(contributeQueue, async (payload, delivery) => {
         await contributeAsInhabitant(payload, delivery.signal);
-      }),
-      // A Launch whose play time ended is settled here, so no device has to say it saw the end (D-298).
-      jobConsumer(launchSettleQueue, async (payload) => {
-        await settleLaunch(payload);
       }),
       // Residents speaking on their own are registered only when this worker holds the rooms grant
       // (KS_REASONING_ROOM_ENABLED), so a world that leaves them off keeps the jobs for one that has it (D-162).

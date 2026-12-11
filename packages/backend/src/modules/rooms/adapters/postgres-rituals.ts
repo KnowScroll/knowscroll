@@ -125,15 +125,6 @@ export function ritualStore(db: Kysely<Database>): RitualStore {
       return new Set(found.rows.flatMap((row) => (row.asset === null ? [] : [row.asset])));
     },
 
-    async recentCalls(roomId, day, days) {
-      const found = await sql<{ key: string }>`
-        select distinct question -> 'source' ->> 'assetId' || ':' || (question -> 'source' ->> 'stopId') as key
-        from rooms.rituals, jsonb_array_elements(payload -> 'questions') as question
-        where room_id = ${roomId}::uuid and kind = 'launch' and state <> 'rejected'
-          and day < ${day}::date and day >= ${day}::date - ${days}::integer`.execute(db);
-      return new Set(found.rows.map((row) => row.key));
-    },
-
     async insertDraft(item) {
       const inserted = await db
         .insertInto('rooms.rituals')

@@ -50,11 +50,10 @@ export function stationSkyLine(sky: Pick<RoomSky, 'lit' | 'state' | 'constellati
 }
 
 /** What is on in a room, in the words a station uses (D-268). */
-const liveWords = (live: RoomStation['live']): string | undefined =>
-  live === undefined ? undefined : live === 'launch' ? 'Launch live' : 'Reel live';
+const liveWords = (live: RoomStation['live']): string | undefined => (live === undefined ? undefined : 'Reel live');
 
 /**
- * A station's caption on the map: its sky line, and what is live while the room is playing a Launch or watching a Reel (R3 E, D-178,
+ * A station's caption on the map: its sky line, and what is live while the room is watching a Reel (R3 E, D-178,
  * D-268). The room's activity is shown to its members only, on their own map; a station that carries no `live` says nothing of it.
  */
 export function stationCaption(

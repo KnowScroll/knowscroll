@@ -9,28 +9,10 @@ import { AbuseCategorySchema } from './feedback.js';
 import { CommandIdSchema, UuidSchema } from './ids.js';
 import { RoomIdentitySchema } from './room-identity.js';
 import {
-  AnswerLaunchSchema,
-  FinishLaunchSchema,
-  JoinLaunchSchema,
-  LaunchAnsweredAcceptanceSchema,
-  LaunchFinishedAcceptanceSchema,
-  LaunchJoinedAcceptanceSchema,
-  LaunchStartedAcceptanceSchema,
-  ReadRoomLaunchSchema,
-  RoomLaunchSchema,
-  RoomLaunchStripSchema,
-  StartLaunchSchema,
-} from './room-launch.js';
-import {
   LeaveQuestionSchema,
   QuestionLeftAcceptanceSchema,
   QuestionNoticeAcceptanceSchema,
-  ReadReplayRoundSchema,
-  ReadRoomReplaySchema,
-  ReplayRoundSchema,
   RoomQuestionsSchema,
-  RoomReplaySchema,
-  RoomReplayStripSchema,
   SetQuestionNoticeSchema,
 } from './room-quiet.js';
 import {
@@ -848,14 +830,10 @@ export const RoomViewSchema = z.discriminatedUnion('status', [
     sky: RoomSkySchema,
     /** The daily channel and, when an operator approved today's items, what they are (v3 R-5). */
     today: RoomTodayStripSchema.optional(),
-    /** Whether a Launch can be started, is starting, is on, or just finished (v3 R-6). Absent when there is nothing to say. */
-    launch: RoomLaunchStripSchema.optional(),
     /** Whether a Reel can be watched together, or one is on (v3 R-10). Absent when the room's topic has no Reel. Names no person and no number. */
     watch: RoomWatchStripSchema.optional(),
     /** The newest find a resident posted that this reader may see (v3 R-8). Absent when there is none, or the reader's AI is Off. */
     live: z.array(RoomLiveEventSchema).max(ROOM_LIVE_EVENTS_MAX).optional(),
-    /** A finished Launch this member did not play, whose answers are still kept: it can be replayed (v3 R-7). */
-    replay: RoomReplayStripSchema.optional(),
     /** Questions waiting for a person, and the caller's own that a person answered (v3 R-7). Absent when both are none. */
     questions: RoomQuestionsSchema.optional(),
   }),
@@ -1338,11 +1316,10 @@ export const RoomStationSchema = z.strictObject({
    */
   sky: RoomSkySchema.optional(),
   /**
-   * What is on in the room (D-178, D-268), for a member or moderator only: a Launch or a Reel watched together. The station says
-   * which on their map (R3 E: "a live Launch pulses the station"). A room's activity is not shown to people who have not joined
-   * it. A room holds one thing at a time (D-257), so there is one value. Names no person and no number.
+   * What is on in the room (D-178, D-268), for a member or moderator only: a Reel watched together. The station says so on their
+   * map. A room's activity is not shown to people who have not joined it. Names no person and no number.
    */
-  live: z.enum(['launch', 'reel']).optional(),
+  live: z.enum(['reel']).optional(),
 });
 export type RoomStation = z.infer<typeof RoomStationSchema>;
 export const RoomStationsSchema = z.strictObject({
@@ -1663,15 +1640,6 @@ export const roomsSkyContract = {
   voteDebate: roomsPost('/v1/rooms/debates/vote', VoteDebateSchema, DebateVoteAcceptanceSchema),
 };
 
-/** The Launch: read it, start one, join, answer, and settle it when it is over (v3 R-6). */
-export const roomsLaunchContract = {
-  launch: roomsPost('/v1/rooms/launch/read', ReadRoomLaunchSchema, RoomLaunchSchema),
-  startLaunch: roomsPost('/v1/rooms/launch/start', StartLaunchSchema, LaunchStartedAcceptanceSchema),
-  joinLaunch: roomsPost('/v1/rooms/launch/join', JoinLaunchSchema, LaunchJoinedAcceptanceSchema),
-  answerLaunch: roomsPost('/v1/rooms/launch/answer', AnswerLaunchSchema, LaunchAnsweredAcceptanceSchema),
-  finishLaunch: roomsPost('/v1/rooms/launch/finish', FinishLaunchSchema, LaunchFinishedAcceptanceSchema),
-};
-
 /** Watch together: read the stage, the Reels a room may watch, start one, join, leave and stop (v3 R-10). */
 export const roomsWatchContract = {
   watch: roomsPost('/v1/rooms/watch/read', ReadRoomWatchSchema, RoomWatchSchema),
@@ -1691,23 +1659,20 @@ export const roomsFeedContract = {
   votePost: roomsPost('/v1/rooms/feed/vote', VoteRoomPostSchema, RoomPostVoteAcceptanceSchema),
 };
 
-/** The quiet room: replay a finished Launch alone, and leave a question for people (v3 R-7). */
+/** The quiet room: leave a question for people (v3 R-7). */
 export const roomsQuietContract = {
-  replay: roomsPost('/v1/rooms/replay/read', ReadRoomReplaySchema, RoomReplaySchema),
-  replayRound: roomsPost('/v1/rooms/replay/round', ReadReplayRoundSchema, ReplayRoundSchema),
   leaveQuestion: roomsPost('/v1/rooms/questions/leave', LeaveQuestionSchema, QuestionLeftAcceptanceSchema),
   questionNotice: roomsPost('/v1/rooms/questions/notice', SetQuestionNoticeSchema, QuestionNoticeAcceptanceSchema),
 };
 
 /**
- * Served by the API's rooms controller, with Social's problem family and cache policy. The six parts are
+ * Served by the API's rooms controller, with Social's problem family and cache policy. The parts are
  * named so that the declaration the compiler writes for this object stays bounded.
  */
 export const roomsContract: typeof roomsRoomContract &
   typeof roomsDiscussionContract &
   typeof roomsActivityContract &
   typeof roomsSkyContract &
-  typeof roomsLaunchContract &
   typeof roomsWatchContract &
   typeof roomsFeedContract &
   typeof roomsQuietContract = {
@@ -1715,7 +1680,6 @@ export const roomsContract: typeof roomsRoomContract &
   ...roomsDiscussionContract,
   ...roomsActivityContract,
   ...roomsSkyContract,
-  ...roomsLaunchContract,
   ...roomsWatchContract,
   ...roomsFeedContract,
   ...roomsQuietContract,

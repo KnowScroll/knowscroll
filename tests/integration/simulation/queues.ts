@@ -50,7 +50,6 @@ export const NOT_DRAINED: Readonly<Record<string, string>> = {
   'rooms.contribute': 'rooms and their residents are driven by room activity',
   'rooms.cast-due': 'rooms and their residents are driven by room activity',
   'rooms.cast-pass': 'rooms and their residents are driven by room activity',
-  'rooms.launch-settle': 'rooms and their residents are driven by room activity',
   'rooms.summarise': 'rooms and their residents are driven by room activity',
   'rooms.nightly-rituals': 'scheduled nightly room work',
   'rooms.feed-heartbeat': 'scheduled room work',

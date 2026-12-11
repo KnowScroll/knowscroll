@@ -367,7 +367,7 @@ describe('process configuration', () => {
     expect(api({ KS_ROOMS_STARS_PER_DAY: '12' }).roomStarsPerDay).toBe(12);
     for (const bad of ['0', '51', '2.5', 'many'])
       expect(configurationError(() => api({ KS_ROOMS_STARS_PER_DAY: bad })).problems).toHaveLength(1);
-    // The worker settles a finished Launch, so it reads the same cap (D-298).
+    // The worker's jobs can light a star too, so it reads the same cap.
     const worker = (extra: Record<string, string>) =>
       readWorkerConfig({ DATABASE_URL: secretUrl, KS_WORLD: 'local', ...extra });
     expect(worker({}).roomStarsPerDay).toBe(3);

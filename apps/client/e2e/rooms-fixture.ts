@@ -113,12 +113,9 @@ export interface RoomFixtureOptions {
   readonly today?: Record<string, unknown>;
   /** R-8b: the live strip's events (who posted, who replied), newest first; read afresh each time. Absent says nothing. */
   readonly live?: () => readonly Record<string, unknown>[] | undefined;
-  /** R-6: the room view's word for the Launch (ready, lobby, live or finished), read afresh each time; absent says nothing. */
-  readonly launch?: () => Record<string, unknown> | undefined;
   /** R-10: the room view's word for Watch together (ready or live), read afresh each time; absent says nothing. */
   readonly watch?: () => Record<string, unknown> | undefined;
-  /** R-7: the member view's replay strip and its questions, read afresh each time; absent says nothing. */
-  readonly replay?: () => Record<string, unknown> | undefined;
+  /** R-7: the member view's questions, read afresh each time; absent says nothing. */
   readonly questions?: () => Record<string, unknown> | undefined;
 }
 
@@ -323,10 +320,8 @@ export async function roomFixture(
           memberTotal: 24,
           sky: options.sky?.() ?? { lit: 0, of: 7, state: 'forming', finished: 0 },
           ...(options.today === undefined ? {} : { today: options.today }),
-          ...(options.launch?.() === undefined ? {} : { launch: options.launch() }),
           ...(options.watch?.() === undefined ? {} : { watch: options.watch() }),
           ...(options.live?.() === undefined ? {} : { live: options.live() }),
-          ...(options.replay?.() === undefined ? {} : { replay: options.replay() }),
           ...(options.questions?.() === undefined ? {} : { questions: options.questions() }),
           limits: {
             asked: { perPersonPerHour: 10, perRoomPerDay: 80 },

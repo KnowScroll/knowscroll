@@ -202,9 +202,9 @@ module.exports = {
       to: { path: '^packages/backend/src/modules/social/' },
     },
     {
-      name: 'launch-wall-only-listed-modules-import-rooms',
+      name: 'only-listed-modules-import-rooms',
       comment:
-        "The wall around a Launch answer (D-063, D-178, D-220), an allow-list. Rooms stores which option a person picked and whether it was right (`rooms.launch_answers`) because the Launch needs the room's lock, its members and the blocks between them, so the wall that `play` has cannot surround it. That is a play result: no module that ranks, plans, remembers or forms places may import Rooms, whatever it is called today or tomorrow, and a path through a module that is not on the list would go unseen if the rule named the modules to fear. Only Rooms itself, Feedback (which reads whether a person may report a room's message: no answer is in it), the job-queue declarations and the erasure registry may import it; a later module must be added here on purpose. The tables are not named outside Rooms: see `rooms/launch-wall.test.ts`.",
+        "The wall around every room play result (D-063, D-178, D-220), an allow-list. Rooms stores what a person did in a room's play, such as which option they voted for or the mark they chose to show, because the room's lock, its members and the blocks between them decide who may do it, so the wall that `play` has cannot surround it. Those are play results: no module that ranks, plans, remembers or forms places may import Rooms, whatever it is called today or tomorrow, and a path through a module that is not on the list would go unseen if the rule named the modules to fear. Only Rooms itself, Feedback (which reads whether a person may report a room's message: no play result is in it), the job-queue declarations and the erasure registry may import it; a later module must be added here on purpose. See `rooms/flair-wall.test.ts` for the matching check on the flair tables.",
       severity: 'error',
       from: {
         path: '^packages/',

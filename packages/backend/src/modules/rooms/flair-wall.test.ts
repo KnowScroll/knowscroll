@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
  * their questions, their right taps on Spot the flaw and their answers in a Launch. It is a mark of a room, not evidence, so it never
  * feeds ranking, planning, Personal Context, geography or formation, and nothing in those modules may read what it is made from.
  *
- * Two sides. The import rule `launch-wall-only-listed-modules-import-rooms` already stops those modules importing Rooms at all. This
+ * Two sides. The import rule `only-listed-modules-import-rooms` already stops those modules importing Rooms at all. This
  * file closes the other two doors: no production file outside `modules/rooms/` may name the tables flair is read from or the column
  * that holds a person's choice (the generated types describe every table and run no query), and the files that make flair import no
  * module of the personal universe, so flair could not be handed to one even from inside Rooms.
