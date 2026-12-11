@@ -184,8 +184,6 @@ export interface FindRow {
   readonly source: string | undefined;
   /** The discussion's title: a person's own headline, or the asset's title for a find. */
   readonly title: string;
-  /** The resident this post introduces (v3 R-8b); none for every other post. */
-  readonly introduces: InhabitantId | undefined;
   readonly postedAt: Date;
   /** The note or the words; none when a moderator removed them or their account is gone, and then the post is not listed. */
   readonly note: string | null;
@@ -216,8 +214,6 @@ export interface ResidentFacts {
   readonly lastAt: Date | undefined;
   /** When it last had a find counted (the start of its rest). */
   readonly lastFindAt: Date | undefined;
-  /** Its introduction has been made. */
-  readonly introduced: boolean;
   /** Its newest finds, newest first. */
   readonly recent: readonly {
     readonly discussionId: string;

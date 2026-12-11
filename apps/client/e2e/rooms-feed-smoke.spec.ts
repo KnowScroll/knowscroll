@@ -60,8 +60,8 @@ for (const { name, size } of VIEWPORTS) {
   test(`${name}: the Now strip says who found something, the Feed lists the finds, and a resident's profile shows what they remember`, async ({
     page,
   }) => {
-    const world = feedWorld({ canEditMemory: true });
-    const { calls } = await open(page, size, world);
+    const world = feedWorld();
+    await open(page, size, world);
 
     // The Now strip: the Feed beside the sky, with who found something and how long ago. No number of people.
     await expect(page.getByTestId('now-feed')).toContainText('Nova');
@@ -95,10 +95,11 @@ for (const { name, size } of VIEWPORTS) {
     await shoot(page, `${name}-feed`);
     expect(await seriousViolations(page)).toEqual([]);
 
-    // A resident's profile: what the residents remember, the rhythm they post by, and a moderator's editor.
+    // A resident's profile: what the residents remember, the rhythm they post by. Nobody edits what they remember.
     await page.getByTestId('feed-resident-explainer').click();
     await expect(page.getByTestId('resident-sheet')).toBeVisible();
     await expect(page.getByTestId('resident-memory-text')).toContainText('Nothing yet.');
+    await expect(page.getByTestId('memory-editor')).toHaveCount(0);
     await expect(page.getByTestId('resident-rhythm')).toContainText('Looks at the room about 3 times a day');
     await expect(page.getByTestId('resident-rhythm')).toContainText('Each posts at most once every 6 hours');
     await expect(page.getByTestId('resident-rhythm')).toContainText('Residents cannot vote, message you');
@@ -106,22 +107,6 @@ for (const { name, size } of VIEWPORTS) {
     await page.waitForTimeout(300);
     await shoot(page, `${name}-resident-profile`);
     expect(await seriousViolations(page)).toEqual([]);
-
-    // A moderator replaces what the residents remember; the sheet then says a moderator wrote it.
-    await page.getByTestId('memory-input').fill('This room is for beginners. Please be patient with questions.');
-    await page.getByTestId('memory-save').click();
-    await expect(page.getByTestId('resident-memory')).toContainText('A moderator wrote this.');
-    await expect(page.getByTestId('resident-memory-text')).toContainText('This room is for beginners.');
-    expect(calls.filter((call) => call.path === '/v1/rooms/memory/replace')).toHaveLength(1);
-    expect(calls.find((call) => call.path === '/v1/rooms/memory/replace')?.body).toMatchObject({
-      text: 'This room is for beginners. Please be patient with questions.',
-    });
-    await shoot(page, `${name}-memory-replaced`);
-    expect(await seriousViolations(page)).toEqual([]);
-    // Clearing hands it back to the residents.
-    await page.getByTestId('memory-clear').click();
-    await expect(page.getByTestId('resident-memory-text')).toContainText('Nothing yet.');
-    expect(calls.filter((call) => call.path === '/v1/rooms/memory/replace').at(-1)?.body).toMatchObject({ text: null });
   });
 }
 

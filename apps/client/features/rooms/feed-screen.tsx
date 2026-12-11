@@ -181,16 +181,13 @@ function Body({
         feed={view}
         identity={identity}
         working={state.working}
-        refused={state.refused}
         visible={open !== undefined}
         onClose={() => setOpen(undefined)}
-        onReplace={(text) => controller.replaceMemory(text)}
         onMute={(muted) => void controller.setMuted(muted)}
         onReport={(messageId) => {
           setOpen(undefined);
           setReporting({ kind: 'room_message', messageId });
         }}
-        onIntroduce={(inhabitant) => void controller.introduce(inhabitant)}
         onOpenPost={(discussionId) => {
           setOpen(undefined);
           router.push(discussionHref(roomId, discussionId));

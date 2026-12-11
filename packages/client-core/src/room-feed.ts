@@ -33,13 +33,7 @@ const metadataOf = (content: ConversationContentProjection | undefined) =>
 
 /** The Reel or Scroll a post is about, as a card; none for a member's post that cites a source. */
 export const postCard = (post: RoomFeedPost): ConversationContentProjection | undefined =>
-  post.kind === 'find'
-    ? post.content
-    : post.kind === 'intro'
-      ? undefined
-      : post.link.kind === 'content'
-        ? post.link.content
-        : undefined;
+  post.kind === 'find' ? post.content : post.link.kind === 'content' ? post.link.content : undefined;
 
 /** What the asset of a find is, in a word: never a score. */
 export const findKindWord = (post: { readonly content: ConversationContentProjection }): string => {
@@ -53,18 +47,13 @@ export const findTitleWords = (post: { readonly content: ConversationContentProj
 
 /** What a post links, in a word: Reel, Scroll, Link (a source), or the plain words for an asset that was withdrawn. */
 export function postKindWord(post: RoomFeedPost): string {
-  if (post.kind === 'intro') return 'introduction';
   const card = postCard(post);
   return card === undefined ? 'Link' : findKindWord({ content: card });
 }
 
 /** What a post is called when it is read aloud or opened: a member's own headline, or the title of the asset a find is about. */
 export const postTitleWords = (post: RoomFeedPost): string =>
-  post.kind === 'post'
-    ? post.title
-    : post.kind === 'intro'
-      ? `Meet ${post.author.name}`
-      : findTitleWords({ content: post.content });
+  post.kind === 'post' ? post.title : findTitleWords({ content: post.content });
 
 type FeedAuthor = RoomFeedPost['author'];
 
@@ -232,8 +221,6 @@ export interface RoomFeedController {
   readonly getState: () => RoomFeedState;
   readonly subscribe: (listener: () => void) => () => void;
   readonly load: () => Promise<void>;
-  /** A moderator replaces what the residents remember with their words, or clears it (`null`). Returns whether the server accepted. */
-  readonly replaceMemory: (text: string | null) => Promise<boolean>;
   /** Changes the order of the Feed and reads it again. Hot is where it opens. */
   readonly setSort: (sort: RoomFeedSort) => Promise<void>;
   /** Changes the window Top counts and reads it again. */
@@ -250,8 +237,6 @@ export interface RoomFeedController {
    * (D-277). It is the one switch there is: residents are muted. Returns whether the server accepted.
    */
   readonly setMuted: (muted: boolean) => Promise<boolean>;
-  /** Moderator: has a resident introduce itself, once (D-275). Returns whether the server accepted; the Feed is read again. */
-  readonly introduce: (inhabitant: 'explainer' | 'skeptic') => Promise<boolean>;
 }
 
 export interface RoomFeedOptions {
@@ -332,10 +317,6 @@ export function createRoomFeed(options: RoomFeedOptions): RoomFeedController {
       return () => void listeners.delete(listener);
     },
     load,
-    replaceMemory: (text) =>
-      change(`memory:${text ?? 'clear'}`, (commandId) =>
-        scope.api.rooms.replaceMemory({ version: VERSION, commandId, roomId, text }),
-      ),
     async setSort(sort) {
       if (sort === state.sort) return;
       publish({ sort });
@@ -415,10 +396,6 @@ export function createRoomFeed(options: RoomFeedOptions): RoomFeedController {
     setMuted: (muted) =>
       change(`ai-level:${muted ? 'off' : 'lively'}`, (commandId) =>
         scope.api.rooms.preferences({ version: VERSION, commandId, roomId, aiLevel: muted ? 'off' : 'lively' }),
-      ),
-    introduce: (inhabitant) =>
-      change(`introduce:${inhabitant}`, (commandId) =>
-        scope.api.rooms.introduceResident({ version: VERSION, commandId, roomId, inhabitant }),
       ),
   };
 }

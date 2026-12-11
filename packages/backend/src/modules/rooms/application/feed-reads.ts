@@ -1,9 +1,7 @@
 import {
   ROOM_FEED_POSTS_MAX,
   ReadRoomFeedSchema,
-  ReplaceRoomMemorySchema,
   RoomFeedSchema,
-  RoomMemoryReplacementSchema,
   type RoomFeedPost,
   type RoomFeedWindow,
   type RoomMemory,
@@ -13,9 +11,7 @@ import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.j
 import type { AiLevel } from '../domain/membership.js';
 import { RANK_RULES, arrange, windowStart, type FeedSort } from '../domain/feed-rank.js';
 import { dayStartOf, repliesShownTo } from '../domain/feed.js';
-import { memoryProblem } from '../domain/memory.js';
 import { hostOf, mayPost } from '../domain/posts.js';
-import { receiptBase, runCommand } from './command.js';
 import { enterRoom } from './gate.js';
 import type { MemoryView } from './feed-ports.js';
 import { ok, refuse, roomEnvelope, type ContentCard, type Result, type RoomLock, type RoomPorts } from './ports.js';
@@ -65,7 +61,7 @@ function postView(
     replies,
     votes: row.votes,
     youVoted: row.votedByReader,
-    canVote: row.introduces === undefined && (author.kind !== 'person' || !author.you),
+    canVote: author.kind !== 'person' || !author.you,
   };
   if (author.kind === 'person') {
     const link =
@@ -76,7 +72,6 @@ function postView(
           : ({ kind: 'content', content: card } as const);
     return link === undefined ? undefined : { kind: 'post', ...base, author, title: row.title, words: row.note, link };
   }
-  if (author.kind === 'ai' && row.introduces !== undefined) return { kind: 'intro', ...base, author, text: row.note };
   if (card === undefined) return undefined;
   return {
     kind: 'find',
@@ -105,8 +100,8 @@ async function replyCounter(
 }
 
 /**
- * The room's Feed and what the residents remember. Reading creates nothing and no evidence; the commands are a moderator's
- * (audited) and a member's own post and vote (`post-commands.ts`).
+ * The room's Feed and what the residents remember. Reading creates nothing and no evidence; a member's own post and vote are
+ * commands in `post-commands.ts`.
  */
 export function makeFeed(p: RoomPorts) {
   return {
@@ -164,60 +159,12 @@ export function makeFeed(p: RoomPorts) {
             canPost: roomAcceptsPosts(status) && mayPost(postsToday),
             residents: inhabitantsOf(cast),
             memory: memoryShown(await p.feed.memory(lock)),
-            canEditMemory: member.role === 'moderator',
             aiLevel: member.aiLevel,
             limits: limitsOf().feed,
           }),
         );
       });
       return result.kind === 'entered' ? result.value : refuse('unavailable');
-    },
-
-    /**
-     * A moderator replaces what the residents remember with their own words, or clears it so it is written again from what
-     * members said. Either is audited: who, what and when, and the SHA-256 of the words (an earlier text is not kept). A moderator's
-     * text is not derived from any message, so no removal makes it stale; it stands until a moderator ends it. Nothing here
-     * makes a model call. The same command again is accepted; a member who is not a moderator gets the one refusal.
-     */
-    replaceMemory(
-      authority: PersonalAuthority,
-      input: unknown,
-    ): Promise<Result<z.infer<typeof RoomMemoryReplacementSchema>>> {
-      const parsed = ReplaceRoomMemorySchema.safeParse(input);
-      if (!parsed.success) return Promise.resolve(refuse('invalid_input'));
-      const command = parsed.data;
-      const text = command.text?.trim();
-      if (text !== undefined && memoryProblem(text, 'moderator') !== undefined)
-        return Promise.resolve(refuse('invalid_input'));
-      return runCommand(p, authority, {
-        operation: 'rooms.memory-replace',
-        commandId: command.commandId,
-        roomId: command.roomId,
-        request: command,
-        acceptance: RoomMemoryReplacementSchema,
-        requires: 'moderator',
-        mode: 'read',
-        decide({ scope, entered, now }) {
-          return Promise.resolve(
-            ok(async () => {
-              const edit = { byAccountId: entered.owner.accountId, now, editId: p.newId() };
-              if (text === undefined) await p.feed.clearMemory(entered.lock, edit);
-              else
-                await p.feed.replaceMemory(entered.lock, {
-                  ...edit,
-                  text,
-                  sha256: p.hash('rooms.memory-text', { text }),
-                });
-              return RoomMemoryReplacementSchema.parse({
-                ...receiptBase(scope, now, command.commandId),
-                operation: 'room.memory-replace',
-                roomId: command.roomId,
-                memory: memoryShown(await p.feed.memory(entered.lock)),
-              });
-            }),
-          );
-        },
-      });
     },
   };
 }

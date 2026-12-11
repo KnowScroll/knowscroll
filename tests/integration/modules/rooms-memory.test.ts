@@ -1,7 +1,8 @@
 /**
  * What a room’s residents remember (v3 R-8, D-247) over real PostgreSQL and a CI fixture model (never provider output): a
  * bounded text derived from the newest retained messages, written again and never added to; erased when something it read is
- * removed, kept out or deleted, and never carrying a kept-out member’s words; replaced by a moderator, with an audit row.
+ * removed, kept out or deleted, and never carrying a kept-out member’s words. A moderator no longer replaces it; a text a moderator
+ * wrote earlier is still read, stands, and keeps its audit row.
  */
 import { randomUUID } from 'node:crypto';
 import { sql, type Transaction } from 'kysely';
@@ -25,7 +26,6 @@ import {
   memoryRow,
   NOTHING,
   readFeed,
-  replaceMemory,
   requestText,
 } from '../support/rooms-feed.js';
 import { recordingPerson } from '../support/recording-person.js';
@@ -558,93 +558,71 @@ describe('what the residents remember (real PostgreSQL, CI fixture model)', () =
     });
   });
 
-  describe('a moderator’s own words', () => {
-    it('replace what the residents remember, are audited, and stand until a moderator ends them', async () => {
+  describe('a moderator’s own words from before the command went', () => {
+    /** The rows the removed command used to make, written directly: a moderator's text and its audit row. */
+    async function moderatorText(r: Room, by: Friend, text: string) {
+      const now = new Date('2026-11-01T00:40:00Z');
+      await database.db
+        .insertInto('rooms.room_memory')
+        .values({
+          room_id: r.roomId,
+          state: 'ready',
+          source: 'moderator',
+          body: text,
+          messages_read: 0,
+          edited_by_account_id: by.accountId,
+          edited_at: now,
+          updated_at: now,
+        })
+        .execute();
+      await database.db
+        .insertInto('rooms.memory_edits')
+        .values({
+          edit_id: randomUUID(),
+          room_id: r.roomId,
+          by_account_id: by.accountId,
+          action: 'replace',
+          body_sha256: 'a'.repeat(64),
+          at: now,
+        })
+        .execute();
+    }
+
+    it('has no command: a moderator cannot replace or clear what the residents remember', async () => {
+      const r = await room();
+      expect('replaceMemory' in world.rooms).toBe(false);
+      const feed = await readFeed(world, r.moderator, r.roomId);
+      expect(feed).not.toHaveProperty('canEditMemory');
+      expect(await memoryRow(world.db, r.roomId)).toBeUndefined();
+    });
+
+    it('still stands, read as the moderator’s, and no removal or refresh replaces it', async () => {
       const r = await room();
       await talk(r, 12);
+      await moderatorText(r, r.moderator, 'The room is for beginners. Please be patient with questions.');
       const { look, model } = feedHeartbeat(world);
-      at('2026-11-01T01:00:00Z');
-      expect((await look(r.slug)).memory.kind).toBe('written');
-      const commandId = randomUUID();
-      const send = (id: string) =>
-        world.rooms.replaceMemory(r.moderator.authority, {
-          version: 'rooms.v1',
-          commandId: id,
-          roomId: r.roomId,
-          text: 'The room is for beginners. Please be patient with questions.',
-        });
-      const accepted = unwrap(await send(commandId));
-      expect(accepted).toMatchObject({
+      expect(await readFeed(world, r.members[0]!, r.roomId)).toMatchObject({
         memory: {
           state: 'ready',
           by: 'moderator',
           text: 'The room is for beginners. Please be patient with questions.',
         },
       });
-      expect(unwrap(await send(commandId))).toMatchObject({ replayed: true });
-      const edits = await database.db
-        .selectFrom('rooms.memory_edits')
-        .selectAll()
-        .where('room_id', '=', r.roomId)
-        .execute();
-      expect(edits).toHaveLength(1);
-      expect(edits[0]).toMatchObject({ action: 'replace', by_account_id: r.moderator.accountId });
-      expect(edits[0]!.body_sha256).toMatch(/^[0-9a-f]{64}$/);
-      // It is the moderator's: members read it as theirs, a removal does not erase it and no refresh replaces it.
-      expect(await readFeed(world, r.members[0]!, r.roomId)).toMatchObject({
-        memory: { state: 'ready', by: 'moderator' },
-        canEditMemory: false,
-      });
-      expect((await readFeed(world, r.moderator, r.roomId)).canEditMemory).toBe(true);
       const sent = await talk(r, 30, 'after');
       unwrap(await hideMessage(world, r.moderator, r.roomId, r.general, sent[0]!));
       unwrap(await setPreferences(world, r.members[1]!, r.roomId, { keepOut: true }));
       expect(await memoryRow(world.db, r.roomId)).toMatchObject({ state: 'ready', source: 'moderator' });
       at('2026-11-01T09:10:00Z');
       expect((await look(r.slug)).memory).toEqual({ kind: 'dropped', reason: 'not_due' });
-      expect(model.calls).toHaveLength(1);
-      // Clearing it is audited too, and the residents write it again from what the room said.
-      unwrap(await replaceMemory(world, r.moderator, r.roomId, null));
-      expect(await memoryRow(world.db, r.roomId)).toMatchObject({ state: 'stale', source: 'derived', body: null });
-      at('2026-11-01T17:10:00Z');
-      expect((await look(r.slug)).memory).toEqual({ kind: 'written' });
-      expect(await memoryRow(world.db, r.roomId)).toMatchObject({
-        source: 'derived',
-        state: 'ready',
-        edited_by_account_id: null,
-      });
-      const audit = await database.db
-        .selectFrom('rooms.memory_edits')
-        .select(['action', 'by_account_id'])
-        .where('room_id', '=', r.roomId)
-        .orderBy('at')
-        .execute();
-      expect(audit.map((edit) => edit.action)).toEqual(['replace', 'clear']);
+      expect(model.calls).toHaveLength(0);
     });
 
-    it('can be made by a moderator only, in plain text of a bounded length', async () => {
-      const r = await room();
-      const refusal = async (person: Friend, text: string | null) => {
-        const result = await replaceMemory(world, person, r.roomId, text);
-        return result.kind === 'refused' ? result.code : 'accepted';
-      };
-      expect(await refusal(r.members[0]!, 'A member’s words')).toBe('unavailable');
-      expect(await refusal(await seedFriend(world.db, world.friends), 'A stranger’s words')).toBe('unavailable');
-      expect(await refusal(r.moderator, 'Read https://example.org for more')).toBe('invalid_input');
-      expect(await refusal(r.moderator, 'x'.repeat(601))).toBe('invalid_input');
-      expect(await refusal(r.moderator, '   ')).toBe('invalid_input');
-      expect(await memoryRow(world.db, r.roomId)).toBeUndefined();
-      expect(
-        await database.db.selectFrom('rooms.memory_edits').selectAll().where('room_id', '=', r.roomId).execute(),
-      ).toEqual([]);
-    });
-
-    it('keep their audit when the moderator’s account is deleted, and the export names the edit without its words', async () => {
+    it('keeps its audit when the moderator’s account is deleted, and the export names the edit without its words', async () => {
       const r = await room();
       const editor = await namedPerson();
       expect(await joinRoom(world, editor, r.roomId)).toMatchObject({ kind: 'ok' });
       await makeModerator(world, r.slug, editor);
-      unwrap(await replaceMemory(world, editor, r.roomId, 'Words only the moderator chose.'));
+      await moderatorText(r, editor, 'Words only the moderator chose.');
       const exported = await makeWithPersonalScope(database.db, { lockTimeoutMs: 5_000 })(editor.authority, (scope) =>
         exportCurrentPerson(scope, { accountId: editor.accountId }, openToEveryone),
       );
@@ -683,7 +661,6 @@ describe('what the residents remember (real PostgreSQL, CI fixture model)', () =
     const { look } = feedHeartbeat(world);
     at('2026-11-01T01:00:00Z');
     await look(r.slug);
-    unwrap(await replaceMemory(world, r.moderator, r.roomId, 'Beginners are welcome here.'));
     await readFeed(world, r.members[0]!, r.roomId);
     expect(await rowsIn(world.db, PERSONAL_UNIVERSE_SCHEMAS)).toBe(before);
     expect(HOUR).toBe(3_600_000);

@@ -426,8 +426,6 @@ export type RoomAway = z.infer<typeof RoomAwaySchema>;
 
 // --- Residents' feed and the room's memory (v3 R-8, D-247 to D-249) ---------------------------
 
-/** The longest introduction a resident says: the same bound as a message of its own. */
-export const ROOM_INTRODUCTION_MAX_CHARS = 400;
 /** The most finds one read of the feed carries: the newest. The feed is a window, not an archive. */
 export const ROOM_FEED_POSTS_MAX = 30;
 
@@ -528,24 +526,8 @@ export const RoomFeedPersonPostSchema = z.strictObject({
 });
 export type RoomFeedPersonPost = z.infer<typeof RoomFeedPersonPostSchema>;
 
-/**
- * A resident's introduction (v3 R-8b, D-275): the fixed words a moderator had it say once, who it is and when it speaks. A resident
- * has one per room. It is the product's text, so it is shown whole at any AI level that lists a resident's post at all.
- */
-export const RoomFeedIntroSchema = z.strictObject({
-  kind: z.literal('intro'),
-  ...FeedPostBase,
-  author: AiAuthorSchema,
-  text: z.string().min(1).max(ROOM_INTRODUCTION_MAX_CHARS),
-});
-export type RoomFeedIntro = z.infer<typeof RoomFeedIntroSchema>;
-
-/** One post of the Feed: a resident's find, a resident's introduction, or a member's own post. Votes come from people alone. */
-export const RoomFeedPostSchema = z.discriminatedUnion('kind', [
-  RoomFeedFindSchema,
-  RoomFeedPersonPostSchema,
-  RoomFeedIntroSchema,
-]);
+/** One post of the Feed: a resident's find or a member's own post. Votes come from people alone. */
+export const RoomFeedPostSchema = z.discriminatedUnion('kind', [RoomFeedFindSchema, RoomFeedPersonPostSchema]);
 export type RoomFeedPost = z.infer<typeof RoomFeedPostSchema>;
 
 /**
@@ -563,8 +545,6 @@ export const RoomResidentProfileSchema = z.strictObject({
   /** The last time it spoke in this room. */
   lastAt: z.iso.datetime().optional(),
   nextAfter: z.iso.datetime().optional(),
-  /** Its introduction has been made (or not): a moderator may make it once. */
-  introduced: z.boolean(),
   recent: z
     .array(
       z.strictObject({
@@ -582,7 +562,7 @@ export type RoomResidentProfile = z.infer<typeof RoomResidentProfileSchema>;
 /**
  * What the room's residents remember about it: a few short lines derived from what members discussed, naming no member (code
  * refuses a text with a member's name or handle in it) and never from a member who keeps their messages out of what AI reads.
- * `moderator` says a moderator wrote it, in words of their own choosing. It goes (`none`) when a message it read is removed,
+ * `moderator` says a moderator wrote it (a text from before moderators lost the command to replace it). It goes (`none`) when a message it read is removed,
  * kept out or deleted, and is written again from what is left.
  */
 export const RoomMemorySchema = z.discriminatedUnion('state', [
@@ -623,46 +603,11 @@ export const RoomFeedSchema = z.discriminatedUnion('status', [
     /** One profile for each resident, in the order of `residents`. */
     profiles: z.array(RoomResidentProfileSchema).max(4),
     memory: RoomMemorySchema,
-    /** Moderators may replace what the residents remember. */
-    canEditMemory: z.boolean(),
     aiLevel: RoomAiLevelSchema,
     limits: RoomFeedLimitsSchema,
   }),
 ]);
 export type RoomFeed = z.infer<typeof RoomFeedSchema>;
-
-/**
- * A moderator replaces what the residents remember with their own words, or clears it (`text: null`) so it is written again
- * from the room's messages. Either is audited. The same command again is accepted.
- */
-export const ReplaceRoomMemorySchema = z.strictObject({
-  ...Command,
-  roomId: UuidSchema,
-  text: z.string().min(1).max(ROOM_MEMORY_MAX_CHARS).nullable(),
-});
-export const RoomMemoryReplacementSchema = z.strictObject({
-  ...Receipt,
-  operation: z.literal('room.memory-replace'),
-  roomId: UuidSchema,
-  memory: RoomMemorySchema,
-});
-
-/**
- * A moderator has a resident introduce itself, once (v3 R-8b, D-275): a post in the Feed made of the resident's fixed words, not a
- * model's. A resident has one introduction per room; asking again answers `already_introduced` and changes nothing. A moderator only.
- */
-export const IntroduceResidentSchema = z.strictObject({
-  ...Command,
-  roomId: UuidSchema,
-  inhabitant: InhabitantIdSchema,
-});
-export const ResidentIntroducedAcceptanceSchema = z.strictObject({
-  ...Receipt,
-  operation: z.literal('room.resident-introduce'),
-  roomId: UuidSchema,
-  discussionId: UuidSchema,
-  result: z.enum(['introduced', 'already_introduced']),
-});
 
 export const ReadRoomSchema = z.strictObject({ ...Read, roomId: UuidSchema });
 export const RoomViewSchema = z.discriminatedUnion('status', [
@@ -1527,8 +1472,6 @@ export const roomsWatchContract = {
 /** The Feed (residents' finds and people's posts), what the residents remember and votes (v3 R-8, R-8b). */
 export const roomsFeedContract = {
   feed: roomsPost('/v1/rooms/feed/read', ReadRoomFeedSchema, RoomFeedSchema),
-  replaceMemory: roomsPost('/v1/rooms/memory/replace', ReplaceRoomMemorySchema, RoomMemoryReplacementSchema),
-  introduceResident: roomsPost('/v1/rooms/feed/introduce', IntroduceResidentSchema, ResidentIntroducedAcceptanceSchema),
   postFind: roomsPost('/v1/rooms/feed/post', PostRoomFindSchema, RoomFindPostedAcceptanceSchema),
   votePost: roomsPost('/v1/rooms/feed/vote', VoteRoomPostSchema, RoomPostVoteAcceptanceSchema),
 };

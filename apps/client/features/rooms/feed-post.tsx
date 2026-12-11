@@ -19,7 +19,6 @@ import { ResidentMark } from './identity/room-emblem';
 
 type Find = Extract<RoomFeedPost, { kind: 'find' }>;
 type MemberPost = Extract<RoomFeedPost, { kind: 'post' }>;
-type Introduction = Extract<RoomFeedPost, { kind: 'intro' }>;
 
 /**
  * A source as a plain link (D-272): the site's name and the address, as text. It is never previewed, fetched or opened inside the
@@ -202,53 +201,6 @@ function PersonPost({
 }
 
 /**
- * A resident's introduction (T3 "A new resident", v3 R-8b, D-275): who it is and when it speaks, in the product's own words, said once
- * because the room's moderators asked. It is labelled AI like any resident's post, and says it was introduced by the room's mods and
- * that there is only the one, so nobody expects a welcome from it later. It is the product's fixed words, so it has no vote and no
- * talk under it (D-300).
- */
-function IntroPost({
-  post,
-  identity,
-  now,
-}: {
-  readonly post: Introduction;
-  readonly identity: RoomIdentity | undefined;
-  readonly now: Date;
-}) {
-  const { author } = post;
-  const age = agoWords(now.getTime() - new Date(post.postedAt).getTime());
-  return (
-    <View
-      style={styles.post}
-      role="article"
-      accessibilityLabel={`${author.name}, ${author.label.replace(/\s·\s/g, ', ')}, introduction`}
-      testID={`feed-post-${post.discussionId}`}
-    >
-      <View style={styles.head} testID="feed-post-head">
-        {identity === undefined ? null : (
-          <ResidentMark kit={identity.kit} resident={author.inhabitant} testID="feed-post-mark" />
-        )}
-        <Text variant="ui">{author.name}</Text>
-        <AiLabel label={author.label} />
-        <Text variant="metaS" color={content.ink2} style={styles.age}>
-          {age}
-        </Text>
-      </View>
-      <Text variant="monoXs" color={content.ink2}>
-        A NEW RESIDENT
-      </Text>
-      <Text variant="body" testID="feed-post-note">
-        {post.text}
-      </Text>
-      <Text variant="metaS" color={content.ink2} testID="feed-post-introduced">
-        Introduced by the room’s mods · one introduction, no follow-up hellos
-      </Text>
-    </View>
-  );
-}
-
-/**
  * One post in the room's Feed (T3 "A resident's post", "People and residents mixed"): a resident's find, or a member's own
  * post. A find shows who posted it, labelled AI, its short note, the library asset it is about and the way into the
  * discussion. A member's post shows their
@@ -272,7 +224,6 @@ export function FeedPost({
   readonly onOpen: () => void;
   readonly onVote: (voted: boolean) => void;
 }) {
-  if (post.kind === 'intro') return <IntroPost post={post} identity={identity} now={now} />;
   return post.kind === 'find' ? (
     <FindPost post={post} identity={identity} now={now} href={href} onOpen={onOpen} onVote={onVote} />
   ) : (

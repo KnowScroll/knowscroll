@@ -15,7 +15,6 @@ import type {
   InhabitantAskAcceptanceSchema,
   PollVoteAcceptanceSchema,
   RoomFeedSchema,
-  ResidentIntroducedAcceptanceSchema,
   RoomFindPostedAcceptanceSchema,
   RoomPostVoteAcceptanceSchema,
   QuestionLeftAcceptanceSchema,
@@ -25,7 +24,6 @@ import type {
   RoomLeaveAcceptanceSchema,
   RoomListSchema,
   RoomMessageAcceptanceSchema,
-  RoomMemoryReplacementSchema,
   RoomMessageHidingAcceptanceSchema,
   RoomModerationAcceptanceSchema,
   RoomPreferencesAcceptanceSchema,
@@ -95,21 +93,8 @@ export interface RoomUseCases {
     authority: PersonalAuthority,
     input: unknown,
   ): Promise<Result<z.infer<typeof RoomFindPostedAcceptanceSchema>>>;
-  /**
-   * A moderator has a resident introduce itself, once: a post in the Feed of the resident's fixed words, not a model's (v3 R-8b,
-   * D-275). One per resident per room; asking again changes nothing.
-   */
-  introduceResident(
-    authority: PersonalAuthority,
-    input: unknown,
-  ): Promise<Result<z.infer<typeof ResidentIntroducedAcceptanceSchema>>>;
   /** A member votes up on a post or takes the vote back (D-273). People only; a count and never who. */
   votePost(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomPostVoteAcceptanceSchema>>>;
-  /** A moderator replaces what the residents remember with their own words, or clears it; audited (D-247). */
-  replaceMemory(
-    authority: PersonalAuthority,
-    input: unknown,
-  ): Promise<Result<z.infer<typeof RoomMemoryReplacementSchema>>>;
   /** The room's sky for a member: stars, the constellation and the name vote while one is open (D-174, D-175). */
   sky(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomSkyViewSchema>>>;
   /** The member's vote for a constellation's name, changeable until the vote closes. */

@@ -32,7 +32,6 @@ export async function residentProfiles(
       roomSince: facts.roomSince.toISOString(),
       ...(!hearsOfResidents || facts.lastAt === undefined ? {} : { lastAt: facts.lastAt.toISOString() }),
       ...(!hearsOfResidents || after === undefined ? {} : { nextAfter: after.toISOString() }),
-      introduced: facts.introduced,
       recent: hearsOfResidents
         ? facts.recent.map((post) => ({
             discussionId: post.discussionId,

@@ -183,7 +183,10 @@ export const earlierPlaceOf = (own: MemberRow | undefined): EarlierPlace =>
 export interface DiscussionRow {
   readonly discussionId: string;
   readonly roomId: string;
-  /** `general` is the room's own place to talk (one per room); `topic` is any other. */
+  /**
+   * `general` is the room's own place to talk (one per room); `topic` is any other. Stored `today` and `intro` rows are still read
+   * until the v6 migration removes them; nothing makes one now.
+   */
   readonly kind: 'general' | 'topic' | 'today' | 'find' | 'intro';
   readonly title: string;
   /**
@@ -198,8 +201,6 @@ export interface DiscussionRow {
   readonly source: string | null;
   /** A person wrote this find (a post, not a resident's find). It stays true when the account is gone. */
   readonly personPost: boolean;
-  /** The resident this discussion introduces (kind `intro`, v3 R-8b); none for every other discussion. */
-  readonly introInhabitant: InhabitantId | null;
   readonly originMessageId: string | null;
   /** Null once the starter's account was deleted. */
   readonly startedByAccountId: string | null;
@@ -226,8 +227,6 @@ export interface NewDiscussion {
    * Makes this a member's post to the Feed (v3 R-8b): a find started by a person, rooted at `root` or citing `sourceUrl`, never both.
    */
   readonly post?: { readonly sourceUrl: string | undefined };
-  /** Makes this a resident's introduction (v3 R-8b): a discussion of kind `intro`, started by the moderator who set it up. */
-  readonly intro?: { readonly inhabitant: InhabitantId };
   readonly now: Date;
 }
 
@@ -929,22 +928,6 @@ export interface FeedReadStore {
   /** The posts and the replies under them made since `since`, newest first, at most `limit`: what the live strip chooses among. */
   liveEvents(lock: RoomLock, since: Date, limit: number): Promise<readonly LiveEventRow[]>;
   memory(lock: RoomLock): Promise<MemoryView | undefined>;
-  /** A moderator's own words become the memory, and the replacement is audited. */
-  replaceMemory(
-    lock: RoomLock,
-    input: {
-      readonly byAccountId: string;
-      readonly text: string;
-      readonly now: Date;
-      readonly editId: string;
-      readonly sha256: string;
-    },
-  ): Promise<void>;
-  /** A moderator clears the memory: it is written again from what members said, and the clearing is audited. */
-  clearMemory(
-    lock: RoomLock,
-    input: { readonly byAccountId: string; readonly now: Date; readonly editId: string },
-  ): Promise<void>;
   /** Erases the words of a derived memory that read what was just removed, kept out or deleted. A moderator's text is not touched. */
   markMemoryStale(lock: RoomLock, cause: MemoryStaleCause): Promise<void>;
 }
@@ -959,7 +942,7 @@ export interface PostStore {
     link: { readonly kind: 'content'; readonly assetId: string } | { readonly kind: 'source'; readonly url: string },
   ): Promise<string | undefined>;
   /**
-   * A post that people may vote on: a find of this room whose first message is shown (a resident's introduction takes no votes, D-300). Its author is the member who wrote it, or
+   * A post that people may vote on: a find of this room whose first message is shown Its author is the member who wrote it, or
    * none for a resident's find.
    */
   votable(lock: RoomLock, discussionId: string): Promise<{ readonly authorAccountId: string | null } | undefined>;
@@ -973,8 +956,6 @@ export interface PostStore {
     discussionId: string,
     accountId: string,
   ): Promise<{ readonly votes: number; readonly voted: boolean }>;
-  /** The introduction a resident has in this room, if it has one. */
-  introductionOf(lock: RoomLock, inhabitant: InhabitantId): Promise<string | undefined>;
   /** Deletes the member's votes in this room (leaving, removal). What they posted stays. */
   forgetMember(lock: RoomLock, accountId: string): Promise<void>;
 }

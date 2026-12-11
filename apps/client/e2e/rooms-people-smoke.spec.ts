@@ -3,14 +3,13 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { id } from './encounter-fixture';
-import { deviPostId, feedRoutes, feedWorld, findId, introId, liveStrip, type FeedWorld } from './rooms-feed-fixture';
+import { deviPostId, feedRoutes, feedWorld, findId, liveStrip, type FeedWorld } from './rooms-feed-fixture';
 import { roomFixture } from './rooms-fixture';
 
 /**
  * People and residents together (v3 R-8b, T3 "Rooms with residents", "A new resident", "Nova's profile") in the production export over
  * labelled HTTP fixtures. The live strip above General says who posted and who replied and nothing about who is here; a resident's
- * profile says who made it, what it cares about and when it last spoke and may post next, and has Mute and Report; a moderator has a
- * resident introduce itself once; every AI label wears the ring, which a screen reader reads. Axe covers names, roles and contrast at
+ * profile says who made it, what it cares about and when it last spoke and may post next, and has Mute and Report; every AI label wears the ring, which a screen reader reads. Axe covers names, roles and contrast at
  * 390 and 1440. With `KS_ROOM_SHOTS` set to a folder, each step also saves a screenshot there (never inside the repository).
  */
 const shotsFolder = process.env['KS_ROOM_SHOTS'];
@@ -114,32 +113,7 @@ test('phone: Report opens the report for the resident’s newest post', async ({
   expect(await seriousViolations(page)).toEqual([]);
 });
 
-test('phone: a moderator has a resident introduce itself once, and it appears in the Feed as the resident’s own labelled post', async ({
-  page,
-}) => {
-  const world = feedWorld({ memberPosts: true, canEditMemory: true });
-  const { calls } = await open(page, VIEWPORTS[0].size, world);
-  await page.getByTestId('now-feed-open').click();
-  await page.getByTestId('feed-resident-explainer').click();
-  await expect(page.getByTestId('resident-introduce')).toContainText('can introduce itself once');
-  await page.getByTestId('resident-introduce-button').click();
-  expect(calls.find((call) => call.path === '/v1/rooms/feed/introduce')?.body).toMatchObject({
-    inhabitant: 'explainer',
-  });
-  // It is done: the offer goes, and the introduction is a post under the Feed's own order.
-  await expect(page.getByTestId('resident-introduce')).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  const intro = page.getByTestId(`feed-post-${introId}`);
-  await expect(intro).toBeVisible();
-  await expect(intro).toContainText('A NEW RESIDENT');
-  await expect(intro).toContainText('Introduced by the room’s mods · one introduction, no follow-up hellos');
-  await expect(intro.getByLabel('AI, Explainer')).toBeVisible();
-  await expect(intro.getByLabel('Agent ring')).toHaveCount(1);
-  await shoot(page, 'phone-introduction');
-  expect(await seriousViolations(page)).toEqual([]);
-});
-
-test('phone: a member who is not a moderator is offered no introduction', async ({ page }) => {
+test('phone: a resident’s profile offers nobody an introduction', async ({ page }) => {
   await open(page, VIEWPORTS[0].size, feedWorld({ memberPosts: true }));
   await page.getByTestId('now-feed-open').click();
   await page.getByTestId('feed-resident-explainer').click();

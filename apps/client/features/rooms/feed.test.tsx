@@ -88,7 +88,6 @@ const feed = (patch: Partial<Extract<RoomFeed, { status: 'ready' }>> = {}): Extr
     { inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic', blurb: 'Pushes back on claims' },
   ],
   memory: { state: 'none' },
-  canEditMemory: false,
   aiLevel: 'lively',
   sort: 'hot',
   window: 'week',
@@ -291,48 +290,28 @@ describe('the Feed screen', () => {
 });
 
 describe('a resident’s profile', () => {
-  const open = (
-    view: Extract<RoomFeed, { status: 'ready' }>,
-    patch: { onReplace?: jest.Mock; working?: boolean; refused?: boolean } = {},
-  ) =>
+  const open = (view: Extract<RoomFeed, { status: 'ready' }>, patch: { working?: boolean } = {}) =>
     wrap(
       <ResidentSheet
         resident={view.residents[0]}
         feed={view}
         identity={identity}
         working={patch.working ?? false}
-        refused={patch.refused ?? false}
         visible
         onClose={jest.fn()}
-        onReplace={patch.onReplace ?? jest.fn(() => Promise.resolve(true))}
       />,
     );
 
   it('says there is nothing remembered yet, and who wrote it when there is', async () => {
     await open(feed());
     expect(screen.getByTestId('resident-memory-text')).toHaveTextContent(has('Nothing yet.'));
+    // Nobody edits it: a moderator no longer replaces what the residents remember.
     expect(screen.queryByTestId('memory-editor')).not.toBeOnTheScreen();
   });
 
   it('says that a moderator wrote it when one did', async () => {
     await open(feed({ memory: { state: 'ready', text: 'Beginners are welcome.', by: 'moderator' } }));
     expect(screen.getByTestId('resident-memory')).toHaveTextContent(has('A moderator wrote this.'));
-  });
-
-  it('offers a moderator the editor, saves their words and can clear them', async () => {
-    const onReplace = jest.fn(() => Promise.resolve(true));
-    await open(feed({ canEditMemory: true }), { onReplace });
-    await fireEvent.changeText(screen.getByTestId('memory-input'), '  Please be kind to beginners.  ');
-    await fireEvent.press(screen.getByTestId('memory-save'));
-    expect(onReplace).toHaveBeenLastCalledWith('Please be kind to beginners.');
-    await fireEvent.press(screen.getByTestId('memory-clear'));
-    expect(onReplace).toHaveBeenLastCalledWith(null);
-  });
-
-  it('cannot save nothing, and says plainly when the room refused', async () => {
-    await open(feed({ canEditMemory: true }), { refused: true });
-    expect(screen.getByTestId('memory-save')).toBeDisabled();
-    expect(screen.getByText('Couldn’t change it.')).toBeOnTheScreen();
   });
 });
 

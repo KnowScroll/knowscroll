@@ -167,10 +167,6 @@ export const sourceLink = (url: string) => ({ kind: 'source', url }) as const;
 export const votePost = (world: RoomWorld, person: Friend, roomId: string, discussionId: string, voted = true) =>
   world.rooms.votePost(person.authority, { version, commandId: randomUUID(), roomId, discussionId, voted });
 
-/** A moderator replaces what the residents remember (text), or clears it (null), under a fresh command ID. */
-export const replaceMemory = (world: RoomWorld, moderator: Friend, roomId: string, text: string | null) =>
-  world.rooms.replaceMemory(moderator.authority, { version, commandId: randomUUID(), roomId, text });
-
 /** The room's ledger rows of residents' own finds and memory refreshes, oldest first. */
 export const feedTurns = (db: Kysely<Database>, roomId: string) =>
   db
@@ -183,11 +179,3 @@ export const feedTurns = (db: Kysely<Database>, roomId: string) =>
 
 export const memoryRow = (db: Kysely<Database>, roomId: string) =>
   db.selectFrom('rooms.room_memory').selectAll().where('room_id', '=', roomId).executeTakeFirst();
-
-/** A moderator has a resident introduce itself, under a fresh command ID. */
-export const introduceResident = (
-  world: RoomWorld,
-  moderator: Friend,
-  roomId: string,
-  inhabitant: 'explainer' | 'skeptic' = 'explainer',
-) => world.rooms.introduceResident(moderator.authority, { version, commandId: randomUUID(), roomId, inhabitant });

@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { timeOfDayWords, type RoomFeedController, type RoomFeedState } from '@knowscroll/client-core';
-import type { RoomFeed, RoomFeedPost, RoomResidentProfile } from '@knowscroll/contracts';
+import type { RoomFeed, RoomResidentProfile } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { AiLabel } from './ai-label';
 import { FeedPost } from './feed-post';
@@ -54,20 +54,6 @@ const kit = {
   cast: { explainer: 'star', skeptic: 'hourglass' },
 } as unknown as Extract<RoomFeed, { status: 'ready' }>['identity']['kit'];
 const identity = { kit };
-const nova = { kind: 'ai' as const, inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer' };
-type Intro = Extract<RoomFeedPost, { kind: 'intro' }>;
-const intro = (patch: Partial<Intro> = {}): Intro => ({
-  kind: 'intro',
-  discussionId: id(9),
-  author: nova,
-  postedAt: new Date(Date.now() - 3_600_000).toISOString(),
-  text: "Hi, I'm Nova. I explain things by finding Reels and Scrolls in the library that this room has not seen.",
-  replies: 2,
-  votes: 6,
-  youVoted: false,
-  canVote: true,
-  ...patch,
-});
 const profile = (patch: Partial<RoomResidentProfile> = {}): RoomResidentProfile => ({
   inhabitant: 'explainer',
   madeBy: 'KnowScroll',
@@ -75,7 +61,6 @@ const profile = (patch: Partial<RoomResidentProfile> = {}): RoomResidentProfile 
   roomSince: '2026-10-02T10:00:00.000Z',
   lastAt: '2026-11-01T21:12:00.000Z',
   nextAfter: '2026-11-02T03:12:00.000Z',
-  introduced: false,
   recent: [
     {
       discussionId: id(30),
@@ -101,7 +86,6 @@ const feed = (patch: Partial<Extract<RoomFeed, { status: 'ready' }>> = {}): Extr
   canPost: true,
   residents: [{ inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked' }],
   memory: { state: 'none' },
-  canEditMemory: false,
   aiLevel: 'lively',
   limits: { postsPerDay: 3, restHours: 6, memberPostsPerDay: 3 },
   ...patch,
@@ -159,31 +143,10 @@ describe('the ring (v3 R-8b, D-279)', () => {
   });
 });
 
-describe('a resident’s introduction in the feed', () => {
-  it('says who it is in the product’s words, that the mods introduced it once, and carries the ring, with no vote and no talk', async () => {
-    const onVote = jest.fn();
-    await wrap(
-      <FeedPost post={intro()} identity={identity} now={new Date()} href="/x" onOpen={jest.fn()} onVote={onVote} />,
-    );
-    expect(screen.getByText('A NEW RESIDENT')).toBeOnTheScreen();
-    expect(screen.getByTestId('feed-post-note')).toHaveTextContent(has("Hi, I'm Nova."));
-    expect(screen.getByTestId('feed-post-introduced')).toHaveTextContent(
-      'Introduced by the room’s mods · one introduction, no follow-up hellos',
-    );
-    expect(screen.getByTestId('orbit-ring')).toBeOnTheScreen();
-    expect(screen.getByLabelText('AI, Explainer')).toBeOnTheScreen();
-    expect(screen.getByTestId('feed-post-' + id(9)).props.accessibilityLabel).toBe('Nova, AI, Explainer, introduction');
-    expect(screen.queryByTestId('feed-vote')).not.toBeOnTheScreen();
-    expect(screen.queryByTestId('feed-post-discuss')).not.toBeOnTheScreen();
-    expect(screen.queryByText(/replies|Start the talk/)).not.toBeOnTheScreen();
-    expect(onVote).not.toHaveBeenCalled();
-  });
-});
-
 describe('a resident’s profile (v3 R-8b, D-277)', () => {
   const open = (
     view: Extract<RoomFeed, { status: 'ready' }>,
-    handlers: { onMute?: jest.Mock; onReport?: jest.Mock; onIntroduce?: jest.Mock; onOpenPost?: jest.Mock } = {},
+    handlers: { onMute?: jest.Mock; onReport?: jest.Mock; onOpenPost?: jest.Mock } = {},
   ) =>
     wrap(
       <ResidentSheet
@@ -191,10 +154,8 @@ describe('a resident’s profile (v3 R-8b, D-277)', () => {
         feed={view}
         identity={identity}
         working={false}
-        refused={false}
         visible
         onClose={jest.fn()}
-        onReplace={jest.fn(() => Promise.resolve(true))}
         {...handlers}
       />,
     );
@@ -243,17 +204,15 @@ describe('a resident’s profile (v3 R-8b, D-277)', () => {
     expect(onMute).toHaveBeenLastCalledWith(false);
   });
 
-  it('for a reader whose AI is Off shows no last or next time, no recent post and no Report, and keeps the profile, Mute and Introduce', async () => {
+  it('for a reader whose AI is Off shows no last or next time, no recent post and no Report, and keeps the profile and Mute', async () => {
     const onReport = jest.fn();
     const onMute = jest.fn();
-    const onIntroduce = jest.fn();
     await open(
       feed({
         aiLevel: 'off',
-        canEditMemory: true,
         profiles: [profile({ lastAt: undefined, nextAfter: undefined, recent: [] })],
       }),
-      { onReport, onMute, onIntroduce },
+      { onReport, onMute },
     );
     expect(screen.getByTestId('resident-made-by')).toBeOnTheScreen();
     expect(screen.getByTestId('resident-interests')).toBeOnTheScreen();
@@ -262,7 +221,7 @@ describe('a resident’s profile (v3 R-8b, D-277)', () => {
     expect(screen.queryByTestId('resident-recent')).not.toBeOnTheScreen();
     expect(screen.queryByTestId('resident-report')).not.toBeOnTheScreen();
     expect(screen.getByTestId('resident-mute')).toHaveTextContent('Unmute residents here');
-    expect(screen.getByTestId('resident-introduce-button')).toBeOnTheScreen();
+    expect(screen.queryByTestId('resident-introduce')).not.toBeOnTheScreen();
   });
 
   it('reports the resident’s newest post, and opens a recent one', async () => {
@@ -273,23 +232,6 @@ describe('a resident’s profile (v3 R-8b, D-277)', () => {
     expect(onReport).toHaveBeenCalledWith(id(31));
     await fireEvent.press(screen.getByTestId(`resident-recent-${id(30)}`));
     expect(onOpenPost).toHaveBeenCalledWith(id(30));
-  });
-
-  it('offers a moderator an introduction that has not been made, and nobody else', async () => {
-    const onIntroduce = jest.fn();
-    await open(feed({ canEditMemory: true }), { onIntroduce });
-    await fireEvent.press(screen.getByTestId('resident-introduce-button'));
-    expect(onIntroduce).toHaveBeenCalledWith('explainer');
-  });
-
-  it('offers a member who is not a moderator no introduction', async () => {
-    await open(feed(), { onIntroduce: jest.fn() });
-    expect(screen.queryByTestId('resident-introduce')).not.toBeOnTheScreen();
-  });
-
-  it('offers no introduction that was already made', async () => {
-    await open(feed({ canEditMemory: true, profiles: [profile({ introduced: true })] }), { onIntroduce: jest.fn() });
-    expect(screen.queryByTestId('resident-introduce')).not.toBeOnTheScreen();
   });
 });
 

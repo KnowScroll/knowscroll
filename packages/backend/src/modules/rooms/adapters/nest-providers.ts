@@ -57,7 +57,6 @@ import { makeActivities } from '../application/activities.js';
 import { makeReadGround, type ReadGround } from '../application/answer-ground.js';
 import { makeDebateVotes } from '../application/debates.js';
 import { makeFeed } from '../application/feed-reads.js';
-import { makeIntroductionCommands } from '../application/introduction-commands.js';
 import { makePostCommands } from '../application/post-commands.js';
 import { makeCastDue, type CastDuePorts } from '../application/cast-due.js';
 import { makeCastPass, type CastPassPorts } from '../application/cast-pass.js';
@@ -270,7 +269,6 @@ export function roomUseCases(deps: RoomsDeps): RoomUseCases {
     ...makeDebateVotes(ports),
     ...makeFeed(ports),
     ...makePostCommands(ports),
-    ...makeIntroductionCommands(ports),
   };
 }
 

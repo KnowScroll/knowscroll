@@ -432,7 +432,6 @@ export const feedReadStore: FeedReadStore = {
       root_asset_id: string | null;
       root_asset_revision: number | null;
       source_url: string | null;
-      intro_inhabitant: string | null;
       title: string;
       created_at: Date | string;
       inhabitant: string | null;
@@ -443,7 +442,7 @@ export const feedReadStore: FeedReadStore = {
       voted: boolean;
     }>`
       select discussion.discussion_id, discussion.root_asset_id, discussion.root_asset_revision, discussion.source_url,
-        discussion.intro_inhabitant, discussion.title, discussion.created_at, note.inhabitant, note.author_account_id, note.body_text,
+        discussion.title, discussion.created_at, note.inhabitant, note.author_account_id, note.body_text,
         (select coalesce(json_agg(json_build_object('signer', grouped.signer, 'own_voice', grouped.own_voice, 'count', grouped.n)), '[]'::json)
           from (select reply.author_account_id as signer,
               (reply.author_kind = 'ai' and reply.trigger is not null) as own_voice,
@@ -457,7 +456,7 @@ export const feedReadStore: FeedReadStore = {
           where mine.discussion_id = discussion.discussion_id and mine.account_id = ${query.readerAccountId}::uuid) as voted
       from rooms.discussions discussion
       join rooms.messages note on note.discussion_id = discussion.discussion_id and note.sequence = 1
-      where discussion.room_id = ${lock.roomId}::uuid and discussion.kind in ('find', 'intro')
+      where discussion.room_id = ${lock.roomId}::uuid and discussion.kind = 'find'
         and note.hidden_at is null and note.body_text is not null and ${who} and ${since}
       order by ${order} limit ${query.limit}`.execute(sharedTransactionOf(lock.shared));
     return rows.rows.map((row) => ({
@@ -468,7 +467,6 @@ export const feedReadStore: FeedReadStore = {
           ? undefined
           : { assetId: row.root_asset_id, assetRevision: row.root_asset_revision },
       source: row.source_url ?? undefined,
-      introduces: row.intro_inhabitant === null ? undefined : inhabitantOf(row.intro_inhabitant),
       title: row.title,
       postedAt: new Date(row.created_at),
       note: row.body_text,
@@ -491,11 +489,6 @@ export const feedReadStore: FeedReadStore = {
         max(turn.created_at) filter (where turn.trigger = 'feed_find' and ${COUNTED}) as last_find_at
       from rooms.ai_turns turn
       where turn.room_id = ${lock.roomId}::uuid and turn.inhabitant = ${inhabitant}`.execute(trx);
-    const introduced = await sql<{ found: boolean }>`
-      select exists (select 1 from rooms.discussions
-        where room_id = ${lock.roomId}::uuid and kind = 'intro' and intro_inhabitant = ${inhabitant}) as found`.execute(
-      trx,
-    );
     const recent = await sql<{ discussion_id: string; message_id: string; title: string; created_at: Date | string }>`
       select discussion.discussion_id, note.message_id, discussion.title, discussion.created_at
       from rooms.discussions discussion
@@ -509,7 +502,6 @@ export const feedReadStore: FeedReadStore = {
       roomSince: new Date(room.rows[0]!.since),
       lastAt: at(turns.rows[0]?.last_at),
       lastFindAt: at(turns.rows[0]?.last_find_at),
-      introduced: introduced.rows[0]?.found === true,
       recent: recent.rows.map((row) => ({
         discussionId: row.discussion_id,
         messageId: row.message_id,
@@ -533,14 +525,14 @@ export const feedReadStore: FeedReadStore = {
           first.inhabitant
         from rooms.discussions discussion
         join rooms.messages first on first.discussion_id = discussion.discussion_id and first.sequence = 1
-        where discussion.room_id = ${lock.roomId}::uuid and discussion.kind in ('find', 'intro')
+        where discussion.room_id = ${lock.roomId}::uuid and discussion.kind = 'find'
           and first.hidden_at is null and first.body_text is not null and discussion.created_at >= ${since}
         union all
         select 'replied', discussion.discussion_id, reply.recorded_at, reply.author_account_id, null::text
         from rooms.messages reply
         join rooms.discussions discussion on discussion.discussion_id = reply.discussion_id
         join rooms.messages first on first.discussion_id = discussion.discussion_id and first.sequence = 1
-        where discussion.room_id = ${lock.roomId}::uuid and discussion.kind in ('find', 'intro')
+        where discussion.room_id = ${lock.roomId}::uuid and discussion.kind = 'find'
           and first.hidden_at is null and first.body_text is not null
           and reply.sequence > 1 and reply.author_account_id is not null and reply.hidden_at is null
           and reply.recorded_at >= ${since}
@@ -567,45 +559,6 @@ export const feedReadStore: FeedReadStore = {
           source: row.source === 'moderator' ? 'moderator' : 'derived',
           body: row.body,
         };
-  },
-
-  async replaceMemory(lock, input) {
-    const trx = sharedTransactionOf(lock.shared);
-    await sql`
-      insert into rooms.room_memory (room_id, state, source, body, messages_read, edited_by_account_id, edited_at, updated_at)
-      values (${lock.roomId}::uuid, 'ready', 'moderator', ${input.text}, 0, ${input.byAccountId}::uuid, ${input.now}, ${input.now})
-      on conflict (room_id) do update set state = 'ready', source = 'moderator', body = excluded.body, covers_from = null,
-        covers_through = null, messages_read = 0, turn_id = null, edited_by_account_id = excluded.edited_by_account_id,
-        edited_at = excluded.edited_at, updated_at = excluded.updated_at`.execute(trx);
-    await trx
-      .insertInto('rooms.memory_edits')
-      .values({
-        edit_id: input.editId,
-        room_id: lock.roomId,
-        by_account_id: input.byAccountId,
-        action: 'replace',
-        body_sha256: input.sha256,
-        at: input.now,
-      })
-      .execute();
-  },
-
-  async clearMemory(lock, input) {
-    const trx = sharedTransactionOf(lock.shared);
-    await sql`
-      update rooms.room_memory set state = 'stale', source = 'derived', body = null, covers_from = null, covers_through = null,
-        messages_read = 0, turn_id = null, edited_by_account_id = null, edited_at = null, updated_at = ${input.now}
-      where room_id = ${lock.roomId}::uuid`.execute(trx);
-    await trx
-      .insertInto('rooms.memory_edits')
-      .values({
-        edit_id: input.editId,
-        room_id: lock.roomId,
-        by_account_id: input.byAccountId,
-        action: 'clear',
-        at: input.now,
-      })
-      .execute();
   },
 
   async markMemoryStale(lock, cause) {
