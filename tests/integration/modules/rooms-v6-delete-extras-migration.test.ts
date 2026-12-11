@@ -1,5 +1,5 @@
 /**
- * Migration 0137 over rooms that still hold what Rooms v6 deleted (#959): a database that stops at schema 0132 gets two rooms with
+ * Migration 0137 over rooms that still hold what Rooms v6 deleted (#959): a database that stops at the migration before it gets two rooms with
  * Today and introduction discussions, a scout's find, stars of Spot the flaw and Launch, a moderator's memory text, kits waiting for
  * review and a row in each of the eleven tables the migration drops, then takes every pending migration as `migrate` does on dev.
  * What belongs to a deleted feature goes, in an order no foreign key blocks. What does not (the room, its General, its other
@@ -129,7 +129,9 @@ describe('migration 0137 over rooms that hold the deleted features (real Postgre
       0,
       migrations.findIndex((migration) => migration.name === MIGRATION),
     );
-    expect(before.at(-1)?.name).toBe('0132_live_pictures');
+    // The database stops just before this migration, whatever number the one before it has.
+    expect(before.length).toBeGreaterThan(0);
+    expect(before.every((migration) => migration.name < MIGRATION)).toBe(true);
     expect(await migrateToLatest(migrator.db, before)).toMatchObject({ kind: 'migrated' });
 
     const [asha, ravi, owner] = [randomUUID(), randomUUID(), randomUUID()];
