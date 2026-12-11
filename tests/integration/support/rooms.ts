@@ -496,28 +496,6 @@ export const topicsOf = async (
 export const dismissAway = (world: RoomWorld, person: Friend, roomId: string) =>
   world.rooms.dismissAway(person.authority, { version, commandId: randomUUID(), roomId });
 
-/** A moderator starts a poll with the given options (default: three). */
-export const startPoll = (
-  world: RoomWorld,
-  moderator: Friend,
-  roomId: string,
-  options: readonly string[] = ['Batching', 'More instances', 'Shorter answers'],
-  prompt = 'At 10x requests, what would you try first?',
-) =>
-  world.rooms.createActivity(moderator.authority, {
-    version,
-    commandId: randomUUID(),
-    roomId,
-    activity: { kind: 'poll', prompt, options },
-  });
-
-/** A member's vote; a new command ID each time, as a change of mind is. */
-export const votePoll = (world: RoomWorld, person: Friend, roomId: string, activityId: string, optionId: string) =>
-  world.rooms.votePoll(person.authority, { version, commandId: randomUUID(), roomId, activityId, optionId });
-
-export const readActivity = async (world: RoomWorld, person: Friend, roomId: string, activityId: string) =>
-  unwrap(await world.rooms.readActivity(person.authority, { version, readId: randomUUID(), roomId, activityId }));
-
 /** One room for each system of the seeded catalogue (the library plan), as the operator's `rooms seed` makes them. */
 export const libraryRoomSeeds = () => seedsOfCatalogue(planSnapshot());
 export { befriend };

@@ -53,7 +53,6 @@ import {
   type ReadFriendAccounts,
   type ReadPublicPeople,
 } from '../../social/public.js';
-import { makeActivities } from '../application/activities.js';
 import { makeReadGround, type ReadGround } from '../application/answer-ground.js';
 import { makeDebateVotes } from '../application/debates.js';
 import { makeFeed } from '../application/feed-reads.js';
@@ -97,7 +96,6 @@ import {
   type Summarise,
 } from '../public.js';
 import { localBackdropMedia } from './backdrop-media.js';
-import { activityStore } from './postgres-activities.js';
 import { aiStore } from './postgres-ai.js';
 import { castStore } from './postgres-cast.js';
 import { faceStore, readApprovedBackdrop } from './postgres-face.js';
@@ -168,7 +166,6 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
     cast: castStore,
     positions: positionStore,
     summaries: summaryStore,
-    activities: activityStore,
     sky: skyStore,
     debates: debateStore,
     watches: watchStore,
@@ -262,7 +259,6 @@ export function roomUseCases(deps: RoomsDeps): RoomUseCases {
     ...makeDiscussionReads(ports),
     ...makeInhabitantCommands(ports),
     ...makeStationReads(ports),
-    ...makeActivities(ports),
     ...makeSkyUseCases(ports),
     ...makeWatch(ports),
     ...makeQuestions(ports),

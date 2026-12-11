@@ -188,7 +188,7 @@ describe('the allow-list of counts and activity (D-069)', () => {
     const onRead = found().filter((entry) => entry.startsWith('read|'));
     expect(onRead.length).toBeGreaterThan(0);
     expect(onRead.every((entry) => entry.startsWith('read|member|'))).toBe(true);
-    for (const route of ['list', 'stations', 'join', 'leave', 'invite', 'moderate', 'activities', 'readActivity'])
+    for (const route of ['list', 'stations', 'join', 'leave', 'invite', 'moderate'])
       expect(
         found().filter((entry) => entry.startsWith(`${route}|`)),
         route,

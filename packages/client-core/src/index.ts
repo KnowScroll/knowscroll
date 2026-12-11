@@ -206,16 +206,6 @@ export {
   type HereView,
 } from './room-presence';
 export {
-  createRoomActivities,
-  createRoomActivity,
-  type RoomActivitiesController,
-  type RoomActivitiesOptions,
-  type RoomActivitiesState,
-  type RoomActivityController,
-  type RoomActivityOptions,
-  type RoomActivityState,
-} from './room-activity';
-export {
   CONSTELLATION_POINTS,
   createRoomSky,
   currentConstellation,

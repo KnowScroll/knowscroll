@@ -12,7 +12,7 @@ import {
 } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
 import { apiProblem } from './api-client';
-import { intentRunner } from './room-activity';
+import { intentRunner } from './intent-runner';
 import { agoWords } from './room-presence';
 import { talkFailure } from './talk-failure';
 

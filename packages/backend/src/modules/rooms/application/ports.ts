@@ -17,7 +17,6 @@ import type {
   SharedScopeTx,
   WithPersonalScope,
 } from '../../identity/public.js';
-import type { ActivityKind, ActivityState, StoredDefinition } from '../domain/activities.js';
 import type { WatchSessionRow } from './watch-ports.js';
 import type { UnnoticedQuestion } from './question-ports.js';
 import type { StarSources } from './sky-ports.js';
@@ -644,60 +643,6 @@ export interface SummaryStore {
   markStale(lock: RoomLock, cause: { readonly coveringAt: Date } | { readonly byAccount: string }): Promise<void>;
 }
 
-// --- Optional room activity (R03) ---------------------------------------------------------
-
-export interface ActivityRow {
-  readonly activityId: string;
-  readonly roomId: string;
-  readonly kind: ActivityKind;
-  readonly title: string;
-  /** The stored definition as written; the use case checks its shape before serving it. */
-  readonly definition: StoredDefinition;
-  readonly state: ActivityState;
-  readonly createdAt: Date;
-}
-
-export interface NewActivityRow {
-  readonly activityId: string;
-  readonly kind: ActivityKind;
-  readonly title: string;
-  readonly definition: StoredDefinition;
-  readonly createdByAccountId: string;
-  readonly now: Date;
-}
-
-/** One option's votes: the exact count and the first voters, by account. */
-export interface OptionTally {
-  readonly optionId: string;
-  readonly votes: number;
-  readonly voterAccountIds: readonly string[];
-}
-
-/**
- * Polls and quizzes of a room. Every method is one explicit query or write inside the room's lock; none
- * decides access. A quiz stores nothing about anyone who reads it.
- */
-export interface ActivityStore {
-  /** Activities in any state but `removed`, open first and then newest first, with whether the caller voted. */
-  list(
-    lock: RoomLock,
-    accountId: string,
-    limit: number,
-  ): Promise<readonly { readonly row: ActivityRow; readonly voted: boolean }[]>;
-  /** One activity by ID in this room, in any state (a removed one is still found so a moderator's retry is exact). */
-  load(lock: RoomLock, activityId: string, rowLock: 'none' | 'share' | 'update'): Promise<ActivityRow | undefined>;
-  create(lock: RoomLock, activity: NewActivityRow): Promise<void>;
-  setState(lock: RoomLock, activityId: string, state: 'closed' | 'removed', now: Date): Promise<void>;
-  /** Activities of this room that are open now. */
-  openCount(lock: RoomLock): Promise<number>;
-  /** Activities started in this room since `since`, in any state. */
-  startedSince(lock: RoomLock, since: Date): Promise<number>;
-  /** Records or replaces the person's vote. */
-  vote(lock: RoomLock, activityId: string, accountId: string, optionId: string, now: Date): Promise<void>;
-  yourVote(lock: RoomLock, activityId: string, accountId: string): Promise<string | undefined>;
-  tally(lock: RoomLock, activityId: string, votersPerOption: number): Promise<readonly OptionTally[]>;
-}
-
 // --- The sky and debates (migration 0085) ------------------------------------------
 
 /** The act of a stored star: the two that earn now, and the two of the removed Today and Launch that old stars keep. */
@@ -994,7 +939,6 @@ export interface RoomPorts {
   readonly cast: CastStore;
   readonly positions: PositionStore;
   readonly summaries: SummaryStore;
-  readonly activities: ActivityStore;
   readonly sky: SkyStore;
   readonly debates: DebateStore;
   /** The rows of Watch together (migration 0094). */

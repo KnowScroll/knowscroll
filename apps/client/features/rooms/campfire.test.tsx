@@ -77,7 +77,6 @@ jest.mock('./watch-stage', () => {
 });
 jest.mock('./use-room', () => ({
   ...jest.requireActual<object>('./use-room'),
-  useRoomActivities: () => ({ controller: {}, state: { activities: [], canCreate: false } }),
   useRoomSky: () => ({
     controller: {},
     state: {

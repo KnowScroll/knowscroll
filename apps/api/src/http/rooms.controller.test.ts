@@ -114,25 +114,26 @@ describe('RoomsController', () => {
     expect(dismissAway).toHaveBeenCalledExactlyOnceWith(authority, dismissal);
   });
 
-  it('serves the stations of a map and a poll vote by the same rules', async () => {
+  it('serves the stations of a map and a refused command by the same rules', async () => {
     const stations = vi.fn<RoomUseCases['stations']>(() =>
       Promise.resolve({
         kind: 'ok',
         value: { version: 'rooms.v1', scope, readId: commandId, status: 'ready', stations: [] },
       }),
     );
-    const votePoll = vi.fn<RoomUseCases['votePoll']>(() => refused('rate_limited'));
+    const markUseful = vi.fn<RoomUseCases['markUseful']>(() => refused('rate_limited'));
     const request = await admitted();
-    const controller = controllerOver({ stations, votePoll });
+    const controller = controllerOver({ stations, markUseful });
     const read = { version: 'rooms.v1' as const, readId: commandId };
     expect(await call(controller.stationsRoute(request), read)).toMatchObject({ status: 'ready', stations: [] });
     expect(stations).toHaveBeenCalledExactlyOnceWith(authority, read);
-    const failure = await call(controller.votePollRoute(request), {
+    const failure = await call(controller.markUsefulRoute(request), {
       version: 'rooms.v1' as const,
       commandId,
       roomId,
-      activityId: id(7),
-      optionId: 'o1',
+      discussionId,
+      messageId: id(8),
+      useful: true,
     }).catch((error: unknown) => error);
     expect(failure).toMatchObject({ status: problemDetails('TOO_MANY_REQUESTS').status });
   });

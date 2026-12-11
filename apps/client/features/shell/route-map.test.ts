@@ -69,8 +69,6 @@ describe('route map', () => {
         '/reel/[assetId]',
         '/rooms/[roomId]',
         '/rooms/[roomId]',
-        '/rooms/[roomId]/activity',
-        '/rooms/[roomId]/activity/[activityId]',
         '/rooms/[roomId]/feed',
         '/rooms/[roomId]/t/[discussionId]',
         '/saved',

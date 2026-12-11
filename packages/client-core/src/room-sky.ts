@@ -6,7 +6,7 @@ import {
   type RoomStation,
 } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
-import { intentRunner } from './room-activity';
+import { intentRunner } from './intent-runner';
 import { talkFailure } from './talk-failure';
 
 const VERSION = 'rooms.v1' as const;

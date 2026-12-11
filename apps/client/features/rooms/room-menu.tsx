@@ -8,7 +8,7 @@ import { BottomSheet, Button, Icon, Text } from '@knowscroll/ui';
 import { afterPendingBack } from '../../platform/after-pending-back';
 import { closeThen } from '../../platform/close-then';
 import { AiHere } from './ai-here';
-import { activitiesHref, discussionHref } from './room-links';
+import { discussionHref } from './room-links';
 import { ModeratorTools, RULE_WORDS, WhoIsHere } from './room-parts';
 import { SkyContent } from './sky-sheet';
 import { TopicsList } from './topics-list';
@@ -80,9 +80,9 @@ function PageFrame({
 
 /**
  * The room menu behind the room's name (R3 A1 "name tapped"): About, Guidelines, AI here, Members with the member
- * total, Pins, Topics, the room's polls and quizzes, a moderator's tools and Leave. It is where the AI notice
+ * total, Pins, Topics, a moderator's tools and Leave. It is where the AI notice
  * lives for good after it was shown once, and where the member's own AI level and keep-out choice are changed.
- * Sharing into the room and the activities open their own screens, so the menu never holds a second sheet.
+ * Sharing into the room opens its own screen, so the menu never holds a second sheet.
  */
 export function RoomMenu({
   scope,
@@ -158,14 +158,6 @@ export function RoomMenu({
               testID="menu-share"
             />
           ) : null}
-          <MenuRow
-            label="Polls and quizzes"
-            onPress={() => {
-              close();
-              afterPendingBack(() => router.push(activitiesHref(view.room.roomId)));
-            }}
-            testID="menu-activities"
-          />
           {moderator ? (
             <MenuRow label="Moderation" onPress={() => setPage('moderation')} testID="menu-moderation" />
           ) : null}

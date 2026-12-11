@@ -1,9 +1,5 @@
 import type { z } from 'zod';
 import type {
-  ActivityCreationSchema,
-  ActivityListSchema,
-  ActivityModerationAcceptanceSchema,
-  ActivityViewSchema,
   AwayDismissalSchema,
   ConstellationVoteAcceptanceSchema,
   DebateVoteAcceptanceSchema,
@@ -13,7 +9,6 @@ import type {
   DiscussionPinAcceptanceSchema,
   DiscussionViewSchema,
   InhabitantAskAcceptanceSchema,
-  PollVoteAcceptanceSchema,
   RoomFeedSchema,
   RoomFindPostedAcceptanceSchema,
   RoomPostVoteAcceptanceSchema,
@@ -177,15 +172,6 @@ export interface RoomUseCases {
   ask(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof InhabitantAskAcceptanceSchema>>>;
   /** The room stations of the caller's own map (U01, U02), each beside the place of its topic. */
   stations(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomStationsSchema>>>;
-  /** Optional room activity (R03): a moderator's polls and quizzes, for members of the room only. */
-  activities(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ActivityListSchema>>>;
-  readActivity(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ActivityViewSchema>>>;
-  createActivity(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ActivityCreationSchema>>>;
-  votePoll(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof PollVoteAcceptanceSchema>>>;
-  moderateActivity(
-    authority: PersonalAuthority,
-    input: unknown,
-  ): Promise<Result<z.infer<typeof ActivityModerationAcceptanceSchema>>>;
 }
 export const ROOM_USE_CASES = Symbol('rooms.useCases');
 

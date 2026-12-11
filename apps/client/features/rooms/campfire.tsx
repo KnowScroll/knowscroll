@@ -143,7 +143,7 @@ export function MemberTabs({
 /**
  * A member's room on a phone: the campfire band, then the General / Feed / Topics bar and the tab that is open. General
  * is where the room talks (with the AI notice until it has been read); Feed and Topics are the room's other two places.
- * Everything else (about, guidelines, AI level, members, pins, sharing, activity, moderation, leaving) is behind the room's name.
+ * Everything else (about, guidelines, AI level, members, pins, sharing, moderation, leaving) is behind the room's name.
  */
 export function PhoneRoom({
   scope,

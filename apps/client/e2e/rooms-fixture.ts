@@ -495,10 +495,6 @@ export async function roomFixture(
         },
       });
     }
-    if (path === '/v1/rooms/activities/list')
-      return route.fulfill({
-        json: { ...base, status: 'ready', roomId: room.roomId, canCreate: false, activities: [] },
-      });
     if (path === '/v1/privacy/recording/read')
       return route.fulfill({
         json: {

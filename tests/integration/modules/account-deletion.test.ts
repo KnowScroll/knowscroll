@@ -34,10 +34,8 @@ import {
   say,
   seedRoom,
   setPresence,
-  startPoll,
   startTopic,
   unwrap,
-  votePoll,
   ask,
 } from '../support/rooms.js';
 
@@ -447,10 +445,8 @@ describe('account deletion (real database)', () => {
         unwrap(await joinRoom(rooms, stayer, room.roomId));
         const others = unwrap(await say(rooms, stayer, room.roomId, discussionId, 'words by someone who stays'));
         unwrap(await markUseful(rooms, erasedAsFriend, room.roomId, discussionId, others.messageId));
-        // A poll the person started as the room's moderator, and their own vote in it.
+        // The person is the room's moderator, so deleting them also covers a moderator's standing.
         await makeModerator(rooms, room.slug, erasedAsFriend);
-        const poll = unwrap(await startPoll(rooms, erasedAsFriend, room.roomId));
-        unwrap(await votePoll(rooms, erasedAsFriend, room.roomId, poll.activityId, 'o1'));
         // The sky: a debate they started and voted on, an old tap on the removed Spot the flaw (a labelled fixture row), seven stars from
         // answers the person who stays wrote and they found useful, and their vote on the constellation's name.
         const debate = unwrap(
