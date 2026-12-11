@@ -721,6 +721,7 @@ describe('process configuration', () => {
     expect(config.reasoning).toEqual({
       provider: 'none',
       supportRepairChecker: 'minimax',
+      supportRepair: 'on',
       productionEnabled: false,
       roomEnabled: false,
       roomGeneration: 1,
@@ -891,6 +892,17 @@ describe('process configuration', () => {
     });
     expect(sonnet.reasoning.supportRepairChecker).toBe('anthropic');
     expect(sonnet.reasoning.anthropic?.supportCheckCap).toEqual({ requestsPerDay: 60, tokensPerDay: 1_200_000 });
+  });
+
+  it('has the support repair on unless the world says off (D-487): `on` and `off` are the only values', () => {
+    const base = { DATABASE_URL: secretUrl, KS_WORLD: 'local' };
+    expect(readWorkerConfig(base).reasoning.supportRepair).toBe('on');
+    expect(readWorkerConfig({ ...base, KS_SCROLL_SUPPORT_REPAIR: 'on' }).reasoning.supportRepair).toBe('on');
+    expect(readWorkerConfig({ ...base, KS_SCROLL_SUPPORT_REPAIR: 'off' }).reasoning.supportRepair).toBe('off');
+    for (const wrong of ['0', 'false', 'ON', '1', ''])
+      expect(configurationError(() => readWorkerConfig({ ...base, KS_SCROLL_SUPPORT_REPAIR: wrong })).problems).toEqual(
+        ['KS_SCROLL_SUPPORT_REPAIR: not_allowed'],
+      );
   });
 
   it('has web search off, with a cap of 0 and no key, in every world by default', () => {
