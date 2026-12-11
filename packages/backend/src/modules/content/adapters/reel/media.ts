@@ -21,7 +21,7 @@ function classify(error: unknown): InstallResult {
 /**
  * Copies the finished video out of Cutroom's artifact folder into this world's media store: the
  * path must be Cutroom's own render of that run inside the artifact root, the bytes are hashed while
- * they are copied, ffprobe must find the Reel profile (9:16, H.264 and AAC, 20 to 60 seconds,
+ * they are copied, ffprobe must find the Reel profile (9:16, H.264 and AAC, 20 to 120 seconds,
  * streamable), and only then is the file installed under its content hash. No database is touched.
  */
 export function makeReelMedia(settings: {

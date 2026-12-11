@@ -205,9 +205,10 @@ ks_deploy_keys:
 # above stays until #920 removes it.
 ks_cutroom_v2_repo: https://github.com/KnowScroll/cutroom-v2
 # The full 40-hex commit to run: origin/main of cutroom-v2 after cutroom-v2#97-#101 (API, facts, Lyria, voices) and
-# #105-#106 (supplied facts in the subject check, short fact ids). Moving it creates a new release
-# folder and moves `current`; the running service keeps the old code until an operator restarts it.
-ks_cutroom_v2_commit: 7ae55b3ddd3c7fab8f524b4bf5a13dc5e6b8d55c
+# #105-#106 (supplied facts in the subject check, short fact ids), #108 (max_seconds up to 120) and #115-#119
+# (review quality). Moving it creates a new release folder and moves `current`; the running service keeps the old
+# code until an operator restarts it.
+ks_cutroom_v2_commit: 04b961a7b0fc0d82a3102a99eeef6e9b7b17e495
 ks_cutroom_v2_root: /srv/knowscroll/cutroom-v2
 # Loopback only (the service has no other bind). 8797 is the old Cutroom's.
 ks_cutroom_v2_port: 8798

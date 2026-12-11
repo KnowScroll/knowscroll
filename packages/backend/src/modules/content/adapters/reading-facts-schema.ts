@@ -14,7 +14,7 @@ const measuresVersion = z.string().regex(/^[a-z][a-z0-9.-]{1,39}$/);
 /** Reading facts of a v1 document or a Reel. */
 const ReadingFactsV2Schema = z.object({
   v: z.literal(READING_FACTS_VERSION),
-  reelDurationMs: z.number().int().min(20000).max(60000).optional(),
+  reelDurationMs: z.number().int().min(20000).max(120000).optional(),
   measuresVersion,
   totalWeight: z.number().int().min(0),
   estimatedReadingMs: z.number().int().min(0),

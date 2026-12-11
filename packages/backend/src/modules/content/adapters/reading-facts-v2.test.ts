@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { stopWords, validateDocumentV2, WORDS_PER_MINUTE_V2, type ScrollDocumentV2 } from '@knowscroll/scroll-model';
 import { storedOrrinV2 } from '../production/orrin.fixture.js';
 import { MIN_STOP_VISIBLE_MS, minVisibleMsOf, readingFactsOfV2, STOP_READ_SHARE } from './reading-facts-v2.js';
+import { READING_FACTS_VERSION } from '../domain/reading-facts.js';
 import { ReadingFactsSchema } from './reading-facts-schema.js';
 
 const document = storedOrrinV2({
@@ -107,5 +108,22 @@ describe('reading facts of a Scroll with play blocks (labelled CI fixtures, D-06
     if (chain?.kind !== 'read' || chain.interactive === undefined) throw new Error('CI expected the sort stop');
     const own = chain.blocks.reduce((total, block) => total + block.text.split(/\s+/u).length, 0);
     expect(stopWords(chain)).toBeGreaterThan(own);
+  });
+});
+
+describe('the facts of a Reel hold its length to 20 to 120 s (D-486)', () => {
+  const reel = {
+    v: READING_FACTS_VERSION,
+    measuresVersion: 'reel.v1',
+    totalWeight: 0,
+    estimatedReadingMs: 0,
+    blocks: [],
+    nested: [],
+  };
+  it('accepts 20 s to 120 s and refuses outside', () => {
+    for (const reelDurationMs of [20_000, 71_000, 120_000])
+      expect(ReadingFactsSchema.safeParse({ ...reel, reelDurationMs }).success).toBe(true);
+    for (const reelDurationMs of [19_999, 120_001, 121_000])
+      expect(ReadingFactsSchema.safeParse({ ...reel, reelDurationMs }).success).toBe(false);
   });
 });

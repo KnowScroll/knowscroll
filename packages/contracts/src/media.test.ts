@@ -33,10 +33,13 @@ describe('bounded Reel wire contracts', () => {
       height: 1366,
     };
     expect(ReelDocumentSchema.safeParse(document).success).toBe(true);
+    for (const durationMs of [20000, 60001, 119000, 120000])
+      expect(ReelDocumentSchema.safeParse({ ...document, durationMs }).success).toBe(true);
     for (const invalid of [
       { ...document, mediaKey: 'https://provider.invalid/private.mp4' },
       { ...document, mediaKey: '../outside.mp4' },
-      { ...document, durationMs: 60001 },
+      { ...document, durationMs: 120001 },
+      { ...document, durationMs: 19999 },
       { ...document, provenance: { request: 'private' } },
     ])
       expect(ReelDocumentSchema.safeParse(invalid).success).toBe(false);

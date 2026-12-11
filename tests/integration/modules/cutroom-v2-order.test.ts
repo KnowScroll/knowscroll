@@ -121,7 +121,7 @@ describe('ordering a Reel from cutroom-v2 (fake server, real PostgreSQL)', () =>
       expect(body).toEqual({
         request: '[CI] A twin Scroll. A promise of ten or more characters.',
         seconds: 45,
-        max_seconds: 59,
+        max_seconds: 119,
         request_id: ordered.attempt.requestId,
         facts: claimsOf(8).map((claim) => ({ id: claim.claimId, text: claim.statement })),
         research: false,
@@ -244,7 +244,7 @@ describe('ordering a Reel from cutroom-v2 (fake server, real PostgreSQL)', () =>
       expect(ordered).toMatchObject({ kind: 'accepted' });
       if (ordered.kind !== 'accepted') return;
       const body = JSON.parse(fake.posts.at(-1)!) as Record<string, unknown>;
-      expect(body).toMatchObject({ research: true, template: 'breakdown-explainer', seconds: 45, max_seconds: 59 });
+      expect(body).toMatchObject({ research: true, template: 'breakdown-explainer', seconds: 45, max_seconds: 119 });
       expect(body).not.toHaveProperty('facts');
       const order = (await ledger().readOrder(ordered.orderId))!;
       expect(order).toMatchObject({ research: true, facts: [], explanationUnitId: `cutroom-v2-research-${order.id}` });

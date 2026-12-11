@@ -19,7 +19,7 @@ function classify(error: unknown): InstallResult {
 
 /**
  * Copies a finished cut into this world's media store: the bytes are hashed while they are written, ffprobe must find the Reel
- * profile (9:16, H.264 and AAC, 20 to 60 seconds, streamable, 24 or 30 fps), the result is held against both, and only then is
+ * profile (9:16, H.264 and AAC, 20 to 120 seconds, streamable, 24 or 30 fps), the result is held against both, and only then is
  * the file installed under its content hash. No database is touched.
  */
 export function cutroomV2Media(settings: {

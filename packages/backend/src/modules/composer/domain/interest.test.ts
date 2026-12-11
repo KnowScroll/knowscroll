@@ -83,7 +83,7 @@ describe('interest with shrinkage toward the system and the person (v3)', () => 
 });
 
 describe('the duration bucket of a candidate', () => {
-  it('is short for every Reel (20 to 60 seconds), and for a Scroll by its reading minutes', () => {
+  it('is short for every Reel (20 to 120 seconds), and for a Scroll by its reading minutes', () => {
     expect(durationBucketOf({ kind: 'reel' }, FORMAT)).toBe('short');
     expect(durationBucketOf({ kind: 'reel', traits: { readingMinutes: 12 } }, FORMAT)).toBe('short');
     expect(durationBucketOf({ kind: 'scroll', traits: { readingMinutes: 2.9 } }, FORMAT)).toBe('short');
