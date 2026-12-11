@@ -1,9 +1,11 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { inboxRowView, listTime, threadRowView, type AccountScope } from '@knowscroll/client-core';
 import type { DirectConversationSummary } from '@knowscroll/contracts';
 import { borderWidth, content, dimension, layout, radius, spacing } from '@knowscroll/design-tokens';
 import { Banner, Button, RowLink, Skeleton, StateBlock, Text, useDisplay } from '@knowscroll/ui';
+import { closeThen } from '../../platform/close-then';
 import { useAccountScopeIfPresent } from '../../providers/account-scope';
 import { ScreenFrame } from '../shell/screen-frame';
 import { EmptyTalk } from './empty-talk-screen';
@@ -15,6 +17,8 @@ import { useTalkInbox } from './use-talk-inbox';
 import { InvitationCard } from '../threads/invitation-card';
 import { ThreadRow } from '../threads/thread-row';
 import { useThreadInbox } from '../threads/use-thread-inbox';
+import { NewPrivateRoomSheet } from '../rooms/new-private-room-sheet';
+import { roomHref } from '../rooms/room-links';
 import { RoomRow } from '../rooms/room-row';
 import { useRoomList } from '../rooms/use-room';
 
@@ -76,10 +80,35 @@ function SectionLabel({ label }: { readonly label: string }) {
  * first (T3). `currentId` marks the conversation or thread open beside the list.
  */
 export function TalkList({ scope, currentId }: { readonly scope: AccountScope; readonly currentId?: string }) {
+  const router = useRouter();
   const inbox = useTalkInbox(scope);
   const threads = useThreadInbox(scope);
   const rooms = useRoomList(scope);
   const look = useTalkListLook();
+  const [making, setMaking] = useState(false);
+  // "New private room" is Talk's one way to make a room (V6_03 Q9); the sheet closes and the person lands in the room's # general.
+  const sheet = (
+    <NewPrivateRoomSheet
+      scope={scope}
+      visible={making}
+      onClose={() => setMaking(false)}
+      onMade={(roomId) =>
+        closeThen(
+          () => setMaking(false),
+          () => router.push(roomHref(roomId)),
+        )
+      }
+    />
+  );
+  const newRoom = (
+    <Button
+      label="New private room"
+      size="sm"
+      surface={look.dark ? 'dark' : 'light'}
+      onPress={() => setMaking(true)}
+      testID="talk-new-private-room"
+    />
+  );
   if (inbox.loading || threads.loading) return <Skeleton rows={4} label="Loading conversations" />;
   if (inbox.failed && inbox.items.length === 0 && threads.items.length === 0 && rooms.items.length === 0)
     return (
@@ -90,7 +119,13 @@ export function TalkList({ scope, currentId }: { readonly scope: AccountScope; r
         actions={[{ label: 'Try again', onPress: inbox.retry }]}
       />
     );
-  if (inbox.items.length === 0 && threads.items.length === 0 && rooms.items.length === 0) return <EmptyTalk />;
+  if (inbox.items.length === 0 && threads.items.length === 0 && rooms.items.length === 0)
+    return (
+      <>
+        <EmptyTalk onNewRoom={() => setMaking(true)} />
+        {sheet}
+      </>
+    );
   // An invitation is a card above the list (C03), not a row; the rest are grouped, each newest first.
   const invitations = threads.items.filter((item) => item.state === 'invited');
   const threadRows = threads.items
@@ -134,9 +169,14 @@ export function TalkList({ scope, currentId }: { readonly scope: AccountScope; r
           </View>
         </View>
       )}
-      {rooms.items.length === 0 ? null : (
+      {rooms.items.length === 0 ? (
+        <View style={styles.newRoom}>{newRoom}</View>
+      ) : (
         <View style={styles.section}>
-          <SectionLabel label="ROOMS" />
+          <View style={styles.sectionHead}>
+            <SectionLabel label="ROOMS" />
+            {newRoom}
+          </View>
           <View role="list" accessibilityLabel="Rooms">
             {rooms.items.map((item) => (
               <View key={item.room.roomId} role="listitem">
@@ -157,6 +197,7 @@ export function TalkList({ scope, currentId }: { readonly scope: AccountScope; r
           />
         </View>
       ) : null}
+      {sheet}
     </View>
   );
 }
@@ -254,5 +295,7 @@ const styles = StyleSheet.create({
   banner: { marginBottom: spacing[3] },
   section: { gap: spacing[1], paddingTop: spacing[3] },
   sectionLabel: { paddingBottom: spacing[1] },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing[3] },
+  newRoom: { paddingTop: spacing[3], alignItems: 'flex-start' },
   more: { paddingVertical: spacing[4] },
 });

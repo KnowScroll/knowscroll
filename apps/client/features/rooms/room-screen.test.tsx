@@ -98,6 +98,21 @@ describe('a room preview (R01)', () => {
     expect(c.join).toHaveBeenCalledTimes(1);
   });
 
+  it('tells a person invited to a private room whose it is, and has no helpers to list', async () => {
+    const view = preview({
+      room: { ...room, name: 'Sunday gang', kind: 'private', joinRule: 'invite_only' },
+      inhabitants: [],
+      invited: true,
+      maker: { kind: 'person', personId: id(30), handle: 'ci.mira', displayName: 'Mira' },
+    });
+    await wrap(<PreviewBody view={view} controller={controller()} state={roomState()} />);
+    expect(
+      screen.getByText('Mira made this room. Only people they invite can join, and nobody here is an AI.'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('Who’s here to help')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Join room' })).toBeOnTheScreen();
+  });
+
   it('shows no moderator line when the room has none', async () => {
     await wrap(<PreviewBody view={preview()} controller={controller()} state={roomState()} />);
     expect(screen.queryAllByRole('text', { name: 'Moderator' })).toHaveLength(0);

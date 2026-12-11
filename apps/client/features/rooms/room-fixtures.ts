@@ -199,3 +199,69 @@ export function workspaceValue(
     channelsController,
   };
 }
+
+/** The look of the fixture private room: what `PRIVATE_ROOM_LOOKS[0]` is, as a kit a room view carries. */
+const privateKit = {
+  version: 'station-kit.v1' as const,
+  palette: { ground: 'plum' as const, accent: 'lilac' as const, ink: 'cream' as const },
+  emblem: { frame: 'circle' as const, glyph: 'ringed-planet' as const },
+  motif: 'constellation' as const,
+  motion: 'twinkle' as const,
+  cast: { explainer: 'star' as const, skeptic: 'hourglass' as const },
+};
+export const privateRoom = {
+  roomId: id(3),
+  name: 'Sunday physics gang',
+  kind: 'private' as const,
+  description: 'A private room for friends.',
+  joinRule: 'invite_only' as const,
+  status: 'open' as const,
+  identity: { kit: privateKit },
+};
+/** Mira made the room. */
+export const mira = person(30, 'Mira');
+
+/**
+ * A private room as its maker sees it (`as: 'maker'`, Mira) or as another member does (`as: 'member'`, Ravi): no topic, no residents,
+ * no limits, and the maker and the invitation setting the server tells every member.
+ */
+export function privateMember(as: 'maker' | 'member' = 'maker', patch: Partial<Member> = {}): Member {
+  const { limits: _noAi, ...base } = member();
+  const maker = as === 'maker';
+  return {
+    ...base,
+    room: privateRoom,
+    inhabitants: [],
+    you: {
+      aiLevel: 'off',
+      notify: 'mentions',
+      keepOut: false,
+      noticeSeenAt: '2026-10-24T08:00:00.000Z',
+      ...(maker ? { isMaker: true as const } : {}),
+    },
+    here: { faces: [maker ? face(30, 'Mira', true) : face(10, 'Ravi', true)] },
+    memberTotal: 3,
+    maker: mira,
+    invitesOpen: true,
+    ...patch,
+  };
+}
+
+/** The people of the fixture private room: Mira (the maker), Ravi and Asha. `viewer` is who is reading. */
+export const privateMembers = (viewer: 'maker' | 'member' = 'maker'): RoomMembersState =>
+  membersState({
+    view: membersReady({
+      roomId: privateRoom.roomId,
+      here:
+        viewer === 'maker' ? [face(30, 'Mira', true), face(10, 'Ravi')] : [face(10, 'Ravi', true), face(30, 'Mira')],
+      notHere: [{ person: person(11, 'Asha'), lastHere: { kind: 'last_night' } }],
+      residents: [],
+      memberCount: 3,
+    }),
+  });
+
+/** The room's people as the menu is handed them, with a controller that only records that it was asked to read again. */
+export const membersHandle = (state: RoomMembersState) => ({
+  controller: { load: jest.fn() } as unknown as RoomMembersController & { load: jest.Mock },
+  state,
+});

@@ -328,3 +328,82 @@ describe('a room on the client', () => {
     expect(controller.getState()).toMatchObject({ phase: 'member', offline: false, refused: false });
   });
 });
+
+describe('the maker of a private room', () => {
+  const mine = {
+    ...member,
+    room: { ...room, kind: 'private' as const },
+    you: { isMaker: true as const },
+    invitesOpen: true,
+  };
+  const look = {
+    palette: { ground: 'navy' as const, accent: 'sea' as const, ink: 'mist' as const },
+    emblem: { frame: 'circle' as const, glyph: 'globe' as const },
+    motif: 'waves' as const,
+    motion: 'ripple' as const,
+    cast: { explainer: 'star' as const, skeptic: 'hourglass' as const },
+  };
+  const accepted = { operation: 'room.rename', roomId };
+
+  it('renames the room, then reads it again and Talk’s list, so the header and the row change', async () => {
+    const scope = scopeOf({ read: () => Promise.resolve(mine), rename: () => Promise.resolve(accepted) });
+    const invalidate = vi.spyOn(scope.queryClient, 'invalidateQueries');
+    const controller = createRoom({ scope, roomId, newId });
+    await controller.load();
+    expect(await controller.rename('Sunday gang')).toBe(true);
+    expect(scope.calls.find((call) => call.name === 'rename')?.input).toMatchObject({ roomId, name: 'Sunday gang' });
+    expect(scope.calls.filter((call) => call.name === 'read')).toHaveLength(2);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: roomListKey(scope) });
+  });
+
+  it('changes the look the same way', async () => {
+    const scope = scopeOf({ read: () => Promise.resolve(mine), setLook: () => Promise.resolve(accepted) });
+    const invalidate = vi.spyOn(scope.queryClient, 'invalidateQueries');
+    const controller = createRoom({ scope, roomId, newId });
+    await controller.load();
+    expect(await controller.setLook(look)).toBe(true);
+    expect(scope.calls.find((call) => call.name === 'setLook')?.input).toMatchObject({ roomId, look });
+    expect(scope.calls.filter((call) => call.name === 'read')).toHaveLength(2);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: roomListKey(scope) });
+  });
+
+  it('turns invitations by members on or off and shows the new setting at once', async () => {
+    const scope = scopeOf({
+      read: () => Promise.resolve(mine),
+      setInvitesOpen: () => Promise.resolve({ operation: 'room.invites-open', roomId, open: false }),
+    });
+    const controller = createRoom({ scope, roomId, newId });
+    await controller.load();
+    expect(await controller.setInvitesOpen(false)).toBe(true);
+    expect(scope.calls.find((call) => call.name === 'setInvitesOpen')?.input).toMatchObject({ roomId, open: false });
+    expect(controller.getState().view).toMatchObject({ invitesOpen: false });
+    expect(scope.calls.filter((call) => call.name === 'read')).toHaveLength(1);
+  });
+
+  it('removes a person and reads the room again', async () => {
+    const scope = scopeOf({ read: () => Promise.resolve(mine), removeMember: () => Promise.resolve(accepted) });
+    const controller = createRoom({ scope, roomId, newId });
+    await controller.load();
+    expect(await controller.removeMember(id(40))).toBe(true);
+    expect(scope.calls.find((call) => call.name === 'removeMember')?.input).toMatchObject({ roomId, personId: id(40) });
+    expect(scope.calls.filter((call) => call.name === 'read')).toHaveLength(2);
+  });
+
+  it('leaves Talk’s list alone when a rename is not accepted, and retries an unconfirmed one with the same command', async () => {
+    let attempts = 0;
+    const scope = scopeOf({
+      read: () => Promise.resolve(mine),
+      rename: () => (++attempts === 1 ? Promise.reject(new TypeError('network')) : Promise.resolve(accepted)),
+    });
+    const invalidate = vi.spyOn(scope.queryClient, 'invalidateQueries');
+    const controller = createRoom({ scope, roomId, newId });
+    await controller.load();
+    expect(await controller.rename('Gang')).toBe(false);
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(await controller.rename('Gang')).toBe(true);
+    const commands = scope.calls
+      .filter((call) => call.name === 'rename')
+      .map((call) => (call.input as { commandId: string }).commandId);
+    expect(commands[0]).toBe(commands[1]);
+  });
+});

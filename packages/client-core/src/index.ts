@@ -569,3 +569,13 @@ export {
   type QuickAnswerSnapshot,
   type QuickAnswerUnavailable,
 } from './quick-answer-session';
+export { readFriendChoices, type FriendChoices } from './friend-choices';
+export { PRIVATE_ROOM_LOOKS, lookOfKit, type PrivateRoomLook } from './private-room-looks';
+export {
+  NEW_PRIVATE_ROOM_FRIENDS_MAX,
+  createNewPrivateRoom,
+  type NewPrivateRoom,
+  type NewPrivateRoomOptions,
+  type NewPrivateRoomState,
+  type NewPrivateRoomStatus,
+} from './new-private-room';
