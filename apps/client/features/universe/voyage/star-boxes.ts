@@ -168,8 +168,8 @@ export interface StarBoxesInput {
 }
 
 export interface StarBoxesDriver {
-  /** Works out this frame's stars for `space` and hands them to it. */
-  drive(space: BuiltSpace, input: StarBoxesInput): void;
+  /** Works out this frame's stars for `space` and hands them to it (the galaxy's gallery hands its own boxes). */
+  drive(space: Pick<BuiltSpace, 'driveStars'>, input: StarBoxesInput): void;
 }
 
 const ZERO: Vec3 = [0, 0, 0];
@@ -181,7 +181,7 @@ const ZERO: Vec3 = [0, 0, 0];
  * ({@link followVelocity}); it is zero under reduced motion, when the stars still wrap and never streak.
  */
 export function createStarBoxes(): StarBoxesDriver {
-  let drivenSpace: BuiltSpace | null = null;
+  let drivenSpace: Pick<BuiltSpace, 'driveStars'> | null = null;
   /** The focus and the camera in the lattice's frame, as of the last frame, in mock units. */
   let previous: { focus: Vec3; origin: Vec3 } | null = null;
   /** How far the stars have ridden with a camera at rest, in mock units. */
