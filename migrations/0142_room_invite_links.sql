@@ -9,7 +9,7 @@
 --   One active link for each member of a room: the partial unique index on `(room_id, created_by_account_id) where revoked_at is null`.
 --   Making a new link revokes the same member's old one first, in the same transaction, whether or not it had expired; other members'
 --   links are left alone. The room's maker takes back every link of the room at once, and any other member only their own.
---   rooms.rooms.join_rule: dropped. Nothing has read it since 0137 (every rule reads from the room's kind), and the code that wrote it no
+--   rooms.rooms.join_rule: dropped. Nothing has read it since 0141 (every rule reads from the room's kind), and the code that wrote it no
 --   longer does.
 -- Query shapes: resolve or join by the secret's hash (unique index); the room's active links, to count, replace or revoke them (the
 --   partial unique index, whose first column is the room); the links of a room, to purge them (`invite_links_by_room`); the links a
@@ -24,7 +24,7 @@
 --   handful of rows on dev and small on live; a lock that cannot be had in 5 s fails the migration instead of queueing behind a request.
 --   The new table is empty.
 -- Rollout: additive, except that the previous binary writes `join_rule` when it makes a room, and the column is gone. Run the migration
---   with the new binary, as for 0137.
+--   with the new binary, as for 0141.
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 

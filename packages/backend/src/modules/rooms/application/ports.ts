@@ -613,7 +613,7 @@ export interface FeedFacts extends FeedReadFacts {
 }
 
 /**
- * How far each member has read in each discussion (migration 0135) and what that says about a list row. Private to the member: only
+ * How far each member has read in each discussion (migration 0139) and what that says about a list row. Private to the member: only
  * their own mark is ever read, and only for the discussions a list names. Every method is one explicit query inside the room's lock.
  */
 export interface ChannelStore {
@@ -1175,7 +1175,7 @@ export interface RoomPorts {
   /** Whether the person's recording is on, for the commands whose result the server stores as a play result (D-083). */
   readonly fenceRecording: FencePersonalRecording;
   readonly rooms: RoomStore;
-  /** The invite links of private rooms (migration 0138). */
+  /** The invite links of private rooms (migration 0142). */
   readonly links: LinkStore;
   readonly discussions: DiscussionStore;
   readonly presence: PresenceStore;

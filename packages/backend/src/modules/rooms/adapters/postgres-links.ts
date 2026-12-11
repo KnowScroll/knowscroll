@@ -28,7 +28,7 @@ const linkOf = (row: LinkColumns): LinkRow => ({
 const bytesOf = (hexHash: string): Buffer => Buffer.from(hexHash, 'hex');
 
 /**
- * Postgres invite links (migration 0138). The use cases decide who may make, read or take back a link; this only runs queries. A link
+ * Postgres invite links (migration 0142). The use cases decide who may make, read or take back a link; this only runs queries. A link
  * is revoked, never updated in any other way, and a member has at most one in a room that has not been (a partial unique index).
  */
 export const linkStore: LinkStore = {

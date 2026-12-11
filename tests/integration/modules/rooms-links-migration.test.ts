@@ -1,9 +1,9 @@
 /**
- * Migration 0138 over rooms that already exist (#963, 5b): a database that stops at schema 0137 gets a public room and a private
+ * Migration 0142 over rooms that already exist (#963, 5b): a database that stops at schema 0141 gets a public room and a private
  * room, then takes every pending migration as `migrate` does on dev. The rooms keep everything but the stored join rule, which is
  * gone, and the new table holds a room to one live invite link and a secret of exactly 32 bytes.
  *
- * The rooms are written in SQL: the generated database types describe the schema after 0138.
+ * The rooms are written in SQL: the generated database types describe the schema after 0142.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
@@ -12,13 +12,13 @@ import { createDatabase, migrateToLatest, type Database } from '@knowscroll/back
 import { loadMigrations } from '@knowscroll/migrations';
 import { createEmptyDatabase } from '../support/empty-database.js';
 
-describe('migration 0138 over existing rooms (real PostgreSQL)', () => {
+describe('migration 0142 over existing rooms (real PostgreSQL)', () => {
   let empty: Awaited<ReturnType<typeof createEmptyDatabase>>;
   let handle: ReturnType<typeof createDatabase<Database>>;
   let migrator: ReturnType<typeof createDatabase<unknown>>;
 
   beforeAll(async () => {
-    empty = await createEmptyDatabase('migration_0138');
+    empty = await createEmptyDatabase('migration_0142');
     const settings = {
       url: empty.url,
       applicationName: 'knowscroll-it-migration-0138',
@@ -38,7 +38,7 @@ describe('migration 0138 over existing rooms (real PostgreSQL)', () => {
     const migrations = loadMigrations();
     const before = migrations.slice(
       0,
-      migrations.findIndex((migration) => migration.name.startsWith('0138_')),
+      migrations.findIndex((migration) => migration.name.startsWith('0142_')),
     );
     expect(await migrateToLatest(migrator.db, before)).toMatchObject({ kind: 'migrated' });
 
@@ -58,7 +58,7 @@ describe('migration 0138 over existing rooms (real PostgreSQL)', () => {
 
     const rest = await migrateToLatest(migrator.db, migrations);
     expect(rest).toMatchObject({ kind: 'migrated' });
-    expect(rest.kind === 'migrated' && rest.applied).toContain('0138_room_invite_links');
+    expect(rest.kind === 'migrated' && rest.applied).toContain('0142_room_invite_links');
 
     // The stored rule is gone; every other column of both rooms is as it was.
     const columns = await sql<{ column_name: string }>`
