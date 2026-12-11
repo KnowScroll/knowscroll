@@ -58,9 +58,18 @@ Room resident messages retain their AI badge and use `conversation_starter` for 
 spell (D-396). The resident controls show identity, availability and Ask actions without a repeated instruction
 paragraph. The existing first-visit notice and AI here settings explain reading and visibility; #667 owns room layout.
 
-Room composers offer the current server roster when @ is typed at a word boundary, filter partial names, and
-insert one canonical mention using pointer/touch or arrows and Enter/Tab. Escape dismisses it. Typing and picking
-only edit the account-scoped draft; Send uses the existing room command. A small “To … · AI” line confirms the
-recipient. Paused, resting, busy and Off states remain visible without changing any setting. The menu unmounts
-with the discussion/account scope; neither its roster nor selection is persisted. Other conversation composers
-receive no mention roster. The broad room layout remains #667’s scope. D-399 governs the related social reply.
+Room composers offer a roster in three sections when @ is typed at a word boundary: "Here now" (people with a fresh
+presence lease), "In this room" and "Living here" (the residents; no section in a room without them). The menu is labelled
+"People and residents to mention". The room has no member list the client can read yet, so "In this room" is built from the
+people seen speaking in the discussion, latest speaker first, until a member read exists. The options filter partial names and
+insert one canonical mention (`@handle ` for a person, `@Name ` for a resident) using pointer/touch or arrows and Enter/Tab.
+Escape dismisses it. Typing and picking only edit the account-scoped draft; Send uses the existing room command. A small
+"To ... · AI" line confirms a resident recipient. Paused, resting, busy and Off states remain visible without changing any
+setting. The menu unmounts with the discussion/account scope; neither its roster nor selection is persisted. Other
+conversation composers receive no mention roster. The server checks and stores the mentions (D-488): the client draws a chip
+in the person's or resident's colour, and tints a message that mentions you with a "Mentions you" tag. D-399 governs the
+related social reply.
+
+Room messages reuse Talk's reply and reaction pieces (D-488): swipe or long-press to reply, the five reactions in the
+press-and-hold menu, a reply quote above the bubble and reaction pills under it. A pill lists up to 50 people in a room (Talk
+lists 9).
