@@ -284,6 +284,12 @@ export interface ReasoningSettings {
     readonly writerCap: ReasoningCap;
     readonly judgeCap: ReasoningCap;
   };
+  /**
+   * The live code writer's own role cap (`content.live-picture-writer`, #895, D-480): `KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY` and
+   * `..._TOKENS_PER_DAY`, both or neither. Absent (the default, in every world) the writer may not run: `content live-picture make` refuses.
+   * Ansible gives it to dev only.
+   */
+  readonly livePictureWriterCap?: ReasoningCap;
   readonly caps: {
     readonly global: ReasoningCap;
     /** Per personal scope (one person's universe). */
@@ -843,6 +849,9 @@ const reasoningVariables = z.object({
   KS_REASONING_ANTHROPIC_WRITER_TOKENS_PER_DAY: positiveInteger(3_000_000, 1_000_000_000),
   KS_REASONING_PICTURE_JUDGE_REQUESTS_PER_DAY: positiveInteger(40, 1_000_000),
   KS_REASONING_PICTURE_JUDGE_TOKENS_PER_DAY: positiveInteger(400_000, 1_000_000_000),
+  // The live code writer (MiniMax, #895, D-480) has no default: a world with no cap cannot run it. Both or neither.
+  KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY: z.coerce.number().int().min(1).max(1_000_000).optional(),
+  KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY: z.coerce.number().int().min(1).max(1_000_000_000).optional(),
   KS_REASONING_GLOBAL_REQUESTS_PER_DAY: positiveInteger(300, 1_000_000),
   KS_REASONING_GLOBAL_TOKENS_PER_DAY: positiveInteger(3_000_000, 1_000_000_000),
   KS_REASONING_SCOPE_REQUESTS_PER_DAY: positiveInteger(60, 1_000_000),
@@ -890,6 +899,11 @@ function reasoningSettings(parsed: z.infer<typeof reasoningVariables>): Reasonin
       'MINIMAX_API_KEY: invalid_format',
     ],
     [
+      (parsed.KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY === undefined) !==
+        (parsed.KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY === undefined),
+      'KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY: set_both_or_neither_cap',
+    ],
+    [
       parsed.KS_SCROLL_WRITER_ANTHROPIC_ENABLED === '1' && (anthropicKey === undefined || anthropicKey === ''),
       'ANTHROPIC_API_KEY: missing_or_wrong_type',
     ],
@@ -932,6 +946,15 @@ function reasoningSettings(parsed: z.infer<typeof reasoningVariables>): Reasonin
               requestsPerDay: parsed.KS_REASONING_PICTURE_JUDGE_REQUESTS_PER_DAY,
               tokensPerDay: parsed.KS_REASONING_PICTURE_JUDGE_TOKENS_PER_DAY,
             },
+          },
+        }
+      : {}),
+    ...(parsed.KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY !== undefined &&
+    parsed.KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY !== undefined
+      ? {
+          livePictureWriterCap: {
+            requestsPerDay: parsed.KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY,
+            tokensPerDay: parsed.KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY,
           },
         }
       : {}),
@@ -1352,5 +1375,61 @@ export function readScrollProductionOperatorConfig(env: Environment): ScrollProd
     scopeLockTimeoutMs: scope.KS_SCOPE_LOCK_TIMEOUT_MS,
     productionGeneration: scope.KS_SCROLL_PRODUCTION_GENERATION,
     reasoning: reasoningSettings(reasoning),
+  };
+}
+
+/**
+ * Where the live code generator finds Chrome and the frame (`content live-picture make`, #895, D-480): the Chrome to drive
+ * (`KS_LIVE_PICTURE_CHROME_PATH`, default `/usr/bin/google-chrome`), the folder holding `live-frame.html` and `live-frame.js`, which is the
+ * client export the web serves (`KS_LIVE_PICTURE_FRAME_DIR`, required), where the pen's two fonts are looked for (`KS_LIVE_PICTURE_FONT_DIR`,
+ * the frame folder when unset), and whether Chrome may start without its own sandbox (`KS_LIVE_PICTURE_CHROME_NO_SANDBOX=1`, off by default).
+ */
+export interface LivePictureMakeConfig extends ScrollProductionOperatorConfig {
+  readonly livePictures: {
+    readonly chromePath: string;
+    readonly frameDir: string;
+    readonly fontDir?: string;
+    readonly noSandbox: boolean;
+  };
+}
+
+/**
+ * The live code generator's configuration: the Scroll production operator's (world, database, harness and caps) plus the checker's. Refused in
+ * every world but dev, ci and local, like the API's `KS_LIVE_PICTURES_ENABLED`, and in a world where that switch is not `1`: the command never
+ * runs where nothing would serve what it makes. Throws one `ConfigurationError` listing every problem.
+ */
+export function readLivePictureMakeConfig(env: Environment): LivePictureMakeConfig {
+  const production = readScrollProductionOperatorConfig(env);
+  const [live] = combineChecks(
+    checkEnvironment(
+      z.object({
+        KS_LIVE_PICTURES_ENABLED: z.enum(['0', '1']).default('0'),
+        KS_LIVE_PICTURE_CHROME_PATH: z.string().min(1).max(512).default('/usr/bin/google-chrome'),
+        KS_LIVE_PICTURE_FRAME_DIR: z.string().min(1).max(512).optional(),
+        KS_LIVE_PICTURE_FONT_DIR: z.string().min(1).max(512).optional(),
+        KS_LIVE_PICTURE_CHROME_NO_SANDBOX: z.enum(['0', '1']).default('0'),
+      }),
+      pick(env, [
+        'KS_LIVE_PICTURES_ENABLED',
+        'KS_LIVE_PICTURE_CHROME_PATH',
+        'KS_LIVE_PICTURE_FRAME_DIR',
+        'KS_LIVE_PICTURE_FONT_DIR',
+        'KS_LIVE_PICTURE_CHROME_NO_SANDBOX',
+      ]),
+    ),
+  );
+  crossChecks([
+    [!LIVE_PICTURE_WORLDS.includes(production.world), 'KS_WORLD: live_pictures_refused_in_this_world'],
+    [live.KS_LIVE_PICTURES_ENABLED !== '1', 'KS_LIVE_PICTURES_ENABLED: not_enabled'],
+    [live.KS_LIVE_PICTURE_FRAME_DIR === undefined, 'KS_LIVE_PICTURE_FRAME_DIR: missing'],
+  ]);
+  return {
+    ...production,
+    livePictures: {
+      chromePath: live.KS_LIVE_PICTURE_CHROME_PATH,
+      frameDir: live.KS_LIVE_PICTURE_FRAME_DIR ?? '',
+      ...(live.KS_LIVE_PICTURE_FONT_DIR === undefined ? {} : { fontDir: live.KS_LIVE_PICTURE_FONT_DIR }),
+      noSandbox: live.KS_LIVE_PICTURE_CHROME_NO_SANDBOX === '1',
+    },
   };
 }
