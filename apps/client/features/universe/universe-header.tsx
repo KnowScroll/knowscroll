@@ -29,6 +29,7 @@ export function UniverseHeader({
   outer,
   group,
   starBack,
+  onSettings,
 }: {
   readonly session: UniverseMapSession;
   readonly state: UniverseViewState;
@@ -43,7 +44,10 @@ export function UniverseHeader({
   readonly starLine?: string;
   /** The new look's mono line under "Your universe" (`universeLine`): "All of it · 7 stars". */
   readonly universeLine?: string;
-  /** Desktop Browse carries search, and Settings carries the Lately preference. */
+  /**
+   * The desktop layout. In the old look Browse carries search and Settings carries the Lately preference, so the header
+   * shows neither. The new look keeps the phone's tools on a desktop too (#951): see `onSettings`.
+   */
   readonly desktop?: boolean;
   /** This device is trying the new look: the Back pill climbs one stop at a time, from the ground to the planet's globe first. */
   readonly voyage?: boolean;
@@ -66,12 +70,22 @@ export function UniverseHeader({
     readonly backLabel: string;
     readonly onBack: () => void;
   };
+  /**
+   * The new look on a desktop (#951, the owner's G7.3 answer): a Settings chip at the end of the tools, beside search and
+   * Lately, at every stop. Settings then keeps Simple drawing; Lately is the chip.
+   */
+  readonly onSettings?: () => void;
 }) {
   const router = useRouter();
   const initial = useAccountInitial();
   const { breakpoint } = useDisplay();
   // From 1024 px the rail carries the avatar (D-006 c).
   const accountInHeader = breakpoint !== 'desktop';
+  // The phone's tools (search, Lately): on a phone, and on a desktop in the new look, which keeps them (#951).
+  const tools = !desktop || voyage;
+  const settings = onSettings ? (
+    <SpaceChip testID="universe-settings" label="Settings" variant="ghost" glass={voyage} onPress={onSettings} />
+  ) : null;
   const lens = (
     <SpaceChip
       testID="universe-lately"
@@ -86,15 +100,18 @@ export function UniverseHeader({
   if (view.kind === 'universe' && visitor)
     return (
       <View style={styles.root}>
-        {hasPlaces && !desktop ? (
-          <View style={styles.row}>
-            <IconButton
-              icon="search"
-              label={`Search ${visitor.ownerName}’s universe`}
-              variant="onSpace"
-              onPress={onSearch}
-              testID="universe-search"
-            />
+        {(hasPlaces && tools) || settings ? (
+          <View style={[styles.row, styles.start]}>
+            {hasPlaces && tools ? (
+              <IconButton
+                icon="search"
+                label={`Search ${visitor.ownerName}’s universe`}
+                variant="onSpace"
+                onPress={onSearch}
+                testID="universe-search"
+              />
+            ) : null}
+            {settings}
           </View>
         ) : null}
       </View>
@@ -111,6 +128,7 @@ export function UniverseHeader({
             accessibilityLabel={`Back to ${OWN_UNIVERSE_NAME}`}
             onPress={outer.onLeave}
           />
+          {settings}
         </View>
         <View style={styles.block}>
           <Text variant="heading" heading={1} color={space.label}>
@@ -137,8 +155,8 @@ export function UniverseHeader({
             />
           </View>
           <View style={styles.actions}>
-            {hasPlaces && !desktop ? lens : null}
-            {hasPlaces && !desktop ? (
+            {hasPlaces && tools ? lens : null}
+            {hasPlaces && tools ? (
               <IconButton
                 icon="search"
                 label="Search your universe"
@@ -147,6 +165,7 @@ export function UniverseHeader({
                 testID="universe-search"
               />
             ) : null}
+            {settings}
           </View>
         </View>
         <View style={styles.block}>
@@ -197,16 +216,21 @@ export function UniverseHeader({
             Everything is where you left it.
           </Text>
         ) : null}
-        {hasPlaces && !desktop ? (
+        {(hasPlaces && tools) || settings ? (
           <View style={styles.actions}>
-            <IconButton
-              icon="search"
-              label="Search your universe"
-              variant="onSpace"
-              onPress={onSearch}
-              testID="universe-search"
-            />
-            {lens}
+            {hasPlaces && tools ? (
+              <>
+                <IconButton
+                  icon="search"
+                  label="Search your universe"
+                  variant="onSpace"
+                  onPress={onSearch}
+                  testID="universe-search"
+                />
+                {lens}
+              </>
+            ) : null}
+            {settings}
           </View>
         ) : null}
       </View>
@@ -220,7 +244,7 @@ export function UniverseHeader({
   const toGlobe = voyage && climbsToGlobe(view);
   // The new look searches from every stop: a small dark-glass circle at the right end of the Back row.
   const miniSearch =
-    voyage && hasPlaces && !desktop ? (
+    voyage && hasPlaces ? (
       <IconButton
         icon="search"
         label={visitor ? `Search ${visitor.ownerName}’s universe` : 'Search your universe'}
@@ -257,8 +281,9 @@ export function UniverseHeader({
           ) : null}
         </View>
         <View style={styles.actions}>
-          {view.kind === 'system' && !visitor && !desktop ? lens : null}
+          {view.kind === 'system' && !visitor && tools ? lens : null}
           {miniSearch}
+          {settings}
         </View>
       </View>
       {view.kind === 'system' ? (
@@ -285,6 +310,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing[3], minHeight: 48 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   title: { flexShrink: 1 },
+  /** A row of tools alone, from the left: search, then Settings (a friend's universe on a desktop). */
+  start: { justifyContent: 'flex-start' },
   /** The Back pill gives way to the lens beside it, so a long name never pushes it off the screen. */
   back: { flexShrink: 1, minWidth: 0 },
   subtitle: { marginTop: -spacing[2] },

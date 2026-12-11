@@ -267,7 +267,10 @@ describe('what the desktop Browse panel calls a system', () => {
         </DisplayProvider>
       </DevicePreferencesProvider>,
     );
-    await fireEvent.press(await screen.findByRole('button', { name: 'Browse' }));
+    // The new look's desktop opens Browse from the search circle of its tools row (#951); the old look from its chip.
+    await fireEvent.press(
+      trial ? await screen.findByTestId('universe-search') : await screen.findByRole('button', { name: 'Browse' }),
+    );
     return {
       panel: await screen.findByTestId('universe-panel'),
       close: async () => {
