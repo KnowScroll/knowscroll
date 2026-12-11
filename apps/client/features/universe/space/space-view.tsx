@@ -4,6 +4,7 @@ import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { space, spacing, target } from '@knowscroll/design-tokens';
 import { Text, useDisplay } from '@knowscroll/ui';
 import type { FrameTime } from '../frame-rate/frame-meter';
+import { contextReturn } from './context-return';
 import { loadSpaceRenderer } from './load-space-renderer';
 import { createRenderLoop, type RenderLoop } from './render-loop';
 import { reuseUnchangedAnchors } from './reuse-anchors';
@@ -246,6 +247,8 @@ export function SpaceView({
         loop.current = drawing;
         drawing.setActive(live.current.active);
         live.current.onReady?.();
+        // 3D is up (again): a loss from here on may be tried again (`context-return.ts`).
+        contextReturn.drew();
       } catch (error) {
         if (generation.current === mine) fail('context-creation-failed', describe(error));
       }

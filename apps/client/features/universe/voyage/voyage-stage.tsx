@@ -15,15 +15,8 @@ import {
   useSyncExternalStore,
   type ComponentRef,
 } from 'react';
-import {
-  Platform,
-  Pressable,
-  StyleSheet,
-  View,
-  type GestureResponderEvent,
-  type ViewProps,
-  type ViewStyle,
-} from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
+import { useIsFocused } from 'expo-router';
 import Svg from 'react-native-svg';
 import type { CollectionLandmark } from '@knowscroll/client-core';
 import { chartWorld } from '@knowscroll/scene-core';
@@ -69,6 +62,8 @@ import { goToStop, placeTargets, railOf, type Box, type OuterSwitch } from './ra
 import { LevelRail, railBoxes, railTargets } from './level-rail';
 import { NOWHERE, type Stands } from './ground-home';
 import { GROUND_SIZE, shipBoxOf } from './ship-ground';
+import { KeyScopeContext } from './key-scope';
+import { useStageKeys } from './use-stage-keys';
 import { createVoyageController, type VoyageController, type VoyageInputs } from './voyage-controller';
 import { FallInContext } from './fall-in';
 import { clampPan, type Point } from './outer/friend-field';
@@ -485,13 +480,15 @@ export function VoyageStage({
       element.removeEventListener('pointerdown', down);
     };
   }, [controller]);
-  const onKeyDown: NonNullable<ViewProps['onKeyDown']> = (event) => {
-    if (event.target !== event.currentTarget || !('key' in event.nativeEvent)) return;
-    // Alt+Arrow is the browser's Back and Forward; Ctrl and Cmd are the person's own shortcuts.
-    const modified = event.nativeEvent as { altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean };
-    if (modified.altKey === true || modified.ctrlKey === true || modified.metaKey === true) return;
-    if (controller.key(event.nativeEvent.key)) event.preventDefault();
-  };
+  // The Universe's keys work wherever the keyboard is on this screen, not only on the stage (`stage-keys.ts`). They are off
+  // while another tab is in front and while a search, list, settings or map covers the sky.
+  const inFront = useIsFocused();
+  const keyScope = useContext(KeyScopeContext);
+  useStageKeys(
+    (name) => controller.key(name),
+    inFront && (state.overlay === null || state.overlay === 'place'),
+    () => (keyScope?.current ?? stage.current) as HTMLElement | null,
+  );
   const measure = () => {
     const node = stage.current as unknown as {
       measureInWindow?: (callback: (x: number, y: number) => void) => void;
@@ -504,7 +501,6 @@ export function VoyageStage({
       style={[StyleSheet.absoluteFill, WEB_TOUCH]}
       focusable
       onLayout={measure}
-      {...(Platform.OS === 'web' ? { onKeyDown } : {})}
       {...controller.responder.panHandlers}
       testID="voyage-stage"
     >

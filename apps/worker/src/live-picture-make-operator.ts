@@ -58,7 +58,7 @@ const COMMAND = 'content live-picture';
 
 export type Preflight =
   | { readonly ok: true; readonly millis: number; readonly fonts: 'real' | 'fallback' }
-  | { readonly ok: false; readonly reason: string };
+  | { readonly ok: false; readonly reason: string; readonly detail?: string };
 
 /** What the command needs from the world: the database reads and the store, and the four ports of the generator. */
 export interface MakeSession {
@@ -154,7 +154,8 @@ export const openSession: OpenSession = (config, logEvent, source) => {
           try {
             return { ok: true, ...(await checker.preflight(signal)) };
           } catch (error) {
-            if (error instanceof LiveCheckerUnavailable) return { ok: false, reason: error.code };
+            if (error instanceof LiveCheckerUnavailable)
+              return { ok: false, reason: error.code, ...(error.detail ? { detail: error.detail } : {}) };
             throw error;
           }
         },
@@ -392,7 +393,11 @@ export async function livePictureMakeCommand(
       const generator = session.generator();
       // Chrome is started and the frame loaded before a model is asked anything: a checker that cannot run is found for nothing.
       const preflight = await generator.preflight(abort.signal);
-      if (!preflight.ok) return refuse('checker_unavailable', { reason: preflight.reason });
+      if (!preflight.ok)
+        return refuse('checker_unavailable', {
+          reason: preflight.reason,
+          ...(preflight.detail === undefined ? {} : { detail: preflight.detail }),
+        });
       (options.progress ?? toStderr)(
         `checker ready (${String(preflight.millis)} ms, ${preflight.fonts} fonts); best of ${String(bestOf)}, ${String(repairs)} repairs`,
       );

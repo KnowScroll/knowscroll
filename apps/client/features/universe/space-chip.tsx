@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { borderWidth, overlay, radius, space, spacing, target } from '@knowscroll/design-tokens';
 import { Icon, Text, toggleSemantics, useFocusRing, type IconName } from '@knowscroll/ui';
+import { PressReach, raisedHitSlop } from './press-area';
 
 /** The accent of the Lately dot: teal, the "active" colour of the library. */
 const LATELY_DOT = '#14C79B';
@@ -9,7 +10,7 @@ const GLASS_FILL = 'rgba(10,20,28,0.55)';
 
 /**
  * The pill controls drawn on the map (`pillsp` / `pillgh` in the artboards): cream and solid, or
- * outlined on the sky. 44 px tall, so the thumb always lands.
+ * outlined on the sky. 44 px tall, with a press area raised to 48 (`press-area.tsx`), so the thumb always lands.
  */
 export function SpaceChip({
   label,
@@ -46,6 +47,7 @@ export function SpaceChip({
       {...(toggled === undefined ? { accessibilityRole: 'button' as const } : toggleSemantics(toggled))}
       accessibilityLabel={accessibilityLabel ?? label}
       onPress={onPress}
+      hitSlop={raisedHitSlop()}
       {...focus.props}
       style={[styles.chip, solid ? styles.solid : styles.ghost, glass && !solid ? styles.glass : null, focus.style]}
     >
@@ -64,6 +66,7 @@ export function SpaceChip({
         </Text>
       </View>
       {trailingIcon ? <Icon name={trailingIcon} size={16} color={foreground} strokeWidth={2.4} /> : null}
+      <PressReach edge={solid ? 0 : borderWidth.hairline} />
     </Pressable>
   );
 }

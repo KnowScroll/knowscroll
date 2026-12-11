@@ -99,7 +99,7 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
   },
   {
     title: 'Universe',
-    where: 'While the map is focused',
+    where: 'While the keyboard is on the Universe screen: the map, its places, the rail, the chips or the header',
     shortcuts: [
       { keys: ['←', '↑', '→', '↓'], spoken: 'Arrow keys', action: 'Pan' },
       { keys: ['+', '−'], spoken: 'Plus and minus', action: 'Zoom in and out' },
