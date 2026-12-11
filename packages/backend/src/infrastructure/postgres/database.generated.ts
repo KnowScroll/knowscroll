@@ -1991,6 +1991,24 @@ export interface RoomsMembers {
   room_id: string;
 }
 
+export interface RoomsMessageMentions {
+  account_id: string | null;
+  discussion_id: string;
+  length: number;
+  message_sequence: Int8;
+  resident: string | null;
+  start_at: number;
+  target_kind: string;
+}
+
+export interface RoomsMessageReactions {
+  account_id: string;
+  discussion_id: string;
+  kind: string;
+  message_sequence: Int8;
+  reacted_at: Timestamp;
+}
+
 export interface RoomsMessages {
   ai_kind: string | null;
   asset_id: string | null;
@@ -2006,6 +2024,7 @@ export interface RoomsMessages {
   message_id: string;
   note: string | null;
   recorded_at: Timestamp;
+  reply_to_sequence: Int8 | null;
   sequence: Int8;
   topic_discussion_id: string | null;
   trigger: string | null;
@@ -2778,6 +2797,8 @@ export interface DB {
   "rooms.discussions": RoomsDiscussions;
   "rooms.invitations": RoomsInvitations;
   "rooms.members": RoomsMembers;
+  "rooms.message_mentions": RoomsMessageMentions;
+  "rooms.message_reactions": RoomsMessageReactions;
   "rooms.message_snippets": RoomsMessageSnippets;
   "rooms.message_useful": RoomsMessageUseful;
   "rooms.messages": RoomsMessages;
