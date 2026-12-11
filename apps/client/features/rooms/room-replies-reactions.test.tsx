@@ -93,6 +93,16 @@ describe('mentions in a message', () => {
     expect(screen.getByText('@Lena you were half right')).toBeOnTheScreen();
   });
 
+  it('names the person on the reader’s own bubble too, with a dotted handle in the text', async () => {
+    const asha = { ...person(4, 'Asha'), handle: 'ci.asha' };
+    const text = '@ci.asha it is both, I think';
+    const mentions: RoomMention[] = [{ kind: 'person', person: asha, ...place(text, '@ci.asha') }];
+    await show([say(1, mira, text, { mentions })]);
+    expect(screen.getByLabelText('mentions Asha')).toBeOnTheScreen();
+    expect(screen.getByText('@Asha')).toBeOnTheScreen();
+    expect(screen.getByText('@Asha it is both, I think')).toBeOnTheScreen();
+  });
+
   it('draws a resident as a chip too, and the screen reader still hears that it is an AI resident', async () => {
     const text = 'no idea. @Vega how big would the ring look?';
     const mentions: RoomMention[] = [{ kind: 'resident', resident: vega, ...place(text, '@Vega') }];
