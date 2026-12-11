@@ -36,6 +36,7 @@ import {
   RoomSpeechTriggerSchema,
   SendRoomMessageSchema,
   RoomViewSchema,
+  RoomYouSchema,
   SetRoomPreferencesSchema,
   SetRoomPresenceSchema,
   roomsContract,
@@ -702,5 +703,21 @@ describe('private room links', () => {
     expect(Object.keys(roomsContract)).toEqual(
       expect.arrayContaining(['createLink', 'revokeLink', 'resolveLink', 'joinByLink', 'deleteRoom']),
     );
+  });
+});
+
+describe('a member’s own invite link on the room view', () => {
+  const you = { aiLevel: 'off' as const, notify: 'all' as const, keepOut: false };
+
+  it('says only when the link ends, and no secret or other field', () => {
+    expect(RoomYouSchema.safeParse(you).success).toBe(true);
+    expect(RoomYouSchema.safeParse({ ...you, link: { expiresAt: '2026-12-19T10:00:00.000Z' } }).success).toBe(true);
+    expect(RoomYouSchema.safeParse({ ...you, link: {} }).success).toBe(false);
+    expect(
+      RoomYouSchema.safeParse({
+        ...you,
+        link: { expiresAt: '2026-12-19T10:00:00.000Z', token: `ksri_${'a'.repeat(43)}` },
+      }).success,
+    ).toBe(false);
   });
 });

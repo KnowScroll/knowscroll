@@ -29,7 +29,7 @@ const bytesOf = (hexHash: string): Buffer => Buffer.from(hexHash, 'hex');
 
 /**
  * Postgres invite links (migration 0138). The use cases decide who may make, read or take back a link; this only runs queries. A link
- * is revoked, never updated in any other way, and a room has at most one that has not been (a partial unique index).
+ * is revoked, never updated in any other way, and a member has at most one in a room that has not been (a partial unique index).
  */
 export const linkStore: LinkStore = {
   async byHash(scope, tokenHash) {
@@ -51,21 +51,24 @@ export const linkStore: LinkStore = {
     return row === undefined ? undefined : linkOf(row);
   },
 
-  async standing(lock) {
-    const row = await sharedTransactionOf(lock.shared)
+  async active(lock) {
+    const rows = await sharedTransactionOf(lock.shared)
       .selectFrom('rooms.invite_links')
       .select(LINK_COLUMNS)
       .where('room_id', '=', lock.roomId)
       .where('revoked_at', 'is', null)
-      .executeTakeFirst();
-    return row === undefined ? undefined : linkOf(row);
+      .orderBy('created_at')
+      .execute();
+    return rows.map(linkOf);
   },
 
   async replace(lock, link) {
     const trx = sharedTransactionOf(lock.shared);
     // `greatest` keeps the check `revoked_at >= created_at` true if a process's clock is a little behind the one that made the link.
     await sql`update rooms.invite_links set revoked_at = greatest(created_at, ${link.now})
-      where room_id = ${lock.roomId}::uuid and revoked_at is null`.execute(trx);
+      where room_id = ${lock.roomId}::uuid and created_by_account_id = ${link.createdByAccountId}::uuid and revoked_at is null`.execute(
+      trx,
+    );
     // An ended link is kept long enough to tell its holder that it ended (30 days from the moment it did).
     await sql`delete from rooms.invite_links
       where room_id = ${lock.roomId}::uuid and least(revoked_at, expires_at) < ${endedLinkCutoff(link.now)}`.execute(
@@ -84,16 +87,17 @@ export const linkStore: LinkStore = {
       .execute();
   },
 
-  async revokeStanding(lock, now) {
+  async revokeAll(lock, now) {
     const result = await sql`update rooms.invite_links set revoked_at = greatest(created_at, ${now})
       where room_id = ${lock.roomId}::uuid and revoked_at is null`.execute(sharedTransactionOf(lock.shared));
     return Number(result.numAffectedRows ?? 0) > 0;
   },
 
   async revokeMadeBy(lock, accountId, now) {
-    await sql`update rooms.invite_links set revoked_at = greatest(created_at, ${now})
+    const result = await sql`update rooms.invite_links set revoked_at = greatest(created_at, ${now})
       where room_id = ${lock.roomId}::uuid and created_by_account_id = ${accountId}::uuid and revoked_at is null`.execute(
       sharedTransactionOf(lock.shared),
     );
+    return Number(result.numAffectedRows ?? 0) > 0;
   },
 };

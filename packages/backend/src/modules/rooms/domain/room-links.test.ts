@@ -5,7 +5,8 @@ import {
   judgeLink,
   linkExpiry,
   linkState,
-  mayTakeBackLink,
+  linkWorks,
+  linksToTakeBack,
   type LinkFacts,
 } from './room-links.js';
 
@@ -50,11 +51,26 @@ describe('the life of a link', () => {
   });
 });
 
-describe('who may take a link back', () => {
-  it('is the maker of the room and the member who made the link, and nobody else', () => {
-    expect(mayTakeBackLink({ isRoomMaker: true, madeTheLink: false })).toBe(true);
-    expect(mayTakeBackLink({ isRoomMaker: false, madeTheLink: true })).toBe(true);
-    expect(mayTakeBackLink({ isRoomMaker: false, madeTheLink: false })).toBe(false);
+describe('which links are taken back', () => {
+  it('is every link of the room for its maker, and only the member’s own for anyone else', () => {
+    expect(linksToTakeBack({ isRoomMaker: true })).toBe('all');
+    expect(linksToTakeBack({ isRoomMaker: false })).toBe('own');
+  });
+});
+
+describe('whether a link works now', () => {
+  const room = { invitesOpen: true, makerAccountId: 'maker' };
+  const link = { createdByAccountId: 'member', revokedAt: null, expiresAt: later(60_000) };
+
+  it('works until it ran out or was taken back', () => {
+    expect(linkWorks(link, room, now)).toBe(true);
+    expect(linkWorks({ ...link, expiresAt: now }, room, now)).toBe(false);
+    expect(linkWorks({ ...link, revokedAt: later(-1) }, room, now)).toBe(false);
+  });
+
+  it('stops for a member’s link while invites are off, and never for the maker’s', () => {
+    expect(linkWorks(link, { ...room, invitesOpen: false }, now)).toBe(false);
+    expect(linkWorks({ ...link, createdByAccountId: 'maker' }, { ...room, invitesOpen: false }, now)).toBe(true);
   });
 });
 

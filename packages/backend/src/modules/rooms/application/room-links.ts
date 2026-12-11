@@ -15,7 +15,7 @@ import {
 } from '@knowscroll/contracts';
 import type { z } from 'zod';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
-import { judgeLink, linkExpiry, mayTakeBackLink, type LinkVerdict } from '../domain/room-links.js';
+import { judgeLink, linkExpiry, linksToTakeBack, type LinkVerdict } from '../domain/room-links.js';
 import { mayInvite } from '../domain/private-rooms.js';
 import { receiptBase, runCommand, runEntered } from './command.js';
 import { enterLocked, enterRoom, type EnteredRoom } from './gate.js';
@@ -88,8 +88,8 @@ export function makeRoomLinks(p: RoomPorts) {
 
   return {
     /**
-     * A member makes the room's invite link: any member while invites are on, the maker always. The link there was stops working at
-     * once, so a room has one. The first answer carries the secret; the same command again carries the same link and no secret.
+     * A member makes an invite link: any member while invites are on, the maker always. The member's own earlier link stops working
+     * at once, so each member has one; other members' links go on. The first answer carries the secret; the same command again carries the same link and no secret.
      */
     async createRoomLink(
       authority: PersonalAuthority,
@@ -152,8 +152,8 @@ export function makeRoomLinks(p: RoomPorts) {
     },
 
     /**
-     * Takes back the room's link, so it stops working at once. The maker may, and so may the member who made it. With no link to take
-     * back, nothing is accepted: a retry never claims an effect that did not happen.
+     * Takes back links so they stop working at once: the maker takes back every link of the room, a member their own. With none to
+     * take back, nothing is accepted: a retry never claims an effect that did not happen.
      */
     revokeRoomLink(
       authority: PersonalAuthority,
@@ -172,17 +172,16 @@ export function makeRoomLinks(p: RoomPorts) {
         mode: 'write',
         async decide({ scope, entered, now }) {
           const { lock, owner, standing } = entered;
-          const link = await p.links.standing(lock);
-          if (link === undefined) return refuse('unavailable');
-          if (
-            !mayTakeBackLink({
-              isRoomMaker: standing.room.makerAccountId === owner.accountId,
-              madeTheLink: link.createdByAccountId === owner.accountId,
-            })
-          )
-            return refuse('unavailable');
+          const scopeOfRevoke = linksToTakeBack({ isRoomMaker: standing.room.makerAccountId === owner.accountId });
+          const standingLinks = await p.links.active(lock);
+          const taking =
+            scopeOfRevoke === 'all'
+              ? standingLinks
+              : standingLinks.filter((link) => link.createdByAccountId === owner.accountId);
+          if (taking.length === 0) return refuse('unavailable');
           return ok(async () => {
-            await p.links.revokeStanding(lock, now);
+            if (scopeOfRevoke === 'all') await p.links.revokeAll(lock, now);
+            else await p.links.revokeMadeBy(lock, owner.accountId, now);
             return RoomLinkRevocationSchema.parse({
               ...receiptBase(scope, now, command.commandId),
               operation: 'room.link-revoke',

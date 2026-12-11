@@ -6,15 +6,16 @@
 -- member gets a friend request to, and the one whose leaving or deleting their account ends it. `expires_at` is fixed when the link is
 -- made (`KS_ROOMS_INVITE_LINK_DAYS`, seven by default); whether a link has expired is decided at read time against it, nothing sweeps
 -- it. `revoked_at` is set when the link is replaced by a newer one, taken back, or its maker leaves.
---   One active link a room: the partial unique index on `room_id where revoked_at is null`. Making a new link revokes the old one first,
---   in the same transaction, whether or not it had expired.
+--   One active link for each member of a room: the partial unique index on `(room_id, created_by_account_id) where revoked_at is null`.
+--   Making a new link revokes the same member's old one first, in the same transaction, whether or not it had expired; other members'
+--   links are left alone. The room's maker takes back every link of the room at once, and any other member only their own.
 --   rooms.rooms.join_rule: dropped. Nothing has read it since 0137 (every rule reads from the room's kind), and the code that wrote it no
 --   longer does.
--- Query shapes: resolve or join by the secret's hash (unique index); the room's active link, to replace or revoke it (the partial unique
---   index); the links of a room, to purge them (`invite_links_by_room`); the links a person made, to end them when they leave or delete
---   their account (`invite_links_by_creator`).
--- Growth: a room has at most one active link and the ended ones of the last 30 days (making a link deletes older ended ones); a room
---   holds at most 100 people. The rows go with the room.
+-- Query shapes: resolve or join by the secret's hash (unique index); the room's active links, to count, replace or revoke them (the
+--   partial unique index, whose first column is the room); the links of a room, to purge them (`invite_links_by_room`); the links a
+--   person made, to end them when they leave or delete their account (`invite_links_by_creator`).
+-- Growth: a member has at most one active link in a room, and the ended ones of the last 30 days stay (making a link deletes older ended
+--   ones); a room holds at most 100 people, so at most 100 active links. The rows go with the room.
 -- Retention: an ended link is kept 30 days so a person who holds its secret is told it ended and not that it never was. The 30 days are
 --   counted from the time it ended: `revoked_at`, or `expires_at` when it ran out.
 -- Erasure: `created_by_account_id` names an account. Account deletion deletes the person's links (a room is communication and goes on,
@@ -41,7 +42,7 @@ create table rooms.invite_links (
 
 -- The table is new and empty, and the migrator runs in one transaction, so the indexes cannot be built concurrently.
 -- squawk-ignore require-concurrent-index-creation
-create unique index invite_links_one_active on rooms.invite_links(room_id) where revoked_at is null;
+create unique index invite_links_one_active on rooms.invite_links(room_id, created_by_account_id) where revoked_at is null;
 -- squawk-ignore require-concurrent-index-creation
 create index invite_links_by_room on rooms.invite_links(room_id);
 -- squawk-ignore require-concurrent-index-creation

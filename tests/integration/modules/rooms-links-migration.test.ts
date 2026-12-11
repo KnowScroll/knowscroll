@@ -34,7 +34,7 @@ describe('migration 0138 over existing rooms (real PostgreSQL)', () => {
     await empty.drop();
   });
 
-  it('drops the stored join rule, keeps every room and holds a room to one live link', async () => {
+  it('drops the stored join rule, keeps every room and holds a member to one live link in a room', async () => {
     const migrations = loadMigrations();
     const before = migrations.slice(
       0,
@@ -77,22 +77,29 @@ describe('migration 0138 over existing rooms (real PostgreSQL)', () => {
       { slug: 'old-private-room', kind: 'private', maker_account_id: accountId, topic_id: null },
     ]);
 
-    const link = (overrides: { roomId?: string; secret?: Buffer; expires?: Date; revoked?: Date | null } = {}) =>
+    const otherAccountId = randomUUID();
+    await sql`insert into identity.accounts (id) values (${otherAccountId}::uuid)`.execute(handle.db);
+    const link = (
+      overrides: { roomId?: string; secret?: Buffer; expires?: Date; revoked?: Date | null; by?: string } = {},
+    ) =>
       handle.db
         .insertInto('rooms.invite_links')
         .values({
           link_id: randomUUID(),
           room_id: overrides.roomId ?? privateId,
           token_hash: overrides.secret ?? randomBytes(32),
-          created_by_account_id: accountId,
+          created_by_account_id: overrides.by ?? accountId,
           created_at: created,
           expires_at: overrides.expires ?? new Date(created.getTime() + 86_400_000),
           revoked_at: overrides.revoked ?? null,
         })
         .execute();
     await link();
-    // A second live link for the same room is refused; a taken-back one beside it is not, and neither is a live link of another room.
+    // A second live link by the same member in the same room is refused; a taken-back one beside it is not, and neither is a live link
+    // of another member in that room or of the same member in another room.
     await expect(link()).rejects.toThrow(/invite_links_one_active/);
+    await link({ by: otherAccountId });
+    await expect(link({ by: otherAccountId })).rejects.toThrow(/invite_links_one_active/);
     await link({ revoked: new Date(created.getTime() + 1000) });
     await link({ roomId: libraryId });
     // A secret is a SHA-256: exactly 32 bytes, and no two links share one.

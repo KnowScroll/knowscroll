@@ -180,17 +180,17 @@ export interface LinkStore {
   byHash(scope: PersonalScopeTx, tokenHash: string): Promise<LinkRow | undefined>;
   /** The same read under the room's lock, to decide on. A link of another room is absent. */
   byHashIn(lock: RoomLock, tokenHash: string): Promise<LinkRow | undefined>;
-  /** The room's link that has not been replaced or taken back (it may have run out). */
-  standing(lock: RoomLock): Promise<LinkRow | undefined>;
+  /** Every link of the room that has not been replaced or taken back, whoever made it (some may have run out). */
+  active(lock: RoomLock): Promise<readonly LinkRow[]>;
   /**
-   * Makes a link the room's one live link: whichever link had not been taken back is taken back first (run out or not), and the links
-   * that ended more than the retention ago are deleted.
+   * Makes a link the live link of the member who made it: whichever link that member had not taken back is taken back first (run out
+   * or not), other members' links are left alone, and the links that ended more than the retention ago are deleted.
    */
   replace(lock: RoomLock, link: NewLink): Promise<void>;
-  /** Takes back the room's link that has not been taken back. Returns whether there was one. */
-  revokeStanding(lock: RoomLock, now: Date): Promise<boolean>;
-  /** Takes back every link this member made in this room: they left or were removed. */
-  revokeMadeBy(lock: RoomLock, accountId: string, now: Date): Promise<void>;
+  /** Takes back every link of the room that has not been taken back, whoever made it. Returns whether there was one. */
+  revokeAll(lock: RoomLock, now: Date): Promise<boolean>;
+  /** Takes back every link this member made in this room, when they take it back, leave or are removed. Returns whether there was one. */
+  revokeMadeBy(lock: RoomLock, accountId: string, now: Date): Promise<boolean>;
 }
 
 export interface ReceiptKey {

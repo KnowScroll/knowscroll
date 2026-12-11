@@ -3,8 +3,8 @@
  * shows and joins by it, and joining sends the person who made the link a friend request when nothing stands between them. Evidence
  * label: CI fixture accounts, the real use cases and the real database, no model.
  *
- * What is proved here: the secret is shown once and only its hash is stored; one active link a room, and a new one ends the old; who may
- * make and take back a link; that every link that cannot be used reads the same to a stranger; that a person who holds a real link is
+ * What is proved here: the secret is shown once and only its hash is stored; one active link for each member of a room, and a new one ends that member's old one; who may
+ * make a link and who takes which back (the maker every link, a member their own); that every link that cannot be used reads the same to a stranger; that a person who holds a real link is
  * told exactly why it did not work (ended, taken back, room full) and never why they were kept out (a block, a removal, a room that is
  * gone); a block never shows through a different answer; joining twice and joining by one's own link change nothing; the friend
  * request is made only when the two are not friends, nothing is pending either way and neither blocked the other, and never accepts
@@ -138,7 +138,7 @@ describe('private room invite links (real PostgreSQL)', () => {
       expect(await linkRows(roomId)).toHaveLength(1);
     });
 
-    it('ends the old link when a new one is made, so there is one active link a room', async () => {
+    it('ends a member’s own old link when they make a new one, so there is one active link for each member', async () => {
       const maker = await person();
       const [friend] = [await person()];
       await befriend(world.friends, maker, friend);
@@ -153,6 +153,26 @@ describe('private room invite links (real PostgreSQL)', () => {
       expect(await resolve(friend, first)).toMatchObject({ status: 'unavailable' });
       expect(await resolve(friend, second)).toMatchObject({ status: 'available' });
       expect(await joinedBy(friend, second)).toMatchObject({ outcome: 'accepted', joined: true });
+    });
+
+    it('lets each member hold a link of their own: a member making one leaves the maker’s link alone', async () => {
+      const maker = await person();
+      const [member, guest] = [await person(), await person()];
+      await befriend(world.friends, maker, member);
+      const roomId = await makePrivateRoom(world, maker, { friends: [member] });
+      unwrap(await joinRoom(world, member, roomId));
+      const byMaker = await linkFor(maker, roomId);
+      const byMember = await linkFor(member, roomId);
+      const rows = await linkRows(roomId);
+      expect(rows.filter((row) => row.revoked_at === null)).toHaveLength(2);
+      expect(await resolve(guest, byMaker)).toMatchObject({ status: 'available' });
+      expect(await resolve(guest, byMember)).toMatchObject({ status: 'available' });
+      // The member making a second link ends only their first.
+      const again = await linkFor(member, roomId);
+      expect(await resolve(guest, byMember)).toMatchObject({ status: 'unavailable' });
+      expect(await resolve(guest, again)).toMatchObject({ status: 'available' });
+      expect(await resolve(guest, byMaker)).toMatchObject({ status: 'available' });
+      expect((await linkRows(roomId)).filter((row) => row.revoked_at === null)).toHaveLength(2);
     });
 
     it('lets any member make one while invites are on, and only the maker once they are off', async () => {
@@ -200,7 +220,7 @@ describe('private room invite links (real PostgreSQL)', () => {
       unwrap(await joinRoom(world, one, roomId));
       unwrap(await joinRoom(world, two, roomId));
       const first = await linkFor(one, roomId);
-      // A member who did not make it may not take it back.
+      // A member who made no link has none to take back, and may not take back another's.
       expect(await revokeLink(two, roomId)).toEqual({ kind: 'refused', code: 'unavailable' });
       expect(await resolve(maker, first)).toMatchObject({ status: 'available' });
       // The member who made it does.
@@ -215,6 +235,70 @@ describe('private room invite links (real PostgreSQL)', () => {
       const outsider = await person();
       await linkFor(maker, roomId);
       expect(await revokeLink(outsider, roomId)).toEqual({ kind: 'refused', code: 'unavailable' });
+    });
+
+    it('lets the maker take back every link of the room at once, and a member only their own', async () => {
+      const maker = await person();
+      const [one, two] = [await person(), await person()];
+      for (const friend of [one, two]) await befriend(world.friends, maker, friend);
+      const roomId = await makePrivateRoom(world, maker, { friends: [one, two] });
+      unwrap(await joinRoom(world, one, roomId));
+      unwrap(await joinRoom(world, two, roomId));
+      const [byMaker, byOne, byTwo] = [
+        await linkFor(maker, roomId),
+        await linkFor(one, roomId),
+        await linkFor(two, roomId),
+      ];
+      // A member's revoke is their own and leaves the other two.
+      unwrap(await revokeLink(one, roomId));
+      expect(await resolve(maker, byOne)).toMatchObject({ status: 'unavailable' });
+      expect(await resolve(maker, byMaker)).toMatchObject({ status: 'available' });
+      expect(await resolve(maker, byTwo)).toMatchObject({ status: 'available' });
+      // The member who has none left has nothing to take back.
+      expect(await revokeLink(one, roomId)).toEqual({ kind: 'refused', code: 'unavailable' });
+      // The maker's revoke takes back every active link, their own included, and no link of another room.
+      const other = await makePrivateRoom(world, maker, { name: 'Other' });
+      const otherLink = await linkFor(maker, other);
+      unwrap(await revokeLink(maker, roomId));
+      expect(await resolve(maker, byMaker)).toMatchObject({ status: 'unavailable' });
+      expect(await resolve(maker, byTwo)).toMatchObject({ status: 'unavailable' });
+      expect((await linkRows(roomId)).filter((row) => row.revoked_at === null)).toEqual([]);
+      expect(await resolve(maker, otherLink)).toMatchObject({ status: 'available' });
+    });
+
+    it('tells each member whether they have a link and when it ends, and the maker how many links the room has, never the secret', async () => {
+      const maker = await person();
+      const [one, two] = [await person(), await person()];
+      for (const friend of [one, two]) await befriend(world.friends, maker, friend);
+      const roomId = await makePrivateRoom(world, maker, { friends: [one, two] });
+      unwrap(await joinRoom(world, one, roomId));
+      unwrap(await joinRoom(world, two, roomId));
+      expect((await memberView(world, one, roomId)).you.link).toBeUndefined();
+      expect((await memberView(world, maker, roomId)).activeLinks).toBe(0);
+      const made = unwrap(await createLink(one, roomId));
+      await linkFor(maker, roomId);
+      const own = await memberView(world, one, roomId);
+      expect(own.you.link).toEqual({ expiresAt: made.acceptance.expiresAt });
+      expect(JSON.stringify(own)).not.toContain('ksri_');
+      expect((await memberView(world, two, roomId)).you.link).toBeUndefined();
+      // Only the maker is told how many links the room has: members see their own and nothing about anyone else's.
+      expect(own.activeLinks).toBeUndefined();
+      expect((await memberView(world, maker, roomId)).activeLinks).toBe(2);
+      // A link that ran out or was taken back is not active.
+      unwrap(await revokeLink(one, roomId));
+      expect((await memberView(world, one, roomId)).you.link).toBeUndefined();
+      expect((await memberView(world, maker, roomId)).activeLinks).toBe(1);
+      advance(7 * DAY_MS);
+      expect((await memberView(world, maker, roomId)).activeLinks).toBe(0);
+      expect((await memberView(world, maker, roomId)).you.link).toBeUndefined();
+      // A member's link does not work once invites are off, so it is neither theirs nor counted.
+      await linkFor(two, roomId);
+      unwrap(
+        await world.rooms.setInvitesOpen(maker.authority, { version, commandId: randomUUID(), roomId, open: false }),
+      );
+      expect((await memberView(world, two, roomId)).you.link).toBeUndefined();
+      expect((await memberView(world, maker, roomId)).activeLinks).toBe(0);
+      advance(-7 * DAY_MS);
     });
 
     it('is ended when the member who made the link leaves the room, or is removed, and holders are told it ended', async () => {

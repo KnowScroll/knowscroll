@@ -25,9 +25,26 @@ export function linkState(link: { readonly revokedAt: Date | null; readonly expi
   return now.getTime() >= link.expiresAt.getTime() ? 'expired' : 'active';
 }
 
-/** The maker takes back the room's link; so does the member who made it, since it was theirs to make. */
-export const mayTakeBackLink = (facts: { readonly isRoomMaker: boolean; readonly madeTheLink: boolean }): boolean =>
-  facts.isRoomMaker || facts.madeTheLink;
+/**
+ * Which links a take-back ends. A room has one link for each member, so the maker's take-back ends all of them (the room stops
+ * letting anyone in by link) and a member's ends their own.
+ */
+export const linksToTakeBack = (facts: { readonly isRoomMaker: boolean }): 'all' | 'own' =>
+  facts.isRoomMaker ? 'all' : 'own';
+
+/**
+ * Whether a link lets people in now, as the room stands: it has not run out or been taken back, and either invites are on or the
+ * room's maker made it. The one rule behind the room view's "your link" and "links the room has", so neither shows a link that
+ * `judgeLink` would turn away. (A link whose member has left is already taken back when they leave.)
+ */
+export function linkWorks(
+  link: { readonly createdByAccountId: string; readonly revokedAt: Date | null; readonly expiresAt: Date },
+  room: { readonly invitesOpen: boolean; readonly makerAccountId: string | null },
+  now: Date,
+): boolean {
+  if (linkState(link, now) !== 'active') return false;
+  return room.invitesOpen || room.makerAccountId === link.createdByAccountId;
+}
 
 export interface LinkFacts {
   readonly now: Date;

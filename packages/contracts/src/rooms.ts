@@ -384,6 +384,11 @@ export const RoomYouSchema = z.strictObject({
   noticeSeenAt: z.iso.datetime().optional(),
   /** Present, and true, only for the person who made a private room: they rename it, remove people and may turn invites off. */
   isMaker: z.literal(true).optional(),
+  /**
+   * Present only while the caller has an invite link that works, and then only when it ends: never the secret, which is shown once,
+   * when the link is made. A link that ran out, was taken back or stopped working because invites were turned off is absent.
+   */
+  link: z.strictObject({ expiresAt: z.iso.datetime() }).optional(),
 });
 export type RoomYou = z.infer<typeof RoomYouSchema>;
 
@@ -676,6 +681,8 @@ export const RoomViewSchema = z.discriminatedUnion('status', [
     maker: PublicPersonRefSchema.optional(),
     /** For a private room: whether any member may invite (the maker always may). Absent in any other room. */
     invitesOpen: z.boolean().optional(),
+    /** For the maker of a private room only: how many invite links the room has that work now. Absent for every other member and room. */
+    activeLinks: Counter.optional(),
     /** A resident's welcome, until the member has read the AI notice. */
     welcome: RoomWelcomeSchema.optional(),
     /** A resident's "while you were away", for a member who came back after a long absence. */
@@ -1802,6 +1809,12 @@ export const ROOM_COUNT_AND_ACTIVITY_FIELDS: readonly {
     why: 'when the newest visible message a person wrote was sent: the words of a resident do not count (D-243)',
   },
   { route: 'read', view: 'member', path: 'memberTotal', why: 'current members, for the room menu' },
+  {
+    route: 'read',
+    view: 'member',
+    path: 'activeLinks',
+    why: 'how many invite links a private room has that work now, for its maker\'s "Stop all links"; no member sees it but the maker, and it names no person',
+  },
   { route: 'read', view: 'member', path: 'you.noticeSeenAt', why: 'when the caller read the AI notice: their own' },
   {
     route: 'list',
