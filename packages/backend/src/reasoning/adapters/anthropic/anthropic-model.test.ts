@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ModelNotSentError, ModelOutcomeUnknownError, ModelRejectedError } from '../../application/ports.js';
 import {
   ANTHROPIC_API_VERSION,
@@ -6,6 +6,7 @@ import {
   makeAnthropicModelPort,
   type AnthropicSettings,
 } from './anthropic-model.js';
+import { answerEvents, controlledSse, messageStart, sseEvent, sseResponse } from '../messages/sse-fixture.js';
 
 /**
  * Conformance of the Anthropic transport against a fake `fetch` (CI fixture; no network). Every key and
@@ -322,5 +323,89 @@ describe('the Anthropic transport (fake fetch)', () => {
     expect(() =>
       makeAnthropicModelPort({ ...settings, model: 'claude-sonnet-5-5-20260101' as AnthropicSettings['model'] }),
     ).toThrow('unsupported model');
+  });
+});
+
+/** Opt-in streaming (D-485): the same events, the same reply; the Anthropic API and MiniMax speak one stream. */
+describe('the Anthropic transport, streamed (fake fetch)', () => {
+  const streaming: AnthropicSettings = {
+    ...settings,
+    requestTimeoutMs: 240_000,
+    stream: { idleTimeoutMs: 120_000, ceilingMs: 900_000 },
+    maxReplyBytes: 65_536,
+  };
+  const bytes = new Uint8Array([123, 125]);
+
+  it('adds stream: true to the request and nothing else, only when configured', () => {
+    const encoded = (of: AnthropicSettings) =>
+      JSON.parse(
+        decode(makeAnthropicModelPort(of, fakeFetch(() => new Response(okBody)).impl).encode(request)),
+      ) as Record<string, unknown>;
+    const off = encoded(settings);
+    const on = encoded(streaming);
+    expect(off).not.toHaveProperty('stream');
+    expect({ ...on, stream: undefined }).toEqual({ ...off, stream: undefined });
+    expect(on['stream']).toBe(true);
+  });
+
+  it('answers a streamed answer as the non-streaming call would, checking the model by its list of ids', async () => {
+    const fetch = fakeFetch(() => sseResponse(answerEvents('claude-sonnet-5-5', ['{"ok":', ' true}'])));
+    const port = makeAnthropicModelPort(streaming, fetch.impl);
+    expect(await port.send(port.encode(request), signal())).toEqual({
+      remoteId: 'msg_fixture_stream_01',
+      usage: { inputTokens: 20, outputTokens: 42, reasoningTokens: null, cachedTokens: null },
+      answer: { kind: 'text', text: '{"ok": true}', stop: 'end' },
+    });
+    expect(fetch.calls[0]?.init.headers).toMatchObject({
+      accept: 'text/event-stream',
+      'anthropic-version': ANTHROPIC_API_VERSION,
+    });
+    const other = await thrown(
+      makeAnthropicModelPort(streaming, fakeFetch(() => sseResponse(answerEvents('claude-sonnet-5', ['x']))).impl).send(
+        bytes,
+        signal(),
+      ),
+    );
+    expect((other as ModelRejectedError).code).toBe('MODEL_MISMATCH');
+  });
+
+  it('is unknown after an idle stall, a cut connection and a stream that ends early; a refusal is named', async () => {
+    vi.useFakeTimers();
+    try {
+      const sse = controlledSse();
+      const sent = thrown(makeAnthropicModelPort(streaming, fakeFetch(() => sse.response).impl).send(bytes, signal()));
+      sse.push(messageStart('claude-sonnet-5-5'));
+      await vi.advanceTimersByTimeAsync(121_000);
+      expect((await sent) as ModelOutcomeUnknownError).toMatchObject({ code: 'STREAM_IDLE_TIMEOUT' });
+    } finally {
+      vi.useRealTimers();
+    }
+    const cut = controlledSse();
+    const reset = thrown(makeAnthropicModelPort(streaming, fakeFetch(() => cut.response).impl).send(bytes, signal()));
+    cut.push(messageStart('claude-sonnet-5-5'));
+    cut.fail(new Error('socket hang up'));
+    expect(await reset).toMatchObject({ code: 'BODY_READ_INTERRUPTED' });
+    const early = await thrown(
+      makeAnthropicModelPort(streaming, fakeFetch(() => sseResponse([messageStart('claude-sonnet-5-5')])).impl).send(
+        bytes,
+        signal(),
+      ),
+    );
+    expect(early).toMatchObject({ code: 'STREAM_ENDED_EARLY' });
+    const refusal = await makeAnthropicModelPort(
+      streaming,
+      fakeFetch(() =>
+        sseResponse([
+          messageStart('claude-sonnet-5-5'),
+          sseEvent('message_delta', {
+            type: 'message_delta',
+            delta: { stop_reason: 'refusal' },
+            usage: { output_tokens: 3 },
+          }),
+          sseEvent('message_stop', { type: 'message_stop' }),
+        ]),
+      ).impl,
+    ).send(bytes, signal());
+    expect(refusal.answer).toMatchObject({ kind: 'unreadable', code: 'REPLY_REFUSED' });
   });
 });

@@ -193,7 +193,7 @@ describe('checking a cutroom-v2 result', () => {
 });
 
 describe('checking the file of a result', () => {
-  it('refuses before copying what the result itself says is over 64 MiB or outside 20 to 120 seconds (D-485)', () => {
+  it('refuses before copying what the result itself says is over 64 MiB or outside 20 to 120 seconds (D-486)', () => {
     expect(checkClaimedMedia(good())).toEqual([]);
     expect(checkClaimedMedia({ ...good(), mp4: { ...good().mp4, bytes: 64 * 1024 * 1024 + 1 } })).toEqual([
       'media_size',

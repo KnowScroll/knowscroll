@@ -111,7 +111,7 @@ describe('reading facts of a Scroll with play blocks (labelled CI fixtures, D-06
   });
 });
 
-describe('the facts of a Reel hold its length to 20 to 120 s (D-485)', () => {
+describe('the facts of a Reel hold its length to 20 to 120 s (D-486)', () => {
   const reel = {
     v: READING_FACTS_VERSION,
     measuresVersion: 'reel.v1',

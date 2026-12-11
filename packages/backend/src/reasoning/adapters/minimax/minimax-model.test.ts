@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ModelNotSentError, ModelOutcomeUnknownError, ModelRejectedError } from '../../application/ports.js';
 import {
   MINIMAX_MESSAGES_URL,
@@ -6,6 +6,17 @@ import {
   makeMiniMaxModelPort,
   type MiniMaxSettings,
 } from './minimax-model.js';
+import {
+  answerEvents,
+  controlledSse,
+  messageEnd,
+  messageStart,
+  ping,
+  sseEvent,
+  sseResponse,
+  textBlock,
+  thinkingBlock,
+} from '../messages/sse-fixture.js';
 
 /**
  * Conformance of the MiniMax transport against a fake `fetch` (CI fixture; no network). Every key
@@ -327,5 +338,228 @@ describe('the MiniMax transport (fake fetch)', () => {
     expect(() =>
       makeMiniMaxModelPort({ ...settings, model: 'MiniMax-M3.1-Flash-Preview' as MiniMaxSettings['model'] }),
     ).toThrow('unsupported model');
+  });
+});
+
+/**
+ * Opt-in streaming (D-485): the same transport asks for `"stream": true`, reads the events under an idle limit and an overall ceiling, and
+ * gives the very reply a non-streaming call gives. Fake `fetch` and fake timers; no network.
+ */
+describe('the MiniMax transport, streamed (fake fetch)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // The request deadline (240 s in production) is not what bounds a streamed call: these two are.
+  const streaming: MiniMaxSettings = {
+    ...settings,
+    requestTimeoutMs: 240_000,
+    stream: { idleTimeoutMs: 120_000, ceilingMs: 900_000 },
+    maxReplyBytes: 65_536,
+  };
+  const bytes = new Uint8Array([123, 125]);
+
+  it('asks for a stream only when configured to, and only that changes the request', () => {
+    const decode = (port: ReturnType<typeof makeMiniMaxModelPort>) =>
+      JSON.parse(new TextDecoder().decode(port.encode(request))) as Record<string, unknown>;
+    const off = decode(makeMiniMaxModelPort(settings, fakeFetch(() => new Response(okBody)).impl));
+    const on = decode(makeMiniMaxModelPort(streaming, fakeFetch(() => new Response(okBody)).impl));
+    expect(off).not.toHaveProperty('stream');
+    expect(on['stream']).toBe(true);
+    expect({ ...on, stream: undefined }).toEqual({ ...off, stream: undefined });
+  });
+
+  it('answers a normal streamed answer as the non-streaming call would', async () => {
+    const fetch = fakeFetch(() => sseResponse(answerEvents('MiniMax-M3', ['{"ok":', ' true}'])));
+    const port = makeMiniMaxModelPort(streaming, fetch.impl);
+    const reply = await port.send(port.encode(request), signal());
+    expect(reply).toEqual({
+      remoteId: 'msg_fixture_stream_01',
+      usage: { inputTokens: 20, outputTokens: 42, reasoningTokens: null, cachedTokens: null },
+      answer: { kind: 'text', text: '{"ok": true}', stop: 'end' },
+    });
+    expect(fetch.calls).toHaveLength(1);
+    expect(fetch.calls[0]?.url).toBe(MINIMAX_MESSAGES_URL);
+    expect(fetch.calls[0]?.init.headers).toMatchObject({ accept: 'text/event-stream', 'x-api-key': fixtureKey });
+  });
+
+  it('survives a steady answer that takes far longer than the 300 s a plain request may wait', async () => {
+    vi.useFakeTimers();
+    const sse = controlledSse();
+    const port = makeMiniMaxModelPort(streaming, fakeFetch(() => sse.response).impl);
+    const sent = port.send(bytes, signal());
+    // One event a minute for thirteen minutes: past 300 s and past the plain 240 s deadline, with the idle limit never reached and the
+    // 15 minute ceiling not reached either.
+    const events = [
+      messageStart('MiniMax-M3'),
+      ...thinkingBlock(0, ['a', 'long', 'think']),
+      ...textBlock(1, ['{"a"', ': 1}']),
+      ...messageEnd('end_turn', 9),
+    ];
+    expect(events.length).toBeGreaterThanOrEqual(13);
+    for (const event of events) {
+      sse.push(event);
+      await vi.advanceTimersByTimeAsync(60_000);
+    }
+    sse.end();
+    const reply = await sent;
+    expect(reply.answer).toEqual({ kind: 'text', text: '{"a": 1}', stop: 'end' });
+  });
+
+  it('is unknown when nothing arrives for the idle limit, however little of the ceiling has passed', async () => {
+    vi.useFakeTimers();
+    const sse = controlledSse();
+    const port = makeMiniMaxModelPort(streaming, fakeFetch(() => sse.response).impl);
+    const sent = thrown(port.send(bytes, signal()));
+    sse.push(messageStart('MiniMax-M3'));
+    await vi.advanceTimersByTimeAsync(119_000);
+    sse.push(ping());
+    await vi.advanceTimersByTimeAsync(119_000);
+    const afterSilence = await Promise.race([sent, Promise.resolve('still waiting')]);
+    expect(afterSilence).toBe('still waiting');
+    await vi.advanceTimersByTimeAsync(2_000);
+    const error = await sent;
+    expect(error).toBeInstanceOf(ModelOutcomeUnknownError);
+    expect((error as ModelOutcomeUnknownError).code).toBe('STREAM_IDLE_TIMEOUT');
+  });
+
+  it('is unknown at the overall ceiling even when events keep coming', async () => {
+    vi.useFakeTimers();
+    const sse = controlledSse();
+    const port = makeMiniMaxModelPort(
+      { ...streaming, stream: { idleTimeoutMs: 120_000, ceilingMs: 900_000 } },
+      fakeFetch(() => sse.response).impl,
+    );
+    const sent = thrown(port.send(bytes, signal()));
+    sse.push(messageStart('MiniMax-M3'));
+    for (let minute = 0; minute < 16; minute += 1) {
+      await vi.advanceTimersByTimeAsync(60_000);
+      sse.push(ping());
+    }
+    const error = await sent;
+    expect(error).toBeInstanceOf(ModelOutcomeUnknownError);
+    expect((error as ModelOutcomeUnknownError).code).toBe('STREAM_CEILING_TIMEOUT');
+  });
+
+  it('is unknown when the connection is cut mid-stream, or the body ends before message_stop', async () => {
+    const cut = controlledSse();
+    const port = makeMiniMaxModelPort(streaming, fakeFetch(() => cut.response).impl);
+    const sent = thrown(port.send(bytes, signal()));
+    cut.push(messageStart('MiniMax-M3') + textBlock(0, ['{"a"']).slice(0, 2).join(''));
+    cut.fail(Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }));
+    const reset = await sent;
+    expect(reset).toBeInstanceOf(ModelOutcomeUnknownError);
+    expect((reset as ModelOutcomeUnknownError).code).toBe('BODY_READ_INTERRUPTED');
+
+    const early = await thrown(
+      makeMiniMaxModelPort(
+        streaming,
+        fakeFetch(() => sseResponse(answerEvents('MiniMax-M3', ['x']).slice(0, -1))).impl,
+      ).send(bytes, signal()),
+    );
+    expect(early).toBeInstanceOf(ModelOutcomeUnknownError);
+    expect((early as ModelOutcomeUnknownError).code).toBe('STREAM_ENDED_EARLY');
+  });
+
+  it('is unknown when the caller aborts a stream that is being read', async () => {
+    const sse = controlledSse();
+    const caller = new AbortController();
+    const sent = thrown(makeMiniMaxModelPort(streaming, fakeFetch(() => sse.response).impl).send(bytes, caller.signal));
+    sse.push(messageStart('MiniMax-M3'));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    caller.abort();
+    const error = await sent;
+    expect(error).toBeInstanceOf(ModelOutcomeUnknownError);
+    expect((error as ModelOutcomeUnknownError).code).toBe('ABORTED_AFTER_DISPATCH');
+  });
+
+  it('reports a max_tokens stop with its text, and with no text at all when thinking used the budget', async () => {
+    const withText = await makeMiniMaxModelPort(
+      streaming,
+      fakeFetch(() => sseResponse(answerEvents('MiniMax-M3', ['{"cut'], { stopReason: 'max_tokens' }))).impl,
+    ).send(bytes, signal());
+    expect(withText.answer).toEqual({ kind: 'text', text: '{"cut', stop: 'max_tokens' });
+    const thinkingOnly = await makeMiniMaxModelPort(
+      streaming,
+      fakeFetch(() =>
+        sseResponse([
+          messageStart('MiniMax-M3'),
+          ...thinkingBlock(0, ['a long think']),
+          ...messageEnd('max_tokens', 32_000),
+        ]),
+      ).impl,
+    ).send(bytes, signal());
+    expect(thinkingOnly.answer).toEqual({ kind: 'text', text: '', stop: 'max_tokens' });
+    expect(thinkingOnly.usage.outputTokens).toBe(32_000);
+  });
+
+  it('records malformed events as an unreadable answer, an error event as a rejection and another model as MODEL_MISMATCH', async () => {
+    const malformed = await makeMiniMaxModelPort(
+      streaming,
+      fakeFetch(() => sseResponse([messageStart('MiniMax-M3'), 'event: content_block_delta\ndata: {"type": oops\n\n']))
+        .impl,
+    ).send(bytes, signal());
+    expect(malformed.answer).toMatchObject({ kind: 'unreadable', code: 'STREAM_EVENT_NOT_JSON' });
+    expect(malformed.usage.inputTokens).toBe(20);
+
+    const errored = await thrown(
+      makeMiniMaxModelPort(
+        streaming,
+        fakeFetch(() =>
+          sseResponse([
+            messageStart('MiniMax-M3'),
+            sseEvent('error', { type: 'error', error: { type: 'overloaded_error' } }),
+          ]),
+        ).impl,
+      ).send(bytes, signal()),
+    );
+    expect(errored).toBeInstanceOf(ModelRejectedError);
+    expect((errored as ModelRejectedError).code).toBe('PROVIDER_ERROR_OVERLOADED_ERROR');
+
+    const substitute = await thrown(
+      makeMiniMaxModelPort(streaming, fakeFetch(() => sseResponse(answerEvents('MiniMax-M2.7', ['x']))).impl).send(
+        bytes,
+        signal(),
+      ),
+    );
+    expect((substitute as ModelRejectedError).code).toBe('MODEL_MISMATCH');
+    expect((substitute as ModelRejectedError).usage?.outputTokens).toBe(42);
+  });
+
+  it('keeps every status mapping and reads a plain JSON answer to a streaming request as it always was', async () => {
+    const limited = await thrown(
+      makeMiniMaxModelPort(
+        streaming,
+        fakeFetch(() => new Response('{"type":"error","error":{"type":"rate_limit_error"}}', { status: 429 })).impl,
+      ).send(bytes, signal()),
+    );
+    expect(limited).toBeInstanceOf(ModelRejectedError);
+    expect((limited as ModelRejectedError).code).toBe('HTTP_429_RATE_LIMIT_ERROR');
+    const gateway = await thrown(
+      makeMiniMaxModelPort(streaming, fakeFetch(() => new Response('', { status: 504 })).impl).send(bytes, signal()),
+    );
+    expect(gateway).toBeInstanceOf(ModelOutcomeUnknownError);
+    const json = await makeMiniMaxModelPort(
+      streaming,
+      fakeFetch(() => new Response(okBody, { headers: { 'content-type': 'application/json' } })).impl,
+    ).send(bytes, signal());
+    expect(json.answer).toEqual({ kind: 'text', text: '{"ok": true}', stop: 'end' });
+  });
+
+  it('still refuses what never left: an aborted signal, an oversized request, a refused connection', async () => {
+    const fetch = fakeFetch(() => sseResponse([]));
+    const port = makeMiniMaxModelPort(streaming, fetch.impl);
+    const caller = new AbortController();
+    caller.abort();
+    expect(await thrown(port.send(bytes, caller.signal))).toBeInstanceOf(ModelNotSentError);
+    expect(await thrown(port.send(new Uint8Array(8_193), signal()))).toBeInstanceOf(ModelNotSentError);
+    expect(fetch.calls).toHaveLength(0);
+    const refused = await thrown(
+      makeMiniMaxModelPort(streaming, fakeFetch(() => Promise.reject(networkError('ECONNREFUSED'))).impl).send(
+        bytes,
+        signal(),
+      ),
+    );
+    expect(refused).toBeInstanceOf(ModelNotSentError);
   });
 });
