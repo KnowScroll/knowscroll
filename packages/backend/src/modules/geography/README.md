@@ -292,6 +292,38 @@ a planet. A foreign, unknown, hypothetical or non-system id answers `not_on_map`
 the catalogue or the map answers `temporarily_unavailable`, never a guessed topic. It writes nothing. _Implemented; unit
 tests in `application/system-topic.test.ts`._
 
+## The Scrolls read under a facet (#977, D-491)
+
+`ReadOwnFacetScrolls` (`READ_OWN_FACET_SCROLLS`, `POST /v1/universe/region/scrolls/read`, contract `universe-facet-scrolls.v1`) is
+the one read a galaxy needs that nothing stored: when a subject becomes a galaxy for a person, each facet is a planet and each Scroll
+they read under it is a region, so the client asks, for one of the person's own regions, which Scrolls they read under its facet.
+
+- **Authority.** The caller's current personal scope and an active owner, own Universe only. The region is found by id among this
+  person's own places (`placesById`, universe and epoch on every predicate), and its planet by the key it names. Another person's
+  id, a place that is not a region, a hypothetical region, an id nothing holds, and a region whose planet or facet the catalogue no
+  longer holds all answer `region_not_found` (`NOT_FOUND`): nothing says whether another person's place exists. A friend's visit
+  never has it; `sharing.ts` carries nothing of it.
+- **What it reads, in one personal transaction.** (1) The region and its planet, which give the topic and the facet. (2) From
+  Personal Context, the units read under the facet in the order they were first read (`READ_FACET_FIRST_READS`, an index of
+  candidates). (3) The same trusted read formation uses (`READ_TRUSTED_COVERAGE`), which checks Evidence and Content under the
+  root: only a unit it proves, under a meaning the catalogue still accepts, is read (`domain/facet-scrolls.ts`). (4) From Content, the
+  released Scrolls of that facet (`READ_RELEASED_FACET_SCROLLS`), handed only the proved units.
+- **What it answers.** The first 24 Scrolls the person read, in the order they first read them (a re-read never moves one), each as
+  the Scroll route's `assetId` and a title; and `more`, true when the library has at least one released Scroll of the facet the person
+  has not read. A released Scroll is an admitted asset whose current revision has active coverage binding the facet: one held for an
+  operator's read or withdrawn is never listed and never makes `more`. A unit read as a Reel counts as read, as it does for formation,
+  and is shown by its released Scroll. When more than 24 were read, the earliest 24 are listed and `more` is not raised for the rest:
+  it speaks of Scrolls not read.
+- **Unread land stays hidden (D-078, the owner's Q10).** Content is given the units read, so the unread Scrolls never leave it: it
+  returns the read ones and a yes or no. Nothing in the answer names or counts an unread Scroll, and the schema is strict, so
+  none can be added without a contract change.
+- **A gap is not an empty facet.** If the proof cannot be made (Content or Evidence moved while it was read, or the proof is too
+  wide), the answer is `status: 'unavailable'`; a read that observed nothing is an empty list. Retry is safe.
+- **Effects.** None. No run wakes, no exposure, evidence, demand or model call is made, and no revision moves.
+
+_Implemented; unit tests in `domain/facet-scrolls.test.ts` and `application/facet-scrolls.test.ts`; on PostgreSQL in
+`facet-scrolls.test.ts` (integration)._
+
 ## Public entry points and dependencies
 
 `public.ts` exports the use cases and queues. Other modules reach Geography only through it.
@@ -304,6 +336,7 @@ tests in `application/system-topic.test.ts`._
 | `READ_OWN_GEOGRAPHY`, `READ_OWN_DELTAS`           | Snapshot and catch-up reads                                                                                                                                                                               |
 | `READ_OWN_EMERGING`                               | Dust cues                                                                                                                                                                                                 |
 | `READ_OWN_PLACE_GROUPS`                           | The person's superclusters and clusters (#871)                                                                                                                                                            |
+| `READ_OWN_FACET_SCROLLS`                          | The Scrolls the person read under one of their regions' facet, and whether more are released (#977)                                                                                                       |
 | `READ_GEOGRAPHY_SCENE_INPUT`, `GEOGRAPHY_APPLIED` | Scenes' input and the same-transaction hook; Social reads the same input to draw the list a friend may visit (D-047), and Rooms to place a room's station beside a system of the caller's own map (D-051) |
 | `READ_GEOGRAPHY_CHANGED_SYSTEMS`                  | The systems with a place or route stamped after a revision: what a Scenes projection looks at again (D-417)                                                                                              |
 | `READ_OWN_REGION_CONSTRAINT`                      | Exact region authority for region encounters (U04)                                                                                                                                                        |
@@ -312,7 +345,7 @@ tests in `application/system-topic.test.ts`._
 
 Dependencies point inward: `adapters/` (Postgres, Nest wiring) use `application/` (run, apply,
 context, reads), which uses `domain/` (policy, formation, emerging). Geography reads Personal
-Context, Content's concept catalogue and Identity through their `public.ts`.
+Context, Content's concept catalogue and released Scrolls, and Identity through their `public.ts`.
 
 ## Configuration
 
@@ -564,5 +597,5 @@ two regions formed (D-052).
 
 ## Related
 
-Blueprint §8, §12, §13, §16. Decisions: D-409, D-416. Contracts: `packages/contracts/src/geography.ts`. Library plan:
+Blueprint §8, §12, §13, §16. Decisions: D-409, D-416, D-491. Contracts: `packages/contracts/src/geography.ts`. Library plan:
 `modules/content/domain/library/`. Scenes: `modules/scenes/README.md`.

@@ -20,10 +20,12 @@ import {
   makeAdmitCoverage,
   makeCoverageAdmissionPorts,
   planCoverageCatalogue,
+  readReleasedFacetScrolls,
 } from '@knowscroll/backend/modules/content/nest-providers';
 import {
   COVERAGE_POLICY,
   CONCEPT_CATALOGUE_VERSION,
+  READ_RELEASED_FACET_SCROLLS,
   type CoverageMapping,
   type CoverageCommand,
 } from '@knowscroll/backend/modules/content';
@@ -33,6 +35,7 @@ import {
   READ_COVERAGE_DIRTY,
   READ_COVERAGE_INPUTS,
   READ_EXPLORATION_SNAPSHOT,
+  READ_FACET_FIRST_READS,
   READ_TRUSTED_COVERAGE,
 } from '@knowscroll/backend/modules/personal-context';
 import { personalContextProviders } from '@knowscroll/backend/modules/personal-context/nest-providers';
@@ -45,6 +48,7 @@ import {
   READ_OWN_EMERGING,
   READ_OWN_PLACE_CONCEPTS,
   READ_OWN_PLACE_GROUPS,
+  READ_OWN_FACET_SCROLLS,
   PUBLISH_GEOGRAPHY_DELTA,
   type MaterialGeographyChange,
   type RequestCartography,
@@ -53,6 +57,7 @@ import {
   type ReadOwnEmerging,
   type ReadOwnPlaceConcepts,
   type ReadOwnPlaceGroups,
+  type ReadOwnFacetScrolls,
   type PublishGeographyDelta,
 } from '@knowscroll/backend/modules/geography';
 import {
@@ -122,6 +127,8 @@ export async function geographyWorld(
     [ENQUEUE, makeEnqueueJob(c.boss)],
     [READ_TRUSTED_COVERAGE, c.readTrustedCoverage],
     [READ_COVERAGE_INPUTS, buildFromProviders(personalContextProviders(), READ_COVERAGE_INPUTS, new Map())],
+    [READ_FACET_FIRST_READS, buildFromProviders(personalContextProviders(), READ_FACET_FIRST_READS, new Map())],
+    [READ_RELEASED_FACET_SCROLLS, readReleasedFacetScrolls],
     [CLEAR_COVERAGE_DIRTY, buildFromProviders(personalContextProviders(), CLEAR_COVERAGE_DIRTY, new Map())],
     [MARK_COVERAGE_DIRTY, buildFromProviders(personalContextProviders(), MARK_COVERAGE_DIRTY, new Map())],
     [READ_COVERAGE_DIRTY, buildFromProviders(personalContextProviders(), READ_COVERAGE_DIRTY, new Map())],
@@ -142,8 +149,14 @@ export async function geographyWorld(
     emerging = get<ReadOwnEmerging>(READ_OWN_EMERGING),
     placeConcepts = get<ReadOwnPlaceConcepts>(READ_OWN_PLACE_CONCEPTS),
     placeGroups = get<ReadOwnPlaceGroups>(READ_OWN_PLACE_GROUPS),
+    facetScrolls = get<ReadOwnFacetScrolls>(READ_OWN_FACET_SCROLLS),
     publish = get<PublishGeographyDelta>(PUBLISH_GEOGRAPHY_DELTA);
-  async function fixture(unit = `ci-geography-unit-${randomUUID()}`, t = topic, facets = [facet]) {
+  async function fixture(
+    unit = `ci-geography-unit-${randomUUID()}`,
+    t = topic,
+    facets = [facet],
+    title = 'Authored CI Geography source',
+  ) {
     const source = starterSource() as {
       assetId: string;
       reference: string;
@@ -153,7 +166,7 @@ export async function geographyWorld(
     source.assetId = randomUUID();
     source.reference = 'ci-only-synthetic-geography-map';
     source.publication.explanationUnitId = unit;
-    source.draft.title = 'Authored CI Geography source';
+    source.draft.title = title;
     const imported = await c.importScroll(source);
     if (imported.kind !== 'imported') throw new Error('CI fixture import refused');
     await database.db
@@ -437,6 +450,7 @@ export async function geographyWorld(
     emerging,
     placeConcepts,
     placeGroups,
+    facetScrolls,
     publish,
     scope,
     fixture,
