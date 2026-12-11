@@ -187,6 +187,17 @@ describe('the banner', () => {
   });
 });
 
+describe('the banner, when a notice goes away', () => {
+  it('drops a queued notice the server no longer lists (hidden message, room turned Off, blocked author)', () => {
+    const banner = createNoticeBanner();
+    banner.observe([], undefined);
+    expect(banner.observe([notice(2), notice(1)], undefined)?.noticeId).toBe(notice(1).noticeId);
+    // The first is no longer in the list at all: the next one shows, then none.
+    expect(banner.observe([notice(2)], undefined)?.noticeId).toBe(notice(2).noticeId);
+    expect(banner.observe([], undefined)).toBeUndefined();
+  });
+});
+
 describe('words and badges', () => {
   it('says who mentioned the person', () => {
     expect(noticeActorName(notice(1))).toBe('Omar');

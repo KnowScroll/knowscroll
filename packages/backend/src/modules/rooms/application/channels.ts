@@ -155,10 +155,13 @@ const watchOf = async (p: RoomPorts, lock: RoomLock, now: Date): Promise<RoomCha
 async function listFor(p: RoomPorts, scope: PersonalScopeTx, entered: EnteredRoom & { readonly member: MemberRow }) {
   const { lock, owner } = entered;
   const now = p.now();
+  const fellows = await p.rooms.fellowsIn(scope, owner.accountId, [lock.roomId]);
+  const blocked = fellows.length === 0 ? new Set<string>() : await p.blocked(scope, owner.accountId, fellows);
   const viewer: ChannelViewer = {
     accountId: owner.accountId,
     aiOff: entered.member.aiLevel === 'off',
     joinedAt: entered.member.joinedAt,
+    blockedAuthors: [...blocked],
   };
   const general = await p.discussions.general(lock);
   if (general === undefined) throw new Error('ROOMS_GENERAL_MISSING');
@@ -217,8 +220,8 @@ export function makeChannels(p: RoomPorts) {
     /**
      * The list a member sees under the room's title: a live Watch together row, General, the Feed (once it holds a post the reader may
      * see) and pinned topics, then the first threads by the Hot order, each row with whether it holds something new for the reader.
-     * "New" is a message from someone else, that the reader can see, after what they last read; a message a moderator removed never
-     * counts. Reading creates nothing and tells nobody.
+     * "New" is a message from someone else, that the reader can see, after what they last read; a message a moderator removed, or one
+     * by a person the reader blocked, never counts. Reading creates nothing and tells nobody.
      */
     async channels(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomChannelsSchema>>> {
       const parsed = ReadRoomChannelsSchema.safeParse(input);

@@ -327,6 +327,74 @@ describe('in-app notices for room mentions (real PostgreSQL)', () => {
       expect((await roomItem(room.ravi, room.roomId)).unread).toBe(99);
     }, 120_000);
 
+    it('counts each room on its own, so an older room’s badge does not vanish behind a busy one', async () => {
+      const older = await gathering();
+      unwrap(await say(world, older.asha, older.roomId, older.general, `first ${mention(older.ravi)}`));
+      // A busier room, newer by far: more unread mentions than any one list of the newest could hold.
+      world.clock.now = new Date(START.getTime() + 60_000);
+      const busy = await seedRoom(world);
+      unwrap(await joinRoom(world, older.ravi, busy.roomId));
+      unwrap(await joinRoom(world, older.asha, busy.roomId));
+      const busyGeneral = (await memberView(world, older.asha, busy.roomId)).general.discussionId;
+      world.clock.now = new Date(START.getTime() + 61_000);
+      unwrap(await say(world, older.asha, busy.roomId, busyGeneral, `one ${mention(older.ravi)}`));
+      await sql`insert into notices.notices (notice_id, account_id, kind, room_id, discussion_id, message_sequence, actor_account_id, created_at)
+        select gen_random_uuid(), ${older.ravi.accountId}::uuid, 'mention', ${busy.roomId}::uuid, ${busyGeneral}::uuid, 1,
+          ${older.asha.accountId}::uuid, ${new Date(START.getTime() + 62_000)}::timestamptz + make_interval(secs => n)
+        from generate_series(1, 600) as n`.execute(world.db);
+      expect((await roomItem(older.ravi, older.roomId)).mentions).toBe(1);
+      expect((await roomItem(older.ravi, busy.roomId)).mentions).toBe(99);
+    }, 120_000);
+
+    it('counts nothing and lights no dot for a message by an author the reader blocked, and counts the rest', async () => {
+      const room = await gathering();
+      unwrap(await setPreferences(world, room.ravi, room.roomId, { notify: 'all' }));
+      const dotOf = async (person: Friend) => {
+        const read = unwrap(
+          await world.rooms.channels(person.authority, { version, readId: randomUUID(), roomId: room.roomId }),
+        );
+        if (read.status !== 'ready') throw new Error('expected a ready list');
+        return read.channels.find((row) => row.discussionId === room.general)?.isNew;
+      };
+      unwrap(await say(world, room.asha, room.roomId, room.general, 'from the one who will be blocked'));
+      expect(await roomItem(room.ravi, room.roomId)).toMatchObject({ unread: 1 });
+      expect(await dotOf(room.ravi)).toBe(true);
+      unwrap(await friendCommand(world.friends, room.ravi, room.asha, 'block'));
+      expect(await roomItem(room.ravi, room.roomId)).toMatchObject({ unread: 0 });
+      expect(await dotOf(room.ravi)).toBe(false);
+      // Someone else's message still counts, and the block is the reader's own: kenji still sees asha's.
+      unwrap(await say(world, room.kenji, room.roomId, room.general, 'from someone else'));
+      expect(await roomItem(room.ravi, room.roomId)).toMatchObject({ unread: 1 });
+      expect(await dotOf(room.ravi)).toBe(true);
+      expect(await roomItem(room.kenji, room.roomId)).toMatchObject({ mentions: 0 });
+      expect(await dotOf(room.kenji)).toBe(true);
+    });
+
+    it('counts nothing and lights no dot for a resident’s own-voice message when the reader’s AI is Off', async () => {
+      const room = await gathering();
+      for (const person of [room.ravi, room.asha])
+        unwrap(await setPreferences(world, person, room.roomId, { notify: 'all' }));
+      unwrap(await setPreferences(world, room.ravi, room.roomId, { aiLevel: 'off' }));
+      await sql`update rooms.discussions set last_sequence = 1, last_change_sequence = 1 where discussion_id = ${room.general}::uuid`.execute(
+        world.db,
+      );
+      await sql`insert into rooms.messages (discussion_id, sequence, change_sequence, message_id, author_kind, inhabitant, ai_kind, body_text, recorded_at, trigger)
+        values (${room.general}::uuid, 1, 1, ${randomUUID()}::uuid, 'ai', 'skeptic', 'counterexample', 'Careful with that claim.', ${world.clock.now}, 'overstated_claim')`.execute(
+        world.db,
+      );
+      const dotOf = async (person: Friend) => {
+        const read = unwrap(
+          await world.rooms.channels(person.authority, { version, readId: randomUUID(), roomId: room.roomId }),
+        );
+        if (read.status !== 'ready') throw new Error('expected a ready list');
+        return read.channels.find((row) => row.discussionId === room.general)?.isNew;
+      };
+      expect(await roomItem(room.asha, room.roomId)).toMatchObject({ unread: 1 });
+      expect(await dotOf(room.asha)).toBe(true);
+      expect(await roomItem(room.ravi, room.roomId)).toMatchObject({ unread: 0 });
+      expect(await dotOf(room.ravi)).toBe(false);
+    });
+
     it('counts nothing that came before the person joined, and nothing for a message a moderator removed', async () => {
       const room = await gathering();
       unwrap(await say(world, room.asha, room.roomId, room.general, 'before the newcomer'));
@@ -399,6 +467,43 @@ describe('in-app notices for room mentions (real PostgreSQL)', () => {
       unwrap(await friendCommand(world.friends, room.ravi, room.asha, 'block'));
       expect((await listOf(room.ravi)).map((item) => item.actor)).toEqual([room.kenji.person]);
       expect((await roomItem(room.ravi, room.roomId)).mentions).toBe(1);
+    });
+  });
+
+  describe('a notice of another kind', () => {
+    const leave = async (person: Friend, roomId: string) =>
+      unwrap(await world.rooms.leave(person.authority, { version, commandId: randomUUID(), roomId }));
+    const giveNotice = async (person: Friend, actor: Friend, roomId: string, kind: string) => {
+      await sql`insert into notices.notices (notice_id, account_id, kind, room_id, actor_account_id, created_at)
+        values (${randomUUID()}::uuid, ${person.accountId}::uuid, ${kind}, ${roomId}::uuid, ${actor.accountId}::uuid, ${world.clock.now})`.execute(
+        world.db,
+      );
+    };
+
+    it('drops a "member joined" notice when the person leaves or turns the room Off, as a mention does', async () => {
+      const room = await gathering();
+      world.clock.now = new Date(START.getTime() + 2_000);
+      await giveNotice(room.ravi, room.asha, room.roomId, 'member_joined');
+      expect((await listOf(room.ravi)).map((item) => item.kind)).toEqual(['member_joined']);
+      unwrap(await setPreferences(world, room.ravi, room.roomId, { notify: 'off' }));
+      expect(await listOf(room.ravi)).toEqual([]);
+      unwrap(await setPreferences(world, room.ravi, room.roomId, { notify: 'all' }));
+      expect(await listOf(room.ravi)).toHaveLength(1);
+      await leave(room.ravi, room.roomId);
+      expect(await listOf(room.ravi)).toEqual([]);
+    });
+
+    it('shows a match invitation to a person who is not a member, and not once they hide behind another rule', async () => {
+      const room = await gathering();
+      const [outsider] = await joined(world, (await seedRoom(world)).roomId, 1);
+      world.clock.now = new Date(START.getTime() + 2_000);
+      await giveNotice(outsider!, room.asha, room.roomId, 'match_invite');
+      expect((await listOf(outsider!)).map((item) => [item.kind, item.room.roomId])).toEqual([
+        ['match_invite', room.roomId],
+      ]);
+      // A person who blocked the one who invited them is not shown it either.
+      unwrap(await friendCommand(world.friends, outsider!, room.asha, 'block'));
+      expect(await listOf(outsider!)).toEqual([]);
     });
   });
 

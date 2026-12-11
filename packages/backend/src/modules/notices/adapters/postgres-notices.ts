@@ -86,16 +86,19 @@ export const noticeStore: NoticeStore = {
     return Number(result.numAffectedRows ?? 0);
   },
 
-  async unreadMentions(scope, accountId, roomIds, limit): Promise<readonly UnreadMention[]> {
+  async unreadMentions(scope, accountId, roomIds, limitPerRoom): Promise<readonly UnreadMention[]> {
     if (roomIds.length === 0) return [];
+    // One bounded look for each room, newest first, so a busy room cannot push an older room's mentions out of the answer.
     const rows = await sql<NoticeColumns>`
-      select notice_id, kind, room_id, discussion_id, message_sequence::text as message_sequence, actor_account_id,
-        actor_resident, created_at, read_at
-      from notices.notices
-      where account_id = ${accountId}::uuid and kind = 'mention' and read_at is null
-        and room_id = any(${[...roomIds]}::uuid[])
-      order by created_at desc, notice_id desc
-      limit ${limit}`.execute(transactionOf(scope));
+      select notice.notice_id, notice.kind, notice.room_id, notice.discussion_id, notice.message_sequence::text as message_sequence,
+        notice.actor_account_id, notice.actor_resident, notice.created_at, notice.read_at
+      from unnest(${[...roomIds]}::uuid[]) as room(room_id)
+      cross join lateral (
+        select * from notices.notices
+        where account_id = ${accountId}::uuid and kind = 'mention' and read_at is null and room_id = room.room_id
+        order by created_at desc, notice_id desc
+        limit ${limitPerRoom}
+      ) notice`.execute(transactionOf(scope));
     return rows.rows.map((row) => ({ ...storedOf(row), actorAccountId: row.actor_account_id }));
   },
 };

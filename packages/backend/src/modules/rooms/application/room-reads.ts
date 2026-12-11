@@ -281,7 +281,7 @@ async function previewOf(p: RoomPorts, scope: PersonalScopeTx, entered: EnteredR
 
 /**
  * The two figures a room row may carry, for the caller only: with "All messages" how many messages from others came after their read
- * marks, and with "All messages" or "Only when someone mentions me" how many unread notices of a mention they hold in the room. A
+ * marks (not those by a person they blocked), and with "All messages" or "Only when someone mentions me" how many unread notices of a mention they hold in the room. A
  * room set to Off carries neither, and neither does a room the caller is only invited to. Both stop at 99 (the client shows "99+").
  */
 async function badgesOf(
@@ -292,7 +292,11 @@ async function badgesOf(
 ): Promise<(row: RoomListRow) => { unread?: number; mentions?: number }> {
   const idsWith = (...settings: readonly NotifySetting[]) =>
     rows.filter((row) => row.notify !== undefined && settings.includes(row.notify)).map((row) => row.room.roomId);
-  const unread = await p.rooms.unreadFor(scope, accountId, idsWith('all'));
+  const countedRooms = idsWith('all');
+  // What a blocked author wrote is not unread for the reader: the check asks about the people who share these rooms with them.
+  const fellows = await p.rooms.fellowsIn(scope, accountId, countedRooms);
+  const blocked = fellows.length === 0 ? new Set<string>() : await p.blocked(scope, accountId, fellows);
+  const unread = await p.rooms.unreadFor(scope, accountId, countedRooms, [...blocked]);
   const mentions = await p.notices.unreadMentions(scope, accountId, idsWith('all', 'mentions'));
   return (row) => ({
     ...(row.notify === 'all' ? { unread: unread.get(row.room.roomId) ?? 0 } : {}),

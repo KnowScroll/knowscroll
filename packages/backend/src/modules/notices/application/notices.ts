@@ -30,10 +30,10 @@ const PAGE_SIZE = 20;
  */
 const FETCH_ROUNDS_MAX = 5;
 /**
- * How many of the newest unread mentions the badge looks at. A person with more unread mentions than this who also has most of
- * them hidden may see a smaller badge than the truth; the badge says at most 99 anyway.
+ * How many of the newest unread mentions of each room the badge looks at, so a busy room never crowds another room's badge out. A
+ * room with more unread mentions than this, some of them hidden, may show a smaller badge than the truth; the badge says at most 99.
  */
-const UNREAD_LOOKED_AT = 500;
+const UNREAD_LOOKED_AT_PER_ROOM = BADGE_MAX;
 
 const envelope = (scope: PersonalScopeTx) => {
   if (scope.authority.actor.kind !== 'account') throw new Error('NOTICES_ACCOUNT_REQUIRED');
@@ -80,7 +80,7 @@ export function makeNoticeRecorder(p: NoticePorts) {
       roomIds: readonly string[],
     ): Promise<ReadonlyMap<string, number>> {
       if (roomIds.length === 0) return new Map();
-      const unread = await p.store.unreadMentions(scope, accountId, roomIds, UNREAD_LOOKED_AT);
+      const unread = await p.store.unreadMentions(scope, accountId, roomIds, UNREAD_LOOKED_AT_PER_ROOM);
       if (unread.length === 0) return new Map();
       const shown = await p.readSubjects(scope, accountId, unread);
       const actors = [...new Set(unread.flatMap((row) => (row.actorAccountId === null ? [] : [row.actorAccountId])))];

@@ -45,10 +45,11 @@ It owns no queue and no job. Its use cases are `NOTICE_USE_CASES` (`list`, `mark
 - **No words.** A notice names where the message sits and who wrote it. The list asks Rooms (`READ_NOTICE_SUBJECTS`, bound at the
   composition root) which of a page's notices may still be shown and what the room and message say now. A message that is hidden or has no
   words, a room the person left or came back to, or a room turned Off is not shown and not counted, so nothing about it outlives the
-  message. The module never reads a room's tables; only Rooms does (`rooms/play-wall.test.ts`).
+  message. The member and Off checks apply to every kind (a `member_joined` notice also goes when the person leaves); a `match_invite`
+  is for a person who is not yet a member, so only the member check is waived for it. The module never reads a room's tables; only Rooms does (`rooms/play-wall.test.ts`).
 - **Pages.** One page is at most 20 shown notices, newest first. When some stored notices may not be shown, the page fetches again, up
   to five times, to fill itself, and the cursor names the last stored notice looked at, so a page never repeats or skips one. The unread
-  badge looks at the newest 500 unread mentions of the person and stops at 99 for a room.
+  badge looks at the newest 99 unread mentions of each room, so a busy room never crowds out another's badge, and stops at 99 for a room.
 - **A blocked person's notices.** A person the reader blocked later is left out of the list and the badge for the reader.
 - **Lock order.** `record` is called inside the sender's transaction, after the room's lock and the message rows (see the rooms README,
   "In-app notices"). It takes no lock of its own: it inserts its rows, then writes each recipient's `social.inbox_heads` row last, in

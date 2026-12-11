@@ -235,7 +235,7 @@ export const roomStore: RoomStore = {
     }));
   },
 
-  async unreadFor(scope, accountId, roomIds) {
+  async unreadFor(scope, accountId, roomIds, blockedAuthors) {
     if (roomIds.length === 0) return new Map();
     const rows = await sql<{ room_id: string; unread: number }>`
       with mine as (
@@ -261,6 +261,7 @@ export const roomStore: RoomStore = {
             and message.hidden_at is null and (message.body_text is not null or message.asset_id is not null)
             and message.topic_discussion_id is null
             and message.author_account_id is distinct from mine.account_id
+            and (message.author_account_id is null or message.author_account_id <> all(${[...blockedAuthors]}::uuid[]))
             and (not mine.ai_off or message.trigger is null)
             and case
               when discussion.kind = 'find' then message.recorded_at > greatest(mine.joined_at, mine.looked_at)
@@ -269,6 +270,14 @@ export const roomStore: RoomStore = {
           limit 99) counted) as unread
       from mine`.execute(transactionOf(scope));
     return new Map(rows.rows.filter((row) => row.unread > 0).map((row) => [row.room_id, row.unread]));
+  },
+
+  async fellowsIn(scope, accountId, roomIds) {
+    if (roomIds.length === 0) return [];
+    const rows = await sql<{ account_id: string }>`
+      select distinct account_id from rooms.members
+      where room_id = any(${[...roomIds]}::uuid[]) and account_id <> ${accountId}::uuid`.execute(transactionOf(scope));
+    return rows.rows.map((row) => row.account_id);
   },
 
   async notifyAmong(lock, accountIds) {

@@ -91,8 +91,8 @@ export interface NoticeBanner {
 
 /**
  * The banner's queue: a mention that arrives, unread, about a room the person is not in. One shows at a time, oldest first, so none
- * is skipped. A notice about the room the person is in is never queued, and one that is read elsewhere or whose room they enter
- * leaves the queue.
+ * is skipped. A notice about the room the person is in is never queued, and one that is read elsewhere, no longer listed, or whose room
+ * they enter leaves the queue.
  */
 export function createNoticeBanner(): NoticeBanner {
   const known = new Set<string>();
@@ -117,7 +117,9 @@ export function createNoticeBanner(): NoticeBanner {
         (notice) =>
           !closed.has(notice.noticeId) &&
           notice.room.roomId !== openRoomId &&
-          (current.get(notice.noticeId)?.readAt ?? undefined) === undefined,
+          // Gone from the list (a hidden message, a room turned Off, a blocked author) or read elsewhere: no banner.
+          current.has(notice.noticeId) &&
+          current.get(notice.noticeId)?.readAt === undefined,
       );
       return queue[0];
     },

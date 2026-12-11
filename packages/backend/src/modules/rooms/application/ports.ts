@@ -161,7 +161,7 @@ export interface RoomStore {
   /**
    * For each of these rooms the caller is a member of with "All messages": how many shown messages from other people came after their
    * read marks, at most 99. Counted by the same rule as the channel list's dot (a message that is shown, with words, not a card that
-   * points at a topic, not their own and, with their AI Off, not a resident's own speech), over every discussion of the room; with no
+   * points at a topic, not their own, not by an author the reader blocked and, with their AI Off, not a resident's own speech), over every discussion of the room; with no
    * mark in a discussion, only what came after they joined counts. The Feed's posts count by the time they last looked at the Feed.
    * One unlocked read of the caller's own figures; a room with none is absent.
    */
@@ -169,7 +169,13 @@ export interface RoomStore {
     scope: PersonalScopeTx,
     accountId: string,
     roomIds: readonly string[],
+    blockedAuthors: readonly string[],
   ): Promise<ReadonlyMap<string, number>>;
+  /**
+   * Every account other than the caller that is or was a member of any of these rooms: the people whose messages the caller may
+   * have blocked. A candidate list for the block check, never shown to anyone.
+   */
+  fellowsIn(scope: PersonalScopeTx, accountId: string, roomIds: readonly string[]): Promise<readonly string[]>;
   /** The notification setting of each of these accounts that is a current member; anyone else is absent. */
   notifyAmong(lock: RoomLock, accountIds: readonly string[]): Promise<ReadonlyMap<string, NotifySetting>>;
   /**
@@ -508,6 +514,8 @@ export interface ChannelViewer {
   readonly accountId: string;
   readonly aiOff: boolean;
   readonly joinedAt: Date;
+  /** Accounts the reader blocked: what they wrote is never new for the reader. */
+  readonly blockedAuthors: readonly string[];
 }
 
 /** What the Feed row says: its newest post the reader may see, and what is new in it for them. */
@@ -523,7 +531,8 @@ export interface FeedFacts extends FeedReadFacts {
 export interface ChannelStore {
   /**
    * For each of these discussions: the newest message from someone else the reader may be told is new (shown, not a card, not a
-   * deleted account's, not their own, and for a reader whose AI is Off not a resident's own speech), and the reader's mark.
+   * deleted account's, not their own, not by an author the reader blocked, and for a reader whose AI is Off not a resident's own
+   * speech), and the reader's mark.
    */
   readFacts(
     lock: RoomLock,

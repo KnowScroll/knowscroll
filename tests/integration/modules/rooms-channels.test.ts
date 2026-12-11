@@ -335,6 +335,17 @@ describe('the channel list, the people panel and the read marks (real PostgreSQL
       unwrap(await markRead(asha, roomId, second.discussionId, 1));
       expect((await feedOf(asha)).isNew).toBe(false);
     });
+
+    it('does not light the Feed for a post by an author the reader blocked', async () => {
+      const { roomId, people } = await gathering(2);
+      const [asha, ravi] = people as [Friend, Friend];
+      at(MINUTE);
+      unwrap(await postFind(world, ravi, roomId, { link: sourceLink('https://example.org/blocked') }));
+      const feedOf = async () => (await channelsOf(asha, roomId)).channels.find((row) => row.kind === 'feed')!;
+      expect((await feedOf()).isNew).toBe(true);
+      unwrap(await friendCommand(world.friends, asha, ravi, 'block'));
+      expect((await feedOf()).isNew).toBe(false);
+    });
   });
 
   describe('the read mark', () => {

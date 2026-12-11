@@ -4,8 +4,9 @@
 -- invited them (`match_invite`, later) or someone joined a room they follow closely (`member_joined`, later). A notice holds no message
 -- text: a mention names where the message sits (room, discussion, message number) and who wrote it, and the read joins the words that
 -- are there now, so a message that was hidden or deleted drops out of the list and the count by itself. It is never push and never email.
--- Query shapes: a person's notices newest first, and only the unread ones (account, read time, created time); the unread mentions of a
--- person by room, for the badge of Talk's room list; every notice whose actor is an account (account deletion).
+-- Query shapes: a person's notices newest first, a page at a time (account, created time, notice ID); the person's unread ones, in
+-- each room, newest first, for the badge of Talk's room list and for marking a room read (account, read time, created time); every
+-- notice whose actor is an account (account deletion).
 -- Locking: written in the same transaction as the message that caused it, after the room's lock and the message rows; the recipient's
 -- inbox revision is bumped last, in canonical account order (see the rooms README). Reading and marking take no lock but the caller's.
 -- Constraints: a mention names the discussion and message it sits on and exactly one actor (a person's account or a room's resident);
@@ -44,7 +45,8 @@ create table notices.notices (
     or (discussion_id is not null and message_sequence is not null and (actor_account_id is not null or actor_resident is not null))
   )
 );
-create index notices_by_account on notices.notices(account_id, read_at, created_at desc);
+create index notices_by_account_newest on notices.notices(account_id, created_at desc, notice_id desc);
+create index notices_by_account_unread on notices.notices(account_id, read_at, created_at desc);
 create index notices_by_actor on notices.notices(actor_account_id) where actor_account_id is not null;
 
 alter table rooms.members
