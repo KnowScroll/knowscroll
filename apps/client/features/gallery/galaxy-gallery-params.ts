@@ -1,13 +1,18 @@
 import type { GalaxyStop } from '../universe/voyage/galaxy/galaxy-stops';
 import { first, type Raw } from './gallery-params';
 
+/** A stop named in the address: the stop, and the star and planet by name where it needs them. */
+export interface NamedStop {
+  readonly stop: GalaxyStop;
+  readonly star: string | null;
+  readonly planet: string | null;
+}
+
 /** What `/gallery-space?scene=galaxy` reads from its address. */
 export interface GalaxyGalleryParams {
-  /** The stop the page opens at. */
-  readonly stop: GalaxyStop;
-  /** At the `star` stop, which star (by name, else the first). */
-  readonly star: string | null;
-  /** `a`, the proposed scale, or `b`, the prototype's ratio (for comparison only). */
+  /** Where the page opens (`stop`, `star`, `planet`). */
+  readonly at: NamedStop;
+  /** `a`, the scale the owner kept, or `b`, the prototype's ratio (for comparison only). */
   readonly scale: 'a' | 'b';
   /** A fixed scene time for a still frame, seconds; null plays in real time. */
   readonly t: number | null;
@@ -19,43 +24,55 @@ export interface GalaxyGalleryParams {
   readonly gl: boolean;
   /** The frame numbers are written at the bottom left. */
   readonly readout: boolean;
-  /**
-   * A still of a flight: where it left from (`from=galaxy`, `from=star:Training`) and how far through it is (`q`, 0 to
-   * 1). It flies to `stop` (and `star`). Null without both.
-   */
-  readonly flight: { readonly from: GalaxyStop; readonly star: string | null; readonly q: number } | null;
+  /** A flight to `at` from here (`from=galaxy`, `from=star:Training`, `from=planet:Attention:Self-attention`). */
+  readonly from: NamedStop | null;
+  /** A still part way through that flight, 0 to 1. */
+  readonly q: number | null;
+  /** Film mode, for clips: nothing plays by itself; the page is stepped through time from the browser (`window.__galaxyFilm`). */
+  readonly film: boolean;
+  /** The place flown to was flown to before (the prototype's `seen`): the flight takes 0.55 of the time. */
+  readonly again: boolean;
 }
 
-const STOPS: readonly GalaxyStop[] = ['cluster', 'galaxy', 'heart', 'star'];
+const STOPS: readonly GalaxyStop[] = ['cluster', 'galaxy', 'heart', 'star', 'planet', 'ground'];
 
 const number = (value: string | undefined): number | null => {
   const read = Number(value);
   return value !== undefined && value !== '' && Number.isFinite(read) ? read : null;
 };
+const named = (value: string | undefined): string | null => (value === undefined || value === '' ? null : value);
+
+/** `stop:star:planet`, as `from` names a place. */
+function stopNamed(text: string | undefined): NamedStop | null {
+  const [stop, star, planet] = (text ?? '').split(':');
+  const known = STOPS.find((each) => each === stop);
+  return known === undefined ? null : { stop: known, star: named(star), planet: named(planet) };
+}
 
 /**
- * Reads `stop` (`cluster`, `galaxy`, `heart`, `star`; default `galaxy`), `star` (a star's name), `scale` (`a` or `b`;
- * default `a`), `t` (seconds: a still at that time), `turn` (radians), `card=1`, `gl=0`, `readout=1`, and `from` with
- * `q` for a still part way through a flight. Anything else falls back to the default.
+ * Reads `stop` (`cluster`, `galaxy`, `heart`, `star`, `planet`, `ground`; default `galaxy`), `star` and `planet` (names),
+ * `scale` (`a` or `b`; default `a`), `t` (seconds: a still at that time), `turn` (radians), `card=1`, `gl=0`,
+ * `readout=1`, `from` (a place it flies from: with `q` a still part way through, with `film=1` a film, and alone a flight
+ * as the page opens) and `again=1` (that place was flown to before). Anything else falls back to the default.
  */
 export function readGalaxyParams(raw: Raw): GalaxyGalleryParams {
   const stop = first(raw['stop']);
-  const star = first(raw['star']);
-  const [fromStop, fromStar] = (first(raw['from']) ?? '').split(':');
-  const from = STOPS.find((known) => known === fromStop);
   const q = number(first(raw['q']));
   return {
-    stop: STOPS.find((known) => known === stop) ?? 'galaxy',
-    star: star === undefined || star === '' ? null : star,
+    at: {
+      stop: STOPS.find((known) => known === stop) ?? 'galaxy',
+      star: named(first(raw['star'])),
+      planet: named(first(raw['planet'])),
+    },
     scale: first(raw['scale']) === 'b' ? 'b' : 'a',
     t: number(first(raw['t'])),
     turn: number(first(raw['turn'])) ?? 0,
     card: first(raw['card']) === '1',
     gl: first(raw['gl']) !== '0',
     readout: first(raw['readout']) === '1',
-    flight:
-      from === undefined || q === null
-        ? null
-        : { from, star: fromStar === undefined || fromStar === '' ? null : fromStar, q: Math.min(1, Math.max(0, q)) },
+    from: stopNamed(first(raw['from'])),
+    q: q === null ? null : Math.min(1, Math.max(0, q)),
+    film: first(raw['film']) === '1',
+    again: first(raw['again']) === '1',
   };
 }

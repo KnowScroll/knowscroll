@@ -11,7 +11,10 @@ import {
   SCALE_B,
   stepIn,
   stepOut,
+  planetOnDisc,
+  sameTarget,
   SYSTEM_REACH,
+  targetKey,
   type GalaxyPlaces,
   type GalaxyTarget,
 } from './galaxy-stops';
@@ -87,32 +90,88 @@ describe('the galaxy’s stops', () => {
       [12, 0, 1],
       [9, 0, -2],
     ],
+    planets: [
+      [[12.2, 0, 1]],
+      [
+        [9.1, 0, -2],
+        [8.9, 0, -2.1],
+      ],
+    ],
   };
+  const planet = (star: number, index: number): GalaxyTarget => ({ stop: 'planet', star, planet: index });
+  const ground = (star: number, index: number): GalaxyTarget => ({ stop: 'ground', star, planet: index });
 
-  it('chains a place to the galaxy and then the cluster, each link farther out', () => {
-    for (const target of [at('star', 1), at('heart'), at('galaxy'), at('cluster')]) {
+  it('stands each stop farther out than the one inside it', () => {
+    for (const size of [PHONE, DESKTOP]) {
+      const d = galaxyDistances(SCALE_A, size);
+      expect(d.ground).toBeLessThan(d.planet);
+      expect(d.planet).toBeLessThan(d.star);
+      expect(d.star).toBeLessThan(d.galaxy);
+      expect(d.galaxy).toBeLessThan(d.cluster);
+    }
+  });
+
+  it('chains a place out through what holds it, each link farther out, ending at the cluster', () => {
+    for (const target of [ground(1, 1), planet(1, 0), at('star', 1), at('heart'), at('galaxy'), at('cluster')]) {
       const chain = galaxyChain(target, places, distances);
       chain.slice(1).forEach((link, index) => expect(link.distance).toBeGreaterThan(chain[index]!.distance));
       expect(chain[chain.length - 1]!.point).toEqual([0, 0, 0]);
     }
     expect(galaxyChain(at('star', 1), places, distances)[0]!.point).toEqual([9, 0, -2]);
+    expect(galaxyChain(ground(1, 1), places, distances)[0]!.point).toEqual([8.9, 0, -2.1]);
   });
 
-  it('climbs to the galaxy between two of its stars, or a star and its heart, and never otherwise', () => {
+  it('climbs to what holds both ends when neither holds the other, and never otherwise', () => {
     expect(peakOf(at('star', 0), at('star', 1), distances)).toBe(distances.galaxy);
     expect(peakOf(at('star', 0), at('heart'), distances)).toBe(distances.galaxy);
+    expect(peakOf(planet(0, 0), at('star', 1), distances)).toBe(distances.galaxy);
+    expect(peakOf(planet(1, 0), planet(1, 1), distances)).toBe(distances.star);
+    expect(peakOf(ground(1, 0), ground(1, 1), distances)).toBe(distances.star);
     expect(peakOf(at('galaxy'), at('star', 1), distances)).toBeNull();
+    expect(peakOf(at('star', 1), planet(1, 0), distances)).toBeNull();
+    expect(peakOf(planet(1, 0), ground(1, 0), distances)).toBeNull();
     expect(peakOf(at('cluster'), at('heart'), distances)).toBeNull();
     expect(peakOf(at('star', 1), at('star', 1), distances)).toBeNull();
   });
 
-  it('steps out a stop at a time, to the cluster, and in to the star it is pointed at', () => {
+  it('steps out a stop at a time, to the cluster, and in to what it is pointed at', () => {
+    expect(stepOut(ground(2, 1))).toEqual(planet(2, 1));
+    expect(stepOut(planet(2, 1))).toEqual(at('star', 2));
     expect(stepOut(at('star', 2))).toEqual(at('galaxy'));
     expect(stepOut(at('heart'))).toEqual(at('galaxy'));
     expect(stepOut(at('galaxy'))).toEqual(at('cluster'));
     expect(stepOut(at('cluster'))).toBeNull();
     expect(stepIn(at('cluster'))).toEqual(at('galaxy'));
     expect(stepIn(at('galaxy'), 3)).toEqual(at('star', 3));
-    expect(stepIn(at('star', 3))).toBeNull();
+    expect(stepIn(at('star', 3), 1)).toEqual(planet(3, 1));
+    expect(stepIn(planet(3, 1))).toEqual(ground(3, 1));
+    expect(stepIn(ground(3, 1))).toBeNull();
+    expect(stepIn(at('heart'))).toBeNull();
+  });
+
+  it('knows a place by its stop, star and planet', () => {
+    expect(sameTarget(planet(1, 0), { stop: 'planet', star: 1, planet: 0 })).toBe(true);
+    expect(sameTarget(planet(1, 0), planet(1, 1))).toBe(false);
+    expect(sameTarget(at('galaxy'), { stop: 'galaxy', star: null, planet: null })).toBe(true);
+    expect(targetKey(planet(1, 0))).not.toBe(targetKey(ground(1, 0)));
+  });
+});
+
+describe('a planet of a galaxy’s star', () => {
+  const shape = galaxyShape('Machine learning');
+  const system = {
+    speed: 0.1,
+    orbitFalloff: 0.8,
+    planets: [{ id: 'p', name: 'P', type: 'lush' as const, orbitRadius: 1.5, startAngle: 0.4 }],
+  };
+
+  it('goes round its star at the star\u2019s scale, its orbit a tenth as wide inside the galaxy', () => {
+    const slot = starSlot(1, shape);
+    for (const t of [0, 3, 10]) {
+      const at = planetOnDisc(slot, system, 0, t, SCALE_A);
+      const reach = Math.hypot(at.x - slot.x, at.z - slot.z) * SCALE_A.radius;
+      expect(reach).toBeCloseTo(1.5 * SCALE_A.starScale, 9);
+    }
+    expect(planetOnDisc(slot, system, 0, 0, SCALE_A)).not.toEqual(planetOnDisc(slot, system, 0, 5, SCALE_A));
   });
 });

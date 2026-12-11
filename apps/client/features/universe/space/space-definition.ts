@@ -37,6 +37,15 @@ export interface SpaceSystemDefinition {
   readonly calm?: boolean;
 }
 
+/** How fast a planet at `orbitRadius` goes round its sun, radians a second: the innermost at `speed`, the outer ones slower. */
+export function orbitSpeedOf(
+  system: Pick<SpaceSystemDefinition, 'speed' | 'orbitFalloff' | 'planets'>,
+  orbitRadius: number,
+): number {
+  const innermost = Math.min(...system.planets.map((planet) => planet.orbitRadius));
+  return system.speed * Math.pow(innermost / orbitRadius, system.orbitFalloff);
+}
+
 /** What a station draws of its room's face (D-170): the emblem and the kit's palette, as the room's band does. */
 export type StationEmblem = Pick<RoomKit, 'emblem' | 'palette'>;
 

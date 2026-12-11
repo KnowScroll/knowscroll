@@ -1,8 +1,9 @@
 /**
  * The black hole from outside, in one pass (the prototype's `drawHole`, `Universe.dc.html` 1669-1681; the map's section
  * 3.1). It is drawn on one square that always faces the camera, centred on the galaxy's middle, in units of the hole's
- * radius `br`: a warm glow out to 6.5 br; two jets along the disc's axis; the hot disc round it, cream on the side
- * turning toward you and dim orange on the other, its back half behind the hole and its front half over it; the far side
+ * radius `br`: a warm glow out to 6.5 br; two jets along the disc's axis; the hot disc round it as glowing gas (the
+ * owner's round 1: soft lanes at the prototype's radii, not drawn rings), cream on the side turning toward you and dim
+ * orange on the other, its back half behind the hole and its front half over it; the far side
  * of the disc bent up over the top by the hole's pull, and a fainter image under it; the black disc and its thin rim; and
  * seven bright knots of gas going round. The hole is the only body in it, and nothing here bends: the sky behind it is
  * bent by the sky pass's lens (`sky-pass.ts`), as every bend in the new look is.
@@ -56,13 +57,22 @@ void main(){
     float jet = (1.0 - smoothstep(width * 0.4, width, abs(a))) * (1.0 - smoothstep(0.0, 1.0, along));
     add += mix(vec3(0.88, 0.94, 1.0), vec3(0.63, 0.78, 1.0), along) * jet * flicker * 0.8;
   }
-  // The disc: four bands; the near half (below the axis) is in front of the hole.
+  // The disc: glowing gas, not drawn rings. A soft sheet from 1.5 to 4 hole radii, brighter in four soft lanes at the
+  // prototype's radii, broken into streaks that wind round the hole and drift with it. The near half (below the axis) is
+  // in front of the hole.
   float strength; vec3 disc = discColour(a, strength);
-  float ring = 0.0;
+  float phi = atan(b / squash, a);
+  float sheet = smoothstep(1.3, 1.75, rho) * (1.0 - smoothstep(2.9, 4.1, rho)) * 0.32;
+  float lanes = 0.0;
   for (int k = 0; k < 4; k++) {
     float fk = float(k);
-    ring += band(rho, 1.75 + fk * 0.5, max(px, (0.36 - fk * 0.05) * 0.5)) * (0.9 - fk * 0.17);
+    float width = max(px, 0.3 - fk * 0.04);
+    float off = (rho - (1.75 + fk * 0.5)) / width;
+    lanes += exp(-off * off) * (0.55 - fk * 0.1);
   }
+  float drift = motion > 0.5 ? time * 0.35 : 0.0;
+  float streaks = 0.78 + 0.22 * sin(phi * 9.0 + rho * 6.0 - drift * 3.0) * sin(phi * 4.0 - rho * 3.0 + drift);
+  float ring = (sheet + lanes) * streaks;
   bool front = b < 0.0;
   // The far side bent up over the top, and its faint image underneath, each fading out toward its ends.
   float over = band(length(vec2(a / 1.5, b / 1.42)), 1.0, max(px, 0.3 * 0.5) / 1.46) * smoothstep(-0.1, 0.5, b) * 0.85;
