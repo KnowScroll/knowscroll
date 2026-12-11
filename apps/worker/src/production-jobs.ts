@@ -100,6 +100,7 @@ export function scrollProductionConsumers(deps: {
       model: config.reasoning.minimax?.model ?? 'none',
       ...(sonnetArm === undefined ? {} : { anthropic: sonnetArm }),
       ...(supportChecker === undefined ? {} : { supportChecker }),
+      supportRepair: config.reasoning.supportRepair,
     }),
     { madeToOrderEnabled: config.madeToOrderEnabled, anthropicWriterEnabled: sonnetArm !== undefined },
   );

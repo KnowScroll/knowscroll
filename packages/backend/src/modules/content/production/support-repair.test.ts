@@ -9,17 +9,26 @@ import { spikePlanV3 } from './spike-v3/plans.js';
 import { storedScrollV3 } from './stored-v3.js';
 import { cleanDraft, UNCITED, withSentence } from './support-repair.fixture.js';
 import {
+  drawnNamesOf,
   flaggedOf,
+  isSignpost,
+  newLabels,
+  noClaimKindOf,
+  overFlagged,
+  partitionSentences,
   placesOf,
   RECEIPT_MAX_SENTENCES,
   RECEIPT_SENTENCE_CHARS,
   rejectingOf,
+  repairableOf,
+  restoreLabels,
   sentenceKey,
   sentencesOfDraft,
   sentencesToRecheck,
   SUPPORT_CHECKER_ROLE_IDS,
   SUPPORT_REPAIR_CHECK_VERSION,
   SUPPORT_REPAIR_INSTRUCTIONS,
+  SUPPORT_REPAIR_MAX_SHARE,
   SUPPORT_REPAIR_RULES,
   SUPPORT_REPAIR_WRITER_VERSION,
   supportReceipt,
@@ -59,21 +68,47 @@ describe('the checker of the writer stage (D-484)', () => {
     expect(SUPPORT_REPAIR_RULES.ownPassagesOnly).toBe(true);
   });
 
-  it('says in its instructions that a true but uncited connecting sentence is unsupported, and names what a fluent writer adds', () => {
-    // The ask check's judgement is the base, and what this check adds comes last.
-    expect(SUPPORT_REPAIR_INSTRUCTIONS).toContain('"unsupported": the sentence gives a fact');
-    expect(SUPPORT_REPAIR_INSTRUCTIONS).toContain('A DRAFT IS BEING READ BEFORE ANYONE ELSE SEES IT');
-    expect(SUPPORT_REPAIR_INSTRUCTIONS).toContain(
-      'true, or plainly likely, but that no cited passage states is "unsupported"',
-    );
-    expect(SUPPORT_REPAIR_INSTRUCTIONS).toContain('A sentence that only connects two ideas is judged by what it says');
-    for (const word of ['definition', 'frequency', '"often"', 'advice', '"goes_beyond"'])
-      expect(SUPPORT_REPAIR_INSTRUCTIONS).toContain(word);
+  it('asks only for the facts a sentence ADDS: what is not a fact, what is supported and the six additions are each named (D-487)', () => {
+    const text = SUPPORT_REPAIR_INSTRUCTIONS;
+    // What is not checked, and never "unsupported" for being so.
+    expect(text).toContain('"no_claim": the sentence asserts nothing');
+    for (const word of ['transition', 'pointer to the picture', 'what a picture draws']) expect(text).toContain(word);
+    expect(text).toContain('Never "unsupported" for being only a transition or a pointer');
+    // What is supported without a stretch that repeats it.
+    for (const word of [
+      'plain-language paraphrase or gloss',
+      'worked example',
+      'arithmetic or logical consequence',
+      'says LESS',
+    ])
+      expect(text).toContain(word);
+    // The only additions that make a sentence unsupported.
+    expect(text).toContain('ONLY when the sentence adds something that no cited passage says or implies');
+    for (const word of [
+      'a new fact, number, date, name',
+      '"often" for "sometimes"',
+      'a definition of a term',
+      'a cause, a reason, a purpose or a mechanism',
+      'advice or an instruction',
+      'general knowledge',
+    ])
+      expect(text).toContain(word);
+    // Precision over recall, and the checker must be able to name what is added.
+    expect(text).toContain('A false flag costs a good sentence');
+    expect(text).toContain('If you cannot name them, it is supported');
+    // No "be as strict as a reader who accepts nothing on trust" (D-484's text, which flagged 31 to 43 sentences of a released Scroll).
+    expect(text).not.toContain('accepts nothing on trust');
+    expect(text).not.toContain('A DRAFT IS BEING READ BEFORE ANYONE ELSE SEES IT');
+    expect(text).not.toContain('true, or plainly likely, but that no cited passage states is "unsupported"');
     // The worked examples are invented and share no subject with a library Scroll.
-    expect(SUPPORT_REPAIR_INSTRUCTIONS).toContain('Passage: "Some ferries run in fog."');
-    expect(SUPPORT_REPAIR_INSTRUCTIONS).not.toContain('Orrin');
-    // Its introduction names a draft and its parts, not an ask order's answer.
-    expect(SUPPORT_REPAIR_INSTRUCTIONS).toContain('draft Scroll');
+    expect(text).toContain('Passage: "Some ferries run in fog."');
+    expect(text).not.toContain('Orrin');
+    // Its introduction names a draft and its parts, and says what is not listed.
+    expect(text).toContain('draft Scroll');
+    expect(text).toContain('Titles, headings and the names of pictures are not listed');
+    // The rules code applies to a quote are the library's, and the checker is told them.
+    expect(text).toContain('at least two key words of its own');
+    expect(text).toContain('a passage the sentence cites (one of the handles in its "cites"');
   });
 
   it('is a role of the world’s checker: MiniMax’s library check role, or a Sonnet role of its own with its own cap', () => {
@@ -111,12 +146,17 @@ describe('the checker of the writer stage (D-484)', () => {
 });
 
 describe('the sentences of a draft', () => {
-  it('are the library check’s for a document v3, numbered in reading order, each with the passages its own part cites', () => {
+  it('are the library check’s for a document v3 less the ones that state no fact, keeping their numbers in reading order, each with the passages its own part cites', () => {
     const listed = sentencesOfDraft(compiledOf());
     if (listed.kind !== 'sentences') throw new Error('CI expected sentences');
-    expect(listed.sentences).toHaveLength(61);
-    expect(listed.sentences.map((sentence) => sentence.number)).toEqual(Array.from({ length: 61 }, (_, i) => i + 1));
-    expect(listed.sentences[0]).toMatchObject({ part: 'title', cites: listed.evidence.cited, label: true });
+    // 61 sentences are read by a reader; the title, the headings and the title of an aside are labels and are not asked about (D-487).
+    expect(listed.sentences.length + listed.skipped.length).toBe(61);
+    expect(listed.skipped.map((sentence) => sentence.kind)).toContain('label');
+    const numbers = [...listed.sentences, ...listed.skipped].map((sentence) => sentence.number).sort((a, b) => a - b);
+    expect(numbers).toEqual(Array.from({ length: 61 }, (_, i) => i + 1));
+    expect(listed.sentences.every((sentence) => sentence.label !== true)).toBe(true);
+    expect(listed.sentences[0]).toMatchObject({ part: 'dek', cites: listed.evidence.cited });
+    expect(listed.labels[0]).toBe('Why Orrin has summers and winters');
     // The check names its passages in the order of the provenance and says which claim each is, so a handle can be put back into the writer's.
     expect(listed.claimOfHandle.get('e1')).toBe(ScrollProvenanceV3.parse(compiledOf().provenance).claims[0]?.claimId);
     expect(listed.evidence.passages.map((passage) => passage.text)).toContain(passages[0]!.text);
@@ -348,7 +388,7 @@ describe('the receipt of a check', () => {
     });
   });
 
-  it('flags unsupported and unclear sentences for the repair, and rejects the take only for the unsupported', () => {
+  it('shows unsupported and unclear sentences in the receipt, sends back only the unsupported ones, and rejects the take only for them', () => {
     const results = [
       result(1, {}),
       result(2, { outcome: 'unsupported' }),
@@ -356,6 +396,187 @@ describe('the receipt of a check', () => {
       result(4, { outcome: 'no_claim' }),
     ];
     expect(flaggedOf(results).map((entry) => entry.n)).toEqual([2, 3]);
+    expect(repairableOf(results).map((entry) => entry.n)).toEqual([2]);
     expect(rejectingOf(results).map((entry) => entry.n)).toEqual([2]);
+  });
+
+  it('counts the sentences code set aside and the sentences that state a fact, so a measure can see the denominator', () => {
+    expect(
+      supportReceipt({
+        draft: 1,
+        checker: 'minimax',
+        results: [result(1, {})],
+        rechecked: 1,
+        batches: 1,
+        skipped: 8,
+        checkable: 53,
+      }),
+    ).toMatchObject({ skipped: 8, checkable: 53 });
+  });
+});
+
+describe('what states no fact, which code sets aside (D-487)', () => {
+  it('sets aside every label whatever its words: a title, a heading and the title of an aside', () => {
+    for (const field of ['title', 'heading', 'aside-title'] as const)
+      expect(noClaimKindOf({ text: 'Why one number is not enough', field, label: true })).toBe('label');
+    // Even a field that is not marked as a label by the listing, for a title or a heading.
+    expect(noClaimKindOf({ text: 'Two fractions from one table', field: 'heading' })).toBe('label');
+    expect(noClaimKindOf({ text: 'Eight picks, five right: two ways to score a detector', field: 'title' })).toBe(
+      'label',
+    );
+    // The dek states what the Scroll says, and is checked.
+    expect(
+      noClaimKindOf({ text: 'A program that looks for dogs still misses most of the dogs.', field: 'dek' }),
+    ).toBeUndefined();
+  });
+
+  it('sets aside a transition or a pointer to the picture or the reader, by its shape', () => {
+    for (const text of [
+      'Here is a small picture of how they work.',
+      'Look at the eight picks.',
+      'Now look at what it left alone.',
+      'Now look at what it did not pick.',
+      'Notice what changes between them.',
+      'Check its work.',
+      'This is the basic picture.',
+      'Here is why.',
+      'There is more to it.',
+      'The picture shows two boxes.',
+    ])
+      expect([text, isSignpost(text)]).toEqual([text, true]);
+  });
+
+  it('keeps a sentence that says something, even one that starts like a pointer, or has a figure', () => {
+    for (const text of [
+      'Notice that every pick was a dog.',
+      'Look at how fog hides the beam when the air is wet.',
+      'Look at the 8 picks.',
+      'Here is why distance is not the cause of the seasons.',
+      'See how the lean changes the angle of the light.',
+      'This is the only case where the passage gives a rule.',
+      'Check the bridge, because the snow closes it all winter.',
+      'The picture shows the sun is far away and cold.',
+      'Every animal in the photo now sits in one of four boxes.',
+      'It tells you how much you can trust a pick.',
+      'Make the finder bolder and it catches more dogs but also grabs more cats.',
+    ])
+      expect([text, isSignpost(text)]).toEqual([text, false]);
+  });
+
+  it('sets aside what a picture calls itself: its title and caption, and the parts it lights, but not the facts it draws', () => {
+    const drawn = drawnNamesOf([
+      { title: 'The dog finder’s eight picks.', caption: 'A two by two table drawn after the dog and cat example.' },
+      { title: 'Two systems, two choices' },
+    ]);
+    const point = (text: string) => noClaimKindOf({ text, field: 'point' }, drawn);
+    expect(point('The dog finder’s eight picks.')).toBe('picture_name');
+    expect(point('A two by two table drawn after the dog and cat example.')).toBe('picture_name');
+    expect(point('Two systems, two choices.')).toBe('picture_name');
+    expect(point('Standing out: Picked as dogs, Dogs, Not picked, Dogs.')).toBe('picture_name');
+    // What a picture draws is a statement of the Scroll and is checked.
+    expect(point('In order: Perfect; Random guess; Worse than random.')).toBeUndefined();
+    expect(point('XML: Core document coverage.')).toBeUndefined();
+    expect(point('These are the true negatives.')).toBeUndefined();
+    // A caption with a figure states something, and the same words in a paragraph are never a picture's name.
+    expect(
+      noClaimKindOf(
+        { text: 'Seven in 10 dogs are found.', field: 'point' },
+        drawnNamesOf([{ title: 'Seven in 10 dogs are found' }]),
+      ),
+    ).toBeUndefined();
+    expect(noClaimKindOf({ text: 'Two systems, two choices.', field: 'paragraph' }, drawn)).toBeUndefined();
+  });
+
+  it('splits the sentences of a draft into the ones the checker is asked about and the ones set aside, keeping every number', () => {
+    const sentences = [
+      { number: 1, text: 'A title', field: 'title' as const, part: 'title', cites: ['e1'], label: true },
+      {
+        number: 2,
+        text: 'Here is a small picture of how they work.',
+        field: 'paragraph' as const,
+        part: 'b1',
+        cites: ['e1'],
+      },
+      {
+        number: 3,
+        text: 'Precision is the share of picks that were right.',
+        field: 'paragraph' as const,
+        part: 'b1',
+        cites: ['e1'],
+      },
+    ];
+    const { checked, skipped } = partitionSentences(sentences);
+    expect(checked.map((sentence) => sentence.number)).toEqual([3]);
+    expect(skipped).toEqual([
+      { number: 1, part: 'title', field: 'title', kind: 'label' },
+      { number: 2, part: 'b1', field: 'paragraph', kind: 'signpost' },
+    ]);
+  });
+});
+
+describe('the share of a draft a repair may be asked about (D-487)', () => {
+  it('is 15 % of the sentences that state a fact: over it, the check failed and the Scroll is not reworked', () => {
+    expect(SUPPORT_REPAIR_MAX_SHARE).toBe(0.15);
+    expect(overFlagged(7, 53)).toBe(false);
+    expect(overFlagged(8, 53)).toBe(true);
+    expect(overFlagged(15, 100)).toBe(false);
+    expect(overFlagged(16, 100)).toBe(true);
+    // The replay's two released Scrolls, which the first check marked 31 of 128 and 36 of 115 as unsupported: both are over, so neither would be repaired.
+    expect(overFlagged(31, 126)).toBe(true);
+    expect(overFlagged(36, 115)).toBe(true);
+    expect(overFlagged(0, 0)).toBe(false);
+  });
+});
+
+describe('what a repair may not change (D-487)', () => {
+  const first = {
+    title: 'First title',
+    dek: 'A dek.',
+    items: [
+      { type: 'section', title: 'First heading' },
+      { type: 'para', text: 'One.', simple: 'One.' },
+      { type: 'aside', kind: 'x', title: 'First aside', text: 'Aside.' },
+      { type: 'section', title: 'Second heading' },
+    ],
+  };
+
+  it('puts the first title, section titles and aside titles back where the two replies line up', () => {
+    const repaired = {
+      ...first,
+      title: 'Another title',
+      dek: 'A new dek.',
+      items: [
+        { type: 'section', title: 'Reworded' },
+        { type: 'para', text: 'Two.', simple: 'Two.' },
+        { type: 'aside', kind: 'x', title: 'Reworded aside', text: 'Aside two.' },
+        { type: 'section', title: 'Reworded again' },
+      ],
+    };
+    expect(restoreLabels(first, repaired)).toEqual({
+      title: 'First title',
+      dek: 'A new dek.',
+      items: [
+        { type: 'section', title: 'First heading' },
+        { type: 'para', text: 'Two.', simple: 'Two.' },
+        { type: 'aside', kind: 'x', title: 'First aside', text: 'Aside two.' },
+        { type: 'section', title: 'Second heading' },
+      ],
+    });
+    // The reply it was given is not changed.
+    expect(repaired.title).toBe('Another title');
+  });
+
+  it('puts the title back whatever else, and leaves the headings of a reply that does not line up for the check to refuse', () => {
+    const cut = { ...first, title: 'New', items: [{ type: 'section', title: 'A new heading' }, first.items[1]] };
+    const restored = restoreLabels(first, cut) as typeof first;
+    expect(restored.title).toBe('First title');
+    expect(restored.items[0]).toEqual({ type: 'section', title: 'A new heading' });
+    expect(newLabels(['First title', 'First heading'], ['First title', 'A new heading'])).toEqual(['A new heading']);
+    expect(newLabels(['First title', 'First heading'], ['First title'])).toEqual([]);
+  });
+
+  it('returns a reply of another shape as it is', () => {
+    expect(restoreLabels(first, 'text')).toBe('text');
+    expect(restoreLabels('text', first)).toBe(first);
   });
 });

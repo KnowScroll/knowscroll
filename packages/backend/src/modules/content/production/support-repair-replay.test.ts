@@ -170,7 +170,9 @@ describe('the replay of the support repair’s check (D-484)', () => {
       checked: 1,
       clean: 0,
       marked: 1,
-      sentences: 62,
+      sentences: 54,
+      skipped: 8,
+      overFlagged: 0,
       skippedForCap: 0,
       stopped: null,
     });
@@ -181,7 +183,10 @@ describe('the replay of the support repair’s check (D-484)', () => {
       revision: 2,
       review: 'rejected',
       outcome: 'checked',
-      sentences: 62,
+      sentences: 54,
+      skipped: 8,
+      take: 'repair',
+      unsupportedShare: 0.0185,
       unsupported: 1,
       unclear: 0,
       batches: 3,
@@ -229,6 +234,18 @@ describe('the replay of the support repair’s check (D-484)', () => {
       unclear: 1,
       marked: [{ outcome: 'unclear', code: 'quote_not_in_cited_passages', text: UNCITED }],
     });
+  });
+
+  it('says what a take would do with the marks (D-487): hold a clean one, repair a few, and hold as written one the checker marked over 15 %', async () => {
+    const clean = world();
+    await clean.run([{ assetId: A, revision: 3 }]);
+    expect(clean.lines[0]).toMatchObject({ take: 'held', unsupportedShare: 0, skipped: 8, sentences: 53 });
+    // Nine of the 53 sentences it is asked about are 17 %.
+    let marked = 0;
+    const over = world({ checker: () => (marked++ < 9 ? 'unsupported' : undefined) });
+    const summary = await over.run([{ assetId: A, revision: 3 }]);
+    expect(over.lines[0]).toMatchObject({ unsupported: 9, take: 'over_flagged', unsupportedShare: 0.1698 });
+    expect(summary).toMatchObject({ overFlagged: 1, skipped: 8 });
   });
 
   it('closes every run it used and gives each replay runs of its own, so a second replay is a new measurement', async () => {
