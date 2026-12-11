@@ -1,4 +1,4 @@
--- #959 Rooms v6 deletes the room features the v5 and v6 screens do not draw (#958, D-487): Today and Spot the flaw, polls and quizzes,
+-- #959 Rooms v6 deletes the room features the v5 and v6 screens do not draw (#958, D-488): Today and Spot the flaw, polls and quizzes,
 -- Launch with Pixel and its replay, scouts, flair, kit approval and backdrop painting, a moderator's memory replace and the resident
 -- introductions. The code went first, in earlier commits of the same pull request; this migration removes what is left of them in
 -- the database: their rows, their tables and columns, and the values the CHECK constraints still allowed.

@@ -6139,7 +6139,7 @@ change to every role"): the transport now has an opt-in stream, and one role use
 - **Clients.** The media contract is shared, so a client built before this refuses a Reel over 60 s until it updates. Only dev has such Reels.
 - **Undo.** Set the limits back to 59 and 60 s. A published Reel over 60 s would then fail the media contract: unpublish it first, never delete it (D-467).
 
-## D-487 · 2026-12-11 · Rooms v6: two kinds of room on one engine, and the room extras the screens do not draw are deleted (#958, #959)
+## D-488 · 2026-12-11 · Rooms v6: two kinds of room on one engine, and the room extras the screens do not draw are deleted (#958, #959)
 
 **Amends** D-051 (who makes rooms), D-295 (General, Feed and Topics as tabs) and D-396 (residents never continue each other). Each is replaced by the record of the pull request that changes it (#963, #961 and #964). **Retires** D-170 and D-171 (backdrop painting), the kit approval step, and the records of Today, Spot the flaw, polls and quizzes, Launch, scouts and flair, as far as they describe something a person can still do. The design is `docs/v2/design/rooms-v6.md`.
 
@@ -6152,9 +6152,9 @@ change to every role"): the transport now has an opt-in stream, and one role use
 - **Stars.** A room star now comes only from a Useful answer or a closed debate. The daily cap `KS_ROOMS_STARS_PER_DAY` is unchanged.
 - **Consequence.** Nine pull requests, in this order: these deletions; shared message rules with replies, reactions and @mentions; v5's one channel list; in-app notices; room kinds and private rooms; the residents engine; the matchmaker; Make it a Reel; deleting the public rooms and the rest of the old code. Each ships on its own and leaves dev working. The two database cleanups (this one and the last) each wait for the owner's "go" after a dry run.
 
-## D-488 · 2026-12-11 · Replies, reactions and stored @mentions in rooms (#958, #960)
+## D-489 · 2026-12-11 · Replies, reactions and stored @mentions in rooms (#958, #960)
 
-**Builds on** D-146 (a reply is a flat quote), D-147 (five reactions), D-148 (reaching them), D-167 (an @mention of a resident is an asked turn), D-051 (the block rule) and D-487 (Rooms v6, step 2 of the design). **Amends** nothing: D-051's "Not built" list names neither replies nor reactions, and its "Mark as helpful" became Useful in D-168.
+**Builds on** D-146 (a reply is a flat quote), D-147 (five reactions), D-148 (reaching them), D-167 (an @mention of a resident is an asked turn), D-051 (the block rule) and D-488 (Rooms v6, step 2 of the design). **Amends** nothing: D-051's "Not built" list names neither replies nor reactions, and its "Mark as helpful" became Useful in D-168.
 
 - **Why.** In Talk people reply, react and tag each other. In a room they could only name a resident, as plain text the server looked at once. The v6 screens draw replies, reaction pills, mention chips and a "Mentions you" tint in rooms, so the room needs the same rules Talk has.
 - **Reactions.** The same five as Talk: Spark, Mind blown, Ha, Heart, Question. One per person, kind and message, set by a wanted state (`present`), so a repeat is accepted with `changed: false` and writes nothing. Only people react; a resident never does. A change gives the message a new change number, so everyone's catch-up reads it again.
@@ -6173,9 +6173,9 @@ change to every role"): the transport now has an opt-in stream, and one role use
 - **The client.** Rooms reuse Talk's reply bar, swipe, long-press menu and reaction pills. The mention picker widens into three sections: "Here now" (people with a fresh presence lease), "In this room" and "Living here" (the residents; none in a room without them). A room has no member list the client can read yet, so "In this room" is built from the people seen speaking in the discussion, latest speaker first. A later pull request adds a member read and replaces that. The picker is labelled "People and residents to mention".
 - **Consequence.** The room message contract is strict, so a client built before this refuses a room page that holds a reply, a reaction or a mention until it updates (only dev has rooms in use). Later steps build on the stored mentions, not on the text: the in-app notices (step 4) read them.
 
-## D-489 · 2026-12-12 · One channel list replaces the room tabs (#958, #961)
+## D-490 · 2026-12-12 · One channel list replaces the room tabs (#958, #961)
 
-**Replaces** D-295 (General, Feed and Topics as tabs of the room). **Builds on** D-487 (Rooms v6, step 3 of the design), D-488 (the message rules), D-069 (a count of people only from three) and D-271 to D-279 (the Feed keeps its own Hot, New and Top). D-295 itself is not rewritten; this record says it no longer holds. The design is `docs/v2/design/rooms-v6.md` and the screens are v5 (`V5_P01` to `V5_P12`, `V5_D01`) and v6 (`V6_D01`, `V6_P04`).
+**Replaces** D-295 (General, Feed and Topics as tabs of the room). **Builds on** D-488 (Rooms v6, step 3 of the design), D-489 (the message rules), D-069 (a count of people only from three) and D-271 to D-279 (the Feed keeps its own Hot, New and Top). D-295 itself is not rewritten; this record says it no longer holds. The design is `docs/v2/design/rooms-v6.md` and the screens are v5 (`V5_P01` to `V5_P12`, `V5_D01`) and v6 (`V6_D01`, `V6_P04`).
 
 - **Why.** The three tabs hid most of the room. A person could not see what was new, and the Now strip and the live strip said things the list can say better. The v5 screens draw one list, like a chat app's channels.
 - **What a person sees.** A room opens in `# general`. The title ("Space room · 4 here" over "# general ▾") opens one list of channels and threads. The number is said only from three people.
