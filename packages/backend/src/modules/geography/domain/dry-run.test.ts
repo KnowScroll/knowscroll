@@ -164,6 +164,36 @@ describe('the Cartographer dry run report (D-411)', () => {
     });
   });
 
+  it('counts the names it would put right and the activity that waits behind them, with no model call (D-478)', () => {
+    const base = [support('a'), support('b', hemispheres)];
+    const [system, star] = candidates
+      .filter(
+        (candidate) =>
+          candidate.conceptId === seasons.split('.')[0] && (candidate.kind === 'system' || candidate.kind === 'star'),
+      )
+      .map((candidate) => placeFor(candidate, { availability: 'available', state: 'quiet' }));
+    // The system carries the catalogue's description; both places are stored quiet, with support from yesterday.
+    const described = { ...system!, label: 'A one-line description, not a name.' };
+    const report = shapeGeographyDryRun(facts({ prepared: prepared(formation(base, [described, star!])) }));
+    expect(report).toMatchObject({
+      action: 'applies_rules',
+      wouldRecord: { status: 'accepted', outcome: 'applied_by_rules' },
+      wouldCallModel: false,
+      due: { total: 0, appliedByNextRun: 2 },
+      nameCorrections: { total: 1, activityDeferred: 1 },
+      activityChanges: { toQuiet: 0, toActive: 1 },
+    });
+    // Nothing else due: only a name, and the run still settles by the rules alone.
+    const active = { ...described, activity: { availability: 'available' as const, state: 'active' as const } };
+    const awake = { ...star!, activity: active.activity };
+    expect(shapeGeographyDryRun(facts({ prepared: prepared(formation(base, [active, awake])) }))).toMatchObject({
+      action: 'applies_rules',
+      wouldCallModel: false,
+      nameCorrections: { total: 1, activityDeferred: 0 },
+    });
+    expect(JSON.stringify(report)).not.toContain('description');
+  });
+
   it('caps what one delta applies at 32 operations', () => {
     // Every planet of the catalogue read three times over every facet: far more is due than one delta holds.
     const everything: Support[] = CONCEPTS.filter((topic) => topic.parent !== null).flatMap((topic) =>

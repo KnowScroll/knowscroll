@@ -5869,6 +5869,41 @@ closed list of response ids per port is allowed, compared whole); the line "othe
   Scrolls, and what changes for MiniMax come after the first wave, as their own decisions. The first real request settles the open facts in
   `providers-and-secrets.md` (the reply's `model`, whether a 500 or a 529 is billed, a request's wall time).
 
+## D-478 · 2026-12-11 · A place is only ever called by its catalogue name, and the rules put a wrong name right (#929, part of #928)
+
+**Amends** the Geography rule that "the model chooses between the canonical label and the catalogue meaning". **Builds on** D-038
+(inactivity changes activity, never a place's id or origin) and D-446 (the role version the model-facing hash names).
+
+- **The owner's words** (#928, G0 = A): places are only ever called by their name. Names already stored are fixed through the
+  code's own path, never by hand-written SQL into personal tables.
+- **What was wrong.** `geography/application/context.ts` gave every place two labels, `[name, meaning]`, and the Cartographer
+  could copy either. Some stars, and in principle planets and regions, were stored with the catalogue's one-line description as
+  their label (a Space star read "Stars, planets and black holes, and the methods astronomers use to study them.").
+- **What.** A candidate's only label is its name. The canonical label of a stored place is the name its current candidate offers
+  (`canonicalLabel`), or the first label it was stored with when its candidate is gone. A `revise_label` is accepted only when it
+  sets that label (otherwise `label_authority`). A creation can only copy the name. The role's instructions no longer let the
+  model choose or add a label, and the role is `cartographer4`, so a run claimed under `cartographer3` retires at its next claim
+  (`stale/context_changed`) and a successor takes its reading.
+- **The correction is the rules' own.** `requiredChanges` now includes a `revise_label` back to the name for every stored factual
+  place whose label is not its name and that has support to cite (`labelCorrections`). It applies with or without a model call:
+  the run that skips the model when nothing is due still applies it, and a model proposal has it merged in. A place with no
+  support to cite is left as it is until something under it is read. Once the name is right nothing is due, so it applies once.
+  A delta changes a stored place once, so a place that needs both a name and an activity change gets the name first and the
+  activity on the next run (the activity is still due, so the run asks for another). A model change to the same place in the
+  same proposal goes first, and the name follows on the next run.
+- **What does not change.** No migration and no contract change: `revise_label` and `labels` were already there. A stored place
+  keeps the `labels` it was written with and its second entry is ignored. Ids, origins and activity are untouched.
+- **Fixing stored names, without waiting for each person's next reading.** The quiet sweep and settle (D-104, D-416) now apply
+  the same rules for stored places: `placeChanges`, the names first and then activity. A place whose label is not its catalogue
+  name is scheduled due now (`placeSchedules`), so the sweep hands it to a settle with no model and no run. The operator's
+  `geography correct-names [--universe <uuid>] [--dry-run]` makes the places stored before this decision due at once. It sets each
+  one's own `quiet_check_at` and nothing else, as the migration that introduced that column did; the labels are changed only by
+  the settle, under the person's own lock and authority, through the same `applyProposal`. It is paced by the sweep and safe to
+  run again. `geography reconcile-coverage` is not the fix: it only marks topics dirty and starts no run, so a name is put right
+  by a run only at that person's next reading. A run that forms or settles a place also puts a wrong name right, with a model
+  call only when a place is due or a group needs a name. The dry run reports `nameCorrections` and the activity that waits
+  behind them.
+
 ## D-480 · 2026-12-11 · Live code pictures: a model-written program draws some pictures in a sandboxed frame, on dev only (#895)
 
 **Builds on** D-455 and D-457 (the picture styles). **Adds** one more way to draw a picture, for mechanism pictures only. This

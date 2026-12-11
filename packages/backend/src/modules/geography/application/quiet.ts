@@ -1,5 +1,6 @@
 import { MAX_PROPOSAL_OPERATIONS } from '../domain/policy.js';
-import { QUIET_SWEEP, activityChanges } from '../domain/quiet.js';
+import { placeChanges } from '../domain/formation.js';
+import { QUIET_SWEEP } from '../domain/quiet.js';
 import { SettleQuietJobSchema, type SettleQuietJob } from '../events.js';
 import { applyProposal, commitEvaluation } from './apply.js';
 import { evaluationOf, pinnedCatalogue, prepareGeography, topicsOfPlaces } from './context.js';
@@ -7,7 +8,7 @@ import type { GeographyPorts } from './ports.js';
 
 /**
  * Why a settle did nothing, or what it did. Codes for logs, never a person's data.
- * - `applied`: activity changed and a delta was written.
+ * - `applied`: a name or an activity changed and a delta was written.
  * - `nothing_due`: current support implies no change; only the next check time was stored.
  * - `disabled`: the Cartographer is switched off, so geography does not change.
  * - `not_current`: the universe, epoch, account or recording generation no longer holds. Nothing was written.
@@ -18,7 +19,7 @@ import type { GeographyPorts } from './ports.js';
 export type SettleQuietOutcome =
   'applied' | 'nothing_due' | 'disabled' | 'not_current' | 'run_active' | 'support_unreadable' | 'refused';
 
-/** The outcome and how many places changed activity. */
+/** The outcome and how many places changed name or activity. */
 export interface SettleQuietResult {
   readonly outcome: SettleQuietOutcome;
   readonly changed: number;
@@ -87,9 +88,10 @@ export function makeSweepQuiet(p: SweepQuietPorts): SweepQuiet {
 }
 
 /**
- * Settles the named places of one universe by the rules and nothing else: the Cartographer's activity rule
- * (`activityChanges`) applied to current support of just those places' topics, in a short transaction with no model
- * call and no network wait. Inactivity changes a place's activity, never its existence, id, label or origin.
+ * Settles the named places of one universe by the rules and nothing else: the Cartographer's rules for places already
+ * stored (`placeChanges`: a name put right, then activity) applied to current support of just those places' topics, in a
+ * short transaction with no model call and no network wait. Inactivity changes a place's activity, never its existence, id,
+ * label or origin. A name is put back to the catalogue name only when it had become something else (D-478).
  *
  * Authority: runs as a system actor under the personal root lock and rechecks the account, the epoch
  * and the recording generation the sweep saw, as the Cartographer's worker does. Recording paused or
@@ -97,7 +99,7 @@ export function makeSweepQuiet(p: SweepQuietPorts): SweepQuiet {
  * places again within a day once the universe is current. Lock order: personal root, then the owned Geography, Personal
  * Context and Evidence rows, the same as a Cartographer run.
  *
- * Side effects: when activity changed, one immutable delta with no run, the revision stamps, a
+ * Side effects: when a name or an activity changed, one immutable delta with no run, the revision stamps, a
  * scene-projection job and a publish job, in the same transaction. Either way each place it read gets its last support
  * and next look stored, and a place it could not read backs off (`unreadRetryMs`) and is let go after a bounded number of looks. It never clears a dirty topic: a creation that is due
  * belongs to the run that owns it. Safe to run twice or late: a second delivery finds nothing to change.
@@ -147,7 +149,8 @@ async function settleUnderScope(
   // A place whose topic was not read (it has no support, or the catalogue lost it) keeps what it has and is looked at again later.
   const read = new Set(context.facts.objects.map((place) => place.id));
   const unread = job.objectIds.filter((id) => !read.has(id));
-  const operations = activityChanges(context.facts).slice(0, MAX_PROPOSAL_OPERATIONS);
+  const changes = placeChanges(context.facts);
+  const operations = [...changes.labels, ...changes.activity].slice(0, MAX_PROPOSAL_OPERATIONS);
   let result: SettleQuietResult;
   if (!operations.length) {
     await commitEvaluation(p, scope, context.facts, evaluationOf(context), { clearDirty: false });
