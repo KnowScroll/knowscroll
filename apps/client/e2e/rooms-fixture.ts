@@ -18,6 +18,7 @@ const person = (n: number, name: string) => ({
 const ravi = person(0, 'Ravi');
 const asha = person(1, 'Asha');
 const kenji = person(2, 'Kenji');
+const omar = person(4, 'Omar');
 export const room = {
   roomId: id(500),
   name: 'Space room',
@@ -118,6 +119,8 @@ export interface RoomFixtureOptions {
   readonly watch?: () => Record<string, unknown> | undefined;
   /** R-7: the member view's questions, read afresh each time; absent says nothing. */
   readonly questions?: () => Record<string, unknown> | undefined;
+  /** Rooms v6 notices: the reader's own setting for the room at the start. Default: mentions only. */
+  readonly notify?: RoomYou['notify'];
 }
 
 /** Every request the fixture answered, in order, so a test can see what the screen asked for. */
@@ -283,21 +286,62 @@ export async function roomFixture(
     away: options.away !== undefined,
     you: {
       aiLevel: 'lively',
-      notify: 'mentions',
+      notify: options.notify ?? 'mentions',
       keepOut: false,
       ...(options.noticeSeen ? { noticeSeenAt: '2026-10-24T08:00:00.000Z' } : {}),
     },
   };
+  // Rooms v6: the one notice another person's mention records, once the test says it arrived; reading the room marks it read.
+  const mention: { arrived: boolean; readAt?: string } = { arrived: false };
+  const unreadMention = () => mention.arrived && mention.readAt === undefined && state.you.notify !== 'off';
+  const mentionNotice = () => ({
+    noticeId: id(900),
+    kind: 'mention' as const,
+    room: { roomId: room.roomId, name: room.name },
+    discussionId: generalId,
+    messageSequence: 7,
+    actor: omar,
+    preview: '@Ravi did Part 2 say how big the ring would look?',
+    createdAt: '2026-10-24T08:00:00.000Z',
+    ...(mention.readAt === undefined ? {} : { readAt: mention.readAt }),
+  });
   await page.route('**/v1/**', (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     const body = (request.postDataJSON() ?? {}) as Record<string, unknown>;
     calls.push({ path, body });
     const base = { version: 'rooms.v1', readId: body['readId'], scope };
+    if (path === '/v1/notices/read')
+      return route.fulfill({
+        json: {
+          version: 'notices.v1',
+          readId: body['readId'],
+          scope,
+          items: mention.arrived && state.you.notify !== 'off' ? [mentionNotice()] : [],
+        },
+      });
+    if (path === '/v1/notices/mark-read') {
+      const marked = unreadMention() ? 1 : 0;
+      if (marked === 1) mention.readAt = '2026-10-24T08:05:00.000Z';
+      return route.fulfill({ json: { version: 'notices.v1', scope, marked } });
+    }
     if (isInboxPath(path) && path !== '/v1/rooms/list')
       return route.fulfill({ json: emptyInbox(path, body, account.accountId) });
     if (path === '/v1/rooms/list')
-      return route.fulfill({ json: { ...base, status: 'ready', items: [{ room: faced, standing: 'member' }] } });
+      return route.fulfill({
+        json: {
+          ...base,
+          status: 'ready',
+          items: [
+            {
+              room: faced,
+              standing: 'member',
+              notify: state.you.notify,
+              ...(state.you.notify === 'off' ? {} : { mentions: unreadMention() ? 1 : 0 }),
+            },
+          ],
+        },
+      });
     if (path === '/v1/rooms/read')
       return route.fulfill({
         json: {
@@ -639,7 +683,14 @@ export async function roomFixture(
       });
     return route.fulfill({ status: 404, json: {} });
   });
-  return { calls, address: `/rooms/${room.roomId}` };
+  return {
+    calls,
+    address: `/rooms/${room.roomId}`,
+    /** Omar mentions the reader in General; the app learns of it at its next read of Talk (a focus, a hint or the poll). */
+    mentionArrives: () => {
+      mention.arrived = true;
+    },
+  };
 }
 
 /**

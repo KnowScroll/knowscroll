@@ -1,19 +1,20 @@
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import type { AccountScope, RoomController, RoomState } from '@knowscroll/client-core';
+import { notifyWords, type AccountScope, type RoomController, type RoomState } from '@knowscroll/client-core';
 import type { RoomAiLevel, RoomView } from '@knowscroll/contracts';
 import { borderWidth, content, spacing } from '@knowscroll/design-tokens';
 import { BottomSheet, Button, Icon, Text } from '@knowscroll/ui';
 import { closeThen } from '../../platform/close-then';
 import { AiHere } from './ai-here';
+import { NotifyChoices } from './notify-sheet';
 import { discussionHref } from './room-links';
 import { ModeratorTools, RULE_WORDS, WhoIsHere } from './room-parts';
 import { SkyContent } from './sky-content';
 import { TopicsList } from './topics-list';
 
 type Member = Extract<RoomView, { status: 'member' }>;
-type Page = 'root' | 'about' | 'ai' | 'pins' | 'sky' | 'moderation';
+type Page = 'root' | 'about' | 'ai' | 'notify' | 'pins' | 'sky' | 'moderation';
 
 const LEVEL_WORDS: Record<RoomAiLevel, string> = { lively: 'Lively', quieter: 'Quieter', off: 'Off' };
 
@@ -78,10 +79,10 @@ function PageFrame({
 }
 
 /**
- * The room menu (V5_P12): About and guidelines, AI here (only in a room that has residents), Pins, Room sky, a moderator's tools and
- * Leave. It opens from the room's list, or from a desktop's channel head. It is where the AI notice lives for good after it was
- * shown once, and where the member's own AI level and keep-out choice are changed. Notifications come with their own build, and
- * sharing into the room is the "+" in the message box, so neither is here.
+ * The room menu (V5_P12): About and guidelines, AI here (only in a room that has residents), Pins, Room sky, Notifications, a moderator's
+ * tools and Leave. It opens from the room's list, or from a desktop's channel head. It is where the AI notice lives for good after it was
+ * shown once, and where the member's own AI level, keep-out choice and notification choice (V6_P08) are changed. Sharing into the room is
+ * the "+" in the message box, so it is not here.
  */
 export function RoomMenu({
   scope,
@@ -130,6 +131,12 @@ export function RoomMenu({
             onPress={() => setPage('sky')}
             testID="menu-sky"
           />
+          <MenuRow
+            label="Notifications"
+            value={notifyWords(view.you.notify)}
+            onPress={() => setPage('notify')}
+            testID="menu-notify"
+          />
           {moderator ? (
             <MenuRow label="Moderation" onPress={() => setPage('moderation')} testID="menu-moderation" />
           ) : null}
@@ -163,6 +170,16 @@ export function RoomMenu({
             working={state.working}
             limits={view.limits}
             onChange={(change) => void controller.setPreferences(change)}
+          />
+        </PageFrame>
+      ) : page === 'notify' ? (
+        <PageFrame title="Notifications" onBack={() => setPage('root')}>
+          <NotifyChoices
+            roomName={view.room.name}
+            notify={view.you.notify}
+            working={state.working}
+            onChoose={(notify) => controller.setPreferences({ notify })}
+            onDone={() => setPage('root')}
           />
         </PageFrame>
       ) : page === 'pins' ? (

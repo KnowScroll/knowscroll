@@ -182,8 +182,23 @@ export {
   type ThreadRowView,
 } from './thread-inbox';
 export {
+  NOTIFY_CHOICES,
+  createNoticeBanner,
+  markNoticesRead,
+  noticeActorName,
+  noticesKey,
+  notifyWords,
+  readNotices,
+  roomRowView,
+  type NoticeBanner,
+  type NoticeTarget,
+  type NotifyChoice,
+  type RoomRowView,
+} from './notices';
+export {
   createRoom,
   readRoomList,
+  roomListKey,
   readRoomReports,
   readRoomStations,
   readRoomTopics,

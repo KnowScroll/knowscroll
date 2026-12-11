@@ -3,6 +3,7 @@ import type {
   QuestionAsked,
   RoomAiLevel,
   RoomListItem,
+  RoomNotify,
   RoomReports,
   RoomStation,
   RoomTopicItem,
@@ -11,9 +12,14 @@ import type {
   RoomView,
 } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
+import { TALK_QUERY_KEY } from './account-scope-socket';
 import { talkFailure } from './talk-failure';
 
 const VERSION = 'rooms.v1' as const;
+
+/** The person's rooms under Talk's key, so a hint on their inbox, a focus and a reconnect read them again with the rest of Talk. */
+export const roomListKey = (scope: AccountScope): readonly (string | number)[] =>
+  scope.queryKey(TALK_QUERY_KEY, 'rooms');
 
 /** The rooms the person belongs to or is invited to (for Talk). A failed request throws; `talkFailure` classifies it. */
 export async function readRoomList(scope: AccountScope, newId: () => string): Promise<readonly RoomListItem[]> {
@@ -88,6 +94,8 @@ export type ModerateAction = { readonly kind: 'pause' } | { readonly kind: 'resu
 export interface RoomPreferencesChange {
   readonly aiLevel?: RoomAiLevel;
   readonly keepOut?: boolean;
+  /** What they are told about the room inside the app. */
+  readonly notify?: RoomNotify;
   /** The AI notice was read. */
   readonly noticeSeen?: true;
 }

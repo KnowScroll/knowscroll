@@ -14,6 +14,7 @@ import {
   createRoomSky,
   readRoomList,
   readRoomTopics,
+  roomListKey,
   type AccountScope,
   type RoomChannelsController,
   type RoomChannelsState,
@@ -186,10 +187,7 @@ export function useRoomDiscussion(
 /** The person's rooms under the scope's Talk key, so a focus and a reconnect refresh them with the rest of Talk. */
 export function useRoomList(scope: AccountScope | undefined) {
   const key = useMemo(
-    () =>
-      scope === undefined
-        ? ([TALK_QUERY_KEY, 'signed-out', 'rooms'] as const)
-        : scope.queryKey(TALK_QUERY_KEY, 'rooms'),
+    () => (scope === undefined ? ([TALK_QUERY_KEY, 'signed-out', 'rooms'] as const) : roomListKey(scope)),
     [scope],
   );
   const query = useQuery({

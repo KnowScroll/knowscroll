@@ -6,6 +6,7 @@ import type { RoomListItem } from '@knowscroll/contracts';
 import { borderWidth, content, layout, radius, spacing } from '@knowscroll/design-tokens';
 import { Icon, Text, useFocusRing } from '@knowscroll/ui';
 import { useAccountScope } from '../../providers/account-scope';
+import { useReadRoomNotices } from '../notices/use-notices';
 import { ChannelList } from './channel-list';
 import { RoomEmblem } from './identity/room-emblem';
 import { PeoplePanel } from './people-panel';
@@ -36,6 +37,8 @@ export function RoomProvider({
 }) {
   const { controller, state } = useRoom(scope, roomId);
   const member = state.view?.status === 'member';
+  // Opening any channel of the room reads its mentions: the badge in Talk clears at once.
+  useReadRoomNotices(scope, roomId, member);
   const channels = useRoomChannels(scope, roomId, member);
   const members = useRoomMembers(scope, roomId, member);
   const [watchOpen, setWatchOpen] = useState(false);
