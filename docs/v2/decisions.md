@@ -6169,6 +6169,24 @@ change to every role"): the transport now has an opt-in stream, and one role use
 - **Not shown yet.** Scrolls' own suggested questions (`askSuggestions`, 162 on dev across 55 Scrolls) are not shown inside the black hole at first: many are too narrow for a field (they belong to one Scroll). Nothing reads `question` yet: the Geography, Scenes and client changes that show it come later.
 - **Reversible.** Stop reading the column; nothing else depends on it. To take one question back, make a release that sets another one. A migration that drops the column is not needed.
 
+## D-491 · 2026-12-12 · A galaxy's planet asks for the Scrolls the person read under its facet, and unread Scrolls stay unnamed and uncounted (#977, #928)
+
+**Extends** D-078 ("not yet reached" land is never named, counted or listed) from the map to a new read. **Builds on** D-446 (own-scope place reads, nothing a visitor receives) and D-419 (the catalogue's facets).
+
+- **Why a read.** When a subject becomes a galaxy for one person, every level moves up one: a topic is a star, a facet is a planet, and each Scroll the person read under that facet is a region. Nothing stores Scrolls as places, so the client needs one new read.
+- **The read.** `universe-facet-scrolls.v1` (`POST /v1/universe/region/scrolls/read`, own scope, read-only). The input is the id of one of the caller's own region places. The answer is at most 24 Scrolls the person read under that region's facet, in the order they first read them (each the Scroll route's `assetId` and a title), and `more`: true when the library has a released Scroll of that facet the person has not read.
+- **The rule.** The answer never names an unread Scroll and never counts one. `more` is the only hint, and the schema is strict, so a count, a title or an id of an unread Scroll cannot be added without a new contract version. Content is handed the units the person read and returns the read Scrolls and one yes or no, so the unread ones never leave it.
+- **Who owns it.** Geography: the input is a Geography place and the authority is the person's own geography scope. It asks Personal Context for the units read under the facet in the order first read, the trusted coverage read (the one formation uses) for what that reading proved, and Content (`public.ts`) for the released Scrolls of the facet. No migration.
+- **Released.** An admitted asset whose current revision has active coverage binding the facet, the test the gap loop's coverage read makes. A Scroll held for an operator's read or withdrawn is never listed and never makes `more`. A read Scroll that was withdrawn since is left out: it can no longer be opened.
+- **Order.** By when the person first read each unit, so a re-read never moves a Scroll and a new one is added at the end. That keeps a region where it was.
+- **The bound.** 24 Scrolls. When a person read more, the earliest 24 are listed and `more` stays false, because it speaks of Scrolls they have not read.
+- **Authority.** The caller's current personal scope and an active owner. Another person's region, a place that is not a region, a hypothetical region and an unknown id all answer `NOT_FOUND`. A visitor never has the read: `sharing.ts` is unchanged.
+- **Not here.** The galaxy promotion itself (the rule, its stored fact and its screens). No screen calls this read yet.
+
+Confirmed by: `geography/domain/facet-scrolls.test.ts`, `geography/application/facet-scrolls.test.ts` (order, the bound, `more` true and false, unread never named, every refusal), `content/domain/library/facet-scrolls.test.ts`, `packages/contracts/src/geography.test.ts`, `apps/api/src/http/geography.controller.test.ts`, `packages/client-core/src/universe-facet-scrolls.test.ts` and `tests/integration/modules/facet-scrolls.test.ts` (on PostgreSQL: two of three read, then all three; another person's region refused; a held or withdrawn Scroll never counts).
+
+- **Reversible.** Remove the route and the read; nothing is stored.
+
 ## D-492 · 2026-12-12 · A subject becomes a galaxy for one person when their planets under it reach a number the catalogue's rule or policy gives; the fact is written once, in the Cartographer's apply, and a friend never sees it (#975, part of #928)
 
 **Builds on** D-446 (stars grouped by code, set once, `place_groups`), D-419 (the catalogue's releases, the `servable` flag, per-node policy), D-416 (the pinned catalogue release a run evaluates against) and D-033 and D-038 (models propose, code checks). **Does not touch** D-102 (a place's id and payload never change).

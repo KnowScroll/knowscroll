@@ -15,6 +15,8 @@ import type {
   PlaceGroups,
   PlaceGroupsV2,
   ReadPlaceGroups,
+  FacetScrolls,
+  ReadFacetScrolls,
 } from '@knowscroll/contracts';
 import type { SystemPlanets } from '../domain/galaxy.js';
 import type { GroupNaming } from '../domain/groups.js';
@@ -33,12 +35,13 @@ import type {
   ReadCoverageDirty,
   ReadCoverageInputs,
   ReadExplorationSnapshot,
+  ReadFacetFirstReads,
   ReadTrustedCoverage,
   TrustedCoverageQuery,
   TrustedCoverageRead,
 } from '../../personal-context/public.js';
 import type { RecordingReasoningHarness } from '../../../reasoning/public.js';
-import type { Catalogue as CatalogueSource } from '../../content/public.js';
+import type { Catalogue as CatalogueSource, ReadReleasedFacetScrolls } from '../../content/public.js';
 import type { Mac } from '../domain/ids.js';
 import type { PlaceSchedule } from '../domain/quiet.js';
 import type { GeographyProposal, FormationFacts, Place, Route } from '../domain/policy.js';
@@ -506,6 +509,28 @@ export type ReadOwnPlaceGroups = (
   | { readonly kind: 'read'; readonly groups: PlaceGroups | PlaceGroupsV2 }
   | { readonly kind: 'refused'; readonly reason: 'scope_refused' }
 >;
+/**
+ * The Scrolls the person read under one of their own regions' facet (#977, D-491). Read-only: it never wakes a run, calls a model or
+ * writes. A region id that is not the caller's own factual region, or whose planet or facet the catalogue no longer holds, is
+ * `region_not_found`, whether it is another person's, a place of another kind, or unknown.
+ */
+export type ReadOwnFacetScrolls = (
+  authority: PersonalAuthority,
+  query: ReadFacetScrolls,
+) => Promise<
+  | { readonly kind: 'read'; readonly facetScrolls: FacetScrolls }
+  | { readonly kind: 'refused'; readonly reason: 'scope_refused' | 'region_not_found' }
+>;
+/** What the facet read uses: the person's own geography, the trusted reading proof, and the released library. */
+export interface FacetScrollsPorts extends Pick<
+  GeographyPorts,
+  'catalogue' | 'withScope' | 'ownerActive' | 'store' | 'readTrusted'
+> {
+  /** The units read under one facet, in the order first read. */
+  readonly readFirstReads: ReadFacetFirstReads;
+  /** The released Scrolls of a facet, split by the units read. */
+  readonly readFacetScrolls: ReadReleasedFacetScrolls;
+}
 export type ReadOwnEmerging = (
   authority: PersonalAuthority,
   query: ReadEmergingUniverse,
