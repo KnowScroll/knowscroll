@@ -169,14 +169,15 @@ describe('the worker operator command (reasoning) from the built release', () =>
     ]) {
       const result = await operator(env(), ['content', 'produce-scroll', '--topic', topic, '--dry-run']);
       expect(result.code).toBe(0);
-      // A document v3 take sends at most three writer requests (the writer and two repairs, D-445), and its bound stays at a v2 take's six (`REQUEST_BOUND_V3_PER_TOPIC`).
+      // A document v3 take sends at most 16 paid requests since D-484 (`REQUEST_BOUND_V3_PER_TOPIC`): the writer run (3), the support repair's run (2)
+      // and the two support checks (11).
       // Since #790 the plan marks every recipe document v3, `exoplanet-kinds` included, so no library recipe keeps a v1 bound of two.
       // The writer arm is named (D-477); with no `--writer` it is MiniMax's.
       expect(result.result).toEqual({
         command: 'content produce-scroll',
         writer: 'minimax',
         outcome: 'dry_run',
-        requestBound: 6,
+        requestBound: 16,
       });
     }
     for (const topic of ['greenhouse-unknown', '__proto__', 'greenhouse ']) {

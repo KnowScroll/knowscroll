@@ -48,10 +48,12 @@ export function checkResult(result: CutroomV2Result, expected: ResultExpectation
   // A test cut was made before facts could be supplied (D-467): its sheet is its own, and the order only stands for it.
   if (!expected.research && !expected.fixture) {
     const supplied = new Map(expected.suppliedFacts.map((fact) => [fact.id, fact.text]));
+    // cutroom-v2 returns the facts its story used, so the sheet may be a subset of what was sent (#930). Each non-derived fact must be a
+    // sent one, word for word and with source `supplied`, once; a fact with any other source cannot come from a factual order.
     const returned = result.facts.filter((fact) => fact.source !== 'derived');
     if (
-      returned.length !== supplied.size ||
-      returned.some((fact) => supplied.get(fact.id) !== fact.text) ||
+      returned.length === 0 ||
+      returned.some((fact) => fact.source !== 'supplied' || supplied.get(fact.id) !== fact.text) ||
       new Set(returned.map((fact) => fact.id)).size !== returned.length
     )
       found.add('fact_sheet_mismatch');

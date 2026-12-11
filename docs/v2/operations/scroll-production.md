@@ -23,6 +23,7 @@ KS_REASONING_PRODUCTION_TOKENS_PER_DAY=3000000
 KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1         # the Sonnet writer arm and the picture judge (#895, D-477); with ANTHROPIC_API_KEY=… (never on a command line); off by default
 KS_REASONING_ANTHROPIC_WRITER_REQUESTS_PER_DAY=150   # the arm's own role cap (the defaults); KS_REASONING_PICTURE_JUDGE_* is the judge's (40 requests, 400000 tokens)
 KS_REASONING_ANTHROPIC_WRITER_TOKENS_PER_DAY=3000000
+KS_SCROLL_SUPPORT_REPAIR_CHECKER=minimax      # who checks a draft's sentences before a Scroll is held (D-484): minimax (default) or anthropic (a Sonnet check, its own cap KS_REASONING_SUPPORT_CHECK_*; needs the switch above)
 KS_SUPPLY_CREATE_DAILY_CAP=10                # API and worker: productions people's requests may start per day
 KS_SUPPLY_PLANNER_CREATE_DAILY_CAP=5         # API and worker: the part the Planner's demand may use (default 5)
 KS_SUPPLY_GROWTH_DAILY_CAP=10                # API and worker: new Scrolls from stored recipes per day, held for a read (default 10; D-412)
@@ -333,7 +334,7 @@ Each run starts fresh and remembers nothing: reconcile every `unknown` attempt f
 
 A recipe becomes a `scroll-document.v3` Scroll only when the library plan marks it: `scrollV3` on the recipe, with the kind of essay (`shape`), one intent for each section, the pictures it must have (kind and purpose, optional: without them the writer chooses one to three kinds) and its `misconception`, either `none` or a myth whose source label a person has `reviewed`. A person decides it, recipe by recipe, in a pull request; the writer and the system never do. A recipe carries `scrollV3` or `scrollV2`, never both. Status: implemented, tested with a fixture model; **not yet run on real MiniMax**. The 22 recipes that had a drawing kit are marked since #787 (next section); no other recipe is.
 
-The writer asks the model once for the whole Scroll (arm (a) of #771) and the harness repairs one refusal, so a take sends at most two paid requests. The model never sets the kicker, the theme, the framing or the misconception: the plan does. A v3 library Scroll is **held**, like a v2 one, and the commands are the same.
+The writer asks the model once for the whole Scroll (arm (a) of #771) and the harness repairs a refusal (twice, when copies are all that is left), then the writer stage checks the draft's sentences against their passages (D-484, "The support repair" below). The model never sets the kicker, the theme, the framing or the misconception: the plan does. A v3 library Scroll is **held**, like a v2 one, and the commands are the same.
 
 Once a recipe is marked and the build is on dev:
 
@@ -345,7 +346,7 @@ node dist/operator.js content review-show --asset <asset id> --sources         #
 node dist/operator.js content release --asset <asset id> --revision <n>        # or reject, with a reason; or leave it to the release policy
 ```
 
-A direct run of one recipe is `content produce-scroll --topic <key> [--take <n>]`. A take is refused until the earlier one was rejected, or released (a document v3 may be taken again after a release, as a v2 may: the new revision is held and the served one keeps serving). A recipe has three takes at a production version; the current one for a document v3 is `scroll-production-v3.v7` (D-452: `industrial-towns` gained a 19th-century page, the writer did not; `.v6` was D-450, the plans of `black-hole-horizon` and `black-hole-formation`; `.v5` was D-445, a second repair when the first repair's findings are all copies and a repair that changes only the parts its notes name; `.v4` was D-444, `.v3` D-441 and `.v2` D-438). Takes made at an earlier version do not count against `.v7`, so every recipe whose served Scroll is not yet a document v3 has three new takes (the recipes stopped after three takes included), and a recipe whose served Scroll is already a document v3 is still skipped by `produce-library`. The revisions `.v1` to `.v6` wrote still read, release and are served. A take sends at most three writer requests now (the writer and two repairs); the second repair is for copies only, and every other finding keeps its one repair.
+A direct run of one recipe is `content produce-scroll --topic <key> [--take <n>]`. A take is refused until the earlier one was rejected, or released (a document v3 may be taken again after a release, as a v2 may: the new revision is held and the served one keeps serving). A recipe has three takes at a production version; the current one for a document v3 is `scroll-production-v3.v8` (D-484: the writer stage checks every sentence against its passages and sends the unsupported ones back once, "The support repair" below, with a SUPPORT rule in the writer's instructions; `.v7` was D-452: `industrial-towns` gained a 19th-century page, the writer did not; `.v6` was D-450, the plans of `black-hole-horizon` and `black-hole-formation`; `.v5` was D-445, a second repair when the first repair's findings are all copies and a repair that changes only the parts its notes name; `.v4` was D-444, `.v3` D-441 and `.v2` D-438). Takes made at an earlier version do not count against `.v8`, so every recipe whose served Scroll is not yet a document v3 has three new takes (the recipes stopped after three takes included), and a recipe whose served Scroll is already a document v3 is still skipped by `produce-library`. The revisions `.v1` to `.v7` wrote still read, release and are served. A take sends at most three writer requests for its first draft (the writer and two repairs); the second repair is for copies only, and every other finding keeps its one repair. Since D-484 it may send two more (the support repair) and the support checks' requests, sixteen in all at most.
 
 **D-438.** A link of a paragraph that the writer's compile cannot place (its phrase is not in the paragraph exactly once, it overlaps a link kept before it, no picture is on screen, or its label is not a part of that picture) is dropped, and the Scroll is not refused for it. The job's `outcomes` then hold a receipt `{role: 'checks', kind: 'links_dropped', dropped: n}` with the count, never the words. The validator is as strict as before. A control that lights an item (a scrub along items, a pick) also reveals it, so a reader who chooses an item the beat's `upTo` had not reached sees it; the support check reads the words of that revealed state.
 
@@ -353,6 +354,7 @@ A direct run of one recipe is `content produce-scroll --topic <key> [--take <n>]
 
 What happens after the job, with no person:
 
+0. Before it was held (D-484), the writer stage checked every sentence of the draft against the passages it cites and sent the unsupported ones back to the writer once; a take that still had one was rejected (`support_unsupported`). The held Scroll's receipts say what that check found.
 1. The delivery that held the Scroll sends its **support check**, under the checker version that reads a document v3 (`support-check-v3.…`). The sweep (every ten minutes) sends any it missed. `review-list --show-check` shows the verdict, once you have decided to look at it (D-415).
 2. The **release policy** (when the owner has switched it on and approved the topic) releases the Scroll if every check passes, and holds it, with a code, if any does not. A document v3 that replaces a served v1 or v2 is released by the policy too, and its release retires the v1 or v2 (decisions 6 and 9 on #771). A v3 that would replace a served v3 (`replaces_served`) waits for a person: no decision covers releasing a served v3 again without one.
 
@@ -516,7 +518,7 @@ planet, facet or system. A stored recipe is a **document v3** recipe (#781, owne
 (`argument`, `mechanism` or `story`) and one intent per section (two or three), and the writer picks the picture kinds from the closed set by what its passages
 hold; the statement picture is always available. A proposal may name a picture in its brief, but never a quiz or anything interactive. Every Scroll made from a
 stored recipe is held for your read, like any document v3 library Scroll, and nobody is served it before `content release`. **The document v3 writer produces a stored recipe
-(`content produce-library --only gen-<key>` runs it like a v3 library recipe, at `scroll-production-v3.v7`), and proposing and listing work.** A stored row that still holds the old plain v2 plan is refused as a plan problem (`plan_refused`, `stored_recipe_plan_not_v3`) and no job is
+(`content produce-library --only gen-<key>` runs it like a v3 library recipe, at `scroll-production-v3.v8`), and proposing and listing work.** A stored row that still holds the old plain v2 plan is refused as a plan problem (`plan_refused`, `stored_recipe_plan_not_v3`) and no job is
 reserved. The flow:
 
 1. **Propose.** `content propose-recipes --topic <planet id> [--facet <facet id>] [--retry <1-2>]` asks the model once (and repairs once) and stores the
@@ -706,7 +708,8 @@ only, so it works on pictures of kind flow, cycle or grid of served document v3 
    and stores nothing, and it **spends the same as a real run**: up to 9 MiniMax requests (about 25,000 tokens each, thinking included) and up to
    3 Sonnet judge requests with screenshots (a few cents at the table in code, `SONNET_PRICES`; at most about $0.20 if every judgement used its 4,000-token ceiling). Allow 5 to 20 minutes: the three attempts write at once, the
    checker runs one program at a time (about 10 s each), and the judge answers in about 30 s. Progress lines go to stderr; the result is one JSON line on
-   stdout. `--best <1-5>` (default 3) and `--rounds <0-4>` (default 2) change what it tries and spend.
+   stdout. `--best <1-5>` (default 3) and `--rounds <0-4>` (default 2) change what it tries and spend. `--save-dir <dir>` also writes, as the run goes,
+   what the attempts wrote and saw (below): use it on every run until you trust the pictures.
 3. **Make it.** The same command without `--dry-run`. A winner at or above the gate is stored with its score, the judge's notes and the model, and
    replaces a program already stored for that picture in the same transaction (the old one is retired, so the reader never sees none).
 4. **Read it on dev.** Open the Scroll in a browser as a disposable account on a screen wide enough for the figure (a phone width works): the picture is
@@ -719,6 +722,26 @@ The result line (`result` is `stored`, `would_store` for a dry run, `not_stored`
 and its judge `score` and `scores`; `scores` (every judged total) and the `winner`; `usage` for each role (requests, input and output tokens; for the judge
 also `usd` and the date of the price table); the checker's start-up time and whether the real fonts were found; the library programs shown as examples. It
 never holds a program or a screenshot. Exit status: 0 stored (or would be), 2 nothing stored or refused, 1 a failure.
+
+**An answer that does not come in time (`unknown`).** MiniMax answers a long program in about 75 s at the median but sometimes in over 300 s (round 6: 15 of 200
+took over 300 s, the slowest 810 s). The command's deadline for one request is `KS_MINIMAX_REQUEST_TIMEOUT_MS` (dev has 300000, the ceiling; the default is 240000). A request that was sent and not answered in time has an
+*unknown* outcome: it may have been paid for and is **never sent again**, but it ends **only its own attempt** (round 0 of an attempt is not retried either); the
+other attempts go on to be checked and judged, and the result line says `ended on an answer that did not come in time` when that is why nothing was stored. A cap
+that is used up, a quota that is not there and a refusal by the harness still stop the whole run (`decision: stopped`, `stoppedBy`). The deadline is not
+longer for this command because it cannot soundly be: see D-483 (Node's own `fetch` waits at most 300 s for the first byte of a non-streaming answer, the
+transport has no streaming, and the 300 s ceiling also sizes the orphan sweep and the queue claims). A late answer costs nothing at the ledger until you write it
+off (`reasoning unknown list` / `write-off`, as for any unknown attempt); do not run the same picture again at once to "get it back".
+
+**What a round's faults mean.** The checker looks at the picture at every state and at three quarter steps between each pair, in light and dark: a picture of
+12 states is looked at in 90 places, so **one** text that is wrong at every place is **90** faults. Read a round by `distinct` and `distinctKinds` (the same
+faults with the place and the colour scheme left out), not by `faults`. A text's size is measured in the picture's own units (the plate is 360 wide), as the
+writer is told: size 13 is allowed, a text under 13 is `small: "Label" is size 12, the least is 13`, and a text marked `small: true` may be 11 or 12.
+
+**What it wrote: `--save-dir <dir>`.** For each attempt and round, as the run goes: `attempt-N/round-R/program.js` (the program), `answer.json` (title, controls,
+plan, numbers), `faults.txt` (how many faults and how many distinct, then the first 50 lines as the checker found them, with scheme and paragraph),
+`state-NN.jpg` (the drawing at each whole state, light); for each judged attempt `attempt-N/judge/paragraph-NN.jpg` (what the judge saw) and `verdict.json`
+(scores and fixes, or why there was no verdict); and `result.json` (the line the command printed). Programs and screenshots are the model's and the checker's own
+output: no key or setting is in them. Open `faults.txt` first; the `.jpg`s show what a reader would see. A folder that cannot be written never changes the result.
 
 What it refuses before it spends (`result: refused`, `code`): `configuration` (the world is not dev, ci or local, `KS_LIVE_PICTURES_ENABLED` is not 1, the frame
 folder is not set; `problems` names the settings, never a value), `production_disabled`, `writer_unavailable` (no MiniMax), `judge_unavailable` (no
@@ -829,7 +852,7 @@ node dist/operator.js content production-status --only seasons,seasons-hemispher
 ### A Sonnet rewrite of the published Scrolls (#895, D-477)
 
 Claude Sonnet is a second writer of the same Scrolls. It is an **arm of the production version**, not a switch: its jobs carry the version
-`scroll-production-v3.v7.sonnet` (the current v3 version and `.sonnet`; the harness bounds a run's policy version at 32 characters), its requests
+`scroll-production-v3.v8.sonnet` (the current v3 version and `.sonnet`; the harness bounds a run's policy version at 32 characters), its requests
 are counted under the role id `content.scroll-writer.anthropic` with a daily cap of its own, and its recipe has its own three takes. A take of
 one writer never spends a take of the other, and a MiniMax take that is held does not stop a Sonnet one from being asked for (the waiting
 revision does: nothing more is started until it is released or rejected). The instructions, the schema, the limits (16,000 tokens, `medium`
@@ -871,6 +894,29 @@ The support check is the slow step: it runs on MiniMax, a background role capped
 ## Checking stored ask answers (deleted, #818, D-443)
 
 `content ask-check` (it ran the support check again over stored "You asked" answers, with `--recent`, `--asset` and `--checker-instructions`) is deleted with the v1 writer and the ask order's support check (D-250 to D-376). Made to order is switched off in every world (D-436) and has no writer, so there are no new ask answers to check; the answers already stored stay readable. The checker role itself stays, because a Quick answer, a resident's answer in a room and the library support check use it: [content/production README](../../../packages/backend/src/modules/content/production/README.md), "The shared support checker". What the library check measures, and how, is the next section.
+
+## The support repair: sentences checked before a Scroll is held (#895, D-484)
+
+A take no longer reaches the review gate with a sentence that no cited passage states. After the writer's draft compiles, the writer stage checks every sentence the reader will read (the title, the dek, section titles, each paragraph and its "simple" words, the asides, the words of every picture state, the sum-up) against the passages its own part cites. A sentence the checker finds `unsupported` (or cannot verify, `unclear`) goes back to the writer **once**, quoted with its place and the passages it cites; the repaired draft is checked again where it changed; a take that still has an `unsupported` sentence is **rejected** with the code `support_unsupported`, and the sentences are in its receipt (`content production-status` shows the code; the job's `outcomes` hold the words, for you). Nothing else changes about holding: a clean take is held and read as before, and the library support check still runs on the held revision.
+
+What you will see in a take's receipts (`outcomes`): `{role: 'support_check', kind: 'checked', draft: 1, checker, sentences, batches, unsupported: [...], unclear, flagged: [{n, part, outcome, kind, text}]}` for each check, `{kind: 'unchecked', code}` when the checker gave nothing usable (the draft is then held as before: look at it with care), and, after a repair, `{role: 'checks', kind: 'draft_unsupported'}` for the first draft's writer receipt. A take costs about 5 requests more than before (a check of 4 or 5 batches of 25 sentences) and 7 when a sentence is sent back; 16 at most. **The claim of `content.produce-scroll` is 5,300 s (88 minutes), not 2,100 s**: a worker that dies in the middle of a take is retried after that long. The extra requests draw on the production scope's daily cap (dev 400 requests) and on the checker role's cap (MiniMax: `content.library-support-check`, `KS_REASONING_ROLE_REQUESTS_PER_DAY` 200 by default, shared with the support check of a held Scroll): a wave of 20 takes needs 100 to 140 more requests, so check both before a wave. A spent cap pauses the take; it does not reject it.
+
+**Who checks.** `KS_SCROLL_SUPPORT_REPAIR_CHECKER=minimax` (the default: MiniMax's `content.library-support-check` role, the same daily cap and failure brake as the support check of a held Scroll) or `anthropic` (a text-only Sonnet check, role `content.library-support-check.anthropic`, `KS_REASONING_SUPPORT_CHECK_REQUESTS_PER_DAY` 120 and `…_TOKENS_PER_DAY` 1,200,000 by default; needs `KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1`). Ansible: `ks_v2_scroll_support_repair_checker` (dev: `minimax`) and `ks_v2_reasoning_support_check_*` in `group_vars/all.yml`; they take effect at the worker's next restart. Both writers are checked by the same checker.
+
+### Measure the support repair (#895, D-484)
+
+Before anything relies on the check, run it on stored revisions and set what it marks beside what the readers wrote (`growth/JUDGE-*.md` and `reasons*/`). No take is made and nothing is released, rejected or stored:
+
+```sh
+# the revisions of today's reads, newest revision of each asset (an id, or id:revision), MiniMax's checker unless the world says anthropic
+node dist/operator.js content support-check-replay --assets <asset id>[:<revision>],<asset id>[:<revision>],… --max-requests 120
+# the same with the Sonnet checker, to compare the two checkers on the same Scrolls (needs KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1 and its key)
+node dist/operator.js content support-check-replay --assets <ids> --max-requests 120 --checker anthropic
+```
+
+`--max-requests` is required (0 to 500; a revision costs 4 to 6, and a revision whose check might pass the cap is skipped, not started); `--assets` takes at most 60 ids. The command prints one JSON line a revision, then one for the end. A revision's line has `review` (held, released, rejected, or `null` for one that never went through the gate), the sentence counts, `requests`, `marked` (every sentence the check marks `unsupported` or `unclear`, in reading order, with `part` (b4 is the fourth paragraph, p2 the second picture, `takeaway`), `field`, `kind`, the rule code for an `unclear`, the words and the checker's note) and `existing`, what the library support check had stored for the same revision, when it ran (`marked` there too). The last line says `done`, `partial` (the cap left revisions out: `skippedForCap`) or `stopped` (a spent budget or quota, an attempt of unknown outcome, a revoked production root), with the totals: sentences read, sentences marked, revisions with none marked (`clean`).
+
+How to read it: for each of the readers' 40, did the check mark the sentences the reader named? Take `marked` against the reasons (`b1 'Nothing needs to be broken at either end'` should be marked `unsupported` with `part: b1`). Count the sentences it marks that a reader accepts (cost: a repair for nothing) and the readers' sentences it misses (the real measure: those are what a take would still hold). `unclear` with a code `quote_not_about_sentence` or `quote_not_in_cited_passages` is the checker's quoting, not necessarily the Scroll. Compare `existing` to see whether the library support check marked the same sentences, which says whether the old check could have been used. The output holds the Scrolls' words and is for your terminal, not an issue. A second replay sends its own requests and pays again, which is what comparing a changed checker needs.
 
 ## Measure the library support check (#674 slice 3.2, D-415)
 

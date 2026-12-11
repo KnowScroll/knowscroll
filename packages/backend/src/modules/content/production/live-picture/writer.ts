@@ -102,9 +102,14 @@ export async function spendOfRun(
   }
 }
 
-/** Whether an outcome of the harness ends every attempt of a run: a cap is used up, or the answer may be paid for and must never be resent. */
+/**
+ * Whether an outcome of the harness ends every attempt of a run: a cap is used up, the quota is not there, or the harness refused. An
+ * `unknown` outcome (the request left and the deadline passed) is not here: it may have been paid for and is never sent again, but it
+ * says nothing about the other attempts' requests, which are separate calls. MiniMax answers took up to 810 s in round 6 (15 of 200 took
+ * over 300 s), so one late answer must end only its own attempt.
+ */
 export const stopsTheRun = (outcome: string): boolean =>
-  outcome === 'budget_exhausted' || outcome === 'unknown' || outcome === 'quota_unavailable' || outcome === 'refused';
+  outcome === 'budget_exhausted' || outcome === 'quota_unavailable' || outcome === 'refused';
 
 /** The `WriteProgram` over the production harness (the MiniMax port). */
 export function makeHarnessWriter(deps: HarnessWriterDependencies): WriteProgram {
@@ -143,6 +148,12 @@ export function makeHarnessWriter(deps: HarnessWriterDependencies): WriteProgram
           : outcome.kind === 'budget_exhausted'
             ? `budget_${outcome.dimension}_${outcome.limit}`
             : outcome.kind;
-    return { kind: 'failed', code, usage, stop: stopsTheRun(outcome.kind) };
+    return {
+      kind: 'failed',
+      code,
+      usage,
+      stop: stopsTheRun(outcome.kind),
+      ...(outcome.kind === 'unknown' ? { unknown: true } : {}),
+    };
   };
 }

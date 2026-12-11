@@ -146,6 +146,40 @@ onState((s) => { a.set(MIX.clamp(MIX.reached(s, 2)), 0); setNow('x'); });`;
     expect(kinds(result.faults)).toContain('static');
   }, 60_000);
 
+  it('measures a text in the picture’s own units: size 13 is allowed, as the writer is told, and a smaller one is a fault that names its size', async () => {
+    // The frame is 358 px over a 360-unit plate: a text of 13 units is 12.93 px, and was once a fault the writer could not see how to fix.
+    const sized = (size: number): string =>
+      GOOD.replace(
+        "kit.label(a, 'Left box', { sides: ['below'] })",
+        `kit.label(a, 'Left box', { sides: ['below'], size: ${String(size)} })`,
+      );
+    const at13 = await checker.check({ program: sized(13), states: THREE_STATES, seed: 'p1', shots: false }, never);
+    expect(at13.faults.map((fault) => fault.text)).toEqual([]);
+    const at12 = await checker.check({ program: sized(12.5), states: THREE_STATES, seed: 'p1', shots: false }, never);
+    // Three states are nine places, in two schemes: one text, eighteen faults, one distinct.
+    expect(at12.faults).toHaveLength(18);
+    expect(new Set(at12.faults.map((fault) => fault.text))).toEqual(
+      new Set(['small: "Left box" is size 12.5, the least is 13']),
+    );
+    expect(kinds(at12.faults)).toEqual(['small']);
+  }, 90_000);
+
+  it('lets a text marked data-small be 11 to 12 units, and no smaller', async () => {
+    const note = (size: number, small: boolean): string =>
+      GOOD.replace(
+        'kit.finish(280);',
+        `kit.text('labels', 'Footnote', { size: ${String(size)}, x: 180, y: 268${small ? ', small: true' : ''} });\nkit.finish(280);`,
+      );
+    const run = (program: string) => checker.check({ program, states: THREE_STATES, seed: 'p1', shots: false }, never);
+    expect((await run(note(12, true))).faults).toEqual([]);
+    expect((await run(note(12, false))).faults.map((fault) => fault.text)).toEqual(
+      expect.arrayContaining(['small: "Footnote" is size 12, the least is 13']),
+    );
+    expect((await run(note(10.5, true))).faults.map((fault) => fault.text)).toEqual(
+      expect.arrayContaining(['small: "Footnote" is size 10.5, the least is 13']),
+    );
+  }, 120_000);
+
   it('refuses a request that leaves the page: a program that asks for the network gets a violation, never an answer', async () => {
     const program = `${GOOD}\nconst img = kit.el('image', { href: 'https://example.com/pixel.png', x: 0, y: 0, width: 10, height: 10 }, kit.layer('top'));`;
     const result = await checker.check({ program, states: THREE_STATES, seed: 'p1', shots: false }, never);

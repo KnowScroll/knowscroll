@@ -471,8 +471,13 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
     });
 
     it('refuses a fact sheet that is not the one that was sent', async () => {
+      // A subset of the sent facts is normal (#930); a sent fact with other words is not.
       const { result } = await refused({
-        facts: suppliedFacts.slice(1).map((fact) => ({ ...fact, source: 'supplied' })),
+        facts: suppliedFacts.map((fact, i) => ({
+          ...fact,
+          text: i === 0 ? `${fact.text} (reworded)` : fact.text,
+          source: 'supplied',
+        })),
       });
       expect(result).toMatchObject({ kind: 'closed', code: 'fact_sheet_mismatch' });
     });

@@ -1097,8 +1097,8 @@ Settings: `readCutroomV2Config` (`KS_WORLD`, `DATABASE_URL`, `KS_MEDIA_ROOT`, `K
   row (`run_id` = the attempt's id, `script_name` `cutroom-v2`), so media grants need no change. Erasure: shared public, preserved
   (`contentCutroomV2Stores`).
 - **Only an approved cut is published** (D-466). The checks are pure (`domain/cutroom-v2/check.ts`) and any finding refuses for good:
-  the contract, the job and request ids, `status` done, `approved` true and no blocking fails; the fact sheet equals the one sent
-  (research aside); every shot's fact ids are in the result; shots number 1..N, tile the film within 0.05 s and each has a line with a
+  the contract, the job and request ids, `status` done, `approved` true and no blocking fails; the fact sheet is a non-empty subset of the one sent
+  (each non-derived fact is a sent one, same id and text, source `supplied`, once; research aside); every shot's fact ids are in the result; shots number 1..N, tile the film within 0.05 s and each has a line with a
   speaker and text inside it; the file's size and hash equal `mp4`, ffprobe finds the Reel profile (9:16, H.264 and AAC, 20 to 120 s,
   30 or 24 fps, streamable, <= 64 MiB) and agrees with `mp4` and `film_s`. What the result itself says is over 64 MiB or outside 20 to
   120 s is refused before anything is copied (`media_size`, `media_profile_refused`). A refused cut is kept in the ledger and nothing is

@@ -99,7 +99,7 @@ describe('the strict judge of a live picture', () => {
 
   it.each([
     [{ kind: 'budget_exhausted', dimension: 'role', limit: 'tokens' }, 'budget_exhausted_role_tokens', true],
-    [{ kind: 'unknown', attemptId: 'a' }, 'unknown', true],
+    [{ kind: 'unknown', attemptId: 'a' }, 'unknown', false],
     [{ kind: 'failed', attemptId: 'a', code: 'HTTP_529' }, 'failed_HTTP_529', false],
     [{ kind: 'invalid_output', attemptId: 'a', reason: 'schema' }, 'invalid_output', false],
   ])('reports %o as not judged: %s (stop the run: %s)', async (outcome, code, stop) => {
