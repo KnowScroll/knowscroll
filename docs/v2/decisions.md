@@ -6189,7 +6189,7 @@ change to every role"): the transport now has an opt-in stream, and one role use
 - **The client.** Rooms reuse Talk's reply bar, swipe, long-press menu and reaction pills. The mention picker widens into three sections: "Here now" (people with a fresh presence lease), "In this room" and "Living here" (the residents; none in a room without them). A room has no member list the client can read yet, so "In this room" is built from the people seen speaking in the discussion, latest speaker first. A later pull request adds a member read and replaces that. The picker is labelled "People and residents to mention".
 - **Consequence.** The room message contract is strict, so a client built before this refuses a room page that holds a reply, a reaction or a mention until it updates (only dev has rooms in use). Later steps build on the stored mentions, not on the text: the in-app notices (step 4) read them.
 
-## D-490 · 2026-12-12 · One channel list replaces the room tabs (#958, #961)
+## D-493 · 2026-12-12 · One channel list replaces the room tabs (#958, #961)
 
 **Replaces** D-295 (General, Feed and Topics as tabs of the room). **Builds on** D-488 (Rooms v6, step 3 of the design), D-489 (the message rules), D-069 (a count of people only from three) and D-271 to D-279 (the Feed keeps its own Hot, New and Top). D-295 itself is not rewritten; this record says it no longer holds. The design is `docs/v2/design/rooms-v6.md` and the screens are v5 (`V5_P01` to `V5_P12`, `V5_D01`) and v6 (`V6_D01`, `V6_P04`).
 
