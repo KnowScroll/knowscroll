@@ -40,7 +40,7 @@ What a person has read, shown as places: regions on planets, planets round stars
 - **Reduced motion:** each stop is a still frame; the web is there whole at the web stop and gone at your first stars.
 - **Browser spec:** `e2e/universe-web-smoke.spec.ts` (the zoom-out key, the rail, a pinch, a pinch held between your first stars and the web to see both, the wheel on a desktop, reduced motion, the switch off, axe at the web stop); frames to `KS_UNIVERSE_SHOTS` (the dive's three, and the pinch held at 1.35, 1.6 and 1.9 times; `KS_DIVE_FRAMES` keeps all nine of the dive).
 
-The camera driver (`voyage-driver.ts`) is loaded on demand with three.js (`voyage-loader.ts`). Its parts:
+The camera driver (`voyage-driver.ts`) is loaded on demand with three.js (`voyage-loader.ts`). Every on-demand load of three.js (the map, the first open, the crossing, the driver) goes through one file, `space/universe-gl.ts`: Metro puts a module that two lazy chunks share into `__common`, which every first visit downloads, so three.js needs one door to stay in a chunk of its own (#950; `universe-gl.test.ts` holds it). A new renderer that imports three.js is added to that file and loaded through it. Its parts:
 
 - `voyage-chains.ts` (pure): for a target, a chain of links, one per place it is in (planet, star, the whole universe), each a point and a distance.
 - `flight.ts` (pure): how a flight moves between two chains.

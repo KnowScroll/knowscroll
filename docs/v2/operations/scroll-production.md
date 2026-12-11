@@ -541,7 +541,7 @@ reserved. The flow:
    three takes at most, like any v2 or document v3 library recipe.
 4. **Read and release.** `content review-list` shows the held Scroll with its recipe key; `content review-show --asset <id>` and `content release` or
    `content reject` are as in "The review gate" above. After a release, `content admit-continuity` and `content readmit-coverage` as before.
-5. **Retire.** There is no command yet to retire a recipe. A recipe whose three takes were all rejected is `stopped` and never chosen again.
+5. **Retire.** `content recipe retire --key <key> --reason "<why>"` retires one stored recipe by hand (D-482): it is never chosen again, no take of it starts and a job already queued for it ends without research or a model request. The reason is kept and shown by `content recipes`; its Scroll, if it has one, is left as it is. A recipe of the library plan is edited in code instead. A recipe whose three takes were all rejected is `stopped` and never chosen again. **A topic you turn down** (`content topic reject`) stops its recipes the same way: the ones not yet served, held or being written are `stopped` with `stoppedBy: topic_retired` in `content production-status` and `content recipes`, and a queued job for one ends as `rejected` with the code `topic_retired`, before any model request.
 
 A reader's ask closes `could_not_prepare` once its stored recipe's Scroll is held, and can be tried again after the release (D-410).
 
@@ -706,7 +706,8 @@ only, so it works on pictures of kind flow, cycle or grid of served document v3 
    and stores nothing, and it **spends the same as a real run**: up to 9 MiniMax requests (about 25,000 tokens each, thinking included) and up to
    3 Sonnet judge requests with screenshots (a few cents at the table in code, `SONNET_PRICES`; at most about $0.20 if every judgement used its 4,000-token ceiling). Allow 5 to 20 minutes: the three attempts write at once, the
    checker runs one program at a time (about 10 s each), and the judge answers in about 30 s. Progress lines go to stderr; the result is one JSON line on
-   stdout. `--best <1-5>` (default 3) and `--rounds <0-4>` (default 2) change what it tries and spend.
+   stdout. `--best <1-5>` (default 3) and `--rounds <0-4>` (default 2) change what it tries and spend. `--save-dir <dir>` also writes, as the run goes,
+   what the attempts wrote and saw (below): use it on every run until you trust the pictures.
 3. **Make it.** The same command without `--dry-run`. A winner at or above the gate is stored with its score, the judge's notes and the model, and
    replaces a program already stored for that picture in the same transaction (the old one is retired, so the reader never sees none).
 4. **Read it on dev.** Open the Scroll in a browser as a disposable account on a screen wide enough for the figure (a phone width works): the picture is
@@ -719,6 +720,26 @@ The result line (`result` is `stored`, `would_store` for a dry run, `not_stored`
 and its judge `score` and `scores`; `scores` (every judged total) and the `winner`; `usage` for each role (requests, input and output tokens; for the judge
 also `usd` and the date of the price table); the checker's start-up time and whether the real fonts were found; the library programs shown as examples. It
 never holds a program or a screenshot. Exit status: 0 stored (or would be), 2 nothing stored or refused, 1 a failure.
+
+**An answer that does not come in time (`unknown`).** MiniMax answers a long program in about 75 s at the median but sometimes in over 300 s (round 6: 15 of 200
+took over 300 s, the slowest 810 s). The command's deadline for one request is `KS_MINIMAX_REQUEST_TIMEOUT_MS` (dev has 300000, the ceiling; the default is 240000). A request that was sent and not answered in time has an
+*unknown* outcome: it may have been paid for and is **never sent again**, but it ends **only its own attempt** (round 0 of an attempt is not retried either); the
+other attempts go on to be checked and judged, and the result line says `ended on an answer that did not come in time` when that is why nothing was stored. A cap
+that is used up, a quota that is not there and a refusal by the harness still stop the whole run (`decision: stopped`, `stoppedBy`). The deadline is not
+longer for this command because it cannot soundly be: see D-483 (Node's own `fetch` waits at most 300 s for the first byte of a non-streaming answer, the
+transport has no streaming, and the 300 s ceiling also sizes the orphan sweep and the queue claims). A late answer costs nothing at the ledger until you write it
+off (`reasoning unknown list` / `write-off`, as for any unknown attempt); do not run the same picture again at once to "get it back".
+
+**What a round's faults mean.** The checker looks at the picture at every state and at three quarter steps between each pair, in light and dark: a picture of
+12 states is looked at in 90 places, so **one** text that is wrong at every place is **90** faults. Read a round by `distinct` and `distinctKinds` (the same
+faults with the place and the colour scheme left out), not by `faults`. A text's size is measured in the picture's own units (the plate is 360 wide), as the
+writer is told: size 13 is allowed, a text under 13 is `small: "Label" is size 12, the least is 13`, and a text marked `small: true` may be 11 or 12.
+
+**What it wrote: `--save-dir <dir>`.** For each attempt and round, as the run goes: `attempt-N/round-R/program.js` (the program), `answer.json` (title, controls,
+plan, numbers), `faults.txt` (how many faults and how many distinct, then the first 50 lines as the checker found them, with scheme and paragraph),
+`state-NN.jpg` (the drawing at each whole state, light); for each judged attempt `attempt-N/judge/paragraph-NN.jpg` (what the judge saw) and `verdict.json`
+(scores and fixes, or why there was no verdict); and `result.json` (the line the command printed). Programs and screenshots are the model's and the checker's own
+output: no key or setting is in them. Open `faults.txt` first; the `.jpg`s show what a reader would see. A folder that cannot be written never changes the result.
 
 What it refuses before it spends (`result: refused`, `code`): `configuration` (the world is not dev, ci or local, `KS_LIVE_PICTURES_ENABLED` is not 1, the frame
 folder is not set; `problems` names the settings, never a value), `production_disabled`, `writer_unavailable` (no MiniMax), `judge_unavailable` (no

@@ -43,8 +43,18 @@ export interface WriteRequest {
 
 export type WriteOutcome =
   | { readonly kind: 'written'; readonly answer: WriterAnswer; readonly usage: Usage }
-  /** Nothing usable: `code` says why (an outcome of the harness). `stop` is true when no attempt should go on (a cap is used up, or an outcome that may have been paid for and must not be resent). */
-  | { readonly kind: 'failed'; readonly code: string; readonly usage: Usage; readonly stop: boolean };
+  /**
+   * Nothing usable: `code` says why (an outcome of the harness). `stop` is true when no attempt should go on (a cap is used up, or the
+   * harness refused). `unknown` is true when the request left and its outcome is not known (the deadline passed): it may have been paid for
+   * and is never sent again, but it ends only the attempt that made it.
+   */
+  | {
+      readonly kind: 'failed';
+      readonly code: string;
+      readonly usage: Usage;
+      readonly stop: boolean;
+      readonly unknown?: boolean | undefined;
+    };
 
 export type WriteProgram = (request: WriteRequest, signal: AbortSignal) => Promise<WriteOutcome>;
 

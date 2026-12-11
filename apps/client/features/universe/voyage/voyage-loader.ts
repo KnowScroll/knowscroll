@@ -6,15 +6,14 @@ import type { loadSpaceRenderer } from '../space/load-space-renderer';
 import type { VoyageControl } from './voyage-control';
 
 /**
- * Loads the map's own renderer with the trial's camera driving it, on first use. Both are imported on demand, and
- * three.js comes in with them, so none of it is in the bundle every other screen loads: this file is the only place the
- * driver is imported at runtime.
+ * Loads the map's own renderer with the trial's camera driving it, on first use. Both come in on demand through
+ * `universe-gl.ts`, the one door to three.js, so none of it is in the bundle every other screen loads: this file is the
+ * only place that asks for the driver at runtime.
  */
 export const loadVoyageRenderer =
   (control: VoyageControl): typeof loadSpaceRenderer =>
   () =>
-    Promise.all([import('../space/space-renderer'), import('./voyage-driver')]).then(([space, voyage]) => ({
-      ...space,
+    import('../space/universe-gl').then((gl) => ({
       createSpaceRenderer: (surface, definition, options) =>
-        space.createSpaceRenderer(surface, definition, { ...options, driver: voyage.createVoyageDriver(control) }),
+        gl.createSpaceRenderer(surface, definition, { ...options, driver: gl.createVoyageDriver(control) }),
     }));

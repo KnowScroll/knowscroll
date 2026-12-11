@@ -684,6 +684,48 @@ test('a cover is never cut off: at 200 % text on a small phone the figure is dro
   expect(await coverAxe(page)).toEqual([]);
 });
 
+/**
+ * The covers of two real Scrolls drew the old look instead of their picture on a phone 820 to 832 px tall, "the box is too small:
+ * scale 0.82, needs 0.83": the words left the picture 3 to 15 px less than its labels need at the floor (12 px) (#895). The board
+ * `?covers=real` sets them as Explore does (the whole screen, clear of the tab bar). In every style, at 390 wide and 820, 832
+ * and 844 tall, both draw their picture in the style, and the cover's words and strip are still all there.
+ */
+const PICTURE_STYLES = [
+  'ink',
+  'sketch',
+  'blueprint',
+  'chalk',
+  'riso',
+  'engraving',
+  'cutout',
+  'notebook',
+  'mix',
+] as const;
+for (const style of PICTURE_STYLES) {
+  test(`the covers of real Scrolls draw their picture in ${style} on a phone 820, 832 and 844 px tall`, async ({
+    page,
+  }) => {
+    for (const height of [820, 832, 844]) {
+      await page.setViewportSize({ width: 390, height });
+      await page.goto(`/gallery-folio?${new URLSearchParams({ covers: 'real', bare: '1', style }).toString()}`);
+      await expect(page.getByTestId('cover-board')).toBeVisible();
+      const figures = page.getByTestId('essay-cover-figure');
+      await expect(figures).toHaveCount(2);
+      for (const figure of await figures.all()) {
+        await expect(
+          figure.locator(`[data-ks-figure-style="${style}"] svg text`).first(),
+          `${style} at ${String(height)}`,
+        ).toBeVisible();
+        await expect(figure.locator('[data-ks-figure-style="fallback"]')).toHaveCount(0);
+      }
+      for (const cover of await page.locator('[data-testid^="essay-cover-held-"]').all()) {
+        await expect(cover.getByTestId('essay-cover-read')).toBeVisible();
+        await expect(cover.getByTestId('essay-cover-next')).toBeVisible();
+      }
+    }
+  });
+}
+
 test('the gallery build carries the Folio gallery marker (the control for the production export check)', () => {
   expect(exportCarries(join(__dirname, '..', 'dist-gallery'), 'ks-folio-gallery')).toBe(true);
 });

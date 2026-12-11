@@ -1,12 +1,20 @@
 import { checkLiveProgram } from '../../domain/live-picture/program-check.js';
-import { countByKind, faultsOfProgramCheck, repairLines, type Fault } from '../../domain/live-picture/faults.js';
+import {
+  countByKind,
+  distinctFaults,
+  faultsOfProgramCheck,
+  repairLines,
+  type Fault,
+} from '../../domain/live-picture/faults.js';
 import { judgedIndexes, LIVE_PICTURE_GATE, passesGate, type Verdict } from '../../domain/live-picture/judge.js';
 import { nearestExamples, type LibraryExample, type WriteSample } from '../../domain/live-picture/request.js';
 import {
   addUsage,
   NO_SPEND,
   type CheckProgram,
+  type JudgeOutcome,
   type JudgeProgram,
+  type JudgeRequest,
   type Shot,
   type Usage,
   type WriteProgram,
@@ -19,9 +27,11 @@ import {
  * screenshots by the strict judge, and the best total wins if it reaches the gate. Pure orchestration over three ports (write, check, judge) so
  * the tests run it with fakes and no model.
  *
- * Failure rules. A model call that comes back unusable ends that attempt (a repair of nothing is not sent); a cap that is used up, or an outcome that
- * may have been paid for and must not be resent, ends every attempt (`stopped`). The checker is run one program at a time: it starts a browser. A
- * checker that cannot run at all (no Chrome) is the operator's to find first (`preflight`), so it throws and nothing here swallows it.
+ * Failure rules. A model call that comes back unusable ends that attempt (a repair of nothing is not sent); a cap that is used up, or a refusal of
+ * the harness, ends every attempt (`stopped`). A call whose outcome is unknown (the request left and the deadline passed: it may have been paid for)
+ * is never sent again, and ends only the attempt that made it: the other attempts' requests are separate calls, so they go on to be checked and
+ * judged. The checker is run one program at a time: it starts a browser. A checker that cannot run at all (no Chrome) is the operator's to find
+ * first (`preflight`), so it throws and nothing here swallows it.
  */
 
 export const DEFAULT_BEST = 3;
@@ -42,6 +52,34 @@ export interface MakeDependencies {
   readonly library: readonly LibraryExample[];
   /** A short line for the operator's terminal as the work goes (never a program). */
   readonly progress?: ((line: string) => void) | undefined;
+  /** Where the operator wants to see what was written (`--save-dir`). Never needed to run; a failure in it never fails the run. */
+  readonly observe?: MakeObserver | undefined;
+}
+
+/** What an attempt's round gave, for an operator who wants to look at it. */
+export interface RoundSeen {
+  readonly attempt: number;
+  readonly round: number;
+  readonly answer: WriterAnswer;
+  /** Every fault the checker found (the store-time check's reasons too), in the checker's order. */
+  readonly faults: readonly Fault[];
+  /** The states a paragraph sets, so a fault's place can be said as the writer is told it. */
+  readonly paragraphStates: ReadonlySet<number>;
+  /** The screenshots of the whole states, light scheme (none when the program was refused before it ran). */
+  readonly shots: readonly Shot[];
+}
+
+/** What the judge was shown and said for one clean attempt. */
+export interface JudgementSeen {
+  readonly attempt: number;
+  readonly pictures: JudgeRequest['pictures'];
+  readonly outcome: JudgeOutcome;
+}
+
+/** Each is awaited and its failure is swallowed (and said in the progress line): saving what was written must never end a run that spends money. */
+export interface MakeObserver {
+  readonly round?: ((seen: RoundSeen) => Promise<void> | void) | undefined;
+  readonly judgement?: ((seen: JudgementSeen) => Promise<void> | void) | undefined;
 }
 
 /** What happened in one request to the writer and the check that followed. */
@@ -51,6 +89,12 @@ export interface RoundReport {
   readonly result: string;
   readonly faults: number;
   readonly kinds: Readonly<Record<string, number>>;
+  /**
+   * The faults with the place and the colour scheme left out (see `distinctFaults`): a picture of 12 states is looked at in 90 places, so one text
+   * that is too small is 90 faults and 1 distinct fault. The number to read a round by.
+   */
+  readonly distinct?: number | undefined;
+  readonly distinctKinds?: Readonly<Record<string, number>> | undefined;
   readonly lines?: number | undefined;
   readonly millis?: number | undefined;
 }
@@ -146,6 +190,15 @@ export async function makeLivePicture(
   const stop = (code: string): void => {
     stoppedBy ??= code;
   };
+  // Saving what was written is the operator's convenience: it is awaited, so the files are there when the line is printed, and it never fails a run.
+  const observed = async (work: (() => Promise<void> | void) | undefined): Promise<void> => {
+    if (work === undefined) return;
+    try {
+      await work();
+    } catch {
+      say('could not save what was written (the run goes on)');
+    }
+  };
 
   // The checker starts a browser: one program at a time.
   let queue: Promise<unknown> = Promise.resolve();
@@ -173,18 +226,22 @@ export async function makeLivePicture(
       };
       say(`attempt ${String(attempt + 1)} round ${String(round)}: writing`);
       let written = await deps.write(request, signal);
-      // The prototype's one retry when nothing usable came back at the start (a dropped answer): a new run, the same request.
-      if (written.kind === 'failed' && round === 0 && !written.stop && !signal.aborted) {
+      // The prototype's one retry when nothing usable came back at the start (a dropped answer): a new run, the same request. Never after an
+      // unknown outcome: that request may have been paid for, and the harness does not allow it to be sent again.
+      if (written.kind === 'failed' && round === 0 && !written.stop && written.unknown !== true && !signal.aborted) {
         writer = addUsage(writer, written.usage);
         written = await deps.write(request, signal);
       }
       writer = addUsage(writer, written.usage);
       if (written.kind === 'failed') {
         rounds.push({ round, result: written.code, faults: 0, kinds: {} });
+        if (written.unknown === true)
+          say(`attempt ${String(attempt + 1)} round ${String(round)}: no answer in time; this attempt ends`);
         if (written.stop) stop(written.code);
         break;
       }
-      const code = written.answer.code;
+      const answer = written.answer;
+      const code = answer.code;
       const refused = checkLiveProgram(code);
       let faults: readonly Fault[];
       let shots: readonly Shot[] = [];
@@ -209,19 +266,25 @@ export async function makeLivePicture(
         height = checked.height;
         millis = checked.millis;
       }
+      const distinct = distinctFaults(faults);
       rounds.push({
         round,
         result: refused.ok ? 'checked' : 'program_check',
         faults: faults.length,
         kinds: countByKind(faults),
+        distinct: distinct.total,
+        distinctKinds: distinct.kinds,
         lines: code.split('\n').length,
         ...(millis === undefined ? {} : { millis }),
       });
-      say(`attempt ${String(attempt + 1)} round ${String(round)}: ${String(faults.length)} faults`);
-      const candidate: Candidate = { round, answer: written.answer, faults, shots, height };
+      say(
+        `attempt ${String(attempt + 1)} round ${String(round)}: ${String(faults.length)} faults (${String(distinct.total)} distinct)`,
+      );
+      await observed(() => deps.observe?.round?.({ attempt, round, answer, faults, paragraphStates, shots }));
+      const candidate: Candidate = { round, answer, faults, shots, height };
       if (better(candidate, best)) best = candidate;
       if (faults.length === 0) break;
-      previous = { answer: written.answer, faults };
+      previous = { answer, faults };
     }
     const clean = best !== undefined && best.faults.length === 0;
     return {
@@ -246,19 +309,14 @@ export async function makeLivePicture(
       const chosen = judgedIndexes(paragraphShots.length).map((index) => paragraphShots[index] as Shot);
       if (chosen.length === 0) return { report: { ...report, notJudged: 'no_screenshots' }, best };
       say(`attempt ${String(report.attempt + 1)}: judging`);
-      const outcome = await deps.judge(
-        {
-          sample,
-          attempt: report.attempt,
-          pictures: chosen.map((shot) => ({
-            label: `Paragraph ${String(shot.state + 1)}`,
-            paragraph: sample.steps[shot.state]?.paragraph ?? '',
-            shot,
-          })),
-        },
-        signal,
-      );
+      const pictures = chosen.map((shot) => ({
+        label: `Paragraph ${String(shot.state + 1)}`,
+        paragraph: sample.steps[shot.state]?.paragraph ?? '',
+        shot,
+      }));
+      const outcome = await deps.judge({ sample, attempt: report.attempt, pictures }, signal);
       judgeSpend = addUsage(judgeSpend, outcome.usage);
+      await observed(() => deps.observe?.judgement?.({ attempt: report.attempt, pictures, outcome }));
       if (outcome.kind === 'not_judged') {
         if (outcome.stop) stop(outcome.code);
         return { report: { ...report, notJudged: outcome.code }, best };
@@ -328,11 +386,16 @@ export async function makeLivePicture(
       stoppedBy,
     };
   const fewest = Math.min(...attempts.map((attempt) => attempt.faultsLeft ?? Number.POSITIVE_INFINITY));
+  const unknowns = attempts.filter((attempt) => attempt.rounds.some((round) => round.result === 'unknown')).length;
+  const late =
+    unknowns === 0
+      ? ''
+      : `; ${String(unknowns)} attempt${unknowns === 1 ? '' : 's'} ended on an answer that did not come in time and was never resent`;
   return {
     ...base,
     decision: 'no_clean_attempt',
     why: Number.isFinite(fewest)
-      ? `no attempt passed the checker (the fewest faults left: ${String(fewest)}): the fixed picture stays`
-      : 'no attempt gave a usable program: the fixed picture stays',
+      ? `no attempt passed the checker (the fewest faults left: ${String(fewest)}${late}): the fixed picture stays`
+      : `no attempt gave a usable program${late}: the fixed picture stays`,
   };
 }

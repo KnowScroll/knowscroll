@@ -56,7 +56,8 @@ export function makeHarnessJudge(deps: HarnessJudgeDependencies): JudgeProgram {
         kind: 'not_judged',
         code: judgement.code === undefined ? judgement.outcome : `${judgement.outcome}_${judgement.code}`,
         usage,
-        // A request the judge refused as invalid is this one picture's problem; every other refusal, and an unknown outcome, ends the run.
+        // A request the judge refused as invalid is this one picture's problem, and so is an unknown outcome (never sent again; the other
+        // attempts' judgements are separate requests); every other refusal ends the run.
         stop: stopsTheRun(judgement.outcome) && judgement.code !== 'request_invalid',
       };
     const verdict = parseVerdict(judgement.text);
