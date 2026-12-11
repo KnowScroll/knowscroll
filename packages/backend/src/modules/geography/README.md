@@ -308,7 +308,7 @@ catalogue release the run pinned and the person's own planets; no model is asked
 - **The client must re-read groups when a planet forms**, not only when a system forms: a galaxy is written with a planet (the
   delta that brings the count to N), and a read made before it does not list it. The client does not do this yet (`readWanted`
   reads when the set of systems changes); that is left for the slice that draws galaxies.
-- **The fact** (`geography.galaxies`, migration 0135). One row per person per subject: the subject's system, `formed_at`, the
+- **The fact** (`geography.galaxies`, migration 0137). One row per person per subject: the subject's system, `formed_at`, the
   Geography `revision` it was written in, `rule_version`, `planets_required` (the N in force) and `planets_at_formation`. A trigger
   refuses every update, so the row is written once and never undone; nothing but erasure deletes it. A later N, a retired topic or a
   person who stops reading does not touch it.
