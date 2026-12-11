@@ -39,6 +39,11 @@ export interface PlanetPalette {
   readonly bands: readonly string[] | undefined;
   /** The sea detail drawn on the landed map. */
   readonly detail: 'waves' | 'floes' | 'lava' | 'craters' | 'bands';
+  /**
+   * The ink of the sea marks on the voyage's ground (`voyage/sea-marks.ts`): the prototype's `WV.<type>.mark`
+   * (`Universe.dc.html` lines 1214 to 1218) as a colour and an alpha. None for a gas giant, whose sea is its bands.
+   */
+  readonly seaMark: { readonly colour: string; readonly alpha: number } | null;
   readonly glowCoast: boolean;
   readonly poleCaps: boolean;
   /** A ring's three strokes: wide, middle and bright. */
@@ -64,6 +69,7 @@ interface Source {
   readonly ring: Three;
   readonly bands?: readonly string[];
   readonly detail: PlanetPalette['detail'];
+  readonly seaMark?: PlanetPalette['seaMark'];
   readonly glowCoast?: boolean;
   readonly poleCaps?: boolean;
 }
@@ -87,6 +93,7 @@ const SOURCES: Readonly<Record<PlanetType, Source>> = {
     shadow: '#04283a',
     ring: ['#4fb878', '#a6e58a', '#e9d9a0'],
     detail: 'waves',
+    seaMark: { colour: '#cbf5ff', alpha: 0.34 },
   },
   ocean: {
     sea: ['#b8f4ff', '#3fb4f0', '#1670cc', '#0a3a80'],
@@ -106,6 +113,7 @@ const SOURCES: Readonly<Record<PlanetType, Source>> = {
     shadow: '#082a5e',
     ring: ['#a5e88a', '#5fcf7c', '#ffe7a8'],
     detail: 'waves',
+    seaMark: { colour: '#e1f6ff', alpha: 0.4 },
   },
   frozen: {
     sea: ['#e6f8ff', '#8fcaf5', '#3c86d0', '#163f80'],
@@ -125,6 +133,7 @@ const SOURCES: Readonly<Record<PlanetType, Source>> = {
     shadow: '#08203f',
     ring: ['#c4e2ff', '#dcefff', '#ffffff'],
     detail: 'floes',
+    seaMark: { colour: '#f0faff', alpha: 0.5 },
     poleCaps: true,
   },
   scorched: {
@@ -145,6 +154,7 @@ const SOURCES: Readonly<Record<PlanetType, Source>> = {
     shadow: '#0b0105',
     ring: ['#ffa766', '#ff6b4d', '#ffc48a'],
     detail: 'lava',
+    seaMark: { colour: '#ff9646', alpha: 0.6 },
     glowCoast: true,
   },
   barren: {
@@ -165,6 +175,7 @@ const SOURCES: Readonly<Record<PlanetType, Source>> = {
     shadow: '#1c1428',
     ring: ['#d6aa6c', '#e4bf80', '#fff0cf'],
     detail: 'craters',
+    seaMark: { colour: '#2c1f48', alpha: 0.34 },
   },
   gas: {
     sea: ['#ffe2c0', '#ff9ab8', '#b07ae0', '#4e2a86'],
@@ -219,6 +230,7 @@ export function paletteOf(type: PlanetType, hueShift: number): PlanetPalette {
     shadow: turned(source.shadow),
     bands: source.bands?.map(turned),
     detail: source.detail,
+    seaMark: source.seaMark ? { colour: turned(source.seaMark.colour), alpha: source.seaMark.alpha } : null,
     glowCoast: source.glowCoast === true,
     poleCaps: source.poleCaps === true,
     ring: turnThree(source.ring, hueShift),
