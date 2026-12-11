@@ -277,6 +277,13 @@ Formation costs what changed, so Personal Context tells Geography which topics c
   reference and only orders keys (a removed reference leaves it where it was), so it can be later than the true newest and never
   decides a place. These keys are NOT trusted supports, unit counts or formation authority: Geography must call current
   `ReadTrustedCoverage` under the SAME live root through apply, preserving the Evidence and Content SHARE checks.
+- **`READ_FACET_FIRST_READS(scope, {topicId, facetId, limit})`** (#977, D-491). The units the person read under one facet, in the order
+  they first read them: each unit of the facet's support keys, dated by the earliest activation among the references that hold it
+  (legacy and recording references read as the `last_activated_at` backfill read them), earliest first, a unit with no dated reference
+  last, a tie by unit id; at most `limit` (1 to 100, the width of one trusted read). A re-read adds a later reference, never an earlier
+  one, so a unit never moves. Own universe and epoch on every predicate; read-only. Like `READ_COVERAGE_INPUTS` it names candidates,
+  never supports: Geography's facet Scrolls read passes them to `ReadTrustedCoverage` before it trusts one. Tested on PostgreSQL through
+  `facet-scrolls.test.ts` (integration).
 
 Completeness is always not_asserted. No legacy coveredFacets, support arithmetic or semantic approval changes are made.
 

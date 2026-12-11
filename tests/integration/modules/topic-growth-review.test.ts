@@ -63,6 +63,7 @@ const proposal = (label: string) =>
         systemId: 'earth',
         label,
         meaning: 'How the two small seas of the invented moon Orrin rise and fall under the pull of their planet.',
+        question: 'Why do the seas of a small moon rise and fall?',
         facets: [
           {
             label: 'Daily rhythm',
@@ -280,6 +281,7 @@ describe('The review of topic growth (labelled CI fixtures, real PostgreSQL and 
           meaning: `The airships of the invented hangar ${String(n)}, and the zeppelin fleets that fly from it.`,
           sceneFamily: 'ridged.v1' as const,
           haze: 'pink' as const,
+          question: null,
           sameMeaningAs: [],
         },
       }));
@@ -414,6 +416,7 @@ describe('The review of topic growth (labelled CI fixtures, real PostgreSQL and 
         topic: {
           label: 'Orrin owner',
           meaning: 'How the two small seas of the invented moon Orrin rise and fall under the pull of their planet.',
+          question: 'Why do the seas of a small moon rise and fall?',
           servable: false,
           facets: [
             { label: 'Daily rhythm', meaning: 'How often the seas of a moon rise and fall in one day of the moon.' },

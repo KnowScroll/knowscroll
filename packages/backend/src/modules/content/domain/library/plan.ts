@@ -38,8 +38,17 @@ export interface LibraryFacet extends SameMeaning {
   readonly meaning: string;
 }
 
+/**
+ * The question of a system or a topic (#976, D-490): one sentence ending in "?", shown by a galaxy's black hole. The owner approves
+ * the text. `content catalogue sync` stores it (a changed question is a new revision); a node whose plan names none keeps the question
+ * the catalogue already has (an operator's `content catalogue set-question`, or a grown topic's), so a missing line is never a decision.
+ */
+export interface Questioned {
+  readonly question?: string;
+}
+
 /** A planet: an explored subtopic. Needs at least three recipes over at least two facets to form. */
-export interface LibraryTopic extends SameMeaning {
+export interface LibraryTopic extends SameMeaning, Questioned {
   readonly id: string;
   readonly meaning: string;
   /** Overrides the system's family for this planet. Its regions inherit it. */
@@ -48,7 +57,7 @@ export interface LibraryTopic extends SameMeaning {
 }
 
 /** A broad domain: the container for related planets and their organising star. */
-export interface LibrarySystem extends SameMeaning {
+export interface LibrarySystem extends SameMeaning, Questioned {
   readonly id: string;
   readonly meaning: string;
   /**
