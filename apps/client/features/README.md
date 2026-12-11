@@ -75,6 +75,8 @@ Room messages reuse Talk's reply and reaction pieces (D-489): swipe or long-pres
 press-and-hold menu, a reply quote above the bubble and reaction pills under it. A pill lists up to 50 people in a room (Talk
 lists 9).
 
+Private rooms (D-492, #963): Talk's Rooms section has a "New private room" button that opens `rooms/new-private-room-sheet.tsx` (a name of 1 to 80 characters, a look from five worlds in `rooms/look-picker.tsx`, friends to tick in `rooms/friend-checklist.tsx`, "Make the room"). The ticks stop at 19 (the default limit of 20 less the maker), so a world with a smaller limit may still refuse a long list. A private room's row in Talk says "Private". Its menu is its own (`rooms/room-menu.tsx`, pages in `rooms/private-room-pages.tsx`): the maker has Invite friends, Members (with Remove), Name and look, Pins, Notifications and Leave; another member has Invite friends (only while the maker allows it), Members without Remove, Pins, Notifications and Leave. There is no AI row, no quiet-room prompt, no sky and no residents in the people. General begins "<maker> made this room · invite only". Not drawn yet: "<name> joined" lines (the contract sends no join time), an invite link and Delete room (5b).
+
 In-app notices (D-491, #962): the room menu has a "Notifications" row that opens a sheet with three choices (All messages, Only when
 someone mentions me, Off) for that room only. Talk's room row shows "@ N" for unread mentions, a count for All messages ("99+"
 at the cap) and a muted mark for Off; the same words are in the row's accessible name. `notices/notice-banner.tsx` mounts once
