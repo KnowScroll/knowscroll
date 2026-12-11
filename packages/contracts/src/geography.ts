@@ -426,12 +426,47 @@ export const readPlaceConceptsContract = oc
   .input(ReadPlaceConceptsSchema)
   .output(PlaceConceptsSchema);
 
-/** No input: everything is derived from the authenticated own scope. */
-export const ReadPlaceGroupsSchema = z.strictObject({});
+/**
+ * No account or scope in the input: everything is derived from the authenticated own scope. `version: 'universe-place-groups.v2'`
+ * (#975, D-489) also asks for the person's galaxies. Absent, the read answers `universe-place-groups.v1` exactly as it did, because a
+ * client built before galaxies parses the answer strictly and would refuse one with a field it does not know.
+ */
+export const ReadPlaceGroupsSchema = z.strictObject({ version: z.literal('universe-place-groups.v2').optional() });
 
 /** A universe holds at most 1000 places (the Cartographer's structure bound), so no list of groups is longer. */
 export const PLACE_GROUPS_LIMIT = 1000;
 const GroupName = z.string().min(1).max(160);
+
+const PlaceGroupsLists = {
+  ...ScopeFields,
+  /** The geography this was read against. */
+  geography: GeographyRevisionsSchema,
+  superclusters: z.array(z.strictObject({ id: UuidSchema, name: GroupName })).max(PLACE_GROUPS_LIMIT),
+  clusters: z
+    .array(z.strictObject({ id: UuidSchema, name: GroupName, superclusterId: UuidSchema }))
+    .max(PLACE_GROUPS_LIMIT),
+  /** `systemId` is the star's system on the map (the geography object id the map and the sky name it by). */
+  stars: z.array(z.strictObject({ systemId: UuidSchema, clusterId: UuidSchema })).max(PLACE_GROUPS_LIMIT),
+};
+
+type PlaceGroupsShape = {
+  readonly superclusters: readonly { readonly id: string }[];
+  readonly clusters: readonly { readonly id: string; readonly superclusterId: string }[];
+  readonly stars: readonly { readonly systemId: string; readonly clusterId: string }[];
+};
+function checkPlaceGroups(groups: PlaceGroupsShape, ctx: z.RefinementCtx): void {
+  const superclusters = new Set(groups.superclusters.map((group) => group.id));
+  const clusters = new Set(groups.clusters.map((group) => group.id));
+  const stars = new Set(groups.stars.map((star) => star.systemId));
+  if (
+    superclusters.size !== groups.superclusters.length ||
+    clusters.size !== groups.clusters.length ||
+    stars.size !== groups.stars.length ||
+    groups.clusters.some((cluster) => !superclusters.has(cluster.superclusterId)) ||
+    groups.stars.some((star) => !clusters.has(star.clusterId))
+  )
+    ctx.addIssue({ code: 'custom', message: 'Invalid place groups.' });
+}
 
 /**
  * The person's own superclusters and clusters (#871, D-446): which cluster each of their stars is in, and the groups' names.
@@ -444,39 +479,36 @@ const GroupName = z.string().min(1).max(160);
  * never forms, moves or changes a place.
  */
 export const PlaceGroupsSchema = z
+  .strictObject({ version: z.literal('universe-place-groups.v1'), ...PlaceGroupsLists })
+  .superRefine(checkPlaceGroups);
+
+/**
+ * The same, with the subjects that became the person's galaxies (#975, D-489), answered to a read that asked for
+ * `universe-place-groups.v2`. `systemId` is the subject's system on the map (the id a star in `stars` has); `formedAt` is when the
+ * galaxy was written. The list is in the order they formed. A galaxy is written once and never undone, so a client may keep one it
+ * has read; a subject that is not yet a galaxy is simply absent. A friend's visit never carries one.
+ */
+export const PlaceGroupsV2Schema = z
   .strictObject({
-    version: z.literal('universe-place-groups.v1'),
-    ...ScopeFields,
-    /** The geography this was read against. */
-    geography: GeographyRevisionsSchema,
-    superclusters: z.array(z.strictObject({ id: UuidSchema, name: GroupName })).max(PLACE_GROUPS_LIMIT),
-    clusters: z
-      .array(z.strictObject({ id: UuidSchema, name: GroupName, superclusterId: UuidSchema }))
-      .max(PLACE_GROUPS_LIMIT),
-    /** `systemId` is the star's system on the map (the geography object id the map and the sky name it by). */
-    stars: z.array(z.strictObject({ systemId: UuidSchema, clusterId: UuidSchema })).max(PLACE_GROUPS_LIMIT),
+    version: z.literal('universe-place-groups.v2'),
+    ...PlaceGroupsLists,
+    galaxies: z
+      .array(z.strictObject({ systemId: UuidSchema, formedAt: z.iso.datetime() }))
+      .max(PLACE_GROUPS_LIMIT)
+      .refine((galaxies) => new Set(galaxies.map((galaxy) => galaxy.systemId)).size === galaxies.length, {
+        message: 'A subject becomes a galaxy once.',
+      }),
   })
-  .superRefine((groups, ctx) => {
-    const superclusters = new Set(groups.superclusters.map((group) => group.id));
-    const clusters = new Set(groups.clusters.map((group) => group.id));
-    const stars = new Set(groups.stars.map((star) => star.systemId));
-    if (
-      superclusters.size !== groups.superclusters.length ||
-      clusters.size !== groups.clusters.length ||
-      stars.size !== groups.stars.length ||
-      groups.clusters.some((cluster) => !superclusters.has(cluster.superclusterId)) ||
-      groups.stars.some((star) => !clusters.has(star.clusterId))
-    )
-      ctx.addIssue({ code: 'custom', message: 'Invalid place groups.' });
-  });
+  .superRefine(checkPlaceGroups);
 export type ReadPlaceGroups = z.infer<typeof ReadPlaceGroupsSchema>;
 export type PlaceGroups = z.infer<typeof PlaceGroupsSchema>;
+export type PlaceGroupsV2 = z.infer<typeof PlaceGroupsV2Schema>;
 
-/** Read-only: the person's superclusters and clusters. Never a command. */
+/** Read-only: the person's superclusters and clusters, and with `version: 'universe-place-groups.v2'` their galaxies. Never a command. */
 export const readPlaceGroupsContract = oc
   .route({ method: 'POST', path: '/v1/universe/places/groups/read', successStatus: 200 })
   .input(ReadPlaceGroupsSchema)
-  .output(PlaceGroupsSchema);
+  .output(z.union([PlaceGroupsSchema, PlaceGroupsV2Schema]));
 
 /** The most Reels and Scrolls one system finds read returns (#697). */
 export const SYSTEM_FINDS_LIMIT = 12;

@@ -13,8 +13,10 @@ import type {
   PlaceConcepts,
   ReadPlaceConcepts,
   PlaceGroups,
+  PlaceGroupsV2,
   ReadPlaceGroups,
 } from '@knowscroll/contracts';
+import type { SystemPlanets } from '../domain/galaxy.js';
 import type { GroupNaming } from '../domain/groups.js';
 import type {
   WithPersonalScope,
@@ -225,6 +227,17 @@ export interface StoredGrouping {
   readonly groups: readonly StoredGroup[];
   readonly members: readonly StoredMember[];
 }
+/** A galaxy as stored (#975, D-489): a subject that became a galaxy for this person. Written once, never changed. */
+export interface StoredGalaxy {
+  /** The subject's system on the map. */
+  readonly systemObjectId: string;
+  readonly formedAt: string;
+  /** The Geography revision of the delta whose apply wrote it. */
+  readonly revision: number;
+  readonly ruleVersion: string;
+  readonly planetsRequired: number;
+  readonly planetsAtFormation: number;
+}
 export interface GeographyRunHeader {
   readonly recording?: { readonly accountId: string; readonly source: GeographySource };
   readonly contextSha256?: string;
@@ -313,6 +326,15 @@ export interface GeographyStore {
       readonly members: readonly StoredMember[];
     },
   ): Promise<void>;
+  /**
+   * The universe's factual systems with the planets stored under each (#975, D-489): the whole universe, whatever the planets' topics
+   * became, in semantic-key order. One query, bounded by the 1,000-place limit.
+   */
+  systemPlanets(scope: PersonalScopeTx): Promise<readonly SystemPlanets[]>;
+  /** The universe's galaxies in the order they formed (then by system id). One query. */
+  galaxies(scope: PersonalScopeTx): Promise<readonly StoredGalaxy[]>;
+  /** Inserts galaxies. A galaxy is written once and a second write for a system is a conflict, so callers write only systems that have none. */
+  saveGalaxies(scope: PersonalScopeTx, galaxies: readonly StoredGalaxy[]): Promise<void>;
   /** Writes when each place was last supported and when it next needs a look, by semantic key. */
   saveSchedule(scope: PersonalScopeTx, schedules: readonly PlaceSchedule[]): Promise<void>;
   /** Moves the next look of these places (by id) to `at`, for places a settle could not decide. */
@@ -473,12 +495,15 @@ export type ReadOwnPlaceConcepts = (
   | { readonly kind: 'read'; readonly concepts: PlaceConcepts }
   | { readonly kind: 'refused'; readonly reason: 'scope_refused' }
 >;
-/** Own superclusters and clusters (#871, D-446). Read-only: it never wakes a run, calls a model or writes. */
+/**
+ * Own superclusters and clusters (#871, D-446), and with `version: 'universe-place-groups.v2'` the person's galaxies (#975, D-489):
+ * the answer is the version asked for. Read-only: it never wakes a run, calls a model or writes.
+ */
 export type ReadOwnPlaceGroups = (
   authority: PersonalAuthority,
   query: ReadPlaceGroups,
 ) => Promise<
-  | { readonly kind: 'read'; readonly groups: PlaceGroups }
+  | { readonly kind: 'read'; readonly groups: PlaceGroups | PlaceGroupsV2 }
   | { readonly kind: 'refused'; readonly reason: 'scope_refused' }
 >;
 export type ReadOwnEmerging = (

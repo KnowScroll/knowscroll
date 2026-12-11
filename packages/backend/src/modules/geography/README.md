@@ -284,6 +284,38 @@ PostgreSQL (`place-groups.test.ts`); planned for runtime verification on dev._
   superclusters, the clusters with their supercluster, and each grouped star's system id with its cluster, each list in the
   order it formed. Read-only. A friend's universe has none: the visit carries no groups.
 
+## Galaxies (#975, D-489)
+
+A subject (a system) becomes a **galaxy** for one person once their planets under it reach a number. Plain code decides it, from the
+catalogue release the run pinned and the person's own planets; no model is asked and none can propose it.
+
+- **The rule** (`domain/galaxy.ts`, pure, version `galaxy-rule.v1`). A subject's servable topics are those the catalogue marks
+  `servable` (Content README, D-419); a retired topic never counts, and neither does a topic still waiting for released supply. N,
+  the planets the person must have formed under the subject, is the servable topics less one, clamped to 3 to 6; a subject with
+  fewer than 4 servable topics never becomes a galaxy by the rule. So 4 servable topics give 3, 5 give 4, 7 or more give 6.
+- **The catalogue's policy** may override it: `galaxy_planets` on the system's revision (`Catalogue.galaxyBasis`, Content README). Null
+  leaves it to the rule, 0 is never, 1 to 12 is that fixed N, which skips the four-topic minimum. It is not part of the `policy` a
+  run freezes, so setting it changes no context.
+- **Where it is written** (`application/galaxies.ts`, called by `applyProposal`). In the apply transaction, after the delta's places,
+  for each of the person's systems: the stored planets under it are counted over the whole universe (`store.systemPlanets`, one
+  query, not the subset the evaluation read, which can be partial), N is worked out from the pinned release, and a galaxy row is
+  inserted when the count has reached N and none exists (`store.galaxies`, one query; `store.saveGalaxies`). The planets of a topic a
+  release has since retired still count: places are never removed. Nothing else is written: no place row, id, group or payload.
+- **Every applied delta, not only one that forms a planet.** So a lowered N, or one set for the first time, takes effect at the
+  person's next applied delta, not at once; a raised N promotes no one new and takes no one's galaxy away.
+- **The fact** (`geography.galaxies`, migration 0135). One row per person per subject: the subject's system, `formed_at`, the
+  Geography `revision` it was written in, `rule_version`, `planets_required` (the N in force) and `planets_at_formation`. A trigger
+  refuses every update, so the row is written once and never undone; nothing but erasure deletes it. A later N, a retired topic or a
+  person who stops reading does not touch it.
+- **The read.** `universe-place-groups.v2` (a read that asks for it) adds `galaxies: [{ systemId, formedAt }]`, in the order they
+  formed (`application/place-groups.ts`). A read that names no version still gets v1, unchanged.
+- **A friend never sees one.** The visit contract (`VisitorSystem`) is unchanged and Social draws the visit copy from the owner's
+  places only.
+- **Erasure and export.** Erased with the universe and on Clear, before the places it names. The export lists the subject's name
+  and when it formed.
+- _Implemented; unit tests in `domain/galaxy.test.ts`, `application/galaxies.test.ts` and `application/catalogue.test.ts`, real
+  PostgreSQL in `galaxies.test.ts` (integration), and the simulation lab's I7 with the `galaxy-reader` persona. Not drawn yet._
+
 ## A system's topic (#697, D-403)
 
 `ReadOwnSystemTopic` (`READ_OWN_SYSTEM_TOPIC`) names the catalogue topic of one of the caller's own established factual
@@ -303,7 +335,7 @@ tests in `application/system-topic.test.ts`._
 | `RUN_CARTOGRAPHER`, `PUBLISH_GEOGRAPHY_DELTA`     | Worker consumers                                                                                                                                                                                          |
 | `READ_OWN_GEOGRAPHY`, `READ_OWN_DELTAS`           | Snapshot and catch-up reads                                                                                                                                                                               |
 | `READ_OWN_EMERGING`                               | Dust cues                                                                                                                                                                                                 |
-| `READ_OWN_PLACE_GROUPS`                           | The person's superclusters and clusters (#871)                                                                                                                                                            |
+| `READ_OWN_PLACE_GROUPS`                           | The person's superclusters and clusters (#871), and with version 2 their galaxies (#975)                                                                                                                                                            |
 | `READ_GEOGRAPHY_SCENE_INPUT`, `GEOGRAPHY_APPLIED` | Scenes' input and the same-transaction hook; Social reads the same input to draw the list a friend may visit (D-047), and Rooms to place a room's station beside a system of the caller's own map (D-051) |
 | `READ_GEOGRAPHY_CHANGED_SYSTEMS`                  | The systems with a place or route stamped after a revision: what a Scenes projection looks at again (D-417)                                                                                              |
 | `READ_OWN_REGION_CONSTRAINT`                      | Exact region authority for region encounters (U04)                                                                                                                                                        |
@@ -339,6 +371,7 @@ stranded: reading after the switch is on starts a new run. A run that older code
 | `geography.deltas` | Immutable applied changes with their input hash and the run that made them (none for a quiet settle) |
 | `geography.place_groups` | A person's superclusters and clusters: key, level, a cluster's supercluster, the order formed, name and where the name came from (#871). Only the name may change |
 | `geography.group_members` | Each grouped star's cluster and the order it joined, set once (#871) |
+| `geography.galaxies` | A subject that became a galaxy for the person: the rule version, the number in force and the planets held, written once and never updated (#975) |
 
 Jobs: `geography.cartograph` (20 minute expiry, three retries with 30 s backoff, concurrency 1) and
 `geography.publish-delta` (3 minute expiry, three retries with 10 s backoff). Both keep 7 days queued

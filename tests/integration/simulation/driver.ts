@@ -2,11 +2,14 @@ import { sql } from 'kysely';
 import type { NavigationOutcome } from '@knowscroll/contracts';
 import { textCapabilities } from '../support/scroll.js';
 import { setRecording } from '../support/recording-person.js';
+import { seedFriend } from '../support/talk.js';
+import { setVisibility, visitCases } from '../support/visit-world.js';
 import type { FixturePerson } from '../support/fixtures.js';
 import { addReports, emptyReport, type DrainReport } from './drain.js';
 import type {
   EncounterRecord,
   FormationPoint,
+  GalaxiesSnapshot,
   GroupsSnapshot,
   MoveKind,
   MoveRecord,
@@ -68,6 +71,8 @@ export class PersonaRun {
   private empties = 0;
   /** True while the person is moving inside a region they opened. */
   private inRegion = false;
+  /** Whether the person has chosen what friends may visit (a persona that shares does it once). */
+  private shared = false;
 
   constructor(
     private readonly world: SimWorld,
@@ -99,6 +104,7 @@ export class PersonaRun {
     if (this.done) return false;
     const { spec } = this;
     await this.applyRecordingChange();
+    await this.shareSystems();
     this.regionCache = await this.regionCount();
     const context = this.context();
     if (spec.until?.(context)) {
@@ -431,6 +437,32 @@ export class PersonaRun {
     }
   }
 
+  /**
+   * A persona that publishes lets every friend visit once its map holds the number of systems it names (`spec.share`): the person's own
+   * "who may visit" and "which systems" choice, made through Social's use case, which draws the visit copy from their Geography. The
+   * worker then keeps the copy current after each projection, so the copy is there to be judged (I6 and I7).
+   */
+  private async shareSystems() {
+    const plan = this.spec.share;
+    if (plan === undefined || this.shared) return;
+    const db = this.world.geo.database.db;
+    const systems = await sql<{ id: string }>`select id from geography.objects
+      where universe_id = ${this.person.universeId}::uuid and semantic_key like 'system:%:factual' order by semantic_key`.execute(
+      db,
+    );
+    if (systems.rows.length < plan.systems) return;
+    const cases = visitCases(db);
+    await seedFriend(db, cases.friends, { person: this.person });
+    const result = await setVisibility(
+      cases,
+      this.person,
+      { mode: 'all_friends' },
+      systems.rows.map((row) => row.id),
+    );
+    if (result.kind !== 'ok') throw new Error(`SIM_SHARE_REFUSED ${JSON.stringify(result)}`);
+    this.shared = true;
+  }
+
   async drain(): Promise<DrainReport> {
     const startedAt = performance.now();
     const report = await this.world.drain();
@@ -471,6 +503,7 @@ export class PersonaRun {
       references: row.references,
       insufficientOutcomes: Object.fromEntries(outcomes.rows.map((entry) => [entry.outcome, entry.n])),
       groups: await this.readGroups(),
+      galaxies: await this.readGalaxies(),
     });
   }
 
@@ -523,6 +556,75 @@ export class PersonaRun {
         stars: row.level === 'cluster' ? (inCluster.get(row.id) ?? 0) : clusterCount(row.id),
       })),
       visitLeaks: leaks.rows,
+    };
+  }
+
+  /** The person's galaxies, stored places and visit copy (I7). Reads only: nothing here writes. */
+  private async readGalaxies(): Promise<GalaxiesSnapshot> {
+    const db = this.world.geo.database.db;
+    const u = this.person.universeId;
+    const galaxies = await sql<{
+      system_id: string;
+      formed_at: Date;
+      revision: number;
+      rule_version: string;
+      planets_required: number;
+      planets_at_formation: number;
+    }>`select system_id, formed_at, revision, rule_version, planets_required, planets_at_formation
+      from geography.galaxies where universe_id = ${u}::uuid order by formed_at, system_id`.execute(db);
+    const places = await sql<{ id: string; key: string; payload: Record<string, string> }>`
+      select id, semantic_key as key, payload from geography.objects where universe_id = ${u}::uuid order by semantic_key`.execute(
+      db,
+    );
+    const state = await sql<{ revision: number }>`
+      select revision from geography.state where universe_id = ${u}::uuid`.execute(db);
+    const publication = await sql<{ geography_revision: string }>`
+      select geography_revision from social.visit_publications where universe_id = ${u}::uuid`.execute(db);
+    const systems = await sql<{ system_id: string; public_system_id: string; label: string }>`
+      select system_id, public_system_id, label from social.visit_systems where universe_id = ${u}::uuid order by label`.execute(
+      db,
+    );
+    const planets = await sql<{ planet_id: string; system_id: string; public_planet_id: string; label: string }>`
+      select planet_id, system_id, public_planet_id, label from social.visit_planets where universe_id = ${u}::uuid order by label`.execute(
+      db,
+    );
+    return {
+      galaxies: galaxies.rows.map((row) => ({
+        systemId: row.system_id,
+        formedAt: row.formed_at.toISOString(),
+        revision: row.revision,
+        ruleVersion: row.rule_version,
+        planetsRequired: row.planets_required,
+        planetsAtFormation: row.planets_at_formation,
+      })),
+      places: places.rows.map((row) => ({
+        id: row.id,
+        key: row.key,
+        kind: row.payload['kind'] ?? '',
+        conceptId: row.payload['conceptId'] ?? '',
+        parentKey: row.payload['parentKey'] ?? '',
+        truthStatus: row.payload['truthStatus'] ?? '',
+        originTransitionId: row.payload['originTransitionId'] ?? '',
+        label: row.payload['label'] ?? '',
+        subject: (row.payload['conceptId'] ?? '').split('.')[0]!,
+        payload: JSON.stringify(row.payload),
+      })),
+      visit: {
+        ...(publication.rows[0] ? { drawnFrom: Number(publication.rows[0].geography_revision) } : {}),
+        systems: systems.rows.map((system) => ({
+          systemId: system.system_id,
+          publicSystemId: system.public_system_id,
+          label: system.label,
+          planets: planets.rows
+            .filter((planet) => planet.system_id === system.system_id)
+            .map((planet) => ({
+              planetId: planet.planet_id,
+              publicPlanetId: planet.public_planet_id,
+              label: planet.label,
+            })),
+        })),
+      },
+      geographyRevision: state.rows[0]?.revision ?? 0,
     };
   }
 

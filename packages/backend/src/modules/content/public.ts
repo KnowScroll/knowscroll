@@ -239,7 +239,16 @@ export function fixtureSnapshot(
   status: { readonly waiting?: readonly string[]; readonly retired?: readonly string[] } = {},
   /** The formation thresholds a node sets, by node id (D-419): the others keep the defaults. */
   policies: Readonly<
-    Record<string, { readonly systemUnits?: number; readonly planetUnits?: number; readonly planetFacets?: number }>
+    Record<
+      string,
+      {
+        readonly systemUnits?: number;
+        readonly planetUnits?: number;
+        readonly planetFacets?: number;
+        /** A system's galaxy override (D-489): 0 is never, 1 to 12 that number; absent leaves it to the rule. */
+        readonly galaxyPlanets?: number;
+      }
+    >
   > = {},
 ): CatalogueSnapshot {
   const nodes: NodeRow[] = [];
@@ -267,6 +276,7 @@ export function fixtureSnapshot(
       systemUnits: policies[id]?.systemUnits ?? null,
       planetUnits: policies[id]?.planetUnits ?? null,
       planetFacets: policies[id]?.planetFacets ?? null,
+      galaxyPlanets: kind === 'system' ? (policies[id]?.galaxyPlanets ?? null) : null,
       sceneFamily: kind === 'system' ? 'terraced.v1' : null,
       haze: kind === 'system' ? 'teal' : null,
     });

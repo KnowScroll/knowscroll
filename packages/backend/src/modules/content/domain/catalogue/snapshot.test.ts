@@ -124,6 +124,10 @@ describe('the seeded catalogue is the old constant (catalogue-equivalence, no da
     expect(seeded.hazeOf('earth.seasons')).toBeUndefined();
     expect(seeded.concept('earth')?.policy).toEqual({ systemUnits: 2, planetUnits: 3, planetFacets: 2 });
     expect(seeded.concept('earth.tides')?.policy).toEqual({ systemUnits: 2, planetUnits: 3, planetFacets: 2 });
+    expect(RELEASE_1_PLAN.map((system) => seeded.concept(system.id)?.galaxyPlanets)).toEqual(
+      RELEASE_1_PLAN.map(() => null),
+    );
+    expect(seeded.concept('earth.tides')?.galaxyPlanets).toBeNull();
   });
 
   it('slices the named nodes in catalogue order and skips ids it does not hold', () => {

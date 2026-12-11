@@ -16,6 +16,7 @@ import {
 } from '../domain/policy.js';
 import { placeSchedules } from '../domain/quiet.js';
 import { pinCatalogue } from './catalogue.js';
+import { promoteSubjects } from './galaxies.js';
 import type { EvaluationScope, GeographyPorts, GeographyContext, GeographyView } from './ports.js';
 import { evaluationOf, prepareGeography } from './context.js';
 /** The claim's scope with the topics found untrusted under today's authority, which decides, not the claim's. */
@@ -260,6 +261,8 @@ export async function applyProposal(
   }
   await p.store.writeDelta(scope, runId, hash, delta);
   await p.store.writeState(scope, { ...state, ...geography });
+  // After the places: the subjects whose planets have reached their number become galaxies, in the same transaction.
+  await promoteSubjects(p, scope, catalogue, { revision, recordedAt: delta.recordedAt });
   const settled = await commitEvaluation(
     p,
     scope,

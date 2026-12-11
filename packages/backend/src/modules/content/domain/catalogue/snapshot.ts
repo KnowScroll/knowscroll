@@ -43,6 +43,11 @@ export interface CatalogueConcept {
   readonly haze: HazeFamilyName | null;
   /** The formation thresholds the node carries (D-419). */
   readonly policy: FormationPolicy;
+  /**
+   * A system's override of the planets a person must form for it to become their galaxy (D-489): `null` leaves it to the rule
+   * (`geography/domain/galaxy.ts`), `0` is never, 1 to 12 is that number. Always `null` on a topic.
+   */
+  readonly galaxyPlanets: number | null;
   /** The release that introduced the node. */
   readonly introducedIn: number;
 }
@@ -222,6 +227,7 @@ export function makeSnapshot(rows: ReleaseRows, hash: JsonHash): CatalogueSnapsh
         planetUnits: revision.planetUnits ?? FORMATION_DEFAULTS.planetUnits,
         planetFacets: revision.planetFacets ?? FORMATION_DEFAULTS.planetFacets,
       },
+      galaxyPlanets: node.kind === 'system' ? revision.galaxyPlanets : null,
       introducedIn: node.introducedIn,
     });
   }

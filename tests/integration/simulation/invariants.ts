@@ -5,11 +5,18 @@ import { releaseOneSnapshot } from '../support/release-one.js';
 /** The catalogue of the library plan (release 1, frozen), which the lab's database seeds; the plan in code has grown past it (D-481). */
 const CONCEPTS = releaseOneSnapshot().all();
 import { unsettledJobs } from './collect.js';
-import { NO_GROUPS, type FormationPoint, type GroupView } from './model.js';
+import {
+  NO_GALAXIES,
+  NO_GROUPS,
+  type FormationPoint,
+  type GalaxyView,
+  type GroupView,
+  type PlaceView,
+} from './model.js';
 import type { PersonaResult } from './run.js';
 import type { SimWorld } from './world.js';
 
-export type InvariantId = 'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6';
+export type InvariantId = 'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6' | 'I7';
 
 export const INVARIANTS: Readonly<Record<InvariantId, { readonly name: string; readonly statement: string }>> = {
   I1: {
@@ -41,6 +48,11 @@ export const INVARIANTS: Readonly<Record<InvariantId, { readonly name: string; r
     name: 'groups',
     statement:
       "Once a drain has settled, every system of the person is in exactly one cluster; a star never changes cluster and a cluster never changes supercluster; a group's name changes only when its star count grew; and the person's stored visit copy holds none of their group names or ids.",
+  },
+  I7: {
+    name: 'galaxies',
+    statement:
+      "(a) A galaxy fact is never removed or changed, whatever is read afterwards. (b) Writing one changes no place id, no place payload and no group membership. (c) No place outside that subject moved. (d) The person's stored visit copy holds no galaxy and is the same as without one. (e) A galaxy fact exists only when the person's planets under that subject had reached the number the catalogue release asks of it when it was written.",
   },
 };
 
@@ -81,6 +93,7 @@ export async function evaluate(
     ...onlyRealEncounters(world, result),
     ...boundedCost(world, result),
     ...groupViolations(result.run.spec.id, result.run.formation),
+    ...galaxyViolations(result.run.spec.id, result.run.formation),
   ];
 }
 
@@ -263,6 +276,7 @@ export function settledOutcomeViolations(persona: string, points: readonly Forma
     references: 0,
     insufficientOutcomes: {},
     groups: NO_GROUPS,
+    galaxies: NO_GALAXIES,
   };
   for (const [index, after] of points.entries()) {
     const before = index === 0 ? start : points[index - 1]!;
@@ -584,6 +598,223 @@ export function groupViolations(persona: string, points: readonly FormationPoint
             starsAfter: group.stars,
           },
         });
+    }
+  }
+  return violations;
+}
+
+// --- I7 -----------------------------------------------------------------------------------------------------------
+
+/**
+ * The number of planets a person must hold under a subject for it to become their galaxy, stated again here from the rule of
+ * `geography/domain/galaxy.ts` (D-489), as I2 states the formation thresholds: the servable topics of the subject less one, from 3 to 6,
+ * and never for a subject with fewer than 4. The lab's database holds release 1 of the catalogue, in which every topic is servable
+ * and no subject has an override. When the rule changes, change it there and here in the same pull request.
+ */
+export function galaxyNumberFor(subject: string): number | null {
+  const servable = CONCEPTS.filter((concept) => concept.parent === subject).length;
+  return servable < 4 ? null : Math.min(6, Math.max(3, servable - 1));
+}
+
+const SAME_PLACE: readonly (keyof PlaceView)[] = [
+  'id',
+  'key',
+  'kind',
+  'conceptId',
+  'parentKey',
+  'truthStatus',
+  'originTransitionId',
+];
+const sameGalaxy = (a: GalaxyView, b: GalaxyView) =>
+  a.systemId === b.systemId &&
+  a.formedAt === b.formedAt &&
+  a.revision === b.revision &&
+  a.ruleVersion === b.ruleVersion &&
+  a.planetsRequired === b.planetsRequired &&
+  a.planetsAtFormation === b.planetsAtFormation;
+
+/**
+ * A person's galaxies, judged over the formation points the lab took after each drain (#975, D-489):
+ *
+ * (a) a galaxy seen at one point is at every later point, with every column the same (`galaxy_removed`, `galaxy_changed`);
+ * (b) once a galaxy exists, no place of an earlier point has gone or differs in its id, key, kind, topic, parent, truth or origin, and
+ *     no star is in another cluster than before (`place_removed_with_galaxy`, `place_changed_with_galaxy`, `star_moved_with_galaxy`);
+ * (c) at a point where a galaxy was first written, no place outside the promoted subjects has a different stored payload at all, and no
+ *     star outside them is in another cluster (`outside_place_moved`, `outside_star_moved`);
+ * (d) the stored visit copy (`social.visit_systems`, `social.visit_planets`) is what the person's places give and nothing more: every
+ *     shared system is a stored factual system under its own name, its planets are exactly the stored factual planets under it, whenever the
+ *     copy was drawn from the map as it stands; and at a point where a galaxy was first written, a system or planet the copy held keeps its
+ *     public identity (`galaxy_in_visit`, `visit_copy_changed_at_promotion`);
+ * (e) a galaxy was written for a subject that held at least the number its rule asks of the catalogue, and that number is the rule's
+ *     (`galaxy_below_number`, `galaxy_for_never_subject`, `galaxy_number_not_the_rule`, `galaxy_before_planets`).
+ */
+export function galaxyViolations(persona: string, points: readonly FormationPoint[]): Violation[] {
+  const violations: Violation[] = [];
+  const add = (code: string, encounter: number, message: string, detail: Record<string, unknown>) =>
+    violations.push({
+      invariant: 'I7',
+      code,
+      persona,
+      message: `${persona}: after encounter ${String(encounter)} ${message}`,
+      detail: { encounter, ...detail },
+    });
+  for (const [index, after] of points.entries()) {
+    const now = after.galaxies;
+    const subjectOf = (galaxy: GalaxyView) => now.places.find((place) => place.id === galaxy.systemId)?.subject;
+    const before = index === 0 ? undefined : points[index - 1]!;
+    const known = new Map((before?.galaxies.galaxies ?? []).map((galaxy) => [galaxy.systemId, galaxy]));
+    const written = now.galaxies.filter((galaxy) => !known.has(galaxy.systemId));
+
+    // (a)
+    for (const was of before?.galaxies.galaxies ?? []) {
+      const is = now.galaxies.find((galaxy) => galaxy.systemId === was.systemId);
+      if (is === undefined)
+        add(
+          'galaxy_removed',
+          after.encounter,
+          `the galaxy of system ${was.systemId}, which existed after encounter ${String(before!.encounter)}, is gone.`,
+          { systemId: was.systemId },
+        );
+      else if (!sameGalaxy(was, is))
+        add(
+          'galaxy_changed',
+          after.encounter,
+          `the galaxy of system ${was.systemId} is not the row it was after encounter ${String(before!.encounter)}.`,
+          { systemId: was.systemId, was, is },
+        );
+    }
+
+    // (b) and (c)
+    if (before !== undefined && now.galaxies.length > 0) {
+      const placeNow = new Map(now.places.map((place) => [place.id, place]));
+      const clusterNow = new Map(after.groups.stars.map((star) => [star.systemId, star.clusterId]));
+      const promoted = new Set(written.map(subjectOf));
+      for (const was of before.galaxies.places) {
+        const is = placeNow.get(was.id);
+        if (is === undefined) {
+          add('place_removed_with_galaxy', after.encounter, `place ${was.key} (${was.id}) is gone.`, { key: was.key });
+          continue;
+        }
+        const changed = SAME_PLACE.filter((field) => was[field] !== is[field]);
+        if (changed.length > 0)
+          add('place_changed_with_galaxy', after.encounter, `place ${was.key} differs in ${changed.join(', ')}.`, {
+            key: was.key,
+            changed,
+          });
+        if (written.length > 0 && !promoted.has(was.subject) && was.payload !== is.payload)
+          add(
+            'outside_place_moved',
+            after.encounter,
+            `place ${was.key} of subject ${was.subject}, outside the subject that became a galaxy, differs in its stored payload.`,
+            { key: was.key, subject: was.subject },
+          );
+      }
+      for (const star of before.groups.stars) {
+        const was = star.clusterId;
+        const is = clusterNow.get(star.systemId);
+        if (is === was) continue;
+        add(
+          'star_moved_with_galaxy',
+          after.encounter,
+          `star ${star.systemId} is in cluster ${String(is)}, it was in ${was}.`,
+          { systemId: star.systemId },
+        );
+        const subject = before.galaxies.places.find((place) => place.id === star.systemId)?.subject;
+        if (written.length > 0 && !promoted.has(subject))
+          add(
+            'outside_star_moved',
+            after.encounter,
+            `star ${star.systemId} outside the subject that became a galaxy is in another cluster.`,
+            { systemId: star.systemId },
+          );
+      }
+    }
+
+    // (d)
+    const systems = new Map(now.places.filter((place) => place.kind === 'system').map((place) => [place.id, place]));
+    // The copy is drawn after a projection, so it is judged only when it was drawn from the map as it stands after the drain.
+    const fresh = now.visit.drawnFrom !== undefined && now.visit.drawnFrom === now.geographyRevision;
+    if (fresh)
+      for (const shared of now.visit.systems) {
+        const system = systems.get(shared.systemId);
+        const planets = now.places.filter(
+          (place) => place.kind === 'planet' && place.truthStatus === 'factual' && place.parentKey === system?.key,
+        );
+        const expected = planets.map((planet) => `${planet.id}|${planet.label}`).sort();
+        const stored = shared.planets.map((planet) => `${planet.planetId}|${planet.label}`).sort();
+        if (system === undefined || system.label !== shared.label || expected.join() !== stored.join())
+          add(
+            'galaxy_in_visit',
+            after.encounter,
+            `the stored visit copy of system ${shared.systemId} is not what the person's places give: ${JSON.stringify({ label: shared.label, planets: stored })} against ${JSON.stringify({ label: system?.label, planets: expected })}.`,
+            { systemId: shared.systemId },
+          );
+      }
+    if (before !== undefined && written.length > 0)
+      for (const was of before.galaxies.visit.systems) {
+        const is = now.visit.systems.find((system) => system.systemId === was.systemId);
+        const lost =
+          is === undefined ||
+          is.publicSystemId !== was.publicSystemId ||
+          was.planets.some(
+            (planet) =>
+              !is.planets.some(
+                (next) => next.planetId === planet.planetId && next.publicPlanetId === planet.publicPlanetId,
+              ),
+          );
+        if (lost)
+          add(
+            'visit_copy_changed_at_promotion',
+            after.encounter,
+            `the visit copy of system ${was.systemId} lost or renamed an identity when a galaxy was written.`,
+            { systemId: was.systemId },
+          );
+      }
+
+    // (e)
+    for (const galaxy of written) {
+      const subject = subjectOf(galaxy);
+      if (subject === undefined) {
+        add(
+          'galaxy_before_planets',
+          after.encounter,
+          `a galaxy names system ${galaxy.systemId}, which is no stored place.`,
+          { systemId: galaxy.systemId },
+        );
+        continue;
+      }
+      const planets = now.places.filter(
+        (place) => place.kind === 'planet' && place.truthStatus === 'factual' && place.subject === subject,
+      ).length;
+      const rule = galaxyNumberFor(subject);
+      if (rule === null)
+        add(
+          'galaxy_for_never_subject',
+          after.encounter,
+          `subject ${subject} became a galaxy, and its rule says never.`,
+          { subject },
+        );
+      else if (galaxy.planetsRequired !== rule)
+        add(
+          'galaxy_number_not_the_rule',
+          after.encounter,
+          `subject ${subject} became a galaxy at ${String(galaxy.planetsRequired)}, the rule says ${String(rule)}.`,
+          { subject, written: galaxy.planetsRequired, rule },
+        );
+      if (galaxy.planetsAtFormation < galaxy.planetsRequired)
+        add(
+          'galaxy_below_number',
+          after.encounter,
+          `subject ${subject} became a galaxy holding ${String(galaxy.planetsAtFormation)} planets, below the ${String(galaxy.planetsRequired)} it asks.`,
+          { subject },
+        );
+      if (planets < galaxy.planetsRequired || galaxy.planetsAtFormation > planets)
+        add(
+          'galaxy_before_planets',
+          after.encounter,
+          `subject ${subject} became a galaxy at ${String(galaxy.planetsAtFormation)} planets (${String(galaxy.planetsRequired)} asked) but the person holds ${String(planets)} under it.`,
+          { subject, planets },
+        );
     }
   }
   return violations;

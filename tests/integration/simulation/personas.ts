@@ -220,3 +220,42 @@ export const linkReaderExoplanets: PersonaSpec = {
   script: everyScrollOfOnePlanetThenTwoAgain,
   reading: () => 'read',
 };
+
+/** The subject the galaxy reader reads whole. Release 1 gives it four topics, so by the rule a galaxy needs three planets of it. */
+const GALAXY_SUBJECT = 'machine-learning';
+
+/**
+ * Three Scrolls of one planet of another subject over two facets, then every Scroll of {@link GALAXY_SUBJECT}, topic after topic. The
+ * first three give the person a system and a planet outside the subject that becomes a galaxy, so I7 has places that must not move; the
+ * rest read each topic of the subject in turn, so a planet forms per topic and the third one promotes the subject.
+ */
+function everyScrollOfOneSubject(library: Library) {
+  const outside = library.topics.find((topic) => {
+    const units = library.ofTopic(topic);
+    return (
+      library.unit(units[0]!.unitId).systemId !== GALAXY_SUBJECT &&
+      units.length >= 3 &&
+      new Set(units.map((unit) => unit.facetId)).size >= 2
+    );
+  });
+  if (outside === undefined) throw new Error('SIM_LIBRARY_HAS_NO_PLANET_OUTSIDE_THE_SUBJECT');
+  const warmUp = library.ofTopic(outside).slice(0, 3);
+  const subject = library.units.filter((unit) => unit.systemId === GALAXY_SUBJECT);
+  if (new Set(subject.map((unit) => unit.topicId)).size < 4) throw new Error('SIM_LIBRARY_SUBJECT_HAS_TOO_FEW_TOPICS');
+  return [...warmUp, ...subject].map((unit) => ({ unitId: unit.unitId, kind: 'scroll' as const }));
+}
+
+/**
+ * Reads every Scroll of Machine learning in full (after three of another subject), so its planets form one topic after another and the
+ * subject becomes this person's galaxy (D-489). It lets friends visit once two systems exist, before the promotion, so the stored visit
+ * copy is there to show that a galaxy never reaches it, and it goes on reading to the last Scroll, so a galaxy written once is judged
+ * against everything read afterwards. Its outcome is stated: one galaxy, for Machine learning, at the number the rule gives (3).
+ */
+export const galaxyReader: PersonaSpec = {
+  id: 'galaxy-reader',
+  title: 'Subject reader: reads every Scroll of Machine learning, which becomes their galaxy',
+  encounters: (_config, library) => everyScrollOfOneSubject(library).length,
+  script: everyScrollOfOneSubject,
+  reading: () => 'read',
+  share: { systems: 2 },
+};
