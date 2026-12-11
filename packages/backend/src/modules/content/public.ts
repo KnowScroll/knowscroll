@@ -456,14 +456,17 @@ export {
   makeLivePicture,
   MAX_BEST,
   MAX_ROUNDS,
+  type JudgementSeen,
+  type MakeObserver,
   type MakeResult,
+  type RoundSeen,
 } from './production/live-picture/make.js';
 export { makeHarnessWriter, LIVE_PICTURE_WRITER_ROLE_ID } from './production/live-picture/writer.js';
 export { makeHarnessJudge } from './production/live-picture/judge.js';
 export { LIVE_PICTURE_LIBRARY } from './production/live-picture/library.js';
 export { candidatePictureOf, LIVE_PICTURE_KINDS, sampleOfPicture } from './production/live-picture/sample.js';
 export { LIVE_PICTURE_GATE } from './domain/live-picture/judge.js';
-export { clip as clipFaultText } from './domain/live-picture/faults.js';
+export { clip as clipFaultText, faultLine } from './domain/live-picture/faults.js';
 export { NO_SPEND } from './production/live-picture/types.js';
 export type { CheckProgram, JudgeProgram, Usage, WriteProgram } from './production/live-picture/types.js';
 /** What a Sonnet rewrite of served Scrolls would cost, worked out before anything is sent (#895, D-477). */

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { makeSaveObserver } from './live-picture-save.js';
 import { parseArgs } from 'node:util';
 import type { Kysely } from 'kysely';
 import {
@@ -50,7 +51,7 @@ import {
 type Print = (result: Record<string, unknown>) => void;
 
 export const LIVE_PICTURE_MAKE_USAGE =
-  'usage: operator.js content live-picture candidates [--limit <1-500>] | content live-picture make --asset <uuid> --revision <n> --picture <picture id> [--best <1-5>] [--rounds <0-4>] [--dry-run]';
+  'usage: operator.js content live-picture candidates [--limit <1-500>] | content live-picture make --asset <uuid> --revision <n> --picture <picture id> [--best <1-5>] [--rounds <0-4>] [--dry-run] [--save-dir <dir>]';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const COMMAND = 'content live-picture';
@@ -226,6 +227,9 @@ function reportOf(
         result: round.result,
         faults: round.faults,
         kinds: round.kinds,
+        // The same faults with the place and the colour scheme left out: one text too small is 90 faults in a picture of 12 states and 1 here.
+        distinct: round.distinct,
+        distinctKinds: round.distinctKinds,
         lines: round.lines,
       })),
       clean: attempt.clean,
@@ -261,12 +265,13 @@ const toStderr = (line: string): void => {
  * is `mechanism`, the picture the most beats show, of kind flow, cycle or grid. Asset, revision, picture id, titles, kind, beats and whether a program
  * is stored. Reads only.
  *
- * `content live-picture make --asset <uuid> --revision <n> --picture <picture id> [--best 3] [--rounds 2] [--dry-run]` (#895, D-480): MiniMax writes
+ * `content live-picture make --asset <uuid> --revision <n> --picture <picture id> [--best 3] [--rounds 2] [--dry-run] [--save-dir <dir>]` (#895, D-480): MiniMax writes
  * the program (best of three attempts, each repaired up to twice from the checker's exact fault lines, with the two nearest library programs as
  * examples), the checker runs it in a network-blocked Chrome inside the shipped frame under hard time limits (2 s to build, 250 ms a state), the
  * strict Sonnet judge scores every clean attempt from screenshots, and the best is stored at a total of 6 of 10 or more, else nothing is stored and
  * the fixed picture stays. `--dry-run` does everything and stores nothing (it spends the same). Prints one JSON line: attempts, faults per round,
- * scores, the gate, tokens and requests per role and Sonnet's dollars.
+ * scores, the gate, tokens and requests per role and Sonnet's dollars. `--save-dir` also writes, as the run goes, each attempt's program per round,
+ * its first 50 fault lines, its screenshots, and the judge's pictures and verdicts (`live-picture-save.ts`); the result line is kept there too.
  *
  * Refused outside dev, ci and local and where `KS_LIVE_PICTURES_ENABLED` is not 1, without the writer's own cap
  * (`KS_REASONING_LIVE_PICTURE_WRITER_*`), without the MiniMax and Anthropic providers, and for a revision that is not the one the asset serves.
@@ -294,6 +299,7 @@ export async function livePictureMakeCommand(
         best: { type: 'string' },
         rounds: { type: 'string' },
         'dry-run': { type: 'boolean', default: false },
+        'save-dir': { type: 'string' },
       },
       allowPositionals: true,
       strict: true,
@@ -303,6 +309,7 @@ export async function livePictureMakeCommand(
   }
   const [area, command, sub] = args.positionals;
   const { asset, revision, picture, limit, best, rounds } = args.values;
+  const saveDir = args.values['save-dir'];
   const dryRun = args.values['dry-run'] === true;
   if (area !== 'content' || command !== 'live-picture' || args.positionals.length !== 3) return usage();
   const env = options.env ?? process.env;
@@ -315,6 +322,7 @@ export async function livePictureMakeCommand(
       picture !== undefined ||
       best !== undefined ||
       rounds !== undefined ||
+      saveDir !== undefined ||
       dryRun
     )
       return usage();
@@ -344,7 +352,8 @@ export async function livePictureMakeCommand(
     pictureId === undefined ||
     pictureId === '' ||
     bestOf === undefined ||
-    repairs === undefined
+    repairs === undefined ||
+    (saveDir !== undefined && saveDir.trim() === '')
   )
     return usage();
   const assetId = asset.toLowerCase();
@@ -380,6 +389,7 @@ export async function livePictureMakeCommand(
     process.once('SIGTERM', stop);
     process.once('SIGINT', stop);
     try {
+      const saver = saveDir === undefined ? undefined : makeSaveObserver(saveDir);
       const generator = session.generator();
       // Chrome is started and the frame loaded before a model is asked anything: a checker that cannot run is found for nothing.
       const preflight = await generator.preflight(abort.signal);
@@ -398,6 +408,7 @@ export async function livePictureMakeCommand(
           judge: generator.judge,
           library: LIVE_PICTURE_LIBRARY,
           progress: options.progress ?? toStderr,
+          observe: saver,
         },
         sample,
         boundedOptions({ best: bestOf, rounds: repairs }),
@@ -411,13 +422,18 @@ export async function livePictureMakeCommand(
         judgeModel: generator.judgeModel,
         preflight: { millis: preflight.millis, fonts: preflight.fonts },
       };
-      const report = reportOf(result, facts);
+      const report = { ...reportOf(result, facts), ...(saver === undefined ? {} : { savedTo: saver.dir }) };
+      // The line the command prints is also kept with what was saved; a folder that cannot be written never changes the result.
+      const emit = async (line: Record<string, unknown>): Promise<void> => {
+        print(line);
+        await saver?.result(line).catch(() => (options.progress ?? toStderr)('could not save result.json'));
+      };
       if (result.decision !== 'store' || result.winner === undefined) {
-        print({ command: `${COMMAND} make`, result: 'not_stored', dryRun, ...report });
+        await emit({ command: `${COMMAND} make`, result: 'not_stored', dryRun, ...report });
         return 2;
       }
       if (dryRun) {
-        print({ command: `${COMMAND} make`, result: 'would_store', dryRun, ...report });
+        await emit({ command: `${COMMAND} make`, result: 'would_store', dryRun, ...report });
         return 0;
       }
       const stored = await session.store({
@@ -433,7 +449,7 @@ export async function livePictureMakeCommand(
         judgeNotes: notesOf(result),
       });
       if (stored.kind === 'refused') {
-        print({
+        await emit({
           command: `${COMMAND} make`,
           result: 'not_stored',
           dryRun,
@@ -443,7 +459,7 @@ export async function livePictureMakeCommand(
         });
         return 2;
       }
-      print({
+      await emit({
         command: `${COMMAND} make`,
         result: 'stored',
         dryRun,

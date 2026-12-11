@@ -5989,6 +5989,24 @@ this branch (D-480 is the last on `dev` at `966910a6`); the coordinator renumber
 - **Data and money.** MiniMax sees the Scroll's own text and the picture's data (public content, no person). Anthropic sees screenshots of the picture the
   program drew. One run is at most 9 writer requests and 3 judge requests; the printed line gives requests, tokens and Sonnet's dollars (the dated table of
   D-477). Chrome starts and runs a small program of the checker's own before any model is asked, so a server that cannot run it costs nothing.
+- **Amended, after the first run on dev (#895).** That run (the heartbeat picture, 3 attempts) ended `stopped (unknown)` with no picture judged, and with thousands
+  of `small` faults. (1) **An unknown outcome ends only its own attempt.** The writer's request left, the 300 s deadline passed, the harness says `unknown` (it may
+  have been paid for; it is never resent, and the first request of an attempt is not retried after it either). It no longer ends the other attempts: they are
+  separate requests. A used-up cap, no quota and a refusal by the harness still stop the run. The same for the judge: an unknown judgement leaves that attempt
+  not judged. (2) **The deadline stays 300 s.** Round 6 saw 15 of 200 MiniMax answers over 300 s and streamed them; the product is not streaming (the shared
+  transport has no stream, and adding one is a change to every role), and Node's `fetch` (undici) gives up on the first byte of a response after 300 s
+  (`headersTimeout`, a default the transport does not change), so a longer `requestTimeoutMs` would only move the failure from our timer to the socket's and could
+  not be honoured without a new dependency and a custom dispatcher. The ceiling also sizes the orphan sweep (`dispatchStaleAfterSeconds`: the configured deadline, at most 300 s, plus 120 s) and the
+  queues' claims (`MINIMAX_REQUEST_TIMEOUT_MAX_MS`). So the answer is more attempts that can fail separately, not a longer wait. (3) **The cause of the `small`
+  faults.** The checker measured a text in pixels on the phone (the font size times 358/360, the frame's width over the plate's) against 13, while the writer is
+  told "never under 13" in the picture's units: a text of exactly 13 was `12.9 px`, a fault the writer could not see how to fix (the message gave a pixel size it
+  never writes). The round-6 prototype had the same rule but never met it. Counting made it look enormous: a picture of 12 states is looked at in 45 places in two
+  schemes, so each such text is 90 faults, which is why every number in the dev run is a multiple of 90 (1,620 small = 18 texts). The rule is now in units
+  (13, or 11 with `small: true`), the message names the size (`small: "Label" is size 12, the least is 13`), the repair request says what to do, and every round
+  reports `distinct` faults next to `faults`. Programs of the library and of the prototype's takes give the same faults as before (the checker was compared on
+  the heart, attention, reflex and coasts takes: 8, 92, 36 and 58 faults in both). What the dev run's own programs were is not known (nothing was kept): that is
+  what (4) is for. (4) **`make --save-dir <dir>`** writes each attempt's program per round, its first 50 fault lines, its screenshots, and the judge's pictures
+  and verdicts, as the run goes.
 - **Open.** (1) Chrome's sandbox on the dev server is expected to start (the `cutroom_v2` role installs Chrome and checks for its AppArmor profile) but has not
   been run there; if it cannot, `KS_LIVE_PICTURE_CHROME_NO_SANDBOX=1` is the one-run fallback and the network block and the frame's sandbox stay the boundary.
   (2) The height a program asked for (`kit.finish`) is measured and reported but not stored, so a figure is still laid out twice as in D-480. (3) One
