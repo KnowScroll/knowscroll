@@ -73,6 +73,15 @@ describe('the keyboard map', () => {
     expect(listed).toContain('Esc');
   });
 
+  it('says the Universe keys work only on the Universe screen itself, never on the tab bar or the whole page (WCAG 2.1.4)', async () => {
+    await show();
+    const group = KEYBOARD_MAP.find((entry) => entry.title === 'Universe');
+    expect(group?.where).toBe(
+      'While the keyboard is on the Universe screen: the map, its places, the rail, the chips or the header',
+    );
+    expect(screen.getByText(group!.where)).toBeOnTheScreen();
+  });
+
   it('closes from its own Close control', async () => {
     const onClose = await show();
     await fireEvent.press(screen.getByRole('button', { name: /close/i }));

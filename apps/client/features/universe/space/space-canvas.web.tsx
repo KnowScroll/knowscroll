@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef } from 'react';
+import { contextReturn } from './context-return';
 import { cappedPixelRatio } from './frame-clock';
 import type { SpaceCanvasProps } from './space-canvas-props';
 
@@ -53,6 +54,8 @@ function SpaceCanvasWeb({ onSurface, onResize, onFailure, onOnScreen, preserveDr
     const onLost = (event: Event): void => {
       // Without preventDefault the browser would not offer a restored context at all.
       event.preventDefault();
+      // The stage that owns this canvas goes with the failure; the canvas stays listened to, for the browser's restoring it.
+      contextReturn.hold(canvasNode);
       latest.current.onFailure('context-lost');
     };
     canvasNode.addEventListener('webglcontextlost', onLost);

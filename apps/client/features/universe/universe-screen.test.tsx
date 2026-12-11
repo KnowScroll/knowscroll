@@ -50,7 +50,16 @@ jest.mock('expo-router', () => {
   };
 });
 jest.mock('expo-status-bar', () => ({ setStatusBarStyle: jest.fn() }));
+/** The web's watch for a lost context coming back (`use-context-return.web.ts`) is a stand-in here: the test says when it fires. */
+const mockContextReturn: { lost: boolean; retry: () => void } = { lost: false, retry: () => undefined };
+jest.mock('./use-context-return', () => ({
+  useContextReturn: (lost: boolean, retry: () => void) => {
+    mockContextReturn.lost = lost;
+    mockContextReturn.retry = retry;
+  },
+}));
 beforeEach(() => {
+  mockContextReturn.lost = false;
   resetFakeGpu();
   mockNavigate.mockReset();
   mockPush.mockReset();
@@ -379,6 +388,55 @@ describe('the Simple drawing turns itself on when 3D cannot be drawn (D-111)', (
     expect(screen.queryByTestId('universe-simple')).toBeNull();
     await act(() => fakeGpu.loseContext());
     await screen.findByTestId('universe-simple');
+    await act(() => h.scope.end());
+    await view.unmount();
+  });
+
+  it('but a lost context is not the person\u2019s choice: the lists show without the Simple view switch, and nothing is saved', async () => {
+    const h = universeHarness();
+    mockScope = h.scope;
+    const view = await render(calm(<UniverseScreen />));
+    await waitFor(() => expect(fakeGpu.renderers.length).toBeGreaterThan(0));
+    expect(mockContextReturn.lost).toBe(false);
+    await act(() => fakeGpu.loseContext());
+    await screen.findByTestId('universe-simple');
+    expect(screen.queryByRole('switch', { name: 'Simple view' })).toBeNull();
+    expect(screen.queryByText('Plain lists, for slow devices')).toBeNull();
+    expect(h.scope.storage.get('universe.view.v1') ?? '').not.toContain('"simple":true');
+    await act(() => h.scope.end());
+    await view.unmount();
+  });
+
+  it('and 3D comes back when the browser gives the context back, with the stage built fresh', async () => {
+    const h = universeHarness();
+    mockScope = h.scope;
+    const view = await render(calm(<UniverseScreen />));
+    await waitFor(() => expect(fakeGpu.renderers.length).toBeGreaterThan(0));
+    const drawn = fakeGpu.renderers.length;
+    await act(() => fakeGpu.loseContext());
+    await screen.findByTestId('universe-simple');
+    expect(mockContextReturn.lost).toBe(true);
+    await act(() => mockContextReturn.retry());
+    await waitFor(() => expect(screen.queryByTestId('universe-simple')).toBeNull());
+    await waitFor(() => expect(fakeGpu.renderers.length).toBeGreaterThan(drawn));
+    expect(mockContextReturn.lost).toBe(false);
+    expect(screen.getByRole('button', { name: 'CI system 0, a system' })).toBeOnTheScreen();
+    await act(() => h.scope.end());
+    await view.unmount();
+  });
+
+  it('and stays in the lists when the retry fails, with nothing left to retry', async () => {
+    const h = universeHarness();
+    mockScope = h.scope;
+    const view = await render(calm(<UniverseScreen />));
+    await waitFor(() => expect(fakeGpu.renderers.length).toBeGreaterThan(0));
+    await act(() => fakeGpu.loseContext());
+    await screen.findByTestId('universe-simple');
+    fakeGpu.failToCreate = true;
+    await act(() => mockContextReturn.retry());
+    await screen.findByTestId('universe-simple');
+    // Not a lost context any more: the watch is off, so nothing tries again by itself.
+    await waitFor(() => expect(mockContextReturn.lost).toBe(false));
     await act(() => h.scope.end());
     await view.unmount();
   });
@@ -1007,6 +1065,19 @@ describe('desktop D02, full-canvas amendment (#662)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Return to CI planet 2' }));
     expect(screen.getByRole('header', { name: 'CI planet 2' })).toBeOnTheScreen();
     expect(h.calls.every(universeRead)).toBe(true);
+    await act(() => h.scope.end());
+    await v.unmount();
+  });
+
+  it('does not turn the Simple drawing switch on when the context is lost', async () => {
+    const h = universeHarness();
+    mockScope = h.scope;
+    const v = await render(desktop());
+    await waitFor(() => expect(fakeGpu.renderers.length).toBeGreaterThan(0));
+    await act(() => fakeGpu.loseContext());
+    await screen.findByTestId('universe-simple');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Settings' }));
+    expect(screen.getByRole('switch', { name: 'Simple drawing', checked: false })).toBeOnTheScreen();
     await act(() => h.scope.end());
     await v.unmount();
   });
