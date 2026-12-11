@@ -51,7 +51,6 @@ export const NOT_DRAINED: Readonly<Record<string, string>> = {
   'rooms.cast-due': 'rooms and their residents are driven by room activity',
   'rooms.cast-pass': 'rooms and their residents are driven by room activity',
   'rooms.summarise': 'rooms and their residents are driven by room activity',
-  'rooms.nightly-rituals': 'scheduled nightly room work',
   'rooms.feed-heartbeat': 'scheduled room work',
   'composer.prune-decisions': 'maintenance sweep on a timer (every 30 minutes): stored decisions past their expiry',
   'experience.prune-cover-outcomes':

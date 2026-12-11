@@ -1,8 +1,8 @@
 /**
- * Today and the sky (v3 R-5, D-174 to D-176) over real PostgreSQL: what earns a room a star and what does not, the daily
- * cap, a constellation of seven stars and the vote that names it, a debate that closes by vote, Spot the flaw and its one
- * final tap, who can read the sky, and what leaving, a Clear and a deletion take back. CI fixture accounts and fixture
- * ritual rows (labelled, never provider output); no model is called here.
+ * The sky (v3 R-5, D-174 to D-176) over real PostgreSQL: what earns a room a star and what does not, the daily cap, a
+ * constellation of seven stars and the vote that names it, a debate that closes by vote, who can read the sky, and what
+ * leaving, a Clear and a deletion take back. CI fixture accounts; a fixture row stands for an old tap on the removed Spot
+ * the flaw (labelled, never provider output); no model is called here.
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
@@ -38,10 +38,9 @@ import { seedAuthoredGeography } from '../support/visit-world.js';
 const version = 'rooms.v1' as const;
 const START = new Date(Date.UTC(2026, 9, 26, 10, 0, 0));
 const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
 const dayOf = (at: Date) => at.toISOString().slice(0, 10);
 
-/** A labelled fixture of an approved Spot the flaw: three sentences, the second altered. Not provider output. */
+/** A labelled fixture of a stored Spot the flaw, which the removed feature once approved. Not provider output. */
 const FIXTURE_FLAW = {
   sentences: [
     'Seasons come from the tilt of the Earth.',
@@ -59,12 +58,8 @@ const FIXTURE_FLAW = {
     quoteHash: 'a'.repeat(64),
   },
 };
-const FIXTURE_QUESTION = {
-  prompt: 'How would you explain this to a friend: why are there seasons?',
-  source: { assetId: '0199b000-0000-7000-8000-000000000001', assetRevision: 1 },
-};
 
-describe('Today and the sky (real PostgreSQL)', () => {
+describe('the sky (real PostgreSQL)', () => {
   let database: TestDatabase<Database>;
   let world: RoomWorld;
   /** The same database with a roomy cap, for the tests that need seven stars on one day. */
@@ -89,15 +84,24 @@ describe('Today and the sky (real PostgreSQL)', () => {
     world.clock.now = new Date(START.getTime() + hours * HOUR);
   };
 
-  const todayOf = async (roomId: string) =>
-    (
-      await world.db
-        .selectFrom('rooms.discussions')
-        .select('discussion_id')
-        .where('room_id', '=', roomId)
-        .where('kind', '=', 'today')
-        .executeTakeFirstOrThrow()
-    ).discussion_id;
+  /** The question topics already started, by room and asker, so a test that needs many answers asks one question once. */
+  const questions = new Map<string, string>();
+  /** A question topic that `asker` started: the place an answer can earn a star, as an answer by someone other than the asker. */
+  async function questionOf(w: RoomWorld, roomId: string, asker: Friend) {
+    const key = `${roomId}:${asker.accountId}`;
+    const known = questions.get(key);
+    if (known !== undefined) return known;
+    const topic = unwrap(
+      await w.rooms.create(asker.authority, {
+        version,
+        commandId: randomUUID(),
+        roomId,
+        start: { kind: 'topic', title: 'Why is the sky dark at night?', tag: 'question' },
+      }),
+    ).discussionId;
+    questions.set(key, topic);
+    return topic;
+  }
 
   const skyOf = async (viewer: RoomWorld, person: Friend, roomId: string) =>
     unwrap(await viewer.rooms.sky(person.authority, { version, readId: randomUUID(), roomId }));
@@ -112,7 +116,10 @@ describe('Today and the sky (real PostgreSQL)', () => {
       ).n,
     );
 
-  /** An answer in Today by `author` that `giver` marks Useful: one act that earns a star unless the room refuses it. */
+  /**
+   * An answer by `author` in a question that `giver` asked, which `giver` marks Useful: one act that earns a star unless the
+   * room refuses it. The asker may give the mark (D-236), so two people are enough.
+   */
   async function usefulAnswer(
     w: RoomWorld,
     roomId: string,
@@ -120,47 +127,43 @@ describe('Today and the sky (real PostgreSQL)', () => {
     giver: Friend,
     text = 'Because of the tilt',
   ) {
-    const today = await todayOf(roomId);
-    const sent = unwrap(await say(w, author, roomId, today, text));
-    unwrap(await markUseful(w, giver, roomId, today, sent.messageId));
+    const question = await questionOf(w, roomId, giver);
+    const sent = unwrap(await say(w, author, roomId, question, text));
+    unwrap(await markUseful(w, giver, roomId, question, sent.messageId));
     return sent.messageId;
   }
 
-  async function fixtureRitual(roomId: string, kind: 'question' | 'flaw', day = dayOf(world.clock.now)) {
+  /** A stored Spot the flaw of the removed feature, as a fixture row: its tap table is dropped by a later migration. */
+  async function fixtureFlawRitual(roomId: string, day = dayOf(world.clock.now)) {
     const ritualId = randomUUID();
     await sql`
       insert into rooms.rituals (ritual_id, room_id, day, kind, payload, payload_version, state, made_by, created_at,
         decided_at, decided_by)
-      values (${ritualId}::uuid, ${roomId}::uuid, ${day}::date, ${kind},
-        ${JSON.stringify(kind === 'flaw' ? FIXTURE_FLAW : FIXTURE_QUESTION)}::jsonb, 'ritual.v1', 'approved', 'template',
-        ${world.clock.now}, ${world.clock.now}, 'cli:ci')`.execute(world.db);
+      values (${ritualId}::uuid, ${roomId}::uuid, ${day}::date, 'flaw', ${JSON.stringify(FIXTURE_FLAW)}::jsonb,
+        'ritual.v1', 'approved', 'template', ${world.clock.now}, ${world.clock.now}, 'cli:ci')`.execute(world.db);
     return ritualId;
   }
 
-  const readToday = async (person: Friend, roomId: string) =>
-    unwrap(await world.rooms.today(person.authority, { version, readId: randomUUID(), roomId }));
-  const solve = (person: Friend, roomId: string, ritualId: string, sentence: number, recordingGeneration = 1) =>
-    world.rooms.solveFlaw(person.authority, {
-      version,
-      commandId: randomUUID(),
-      roomId,
-      ritualId,
-      sentence,
-      recordingGeneration,
-    });
+  /** An old tap on that Spot the flaw: leaving, a Clear and a deletion still take it back while its table exists. */
+  async function fixtureOldTap(roomId: string, accountId: string) {
+    const ritualId = await fixtureFlawRitual(roomId);
+    await sql`
+      insert into rooms.ritual_solves (ritual_id, account_id, picked, correct, solved_at)
+      values (${ritualId}::uuid, ${accountId}::uuid, 1, true, ${world.clock.now})`.execute(world.db);
+  }
 
   describe('what earns a star', () => {
-    it('gives the room a star for a human answer in Today that someone else found useful, and no more than once', async () => {
+    it('gives the room a star for a human answer in a question that someone else found useful, and no more than once', async () => {
       at(0);
       const { roomId } = await seedRoom(world);
       const [asha, ravi, kenji] = (await joined(world, roomId, 3)) as [Friend, Friend, Friend];
       const messageId = await usefulAnswer(world, roomId, asha, ravi);
       expect(await starTotal(roomId)).toBe(1);
       // Another member marking the same answer, and the mark taken back and given again, earn nothing more.
-      const today = await todayOf(roomId);
-      unwrap(await markUseful(world, kenji, roomId, today, messageId));
-      unwrap(await markUseful(world, ravi, roomId, today, messageId, false));
-      unwrap(await markUseful(world, ravi, roomId, today, messageId));
+      const question = await questionOf(world, roomId, ravi);
+      unwrap(await markUseful(world, kenji, roomId, question, messageId));
+      unwrap(await markUseful(world, ravi, roomId, question, messageId, false));
+      unwrap(await markUseful(world, ravi, roomId, question, messageId));
       expect(await starTotal(roomId)).toBe(1);
       const view = await skyOf(world, kenji, roomId);
       expect(view.status === 'ready' && view.sky).toMatchObject({ lit: 1, of: 7, state: 'forming', finished: 0 });
@@ -170,7 +173,7 @@ describe('Today and the sky (real PostgreSQL)', () => {
           day: dayOf(START),
           constellation: 1,
           by: asha.person,
-          opens: { discussionId: today },
+          opens: { discussionId: question },
         },
       ]);
     });
@@ -179,19 +182,19 @@ describe('Today and the sky (real PostgreSQL)', () => {
       at(1);
       const { roomId } = await seedRoom(world);
       const [asha, ravi] = (await joined(world, roomId, 2)) as [Friend, Friend];
-      const today = await todayOf(roomId);
-      const own = unwrap(await say(world, asha, roomId, today, 'My own answer'));
-      expect((await markUseful(world, asha, roomId, today, own.messageId)).kind).toBe('refused');
-      // A resident's message in Today: inserted as the router would have (fixture row), marked by a person.
+      const question = await questionOf(world, roomId, ravi);
+      const own = unwrap(await say(world, asha, roomId, question, 'My own answer'));
+      expect((await markUseful(world, asha, roomId, question, own.messageId)).kind).toBe('refused');
+      // A resident's message in the question: inserted as the router would have (fixture row), marked by a person.
       const aiTurn = randomUUID();
       const aiMessage = randomUUID();
       await sql`
         insert into rooms.messages (message_id, discussion_id, sequence, change_sequence, author_kind, inhabitant, ai_kind,
           body_text, recorded_at)
-        values (${aiMessage}::uuid, ${today}::uuid, 99, 99, 'ai', 'explainer', 'explanation', 'An explanation',
+        values (${aiMessage}::uuid, ${question}::uuid, 99, 99, 'ai', 'explainer', 'explanation', 'An explanation',
           ${world.clock.now})`.execute(world.db);
       void aiTurn;
-      expect((await markUseful(world, ravi, roomId, today, aiMessage)).kind).toBe('ok');
+      expect((await markUseful(world, ravi, roomId, question, aiMessage)).kind).toBe('ok');
       // General chat is conversation, not an answer to anything.
       const general = (await memberView(world, asha, roomId)).general.discussionId;
       const chat = unwrap(await say(world, asha, roomId, general, 'Hello everyone'));
@@ -249,9 +252,9 @@ describe('Today and the sky (real PostgreSQL)', () => {
       expect(await starTotal(roomId)).toBe(3);
       // The fourth answer earned nothing and was not remembered: marked again the next day it earns.
       at(2 + 24);
-      const today = await todayOf(roomId);
-      unwrap(await markUseful(world, ravi, roomId, today, answers[3]!, false));
-      unwrap(await markUseful(world, ravi, roomId, today, answers[3]!));
+      const question = await questionOf(world, roomId, ravi);
+      unwrap(await markUseful(world, ravi, roomId, question, answers[3]!, false));
+      unwrap(await markUseful(world, ravi, roomId, question, answers[3]!));
       expect(await starTotal(roomId)).toBe(4);
       const days = await world.db.selectFrom('rooms.stars').select('earned_on').where('room_id', '=', roomId).execute();
       expect(new Set(days.map((row) => dayOf(new Date(row.earned_on)))).size).toBe(2);
@@ -261,11 +264,11 @@ describe('Today and the sky (real PostgreSQL)', () => {
       at(3);
       const { roomId } = await seedRoom(roomy);
       const [asha, ravi, kenji] = (await joined(roomy, roomId, 3)) as [Friend, Friend, Friend];
-      const today = await todayOf(roomId);
-      const sent = unwrap(await say(roomy, asha, roomId, today, 'A good answer'));
+      const question = await questionOf(roomy, roomId, ravi);
+      const sent = unwrap(await say(roomy, asha, roomId, question, 'A good answer'));
       await Promise.all([
-        markUseful(roomy, ravi, roomId, today, sent.messageId),
-        markUseful(roomy, kenji, roomId, today, sent.messageId),
+        markUseful(roomy, ravi, roomId, question, sent.messageId),
+        markUseful(roomy, kenji, roomId, question, sent.messageId),
       ]);
       expect(await starTotal(roomId)).toBe(1);
     });
@@ -601,156 +604,6 @@ describe('Today and the sky (real PostgreSQL)', () => {
     });
   });
 
-  describe('Spot the flaw', () => {
-    it('shows only approved items, withholds the key until the tap, and makes the tap final', async () => {
-      at(120);
-      const { roomId } = await seedRoom(world);
-      const [asha, ravi] = (await joined(world, roomId, 2)) as [Friend, Friend];
-      expect((await readToday(asha, roomId)).status === 'ready' && (await readToday(asha, roomId))).toMatchObject({
-        status: 'ready',
-        day: dayOf(world.clock.now),
-        past: [],
-      });
-      // A draft is shown to no one.
-      await world.db
-        .insertInto('rooms.rituals')
-        .values({
-          ritual_id: randomUUID(),
-          room_id: roomId,
-          day: dayOf(world.clock.now),
-          kind: 'flaw',
-          payload: JSON.stringify(FIXTURE_FLAW),
-          payload_version: 'ritual.v1',
-          state: 'draft',
-          made_by: 'template',
-          created_at: world.clock.now,
-        })
-        .execute();
-      expect((await readToday(asha, roomId)) as object).not.toHaveProperty('flaw');
-      await world.db.deleteFrom('rooms.rituals').where('room_id', '=', roomId).execute();
-
-      await fixtureRitual(roomId, 'question');
-      const ritualId = await fixtureRitual(roomId, 'flaw');
-      const open = await readToday(asha, roomId);
-      if (open.status !== 'ready' || open.flaw?.state !== 'open') throw new Error('expected an open flaw');
-      expect(open.flaw.sentences).toEqual(FIXTURE_FLAW.sentences);
-      expect(JSON.stringify(open.flaw)).not.toContain('January');
-      expect(open.flaw.by).toMatchObject({ kind: 'ai', inhabitant: 'skeptic', label: 'AI · Skeptic' });
-      expect(open.question).toMatchObject({ prompt: FIXTURE_QUESTION.prompt, messagesToday: 0 });
-      expect(open.question?.by).toMatchObject({ kind: 'ai', inhabitant: 'explainer' });
-
-      // A wrong tap: no star, the key shows, a second command answers with the first.
-      const wrong = unwrap(await solve(asha, roomId, ritualId, 0));
-      expect(wrong).toMatchObject({ correct: false, flawIndex: 1, original: FIXTURE_FLAW.original, star: false });
-      expect(unwrap(await solve(asha, roomId, ritualId, 1))).toMatchObject({ correct: false, star: false });
-      const done = await readToday(asha, roomId);
-      expect(done.status === 'ready' && done.flaw).toMatchObject({
-        state: 'done',
-        yourPick: 0,
-        correct: false,
-        found: 0,
-      });
-      expect((await solve(asha, roomId, ritualId, 9)).kind).toBe('refused');
-      // The first right tap of the day earns the room a star; later right taps are found it, not stars.
-      expect(unwrap(await solve(ravi, roomId, ritualId, 1))).toMatchObject({ correct: true, star: true });
-      expect(await starTotal(roomId)).toBe(1);
-      const [kenji] = (await joined(world, roomId, 1)) as [Friend];
-      expect(unwrap(await solve(kenji, roomId, ritualId, 1))).toMatchObject({ correct: true, star: false });
-      expect(await starTotal(roomId)).toBe(1);
-      const after = await readToday(kenji, roomId);
-      expect(after.status === 'ready' && after.flaw).toMatchObject({ state: 'done', found: 2 });
-    });
-
-    it('answers only for today, only for members, and counts the messages written in Today', async () => {
-      at(140);
-      const { roomId } = await seedRoom(world);
-      const [asha, ravi] = (await joined(world, roomId, 2)) as [Friend, Friend];
-      const yesterday = await fixtureRitual(roomId, 'flaw', dayOf(new Date(world.clock.now.getTime() - DAY)));
-      expect((await solve(asha, roomId, yesterday, 1)).kind).toBe('refused');
-      await fixtureRitual(roomId, 'question');
-      const today = await todayOf(roomId);
-      unwrap(await say(world, asha, roomId, today, 'Because of the tilt'));
-      unwrap(await say(world, ravi, roomId, today, 'And the Sun is high in summer'));
-      const view = await readToday(asha, roomId);
-      expect(view.status === 'ready' && view.question?.messagesToday).toBe(2);
-      const stranger = await seedFriend(world.db, world.friends);
-      expect((await world.rooms.today(stranger.authority, { version, readId: randomUUID(), roomId })).kind).toBe(
-        'refused',
-      );
-      expect((await solve(stranger, roomId, yesterday, 1)).kind).toBe('refused');
-      // The questions of earlier days are listed, newest first.
-      await fixtureRitual(roomId, 'question', dayOf(new Date(world.clock.now.getTime() - DAY)));
-      const withPast = await readToday(asha, roomId);
-      expect(withPast.status === 'ready' && withPast.past).toEqual([
-        { day: dayOf(new Date(world.clock.now.getTime() - DAY)), prompt: FIXTURE_QUESTION.prompt },
-      ]);
-    });
-  });
-
-  describe('Spot the flaw and recording', () => {
-    const setRecording = (person: Friend, on: boolean, generation: number) =>
-      world.db
-        .updateTable('identity.universes')
-        .set({ recording_on: on, recording_generation: generation })
-        .where('account_id', '=', person.accountId)
-        .execute();
-
-    it('stores no tap while recording is paused and keeps the key, and the same tap can be sent after it is back on', async () => {
-      at(210);
-      const { roomId } = await seedRoom(world);
-      const [asha, ravi] = (await joined(world, roomId, 2)) as [Friend, Friend];
-      const ritualId = await fixtureRitual(roomId, 'flaw');
-      await setRecording(ravi, false, 2);
-      const paused = unwrap(await solve(ravi, roomId, ritualId, 1, 2));
-      expect(paused).toMatchObject({ outcome: 'not_saved', reason: 'recording_paused', ritualId });
-      expect(JSON.stringify(paused)).not.toContain('January');
-      expect(
-        await world.db
-          .selectFrom('rooms.ritual_solves')
-          .select('ritual_id')
-          .where('ritual_id', '=', ritualId)
-          .execute(),
-      ).toEqual([]);
-      expect(await starTotal(roomId)).toBe(0);
-      const read = await readToday(ravi, roomId);
-      expect(read.status === 'ready' && read.flaw).toMatchObject({ state: 'open' });
-      // Back on, but the device still names the old generation: nothing stored either.
-      await setRecording(ravi, true, 3);
-      expect(unwrap(await solve(ravi, roomId, ritualId, 1, 2))).toMatchObject({
-        outcome: 'not_saved',
-        reason: 'recording_generation_stale',
-      });
-      expect(await starTotal(roomId)).toBe(0);
-      expect(unwrap(await solve(ravi, roomId, ritualId, 1, 3))).toMatchObject({
-        outcome: 'accepted',
-        correct: true,
-        star: true,
-      });
-      // Someone whose recording is on is unaffected by another pause.
-      expect(unwrap(await solve(asha, roomId, ritualId, 0))).toMatchObject({ outcome: 'accepted', correct: false });
-    });
-
-    it('still answers a tap that was accepted, when recording has been paused since', async () => {
-      at(220);
-      const { roomId } = await seedRoom(world);
-      const [, ravi] = (await joined(world, roomId, 2)) as [Friend, Friend];
-      const ritualId = await fixtureRitual(roomId, 'flaw');
-      const commandId = randomUUID();
-      const send = (generation: number) =>
-        world.rooms.solveFlaw(ravi.authority, {
-          version,
-          commandId,
-          roomId,
-          ritualId,
-          sentence: 1,
-          recordingGeneration: generation,
-        });
-      expect(unwrap(await send(1))).toMatchObject({ outcome: 'accepted', star: true });
-      await setRecording(ravi, false, 2);
-      expect(unwrap(await send(1))).toMatchObject({ outcome: 'accepted', replayed: true, star: true });
-    });
-  });
-
   describe('who can read the sky', () => {
     it('is for members only: an outsider, a stranger and a person who left read nothing, and a station shows an outsider none', async () => {
       at(160);
@@ -870,8 +723,7 @@ describe('Today and the sky (real PostgreSQL)', () => {
           side: 'a',
         }),
       );
-      const ritual = await fixtureRitual(roomId, 'flaw');
-      unwrap(await solve(person, roomId, ritual, 1));
+      await fixtureOldTap(roomId, person.accountId);
       for (let index = 0; index < 7; index++) await usefulAnswer(roomy, roomId, asha, ravi, `Fill ${String(index)}`);
       unwrap(
         await roomy.rooms.nameConstellation(person.authority, {
@@ -882,7 +734,7 @@ describe('Today and the sky (real PostgreSQL)', () => {
           candidate: 1,
         }),
       );
-      return { roomId, person, ritual };
+      return { roomId, person };
     }
 
     it('deletes votes and taps when they leave, and keeps the stars', async () => {
@@ -927,16 +779,13 @@ describe('Today and the sky (real PostgreSQL)', () => {
     });
   });
 
-  it('writes nothing to a person’s own universe: stars, taps, votes and the sky are room facts, never evidence', async () => {
+  it('writes nothing to a person’s own universe: stars, votes and the sky are room facts, never evidence', async () => {
     at(200);
     const { roomId } = await seedRoom(world);
     const [asha, ravi] = (await joined(world, roomId, 2)) as [Friend, Friend];
     const before = await rowsIn(world.db, PERSONAL_UNIVERSE_SCHEMAS);
     await usefulAnswer(world, roomId, asha, ravi);
-    const ritual = await fixtureRitual(roomId, 'flaw');
-    unwrap(await solve(ravi, roomId, ritual, 1));
     await skyOf(world, asha, roomId);
-    await readToday(asha, roomId);
     unwrap(await setPresence(world, asha, roomId));
     expect(await rowsIn(world.db, PERSONAL_UNIVERSE_SCHEMAS)).toBe(before);
     void startTopic;

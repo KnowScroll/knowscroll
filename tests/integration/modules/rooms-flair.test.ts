@@ -87,8 +87,24 @@ describe('flair and the sky’s star moments (real PostgreSQL)', () => {
     world.clock.now = new Date(world.clock.now.getTime() + ms);
   };
 
-  const todayOf = async (roomId: string) =>
-    (
+  /**
+   * A stored Today channel, as the rooms made before Today was removed still have one (nothing makes a new one). First answer
+   * still counts words there until the flair is rewritten, so the fixture adds the row the seed no longer does.
+   */
+  const todayOf = async (roomId: string) => {
+    await world.db
+      .insertInto('rooms.discussions')
+      .values({
+        discussion_id: randomUUID(),
+        room_id: roomId,
+        kind: 'today',
+        title: 'Today',
+        last_activity_at: world.clock.now,
+        created_at: world.clock.now,
+      })
+      .onConflict((conflict) => conflict.column('room_id').where('kind', '=', 'today').doNothing())
+      .execute();
+    return (
       await world.db
         .selectFrom('rooms.discussions')
         .select('discussion_id')
@@ -96,6 +112,7 @@ describe('flair and the sky’s star moments (real PostgreSQL)', () => {
         .where('kind', '=', 'today')
         .executeTakeFirstOrThrow()
     ).discussion_id;
+  };
 
   const flairCard = async (person: Friend, roomId: string) => {
     const view = unwrap(await world.rooms.flair(person.authority, { version, readId: randomUUID(), roomId }));
@@ -133,18 +150,17 @@ describe('flair and the sky’s star moments (real PostgreSQL)', () => {
         ${world.clock.now}, 'cli:ci')`.execute(world.db);
     return ritualId;
   }
-  const tapFlaw = (person: Friend, roomId: string, ritualId: string, sentence: number) =>
-    world.rooms.solveFlaw(person.authority, {
-      version,
-      commandId: randomUUID(),
-      roomId,
-      ritualId,
-      sentence,
-      recordingGeneration: 1,
-    });
+  /** An old tap on a stored Spot the flaw, as a row: the command that made it is removed. The altered sentence is the second. */
+  const tapFlaw = async (person: Friend, _roomId: string, ritualId: string, sentence: number) => {
+    await sql`
+      insert into rooms.ritual_solves (ritual_id, account_id, picked, correct, solved_at)
+      values (${ritualId}::uuid, ${person.accountId}::uuid, ${sentence}, ${sentence === 1}, ${world.clock.now})`.execute(
+      world.db,
+    );
+  };
   /** Finds the day's flaw as `person`: one more right tap on the clock's day. */
   async function findFlaw(person: Friend, roomId: string) {
-    unwrap(await tapFlaw(person, roomId, await fixtureFlaw(roomId), 1));
+    await tapFlaw(person, roomId, await fixtureFlaw(roomId), 1);
     after(DAY);
   }
 
@@ -328,7 +344,7 @@ describe('flair and the sky’s star moments (real PostgreSQL)', () => {
       begin();
       const { roomId } = await seedRoom(world);
       const [asha] = (await joined(world, roomId, 1)) as [Friend];
-      unwrap(await tapFlaw(asha, roomId, await fixtureFlaw(roomId), 0));
+      await tapFlaw(asha, roomId, await fixtureFlaw(roomId), 0);
       after(DAY);
       expect((await flairCard(asha, roomId)).coming).toEqual([]);
       await findFlaw(asha, roomId);
@@ -653,8 +669,19 @@ describe('flair and the sky’s star moments (real PostgreSQL)', () => {
           constellation_no: 1,
         })
         .execute();
-      const ritual = await fixtureFlaw(roomId);
-      unwrap(await tapFlaw(ravi, roomId, ritual, 1));
+      // The first right tap of a day once earned a star; an old one stays readable.
+      await world.db
+        .insertInto('rooms.stars')
+        .values({
+          star_id: randomUUID(),
+          room_id: roomId,
+          act: 'daily_solved',
+          source_key: await fixtureFlaw(roomId),
+          earned_at: world.clock.now,
+          earned_on: dayOf(world.clock.now),
+          constellation_no: 1,
+        })
+        .execute();
       const stars = (await skyOf(kenji, roomId)).stars;
       expect(stars).toHaveLength(3);
       const byAct = Object.fromEntries(stars.map((star) => [star.act, star]));

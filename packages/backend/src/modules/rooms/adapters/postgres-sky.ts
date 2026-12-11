@@ -1,14 +1,6 @@
 import { sql } from 'kysely';
 import { sharedTransactionOf, transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
-import type {
-  ConstellationRow,
-  DebateStore,
-  RitualRow,
-  SkyFigures,
-  SkyStore,
-  StarActName,
-  TodayStore,
-} from '../application/ports.js';
+import type { ConstellationRow, DebateStore, SkyFigures, SkyStore, StarActName } from '../application/ports.js';
 
 const trxOf = (lock: Parameters<SkyStore['lock']>[0]) => sharedTransactionOf(lock.shared);
 
@@ -344,89 +336,5 @@ export const debateStore: DebateStore = {
       closed.push({ discussionId, voters: tally.a + tally.b });
     }
     return closed;
-  },
-};
-
-const ritualOf = (row: { ritual_id: string; day: string; kind: string; payload: unknown }): RitualRow => ({
-  ritualId: row.ritual_id,
-  day: row.day,
-  kind: row.kind as 'question' | 'flaw',
-  payload: row.payload,
-});
-
-/** Today's approved items and what people tapped (migration 0085). Nothing here is shown until an operator approved it. */
-export const todayStore: TodayStore = {
-  async approvedOn(lock, day) {
-    const result = await sql<{ ritual_id: string; day: string; kind: string; payload: unknown }>`
-      select ritual_id, to_char(day, 'YYYY-MM-DD') as day, kind, payload from rooms.rituals
-      where room_id = ${lock.roomId}::uuid and day = ${day}::date and state = 'approved'`.execute(trxOf(lock));
-    return result.rows.map(ritualOf);
-  },
-
-  async approved(lock, ritualId) {
-    const result = await sql<{ ritual_id: string; day: string; kind: string; payload: unknown }>`
-      select ritual_id, to_char(day, 'YYYY-MM-DD') as day, kind, payload from rooms.rituals
-      where room_id = ${lock.roomId}::uuid and ritual_id = ${ritualId}::uuid and state = 'approved'`.execute(
-      trxOf(lock),
-    );
-    const [row] = result.rows;
-    return row === undefined ? undefined : ritualOf(row);
-  },
-
-  async pastQuestions(lock, day, limit) {
-    const result = await sql<{ ritual_id: string; day: string; kind: string; payload: unknown }>`
-      select ritual_id, to_char(day, 'YYYY-MM-DD') as day, kind, payload from rooms.rituals
-      where room_id = ${lock.roomId}::uuid and day < ${day}::date and kind = 'question' and state = 'approved'
-      order by day desc limit ${limit}`.execute(trxOf(lock));
-    return result.rows.map(ritualOf);
-  },
-
-  async solveOf(lock, ritualId, accountId) {
-    const row = await trxOf(lock)
-      .selectFrom('rooms.ritual_solves')
-      .select(['picked', 'correct'])
-      .where('ritual_id', '=', ritualId)
-      .where('account_id', '=', accountId)
-      .executeTakeFirst();
-    return row === undefined ? undefined : { picked: row.picked, correct: row.correct };
-  },
-
-  async insertSolve(lock, solve) {
-    const result = await trxOf(lock)
-      .insertInto('rooms.ritual_solves')
-      .values({
-        ritual_id: solve.ritualId,
-        account_id: solve.accountId,
-        picked: solve.picked,
-        correct: solve.correct,
-        solved_at: solve.now,
-      })
-      .onConflict((conflict) => conflict.columns(['ritual_id', 'account_id']).doNothing())
-      .executeTakeFirst();
-    return (result.numInsertedOrUpdatedRows ?? 0n) > 0n;
-  },
-
-  async found(lock, ritualId) {
-    const row = await trxOf(lock)
-      .selectFrom('rooms.ritual_solves')
-      .select(sql<string>`count(*)`.as('n'))
-      .where('ritual_id', '=', ritualId)
-      .where('correct', '=', true)
-      .executeTakeFirstOrThrow();
-    return Number(row.n);
-  },
-
-  async messagesSince(lock, discussionId, since) {
-    const row = await trxOf(lock)
-      .selectFrom('rooms.messages')
-      .select(sql<string>`count(*)`.as('n'))
-      .where('discussion_id', '=', discussionId)
-      .where('author_kind', '=', 'person')
-      .where('author_account_id', 'is not', null)
-      .where('body_text', 'is not', null)
-      .where('hidden_at', 'is', null)
-      .where('recorded_at', '>=', since)
-      .executeTakeFirstOrThrow();
-    return Number(row.n);
   },
 };

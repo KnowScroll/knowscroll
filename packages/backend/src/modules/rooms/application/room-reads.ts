@@ -19,7 +19,6 @@ import {
   type RoomLiveEvent,
   type RoomWatchStrip,
   type RoomQuestions,
-  type RoomTodayStrip,
   type RoomWelcome,
 } from '@knowscroll/contracts';
 import type { z } from 'zod';
@@ -37,7 +36,6 @@ import { enterRoom, type EnteredRoom } from './gate.js';
 import { watchStrip } from './watch-view.js';
 import { questionsView } from './questions.js';
 import { skyOfRoom } from './sky.js';
-import { todayStrip } from './today.js';
 import {
   earlierPlaceOf,
   ok,
@@ -203,7 +201,6 @@ async function awayOf(p: RoomPorts, entered: EnteredRoom, member: MemberRow): Pr
 }
 
 const awayFor = (away: RoomAway | undefined) => (away === undefined ? {} : { away });
-const todayFor = (today: RoomTodayStrip | undefined) => (today === undefined ? {} : { today });
 const watchFor = (watch: RoomWatchStrip | undefined) => (watch === undefined ? {} : { watch });
 const liveFor = (live: readonly RoomLiveEvent[] | undefined) => (live === undefined ? {} : { live: [...live] });
 const questionsFor = (questions: RoomQuestions | undefined) => (questions === undefined ? {} : { questions });
@@ -245,7 +242,6 @@ async function memberView(p: RoomPorts, scope: PersonalScopeTx, entered: Entered
     ...(entered.member.noticeSeenAt === null ? { welcome: welcomeFor(room, catalogue) } : {}),
     ...awayFor(await awayOf(p, entered, entered.member)),
     sky: await skyOfRoom(p, lock),
-    ...todayFor(await todayStrip(p, lock, p.now())),
     ...watchFor(await watchStrip(p, scope, lock, room.topic, p.now())),
     ...liveFor(await liveStrip(p, scope, lock, entered.member, room.cast, p.now())),
     ...questionsFor(await questionsView(p, scope, entered)),

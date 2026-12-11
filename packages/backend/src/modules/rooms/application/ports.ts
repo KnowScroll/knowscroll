@@ -28,7 +28,7 @@ import type { CastMember } from '../domain/cast.js';
 import type { ContributionKind, InhabitantId } from '../domain/contribution.js';
 import type { AiLevel, EarlierPlace, JoinRule, RoomRole, RoomStatus } from '../domain/membership.js';
 import type { CapCounts, RefusalCap } from '../domain/router.js';
-import type { StarAct } from '../domain/sky.js';
+import type { StarAct, StoredStarAct } from '../domain/sky.js';
 import type { MessageTrigger, SpeechTrigger } from '../domain/triggers.js';
 import type { CastDueJob, CastPassJob, SummariseJob } from '../events.js';
 import type { FindQuery, FindRow, LiveEventRow, MemoryStaleCause, MemoryView, ResidentFacts } from './feed-ports.js';
@@ -311,7 +311,7 @@ export interface DiscussionStore {
   load(lock: RoomLock, discussionId: string): Promise<DiscussionRow | undefined>;
   /** The room's discussions other than General, pinned first and then newest activity. */
   list(lock: RoomLock, limit: number): Promise<readonly DiscussionRow[]>;
-  /** The room's topics (not General, not Today), with one tag when asked, the most recently active first, at most `limit`. */
+  /** The room's topics (not General), with one tag when asked, the most recently active first, at most `limit`. */
   listTopics(
     lock: RoomLock,
     query: { readonly tag?: TopicTag; readonly limit: number },
@@ -334,8 +334,6 @@ export interface DiscussionStore {
   usefulAmong(lock: RoomLock, accountId: string, messageIds: readonly string[]): Promise<ReadonlySet<string>>;
   /** The room's General discussion; every room has one. */
   general(lock: RoomLock): Promise<DiscussionRow | undefined>;
-  /** The room's Today discussion: one per room, made with it (migration 0085). */
-  today(lock: RoomLock): Promise<DiscussionRow | undefined>;
   /**
    * When the newest message **a person** wrote that a member can see was sent, anywhere in the room; none while no person has written.
    * A resident's words are not counted: the quiet pill must not make a room look busy because an AI answered (D-243).
@@ -702,13 +700,14 @@ export interface ActivityStore {
   tally(lock: RoomLock, activityId: string, votersPerOption: number): Promise<readonly OptionTally[]>;
 }
 
-// --- The sky, debates and Today (migration 0085) ------------------------------------------
+// --- The sky and debates (migration 0085) ------------------------------------------
 
-export type StarActName = StarAct;
+/** The act of a stored star: the two that earn now, and the two of the removed Today and Launch that old stars keep. */
+export type StarActName = StoredStarAct;
 
 export interface StarRecord {
   readonly starId: string;
-  readonly act: StarActName;
+  readonly act: StarAct;
   readonly sourceKey: string;
   readonly at: Date;
   readonly day: string;
@@ -767,7 +766,7 @@ export interface SkyStore {
   setVote(lock: RoomLock, no: number, accountId: string, candidate: 0 | 1 | 2, now: Date): Promise<void>;
   /**
    * Deletes what a member contributed here that is theirs to take back when they leave or are removed: their votes on
-   * constellation names and debates and their taps on Spot the flaw. A star they earned has no account and stays.
+   * constellation names and debates and their taps on the removed Spot the flaw. A star they earned has no account and stays.
    */
   forgetMember(lock: RoomLock, accountId: string): Promise<void>;
   /** The sky of each of these rooms, for the stations of a map. */
@@ -800,36 +799,6 @@ export interface DebateStore {
     now: Date,
     decide: (tally: { readonly a: number; readonly b: number }) => { readonly winner: 'a' | 'b' | undefined },
   ): Promise<readonly { readonly discussionId: string; readonly voters: number }[]>;
-}
-
-export interface RitualRow {
-  readonly ritualId: string;
-  readonly day: string;
-  readonly kind: 'question' | 'flaw';
-  /** The stored shape as written (`ritual.v1`); the use case parses it before serving. */
-  readonly payload: unknown;
-}
-
-export interface TodayStore {
-  /** The room's approved items for a day. */
-  approvedOn(lock: RoomLock, day: string): Promise<readonly RitualRow[]>;
-  /** One approved item of this room, any day. */
-  approved(lock: RoomLock, ritualId: string): Promise<RitualRow | undefined>;
-  /** The approved questions of the days before `day`, newest first. */
-  pastQuestions(lock: RoomLock, day: string, limit: number): Promise<readonly RitualRow[]>;
-  solveOf(
-    lock: RoomLock,
-    ritualId: string,
-    accountId: string,
-  ): Promise<{ readonly picked: number; readonly correct: boolean } | undefined>;
-  /** Records the person's one tap; false when they already tapped (the first stands). */
-  insertSolve(
-    lock: RoomLock,
-    solve: { ritualId: string; accountId: string; picked: number; correct: boolean; now: Date },
-  ): Promise<boolean>;
-  found(lock: RoomLock, ritualId: string): Promise<number>;
-  /** How many messages by people, shown and with words, Today has had since `since`. */
-  messagesSince(lock: RoomLock, discussionId: string, since: Date): Promise<number>;
 }
 
 // --- Watch together (migration 0094) ---------------------------------------------------------
@@ -1067,7 +1036,6 @@ export interface RoomPorts {
   readonly activities: ActivityStore;
   readonly sky: SkyStore;
   readonly debates: DebateStore;
-  readonly today: TodayStore;
   /** The rows of Watch together (migration 0094). */
   readonly watches: WatchStore;
   /** The residents' feed and the room's memory, as a member reads and a moderator changes them (migration 0091). */

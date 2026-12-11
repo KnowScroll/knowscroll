@@ -12,7 +12,6 @@ import type {
   DiscussionHistoryPageSchema,
   DiscussionPinAcceptanceSchema,
   DiscussionViewSchema,
-  FlawSolvedAcceptanceSchema,
   InhabitantAskAcceptanceSchema,
   PollVoteAcceptanceSchema,
   RoomFeedSchema,
@@ -37,7 +36,6 @@ import type {
   RoomSkyViewSchema,
   RoomSnippetOpeningSchema,
   RoomStationsSchema,
-  RoomTodaySchema,
   RoomTopicsSchema,
   RoomViewSchema,
   RoomWatchSchema,
@@ -58,19 +56,16 @@ export {
   CastPassJobSchema,
   ContributeJobSchema,
   SummariseJobSchema,
-  NightlyRitualsJobSchema,
   FeedHeartbeatJobSchema,
   castDueQueue,
   castPassQueue,
   contributeQueue,
   summariseQueue,
-  nightlyRitualsQueue,
   feedHeartbeatQueue,
   type CastDueJob,
   type CastPassJob,
   type ContributeJob,
   type SummariseJob,
-  type NightlyRitualsJob,
   type FeedHeartbeatJob,
 } from './events.js';
 export { libraryRoomSeeds } from './application/library-rooms.js';
@@ -117,10 +112,6 @@ export interface RoomUseCases {
     authority: PersonalAuthority,
     input: unknown,
   ): Promise<Result<z.infer<typeof RoomMemoryReplacementSchema>>>;
-  /** Today for a member: the day's approved question and Spot the flaw, the messages in Today so far and the days before (v3 R-5). */
-  today(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomTodaySchema>>>;
-  /** The member's one, final tap on today's Spot the flaw; a right first tap earns the room a star (D-174). */
-  solveFlaw(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof FlawSolvedAcceptanceSchema>>>;
   /** The room's sky for a member: stars, the constellation and the name vote while one is open (D-174, D-175). */
   sky(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomSkyViewSchema>>>;
   /** The member's vote for a constellation's name, changeable until the vote closes. */
@@ -295,18 +286,6 @@ export type ReadRoomBackdrop = (
   { readonly key: string; readonly mime: 'image/jpeg' | 'image/png' | 'image/webp'; readonly size: number } | undefined
 >;
 export const READ_ROOM_BACKDROP = Symbol('rooms.readRoomBackdrop');
-
-/**
- * The worker's consumer of `rooms.nightly-rituals` (D-176): drafts each room's day, a question from a library Scroll (a
- * template) and a Spot the flaw (one call under the room scope, as an `ambient` role), for an operator to approve. Registered
- * with the cast jobs, only where the worker holds the rooms grant. It throws when a room could not be drafted, so the job
- * retries; everything it stores is idempotent by (room, day, kind).
- */
-export type RunNightlyRituals = (
-  signal: AbortSignal,
-  onRoomFailed: (slug: string, error: unknown) => void,
-) => Promise<void>;
-export const RUN_NIGHTLY_RITUALS = Symbol('rooms.runNightlyRituals');
 
 /**
  * The worker's consumer of `rooms.feed-heartbeat` (v3 R-8, D-248): three times a day each open room with someone listening gets

@@ -353,7 +353,6 @@ describe('the live strip on the Now strip', () => {
       <NowStrip
         scope={{} as never}
         roomId={roomId}
-        today={undefined}
         sky={sky}
         onOpenFeed={onOpenFeed}
         live={[
@@ -386,7 +385,6 @@ describe('the live strip on the Now strip', () => {
       <NowStrip
         scope={{} as never}
         roomId={roomId}
-        today={undefined}
         sky={sky}
         live={[
           event({ kind: 'replied', by: { kind: 'person', person: asha, you: false }, discussionId: id(4) }),
@@ -404,7 +402,7 @@ describe('the live strip on the Now strip', () => {
   });
 
   it('shows no event when nothing happened, and still the way into the Feed', async () => {
-    await wrap(<NowStrip scope={{} as never} roomId={roomId} today={undefined} sky={sky} live={undefined} />);
+    await wrap(<NowStrip scope={{} as never} roomId={roomId} sky={sky} live={undefined} />);
     expect(screen.queryByTestId('now-feed')).not.toBeOnTheScreen();
     expect(screen.getByTestId('now-feed-open')).toBeOnTheScreen();
   });

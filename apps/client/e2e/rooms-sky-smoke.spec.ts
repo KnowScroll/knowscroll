@@ -6,12 +6,12 @@ import { fixtureAccount, fixtureId, sceneFixture } from '../features/universe/un
 import { id } from './encounter-fixture';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { FACES, room, roomFixture } from './rooms-fixture';
-import { TODAY_STRIP, skyOf, skyRoutes, skyWorld, todayId, type SkyWorld } from './rooms-sky-fixture';
+import { answerTopicId, skyOf, skyRoutes, skyWorld, type SkyWorld } from './rooms-sky-fixture';
 
 /**
- * Today and the sky (v3 R-5) in the production export over labelled HTTP fixtures, for two people who share one room. Person A
- * answers Today's Spot the flaw and sees the room earn a star, then names the constellation the star finished; person C only
- * opens their Universe and finds the same sky around the room's station. Axe covers names, roles and contrast at 390 and
+ * The sky (v3 R-5) in the production export over labelled HTTP fixtures, for two people who share one room. Person A opens a
+ * room whose seventh star finished a constellation and names it; person C only opens their Universe and finds the same sky
+ * around the room's station. Axe covers names, roles and contrast at 390 and
  * 1440. With `KS_ROOM_SHOTS` set to a folder, each step also saves a screenshot there (never inside the repository).
  */
 const shotsFolder = process.env['KS_ROOM_SHOTS'];
@@ -122,66 +122,31 @@ async function expectConversationKeepsMostOfThePhone(page: Page) {
 }
 
 for (const { name, size } of VIEWPORTS) {
-  test(`${name}: A answers Today, the room earns a star and names its constellation, and C's map shows the same sky`, async ({
+  test(`${name}: A names the constellation the room finished, and C's map shows the same sky`, async ({
     page,
     browser,
   }) => {
-    // The room has six stars; the seventh finishes a constellation.
-    const world = skyWorld(6);
+    // The room has seven stars: the seventh finished a constellation, which waits for its name.
+    const world = skyWorld(7);
     const { address } = await roomFixture(page, size, {
       others: 1,
       lastMessageMinutesAgo: 5,
       noticeSeen: true,
       sky: () => skyOf(world),
-      today: TODAY_STRIP,
     });
     const { calls } = await skyRoutes(page, world, scope);
 
-    // The Now strip: Today with its question, and the sky. No number says how many people are here or active.
+    // The Now strip: the sky, and no Today chip. No number says how many people are here or active.
     await page.goto(address);
     await expect(page.getByTestId('now-strip')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Today, Why is the night sky dark?' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Room sky, 6 of 7 stars' })).toBeVisible();
+    await expect(page.getByTestId('now-today')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Room sky, 7 of 7 stars' })).toBeVisible();
     await expect(page.getByText(/online/i)).toHaveCount(0);
     await shoot(page, `${name}-room-now-strip`);
     expect(await seriousViolations(page)).toEqual([]);
     if (name === 'phone') await expectConversationKeepsMostOfThePhone(page);
 
-    // Today: the labelled residents ask, a sentence is tapped once, and the key arrives only after the tap.
-    await page.getByTestId('now-today').click();
-    await expect(page).toHaveURL(/\/today$/);
-    await expect(page.getByTestId('today-question')).toContainText('Why is the night sky dark?');
-    await expect(page.getByTestId('today-question')).toContainText('Nova');
-    await expect(page.getByTestId('today-question')).toContainText('AI · Explainer');
-    await expect(page.getByTestId('today-flaw')).toContainText('Halley');
-    await expect(page.getByTestId('today-flaw')).toContainText('AI · Skeptic');
-    await expect(page.getByTestId('flaw-reveal')).toHaveCount(0);
-    await expect(page.getByText('ALTERED', { exact: true })).toHaveCount(0);
-    // One polite live region is mounted before the tap, so its change is announced when the result comes.
-    await expect(page.getByTestId('flaw-status')).toHaveAttribute('aria-live', 'polite');
-    await expect(page.getByTestId('flaw-status')).toHaveText('One sentence below is wrong. Tap it.');
-    await expect(page.getByText('Because the universe has a beginning')).toBeVisible();
-    await shoot(page, `${name}-today-open`);
-    expect(await seriousViolations(page)).toEqual([]);
-
-    await page.getByTestId('flaw-sentence-2').click();
-    await expect(page.getByTestId('flaw-status')).toHaveText('Found it. Sentence 3 was altered.');
-    await expect(page.getByText('ALTERED', { exact: true })).toBeVisible();
-    // Each sentence says in its name what it is now, and focus moved to the result instead of falling to the page.
-    await expect(page.getByRole('button', { name: /^Sentence 3: .*, altered, your tap$/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Sentence 1: / })).toHaveAccessibleName(/^Sentence 1: [^,]*$/);
-    await expect(page.getByTestId('flaw-result')).toBeFocused();
-    await expect(page.getByTestId('flaw-star')).toHaveText('+1 star for the room');
-    await expect(page.getByText('1 found it')).toBeVisible();
-    await expect(page.getByTestId('flaw-sentence-0')).toBeDisabled();
-    expect(calls.filter((call) => call.path === '/v1/rooms/today/solve')).toHaveLength(1);
-    expect(calls.find((call) => call.path === '/v1/rooms/today/solve')?.body).toMatchObject({ sentence: 2 });
-    await shoot(page, `${name}-today-solved`);
-    expect(await seriousViolations(page)).toEqual([]);
-
-    // The star finished the constellation: the room's sky says so and offers three names.
-    await page.goBack();
-    await expect(page.getByRole('button', { name: 'Room sky, 7 of 7 stars' })).toBeVisible();
+    // The room's sky says the constellation is finished and offers three names.
     await page.getByTestId('now-sky').click();
     await expect(page.getByTestId('sky-line')).toHaveText('7 of 7 stars');
     await expect(page.getByTestId('constellation').getByRole('button')).toHaveCount(7);
@@ -229,7 +194,6 @@ for (const { name, size } of VIEWPORTS) {
       lastMessageMinutesAgo: 5,
       noticeSeen: true,
       sky: () => skyOf(world),
-      today: TODAY_STRIP,
     });
     const { calls } = await skyRoutes(page, world, scope);
     await page.goto(address);
@@ -273,10 +237,10 @@ for (const { name, size } of VIEWPORTS) {
       flair: 'launch_regular',
     });
 
-    // A moment that has a place opens it: Asha's answer is in Today, where her mark stands beside her name and her answer
+    // A moment that has a place opens it: Asha's answer is in a question topic, where her mark stands beside her name and her answer
     // carries "+1 star for the room".
     await page.getByTestId('star-moment-0').click();
-    await expect(page).toHaveURL(new RegExp(`/t/${todayId}$`));
+    await expect(page).toHaveURL(new RegExp(`/t/${answerTopicId}$`));
     await expect(page.getByText('Because the universe has a beginning')).toBeVisible();
     await expect(page.getByTestId(`flair-${id(700)}`)).toHaveText('First answer');
     await expect(page.getByTestId('star-card')).toContainText('+1 star for the room');
@@ -329,7 +293,6 @@ test('320 px: the sky fits the sheet and the room menu page, with the whole targ
       lastMessageMinutesAgo: 5,
       noticeSeen: true,
       sky: () => skyOf(world),
-      today: TODAY_STRIP,
     },
   );
   await skyRoutes(page, world, scope);
@@ -350,27 +313,6 @@ test('320 px: the sky fits the sheet and the room menu page, with the whole targ
   expect(await seriousViolations(page)).toEqual([]);
 });
 
-test('phone: while recording is paused a tap on Spot the flaw is not sent, and the card says why', async ({ page }) => {
-  const world = skyWorld(2);
-  const { address } = await roomFixture(page, VIEWPORTS[0].size, {
-    others: 1,
-    lastMessageMinutesAgo: 5,
-    noticeSeen: true,
-    recordingPaused: true,
-    sky: () => skyOf(world),
-    today: TODAY_STRIP,
-  });
-  const { calls } = await skyRoutes(page, world, scope);
-  await page.goto(address);
-  await page.getByTestId('now-today').click();
-  await page.getByTestId('flaw-sentence-2').click();
-  await expect(page.getByTestId('flaw-paused')).toContainText('Recording is paused.');
-  await expect(page.getByTestId('flaw-paused')).toContainText('Turn recording back on in Privacy');
-  await expect(page.getByTestId('flaw-status')).toHaveText('One sentence below is wrong. Tap it.');
-  expect(calls.filter((call) => call.path === '/v1/rooms/today/solve')).toHaveLength(0);
-  expect(await seriousViolations(page)).toEqual([]);
-});
-
 test('phone: a quiet room, with its pill under the faces and the Now strip, still keeps 60 percent for the messages', async ({
   page,
 }) => {
@@ -380,7 +322,6 @@ test('phone: a quiet room, with its pill under the faces and the Now strip, stil
     lastMessageMinutesAgo: 180,
     noticeSeen: true,
     sky: () => skyOf(world),
-    today: TODAY_STRIP,
   });
   await skyRoutes(page, world, scope);
   await page.goto(address);
@@ -389,7 +330,7 @@ test('phone: a quiet room, with its pill under the faces and the Now strip, stil
   await expectConversationKeepsMostOfThePhone(page);
 });
 
-test('phone: the room menu has Today and Room sky rows, the way to both once the Now strip has scrolled away', async ({
+test('phone: the room menu has a Room sky row, the way to the sky once the Now strip has scrolled away', async ({
   page,
 }) => {
   const world = skyWorld(4);
@@ -398,7 +339,6 @@ test('phone: the room menu has Today and Room sky rows, the way to both once the
     lastMessageMinutesAgo: 5,
     noticeSeen: true,
     sky: () => skyOf(world),
-    today: TODAY_STRIP,
   });
   await skyRoutes(page, world, scope);
   await page.goto(address);
@@ -408,9 +348,6 @@ test('phone: the room menu has Today and Room sky rows, the way to both once the
   await page.getByTestId('menu-sky').click();
   await expect(page.getByTestId('sky-line')).toHaveText('4 of 7 stars');
   await page.getByRole('button', { name: 'Back to the room menu' }).click();
-  // Today opens the day's channel.
-  await page.getByTestId('menu-today').click();
-  await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByTestId('today-question')).toContainText('Why is the night sky dark?');
+  await expect(page.getByTestId('menu-today')).toHaveCount(0);
   expect(await seriousViolations(page)).toEqual([]);
 });

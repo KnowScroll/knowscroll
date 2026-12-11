@@ -10,8 +10,23 @@ export const STARS_PER_CONSTELLATION = 7;
 /** How long the name vote of a finished constellation stays open, in hours (the contract's `ROOM_NAMING_HOURS`). */
 export const NAMING_HOURS = 24;
 
-/** What earns a star (the contract's `RoomStarAct`). */
-export type StarAct = 'answer_useful' | 'debate_closed' | 'daily_solved' | 'launch_finished';
+/** The two acts that earn a new star: a human answer marked Useful, and a debate that closed with voters. */
+export const STAR_ACTS = ['answer_useful', 'debate_closed'] as const;
+
+/** What earns a star now. */
+export type StarAct = (typeof STAR_ACTS)[number];
+
+/**
+ * The act of a star as it may be stored. Stars of the removed Today and Launch keep their old acts until the migration that
+ * deletes them (the contract's `RoomStarAct`); no new star has one.
+ */
+export type StoredStarAct = StarAct | 'daily_solved' | 'launch_finished';
+
+/** Whether a name is an act that earns a star now. */
+export const isStarAct = (act: string): act is StarAct => (STAR_ACTS as readonly string[]).includes(act);
+
+/** The UTC day of an instant, as `YYYY-MM-DD`: the unit the stars' daily cap is counted in. */
+export const dayOf = (at: Date): string => at.toISOString().slice(0, 10);
 
 /** The sky as a station draws it; the contract's `RoomSky` has the same shape. */
 export interface Sky {
@@ -56,9 +71,10 @@ export interface UsefulStarFacts {
 }
 
 /**
- * A human answer marked Useful by someone else. The answer is a person's words in today's channel, or in a topic tagged a
- * question by someone other than the person who asked it. A resident's words never earn (an AI is not a person who
- * answered), nor does a mark on one's own message, a card, General chat, a debate or a find (a resident's post about a library asset).
+ * A human answer marked Useful by someone else. The answer is a person's words in a topic tagged a question, by someone
+ * other than the person who asked it. A resident's words never earn (an AI is not a person who answered), nor does a mark
+ * on one's own message, a card, General chat, a debate or a find (a resident's post about a library asset). A stored Today
+ * channel from before v6 still counts, as it did, until the migration deletes those rows; nothing makes a new one.
  */
 export function usefulEarnsStar(facts: UsefulStarFacts): boolean {
   if (facts.authorAccountId === null || !facts.hasWords) return false;

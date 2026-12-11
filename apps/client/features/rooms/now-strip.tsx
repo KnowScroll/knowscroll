@@ -3,11 +3,11 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { AccountScope } from '@knowscroll/client-core';
 import { liveChips, questionsChip, skyLine, watchChip } from '@knowscroll/client-core';
-import type { RoomLiveEvent, RoomQuestions, RoomSky, RoomTodayStrip, RoomWatchStrip } from '@knowscroll/contracts';
+import type { RoomLiveEvent, RoomQuestions, RoomSky, RoomWatchStrip } from '@knowscroll/contracts';
 import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
 import { Icon, Text } from '@knowscroll/ui';
 import { OrbitRing } from './orbit-ring';
-import { discussionHref, todayHref } from './room-links';
+import { discussionHref } from './room-links';
 import { SkySheet } from './sky-sheet';
 
 /** One pill of the strip: at least 44 px tall, with words, never colour alone. */
@@ -61,15 +61,13 @@ function Chip({
 
 /**
  * The Now strip under the room's band (R3 A): Watch together when a Reel can be started on the stage, the questions that wait for a
- * person, Today, with its question when an operator approved one, the Feed when a resident has posted a find, and the room's sky.
- * None is a count of people. Watch together opens the stage sheet, the questions their shelf, Today the daily channel, the Feed the
- * residents' finds, the sky the constellation and its name vote.
+ * person, the Feed when a resident has posted a find, and the room's sky. None is a count of people. Watch together opens the
+ * stage sheet, the questions their shelf, the Feed the residents' finds, the sky the constellation and its name vote.
  */
 export function NowStrip({
   scope,
   roomId,
   roomName,
-  today,
   sky,
   live,
   onOpenFeed,
@@ -83,7 +81,6 @@ export function NowStrip({
   readonly roomId: string;
   /** The room's name, for the person's own flair card in the sky ("You in Space room"). */
   readonly roomName?: string | undefined;
-  readonly today: RoomTodayStrip | undefined;
   readonly sky: RoomSky;
   /** What happened in the Feed lately, newest first, at most three: who posted and who replied (D-276). Absent when nothing did. */
   readonly live?: readonly RoomLiveEvent[] | undefined;
@@ -122,15 +119,6 @@ export function NowStrip({
             accessibilityLabel={`${askChip.label}, ${askChip.detail}`}
             onPress={() => onQuestions?.()}
             testID="now-questions"
-          />
-        )}
-        {today === undefined ? null : (
-          <Chip
-            label="Today"
-            detail={today.prompt}
-            accessibilityLabel={`Today${today.prompt === undefined ? '' : `, ${today.prompt}`}`}
-            onPress={() => router.push(todayHref(roomId))}
-            testID="now-today"
           />
         )}
         {liveOf.map((chip, index) => (

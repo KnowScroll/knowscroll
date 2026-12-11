@@ -12,7 +12,7 @@ import { ConstellationView } from './constellation-view';
 import { FlairCard } from './flair-card';
 import { discussionHref } from './room-links';
 import { StarMoments } from './star-moments';
-import { closesWords } from './today-words';
+import { closesWords } from './sky-words';
 import { useRoomSky } from './use-room';
 
 /** What the sky means right now, in plain words: how many stars are left, or that the station is lit. */
@@ -120,8 +120,8 @@ function SkyBody({
       <Text variant="bodyS">{skySentence(view.sky)}</Text>
       {view.naming === undefined ? null : <NamingVote naming={view.naming} controller={controller} state={state} />}
       <Text variant="metaS" color={content.ink2}>
-        A star is a moment the room made together. Nobody owns a star, so nobody loses one. Spot the flaw, a topic
-        closed by vote and an answer someone found useful each add one, up to {String(view.starsPerDay)} a day.
+        A star is a moment the room made together. Nobody owns a star, so nobody loses one. A topic closed by vote and
+        an answer someone found useful each add one, up to {String(view.starsPerDay)} a day.
       </Text>
     </View>
   );

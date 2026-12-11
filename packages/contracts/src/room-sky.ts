@@ -17,8 +17,9 @@ export const ROOM_NAMING_HOURS = 24;
 export const ROOM_DEBATE_MAX_HOURS = 168;
 
 /**
- * What earns a star (R3 E): a human answer marked Useful by someone else, a debate closed by vote, the day's Spot the
- * flaw found, and a Launch finished by at least two people (v3 R-6). An AI never earns one.
+ * What earns a star (R3 E): a human answer marked Useful by someone else, and a debate closed by vote. An AI never earns one.
+ * `daily_solved` (Spot the flaw) and `launch_finished` are stars of removed features: old rows are still read, nothing earns
+ * a new one, and the migration that deletes them narrows this list.
  */
 export const RoomStarActSchema = z.enum(['answer_useful', 'debate_closed', 'daily_solved', 'launch_finished']);
 export type RoomStarAct = z.infer<typeof RoomStarActSchema>;

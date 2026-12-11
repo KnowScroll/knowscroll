@@ -220,7 +220,6 @@ export {
   FLAIR_HOW,
   FLAIR_WORDS,
   createRoomSky,
-  createRoomToday,
   currentConstellation,
   flairProgressWords,
   momentsOfCurrent,
@@ -231,10 +230,8 @@ export {
   stationMapCaption,
   stationSkyLine,
   type RoomSkyController,
+  type RoomSkyOptions,
   type RoomSkyState,
-  type RoomTodayController,
-  type RoomTodayOptions,
-  type RoomTodayState,
 } from './room-sky';
 export {
   createRoomFeed,

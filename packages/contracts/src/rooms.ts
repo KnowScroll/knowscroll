@@ -50,7 +50,6 @@ import {
   RoomMessageStarSchema,
 } from './room-flair.js';
 import { NewDebateSchema, RoomDebateSchema, RoomNamingSchema, RoomSkySchema, RoomStarSchema } from './room-sky.js';
-import { RecordingGenerationSchema } from './recording.js';
 import { PublicPersonRefSchema } from './sharing.js';
 import { roomsPost } from './social-problems.js';
 import { ResolvedSnippetAnchorSchema, SnippetAnchorSchema, SnippetCardSchema, ThreadEpisodeSchema } from './threads.js';
@@ -191,8 +190,9 @@ export type RoomSummary = z.infer<typeof RoomSummarySchema>;
 
 /**
  * What a discussion is for. Every room has one `general`, its place to talk, made with the room. A `topic` is
- * any other discussion, `today` is the daily channel, and a `find` is a resident's post about one library asset: it has a
- * root, no starter, and lives in the room's Feed (v3 R-8).
+ * any other discussion, and a `find` is a resident's post about one library asset: it has a root, no starter, and lives in
+ * the room's Feed (v3 R-8). `today` is the removed daily channel: old rows keep the value until the migration that deletes
+ * them, and nothing makes a new one.
  */
 export const RoomDiscussionKindSchema = z.enum(['general', 'topic', 'today', 'find', 'intro']);
 export type RoomDiscussionKind = z.infer<typeof RoomDiscussionKindSchema>;
@@ -271,121 +271,7 @@ const continuation = <T extends z.ZodType>(cursor: T) =>
 export const RoomHistoryCursorSchema = z.string().regex(/^krh1_[A-Za-z0-9_-]{22,1024}$/);
 export const RoomChangesCursorSchema = z.string().regex(/^krc1_[A-Za-z0-9_-]{22,1024}$/);
 
-// --- Today and the sky (v3 R-5) --------------------------------------------------------------
-
-const Sentence = z.string().min(1).max(320).refine(isPublicLabel);
-const FlawIndex = z.number().int().min(0).max(4);
-
-/**
- * What the Now strip says of today (R3 B): the room's Today discussion, and, when an operator approved them, the day's
- * question and whether there is a Spot the flaw. Nothing here is a count.
- */
-export const RoomTodayStripSchema = z.strictObject({
-  discussionId: UuidSchema,
-  prompt: z.string().min(1).max(200).refine(isPublicLabel).optional(),
-  flaw: z.boolean(),
-});
-export type RoomTodayStrip = z.infer<typeof RoomTodayStripSchema>;
-
-/**
- * The day's question: a template filled from a library Scroll, never a model's words, and the Scroll it points at. A
- * resident asks it and says so; the answers are messages in the Today discussion.
- */
-export const RoomTodayQuestionSchema = z.strictObject({
-  ritualId: UuidSchema,
-  prompt: z.string().min(1).max(200).refine(isPublicLabel),
-  detail: z.string().min(1).max(300).refine(isPublicLabel).optional(),
-  by: AiAuthorSchema,
-  source: ConversationContentProjectionSchema,
-  /**
-   * How many messages people have written in Today since UTC midnight: a real count of messages (not all of them answer
-   * the question), shown as a number of messages.
-   */
-  messagesToday: Counter,
-});
-export type RoomTodayQuestion = z.infer<typeof RoomTodayQuestionSchema>;
-
-const FlawBase = { ritualId: UuidSchema, by: AiAuthorSchema, sentences: z.array(Sentence).min(3).max(5) };
-
-/**
- * Spot the flaw: a passage of a library Scroll with one sentence altered. The key stays on the server until the reader has
- * tapped; the tap is final. After it the reader sees which sentence was altered, the Scroll's own sentence and the Scroll.
- */
-export const RoomTodayFlawSchema = z.discriminatedUnion('state', [
-  z.strictObject({ state: z.literal('open'), ...FlawBase }),
-  z.strictObject({
-    state: z.literal('done'),
-    ...FlawBase,
-    yourPick: FlawIndex,
-    correct: z.boolean(),
-    flawIndex: FlawIndex,
-    original: Sentence,
-    source: ConversationContentProjectionSchema,
-    /** How many people found it, for a reader who has tapped. */
-    found: Counter,
-  }),
-]);
-export type RoomTodayFlaw = z.infer<typeof RoomTodayFlawSchema>;
-
-export const ReadRoomTodaySchema = z.strictObject({ ...Read, roomId: UuidSchema });
-export const RoomTodaySchema = z.discriminatedUnion('status', [
-  z.strictObject({ ...ScopedRead, status: z.literal('unavailable') }),
-  z.strictObject({
-    ...ScopedRead,
-    status: z.literal('ready'),
-    /** The UTC day these items are for. */
-    day: z.iso.date(),
-    discussionId: UuidSchema,
-    canPost: z.boolean(),
-    question: RoomTodayQuestionSchema.optional(),
-    flaw: RoomTodayFlawSchema.optional(),
-    /** The questions of the days before, newest first. */
-    past: z
-      .array(z.strictObject({ day: z.iso.date(), prompt: z.string().min(1).max(200).refine(isPublicLabel) }))
-      .max(7),
-  }),
-]);
-export type RoomToday = z.infer<typeof RoomTodaySchema>;
-
-/**
- * The reader taps one sentence. Final: a second command for the same item is the first one's answer. A tap is a play result
- * the server stores, so it carries the recording generation the device knows, as a call in a Scroll does (D-083, D-182).
- */
-export const SolveFlawSchema = z.strictObject({
-  ...Command,
-  roomId: UuidSchema,
-  ritualId: UuidSchema,
-  sentence: FlawIndex,
-  recordingGeneration: RecordingGenerationSchema,
-});
-export const FlawSolvedAcceptanceSchema = z.discriminatedUnion('outcome', [
-  z.strictObject({
-    ...Receipt,
-    operation: z.literal('today.solve'),
-    roomId: UuidSchema,
-    ritualId: UuidSchema,
-    correct: z.boolean(),
-    flawIndex: FlawIndex,
-    original: Sentence,
-    /** This tap earned the room a star: the first right answer of the day, within the daily cap. */
-    star: z.boolean(),
-  }),
-  /**
-   * Nothing was stored and the key stays on the server: recording is paused (the person's choice, D-057, so a tap that
-   * the server would keep is refused) or the device's generation is out of date. No receipt is written, so the same tap
-   * may be sent again, under a new command, after recording is back on.
-   */
-  z.strictObject({
-    version: Version,
-    scope: ConversationScopeSchema,
-    commandId: CommandIdSchema,
-    outcome: z.literal('not_saved'),
-    operation: z.literal('today.solve'),
-    roomId: UuidSchema,
-    ritualId: UuidSchema,
-    reason: z.enum(['recording_paused', 'recording_generation_stale']),
-  }),
-]);
+// --- The sky (v3 R-5) ------------------------------------------------------------------------
 
 /** A member reads the room's sky: the stars, the constellation, and the name vote while one is open. */
 export const ReadRoomSkySchema = z.strictObject({ ...Read, roomId: UuidSchema });
@@ -828,8 +714,6 @@ export const RoomViewSchema = z.discriminatedUnion('status', [
     away: RoomAwaySchema.optional(),
     /** The room's sky: stars lit, the constellation and its name (D-174). */
     sky: RoomSkySchema,
-    /** The daily channel and, when an operator approved today's items, what they are (v3 R-5). */
-    today: RoomTodayStripSchema.optional(),
     /** Whether a Reel can be watched together, or one is on (v3 R-10). Absent when the room's topic has no Reel. Names no person and no number. */
     watch: RoomWatchStripSchema.optional(),
     /** The newest find a resident posted that this reader may see (v3 R-8). Absent when there is none, or the reader's AI is Off. */
@@ -1629,10 +1513,8 @@ export const roomsActivityContract = {
   ),
 };
 
-/** Today's items, the room's sky, a member's flair and a debate's vote (v3 R-5, R-11). */
+/** The room's sky, a member's flair and a debate's vote (v3 R-5, R-11). */
 export const roomsSkyContract = {
-  today: roomsPost('/v1/rooms/today/read', ReadRoomTodaySchema, RoomTodaySchema),
-  solveFlaw: roomsPost('/v1/rooms/today/solve', SolveFlawSchema, FlawSolvedAcceptanceSchema),
   sky: roomsPost('/v1/rooms/sky/read', ReadRoomSkySchema, RoomSkyViewSchema),
   nameConstellation: roomsPost('/v1/rooms/sky/name', NameConstellationSchema, ConstellationVoteAcceptanceSchema),
   flair: roomsPost('/v1/rooms/flair/read', ReadRoomFlairSchema, RoomFlairViewSchema),

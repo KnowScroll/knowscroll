@@ -7,7 +7,6 @@ import {
   FLAIR_HOW,
   FLAIR_WORDS,
   createRoomSky,
-  createRoomToday,
   currentConstellation,
   flairProgressWords,
   momentsOfCurrent,
@@ -21,7 +20,6 @@ import {
 
 const id = (n: number) => `0199d000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const roomId = id(1);
-const ritualId = id(2);
 const offline = () => new Error('network');
 const refused = () =>
   new ORPCError('SHARING_UNAVAILABLE', { status: 403, data: problemDetails('SHARING_UNAVAILABLE') });
@@ -114,110 +112,6 @@ describe('a station label on the map', () => {
       stationMapCaption(sky({ lit: 7, state: 'named', finished: 1, constellationName: 'The Lantern' }), undefined),
     ).toBe('7 of 7');
     expect(stationMapCaption(sky(), 'reel')).toBe('3 of 7 · Reel live');
-  });
-});
-
-describe('Today on the client', () => {
-  const ready = { status: 'ready', roomId, day: '2026-10-31', discussionId: id(3), canPost: true, past: [] };
-
-  it('reads the day and says nothing of why a room is unavailable', async () => {
-    let answer: object = ready;
-    const controller = createRoomToday({ scope: scopeOf({ today: () => Promise.resolve(answer) }), roomId, newId });
-    await controller.load();
-    expect(controller.getState()).toMatchObject({ phase: 'ready' });
-    answer = { status: 'unavailable' };
-    await controller.load();
-    expect(controller.getState()).toMatchObject({ phase: 'unavailable', view: undefined });
-  });
-
-  it('sends a tap once, reads the day again for the key, and remembers whether it earned the room a star', async () => {
-    const scope = scopeOf({
-      today: () => Promise.resolve(ready),
-      solveFlaw: () => Promise.resolve({ outcome: 'accepted', star: true, correct: true }),
-    });
-    const controller = createRoomToday({ scope, roomId, newId });
-    expect(await controller.solve(ritualId, 2)).toBe(true);
-    expect(scope.calls.filter((call) => call.name === 'solveFlaw')).toHaveLength(1);
-    expect(scope.calls.find((call) => call.name === 'solveFlaw')?.input).toMatchObject({
-      roomId,
-      ritualId,
-      sentence: 2,
-      // The tap carries the generation this device knows, as a call in a Scroll does.
-      recordingGeneration: 4,
-    });
-    expect(scope.calls.some((call) => call.name === 'today')).toBe(true);
-    expect(controller.getState().starFor).toBe(ritualId);
-  });
-
-  it('retries an unconfirmed tap as the same command, so a tap can never count twice', async () => {
-    let attempts = 0;
-    const scope = scopeOf({
-      today: () => Promise.resolve(ready),
-      solveFlaw: () => {
-        attempts += 1;
-        return attempts === 1
-          ? Promise.reject(offline())
-          : Promise.resolve({ outcome: 'accepted', star: false, correct: false });
-      },
-    });
-    const controller = createRoomToday({ scope, roomId, newId });
-    expect(await controller.solve(ritualId, 1)).toBe(false);
-    expect(controller.getState().offline).toBe(true);
-    expect(await controller.solve(ritualId, 1)).toBe(true);
-    const commands = scope.calls
-      .filter((call) => call.name === 'solveFlaw')
-      .map((call) => (call.input as { commandId: string }).commandId);
-    expect(commands[0]).toBe(commands[1]);
-    expect(controller.getState().starFor).toBeUndefined();
-  });
-
-  it('says a refused tap plainly and reads how the item stands now', async () => {
-    const scope = scopeOf({ today: () => Promise.resolve(ready), solveFlaw: () => Promise.reject(refused()) });
-    const controller = createRoomToday({ scope, roomId, newId });
-    expect(await controller.solve(ritualId, 0)).toBe(false);
-    expect(controller.getState().refused).toBe(true);
-    expect(scope.calls.some((call) => call.name === 'today')).toBe(true);
-  });
-
-  it('sends nothing while recording is paused, and says why', async () => {
-    const scope = scopeOf(
-      { today: () => Promise.resolve(ready), solveFlaw: () => Promise.reject(new Error('sent')) },
-      {
-        on: false,
-        generation: 5,
-      },
-    );
-    const controller = createRoomToday({ scope, roomId, newId });
-    expect(await controller.solve(ritualId, 1)).toBe(false);
-    expect(scope.calls.some((call) => call.name === 'solveFlaw')).toBe(false);
-    expect(controller.getState().notSaved).toBe('recording_paused');
-  });
-
-  it('says so when the server did not keep the tap, and clears the notice on the next tap', async () => {
-    let kept = false;
-    const scope = scopeOf({
-      today: () => Promise.resolve(ready),
-      solveFlaw: () =>
-        Promise.resolve(
-          kept
-            ? { outcome: 'accepted', star: false, correct: true }
-            : { outcome: 'not_saved', reason: 'recording_generation_stale' },
-        ),
-    });
-    const controller = createRoomToday({ scope, roomId, newId });
-    expect(await controller.solve(ritualId, 1)).toBe(false);
-    expect(controller.getState().notSaved).toBe('recording_generation_stale');
-    expect(controller.getState().starFor).toBeUndefined();
-    kept = true;
-    expect(await controller.solve(ritualId, 1)).toBe(true);
-    expect(controller.getState().notSaved).toBeUndefined();
-  });
-
-  it('shows nothing once the account scope has ended', async () => {
-    const scope = { ...scopeOf({ today: () => Promise.resolve(ready) }), active: false } as AccountScope;
-    const controller = createRoomToday({ scope, roomId, newId });
-    await controller.load();
-    expect(controller.getState().phase).toBe('loading');
   });
 });
 

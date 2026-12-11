@@ -78,7 +78,6 @@ import { makeStationReads } from '../application/stations.js';
 import { makeSummarise, type SummarisePorts } from '../application/summarise.js';
 import { makeWatch } from '../application/watch.js';
 import { makeQuestions } from '../application/questions.js';
-import { makeToday } from '../application/today.js';
 import { castDueQueue, castPassQueue, contributeQueue, summariseQueue } from '../events.js';
 import {
   CONTRIBUTE_AS_INHABITANT,
@@ -115,7 +114,7 @@ import { postStore } from './postgres-posts.js';
 import { watchStore } from './postgres-watch.js';
 import { questionStore } from './postgres-questions.js';
 import { flairStore } from './postgres-flair.js';
-import { debateStore, skyStore, todayStore } from './postgres-sky.js';
+import { debateStore, skyStore } from './postgres-sky.js';
 import { summaryStore } from './postgres-summaries.js';
 import { readReportableRoomMessage } from './report-reads.js';
 import { gateSnippetAnchors } from './snippet-audience.js';
@@ -175,7 +174,6 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
     activities: activityStore,
     sky: skyStore,
     debates: debateStore,
-    today: todayStore,
     watches: watchStore,
     feed: feedReadStore,
     posts: postStore,
@@ -271,7 +269,6 @@ export function roomUseCases(deps: RoomsDeps): RoomUseCases {
     ...makeActivities(ports),
     ...makeSkyUseCases(ports),
     ...makeFlairUseCases(ports),
-    ...makeToday(ports),
     ...makeWatch(ports),
     ...makeQuestions(ports),
     ...makeDebateVotes(ports),
@@ -402,7 +399,6 @@ export { seedRooms, setRoomModerator, type ModeratorOutcome } from './seed.js';
 export { makeReadGround, type ReadGround } from '../application/answer-ground.js';
 export { holdCast } from './typing-holds.js';
 export { readApprovedBackdrop } from './postgres-face.js';
-export { composeRitualOperator, roomsRitualProviders } from './ritual-providers.js';
 export { composeFeedHeartbeat, roomsFeedProviders } from './feed-providers.js';
 
 /** The API's room use cases, and the room read the report use cases ask for. */

@@ -6,8 +6,11 @@ import {
   constellationNamesOf,
   constellationOfStar,
   finishesConstellation,
+  isStarAct,
   namingClosesAt,
   skyOf,
+  STAR_ACTS,
+  type StarAct,
   starDecision,
   usefulEarnsStar,
   winningCandidate,
@@ -18,6 +21,18 @@ const RAVI = 'a0000000-0000-4000-8000-000000000002';
 const KENJI = 'a0000000-0000-4000-8000-000000000003';
 
 describe('what earns a star (D-174)', () => {
+  it('awards a star only for a Useful answer or a closed debate', () => {
+    expect([...STAR_ACTS]).toEqual(['answer_useful', 'debate_closed']);
+    expect(isStarAct('answer_useful')).toBe(true);
+    expect(isStarAct('debate_closed')).toBe(true);
+    // The acts of removed features stay readable on old stars but never earn a new one.
+    expect(isStarAct('daily_solved')).toBe(false);
+    expect(isStarAct('launch_finished')).toBe(false);
+    // @ts-expect-error a removed act is not a star act
+    const removed: StarAct = 'daily_solved';
+    expect(isStarAct(removed)).toBe(false);
+  });
+
   it('earns once per act and source, and stops at the day cap', () => {
     expect(starDecision({ alreadyAwarded: false, earnedToday: 0, perDay: ROOM_STARS_PER_DAY_DEFAULT })).toBe('award');
     expect(starDecision({ alreadyAwarded: false, earnedToday: 2, perDay: 3 })).toBe('award');

@@ -1,18 +1,11 @@
 import type * as React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type {
-  AccountScope,
-  RoomSkyController,
-  RoomSkyState,
-  RoomTodayController,
-  RoomTodayState,
-} from '@knowscroll/client-core';
-import type { RoomDebate, RoomSky, RoomToday } from '@knowscroll/contracts';
+import type { AccountScope, RoomSkyController, RoomSkyState } from '@knowscroll/client-core';
+import type { RoomDebate, RoomSky } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { DebateCard } from './debate-card';
 import { NowStrip } from './now-strip';
 import { StartTopicSheet } from './start-topic-sheet';
-import { TodayCards } from './today-cards';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
@@ -24,212 +17,9 @@ const mockSky: { current: { controller: Partial<RoomSkyController>; state: Parti
 jest.mock('./use-room', () => ({ useRoomSky: () => mockSky.current }));
 
 const id = (n: number) => `0199e000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
-type Ready = Extract<RoomToday, { status: 'ready' }>;
 
-const nova = { kind: 'ai' as const, inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer' };
-const halley = { kind: 'ai' as const, inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic' };
-const source = {
-  status: 'available' as const,
-  target: { assetId: id(40), assetRevision: 1 },
-  metadata: {
-    kind: 'scroll' as const,
-    title: 'Why the Moon shows one face',
-    summary: 'Tidal locking.',
-    language: 'en',
-  },
-};
-const today = (patch: Partial<Ready> = {}): Ready =>
-  ({
-    version: 'rooms.v1',
-    readId: id(1),
-    scope: { accountId: id(2), privacyEpoch: 1 },
-    status: 'ready',
-    day: '2026-10-27',
-    discussionId: id(3),
-    canPost: true,
-    past: [],
-    ...patch,
-  }) as unknown as Ready;
-const question = {
-  ritualId: id(10),
-  prompt: 'Why is the night sky dark?',
-  detail: 'If the universe is full of stars, why is it not bright?',
-  by: nova,
-  source,
-  messagesToday: 0,
-};
-const SENTENCES = [
-  'The Moon always shows us the same face.',
-  'That is because it turns once on its axis for every orbit.',
-  'Its far side is a dark side that never gets sunlight.',
-  'Earth’s pull locked it into that rhythm long ago.',
-];
-const openFlaw = { state: 'open' as const, ritualId: id(11), by: halley, sentences: SENTENCES };
-const doneFlaw = (pick: number, correct: boolean, found = 3) => ({
-  ...openFlaw,
-  state: 'done' as const,
-  yourPick: pick,
-  correct,
-  flawIndex: 2,
-  original: 'Its far side gets as much sunlight as the side we see.',
-  source,
-  found,
-});
-const todayState = (patch: Partial<RoomTodayState> = {}): RoomTodayState => ({
-  phase: 'ready',
-  view: undefined,
-  offline: false,
-  working: false,
-  refused: false,
-  notSaved: undefined,
-  starFor: undefined,
-  ...patch,
-});
-const todayController = () =>
-  ({ solve: jest.fn(() => Promise.resolve(true)), load: jest.fn() }) as unknown as RoomTodayController & {
-    solve: jest.Mock;
-  };
 const wrap = (node: React.ReactNode) =>
   render(<DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>{node}</DisplayProvider>);
-
-describe('Today: the day’s question', () => {
-  it('asks it as a labelled resident, never drawn as a person, and offers Answer', async () => {
-    const onAnswer = jest.fn();
-    await wrap(
-      <TodayCards view={today({ question })} state={todayState()} controller={todayController()} onAnswer={onAnswer} />,
-    );
-    expect(screen.getByText('Why is the night sky dark?')).toBeOnTheScreen();
-    expect(screen.getByText('Nova')).toBeOnTheScreen();
-    expect(screen.getByLabelText('AI, Explainer')).toBeOnTheScreen();
-    // No messages yet: no number is invented.
-    expect(screen.queryByTestId('today-messages')).not.toBeOnTheScreen();
-    await fireEvent.press(screen.getByTestId('today-answer'));
-    expect(onAnswer).toHaveBeenCalledTimes(1);
-  });
-
-  it('counts messages only when there are some, says what it counts, and links to the Scroll it cites', async () => {
-    await wrap(
-      <TodayCards
-        view={today({ question: { ...question, messagesToday: 4 } })}
-        state={todayState()}
-        controller={todayController()}
-        onAnswer={jest.fn()}
-      />,
-    );
-    expect(screen.getByTestId('today-messages')).toHaveTextContent('4 messages in Today so far');
-    await fireEvent.press(screen.getByRole('link', { name: 'Read the Scroll: Why the Moon shows one face' }));
-    expect(mockPush).toHaveBeenCalledWith(`/scroll/${id(40)}`);
-  });
-
-  it('says plainly that nothing is ready when no item is approved for today, and lists past days', async () => {
-    await wrap(
-      <TodayCards
-        view={today({ past: [{ day: '2026-10-26', prompt: 'Is Pluto a planet?' }] })}
-        state={todayState()}
-        controller={todayController()}
-        onAnswer={jest.fn()}
-      />,
-    );
-    expect(screen.getByText('Nothing for today yet')).toBeOnTheScreen();
-    expect(screen.getByText('Is Pluto a planet?')).toBeOnTheScreen();
-  });
-});
-
-describe('Today: Spot the flaw', () => {
-  it('shows the sentences as buttons without the key, and a tap sends that sentence once', async () => {
-    const controller = todayController();
-    await wrap(
-      <TodayCards view={today({ flaw: openFlaw })} state={todayState()} controller={controller} onAnswer={jest.fn()} />,
-    );
-    expect(screen.getByText('One sentence below is wrong. Tap it.')).toBeOnTheScreen();
-    expect(screen.getByText('Halley')).toBeOnTheScreen();
-    expect(screen.getByLabelText('AI, Skeptic')).toBeOnTheScreen();
-    expect(screen.queryByText('ALTERED')).not.toBeOnTheScreen();
-    expect(screen.queryByTestId('flaw-reveal')).not.toBeOnTheScreen();
-    await fireEvent.press(screen.getByTestId('flaw-sentence-2'));
-    expect(controller.solve).toHaveBeenCalledWith(id(11), 2);
-  });
-
-  it('after the tap, marks the altered sentence in words, shows the Scroll’s own, who found it, and the star', async () => {
-    await wrap(
-      <TodayCards
-        view={today({ flaw: doneFlaw(2, true) })}
-        state={todayState({ starFor: id(11) })}
-        controller={todayController()}
-        onAnswer={jest.fn()}
-      />,
-    );
-    // The live region says the result once, in words, with which sentence was altered.
-    expect(screen.getByText('Found it. Sentence 3 was altered.')).toBeOnTheScreen();
-    expect(screen.getByTestId('flaw-status').props.accessibilityLiveRegion).toBe('polite');
-    expect(screen.getByText('ALTERED')).toBeOnTheScreen();
-    expect(
-      screen.getByText('The Scroll says: Its far side gets as much sunlight as the side we see.'),
-    ).toBeOnTheScreen();
-    expect(screen.getByText('3 found it')).toBeOnTheScreen();
-    expect(screen.getByTestId('flaw-star')).toHaveTextContent('+1 star for the room');
-    // A finished item cannot be tapped again.
-    expect(screen.getByTestId('flaw-sentence-0')).toBeDisabled();
-  });
-
-  it('says a wrong tap kindly and marks both the altered sentence and the reader’s own tap', async () => {
-    await wrap(
-      <TodayCards
-        view={today({ flaw: doneFlaw(0, false, 1) })}
-        state={todayState()}
-        controller={todayController()}
-        onAnswer={jest.fn()}
-      />,
-    );
-    expect(screen.getByText('Not that one. Sentence 3 was altered; you tapped sentence 1.')).toBeOnTheScreen();
-    expect(screen.getByText('ALTERED')).toBeOnTheScreen();
-    expect(screen.getByText('YOUR TAP')).toBeOnTheScreen();
-    // Each sentence says in its name what it is now, so a screen reader needs no colour or border.
-    expect(screen.getByLabelText(`Sentence 3: ${SENTENCES[2]}, altered`)).toBeOnTheScreen();
-    expect(screen.getByLabelText(`Sentence 1: ${SENTENCES[0]}, your tap`)).toBeOnTheScreen();
-    expect(screen.getByLabelText(`Sentence 2: ${SENTENCES[1]}`)).toBeOnTheScreen();
-    expect(screen.getByText('1 found it')).toBeOnTheScreen();
-    expect(screen.queryByTestId('flaw-star')).not.toBeOnTheScreen();
-  });
-
-  it('keeps one polite live region mounted before the tap, so the result is announced when it comes', async () => {
-    await wrap(
-      <TodayCards
-        view={today({ flaw: openFlaw })}
-        state={todayState()}
-        controller={todayController()}
-        onAnswer={jest.fn()}
-      />,
-    );
-    expect(screen.getByTestId('flaw-status').props.accessibilityLiveRegion).toBe('polite');
-    expect(screen.getByTestId('flaw-status')).toHaveTextContent('One sentence below is wrong. Tap it.');
-  });
-
-  it('says plainly that a tap is not kept while recording is paused, and why', async () => {
-    await wrap(
-      <TodayCards
-        view={today({ flaw: openFlaw })}
-        state={todayState({ notSaved: 'recording_paused' })}
-        controller={todayController()}
-        onAnswer={jest.fn()}
-      />,
-    );
-    expect(screen.getByTestId('flaw-paused')).toHaveTextContent(/Recording is paused\./);
-    expect(screen.getByTestId('flaw-paused')).toHaveTextContent(/turn recording back on in Privacy/i);
-  });
-
-  it('tells a person whose tap did not arrive that it is not sent yet', async () => {
-    await wrap(
-      <TodayCards
-        view={today({ flaw: openFlaw })}
-        state={todayState({ offline: true })}
-        controller={todayController()}
-        onAnswer={jest.fn()}
-      />,
-    );
-    expect(screen.getByText(/Not sent yet\./)).toBeOnTheScreen();
-  });
-});
 
 describe('the Now strip and the room’s sky', () => {
   const sky = (patch: Partial<RoomSky> = {}): RoomSky => ({ lit: 3, of: 7, state: 'forming', finished: 0, ...patch });
@@ -246,31 +36,21 @@ describe('the Now strip and the room’s sky', () => {
     ...patch,
   });
 
-  it('shows Today with its question and the sky as "3 of 7", and never a number of people', async () => {
-    await wrap(
-      <NowStrip
-        scope={scope}
-        roomId={id(1)}
-        today={{ discussionId: id(3), prompt: 'Why is the night sky dark?', flaw: true }}
-        sky={sky()}
-      />,
-    );
-    expect(screen.getByLabelText('Today, Why is the night sky dark?')).toBeOnTheScreen();
+  it('shows the sky as "3 of 7", never a number of people, and no Today chip', async () => {
+    await wrap(<NowStrip scope={scope} roomId={id(1)} sky={sky()} />);
     expect(screen.getByLabelText('Room sky, 3 of 7 stars')).toBeOnTheScreen();
     expect(screen.queryByText(/online|here/i)).not.toBeOnTheScreen();
-    await fireEvent.press(screen.getByTestId('now-today'));
-    expect(mockPush).toHaveBeenCalledWith(`/rooms/${id(1)}/today`);
+    expect(screen.queryByTestId('now-today')).not.toBeOnTheScreen();
   });
 
-  it('has no Today chip until an operator approved something, and still shows the sky', async () => {
-    await wrap(<NowStrip scope={scope} roomId={id(1)} today={undefined} sky={sky({ lit: 0 })} />);
-    expect(screen.queryByTestId('now-today')).not.toBeOnTheScreen();
+  it('shows an empty sky as "0 of 7"', async () => {
+    await wrap(<NowStrip scope={scope} roomId={id(1)} sky={sky({ lit: 0 })} />);
     expect(screen.getByLabelText('Room sky, 0 of 7 stars')).toBeOnTheScreen();
   });
 
   it('opens the sky: lit stars are buttons that say which moment they were, the rest are only marks', async () => {
     mockSky.current = { controller: {}, state: { phase: 'ready', view: skyView() as never, working: false } };
-    await wrap(<NowStrip scope={scope} roomId={id(1)} today={undefined} sky={sky()} />);
+    await wrap(<NowStrip scope={scope} roomId={id(1)} sky={sky()} />);
     await fireEvent.press(screen.getByTestId('now-sky'));
     expect(screen.getByTestId('sky-line')).toHaveTextContent('3 of 7 stars');
     expect(screen.getByRole('button', { name: 'Star 1 of 7' })).toBeOnTheScreen();
@@ -310,9 +90,7 @@ describe('the Now strip and the room’s sky', () => {
           ...state,
         },
       };
-      await wrap(
-        <NowStrip scope={scope} roomId={id(1)} roomName="Space room" today={undefined} sky={sky({ lit: 5 })} />,
-      );
+      await wrap(<NowStrip scope={scope} roomId={id(1)} roomName="Space room" sky={sky({ lit: 5 })} />);
       await fireEvent.press(screen.getByTestId('now-sky'));
     };
     const card = (patch: Record<string, unknown> = {}) =>
@@ -424,9 +202,7 @@ describe('the Now strip and the room’s sky', () => {
         view: skyView({ sky: sky({ lit: 7, state: 'naming', finished: 1 }), naming }) as never,
       },
     };
-    await wrap(
-      <NowStrip scope={scope} roomId={id(1)} today={undefined} sky={sky({ lit: 7, state: 'naming', finished: 1 })} />,
-    );
+    await wrap(<NowStrip scope={scope} roomId={id(1)} sky={sky({ lit: 7, state: 'naming', finished: 1 })} />);
     await fireEvent.press(screen.getByTestId('now-sky'));
     expect(screen.getByText('Name this constellation')).toBeOnTheScreen();
     expect(screen.queryByText(/\d votes?$/)).not.toBeOnTheScreen();
@@ -452,7 +228,7 @@ describe('the Now strip and the room’s sky', () => {
       },
     };
     const first = await wrap(
-      <NowStrip scope={scope} roomId={id(1)} today={undefined} sky={sky({ lit: 7, state: 'naming', finished: 1 })} />,
+      <NowStrip scope={scope} roomId={id(1)} sky={sky({ lit: 7, state: 'naming', finished: 1 })} />,
     );
     await fireEvent.press(screen.getByTestId('now-sky'));
     expect(screen.getByLabelText('The Kite, 2 votes')).toBeOnTheScreen();
@@ -462,7 +238,7 @@ describe('the Now strip and the room’s sky', () => {
       controller: {},
       state: { phase: 'ready', working: false, view: skyView({ sky: named }) as never },
     };
-    await wrap(<NowStrip scope={scope} roomId={id(1)} today={undefined} sky={named} />);
+    await wrap(<NowStrip scope={scope} roomId={id(1)} sky={named} />);
     await fireEvent.press(screen.getByTestId('now-sky'));
     expect(screen.getByText(/Seven stars, named The Kite/)).toBeOnTheScreen();
     expect(screen.queryByText('Name this constellation')).not.toBeOnTheScreen();

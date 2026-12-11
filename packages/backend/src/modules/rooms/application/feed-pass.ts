@@ -187,7 +187,7 @@ export function makeFeedPass(
   /** Step 3 for a note: the checks again, the asset again, then the post. */
   async function post(call: Call, asset: FindCandidate, text: string, attemptId: string): Promise<FindLook> {
     const { turn } = call;
-    // The model's note passed the answer schema; it is checked again where it is stored, as a Spot the flaw sentence is.
+    // The model's note passed the answer schema; it is checked again where it is stored.
     if (noteProblem(text) !== undefined) {
       await settle(turn.turnId, { state: 'failed', dispatched: true }, 'failed');
       return { kind: 'not_made', reason: 'invalid_output' };

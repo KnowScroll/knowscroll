@@ -45,7 +45,6 @@ import { REFRESH_VISIT_PUBLICATION, type RefreshVisitPublication } from '@knowsc
 import { socialPeopleProviders, visitRefreshProviders } from '@knowscroll/backend/modules/social/nest-providers';
 import {
   roomsFeedProviders,
-  roomsRitualProviders,
   roomsRecordingOwnerProviders,
   roomsWorkerProviders,
 } from '@knowscroll/backend/modules/rooms/nest-providers';
@@ -54,19 +53,16 @@ import {
   DECIDE_CAST,
   RUN_CAST_PASS,
   RUN_FEED_HEARTBEAT,
-  RUN_NIGHTLY_RITUALS,
   SUMMARISE,
   castDueQueue,
   castPassQueue,
   feedHeartbeatQueue,
-  nightlyRitualsQueue,
   summariseQueue,
   contributeQueue,
   type ContributeAsInhabitant,
   type DecideCast,
   type RunCastPass,
   type RunFeedHeartbeat,
-  type RunNightlyRituals,
   type Summarise,
 } from '@knowscroll/backend/modules/rooms';
 import {
@@ -248,10 +244,8 @@ export const jobWiring: Provider[] = [
     workerConfig: WORKER_CONFIG,
     enqueueJob: ENQUEUE_JOB,
   }),
-  // The night's daily items for each room, drafted from the library's prose for an operator to approve (D-176).
+  // Residents' finds about library assets and the room's memory, on a heartbeat (v3 R-8, D-248). They read the library's prose.
   ...libraryPassageProviders({ database: DATABASE }),
-  ...roomsRitualProviders({ database: DATABASE, workerConfig: WORKER_CONFIG }),
-  // Residents' finds about library assets and the room's memory, on a heartbeat (v3 R-8, D-248).
   ...roomsFeedProviders({ database: DATABASE, workerConfig: WORKER_CONFIG }),
   ...cartographerWorkerProviders({ workerConfig: WORKER_CONFIG }),
   ...quietSweepProviders({ database: DATABASE, boss: PG_BOSS, workerConfig: WORKER_CONFIG }),
@@ -367,7 +361,6 @@ export const jobWiring: Provider[] = [
       SWEEP_DISPATCHED_ATTEMPTS,
       PURGE_REPORTS,
       RUN_WATCHDOG,
-      RUN_NIGHTLY_RITUALS,
       RUN_FEED_HEARTBEAT,
       PRODUCTION_REASONING_HARNESS,
       ANTHROPIC_PRODUCTION_REASONING_HARNESS,
@@ -410,7 +403,6 @@ export const jobWiring: Provider[] = [
       sweepDispatchedAttempts: SweepDispatchedAttempts,
       purgeReports: PurgeReports,
       runWatchdog: RunWatchdog,
-      runNightlyRituals: RunNightlyRituals,
       runFeedHeartbeat: RunFeedHeartbeat,
       productionHarness: ProductionReasoningHarness,
       anthropicHarness: ProductionReasoningHarness | null,
@@ -563,12 +555,6 @@ export const jobWiring: Provider[] = [
             }),
             jobConsumer(summariseQueue, async (payload, delivery) => {
               await summarise(payload, delivery.signal);
-            }),
-            // Once a night: each room's question and Spot the flaw, drafted for an operator to approve (D-176).
-            jobConsumer(nightlyRitualsQueue, async (_payload, delivery) => {
-              await runNightlyRituals(delivery.signal, (slug, error) =>
-                logEvent('rooms.rituals_room_failed', { context: slug, error }),
-              );
             }),
           ]
         : []),

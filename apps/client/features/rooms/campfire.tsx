@@ -278,7 +278,6 @@ export function GeneralStage({
             scope={scope}
             roomId={roomId}
             roomName={view.room.name}
-            today={view.today}
             sky={view.sky}
             live={view.live}
             onOpenFeed={onOpenFeed}

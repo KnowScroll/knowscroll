@@ -3,7 +3,7 @@ import type { RoomDebate } from '@knowscroll/contracts';
 import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
 import { Banner, Tag, Text } from '@knowscroll/ui';
 import { ChoiceRow } from './choice-row';
-import { closesWords } from './today-words';
+import { closesWords } from './sky-words';
 
 const SIDES = ['a', 'b'] as const;
 

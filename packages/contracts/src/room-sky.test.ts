@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { RoomStationSchema, RoomTodaySchema, RoomSkyViewSchema } from './rooms.js';
+import { RoomStationSchema, RoomSkyViewSchema } from './rooms.js';
 import { NewDebateSchema, RoomDebateSchema, RoomNamingSchema, RoomSkySchema } from './room-sky.js';
 
 describe('the sky of a room (D-174)', () => {
@@ -133,8 +133,5 @@ describe('every number a room shows about its sky', () => {
       'starsPerDay',
     ]);
     expect(of(RoomDebateSchema)).toEqual(['sides.votes']);
-    expect(of(RoomTodaySchema)).toEqual(
-      ['flaw.found', 'flaw.flawIndex', 'flaw.yourPick', 'question.messagesToday'].sort(),
-    );
   });
 });

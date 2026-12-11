@@ -451,7 +451,7 @@ describe('account deletion (real database)', () => {
         await makeModerator(rooms, room.slug, erasedAsFriend);
         const poll = unwrap(await startPoll(rooms, erasedAsFriend, room.roomId));
         unwrap(await votePoll(rooms, erasedAsFriend, room.roomId, poll.activityId, 'o1'));
-        // The sky: a debate they started and voted on, a tap on a Spot the flaw (a labelled fixture item), seven stars from
+        // The sky: a debate they started and voted on, an old tap on the removed Spot the flaw (a labelled fixture row), seven stars from
         // answers the person who stays wrote and they found useful, and their vote on the constellation's name.
         const debate = unwrap(
           await rooms.rooms.create(erasedAsFriend.authority, {
@@ -504,27 +504,29 @@ describe('account deletion (real database)', () => {
             decided_by: 'cli:ci',
           })
           .execute();
-        unwrap(
-          await rooms.rooms.solveFlaw(erasedAsFriend.authority, {
+        // An old tap on the removed Spot the flaw, as a fixture row: its table stays until a later migration drops it.
+        await rooms.db
+          .insertInto('rooms.ritual_solves')
+          .values({
+            ritual_id: ritualId,
+            account_id: erasedAsFriend.accountId,
+            picked: 1,
+            correct: true,
+            solved_at: new Date('2026-10-24T08:00:00Z'),
+          })
+          .execute();
+        // Seven answers by the person who stays, in a question the person asked and found each answer useful: seven stars.
+        const question = unwrap(
+          await rooms.rooms.create(erasedAsFriend.authority, {
             version: 'rooms.v1',
             commandId: randomUUID(),
             roomId: room.roomId,
-            ritualId,
-            sentence: 1,
-            recordingGeneration: 1,
+            start: { kind: 'topic', title: 'Why is the sky dark at night?', tag: 'question' },
           }),
-        );
-        const todayChannel = await rooms.db
-          .selectFrom('rooms.discussions')
-          .select('discussion_id')
-          .where('room_id', '=', room.roomId)
-          .where('kind', '=', 'today')
-          .executeTakeFirstOrThrow();
+        ).discussionId;
         for (let index = 0; index < 7; index++) {
-          const answer = unwrap(
-            await say(rooms, stayer, room.roomId, todayChannel.discussion_id, `An answer ${String(index)}`),
-          );
-          unwrap(await markUseful(rooms, erasedAsFriend, room.roomId, todayChannel.discussion_id, answer.messageId));
+          const answer = unwrap(await say(rooms, stayer, room.roomId, question, `An answer ${String(index)}`));
+          unwrap(await markUseful(rooms, erasedAsFriend, room.roomId, question, answer.messageId));
         }
         unwrap(
           await rooms.rooms.nameConstellation(erasedAsFriend.authority, {

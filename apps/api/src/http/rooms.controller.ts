@@ -255,22 +255,6 @@ export class RoomsController {
   }
 
   @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.today)
-  todayRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.today).handler(async ({ input }) =>
-      value(await this.useCases.today(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.solveFlaw)
-  solveFlawRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.solveFlaw).handler(async ({ input }) =>
-      value(await this.useCases.solveFlaw(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
   @Implement(apiContract.rooms.sky)
   skyRoute(@Req() request: Request) {
     return implement(apiContract.rooms.sky).handler(async ({ input }) =>

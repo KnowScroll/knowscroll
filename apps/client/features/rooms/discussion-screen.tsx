@@ -211,7 +211,7 @@ function ReadyDiscussion({
   readonly header: ReactNode | undefined;
   /** The room's own list of discussions, read with the room: what a topic card says about its topic. */
   readonly topics: readonly RoomDiscussionSummary[] | undefined;
-  /** What stands first in the list of messages: Today's cards, or the Now strip. */
+  /** What stands first in the list of messages: the Now strip. */
   readonly listHeader: ReactNode | undefined;
   /** What stands after the newest message. */
   readonly listFooter: ReactNode | undefined;
@@ -414,11 +414,9 @@ function ReadyDiscussion({
             name={
               view.discussion.kind === 'general'
                 ? 'General'
-                : view.discussion.kind === 'today'
-                  ? 'Today'
-                  : view.discussion.post === undefined
-                    ? 'this discussion'
-                    : 'this post'
+                : view.discussion.post === undefined
+                  ? 'this discussion'
+                  : 'this post'
             }
             value={draft}
             onChange={typeDraft}

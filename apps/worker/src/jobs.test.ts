@@ -2,12 +2,7 @@ import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
 import { releaseQueues } from '@knowscroll/backend/job-queues';
 import { COMPOSE_ENCOUNTER, type ComposeEncounter, type ComposerSnapshot } from '@knowscroll/backend/modules/composer';
-import {
-  RUN_FEED_HEARTBEAT,
-  RUN_NIGHTLY_RITUALS,
-  feedHeartbeatQueue,
-  nightlyRitualsQueue,
-} from '@knowscroll/backend/modules/rooms';
+import { RUN_FEED_HEARTBEAT, feedHeartbeatQueue } from '@knowscroll/backend/modules/rooms';
 import { CATALOGUE } from '@knowscroll/backend/modules/content';
 import { RUN_WATCHDOG, watchdogQueue } from '@knowscroll/backend/modules/operator';
 import { jobWiring } from './jobs.js';
@@ -50,22 +45,6 @@ describe('the worker ranks buffers under the policy its own configuration sets (
     expect(composeUnder('v1')(SNAPSHOT).policyVersion).toBe('composer-policy.v1');
     expect(composeUnder('v2')(SNAPSHOT).policyVersion).toBe('composer-policy.v2');
     expect(composeUnder('v3')(SNAPSHOT).policyVersion).toBe('composer-policy.v3');
-  });
-});
-
-describe('the night’s ritual batch (rooms.nightly-rituals, D-176)', () => {
-  it('is a declared release queue that runs once a night with a payload of its version only', () => {
-    const declared = releaseQueues.find((queue) => queue.name === nightlyRitualsQueue.name);
-    expect(declared?.schedule).toEqual({ cron: '10 3 * * *', payload: { v: 1 } });
-    expect(nightlyRitualsQueue.payload.safeParse({ v: 1 }).success).toBe(true);
-    expect(nightlyRitualsQueue.payload.safeParse({ v: 1, roomId: 'x' }).success).toBe(false);
-  });
-
-  it('has its consumer built from the worker wiring', () => {
-    const provided = jobWiring.filter(
-      (provider) => typeof provider === 'object' && 'provide' in provider && provider.provide === RUN_NIGHTLY_RITUALS,
-    );
-    expect(provided).toHaveLength(1);
   });
 });
 

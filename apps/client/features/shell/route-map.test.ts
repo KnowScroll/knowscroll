@@ -73,7 +73,6 @@ describe('route map', () => {
         '/rooms/[roomId]/activity/[activityId]',
         '/rooms/[roomId]/feed',
         '/rooms/[roomId]/t/[discussionId]',
-        '/rooms/[roomId]/today',
         '/saved',
         '/scroll/[assetId]',
         '/signin',

@@ -320,28 +320,14 @@ describe('the room menu', () => {
     expect(screen.queryByTestId('menu-moderation')).not.toBeOnTheScreen();
   });
 
-  it('has a Today row and a Room sky row: the way to both once the Now strip has scrolled out of view', async () => {
-    mockPush.mockClear();
-    await open(
-      member({
-        today: { discussionId: id(20), prompt: 'Why is the night sky dark?', flaw: true },
-        sky: { lit: 5, of: 7 as const, state: 'forming' as const, finished: 0 },
-      }),
-    );
+  it('has a Room sky row: the way to the sky once the Now strip has scrolled out of view', async () => {
+    await open(member({ sky: { lit: 5, of: 7 as const, state: 'forming' as const, finished: 0 } }));
     expect(screen.getByTestId('menu-sky')).toHaveTextContent('Room sky5 of 7');
-    // Today opens the day's channel.
-    await fireEvent.press(screen.getByTestId('menu-today'));
-    expect(mockPush).toHaveBeenCalledWith(`/rooms/${id(1)}/today`);
+    expect(screen.queryByTestId('menu-today')).not.toBeOnTheScreen();
     // The sky opens in place, with its way back to the menu.
     await fireEvent.press(screen.getByTestId('menu-sky'));
     expect(screen.getByTestId('sky-line')).toHaveTextContent('5 of 7 stars');
     await fireEvent.press(screen.getByRole('button', { name: 'Back to the room menu' }));
-    expect(screen.getByTestId('menu-sky')).toBeOnTheScreen();
-  });
-
-  it('has no Today row until an operator approved something, and keeps the Room sky row', async () => {
-    await open(member());
-    expect(screen.queryByTestId('menu-today')).not.toBeOnTheScreen();
     expect(screen.getByTestId('menu-sky')).toBeOnTheScreen();
   });
 

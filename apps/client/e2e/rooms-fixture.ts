@@ -107,10 +107,8 @@ export interface RoomFixtureOptions {
   readonly backdrop?: boolean;
   /** R-5: the room's sky as every read of the room carries it; a function so a later read can say more. Default: no stars. */
   readonly sky?: () => Record<string, unknown>;
-  /** R-5: the person's recording is paused (D-083): Spot the flaw sends nothing and says why. */
+  /** R-5: the person's recording is paused (D-083), as a reader's own setting says it. */
   readonly recordingPaused?: boolean;
-  /** R-5: today's strip of the room view (the Today discussion, the approved question and whether there is a Spot the flaw). */
-  readonly today?: Record<string, unknown>;
   /** R-8b: the live strip's events (who posted, who replied), newest first; read afresh each time. Absent says nothing. */
   readonly live?: () => readonly Record<string, unknown>[] | undefined;
   /** R-10: the room view's word for Watch together (ready or live), read afresh each time; absent says nothing. */
@@ -319,7 +317,6 @@ export async function roomFixture(
           here: { faces, ...(faces.length >= 3 ? { count: faces.length } : {}) },
           memberTotal: 24,
           sky: options.sky?.() ?? { lit: 0, of: 7, state: 'forming', finished: 0 },
-          ...(options.today === undefined ? {} : { today: options.today }),
           ...(options.watch?.() === undefined ? {} : { watch: options.watch() }),
           ...(options.live?.() === undefined ? {} : { live: options.live() }),
           ...(options.questions?.() === undefined ? {} : { questions: options.questions() }),

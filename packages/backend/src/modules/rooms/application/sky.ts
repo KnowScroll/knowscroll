@@ -24,15 +24,17 @@ import {
 } from './ports.js';
 import type { StarActName } from './ports.js';
 import { resultOf } from '../domain/debate.js';
-import { dayOf } from '../domain/rituals.js';
 import {
   DEBATE_MIN_VOTERS,
   constellationCandidates,
   constellationOfStar,
+  dayOf,
   finishesConstellation,
+  isStarAct,
   namingClosesAt,
   skyOf,
   starDecision,
+  type StarAct,
   winningCandidate,
 } from '../domain/sky.js';
 
@@ -46,17 +48,18 @@ export type AwardOutcome = 'awarded' | 'duplicate' | 'day_full';
  * the day's count, the unique insert and the constellation check are exact however many acts meet together. The same act
  * (same source) earns once; a full day earns nothing more and the act is not remembered; the seventh star of a
  * constellation finishes it and offers its three names. A star names no person. The caller decided that the act is one that
- * earns (a human answer marked useful, a debate with voters, the first right answer); this decides only whether the room has
- * room for it. A finished Launch no longer earns a star (it was removed with the Launch, v6): only the acts the callers name do.
+ * earns (a human answer marked useful, a debate with voters); this decides only whether the room has room for it. Only
+ * those two acts earn: Today and the Launch are gone (v6), so any other act is a programming error and throws.
  */
 export async function awardStar(
   p: RoomPorts,
   lock: RoomLock,
   topicId: string,
-  act: StarActName,
+  act: StarAct,
   sourceKey: string,
   now: Date,
 ): Promise<AwardOutcome> {
+  if (!isStarAct(act)) throw new Error(`rooms: ${String(act)} does not earn a star`);
   await p.sky.lock(lock);
   const day = dayOf(now);
   const decision = starDecision({

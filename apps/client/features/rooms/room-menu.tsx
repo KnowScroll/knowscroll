@@ -5,10 +5,10 @@ import type { AccountScope, RoomController, RoomState } from '@knowscroll/client
 import type { RoomAiLevel, RoomView } from '@knowscroll/contracts';
 import { borderWidth, content, spacing } from '@knowscroll/design-tokens';
 import { BottomSheet, Button, Icon, Text } from '@knowscroll/ui';
-import { afterPendingBack, notePendingBack } from '../../platform/after-pending-back';
+import { afterPendingBack } from '../../platform/after-pending-back';
 import { closeThen } from '../../platform/close-then';
 import { AiHere } from './ai-here';
-import { activitiesHref, discussionHref, todayHref } from './room-links';
+import { activitiesHref, discussionHref } from './room-links';
 import { ModeratorTools, RULE_WORDS, WhoIsHere } from './room-parts';
 import { SkyContent } from './sky-sheet';
 import { TopicsList } from './topics-list';
@@ -126,18 +126,6 @@ export function RoomMenu({
             onPress={() => setPage('ai')}
             testID="menu-ai"
           />
-          {view.today === undefined ? null : (
-            <MenuRow
-              label="Today"
-              onPress={() => {
-                // On the web the sheet's own history entry is removed by a Back: navigate once that has landed, or the push is popped.
-                notePendingBack();
-                close();
-                afterPendingBack(() => router.push(todayHref(view.room.roomId)));
-              }}
-              testID="menu-today"
-            />
-          )}
           <MenuRow
             label="Feed"
             onPress={() => {

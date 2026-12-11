@@ -1159,7 +1159,7 @@ document, a reading fact or any personal state, and it creates no evidence. One 
 
 Status: implemented, CI-tested against real PostgreSQL. Not runtime-verified on dev.
 
-Rooms drafts a day's question and Spot the flaw from the library's own words. It reads them through two ports in `public.ts`
+Rooms reads the library's own words for its residents' finds and answers (it once also drafted a day's question and Spot the flaw; both were removed in v6). It reads them through two ports in `public.ts`
 (`libraryPassageProviders`, built over the pool, no personal scope), never through Content's tables.
 
 | Port | Answers |
@@ -1169,8 +1169,7 @@ Rooms drafts a day's question and Spot the flaw from the library's own words. It
 
 A block is a paragraph of a v1 document, or one stop's paragraph and line blocks joined by a space for a v2 document (its `blockId`
 is the stop's ID). A Scroll held or rejected by the review gate, withdrawn, or made for a thread (D-049) is never returned. Reads
-only; no evidence, no personal state. The operator's approval of a ritual item uses the second port to prove a cited passage still
-says what it did. *Implemented.*
+only; no evidence, no personal state. The second port had one reader, the operator's approval of a ritual item, which is removed; nothing but its own test reads it now. *Implemented.*
 
 A room's Launch (v3 R-6, D-179) reads the same Scrolls for their **calls** through a third port, `READ_LIBRARY_CALLS` (`makeReadLibraryCalls(db)(topic, limit, only?)`, in `libraryPassageProviders`): the `call_it` and `final_call` stops of each admitted `scroll-document.v2` under the topic, each with its stop ID, question, options, right option and reason as written. A v1 document and a Scroll with no call are not listed; the same Scrolls are excluded as for the prose. The operator's approval of a deck reads one exact revision with `only`. Reads only. *Implemented.*
 

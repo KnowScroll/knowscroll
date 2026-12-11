@@ -42,7 +42,6 @@ describe('the Now strip in a quiet room', () => {
       <NowStrip
         scope={{} as AccountScope}
         roomId={id(1)}
-        today={undefined}
         sky={{ lit: 3, of: 7, state: 'forming', finished: 0 }}
         {...props}
       />,

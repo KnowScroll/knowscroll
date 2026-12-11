@@ -7,7 +7,6 @@ import {
   type RoomSkyView,
   type RoomStar,
   type RoomStation,
-  type RoomToday,
 } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
 import { intentRunner } from './room-activity';
@@ -15,7 +14,6 @@ import { talkFailure } from './talk-failure';
 
 const VERSION = 'rooms.v1' as const;
 
-type TodayReady = Extract<RoomToday, { status: 'ready' }>;
 type SkyReady = Extract<RoomSkyView, { status: 'ready' }>;
 type FlairReady = Extract<RoomFlairView, { status: 'ready' }>;
 
@@ -90,6 +88,7 @@ export function starMomentWords(star: RoomStar): string {
       return `${star.by === undefined ? 'An answer' : `${star.by.displayName}’s answer`} marked useful · ${day}`;
     case 'debate_closed':
       return `${star.title === undefined ? 'Debate closed' : `Debate closed: ${star.title}`} · ${day}`;
+    // The next two acts earned stars before Today and the Launch were removed; those stars stay readable.
     case 'daily_solved':
       return `Spot the flaw found · ${day}`;
     case 'launch_finished':
@@ -140,129 +139,10 @@ export function starsOfCurrent(view: Pick<SkyReady, 'sky' | 'stars'>): readonly 
 export const momentsOfCurrent = (view: Pick<SkyReady, 'sky' | 'stars'>): readonly RoomStar[] =>
   [...starsOfCurrent(view)].reverse();
 
-// --- Today ----------------------------------------------------------------------------------
-
-export interface RoomTodayState {
-  /** `unavailable`: not a member, or no such room; the screen says so without saying why. */
-  readonly phase: 'loading' | 'ready' | 'unavailable' | 'failed';
-  readonly view: TodayReady | undefined;
-  readonly offline: boolean;
-  readonly working: boolean;
-  /** The last tap was refused (the item changed meanwhile); the screen says so and shows how it stands. */
-  readonly refused: boolean;
-  /**
-   * The last tap was not kept: recording is paused (the person's choice) or this device's settings were out of date. Nothing
-   * was stored and the key stays on the server; the screen says so and the tap can be made again (D-176).
-   */
-  readonly notSaved: 'recording_paused' | 'recording_generation_stale' | undefined;
-  /** The item whose last tap earned the room a star, so the card can say "+1 star for the room" once. */
-  readonly starFor: string | undefined;
-}
-
-export interface RoomTodayController {
-  readonly getState: () => RoomTodayState;
-  readonly subscribe: (listener: () => void) => () => void;
-  readonly load: () => Promise<void>;
-  /**
-   * Taps one sentence of today's Spot the flaw. The tap is final: a retry after an unknown outcome is the same command
-   * and a second tap on a finished item changes nothing. While recording is paused nothing is sent (the server would keep the
-   * tap, so it refuses). Returns whether the server accepted and kept it.
-   */
-  readonly solve: (ritualId: string, sentence: number) => Promise<boolean>;
-}
-
-export interface RoomTodayOptions {
+export interface RoomSkyOptions {
   readonly scope: AccountScope;
   readonly roomId: string;
   readonly newId: () => string;
-}
-
-const initialToday: RoomTodayState = {
-  phase: 'loading',
-  view: undefined,
-  offline: false,
-  working: false,
-  refused: false,
-  notSaved: undefined,
-  starFor: undefined,
-};
-
-/**
- * One room's Today: the day's question and Spot the flaw as an operator approved them, and the member's own tap. The
- * server owns the key, so a view carries it only after the member has tapped. Nothing here is evidence or a score.
- */
-export function createRoomToday(options: RoomTodayOptions): RoomTodayController {
-  const { scope, roomId, newId } = options;
-  const listeners = new Set<() => void>();
-  const run = intentRunner(newId);
-  let state = initialToday;
-  const publish = (patch: Partial<RoomTodayState>): void => {
-    if (!scope.active) return;
-    state = { ...state, ...patch };
-    for (const listener of [...listeners]) listener();
-  };
-
-  async function load(): Promise<void> {
-    try {
-      const answer = await scope.api.rooms.today({ version: VERSION, readId: newId(), roomId });
-      if (answer.status === 'unavailable') publish({ phase: 'unavailable', view: undefined, offline: false });
-      else publish({ phase: 'ready', view: answer, offline: false });
-    } catch (error) {
-      const failure = talkFailure(error);
-      if (failure === 'ended') return;
-      if (failure === 'unavailable') publish({ phase: 'unavailable', view: undefined });
-      else if (state.phase === 'loading') publish({ phase: 'failed', offline: failure === 'offline' });
-      else publish({ offline: true });
-    }
-  }
-
-  return {
-    getState: () => state,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    },
-    load,
-    async solve(ritualId, sentence) {
-      if (state.working) return false;
-      if (scope.recording?.getState().policy?.on === false) {
-        publish({ refused: false, notSaved: 'recording_paused' });
-        return false;
-      }
-      publish({ working: true, refused: false, notSaved: undefined });
-      const outcome = await run(`solve:${ritualId}`, async (commandId) => {
-        const recordingGeneration = await scope.recording?.generation();
-        if (recordingGeneration === undefined) throw new Error('recording_policy_unavailable');
-        return scope.api.rooms.solveFlaw({
-          version: VERSION,
-          commandId,
-          roomId,
-          ritualId,
-          sentence,
-          recordingGeneration,
-        });
-      });
-      publish({ working: false });
-      if (outcome.kind === 'ended') return false;
-      if (outcome.kind === 'offline') {
-        publish({ offline: true });
-        return false;
-      }
-      if (outcome.kind === 'refused') {
-        publish({ refused: true });
-        await load();
-        return false;
-      }
-      if (outcome.value.outcome === 'not_saved') {
-        publish({ notSaved: outcome.value.reason });
-        await scope.recording?.refresh();
-        return false;
-      }
-      publish({ starFor: outcome.value.star ? ritualId : undefined });
-      await load();
-      return true;
-    },
-  };
 }
 
 // --- The sky --------------------------------------------------------------------------------
@@ -307,7 +187,7 @@ const initialSky: RoomSkyState = {
 };
 
 /** One room's sky for a member: its stars, its constellation, and the name vote while one is open. */
-export function createRoomSky(options: RoomTodayOptions): RoomSkyController {
+export function createRoomSky(options: RoomSkyOptions): RoomSkyController {
   const { scope, roomId, newId } = options;
   const listeners = new Set<() => void>();
   const run = intentRunner(newId);

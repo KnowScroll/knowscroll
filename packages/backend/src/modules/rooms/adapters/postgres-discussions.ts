@@ -318,6 +318,8 @@ export const discussionStore: DiscussionStore = {
         'message.topic_discussion_id',
       ])
       .where('discussion.room_id', '=', lock.roomId)
+      // A stored Today channel (removed in v6) is never listed, so a catch-up cannot link it.
+      .where('discussion.kind', '<>', 'today')
       .where('message.hidden_at', 'is', null)
       .where('message.recorded_at', '>', query.after)
       .where('message.recorded_at', '<=', query.through)
@@ -337,7 +339,7 @@ export const discussionStore: DiscussionStore = {
       select count(*) as n from (
         select 1 from rooms.messages message
         join rooms.discussions discussion on discussion.discussion_id = message.discussion_id
-        where discussion.room_id = ${lock.roomId}::uuid and message.hidden_at is null
+        where discussion.room_id = ${lock.roomId}::uuid and discussion.kind <> 'today' and message.hidden_at is null
           and message.recorded_at > ${since}
           and (message.body_text is not null or message.asset_id is not null)
           and message.author_account_id is distinct from ${accountId}::uuid
@@ -383,16 +385,6 @@ export const discussionStore: DiscussionStore = {
     return row === undefined ? undefined : discussionOf(row);
   },
 
-  async today(lock) {
-    const row = await trxOf(lock)
-      .selectFrom('rooms.discussions')
-      .select(DISCUSSION_COLUMNS)
-      .where('room_id', '=', lock.roomId)
-      .where('kind', '=', 'today')
-      .executeTakeFirst();
-    return row === undefined ? undefined : discussionOf(row);
-  },
-
   async lastMessageAt(lock) {
     // One probe of `messages_latest_visible` per discussion, newest first, so a read never scans a room's messages.
     const result = await sql<{ latest: Date | string | null }>`
@@ -415,6 +407,8 @@ export const discussionStore: DiscussionStore = {
       .select(DISCUSSION_COLUMNS)
       .where('room_id', '=', lock.roomId)
       .where('pinned_at', 'is not', null)
+      // A stored Today channel (removed in v6) is never shown or linked, even if it was once pinned.
+      .where('kind', '<>', 'today')
       .orderBy('pinned_at', 'desc')
       .limit(1)
       .executeTakeFirst();
