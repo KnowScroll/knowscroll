@@ -1,4 +1,4 @@
-import { sql } from 'kysely';
+import { sql, type RawBuilder } from 'kysely';
 import { declareErasure } from '../../../infrastructure/erasure/declaration.js';
 import { exportReading, type ModuleErasure, type ModuleExport } from '../../../infrastructure/erasure/registry.js';
 import { deleteClearJobPayloads, deleteJobPayloads } from '../../../infrastructure/jobs/erasure.js';
@@ -108,25 +108,47 @@ async function failQueuedTurns(trx: ReturnType<typeof transactionOf>, universeId
 }
 
 /**
- * Takes the row of every room the account wrote in, shared and in id order, before anything else of theirs is touched. A
- * hide and a keep-out take it shared, and the residents' memory takes it exclusively before it stores words: so a memory
- * that read this person's messages is either written before this deletion starts (and erased below) or after it commits
- * (and cannot read them), never in between (D-247). Shared locks do not wait for each other, so deletions and sends are
- * not slowed down.
+ * Takes the row of every room that deletion touches, in one pass in id order, before anything else of the account is touched. Two
+ * deletions that reach the same rooms then queue behind each other in the same order and never in a circle.
+ *
+ * A private room the account makes or sits in (and a deleted room that still names it as maker) is changed below, so it is taken
+ * exclusively. A room the account only wrote in is taken shared: a hide and a keep-out take it shared, and the residents' memory
+ * takes it exclusively before it stores words, so a memory that read this person's messages is either written before this deletion
+ * starts (and erased below) or after it commits (and cannot read them), never in between (D-247). Shared locks do not wait for
+ * each other, so deletions and sends are not slowed down. A send in flight holds its room and then its discussion, so the rooms
+ * come before any discussion.
  */
 async function lockRoomsOf(trx: ReturnType<typeof transactionOf>, account: string): Promise<void> {
-  // The private rooms the person looks after or sits in are changed below (the maker's role passes on, an emptied room is deleted),
-  // so they are taken exclusively first, in id order, before any discussion: a send in flight holds its room and then its discussion.
-  await sql`select room_id from rooms.rooms
-    where kind = 'private' and status <> 'deleted' and (maker_account_id = ${account}::uuid
-      or room_id in (select room_id from rooms.members where account_id = ${account}::uuid and ended_at is null))
-    order by room_id for update`.execute(trx);
-  await sql`select room_id from rooms.rooms
-    where room_id in (select discussion.room_id from rooms.messages message
+  const rooms = await sql<{ room_id: string; exclusive: boolean }>`
+    select room_id, bool_or(exclusive) as exclusive from (
+      select room_id, true as exclusive from rooms.rooms
+      where kind = 'private' and (
+        maker_account_id = ${account}::uuid
+        or (status <> 'deleted'
+          and room_id in (select room_id from rooms.members where account_id = ${account}::uuid and ended_at is null)))
+      union all
+      select discussion.room_id, false from rooms.messages message
       join rooms.discussions discussion on discussion.discussion_id = message.discussion_id
-      where message.author_account_id = ${account}::uuid)
-    order by room_id for share`.execute(trx);
+      where message.author_account_id = ${account}::uuid
+    ) as wanted
+    group by room_id
+    order by room_id`.execute(trx);
+  for (const { room_id: roomId, exclusive } of rooms.rows) {
+    await (
+      exclusive
+        ? sql`select 1 from rooms.rooms where room_id = ${roomId}::uuid for update`
+        : sql`select 1 from rooms.rooms where room_id = ${roomId}::uuid for share`
+    ).execute(trx);
+  }
 }
+
+/**
+ * True for an account that is not being deleted itself. A member who is already fenced for deletion is not handed a room: their own
+ * deletion holds their account row, and the hand-over would wait on it while they wait on the room rows held here. Such a member is
+ * as good as gone, so a room left with only them is deleted now.
+ */
+const staysAccount = (accountId: RawBuilder<string>) =>
+  sql<boolean>`exists (select 1 from identity.accounts keeper where keeper.id = ${accountId} and keeper.status <> 'deleting')`;
 
 /**
  * What a private room does when the account that sits in it is deleted. A room that would be left with nobody is deleted (hidden
@@ -143,18 +165,19 @@ async function settlePrivateRooms(trx: ReturnType<typeof transactionOf>, account
           or room_id in (select room_id from rooms.members where account_id = ${account}::uuid and ended_at is null))
         and not exists (
           select 1 from rooms.members other
-          where other.room_id = rooms.rooms.room_id and other.account_id <> ${account}::uuid and other.ended_at is null)`.execute(
-      trx,
-    ),
+          where other.room_id = rooms.rooms.room_id and other.account_id <> ${account}::uuid and other.ended_at is null
+            and ${staysAccount(sql`other.account_id`)})`.execute(trx),
   );
   changed += count(
     await sql`update rooms.rooms room set maker_account_id = (
         select other.account_id from rooms.members other
         where other.room_id = room.room_id and other.account_id <> ${account}::uuid and other.ended_at is null
+          and ${staysAccount(sql`other.account_id`)}
         order by other.joined_at, other.account_id limit 1)
       where room.maker_account_id = ${account}::uuid and room.status <> 'deleted'`.execute(trx),
   );
-  // A room that was already deleted may still name the account as its maker: the name goes with the account.
+  // A room that was already deleted may still name the account as its maker: the name goes with the account. It is one of the rooms
+  // `lockRoomsOf` took exclusively in id order, so this statement waits for nobody.
   changed += count(
     await sql`update rooms.rooms set maker_account_id = null
       where maker_account_id = ${account}::uuid and status = 'deleted'`.execute(trx),
@@ -307,8 +330,8 @@ export const roomsErasure: ModuleErasure = declareErasure({
   /**
    * Account deletion, after every universe eraser (D-043). Idempotent: a second run finds nothing to
    * change. Only rows keyed by this account, and the discussions' atomic counters, are touched. The rooms the
-   * person wrote in are held shared first (the memory's writer takes them exclusively); that does not wait for
-   * a send or a hide, so it is safe beside them.
+   * person wrote in are held shared first and the private rooms they sit in exclusively, in one pass in id order (see
+   * `lockRoomsOf`); a shared hold does not wait for a send or a hide, so it is safe beside them.
    */
   async eraseAccount(scope) {
     const trx = transactionOf(scope.personal);

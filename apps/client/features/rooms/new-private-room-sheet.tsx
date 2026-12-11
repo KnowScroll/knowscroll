@@ -1,4 +1,12 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MutableRefObject,
+  type ReactNode,
+} from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import {
   NEW_PRIVATE_ROOM_FRIENDS_MAX,
@@ -28,10 +36,13 @@ function NewPrivateRoomForm({
   scope,
   onClose,
   onMade,
+  holdingRef,
 }: {
   readonly scope: AccountScope;
   readonly onClose: () => void;
   readonly onMade: (roomId: string) => void;
+  /** Set while the room is being made or its answer is not known: the sheet must stay, with this form's command. */
+  readonly holdingRef: MutableRefObject<boolean>;
 }) {
   const [session] = useState<NewPrivateRoom>(() => createNewPrivateRoom({ scope, newId: newCommandId }));
   const state = useSyncExternalStore(session.subscribe, session.getState, session.getState);
@@ -41,9 +52,20 @@ function NewPrivateRoomForm({
   const { create } = state;
   const locked = create.status === 'creating' || create.status === 'unconfirmed' || create.status === 'created';
   const madeId = create.status === 'created' ? create.roomId : undefined;
-  // The room is made once; the person lands in it as soon as the server's receipt says so.
+  const pending = create.status === 'creating' || create.status === 'unconfirmed';
   useEffect(() => {
-    if (madeId !== undefined) onMade(madeId);
+    holdingRef.current = pending;
+    return () => {
+      holdingRef.current = false;
+    };
+  }, [holdingRef, pending]);
+  // The room is made once; the person lands in it as soon as the server's receipt says so. The parent may render again with a new
+  // handler (making the room refreshes the room list), which must not announce the same room twice.
+  const announced = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (madeId === undefined || announced.current === madeId) return;
+    announced.current = madeId;
+    onMade(madeId);
   }, [madeId, onMade]);
   return (
     // The form scrolls under the sheet's title, so a long list of friends or a large text size never hides the button's way.
@@ -123,9 +145,21 @@ export function NewPrivateRoomSheet({
   readonly onClose: () => void;
   readonly onMade: (roomId: string) => void;
 }) {
+  // While the room is being made, or its answer was lost, the scrim, Close, Esc and Back do nothing: closing would drop the form's
+  // command, and "Trying again makes the same room" would no longer be true. Cancel is the person's own way out of a lost answer.
+  const holdingRef = useRef(false);
+  const closeUnlessHolding = useCallback(() => {
+    if (!holdingRef.current) onClose();
+  }, [onClose]);
   return (
-    <BottomSheet visible={visible} title="New private room" onClose={onClose} testID="new-private-room-sheet" fit>
-      {visible ? <NewPrivateRoomForm scope={scope} onClose={onClose} onMade={onMade} /> : null}
+    <BottomSheet
+      visible={visible}
+      title="New private room"
+      onClose={closeUnlessHolding}
+      testID="new-private-room-sheet"
+      fit
+    >
+      {visible ? <NewPrivateRoomForm scope={scope} onClose={onClose} onMade={onMade} holdingRef={holdingRef} /> : null}
     </BottomSheet>
   );
 }

@@ -321,6 +321,31 @@ describe('private rooms (real PostgreSQL)', () => {
       expect((await remove(maker, member!)).kind).toBe('refused');
     });
 
+    it('lets the maker pin and unpin a topic, and shows the pin to every member, who cannot pin', async () => {
+      const maker = await person();
+      const [member] = await friendsOf(maker, 1);
+      const roomId = await makePrivateRoom(world, maker, { friends: [member!] });
+      await joinWith(member!, roomId);
+      const topicId = await startTopic(world, member!, roomId, 'A thing to keep at the top');
+      const pin = (who: Friend, discussionId: string, pinned: boolean) =>
+        world.rooms.pin(who.authority, { version, commandId: randomUUID(), roomId, discussionId, pinned });
+      const pinnedFor = async (who: Friend) =>
+        (await memberView(world, who, roomId)).discussions
+          .filter((item) => item.pinned)
+          .map((item) => item.discussionId);
+      expect((await pin(member!, topicId, true)).kind).toBe('refused');
+      expect(await pinnedFor(maker)).toEqual([]);
+      unwrap(await pin(maker, topicId, true));
+      expect(await pinnedFor(member!)).toEqual([topicId]);
+      expect((await pin(member!, topicId, false)).kind).toBe('refused');
+      expect(await pinnedFor(member!)).toEqual([topicId]);
+      unwrap(await pin(maker, topicId, false));
+      expect(await pinnedFor(member!)).toEqual([]);
+      // General is where everyone lands: it is never pinned, not even by the maker.
+      const general = (await memberView(world, maker, roomId)).general.discussionId;
+      expect((await pin(maker, general, true)).kind).toBe('refused');
+    });
+
     it('does not let a moderator’s command do what only the maker may, and has no moderator at all', async () => {
       const maker = await person();
       const [member] = await friendsOf(maker, 1);

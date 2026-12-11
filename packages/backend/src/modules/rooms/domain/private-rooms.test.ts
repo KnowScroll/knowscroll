@@ -5,6 +5,7 @@ import {
   fitsInRoom,
   makerMayRemove,
   mayInvite,
+  mayLookAfter,
   privateRoomSlug,
   strangerMayPreview,
   successorOf,
@@ -22,6 +23,25 @@ describe('who may invite', () => {
   it('lets no one invite into a kind that has no invitations', () => {
     expect(mayInvite('library', { invitesOpen: true, isMaker: false })).toBe(false);
     expect(mayInvite('engine', { invitesOpen: true, isMaker: true })).toBe(false);
+  });
+});
+
+describe('who looks after a room', () => {
+  const nobody = { isMaker: false, isModerator: false };
+  it('is the maker of a private room, and never a moderator there', () => {
+    expect(mayLookAfter('private', { ...nobody, isMaker: true })).toBe(true);
+    expect(mayLookAfter('private', nobody)).toBe(false);
+    expect(mayLookAfter('private', { ...nobody, isModerator: true })).toBe(false);
+  });
+
+  it('is a moderator of a library room, and never a maker', () => {
+    expect(mayLookAfter('library', { ...nobody, isModerator: true })).toBe(true);
+    expect(mayLookAfter('library', nobody)).toBe(false);
+    expect(mayLookAfter('library', { ...nobody, isMaker: true })).toBe(false);
+  });
+
+  it('is the operator of an engine room, who is no member', () => {
+    expect(mayLookAfter('engine', { isMaker: true, isModerator: true })).toBe(false);
   });
 });
 

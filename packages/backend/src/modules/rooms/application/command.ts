@@ -1,11 +1,15 @@
 import type { z } from 'zod';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
 import { isModerator } from '../domain/membership.js';
+import { mayLookAfter } from '../domain/private-rooms.js';
 import { enterRoom, type EnteredRoom } from './gate.js';
 import { ok, refuse, roomEnvelope, type MemberRow, type Result, type RoomPorts } from './ports.js';
 
-/** Who may run a command: anyone signed in, any current member, only a moderator, or only the maker of a private room. */
-export type Requires = 'anyone' | 'member' | 'moderator' | 'maker';
+/**
+ * Who may run a command: anyone signed in, any current member, only a moderator, only the maker of a private room, or whoever the
+ * room's kind says looks after it (`care`: the maker of a private room, a moderator of a library room).
+ */
+export type Requires = 'anyone' | 'member' | 'moderator' | 'maker' | 'care';
 
 export interface CommandContext {
   readonly scope: PersonalScopeTx;
@@ -75,7 +79,10 @@ function mayRun(entered: EnteredRoom, requires: Requires): boolean {
   if (requires === 'anyone') return true;
   if (entered.member === undefined) return false;
   if (requires === 'member') return true;
-  if (requires === 'maker') return entered.standing.room.makerAccountId === entered.owner.accountId;
+  const isMaker = entered.standing.room.makerAccountId === entered.owner.accountId;
+  if (requires === 'maker') return isMaker;
+  if (requires === 'care')
+    return mayLookAfter(entered.standing.room.kind, { isMaker, isModerator: isModerator(entered.member.role) });
   return isModerator(entered.member.role);
 }
 

@@ -16,7 +16,18 @@ import { SkyContent } from './sky-content';
 import { TopicsList } from './topics-list';
 
 type Member = Extract<RoomView, { status: 'member' }>;
-type Page = 'root' | 'about' | 'ai' | 'notify' | 'pins' | 'sky' | 'moderation' | 'invite' | 'members' | 'name-look';
+type Page =
+  | 'root'
+  | 'leave-last'
+  | 'about'
+  | 'ai'
+  | 'notify'
+  | 'pins'
+  | 'sky'
+  | 'moderation'
+  | 'invite'
+  | 'members'
+  | 'name-look';
 
 const LEVEL_WORDS: Record<RoomAiLevel, string> = { lively: 'Lively', quieter: 'Quieter', off: 'Off' };
 
@@ -177,12 +188,29 @@ export function RoomMenu({
             size="sm"
             busy={state.working}
             onPress={() => {
+              // The last person to leave deletes the room, so they are asked first; anyone else leaves at once.
+              if (view.memberTotal <= 1) return setPage('leave-last');
               close();
               void controller.leave();
             }}
             testID="leave-room"
           />
         </View>
+      ) : page === 'leave-last' ? (
+        <PageFrame title="Leave room" onBack={() => setPage('root')}>
+          <Text variant="bodyS">You’re the last one here. Leaving deletes the room and its messages.</Text>
+          <Button
+            label="Delete the room"
+            variant="primary"
+            busy={state.working}
+            onPress={() => {
+              close();
+              void controller.leave();
+            }}
+            testID="leave-room-confirm"
+          />
+          <Button label="Stay" variant="ghost" onPress={() => setPage('root')} />
+        </PageFrame>
       ) : page === 'root' ? (
         <View style={styles.list}>
           <Text variant="meta" color={content.ink2}>

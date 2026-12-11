@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { PRIVATE_ROOM_LOOKS, type AccountScope } from '@knowscroll/client-core';
 import { DisplayProvider } from '@knowscroll/ui';
 import { id, person } from './room-fixtures';
@@ -106,6 +106,71 @@ describe('the New private room sheet (V6_P09)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(calls).toHaveLength(2));
     expect(calls[0]?.commandId).toBe(calls[1]?.commandId);
+  });
+
+  /** Every way the platform closes a sheet: the scrim, the header's Close, and Esc, Android Back or the swipe (the modal's request). */
+  const dismissEveryWay = async () => {
+    await fireEvent.press(screen.getByTestId('new-private-room-sheet-scrim', { includeHiddenElements: true }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    await fireEvent(screen.getByTestId('new-private-room-sheet-modal'), 'requestClose');
+  };
+
+  it('closes from the scrim, Close and Back while nothing is being made', async () => {
+    const { scope } = scopeOf(() => Promise.resolve({ roomId: id(77) }));
+    const onClose = jest.fn();
+    await open(scope, jest.fn(), onClose);
+    await dismissEveryWay();
+    expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps the sheet and its command while the room is being made, whichever way it is dismissed', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const { scope } = scopeOf(() => new Promise((resolve) => (answer = resolve)));
+    const onClose = jest.fn();
+    const onMade = jest.fn();
+    await open(scope, onMade, onClose);
+    await fireEvent.changeText(screen.getByLabelText('Name'), 'Gang');
+    await fireEvent.press(screen.getByRole('button', { name: 'Make the room' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Making the room' })).toBeOnTheScreen());
+    await dismissEveryWay();
+    expect(onClose).not.toHaveBeenCalled();
+    await act(() => answer({ roomId: id(77) }));
+    await waitFor(() => expect(onMade).toHaveBeenCalledWith(id(77)));
+  });
+
+  it('keeps the sheet when the answer was lost, so trying again is for the same room', async () => {
+    const { scope, calls } = scopeOf(() => Promise.reject(new TypeError('network')));
+    const onClose = jest.fn();
+    await open(scope, jest.fn(), onClose);
+    await fireEvent.changeText(screen.getByLabelText('Name'), 'Gang');
+    await fireEvent.press(screen.getByRole('button', { name: 'Make the room' }));
+    expect(await screen.findByText(/Couldn’t confirm the room was made/)).toBeOnTheScreen();
+    await dismissEveryWay();
+    expect(onClose).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[0]?.commandId).toBe(calls[1]?.commandId);
+  });
+
+  it('lands in the room once, even when the parent renders again with a new handler', async () => {
+    const { scope } = scopeOf(() => Promise.resolve({ roomId: id(77) }));
+    const first = jest.fn();
+    const second = jest.fn();
+    const view = await open(scope, first);
+    await fireEvent.changeText(screen.getByLabelText('Name'), 'Gang');
+    await fireEvent.press(screen.getByRole('button', { name: 'Make the room' }));
+    await waitFor(() => expect(first).toHaveBeenCalledTimes(1));
+    // The room list is refreshed by making the room, so the parent renders again with a handler of its own making.
+    await view.rerender(
+      <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+        <QueryClientProvider client={(scope as unknown as { queryClient: QueryClient }).queryClient}>
+          <NewPrivateRoomSheet scope={scope} visible onClose={jest.fn()} onMade={second} />
+        </QueryClientProvider>
+      </DisplayProvider>,
+    );
+    await act(() => undefined);
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).not.toHaveBeenCalled();
   });
 
   it('says so when the person has no friends yet, and still lets them make the room', async () => {

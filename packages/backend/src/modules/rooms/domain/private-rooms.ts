@@ -16,6 +16,18 @@ export function mayInvite(
   return RULES[kind].invite === 'members' && (facts.isMaker || facts.invitesOpen);
 }
 
+/**
+ * Whether a member does what the room's kind says its keeper does (pinning a topic): the maker of a private room, a moderator of a
+ * library room. An engine room is looked after by the operator, who is no member, so no member does.
+ */
+export function mayLookAfter(
+  kind: RoomKind,
+  facts: { readonly isMaker: boolean; readonly isModerator: boolean },
+): boolean {
+  const care = RULES[kind].care;
+  return care === 'maker' ? facts.isMaker : care === 'moderator' ? facts.isModerator : false;
+}
+
 /** Whether a person who has made `made` private rooms (not counting deleted ones) may make one more. */
 export const canMakeAnother = (made: number, limit: number): boolean => made < limit;
 

@@ -410,8 +410,8 @@ export function makeDiscussionCommands(p: RoomPorts) {
     },
 
     /**
-     * A moderator pins a discussion at the top of the room or lets it go. A pin organises the room's
-     * list; it moves nobody's player, changes nobody's universe and starts no production.
+     * Whoever looks after the room (a moderator, or the maker of a private room) pins a discussion at the top of the room or lets
+     * it go. A pin organises the room's list; it moves nobody's player, changes nobody's universe and starts no production.
      */
     pin(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof DiscussionPinAcceptanceSchema>>> {
       const parsed = PinDiscussionSchema.safeParse(input);
@@ -423,7 +423,7 @@ export function makeDiscussionCommands(p: RoomPorts) {
         roomId: command.roomId,
         request: command,
         acceptance: DiscussionPinAcceptanceSchema,
-        requires: 'moderator',
+        requires: 'care',
         mode: 'read',
         async decide({ scope, entered, now }) {
           const found = await discussionOf(entered.lock, command.discussionId);

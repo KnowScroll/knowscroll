@@ -134,6 +134,9 @@ describe('Invite friends', () => {
     await fireEvent.press(await screen.findByRole('checkbox', { name: 'Omar' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Invite 1 friend' }));
     expect(await screen.findByText(/Couldn’t invite Omar/)).toBeOnTheScreen();
+    // The room refuses for every reason with one word, so the words say no more than that.
+    expect(screen.getByText(/They may already be in the room, or invites are off\./)).toBeOnTheScreen();
+    expect(screen.queryByText(/friend any more/)).toBeNull();
     expect(screen.getByRole('checkbox', { name: 'Omar' })).toBeEnabled();
   });
 
@@ -149,6 +152,50 @@ describe('Invite friends', () => {
     await fireEvent.press(screen.getByTestId('menu-invite'));
     await screen.findAllByRole('checkbox');
     expect(screen.queryByRole('switch', { name: 'Anyone in the room can invite' })).toBeNull();
+  });
+});
+
+describe('Pins', () => {
+  const pinnedTopic = {
+    discussionId: id(60),
+    kind: 'topic' as const,
+    title: 'Where to eat',
+    pinned: true,
+    lastActivityAt: '2026-12-12T08:00:00.000Z',
+    replyCount: 0,
+  };
+
+  it('says the maker pinned it, and who can pin when nothing is', async () => {
+    await open(privateMember('member', { discussions: [pinnedTopic] }), controller(), 'member');
+    await fireEvent.press(screen.getByTestId('menu-pins'));
+    expect(screen.getByText('Pinned by the maker')).toBeOnTheScreen();
+    expect(screen.queryByText(/moderator/)).toBeNull();
+    await screen.unmount();
+    await open(privateMember('maker'));
+    await fireEvent.press(screen.getByTestId('menu-pins'));
+    expect(screen.getByText('The maker can pin a discussion to the top of the room.')).toBeOnTheScreen();
+  });
+});
+
+describe('Leave room', () => {
+  it('leaves at once while other people are in the room', async () => {
+    const { c } = await open(privateMember('member'), controller(), 'member');
+    await fireEvent.press(screen.getByTestId('leave-room'));
+    expect(c.leave).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/last one here/)).toBeNull();
+  });
+
+  it('asks first when the person is the last one, because leaving deletes the room', async () => {
+    const { c } = await open(privateMember('maker', { memberTotal: 1 }));
+    await fireEvent.press(screen.getByTestId('leave-room'));
+    expect(c.leave).not.toHaveBeenCalled();
+    expect(screen.getByText('You’re the last one here. Leaving deletes the room and its messages.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Stay' }));
+    expect(c.leave).not.toHaveBeenCalled();
+    expect(screen.getByTestId('leave-room')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('leave-room'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete the room' }));
+    expect(c.leave).toHaveBeenCalledTimes(1);
   });
 });
 

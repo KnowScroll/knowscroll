@@ -32,8 +32,9 @@ function peopleOf(
 /**
  * "Invite friends" (V6_P12): tick friends and invite them. Each is invited, never added: they join when they answer, and see the
  * invitation in Talk. A friend already in the room says so; one invited just now says "Invited". The maker also chooses whether any
- * member may invite; a member sees this page only while the maker allows it. Every invitation is the room's own command, so a
- * friend who is no longer a friend is refused one by one and named, and the others still go.
+ * member may invite; a member sees this page only while the maker allows it. Every invitation is the room's own command, so an
+ * invitation the room refuses is named, and the others still go. The room refuses every one with the same word, whatever the reason
+ * (already in, invites off, no longer a friend, a full room), so as not to tell anything about the friend; the words here say no more.
  */
 export function InvitePage({
   scope,
@@ -98,7 +99,7 @@ export function InvitePage({
         <Banner
           kind="error"
           lead={`Couldn’t invite ${failed.join(', ')}.`}
-          message="They may not be your friend any more. Try again later."
+          message="They may already be in the room, or invites are off."
         />
       )}
       {count === 0 ? null : (
