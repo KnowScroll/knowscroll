@@ -25,9 +25,11 @@ import type { UniverseMapSession, UniverseViewSession } from '../universe-sessio
  * outer stop and the fades are measured from. A universe without groups keeps `universe`, as before.
  *
  * `galaxy` (#928) is a star that outgrew itself: its topics became stars round a black hole. It stands between where its
- * star stood (a cluster, or your first stars) and one of its stars. No universe has one yet: the promotion rule waits for
- * the owner's yes, so today only the developer gallery draws it (`galaxy/`, `/gallery-space?scene=galaxy`), and no view
- * of the map is at it (`stopOf` never says it).
+ * star stood (a cluster, or your first stars) and one of its stars. It is for your own Universe, where the groups read
+ * says a system is a galaxy (`GalaxyAt`): the view of that system is the galaxy stop (`stopOf` gives it only when told which
+ * systems are galaxies, so a universe with none is as it was), a topic of it (the planet view) is one of its stars, and a
+ * facet of that topic (a region) is the star's planet (`galaxy/`). The black hole ("the heart") is a stop of the galaxy, not a
+ * level: the same view with the device-only flag {@link GalaxyAt.heart}, which is {@link VoyageTarget.heart}.
  */
 export type Stop = 'outer' | 'web' | 'supercluster' | 'cluster' | 'universe' | 'galaxy' | 'star' | 'planet' | 'ground';
 
@@ -35,6 +37,18 @@ export type Stop = 'outer' | 'web' | 'supercluster' | 'cluster' | 'universe' | '
 export interface GroupStop {
   readonly level: 'supercluster' | 'cluster';
   readonly id: string;
+}
+
+/**
+ * Which systems of the map are galaxies (#928), and whether the person is at the heart of the one they are in. Absent
+ * (null) for a universe with no galaxy, for a friend's Universe and for the gallery: every function that takes it then
+ * answers exactly as it did before galaxies.
+ */
+export interface GalaxyAt {
+  /** The galaxy systems' ids (`GroupIndex.galaxies`). */
+  readonly galaxies: ReadonlySet<string>;
+  /** At the black hole of the galaxy in view: the device-only flag, never stored. */
+  readonly heart: boolean;
 }
 
 /** What a stop shows, wherever it is drawn. */
@@ -82,6 +96,8 @@ export interface VoyageTarget {
   readonly stop: Stop;
   /** The supercluster or cluster in view at those stops (its id); absent or null at every other stop. */
   readonly groupId?: string | null;
+  /** At the black hole of the galaxy `systemId` (the `galaxy` stop only); absent everywhere else. */
+  readonly heart?: boolean;
   /** The star the place is at or in; null for the whole universe. */
   readonly systemId: string | null;
   /** The planet the place is at or in; null at a star or the whole universe. */
@@ -96,9 +112,17 @@ export interface VoyageTarget {
  * whole universe is `outer` instead when `outer` says the person has gone past its rim, or `web` when `web` says they are at
  * the whole web (`outer` wins): neither is stored anywhere.
  */
-export function stopOf(view: UniverseView, outer = false, web = false, group: GroupStop | null = null): Stop {
+export function stopOf(
+  view: UniverseView,
+  outer = false,
+  web = false,
+  group: GroupStop | null = null,
+  galaxy: GalaxyAt | null = null,
+): Stop {
   if (view.kind === 'universe') return outer ? 'outer' : web ? 'web' : (group?.level ?? 'universe');
-  if (view.kind === 'system') return 'star';
+  if (view.kind === 'system') return galaxy?.galaxies.has(view.system.objectId) === true ? 'galaxy' : 'star';
+  // A topic of a galaxy is one of its stars and has no ground: a facet (a region) of it is the star's planet.
+  if (galaxy?.galaxies.has(view.planet.parentId) === true) return view.selectedRegion ? 'planet' : 'star';
   return view.landed ? 'ground' : 'planet';
 }
 
@@ -107,15 +131,30 @@ export function stopOf(view: UniverseView, outer = false, web = false, group: Gr
  * the supercluster or cluster in view for a universe with groups (the caller falls back to the home supercluster), and
  * null for one without.
  */
-export function targetOf(view: UniverseView, outer = false, web = false, group: GroupStop | null = null): VoyageTarget {
+export function targetOf(
+  view: UniverseView,
+  outer = false,
+  web = false,
+  group: GroupStop | null = null,
+  galaxy: GalaxyAt | null = null,
+): VoyageTarget {
   if (view.kind === 'universe') {
     const stop = stopOf(view, outer, web, group);
     const groupId = stop === 'supercluster' || stop === 'cluster' ? group?.id : undefined;
     return { stop, ...(groupId === undefined ? {} : { groupId }), systemId: null, planetId: null, regionId: null };
   }
-  if (view.kind === 'system') return { stop: 'star', systemId: view.system.objectId, planetId: null, regionId: null };
+  if (view.kind === 'system') {
+    const stop = stopOf(view, false, false, null, galaxy);
+    return {
+      stop,
+      ...(stop === 'galaxy' && galaxy?.heart === true ? { heart: true } : {}),
+      systemId: view.system.objectId,
+      planetId: null,
+      regionId: null,
+    };
+  }
   return {
-    stop: stopOf(view),
+    stop: stopOf(view, false, false, null, galaxy),
     systemId: view.planet.parentId,
     planetId: view.planet.objectId,
     regionId: view.selectedRegion?.objectId ?? null,
@@ -128,24 +167,35 @@ export function targetOf(view: UniverseView, outer = false, web = false, group: 
  */
 export function targetKey(target: VoyageTarget): string {
   const place = `${target.stop}|${target.systemId ?? ''}|${target.planetId ?? ''}|${target.regionId ?? ''}`;
-  // Only a supercluster or cluster stop has a group; every other key is as it always was.
-  return target.groupId ? `${place}|${target.groupId}` : place;
+  // Only a supercluster or cluster stop has a group, and only a galaxy's heart a flag; every other key is as it always was.
+  const grouped = target.groupId ? `${place}|${target.groupId}` : place;
+  return target.heart === true ? `${grouped}|heart` : grouped;
 }
 
 /**
  * True on the ground of a whole planet, with no region chosen: one step up is that planet's globe, not its star. A
- * chosen region climbs to the ground first (`selectedRegion`), so this is false for it.
+ * chosen region climbs to the ground first (`selectedRegion`), so this is false for it. A topic of a galaxy has no globe
+ * to climb to (it is one of the galaxy's stars), so for it this is false and one step up is the galaxy.
  */
-export function climbsToGlobe(view: UniverseView): boolean {
-  return view.kind === 'planet' && view.landed && view.selectedRegion === undefined;
+export function climbsToGlobe(view: UniverseView, galaxies: ReadonlySet<string> | null = null): boolean {
+  return (
+    view.kind === 'planet' &&
+    view.landed &&
+    view.selectedRegion === undefined &&
+    galaxies?.has(view.planet.parentId) !== true
+  );
 }
 
 /**
  * One stop up the ladder: the ground climbs to its planet's globe, everything else to its parent. The Back pill's
  * `up` goes from a landed planet straight to its system, which would skip the planet stop. Returns whether it moved.
  */
-export function climbOneStop(session: UniverseMapSession, view: UniverseView): boolean {
-  if (view.kind === 'planet' && climbsToGlobe(view)) return session.focus(view.planet.objectId);
+export function climbOneStop(
+  session: UniverseMapSession,
+  view: UniverseView,
+  galaxies: ReadonlySet<string> | null = null,
+): boolean {
+  if (view.kind === 'planet' && climbsToGlobe(view, galaxies)) return session.focus(view.planet.objectId);
   return session.up();
 }
 
@@ -157,10 +207,13 @@ export function climbOneStop(session: UniverseMapSession, view: UniverseView): b
  */
 export function escapeOneStop(
   session: Pick<UniverseViewSession, 'escape' | 'focus' | 'formation' | 'getState' | 'places'>,
+  galaxies: ReadonlySet<string> | null = null,
 ): boolean {
   const state = session.getState();
   const open = Boolean(session.formation.getState().fact) || state.overlay !== null || state.selectedId !== null;
   const focused = state.focusId === null ? undefined : session.places().find((place) => place.id === state.focusId);
-  if (open || !state.landed || focused?.kind !== 'planet') return session.escape();
+  // A topic of a galaxy has no globe: Escape goes up to the galaxy, as the session's own does.
+  if (open || !state.landed || focused?.kind !== 'planet' || galaxies?.has(focused.parentId) === true)
+    return session.escape();
   return session.focus(focused.id);
 }

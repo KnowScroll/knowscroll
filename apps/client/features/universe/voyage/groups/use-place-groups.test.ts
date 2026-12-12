@@ -5,6 +5,7 @@ const read = (stars: readonly string[]): GroupsRead => ({
   superclusters: [{ id: 'S', name: 'Sciences' }],
   clusters: [{ id: 'c', name: 'Earth', superclusterId: 'S' }],
   stars: stars.map((systemId) => ({ systemId, clusterId: 'c' })),
+  galaxies: [],
 });
 
 describe('the set of systems a read was made for', () => {

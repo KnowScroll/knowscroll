@@ -14,6 +14,8 @@ import type { LandmarkPoint } from './landmark-points';
 import type { DrawnShip } from './ship-motion';
 import type { LabelPoint } from './world-texture';
 import type { BirthHolder } from './birth/birth-holder';
+import type { GalaxyWorldData } from './galaxy/galaxy-data';
+import type { HeartOnScreen } from './galaxy/galaxy-layer';
 
 /**
  * An account's groups as the camera reads them (#871): which star is in which cluster, where each group sits, and the group
@@ -24,6 +26,15 @@ export interface VoyageGroups {
   readonly index: GroupIndex;
   readonly placement: GroupPlacement;
   readonly inView: GroupStop;
+}
+
+/**
+ * The galaxies of your own Universe (#928), as the driver draws them and the camera's chains stand on them. The key is the
+ * same for the same galaxies as drawn, so the driver builds them again only when something drawn of one changes.
+ */
+export interface VoyageGalaxies {
+  readonly key: string;
+  readonly worlds: readonly GalaxyWorldData[];
 }
 
 /** The planet the camera is at or going to, ready to be drawn as one world. */
@@ -77,6 +88,8 @@ export interface VoyageControl {
   web?: boolean;
   /** The account's superclusters and clusters: the driver draws the supercluster layer and the chains pass through them. */
   placeGroups?: VoyageGroups | null;
+  /** The account's galaxies, where the groups read names any: the driver draws them and the chains pass through them. */
+  galaxyWorlds?: VoyageGalaxies | null;
   /**
    * The band of the screen a planet's globe seen from orbit must keep within: a short phone's chips leave its caption no
    * room under a globe of the usual size, so the camera holds a smaller one, and raises it if it must (`globeHold`).
@@ -185,6 +198,8 @@ export interface VoyageFrame {
   readonly universe?: UniverseOnScreen | null;
   /** Where the groups' centres are on screen (see {@link GroupsOnScreen}); absent or null where no group stop is in play. */
   readonly groups?: GroupsOnScreen | null;
+  /** Where the black hole of the galaxy the camera is at stands on screen; absent or null anywhere else. */
+  readonly heart?: HeartOnScreen | null;
   /** The size of the view, in layout points. */
   readonly size: { readonly width: number; readonly height: number };
   /** How many shader programs three.js holds now, for the frame-rate readout: a rise during a flight is a link. */

@@ -918,6 +918,7 @@ describe('the supercluster and cluster stops (#871)', () => {
       { systemId: base.id, clusterId: 'c1' },
       { systemId: second.id, clusterId: 'c2' },
     ],
+    galaxies: [],
   };
   const groupsAt = (inView: { level: 'supercluster' | 'cluster'; id: string }) => ({
     index: indexGroups(read)!,

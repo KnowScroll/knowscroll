@@ -16,6 +16,10 @@ import { smooth } from '../space/paint';
 import type { BuiltSpace } from '../space/scene/build-scene';
 import type { SpaceCameraDriver } from '../space/space-renderer';
 import { flightAt, planFlight, type FlightPlan } from './flight';
+import { starPoint, planetPoint } from './galaxy/galaxy-data';
+import { createGalaxyLayer, type GalaxyLayerFrame } from './galaxy/galaxy-layer';
+import { galaxyDistances, PLANET_RADIUS, SCALE_A } from './galaxy/galaxy-stops';
+import { turnOf } from './galaxy/galaxy-data';
 import { createGroupLayer, openness, stopScaleOf, type GroupState } from './groups/group-layer';
 import { SUPERCLUSTER_RADIUS } from './groups/group-layout';
 import { chainsOf, clusterAtTarget, specsOf, superclusterAt, superclusterOfGroup } from './groups/group-view';
@@ -37,6 +41,7 @@ import {
   superclusterStopDistance,
   webRadiusOf,
   type ChainPlaces,
+  type GalaxyChains,
   type GroupChains,
   type PlacedChain,
   type ViewSize,
@@ -51,6 +56,7 @@ import type {
   GroupsOnScreen,
   UniverseOnScreen,
   VoyageControl,
+  VoyageGalaxies,
   VoyageGroups,
   VoyagePlanet,
 } from './voyage-control';
@@ -99,7 +105,7 @@ const ENTRY_PEAK = 0.55;
 
 /** A place as a flight remembers it: its stop, star and planet (a region's ground is its planet's). */
 const placeKeyOf = (target: VoyageTarget): string =>
-  `${target.stop}|${target.groupId ?? ''}|${target.systemId ?? ''}|${target.planetId ?? ''}`;
+  `${target.stop}|${target.groupId ?? ''}|${target.systemId ?? ''}|${target.planetId ?? ''}|${target.stop === 'planet' ? (target.regionId ?? '') : ''}|${target.heart === true ? 'heart' : ''}`;
 
 /** The whole universe as a target: what the outer layer is placed on, whichever of its stops the camera is at. */
 const UNIVERSE_TARGET: VoyageTarget = { stop: 'universe', systemId: null, planetId: null, regionId: null };
@@ -170,6 +176,20 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   const groupLayer = createGroupLayer();
   const starPlayScene = createStarPlayScene();
   const motesLayer = createMotesLayer();
+  const galaxyLayer = createGalaxyLayer();
+  /** The galaxies the layer was last made from, and the chains over them: by identity, so a frame makes none. */
+  let galaxiesDrawn: VoyageGalaxies | null = null;
+  let galaxyChainsFor: VoyageGalaxies | null = null;
+  let galaxyChainsMade: GalaxyChains | undefined;
+  /** What this frame's pose tells the galaxy layer, for `drawScene` (which comes after it, with the camera placed). */
+  const galaxyFrame: { -readonly [K in keyof GalaxyLayerFrame]: GalaxyLayerFrame[K] } = {
+    t: 0,
+    motion: true,
+    size: { width: 1, height: 1 },
+    focusDistance: 1,
+    share: 1,
+    near: null,
+  };
   /**
    * What the motes are drawn with, changed in place each frame. The disc is the last place that had one, kept while the
    * place in view has none of its own (a supercluster), so they fade rather than jump; `motesDisc` says whether there is.
@@ -285,6 +305,46 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
     const chains = chainsFor(control.placeGroups);
     return chains === undefined ? {} : { groups: chains };
   };
+  /** Your galaxies as the chains read them: where each one's stars and their planets stand at this frame's time and turn. */
+  const galaxiesOf = (): GalaxyChains | undefined => {
+    const worlds = control.galaxyWorlds;
+    if (worlds === null || worlds === undefined || worlds.worlds.length === 0) return undefined;
+    if (galaxyChainsFor !== worlds || galaxyChainsMade === undefined) {
+      galaxyChainsFor = worlds;
+      const byId = new Map(worlds.worlds.map((world) => [world.systemId, world] as const));
+      let measured: {
+        readonly width: number;
+        readonly height: number;
+        readonly at: ReturnType<typeof galaxyDistances>;
+      } | null = null;
+      const motionOf = (id: string) => {
+        const world = byId.get(id)!;
+        return { turn: turnOf(world, lastT ?? 0, !control.reducedMotion), t: lastT ?? 0 };
+      };
+      galaxyChainsMade = {
+        has: (id) => byId.has(id),
+        distances: (size) => {
+          if (measured === null || measured.width !== size.width || measured.height !== size.height)
+            measured = { width: size.width, height: size.height, at: galaxyDistances(SCALE_A, size) };
+          return measured.at;
+        },
+        star: (id, topicId) => {
+          const world = byId.get(id);
+          return world === undefined ? undefined : starPoint(world, topicId, motionOf(id));
+        },
+        planet: (id, topicId, facetId) => {
+          const world = byId.get(id);
+          return world === undefined ? undefined : planetPoint(world, topicId, facetId, motionOf(id));
+        },
+        planetRadius: PLANET_RADIUS * SCALE_A.starScale,
+      };
+    }
+    return galaxyChainsMade;
+  };
+  const galaxyPlaces = (): { galaxies?: GalaxyChains } => {
+    const chains = galaxiesOf();
+    return chains === undefined ? {} : { galaxies: chains };
+  };
   const placesOf = (space: BuiltSpace): ChainPlaces => ({
     universeFocus: control.universeFocus,
     ...(control.wholeReach === undefined ? {} : { wholeReach: control.wholeReach }),
@@ -296,6 +356,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
     globeRoom: control.globeRoom ?? null,
     ...(control.web === true ? { web: true } : {}),
     ...groupPlaces(),
+    ...galaxyPlaces(),
   });
 
   /**
@@ -458,7 +519,8 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   /** The sun of the star the camera is at, on screen as the camera was just posed; null anywhere but a star stop. */
   const sunOnScreen = (space: BuiltSpace, size: ViewSize): GlobeOnScreen | null => {
     const { stop, systemId } = control.target;
-    if (stop !== 'star' || systemId === null) return null;
+    // A star of a galaxy is drawn by the galaxy layer; the scene's sun of that system is not drawn.
+    if (stop !== 'star' || systemId === null || galaxiesOf()?.has(systemId) === true) return null;
     const anchor = space.anchors.find((candidate) => candidate.kind === 'system' && candidate.id === systemId);
     if (anchor === undefined) return null;
     anchor.object.getWorldPosition(sunPoint);
@@ -553,12 +615,18 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       skyBend.attach(space);
       webLayer.attach(space, control.web === true);
       syncGroups(space);
+      galaxiesDrawn = control.galaxyWorlds ?? null;
+      galaxyLayer.attach(space, galaxiesDrawn);
       // Built now, where play is offered, so its shader is linked with the scene's and never mid-flight.
       if (control.motes !== null && control.motes !== undefined) motesLayer.attach(space);
     },
     drawScene(renderer, space, size) {
       const { stop, systemId, planetId } = control.target;
+      // The galaxies are posed with the camera of this very frame; their black holes' lenses bend the sky with the rest.
+      galaxyFrame.size = size;
+      const extra = galaxyLayer.draw(space, galaxyFrame);
       skyBend.draw(renderer, space, {
+        extra,
         target: { stop, systemId, planetId },
         size,
         dt: lastDt,
@@ -664,8 +732,13 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
 
       // The planet and star the camera is at, or the ones a flight still under way is leaving.
       const planetId = control.target.planetId ?? flight?.from.planetId ?? null;
-      const planet = planetId === null ? undefined : bodyAt(space, planetId, planetPosition);
       const systemId = control.target.systemId ?? flight?.from.systemId ?? null;
+      // A topic of a galaxy is one of its stars, drawn by the galaxy layer: it has no globe, and the scene's planet of that
+      // topic is not drawn.
+      const planetOf = control.target.planetId === null ? flight?.from.systemId : control.target.systemId;
+      const galaxies = galaxiesOf();
+      const inGalaxy = planetOf !== undefined && planetOf !== null && galaxies?.has(planetOf) === true;
+      const planet = planetId === null || inGalaxy ? undefined : bodyAt(space, planetId, planetPosition);
       const sun = systemId === null ? undefined : space.script.sun(systemId);
       // The chain that holds the planet: the one flown to or, flying out of a planet, the one being left.
       const planetChain =
@@ -680,7 +753,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       const focal = focalOf(size, fov);
       // On a short phone the globe at its stop may be raised as well as held smaller (`globeHold`), eased as the distance is.
       const wantLift =
-        control.target.stop === 'planet'
+        control.target.stop === 'planet' && !inGalaxy
           ? STOPS.planet.heldAt * size.height - globeHold(size, control.globeRoom ?? null).centreY
           : 0;
       lift = cutToStop ? wantLift : lift + (wantLift - lift) * Math.min(1, dt * ROOM_EASE_RATE);
@@ -749,6 +822,23 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
         drawBodies(space, bodies);
         bodiesShrunk = bodies < 1;
       }
+      // A galaxy's own system is not drawn by the scene: the layer draws the galaxy where it stood.
+      for (const world of control.galaxyWorlds?.worlds ?? []) space.grow(world.systemId, 0);
+      if (control.galaxyWorlds !== galaxiesDrawn) {
+        galaxiesDrawn = control.galaxyWorlds ?? null;
+        galaxyLayer.attach(space, galaxiesDrawn);
+      }
+      const here = [control.target, flight?.from].find(
+        (candidate) => candidate !== undefined && (candidate.stop === 'star' || candidate.stop === 'planet'),
+      );
+      galaxyFrame.t = t;
+      galaxyFrame.motion = !control.reducedMotion;
+      galaxyFrame.focusDistance = distance;
+      galaxyFrame.share = bodies;
+      galaxyFrame.near =
+        here?.systemId != null && here.planetId !== null && galaxies?.has(here.systemId) === true
+          ? { systemId: here.systemId, topicId: here.planetId, facetId: here.regionId }
+          : null;
       /** Where "You are here" glows, for an account with groups: the supercluster in view, not the middle of the frame. */
       const glowOffsetOf = (): { glowOffset?: Vec3 } => {
         const groups = control.placeGroups;
@@ -856,6 +946,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
         closeUp.compile(renderer, attachedTo);
         webLayer.compile(renderer, attachedTo);
         groupLayer.compile(renderer, attachedTo);
+        galaxyLayer.compile(renderer, attachedTo);
         motesLayer.compile(renderer, attachedTo);
       }
       const programs = renderer.info.programs?.length ?? 0;
@@ -872,6 +963,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
           sun: space === null ? null : sunOnScreen(space, size),
           universe,
           groups: groupsSeen,
+          heart: control.target.stop === 'galaxy' ? galaxyLayer.heart(control.target.systemId) : null,
           size,
           programs,
           thrust,
@@ -892,7 +984,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
         renderer.autoClear = autoClear;
       }
     },
-    anchors: (space, size) => closeUp.anchors(space, size, worldPlanet()),
+    anchors: (space, size) => [...closeUp.anchors(space, size, worldPlanet()), ...galaxyLayer.anchors()],
     dispose() {
       closeUp.dispose();
       shipLayer.dispose();
@@ -900,6 +992,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       webLayer.dispose();
       groupLayer.dispose();
       motesLayer.dispose();
+      galaxyLayer.dispose();
     },
   };
 }

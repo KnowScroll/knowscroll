@@ -11,8 +11,11 @@ import { clusterPlacesOf } from './group-field';
 import type { GroupSpec } from './group-layer';
 import type { GroupPlacement } from './group-layout';
 
-/** The part of a groups read the device uses: the names and the three lists, each in the order it formed. */
-export type GroupsRead = Pick<PlaceGroups, 'superclusters' | 'clusters' | 'stars'>;
+/**
+ * The part of a groups read the device uses: the names and the three lists, and the subjects that became galaxies (#975),
+ * each in the order it formed.
+ */
+export type GroupsRead = Pick<PlaceGroups, 'superclusters' | 'clusters' | 'stars' | 'galaxies'>;
 
 /** A groups read looked up by id, made once per read. */
 export interface GroupIndex {
@@ -28,6 +31,11 @@ export interface GroupIndex {
   readonly clustersIn: ReadonlyMap<string, readonly string[]>;
   /** The system id of the star that joined last: where a person with no last place is taken. */
   readonly newest: string | undefined;
+  /**
+   * The systems that are galaxies (#928): a star whose subject outgrew it. Only those the read also holds as stars, so a
+   * galaxy the map has not drawn yet is not one here. Written once and never undone, so a galaxy only ever joins.
+   */
+  readonly galaxies: ReadonlySet<string>;
 }
 
 /** Looks a read up. A read the screen has not been given, or one with no star in it, is "no groups yet": null. */
@@ -52,7 +60,17 @@ export function indexGroups(read: GroupsRead | null): GroupIndex | null {
     const supercluster = parentOf.get(star.clusterId);
     if (supercluster !== undefined) starIn.set(star.systemId, { cluster: star.clusterId, supercluster });
   }
-  return { read, starIn, parentOf, names, levels, clustersIn, newest: read.stars[read.stars.length - 1]!.systemId };
+  const galaxies = new Set(read.galaxies.map((galaxy) => galaxy.systemId).filter((id) => starIn.has(id)));
+  return {
+    read,
+    starIn,
+    parentOf,
+    names,
+    levels,
+    clustersIn,
+    newest: read.stars[read.stars.length - 1]!.systemId,
+    galaxies,
+  };
 }
 
 /** Whether two reads say the same: a re-read that changed nothing keeps the object, so nothing is laid out again. */
@@ -68,7 +86,8 @@ export function sameGroups(a: GroupsRead | null, b: GroupsRead | null): boolean 
       b.clusters,
       (x, y) => x.id === y.id && x.name === y.name && x.superclusterId === y.superclusterId,
     ) &&
-    same(a.stars, b.stars, (x, y) => x.systemId === y.systemId && x.clusterId === y.clusterId)
+    same(a.stars, b.stars, (x, y) => x.systemId === y.systemId && x.clusterId === y.clusterId) &&
+    same(a.galaxies, b.galaxies, (x, y) => x.systemId === y.systemId)
   );
 }
 
