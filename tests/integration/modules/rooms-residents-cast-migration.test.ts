@@ -102,7 +102,14 @@ describe('migration 0145 over existing library rooms (real PostgreSQL)', () => {
       handle.db,
     );
 
-    const rest = await migrateToLatest(migrator.db, migrations);
+    // Every migration except 0153, which deletes the public rooms this test builds.
+    const rest = await migrateToLatest(
+      migrator.db,
+      migrations.slice(
+        0,
+        migrations.findIndex((migration) => migration.name.startsWith('0153_')),
+      ),
+    );
     expect(rest).toMatchObject({ kind: 'migrated' });
     expect(rest.kind === 'migrated' && rest.applied).toContain('0145_room_written_casts');
 
