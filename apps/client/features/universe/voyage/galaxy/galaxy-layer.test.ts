@@ -95,7 +95,7 @@ describe('the galaxy layer', () => {
     expect(space.scene.children).toHaveLength(before);
     expect(space.scene.children.filter((child) => roots.includes(child))).toHaveLength(roots.length);
     // Every texture the galaxy's materials hold goes with it (the stars' planets, suns and glows included).
-    const held = new Set<THREE.Texture>();
+    const held = new Set<object>();
     for (const root of roots)
       root.traverse((node) => {
         const material = (node as THREE.Mesh).material as THREE.Material | undefined;
@@ -108,7 +108,7 @@ describe('the galaxy layer', () => {
         }
       });
     expect(held.size).toBeGreaterThan(4);
-    const freed = new Set<THREE.Texture>();
+    const freed = new Set<object>();
     const dispose = jest.spyOn(THREE.Texture.prototype, 'dispose').mockImplementation(function (this: THREE.Texture) {
       freed.add(this);
     });
