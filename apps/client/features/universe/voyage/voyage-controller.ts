@@ -792,7 +792,11 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
           inputs: {
             play: inputs.play === true,
             stop: inputs.target.stop,
-            systemId: inputs.target.stop === 'star' ? inputs.target.systemId : null,
+            // A topic of a galaxy is one of its stars, which the play has no sun or planets to move at.
+            systemId:
+              inputs.target.stop === 'star' && galaxyAt()?.galaxies.has(inputs.target.systemId ?? '') !== true
+                ? inputs.target.systemId
+                : null,
             size: inputs.size,
             reducedMotion: inputs.reducedMotion,
             planetsOf: inputs.planetsOf ?? noPlanets,

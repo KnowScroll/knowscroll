@@ -1109,7 +1109,10 @@ export function UniverseSurface({
                 !voyage || shipHandle === null
                   ? null
                   : view.kind === 'system'
-                    ? 'star'
+                    ? // A galaxy's sun fell into its black hole: there is no sun to move.
+                      galaxies?.has(view.system.objectId) === true
+                      ? null
+                      : 'star'
                     : view.kind === 'universe' && !atOuter && !atWeb && groupStop?.level !== 'supercluster'
                       ? 'dust'
                       : null
