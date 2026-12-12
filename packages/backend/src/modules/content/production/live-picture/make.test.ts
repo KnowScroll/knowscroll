@@ -7,6 +7,7 @@ import {
   makeLivePicture,
   MAX_BEST,
   MAX_ROUNDS,
+  requestBounds,
   type JudgementSeen,
   type MakeDependencies,
   type RoundSeen,
@@ -184,7 +185,13 @@ describe('the generator’s loop', () => {
     const judge = vi.fn((request: JudgeRequest): Promise<JudgeOutcome> =>
       Promise.resolve({ kind: 'judged', verdict: verdict(request.attempt === 0 ? 5 : 4), usage: usage() }),
     );
-    const result = await makeLivePicture(dependencies({ write, judge }), sample(), { best: 2, rounds: 1 }, never);
+    // The judge-fix round is off here (it has its own tests below).
+    const result = await makeLivePicture(
+      dependencies({ write, judge }),
+      sample(),
+      { best: 2, rounds: 1, judgeFix: false },
+      never,
+    );
     expect(result.decision).toBe('below_gate');
     expect(result.winner?.verdict.total).toBe(5);
     expect(result.why).toBe('the best judged total was 5 of 10, below the gate of 6: the fixed picture stays');
@@ -399,8 +406,379 @@ describe('the generator’s loop', () => {
   });
 
   it('bounds what one command may ask for', () => {
-    expect(boundedOptions({ best: 99, rounds: 99 })).toEqual({ best: MAX_BEST, rounds: MAX_ROUNDS });
-    expect(boundedOptions({ best: 0, rounds: -3 })).toEqual({ best: 1, rounds: 0 });
-    expect(boundedOptions({ best: 2.9, rounds: 1.9 })).toEqual({ best: 2, rounds: 1 });
+    expect(boundedOptions({ best: 99, rounds: 99 })).toEqual({ best: MAX_BEST, rounds: MAX_ROUNDS, judgeFix: true });
+    expect(boundedOptions({ best: 0, rounds: -3 })).toEqual({ best: 1, rounds: 0, judgeFix: true });
+    expect(boundedOptions({ best: 2.9, rounds: 1.9, judgeFix: false })).toEqual({
+      best: 2,
+      rounds: 1,
+      judgeFix: false,
+    });
+  });
+
+  it('says the most requests a make can send, with and without the judge-fix round', () => {
+    // Default: best 3, 2 repairs. Attempts: 3 x (1 + 2) = 9 writer requests (12 when each first request is resent once); the round adds 1 + 2.
+    expect(requestBounds({ best: 3, rounds: 2, judgeFix: false })).toEqual({
+      writer: 9,
+      writerWithResends: 12,
+      judge: 3,
+    });
+    expect(requestBounds({ best: 3, rounds: 2 })).toEqual({ writer: 12, writerWithResends: 15, judge: 4 });
+    expect(requestBounds({ best: 1, rounds: 0 })).toEqual({ writer: 2, writerWithResends: 3, judge: 2 });
+    expect(requestBounds({ best: 99, rounds: 99 })).toEqual({ writer: 5 * 5 + 5, writerWithResends: 35, judge: 6 });
+  });
+});
+
+/** The text of a program is in its screenshots here, so the judge fake can tell which program it is looking at. */
+const encoder = new TextEncoder();
+const codeOfShots = (request: JudgeRequest): string =>
+  new TextDecoder().decode(request.pictures[0]?.shot.bytes ?? new Uint8Array());
+const checkEmbeddingProgram = vi.fn((request: CheckRequest): Promise<CheckResult> =>
+  Promise.resolve(
+    request.program.includes('BAD')
+      ? faulty([fault()])
+      : {
+          ...clean(request.states.length),
+          shots: Array.from({ length: request.states.length }, (_, state) => ({
+            state,
+            mediaType: 'image/jpeg' as const,
+            bytes: encoder.encode(request.program),
+          })),
+        },
+  ),
+);
+
+/** A judge that scores a program by its text; the fixes it names are the same for every program. */
+const judgeByProgram = (totals: Record<string, number>, fixes: readonly string[] = ['Fix one.', 'Fix two.']) =>
+  vi.fn((request: JudgeRequest): Promise<JudgeOutcome> =>
+    Promise.resolve({
+      kind: 'judged',
+      verdict: {
+        scores: { mechanism: 1, labels: 1, follows: 1, readable: 1, plate: 1 },
+        total: totals[codeOfShots(request)] ?? 0,
+        fixes,
+      },
+      usage: usage(1, 2_000, 300),
+    }),
+  );
+
+/** A writer that answers the attempts' requests from `attempts` (per attempt, in order) and the judge-fix round's from `fix`, and records both. */
+function fixScriptedWriter(
+  attempts: Record<number, readonly (string | WriteOutcome)[]>,
+  fix: readonly (string | WriteOutcome)[],
+) {
+  const asked: WriteRequest[] = [];
+  const calls = new Map<number, number>();
+  let fixCalls = 0;
+  const answer = (next: string | WriteOutcome | undefined): WriteOutcome =>
+    next === undefined
+      ? { kind: 'failed', code: 'script_ended', usage: usage(1, 0, 0), stop: false }
+      : typeof next === 'string'
+        ? { kind: 'written', answer: { code: next, title: `t ${next}` }, usage: usage() }
+        : next;
+  const write = vi.fn((request: WriteRequest): Promise<WriteOutcome> => {
+    asked.push(request);
+    if (request.judgeFix !== undefined) {
+      fixCalls += 1;
+      return Promise.resolve(answer(fix[fixCalls - 1]));
+    }
+    const call = calls.get(request.attempt) ?? 0;
+    calls.set(request.attempt, call + 1);
+    return Promise.resolve(answer(attempts[request.attempt]?.[call]));
+  });
+  return { write, asked };
+}
+
+const withChecker = (over: Partial<MakeDependencies> & Pick<MakeDependencies, 'write' | 'judge'>): MakeDependencies =>
+  dependencies({ check: checkEmbeddingProgram, ...over });
+
+describe('the judge-fix round (Q44 A)', () => {
+  it('sends the best judged program with its scores and the judge’s fixes in one request, and goes on with the new program when it scores higher', async () => {
+    const { write, asked } = fixScriptedWriter({ 0: ['clean a'] }, ['clean b']);
+    const judge = judgeByProgram({ 'clean a': 5, 'clean b': 8 });
+    const result = await makeLivePicture(withChecker({ write, judge }), sample(), { best: 1, rounds: 2 }, never);
+
+    // The attempt's request, then the one judge-fix request: nothing else.
+    expect(asked).toHaveLength(2);
+    expect(asked[0]?.judgeFix).toBeUndefined();
+    const request = asked[1];
+    expect(request?.repair).toBeUndefined();
+    expect(request?.judgeFix).toEqual({
+      judged: { code: 'clean a', title: 't clean a' },
+      scores: { mechanism: 1, labels: 1, follows: 1, readable: 1, plate: 1 },
+      total: 5,
+      fixes: ['Fix one.', 'Fix two.'],
+    });
+    // The same picture and the same examples as the attempt's own requests.
+    expect(request?.sample).toBe(asked[0]?.sample);
+    expect(request?.examples.map((e) => e.key)).toEqual(asked[0]?.examples.map((e) => e.key));
+
+    expect(result.decision).toBe('store');
+    expect(result.winner).toMatchObject({ attempt: 0, source: 'judge-fix', round: 0 });
+    expect(result.winner?.answer.code).toBe('clean b');
+    expect(result.winner?.verdict.total).toBe(8);
+    expect(result.why).toContain('judge-fix round');
+    expect(result.judgeFix).toMatchObject({
+      requested: true,
+      why: 'better',
+      kept: 'judge-fix',
+      clean: true,
+      fixes: 2,
+      earlier: { attempt: 0, total: 5 },
+      judged: { total: 8 },
+    });
+    expect(result.judgeFix.rounds.map((round) => round.faults)).toEqual([0]);
+    // The totals hold the round's requests, and the round has its own share.
+    expect(result.writer.requests).toBe(2);
+    expect(result.judge.requests).toBe(2);
+    expect(result.judgeFix.writer).toEqual({ requests: 1, inputTokens: 1_000, outputTokens: 5_000 });
+    expect(result.judgeFix.judge).toEqual({ requests: 1, inputTokens: 2_000, outputTokens: 300 });
+  });
+
+  it('keeps the earlier program when the new one is clean but scores lower, or the same', async () => {
+    for (const newTotal of [4, 5]) {
+      const { write } = fixScriptedWriter({ 0: ['clean a'] }, ['clean b']);
+      const judge = judgeByProgram({ 'clean a': 5, 'clean b': newTotal });
+      const result = await makeLivePicture(withChecker({ write, judge }), sample(), { best: 1, rounds: 1 }, never);
+      expect(result.decision).toBe('below_gate');
+      expect(result.winner).toMatchObject({ attempt: 0, source: 'attempt' });
+      expect(result.winner?.answer.code).toBe('clean a');
+      expect(result.judgeFix).toMatchObject({ requested: true, why: 'not_better', kept: 'earlier', clean: true });
+      expect(result.judgeFix.judged?.total).toBe(newTotal);
+      expect(result.why).toContain('its program did not score higher, so the earlier one was kept');
+    }
+  });
+
+  it('goes on with a clean new program that scores higher even when it is still under the gate: the gate is applied to the winner', async () => {
+    const { write } = fixScriptedWriter({ 0: ['clean a'] }, ['clean b']);
+    const judge = judgeByProgram({ 'clean a': 3, 'clean b': 5 });
+    const result = await makeLivePicture(withChecker({ write, judge }), sample(), { best: 1, rounds: 0 }, never);
+    expect(result.decision).toBe('below_gate');
+    expect(result.winner).toMatchObject({ source: 'judge-fix' });
+    expect(result.winner?.verdict.total).toBe(5);
+  });
+
+  it('keeps the earlier program, and says so, when the new program still has faults after the repairs', async () => {
+    const { write, asked } = fixScriptedWriter({ 0: ['clean a'] }, ['BAD f0', 'BAD f1', 'BAD f2']);
+    const judge = judgeByProgram({ 'clean a': 5 });
+    const lines: string[] = [];
+    const result = await makeLivePicture(
+      withChecker({ write, judge, progress: (line) => lines.push(line) }),
+      sample(),
+      { best: 1, rounds: 2 },
+      never,
+    );
+    // One fix request and its two repairs, bounded by `rounds`: then the round ends.
+    expect(asked.filter((request) => request.judgeFix !== undefined)).toHaveLength(3);
+    // A repair of the round's answer carries the checker's faults for that answer AND the judge's fixes, which are still asked.
+    const repair = asked[2];
+    expect(repair?.repair?.previous.code).toBe('BAD f0');
+    expect(repair?.repair?.faultLines).toBe('- text/text: "a" over "b" (paragraph 3)');
+    expect(repair?.judgeFix?.fixes).toEqual(['Fix one.', 'Fix two.']);
+    expect(repair?.judgeFix?.judged.code).toBe('clean a');
+    expect(result.judgeFix).toMatchObject({ requested: true, why: 'not_clean', kept: 'earlier', clean: false });
+    expect(result.judgeFix.judged).toBeUndefined();
+    expect(result.judgeFix.rounds.map((round) => round.faults)).toEqual([1, 1, 1]);
+    // The new program was never judged: one judge request, the attempt's.
+    expect(judge).toHaveBeenCalledTimes(1);
+    expect(result.decision).toBe('below_gate');
+    expect(result.winner).toMatchObject({ source: 'attempt' });
+    expect(result.winner?.answer.code).toBe('clean a');
+    expect(lines).toContain('judge-fix: the earlier program is kept (not_clean)');
+    expect(result.writer.requests).toBe(4);
+  });
+
+  it('judges the new program when a repair of it ends clean, and a clean and higher one wins', async () => {
+    const { write, asked } = fixScriptedWriter({ 0: ['clean a'] }, ['BAD f0', 'clean f1']);
+    const judge = judgeByProgram({ 'clean a': 5, 'clean f1': 9 });
+    const result = await makeLivePicture(withChecker({ write, judge }), sample(), { best: 1, rounds: 2 }, never);
+    expect(asked.filter((request) => request.judgeFix !== undefined)).toHaveLength(2);
+    expect(result.winner).toMatchObject({ source: 'judge-fix', round: 1 });
+    expect(result.winner?.answer.code).toBe('clean f1');
+    expect(result.decision).toBe('store');
+    expect(result.judgeFix.rounds.map((round) => round.faults)).toEqual([1, 0]);
+  });
+
+  it('keeps the earlier program when nothing usable comes back, and never resends the round’s request', async () => {
+    const invalid: WriteOutcome = { kind: 'failed', code: 'invalid_output', usage: usage(1, 500, 0), stop: false };
+    const { write } = fixScriptedWriter({ 0: ['clean a'] }, [invalid, 'clean b']);
+    const result = await makeLivePicture(
+      withChecker({ write, judge: judgeByProgram({ 'clean a': 5, 'clean b': 9 }) }),
+      sample(),
+      { best: 1, rounds: 2 },
+      never,
+    );
+    // The attempt's one request and the round's one request: the attempt's first-request resend is not given to the round.
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(result.judgeFix).toMatchObject({ requested: true, why: 'no_answer', kept: 'earlier', clean: false });
+    expect(result.judgeFix.rounds.map((round) => round.result)).toEqual(['invalid_output']);
+    expect(result.winner?.answer.code).toBe('clean a');
+  });
+
+  it('ends the round on a refused admission like any other refusal, keeps the earlier program and says the run was stopped', async () => {
+    const refused: WriteOutcome = { kind: 'failed', code: 'budget_role_requests', usage: usage(0, 0, 0), stop: true };
+    const { write } = fixScriptedWriter({ 0: ['clean a'] }, [refused, 'clean b']);
+    const result = await makeLivePicture(
+      withChecker({ write, judge: judgeByProgram({ 'clean a': 5, 'clean b': 9 }) }),
+      sample(),
+      { best: 1, rounds: 2 },
+      never,
+    );
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(result.stoppedBy).toBe('budget_role_requests');
+    expect(result.decision).toBe('below_gate');
+    expect(result.winner?.answer.code).toBe('clean a');
+    expect(result.judgeFix).toMatchObject({ requested: true, why: 'no_answer', kept: 'earlier' });
+  });
+
+  it('keeps the earlier program when the new one cannot be judged', async () => {
+    const { write } = fixScriptedWriter({ 0: ['clean a'] }, ['clean b']);
+    const judge = vi.fn((request: JudgeRequest): Promise<JudgeOutcome> =>
+      Promise.resolve(
+        codeOfShots(request) === 'clean a'
+          ? { kind: 'judged', verdict: { ...verdict(5), fixes: ['Fix one.'] }, usage: usage() }
+          : { kind: 'not_judged', code: 'verdict_unreadable', usage: usage(1, 2_000, 100), stop: false },
+      ),
+    );
+    const result = await makeLivePicture(withChecker({ write, judge }), sample(), { best: 1, rounds: 0 }, never);
+    expect(result.judgeFix).toMatchObject({ requested: true, why: 'not_judged', kept: 'earlier', clean: true });
+    expect(result.winner?.answer.code).toBe('clean a');
+    expect(result.judge.requests).toBe(2);
+  });
+
+  it('asks the round for the best judged attempt of several, the earlier one on a tie', async () => {
+    const { write, asked } = fixScriptedWriter({ 0: ['clean a0'], 1: ['clean a1'], 2: ['clean a2'] }, ['clean f']);
+    const judge = judgeByProgram({ 'clean a0': 4, 'clean a1': 5, 'clean a2': 5, 'clean f': 6 });
+    const result = await makeLivePicture(withChecker({ write, judge }), sample(), { best: 3, rounds: 0 }, never);
+    const request = asked.find((entry) => entry.judgeFix !== undefined);
+    expect(request?.judgeFix?.judged.code).toBe('clean a1');
+    expect(request?.attempt).toBe(1);
+    expect(result.winner).toMatchObject({ attempt: 1, source: 'judge-fix' });
+    expect(result.decision).toBe('store');
+    expect(judge).toHaveBeenCalledTimes(4);
+  });
+
+  describe('is not asked', () => {
+    it('when the best program already reaches the gate', async () => {
+      const { write } = fixScriptedWriter({ 0: ['clean a'] }, ['clean b']);
+      const result = await makeLivePicture(
+        withChecker({ write, judge: judgeByProgram({ 'clean a': LIVE_PICTURE_GATE }) }),
+        sample(),
+        { best: 1, rounds: 2 },
+        never,
+      );
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(result.judgeFix).toMatchObject({ requested: false, why: 'at_gate', rounds: [] });
+      expect(result.decision).toBe('store');
+      expect(result.winner?.source).toBe('attempt');
+    });
+
+    it('when the judge named no fixes', async () => {
+      const { write } = fixScriptedWriter({ 0: ['clean a'] }, ['clean b']);
+      const result = await makeLivePicture(
+        withChecker({ write, judge: judgeByProgram({ 'clean a': 5 }, []) }),
+        sample(),
+        { best: 1, rounds: 2 },
+        never,
+      );
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(result.judgeFix).toMatchObject({ requested: false, why: 'no_fixes' });
+      expect(result.decision).toBe('below_gate');
+    });
+
+    it('when no attempt was judged (none ended clean)', async () => {
+      const { write } = fixScriptedWriter({ 0: ['BAD 0'] }, ['clean b']);
+      const result = await makeLivePicture(
+        withChecker({ write, judge: judgeByProgram({}) }),
+        sample(),
+        { best: 1, rounds: 0 },
+        never,
+      );
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(result.judgeFix).toMatchObject({ requested: false, why: 'no_judged_attempt' });
+      expect(result.decision).toBe('no_clean_attempt');
+    });
+
+    it('when the run was stopped before it (a judge’s cap used up)', async () => {
+      const { write } = fixScriptedWriter({ 0: ['clean a0'], 1: ['clean a1'] }, ['clean f']);
+      const judge = vi.fn((request: JudgeRequest): Promise<JudgeOutcome> =>
+        Promise.resolve(
+          codeOfShots(request) === 'clean a0'
+            ? { kind: 'judged', verdict: verdict(5), usage: usage() }
+            : { kind: 'not_judged', code: 'budget_role_requests', usage: usage(0, 0, 0), stop: true },
+        ),
+      );
+      const result = await makeLivePicture(withChecker({ write, judge }), sample(), { best: 2, rounds: 0 }, never);
+      expect(write).toHaveBeenCalledTimes(2);
+      expect(result.judgeFix).toMatchObject({ requested: false, why: 'stopped' });
+      expect(result.stoppedBy).toBe('budget_role_requests');
+    });
+
+    it('with judge-fix off (`--judge-fix 0`): the old behaviour, exactly', async () => {
+      const { write } = fixScriptedWriter({ 0: ['clean a'] }, ['clean b']);
+      const judge = judgeByProgram({ 'clean a': 5, 'clean b': 9 });
+      const result = await makeLivePicture(
+        withChecker({ write, judge }),
+        sample(),
+        { best: 1, rounds: 2, judgeFix: false },
+        never,
+      );
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(judge).toHaveBeenCalledTimes(1);
+      expect(result.judgeFix).toMatchObject({ requested: false, why: 'off', rounds: [] });
+      expect(result.decision).toBe('below_gate');
+      expect(result.why).toBe('the best judged total was 5 of 10, below the gate of 6: the fixed picture stays');
+    });
+  });
+
+  it('shows an observer the round’s requests and its judgement, marked as the judge-fix stage', async () => {
+    const { write } = fixScriptedWriter({ 0: ['clean a'] }, ['BAD f0', 'clean f1']);
+    const rounds: RoundSeen[] = [];
+    const judgements: JudgementSeen[] = [];
+    await makeLivePicture(
+      withChecker({
+        write,
+        judge: judgeByProgram({ 'clean a': 5, 'clean f1': 7 }),
+        observe: { round: (seen) => void rounds.push(seen), judgement: (seen) => void judgements.push(seen) },
+      }),
+      sample(),
+      { best: 1, rounds: 2 },
+      never,
+    );
+    expect(rounds.map((seen) => [seen.stage, seen.attempt, seen.round, seen.answer.code])).toEqual([
+      [undefined, 0, 0, 'clean a'],
+      ['judge-fix', 0, 0, 'BAD f0'],
+      ['judge-fix', 0, 1, 'clean f1'],
+    ]);
+    expect(judgements.map((seen) => seen.stage)).toEqual([undefined, 'judge-fix']);
+  });
+
+  it('never sends more than the stated bound, at the default and at the most', async () => {
+    // Every attempt needs all its requests to end clean (two repairs), is judged under the gate, and the round needs all of its requests too.
+    for (const [best, rounds] of [
+      [3, 2],
+      [5, 4],
+      [1, 0],
+    ] as const) {
+      const attempts = Object.fromEntries(
+        Array.from({ length: best }, (_, attempt) => [
+          attempt,
+          [
+            ...Array.from({ length: rounds }, (_, round) => `BAD ${String(attempt)}.${String(round)}`),
+            `clean ${String(attempt)}`,
+          ],
+        ]),
+      );
+      const fix = [...Array.from({ length: rounds }, (_, round) => `BAD f${String(round)}`), 'clean fix'];
+      const totals = Object.fromEntries(Array.from({ length: best }, (_, attempt) => [`clean ${String(attempt)}`, 5]));
+      const { write } = fixScriptedWriter(attempts, fix);
+      const judge = judgeByProgram({ ...totals, 'clean fix': 5 });
+      const result = await makeLivePicture(withChecker({ write, judge }), sample(), { best, rounds }, never);
+      const bound = requestBounds({ best, rounds });
+      expect(write).toHaveBeenCalledTimes(bound.writer);
+      expect(judge).toHaveBeenCalledTimes(bound.judge);
+      expect(result.writer.requests).toBe(bound.writer);
+      expect(result.judge.requests).toBe(bound.judge);
+      expect(result.judgeFix.why).toBe('not_better');
+    }
   });
 });

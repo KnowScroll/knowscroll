@@ -5,7 +5,13 @@ import type {
   ProductionReasoningHarness,
   WithProductionScope,
 } from '../../../../reasoning/public.js';
-import { essayText, exampleText, repairText, type WriterContextItem } from '../../domain/live-picture/request.js';
+import {
+  essayText,
+  exampleText,
+  judgeFixText,
+  repairText,
+  type WriterContextItem,
+} from '../../domain/live-picture/request.js';
 import { LIVE_PICTURE_WRITER_INSTRUCTIONS } from '../../domain/live-picture/writer-instructions.js';
 import { NO_SPEND, type Usage, type WriteOutcome, type WriteProgram, type WriteRequest } from './types.js';
 
@@ -19,9 +25,15 @@ import { NO_SPEND, type Usage, type WriteOutcome, type WriteProgram, type WriteR
 
 export const LIVE_PICTURE_WRITER_ROLE_ID = 'content.live-picture-writer';
 /** The role's version: its instructions and answer shape. Change it with `writer-instructions.ts`. */
-export const LIVE_PICTURE_WRITER_VERSION = 'live-writer.v1';
+export const LIVE_PICTURE_WRITER_VERSION = 'live-writer.v2';
 /** The policy version recorded on every run. */
 const POLICY_VERSION = 'live-picture.v1';
+/**
+ * What a run is for, recorded on it: the ordinary request (a first answer, or a repair from the checker's faults) or the judge-fix round's
+ * (#895, Q44 A), so the ledger tells the extra round's requests apart. The role, its cap and its harness are the same.
+ */
+export const LIVE_PICTURE_WRITE_PURPOSE = 'live-picture-write';
+export const LIVE_PICTURE_JUDGE_FIX_PURPOSE = 'live-picture-judge-fix';
 /** Thinking counts against this: the prototype saw 16,000 tokens of thinking often. */
 export const LIVE_PICTURE_WRITER_MAX_OUTPUT_TOKENS = 32_000;
 /** The most characters of a program the answer may carry; the store's own check (16,000) is what refuses a long one, with a reason the writer sees. */
@@ -48,18 +60,27 @@ export function liveWriterRole(budget?: BudgetCap) {
   };
 }
 
-/** The context of one request: the essay, the examples, and on a repair the answer to fix and the faults found in it. */
+/**
+ * The context of one request: the essay, the examples, and on a repair the answer to fix and the faults found in it. In the judge-fix round
+ * (#895) the first request holds the program the judge scored (`judged_answer`) and the judge's scores and fixes (`judge_fixes`); a repair of
+ * that round's answer holds the answer to repair and its faults and still the judge's fixes.
+ */
 export function writerContext(request: WriteRequest): readonly WriterContextItem[] {
   const items: WriterContextItem[] = [{ ref: 'essay:picture', kind: 'essay', text: essayText(request.sample) }];
   request.examples.forEach((example, index) =>
     items.push({ ref: `example:${String(index + 1)}`, kind: 'example', text: exampleText(example) }),
   );
+  const fix = request.judgeFix;
+  if (fix !== undefined && request.repair === undefined)
+    items.push({ ref: 'judged:answer', kind: 'judged_answer', text: JSON.stringify(fix.judged) });
   if (request.repair !== undefined) {
     items.push(
       { ref: 'previous:answer', kind: 'previous_answer', text: JSON.stringify(request.repair.previous) },
       { ref: 'checker:faults', kind: 'checker_faults', text: repairText(request.repair.faultLines) },
     );
   }
+  if (fix !== undefined)
+    items.push({ ref: 'judge:fixes', kind: 'judge_fixes', text: judgeFixText(fix.scores, fix.total, fix.fixes) });
   return items;
 }
 
@@ -122,7 +143,7 @@ export function makeHarnessWriter(deps: HarnessWriterDependencies): WriteProgram
           id: runId,
           authority: deps.authority,
           ownerModule: 'content',
-          purpose: 'live-picture-write',
+          purpose: request.judgeFix === undefined ? LIVE_PICTURE_WRITE_PURPOSE : LIVE_PICTURE_JUDGE_FIX_PURPOSE,
           policyVersion: POLICY_VERSION,
         },
         role: liveWriterRole(deps.budget),

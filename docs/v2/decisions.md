@@ -6007,6 +6007,23 @@ this branch (D-480 is the last on `dev` at `966910a6`); the coordinator renumber
   the heart, attention, reflex and coasts takes: 8, 92, 36 and 58 faults in both). What the dev run's own programs were is not known (nothing was kept): that is
   what (4) is for. (4) **`make --save-dir <dir>`** writes each attempt's program per round, its first 50 fault lines, its screenshots, and the judge's pictures
   and verdicts, as the run goes.
+- **Amended 12 Dec 2026 (owner, Q44 A): one extra round where MiniMax gets the judge's fixes (#895).** On dev on 12 Dec five pictures were made with `make`
+  (best of 3, up to 2 checker repairs each, then the strict Sonnet judge): the Watt engine 5, the event loop 5, the seasons 5 and the DNS lookup 5 (all of 10), and
+  the nerve signal had no clean attempt; the heartbeat scored 4 earlier. The gate is 6, so nothing was stored. The judge's `fixes` were concrete and short ("Put the
+  label 'Fill power cylinder' on the cylinder", "Fill the phone width: scale the whole drawing up", "Draw the servers as clearly different icons and label each one
+  beside it"), so the owner chose (Q44 A) "one extra round where MiniMax gets the judge's fixes, with the earlier version kept if the program breaks". **The gate stays 6.**
+  After judging, when the best judged attempt is under the gate and its verdict names fixes, `make` sends the writer **one** more request (the same role, harness, ledger
+  and 32,000 output tokens, written as a sibling of the repair request: `judgeFixText`, context items `judged_answer` and `judge_fixes`; its run's purpose is
+  `live-picture-judge-fix` and the role's version is now `live-writer.v2`, because the instructions name the two new items): the program the judge scored, its five
+  scores and the fixes, asking for the whole program back with the fixes made and nothing else redesigned (the data, states and labels the Scroll gives are kept). The
+  answer goes through the same checker; if it has faults the usual repair requests (at most `--rounds`) are sent for it with the judge's fixes still attached; if it is
+  still not clean the earlier program is kept and the command says so. If it is clean the judge scores it, and the higher total of the two programs wins (a tie keeps
+  the earlier); the gate is applied to the winner. Never a loop, never resent (the first-request resend of an attempt is not given to the round), and a refused
+  admission ends the round like any other refusal. `--judge-fix <0|1>` (default 1) lets the old behaviour be measured. **The bound** was `best x (1 + rounds)` writer
+  requests (9 at the default) and one judge request for each clean attempt (3); it is now at most `best x (1 + rounds) + (1 + rounds)` writer requests (12) and `best + 1`
+  judge requests (4), plus the existing resend of an unusable first request (15 writer requests at most): `requestBounds`, printed before the first model call. The daily
+  caps are unchanged (writer 100 requests and 3,000,000 tokens on dev, the judge role's own), so a full run now uses up to 12 of the writer's 100 requests a day, not 9. The printed
+  line gains `judgeFix` (asked or why not, faults per round, the new scores, which program won, the requests and tokens it added) and `--save-dir` saves it under `judge-fix/`.
 - **Open.** (1) Chrome's sandbox on the dev server is expected to start (the `cutroom_v2` role installs Chrome and checks for its AppArmor profile) but has not
   been run there; if it cannot, `KS_LIVE_PICTURE_CHROME_NO_SANDBOX=1` is the one-run fallback and the network block and the frame's sandbox stay the boundary.
   (2) The height a program asked for (`kit.finish`) is measured and reported but not stored, so a figure is still laid out twice as in D-480. (3) One

@@ -699,17 +699,26 @@ Exit status: 0 done, 2 refused or bad usage, 1 a failure.
 `content live-picture make` is the one live-picture command that calls a model. It writes a program with MiniMax (best of three attempts, each
 repaired up to twice from the checker's exact fault lines), runs each in a network-blocked Chrome inside the very frame the web ships, has the
 strict Sonnet judge score every clean attempt from screenshots, and **stores the best only if its total is 6 of 10 or more**; under that, or with
-no clean attempt, nothing is stored and the fixed picture stays (that is the answer, not a failure). The owner's rule (Q35 A) is mechanism pictures
+no clean attempt, nothing is stored and the fixed picture stays (that is the answer, not a failure). **One extra round (the judge-fix round, owner Q44 A, 12 Dec 2026):**
+when the best judged attempt is under the gate and its verdict names fixes, MiniMax gets **one** more request with that program, the judge's scores and its fixes
+and is asked for the whole program back with those fixes made and nothing else redesigned. That program goes through the same checker (the usual repair rounds, at
+most `--rounds`, if it has faults), and if it ends clean the judge scores it; the higher total wins, a tie keeps the earlier program, and if the new program does not
+end clean (or cannot be judged) the earlier one is kept and the line says so. The gate stays 6. `--judge-fix 0` skips the round (to measure the old behaviour). The owner's rule (Q35 A) is mechanism pictures
 only, so it works on pictures of kind flow, cycle or grid of served document v3 Scrolls whose shape is `mechanism`.
 
 1. **Which picture.** `node dist/operator.js content live-picture candidates [--limit 20]` prints one JSON line: for each served mechanism Scroll the
    picture the most beats show (asset, revision, picture id, the Scroll's and the picture's title, kind, beats) and `program`: `ready` when one is stored.
    Only the revision the asset serves now is listed.
 2. **Dry run.** `node dist/operator.js content live-picture make --asset <uuid> --revision <n> --picture <picture id> --dry-run`. It does everything
-   and stores nothing, and it **spends the same as a real run**: up to 9 MiniMax requests (about 25,000 tokens each, thinking included) and up to
-   3 Sonnet judge requests with screenshots (a few cents at the table in code, `SONNET_PRICES`; at most about $0.20 if every judgement used its 4,000-token ceiling). Allow 5 to 20 minutes: the three attempts write at once, the
-   checker runs one program at a time (about 10 s each), and the judge answers in about 30 s. Progress lines go to stderr; the result is one JSON line on
-   stdout. `--best <1-5>` (default 3) and `--rounds <0-4>` (default 2) change what it tries and spend. `--save-dir <dir>` also writes, as the run goes,
+   and stores nothing, and it **spends the same as a real run**: **at most 12 MiniMax requests** (about 25,000 tokens each, thinking included) and **at most 4
+   Sonnet judge requests** with screenshots (a few cents at the table in code, `SONNET_PRICES`; at most about $0.27 if every judgement used its 4,000-token ceiling).
+   The bound is `best x (1 + rounds)` attempt requests (9 at the default) plus, for the judge-fix round, `1 + rounds` (3): 12 writer requests; and one judge request
+   for each clean attempt (3) plus one for a clean judge-fix program: 4. A first request of an attempt that came back unusable is sent once more, as before, and never
+   after an unknown outcome, so the writer count can reach 15 (`requestBounds` in `production/live-picture/make.ts` computes all three, and the command prints
+   them to stderr before it asks a model anything). With `--judge-fix 0` the bound is the old 9 and 3 (12 with resends). The daily caps below are unchanged (writer
+   100 requests and 3,000,000 tokens on dev, the judge role's own): a run that reaches one ends like any refused request (below). Allow 5 to 25 minutes: the three attempts write at once, the
+   checker runs one program at a time (about 10 s each), the judge answers in about 30 s, and the round writes after them. Progress lines go to stderr; the result is one JSON line on
+   stdout. `--best <1-5>` (default 3), `--rounds <0-4>` (default 2) and `--judge-fix <0|1>` (default 1) change what it tries and spend. `--save-dir <dir>` also writes, as the run goes,
    what the attempts wrote and saw (below): use it on every run until you trust the pictures.
 3. **Make it.** The same command without `--dry-run`. A winner at or above the gate is stored with its score, the judge's notes and the model, and
    replaces a program already stored for that picture in the same transaction (the old one is retired, so the reader never sees none).
@@ -720,7 +729,11 @@ only, so it works on pictures of kind flow, cycle or grid of served document v3 
 The result line (`result` is `stored`, `would_store` for a dry run, `not_stored` or `refused`) carries: `decision` (`store`, `below_gate`,
 `no_clean_attempt`, `not_judged`, `stopped`) and `why` in words; `gate` (`total` 6, `passed`); for each attempt the faults left in each round
 (`faultsPerRound`: `[7, 2, 0]` is a first answer with 7 faults, a repair with 2, a second repair clean), what the checker found by kind, whether it ended clean
-and its judge `score` and `scores`; `scores` (every judged total) and the `winner`; `usage` for each role (requests, input and output tokens; for the judge
+and its judge `score` and `scores`; `scores` (every judged total) and the `winner` (with `source`: `attempt`, or `judge-fix` when the extra round's program won);
+`judgeFix`: `requested` (or `why` not: `off`, `no_judged_attempt`, `at_gate`, `no_fixes`, `stopped`, `aborted`), `fixed` (the attempt and total the fixes were asked for),
+`faultsPerRound` (the fix request, then its checker repairs), `clean`, the new `score` and `scores` when it was judged, `kept` (`earlier` or `judge-fix`), how it ended
+(`why`: `better`, `not_better`, `not_clean`, `no_answer`, `not_judged`) and `usage` (what the round alone added: writer and judge requests and tokens; the totals in
+`usage` include it); `usage` for each role (requests, input and output tokens; for the judge
 also `usd` and the date of the price table); the checker's start-up time and whether the real fonts were found; the library programs shown as examples. It
 never holds a program or a screenshot. Exit status: 0 stored (or would be), 2 nothing stored or refused, 1 a failure.
 
@@ -744,7 +757,8 @@ writer is told: size 13 is allowed, a text under 13 is `small: "Label" is size 1
 plan, numbers), `faults.txt` (how many faults and how many distinct, then the first 50 lines as the checker found them, with scheme and paragraph),
 `state-NN.jpg` (the drawing at each whole state, light); for each judged attempt `attempt-N/judge/paragraph-NN.jpg` (what the judge saw) and `verdict.json`
 (scores and fixes, or why there was no verdict); and `result.json` (the line the command printed). Programs and screenshots are the model's and the checker's own
-output: no key or setting is in them. Open `faults.txt` first; the `.jpg`s show what a reader would see. A folder that cannot be written never changes the result.
+output: no key or setting is in them. The judge-fix round is saved beside the attempts: `judge-fix/round-R/` (the fix request is `round-0`, then any checker repairs of its answer, saved like an
+attempt's rounds) and `judge-fix/judge/` (what the judge saw of the new program and its verdict). Open `faults.txt` first; the `.jpg`s show what a reader would see. A folder that cannot be written never changes the result.
 
 What it refuses before it spends (`result: refused`, `code`): `configuration` (the world is not dev, ci or local, `KS_LIVE_PICTURES_ENABLED` is not 1, the frame
 folder is not set; `problems` names the settings, never a value), `production_disabled`, `writer_unavailable` (no MiniMax), `judge_unavailable` (no
@@ -757,7 +771,7 @@ revision now), `document_unreadable`, `not_a_mechanism`, `no_such_picture`, `pic
 | Setting | Default | What it is |
 | --- | --- | --- |
 | `KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS`, `KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS` | 120000, 900000 | the idle limit and overall ceiling of the writer's streamed call (D-485), bounds 10 to 240 s and 60 s to 30 min |
-| `KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY`, `..._TOKENS_PER_DAY` | none (the command refuses) | the writer's own role cap, `content.live-picture-writer`; dev: 100 requests and 3,000,000 tokens a UTC day, about eleven pictures. The production scope's and the world's caps bound it too, and the judge has its own (`KS_REASONING_PICTURE_JUDGE_*`, 40 requests, 400,000 tokens) |
+| `KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY`, `..._TOKENS_PER_DAY` | none (the command refuses) | the writer's own role cap, `content.live-picture-writer`; dev: 100 requests and 3,000,000 tokens a UTC day, about eight pictures now that a full run can use 12 requests (eleven at 9, or with `--judge-fix 0`). The production scope's and the world's caps bound it too, and the judge has its own (`KS_REASONING_PICTURE_JUDGE_*`, 40 requests, 400,000 tokens) |
 | `KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1`, `ANTHROPIC_API_KEY` | off | the Sonnet judge, as for the Sonnet Scroll writer (D-477): the key comes from the shell's environment as for `produce-scroll --writer anthropic` |
 | `KS_LIVE_PICTURES_ENABLED=1` | off | already on for dev; the command is refused where it is not |
 | `KS_LIVE_PICTURE_CHROME_PATH` | `/usr/bin/google-chrome` | the Chrome to drive: the one the `cutroom_v2` role installs, with its AppArmor profile |

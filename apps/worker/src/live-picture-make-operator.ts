@@ -28,6 +28,7 @@ import {
   makeLivePicture,
   MAX_BEST,
   MAX_ROUNDS,
+  requestBounds,
   sampleOfPicture,
   SONNET_PRICES,
   type CheckProgram,
@@ -51,7 +52,7 @@ import {
 type Print = (result: Record<string, unknown>) => void;
 
 export const LIVE_PICTURE_MAKE_USAGE =
-  'usage: operator.js content live-picture candidates [--limit <1-500>] | content live-picture make --asset <uuid> --revision <n> --picture <picture id> [--best <1-5>] [--rounds <0-4>] [--dry-run] [--save-dir <dir>]';
+  'usage: operator.js content live-picture candidates [--limit <1-500>] | content live-picture make --asset <uuid> --revision <n> --picture <picture id> [--best <1-5>] [--rounds <0-4>] [--judge-fix <0|1>] [--dry-run] [--save-dir <dir>]';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const COMMAND = 'content live-picture';
@@ -194,7 +195,9 @@ function notesOf(result: MakeResult): string {
   const scores = Object.entries(winner.verdict.scores)
     .map(([key, value]) => `${key}=${String(value)}`)
     .join(' ');
-  return `strict judge (best of ${String(result.attempts.length)}): ${scores} total=${String(winner.verdict.total)} of 10, gate ${String(result.gate)}. ${winner.verdict.fixes.map((fix) => `Fix: ${fix}`).join(' ')}`.slice(
+  const fixed =
+    winner.source === 'judge-fix' ? ', after one judge-fix round that scored higher than the first program' : '';
+  return `strict judge (best of ${String(result.attempts.length)}${fixed}): ${scores} total=${String(winner.verdict.total)} of 10, gate ${String(result.gate)}. ${winner.verdict.fixes.map((fix) => `Fix: ${fix}`).join(' ')}`.slice(
     0,
     4_000,
   );
@@ -239,10 +242,43 @@ function reportOf(
       ...(attempt.notJudged === undefined ? {} : { notJudged: attempt.notJudged }),
     })),
     scores: result.attempts.flatMap((attempt) => (attempt.judged === undefined ? [] : [attempt.judged.total])),
+    // The judge-fix round (Q44 A): asked, or why not; the faults left in each of its requests (the fix request, then its repairs); the new
+    // program's scores when it was judged; which program the run went on with; and what the round alone spent (it is in `usage` too).
+    judgeFix: {
+      requested: result.judgeFix.requested,
+      why: result.judgeFix.why,
+      ...(result.judgeFix.earlier === undefined
+        ? {}
+        : {
+            fixed: { attempt: result.judgeFix.earlier.attempt + 1, total: result.judgeFix.earlier.total },
+            fixes: result.judgeFix.fixes,
+          }),
+      faultsPerRound: result.judgeFix.rounds.map((round) => round.faults),
+      rounds: result.judgeFix.rounds.map((round) => ({
+        result: round.result,
+        faults: round.faults,
+        kinds: round.kinds,
+        distinct: round.distinct,
+        distinctKinds: round.distinctKinds,
+        lines: round.lines,
+      })),
+      clean: result.judgeFix.clean,
+      ...(result.judgeFix.judged === undefined
+        ? {}
+        : { score: result.judgeFix.judged.total, scores: result.judgeFix.judged.scores }),
+      ...(result.judgeFix.kept === undefined ? {} : { kept: result.judgeFix.kept }),
+      usage: { writer: result.judgeFix.writer, judge: result.judgeFix.judge },
+    },
     winner:
       result.winner === undefined
         ? null
-        : { attempt: result.winner.attempt + 1, round: result.winner.round, total: result.winner.verdict.total },
+        : {
+            attempt: result.winner.attempt + 1,
+            source: result.winner.source,
+            round: result.winner.round,
+            total: result.winner.verdict.total,
+          },
+    // The totals include the judge-fix round's requests (`judgeFix.usage` is its share).
     usage: {
       writer: { model: facts.writerModel, ...result.writer },
       judge: {
@@ -299,6 +335,7 @@ export async function livePictureMakeCommand(
         limit: { type: 'string' },
         best: { type: 'string' },
         rounds: { type: 'string' },
+        'judge-fix': { type: 'string' },
         'dry-run': { type: 'boolean', default: false },
         'save-dir': { type: 'string' },
       },
@@ -310,6 +347,7 @@ export async function livePictureMakeCommand(
   }
   const [area, command, sub] = args.positionals;
   const { asset, revision, picture, limit, best, rounds } = args.values;
+  const judgeFixFlag = args.values['judge-fix'];
   const saveDir = args.values['save-dir'];
   const dryRun = args.values['dry-run'] === true;
   if (area !== 'content' || command !== 'live-picture' || args.positionals.length !== 3) return usage();
@@ -323,6 +361,7 @@ export async function livePictureMakeCommand(
       picture !== undefined ||
       best !== undefined ||
       rounds !== undefined ||
+      judgeFixFlag !== undefined ||
       saveDir !== undefined ||
       dryRun
     )
@@ -344,6 +383,8 @@ export async function livePictureMakeCommand(
   if (sub !== 'make' || limit !== undefined) return usage();
   const bestOf = whole(best, 1, MAX_BEST, DEFAULT_BEST);
   const repairs = whole(rounds, 0, MAX_ROUNDS, DEFAULT_ROUNDS);
+  // One extra round with the judge's fixes (Q44 A), on unless `--judge-fix 0`.
+  const judgeFixOn = whole(judgeFixFlag, 0, 1, 1);
   const revisionNumber = revisionOf(revision);
   const pictureId = picture?.trim();
   if (
@@ -354,6 +395,7 @@ export async function livePictureMakeCommand(
     pictureId === '' ||
     bestOf === undefined ||
     repairs === undefined ||
+    judgeFixOn === undefined ||
     (saveDir !== undefined && saveDir.trim() === '')
   )
     return usage();
@@ -390,6 +432,7 @@ export async function livePictureMakeCommand(
     process.once('SIGTERM', stop);
     process.once('SIGINT', stop);
     try {
+      const bounds = requestBounds({ best: bestOf, rounds: repairs, judgeFix: judgeFixOn === 1 });
       const saver = saveDir === undefined ? undefined : makeSaveObserver(saveDir);
       const generator = session.generator();
       // Chrome is started and the frame loaded before a model is asked anything: a checker that cannot run is found for nothing.
@@ -400,7 +443,7 @@ export async function livePictureMakeCommand(
           ...(preflight.detail === undefined ? {} : { detail: preflight.detail }),
         });
       (options.progress ?? toStderr)(
-        `checker ready (${String(preflight.millis)} ms, ${preflight.fonts} fonts); best of ${String(bestOf)}, ${String(repairs)} repairs`,
+        `checker ready (${String(preflight.millis)} ms, ${preflight.fonts} fonts); best of ${String(bestOf)}, ${String(repairs)} repairs, judge-fix ${judgeFixOn === 1 ? 'on' : 'off'}; at most ${String(bounds.writer)} writer requests (${String(bounds.writerWithResends)} with resends) and ${String(bounds.judge)} judge requests`,
       );
       const result = await makeLivePicture(
         {
@@ -412,7 +455,7 @@ export async function livePictureMakeCommand(
           observe: saver,
         },
         sample,
-        boundedOptions({ best: bestOf, rounds: repairs }),
+        boundedOptions({ best: bestOf, rounds: repairs, judgeFix: judgeFixOn === 1 }),
         abort.signal,
       );
       const facts = {

@@ -13,6 +13,9 @@ import { faultLine, type JudgementSeen, type MakeObserver, type RoundSeen } from
  *   <dir>/attempt-1/round-0/state-01.jpg    the drawing at each whole state, light scheme (clean or not)
  *   <dir>/attempt-1/judge/paragraph-03.jpg  what the strict judge was shown
  *   <dir>/attempt-1/judge/verdict.json      what it answered (scores, fixes), or why there was no verdict
+ *   <dir>/judge-fix/round-0/...             the judge-fix round (Q44 A): the request that carried the judge's fixes (round-0) and any checker repairs of its
+ *                                           answer, saved like an attempt's rounds
+ *   <dir>/judge-fix/judge/...               what the judge was shown of the new program, and its verdict
  *   <dir>/result.json                       the one line the command printed
  */
 
@@ -28,6 +31,11 @@ export interface SaveObserver extends MakeObserver {
   readonly result: (report: unknown) => Promise<void>;
 }
 
+/** The folder a round or a judgement is saved in: the attempt's, or `judge-fix` for the one extra round (there is only one). */
+const placeOf = (seen: { readonly attempt: number; readonly stage?: 'judge-fix' | undefined }): [string] => [
+  seen.stage === 'judge-fix' ? 'judge-fix' : `attempt-${String(seen.attempt + 1)}`,
+];
+
 export function makeSaveObserver(dir: string): SaveObserver {
   const root = resolve(dir);
   const ensure = async (...parts: string[]): Promise<string> => {
@@ -37,7 +45,7 @@ export function makeSaveObserver(dir: string): SaveObserver {
   };
 
   const round = async (seen: RoundSeen): Promise<void> => {
-    const folder = await ensure(`attempt-${String(seen.attempt + 1)}`, `round-${String(seen.round)}`);
+    const folder = await ensure(...placeOf(seen), `round-${String(seen.round)}`);
     const { code, ...rest } = seen.answer;
     const distinct = new Set(seen.faults.map((fault) => fault.text)).size;
     const lines = seen.faults.slice(0, MAX_FAULT_LINES).map((fault) => faultLine(fault, seen.paragraphStates));
@@ -54,7 +62,7 @@ export function makeSaveObserver(dir: string): SaveObserver {
   };
 
   const judgement = async (seen: JudgementSeen): Promise<void> => {
-    const folder = await ensure(`attempt-${String(seen.attempt + 1)}`, 'judge');
+    const folder = await ensure(...placeOf(seen), 'judge');
     const verdict =
       seen.outcome.kind === 'judged'
         ? { judged: true, ...seen.outcome.verdict }
