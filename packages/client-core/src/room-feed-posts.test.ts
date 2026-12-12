@@ -59,7 +59,6 @@ const ready = (over: object = {}) => ({
   canPost: true,
   residents: [],
   memory: { state: 'none' },
-  canEditMemory: true,
   aiLevel: 'lively',
   limits: { postsPerDay: 3, restHours: 6, memberPostsPerDay: 3 },
   ...over,

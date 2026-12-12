@@ -66,11 +66,6 @@ describe('the lists the Simple view, the panel and the dial share', () => {
   });
 
   it('says what is live in the room’s caption, only while it is and only on a station that carries it', () => {
-    const live = {
-      ...station('m', 's-b'),
-      sky: { lit: 3, of: 7, state: 'forming', finished: 0 },
-      live: 'launch',
-    } as unknown as RoomStation;
     const watching = {
       ...station('w', 's-b'),
       sky: { lit: 3, of: 7, state: 'forming', finished: 0 },
@@ -80,8 +75,7 @@ describe('the lists the Simple view, the panel and the dial share', () => {
       ...station('q', 's-b'),
       sky: { lit: 3, of: 7, state: 'forming', finished: 0 },
     } as unknown as RoomStation;
-    const { rooms } = listUniverse(index, [live, quiet, watching], null);
-    expect(rooms.find((room) => room.id === 'm')?.caption).toBe('3 of 7 · Launch live');
+    const { rooms } = listUniverse(index, [quiet, watching], null);
     expect(rooms.find((room) => room.id === 'w')?.caption).toBe('3 of 7 · Reel live');
     expect(rooms.find((room) => room.id === 'q')?.caption).toBe('3 of 7');
   });

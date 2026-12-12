@@ -1,10 +1,4 @@
-import type {
-  DiscussionView,
-  InhabitantId,
-  RoomInhabitantStatus,
-  RoomMessage,
-  SendRoomBody,
-} from '@knowscroll/contracts';
+import type { DiscussionView, RoomInhabitantStatus, RoomMessage, SendRoomBody } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
 import { apiProblem } from './api-client';
 import { talkFailure } from './talk-failure';
@@ -69,8 +63,6 @@ export interface RoomDiscussionController {
   readonly send: (body: SendRoomBody) => Promise<void>;
   readonly retry: (commandId: string) => Promise<void>;
   readonly dismiss: (commandId: string) => void;
-  /** Asks a labelled AI inhabitant to contribute. Nothing is made unless a person chooses it. */
-  readonly ask: (inhabitant: InhabitantId) => Promise<AskOutcome>;
   /** Challenges a message, asks for the other side, or asks about it (D-167); the kind chooses the resident. */
   readonly askAbout: (kind: PointedAsk, messageId: string) => Promise<AskOutcome>;
   /** Marks a message Useful, or takes the mark back. The message shows the change at once; returns whether the server accepted it. */
@@ -276,16 +268,14 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
   /** One ask under an intent's command ID, retired by any definitive answer; the reply arrives later as a message. */
   async function requestAsk(
     intent: string,
-    target:
-      | { readonly inhabitant: InhabitantId }
-      | { readonly about: { readonly kind: PointedAsk; readonly messageId: string } },
+    about: { readonly kind: PointedAsk; readonly messageId: string },
   ): Promise<AskOutcome> {
     if (state.asking) return 'unavailable';
     publish({ asking: true });
     const commandId = intents.get(intent) ?? newId();
     intents.set(intent, commandId);
     try {
-      await scope.api.rooms.askInhabitant({ version: VERSION, commandId, ...ids, ...target });
+      await scope.api.rooms.askInhabitant({ version: VERSION, commandId, ...ids, about });
       intents.delete(intent);
       publish({ asking: false });
       // The reply arrives later; reading now shows that it is being prepared.
@@ -393,8 +383,7 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
         outgoing: state.outgoing.filter((entry) => entry.commandId !== commandId || entry.status !== 'not_sent'),
       });
     },
-    ask: (inhabitant) => requestAsk(`ask:${inhabitant}`, { inhabitant }),
-    askAbout: (kind, messageId) => requestAsk(`ask:${kind}:${messageId}`, { about: { kind, messageId } }),
+    askAbout: (kind, messageId) => requestAsk(`ask:${kind}:${messageId}`, { kind, messageId }),
     async markUseful(messageId, useful) {
       const accepted = await moderate(`useful:${messageId}:${String(useful)}`, (commandId) =>
         scope.api.rooms.markUseful({ version: VERSION, commandId, ...ids, messageId, useful }),

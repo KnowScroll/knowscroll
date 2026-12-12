@@ -24,15 +24,16 @@ import {
 } from './ports.js';
 import type { StarActName } from './ports.js';
 import { resultOf } from '../domain/debate.js';
-import { dayOf } from '../domain/rituals.js';
 import {
   DEBATE_MIN_VOTERS,
   constellationCandidates,
   constellationOfStar,
+  dayOf,
   finishesConstellation,
   namingClosesAt,
   skyOf,
   starDecision,
+  type StarAct,
   winningCandidate,
 } from '../domain/sky.js';
 
@@ -46,22 +47,19 @@ export type AwardOutcome = 'awarded' | 'duplicate' | 'day_full';
  * the day's count, the unique insert and the constellation check are exact however many acts meet together. The same act
  * (same source) earns once; a full day earns nothing more and the act is not remembered; the seventh star of a
  * constellation finishes it and offers its three names. A star names no person. The caller decided that the act is one that
- * earns (a human answer marked useful, a debate with voters, the first right answer); this decides only whether the room has
- * room for it. `earnedAt` is the moment of the act when it is settled later (a Launch that ended before anyone asked it to be
- * settled): the star counts against that moment's day and carries that time, while the constellation it may finish starts its vote
- * from `now`, when members can first choose a name.
+ * earns (a human answer marked useful, a debate with voters); this decides only whether the room has room for it. Only
+ * the two acts of `StarAct` earn; the type says so.
  */
 export async function awardStar(
   p: RoomPorts,
   lock: RoomLock,
   topicId: string,
-  act: StarActName,
+  act: StarAct,
   sourceKey: string,
   now: Date,
-  earnedAt: Date = now,
 ): Promise<AwardOutcome> {
   await p.sky.lock(lock);
-  const day = dayOf(earnedAt);
+  const day = dayOf(now);
   const decision = starDecision({
     alreadyAwarded: await p.sky.hasStar(lock, act, sourceKey),
     earnedToday: await p.sky.starsOn(lock, day),
@@ -73,7 +71,7 @@ export async function awardStar(
     starId: p.newId(),
     act,
     sourceKey,
-    at: earnedAt,
+    at: now,
     day,
     constellationNo: constellationOfStar(before),
   });
@@ -150,9 +148,8 @@ export async function skyOfRoom(p: RoomPorts, lock: RoomLock): Promise<RoomSky> 
 /**
  * The stars as a member reads them, each with the moment that earned it (R3 E5, D-341). A star holds no account, so everything
  * here is read from the act's own rows for this reader: an answer's author is named only while the answer is shown and the
- * reader has not blocked them (and never who marked it, D-168); a debate's title follows the title rules of a topic (D-168);
- * a Launch says how many played and nobody by name, as its podium is gone after the night (D-221). A star opens a discussion only
- * when there is one this reader may read.
+ * reader has not blocked them (and never who marked it, D-168); a debate's title follows the title rules of a topic (D-168).
+ * A star opens a discussion only when there is one this reader may read.
  */
 export async function momentsOfStars(
   p: RoomPorts,
@@ -162,7 +159,7 @@ export async function momentsOfStars(
   stars: readonly { act: StarActName; sourceKey: string; day: string; constellation: number }[],
 ): Promise<RoomStar[]> {
   const keysOf = (act: StarActName) => stars.filter((star) => star.act === act).map((star) => star.sourceKey);
-  const sources = await p.sky.sources(lock, { answers: keysOf('answer_useful'), launches: keysOf('launch_finished') });
+  const sources = await p.sky.sources(lock, { answers: keysOf('answer_useful') });
   const authorIds = [
     ...new Set(
       [...sources.answers.values()].flatMap((source) =>
@@ -192,15 +189,8 @@ export async function momentsOfStars(
         ...(hidden ? {} : { opens: { discussionId: source.discussionId } }),
       };
     }
-    if (star.act === 'debate_closed') {
-      const title = titles.get(star.sourceKey);
-      return title === undefined ? base : { ...base, title, opens: { discussionId: star.sourceKey } };
-    }
-    if (star.act === 'launch_finished') {
-      const played = sources.launches.get(star.sourceKey);
-      return played === undefined || played < 1 ? base : { ...base, played };
-    }
-    return base;
+    const title = titles.get(star.sourceKey);
+    return title === undefined ? base : { ...base, title, opens: { discussionId: star.sourceKey } };
   });
 }
 

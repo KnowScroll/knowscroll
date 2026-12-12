@@ -1,14 +1,4 @@
-import {
-  type QuestionAsked,
-  type QuestionReply,
-  type RoomQuestions,
-  type RoomReplayStrip,
-} from '@knowscroll/contracts';
-import { launchDayWords } from './room-launch';
-import { QUIET_AFTER_MS } from './room-presence';
-
-/** How long a room must have had no person's message before it offers a replay (R3 F: "quiet 30+ min"). */
-export const QUIET_OFFER_AFTER_MS = 30 * 60_000;
+import { type QuestionAsked, type QuestionReply, type RoomQuestions } from '@knowscroll/contracts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -49,26 +39,3 @@ export const QUESTION_LEFT_WORDS: Record<QuestionAsked, string> = {
     'Your question is open for people. You keep your messages out of what AI reads, so no resident answered it.',
   not_asked: 'Your question is open for people. No resident was asked.',
 };
-
-/**
- * What the quiet room offers a person who is there alone (R3 F frame 1), in template words from the host and only when it is real: a
- * finished Launch they did not play can be replayed, and no person has written in the room for half an hour. It speaks once for a
- * night's Launch and never says anything of people who are not there. Absent when the offer was dismissed or there is nothing to
- * replay.
- */
-export function quietOffer(input: {
-  readonly replay: RoomReplayStrip | undefined;
-  readonly lastMessageAt: string | undefined;
-  readonly now: Date;
-  readonly dismissed: ReadonlySet<string>;
-}): { readonly key: string; readonly line: string } | undefined {
-  if (input.replay === undefined || input.dismissed.has(input.replay.day)) return undefined;
-  if (input.lastMessageAt !== undefined) {
-    const age = input.now.getTime() - new Date(input.lastMessageAt).getTime();
-    if (age < Math.max(QUIET_OFFER_AFTER_MS, QUIET_AFTER_MS)) return undefined;
-  }
-  return {
-    key: input.replay.day,
-    line: `It’s quiet here. Want a two-minute warm-up? The Launch of ${launchDayWords(input.replay.day)} can be played again against the answers the people who played it gave.`,
-  };
-}

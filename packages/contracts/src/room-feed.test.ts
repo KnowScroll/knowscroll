@@ -3,11 +3,9 @@ import {
   ROOM_FEED_POSTS_MAX,
   ROOM_FIND_NOTE_MAX_CHARS,
   ROOM_MEMORY_MAX_CHARS,
-  ReplaceRoomMemorySchema,
   RoomFeedPostSchema,
   RoomFeedSchema,
   RoomLiveEventSchema,
-  RoomMemoryReplacementSchema,
   RoomMemorySchema,
   RoomMessageSchema,
   roomsContract,
@@ -90,36 +88,12 @@ describe('a resident’s find in the feed (v3 R-8, D-248)', () => {
 describe('what the residents remember (v3 R-8, D-247)', () => {
   it('says nothing, or says a bounded text and who wrote it', () => {
     expect(RoomMemorySchema.safeParse({ state: 'none' }).success).toBe(true);
-    expect(
-      RoomMemorySchema.safeParse({ state: 'ready', text: 'People compared tides.', by: 'residents' }).success,
-    ).toBe(true);
+    expect(RoomMemorySchema.safeParse({ state: 'ready', text: 'People compared tides.' }).success).toBe(true);
     expect(RoomMemorySchema.safeParse({ state: 'ready', text: 'x', by: 'a moderator' }).success).toBe(false);
-    expect(RoomMemorySchema.safeParse({ state: 'ready', text: '', by: 'residents' }).success).toBe(false);
-    expect(
-      RoomMemorySchema.safeParse({ state: 'ready', text: 'x'.repeat(ROOM_MEMORY_MAX_CHARS + 1), by: 'residents' })
-        .success,
-    ).toBe(false);
-  });
-
-  it('is replaced or cleared by a command with a bounded text and nothing else', () => {
-    const base = { version: 'rooms.v1', commandId: ID(5), roomId: ID(1) };
-    expect(ReplaceRoomMemorySchema.safeParse({ ...base, text: 'We talk about tides.' }).success).toBe(true);
-    expect(ReplaceRoomMemorySchema.safeParse({ ...base, text: null }).success).toBe(true);
-    expect(ReplaceRoomMemorySchema.safeParse({ ...base, text: '' }).success).toBe(false);
-    expect(ReplaceRoomMemorySchema.safeParse({ ...base, text: 'ok', aiLevel: 'off' }).success).toBe(false);
-    expect(
-      RoomMemoryReplacementSchema.safeParse({
-        version: 'rooms.v1',
-        scope: SCOPE,
-        commandId: ID(5),
-        recordedAt: '2026-11-01T09:07:00.000Z',
-        replayed: false,
-        outcome: 'accepted',
-        operation: 'room.memory-replace',
-        roomId: ID(1),
-        memory: { state: 'none' },
-      }).success,
-    ).toBe(true);
+    expect(RoomMemorySchema.safeParse({ state: 'ready', text: '' }).success).toBe(false);
+    expect(RoomMemorySchema.safeParse({ state: 'ready', text: 'x'.repeat(ROOM_MEMORY_MAX_CHARS + 1) }).success).toBe(
+      false,
+    );
   });
 });
 
@@ -134,7 +108,6 @@ describe('the feed a member reads', () => {
     posts: [post],
     residents: [{ inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked' }],
     memory: { state: 'none' },
-    canEditMemory: false,
     aiLevel: 'lively',
     roomName: 'Space room',
     profiles: [],
@@ -179,9 +152,10 @@ describe('the feed a member reads', () => {
   });
 
   it('is served by the routes of the rooms contract, with a post and a vote of their own', () => {
-    expect(Object.keys(roomsContract)).toEqual(
-      expect.arrayContaining(['feed', 'replaceMemory', 'postFind', 'votePost']),
-    );
+    expect(Object.keys(roomsContract)).toEqual(expect.arrayContaining(['feed', 'postFind', 'votePost']));
+    // A moderator no longer replaces what the residents remember or has a resident introduce itself.
+    expect(Object.keys(roomsContract)).not.toContain('replaceMemory');
+    expect(Object.keys(roomsContract)).not.toContain('introduceResident');
   });
 
   it('lets a find note be a message of its own kind that a reader’s level can fold', () => {

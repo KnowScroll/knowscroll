@@ -215,62 +215,6 @@ export class RoomsController {
   }
 
   @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.activities)
-  activitiesRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.activities).handler(async ({ input }) =>
-      value(await this.useCases.activities(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.readActivity)
-  readActivityRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.readActivity).handler(async ({ input }) =>
-      value(await this.useCases.readActivity(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.createActivity)
-  createActivityRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.createActivity).handler(async ({ input }) =>
-      value(await this.useCases.createActivity(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.votePoll)
-  votePollRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.votePoll).handler(async ({ input }) =>
-      value(await this.useCases.votePoll(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.moderateActivity)
-  moderateActivityRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.moderateActivity).handler(async ({ input }) =>
-      value(await this.useCases.moderateActivity(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.today)
-  todayRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.today).handler(async ({ input }) =>
-      value(await this.useCases.today(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.solveFlaw)
-  solveFlawRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.solveFlaw).handler(async ({ input }) =>
-      value(await this.useCases.solveFlaw(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
   @Implement(apiContract.rooms.sky)
   skyRoute(@Req() request: Request) {
     return implement(apiContract.rooms.sky).handler(async ({ input }) =>
@@ -287,66 +231,10 @@ export class RoomsController {
   }
 
   @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.flair)
-  flairRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.flair).handler(async ({ input }) =>
-      value(await this.useCases.flair(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.chooseFlair)
-  chooseFlairRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.chooseFlair).handler(async ({ input }) =>
-      value(await this.useCases.chooseFlair(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
   @Implement(apiContract.rooms.voteDebate)
   voteDebateRoute(@Req() request: Request) {
     return implement(apiContract.rooms.voteDebate).handler(async ({ input }) =>
       value(await this.useCases.voteDebate(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.launch)
-  launchRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.launch).handler(async ({ input }) =>
-      value(await this.useCases.launch(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.startLaunch)
-  startLaunchRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.startLaunch).handler(async ({ input }) =>
-      value(await this.useCases.startLaunch(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.joinLaunch)
-  joinLaunchRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.joinLaunch).handler(async ({ input }) =>
-      value(await this.useCases.joinLaunch(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.answerLaunch)
-  answerLaunchRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.answerLaunch).handler(async ({ input }) =>
-      value(await this.useCases.answerLaunch(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.finishLaunch)
-  finishLaunchRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.finishLaunch).handler(async ({ input }) =>
-      value(await this.useCases.finishLaunch(this.authority(request), input)),
     );
   }
 
@@ -407,30 +295,6 @@ export class RoomsController {
   }
 
   @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.replay)
-  replayRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.replay).handler(async ({ input }) =>
-      value(await this.useCases.replay(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.setScout)
-  setScoutRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.setScout).handler(async ({ input }) =>
-      value(await this.useCases.setScout(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.introduceResident)
-  introduceResidentRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.introduceResident).handler(async ({ input }) =>
-      value(await this.useCases.introduceResident(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
   @Implement(apiContract.rooms.postFind)
   postFindRoute(@Req() request: Request) {
     return implement(apiContract.rooms.postFind).handler(async ({ input }) =>
@@ -443,22 +307,6 @@ export class RoomsController {
   votePostRoute(@Req() request: Request) {
     return implement(apiContract.rooms.votePost).handler(async ({ input }) =>
       value(await this.useCases.votePost(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.replaceMemory)
-  replaceMemoryRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.replaceMemory).handler(async ({ input }) =>
-      value(await this.useCases.replaceMemory(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.replayRound)
-  replayRoundRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.replayRound).handler(async ({ input }) =>
-      value(await this.useCases.replayRound(this.authority(request), input)),
     );
   }
 

@@ -1,6 +1,6 @@
 /**
- * The library's prose for a room's daily items (v3 R-5, D-176) over real PostgreSQL: which Scrolls a topic reaches, which are
- * never offered (held, withdrawn, made for a thread, superseded), and the text re-read that proves a cited passage still stands.
+ * The library's prose for a room's residents (v3 R-5, D-176) over real PostgreSQL: which Scrolls a topic reaches, and which are
+ * never offered (held, withdrawn, made for a thread, superseded).
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
@@ -9,7 +9,6 @@ import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { planSnapshot } from '@knowscroll/backend/modules/content';
 import {
   importEditorialScrollUseCase,
-  makeReadLibraryPassageText,
   makeReadLibraryPassages,
 } from '@knowscroll/backend/modules/content/nest-providers';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
@@ -104,25 +103,5 @@ describe('the library’s prose for a room (real PostgreSQL)', () => {
     await expect(read('system', 'computing', 0)).rejects.toThrow('LIBRARY_PASSAGES_LIMIT');
     await expect(read('system', 'computing', 101)).rejects.toThrow('LIBRARY_PASSAGES_LIMIT');
     expect((await read('system', 'computing', 1)).length).toBeLessThanOrEqual(1);
-  });
-
-  it('re-reads a block of the current revision, and nothing once the Scroll is corrected, held or the block is gone', async () => {
-    const assetId = await scroll(PLANET, 'CI fixture Scroll to correct');
-    const found = (await read('planet', PLANET)).find((entry) => entry.assetId === assetId)!;
-    const block = found.blocks[0]!;
-    const text = makeReadLibraryPassageText(database.db);
-    expect(await text({ assetId, assetRevision: 1, blockId: block.blockId })).toBe(block.text);
-    expect(await text({ assetId, assetRevision: 1, blockId: 'no-such-block' })).toBeUndefined();
-    expect(await text({ assetId: randomUUID(), assetRevision: 1, blockId: block.blockId })).toBeUndefined();
-    const corrected = starterSource() as {
-      assetId: string;
-      publication: { explanationUnitId: string };
-      draft: { title: string };
-    };
-    corrected.assetId = assetId;
-    corrected.publication.explanationUnitId = `ci-library-${assetId.slice(0, 8)}`;
-    corrected.draft.title = 'CI fixture Scroll, corrected';
-    expect(await importEditorialScrollUseCase(database.db)(corrected)).toMatchObject({ kind: 'imported', revision: 2 });
-    expect(await text({ assetId, assetRevision: 1, blockId: block.blockId })).toBeUndefined();
   });
 });

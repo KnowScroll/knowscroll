@@ -2,14 +2,7 @@ import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
 import { releaseQueues } from '@knowscroll/backend/job-queues';
 import { COMPOSE_ENCOUNTER, type ComposeEncounter, type ComposerSnapshot } from '@knowscroll/backend/modules/composer';
-import {
-  RUN_FEED_HEARTBEAT,
-  RUN_NIGHTLY_RITUALS,
-  RUN_SCOUT_HEARTBEAT,
-  feedHeartbeatQueue,
-  nightlyRitualsQueue,
-  scoutHeartbeatQueue,
-} from '@knowscroll/backend/modules/rooms';
+import { RUN_FEED_HEARTBEAT, feedHeartbeatQueue } from '@knowscroll/backend/modules/rooms';
 import { CATALOGUE } from '@knowscroll/backend/modules/content';
 import { RUN_WATCHDOG, watchdogQueue } from '@knowscroll/backend/modules/operator';
 import { jobWiring } from './jobs.js';
@@ -55,22 +48,6 @@ describe('the worker ranks buffers under the policy its own configuration sets (
   });
 });
 
-describe('the night’s ritual batch (rooms.nightly-rituals, D-176)', () => {
-  it('is a declared release queue that runs once a night with a payload of its version only', () => {
-    const declared = releaseQueues.find((queue) => queue.name === nightlyRitualsQueue.name);
-    expect(declared?.schedule).toEqual({ cron: '10 3 * * *', payload: { v: 1 } });
-    expect(nightlyRitualsQueue.payload.safeParse({ v: 1 }).success).toBe(true);
-    expect(nightlyRitualsQueue.payload.safeParse({ v: 1, roomId: 'x' }).success).toBe(false);
-  });
-
-  it('has its consumer built from the worker wiring', () => {
-    const provided = jobWiring.filter(
-      (provider) => typeof provider === 'object' && 'provide' in provider && provider.provide === RUN_NIGHTLY_RITUALS,
-    );
-    expect(provided).toHaveLength(1);
-  });
-});
-
 describe('the residents’ heartbeat (rooms.feed-heartbeat, v3 R-8, D-248)', () => {
   it('is a declared release queue that looks three times a day, at the start of each 8-hour slot, with a payload of its version only', () => {
     const declared = releaseQueues.find((queue) => queue.name === feedHeartbeatQueue.name);
@@ -84,24 +61,6 @@ describe('the residents’ heartbeat (rooms.feed-heartbeat, v3 R-8, D-248)', () 
   it('has its consumer built from the worker wiring', () => {
     const provided = jobWiring.filter(
       (provider) => typeof provider === 'object' && 'provide' in provider && provider.provide === RUN_FEED_HEARTBEAT,
-    );
-    expect(provided).toHaveLength(1);
-  });
-});
-
-describe('the scouts’ heartbeat (rooms.scout-heartbeat, v3 R-9, D-259)', () => {
-  it('is a declared release queue that looks three times a day a little after the residents, with a payload of its version only', () => {
-    const declared = releaseQueues.find((queue) => queue.name === scoutHeartbeatQueue.name);
-    expect(declared?.schedule).toEqual({ cron: '37 0,8,16 * * *', payload: { v: 1 } });
-    expect(scoutHeartbeatQueue.payload.safeParse({ v: 1 }).success).toBe(true);
-    // It names no member, no room and no universe: whose scouts to look at is read from rows, under the room's own scope.
-    expect(scoutHeartbeatQueue.payload.safeParse({ v: 1, universeId: 'x' }).success).toBe(false);
-    expect(scoutHeartbeatQueue.payload.safeParse({ v: 1, ownerId: 'x' }).success).toBe(false);
-  });
-
-  it('has its consumer built from the worker wiring', () => {
-    const provided = jobWiring.filter(
-      (provider) => typeof provider === 'object' && 'provide' in provider && provider.provide === RUN_SCOUT_HEARTBEAT,
     );
     expect(provided).toHaveLength(1);
   });

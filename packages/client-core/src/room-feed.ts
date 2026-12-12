@@ -9,12 +9,10 @@ import {
   type RoomLiveEvent,
   type RoomFeedWindow,
   type RoomMemory,
-  type RoomScout,
-  type RoomScoutCadence,
 } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
 import { apiProblem } from './api-client';
-import { intentRunner } from './room-activity';
+import { intentRunner } from './intent-runner';
 import { agoWords } from './room-presence';
 import { talkFailure } from './talk-failure';
 
@@ -35,13 +33,7 @@ const metadataOf = (content: ConversationContentProjection | undefined) =>
 
 /** The Reel or Scroll a post is about, as a card; none for a member's post that cites a source. */
 export const postCard = (post: RoomFeedPost): ConversationContentProjection | undefined =>
-  post.kind === 'find'
-    ? post.content
-    : post.kind === 'intro'
-      ? undefined
-      : post.link.kind === 'content'
-        ? post.link.content
-        : undefined;
+  post.kind === 'find' ? post.content : post.link.kind === 'content' ? post.link.content : undefined;
 
 /** What the asset of a find is, in a word: never a score. */
 export const findKindWord = (post: { readonly content: ConversationContentProjection }): string => {
@@ -55,34 +47,19 @@ export const findTitleWords = (post: { readonly content: ConversationContentProj
 
 /** What a post links, in a word: Reel, Scroll, Link (a source), or the plain words for an asset that was withdrawn. */
 export function postKindWord(post: RoomFeedPost): string {
-  if (post.kind === 'intro') return 'introduction';
   const card = postCard(post);
   return card === undefined ? 'Link' : findKindWord({ content: card });
 }
 
 /** What a post is called when it is read aloud or opened: a member's own headline, or the title of the asset a find is about. */
 export const postTitleWords = (post: RoomFeedPost): string =>
-  post.kind === 'post'
-    ? post.title
-    : post.kind === 'intro'
-      ? `Meet ${post.author.name}`
-      : findTitleWords({ content: post.content });
+  post.kind === 'post' ? post.title : findTitleWords({ content: post.content });
 
 type FeedAuthor = RoomFeedPost['author'];
 
-/** Who a post is by, in a name: a resident's own, "Asha’s scout" for the scout a member sent (D-259), or the member's. */
+/** Who a post is by, in a name: a resident's own, or the member's. */
 export const feedAuthorName = (author: FeedAuthor): string =>
-  author.kind === 'ai'
-    ? author.name
-    : author.kind === 'agent'
-      ? `${author.sentBy.displayName}’s scout`
-      : author.you
-        ? 'You'
-        : author.person.displayName;
-
-/** The line that signs a scout's find, so nobody reads it as the member's own words; none for a resident. */
-export const scoutSignature = (author: FeedAuthor): string | undefined =>
-  author.kind === 'agent' ? `Sent by ${author.sentBy.displayName}` : undefined;
+  author.kind === 'ai' ? author.name : author.you ? 'You' : author.person.displayName;
 
 /** A time of day as the member's own clock reads it: "21:12". For a profile's last and next times. */
 export const timeOfDayWords = (iso: string): string =>
@@ -101,25 +78,20 @@ export interface LiveChip {
   readonly label: string;
   readonly detail: string;
   readonly spoken: string;
-  readonly agent?: 'resident' | 'scout';
+  readonly agent?: 'resident';
   readonly discussionId: string;
 }
 
 /**
  * The live strip's chips (v3 R-8b, D-276, D-279): "Nova posted · 12 min ago", "Asha replied · 20 min ago". Nothing here is a number of
- * people. A resident's or scout's chip is marked as an agent and is read as one: "AI resident Nova posted · 12 min ago".
+ * people. A resident's chip is marked as an agent and is read as one: "AI resident Nova posted · 12 min ago".
  */
 export function liveChips(events: readonly RoomLiveEvent[] | undefined, now: Date): LiveChip[] {
   return (events ?? []).map((event) => {
     const label = feedAuthorName(event.by);
     const detail = `${event.kind === 'posted' ? 'posted' : 'replied'} · ${agoWords(now.getTime() - new Date(event.at).getTime())}`;
-    const agent = event.by.kind === 'ai' ? 'resident' : event.by.kind === 'agent' ? 'scout' : undefined;
-    const who =
-      event.by.kind === 'ai'
-        ? `AI resident ${label}`
-        : event.by.kind === 'agent'
-          ? `AI scout, sent by ${event.by.sentBy.displayName},`
-          : label;
+    const agent = event.by.kind === 'ai' ? 'resident' : undefined;
+    const who = event.by.kind === 'ai' ? `AI resident ${label}` : label;
     return {
       key: `${event.kind}:${event.discussionId}`,
       label,
@@ -230,48 +202,6 @@ export function emptyFeedWords(aiLevel: Ready['aiLevel']): { readonly title: str
 export const memoryWords = (memory: RoomMemory): string | undefined =>
   memory.state === 'ready' ? memory.text : undefined;
 
-// --- A member's own scout (v3 R-9) ----------------------------------------------------------
-
-/** How often a scout may post, as the sheet says it. It is a cap, never a promise. */
-export const scoutCadenceWords: Readonly<Record<RoomScoutCadence, string>> = {
-  daily: 'Once a day',
-  weekly: 'Once a week',
-};
-
-/** What a member chooses for their scout: the room's topics to look in, how often, and whether it is paused. */
-export interface ScoutDraft {
-  readonly interests: readonly string[];
-  readonly cadence: RoomScoutCadence;
-  readonly paused: boolean;
-}
-
-/** The draft a sheet opens with: the scout as it stands, or an empty choice for the member to make. */
-export function scoutDraftOf(scout: RoomScout): ScoutDraft {
-  return scout.state === 'on'
-    ? { interests: scout.interests, cadence: scout.cadence, paused: scout.paused }
-    : { interests: [], cadence: 'daily', paused: false };
-}
-
-/** Adds or removes one topic, never past the most a scout may look in. */
-export function toggleInterest(draft: ScoutDraft, topicId: string, most: number): ScoutDraft {
-  if (draft.interests.includes(topicId))
-    return { ...draft, interests: draft.interests.filter((interest) => interest !== topicId) };
-  return draft.interests.length >= most ? draft : { ...draft, interests: [...draft.interests, topicId] };
-}
-
-/** What the sheet says a scout is doing now. It never says what the scout read, for it reads nothing of the member's. */
-export function scoutStatusWords(scout: RoomScout, now: Date): string {
-  if (scout.state === 'none') return 'No scout sent to this room yet.';
-  if (scout.stopped) return 'A moderator stopped your scout in this room. It posts nothing until a moderator lets it.';
-  if (scout.recordingPaused === true)
-    return 'Recording is paused, so your scout posts nothing. It looks again when you turn recording back on.';
-  const last =
-    scout.lastPostedAt === undefined
-      ? 'It has not posted here yet.'
-      : `It last posted here ${agoWords(now.getTime() - new Date(scout.lastPostedAt).getTime())}.`;
-  return scout.paused ? `Paused. It posts nothing until you start it again. ${last}` : `Looking. ${last}`;
-}
-
 // --- The controller -------------------------------------------------------------------------
 
 export interface RoomFeedState {
@@ -283,7 +213,7 @@ export interface RoomFeedState {
   readonly window: RoomFeedWindow;
   readonly offline: boolean;
   readonly working: boolean;
-  /** The last change (to the memory or to a scout) was refused; the screen says so and shows how it stands. */
+  /** The last change (to the memory) was refused; the screen says so and shows how it stands. */
   readonly refused: boolean;
 }
 
@@ -291,12 +221,6 @@ export interface RoomFeedController {
   readonly getState: () => RoomFeedState;
   readonly subscribe: (listener: () => void) => () => void;
   readonly load: () => Promise<void>;
-  /** A moderator replaces what the residents remember with their words, or clears it (`null`). Returns whether the server accepted. */
-  readonly replaceMemory: (text: string | null) => Promise<boolean>;
-  /** Sends the member's own scout, changes it, pauses it, or takes it back (`null`). Returns whether the server accepted. */
-  readonly setScout: (scout: ScoutDraft | null) => Promise<boolean>;
-  /** A moderator stops a member's scout in this room, or lets it post again. Returns whether the server accepted. */
-  readonly stopScout: (personId: string, stopped: boolean) => Promise<boolean>;
   /** Changes the order of the Feed and reads it again. Hot is where it opens. */
   readonly setSort: (sort: RoomFeedSort) => Promise<void>;
   /** Changes the window Top counts and reads it again. */
@@ -310,11 +234,9 @@ export interface RoomFeedController {
   readonly post: (draft: PostDraft) => Promise<PostOutcome>;
   /**
    * Mutes the room's residents for this member, or lets them speak again: the member's own AI level for the room, Off or Lively
-   * (D-277). It is the one switch there is: residents and scouts are muted together. Returns whether the server accepted.
+   * (D-277). It is the one switch there is: residents are muted. Returns whether the server accepted.
    */
   readonly setMuted: (muted: boolean) => Promise<boolean>;
-  /** Moderator: has a resident introduce itself, once (D-275). Returns whether the server accepted; the Feed is read again. */
-  readonly introduce: (inhabitant: 'explainer' | 'skeptic') => Promise<boolean>;
 }
 
 export interface RoomFeedOptions {
@@ -334,8 +256,7 @@ const initialFeed: RoomFeedState = {
 };
 
 /**
- * One room's feed for a member: the finds residents and scouts posted, what the residents remember, the rules they post by and
- * the member's own scout. Opening the feed is not an event and creates no evidence. The server shapes the answer for the reader's
+ * One room's feed for a member: the finds residents posted, what the residents remember and the rules they post by. Opening the feed is not an event and creates no evidence. The server shapes the answer for the reader's
  * AI level; this keeps the last answer and the one command in flight.
  */
 export function createRoomFeed(options: RoomFeedOptions): RoomFeedController {
@@ -396,20 +317,6 @@ export function createRoomFeed(options: RoomFeedOptions): RoomFeedController {
       return () => void listeners.delete(listener);
     },
     load,
-    replaceMemory: (text) =>
-      change(`memory:${text ?? 'clear'}`, (commandId) =>
-        scope.api.rooms.replaceMemory({ version: VERSION, commandId, roomId, text }),
-      ),
-    setScout: (scout) =>
-      change(`scout:${scout === null ? 'remove' : JSON.stringify(scout)}`, (commandId) =>
-        scope.api.rooms.setScout({
-          version: VERSION,
-          commandId,
-          roomId,
-          scout:
-            scout === null ? null : { interests: [...scout.interests], cadence: scout.cadence, paused: scout.paused },
-        }),
-      ),
     async setSort(sort) {
       if (sort === state.sort) return;
       publish({ sort });
@@ -489,19 +396,6 @@ export function createRoomFeed(options: RoomFeedOptions): RoomFeedController {
     setMuted: (muted) =>
       change(`ai-level:${muted ? 'off' : 'lively'}`, (commandId) =>
         scope.api.rooms.preferences({ version: VERSION, commandId, roomId, aiLevel: muted ? 'off' : 'lively' }),
-      ),
-    introduce: (inhabitant) =>
-      change(`introduce:${inhabitant}`, (commandId) =>
-        scope.api.rooms.introduceResident({ version: VERSION, commandId, roomId, inhabitant }),
-      ),
-    stopScout: (personId, stopped) =>
-      change(`scout-stop:${personId}:${String(stopped)}`, (commandId) =>
-        scope.api.rooms.moderate({
-          version: VERSION,
-          commandId,
-          roomId,
-          action: { kind: stopped ? 'stop_scout' : 'allow_scout', personId },
-        }),
       ),
   };
 }

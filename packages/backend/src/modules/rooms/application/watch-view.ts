@@ -7,7 +7,6 @@ import {
 } from '@knowscroll/contracts';
 import type { PersonalScopeTx } from '../../identity/public.js';
 import { isModerator, roomAcceptsPosts } from '../domain/membership.js';
-import { phaseAt as launchPhaseAt } from '../domain/launch.js';
 import { dayStartOf, mayStop, phaseAt, startBlock, watchingShown } from '../domain/watch.js';
 import type { EnteredRoom } from './gate.js';
 import type { RoomLock, RoomPorts } from './ports.js';
@@ -20,12 +19,6 @@ const PEOPLE_READ_LIMIT = 200;
 export async function liveSession(p: RoomPorts, lock: RoomLock, now: Date): Promise<WatchSessionRow | undefined> {
   const row = await p.watches.live(lock, 'none');
   return row !== undefined && phaseAt(row.startsAt, row.durationMs, now).kind !== 'over' ? row : undefined;
-}
-
-/** A Launch is in its lobby or running: it has the stage. */
-async function launchOn(p: RoomPorts, lock: RoomLock, now: Date): Promise<boolean> {
-  const running = await p.launches.unfinished(lock, 'none');
-  return running !== undefined && launchPhaseAt(running.startsAt, now).kind !== 'over';
 }
 
 /** The members who have the room open now, as accounts. */
@@ -98,32 +91,27 @@ export async function startDecision(
   now: Date,
 ): Promise<WatchStartBlock | undefined> {
   const { lock, owner, standing } = entered;
-  const [session, launch, here, reels, startedToday] = await Promise.all([
+  const [session, here, reels, startedToday] = await Promise.all([
     liveSession(p, lock, now),
-    launchOn(p, lock, now),
     hereNow(p, lock, now),
     p.readReels(scope, standing.room.topic, 1),
     p.watches.startedSince(lock, dayStartOf(now)),
   ]);
   return startBlock({
     roomOpen: roomAcceptsPosts(standing.room.status),
-    stageTaken: session !== undefined || launch,
+    stageTaken: session !== undefined,
     hasReels: reels.length > 0,
     here: new Set([...here, owner.accountId]).size,
     startedToday,
   });
 }
 
-/** What was last on the room's stage: the newer of its last Reel session and its last Launch, as a time. Absent for a room that never had either. */
+/** What was last on the room's stage: its last Reel session, as a time. Absent for a room that never had one. */
 export async function lastOnStage(p: RoomPorts, lock: RoomLock): Promise<WatchLastOnStage | undefined> {
-  const [session, launch] = await Promise.all([p.watches.latest(lock), p.launches.latest(lock)]);
-  const options: WatchLastOnStage[] = [
-    ...(session === undefined
-      ? []
-      : [{ kind: 'reel' as const, at: session.startsAt.toISOString(), title: session.title }]),
-    ...(launch === undefined ? [] : [{ kind: 'launch' as const, at: launch.startsAt.toISOString() }]),
-  ];
-  return options.toSorted((a, b) => b.at.localeCompare(a.at))[0];
+  const session = await p.watches.latest(lock);
+  return session === undefined
+    ? undefined
+    : { kind: 'reel' as const, at: session.startsAt.toISOString(), title: session.title };
 }
 
 /** What the room's own view says of Watch together: a session is on, or the topic has a Reel to offer. It names no person and no number. */

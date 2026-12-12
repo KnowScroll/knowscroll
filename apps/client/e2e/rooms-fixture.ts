@@ -62,8 +62,6 @@ export const FACES = {
     },
   },
 } as const satisfies Record<string, RoomIdentity>;
-/** The address a fixture backdrop is served from; the test answers it with a labelled one-pixel image. */
-export const BACKDROP_PATH = `/media/room/${'ab'.repeat(32)}`;
 const inhabitants = [
   { inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked' },
   { inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic', blurb: 'Pushes back on claims' },
@@ -103,22 +101,15 @@ export interface RoomFixtureOptions {
   readonly away?: 'preparing' | 'ready' | 'folded';
   /** R-4: the room's face. Default: the Space room's. `none` is a server that sends no face. */
   readonly face?: keyof typeof FACES | 'none';
-  /** R-4: an operator approved a painted backdrop. */
-  readonly backdrop?: boolean;
   /** R-5: the room's sky as every read of the room carries it; a function so a later read can say more. Default: no stars. */
   readonly sky?: () => Record<string, unknown>;
-  /** R-5: the person's recording is paused (D-083): Spot the flaw sends nothing and says why. */
+  /** R-5: the person's recording is paused (D-083), as a reader's own setting says it. */
   readonly recordingPaused?: boolean;
-  /** R-5: today's strip of the room view (the Today discussion, the approved question and whether there is a Spot the flaw). */
-  readonly today?: Record<string, unknown>;
   /** R-8b: the live strip's events (who posted, who replied), newest first; read afresh each time. Absent says nothing. */
   readonly live?: () => readonly Record<string, unknown>[] | undefined;
-  /** R-6: the room view's word for the Launch (ready, lobby, live or finished), read afresh each time; absent says nothing. */
-  readonly launch?: () => Record<string, unknown> | undefined;
   /** R-10: the room view's word for Watch together (ready or live), read afresh each time; absent says nothing. */
   readonly watch?: () => Record<string, unknown> | undefined;
-  /** R-7: the member view's replay strip and its questions, read afresh each time; absent says nothing. */
-  readonly replay?: () => Record<string, unknown> | undefined;
+  /** R-7: the member view's questions, read afresh each time; absent says nothing. */
   readonly questions?: () => Record<string, unknown> | undefined;
 }
 
@@ -135,12 +126,7 @@ export async function roomFixture(
 ) {
   await page.setViewportSize(viewport);
   const face = options.face ?? 'space';
-  const faced = {
-    ...room,
-    ...(face === 'none'
-      ? {}
-      : { identity: { ...FACES[face], ...(options.backdrop ? { backdrop: { path: BACKDROP_PATH } } : {}) } }),
-  };
+  const faced = { ...room, ...(face === 'none' ? {} : { identity: FACES[face] }) };
   await page.route('**/auth/session', (route) =>
     route.fulfill({ json: { account, client: 'web', expiresAt: '2099-10-24T00:00:00.000Z' } }),
   );
@@ -322,11 +308,8 @@ export async function roomFixture(
           here: { faces, ...(faces.length >= 3 ? { count: faces.length } : {}) },
           memberTotal: 24,
           sky: options.sky?.() ?? { lit: 0, of: 7, state: 'forming', finished: 0 },
-          ...(options.today === undefined ? {} : { today: options.today }),
-          ...(options.launch?.() === undefined ? {} : { launch: options.launch() }),
           ...(options.watch?.() === undefined ? {} : { watch: options.watch() }),
           ...(options.live?.() === undefined ? {} : { live: options.live() }),
-          ...(options.replay?.() === undefined ? {} : { replay: options.replay() }),
           ...(options.questions?.() === undefined ? {} : { questions: options.questions() }),
           limits: {
             asked: { perPersonPerHour: 10, perRoomPerDay: 80 },
@@ -503,10 +486,6 @@ export async function roomFixture(
         },
       });
     }
-    if (path === '/v1/rooms/activities/list')
-      return route.fulfill({
-        json: { ...base, status: 'ready', roomId: room.roomId, canCreate: false, activities: [] },
-      });
     if (path === '/v1/privacy/recording/read')
       return route.fulfill({
         json: {

@@ -14,7 +14,7 @@ jest.mock('@knowscroll/client-core', () => ({ readRoomStations: (...args: unknow
 jest.mock('../../platform/command-id', () => ({ newCommandId: () => 'read-id' }));
 
 /** A labelled fixture station: only the fields the hook passes through. */
-const station = (live: boolean) => ({ room: { roomId: 'room-1' }, ...(live ? { live: 'launch' } : {}) }) as RoomStation;
+const station = (live: boolean) => ({ room: { roomId: 'room-1' }, ...(live ? { live: 'reel' } : {}) }) as RoomStation;
 
 function Probe({ scope }: { readonly scope: AccountScope }) {
   const stations = useRoomStationsOnMap(scope);
@@ -28,7 +28,7 @@ describe('the room stations on the Universe map', () => {
   });
   afterEach(() => jest.useRealTimers());
 
-  it('shows a Launch that starts and ends in a room while the map stays on screen, and stops asking when it is left', async () => {
+  it('shows a Reel that starts and ends in a room while the map stays on screen, and stops asking when it is left', async () => {
     mockRead.mockResolvedValueOnce([station(false)]);
     const { unmount } = await render(<Probe scope={{} as AccountScope} />);
     await act(() => Promise.resolve());

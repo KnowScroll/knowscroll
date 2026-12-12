@@ -9,7 +9,7 @@ replace the first one. While recording is paused the device may play without sav
 
 Start at [public.ts](public.ts), [lock-call.ts](application/lock-call.ts) and the
 [wall test](wall.test.ts). Picks, correctness, sparks and tiers stay behind the import and table
-walls. Thread picks live in Social and room activities live in Rooms, under their own membership
+walls. Thread picks live in Social, under their own membership
 locks. Landmarks are display overlays, never planet-formation evidence.
 
 From the repository root, run

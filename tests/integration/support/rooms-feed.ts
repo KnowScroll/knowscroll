@@ -6,7 +6,7 @@ import { sql, type Kysely } from 'kysely';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { importEditorialScrollUseCase, makeReadLibraryFinds } from '@knowscroll/backend/modules/content/nest-providers';
 import type { ReadLibraryFinds } from '@knowscroll/backend/modules/content';
-import { composeFeedHeartbeat, composeScoutHeartbeat } from '@knowscroll/backend/modules/rooms/nest-providers';
+import { composeFeedHeartbeat } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { fixtureModel } from './fixture-model.js';
 import type { FixtureCall, FixtureModelPort, FixtureScenario } from './fixture-model-port.js';
 import { roomScope, unwrap, type RoomWorld } from './rooms.js';
@@ -167,10 +167,6 @@ export const sourceLink = (url: string) => ({ kind: 'source', url }) as const;
 export const votePost = (world: RoomWorld, person: Friend, roomId: string, discussionId: string, voted = true) =>
   world.rooms.votePost(person.authority, { version, commandId: randomUUID(), roomId, discussionId, voted });
 
-/** A moderator replaces what the residents remember (text), or clears it (null), under a fresh command ID. */
-export const replaceMemory = (world: RoomWorld, moderator: Friend, roomId: string, text: string | null) =>
-  world.rooms.replaceMemory(moderator.authority, { version, commandId: randomUUID(), roomId, text });
-
 /** The room's ledger rows of residents' own finds and memory refreshes, oldest first. */
 export const feedTurns = (db: Kysely<Database>, roomId: string) =>
   db
@@ -183,92 +179,3 @@ export const feedTurns = (db: Kysely<Database>, roomId: string) =>
 
 export const memoryRow = (db: Kysely<Database>, roomId: string) =>
   db.selectFrom('rooms.room_memory').selectAll().where('room_id', '=', roomId).executeTakeFirst();
-
-/**
- * The scouts' heartbeat over a fixture model (v3 R-9): what the worker's job and the operator command build, with the clock the test
- * moves. `look` is one look for the scout a person sent into a room; `script` plays every call (a find, by default).
- */
-export function scoutBeat(
-  world: RoomWorld,
-  script: (sequence: number, call: FixtureCall) => FixtureScenario | Promise<FixtureScenario> = () => find(),
-) {
-  const model: FixtureModelPort = fixtureModel(script, { label: 'rooms-scout' });
-  const { harness, withScope } = roomScope(world.db, model);
-  const heartbeat = composeScoutHeartbeat({
-    catalogue: catalogueOf(world.db),
-    db: world.db,
-    harness,
-    withRoomScope: withScope,
-    readFinds: makeReadLibraryFinds(world.db),
-    model: model.model,
-    generation: 1,
-    now: () => world.clock.now,
-  });
-  return {
-    heartbeat,
-    model,
-    look: async (slug: string, owner: Friend) =>
-      heartbeat.lookAt((await heartbeat.scoutIn(slug, owner.person.handle))!, never),
-  };
-}
-
-/** What a member chooses for a scout. */
-export interface ScoutChoice {
-  readonly interests: readonly string[];
-  readonly cadence?: 'daily' | 'weekly';
-  readonly paused?: boolean;
-}
-
-/** Sends the person's scout into a room, changes it, or (`null`) takes it back, under a fresh command ID. */
-export const setScout = (world: RoomWorld, person: Friend, roomId: string, choice: ScoutChoice | null) =>
-  world.rooms.setScout(person.authority, {
-    version,
-    commandId: randomUUID(),
-    roomId,
-    scout:
-      choice === null
-        ? null
-        : { interests: [...choice.interests], cadence: choice.cadence ?? 'daily', paused: choice.paused ?? false },
-  });
-
-/** A moderator stops (or lets go again) the scout of a member of the room. */
-export const moderateScout = (
-  world: RoomWorld,
-  moderator: Friend,
-  roomId: string,
-  owner: Friend,
-  action: 'stop_scout' | 'allow_scout',
-) =>
-  world.rooms.moderate(moderator.authority, {
-    version,
-    commandId: randomUUID(),
-    roomId,
-    action: { kind: action, personId: owner.person.personId },
-  });
-
-/** The room's ledger rows of scouts' own finds, oldest first. */
-export const scoutTurns = (db: Kysely<Database>, roomId: string) =>
-  db
-    .selectFrom('rooms.ai_turns')
-    .selectAll()
-    .where('room_id', '=', roomId)
-    .where('trigger', '=', 'scout_find')
-    .orderBy('created_at')
-    .execute();
-
-/** The scout of this person in a room, as stored. */
-export const scoutRow = (db: Kysely<Database>, roomId: string, owner: Friend) =>
-  db
-    .selectFrom('rooms.scouts')
-    .selectAll()
-    .where('room_id', '=', roomId)
-    .where('owner_account_id', '=', owner.accountId)
-    .executeTakeFirst();
-
-/** A moderator has a resident introduce itself, under a fresh command ID. */
-export const introduceResident = (
-  world: RoomWorld,
-  moderator: Friend,
-  roomId: string,
-  inhabitant: 'explainer' | 'skeptic' = 'explainer',
-) => world.rooms.introduceResident(moderator.authority, { version, commandId: randomUUID(), roomId, inhabitant });

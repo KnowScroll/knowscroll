@@ -1,18 +1,11 @@
 import type * as React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type {
-  AccountScope,
-  RoomController,
-  RoomReplayController,
-  RoomReplayState,
-  RoomState,
-} from '@knowscroll/client-core';
-import { LAUNCH_HOST, type ReplayRound, type RoomDiscussionSummary, type RoomView } from '@knowscroll/contracts';
+import type { AccountScope, RoomController, RoomState } from '@knowscroll/client-core';
+import type { RoomDiscussionSummary, RoomView } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { NowStrip } from './now-strip';
-import { QuestionReplyCard, QuietOfferCard } from './quiet-cards';
+import { QuestionReplyCard } from './quiet-cards';
 import { QuestionsSheet } from './questions-sheet';
-import { ReplaySheet } from './replay-sheet';
 import { TopicCard } from './topic-card';
 
 jest.mock('expo-router', () => ({
@@ -21,9 +14,6 @@ jest.mock('expo-router', () => ({
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-// The countdown is drawn from the steady clock; a test fixes it so a number on screen is a number the state carried.
-const mockNow = { current: 0 };
-jest.mock('./use-launch', () => ({ useSteadyNow: () => mockNow.current, steadyClock: () => mockNow.current }));
 const mockTopics: { current: readonly object[] | undefined } = { current: [] };
 jest.mock('./use-room', () => ({
   useRoomSky: () => ({ controller: {}, state: { phase: 'loading', view: undefined, working: false } }),
@@ -41,194 +31,7 @@ const wrap = (node: React.ReactNode) =>
   render(<DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>{node}</DisplayProvider>);
 
 beforeEach(() => {
-  mockNow.current = 0;
   mockTopics.current = [];
-});
-
-// --- the replay ---------------------------------------------------------------------------------
-
-type Answer = Extract<ReplayRound, { status: 'ready' }>;
-const replay = {
-  launchId: id(1),
-  day: '2026-10-26',
-  played: 5,
-  questions: [1, 2, 3, 4, 5].map((round) => ({
-    round,
-    prompt: `Fixture question ${String(round)}?`,
-    options: ['The Sun', 'Betelgeuse', 'About the same size'],
-  })),
-  answerSeconds: 8 as const,
-};
-const answerOf = (patch: Partial<Answer> = {}): Answer => ({
-  status: 'ready',
-  version: 'rooms.v1',
-  readId: id(7),
-  scope: { accountId: id(2), privacyEpoch: 1 },
-  launchId: id(1),
-  round: 2,
-  correct: 1,
-  explain: 'Betelgeuse is a red supergiant.',
-  locked: 5,
-  right: 3,
-  calledIt: [{ person: person(12, 'Kenji'), you: false }],
-  ...patch,
-});
-const replayState = (patch: Partial<RoomReplayState> = {}): RoomReplayState => ({
-  phase: 'ready',
-  host: LAUNCH_HOST,
-  replay,
-  step: 'idle',
-  index: 0,
-  shownAt: 0,
-  picked: undefined,
-  answer: undefined,
-  squares: [],
-  working: false,
-  offline: false,
-  ...patch,
-});
-const replayController = () =>
-  ({
-    begin: jest.fn(),
-    pick: jest.fn(() => Promise.resolve()),
-    timeUp: jest.fn(() => Promise.resolve()),
-    next: jest.fn(),
-    leave: jest.fn(),
-    load: jest.fn(),
-  }) as unknown as RoomReplayController & Record<'begin' | 'pick' | 'timeUp' | 'next' | 'leave', jest.Mock>;
-
-describe('the replay of a finished Launch', () => {
-  const show = async (state: RoomReplayState, controller = replayController(), onClose = jest.fn()) => {
-    await wrap(<ReplaySheet visible state={state} controller={controller} onClose={onClose} />);
-    return { controller, onClose };
-  };
-
-  it.each([
-    ['before it starts', replayState()],
-    ['while a question is open', replayState({ step: 'asking', shownAt: 0 })],
-    ['after an answer', replayState({ step: 'revealed', picked: 1, answer: answerOf(), squares: [true] })],
-    ['at the end', replayState({ step: 'done', squares: [true, true, false, true, false] })],
-  ] as const)(
-    'says it is a replay, which night, how many played and that nothing is saved, %s',
-    async (_when, state) => {
-      await show(state);
-      const banner = screen.getByTestId('replay-banner');
-      expect(banner).toHaveTextContent(/^Replay./);
-      expect(banner).toHaveTextContent(/26 Oct/);
-      expect(banner).toHaveTextContent(/the 5 people who played/);
-      expect(banner).toHaveTextContent(/nothing is saved/);
-    },
-  );
-
-  it('has the host speak as a labelled AI in template words', async () => {
-    await show(replayState());
-    expect(screen.getByTestId('replay-host-name')).toHaveTextContent(/Pixel/);
-    expect(screen.getByLabelText('AI, Quizmaster')).toBeOnTheScreen();
-    expect(screen.getByTestId('replay-host-line')).toHaveTextContent(/Pixel here\. Five questions, 8 seconds each/);
-  });
-
-  it('starts from its first question on a tap and on nothing else', async () => {
-    const { controller } = await show(replayState());
-    expect(screen.queryByTestId('replay-question')).toBeNull();
-    await fireEvent.press(screen.getByTestId('replay-start'));
-    expect(controller.begin).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows an open question with its options and no sign of which is right, and sends the tapped option', async () => {
-    mockNow.current = 2_000;
-    const { controller } = await show(replayState({ step: 'asking', index: 1, shownAt: 0 }));
-    expect(screen.getByTestId('replay-round')).toHaveTextContent(/REPLAY 2 OF 5/);
-    expect(screen.getByTestId('replay-prompt')).toHaveTextContent(/Fixture question 2?/);
-    expect(screen.getByLabelText('6 seconds left')).toBeOnTheScreen();
-    expect(screen.queryByTestId('replay-reveal')).toBeNull();
-    expect(screen.queryByText(/Right answer/)).toBeNull();
-    await fireEvent.press(screen.getByTestId('launch-option-1'));
-    expect(controller.pick).toHaveBeenCalledWith(1);
-  });
-
-  it('shows the key when the time runs out on this device’s steady clock', async () => {
-    mockNow.current = 8_000;
-    const { controller } = await show(replayState({ step: 'asking', shownAt: 0 }));
-    expect(controller.timeUp).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows the key, the reason and who got it right, with nobody named as wrong and nothing about who was quicker', async () => {
-    const { controller } = await show(
-      replayState({ step: 'revealed', index: 1, picked: 1, answer: answerOf(), squares: [true, true] }),
-    );
-    expect(screen.getByLabelText('Option B: Betelgeuse, Right answer')).toBeOnTheScreen();
-    expect(screen.getByTestId('replay-explain')).toHaveTextContent(/Betelgeuse is a red supergiant./);
-    expect(screen.getByTestId('replay-called')).toHaveTextContent(/3 of 5 called it/);
-    expect(screen.getByLabelText('Called it: Kenji')).toBeOnTheScreen();
-    expect(screen.getByTestId('replay-verdict')).toHaveTextContent(/^Called it!/);
-    expect(screen.queryByTestId('replay-place')).toBeNull();
-    expect(screen.queryByText(/fastest|quicker|faster|seconds? ago/i)).toBeNull();
-    await fireEvent.press(screen.getByTestId('replay-next'));
-    expect(controller.next).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(/wrong/i)).toBeNull();
-  });
-
-  it('calls a wrong answer a plot twist', async () => {
-    await show(replayState({ step: 'revealed', picked: 0, answer: answerOf(), squares: [false] }));
-    expect(screen.getByTestId('replay-verdict')).toHaveTextContent(/^Plot twist/);
-  });
-
-  it('says so when nobody answered a question, rather than inventing a crowd', async () => {
-    await show(
-      replayState({
-        step: 'revealed',
-        picked: undefined,
-        answer: answerOf({ locked: 0, right: 0, calledIt: [] }),
-        squares: [false],
-      }),
-    );
-    expect(screen.getByTestId('replay-called')).toHaveTextContent(/Nobody answered this one./);
-    expect(screen.getByTestId('replay-verdict')).toHaveTextContent(/^Time’s up/);
-    expect(screen.queryByTestId('replay-called-faces')).toBeNull();
-  });
-
-  it('offers the result after the last question, and the score at the end says nothing of anyone else', async () => {
-    const view = replayState({
-      step: 'revealed',
-      index: 4,
-      picked: 1,
-      answer: answerOf({ round: 5 }),
-      squares: [true, true, false, true, true],
-    });
-    const { controller } = await show(view);
-    expect(screen.getByTestId('replay-next')).toHaveTextContent(/See how you did/);
-    expect(screen.getByTestId('replay-round')).toHaveTextContent(/REPLAY 5 OF 5/);
-    await fireEvent.press(screen.getByTestId('replay-leave'));
-    expect(controller.leave).toHaveBeenCalledTimes(1);
-  });
-
-  it('ends with the score, the squares and a line that the podium and the star did not change', async () => {
-    const { controller, onClose } = await show(
-      replayState({ step: 'done', index: 4, squares: [true, true, false, true, false] }),
-    );
-    expect(screen.getByTestId('replay-done')).toHaveTextContent(/You’d have got 3 of 5 · ■■□■□/);
-    // The squares are drawn once, in the score line, and not again under it.
-    expect(screen.getAllByText(/[■□]{5}/)).toHaveLength(1);
-    expect(screen.getByTestId('replay-done')).toHaveTextContent(/The podium and the room’s star stay as they were./);
-    await fireEvent.press(screen.getByTestId('replay-done-button'));
-    expect(controller.leave).toHaveBeenCalledTimes(1);
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    ['loading', /Looking for a Launch/],
-    ['failed', /Couldn’t reach the room/],
-    ['ready', /no Launch to replay right now/],
-  ] as const)('says there is nothing to replay when it is %s', async (phase, words) => {
-    await show(replayState({ replay: undefined, phase }));
-    expect(screen.getByTestId('replay-none')).toHaveTextContent(words);
-    expect(screen.queryByTestId('replay-start')).toBeNull();
-  });
-
-  it('says it is reconnecting when an answer did not get through', async () => {
-    await show(replayState({ step: 'asking', offline: true }));
-    expect(screen.getByText(/Reconnecting/)).toBeOnTheScreen();
-  });
 });
 
 // --- the strip, the cards and the shelf ---------------------------------------------------------
@@ -239,21 +42,12 @@ describe('the Now strip in a quiet room', () => {
       <NowStrip
         scope={{} as AccountScope}
         roomId={id(1)}
-        today={undefined}
         sky={{ lit: 3, of: 7, state: 'forming', finished: 0 }}
         {...props}
       />,
     );
 
-  it('offers a replay by the night it is of, and only when there is one', async () => {
-    const onReplay = jest.fn();
-    await strip({ replay: { day: '2026-10-26' }, onReplay });
-    expect(screen.getByTestId('now-replay')).toHaveTextContent(/Launch of 26 Oct/);
-    await fireEvent.press(screen.getByTestId('now-replay'));
-    expect(onReplay).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows no replay chip and no question chip in a room that has neither and cannot be asked in', async () => {
+  it('shows no replay chip, and no question chip in a room that has none waiting and cannot be asked in', async () => {
     await strip({});
     expect(screen.queryByTestId('now-replay')).toBeNull();
     expect(screen.queryByTestId('now-questions')).toBeNull();
@@ -298,25 +92,6 @@ describe('what the quiet room says on its own', () => {
     await fireEvent.press(screen.getByTestId('question-reply-read'));
     await fireEvent.press(screen.getByTestId('question-reply-dismiss'));
     expect(onRead).toHaveBeenCalledTimes(1);
-    expect(onDismiss).toHaveBeenCalledTimes(1);
-  });
-
-  it('offers the warm-up as the host, labelled AI, in words that name a real night and no people', async () => {
-    const onReplay = jest.fn();
-    const onDismiss = jest.fn();
-    await wrap(
-      <QuietOfferCard
-        host={LAUNCH_HOST}
-        line="It’s quiet here. Want a two-minute warm-up? The Launch of 26 Oct can be played again against the answers the people who played it gave."
-        onReplay={onReplay}
-        onDismiss={onDismiss}
-      />,
-    );
-    expect(screen.getByLabelText('AI, Quizmaster')).toBeOnTheScreen();
-    expect(screen.getByTestId('quiet-offer-line')).toHaveTextContent(/Launch of 26 Oct/);
-    await fireEvent.press(screen.getByTestId('quiet-offer-replay'));
-    await fireEvent.press(screen.getByTestId('quiet-offer-dismiss'));
-    expect(onReplay).toHaveBeenCalledTimes(1);
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 });

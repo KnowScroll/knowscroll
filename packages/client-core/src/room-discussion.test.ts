@@ -235,23 +235,6 @@ describe('a room discussion on the client', () => {
     expect(scope.calls.filter((call) => call.name === 'readDiscussion')).toHaveLength(reads);
   });
 
-  it('asks an inhabitant, reads again, and tells a rested inhabitant from an unavailable one', async () => {
-    let answer: () => Promise<unknown> = () => Promise.resolve({ inhabitant: 'skeptic' });
-    const scope = scopeOf({
-      readDiscussion: () => Promise.resolve(readyView([])),
-      askInhabitant: () => answer(),
-    });
-    const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });
-    await controller.load();
-    expect(await controller.ask('skeptic')).toBe('asked');
-    answer = () => Promise.reject(rejected('TOO_MANY_REQUESTS'));
-    expect(await controller.ask('skeptic')).toBe('resting');
-    answer = () => Promise.reject(rejected('SHARING_UNAVAILABLE'));
-    expect(await controller.ask('explainer')).toBe('unavailable');
-    answer = () => Promise.reject(new TypeError('network'));
-    expect(await controller.ask('skeptic')).toBe('failed');
-  });
-
   it('points an ask at a message, sends the kind and not the resident, and tells a rested resident from an unavailable one', async () => {
     let answer: () => Promise<unknown> = () => Promise.resolve({ inhabitant: 'skeptic', kind: 'challenge' });
     const scope = scopeOf({

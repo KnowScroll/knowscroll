@@ -476,19 +476,6 @@ describe('content cleanup-old-scrolls (real PostgreSQL)', () => {
       values (${randomUUID()}::uuid, ${roomId}::uuid, 'explainer', 'feed_find', 'refused', 'feed_day', false, ${libraryV2}::uuid, 1, now(), now())`.execute(
       db(),
     );
-    // A daily question and a Launch of the room, with a source in an old Scroll: both name it inside a JSON payload.
-    const ritual = async (kind: 'question' | 'flaw', day: string) => {
-      const id = randomUUID();
-      await sql`insert into rooms.rituals (ritual_id, room_id, day, kind, payload, payload_version, state, made_by, created_at)
-        values (${id}::uuid, ${roomId}::uuid, ${day}::date, ${kind}, ${JSON.stringify({ source: { assetId: libraryV2, assetRevision: 1 } })}::jsonb,
-          'ritual.v1', 'draft', 'template', now())`.execute(db());
-      return id;
-    };
-    await ritual('question', '2026-11-20');
-    const deck = await ritual('flaw', '2026-11-20');
-    await sql`insert into rooms.launches (launch_id, room_id, deck_ritual_id, questions, starts_at, created_at, state)
-      values (${randomUUID()}::uuid, ${roomId}::uuid, ${deck}::uuid, ${JSON.stringify(Array.from({ length: 5 }, () => ({ source: { assetId: libraryV2 } })))}::jsonb,
-        now(), now(), 'live')`.execute(db());
     // Words a summary and the room's memory derived from messages that leave are erased, to be written again from what is left.
     await sql`insert into rooms.summaries
         (summary_id, room_id, resident, window_no, covers_from, covers_through, state, body, role_version, model, dispatched, created_at, settled_at)
@@ -678,8 +665,6 @@ describe('content cleanup-old-scrolls (real PostgreSQL)', () => {
       (step) => step.rows > 0,
     );
     for (const table of [
-      'rooms.launches',
-      'rooms.rituals',
       'rooms.summaries',
       'rooms.room_memory',
       'rooms.ai_turns',
@@ -933,7 +918,7 @@ describe('content cleanup-old-scrolls (real PostgreSQL)', () => {
     ]);
     expect(cards.rows[1]).toMatchObject({ author: null });
     expect(Number(cards.rows[1]?.change)).toBeGreaterThan(2);
-    // What hung off the discussion that went, and what named an old Scroll in a payload, is gone; what read the messages that left is erased.
+    // What hung off the discussion that went is gone; what read the messages that left is erased.
     for (const table of [
       'rooms.message_snippets',
       'rooms.message_useful',
@@ -941,8 +926,6 @@ describe('content cleanup-old-scrolls (real PostgreSQL)', () => {
       'rooms.debates',
       'rooms.post_votes',
       'rooms.typing_holds',
-      'rooms.rituals',
-      'rooms.launches',
       'rooms.ai_turns',
     ]) {
       const rows = await sql<{ n: string }>`select count(*)::text as n from ${sql.table(table)}`.execute(db());

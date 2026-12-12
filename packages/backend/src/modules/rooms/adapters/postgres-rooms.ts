@@ -29,8 +29,8 @@ interface RoomColumns {
   status: string;
   /** The room's cast as JSON, in the order it is shown (`CAST_JSON`). */
   residents: { inhabitant: string; name: string }[];
-  /** The room's approved kit and approved backdrop digest, each null while none is approved (`FACE_JSON`). */
-  face: { kit: unknown; backdrop: string | null };
+  /** The room's approved kit, null while none is approved (`FACE_JSON`). */
+  face: { kit: unknown };
 }
 
 const ROOM_COLUMNS = [
@@ -51,15 +51,13 @@ const CAST_JSON = sql<RoomColumns['residents']>`(
   from rooms.room_cast resident where resident.room_id = room.room_id)`;
 
 /**
- * The room's face as one JSON value (migration 0079): the kit and the backdrop an operator approved. Neither is a
- * proposal; a room with none shows its default.
+ * The room's face as one JSON value (migration 0079): its kit, which is the highest revision stored (a kit is current from the moment it
+ * is written), if any. A room with none shows its default.
  */
 const FACE_JSON = sql<RoomColumns['face']>`(
   select json_build_object(
     'kit', (select identity.kit from rooms.room_identity identity
-      where identity.room_id = room.room_id and identity.review_state = 'approved'),
-    'backdrop', (select backdrop.sha256 from rooms.room_backdrops backdrop
-      where backdrop.room_id = room.room_id and backdrop.review_state = 'approved')))`;
+      where identity.room_id = room.room_id order by identity.revision desc limit 1)))`;
 
 /** A room row as the use cases read it; the row type stays inside this adapter. */
 export const roomOf = (row: RoomColumns): RoomRow => ({
@@ -71,7 +69,7 @@ export const roomOf = (row: RoomColumns): RoomRow => ({
   joinRule: joinRuleOf(row.join_rule),
   status: statusOf(row.status),
   cast: row.residents.map((resident) => ({ inhabitant: inhabitantOf(resident.inhabitant), name: resident.name })),
-  face: { kit: row.face.kit, backdropSha256: row.face.backdrop },
+  face: { kit: row.face.kit },
 });
 
 interface MemberColumns {
