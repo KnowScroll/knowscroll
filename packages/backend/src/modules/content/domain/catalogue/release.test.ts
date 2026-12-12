@@ -203,6 +203,82 @@ describe('revisions, visibility and retirement', () => {
     ).toContain('node_missing');
   });
 
+  describe('a system’s galaxy override (D-492)', () => {
+    const earth = nodesOfPlan(RELEASE_1_PLAN).find((node) => node.id === 'earth')!;
+    const galaxyOf = (rows: ReleaseRows, id: string) => makeSnapshot(rows, canonicalSha256).concept(id)?.galaxyPlanets;
+
+    it('starts with none, which leaves the number to the rule', () => {
+      expect(galaxyOf(seedRows, 'earth')).toBeNull();
+      expect(galaxyOf(seedRows, 'earth.seasons')).toBeNull();
+    });
+
+    it('sets one in a release, and sets it to never', () => {
+      const set = plan([{ kind: 'revise', draft: { ...earth, galaxyPlanets: 2 } }]);
+      if (set.kind !== 'release') throw new Error('expected a release');
+      expect(set.summary.revised).toBe(1);
+      expect(galaxyOf(set.rows, 'earth')).toBe(2);
+      const never = plan([{ kind: 'revise', draft: { ...earth, galaxyPlanets: 0 } }], set.rows);
+      if (never.kind !== 'release') throw new Error('expected a release');
+      expect(galaxyOf(never.rows, 'earth')).toBe(0);
+      // Release 1 still reads the same: an earlier release never changes.
+      expect(galaxyOf(set.rows, 'earth')).toBe(2);
+    });
+
+    it('can be cleared back to the rule, and is not a change when it stays the same', () => {
+      const set = plan([{ kind: 'revise', draft: { ...earth, galaxyPlanets: 4 } }]);
+      if (set.kind !== 'release') throw new Error('expected a release');
+      expect(plan([{ kind: 'revise', draft: { ...earth, galaxyPlanets: 4 } }], set.rows).kind).toBe('unchanged');
+      const cleared = plan([{ kind: 'revise', draft: { ...earth, galaxyPlanets: null } }], set.rows);
+      if (cleared.kind !== 'release') throw new Error('expected a release');
+      expect(galaxyOf(cleared.rows, 'earth')).toBeNull();
+    });
+
+    it('is kept when a later revision names none, so rewording a subject never resets it', () => {
+      const set = plan([{ kind: 'revise', draft: { ...earth, galaxyPlanets: 3 } }]);
+      if (set.kind !== 'release') throw new Error('expected a release');
+      const reworded = plan(
+        [{ kind: 'revise', draft: { ...earth, meaning: 'A reworded meaning for the whole of earth.' } }],
+        set.rows,
+      );
+      if (reworded.kind !== 'release') throw new Error('expected a release');
+      expect(galaxyOf(reworded.rows, 'earth')).toBe(3);
+    });
+
+    it('can be set when a system is added, and is outside the digest', () => {
+      const added = plan([
+        add(draft('volcanology', 'system', null, { galaxyPlanets: 5, haze: 'amber', sceneFamily: 'ridged.v1' })),
+      ]);
+      if (added.kind !== 'release') throw new Error('expected a release');
+      expect(galaxyOf(added.rows, 'volcanology')).toBe(5);
+      const without = plan([add(draft('volcanology', 'system', null, { haze: 'amber', sceneFamily: 'ridged.v1' }))]);
+      if (without.kind !== 'release') throw new Error('expected a release');
+      expect(added.digest).toBe(without.digest);
+    });
+
+    it('is refused on a topic or a facet, and when it is not a whole number from 0 to 12', () => {
+      const topic = nodesOfPlan(RELEASE_1_PLAN).find((node) => node.id === 'earth.seasons')!;
+      expect(refusedWith(plan([{ kind: 'revise', draft: { ...topic, galaxyPlanets: 3 } }]))).toContain(
+        'galaxy_planets',
+      );
+      expect(refusedWith(plan([{ kind: 'revise', draft: { ...coasts, galaxyPlanets: 3 } }]))).toContain(
+        'galaxy_planets',
+      );
+      for (const value of [13, -1, 2.5, Number.NaN])
+        expect(refusedWith(plan([{ kind: 'revise', draft: { ...earth, galaxyPlanets: value } }]))).toContain(
+          'galaxy_planets',
+        );
+      expect(
+        refusedWith(
+          plan(
+            topicWithFacets('earth.volcanoes', 'earth', ['one', 'two']).map((node) =>
+              add({ ...node, galaxyPlanets: 2 }),
+            ),
+          ),
+        ),
+      ).toContain('galaxy_planets');
+    });
+  });
+
   it('shows a topic once, only a topic and never a retired one', () => {
     const added = plan(topicWithFacets('earth.volcanoes', 'earth').map(add));
     if (added.kind !== 'release') throw new Error('expected a release');

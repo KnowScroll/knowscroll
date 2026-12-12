@@ -72,6 +72,8 @@ describe('Backfilling groups for stars that formed before grouping existed (real
   async function groupsOf(person: FixturePerson): Promise<PlaceGroups> {
     const result = await world.placeGroups(person.authority, {});
     if (result.kind !== 'read') throw new Error('CI groups read refused');
+    // A read that names no version is answered as it always was: version 1, which holds no galaxies.
+    if (result.groups.version !== 'universe-place-groups.v1') throw new Error('CI expected version 1');
     return result.groups;
   }
   /** What a person's groups are, without the read's watermark: the ids are derived, so a regrouping gives the same ids. */

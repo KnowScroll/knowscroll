@@ -84,7 +84,56 @@ export interface GroupsSnapshot {
 
 export const NO_GROUPS: GroupsSnapshot = { stars: [], groups: [], visitLeaks: [] };
 
-/** What the lab saw of Geography after one drain, to date the first system and planet and check I2 and I6. */
+/** One galaxy of a person as the lab read it (`geography.galaxies`), every column the table holds. */
+export interface GalaxyView {
+  /** The subject's system on the map (the Geography id). */
+  readonly systemId: string;
+  readonly formedAt: string;
+  readonly revision: number;
+  readonly ruleVersion: string;
+  readonly planetsRequired: number;
+  readonly planetsAtFormation: number;
+}
+
+/** One stored place of a person as the lab read it, to prove that a galaxy never changes one (I7). */
+export interface PlaceView {
+  readonly id: string;
+  readonly key: string;
+  readonly kind: string;
+  readonly conceptId: string;
+  readonly parentKey: string;
+  readonly truthStatus: string;
+  readonly originTransitionId: string;
+  readonly label: string;
+  /** The catalogue id of the system the place is or sits under. */
+  readonly subject: string;
+}
+
+/** What a person's stored visit copy holds, as visitors would be drawn it: the systems shared and their planets, by the owner's ids. */
+export interface VisitCopyView {
+  /** The Geography revision the copy was last drawn from; `undefined` when nothing was ever published. */
+  readonly drawnFrom?: number;
+  readonly systems: readonly {
+    readonly systemId: string;
+    readonly publicSystemId: string;
+    readonly label: string;
+    readonly planets: readonly { readonly planetId: string; readonly publicPlanetId: string; readonly label: string }[];
+  }[];
+}
+
+/** What the lab read of a person's galaxies, places and visit copy after one drain, to check I7. */
+export interface GalaxiesSnapshot {
+  /** In the order they formed. */
+  readonly galaxies: readonly GalaxyView[];
+  readonly places: readonly PlaceView[];
+  readonly visit: VisitCopyView;
+  /** The Geography revision the person's map is at, to tell whether the visit copy was drawn from it. */
+  readonly geographyRevision: number;
+}
+
+export const NO_GALAXIES: GalaxiesSnapshot = { galaxies: [], places: [], visit: { systems: [] }, geographyRevision: 0 };
+
+/** What the lab saw of Geography after one drain, to date the first system and planet and check I2, I6 and I7. */
 export interface FormationPoint {
   readonly encounter: number;
   readonly systems: number;
@@ -98,4 +147,6 @@ export interface FormationPoint {
   readonly insufficientOutcomes: Readonly<Record<string, number>>;
   /** The person's groups after the drain. */
   readonly groups: GroupsSnapshot;
+  /** The person's galaxies, places and visit copy after the drain. */
+  readonly galaxies: GalaxiesSnapshot;
 }
