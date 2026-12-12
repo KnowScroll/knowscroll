@@ -519,7 +519,7 @@ planet, facet or system. A stored recipe is a **document v3** recipe (#781, owne
 (`argument`, `mechanism` or `story`) and one intent per section (two or three), and the writer picks the picture kinds from the closed set by what its passages
 hold; the statement picture is always available. A proposal may name a picture in its brief, but never a quiz or anything interactive. Every Scroll made from a
 stored recipe is held for your read, like any document v3 library Scroll, and nobody is served it before `content release`. **The document v3 writer produces a stored recipe
-(`content produce-library --only gen-<key>` runs it like a v3 library recipe, at `scroll-production-v3.v8`), and proposing and listing work.** A stored row that still holds the old plain v2 plan is refused as a plan problem (`plan_refused`, `stored_recipe_plan_not_v3`) and no job is
+(`content produce-library --only gen-<key>` runs it like a v3 library recipe, at `scroll-production-v3.v9`), and proposing and listing work.** A stored row that still holds the old plain v2 plan is refused as a plan problem (`plan_refused`, `stored_recipe_plan_not_v3`) and no job is
 reserved. The flow:
 
 1. **Propose.** `content propose-recipes --topic <planet id> [--facet <facet id>] [--retry <1-2>]` asks the model once (and repairs once) and stores the
@@ -757,7 +757,7 @@ revision now), `document_unreadable`, `not_a_mechanism`, `no_such_picture`, `pic
 | Setting | Default | What it is |
 | --- | --- | --- |
 | `KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS`, `KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS` | 120000, 900000 | the idle limit and overall ceiling of the writer's streamed call (D-485), bounds 10 to 240 s and 60 s to 30 min |
-| `KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY`, `..._TOKENS_PER_DAY` | none (the command refuses) | the writer's own role cap, `content.live-picture-writer`; dev: 36 requests and 1,200,000 tokens a UTC day, about four pictures. The production scope's and the world's caps bound it too, and the judge has its own (`KS_REASONING_PICTURE_JUDGE_*`, 40 requests, 400,000 tokens) |
+| `KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY`, `..._TOKENS_PER_DAY` | none (the command refuses) | the writer's own role cap, `content.live-picture-writer`; dev: 100 requests and 3,000,000 tokens a UTC day, about eleven pictures. The production scope's and the world's caps bound it too, and the judge has its own (`KS_REASONING_PICTURE_JUDGE_*`, 40 requests, 400,000 tokens) |
 | `KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1`, `ANTHROPIC_API_KEY` | off | the Sonnet judge, as for the Sonnet Scroll writer (D-477): the key comes from the shell's environment as for `produce-scroll --writer anthropic` |
 | `KS_LIVE_PICTURES_ENABLED=1` | off | already on for dev; the command is refused where it is not |
 | `KS_LIVE_PICTURE_CHROME_PATH` | `/usr/bin/google-chrome` | the Chrome to drive: the one the `cutroom_v2` role installs, with its AppArmor profile |
@@ -856,13 +856,19 @@ node dist/operator.js content production-status --only seasons,seasons-hemispher
 ### A Sonnet rewrite of the published Scrolls (#895, D-477)
 
 Claude Sonnet is a second writer of the same Scrolls. It is an **arm of the production version**, not a switch: its jobs carry the version
-`scroll-production-v3.v8.sonnet` (the current v3 version and `.sonnet`; the harness bounds a run's policy version at 32 characters), its requests
+`scroll-production-v3.v9.sonnet` (the current v3 version and `.sonnet`; 30 characters, and the harness bounds a run's policy version at 32), its requests
 are counted under the role id `content.scroll-writer.anthropic` with a daily cap of its own, and its recipe has its own three takes. A take of
 one writer never spends a take of the other, and a MiniMax take that is held does not stop a Sonnet one from being asked for (the waiting
 revision does: nothing more is started until it is released or rejected). The instructions, the schema, the limits (16,000 tokens, `medium`
 effort), the copy, figure and citation checks and the repairs are the same for both arms, so the comparison is of the model. The support check stays on MiniMax for
 both: one checker keeps the comparison fair. A revision the Sonnet arm writes is stored **held** beside the served one; the served Scroll keeps
 serving until you `content release` the new revision (a document v3 over a served v3 is never released by the policy: `replaces_served`).
+
+**The writer's rules changed once during the rewrite (12 December, D-484 amended).** The arm ran at `.v8.sonnet` first, whose SUPPORT rule said "write only what a
+cited passage says", and the Sonnet writer copied the research: 16 of the first wave's 22 writer answers were refused as `OUTPUT_SCHEMA_MISMATCH` (26 `copied_passage`
+findings). The rule now asks for the passage's meaning in the writer's own words (`scroll-writer-v3.v7`), so the arm is `.v9.sonnet` and a recipe has three new takes
+there; the takes made at `.v8.sonnet` are kept as they are and are not counted at the new version. Read the first wave at `.v9.sonnet` for the share of answers
+refused as `copied_passage` (`reasoning rejected`) before sending the next one.
 
 Every library command that sends or reads production takes `--writer minimax|anthropic` (default `minimax`, so nothing changes without it):
 
