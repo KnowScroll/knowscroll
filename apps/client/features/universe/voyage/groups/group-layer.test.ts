@@ -2,11 +2,8 @@ import * as THREE from 'three';
 import { MAX_PIXEL_RATIO } from '../../space/frame-clock';
 import type { BuiltSpace } from '../../space/scene/build-scene';
 import { groupField } from './group-field';
+import { strongNameHalo, sceneryShare, SCENERY_ON_PHONE, starsLitShare, STARS_LIT_ON_PHONE } from './cluster-phone';
 import {
-  sceneryShare,
-  SCENERY_ON_PHONE,
-  starsLitShare,
-  STARS_LIT_ON_PHONE,
   ALPHA_DIM,
   ALPHA_FULL,
   DOT_CLUMP,
@@ -260,6 +257,8 @@ describe('the superclusters layer', () => {
     expect(starsLitShare(390)).toBe(STARS_LIT_ON_PHONE);
     expect(starsLitShare(1024)).toBe(0);
     expect(STARS_LIT_ON_PHONE).toBeLessThan(1);
+    expect(strongNameHalo(390)).toBe(true);
+    expect(strongNameHalo(1024)).toBe(false);
   });
 
   it('sets a clump’s dots lighter than a thread’s and caps a dot at the mock’s speck: the constants and their uniforms', () => {

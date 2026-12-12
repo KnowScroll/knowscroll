@@ -93,24 +93,6 @@ export const DOT_MINE = 0.8;
 /** At a cluster's stop, the rest of the structure keeps this share of its light. */
 export const FIELD_AT_CLUSTER = 0.3;
 /**
- * On a phone the cluster stop's scenery (the smudges round its stars, the rest of the structure and the threads' dots) is
- * dimmer still, so the stars stand out from it (owner, 12 December: "in cluster in mobile stars/planets are very less
- * visible due to bg"): this share of its light at a phone's width, whole from {@link SCENERY_FULL_FROM} (a tablet's) up.
- * The mock's cluster is kept: only how much of it shows on a small screen changes.
- */
-export const SCENERY_ON_PHONE = 0.55;
-const SCENERY_PHONE_UP_TO = 440;
-const SCENERY_FULL_FROM = 700;
-/** The share of the cluster scenery's light to show on a stage `width` points wide: smooth between a phone and a tablet. */
-export const sceneryShare = (width: number): number =>
-  SCENERY_ON_PHONE + (1 - SCENERY_ON_PHONE) * smooth(SCENERY_PHONE_UP_TO, SCENERY_FULL_FROM, width);
-/** A cluster's stars are lit this much more, standing, on a phone at its stop (the touch's light goes from here to full). */
-export const STARS_LIT_ON_PHONE = 0.6;
-/** The share of standing light a cluster's stars take on a stage `width` points wide: none from a tablet's width up. */
-export const starsLitShare = (width: number): number =>
-  STARS_LIT_ON_PHONE * (1 - smooth(SCENERY_PHONE_UP_TO, SCENERY_FULL_FROM, width));
-
-/**
  * A cluster opens between these multiples of its stop's distance from the camera: whole at its stop and nearer, closed
  * from a little over twice as far.
  */

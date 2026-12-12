@@ -56,6 +56,7 @@ import { INITIAL_FRAME } from '../universe-camera';
 import { placeLabels, type LabelRequest, type UniverseView } from '../universe-layout';
 import type { UniverseMapSession } from '../universe-session';
 import { calmNames } from './calm-names';
+import { strongNameHalo } from './groups/cluster-phone';
 import { NameFadeIn } from './name-fade';
 import { GroupNames } from './groups/group-names';
 import {
@@ -1040,6 +1041,8 @@ function VoyageOverlay({
   // "What we have in common" dims the rest of the sky and the names of the systems that are not shared.
   const ringed = search?.shows === 'common' || search?.shows === 'rings' ? new Set(search.lit ?? []) : undefined;
   const dims = search?.shows === 'common';
+  // At a cluster's stop on a phone the stars' names have a wider dark halo: the scenery behind them is busy.
+  const haloed = stop === 'cluster' && strongNameHalo(size.width);
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <SceneEffects effects={effects} size={size} stop={stop} visitor={visitor} desktop={desktop} />
@@ -1118,6 +1121,7 @@ function VoyageOverlay({
                   calm={calm.has(anchor.id)}
                   fade={fades.get(anchor.id) ?? 1}
                   lit={litId === anchor.id}
+                  strongHalo={haloed && anchor.kind === 'system'}
                 />
               </WrapRegionName>
             )}

@@ -36,6 +36,13 @@ const PLACES: readonly Place[] = [
   { n: 31, kind: 'planet', parent: 30, label: 'Sample planet six', x: -450, y: 750 },
 ];
 
+/** Three regions on the second planet, for `regions=1` of the Voyage page: a planet's land names fade in as it is approached. */
+const REGION_PLACES: readonly Place[] = [
+  { n: 40, kind: 'region', parent: 13, label: 'Sample region one', x: -200, y: 120 },
+  { n: 41, kind: 'region', parent: 13, label: 'Sample region two', x: -100, y: 180 },
+  { n: 42, kind: 'region', parent: 13, label: 'Sample region three', x: -50, y: 100 },
+];
+
 const PLANET_TYPES: Readonly<Record<number, { type: PlanetType; rings: boolean; moon: boolean }>> = {
   12: { type: 'lush', rings: false, moon: true },
   13: { type: 'ocean', rings: false, moon: false },
@@ -90,9 +97,10 @@ export interface SampleScene {
   readonly stations: readonly RoomStation[];
 }
 
-/** The sample places and their looks, as a map session is handed them (the Voyage gallery page). */
-export function sampleScene(): SampleScene {
-  return { descriptors: PLACES.map(descriptorOf), looks: PLACES.flatMap(lookOf), stations: [STATION] };
+/** The sample places and their looks, as a map session is handed them (the Voyage gallery page); `regions` adds three to a planet. */
+export function sampleScene(options: { readonly regions?: boolean } = {}): SampleScene {
+  const places = options.regions === true ? [...PLACES, ...REGION_PLACES] : PLACES;
+  return { descriptors: places.map(descriptorOf), looks: places.flatMap(lookOf), stations: [STATION] };
 }
 
 /** The sample universe as the Universe tab lays it out, ship parked on the second planet. */

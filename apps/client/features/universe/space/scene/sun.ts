@@ -21,8 +21,8 @@ export interface BuiltSun extends Built {
 }
 
 /** At a full share of light the sun's glows are drawn this much wider, and shine this much brighter (capped at full). */
-const LIFT_SWELL = 0.3;
-const LIFT_SHINE = 0.35;
+const LIFT_SWELL = 0.45;
+const LIFT_SHINE = 0.4;
 
 export function makeSun(radius: number, context: SceneContext): BuiltSun {
   const group = new THREE.Group();

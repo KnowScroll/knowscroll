@@ -16,14 +16,8 @@ import { smooth } from '../space/paint';
 import type { BuiltSpace } from '../space/scene/build-scene';
 import type { SpaceCameraDriver } from '../space/space-renderer';
 import { flightAt, planFlight, type FlightPlan } from './flight';
-import {
-  createGroupLayer,
-  openness,
-  sceneryShare,
-  starsLitShare,
-  stopScaleOf,
-  type GroupState,
-} from './groups/group-layer';
+import { createGroupLayer, openness, stopScaleOf, type GroupState } from './groups/group-layer';
+import { sceneryShare, starsLitShare } from './groups/cluster-phone';
 import { SUPERCLUSTER_RADIUS } from './groups/group-layout';
 import { chainsOf, clusterAtTarget, specsOf, superclusterAt, superclusterOfGroup } from './groups/group-view';
 import { STOPS, targetKey, type Stop, type VoyageTarget } from './ladder';

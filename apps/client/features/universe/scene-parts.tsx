@@ -44,6 +44,15 @@ export const HERE_DOT_ROOM = 12;
 /** The kind word a screen reader hears after a place's name: "Machine learning, a system". */
 export const KIND_PHRASE = { system: 'a system', star: 'a star', planet: 'a planet', region: 'a region' } as const;
 
+/**
+ * Whether the device has a pointer that hovers (a mouse). A touch screen's browser can still send a hover to whatever
+ * stands under the last touch once the sky has moved on, and that must not light a place nobody is touching.
+ */
+const hovers = (): boolean =>
+  typeof window === 'undefined' ||
+  typeof window.matchMedia !== 'function' ||
+  window.matchMedia('(hover: hover)').matches;
+
 /** Whether a focus event is the keyboard's (the web's `:focus-visible`: a press focuses a button too); anywhere else, every focus counts. */
 function keyboardFocus(event: NativeSyntheticEvent<TargetedEvent>): boolean {
   const node = event.target as unknown as { matches?: (selector: string) => boolean } | null;
@@ -106,7 +115,7 @@ export function BodyTarget({
         : {
             onPressIn: () => onLight(true),
             onPressOut: () => onLight(false),
-            onHoverIn: () => onLight(true),
+            onHoverIn: () => hovers() && onLight(true),
             onHoverOut: () => onLight(false),
             // Only the keyboard's focus: a press focuses the button too, and must not light it again after it lets go.
             onFocus: (event: NativeSyntheticEvent<TargetedEvent>) => {
@@ -136,6 +145,7 @@ export function MapLabel({
   calm,
   fade = 1,
   lit = false,
+  strongHalo = false,
 }: {
   readonly label: PlacedLabel;
   readonly text: string;
@@ -149,6 +159,8 @@ export function MapLabel({
   readonly fade?: number;
   /** A finger, a mouse or the keyboard is on the place: its name comes forward, whole, brighter and a little larger . */
   readonly lit?: boolean;
+  /** A wider dark halo round a plain name, where the sky behind it is busy (a cluster's stars on a phone). */
+  readonly strongHalo?: boolean;
 }) {
   const pill = variant !== 'plain' && variant !== 'land' && variant !== 'ground';
   return (
@@ -198,7 +210,9 @@ export function MapLabel({
               ? styles.landText
               : pill
                 ? null
-                : styles.plainText
+                : strongHalo
+                  ? styles.strongHaloText
+                  : styles.plainText
         }
       >
         {text}
@@ -225,6 +239,7 @@ const styles = StyleSheet.create({
   /** Where the ship stands, as the prototype marks it: a cream pill with the orange "you were here" dot. */
   herePill: { backgroundColor: universe.paper, flexDirection: 'row', gap: HERE_DOT_ROOM - 7 },
   hereDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: universe.orange },
+  strongHaloText: { textShadowColor: space.s0, textShadowRadius: 9, textShadowOffset: { width: 0, height: 0 } },
   plainText: { textShadowColor: space.s0, textShadowRadius: 4, textShadowOffset: { width: 0, height: 0 } },
   landText: { textShadowColor: LAND_HALO, textShadowRadius: 4, textShadowOffset: { width: 0, height: 0 } },
   groundText: {

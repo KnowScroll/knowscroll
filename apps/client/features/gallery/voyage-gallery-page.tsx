@@ -46,7 +46,7 @@ function sampleGroups(scene: SampleScene): PlaceGroupsState | null {
  * friend's-universe one (pure and local, over descriptors); it cannot land on a planet, which the flow does not need.
  * The stage fills the screen, as it does on the tab, with the heading and caption laid over it. `groups=1` gives the sample
  * the superclusters and clusters of an account that has them, and the web stop's store, so the group stops and the rail's
- * "Supercluster" and "Cluster" can be seen; `stop=cluster|supercluster` opens at one. `surface=1` draws the whole Universe
+ * "Supercluster" and "Cluster" can be seen; `stop=cluster|supercluster` opens at one. `regions=1` gives the second planet three regions, so its names can be seen coming in. `surface=1` draws the whole Universe
  * screen's chrome (header, chips, a planet's caption) over the stage, as the tab does; the heading and caption of this page
  * stay under it.
  */
@@ -54,8 +54,8 @@ export function VoyageGalleryPage({ birth = false }: { readonly birth?: boolean 
   useDocumentTitle('Voyage · KnowScroll');
   const insets = useSafeAreaInsets();
   const { reducedMotion } = useDisplay();
-  const params = useLocalSearchParams<{ groups?: string; stop?: string; surface?: string }>();
-  const [sample] = useState(sampleScene);
+  const params = useLocalSearchParams<{ groups?: string; stop?: string; surface?: string; regions?: string }>();
+  const [sample] = useState(() => sampleScene({ regions: params.regions === '1' }));
   const grouped = useMemo(() => (params.groups === '1' ? sampleGroups(sample) : null), [params.groups, sample]);
   const [outer] = useState<OuterStop | null>(() => (params.groups === '1' ? createOuterStop() : null));
   const groupStop = GROUP_STOPS.find((stop) => stop === params.stop) ?? 'cluster';
