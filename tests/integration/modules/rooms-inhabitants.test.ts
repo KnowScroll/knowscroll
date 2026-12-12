@@ -64,10 +64,10 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
     person: Friend,
     roomId: string,
     discussionId: string,
-    inhabitant: 'explainer' | 'skeptic' = 'skeptic',
+    role: 'explainer' | 'skeptic' = 'skeptic',
   ) {
     const before = world.queued.length;
-    unwrap(await ask(world, person, roomId, discussionId, inhabitant));
+    unwrap(await ask(world, person, roomId, discussionId, role));
     expect(world.queued).toHaveLength(before + 1);
     return world.queued[before]!;
   }
@@ -117,7 +117,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
     const spoken = view.messages.at(-1);
     expect(spoken).toMatchObject({
       status: 'available',
-      author: { kind: 'ai', inhabitant: 'skeptic', label: 'AI · Skeptic' },
+      author: { kind: 'ai', residentId: 'r2', role: 'skeptic', label: 'AI · Skeptic' },
       body: { kind: 'text', text: 'Batching can hurt latency when requests arrive one at a time.' },
       suggestion: 'counterexample',
     });
@@ -125,7 +125,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
     const request = await requestState(job.requestId);
     expect(request).toMatchObject({
       state: 'completed',
-      inhabitant: 'skeptic',
+      resident_id: 'r2',
       role_version: 'inhabitant.4',
       model: 'fixture-model-v1',
     });
@@ -195,7 +195,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
     expect((await requestState(job.requestId)).state).toBe('declined');
     const mine = await messagesOf(ravi, roomId, discussionId);
     expect(mine.messages).toHaveLength(2);
-    expect(mine.yourAsk).toEqual({ inhabitant: 'skeptic', outcome: 'nothing_to_add' });
+    expect(mine.yourAsk).toEqual({ residentId: 'r2', outcome: 'nothing_to_add' });
     expect((await messagesOf(asha, roomId, discussionId)).yourAsk).toBeUndefined();
   });
 
@@ -218,7 +218,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
     expect((await requestState(refusedJob.requestId)).state).toBe('failed');
     const quiet = await messagesOf(refused.ravi, refused.roomId, refused.discussionId);
     expect(quiet.messages).toHaveLength(2);
-    expect(quiet.yourAsk).toEqual({ inhabitant: 'skeptic', outcome: 'could_not_answer' });
+    expect(quiet.yourAsk).toEqual({ residentId: 'r2', outcome: 'could_not_answer' });
   });
 
   it('lets each inhabitant use only its own kinds: an Explainer cannot challenge', async () => {
@@ -232,7 +232,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
     expect(model.calls).toHaveLength(2);
     const view = await messagesOf(ravi, roomId, discussionId);
     expect(view.messages.at(-1)).toMatchObject({
-      author: { kind: 'ai', inhabitant: 'explainer', label: 'AI · Explainer' },
+      author: { kind: 'ai', residentId: 'r1', role: 'explainer', label: 'AI · Explainer' },
       suggestion: 'explanation',
     });
   });
@@ -251,7 +251,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
   it('retries an ask safely, and holds one ask per discussion at a time', async () => {
     const { roomId, asha, ravi, discussionId } = await conversation(() => answer('explanation', 'unused'));
     const commandId = randomUUID();
-    const command = { version, commandId, roomId, discussionId, inhabitant: 'skeptic' as const };
+    const command = { version, commandId, roomId, discussionId, residentId: 'r2' };
     unwrap(await world.rooms.ask(ravi.authority, command));
     expect(unwrap(await world.rooms.ask(ravi.authority, command))).toMatchObject({ replayed: true });
     const open = await ask(world, asha, roomId, discussionId, 'explainer');
@@ -293,7 +293,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
           turn_id: randomUUID(),
           room_id: roomId,
           discussion_id: discussionId,
-          inhabitant: 'skeptic',
+          resident_id: 'r2',
           requested_by_account_id: filler.accountId,
           command_id: randomUUID(),
           ask_kind: 'ask',
@@ -458,7 +458,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
         commandId,
         roomId: first.roomId,
         discussionId: first.discussionId,
-        inhabitant: 'skeptic',
+        residentId: 'r2',
       }),
     );
     const second = await world.rooms.ask(first.ravi.authority, {
@@ -466,7 +466,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
       commandId,
       roomId: otherRoom,
       discussionId: otherDiscussion,
-      inhabitant: 'skeptic',
+      residentId: 'r2',
     });
     expect(second.kind).toBe('ok');
     const rows = await world.db
@@ -558,7 +558,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
       expect(model.calls).toHaveLength(1);
       const view = await messagesOf(ravi, roomId, discussionId);
       expect(view.messages.at(-1)).toMatchObject({
-        author: { kind: 'ai', inhabitant: 'skeptic' },
+        author: { kind: 'ai', residentId: 'r2', role: 'skeptic' },
         body: { kind: 'text', text: 'Batching can hurt latency when requests arrive one at a time.' },
       });
       expect(await requestState(job.requestId)).toMatchObject({ state: 'completed' });

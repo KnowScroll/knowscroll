@@ -1,6 +1,4 @@
 import {
-  AI_INHABITANT_BLURBS,
-  AI_INHABITANT_LABELS,
   DiscussionChangesPageSchema,
   DiscussionHistoryPageSchema,
   DiscussionViewSchema,
@@ -14,7 +12,7 @@ import {
 import type { z } from 'zod';
 import type { SnippetResolution, StoredSnippetAnchor } from '../../content/public.js';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
-import { askDecision, hourBefore, utcDayStart, type InhabitantId } from '../domain/contribution.js';
+import { askDecision, hourBefore, utcDayStart } from '../domain/residents/contribution.js';
 import { changesCursor, historyCursor } from '../domain/cursors.js';
 import { roomAcceptsPosts } from '../domain/membership.js';
 import { hostOf, NEUTRAL_POST_TITLE, REMOVED_POST_TITLE } from '../domain/posts.js';
@@ -32,7 +30,7 @@ import {
   type RoomLock,
   type RoomPorts,
 } from './ports.js';
-import { roomSummary } from './view.js';
+import { inhabitantsOf, roomSummary } from './view.js';
 
 /**
  * Who is reading: their account, whether they moderate (a moderator can still review a blocked author's words),
@@ -120,7 +118,7 @@ async function inhabitantStatuses(
   now: Date,
 ): Promise<{
   inhabitants: InhabitantStatus[];
-  yourAsk: { inhabitant: InhabitantId; outcome: 'nothing_to_add' | 'could_not_answer' } | undefined;
+  yourAsk: { residentId: string; outcome: 'nothing_to_add' | 'could_not_answer' } | undefined;
 }> {
   const { lock, owner, standing } = entered;
   const [counts, open, last] = await Promise.all([
@@ -142,17 +140,11 @@ async function inhabitantStatuses(
         ? 'preparing'
         : 'resting';
   return {
-    inhabitants: standing.room.cast.map(({ inhabitant, name }) => ({
-      inhabitant,
-      name,
-      label: AI_INHABITANT_LABELS[inhabitant],
-      blurb: AI_INHABITANT_BLURBS[inhabitant],
-      ask,
-    })),
+    inhabitants: inhabitantsOf(standing.room.cast).map((resident) => ({ ...resident, ask })),
     yourAsk:
       last === undefined
         ? undefined
-        : { inhabitant: last.inhabitant, outcome: last.state === 'declined' ? 'nothing_to_add' : 'could_not_answer' },
+        : { residentId: last.residentId, outcome: last.state === 'declined' ? 'nothing_to_add' : 'could_not_answer' },
   };
 }
 

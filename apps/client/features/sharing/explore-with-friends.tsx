@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import {
   createExploreWithFriends,
   type AccountScope,
@@ -8,53 +8,13 @@ import {
   type ExploreWithFriendsState,
 } from '@knowscroll/client-core';
 import { MAX_THREAD_FRIENDS, type ContentThreadRef, type ConversationContentRef } from '@knowscroll/contracts';
-import { borderWidth, content, radius, spacing, target as targetSize } from '@knowscroll/design-tokens';
-import { Banner, Button, Icon, spaceActivates, Text, useFocusRing, useTypeStyle } from '@knowscroll/ui';
+import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
+import { Banner, Button, Text, useTypeStyle } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
-import { PersonAvatar } from '../conversations/person-avatar';
-import { PersonLine } from './person-line';
+import { FriendCheckRow } from './friend-check-row';
 import { GroupLabel, StepHeader } from './step-header';
 
 type Friend = ExploreWithFriendsState['friends']['items'][number];
-
-function Row({
-  person,
-  word,
-  selected,
-  disabled,
-  onToggle,
-}: {
-  readonly person: Friend;
-  readonly word: AvailabilityWord | undefined;
-  readonly selected: boolean;
-  readonly disabled: boolean;
-  readonly onToggle: () => void;
-}) {
-  const focus = useFocusRing('onLight');
-  return (
-    <Pressable
-      {...focus.props}
-      role="checkbox"
-      aria-checked={selected}
-      {...spaceActivates(onToggle, disabled)}
-      accessibilityLabel={person.displayName}
-      disabled={disabled}
-      onPress={onToggle}
-      style={[styles.row, focus.style]}
-    >
-      <PersonAvatar person={person} size={40} />
-      <View style={styles.rowText}>
-        <Text variant="ui" numberOfLines={1}>
-          {person.displayName}
-        </Text>
-        <PersonLine handle={person.handle} word={word} />
-      </View>
-      <View style={[styles.box, selected ? styles.boxOn : null]}>
-        {selected ? <Icon name="check" size={14} color={content.onAccent} /> : null}
-      </View>
-    </Pressable>
-  );
-}
 
 function useSession(scope: AccountScope, root: ConversationContentRef) {
   const [session] = useState<ExploreWithFriendsSession>(() =>
@@ -116,7 +76,7 @@ export function ExploreWithFriends({
       </View>
     );
   const row = (person: Friend) => (
-    <Row
+    <FriendCheckRow
       key={person.personId}
       person={person}
       word={availabilityOf(person.personId)}
@@ -222,26 +182,6 @@ const styles = StyleSheet.create({
   section: { gap: spacing[3] },
   field: { gap: spacing[1] },
   rows: { gap: spacing[1] },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[3],
-    minHeight: targetSize.comfortable,
-    paddingVertical: spacing[2],
-    borderBottomWidth: borderWidth.hairline,
-    borderBottomColor: content.rule,
-  },
-  rowText: { flex: 1, gap: spacing[0.5] },
-  box: {
-    width: 24,
-    height: 24,
-    borderRadius: radius.xs,
-    borderWidth: borderWidth.regular,
-    borderColor: content.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  boxOn: { backgroundColor: content.accent },
   input: {
     minHeight: 48,
     borderWidth: borderWidth.regular,

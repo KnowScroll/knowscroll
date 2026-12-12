@@ -12,6 +12,7 @@ const room = {
   name: 'Machine learning room',
   description: 'How computers learn.',
   topic: { kind: 'system' as const, id: 'machine-learning', label: 'Machine learning' },
+  kind: 'library' as const,
   joinRule: 'open' as const,
   status: 'open' as const,
 };
@@ -30,9 +31,12 @@ const removed = (sequence: number): RoomMessage => ({ messageId: id(100 + sequen
 const gone = (sequence: number): RoomMessage => ({ messageId: id(100 + sequence), sequence, status: 'unavailable' });
 
 const inhabitants = (ask: 'available' | 'preparing' | 'resting') =>
-  (['explainer', 'skeptic'] as const).map((inhabitant) => ({
-    inhabitant,
-    label: inhabitant === 'explainer' ? 'AI · Explainer' : 'AI · Skeptic',
+  (['explainer', 'skeptic'] as const).map((role, index) => ({
+    residentId: `r${String(index + 1)}`,
+    role,
+    name: role === 'explainer' ? 'Nova' : 'Halley',
+    colour: role === 'explainer' ? ('sun' as const) : ('lilac' as const),
+    label: role === 'explainer' ? 'AI · Explainer' : 'AI · Skeptic',
     blurb: 'x',
     ask,
   }));
@@ -154,7 +158,7 @@ describe('a room discussion on the client', () => {
         Promise.resolve(
           readyView(stored, {
             inhabitants: inhabitants(preparing ? 'preparing' : 'available'),
-            ...(declined ? { yourAsk: { inhabitant: 'explainer', outcome: 'could_not_answer' } } : {}),
+            ...(declined ? { yourAsk: { residentId: 'r1', outcome: 'could_not_answer' } } : {}),
           }),
         ),
       send: (input: { body: { text: string } }) => {
@@ -236,7 +240,7 @@ describe('a room discussion on the client', () => {
   });
 
   it('points an ask at a message, sends the kind and not the resident, and tells a rested resident from an unavailable one', async () => {
-    let answer: () => Promise<unknown> = () => Promise.resolve({ inhabitant: 'skeptic', kind: 'challenge' });
+    let answer: () => Promise<unknown> = () => Promise.resolve({ residentId: 'r2', kind: 'challenge' });
     const scope = scopeOf({
       readDiscussion: () => Promise.resolve(readyView([text(1, 'More traffic means a bigger bill')])),
       askInhabitant: () => answer(),
@@ -247,7 +251,7 @@ describe('a room discussion on the client', () => {
     expect(scope.calls.find((call) => call.name === 'askInhabitant')?.input).toMatchObject({
       about: { kind: 'challenge', messageId: id(101) },
     });
-    expect(scope.calls.find((call) => call.name === 'askInhabitant')?.input).not.toHaveProperty('inhabitant');
+    expect(scope.calls.find((call) => call.name === 'askInhabitant')?.input).not.toHaveProperty('residentId');
     answer = () => Promise.reject(rejected('TOO_MANY_REQUESTS'));
     expect(await controller.askAbout('other_side', id(101))).toBe('resting');
     answer = () => Promise.reject(rejected('SHARING_UNAVAILABLE'));

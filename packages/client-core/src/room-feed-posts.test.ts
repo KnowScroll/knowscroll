@@ -16,7 +16,14 @@ import {
 const id = (n: number) => `0199d000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const roomId = id(1);
 const ASHA = { kind: 'person', personId: id(2), handle: 'asha', displayName: 'Asha' } as const;
-const NOVA = { kind: 'ai', inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer' } as const;
+const NOVA = {
+  kind: 'ai',
+  residentId: 'r1',
+  role: 'explainer',
+  colour: 'sun',
+  name: 'Nova',
+  label: 'AI · Explainer',
+} as const;
 const refused = () =>
   new ORPCError('SHARING_UNAVAILABLE', { status: 403, data: problemDetails('SHARING_UNAVAILABLE') });
 

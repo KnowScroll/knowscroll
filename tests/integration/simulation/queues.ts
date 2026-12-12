@@ -50,8 +50,12 @@ export const NOT_DRAINED: Readonly<Record<string, string>> = {
   'rooms.contribute': 'rooms and their residents are driven by room activity',
   'rooms.cast-due': 'rooms and their residents are driven by room activity',
   'rooms.cast-pass': 'rooms and their residents are driven by room activity',
+  'rooms.scene-due': 'rooms and their residents are driven by room activity',
+  'rooms.scene-pass': 'rooms and their residents are driven by room activity',
   'rooms.summarise': 'rooms and their residents are driven by room activity',
   'rooms.feed-heartbeat': 'scheduled room work',
+  'rooms.purge-room': "deleting a deleted room's rows is room housekeeping, not reading",
+  'rooms.sweep-deleted-rooms': 'scheduled room housekeeping',
   'composer.prune-decisions': 'maintenance sweep on a timer (every 30 minutes): stored decisions past their expiry',
   'experience.prune-cover-outcomes':
     'maintenance sweep on a timer (every 30 minutes): cover outcomes past their 30-day life',

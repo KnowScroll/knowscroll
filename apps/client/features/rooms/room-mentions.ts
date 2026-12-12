@@ -1,21 +1,15 @@
 import type { InhabitantStatus } from '@knowscroll/client-core';
-import type { PublicPersonRef, RoomKit, RoomYou } from '@knowscroll/contracts';
-import { content, printed } from '@knowscroll/design-tokens';
+import type { PublicPersonRef, RoomYou } from '@knowscroll/contracts';
+import { printed } from '@knowscroll/design-tokens';
 import type { MentionFace, MentionOption } from '../conversations/mention-input';
 import { initialOf } from '../conversations/person-avatar';
-import { residentColourOf } from './identity/room-emblem';
-import { contrastOf } from './identity/room-ground';
+import { foregroundOnColour, residentColourOf } from './identity/room-emblem';
 import { personColourOf } from './person-look';
-
-/** Cream or ink, whichever reads on this colour. */
-const foregroundOn = (colour: string): string =>
-  contrastOf(colour, printed.onAccent) >= contrastOf(colour, printed.ink) ? printed.onAccent : printed.ink;
 
 /** Off mutes ambient replies, not explicit asks. Keep-out prevents the resident reading this member's words. */
 export function residentMentionOptions(
   inhabitants: readonly InhabitantStatus[],
   you: Pick<RoomYou, 'aiLevel' | 'keepOut'> | undefined,
-  kit?: Pick<RoomKit, 'palette'>,
 ): readonly MentionOption[] {
   return inhabitants.map((entry) => {
     const unavailable =
@@ -28,9 +22,9 @@ export function residentMentionOptions(
             : entry.ask === 'paused'
               ? 'Room is paused'
               : undefined;
-    const colour = kit === undefined ? content.ink : residentColourOf(kit, entry.inhabitant);
+    const colour = residentColourOf(entry.colour);
     return {
-      id: entry.inhabitant,
+      id: entry.residentId,
       kind: 'resident' as const,
       name: entry.name,
       insert: entry.name,
@@ -38,7 +32,7 @@ export function residentMentionOptions(
       section: 'residents' as const,
       face: {
         colour,
-        foreground: kit === undefined ? content.paper : foregroundOn(colour),
+        foreground: foregroundOnColour(colour),
         initial: initialOf(entry.name),
       },
       disabled: unavailable !== undefined,
@@ -74,11 +68,10 @@ export function roomMentionOptions(input: {
   readonly others: readonly PublicPersonRef[];
   readonly inhabitants: readonly InhabitantStatus[];
   readonly you: Pick<RoomYou, 'aiLevel' | 'keepOut'> | undefined;
-  readonly kit?: Pick<RoomKit, 'palette'> | undefined;
 }): readonly MentionOption[] {
   return [
     ...input.hereNow.map((person) => personOption(person, 'here')),
     ...input.others.map((person) => personOption(person, 'room')),
-    ...residentMentionOptions(input.inhabitants, input.you, input.kit),
+    ...residentMentionOptions(input.inhabitants, input.you),
   ];
 }

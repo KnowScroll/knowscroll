@@ -10,12 +10,13 @@ import {
 } from '@knowscroll/contracts';
 import type { z } from 'zod';
 import type { PersonalAuthority } from '../../identity/public.js';
-import { canRemove, defaultAiLevel, joinDecision, statusAfter } from '../domain/membership.js';
+import { canRemove, statusAfter } from '../domain/membership.js';
 import { receiptBase, runCommand } from './command.js';
-import { earlierPlaceOf, ok, refuse, type Result, type RoomPorts } from './ports.js';
-
-/** The most friends of the caller read to learn whether a room's rule lets them in. */
-const FRIEND_LOOKUP_LIMIT = 1000;
+import { joinOutcome, startingAiLevel } from './joining.js';
+import { tellJoined } from './joined-notice.js';
+import { sendOut, settleAfterExit } from './member-exit.js';
+import { mayInvite } from '../domain/private-rooms.js';
+import { ok, refuse, type Result, type RoomPorts } from './ports.js';
 
 /**
  * The commands that change who is in a room and what it allows: join, leave, invite and the
@@ -46,21 +47,12 @@ export function makeRoomCommands(p: RoomPorts) {
         async decide({ scope, entered, member, now }) {
           if (member !== undefined) return refuse('unavailable');
           const { standing, owner, lock } = entered;
-          const friends =
-            standing.room.joinRule === 'friends_of_members' && !standing.invited
-              ? await p.friends.accounts(scope, owner.accountId, FRIEND_LOOKUP_LIMIT)
-              : [];
-          const decision = joinDecision({
-            rule: standing.room.joinRule,
-            status: standing.room.status,
-            earlier: earlierPlaceOf(standing.own),
-            hasProfile: await p.people.hasProfile(scope, owner.accountId),
-            invited: standing.invited,
-            friendOfMember: friends.length > 0 && (await p.rooms.anyMember(lock, friends)),
-          });
+          const decision = await joinOutcome(p, scope, entered);
           if (!decision.allowed) return refuse('unavailable');
           return ok(async () => {
-            const role = await p.rooms.join(lock, owner.accountId, defaultAiLevel(standing.room.joinRule), now);
+            const role = await p.rooms.join(lock, owner.accountId, startingAiLevel(standing.room.kind), now);
+            // Someone came in: the members who asked to hear of it are told, as the notices module has it (a notice, never a push).
+            await tellJoined(p, scope, entered, now);
             return RoomJoinAcceptanceSchema.parse({
               ...receiptBase(scope, now, command.commandId),
               operation: 'room.join',
@@ -72,7 +64,10 @@ export function makeRoomCommands(p: RoomPorts) {
       });
     },
 
-    /** Ends the caller's place. They can join again if the rule allows. Their messages stay. */
+    /**
+     * Ends the caller's place. They can join again if the rule allows. Their messages stay. In a private room the last member to
+     * leave deletes it, and the maker leaving hands the room to the member who joined earliest.
+     */
     leave(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomLeaveAcceptanceSchema>>> {
       const parsed = LeaveRoomSchema.safeParse(input);
       if (!parsed.success) return Promise.resolve(refuse('invalid_input'));
@@ -88,14 +83,9 @@ export function makeRoomCommands(p: RoomPorts) {
         decide({ scope, entered, now }) {
           return Promise.resolve(
             ok(async () => {
-              await p.rooms.end(entered.lock, entered.owner.accountId, 'left', now);
-              await p.presence.clear(entered.lock, entered.owner.accountId);
-              await p.positions.forget(entered.lock, entered.owner.accountId);
-              await p.channels.forgetMember(entered.lock, entered.owner.accountId);
-              await p.posts.forgetMember(entered.lock, entered.owner.accountId);
-              await p.sky.forgetMember(entered.lock, entered.owner.accountId);
-              await p.watches.forgetMember(entered.lock, entered.owner.accountId);
-              await p.questions.forgetMember(entered.lock, entered.owner.accountId);
+              await sendOut(p, entered.lock, entered.owner.accountId, 'left', now);
+              // A private room whose last member went is deleted, and one whose maker went passes to the earliest member.
+              await settleAfterExit(p, scope, entered.lock, entered.standing.room, entered.owner.accountId);
               await p.rooms.announce(entered.lock, now);
               return RoomLeaveAcceptanceSchema.parse({
                 ...receiptBase(scope, now, command.commandId),
@@ -128,6 +118,12 @@ export function makeRoomCommands(p: RoomPorts) {
         async decide({ scope, entered, now }) {
           const { lock, owner, standing } = entered;
           if (standing.room.status !== 'open') return refuse('unavailable');
+          // A kind with no invitations takes none; a private room's members may invite while the maker leaves it on.
+          const mayInviteHere = mayInvite(standing.room.kind, {
+            invitesOpen: standing.room.invitesOpen,
+            isMaker: standing.room.makerAccountId === owner.accountId,
+          });
+          if (!mayInviteHere) return refuse('unavailable');
           const friendAccountId = await p.friends.byPerson(scope, owner.accountId, command.friendPersonId);
           if (friendAccountId === undefined) return refuse('unavailable');
           const earlier = await p.rooms.memberOf(lock, friendAccountId);
@@ -182,14 +178,7 @@ export function makeRoomCommands(p: RoomPorts) {
               return refuse('unavailable');
             if (!canRemove({ accountId: owner.accountId }, target)) return refuse('unavailable');
             return ok(async () => {
-              await p.rooms.end(lock, targetAccountId, 'removed', now);
-              await p.presence.clear(lock, targetAccountId);
-              await p.positions.forget(lock, targetAccountId);
-              await p.channels.forgetMember(lock, targetAccountId);
-              await p.posts.forgetMember(lock, targetAccountId);
-              await p.sky.forgetMember(lock, targetAccountId);
-              await p.watches.forgetMember(lock, targetAccountId);
-              await p.questions.forgetMember(lock, targetAccountId);
+              await sendOut(p, lock, targetAccountId, 'removed', now);
               await p.rooms.announce(lock, now);
               return accepted();
             });

@@ -6,7 +6,7 @@ import { DisplayProvider } from '@knowscroll/ui';
 import { BandTag } from './band-tag';
 import { useBandTone } from './band-tone';
 import { RoomBandView } from './room-band';
-import { RoomEmblem, ResidentMark, residentColourOf } from './room-emblem';
+import { FALLBACK_RESIDENT_GLYPHS, RoomEmblem, ResidentMark, glyphOfResident, residentColourOf } from './room-emblem';
 import { ResidentHeader } from '../resident-message';
 import { RoomRow } from '../room-row';
 
@@ -117,9 +117,9 @@ describe('the emblem and the residents’ marks', () => {
           suggestion="explanation"
           trigger={undefined}
           kit={kit}
-          inhabitant="explainer"
+          resident={{ role: 'explainer', colour: 'sun' }}
         />
-        <ResidentMark kit={kit} resident="skeptic" testID="skeptic-mark" />
+        <ResidentMark kit={kit} resident={{ role: 'skeptic', colour: 'lilac' }} testID="skeptic-mark" />
       </>,
     );
     expect(art('resident-mark')).toBeTruthy();
@@ -128,9 +128,23 @@ describe('the emblem and the residents’ marks', () => {
     expect(art('skeptic-mark').props['aria-hidden']).toBe(true);
   });
 
-  it('gives the Explainer the room’s accent and the Skeptic its ink, the colours of their marks', () => {
-    expect(residentColourOf(kit, 'explainer')).toBe(ROOM_SWATCHES.rust);
-    expect(residentColourOf(kit, 'skeptic')).toBe(ROOM_SWATCHES.soot);
+  it('gives a resident the colour its cast row carries on the wire, whatever the room’s palette is', () => {
+    expect(residentColourOf('sun')).toBe(ROOM_SWATCHES.sun);
+    expect(residentColourOf('lilac')).toBe(ROOM_SWATCHES.lilac);
+    expect(residentColourOf('mint')).not.toBe(ROOM_SWATCHES[kit.palette.accent]);
+  });
+
+  it('draws the Explainer and the Skeptic with the kit’s marks and the Storyteller and the Connector with fixed ones', () => {
+    expect(glyphOfResident(kit, 'explainer')).toBe('book');
+    expect(glyphOfResident(kit, 'skeptic')).toBe('gear');
+    expect(glyphOfResident(kit, 'storyteller')).toBe(FALLBACK_RESIDENT_GLYPHS.storyteller);
+    expect(glyphOfResident(kit, 'connector')).toBe(FALLBACK_RESIDENT_GLYPHS.connector);
+    expect(FALLBACK_RESIDENT_GLYPHS.storyteller).not.toBe(FALLBACK_RESIDENT_GLYPHS.connector);
+  });
+
+  it('puts a mark on a Storyteller and a Connector too', async () => {
+    await wrap(<ResidentMark kit={kit} resident={{ role: 'storyteller', colour: 'amber' }} testID="story-mark" />);
+    expect(art('story-mark').props['aria-hidden']).toBe(true);
   });
 
   it('draws no mark for a room without a face', async () => {
@@ -148,6 +162,7 @@ describe('a room in Talk', () => {
       name: 'History room',
       description: 'The past.',
       topic: { kind: 'system', id: 'history', label: 'History' },
+      kind: 'library',
       joinRule: 'open',
       status: 'open',
       ...(withFace ? { identity } : {}),

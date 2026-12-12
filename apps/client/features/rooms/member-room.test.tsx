@@ -5,7 +5,17 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { AccountScope } from '@knowscroll/client-core';
 import { DisplayProvider } from '@knowscroll/ui';
 import { MemberRoom } from './member-room';
-import { channelsReady, channelsState, face, id, member, person, workspaceValue } from './room-fixtures';
+import {
+  channelsReady,
+  channelsState,
+  face,
+  id,
+  member,
+  person,
+  privateMember,
+  privateMembers,
+  workspaceValue,
+} from './room-fixtures';
 import { RoomWorkspaceContext } from './room-workspace-context';
 
 const mockPush = jest.fn();
@@ -308,6 +318,13 @@ describe('the quiet room', () => {
     expect(screen.queryByTestId('now-replay')).toBeNull();
   });
 
+  it('says the residents are resting for the day, in one line under the header, only when the room says so', async () => {
+    await room(workspaceValue());
+    expect(screen.queryByTestId('residents-resting')).toBeNull();
+    await room(workspaceValue({ view: member({ residentsResting: true }) }));
+    expect(screen.getByTestId('residents-resting')).toHaveTextContent('Residents are resting today');
+  });
+
   it('says a room nobody has written in is quiet, and invents no time', async () => {
     await room(quiet({ lastMessageAt: undefined }));
     expect(screen.getByTestId('quiet-pill')).toHaveTextContent('Quiet right now · no one has written yet');
@@ -490,5 +507,49 @@ describe('the room on a desktop', () => {
     // The room menu is from the head.
     await fireEvent.press(screen.getByRole('button', { name: 'Room menu' }));
     expect(screen.getByTestId('room-menu')).toBeOnTheScreen();
+  });
+});
+
+describe('a private room (V6_P10)', () => {
+  const privateRoom = (as: 'maker' | 'member' = 'member', patch: Partial<ReturnType<typeof member>> = {}) =>
+    room(workspaceValue({ view: privateMember(as, patch), members: privateMembers(as) }));
+
+  it('lands in # general and says who made the room and that it is invite only, above the messages', async () => {
+    await privateRoom();
+    expect(screen.getByTestId('channel-name')).toHaveTextContent('# general');
+    expect(screen.getByTestId('private-first-line')).toHaveTextContent('Mira made this room · invite only');
+  });
+
+  it('says that of no other kind of room', async () => {
+    await room(workspaceValue());
+    expect(screen.queryByTestId('private-first-line')).toBeNull();
+  });
+
+  it('shows no AI notice, even for a member who has not read one, and no question prompt in a quiet room', async () => {
+    const { noticeSeenAt: _unread, ...you } = privateMember('member').you;
+    await privateRoom('member', { you, lastMessageAt: undefined });
+    expect(screen.queryByTestId('ai-notice')).toBeNull();
+    expect(screen.queryByTestId('quiet-line')).toBeNull();
+  });
+
+  it('says nothing of resting in a room that has no residents', async () => {
+    await privateRoom('member', { residentsResting: true });
+    expect(screen.queryByTestId('residents-resting')).toBeNull();
+  });
+
+  it('opens the people with no residents in them', async () => {
+    await privateRoom('member', { here: { faces: [face(10, 'Ravi', true), face(30, 'Mira')] } });
+    await fireEvent.press(screen.getByRole('button', { name: 'Who is here: Mira' }));
+    expect(screen.getByRole('header', { name: 'Here now · 2' })).toBeOnTheScreen();
+    expect(screen.queryByRole('header', { name: 'Living here' })).toBeNull();
+    expect(screen.queryByText(/resident/)).toBeNull();
+  });
+
+  it('opens the room menu from the list, and it is the private room’s own', async () => {
+    await privateRoom('maker');
+    await fireEvent.press(screen.getByRole('button', { name: 'Channels and threads in this room' }));
+    await fireEvent.press(screen.getByTestId('room-menu-open'));
+    expect(screen.getByTestId('menu-name-look')).toBeOnTheScreen();
+    expect(screen.queryByTestId('menu-ai')).toBeNull();
   });
 });

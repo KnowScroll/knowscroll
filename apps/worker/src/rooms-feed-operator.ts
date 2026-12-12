@@ -21,7 +21,7 @@ export const FEED_USAGE = 'rooms feed --room <slug> [--dry-run]';
  * `rooms feed --room <slug>`: one look at one room by its residents, exactly as the heartbeat makes it (v3 R-8, D-248): the room's
  * memory is written again when due, and a find about a library asset the room has not seen is posted when a resident's rest is
  * over and the caps allow it. It makes a call only when there is something to say (it needs `KS_REASONING_ROOM_ENABLED` and a
- * configured provider), and a second run in the same 8-hour slot finds the first one's turn and changes nothing. The result is one
+ * configured provider), and a second run in the same one-hour slot finds the first one's turn and changes nothing. The result is one
  * JSON line with what each step came to; it names no person and no words. `--dry-run` reads the library and the room and prints
  * the asset code would choose, without writing anything or calling a model. Exit 0 done, 2 refused or unknown room, 1 failure.
  */
@@ -71,6 +71,7 @@ export async function roomsFeedCommand(
         readFinds,
         model: model?.model ?? 'none',
         generation: config.reasoning.roomGeneration,
+        rates: config.roomResidentAllowance,
       };
       const heartbeat = composeFeedHeartbeat(heartbeatDeps);
       const room = await heartbeat.roomBySlug(options.room);

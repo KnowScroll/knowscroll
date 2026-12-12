@@ -5,7 +5,7 @@ import {
   type InhabitantStatus,
   type PointedAsk,
 } from '@knowscroll/client-core';
-import type { InhabitantId, MessageReactionKind, RoomMessage } from '@knowscroll/contracts';
+import type { MessageReactionKind, ResidentRole, RoomMessage } from '@knowscroll/contracts';
 import { content, spacing } from '@knowscroll/design-tokens';
 import { BottomSheet, Button, ReactionBar, Text } from '@knowscroll/ui';
 import { actionsFor, canReplyOrReact, cardWords } from './room-messages';
@@ -20,25 +20,26 @@ const REASONS = {
 /** The three ways to point a resident at a message, as the menu words them (R3 B1, C2, C3). */
 const ASKS: readonly {
   readonly kind: PointedAsk;
-  readonly inhabitant: InhabitantId;
+  /** The role the ask is for; the room's resident of that role is the one named. */
+  readonly role: ResidentRole;
   readonly label: (name: string) => string;
   readonly hint: (name: string) => string;
 }[] = [
   {
     kind: 'about',
-    inhabitant: 'explainer',
+    role: 'explainer',
     label: (name) => `Ask ${name} about this`,
     hint: (name) => `${name} explains it.`,
   },
   {
     kind: 'other_side',
-    inhabitant: 'skeptic',
+    role: 'skeptic',
     label: () => 'Other side',
     hint: (name) => `${name} argues the opposite.`,
   },
   {
     kind: 'challenge',
-    inhabitant: 'skeptic',
+    role: 'skeptic',
     label: () => 'Challenge',
     hint: (name) => `${name} checks it.`,
   },
@@ -143,7 +144,7 @@ export function MessageOptionsSheet({
           ) : null}
           {actions.canAsk && canPost
             ? ASKS.map((entry) => {
-                const resident = inhabitants.find((candidate) => candidate.inhabitant === entry.inhabitant);
+                const resident = inhabitants.find((candidate) => candidate.role === entry.role);
                 if (resident === undefined) return null;
                 const reason = REASONS[resident.ask];
                 return (

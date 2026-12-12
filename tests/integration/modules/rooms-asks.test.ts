@@ -34,6 +34,7 @@ import {
   topicsOf,
   unwrap,
   type RoomWorld,
+  LIBRARY_RESIDENT,
 } from '../support/rooms.js';
 import { friendCommand, seedFriend, type Friend } from '../support/talk.js';
 
@@ -118,7 +119,7 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
           trigger: 'asked',
           ask_kind: kind,
           cause_message_id: room.claim.messageId,
-          inhabitant: resident,
+          resident_id: LIBRARY_RESIDENT[resident],
           requested_by_account_id: room.asha.accountId,
           decided_by: 'asked_bounds',
           state: 'queued',
@@ -136,7 +137,7 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
         const spoken = read.messages.at(-1)!;
         expect(spoken).toMatchObject({
           status: 'available',
-          author: { kind: 'ai', inhabitant: resident },
+          author: { kind: 'ai', residentId: LIBRARY_RESIDENT[resident], role: resident },
           suggestion: contribution,
           ask: { kind, about: room.claim.messageId, by: { personId: room.asha.person.personId } },
         });
@@ -193,7 +194,7 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
         commandId: randomUUID(),
         roomId: room.roomId,
         discussionId: room.general,
-        inhabitant: 'skeptic',
+        residentId: 'r2',
         about: { kind: 'challenge', messageId: room.claim.messageId },
       });
       expect(both).toMatchObject({ kind: 'refused', code: 'invalid_input' });
@@ -282,7 +283,7 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
         trigger: 'asked',
         ask_kind: 'mention',
         cause_message_id: message.messageId,
-        inhabitant: 'explainer',
+        resident_id: 'r1',
         requested_by_account_id: room.asha.accountId,
       });
       // A question that names a resident is addressed to it: the router has nothing to decide.
@@ -291,7 +292,7 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
       await contribute(world.queued.at(-1)!);
       expect(model.calls[0]!.request.user).toContain('@Nova what is a spring tide?');
       expect((await view(room.ravi, room.roomId, room.general)).messages.at(-1)).toMatchObject({
-        author: { kind: 'ai', inhabitant: 'explainer', name: 'Nova' },
+        author: { kind: 'ai', residentId: 'r1', role: 'explainer', name: 'Nova' },
         ask: { kind: 'mention', about: message.messageId, by: { personId: room.asha.person.personId } },
       });
     });
@@ -368,7 +369,7 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
       expect(world.castPasses).toHaveLength(before + 1);
       const unprompted = (await ledger(room.roomId)).find((turn) => turn.trigger !== 'asked')!;
       expect(unprompted).toMatchObject({ decided_by: 'caps_clear', ask_kind: null });
-      expect(unprompted.caps).toMatchObject({ roomLastHour: 0, roomToday: 0, residentLastHour: 0, personLastHour: 0 });
+      expect(unprompted.caps).toMatchObject({ roomLastHour: 0, spentToday: 0, residentLastHour: 0, personLastHour: 0 });
       expect(unprompted.caps).not.toHaveProperty('humanSinceLastTurn');
     });
 
@@ -377,7 +378,14 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
       const menu = await memberView(world, room.asha, room.roomId);
       expect(menu.limits).toEqual({
         asked: { perPersonPerHour: 10, perRoomPerDay: 80 },
-        unprompted: { humanMessagesPerTurn: 3, perHour: 8, perDay: 40, explainerPerHour: 4, skepticPerHour: 3 },
+        unprompted: {
+          humanMessagesPerTurn: 3,
+          perHour: 8,
+          turnsPerMessage: 0.34,
+          turnsPerPersonHour: 2,
+          explainerPerHour: 4,
+          skepticPerHour: 3,
+        },
         feed: { postsPerDay: 3, restHours: 6, memberPostsPerDay: 3 },
       });
       // Ten asks of one person in an hour are allowed; the eleventh is resting, and the ledger says why in its count.
@@ -805,7 +813,14 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
       const [newcomer] = (await joined(world, roomId, 1)) as [Friend];
       const first = await memberView(world, newcomer, roomId);
       expect(first.welcome).toMatchObject({
-        resident: { kind: 'ai', inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer' },
+        resident: {
+          kind: 'ai',
+          residentId: 'r1',
+          role: 'explainer',
+          name: 'Nova',
+          colour: 'sun',
+          label: 'AI · Explainer',
+        },
       });
       expect(first.welcome!.text).toMatch(
         /^Welcome to Machine learning\. .+ Ask me anything here, or just say hello in General\.$/,

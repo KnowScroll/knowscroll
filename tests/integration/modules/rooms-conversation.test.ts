@@ -1,4 +1,5 @@
 /** Router/worker fixtures over real PostgreSQL. Model words below are labelled CI fixtures, never live observations. */
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { holdCast } from '@knowscroll/backend/modules/rooms/nest-providers';
@@ -38,6 +39,8 @@ describe('one opportunity to start a quiet General', () => {
 
   async function greeting() {
     world.clock.now = START;
+    // A day on which the room scope ran out of budget is the world's, and rests every room: one test's does not rest the next.
+    await sql`delete from rooms.residents_rest`.execute(world.db);
     const { roomId } = await seedRoom(world);
     const [person, other] = (await joined(world, roomId, 2)) as [Friend, Friend];
     const general = (await memberView(world, person, roomId)).general.discussionId;

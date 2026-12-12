@@ -375,6 +375,51 @@ describe('process configuration', () => {
     expect(configurationError(() => worker({ KS_ROOMS_STARS_PER_DAY: '51' })).problems).toHaveLength(1);
   });
 
+  it('reads the three settings of private rooms, with the design defaults, and refuses a number outside its range', () => {
+    const api = (extra: Record<string, string>) =>
+      readApiConfig({ ...production, ...release, DATABASE_URL: secretUrl, PORT: '4330', KS_WORLD: 'local', ...extra });
+    expect(api({}).privateRooms).toEqual({ maxMembers: 20, perMaker: 5 });
+    expect(api({}).roomInviteLinkDays).toBe(7);
+    const set = api({
+      KS_ROOMS_PRIVATE_MAX_MEMBERS: '12',
+      KS_ROOMS_PRIVATE_PER_MAKER: '2',
+      KS_ROOMS_INVITE_LINK_DAYS: '3',
+    });
+    expect(set.privateRooms).toEqual({ maxMembers: 12, perMaker: 2 });
+    expect(set.roomInviteLinkDays).toBe(3);
+    for (const name of ['KS_ROOMS_PRIVATE_MAX_MEMBERS', 'KS_ROOMS_PRIVATE_PER_MAKER', 'KS_ROOMS_INVITE_LINK_DAYS'])
+      for (const bad of ['0', '-1', '2.5', 'many', '1000'])
+        expect(configurationError(() => api({ [name]: bad })).problems, `${name}=${bad}`).toHaveLength(1);
+  });
+
+  it('reads what the residents of a room may spend: two rates in the API and the worker, and the two times of a scene in the worker', () => {
+    const api = (extra: Record<string, string>) =>
+      readApiConfig({ ...production, ...release, DATABASE_URL: secretUrl, PORT: '4330', KS_WORLD: 'local', ...extra });
+    const worker = (extra: Record<string, string>) =>
+      readWorkerConfig({ DATABASE_URL: secretUrl, KS_WORLD: 'local', ...extra });
+    // The starting values equal `ALLOWANCE_DEFAULTS` in rooms/domain/residents/allowance.ts (the rooms module's own test pins that).
+    expect(api({}).roomResidentAllowance).toEqual({ perMessage: 0.34, perPersonHour: 2 });
+    expect(worker({}).roomResidentAllowance).toEqual({ perMessage: 0.34, perPersonHour: 2 });
+    expect(worker({}).roomScene).toEqual({ quietMinutes: 5, everyMinutes: 15 });
+    const set = {
+      KS_ROOMS_RESIDENT_TURNS_PER_MESSAGE: '0.5',
+      KS_ROOMS_RESIDENT_TURNS_PER_PERSON_HOUR: '3',
+      KS_ROOMS_SCENE_QUIET_MINUTES: '10',
+      KS_ROOMS_SCENE_EVERY_MINUTES: '30',
+    };
+    expect(api(set).roomResidentAllowance).toEqual({ perMessage: 0.5, perPersonHour: 3 });
+    expect(worker(set).roomResidentAllowance).toEqual({ perMessage: 0.5, perPersonHour: 3 });
+    expect(worker(set).roomScene).toEqual({ quietMinutes: 10, everyMinutes: 30 });
+    // A rate may be zero (that source of turns is off); a scene time is a whole number of minutes of at least one.
+    expect(worker({ KS_ROOMS_RESIDENT_TURNS_PER_MESSAGE: '0' }).roomResidentAllowance.perMessage).toBe(0);
+    for (const name of ['KS_ROOMS_RESIDENT_TURNS_PER_MESSAGE', 'KS_ROOMS_RESIDENT_TURNS_PER_PERSON_HOUR'])
+      for (const bad of ['-1', '25', 'many', '0.3333'])
+        expect(configurationError(() => api({ [name]: bad })).problems, `${name}=${bad}`).toHaveLength(1);
+    for (const name of ['KS_ROOMS_SCENE_QUIET_MINUTES', 'KS_ROOMS_SCENE_EVERY_MINUTES'])
+      for (const bad of ['0', '-1', '2.5', 'many', '1441'])
+        expect(configurationError(() => worker({ [name]: bad })).problems, `${name}=${bad}`).toHaveLength(1);
+  });
+
   it('keeps half of every daily cap for roles a person asks for, and reads the share as whole percent', () => {
     const env = { DATABASE_URL: secretUrl, KS_WORLD: 'local' };
     expect(readWorkerConfig(env).reasoning.backgroundSharePercent).toBe(50);

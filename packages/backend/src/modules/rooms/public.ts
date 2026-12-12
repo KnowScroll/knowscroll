@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import type {
   AwayDismissalSchema,
   ConstellationVoteAcceptanceSchema,
+  CreateRoomLinkResultSchema,
   DebateVoteAcceptanceSchema,
   DiscussionChangesPageSchema,
   DiscussionCreationSchema,
@@ -16,7 +17,15 @@ import type {
   QuestionLeftAcceptanceSchema,
   RoomReactionAcceptanceSchema,
   QuestionNoticeAcceptanceSchema,
+  PrivateRoomCreationSchema,
+  RoomDeletionAcceptanceSchema,
   RoomInviteAcceptanceSchema,
+  RoomLinkPreviewSchema,
+  RoomLinkRevocationSchema,
+  RoomInvitesOpenAcceptanceSchema,
+  RoomLookAcceptanceSchema,
+  RoomMemberRemovalAcceptanceSchema,
+  RoomRenameAcceptanceSchema,
   RoomJoinAcceptanceSchema,
   RoomLeaveAcceptanceSchema,
   RoomListSchema,
@@ -40,9 +49,10 @@ import type {
   WatchReelsSchema,
   WatchStartedAcceptanceSchema,
   WatchStoppedAcceptanceSchema,
+  JoinRoomByLinkResult,
 } from '@knowscroll/contracts';
 import type { PersonalAuthority, PersonalScopeTx } from '../identity/public.js';
-import type { CastDueJob, CastPassJob, ContributeJob, SummariseJob } from './events.js';
+import type { CastDueJob, CastPassJob, ContributeJob, SceneDueJob, ScenePassJob, SummariseJob } from './events.js';
 import type { Result } from './application/ports.js';
 
 export type { Result as RoomResult, RoomRefusal, ReadRoomReports, RoomReportRow } from './application/ports.js';
@@ -50,23 +60,36 @@ export {
   CastDueJobSchema,
   CastPassJobSchema,
   ContributeJobSchema,
+  SceneDueJobSchema,
+  ScenePassJobSchema,
   SummariseJobSchema,
   FeedHeartbeatJobSchema,
+  PurgeRoomJobSchema,
+  SweepDeletedRoomsJobSchema,
   castDueQueue,
   castPassQueue,
   contributeQueue,
+  sceneDueQueue,
+  scenePassQueue,
   summariseQueue,
   feedHeartbeatQueue,
+  purgeRoomQueue,
+  sweepDeletedRoomsQueue,
   type CastDueJob,
   type CastPassJob,
   type ContributeJob,
+  type SceneDueJob,
+  type ScenePassJob,
   type SummariseJob,
   type FeedHeartbeatJob,
+  type PurgeRoomJob,
+  type SweepDeletedRoomsJob,
 } from './events.js';
-export { libraryRoomSeeds } from './application/library-rooms.js';
-export { DEFAULT_CAST, type CastMember } from './domain/cast.js';
-export { UNPROMPTED_CAPS } from './domain/router.js';
+export { LIBRARY_CAST, libraryRoomSeeds } from './application/library-rooms.js';
+export type { CastMember } from './domain/residents/cast.js';
+export { UNPROMPTED_CAPS } from './domain/residents/router.js';
 export type { RoomSeed } from './application/seeds.js';
+export type { PurgeRoom, SweepDeletedRooms } from './application/purge-room.js';
 
 /**
  * Idea rooms: a room bound to a library topic, its members, the discussions held in it and the
@@ -140,6 +163,60 @@ export interface RoomUseCases {
   join(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomJoinAcceptanceSchema>>>;
   leave(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomLeaveAcceptanceSchema>>>;
   invite(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomInviteAcceptanceSchema>>>;
+  /**
+   * Makes a private room: the caller is its maker and first member and the named friends are invited. No topic, no AI. Refused with
+   * `limit_reached` at the most rooms a person may make (a deleted one frees a place).
+   */
+  createPrivateRoom(
+    authority: PersonalAuthority,
+    input: unknown,
+  ): Promise<Result<z.infer<typeof PrivateRoomCreationSchema>>>;
+  /** The maker renames their private room. */
+  renameRoom(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomRenameAcceptanceSchema>>>;
+  /** The maker gives their private room a new look from the kit's vocabulary (the palette must read). */
+  setRoomLook(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomLookAcceptanceSchema>>>;
+  /** The maker turns invitations by other members on or off (the maker may always invite). */
+  setInvitesOpen(
+    authority: PersonalAuthority,
+    input: unknown,
+  ): Promise<Result<z.infer<typeof RoomInvitesOpenAcceptanceSchema>>>;
+  /** The maker removes a member of their private room, who cannot come back. */
+  removeMember(
+    authority: PersonalAuthority,
+    input: unknown,
+  ): Promise<Result<z.infer<typeof RoomMemberRemovalAcceptanceSchema>>>;
+  /**
+   * The maker deletes their private room. It is gone for every member at once and a worker job deletes its rows; a second delete finds
+   * no room and answers `unavailable`.
+   */
+  deleteRoom(
+    authority: PersonalAuthority,
+    input: unknown,
+  ): Promise<Result<z.infer<typeof RoomDeletionAcceptanceSchema>>>;
+  /**
+   * A member makes the room's invite link (any member while invites are on, the maker always), which replaces the link there was. The
+   * first answer carries the secret, once.
+   */
+  createRoomLink(
+    authority: PersonalAuthority,
+    input: unknown,
+  ): Promise<Result<z.infer<typeof CreateRoomLinkResultSchema>>>;
+  /** The maker, or the member who made it, takes the room's link back. */
+  revokeRoomLink(
+    authority: PersonalAuthority,
+    input: unknown,
+  ): Promise<Result<z.infer<typeof RoomLinkRevocationSchema>>>;
+  /**
+   * What a link shows its holder before they join: the room's name and look, who made the link, up to three people inside and how many.
+   * Every link that cannot be used reads the same `unavailable`.
+   */
+  resolveRoomLink(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomLinkPreviewSchema>>>;
+  /**
+   * Joins a private room by a link's secret and sends the person who made the link a friend request when the rules allow one. A real
+   * link that ran out, was taken back or points at a full room is answered exactly (as an answer, not a refusal); everything else that
+   * keeps the holder out is `unavailable`.
+   */
+  joinRoomByLink(authority: PersonalAuthority, input: unknown): Promise<Result<JoinRoomByLinkResult>>;
   moderate(
     authority: PersonalAuthority,
     input: unknown,
@@ -245,11 +322,30 @@ export type RunCastPass = (job: CastPassJob, signal: AbortSignal) => Promise<voi
 export const RUN_CAST_PASS = Symbol('rooms.runCastPass');
 
 /**
+ * The worker's consumers of `rooms.scene-due` and `rooms.scene-pass` (v6 5.4): whether a scene or a greeting begins in a room where
+ * a person is, and the planning call and the lines of one. Registered with the cast jobs, only where the worker holds the rooms grant.
+ * Each acts as a system actor for the universe of the member whose presence beat queued it, only to take the room lock in order and
+ * to stop when that person is gone; nothing is posted unless a person is still here when it is.
+ */
+export type DecideScene = (job: SceneDueJob) => Promise<void>;
+export const DECIDE_SCENE = Symbol('rooms.decideScene');
+export type RunScenePass = (job: ScenePassJob, signal: AbortSignal) => Promise<void>;
+export const RUN_SCENE_PASS = Symbol('rooms.runScenePass');
+
+/**
  * The worker's consumer of `rooms.summarise` (D-169): the model call that writes one window's "while you were away", under
  * the room scope, as a resident's habit. Registered with the cast jobs, only where the worker holds the rooms grant.
  */
 export type Summarise = (job: SummariseJob, signal: AbortSignal) => Promise<void>;
 export const SUMMARISE = Symbol('rooms.summarise');
+
+/**
+ * The worker's consumer of `rooms.purge-room`: it deletes every row of a deleted room in small batches, children before parents. It
+ * acts as a system actor with no personal scope, because the rows are the room's and no person's; it does nothing for a room that
+ * is not deleted. And the scheduled `rooms.sweep-deleted-rooms`, which hands each deleted room that still holds rows to it.
+ */
+export const PURGE_ROOM = Symbol('rooms.purgeRoom');
+export const SWEEP_DELETED_ROOMS = Symbol('rooms.sweepDeletedRooms');
 
 /**
  * Port for the socket gateway: a member of the room is typing in a discussion, which only holds back an AI turn
@@ -263,7 +359,7 @@ export type HoldCast = (hint: {
 export const HOLD_CAST = Symbol('rooms.holdCast');
 
 /**
- * The worker's consumer of `rooms.feed-heartbeat` (v3 R-8, D-248): three times a day each open room with someone listening gets
+ * The worker's consumer of `rooms.feed-heartbeat` (v3 R-8, D-248): every ten minutes each open room with someone listening and a person present gets
  * a look from its residents. A look writes the room's memory again when due (one call, as an `ambient` role) and posts a find about
  * a library asset the room has not seen (one call, the model writing only the note; code chose the asset). Both run under the
  * nonpersonal `rooms` scope and make no call when there is nothing to do. Registered only where the worker holds the rooms grant

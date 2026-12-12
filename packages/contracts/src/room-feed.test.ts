@@ -20,7 +20,14 @@ const kit = {
   cast: { explainer: 'star', skeptic: 'hourglass' },
 };
 const ID = (n: number) => `0199a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
-const NOVA = { kind: 'ai', inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer' } as const;
+const NOVA = {
+  kind: 'ai',
+  residentId: 'r1',
+  role: 'explainer',
+  name: 'Nova',
+  colour: 'mint',
+  label: 'AI · Explainer',
+} as const;
 const SCOPE = { accountId: ID(9), privacyEpoch: 1 };
 const card = {
   status: 'available',
@@ -105,7 +112,16 @@ describe('the feed a member reads', () => {
     roomId: ID(1),
     identity: { kit },
     posts: [post],
-    residents: [{ inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked' }],
+    residents: [
+      {
+        residentId: 'r1',
+        role: 'explainer',
+        name: 'Nova',
+        colour: 'mint',
+        label: 'AI · Explainer',
+        blurb: 'Answers when asked',
+      },
+    ],
     memory: { state: 'none' },
     aiLevel: 'lively',
     roomName: 'Space room',

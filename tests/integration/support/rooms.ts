@@ -7,6 +7,7 @@ import { expect } from 'vitest';
 import { planSnapshot } from '@knowscroll/backend/modules/content';
 import { catalogueOf } from './catalogue.js';
 import { createBoss, makeEnqueueJob, type EnqueueJob } from '@knowscroll/backend/infrastructure/jobs';
+import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import {
   fencePersonalRecording,
   makeWithPersonalScope,
@@ -29,22 +30,32 @@ import type { CheckPersonalOwnerActive } from '@knowscroll/backend/modules/ident
 import { readNoticeSubjects, type ReadGround } from '@knowscroll/backend/modules/rooms/nest-providers';
 import {
   castDueQueue,
-  DEFAULT_CAST,
+  LIBRARY_CAST,
   castPassQueue,
   contributeQueue,
   libraryRoomSeeds as seedsOfCatalogue,
+  purgeRoomQueue,
+  sceneDueQueue,
+  scenePassQueue,
   summariseQueue,
   type CastDueJob,
   type CastPassJob,
   type ContributeJob,
+  type PurgeRoomJob,
   type RoomSeed,
+  type SceneDueJob,
+  type ScenePassJob,
   type SummariseJob,
 } from '@knowscroll/backend/modules/rooms';
 import {
   contributeAsInhabitant,
   decideCast,
+  decideScene,
+  deletedRoomsSweeper,
+  roomPurger,
   roomUseCases,
   runCastPass,
+  runScenePass,
   runSummarise,
   seedRooms,
   setRoomModerator,
@@ -55,6 +66,7 @@ import {
   readBlockersAmong,
   readFriendAccounts,
   readPublicPeople,
+  requestFriendshipIfAllowed,
   tellInboxes,
 } from '@knowscroll/backend/modules/social/nest-providers';
 import { makeCheckAssetAudience } from '../../../packages/backend/src/modules/content/adapters/made-to-order.js';
@@ -78,7 +90,10 @@ import { geographyReader } from './visit-world.js';
 
 export type Rooms = ReturnType<typeof roomUseCases>;
 
-export { DEFAULT_CAST };
+export { LIBRARY_CAST };
+
+/** The resident of a library room that plays each role: Nova is `r1` and Halley `r2` (migration 0145). */
+export const LIBRARY_RESIDENT = { explainer: 'r1', skeptic: 'r2' } as const;
 
 /** Everything a rooms test needs over one database; `clock.now` can be moved to test the daily bound. */
 export interface RoomWorld {
@@ -95,13 +110,30 @@ export interface RoomWorld {
   readonly castChecks: { readonly job: CastDueJob; readonly startAfter: Date | undefined }[];
   /** The model calls of allowed unprompted turns, as queued, in order. */
   readonly castPasses: { readonly job: CastPassJob; readonly startAfter: Date | undefined }[];
+  /** The looks at whether a scene or a welcome begins, as queued by a presence beat, in order. */
+  readonly sceneLooks: { readonly job: SceneDueJob; readonly startAfter: Date | undefined }[];
+  /** The planning calls and lines of scenes, as queued, in order. */
+  readonly scenePasses: { readonly job: ScenePassJob; readonly startAfter: Date | undefined }[];
   /** The model calls that write a window's "while you were away", as queued, in order. */
   readonly summaries: SummariseJob[];
+  /** The jobs that delete a deleted room's rows, as queued, in order. */
+  readonly purges: PurgeRoomJob[];
   readonly boss: PgBoss;
   /** The worker's consumer over the recording-aware harness (a fixture model in tests). */
   contribute(harness: RecordingReasoningHarness): (job: ContributeJob, signal?: AbortSignal) => Promise<void>;
-  /** The worker's check of whether a resident answers a message (no model, no harness). */
-  decide(): (job: CastDueJob) => Promise<void>;
+  /**
+   * The worker's check of whether a resident answers a message (no model, no harness). A resident wakes only while a person is in
+   * the room and speaks within what the room has earned, so unless a test says `unstaged`, the check finds the author of the message
+   * in the room at the world's clock and the room with a day's person-hours to spend: what a test about something else is not about.
+   */
+  decide(options?: { readonly unstaged?: true }): (job: CastDueJob) => Promise<void>;
+  /** The worker's look at whether a scene or a welcome begins (no model, no harness). */
+  decideScene(): (job: SceneDueJob) => Promise<void>;
+  /** The worker's planning call and lines of a scene or a welcome, over a rooms-scope harness. */
+  scenePass(
+    harness: ProductionReasoningHarness,
+    withRoomScope: WithProductionScope,
+  ): (job: ScenePassJob, signal?: AbortSignal) => Promise<void>;
   /** The worker's model call of an allowed unprompted turn, over a rooms-scope harness. */
   pass(
     harness: ProductionReasoningHarness,
@@ -112,6 +144,10 @@ export interface RoomWorld {
     harness: ProductionReasoningHarness,
     withRoomScope: WithProductionScope,
   ): (job: SummariseJob, signal?: AbortSignal) => Promise<void>;
+  /** The worker's consumer that deletes a deleted room's rows (no model, no personal scope). */
+  purge(options?: { readonly batchSize?: number }): (job: PurgeRoomJob) => Promise<{ readonly removed: number }>;
+  /** The worker's sweep that hands every deleted room still holding rows to a purge job; the jobs are written to the queue, not run. */
+  sweepDeleted(): Promise<{ readonly handedOver: number }>;
   close(): Promise<void>;
 }
 
@@ -202,8 +238,21 @@ export interface RoomWorldOptions {
   readonly realSupport?: boolean;
   /** Residents may speak unprompted (`KS_REASONING_ROOM_ENABLED`). Off by default, as in a world that has not turned them on. */
   readonly residentsEnabled?: boolean;
+  /** What the residents may spend and when a scene may begin; the defaults are the design's: 0.34, 2, five minutes of quiet and a scene every fifteen. */
+  readonly residentSettings?: {
+    readonly allowance: { readonly perMessage: number; readonly perPersonHour: number };
+    readonly scene: { readonly quietMs: number; readonly everyMs: number };
+  };
   /** The most stars a room earns on one UTC day (`KS_ROOMS_STARS_PER_DAY`); the default is three. */
   readonly starsPerDay?: number;
+  /** What a private room allows (`KS_ROOMS_PRIVATE_MAX_MEMBERS`, `KS_ROOMS_PRIVATE_PER_MAKER`); the defaults are twenty and five. */
+  readonly privateRooms?: { readonly maxMembers: number; readonly perMaker: number };
+  /** How many days a private room's invite link works (`KS_ROOMS_INVITE_LINK_DAYS`); the default is seven. */
+  readonly inviteLinkDays?: number;
+  /** Social's friend request, for a test of what a join does when it fails. Default: the real one. */
+  readonly requestFriendship?: typeof requestFriendshipIfAllowed;
+  /** Where the use cases log events, for a test that reads them. Default: nowhere. */
+  readonly logEvent?: LogEvent;
 }
 
 export async function roomWorld(
@@ -217,14 +266,22 @@ export async function roomWorld(
   const queued: ContributeJob[] = [];
   const castChecks: RoomWorld['castChecks'] = [];
   const castPasses: RoomWorld['castPasses'] = [];
+  const sceneLooks: RoomWorld['sceneLooks'] = [];
+  const scenePasses: RoomWorld['scenePasses'] = [];
   const summaries: SummariseJob[] = [];
+  const purges: PurgeRoomJob[] = [];
   const enqueue: EnqueueJob = async (scope, queue, payload, enqueueOptions) => {
     if (queue.name === contributeQueue.name) queued.push(payload as ContributeJob);
     if (queue.name === castDueQueue.name)
       castChecks.push({ job: payload as CastDueJob, startAfter: enqueueOptions?.startAfter });
     if (queue.name === castPassQueue.name)
       castPasses.push({ job: payload as CastPassJob, startAfter: enqueueOptions?.startAfter });
+    if (queue.name === sceneDueQueue.name)
+      sceneLooks.push({ job: payload as SceneDueJob, startAfter: enqueueOptions?.startAfter });
+    if (queue.name === scenePassQueue.name)
+      scenePasses.push({ job: payload as ScenePassJob, startAfter: enqueueOptions?.startAfter });
     if (queue.name === summariseQueue.name) summaries.push(payload as SummariseJob);
+    if (queue.name === purgeRoomQueue.name) purges.push(payload as PurgeRoomJob);
     // The queue refuses a start more than a day ahead of now: the same rule is held against the test clock, so a job queued too far
     // ahead still fails here. The test clock itself runs ahead of the real one and nothing consumes these jobs, so a start that is
     // valid by the test clock is forwarded as "now" to pass the real queue's check against the real time.
@@ -252,6 +309,9 @@ export async function roomWorld(
     catalogue: catalogueOf(database.db),
     withScope,
     fenceOwn: access.fenceOwnAccount,
+    fencePair: access.fenceAccountPair,
+    requestFriendship: options.requestFriendship ?? requestFriendshipIfAllowed,
+    logEvent: options.logEvent ?? silent,
     fenceRecording: fencePersonalRecording,
     readPeople: readPublicPeople,
     readFriends: readFriendAccounts,
@@ -270,7 +330,10 @@ export async function roomWorld(
     checkAudience: makeCheckAssetAudience(database.db, [() => Promise.resolve(new Set())]),
     now: () => clock.now,
     residentsEnabled: options.residentsEnabled ?? false,
+    ...(options.residentSettings === undefined ? {} : { residentSettings: options.residentSettings }),
     starsPerDay: options.starsPerDay ?? ROOM_STARS_PER_DAY_DEFAULT,
+    ...(options.privateRooms === undefined ? {} : { privateRooms: options.privateRooms }),
+    ...(options.inviteLinkDays === undefined ? {} : { inviteLinkDays: options.inviteLinkDays }),
   };
   const ownerActive: CheckPersonalOwnerActive = identityScopeOwnerProviders()[0]!.useValue;
   const cases = talkCases(database.db, clock);
@@ -284,11 +347,54 @@ export async function roomWorld(
     queued,
     castChecks,
     castPasses,
+    sceneLooks,
+    scenePasses,
     summaries,
+    purges,
     boss,
-    decide() {
+    purge(purgeOptions = {}) {
+      return roomPurger({ db: database.db, ...purgeOptions });
+    },
+    // One sweeper for the world, as the worker has one: it goes on from where its last run stopped.
+    sweepDeleted: deletedRoomsSweeper({ db: database.db, boss }),
+    decide(decideOptions = {}) {
       const decision = decideCast({ ...deps, enqueue, ownerActive, residentsEnabled: true });
+      return async (job) => {
+        if (decideOptions.unstaged !== true) {
+          const day = clock.now.toISOString().slice(0, 10);
+          await sql`
+            insert into rooms.room_presence (room_id, account_id, last_seen_at)
+            select ${job.roomId}::uuid, message.author_account_id, ${clock.now}
+            from rooms.messages message where message.message_id = ${job.causeMessageId}::uuid
+              and message.author_account_id is not null
+            on conflict (room_id, account_id) do update set last_seen_at = excluded.last_seen_at`.execute(database.db);
+          await sql`
+            insert into rooms.room_presence_time (room_id, day, present_ms) values (${job.roomId}::uuid, ${day}::date, 360000000)
+            on conflict (room_id) do update set
+              present_ms = case when rooms.room_presence_time.day = excluded.day
+                then greatest(rooms.room_presence_time.present_ms, excluded.present_ms) else excluded.present_ms end,
+              day = excluded.day`.execute(database.db);
+        }
+        await decision(job);
+      };
+    },
+    decideScene() {
+      const decision = decideScene({ ...deps, enqueue, ownerActive, residentsEnabled: true });
       return (job) => decision(job);
+    },
+    scenePass(harness, withRoomScope) {
+      const consume = runScenePass({
+        ...deps,
+        enqueue,
+        harness: options.realSupport === true ? harness : clearingProduction(harness),
+        readGround: options.ground ?? ciGround,
+        withRoomScope,
+        ownerActive,
+        model: 'fixture-model-v1',
+        generation: 1,
+        residentsEnabled: true,
+      });
+      return (job, signal = new AbortController().signal) => consume(job, signal);
     },
     pass(harness, withRoomScope) {
       const consume = runCastPass({
@@ -345,8 +451,7 @@ export async function seedRoom(
     description: 'A CI fixture room about running models.',
     guidelines: 'Be kind.',
     topic: { kind: 'system', id: 'machine-learning' },
-    joinRule: 'open',
-    cast: DEFAULT_CAST,
+    cast: LIBRARY_CAST,
     ...overrides,
   };
   await seedRooms(world.db, [seed], world.clock.now);
@@ -356,6 +461,38 @@ export async function seedRoom(
     .where('slug', '=', slug)
     .executeTakeFirstOrThrow();
   return { roomId: row.room_id, slug };
+}
+
+/** A look a person may give a private room: a kit of the closed vocabulary whose palette reads. */
+export const sampleLook = {
+  palette: { ground: 'midnight', accent: 'sun', ink: 'cream' },
+  emblem: { frame: 'circle', glyph: 'ringed-planet' },
+  motif: 'constellation',
+  motion: 'twinkle',
+  cast: { explainer: 'star', skeptic: 'hourglass' },
+} as const;
+
+/** The command that makes a private room, for a test to run or to compare. */
+export const makePrivateRoomInput = (
+  options: { readonly name?: string; readonly friends?: readonly Friend[]; readonly commandId?: string } = {},
+) => ({
+  version,
+  commandId: options.commandId ?? randomUUID(),
+  name: options.name ?? 'Sunday gang',
+  look: sampleLook,
+  friendPersonIds: (options.friends ?? []).map((friend) => friend.person.personId),
+});
+
+/**
+ * A person makes a private room and the room's ID comes back. The friends named must already be the maker's friends
+ * (`befriend`); each is invited, not joined.
+ */
+export async function makePrivateRoom(
+  world: RoomWorld,
+  maker: Friend,
+  options: { readonly name?: string; readonly friends?: readonly Friend[] } = {},
+): Promise<string> {
+  return unwrap(await world.rooms.createPrivateRoom(maker.authority, makePrivateRoomInput(options))).roomId;
 }
 
 /** Names an account a moderator of the room, as the operator would. */
@@ -448,8 +585,15 @@ export const ask = (
   person: Friend,
   roomId: string,
   discussionId: string,
-  inhabitant: 'explainer' | 'skeptic' = 'skeptic',
-) => world.rooms.ask(person.authority, { version, commandId: randomUUID(), roomId, discussionId, inhabitant });
+  role: 'explainer' | 'skeptic' = 'skeptic',
+) =>
+  world.rooms.ask(person.authority, {
+    version,
+    commandId: randomUUID(),
+    roomId,
+    discussionId,
+    residentId: LIBRARY_RESIDENT[role],
+  });
 
 /** A pointed ask: challenge a message, ask for the other side, or ask about it (D-167). */
 export const askAbout = (
@@ -546,6 +690,28 @@ export const dismissAway = (world: RoomWorld, person: Friend, roomId: string) =>
 
 /** One room for each system of the seeded catalogue (the library plan), as the operator's `rooms seed` makes them. */
 export const libraryRoomSeeds = () => seedsOfCatalogue(planSnapshot());
+
+/**
+ * Has this person's lease on the room last until the year 2100, so that a test that moves the clock about keeps a person in the room
+ * (a resident wakes only while one is). Nothing in the room's rules reads a lease newer than the clock as anything but fresh.
+ */
+export async function stayHere(world: RoomWorld, roomId: string, person: Friend): Promise<void> {
+  await sql`
+    insert into rooms.room_presence (room_id, account_id, last_seen_at)
+    values (${roomId}::uuid, ${person.accountId}::uuid, '2100-01-01T00:00:00Z')
+    on conflict (room_id, account_id) do update set last_seen_at = excluded.last_seen_at`.execute(world.db);
+}
+
+/**
+ * Gives a room the person-hours its residents spend from: the time people have had it open on the day of the world's clock, added
+ * over every person (v6 5.5). A test about something other than the allowance gives the room plenty; a test of the allowance sets it.
+ */
+export async function earnPresence(world: RoomWorld, roomId: string, personHours: number): Promise<void> {
+  const day = world.clock.now.toISOString().slice(0, 10);
+  await sql`
+    insert into rooms.room_presence_time (room_id, day, present_ms) values (${roomId}::uuid, ${day}::date, ${Math.round(personHours * 3_600_000)})
+    on conflict (room_id) do update set day = excluded.day, present_ms = excluded.present_ms`.execute(world.db);
+}
 export { befriend };
 
 /** The caller's device says the room is open (or closed): the lease behind a face. */

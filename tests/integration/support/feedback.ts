@@ -39,6 +39,7 @@ export function reportCases(
     enqueueJob: Symbol('unused'),
     database: Symbol('unused'),
     apiConfig: Symbol('unused'),
+    logEvent: Symbol('unused'),
   });
   return reportUseCases({
     withScope: makeWithPersonalScope(db, { lockTimeoutMs: 10_000 }),

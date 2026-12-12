@@ -1462,7 +1462,8 @@ export interface OpsRoomTurns {
   decided_by: string | null;
   discussion_id: string | null;
   dispatched: boolean | null;
-  inhabitant: string | null;
+  dropped: string | null;
+  resident_id: string | null;
   room_id: string | null;
   state: string | null;
   trigger: string | null;
@@ -1929,17 +1930,22 @@ export interface RoomsAiTurns {
   decided_by: Generated<string>;
   discussion_id: string | null;
   dispatched: Generated<boolean>;
+  dropped: string | null;
   find_asset_id: string | null;
   find_asset_revision: number | null;
   held_kind: string | null;
   held_text: string | null;
-  inhabitant: string | null;
   message_id: string | null;
   model: string | null;
   prompt_version: string | null;
   requested_by_account_id: string | null;
+  resident_id: string | null;
   role_version: string | null;
   room_id: string;
+  scene_id: string | null;
+  scene_line: number | null;
+  scene_plan: Json | null;
+  scene_reserved: Generated<number>;
   settled_at: Timestamp | null;
   state: string;
   trigger: Generated<string>;
@@ -2018,6 +2024,16 @@ export interface RoomsInvitations {
   room_id: string;
 }
 
+export interface RoomsInviteLinks {
+  created_at: Timestamp;
+  created_by_account_id: string;
+  expires_at: Timestamp;
+  link_id: string;
+  revoked_at: Timestamp | null;
+  room_id: string;
+  token_hash: Buffer;
+}
+
 export interface RoomsMembers {
   account_id: string;
   ai_level: Generated<string>;
@@ -2060,11 +2076,11 @@ export interface RoomsMessages {
   command_id: string | null;
   discussion_id: string;
   hidden_at: Timestamp | null;
-  inhabitant: string | null;
   message_id: string;
   note: string | null;
   recorded_at: Timestamp;
   reply_to_sequence: Int8 | null;
+  resident_id: string | null;
   sequence: Int8;
   topic_discussion_id: string | null;
   trigger: string | null;
@@ -2107,11 +2123,22 @@ export interface RoomsReadPositions {
   room_id: string;
 }
 
+export interface RoomsResidentsRest {
+  day: Timestamp;
+  noted_at: Timestamp;
+}
+
 export interface RoomsRoomCast {
-  inhabitant: string;
+  colour: string;
+  interests: string[];
   name: string;
   position: number;
+  resident_id: string;
+  role: string;
   room_id: string;
+  voice: string;
+  written_at: Timestamp;
+  written_by: string;
 }
 
 export interface RoomsRoomIdentity {
@@ -2143,17 +2170,27 @@ export interface RoomsRoomPresence {
   room_id: string;
 }
 
+export interface RoomsRoomPresenceTime {
+  day: Timestamp;
+  present_ms: Int8;
+  room_id: string;
+}
+
 export interface RoomsRooms {
   created_at: Timestamp;
+  deleted_at: Timestamp | null;
   description: string;
   guidelines: string | null;
-  join_rule: string;
+  invites_open: Generated<boolean>;
+  join_rule: string | null;
+  kind: string;
+  maker_account_id: string | null;
   name: string;
   room_id: string;
   slug: string;
   status: Generated<string>;
-  topic_id: string;
-  topic_kind: string;
+  topic_id: string | null;
+  topic_kind: string | null;
 }
 
 export interface RoomsStars {
@@ -2851,6 +2888,7 @@ export interface DB {
   "rooms.discussion_reads": RoomsDiscussionReads;
   "rooms.discussions": RoomsDiscussions;
   "rooms.invitations": RoomsInvitations;
+  "rooms.invite_links": RoomsInviteLinks;
   "rooms.members": RoomsMembers;
   "rooms.message_mentions": RoomsMessageMentions;
   "rooms.message_reactions": RoomsMessageReactions;
@@ -2859,10 +2897,12 @@ export interface DB {
   "rooms.messages": RoomsMessages;
   "rooms.post_votes": RoomsPostVotes;
   "rooms.read_positions": RoomsReadPositions;
+  "rooms.residents_rest": RoomsResidentsRest;
   "rooms.room_cast": RoomsRoomCast;
   "rooms.room_identity": RoomsRoomIdentity;
   "rooms.room_memory": RoomsRoomMemory;
   "rooms.room_presence": RoomsRoomPresence;
+  "rooms.room_presence_time": RoomsRoomPresenceTime;
   "rooms.rooms": RoomsRooms;
   "rooms.stars": RoomsStars;
   "rooms.summaries": RoomsSummaries;

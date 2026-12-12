@@ -15,7 +15,16 @@ import {
 } from '@knowscroll/backend/modules/content';
 import { plannerQueue } from '@knowscroll/backend/modules/planner';
 import { prepareBufferQueue } from '@knowscroll/backend/modules/composer';
-import { castDueQueue, castPassQueue, contributeQueue, summariseQueue } from '@knowscroll/backend/modules/rooms';
+import {
+  castDueQueue,
+  castPassQueue,
+  contributeQueue,
+  purgeRoomQueue,
+  sceneDueQueue,
+  scenePassQueue,
+  summariseQueue,
+  sweepDeletedRoomsQueue,
+} from '@knowscroll/backend/modules/rooms';
 import { resolveBranchesQueue, suggestDraftQueue, writeAnswerQueue } from '@knowscroll/backend/modules/scenarios';
 import { buildDataExportQueue, deleteAccountQueue } from '@knowscroll/backend/modules/identity';
 import { z } from 'zod';
@@ -83,7 +92,11 @@ export const testQueues = queueRegistry([
   contributeQueue,
   castDueQueue,
   castPassQueue,
+  sceneDueQueue,
+  scenePassQueue,
   summariseQueue,
+  purgeRoomQueue,
+  sweepDeletedRoomsQueue,
   applyActionEvidenceQueue,
   projectScrollReadingQueue,
   projectEncounterActivityQueue,

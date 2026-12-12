@@ -2,13 +2,14 @@ import type { Kysely } from 'kysely';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { uuidv7 } from '../../../infrastructure/ids/index.js';
 import type { RoomSeed } from '../application/seeds.js';
-import { castProblem } from '../domain/cast.js';
+import { RESIDENT_COLOURS } from '@knowscroll/contracts';
+import { checkCast } from '../domain/residents/cast.js';
 
 /**
  * Gives a room its General discussion if it has none: the place a member lands, made with the room. It is an
  * empty discussion with no starter, so a seeded room still has no message and no person in it.
  */
-async function ensureGeneral(db: Kysely<Database>, roomId: string, now: Date): Promise<void> {
+export async function ensureGeneral(db: Kysely<Database>, roomId: string, now: Date): Promise<void> {
   await db
     .insertInto('rooms.discussions')
     .values({
@@ -23,21 +24,32 @@ async function ensureGeneral(db: Kysely<Database>, roomId: string, now: Date): P
     .execute();
 }
 
-/** Gives a room its residents if it has none: the cast of its seed, by role, leaving any name a room already has. */
-async function ensureCast(db: Kysely<Database>, roomId: string, seed: RoomSeed): Promise<void> {
-  const problem = castProblem(seed.cast);
-  if (problem !== undefined) throw new Error(`ROOMS_CAST_INVALID: ${problem}`);
+/**
+ * Gives a room its residents if it has none: the cast of its seed, as the library wrote it, leaving any resident a room already has.
+ * The seed goes through the same check an engine room's cast does, and its IDs must be the ones the check gives.
+ */
+async function ensureCast(db: Kysely<Database>, roomId: string, seed: RoomSeed, now: Date): Promise<void> {
+  const checked = checkCast({ residents: seed.cast }, { memberHandles: [], colours: RESIDENT_COLOURS });
+  if (!checked.ok) throw new Error(`ROOMS_CAST_INVALID: ${checked.refusal}`);
+  if (checked.cast.some((member, index) => member.residentId !== seed.cast[index]?.residentId))
+    throw new Error('ROOMS_CAST_INVALID: resident_id');
   await db
     .insertInto('rooms.room_cast')
     .values(
-      seed.cast.map((member, index) => ({
+      checked.cast.map((member, index) => ({
         room_id: roomId,
-        inhabitant: member.inhabitant,
+        resident_id: member.residentId,
+        role: member.role,
         name: member.name,
+        voice: member.voice,
+        interests: [...member.interests],
+        colour: member.colour,
         position: index + 1,
+        written_by: 'library',
+        written_at: now,
       })),
     )
-    .onConflict((conflict) => conflict.columns(['room_id', 'inhabitant']).doNothing())
+    .onConflict((conflict) => conflict.doNothing())
     .execute();
 }
 
@@ -64,7 +76,7 @@ export async function seedRooms(
         guidelines: seed.guidelines,
         topic_kind: seed.topic.kind,
         topic_id: seed.topic.id,
-        join_rule: seed.joinRule,
+        kind: 'library',
         created_at: now,
       })
       .onConflict((conflict) => conflict.column('slug').doNothing())
@@ -75,7 +87,7 @@ export async function seedRooms(
       (await db.selectFrom('rooms.rooms').select('room_id').where('slug', '=', seed.slug).executeTakeFirstOrThrow())
         .room_id;
     await ensureGeneral(db, roomId, now);
-    await ensureCast(db, roomId, seed);
+    await ensureCast(db, roomId, seed, now);
     (inserted === undefined ? existing : created).push(seed.slug);
   }
   return { created, existing };

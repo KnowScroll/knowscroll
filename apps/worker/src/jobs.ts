@@ -44,26 +44,42 @@ import { identityScopeOwnerProviders } from '@knowscroll/backend/modules/identit
 import { REFRESH_VISIT_PUBLICATION, type RefreshVisitPublication } from '@knowscroll/backend/modules/social';
 import { socialPeopleProviders, visitRefreshProviders } from '@knowscroll/backend/modules/social/nest-providers';
 import {
+  readNoticeSubjects,
   roomsFeedProviders,
+  roomsPurgeProviders,
   roomsRecordingOwnerProviders,
   roomsWorkerProviders,
 } from '@knowscroll/backend/modules/rooms/nest-providers';
+import { noticesProviders } from '@knowscroll/backend/modules/notices/nest-providers';
+import { READ_NOTICE_SUBJECTS } from '@knowscroll/backend/modules/notices';
 import {
   CONTRIBUTE_AS_INHABITANT,
   DECIDE_CAST,
+  DECIDE_SCENE,
+  PURGE_ROOM,
   RUN_CAST_PASS,
   RUN_FEED_HEARTBEAT,
+  RUN_SCENE_PASS,
   SUMMARISE,
+  SWEEP_DELETED_ROOMS,
   castDueQueue,
   castPassQueue,
   feedHeartbeatQueue,
+  purgeRoomQueue,
+  sceneDueQueue,
+  scenePassQueue,
   summariseQueue,
+  sweepDeletedRoomsQueue,
   contributeQueue,
   type ContributeAsInhabitant,
   type DecideCast,
+  type DecideScene,
+  type PurgeRoom,
   type RunCastPass,
   type RunFeedHeartbeat,
+  type RunScenePass,
   type Summarise,
+  type SweepDeletedRooms,
 } from '@knowscroll/backend/modules/rooms';
 import {
   askOrderAudienceProviders,
@@ -239,6 +255,9 @@ export const jobWiring: Provider[] = [
   // An AI inhabitant answers a member's ask through the recording-aware personal harness (D-270); it reads people and content only.
   ...socialPeopleProviders(),
   ...roomsRecordingOwnerProviders(),
+  // A scene's last line asks a person in by name and leaves them a notice: the worker records it through the same notices as the API.
+  { provide: READ_NOTICE_SUBJECTS, useValue: readNoticeSubjects },
+  ...noticesProviders({ withPersonalScope: WITH_PERSONAL_SCOPE }),
   ...roomsWorkerProviders({
     withPersonalScope: WITH_PERSONAL_SCOPE,
     workerConfig: WORKER_CONFIG,
@@ -247,6 +266,8 @@ export const jobWiring: Provider[] = [
   // Residents' finds about library assets and the room's memory, on a heartbeat (v3 R-8, D-248). They read the library's prose.
   ...libraryPassageProviders({ database: DATABASE }),
   ...roomsFeedProviders({ database: DATABASE, workerConfig: WORKER_CONFIG }),
+  // A deleted private room's rows, and the sweep that finds a deleted room nobody queued (#963). Database only: no model, no person.
+  ...roomsPurgeProviders({ database: DATABASE, boss: PG_BOSS, logEvent: LOG_EVENT }),
   ...cartographerWorkerProviders({ workerConfig: WORKER_CONFIG }),
   ...quietSweepProviders({ database: DATABASE, boss: PG_BOSS, workerConfig: WORKER_CONFIG }),
   {
@@ -352,7 +373,11 @@ export const jobWiring: Provider[] = [
       CONTRIBUTE_AS_INHABITANT,
       DECIDE_CAST,
       RUN_CAST_PASS,
+      DECIDE_SCENE,
+      RUN_SCENE_PASS,
       SUMMARISE,
+      PURGE_ROOM,
+      SWEEP_DELETED_ROOMS,
       APPLY_ACTION_EVIDENCE,
       PROJECT_SCROLL_READING,
       PROJECT_ENCOUNTER_ACTIVITY,
@@ -394,7 +419,11 @@ export const jobWiring: Provider[] = [
       contributeAsInhabitant: ContributeAsInhabitant,
       decideCast: DecideCast,
       runCastPass: RunCastPass,
+      decideScene: DecideScene,
+      runScenePass: RunScenePass,
       summarise: Summarise,
+      purgeRoom: PurgeRoom,
+      sweepDeletedRooms: SweepDeletedRooms,
       applyActionEvidence: ApplyActionEvidence,
       projectScrollReading: ProjectScrollReading,
       projectActivity: ProjectEncounterActivity,
@@ -553,12 +582,19 @@ export const jobWiring: Provider[] = [
             jobConsumer(castPassQueue, async (payload, delivery) => {
               await runCastPass(payload, delivery.signal);
             }),
+            // A person has a room open: may its residents hold a scene or welcome it (v6 5.4)? And the plan and the lines of one.
+            jobConsumer(sceneDueQueue, async (payload) => {
+              await decideScene(payload);
+            }),
+            jobConsumer(scenePassQueue, async (payload, delivery) => {
+              await runScenePass(payload, delivery.signal);
+            }),
             jobConsumer(summariseQueue, async (payload, delivery) => {
               await summarise(payload, delivery.signal);
             }),
           ]
         : []),
-      // Residents' heartbeat: finds and the room's memory, three times a day, only where its own switch is on as well (v3 R-8).
+      // Residents' look: finds and the room's memory, every ten minutes for a room that has someone in it, only where its own switch is on as well (v3 R-8).
       ...(config.reasoning.roomEnabled && config.reasoning.roomFeedEnabled
         ? [
             jobConsumer(feedHeartbeatQueue, async (_payload, delivery) => {
@@ -568,6 +604,14 @@ export const jobWiring: Provider[] = [
             }),
           ]
         : []),
+      // A deleted private room's rows, a few hundred at a time (#963). The room is hidden already; this only removes what it held.
+      jobConsumer(purgeRoomQueue, async (payload) => {
+        await purgeRoom(payload);
+      }),
+      // Every ten minutes: a deleted room nobody queued a purge for (account deletion deletes one without a job) is handed to one.
+      jobConsumer(sweepDeletedRoomsQueue, async () => {
+        await sweepDeletedRooms();
+      }),
       jobConsumer(applyActionEvidenceQueue, async (payload) => {
         const result = await applyActionEvidence(payload);
         if (result.kind === 'skipped')

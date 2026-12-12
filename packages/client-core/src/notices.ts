@@ -72,10 +72,10 @@ export async function markNoticesRead(scope: AccountScope, target: NoticeTarget)
   }
 }
 
-/** Who a notice is about, in a few words. A resident is not named here: its name belongs to its room. */
+/** Who a notice is about, in a few words: a person by their display name, a resident by the name its room gives it. */
 export function noticeActorName(notice: Notice): string {
   if (notice.actor === undefined) return 'Someone';
-  return notice.actor.kind === 'person' ? notice.actor.displayName : 'A resident';
+  return notice.actor.kind === 'person' ? notice.actor.displayName : notice.actor.name;
 }
 
 /** What the banner decides, one notice at a time. */

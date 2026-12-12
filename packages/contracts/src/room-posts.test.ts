@@ -70,7 +70,14 @@ describe('a member’s post in the Feed (v3 R-8b, D-271)', () => {
       RoomFeedPostSchema.safeParse({
         ...base,
         link,
-        author: { kind: 'ai', inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer' },
+        author: {
+          kind: 'ai',
+          residentId: 'r1',
+          role: 'explainer',
+          name: 'Nova',
+          colour: 'mint',
+          label: 'AI · Explainer',
+        },
       }).success,
     ).toBe(false);
     expect(
