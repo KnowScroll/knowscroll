@@ -314,6 +314,9 @@ catalogue release the run pinned and the person's own planets; no model is asked
   person who stops reading does not touch it.
 - **The read.** `universe-place-groups.v2` (a read that asks for it) adds `galaxies: [{ systemId, formedAt }]`, in the order they
   formed (`application/place-groups.ts`). A read that names no version still gets v1, unchanged.
+- **Read by Scenes** (`READ_OWN_GALAXIES`, `application/galaxies.ts`, #982, D-493). A module that already holds the personal scope
+  can list the person's own galaxies (`systemId`, `formedAt`) without the groups read: Scenes uses it so that a claim of "the moment" is
+  valid only for a galaxy the person has. An inactive owner is `refused`. It writes nothing.
 - **A friend never sees one.** The visit contract (`VisitorSystem`) is unchanged and Social draws the visit copy from the owner's
   places only.
 - **Erasure and export.** Erased with the universe and on Clear, before the places it names. The export lists the subject's name

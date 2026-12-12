@@ -337,3 +337,32 @@ not spread into the projection/display protocol. Already committed projection, p
 U05 claim/ACK/expiry and recovery keep their existing current-owner/epoch display semantics while
 recording is paused; none can mint new Geography meaning, activity or formation. New stale/off
 role output cannot reach this growth hook. Source-only; no runtime or complete Pause acceptance.
+
+## The moment a subject becomes a galaxy (#982, D-493)
+
+When a subject becomes a galaxy for a person (a row of `geography.galaxies`, D-492), the app plays a one-time animation, "the moment".
+The owner's rule (G4 A): it waits for the person with no time limit, and plays once, on whichever device opens the Universe first;
+a second device draws the galaxy as already formed. Scenes keeps the mark, as it keeps a birth's presentation, because the mark
+records what the screen did, not what the map is.
+
+- **The store** `scenes.galaxy_moments` (migration 0138): one row per person per galaxy, keyed by `universe_id` and the galaxy's system
+  id, with the claim (`claim_id`, `device_token`, 30 seconds) and, once finished, `shown` or `skipped`. The row is made by the first
+  claim, not when the galaxy forms, so Geography's apply step is untouched. A finished row never changes (trigger).
+- **No lapse.** Unlike a birth (`freshnessSeconds: 300`), nothing here goes late. A claim lasts `claimSeconds` (30), from the same
+  policy constant as a birth's; an expired claim can be taken over by any device.
+- **The rules** are pure (`domain/galaxy-moment.ts`): `decideClaim` (grant, take over, replay the holder's own live claim, or refuse
+  `already_claimed` / `finished`) and `decideFinish` (record, repeat the stored answer, or refuse). The use cases
+  (`application/galaxy-moment.ts`, `GALAXY_MOMENTS` in `public.ts`) are `read` (which galaxies still await), `claim` and `finish`.
+- **Authority.** Own scope only: the caller's current personal scope with an active owner, rechecked under the root lock, with a
+  birth's refusals (`PRIVACY_EPOCH_CHANGED`, `UNIVERSE_UNAVAILABLE`, `INVALID_REQUEST`, `CONFLICT` for a finish by one that does not hold
+  the moment). A claim is valid only for a galaxy Geography lists for the person (`READ_OWN_GALAXIES`, Geography's `public.ts`); a
+  system with no galaxy answers as an unknown id. A visitor has no route here.
+- **Effects.** A claim or finish that writes advances the personal revision and notifies the scope. No job, queue, model call or
+  provider. The routes are `POST /v1/universe/galaxy-moments/{read,claim,finish}` (`galaxy-moment.v1`, `apps/api`), and client-core
+  has `readGalaxyMoments`, `claimGalaxyMoment` and `finishGalaxyMoment`. There is no UI yet.
+- **Erasure.** `galaxy_moments` is the first table of Scenes' erasure list (full erasure and Clear), so it goes before Geography's
+  galaxies. A galaxy that forms after Clear is new and awaits its own moment.
+- **Verification.** The rules and the use cases are unit-tested; the integration suite covers claim then shown, a second device
+  seeing it finished, two devices racing for one claim, an expired claim taken over, a system with no galaxy refused as an unknown id,
+  the triggers, and Clear. These run in Actions; they show nothing about a device playing the animation.
+

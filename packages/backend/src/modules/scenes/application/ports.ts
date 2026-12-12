@@ -8,6 +8,9 @@ import type {
   FormationPresentationRead,
   FormationPresentationClaimAcceptance,
   FormationPresentationAcknowledgement,
+  GalaxyMomentsRead,
+  GalaxyMomentClaim,
+  GalaxyMomentFinished,
   SceneDescriptor,
   SceneLook,
   SceneChunk,
@@ -25,7 +28,8 @@ import type {
   CheckPersonalOwnerActive,
 } from '../../identity/public.js';
 import type { Catalogue } from '../../content/public.js';
-import type { ReadGeographyChangedSystems, ReadGeographySceneInput } from '../../geography/public.js';
+import type { ReadGeographyChangedSystems, ReadGeographySceneInput, ReadOwnGalaxies } from '../../geography/public.js';
+import type { MomentClaim, MomentRecord } from '../domain/galaxy-moment.js';
 import type { SceneLayout } from '../domain/layout.js';
 import type { LogEvent } from '../../../infrastructure/observability/index.js';
 import type { BackfillLooksJob, ProjectSceneJob } from '../events.js';
@@ -270,6 +274,43 @@ export interface FormationPorts {
   ) => Promise<void>;
   /** Commits at most one advancing fixed-queue continuation BEFORE returning this bounded page. */
   readonly readRecoveryPage: (input: unknown) => Promise<readonly FormationRecoveryCandidate[]>;
+  readonly newId: () => string;
+  readonly now: () => Date;
+}
+
+/** The mark of a galaxy's moment (#982, D-493): one row per galaxy, created by the first claim. */
+export interface GalaxyMomentStore {
+  /** Every row of the caller's universe and epoch; at most one per galaxy. */
+  list(scope: PersonalScopeTx): Promise<readonly MomentRecord[]>;
+  find(scope: PersonalScopeTx, systemId: string): Promise<MomentRecord | undefined>;
+  /** Creates the row with its first claim. */
+  insert(scope: PersonalScopeTx, systemId: string, claim: MomentClaim): Promise<void>;
+  /** Replaces the claim `previousClaimId` that ran out; false when that claim is no longer the row's or the row is finished. */
+  takeOver(scope: PersonalScopeTx, systemId: string, previousClaimId: string, claim: MomentClaim): Promise<boolean>;
+  /** Sets the one disposition of the claim; false when the claim is not the row's or the row is already finished. */
+  finish(
+    scope: PersonalScopeTx,
+    systemId: string,
+    claimId: string,
+    disposition: 'shown' | 'skipped',
+    recordedAt: string,
+  ): Promise<boolean>;
+}
+export type GalaxyMomentResult<T> =
+  { readonly kind: 'accepted'; readonly value: T } | { readonly kind: 'refused'; readonly code: ProblemCode };
+export interface GalaxyMomentUseCases {
+  read(authority: PersonalAuthority, input: unknown): Promise<GalaxyMomentResult<GalaxyMomentsRead>>;
+  claim(authority: PersonalAuthority, input: unknown): Promise<GalaxyMomentResult<GalaxyMomentClaim>>;
+  finish(authority: PersonalAuthority, input: unknown): Promise<GalaxyMomentResult<GalaxyMomentFinished>>;
+}
+export interface GalaxyMomentPorts {
+  readonly withScope: WithPersonalScope;
+  readonly ownerActive: CheckPersonalOwnerActive;
+  /** Geography's own read: a claim is valid only for a galaxy the person really has. */
+  readonly readGalaxies: ReadOwnGalaxies;
+  readonly store: GalaxyMomentStore;
+  readonly advance: (scope: PersonalScopeTx) => Promise<number>;
+  readonly notify: (scope: PersonalScopeTx, revision: number) => Promise<void>;
   readonly newId: () => string;
   readonly now: () => Date;
 }
