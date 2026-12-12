@@ -36,10 +36,17 @@ export const reelDayOf = (instant: Date): string => instant.toISOString().slice(
 export const isLive = (state: ReelRequestState): boolean => state === 'queued' || state === 'making';
 
 /**
- * Whether a request counts against the daily limits: one the engine is to make, is making or has made. A request that failed, or that the
- * engine's own rules refused, used nothing and counts for nothing, and a Reel the library already held writes no request at all.
+ * Whether a request counts against the daily limits: one the engine is to make, is making or has made, and one that failed after the
+ * engine had run and finished its job (`engineRan`): that job was paid for, so spend on a recipe that keeps failing is capped like any other.
+ * A request that failed before the engine ran (it gave up waiting, a job never sent), or that the engine's own rules refused, used nothing
+ * and counts for nothing, and a Reel the library already held writes no request at all.
  */
-export const countsAgainstLimits = (state: ReelRequestState): boolean => state !== 'failed' && state !== 'refused';
+export const countsAgainstLimits = (state: ReelRequestState, engineRan: boolean): boolean =>
+  state === 'failed' ? engineRan : state !== 'refused';
+
+/** The size of the limit that turned an ask away, so the words can say it ("You've asked for 2 Reels today"). */
+export const capOf = (limit: ReelLimit, caps: ReelCaps): number =>
+  limit === 'person_limit' ? caps.personDailyCap : limit === 'room_limit' ? caps.roomDailyCap : caps.worldDailyCap;
 
 /**
  * The first limit an ask would pass, in the order a person can act on them: their own, then the room's, then the world's. A cap of zero

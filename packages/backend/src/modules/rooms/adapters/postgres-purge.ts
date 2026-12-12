@@ -22,7 +22,9 @@ interface Rows {
   readonly where: RawBuilder<unknown>;
 }
 
-const rowsOf = (roomId: string): Readonly<Record<Exclude<PurgeStep, 'origins' | 'messages'>, Rows>> => ({
+const rowsOf = (
+  roomId: string,
+): Readonly<Record<Exclude<PurgeStep, 'origins' | 'messages' | 'reel_requests'>, Rows>> => ({
   reactions: { table: 'rooms.message_reactions', where: sql`discussion_id in ${discussionsOf(roomId)}` },
   mentions: { table: 'rooms.message_mentions', where: sql`discussion_id in ${discussionsOf(roomId)}` },
   useful_marks: { table: 'rooms.message_useful', where: sql`message_id in ${messagesOf(roomId)}` },
@@ -34,7 +36,6 @@ const rowsOf = (roomId: string): Readonly<Record<Exclude<PurgeStep, 'origins' | 
   typing_holds: { table: 'rooms.typing_holds', where: sql`discussion_id in ${discussionsOf(roomId)}` },
   memory: { table: 'rooms.room_memory', where: sql`room_id = ${roomId}::uuid` },
   turns: { table: 'rooms.ai_turns', where: sql`room_id = ${roomId}::uuid` },
-  reel_requests: { table: 'rooms.reel_requests', where: sql`room_id = ${roomId}::uuid` },
   discussions: { table: 'rooms.discussions', where: sql`room_id = ${roomId}::uuid` },
   constellation_votes: { table: 'rooms.constellation_votes', where: sql`room_id = ${roomId}::uuid` },
   constellations: { table: 'rooms.constellations', where: sql`room_id = ${roomId}::uuid` },
@@ -94,6 +95,22 @@ export const purgeRoomStore = (db: Kysely<Database>): PurgeRoomStore => ({
             trx,
           ),
         );
+      if (step === 'reel_requests') {
+        // A request whose attempt is still open is not deleted: cutroom-v2 has the job, it is paid for and counts against the day's limits,
+        // and the feed settles the request when the attempt closes (the Reel goes to the library, no card is posted). It only loses the room.
+        const open = sql`state in ('queued', 'making') and attempt_id is not null`;
+        const deleted = countOf(
+          await sql`delete from rooms.reel_requests
+            where ctid in (select ctid from rooms.reel_requests
+              where room_id = ${roomId}::uuid and not (${open}) limit ${limit} for update skip locked)`.execute(trx),
+        );
+        const unlinked = countOf(
+          await sql`update rooms.reel_requests set room_id = null, discussion_id = null, message_id = null
+            where ctid in (select ctid from rooms.reel_requests
+              where room_id = ${roomId}::uuid and ${open} limit ${limit} for update skip locked)`.execute(trx),
+        );
+        return deleted + unlinked;
+      }
       if (step === 'messages')
         // Newest first: a reply names an earlier message of its discussion, so no message goes while a later one still names it.
         return countOf(

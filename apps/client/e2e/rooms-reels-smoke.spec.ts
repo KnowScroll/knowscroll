@@ -51,7 +51,7 @@ test('an ask beyond the person’s limit is turned away in words and can be made
 
   const second = page.getByTestId('message-2');
   await second.getByRole('button', { name: 'Make it a Reel' }).click();
-  await expect(second.getByText('You’ve asked for all your Reels today')).toBeVisible();
+  await expect(second.getByText('You’ve asked for 1 Reel today')).toBeVisible();
   await expect(second.getByRole('button', { name: 'Make it a Reel' })).toBeVisible();
   // Nothing was queued for it and no Reel was posted.
   await expect(second.getByText(/In the queue/u)).toHaveCount(0);

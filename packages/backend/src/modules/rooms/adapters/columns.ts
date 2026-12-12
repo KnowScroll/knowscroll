@@ -68,7 +68,11 @@ export function requiredTopicOf(kind: string | null, id: string | null): { kind:
   if (kind === null || id === null) throw new Error('ROOMS_TOPIC_MISSING');
   return { kind: topicKindOf(kind), id };
 }
-export const reelCardOf = closed<'ready' | 'failed'>('reel_card', ['ready', 'failed']);
+export const reelCardOf = closed<'ready' | 'failed' | 'failed_after_run'>('reel_card', [
+  'ready',
+  'failed',
+  'failed_after_run',
+]);
 export const endedByOf = closed<'left' | 'removed'>('ended_by', ['left', 'removed']);
 export const turnStateOf = closed<TurnState>('state', ['queued', 'completed', 'declined', 'failed', 'refused']);
 export const messageTriggerOf = closed<MessageTrigger>('trigger', [

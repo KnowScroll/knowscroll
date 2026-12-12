@@ -18,7 +18,7 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sql } from 'kysely';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eraseCurrentAccount } from '@knowscroll/backend/erasure-registry';
 import { createBoss } from '@knowscroll/backend/infrastructure/jobs';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
@@ -77,6 +77,10 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
   const worlds: RoomWorld[] = [];
   /** Each test that orders takes the next recipe: an order is one for each twin revision, and a published Reel is for good. */
   let next = 0;
+  /** Recipes a test took and never ordered or gave a Reel: the next test may take them again, as the library holds only so many. */
+  const free: (typeof RECIPE_KEYS)[number][] = [];
+  let taken: (typeof RECIPE_KEYS)[number][] = [];
+  const kept = new Set<string>();
 
   beforeAll(async () => {
     database = await createTestDatabase<Database>('rooms_reels');
@@ -114,11 +118,19 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
       else await ledger.finish(open.id, { status: 'failed', code: 'cost_not_reported' });
     }
     await sql`delete from rooms.reel_requests`.execute(db());
+    const ordered = new Set(
+      (
+        await sql<{ recipe_key: string }>`select distinct recipe_key from content.cutroom_v2_orders`.execute(db())
+      ).rows.map((row) => row.recipe_key),
+    );
+    for (const key of taken) if (!ordered.has(key) && !kept.has(key)) free.push(key);
+    taken = [];
   });
 
   const db = () => database.db;
   const person = () => seedFriend(world.db, world.friends);
-  const orders = () =>
+  /** The order port of the worker; `now` is the clock of the rule that a recipe failed today is not ordered again today (default: the real one). */
+  const orders = (now?: () => Date) =>
     composeReelOrders(db(), {
       world: 'ci',
       origin: fake.url,
@@ -126,6 +138,7 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
       mediaRoot,
       ffprobePath: ffprobe,
       dispatchGraceMs: 0,
+      ...(now === undefined ? {} : { now }),
     });
   const operator = () =>
     composeCutroomV2Operator(db(), {
@@ -137,18 +150,29 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
       dispatchGraceMs: 0,
     });
   const feed = () => world.reelFeed(orders());
+  /** A turn of the feed run a day and a half later, as the content rule sees the clock. */
+  const feedTomorrow = () => world.reelFeed(orders(() => new Date(Date.now() + 36 * 3_600_000)));
 
   /** A library Scroll with a recipe and a twin a Reel can be made from, and a card that is available. */
   async function scroll(claims = 8) {
-    const key = RECIPE_KEYS[next++];
+    const again = free.pop();
+    const key = again ?? RECIPE_KEYS[next++];
     if (key === undefined) throw new Error('the library plan has no recipe left for this test');
     const recipe = RECIPES[key];
-    await seedTwin(db(), recipe, claimsOf(claims));
+    if (again === undefined) await seedTwin(db(), recipe, claimsOf(claims));
+    else
+      await setTwinClaims(
+        db(),
+        { assetId: recipe.assetId, revision: 1, unit: recipe.explanationUnitId },
+        claimsOf(claims),
+      );
+    taken.push(key);
     return { key, recipe, assetId: recipe.assetId };
   }
 
   /** The Reel the library already holds of a Scroll (a CI fixture inserted as cutroom-v2's would be). */
   async function libraryHolds(made: Awaited<ReturnType<typeof scroll>>) {
+    kept.add(made.key);
     const reel = await insertCutroomV2Reel(
       db(),
       {
@@ -245,18 +269,20 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
         account_id: string | null;
         attempt_id: string | null;
         recipe_key: string;
-      }>`select state, joined, account_id, attempt_id, recipe_key from rooms.reel_requests order by created_at, request_id`.execute(
+        room_id: string | null;
+        engine_ran: boolean;
+      }>`select state, joined, account_id, attempt_id, recipe_key, room_id, engine_ran from rooms.reel_requests order by created_at, request_id`.execute(
         db(),
       )
     ).rows;
 
-  /** Finishes the newest job at the fake as an approved cut that cites the facts that were sent. */
-  function finishNewestJob() {
+  /** Finishes the newest job at the fake as an approved cut that cites the facts that were sent (or as `over` says, say not approved). */
+  function finishNewestJob(over: Parameters<typeof resultFor>[3] = {}) {
     const job = [...fake.jobs.values()].at(-1)!;
     job.mp4Path = clipPath;
     const sent = JSON.parse(fake.posts.at(-1)!) as { facts: { id: string; text: string }[] };
     fake.finish(job.id, {
-      result: resultFor({ jobId: job.id, requestId: job.requestId ?? '' }, sent.facts, clip),
+      result: resultFor({ jobId: job.id, requestId: job.requestId ?? '' }, sent.facts, clip, over),
     });
     return job;
   }
@@ -389,31 +415,144 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
       expect(await requestRows()).toMatchObject([{ state: 'making' }]);
     });
 
-    it('posts a failure card when the job fails, counts nothing for it and lets the person ask again', async () => {
+    describe('a job that was paid for and did not pass', () => {
+      /** Orders a Scroll, lets the engine finish its job, and ends it the way `end` says. */
+      async function failsAfterTheEngineRan(
+        where: { roomId: string; discussionId: string },
+        who: Friend,
+        end: 'job_failed' | 'not_approved',
+      ) {
+        const made = await scroll();
+        const messageId = await share(where, who, made.assetId);
+        await asked(where, who, messageId);
+        await feed()();
+        if (end === 'job_failed') fake.finish([...fake.jobs.values()].at(-1)!.id, { failed: true });
+        else finishNewestJob({ approved: false });
+        await feed()();
+        return { made, messageId };
+      }
+
+      it.each(['job_failed', 'not_approved'] as const)(
+        'counts it (%s): the card says it did not pass its check, the place is used up and the recipe is not made again today',
+        async (end) => {
+          const where = await room(1);
+          const [asha] = where.people as [Friend];
+          const { made, messageId: failing } = await failsAfterTheEngineRan(where, asha, end);
+
+          expect(await requestRows()).toMatchObject([{ state: 'failed', engine_ran: true }]);
+          const [card] = await cardsOf(where, asha);
+          expect(card).toMatchObject({ card: { state: 'failed', scroll: { status: 'available' }, engineRan: true } });
+          expect(await stateOf(where, asha, failing)).toEqual({ state: 'failed' });
+          // The same Scroll shared again shows the same, and the ask is refused with its own reason: nothing is ordered or paid for again.
+          const posts = fake.posts.length;
+          const again = await share(where, asha, made.assetId);
+          expect(await stateOf(where, asha, again)).toEqual({ state: 'failed' });
+          expect(unwrap(await requestReel(where, asha, failing))).toMatchObject({
+            result: 'refused',
+            reason: 'failed_today',
+          });
+          expect(unwrap(await requestReel(where, asha, again))).toMatchObject({
+            result: 'refused',
+            reason: 'failed_today',
+          });
+          await feed()();
+          expect(fake.posts.length).toBe(posts);
+          // The job that was paid for used one of the person's two places today: one more is allowed, and the third is not.
+          const second = await share(where, asha, (await scroll()).assetId);
+          expect(await asked(where, asha, second)).toMatchObject({ result: 'queued' });
+          const third = await share(where, asha, (await scroll()).assetId);
+          expect(unwrap(await requestReel(where, asha, third))).toMatchObject({
+            result: 'refused',
+            reason: 'person_limit',
+            limit: 2,
+          });
+        },
+      );
+
+      it('may be asked for again on the next UTC day, and is ordered again then', async () => {
+        const where = await room(1);
+        const [asha] = where.people as [Friend];
+        const { made, messageId: failing } = await failsAfterTheEngineRan(where, asha, 'job_failed');
+        expect(unwrap(await requestReel(where, asha, failing))).toMatchObject({ reason: 'failed_today' });
+
+        clock.now = new Date(clock.now.getTime() + 24 * 3_600_000);
+        expect(await stateOf(where, asha, failing)).toEqual({ state: 'can_ask' });
+        expect(await asked(where, asha, failing)).toMatchObject({ result: 'queued' });
+        const posts = fake.posts.length;
+        await feedTomorrow()();
+        expect(fake.posts.length).toBe(posts + 1);
+        expect(await requestRows()).toMatchObject([{ state: 'failed' }, { state: 'making', recipe_key: made.key }]);
+      });
+
+      it('counts against the room’s and the world’s limits as a made Reel does', async () => {
+        const tight = await roomWorld(database, clock, {
+          reel: { enabled: true, personDailyCap: 5, roomDailyCap: 1, worldDailyCap: 1 },
+        });
+        worlds.push(tight);
+        const here = await room(2, tight);
+        const there = await room(1, tight);
+        const made = await scroll();
+        const messageId = await share(here, here.people[0]!, made.assetId, tight);
+        unwrap(await requestReel(here, here.people[0]!, messageId, randomUUID(), tight));
+        await tight.reelFeed(orders())();
+        fake.finish([...fake.jobs.values()].at(-1)!.id, { failed: true });
+        await tight.reelFeed(orders())();
+        expect(await requestRows()).toMatchObject([{ state: 'failed', engine_ran: true }]);
+
+        const nextHere = await share(here, here.people[1]!, (await scroll()).assetId, tight);
+        expect(unwrap(await requestReel(here, here.people[1]!, nextHere, randomUUID(), tight))).toMatchObject({
+          result: 'refused',
+          reason: 'room_limit',
+          limit: 1,
+        });
+        const nextThere = await share(there, there.people[0]!, (await scroll()).assetId, tight);
+        expect(unwrap(await requestReel(there, there.people[0]!, nextThere, randomUUID(), tight))).toMatchObject({
+          result: 'refused',
+          reason: 'world_limit',
+          limit: 1,
+        });
+      });
+
+      it('is refused, with nothing sent, when the operator’s own order for the recipe ended that way today', async () => {
+        const where = await room(1);
+        const [asha] = where.people as [Friend];
+        const made = await scroll();
+        expect(await operator().order({ recipeKey: made.key })).toMatchObject({ kind: 'accepted' });
+        fake.finish([...fake.jobs.values()].at(-1)!.id, { failed: true });
+        await operator().follow({ recipeKey: made.key });
+        const posts = fake.posts.length;
+
+        const messageId = await share(where, asha, made.assetId);
+        expect(await asked(where, asha, messageId)).toMatchObject({ result: 'queued' });
+        await feed()();
+        expect(fake.posts.length).toBe(posts);
+        // Nothing of this person's was used: the request ends refused, with the words of a failure that used nothing.
+        expect(await requestRows()).toMatchObject([{ state: 'refused', engine_ran: false }]);
+        expect(await cardsOf(where, asha)).toMatchObject([{ card: { state: 'failed', engineRan: false } }]);
+      });
+    });
+
+    it('says nothing was used up, counts nothing and lets the person ask again when the job never reached the engine', async () => {
       const where = await room(1);
       const [asha] = where.people as [Friend];
       const first = await scroll();
-      const second = await scroll();
-      const third = await scroll();
       const failing = await share(where, asha, first.assetId);
       await asked(where, asha, failing);
+      clock.now = new Date(clock.now.getTime() + 13 * 3_600_000);
       await feed()();
-      fake.finish([...fake.jobs.values()].at(-1)!.id, { failed: true });
-      await feed()();
-
-      expect(await requestRows()).toMatchObject([{ state: 'failed' }]);
-      const [card] = await cardsOf(where, asha);
-      expect(card).toMatchObject({ card: { state: 'failed', scroll: { status: 'available' } } });
-      expect(await stateOf(where, asha, failing)).toEqual({ state: 'failed' });
-      // Nothing was used up: the person may still ask for their full day, and the failed Scroll may be asked for again.
-      const posts = fake.posts.length;
-      for (const made of [second, third]) {
-        const messageId = await share(where, asha, made.assetId);
-        expect(await asked(where, asha, messageId)).toMatchObject({ result: 'queued' });
-      }
-      expect(await requestRows()).toHaveLength(3);
-      expect(await asked(where, asha, failing)).toMatchObject({ result: 'refused', reason: 'person_limit' });
-      expect(fake.posts.length).toBe(posts);
+      expect(await requestRows()).toMatchObject([{ state: 'failed', engine_ran: false }]);
+      expect(await cardsOf(where, asha)).toMatchObject([{ card: { state: 'failed', engineRan: false } }]);
+      // The card under the Scroll is the button again: a new ask would be accepted.
+      expect(await stateOf(where, asha, failing)).toEqual({ state: 'can_ask' });
+      // Nothing was used up: the person may still ask for their full day, the failed Scroll included.
+      const second = await share(where, asha, (await scroll()).assetId);
+      expect(await asked(where, asha, second)).toMatchObject({ result: 'queued' });
+      expect(await asked(where, asha, failing)).toMatchObject({ result: 'queued' });
+      expect(unwrap(await requestReel(where, asha, await share(where, asha, (await scroll()).assetId)))).toMatchObject({
+        result: 'refused',
+        reason: 'person_limit',
+        limit: 2,
+      });
     });
 
     it('ends a request the engine’s own rules refuse as refused, with a failure card, without sending anything', async () => {
@@ -484,7 +623,7 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
       ]);
     });
 
-    it('gives up on a request that has waited longer than the world will, with a failure card and nothing counted', async () => {
+    it('gives up on a request that has waited in the queue longer than the world will, with a failure card and nothing counted', async () => {
       const where = await room(1);
       const [asha] = where.people as [Friend];
       const made = await scroll();
@@ -528,10 +667,10 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
       };
       expect(await ask(asha)).toMatchObject({ result: 'queued' });
       expect(await ask(asha)).toMatchObject({ result: 'queued' });
-      expect(await ask(asha)).toMatchObject({ result: 'refused', reason: 'person_limit' });
+      expect(await ask(asha)).toMatchObject({ result: 'refused', reason: 'person_limit', limit: 2 });
       expect(await ask(ravi)).toMatchObject({ result: 'queued' });
       // The room has asked three times today.
-      expect(await ask(mina)).toMatchObject({ result: 'refused', reason: 'room_limit' });
+      expect(await ask(mina)).toMatchObject({ result: 'refused', reason: 'room_limit', limit: 3 });
       // Another room: the world has had three so far and has two places left.
       const there = await room(3, tight);
       const ask2 = async (who: Friend) => {
@@ -540,7 +679,7 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
       };
       expect(await ask2(there.people[0]!)).toMatchObject({ result: 'queued' });
       expect(await ask2(there.people[1]!)).toMatchObject({ result: 'queued' });
-      expect(await ask2(there.people[2]!)).toMatchObject({ result: 'refused', reason: 'world_limit' });
+      expect(await ask2(there.people[2]!)).toMatchObject({ result: 'refused', reason: 'world_limit', limit: 5 });
       expect(kofi).toBeDefined();
       // A refusal writes no request.
       expect(await requestRows()).toHaveLength(5);
@@ -569,6 +708,7 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
       expect(unwrap(await requestReel(three, three.people[0]!, inThree, randomUUID(), tight))).toMatchObject({
         result: 'refused',
         reason: 'world_limit',
+        limit: 1,
       });
     });
 
@@ -600,7 +740,7 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
       };
       expect(await ask()).toMatchObject({ result: 'queued' });
       expect(await ask()).toMatchObject({ result: 'queued' });
-      expect(await ask()).toMatchObject({ result: 'refused', reason: 'person_limit' });
+      expect(await ask()).toMatchObject({ result: 'refused', reason: 'person_limit', limit: 2 });
       clock.now = new Date('2026-12-13T00:00:10Z');
       expect(await ask()).toMatchObject({ result: 'queued' });
       expect(await ask()).toMatchObject({ result: 'queued' });
@@ -639,6 +779,21 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
       const messageId = await share(where, asha, thin.assetId);
       expect(await stateOf(where, ravi, messageId)).toBeUndefined();
       expect(await requestReel(where, ravi, messageId)).toEqual({ kind: 'refused', code: 'unavailable' });
+    });
+
+    it('shows no button, and refuses, when the Scroll was held at the review gate after it was shared', async () => {
+      const where = await room(2);
+      const [asha, ravi] = where.people as [Friend, Friend];
+      const made = await scroll();
+      const messageId = await share(where, asha, made.assetId);
+      expect(await stateOf(where, ravi, messageId)).toEqual({ state: 'can_ask' });
+      await sql`insert into content.revision_reviews (asset_id, revision, state) values (${made.assetId}::uuid, 1, 'held')`.execute(
+        db(),
+      );
+      expect(await stateOf(where, ravi, messageId)).toBeUndefined();
+      expect(await requestReel(where, ravi, messageId)).toEqual({ kind: 'refused', code: 'unavailable' });
+      expect(await requestRows()).toEqual([]);
+      await sql`delete from content.revision_reviews where asset_id = ${made.assetId}::uuid`.execute(db());
     });
 
     it('refuses a person who is not in the room, one who left, and a room that is not there', async () => {
@@ -836,6 +991,138 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
         ).rows,
       ).toEqual([]);
       expect(await requestRows()).toMatchObject([{ state: 'ready' }, { state: 'ready' }]);
+    });
+  });
+
+  describe('an attempt nobody follows', () => {
+    /** The Reel cards the queue has posted anywhere in the world. */
+    const cardCount = async () =>
+      Number(
+        (
+          await sql<{ n: string }>`select count(*)::text as n from rooms.messages where author_kind = 'system'`.execute(
+            db(),
+          )
+        ).rows[0]!.n,
+      );
+    /** Whether the library now holds a Reel of this Scroll: asking for it is the free path. */
+    async function libraryNowHolds(made: Awaited<ReturnType<typeof scroll>>) {
+      const where = await room(1);
+      const messageId = await share(where, where.people[0]!, made.assetId);
+      return (await asked(where, where.people[0]!, messageId)).result === 'posted';
+    }
+
+    it('follows it when its room was deleted while it was made, publishes the Reel, posts no card, and lets another recipe go', async () => {
+      const doomed = await room(1);
+      const kept = await room(1);
+      const made = await scroll();
+      const later = await scroll();
+      await asked(doomed, doomed.people[0]!, await share(doomed, doomed.people[0]!, made.assetId));
+      await feed()();
+      expect(await requestRows()).toMatchObject([{ state: 'making' }]);
+
+      await sql`update rooms.rooms set status = 'deleted', deleted_at = now() where room_id = ${doomed.roomId}::uuid`.execute(
+        db(),
+      );
+      await world.purge()({ v: 1, roomId: doomed.roomId });
+      // The request is not deleted while its job is open: it loses its room and keeps its place in the day's count.
+      const unlinked = await requestRows();
+      expect(unlinked).toMatchObject([{ state: 'making', room_id: null, account_id: doomed.people[0]!.accountId }]);
+      expect(unlinked[0]!.attempt_id).not.toBeNull();
+      // A job still being made keeps the engine: another recipe waits.
+      await asked(kept, kept.people[0]!, await share(kept, kept.people[0]!, later.assetId));
+      const posts = fake.posts.length;
+      await feed()();
+      expect(fake.posts.length).toBe(posts);
+      expect(await requestRows()).toMatchObject([{ state: 'making' }, { state: 'queued' }]);
+
+      const cards = await cardCount();
+      finishNewestJob();
+      await feed()();
+      expect(await requestRows()).toMatchObject([{ state: 'ready', room_id: null }, { state: 'making' }]);
+      expect(await cardCount()).toBe(cards);
+      expect(await libraryNowHolds(made)).toBe(true);
+      // The next recipe was ordered in the same turn, the engine being free.
+      expect(fake.posts.length).toBe(posts + 1);
+    });
+
+    it('follows it when the asker’s request was deleted between the order and its being written down, and logs it', async () => {
+      const where = await room(1);
+      const [asha] = where.people as [Friend];
+      const made = await scroll();
+      const later = await scroll();
+      await asked(where, asha, await share(where, asha, made.assetId));
+      const real = orders();
+      // The account is erased after the order was placed and before the request was moved to making: its row is gone.
+      const racing: Parameters<RoomWorld['reelFeed']>[0] = {
+        ...real,
+        order: async (recipeKey) => {
+          const placed = await real.order(recipeKey);
+          await sql`delete from rooms.reel_requests`.execute(db());
+          return placed;
+        },
+      };
+      const logEvent = vi.fn();
+      await world.reelFeed(racing, logEvent)();
+      expect(posted()).toBe(1);
+      expect(await requestRows()).toEqual([]);
+      expect(logEvent).toHaveBeenCalledWith('rooms.reel_attempt_unowned', { outcome: 'placed' });
+
+      // Nobody holds the attempt, and the next turn still follows it: the Reel is published, and the engine is free for the next recipe.
+      await asked(where, asha, await share(where, asha, later.assetId));
+      await feed()();
+      expect(posted()).toBe(1);
+      finishNewestJob();
+      await feed()();
+      expect(posted()).toBe(2);
+      expect(await libraryNowHolds(made)).toBe(true);
+      expect(await requestRows()).toMatchObject([{ state: 'making', recipe_key: later.key }]);
+    });
+
+    it('is followed whoever ordered it: an operator’s job is ended and published by the room queue’s turn', async () => {
+      const made = await scroll();
+      expect(await operator().order({ recipeKey: made.key })).toMatchObject({ kind: 'accepted' });
+      finishNewestJob();
+      await feed()();
+      expect(await libraryNowHolds(made)).toBe(true);
+    });
+
+    it('is not given up on while it runs, however long: the request stays making and is logged slow, then ends with its card', async () => {
+      const where = await room(1);
+      const [asha] = where.people as [Friend];
+      const made = await scroll();
+      const messageId = await share(where, asha, made.assetId);
+      await asked(where, asha, messageId);
+      await feed()();
+      clock.now = new Date(clock.now.getTime() + 4 * 3_600_000);
+      const logEvent = vi.fn();
+      await world.reelFeed(orders(), logEvent)();
+      expect(await requestRows()).toMatchObject([{ state: 'making' }]);
+      expect(await cardsOf(where, asha)).toEqual([]);
+      expect(logEvent).toHaveBeenCalledWith('rooms.reel_attempt_slow', { outcome: 'running' });
+
+      finishNewestJob();
+      await feed()();
+      expect(await cardsOf(where, asha)).toMatchObject([{ card: { state: 'ready' } }]);
+      expect(await requestRows()).toMatchObject([{ state: 'ready' }]);
+    });
+
+    it('is followed to its end with the world’s switch off, and nothing more is ordered', async () => {
+      const where = await room(2);
+      const [asha, ravi] = where.people as [Friend, Friend];
+      const made = await scroll();
+      const later = await scroll();
+      await asked(where, asha, await share(where, asha, made.assetId));
+      await feed()();
+      await asked(where, ravi, await share(where, ravi, later.assetId));
+      finishNewestJob();
+      const posts = fake.posts.length;
+      await world.reelFeed(orders())({ mayOrder: false });
+      expect(await cardsOf(where, asha)).toMatchObject([{ card: { state: 'ready' } }]);
+      expect(await requestRows()).toMatchObject([{ state: 'ready' }, { state: 'queued' }]);
+      expect(fake.posts.length).toBe(posts);
+      // The switch back on: the waiting recipe is ordered.
+      await feed()();
+      expect(fake.posts.length).toBe(posts + 1);
     });
   });
 

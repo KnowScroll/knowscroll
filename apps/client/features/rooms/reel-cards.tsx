@@ -2,9 +2,9 @@ import { StyleSheet, View } from 'react-native';
 import {
   reelAskedWords,
   reelAskWords,
+  reelFailureWords,
   reelStateWords,
   REEL_FAILED_WORDS,
-  REEL_NOTHING_USED_WORDS,
   type ReelAsk,
 } from '@knowscroll/client-core';
 import type {
@@ -25,8 +25,8 @@ const titleOf = (card: ConversationContentProjection): string | undefined =>
 
 /**
  * What stands under a shared Scroll about making a Reel of it (V6_P10, V5_04 board 6). "Make it a Reel" only while the room may ask; a
- * request that is live shows how it stands in its place, so there is one ask at a time; a failed one says nothing was used up; a Reel
- * that is ready opens in the Reel player. Words an ask left (a limit met) sit under the button, which stays: the ask can be made later.
+ * request that is live shows how it stands in its place, so there is one ask at a time; a Reel the engine made today and that did not pass
+ * its check says so (the server turns a failure that used nothing back into the button); a Reel that is ready opens in the Reel player. Words an ask left (a limit met) sit under the button, which stays: the ask can be made later.
  * The words are live so a screen reader hears the queue move.
  */
 export function ReelRequest({
@@ -67,7 +67,7 @@ export function ReelRequest({
           </Text>
           {reel.state === 'failed' ? (
             <Text variant="metaS" color={content.ink2}>
-              {REEL_NOTHING_USED_WORDS}
+              {reelFailureWords(true)}
             </Text>
           ) : null}
         </View>
@@ -106,7 +106,7 @@ export function PostedReelCard({
           {titleOf(card.scroll) ?? 'This Scroll'}
         </Text>
         <Text variant="metaS" color={content.ink2}>
-          {REEL_NOTHING_USED_WORDS}
+          {reelFailureWords(card.engineRan)}
         </Text>
       </View>
     );

@@ -24,6 +24,8 @@ export interface CutroomV2Settings {
   readonly dispatchGraceMs?: number | undefined;
   /** Tests only: the POST's own timeout. */
   readonly postTimeoutMs?: number | undefined;
+  /** Tests only: the clock of the rule that a recipe whose job ended after the engine ran is not ordered again the same UTC day (`composeReelOrders`). */
+  readonly now?: (() => Date) | undefined;
 }
 
 /** The ports of cutroom-v2 over real adapters: this world's database, the engine's loopback HTTP API and the world's media folder. */
@@ -67,5 +69,5 @@ export function composeCutroomV2Operator(db: Kysely<Database>, settings: Cutroom
  * it where cutroom-v2 is configured. It shares the ledger with the operator, so one job at a time holds across both.
  */
 export function composeReelOrders(db: Kysely<Database>, settings: CutroomV2Settings): ReelOrders {
-  return makeReelOrders(cutroomV2PortsOf(db, settings));
+  return makeReelOrders(cutroomV2PortsOf(db, settings), settings.now);
 }

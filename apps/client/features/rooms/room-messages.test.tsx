@@ -522,10 +522,12 @@ describe('Make it a Reel under a Scroll card (v6 5.7)', () => {
     expect(screen.queryByRole('button', { name: 'Make it a Reel' })).not.toBeOnTheScreen();
   });
 
-  it('says a Reel could not be made and that nothing was used up', async () => {
+  it('says a Reel could not be made today because it did not pass its check, and offers no button', async () => {
     await show([scrollCard({ state: 'failed' })], 'member', { onRequestReel: jest.fn() });
     expect(screen.getByText('Could not make this one')).toBeOnTheScreen();
-    expect(screen.getByText('Nothing was used up')).toBeOnTheScreen();
+    expect(screen.getByText('It didn’t pass its check')).toBeOnTheScreen();
+    expect(screen.queryByText('Nothing was used up')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Make it a Reel' })).not.toBeOnTheScreen();
   });
 
   it('opens a Reel that is ready in the Reel player', async () => {
@@ -536,10 +538,10 @@ describe('Make it a Reel under a Scroll card (v6 5.7)', () => {
   });
 
   it('puts the words of a refused ask under the card that was asked about, and only that card', async () => {
-    const ask: ReelAsk = { messageId: id(210), outcome: { kind: 'refused', reason: 'person_limit' } };
+    const ask: ReelAsk = { messageId: id(210), outcome: { kind: 'refused', reason: 'person_limit', limit: 2 } };
     const other: RoomMessage = { ...(scrollCard({ state: 'can_ask' }) as Card), messageId: id(211), sequence: 6 };
     await show([scrollCard({ state: 'can_ask' }), other], 'member', { onRequestReel: jest.fn(), reelAsk: ask });
-    expect(screen.getAllByText('You’ve asked for all your Reels today')).toHaveLength(1);
+    expect(screen.getAllByText('You’ve asked for 2 Reels today')).toHaveLength(1);
     // The ask can be made again later, so the button stays.
     expect(screen.getAllByRole('button', { name: 'Make it a Reel' })).toHaveLength(2);
   });
@@ -584,24 +586,31 @@ describe('Make it a Reel under a Scroll card (v6 5.7)', () => {
       expect(screen.queryByText(/asked for the Reel/)).not.toBeOnTheScreen();
     });
 
-    it('says a Reel could not be made, names the Scroll, and does not claim anything was spent', async () => {
-      await show(
-        [
-          reelCard({
-            card: {
-              state: 'failed',
-              scroll: { status: 'available', target: { assetId: id(310), assetRevision: 1 }, metadata: scroll },
-            },
-          }),
-        ],
-        'member',
-        { onOpenReel: jest.fn() },
-      );
+    const failedCard = (engineRan: boolean) =>
+      reelCard({
+        card: {
+          state: 'failed',
+          scroll: { status: 'available', target: { assetId: id(310), assetRevision: 1 }, metadata: scroll },
+          engineRan,
+        },
+      });
+
+    it('says a Reel could not be made before anything ran, names the Scroll, and that nothing was used up', async () => {
+      await show([failedCard(false)], 'member', { onOpenReel: jest.fn() });
       expect(screen.getByText('Could not make this one')).toBeOnTheScreen();
       expect(screen.getByText('What Happens Inside a Black Hole')).toBeOnTheScreen();
       expect(screen.getByText('Nothing was used up')).toBeOnTheScreen();
+      expect(screen.queryByText('It didn’t pass its check')).not.toBeOnTheScreen();
       expect(screen.queryByRole('button', { name: 'Open' })).not.toBeOnTheScreen();
       expect(screen.queryByText('Message removed')).not.toBeOnTheScreen();
+    });
+
+    it('says a Reel did not pass its check when the engine had run, and does not claim nothing was used', async () => {
+      await show([failedCard(true)], 'member', { onOpenReel: jest.fn() });
+      expect(screen.getByText('Could not make this one')).toBeOnTheScreen();
+      expect(screen.getByText('What Happens Inside a Black Hole')).toBeOnTheScreen();
+      expect(screen.getByText('It didn’t pass its check')).toBeOnTheScreen();
+      expect(screen.queryByText('Nothing was used up')).not.toBeOnTheScreen();
     });
   });
 });

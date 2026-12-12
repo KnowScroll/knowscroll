@@ -32,7 +32,9 @@ const Receipt = {
  *  - `queued`: in the queue, with how many other Reels are ahead (the one being made counts).
  *  - `making`: cutroom-v2 has the job; it takes about 15 to 25 minutes.
  *  - `ready`: the Reel was made (or already existed) and is named here.
- *  - `failed`: the Reel could not be made; nothing was used up and a new ask may be made.
+ *  - `failed`: the engine made it and the Reel did not pass its check, today (UTC). It counted against the limits, and the recipe is not
+ *    made again from rooms until tomorrow. A request that failed before the engine ran used nothing, so the card goes back to `can_ask`
+ *    when a new ask would be accepted.
  */
 export const RoomReelStateSchema = z.discriminatedUnion('state', [
   z.strictObject({ state: z.literal('can_ask') }),
@@ -47,11 +49,16 @@ export type RoomReelState = z.infer<typeof RoomReelStateSchema>;
 /**
  * A Reel card or a failure card that the Reel queue posted into a discussion. It has no author: the queue wrote it. `askedBy` names who
  * asked, only while that person still has an account, is still in the room and is not blocked by the reader ("<Name> asked for the
- * Reel"); a card with none says nothing of who asked. A `failed` card names the Scroll and carries nothing about why.
+ * Reel"); a card with none says nothing of who asked. A `failed` card names the Scroll and says only whether the engine had run and finished
+ * (`engineRan`: "It didn't pass its check") or not ("Nothing was used up"); it carries nothing else about why.
  */
 export const RoomReelCardSchema = z.discriminatedUnion('state', [
   z.strictObject({ state: z.literal('ready'), reel: ConversationContentProjectionSchema }),
-  z.strictObject({ state: z.literal('failed'), scroll: ConversationContentProjectionSchema }),
+  z.strictObject({
+    state: z.literal('failed'),
+    scroll: ConversationContentProjectionSchema,
+    engineRan: z.boolean(),
+  }),
 ]);
 export type RoomReelCard = z.infer<typeof RoomReelCardSchema>;
 
@@ -70,7 +77,7 @@ export const RequestRoomReelSchema = z.strictObject({
 });
 export type RequestRoomReel = z.infer<typeof RequestRoomReelSchema>;
 
-/** Why an ask was turned away. Each is something the person can act on; none queues or posts anything. */
+/** Why an ask was turned away. Each is something the person can act on; none queues or posts anything. The three limits come with their size. */
 export const RoomReelRefusalSchema = z.enum([
   /** "You've asked for 2 Reels today." */
   'person_limit',
@@ -80,15 +87,21 @@ export const RoomReelRefusalSchema = z.enum([
   'world_limit',
   /** "Reels can't be made here yet." */
   'unavailable_here',
+  /** "This Reel didn't pass its check today; try again tomorrow." The engine made it earlier today and it was not good enough. */
+  'failed_today',
 ]);
 export type RoomReelRefusal = z.infer<typeof RoomReelRefusalSchema>;
+
+const LIMIT_REASONS: readonly string[] = ['person_limit', 'room_limit', 'world_limit'];
 
 /**
  * What the ask came to:
  *  - `posted`: the library already had the Reel; it is in the discussion now and nothing was counted.
  *  - `already_there`: that Reel is already in this discussion; nothing was posted.
  *  - `queued`: the ask is in the queue (or joined the one already there for the same Scroll), `ahead` Reels in front of it.
- *  - `refused`: a limit, or a world with no Reel maker. Nothing was queued or posted, so the same ask may be made later (with a new command).
+ *  - `refused`: a limit (with its size, `limit`: the configured number of Reels a person, a room or the world may ask for in a UTC day), a
+ *    world with no Reel maker, or a Reel that did not pass its check today. Nothing was queued or posted, so the same ask may be made later
+ *    (with a new command).
  */
 export const RoomReelAcceptanceSchema = z.discriminatedUnion('result', [
   z.strictObject({
@@ -116,14 +129,19 @@ export const RoomReelAcceptanceSchema = z.discriminatedUnion('result', [
     result: z.literal('queued'),
     ahead: z.number().int().min(0).max(1_000),
   }),
-  z.strictObject({
-    ...Receipt,
-    operation: z.literal('room.reel-request'),
-    roomId: UuidSchema,
-    discussionId: UuidSchema,
-    messageId: UuidSchema,
-    result: z.literal('refused'),
-    reason: RoomReelRefusalSchema,
-  }),
+  z
+    .strictObject({
+      ...Receipt,
+      operation: z.literal('room.reel-request'),
+      roomId: UuidSchema,
+      discussionId: UuidSchema,
+      messageId: UuidSchema,
+      result: z.literal('refused'),
+      reason: RoomReelRefusalSchema,
+      limit: z.number().int().min(0).max(1_000).optional(),
+    })
+    .refine((refusal) => LIMIT_REASONS.includes(refusal.reason) === (refusal.limit !== undefined), {
+      message: 'a limit refusal carries its size, and no other refusal does',
+    }),
 ]);
 export type RoomReelAcceptance = z.infer<typeof RoomReelAcceptanceSchema>;

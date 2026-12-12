@@ -146,7 +146,9 @@ export async function reelsFixture(
         return route.fulfill({ json: { ...receipt(body), result: 'posted' } });
       }
       if (asked >= options.personCap)
-        return route.fulfill({ json: { ...receipt(body), result: 'refused', reason: 'person_limit' } });
+        return route.fulfill({
+          json: { ...receipt(body), result: 'refused', reason: 'person_limit', limit: options.personCap },
+        });
       asked += 1;
       stages.set(messageId, 'queued');
       return route.fulfill({ json: { ...receipt(body), result: 'queued', ahead: 1 } });

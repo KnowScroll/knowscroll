@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ReelFollowOutcome, ReelOrderOutcome } from '../../content/public.js';
+import type { LogEvent } from '../../../infrastructure/observability/index.js';
+import type { ReelFollowOutcome, ReelOpenFollow, ReelOrderOutcome } from '../../content/public.js';
 import { REEL_MAKING_PATIENCE_MS, REEL_QUEUE_PATIENCE_MS } from '../domain/reels.js';
 import { makeReelFeed } from './reel-feed.js';
 import type { LiveReel, ReelEngine, ReelFeedStore, Settled } from './reel-ports.js';
@@ -9,20 +10,20 @@ const reelOf = { assetId: '00000000-0000-4000-8000-000000000001', assetRevision:
 const settled: Settled = { requests: 1, cards: 1 };
 
 /** A queue that holds what the test sets and records what the feed changed. */
-function world(live: readonly LiveReel[]) {
+function world(live: readonly LiveReel[], options: { readonly markMaking?: number } = {}) {
   const calls: string[] = [];
   const store: ReelFeedStore = {
     live: () => Promise.resolve(live),
     markMaking: (recipeKey, attemptId) => {
       calls.push(`making:${recipeKey}:${attemptId}`);
-      return Promise.resolve(1);
+      return Promise.resolve(options.markMaking ?? 1);
     },
     settleReady: (recipeKey, reel) => {
       calls.push(`ready:${recipeKey}:${reel.assetId}`);
       return Promise.resolve(settled);
     },
-    settleFailed: (recipeKey, state, code) => {
-      calls.push(`${state}:${recipeKey}:${code}`);
+    settleFailed: (recipeKey, state, code, engineRan) => {
+      calls.push(`${state}:${recipeKey}:${code}${engineRan ? ':ran' : ''}`);
       return Promise.resolve(settled);
     },
   };
@@ -32,13 +33,15 @@ function world(live: readonly LiveReel[]) {
 function engineOf(options: {
   order?: (recipeKey: string) => ReelOrderOutcome;
   follow?: (attemptId: string) => ReelFollowOutcome;
+  followOpen?: () => ReelOpenFollow;
 }) {
   const order = vi.fn((recipeKey: string) => Promise.resolve(options.order?.(recipeKey) ?? { kind: 'busy' as const }));
   const follow = vi.fn((attemptId: string) =>
     Promise.resolve(options.follow?.(attemptId) ?? { kind: 'running' as const }),
   );
-  const engine: ReelEngine = { order, follow };
-  return { engine, order, follow };
+  const followOpen = vi.fn(() => Promise.resolve(options.followOpen?.() ?? { kind: 'none' as const }));
+  const engine: ReelEngine = { order, follow, followOpen };
+  return { engine, order, follow, followOpen };
 }
 
 const queued = (recipeKey: string, minutesAgo = 1): LiveReel => ({
@@ -54,8 +57,8 @@ const making = (recipeKey: string, attemptId: string, minutesAgo = 5): LiveReel 
   since: new Date(T0.getTime() - minutesAgo * 60_000),
 });
 
-const feed = (store: ReelFeedStore, engine: ReelEngine) =>
-  makeReelFeed({ store, engine, now: () => T0, logEvent: vi.fn() });
+const feed = (store: ReelFeedStore, engine: ReelEngine, logEvent: LogEvent = vi.fn()) =>
+  makeReelFeed({ store, engine, now: () => T0, logEvent });
 
 describe('the Reel queue feed', () => {
   it('places one order for the oldest queued recipe and moves it to making', async () => {
@@ -126,14 +129,27 @@ describe('the Reel queue feed', () => {
     expect(order).toHaveBeenCalledWith('b');
   });
 
-  it('posts a failure card when the job failed, counts nothing and lets the next recipe go', async () => {
+  it('posts a failure card when the job failed before it ran, counts nothing and lets the next recipe go', async () => {
     const { store, calls } = world([making('a', 'attempt-1'), queued('b')]);
     const { engine } = engineOf({
-      follow: () => ({ kind: 'failed', code: 'job_failed' }),
+      follow: () => ({ kind: 'failed', code: 'refused', engineRan: false }),
       order: () => ({ kind: 'placed', attemptId: 'attempt-2' }),
     });
     await feed(store, engine)();
-    expect(calls).toEqual(['failed:a:job_failed', 'making:b:attempt-2']);
+    expect(calls).toEqual(['failed:a:refused', 'making:b:attempt-2']);
+  });
+
+  it('tells the store when a failure came after the engine ran and finished, so the job that was paid for still counts', async () => {
+    const { store, calls } = world([making('a', 'attempt-1')]);
+    const { engine } = engineOf({ follow: () => ({ kind: 'failed', code: 'not_approved', engineRan: true }) });
+    await feed(store, engine)();
+    expect(calls).toEqual(['failed:a:not_approved:ran']);
+  });
+
+  it('refuses, for nothing, a recipe whose job closed after the engine ran earlier today', async () => {
+    const { store, calls } = world([queued('a')]);
+    await feed(store, engineOf({ order: () => ({ kind: 'failed_today' }) }).engine)();
+    expect(calls).toEqual(['refused:a:failed_today']);
   });
 
   it('waits, and orders nothing, when the engine could not say how a job stands', async () => {
@@ -144,17 +160,101 @@ describe('the Reel queue feed', () => {
     expect(calls).toEqual([]);
   });
 
-  it('gives up on a request that waited longer than the world will, with a failure card', async () => {
-    const { store, calls } = world([
-      queued('a', REEL_QUEUE_PATIENCE_MS / 60_000 + 1),
-      making('b', 'attempt-1', REEL_MAKING_PATIENCE_MS / 60_000 + 1),
-      queued('c', 2),
-    ]);
-    const { engine, follow, order } = engineOf({ order: () => ({ kind: 'busy' }) });
+  it('gives up on a request that waited in the queue longer than the world will, with a failure card', async () => {
+    const { store, calls } = world([queued('a', REEL_QUEUE_PATIENCE_MS / 60_000 + 1), queued('c', 2)]);
+    const { engine, order } = engineOf({ order: () => ({ kind: 'busy' }) });
     await feed(store, engine)();
-    expect(calls).toEqual(['failed:a:timed_out', 'failed:b:timed_out']);
-    expect(follow).not.toHaveBeenCalled();
+    expect(calls).toEqual(['failed:a:timed_out']);
     expect(order).toHaveBeenCalledWith('c');
+  });
+
+  it('never marks a request timed out while its attempt is still open: it says so in the log and keeps following', async () => {
+    const slow = making('b', 'attempt-1', REEL_MAKING_PATIENCE_MS / 60_000 + 1);
+    for (const open of [{ kind: 'running' }, { kind: 'waiting', code: 'engine_unreachable' }] as const) {
+      const { store, calls } = world([slow, queued('c')]);
+      const logEvent = vi.fn();
+      const { engine, follow, order } = engineOf({ follow: () => open });
+      await feed(store, engine, logEvent)();
+      expect(follow).toHaveBeenCalledWith('attempt-1');
+      expect(calls).toEqual([]);
+      expect(order).not.toHaveBeenCalled();
+      expect(logEvent).toHaveBeenCalledWith('rooms.reel_attempt_slow', { outcome: open.kind });
+    }
+  });
+
+  it('settles a request that is past its patience as usual once its attempt has closed', async () => {
+    const { store, calls } = world([making('b', 'attempt-1', REEL_MAKING_PATIENCE_MS / 60_000 + 1)]);
+    const logEvent = vi.fn();
+    await feed(
+      store,
+      engineOf({ follow: () => ({ kind: 'failed', code: 'not_approved', engineRan: true }) }).engine,
+      logEvent,
+    )();
+    expect(calls).toEqual(['failed:b:not_approved:ran']);
+    expect(logEvent).not.toHaveBeenCalledWith('rooms.reel_attempt_slow', expect.anything());
+  });
+
+  it('looks first at whatever attempt the ledger holds in flight, whoever owns it, and keeps the engine for it', async () => {
+    const { store, calls } = world([queued('a')]);
+    const { engine, order, followOpen } = engineOf({
+      followOpen: () => ({ kind: 'followed', attemptId: 'orphan-1', outcome: { kind: 'running' } }),
+    });
+    await feed(store, engine)();
+    expect(followOpen).toHaveBeenCalledTimes(1);
+    expect(order).not.toHaveBeenCalled();
+    expect(calls).toEqual([]);
+  });
+
+  it('lets an orphaned attempt close with no request to settle, and then orders the next recipe', async () => {
+    const { store, calls } = world([queued('a')]);
+    const logEvent = vi.fn();
+    const { engine, order } = engineOf({
+      followOpen: () => ({
+        kind: 'followed',
+        attemptId: 'orphan-1',
+        outcome: { kind: 'published', assetId: reelOf.assetId, revision: 1 },
+      }),
+      order: () => ({ kind: 'placed', attemptId: 'attempt-2' }),
+    });
+    await feed(store, engine, logEvent)();
+    expect(calls).toEqual(['making:a:attempt-2']);
+    expect(order).toHaveBeenCalledWith('a');
+    expect(logEvent).toHaveBeenCalledWith('rooms.reel_fed', { outcome: 'unowned_made', count: 1 });
+  });
+
+  it('settles the requests of an attempt it already followed first, from that look, without following it again', async () => {
+    const { store, calls } = world([making('a', 'attempt-1')]);
+    const { engine, follow } = engineOf({
+      followOpen: () => ({
+        kind: 'followed',
+        attemptId: 'attempt-1',
+        outcome: { kind: 'published', assetId: reelOf.assetId, revision: 1 },
+      }),
+    });
+    await feed(store, engine)();
+    expect(follow).not.toHaveBeenCalled();
+    expect(calls).toEqual([`ready:a:${reelOf.assetId}`]);
+  });
+
+  it('follows an attempt it placed even when no request was left to move to making, and logs it', async () => {
+    const { store, calls } = world([queued('a')], { markMaking: 0 });
+    const logEvent = vi.fn();
+    const { engine, follow } = engineOf({ order: () => ({ kind: 'placed', attemptId: 'attempt-3' }) });
+    await feed(store, engine, logEvent)();
+    expect(calls).toEqual(['making:a:attempt-3']);
+    expect(follow).toHaveBeenCalledWith('attempt-3');
+    expect(logEvent).toHaveBeenCalledWith('rooms.reel_attempt_unowned', { outcome: 'placed' });
+  });
+
+  it('only follows when the world’s switch is off: nothing is ordered, and what the engine holds still ends', async () => {
+    const { store, calls } = world([making('a', 'attempt-1'), queued('b')]);
+    const { engine, order, follow } = engineOf({
+      follow: () => ({ kind: 'failed', code: 'not_approved', engineRan: true }),
+    });
+    await feed(store, engine)({ mayOrder: false });
+    expect(follow).toHaveBeenCalledWith('attempt-1');
+    expect(order).not.toHaveBeenCalled();
+    expect(calls).toEqual(['failed:a:not_approved:ran']);
   });
 
   it('does nothing at all when nothing is live', async () => {

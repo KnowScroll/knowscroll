@@ -678,11 +678,13 @@ export const jobWiring: Provider[] = [
           ]
         : []),
       // The Reel queue (#966, v6 5.7): every minute, follow what cutroom-v2 holds, post the Reels made and the failures, and order the oldest
-      // queued recipe when the engine holds nothing. Served only where the worker holds the engine's settings and the world's switch is on.
-      ...(runReelFeed !== null && config.roomReel.enabled
+      // queued recipe when the engine holds nothing. Served wherever the worker holds the engine's settings; with the world's switch off
+      // it only follows, so a job that was running when the switch was turned off still ends, is published and is posted (and none is left
+      // holding the engine for the whole world), and it orders nothing.
+      ...(runReelFeed !== null
         ? [
             jobConsumer(reelFeedQueue, async () => {
-              await runReelFeed();
+              await runReelFeed({ mayOrder: config.roomReel.enabled });
             }),
           ]
         : []),

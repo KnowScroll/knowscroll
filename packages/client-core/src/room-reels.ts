@@ -10,7 +10,8 @@ export type ReelAskOutcome =
   | { readonly kind: 'posted' }
   | { readonly kind: 'already_there' }
   | { readonly kind: 'queued'; readonly ahead: number }
-  | { readonly kind: 'refused'; readonly reason: RoomReelRefusal }
+  /** `limit` is the size of the limit the server met (how many Reels a person, a room or the world may ask for in a UTC day). */
+  | { readonly kind: 'refused'; readonly reason: RoomReelRefusal; readonly limit?: number | undefined }
   /** The Scroll can no longer be asked about (the room, the message or the Scroll went), or the person is not in the room. */
   | { readonly kind: 'unavailable' }
   /** The ask did not reach the server, or the answer did not come back. The same ask may be tried again. */
@@ -25,11 +26,20 @@ export interface ReelAsk {
 export const REEL_MAKING_WORDS = 'Being made, about 15 to 25 minutes';
 export const REEL_FAILED_WORDS = 'Could not make this one';
 export const REEL_NOTHING_USED_WORDS = 'Nothing was used up';
+export const REEL_DIDNT_PASS_WORDS = 'It didn’t pass its check';
 const NOT_HERE_WORDS = 'Reels can’t be made here yet';
 
 /**
+ * The second line of a failure, in a card or under a Scroll: "Nothing was used up" when it failed before the engine ran, "It didn't pass
+ * its check" when the engine had run and finished and the Reel was not good enough.
+ */
+export const reelFailureWords = (engineRan: boolean): string =>
+  engineRan ? REEL_DIDNT_PASS_WORDS : REEL_NOTHING_USED_WORDS;
+
+/**
  * How a request stands, in the line under the Scroll it was made for. `ahead` counts the Reel being made, so none ahead means this one is next.
- * A Scroll that may be asked about, and a Reel that is ready (the Reel is its own answer), have no line.
+ * A Scroll that may be asked about, and a Reel that is ready (the Reel is its own answer), have no line. A `failed` Scroll is one whose Reel
+ * the engine made today and did not pass (the server turns the card back into the button when nothing had run).
  */
 export function reelStateWords(state: RoomReelState): string | undefined {
   switch (state.state) {
@@ -53,19 +63,26 @@ export function reelAskedWords(name: string | undefined): string | undefined {
 }
 
 /**
- * Which limit a refused ask met, so a person knows what to wait for. The server's refusal names the limit and not its size, so the words do
- * not give a number the person could not check.
+ * Which limit a refused ask met, and how large it is when the server said ("You've asked for 2 Reels today"). A limit of none is the world
+ * resting, whichever bound it was. A refusal with no size says which limit and not how large, so the words never invent a number.
  */
-function refusalWords(reason: RoomReelRefusal): string {
+function refusalWords(reason: RoomReelRefusal, limit: number | undefined): string {
+  if (limit === 0) return 'Reels are resting today';
   switch (reason) {
     case 'person_limit':
-      return 'You’ve asked for all your Reels today';
+      return limit === undefined
+        ? 'You’ve asked for all your Reels today'
+        : `You’ve asked for ${String(limit)} ${limit === 1 ? 'Reel' : 'Reels'} today`;
     case 'room_limit':
-      return 'This room has asked for all it can today';
+      return limit === undefined
+        ? 'This room has asked for all it can today'
+        : `This room has asked for ${String(limit)} today`;
     case 'world_limit':
       return 'Reels are resting today';
     case 'unavailable_here':
       return NOT_HERE_WORDS;
+    case 'failed_today':
+      return 'This Reel didn’t pass its check today; try again tomorrow';
   }
 }
 
@@ -73,7 +90,7 @@ function refusalWords(reason: RoomReelRefusal): string {
 export function reelAskWords(outcome: ReelAskOutcome): string | undefined {
   switch (outcome.kind) {
     case 'refused':
-      return refusalWords(outcome.reason);
+      return refusalWords(outcome.reason, outcome.limit);
     case 'already_there':
       return 'That Reel is already in this room';
     case 'unavailable':

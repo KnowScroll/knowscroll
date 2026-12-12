@@ -52,6 +52,7 @@ async function appendCard(
   if (counters === undefined) return undefined;
   const messageId = uuidv7();
   const asset = card.kind === 'ready' ? card.reel : card.scroll;
+  const kind = card.kind === 'failed' && card.engineRan ? 'failed_after_run' : card.kind;
   await trx
     .insertInto('rooms.messages')
     .values({
@@ -61,7 +62,7 @@ async function appendCard(
       message_id: messageId,
       recorded_at: now,
       author_kind: 'system',
-      reel_card: card.kind,
+      reel_card: kind,
       reel_asked_by: card.askedBy,
       asset_id: asset.assetId,
       asset_revision: asset.assetRevision,
@@ -81,7 +82,7 @@ export const reelStore: ReelStore = {
 
   async liveOfRecipe(lock, recipeKey) {
     const { rows } = await sql<{ state: string; attempt_id: string | null; in_room: boolean }>`
-      select state, attempt_id, room_id = ${lock.roomId}::uuid as in_room from rooms.reel_requests
+      select state, attempt_id, coalesce(room_id = ${lock.roomId}::uuid, false) as in_room from rooms.reel_requests
       where recipe_key = ${recipeKey} and state in ('queued', 'making') order by created_at, request_id`.execute(
       trxOf(lock),
     );
@@ -100,9 +101,18 @@ export const reelStore: ReelStore = {
              count(*) filter (where room_id = ${lock.roomId}::uuid)::text as room,
              count(*) filter (where not joined)::text as world
       from rooms.reel_requests
-      where day = ${ask.day}::date and state in ('queued', 'making', 'ready')`.execute(trxOf(lock));
+      where day = ${ask.day}::date
+        and (state in ('queued', 'making', 'ready') or (state = 'failed' and engine_ran))`.execute(trxOf(lock));
     const row = rows[0];
     return { person: Number(row?.person ?? 0), room: Number(row?.room ?? 0), world: Number(row?.world ?? 0) };
+  },
+
+  async failedAfterRun(lock, recipeKeys, day) {
+    if (recipeKeys.length === 0) return new Set();
+    const { rows } = await sql<{ recipe_key: string }>`select distinct recipe_key from rooms.reel_requests
+      where recipe_key = any(${[...recipeKeys]}::text[]) and state = 'failed' and engine_ran
+        and (updated_at at time zone 'UTC')::date = ${day}::date`.execute(trxOf(lock));
+    return new Set(rows.map((row) => row.recipe_key));
   },
 
   async insert(lock, request) {
@@ -146,6 +156,7 @@ export const reelStore: ReelStore = {
     const ahead = new Map<string, number>();
     const beingMade = new Map<string, boolean>();
     for (const row of rows) {
+      if (row.message_id === null) continue;
       let state = stateOf(row.state);
       if (state === 'queued') {
         // A request that joined a recipe after the engine took it is queued only until the feed moves it: it is as far on as the recipe.
@@ -186,8 +197,8 @@ export const reelStore: ReelStore = {
 
 interface RequestToSettle {
   readonly request_id: string;
-  readonly room_id: string;
-  readonly discussion_id: string;
+  readonly room_id: string | null;
+  readonly discussion_id: string | null;
   readonly account_id: string | null;
   readonly scroll_asset_id: string;
   readonly scroll_revision: number;
@@ -199,8 +210,10 @@ interface RequestToSettle {
  * repeated turn settles and posts nothing twice.
  *
  * Lock order is the room first, then its discussion, as a member's command takes them (the rooms README, "Lock order"): the rooms the
- * settled requests belong to are locked shared, in ID order, before any request row is changed. A room that is deleted, or whose
- * discussion is gone, gets no card; its request is settled all the same.
+ * settled requests belong to are locked shared, in ID order, before any request row is changed, and the rooms of the rows the change
+ * returns that were not among them (a request that joined after the first look was committed by its asker's transaction, which has let go
+ * of its room) are locked before any card is written. A room that is deleted, or whose discussion is gone, gets no card, and neither does a
+ * request with no room (its room was purged while its attempt was open); each is settled all the same.
  */
 export const reelFeedStore = (db: Kysely<Database>): ReelFeedStore => {
   /** Settles the live requests of a recipe to `change` and posts a card for each, in one transaction. */
@@ -216,21 +229,27 @@ export const reelFeedStore = (db: Kysely<Database>): ReelFeedStore => {
       await sql`select set_config('statement_timeout', '15000ms', true), set_config('lock_timeout', '3000ms', true)`.execute(
         trx,
       );
-      const rooms = await sql<{ room_id: string }>`select distinct room_id from rooms.reel_requests
-        where recipe_key = ${recipeKey} and state = any(${[...from]}::text[]) order by room_id`.execute(trx);
-      const present = new Set<string>();
-      for (const { room_id: roomId } of rooms.rows) {
-        const locked = await sql`select 1 from rooms.rooms where room_id = ${roomId}::uuid and status <> 'deleted'
-          for share`.execute(trx);
-        if (locked.rows.length > 0) present.add(roomId);
-      }
+      // Each room, once: whether it is there to be written to (not deleted) now that it is held.
+      const held = new Map<string, boolean>();
+      const hold = async (roomIds: readonly string[]) => {
+        for (const roomId of [...new Set(roomIds)].filter((id) => !held.has(id)).sort()) {
+          const locked = await sql`select 1 from rooms.rooms where room_id = ${roomId}::uuid and status <> 'deleted'
+            for share`.execute(trx);
+          held.set(roomId, locked.rows.length > 0);
+        }
+      };
+      const asking = await sql<{ room_id: string }>`select distinct room_id from rooms.reel_requests
+        where recipe_key = ${recipeKey} and state = any(${[...from]}::text[]) and room_id is not null
+        order by room_id`.execute(trx);
+      await hold(asking.rows.map((row) => row.room_id));
       const { rows } = await change.execute(trx);
+      await hold(rows.flatMap((row) => (row.room_id === null ? [] : [row.room_id])));
       let cards = 0;
       const announced = new Set<string>();
       for (const row of [...rows].sort(
-        (a, b) => a.room_id.localeCompare(b.room_id) || a.request_id.localeCompare(b.request_id),
+        (a, b) => (a.room_id ?? '').localeCompare(b.room_id ?? '') || a.request_id.localeCompare(b.request_id),
       )) {
-        if (!present.has(row.room_id)) continue;
+        if (row.room_id === null || row.discussion_id === null || held.get(row.room_id) !== true) continue;
         const posted = await appendCard(trx, row.discussion_id, card(row), now);
         if (posted === undefined) continue;
         cards += 1;
@@ -288,19 +307,20 @@ export const reelFeedStore = (db: Kysely<Database>): ReelFeedStore => {
         now,
       ),
 
-    settleFailed: (recipeKey, state, code, now) =>
+    settleFailed: (recipeKey, state, code, engineRan, now) =>
       settle(
         'rooms.reel-feed',
         recipeKey,
         ['queued', 'making'],
         sql<RequestToSettle>`update rooms.reel_requests set state = ${state}, failure_code = ${code.slice(0, 40)},
-              updated_at = greatest(${now}, created_at)
+              engine_ran = ${state === 'failed' && engineRan}, updated_at = greatest(${now}, created_at)
             where recipe_key = ${recipeKey} and state in ('queued', 'making')
             returning request_id, room_id, discussion_id, account_id, scroll_asset_id, scroll_revision`,
         (row) => ({
           kind: 'failed',
           scroll: { assetId: row.scroll_asset_id, assetRevision: row.scroll_revision },
           askedBy: row.account_id,
+          engineRan,
         }),
         now,
       ),

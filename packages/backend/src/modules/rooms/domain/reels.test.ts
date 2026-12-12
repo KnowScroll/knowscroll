@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   REEL_MAKING_PATIENCE_MS,
   REEL_QUEUE_PATIENCE_MS,
+  capOf,
   countsAgainstLimits,
   isLive,
   limitRefusal,
@@ -45,12 +46,23 @@ describe('which limit turns an ask away', () => {
 });
 
 describe('what a request costs', () => {
-  it('counts a queued, a made and a ready request, and never a failed or a refused one', () => {
-    expect(countsAgainstLimits('queued')).toBe(true);
-    expect(countsAgainstLimits('making')).toBe(true);
-    expect(countsAgainstLimits('ready')).toBe(true);
-    expect(countsAgainstLimits('failed')).toBe(false);
-    expect(countsAgainstLimits('refused')).toBe(false);
+  it('counts a queued, a made and a ready request, and never a refused one', () => {
+    expect(countsAgainstLimits('queued', false)).toBe(true);
+    expect(countsAgainstLimits('making', false)).toBe(true);
+    expect(countsAgainstLimits('ready', false)).toBe(true);
+    expect(countsAgainstLimits('refused', false)).toBe(false);
+    expect(countsAgainstLimits('refused', true)).toBe(false);
+  });
+
+  it('counts a failure only when the engine had run and finished: that job was paid for, and the one before it was not', () => {
+    expect(countsAgainstLimits('failed', false)).toBe(false);
+    expect(countsAgainstLimits('failed', true)).toBe(true);
+  });
+
+  it('names the size of the limit that turned an ask away', () => {
+    expect(capOf('person_limit', caps)).toBe(2);
+    expect(capOf('room_limit', caps)).toBe(3);
+    expect(capOf('world_limit', caps)).toBe(20);
   });
 
   it('is live only while it waits for the engine or is at it', () => {

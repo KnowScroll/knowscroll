@@ -325,10 +325,10 @@ export {
 export {
   reelAskWords,
   reelAskedWords,
+  reelFailureWords,
   reelStateWords,
   REEL_FAILED_WORDS,
   REEL_MAKING_WORDS,
-  REEL_NOTHING_USED_WORDS,
   type ReelAsk,
   type ReelAskOutcome,
 } from './room-reels';

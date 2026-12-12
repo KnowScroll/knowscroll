@@ -124,7 +124,10 @@ export function viewRoomMessage(row: MessageRow, lookups: ViewLookups, reader: R
       ...identity,
       status: 'reel_card',
       recordedAt: row.recordedAt.toISOString(),
-      card: row.reelCard === 'ready' ? { state: 'ready', reel: content } : { state: 'failed', scroll: content },
+      card:
+        row.reelCard === 'ready'
+          ? { state: 'ready', reel: content }
+          : { state: 'failed', scroll: content, engineRan: row.reelCard === 'failed_after_run' },
       ...(asker === undefined ? {} : { askedBy: asker }),
     };
   }

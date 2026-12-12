@@ -300,16 +300,17 @@ describe('a room discussion on the client', () => {
           operation: 'room.reel-request',
           result: 'refused',
           reason: 'room_limit',
+          limit: 3,
         }),
     });
     const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });
     await controller.load();
     const reads = scope.calls.filter((call) => call.name === 'readDiscussion').length;
-    expect(await controller.requestReel(id(101))).toEqual({ kind: 'refused', reason: 'room_limit' });
+    expect(await controller.requestReel(id(101))).toEqual({ kind: 'refused', reason: 'room_limit', limit: 3 });
     expect(scope.calls.filter((call) => call.name === 'readDiscussion')).toHaveLength(reads);
     expect(controller.getState().reelAsk).toEqual({
       messageId: id(101),
-      outcome: { kind: 'refused', reason: 'room_limit' },
+      outcome: { kind: 'refused', reason: 'room_limit', limit: 3 },
     });
   });
 

@@ -1,4 +1,4 @@
-import type { ReelFollowOutcome, ReelOrderOutcome } from '../../content/public.js';
+import type { ReelFollowOutcome, ReelOpenFollow, ReelOrderOutcome } from '../../content/public.js';
 import type { ReelRequestState } from '../domain/reels.js';
 
 /** An exact revision of a library asset, as a request names a Scroll and a Reel. */
@@ -35,9 +35,15 @@ export interface ReelRequestView {
 /** A card the queue posts into a discussion: the Reel, or "could not make this one" (migration 0152). */
 export type NewReelCard =
   | { readonly kind: 'ready'; readonly reel: ReelAsset; readonly askedBy: string | null }
-  | { readonly kind: 'failed'; readonly scroll: ReelAsset; readonly askedBy: string | null };
+  | {
+      readonly kind: 'failed';
+      readonly scroll: ReelAsset;
+      readonly askedBy: string | null;
+      /** Whether the engine had run and finished its job: "It didn't pass its check", not "Nothing was used up". */
+      readonly engineRan: boolean;
+    };
 
-/** One recipe that has a live request, as the feed reads it: who is waiting, since when and which attempt holds it. */
+/** One recipe that has a live request, as the feed reads it: who is waiting, since when and which attempt holds it. A request whose room was deleted while its attempt was open is still one: it settles to no card. */
 export interface LiveReel {
   readonly recipeKey: string;
   readonly state: 'queued' | 'making';
@@ -67,12 +73,23 @@ export interface ReelFeedStore {
   markMaking(recipeKey: string, attemptId: string, now: Date): Promise<number>;
   /** Every live request of the recipe is ready with this Reel, each with its card. */
   settleReady(recipeKey: string, reel: ReelAsset, now: Date): Promise<Settled>;
-  /** Every live request of the recipe ends in `state` (`failed` or `refused`), each with a failure card. */
-  settleFailed(recipeKey: string, state: 'failed' | 'refused', code: string, now: Date): Promise<Settled>;
+  /**
+   * Every live request of the recipe ends in `state` (`failed` or `refused`), each with a failure card. `engineRan` is whether cutroom-v2
+   * had run and finished its job: such a failure still counts against the limits, and its card says so.
+   */
+  settleFailed(
+    recipeKey: string,
+    state: 'failed' | 'refused',
+    code: string,
+    engineRan: boolean,
+    now: Date,
+  ): Promise<Settled>;
 }
 
 /** What the feed asks of cutroom-v2: the closed port of Content, or none where the world has no engine. */
 export interface ReelEngine {
   order(recipeKey: string): Promise<ReelOrderOutcome>;
   follow(attemptId: string): Promise<ReelFollowOutcome>;
+  /** Looks at whatever attempt the ledger holds in flight, whoever ordered it. */
+  followOpen(): Promise<ReelOpenFollow>;
 }

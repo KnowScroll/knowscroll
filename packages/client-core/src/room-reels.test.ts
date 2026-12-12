@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { reelAskWords, reelAskedWords, reelStateWords, REEL_FAILED_WORDS, REEL_NOTHING_USED_WORDS } from './room-reels';
+import {
+  reelAskWords,
+  reelAskedWords,
+  reelFailureWords,
+  reelStateWords,
+  REEL_DIDNT_PASS_WORDS,
+  REEL_FAILED_WORDS,
+  REEL_NOTHING_USED_WORDS,
+} from './room-reels';
 
 const reel = { assetId: '0199c000-0000-7000-8000-000000000300', assetRevision: 1 };
 
@@ -18,8 +26,11 @@ describe('the words of a Reel ask', () => {
     expect(reelStateWords({ state: 'ready', reel })).toBeUndefined();
   });
 
-  it('says that nothing was used up when a Reel could not be made', () => {
+  it('splits a failure in two: nothing ran, or the engine ran and the Reel did not pass its check', () => {
     expect(REEL_NOTHING_USED_WORDS).toBe('Nothing was used up');
+    expect(REEL_DIDNT_PASS_WORDS).toBe('It didn’t pass its check');
+    expect(reelFailureWords(false)).toBe(REEL_NOTHING_USED_WORDS);
+    expect(reelFailureWords(true)).toBe(REEL_DIDNT_PASS_WORDS);
   });
 
   it('names the asker only when there is a name', () => {
@@ -27,11 +38,23 @@ describe('the words of a Reel ask', () => {
     expect(reelAskedWords(undefined)).toBeUndefined();
   });
 
-  it('tells each refusal in its own words, so a person knows which limit they met', () => {
+  it('tells each refusal in its own words, with the size of the limit the server named', () => {
+    expect(reelAskWords({ kind: 'refused', reason: 'person_limit', limit: 2 })).toBe('You’ve asked for 2 Reels today');
+    expect(reelAskWords({ kind: 'refused', reason: 'person_limit', limit: 1 })).toBe('You’ve asked for 1 Reel today');
+    expect(reelAskWords({ kind: 'refused', reason: 'room_limit', limit: 3 })).toBe('This room has asked for 3 today');
+    expect(reelAskWords({ kind: 'refused', reason: 'world_limit', limit: 20 })).toBe('Reels are resting today');
+    expect(reelAskWords({ kind: 'refused', reason: 'unavailable_here' })).toBe('Reels can’t be made here yet');
+    expect(reelAskWords({ kind: 'refused', reason: 'failed_today' })).toBe(
+      'This Reel didn’t pass its check today; try again tomorrow',
+    );
+  });
+
+  it('says only that Reels are resting for a limit of none, and gives no number it was not told', () => {
+    for (const reason of ['person_limit', 'room_limit', 'world_limit'] as const)
+      expect(reelAskWords({ kind: 'refused', reason, limit: 0 })).toBe('Reels are resting today');
+    // A refusal that names no size says which limit and not how large.
     expect(reelAskWords({ kind: 'refused', reason: 'person_limit' })).toBe('You’ve asked for all your Reels today');
     expect(reelAskWords({ kind: 'refused', reason: 'room_limit' })).toBe('This room has asked for all it can today');
-    expect(reelAskWords({ kind: 'refused', reason: 'world_limit' })).toBe('Reels are resting today');
-    expect(reelAskWords({ kind: 'refused', reason: 'unavailable_here' })).toBe('Reels can’t be made here yet');
   });
 
   it('says nothing when an ask went through, and says so plainly when it did not', () => {

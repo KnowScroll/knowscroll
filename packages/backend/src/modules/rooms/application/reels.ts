@@ -2,7 +2,7 @@ import { RequestRoomReelSchema, RoomReelAcceptanceSchema, type RoomReelRefusal }
 import type { z } from 'zod';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
 import { roomAcceptsPosts } from '../domain/membership.js';
-import { limitRefusal, reelDayOf } from '../domain/reels.js';
+import { capOf, limitRefusal, reelDayOf } from '../domain/reels.js';
 import { receiptBase, runCommand } from './command.js';
 import {
   ok,
@@ -48,8 +48,10 @@ async function scrollOfMessage(
  * (the same word as every other refusal, so nothing says why). A Reel the library already holds is posted into the discussion at once and
  * counts for nothing (`posted`, or `already_there` when the discussion already holds it). In a world with no Reel maker the ask is turned
  * away as `unavailable_here`. A recipe that is already waiting for the engine (in this room or any other) is joined, and the room's own ask
- * is told `queued`. Otherwise the three limits of the UTC day are checked, under the world's one queue lock, so two asks cannot both pass
- * the last place, and the request is queued and the feed told to look.
+ * is told `queued`. A recipe whose job the engine finished earlier today and whose Reel did not pass is not asked for again until the next UTC
+ * day (`failed_today`). Otherwise the three limits of the UTC day are checked, under the world's one queue lock, so two asks cannot both pass
+ * the last place (a job that was paid for and failed counts, as a made Reel does; the refusal says the size of the limit), and the request
+ * is queued and the feed told to look.
  */
 export function makeReels(p: RoomPorts) {
   const answer = (
@@ -59,7 +61,7 @@ export function makeReels(p: RoomPorts) {
     outcome:
       | { readonly result: 'posted' | 'already_there' }
       | { readonly result: 'queued'; readonly ahead: number }
-      | { readonly result: 'refused'; readonly reason: RoomReelRefusal },
+      | { readonly result: 'refused'; readonly reason: RoomReelRefusal; readonly limit?: number },
   ): Acceptance =>
     RoomReelAcceptanceSchema.parse({
       ...receiptBase(scope, now, command.commandId),
@@ -122,14 +124,18 @@ export function makeReels(p: RoomPorts) {
             });
           }
 
-          const refused = (reason: RoomReelRefusal): Result<() => Promise<Acceptance>> =>
+          const refused = (reason: RoomReelRefusal, limit?: number): Result<() => Promise<Acceptance>> =>
             ok(() => {
               p.logEvent('rooms.reel_asked', { outcome: `refused:${reason}` });
-              return Promise.resolve(answer(scope, now, command, { result: 'refused', reason }));
+              return Promise.resolve(
+                answer(scope, now, command, { result: 'refused', reason, ...(limit === undefined ? {} : { limit }) }),
+              );
             });
           if (!p.reelSettings.enabled) return refused('unavailable_here');
 
           await p.reels.holdQueue(lock);
+          const day = reelDayOf(now);
+          if ((await p.reels.failedAfterRun(lock, [recipeKey], day)).has(recipeKey)) return refused('failed_today');
           const live = await p.reels.liveOfRecipe(lock, recipeKey);
           // This room already asked: the ask is the same one, so nothing is counted and nothing is written.
           if (live?.inThisRoom === true)
@@ -137,10 +143,9 @@ export function makeReels(p: RoomPorts) {
               p.logEvent('rooms.reel_asked', { outcome: 'queued' });
               return answer(scope, now, command, { result: 'queued', ahead: await p.reels.ahead(lock, recipeKey) });
             });
-          const day = reelDayOf(now);
           const counts = await p.reels.counts(lock, { day, accountId: owner.accountId });
           const limit = limitRefusal(counts, p.reelSettings, { joined: live !== undefined });
-          if (limit !== undefined) return refused(limit);
+          if (limit !== undefined) return refused(limit, capOf(limit, p.reelSettings));
 
           return ok(async () => {
             await p.reels.insert(lock, {

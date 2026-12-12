@@ -402,7 +402,7 @@ export interface MessageRow {
    * What a card the Reel queue posted is: the Reel somebody asked for (`content` is the Reel) or "could not make this one" (`content` is the
    * Scroll). None for every other message. Such a message has no author (migration 0152).
    */
-  readonly reelCard: 'ready' | 'failed' | null;
+  readonly reelCard: 'ready' | 'failed' | 'failed_after_run' | null;
   /** The account that asked for the Reel the card is about; none once that account is deleted, and for every other message. */
   readonly reelAskedBy: string | null;
 }
@@ -1243,8 +1243,13 @@ export interface ReelStore {
   ): Promise<
     { readonly state: 'queued' | 'making'; readonly attemptId: string | null; readonly inThisRoom: boolean } | undefined
   >;
-  /** What the UTC day has counted for this person, this room and the world (see `countsAgainstLimits`; joined asks are not the world's). */
+  /** What the UTC day has counted for this person, this room and the world (see `countsAgainstLimits`: a failure counts when the engine had run; joined asks are not the world's). */
   counts(lock: RoomLock, ask: { readonly day: string; readonly accountId: string }): Promise<ReelCounts>;
+  /**
+   * Which of these recipes failed on this UTC day after cutroom-v2 had run and finished its job (`engine_ran`): they are not asked for again
+   * from a room until the next day. `day` is `YYYY-MM-DD`, compared with the UTC date the request closed on.
+   */
+  failedAfterRun(lock: RoomLock, recipeKeys: readonly string[], day: string): Promise<ReadonlySet<string>>;
   insert(lock: RoomLock, request: NewReelRequest): Promise<void>;
   /** How many other recipes are live in the world and were asked for before this one. */
   ahead(lock: RoomLock, recipeKey: string): Promise<number>;

@@ -136,7 +136,10 @@ export interface RoomWorld {
   /** The turns of the Reel queue's feed that asks queued, in order. */
   readonly reelFeeds: ReelFeedJob[];
   /** The worker's feed of the Reel queue over a cutroom-v2 (a fake one in tests), at the world's clock. */
-  reelFeed(engine: Parameters<typeof composeReelFeed>[0]['engine'], logEvent?: LogEvent): () => Promise<void>;
+  reelFeed(
+    engine: Parameters<typeof composeReelFeed>[0]['engine'],
+    logEvent?: LogEvent,
+  ): ReturnType<typeof composeReelFeed>;
   readonly boss: PgBoss;
   /** The worker's consumer over the recording-aware harness (a fixture model in tests). */
   contribute(harness: RecordingReasoningHarness): (job: ContributeJob, signal?: AbortSignal) => Promise<void>;

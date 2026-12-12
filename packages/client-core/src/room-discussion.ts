@@ -345,7 +345,12 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
     try {
       const accepted = await scope.api.rooms.requestReel({ version: VERSION, commandId, ...ids, messageId });
       intents.delete(intent);
-      if (accepted.result === 'refused') return settle({ kind: 'refused', reason: accepted.reason });
+      if (accepted.result === 'refused')
+        return settle({
+          kind: 'refused',
+          reason: accepted.reason,
+          ...(accepted.limit === undefined ? {} : { limit: accepted.limit }),
+        });
       // The Reel card, or how the ask stands under its Scroll, is in the newest messages: catch up, then read the page again.
       await catchUp();
       await load();

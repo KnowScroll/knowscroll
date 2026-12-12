@@ -353,6 +353,10 @@ export const diagnosticCatalogue = {
   'rooms.reel_asked': { severity: 'info', module: 'rooms', fields: ['outcome'] },
   // One step of the Reel queue's feed (#966): `outcome` is placed, in_progress, busy, engine_down, held, made, failed, refused, gave_up or waiting, `count` how many requests it settled or moved. No person, no room, no Scroll.
   'rooms.reel_fed': { severity: 'info', module: 'rooms', fields: ['outcome', 'count'] },
+  // A request for a Reel is past the time the world expects a job to take (3 hours) and its attempt is still open, so it keeps waiting and is not given up on (#966): `outcome` is running or waiting. No person, no room, no Scroll. An operator looks at `cutroom2 status`.
+  'rooms.reel_attempt_slow': { severity: 'warn', module: 'rooms', fields: ['outcome'] },
+  // The feed placed (or joined) an order and no request was left to hold it, because its room or its asker's account was deleted in between (#966): `outcome` is placed or in_progress. The attempt is followed by the next turn all the same. No person, no room, no Scroll.
+  'rooms.reel_attempt_unowned': { severity: 'warn', module: 'rooms', fields: ['outcome'] },
   // A room's look by the residents' heartbeat failed for one room: its slug and the sanitised error. The other rooms are still looked at and the job retries.
   'rooms.feed_room_failed': { severity: 'warn', module: 'rooms', fields: ['context', 'error'] },
   // A member joined by a link and the friend request that follows the join failed (a lock timeout, say). The join stands. No room, link or person.

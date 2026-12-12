@@ -465,10 +465,17 @@ export const READ_REEL_FOR_SCROLL = Symbol('content.readReelForScroll');
 /**
  * The order and the follow of a Reel from cutroom-v2 as one closed port (Rooms' Reel queue, #966): exactly the operator's `cutroom2 order`
  * and `follow` (one job at a time in the world, `engine_busy`, `already_published`, `too_few_facts`, `twin_missing`, `recipe_unknown`,
- * `engine_down`; the copy, the checks and the publication), sharing the operator's ledger. Bound only by the worker, and only where
+ * `engine_down`; the copy, the checks and the publication), sharing the operator's ledger, plus `followOpen` (looks at whatever attempt the
+ * ledger holds in flight, whoever ordered it) and one rule of its own: a recipe whose last attempt ended today after the engine finished
+ * is not ordered again until the next UTC day (`failed_today`). Bound only by the worker, and only where
  * cutroom-v2 is configured: its token never reaches the API. A worker without cutroom-v2 binds `null`.
  */
-export type { ReelFollowOutcome, ReelOrderOutcome, ReelOrders } from './application/cutroom-v2/reel-orders.js';
+export type {
+  ReelFollowOutcome,
+  ReelOpenFollow,
+  ReelOrderOutcome,
+  ReelOrders,
+} from './application/cutroom-v2/reel-orders.js';
 export const ORDER_REEL_FOR_RECIPE = Symbol('content.orderReelForRecipe');
 export { libraryRecipes, planLibraryProduction, planRegeneration } from './domain/library/serving.js';
 /**
