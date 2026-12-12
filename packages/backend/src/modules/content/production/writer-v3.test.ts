@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PROVENANCE_V3_LIMITS } from '@knowscroll/scroll-model/internal';
 import {
+  COPY_RUN_WORDS,
   WrittenProseV3,
   WrittenScrollV3,
   WrittenStagingV3,
@@ -109,8 +110,8 @@ describe('the three roles', () => {
     const one = writerRoleV3One(context());
     const prose = writerRoleV3Prose(context());
     const stager = stagerRoleV3(context(), fixtureProseV3());
-    expect([one.id, one.version]).toEqual(['content.scroll-writer', 'scroll-writer-v3a.v5']);
-    expect([prose.id, prose.version]).toEqual(['content.scroll-writer', 'scroll-writer-v3b.v5']);
+    expect([one.id, one.version]).toEqual(['content.scroll-writer', 'scroll-writer-v3a.v6']);
+    expect([prose.id, prose.version]).toEqual(['content.scroll-writer', 'scroll-writer-v3b.v6']);
     expect([stager.id, stager.version]).toEqual(['content.scroll-stager', 'scroll-stager-v3.v4']);
     expect([WRITER_V3A_VERSION, WRITER_V3B_VERSION, STAGER_V3_VERSION]).toEqual([
       one.version,
@@ -204,6 +205,24 @@ describe('the three roles', () => {
         '"from 12 boats in 1710 to 31 boats in 1790", whose 31 ends a range that starts at 1710',
       );
     }
+  });
+
+  it('tell the one-reply and the prose writer to say what a passage means in their own words, with the copy check’s threshold, in the SUPPORT rule (D-484, amended)', () => {
+    expect(COPY_RUN_WORDS).toBe(9);
+    for (const role of [writerRoleV3One(context()), writerRoleV3Prose(context())]) {
+      const lines = role.instructions.split('\n');
+      const copyRule = lines.find((line) => line.startsWith('- Write every sentence fresh.')) ?? '';
+      const supportRule = lines.find((line) => line.startsWith('- SUPPORT.')) ?? '';
+      // The two rules agree: the copy rule states the nine-word check, and the SUPPORT rule points back to it with the same words and number.
+      expect(copyRule, role.version).toContain('any run of nine words in a row');
+      expect(supportRule, role.version).toContain(
+        'write only what a cited passage means, in your own words and your own sentence shape, never in its words: nine or more words in a row that match a passage are refused, as the rule on copying says, and a copy is no support.',
+      );
+      expect(supportRule, role.version).toContain('Let a connecting sentence add no fact');
+      expect(supportRule, role.version).not.toContain('write only what a cited passage says');
+    }
+    // A stager writes no sentence of the prose, so its instructions have no word rules at all.
+    expect(stagerRoleV3(context(), fixtureProseV3()).instructions).not.toContain('- SUPPORT.');
   });
 
   it('give each step its own instructions: the prose has no picture rules, the staging has no essay rules', () => {

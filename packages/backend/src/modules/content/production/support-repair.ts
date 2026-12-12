@@ -48,7 +48,7 @@ import type { RoleReceipt } from './types.js';
 export const SUPPORT_REPAIR_CHECK_VERSION = 'support-repair-check.v2';
 
 /** The version of the writer's role for the support repair: the writer's own instructions with the repair's added. Different from the writer's, because the contract is. */
-export const SUPPORT_REPAIR_WRITER_VERSION = 'scroll-writer-v3s.v2';
+export const SUPPORT_REPAIR_WRITER_VERSION = 'scroll-writer-v3s.v3';
 
 /** The checkers a world may choose: MiniMax's library check role (the default), or a Sonnet role of its own with its own small cap (D-484). */
 export const SUPPORT_CHECKERS = ['minimax', 'anthropic'] as const;
@@ -426,6 +426,13 @@ export function placesOf(authored: WrittenScrollV3): ReadonlyMap<string, PartPla
   return places;
 }
 
+/**
+ * Said under every flagged sentence (D-484, amended): the fixed hints of a kind are shared with the ask order's repair and tell the writer to "say only what a
+ * cited passage states", which a writer reads as copying it; so the repair's own line adds the copy bound, with the copy check's own number (`COPY_RUN_WORDS`, held by a test).
+ */
+const OWN_WORDS_NOTE =
+  'If you keep it, say what the passage means in your own words: nine or more words in a row that match a passage are refused.';
+
 /** What the check says about a flagged sentence, in words that are code's: the kind's fixed hint, or that nothing showed a passage states it. */
 function hintOf(result: LibrarySentenceResult): string {
   return result.outcome === 'unsupported' && result.kind !== undefined
@@ -467,7 +474,7 @@ export function supportRepairItems(
     const note = result.outcome === 'unsupported' && result.problem !== undefined ? ` Note: ${result.problem}` : '';
     return [
       `${String(index + 1)}. ${place === undefined ? result.part : `${place.name} at ${place.path}`}${fieldName(result)}: "${result.text}"`,
-      `   It cites ${cites.length === 0 ? 'nothing' : cites.join(', ')}. ${hintOf(result)}${note}`,
+      `   It cites ${cites.length === 0 ? 'nothing' : cites.join(', ')}. ${hintOf(result)}${note} ${OWN_WORDS_NOTE}`,
     ].join('\n');
   });
   const shown = [...new Set(flagged.flatMap((result) => writerHandles(citesOf.get(result.n) ?? [])))];
@@ -505,7 +512,7 @@ const passageItem = (index: number, lines: readonly string[]): ContextItem => ({
  */
 const SUPPORT_REPAIR_ASK = [
   'SUPPORT REPAIR. A careful reader checked your previous draft against the passages it cites, and found sentences that ADD a fact those passages do not give. The context has more items, all data: "support-problems" lists each such sentence, where it stands in your reply (items[7] is the eighth item of "items", counted from 0) and the passages it cites; "flagged-passages" holds those passages in full; "previous-draft" is the complete reply you wrote.',
-  'Return the complete corrected reply in the same shape. For each listed sentence, and for no other, cut it (with the words that only led into it), or rewrite it in your own words so that it says only what a passage it cites states. Never mend a sentence by adding a citation to a passage that does not say it, and never replace it with another sentence that adds a fact. A paragraph whose "simple" words restate a sentence you cut needs its "simple" changed to match. Keep every other item, picture and sentence exactly as it was, word for word. Keep the title, the dek, every section title and the title of every aside exactly as they were: do not reword a heading to suit a cut. All the other rules above still hold, among them the counts and lengths: a cut must leave the Scroll long enough.',
+  'Return the complete corrected reply in the same shape. For each listed sentence, and for no other, cut it (with the words that only led into it), or rewrite it so that it says only what a passage it cites means, in your own words and your own sentence shape: nine or more words in a row that match a passage are refused, so never put the passage’s own words back. Never mend a sentence by adding a citation to a passage that does not say it, and never replace it with another sentence that adds a fact. A paragraph whose "simple" words restate a sentence you cut needs its "simple" changed to match. Keep every other item, picture and sentence exactly as it was, word for word. Keep the title, the dek, every section title and the title of every aside exactly as they were: do not reword a heading to suit a cut. All the other rules above still hold, among them the counts and lengths: a cut must leave the Scroll long enough.',
 ].join('\n');
 
 /**
