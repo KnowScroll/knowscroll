@@ -287,7 +287,7 @@ export function VoyageStage({
   // The galaxies as drawn: kept the same object while nothing drawn of them changes, so the driver builds none again.
   const galaxyIds = useMemo(() => groups?.groups.read.galaxies.map((galaxy) => galaxy.systemId) ?? [], [groups]);
   const nextWorlds = useMemo<VoyageGalaxies | null>(
-    () => (galaxySet === null ? null : galaxyWorldsOf(galaxyIds, space.definition.systems, index.regions)),
+    () => (galaxySet === null ? null : galaxyWorldsOf(galaxyIds, space.definition.systems, index.regions, galaxySet)),
     [galaxySet, galaxyIds, space, index],
   );
   const galaxyWorlds = useKeptWorlds(nextWorlds);
@@ -681,12 +681,7 @@ const namedAt = (
   };
 };
 
-/**
- * What only the controller moves, as a string, to change the still frame's `redraw` under reduced motion, where there is
- * no loop to draw it: the field's pan, and how many times the ship was moved by a hand or a key, let go or called home
- * (the controller moves the ship in a frame, and a still frame is drawn only when something asks). Empty with motion, so
- * a drag never re-renders the stage while the loop is drawing it anyway.
- */
+/** The galaxies as drawn, kept the same object while nothing drawn of them changes (by their key), so the driver builds none again. */
 function useKeptWorlds(next: VoyageGalaxies | null): VoyageGalaxies | null {
   const [kept, setKept] = useState(next);
   const same = (next?.key ?? null) === (kept?.key ?? null);
@@ -695,6 +690,12 @@ function useKeptWorlds(next: VoyageGalaxies | null): VoyageGalaxies | null {
   return same ? kept : next;
 }
 
+/**
+ * What only the controller moves, as a string, to change the still frame's `redraw` under reduced motion, where there is
+ * no loop to draw it: the field's pan, and how many times the ship was moved by a hand or a key, let go or called home
+ * (the controller moves the ship in a frame, and a still frame is drawn only when something asks). Empty with motion, so
+ * a drag never re-renders the stage while the loop is drawing it anyway.
+ */
 function useStillKey(controller: VoyageController, reducedMotion: boolean): string {
   return useSyncExternalStore(controller.subscribe, () => {
     if (!reducedMotion) return '';

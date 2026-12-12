@@ -134,6 +134,19 @@ describe('the galaxies of a map', () => {
     expect(key).toBe(worlds.map(galaxyKey).join('||'));
     expect(galaxyWorldsOf([], [a, b], facets({})).worlds).toEqual([]);
   });
+
+  it('leaves out a galaxy the read does not hold as a star yet, and keeps the shape of the ones after it as if it were there', () => {
+    const a = { ...system(topic('t1', 'One')), id: 'a', name: 'A' };
+    const b = { ...system(topic('t2', 'Two')), id: 'b', name: 'B' };
+    const before = galaxyWorldsOf(['a', 'b'], [a, b], facets({}), new Set(['b']));
+    expect(before.worlds.map((world) => world.systemId)).toEqual(['b']);
+    expect(before.worlds[0]!.subject.shape).toEqual(galaxyShape('B', 1));
+    // When it joins, nothing already drawn changes shape.
+    const after = galaxyWorldsOf(['a', 'b'], [a, b], facets({}), new Set(['a', 'b']));
+    expect(after.worlds.map((world) => world.systemId)).toEqual(['a', 'b']);
+    expect(after.worlds[1]!.subject.shape).toEqual(before.worlds[0]!.subject.shape);
+    expect(galaxyWorldsOf(['a', 'b'], [a, b], facets({}), new Set()).worlds).toEqual([]);
+  });
 });
 
 describe('what a galaxy names', () => {

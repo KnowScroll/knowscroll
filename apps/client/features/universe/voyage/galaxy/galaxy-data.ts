@@ -185,16 +185,19 @@ export function galaxyAnchorNamed(
 /**
  * The real galaxies of a map, for the camera and the layer: `galaxyIds` are the systems the groups read names (in the order
  * they formed, which turns and tips each disc), `systems` the map's definitions, and `facetsOf` each topic's regions. A galaxy
- * whose system the map does not draw yet is left out. The key is the same for the same galaxies as drawn.
+ * whose system the map does not draw yet is left out, and so is one outside `known` (the groups read's galaxies that are also its
+ * stars: the ones the ladder flies as galaxies), though it still counts in the numbering, so no disc changes shape when a galaxy
+ * joins later. The key is the same for the same galaxies as drawn.
  */
 export function galaxyWorldsOf(
   galaxyIds: readonly string[],
   systems: readonly SpaceSystemDefinition[],
   facetsOf: ReadonlyMap<string, readonly { readonly objectId: string; readonly label: string }[]>,
+  known?: ReadonlySet<string>,
 ): { readonly key: string; readonly worlds: readonly GalaxyWorldData[] } {
   const byId = new Map(systems.map((system) => [system.id, system] as const));
   const worlds = galaxyIds.flatMap((id, among) => {
-    const system = byId.get(id);
+    const system = known === undefined || known.has(id) ? byId.get(id) : undefined;
     return system === undefined ? [] : [galaxyWorldOf(system, facetsOf, among, system.position)];
   });
   return { key: worlds.map(galaxyKey).join('||'), worlds };

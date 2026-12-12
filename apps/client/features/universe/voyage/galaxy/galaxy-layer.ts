@@ -12,11 +12,12 @@
 import * as THREE from 'three';
 import { smooth } from '../../space/paint';
 import { createSceneContext, type BuiltSpace } from '../../space/scene/build-scene';
-import type { SceneContext } from '../../space/scene/context';
+import type { PaintCache } from '../../space/scene/context';
 import type { SpaceAnchor } from '../../space/space-surface';
 import type { Lens } from '../sky-lens';
 import type { HeartOnScreen, VoyageGalaxies } from '../voyage-control';
-import type { ViewSize } from '../voyage-chains';
+import { focalOf, type ViewSize } from '../voyage-chains';
+import { HAZE_REACH } from './galaxy-haze';
 import { galaxyKey, turnOf, type GalaxyWorldData } from './galaxy-data';
 import { createGalaxyScene, type GalaxyScene, type GalaxySceneView } from './galaxy-scene';
 import { galaxyDistances, SCALE_A } from './galaxy-stops';
@@ -58,6 +59,8 @@ export interface GalaxyLayer {
 }
 
 interface Built {
+  /** The textures this galaxy's own scene context made (its stars' planets, suns and glows), freed with it. */
+  readonly textures: readonly THREE.Texture[];
   readonly key: string;
   readonly world: GalaxyWorldData;
   readonly scene: GalaxyScene;
@@ -69,26 +72,30 @@ const SCENE_NEAR = 0.1;
 /** Inside a galaxy the near plane is this share of the distance to what the camera looks at, at most the scene's. */
 const NEAR_SHARE = 0.05;
 
+/** A galaxy smaller than this, in points across, is not drawn at all (the glow fades in from half a point). */
+const LEAST_PX = 0.5;
+
 /** A star's sun and a planet of it are drawn as anchors only while their light is this much of its whole. */
 const STARS_SHOWN = 0.02;
 
 export function createGalaxyLayer(): GalaxyLayer {
   let built = new Map<string, Built>();
   let drawnIn: THREE.Scene | null = null;
-  let context: { readonly context: SceneContext; readonly textures: THREE.Texture[] } | null = null;
+  /** What a planet's paint is made of, shared by every galaxy (pixels, not GPU memory): one painted once is painted once. */
+  const paint: PaintCache = new Map();
   let anchorsNow: SpaceAnchor[] = [];
+  const seen = new THREE.Frustum();
+  const projected = new THREE.Matrix4();
 
-  const takeOut = (entry: Built): void => {
+  /** Takes a galaxy out of its scene and frees everything it built, its textures included. */
+  const release = (entry: Built): void => {
     entry.scene.root.removeFromParent();
+    entry.scene.dispose();
+    for (const texture of entry.textures) texture.dispose();
   };
   const freeAll = (): void => {
-    for (const entry of built.values()) {
-      takeOut(entry);
-      entry.scene.dispose();
-    }
+    for (const entry of built.values()) release(entry);
     built = new Map();
-    for (const texture of context?.textures ?? []) texture.dispose();
-    context = null;
   };
 
   return {
@@ -103,15 +110,15 @@ export function createGalaxyLayer(): GalaxyLayer {
           next.set(id, kept);
           continue;
         }
-        context ??= createSceneContext([1e9, 2e9], space.pixelRatio.value);
-        const scene = createGalaxyScene(world.subject, context.context, space.pixelRatio.value);
+        // A context of its own, so its textures go when it does.
+        const own = createSceneContext([1e9, 2e9], space.pixelRatio.value, paint);
+        const scene = createGalaxyScene(world.subject, own.context, space.pixelRatio.value);
         scene.setVisible(false);
-        next.set(id, { key, world, scene, view: null });
+        next.set(id, { key, world, scene, view: null, textures: own.textures });
       }
       for (const [id, entry] of built) {
         if (next.get(id) === entry) continue;
-        takeOut(entry);
-        entry.scene.dispose();
+        release(entry);
       }
       built = next;
       for (const entry of built.values()) space.scene.add(entry.scene.root);
@@ -143,6 +150,9 @@ export function createGalaxyLayer(): GalaxyLayer {
       const lenses: Lens[] = [];
       const anchors: SpaceAnchor[] = [];
       const distances = galaxyDistances(SCALE_A, frame.size);
+      const focal = focalOf(frame.size);
+      camera.updateMatrixWorld();
+      seen.setFromProjectionMatrix(projected.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       for (const entry of built.values()) {
         const { world, scene } = entry;
         const systemId = world.systemId;
@@ -153,6 +163,16 @@ export function createGalaxyLayer(): GalaxyLayer {
           star < 0 || near?.facetId === undefined || near.facetId === null
             ? -1
             : (world.stars[star]?.facetIds.indexOf(near.facetId) ?? -1);
+        // A galaxy the camera cannot see (off the screen, behind it, or under half a point across) is neither posed nor drawn.
+        const reach = new THREE.Sphere(centre, HAZE_REACH * world.subject.scale.radius);
+        if (
+          !seen.intersectsSphere(reach) ||
+          (focal * world.subject.scale.radius) / Math.max(camera.position.distanceTo(centre), 1e-9) < LEAST_PX
+        ) {
+          scene.setVisible(false);
+          entry.view = null;
+          continue;
+        }
         scene.setVisible(true);
         const view = scene.update(
           {

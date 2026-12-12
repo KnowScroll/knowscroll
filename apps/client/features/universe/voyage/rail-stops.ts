@@ -129,6 +129,12 @@ export function goToStop(
   outer: OuterSwitch | null,
   galaxy: GalaxyAt | null = null,
 ): boolean {
+  // At the heart of a galaxy the rail's "Galaxy" is current too, and is the way out of it: the stop is the same, the camera is not.
+  if (stop === 'galaxy' && at === 'galaxy' && galaxy?.heart === true && view.kind === 'system') {
+    if (!galaxy.galaxies.has(view.system.objectId) || outer?.leaveHeart === undefined) return false;
+    outer.leaveHeart();
+    return true;
+  }
   if (stop === at) return false;
   // A topic of a galaxy is one of its stars: the rail's "Star" is that topic, "Galaxy" is the system it is a star of.
   const inGalaxy = view.kind === 'planet' && galaxy?.galaxies.has(view.planet.parentId) === true;
@@ -161,10 +167,6 @@ export function goToStop(
     case 'galaxy':
       // From a topic or a facet of a galaxy up to the galaxy; from its heart out of the heart.
       if (view.kind === 'planet' && inGalaxy) return session.focus(view.planet.parentId);
-      if (view.kind === 'system' && galaxy?.galaxies.has(view.system.objectId) === true && galaxy.heart) {
-        outer?.leaveHeart?.();
-        return outer?.leaveHeart !== undefined;
-      }
       return false;
     case 'star':
       if (view.kind === 'planet' && inGalaxy) return session.focus(view.planet.objectId);

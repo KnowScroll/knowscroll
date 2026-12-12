@@ -129,6 +129,24 @@ describe('with the switch on', () => {
     expect(backs().canBack()).toBe(true);
   });
 
+  it('takes the heart of a galaxy for no stop where no galaxy is in focus: Back and Escape are not spent on it', async () => {
+    await render(calm(<SignedInUniverse scope={scope} />));
+    const store = mockSeen.store!;
+    // A flag left set (Simple drawing chosen at the heart, a read that went): nothing is shown of it, so nothing is spent on it.
+    await act(() => store.enterHeart());
+    expect(backs().canBack()).toBe(false);
+    backs().back();
+    backs().escape();
+    expect(mockSessionCalls).toEqual(['back', 'escape']);
+  });
+
+  it('puts a flag left at the heart away once no galaxy is in focus', async () => {
+    await render(calm(<SignedInUniverse scope={scope} />));
+    const store = mockSeen.store!;
+    await act(() => store.enterHeart());
+    expect(store.getState().heart).toBe(false);
+  });
+
   it('goes back by the list first, then the stop, then the session’s own Back', async () => {
     await render(calm(<SignedInUniverse scope={scope} />));
     const store = mockSeen.store!;

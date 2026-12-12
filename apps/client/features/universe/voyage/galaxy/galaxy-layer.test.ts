@@ -85,13 +85,36 @@ describe('the galaxy layer', () => {
   it('keeps what did not change when it is told its galaxies again, builds what did, and frees what went', () => {
     const layer = createGalaxyLayer();
     const space = sceneAt(galaxyDistances(SCALE_A, size).galaxy);
+    const own = new Set(space.scene.children);
     layer.attach(space, worldsOf([base.id]));
-    const roots = space.scene.children.filter((child) => child.type === 'Group' && child.children.length > 0);
+    // What the layer added: the galaxy and nothing of the scene's own.
+    const roots = space.scene.children.filter((child) => !own.has(child));
+    expect(roots).toHaveLength(1);
     const before = space.scene.children.length;
     layer.attach(space, worldsOf([base.id]));
     expect(space.scene.children).toHaveLength(before);
     expect(space.scene.children.filter((child) => roots.includes(child))).toHaveLength(roots.length);
+    // Every texture the galaxy's materials hold goes with it (the stars' planets, suns and glows included).
+    const held = new Set<THREE.Texture>();
+    for (const root of roots)
+      root.traverse((node) => {
+        const material = (node as THREE.Mesh).material as THREE.Material | undefined;
+        const map = (material as THREE.MeshBasicMaterial | undefined)?.map;
+        if (map) held.add(map);
+        const uniforms = (material as THREE.ShaderMaterial | undefined)?.uniforms ?? {};
+        for (const uniform of Object.values(uniforms)) {
+          const value: unknown = uniform.value;
+          if (value instanceof THREE.Texture) held.add(value);
+        }
+      });
+    expect(held.size).toBeGreaterThan(4);
+    const freed = new Set<THREE.Texture>();
+    const dispose = jest.spyOn(THREE.Texture.prototype, 'dispose').mockImplementation(function (this: THREE.Texture) {
+      freed.add(this);
+    });
     layer.attach(space, null);
+    dispose.mockRestore();
+    expect([...held].filter((texture) => !freed.has(texture))).toEqual([]);
     expect(space.scene.children.length).toBeLessThan(before);
     layer.draw(space, frame);
     expect(layer.anchors()).toEqual([]);
@@ -142,6 +165,33 @@ describe('the galaxy layer', () => {
     space.camera.near = 0.3;
     expect(layer.draw(space, { ...frame, inside: true, focusDistance: 0.2 })).toEqual([]);
     expect(space.camera.near).toBe(0.3);
+    layer.dispose();
+  });
+
+  it('does not pose a galaxy the camera cannot see: behind it, off the screen, or too small to show', () => {
+    const layer = createGalaxyLayer();
+    const stops = galaxyDistances(SCALE_A, size);
+    const space = sceneAt(stops.galaxy);
+    layer.attach(space, worldsOf([base.id]));
+    layer.draw(space, frame);
+    expect(layer.heart(base.id)).not.toBeNull();
+    // Looking the other way, the galaxy is behind the camera.
+    const at = base.position;
+    space.setCamera({ position: [at.x, 8, at.z + 14], target: [at.x, 8, at.z + 40], fov: 45 });
+    space.camera.updateMatrixWorld();
+    layer.draw(space, frame);
+    expect(layer.heart(base.id)).toBeNull();
+    expect(layer.anchors()).toEqual([]);
+    // Far away, it is under half a point across.
+    const far = sceneAt(1e7);
+    layer.attach(far, worldsOf([base.id]));
+    layer.draw(far, frame);
+    expect(layer.heart(base.id)).toBeNull();
+    // And it comes back as the camera does.
+    const back = sceneAt(stops.galaxy);
+    layer.attach(back, worldsOf([base.id]));
+    layer.draw(back, frame);
+    expect(layer.heart(base.id)).not.toBeNull();
     layer.dispose();
   });
 });

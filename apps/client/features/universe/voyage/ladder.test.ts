@@ -1,4 +1,5 @@
 import {
+  atHeart,
   climbOneStop,
   climbsToGlobe,
   escapeOneStop,
@@ -321,5 +322,14 @@ describe('a galaxy (#928)', () => {
     escapeOneStop(state, new Set(['g']));
     escapeOneStop(state);
     expect(escapes).toEqual(['escape', 'focus t']);
+  });
+
+  it('is at the heart only with the flag set and a galaxy of the read in focus', () => {
+    const galaxies = new Set(['g']);
+    expect(atHeart(true, 'g', galaxies)).toBe(true);
+    expect(atHeart(false, 'g', galaxies)).toBe(false);
+    expect(atHeart(true, 'plain', galaxies)).toBe(false);
+    expect(atHeart(true, null, galaxies)).toBe(false);
+    expect(atHeart(true, 'g', null)).toBe(false);
   });
 });

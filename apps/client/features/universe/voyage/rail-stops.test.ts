@@ -294,13 +294,33 @@ describe('the galaxy stop (#928)', () => {
     expect(goToStop(session, star, 'star', 'planet', null, galaxy)).toBe(false);
   });
 
-  it('comes out of the heart by the rail’s Galaxy, and goes nowhere for a galaxy with none asked', () => {
+  it('comes out of the heart by the rail’s Galaxy, and does nothing from the galaxy itself', () => {
     const left: string[] = [];
     const outer: OuterSwitch = { enter: () => undefined, leave: () => undefined, leaveHeart: () => left.push('heart') };
     const view = { kind: 'system', system } as const;
-    expect(goToStop(session, view, 'galaxy', 'star', outer, { ...galaxy, heart: true })).toBe(false);
+    expect(goToStop(session, view, 'galaxy', 'galaxy', outer, { ...galaxy, heart: true })).toBe(true);
+    expect(left).toEqual(['heart']);
+    // At the galaxy (not its heart) the same tap goes nowhere, and a switch with no way out of the heart does nothing.
+    expect(goToStop(session, view, 'galaxy', 'galaxy', outer, galaxy)).toBe(false);
+    expect(
+      goToStop(
+        session,
+        view,
+        'galaxy',
+        'galaxy',
+        { enter: () => undefined, leave: () => undefined },
+        { ...galaxy, heart: true },
+      ),
+    ).toBe(false);
+    // A system that is no galaxy has no heart to leave, whatever the flag says.
+    expect(
+      goToStop(session, { kind: 'system', system: { objectId: 'plain' } as never }, 'galaxy', 'galaxy', outer, {
+        ...galaxy,
+        heart: true,
+      }),
+    ).toBe(false);
     expect(goToStop(session, { kind: 'universe' }, 'cluster', 'galaxy', outer, galaxy)).toBe(false);
-    expect(left).toEqual([]);
+    expect(left).toEqual(['heart']);
   });
 
   it('is as it was without a galaxy: a planet’s "Star" goes to its system', () => {

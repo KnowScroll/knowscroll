@@ -51,6 +51,13 @@ export interface GalaxyAt {
   readonly heart: boolean;
 }
 
+/**
+ * Whether the person is at the heart of a galaxy: the device-only flag is set, and the place in focus is a galaxy of the groups
+ * read in hand (a flag left set, or a read that went, as when Simple drawing is chosen, is no heart: nothing about it is shown).
+ */
+export const atHeart = (heart: boolean, focusId: string | null, galaxies: ReadonlySet<string> | null): boolean =>
+  heart && focusId !== null && galaxies?.has(focusId) === true;
+
 /** What a stop shows, wherever it is drawn. */
 export interface StopSpec {
   /**
