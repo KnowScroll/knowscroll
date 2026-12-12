@@ -80,6 +80,15 @@ export type ReadOwnSystemTopic = (
   | { readonly kind: 'unavailable'; readonly reason: 'not_on_map' | 'temporarily_unavailable' }
   | { readonly kind: 'refused' }
 >;
+/** One of the caller's own galaxies (#975, D-492): the subject's system on the map and when it became a galaxy. */
+export interface OwnGalaxy {
+  readonly systemId: string;
+  readonly formedAt: string;
+}
+/** The caller's own galaxies in the order they formed, read inside the scope the caller already holds (#982, D-493). */
+export type ReadOwnGalaxies = (
+  scope: PersonalScopeTx,
+) => Promise<{ readonly kind: 'read'; readonly galaxies: readonly OwnGalaxy[] } | { readonly kind: 'refused' }>;
 export interface RegionConstraintPorts {
   readonly catalogue: CatalogueSource;
   readonly ownerActive: CheckPersonalOwnerActive;

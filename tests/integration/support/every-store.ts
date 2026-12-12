@@ -716,6 +716,21 @@ export async function everyStoreSeeder(
           limited: false,
         })
         .execute();
+      // Authored erasure-only moment mark (#982): the galaxy above, claimed and finished.
+      await tx
+        .insertInto('scenes.galaxy_moments')
+        .values({
+          universe_id: person.universeId,
+          privacy_epoch: 1,
+          system_id: geographyObjectId,
+          claim_id: randomUUID(),
+          device_token: randomUUID(),
+          claimed_at: new Date('2026-12-12T10:00:00.000Z'),
+          claim_expires_at: new Date('2026-12-12T10:00:30.000Z'),
+          disposition: 'shown',
+          finished_at: new Date('2026-12-12T10:00:05.000Z'),
+        })
+        .execute();
       // Authored erasure-only copy of what visitors may be shown: no sharing choice, no real planet.
       const visitSystemId = randomUUID();
       await tx
