@@ -416,7 +416,7 @@ a resident's ID), and the times it came and was read. It holds no message text. 
 deletion deletes the person's notices and every notice whose actor is that account.
 
 0141 gives a room a kind and lets people make private rooms (#963). `rooms.rooms.kind` (`engine`, `private`, `library`) is the room's rule set; the six public rooms
-become `library`, so they behave as before, and every rule the code read from `join_rule` it now reads from the kind (the column stays until 5b drops it).
+become `library`, so they behave as before, and every rule the code read from `join_rule` it now reads from the kind (the column stays until 0142 drops it).
 `maker_account_id` names the person who looks after a private room (a CHECK ties it to the kind; a deleted room may have none), `invites_open` says whether any
 member may invite, `topic_kind` and `topic_id` are null for a private room (a CHECK ties them to the kind), and `status` gains `deleted`, which hides a room from
 everyone. The checks are added `NOT VALID` and validated. Account deletion passes the maker's role to the member who joined earliest, or deletes the room when nobody
