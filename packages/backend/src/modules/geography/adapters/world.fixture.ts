@@ -16,7 +16,7 @@ import { unreadRetryMs, type PlaceSchedule } from '../domain/quiet.js';
 import { routeKey } from '../domain/ids.js';
 import type { Place, Route } from '../domain/policy.js';
 import type { UniverseDelta } from '@knowscroll/contracts';
-import type { GeographyPorts, GeographyState } from '../application/ports.js';
+import type { GeographyPorts, GeographyState, StoredGalaxy } from '../application/ports.js';
 
 /**
  * An in-memory world for unit tests of incremental formation: the Personal Context ports (dirty set, bounded keys, the trusted
@@ -140,6 +140,8 @@ export class World {
     Place & { lastSupportAt?: string; quietCheckAt?: string; quietAttempts?: number }
   >();
   readonly routes = new Map<string, Route>();
+  /** The galaxies written, by the subject's system id (#975): written once, in the order they formed. */
+  readonly galaxies = new Map<string, StoredGalaxy>();
   readonly dirty = new Map<string, number>();
   /** Dirty rows in backoff: when each may be tried again (ms since the epoch) and how many times it was tried. */
   readonly backoff = new Map<string, { retryAt: number; attempts: number }>();
@@ -330,6 +332,27 @@ function portsOf(world: World): GeographyPorts {
     findDelta: (_scope: unknown, transitionId: string) => Promise.resolve(world.deltas.get(transitionId)),
     writeDelta: (_scope: unknown, _runId: string | undefined, deltaHash: string, delta: UniverseDelta) => {
       world.deltas.set(delta.transitionId, { hash: deltaHash, delta });
+      return Promise.resolve();
+    },
+    systemPlanets: () =>
+      Promise.resolve(
+        [...world.objects.values()]
+          .filter((place) => place.kind === 'system' && place.truthStatus === 'factual')
+          .sort((a, b) => a.key.localeCompare(b.key))
+          .map((system) => ({
+            objectId: system.id,
+            systemId: system.conceptId,
+            planets: [...world.objects.values()].filter(
+              (place) => place.kind === 'planet' && place.truthStatus === 'factual' && place.parentKey === system.key,
+            ).length,
+          })),
+      ),
+    galaxies: () => Promise.resolve([...world.galaxies.values()]),
+    saveGalaxies: (_scope: unknown, galaxies: readonly StoredGalaxy[]) => {
+      for (const galaxy of galaxies) {
+        if (world.galaxies.has(galaxy.systemObjectId)) throw new Error('GEOGRAPHY_GALAXY_EXISTS');
+        world.galaxies.set(galaxy.systemObjectId, galaxy);
+      }
       return Promise.resolve();
     },
     saveObject: (_scope: unknown, place: Place) => {

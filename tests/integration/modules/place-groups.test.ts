@@ -62,6 +62,8 @@ describe('Superclusters and clusters (real PostgreSQL CI fixtures)', () => {
   async function groupsOf(person: FixturePerson): Promise<PlaceGroups> {
     const result = await world.placeGroups(person.authority, {});
     if (result.kind !== 'read') throw new Error('CI groups read refused');
+    // A read that names no version is answered as it always was: version 1, which holds no galaxies.
+    if (result.groups.version !== 'universe-place-groups.v1') throw new Error('CI expected version 1');
     return result.groups;
   }
   async function systemIdOf(person: FixturePerson, system: string) {

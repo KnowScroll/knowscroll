@@ -695,6 +695,52 @@ export const geographyStore: GeographyStore = {
         tx,
       );
   },
+  async systemPlanets(scope) {
+    const { tx, u, e } = owner(scope);
+    // Every stored planet of the universe is counted, retired topics included: places are never removed. The join reads payloads, as
+    // `planetNames` does; a universe holds at most 1000 places.
+    const rows = (
+      await sql<{ id: string; system_id: string; planets: number }>`select s.id,s.payload->>'conceptId' as system_id,
+        count(p.id)::int as planets
+      from geography.objects s
+      left join geography.objects p on p.universe_id=s.universe_id and p.privacy_epoch=s.privacy_epoch
+        and p.payload->>'kind'='planet' and p.payload->>'truthStatus'='factual' and p.payload->>'parentKey'=s.semantic_key
+      where s.universe_id=${u}::uuid and s.privacy_epoch=${e} and s.semantic_key like 'system:%:factual'
+      group by s.id,s.semantic_key,s.payload->>'conceptId'
+      order by s.semantic_key limit 1001`.execute(tx)
+    ).rows;
+    return rows.map((row) => ({ objectId: row.id, systemId: row.system_id, planets: row.planets }));
+  },
+  async galaxies(scope) {
+    const { tx, u, e } = owner(scope);
+    const rows = (
+      await sql<{
+        system_id: string;
+        formed_at: Date;
+        revision: number;
+        rule_version: string;
+        planets_required: number;
+        planets_at_formation: number;
+      }>`select system_id,formed_at,revision,rule_version,planets_required,planets_at_formation from geography.galaxies
+      where universe_id=${u}::uuid and privacy_epoch=${e} order by formed_at,system_id`.execute(tx)
+    ).rows;
+    return rows.map((row) => ({
+      systemObjectId: row.system_id,
+      formedAt: row.formed_at.toISOString(),
+      revision: row.revision,
+      ruleVersion: row.rule_version,
+      planetsRequired: row.planets_required,
+      planetsAtFormation: row.planets_at_formation,
+    }));
+  },
+  async saveGalaxies(scope, galaxies) {
+    const { tx, u, e } = owner(scope);
+    for (const galaxy of galaxies)
+      await sql`insert into geography.galaxies(universe_id,privacy_epoch,system_id,formed_at,revision,rule_version,planets_required,planets_at_formation)
+        values(${u}::uuid,${e},${galaxy.systemObjectId}::uuid,${galaxy.formedAt}::timestamptz,${galaxy.revision},${galaxy.ruleVersion},${galaxy.planetsRequired},${galaxy.planetsAtFormation})`.execute(
+        tx,
+      );
+  },
   async saveObject(scope, o, refs) {
     const { tx, u, e } = owner(scope);
     await sql`insert into geography.objects(universe_id,privacy_epoch,id,semantic_key,payload,support_refs) values(${u}::uuid,${e},${o.id}::uuid,${o.key},${JSON.stringify(o)}::jsonb,${JSON.stringify(refs)}::jsonb)
