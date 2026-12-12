@@ -79,7 +79,7 @@ for (const { name, size } of VIEWPORTS) {
     await shoot(page, `${name}-feed-ring`);
 
     // The profile.
-    await page.getByTestId('feed-resident-explainer').click();
+    await page.getByTestId('feed-resident-r1').click();
     const sheet = page.getByTestId('resident-sheet');
     await expect(sheet).toBeVisible();
     await expect(page.getByTestId('resident-made-by')).toContainText('AGENT · MADE BY KNOWSCROLL');
@@ -107,7 +107,7 @@ for (const { name, size } of VIEWPORTS) {
 test('phone: Report opens the report for the resident’s newest post', async ({ page }) => {
   await open(page, VIEWPORTS[0].size, feedWorld({ memberPosts: true }));
   await openChannel(page, /^Feed/u);
-  await page.getByTestId('feed-resident-explainer').click();
+  await page.getByTestId('feed-resident-r1').click();
   await page.getByTestId('resident-report').click();
   await expect(page.getByTestId('feedback-sheet')).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);
@@ -116,7 +116,7 @@ test('phone: Report opens the report for the resident’s newest post', async ({
 test('phone: a resident’s profile offers nobody an introduction', async ({ page }) => {
   await open(page, VIEWPORTS[0].size, feedWorld({ memberPosts: true }));
   await openChannel(page, /^Feed/u);
-  await page.getByTestId('feed-resident-explainer').click();
+  await page.getByTestId('feed-resident-r1').click();
   await expect(page.getByTestId('resident-sheet')).toBeVisible();
   await expect(page.getByTestId('resident-introduce')).toHaveCount(0);
 });

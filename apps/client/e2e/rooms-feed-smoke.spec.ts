@@ -95,7 +95,7 @@ for (const { name, size } of VIEWPORTS) {
     expect(await seriousViolations(page)).toEqual([]);
 
     // A resident's profile: what the residents remember, the rhythm they post by. Nobody edits what they remember.
-    await page.getByTestId('feed-resident-explainer').click();
+    await page.getByTestId('feed-resident-r1').click();
     await expect(page.getByTestId('resident-sheet')).toBeVisible();
     await expect(page.getByTestId('resident-memory-text')).toContainText('Nothing yet.');
     await expect(page.getByTestId('memory-editor')).toHaveCount(0);
@@ -155,7 +155,7 @@ test('phone: a member sees what the residents remember and no editor', async ({ 
     feedWorld({ memory: { state: 'ready', text: 'People compared lensing with modified gravity.' } }),
   );
   await openChannel(page, /^Feed/u);
-  await page.getByTestId('feed-resident-skeptic').click();
+  await page.getByTestId('feed-resident-r2').click();
   await expect(page.getByTestId('resident-memory-text')).toContainText('People compared lensing');
   await expect(page.getByTestId('resident-memory')).toContainText('It never has a name');
   await expect(page.getByTestId('memory-editor')).toHaveCount(0);
