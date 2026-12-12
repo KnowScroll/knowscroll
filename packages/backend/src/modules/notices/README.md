@@ -11,7 +11,7 @@ joining. The module owns one table, the rule of who is told, and the person's ow
 2. `NOTICES.record` writes one row for each person told, in the same transaction as the message, and calls Social's `TELL_INBOXES` once
    for each recipient. After commit Ravi's own devices get a hint on his inbox scope (his universe and a revision, nothing else) and read
    `notices/read`.
-3. The list shows the room's name, Asha's profile, the first words of the message as they stand now, and when it came. If a moderator
+3. The list shows the room's name, Asha's profile, the first words of the message as they stand now, and when it came. If the operator
    hides the message, or its author's account is deleted, or Ravi leaves or turns the room Off, the notice is no longer shown and no longer
    counted: it never held the words, and Rooms says whether it may still be shown.
 4. Opening the room marks its mentions read (`notices/mark-read`); that bumps Ravi's own inbox head, so his other devices clear the badge.

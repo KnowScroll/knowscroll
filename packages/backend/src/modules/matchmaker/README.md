@@ -125,7 +125,7 @@ blocked with one another or all friends; only the closeness ranking and the nigh
 
 The three room commands are Rooms' (`apps/worker/src/rooms-operator.ts`, `rooms/adapters/engine-operator.ts`) and work on an engine room only,
 in every world: `rooms hide-message --room --message`, `rooms remove-person --room --account` (the person is never matched on that topic
-again) and `rooms close --room` (a closed room is read-only and no longer one of anybody's 3). Engine rooms have no moderator, so reports
+again) and `rooms close --room` (a closed room is read-only and no longer one of anybody's 3). The operator looks after engine rooms, so reports
 reach the operator. Each is recorded as the event `rooms.operator_action` with who ran it.
 
 ## What the room says of itself

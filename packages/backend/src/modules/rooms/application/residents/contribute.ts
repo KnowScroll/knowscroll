@@ -184,7 +184,7 @@ async function answer(
  * repair) and, when a sentence is flagged, one rewrite and its check, at most `ANSWER_PAID_ATTEMPTS` paid attempts in all, each on
  * its own run at that generation (D-270); (3) one transaction under the recording fence rechecks the asker is still a member of an
  * open room, stores the message with its provenance (role and prompt versions, model, attempt, how the answer came out) and closes
- * the writer's run. Nothing is stored when authority is gone: a member who left or was removed, a paused room, or an asker who
+ * the writer's run. Nothing is stored when authority is gone: a member who left or was removed, a room that is no longer open, or an asker who
  * paused, resumed or cleared their recording cancels the contribution even if the model had finished. While the asker's recording
  * is paused no call is made and the ask ends as failed, not counted.
  *

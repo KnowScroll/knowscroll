@@ -194,9 +194,9 @@ describe('private room invite links (real PostgreSQL)', () => {
       const outsider = await person();
       const roomId = await makePrivateRoom(world, maker);
       expect(await createLink(outsider, roomId)).toEqual({ kind: 'refused', code: 'unavailable' });
-      const library = await seedRoom(world);
-      unwrap(await joinRoom(world, maker, library.roomId));
-      expect(await createLink(maker, library.roomId)).toEqual({ kind: 'refused', code: 'unavailable' });
+      const engine = await seedRoom(world);
+      unwrap(await joinRoom(world, maker, engine.roomId));
+      expect(await createLink(maker, engine.roomId)).toEqual({ kind: 'refused', code: 'unavailable' });
       expect(await createLink(maker, randomUUID())).toEqual({ kind: 'refused', code: 'unavailable' });
       expect(
         await world.rooms.createRoomLink(maker.authority, { version, commandId: randomUUID(), roomId, extra: 1 }),
@@ -679,16 +679,16 @@ describe('private room invite links (real PostgreSQL)', () => {
 
     it('never joins a room of another kind, whatever the secret', async () => {
       const guest = await person();
-      const library = await seedRoom(world);
-      // Even a row that should not exist cannot open a library room: the rule is the room's kind.
+      const engine = await seedRoom(world);
+      // Even a row that should not exist cannot open an engine room: the rule is the room's kind.
       const maker = await person();
-      unwrap(await joinRoom(world, maker, library.roomId));
+      unwrap(await joinRoom(world, maker, engine.roomId));
       const secret = `ksri_${'k'.repeat(43)}`;
       await world.db
         .insertInto('rooms.invite_links')
         .values({
           link_id: randomUUID(),
-          room_id: library.roomId,
+          room_id: engine.roomId,
           token_hash: sha256(secret),
           created_by_account_id: maker.accountId,
           created_at: world.clock.now,
@@ -696,7 +696,7 @@ describe('private room invite links (real PostgreSQL)', () => {
         })
         .execute();
       expect(await joinByLink(guest, secret)).toEqual({ kind: 'refused', code: 'unavailable' });
-      expect(await isMember(guest, library.roomId)).toBe(false);
+      expect(await isMember(guest, engine.roomId)).toBe(false);
     });
   });
 });

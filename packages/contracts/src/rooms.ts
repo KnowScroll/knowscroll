@@ -63,8 +63,7 @@ import { ResolvedSnippetAnchorSchema, SnippetAnchorSchema, SnippetCardSchema, Th
 
 /**
  * Idea rooms (blueprint §17, D-051): a room bound to a library topic, the discussions held in it
- * and, in a discussion, the Reel or Scroll it is about. Rooms own their members, messages and
- * moderation. A room message is conversation, never consumption evidence: joining, chatting,
+ * and, in a discussion, the Reel or Scroll it is about. Rooms own their members and messages. A room message is conversation, never consumption evidence: joining, chatting,
  * pinning and asking an AI inhabitant create no exposure, observation or Keep. No answer says what
  * anyone has watched.
  *
@@ -689,7 +688,7 @@ export const RoomViewSchema = z.discriminatedUnion('status', [
     inhabitants: z.array(RoomInhabitantSchema).max(4),
     /** The room's General: where a member lands. It is not in `discussions`. */
     general: RoomDiscussionSummarySchema,
-    /** The other discussions: pinned first, then newest activity. A paused room can still be read. */
+    /** The other discussions: pinned first, then newest activity. A closed room can still be read. */
     discussions: z.array(RoomDiscussionSummarySchema).max(DISCUSSIONS_LISTED_MAX),
     canPost: z.boolean(),
     /** The caller's own settings in this room. */

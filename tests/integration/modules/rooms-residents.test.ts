@@ -875,7 +875,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
   });
 
   describe('the cast', () => {
-    it('gives every seeded room a named Explainer and Skeptic, labelled as AI', async () => {
+    it('gives an engine room a named Explainer and Skeptic, labelled as AI', async () => {
       const room = await gathering();
       const cast = await world.db
         .selectFrom('rooms.room_cast')

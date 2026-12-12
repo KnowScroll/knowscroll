@@ -245,7 +245,7 @@ export function makeChannels(p: RoomPorts) {
      * The caller has looked at a discussion up to this message, so its dot goes. Private bookkeeping, not a command: no receipt, no
      * hint to anyone, and the mark never moves back, so a repeat or an older call arriving late changes nothing. A number past the
      * newest message counts as the newest. A person who is not a current member, and a discussion that is not in this room, get the
-     * one `unavailable`. A closed or paused room can still be read, so it can still be marked.
+     * one `unavailable`. A closed room can still be read, so it can still be marked.
      */
     async markRead(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomReadMarkSchema>>> {
       const parsed = MarkRoomReadSchema.safeParse(input);

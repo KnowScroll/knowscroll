@@ -466,7 +466,7 @@ of a person's inputs and the nightly match run in the worker. Tests: `src/http/m
 ### Feedback and reports (#250, D-055)
 
 `FeedbackController` mounts private POSTs under `/v1/feedback/`: `not-interested`, `not-interested/undo`, `content-errors` and
-`abuse-reports`, and `RoomsController` adds `POST /v1/rooms/reports` for a room's moderators. Each is a command with a
+`abuse-reports` (a report on a room's message is stored and reaches the operator; no route lists it, D-501). Each is a command with a
 `commandId` (an identical retry answers the first outcome with `replayed: true`) and answers `Cache-Control: private, no-store`.
 A refusal is a catalogue problem: `ASSET_NOT_FOUND` (Not interested on missing or withdrawn content), `NOT_FOUND` (a report target that is
 missing, hidden or the caller's own: one answer), `TOO_MANY_REQUESTS` (25 reports in 24 hours), `COMMAND_KEY_REUSED`. No route returns a stored report to

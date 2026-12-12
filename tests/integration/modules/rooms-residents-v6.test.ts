@@ -530,7 +530,7 @@ describe('residents of Rooms v6 (real PostgreSQL, CI fixture model)', () => {
         }>`select handle from social.profiles where account_id = ${person.accountId}::uuid`.execute(world.db)
       ).rows[0]!.handle;
 
-    /** A library room in which Asha has her AI Off and has the room open, and Ravi, whose AI is on, has not. */
+    /** An engine room in which Asha has her AI Off and has the room open, and Ravi, whose AI is on, has not. */
     async function onlyAiOffIsHere() {
       const room = await quietRoom();
       unwrap(await setPreferences(world, room.asha, room.roomId, { aiLevel: 'off' }));

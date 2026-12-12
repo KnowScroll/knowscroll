@@ -186,7 +186,7 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
     return reel;
   }
 
-  /** A library room that `count` people have joined, and a discussion in it. */
+  /** An engine room that `count` people have joined, and a discussion in it. */
   async function room(count = 2, theWorld = world) {
     const { roomId } = await seedRoom(theWorld);
     const people: Friend[] = [];
@@ -811,7 +811,7 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
       expect(parsed).toEqual({ kind: 'refused', code: 'invalid_input' });
     });
 
-    it('works in a private room as it does in a library room', async () => {
+    it('works in a private room as it does in an engine room', async () => {
       const maker = await person();
       const friend = await person();
       await befriend(world.friends, maker, friend);
