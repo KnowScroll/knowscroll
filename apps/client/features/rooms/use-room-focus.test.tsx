@@ -22,6 +22,7 @@ const room = {
   name: 'Machine learning room',
   description: 'How computers learn.',
   topic: { kind: 'system' as const, id: 'machine-learning', label: 'Machine learning' },
+  kind: 'library' as const,
   joinRule: 'open' as const,
   status: 'open' as const,
 };

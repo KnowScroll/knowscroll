@@ -94,7 +94,7 @@ export async function startDecision(
   const [session, here, reels, startedToday] = await Promise.all([
     liveSession(p, lock, now),
     hereNow(p, lock, now),
-    p.readReels(scope, standing.room.topic, 1),
+    standing.room.topic === null ? Promise.resolve([]) : p.readReels(scope, standing.room.topic, 1),
     p.watches.startedSince(lock, dayStartOf(now)),
   ]);
   return startBlock({
@@ -119,9 +119,11 @@ export async function watchStrip(
   p: RoomPorts,
   scope: PersonalScopeTx,
   lock: RoomLock,
-  topic: { readonly kind: 'system' | 'planet'; readonly id: string },
+  topic: { readonly kind: 'system' | 'planet'; readonly id: string } | null,
   now: Date,
 ): Promise<RoomWatchStrip | undefined> {
+  // A room with no topic has no library to take a Reel from, so there is nothing to watch together.
+  if (topic === null) return undefined;
   if ((await liveSession(p, lock, now)) !== undefined) return { state: 'live' };
   return (await p.readReels(scope, topic, 1)).length > 0 ? { state: 'ready' } : undefined;
 }

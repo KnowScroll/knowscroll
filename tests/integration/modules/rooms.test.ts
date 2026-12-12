@@ -13,6 +13,7 @@ import {
   joined,
   libraryRoomSeeds,
   makeModerator,
+  makePrivateRoom,
   readDiscussion,
   roomWorld,
   say,
@@ -162,18 +163,15 @@ describe('idea rooms (real PostgreSQL)', () => {
       );
     });
 
-    it('lets a member invite a friend into an invite-only room, and nobody else in', async () => {
-      const { roomId, slug } = await seedRoom(world, { joinRule: 'invite_only' });
+    it('lets a member invite a friend into a private room, and nobody else in, and shows it to no one else', async () => {
       const founder = await seedFriend(world.db, world.friends);
-      await makeModerator(world, slug, founder);
       const friend = await seedFriend(world.db, world.friends);
       const stranger = await seedFriend(world.db, world.friends);
       await befriend(world.friends, founder, friend);
+      const roomId = await makePrivateRoom(world, founder);
 
-      expect(await readRoom(friend, roomId)).toMatchObject({
-        status: 'preview',
-        join: { allowed: false, reason: 'invite_only' },
-      });
+      // A private room is a room that does not exist for anyone who was not invited.
+      expect(await readRoom(friend, roomId)).toMatchObject({ status: 'unavailable' });
       const strangerInvite = await world.rooms.invite(founder.authority, {
         version,
         commandId: randomUUID(),
@@ -193,27 +191,14 @@ describe('idea rooms (real PostgreSQL)', () => {
         status: 'preview',
         invited: true,
         join: { allowed: true },
+        room: { kind: 'private', joinRule: 'invite_only' },
       });
       const list = unwrap(await world.rooms.list(friend.authority, { version, readId: randomUUID() }));
       expect(list.items).toMatchObject([{ standing: 'invited', room: { roomId } }]);
       unwrap(await joinRoom(world, friend, roomId));
       expect((await readRoom(friend, roomId)).status).toBe('member');
       expect((await joinRoom(world, stranger, roomId)).kind).toBe('refused');
-    });
-
-    it('opens a friends-of-members room to a friend of a member only', async () => {
-      const { roomId, slug } = await seedRoom(world, { joinRule: 'friends_of_members' });
-      const founder = await seedFriend(world.db, world.friends);
-      await makeModerator(world, slug, founder);
-      const friend = await seedFriend(world.db, world.friends);
-      const stranger = await seedFriend(world.db, world.friends);
-      await befriend(world.friends, founder, friend);
-      expect(await readRoom(stranger, roomId)).toMatchObject({
-        join: { allowed: false, reason: 'friend_of_member_needed' },
-      });
-      expect(await readRoom(friend, roomId)).toMatchObject({ join: { allowed: true } });
-      expect((await joinRoom(world, stranger, roomId)).kind).toBe('refused');
-      expect((await joinRoom(world, friend, roomId)).kind).toBe('ok');
+      expect((await readRoom(stranger, roomId)).status).toBe('unavailable');
     });
 
     it('pauses and resumes a room for a moderator only: members read, nobody posts, nobody joins', async () => {

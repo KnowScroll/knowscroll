@@ -11,6 +11,7 @@ import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.j
 import type { AiLevel } from '../domain/membership.js';
 import { RANK_RULES, arrange, windowStart, type FeedSort } from '../domain/feed-rank.js';
 import { dayStartOf, repliesShownTo } from '../domain/feed.js';
+import { RULES } from '../domain/kinds.js';
 import { hostOf, mayPost } from '../domain/posts.js';
 import { enterRoom } from './gate.js';
 import type { MemoryView } from './feed-ports.js';
@@ -156,7 +157,10 @@ export function makeFeed(p: RoomPorts) {
             posts,
             canPost: roomAcceptsPosts(status) && mayPost(postsToday),
             residents: inhabitantsOf(cast),
-            memory: memoryShown(await p.feed.memory(lock)),
+            // A room with no residents has no memory, whatever rows say.
+            memory: RULES[entered.standing.room.kind].residents
+              ? memoryShown(await p.feed.memory(lock))
+              : { state: 'none' },
             aiLevel: member.aiLevel,
             limits: limitsOf().feed,
           }),

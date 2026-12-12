@@ -124,6 +124,7 @@ const memberView = (patch: Partial<Member> = {}): Member => ({
     name: 'Space room',
     description: 'Stars.',
     topic: { kind: 'system', id: 'astronomy', label: 'Astronomy' },
+    kind: 'library',
     joinRule: 'open',
     status: 'open',
   },

@@ -114,7 +114,8 @@ export function makeWatch(p: RoomPorts) {
       const result = await p.withScope(authority, async (scope): Promise<Result<z.infer<typeof WatchReelsSchema>>> => {
         const entered = await enterRoom(p, scope, parsed.data.roomId, 'read');
         if (entered?.member === undefined) return refuse('unavailable');
-        const reels = await p.readReels(scope, entered.standing.room.topic, WATCH_REELS_MAX);
+        const { topic } = entered.standing.room;
+        const reels = topic === null ? [] : await p.readReels(scope, topic, WATCH_REELS_MAX);
         return ok(
           WatchReelsSchema.parse({ ...roomEnvelope(scope), readId: parsed.data.readId, status: 'ready', reels }),
         );
@@ -149,7 +150,10 @@ export function makeWatch(p: RoomPorts) {
           await settleWatch(p, lock, now);
           const block = await startDecision(p, scope, entered, now);
           if (block !== undefined) return refuse(block === 'too_many' ? 'rate_limited' : 'unavailable');
-          const [reel] = await p.readReels(scope, standing.room.topic, 1, { assetId: command.assetId });
+          const [reel] =
+            standing.room.topic === null
+              ? []
+              : await p.readReels(scope, standing.room.topic, 1, { assetId: command.assetId });
           if (reel === undefined || reel.durationMs > LONGEST_REEL_MS) return refuse('unavailable');
           return ok(async () => {
             const sessionId = p.newId();

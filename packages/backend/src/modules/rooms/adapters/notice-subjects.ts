@@ -22,7 +22,7 @@ export const readNoticeSubjects: ReadNoticeSubjects = async (scope, accountId, r
       ${refs.map((ref) => ref.discussionId)}::uuid[], ${refs.map((ref) => ref.messageSequence)}::bigint[],
       ${refs.map((ref) => ref.createdAt)}::timestamptz[], ${refs.map((ref) => ref.kind)}::text[]
     ) as ref(notice_id, room_id, discussion_id, sequence, created_at, kind)
-    join rooms.rooms room on room.room_id = ref.room_id
+    join rooms.rooms room on room.room_id = ref.room_id and room.status <> 'deleted'
     left join rooms.discussions discussion
       on discussion.discussion_id = ref.discussion_id and discussion.room_id = ref.room_id
     left join rooms.messages message

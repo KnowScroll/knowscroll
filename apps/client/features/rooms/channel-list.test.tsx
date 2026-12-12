@@ -2,7 +2,7 @@ import type * as React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { DisplayProvider } from '@knowscroll/ui';
 import { ChannelList } from './channel-list';
-import { channelsReady, channelsState, id, member, row } from './room-fixtures';
+import { channelsReady, channelsState, id, member, privateMember, row } from './room-fixtures';
 
 const wrap = (node: React.ReactNode) =>
   render(<DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>{node}</DisplayProvider>);
@@ -127,5 +127,15 @@ describe('the channel list (V5_P02)', () => {
     expect(screen.getByText('3 of 7')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Room menu' }));
     expect(calls.onRoomMenu).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the channel list of a private room', () => {
+  it('says it is a private room, and draws no sky and no residents', async () => {
+    await wrap(list({ view: privateMember('member') }));
+    expect(screen.getByText('A private room')).toBeOnTheScreen();
+    expect(screen.queryByTestId('channel-list-sky')).toBeNull();
+    expect(screen.queryByTestId('channel-list-residents')).toBeNull();
+    expect(screen.queryByText(/Invite-only/)).toBeNull();
   });
 });

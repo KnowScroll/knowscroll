@@ -376,7 +376,6 @@ describe('content cleanup-old-scrolls (real PostgreSQL)', () => {
           description: 'A CI fixture room about running models.',
           guidelines: 'Be kind.',
           topic: { kind: 'system', id: 'machine-learning' },
-          joinRule: 'open',
           cast: DEFAULT_CAST,
         },
       ],

@@ -71,6 +71,7 @@ export default defineConfig({
         'rooms-posts-smoke.spec.ts',
         'rooms-people-smoke.spec.ts',
         'rooms-quiet-smoke.spec.ts',
+        'rooms-private-smoke.spec.ts',
         'scroll-reader-smoke.spec.ts',
         'blocks-smoke.spec.ts',
         'payoff-smoke.spec.ts',

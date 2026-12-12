@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import {
+  CreatePrivateRoomSchema,
   MarkRoomReadSchema,
+  RenameRoomSchema,
+  RoomKindSchema,
+  RoomSummarySchema,
   ROOM_COUNT_AND_ACTIVITY_FIELDS,
   ROOM_HERE_COUNT_FROM,
   ROOM_MEMBERS_LISTED_MAX,
@@ -72,6 +76,7 @@ describe('who is here (D-069)', () => {
       room: {
         roomId: id(3),
         name: 'Room',
+        kind: 'library',
         description: 'A room',
         topic: { kind: 'system', id: 'machine-learning', label: 'Machine learning' },
         joinRule: 'open',
@@ -92,6 +97,7 @@ describe('the room list badges', () => {
   const room = {
     roomId: id(3),
     name: 'Black Hole Hours',
+    kind: 'library' as const,
     description: 'A room',
     topic: { kind: 'system' as const, id: 'physics', label: 'Physics' },
     joinRule: 'open' as const,
@@ -485,5 +491,62 @@ describe('the channel list, the people panel and the read mark', () => {
       { ...mark, commandId: id(5) },
     ])
       expect(MarkRoomReadSchema.safeParse(bad).success).toBe(false);
+  });
+});
+
+describe('private rooms', () => {
+  const kit = {
+    palette: { ground: 'midnight', accent: 'sun', ink: 'cream' },
+    emblem: { frame: 'circle', glyph: 'ringed-planet' },
+    motif: 'constellation',
+    motion: 'twinkle',
+    cast: { explainer: 'star', skeptic: 'hourglass' },
+  };
+  const make = {
+    version: 'rooms.v1',
+    commandId: id(1),
+    name: 'Sunday gang',
+    look: kit,
+    friendPersonIds: [id(2), id(3)],
+  };
+
+  it('names three kinds of room', () => {
+    expect(RoomKindSchema.options).toEqual(['engine', 'private', 'library']);
+  });
+
+  it('lets a room summary of a private room have no topic, and a library room keep one', () => {
+    const summary = {
+      roomId: id(3),
+      name: 'Sunday gang',
+      kind: 'private',
+      description: 'A private room for friends.',
+      joinRule: 'invite_only',
+      status: 'open',
+    };
+    expect(RoomSummarySchema.safeParse(summary).success).toBe(true);
+    expect(RoomSummarySchema.safeParse({ ...summary, kind: undefined }).success).toBe(false);
+    expect(RoomSummarySchema.safeParse({ ...summary, kind: 'public' }).success).toBe(false);
+  });
+
+  it('asks for a name, a look and friends, and nothing else', () => {
+    expect(CreatePrivateRoomSchema.safeParse(make).success).toBe(true);
+    expect(CreatePrivateRoomSchema.safeParse({ ...make, friendPersonIds: [] }).success).toBe(true);
+    for (const bad of [
+      { ...make, name: '   ' },
+      { ...make, name: 'x'.repeat(81) },
+      { ...make, name: 'tab\there' },
+      { ...make, look: { ...kit, motion: 'spin' } },
+      { ...make, friendPersonIds: [id(2), id(2)] },
+      { ...make, friendPersonIds: ['not-a-person'] },
+      { ...make, topic: { kind: 'system', id: 'physics' } },
+    ])
+      expect(CreatePrivateRoomSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it('trims a name and keeps any words in it', () => {
+    expect(CreatePrivateRoomSchema.parse({ ...make, name: '  Quiz night 🎲  ' }).name).toBe('Quiz night 🎲');
+    expect(RenameRoomSchema.parse({ version: 'rooms.v1', commandId: id(1), roomId: id(4), name: ' New ' }).name).toBe(
+      'New',
+    );
   });
 });

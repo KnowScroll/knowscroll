@@ -204,6 +204,8 @@ export interface RoomWorldOptions {
   readonly residentsEnabled?: boolean;
   /** The most stars a room earns on one UTC day (`KS_ROOMS_STARS_PER_DAY`); the default is three. */
   readonly starsPerDay?: number;
+  /** What a private room allows (`KS_ROOMS_PRIVATE_MAX_MEMBERS`, `KS_ROOMS_PRIVATE_PER_MAKER`); the defaults are twenty and five. */
+  readonly privateRooms?: { readonly maxMembers: number; readonly perMaker: number };
 }
 
 export async function roomWorld(
@@ -271,6 +273,7 @@ export async function roomWorld(
     now: () => clock.now,
     residentsEnabled: options.residentsEnabled ?? false,
     starsPerDay: options.starsPerDay ?? ROOM_STARS_PER_DAY_DEFAULT,
+    ...(options.privateRooms === undefined ? {} : { privateRooms: options.privateRooms }),
   };
   const ownerActive: CheckPersonalOwnerActive = identityScopeOwnerProviders()[0]!.useValue;
   const cases = talkCases(database.db, clock);
@@ -345,7 +348,6 @@ export async function seedRoom(
     description: 'A CI fixture room about running models.',
     guidelines: 'Be kind.',
     topic: { kind: 'system', id: 'machine-learning' },
-    joinRule: 'open',
     cast: DEFAULT_CAST,
     ...overrides,
   };
@@ -356,6 +358,38 @@ export async function seedRoom(
     .where('slug', '=', slug)
     .executeTakeFirstOrThrow();
   return { roomId: row.room_id, slug };
+}
+
+/** A look a person may give a private room: a kit of the closed vocabulary whose palette reads. */
+export const sampleLook = {
+  palette: { ground: 'midnight', accent: 'sun', ink: 'cream' },
+  emblem: { frame: 'circle', glyph: 'ringed-planet' },
+  motif: 'constellation',
+  motion: 'twinkle',
+  cast: { explainer: 'star', skeptic: 'hourglass' },
+} as const;
+
+/** The command that makes a private room, for a test to run or to compare. */
+export const makePrivateRoomInput = (
+  options: { readonly name?: string; readonly friends?: readonly Friend[]; readonly commandId?: string } = {},
+) => ({
+  version,
+  commandId: options.commandId ?? randomUUID(),
+  name: options.name ?? 'Sunday gang',
+  look: sampleLook,
+  friendPersonIds: (options.friends ?? []).map((friend) => friend.person.personId),
+});
+
+/**
+ * A person makes a private room and the room's ID comes back. The friends named must already be the maker's friends
+ * (`befriend`); each is invited, not joined.
+ */
+export async function makePrivateRoom(
+  world: RoomWorld,
+  maker: Friend,
+  options: { readonly name?: string; readonly friends?: readonly Friend[] } = {},
+): Promise<string> {
+  return unwrap(await world.rooms.createPrivateRoom(maker.authority, makePrivateRoomInput(options))).roomId;
 }
 
 /** Names an account a moderator of the room, as the operator would. */
