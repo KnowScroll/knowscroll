@@ -44,6 +44,7 @@ function invented(
     systemUnits: null,
     planetUnits: null,
     planetFacets: null,
+    galaxyPlanets: null,
     sceneFamily: concept.parent === null ? 'terraced.v1' : null,
     haze: concept.parent === null ? 'teal' : null,
   }));

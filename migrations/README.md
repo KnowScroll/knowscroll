@@ -391,6 +391,13 @@ text of 8 to 120 characters that ends in "?" (a check, added `NOT VALID` and val
 the table cannot see a node's kind, so the release planner refuses a question on a facet. A new question is a new revision made by a release; the immutability trigger
 of 0117 still refuses any rewrite of an old one. The question is outside the release digest. Additive for older processes, which never name the column: their
 inserts leave it null and they read the catalogue as before. Tests: `tests/integration/modules/catalogue-release.test.ts`.
+
+0137 adds `geography.galaxies` (#975, D-492): a subject that became a galaxy for one person, one row per person per subject (`universe_id`,
+`system_id`), with `formed_at`, the Geography `revision` it was written in, `rule_version`, `planets_required` and `planets_at_formation`. Personal,
+erased with the universe and on Clear, before the places it names. Written once in a Cartographer run's apply transaction and never updated (a trigger
+refuses every update); only erasure deletes it. It also adds the nullable `galaxy_planets` (0 to 12) to `content.concept_node_revisions`, a system's override
+of the planets a person must form for a galaxy, with a trigger that refuses it on a topic or a facet. Additive for older processes, which neither read nor
+write either; a person who qualified under an older process is promoted by their next structural delta of this release (a delta that only sets activity never writes a galaxy). While a galaxy row exists, the foreign key to `geography.objects` blocks an older process's erasure or Clear of the places: it fails closed and the job retries, as with 0128, until this release's erasure (which deletes galaxies first) runs.
 0138 deletes the room features Rooms v6 removed (#959, D-488). It deletes their rows first (the `today` and `intro` discussions and everything on them,
 the finds a scout posted, the scout, Spot the flaw and Launch stars with the constellations they no longer fill, a moderator's memory text, and every
 kit that was not the approved one), erases the summaries and the room memory that read a deleted message, then drops `ops.room_faces` and eleven tables

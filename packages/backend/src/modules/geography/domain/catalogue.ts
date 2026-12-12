@@ -11,6 +11,12 @@ export interface CatalogueTopic {
    * changed them freezes the same facts as before. A system sets `systemUnits`; a topic sets `planetUnits` and `planetFacets`.
    */
   readonly policy?: { readonly systemUnits?: number; readonly planetUnits?: number; readonly planetFacets?: number };
+  /**
+   * A system's override of how many of its planets a person must form for it to become their galaxy (D-492): 0 is never, 1 to 12 that
+   * number, absent leaves it to the rule (`domain/galaxy.ts`). Not part of `policy`, so it never enters the facts a run freezes:
+   * a galaxy is decided at apply, from the catalogue release the run pinned.
+   */
+  readonly galaxyPlanets?: number;
 }
 
 /**
@@ -36,6 +42,11 @@ export interface Catalogue {
    * everyone, and outside the release digest. A pair the release does not score is 0, so it never groups.
    */
   closeness(systemA: string, systemB: string): number;
+  /**
+   * What the galaxy rule reads of a system in this release (D-492): how many of its topics are servable (never a retired one) and
+   * its override. Zero topics and no override for an id that is not a system.
+   */
+  galaxyBasis(systemId: string): { readonly servableTopics: number; readonly galaxyPlanets: number | null };
 }
 
 export function catalogueOf(
@@ -43,6 +54,8 @@ export function catalogueOf(
   options: {
     readonly releaseId?: number;
     readonly retired?: ReadonlySet<string>;
+    /** Topics not yet servable (D-419): they are listed and can form, but do not count towards a galaxy. Every other topic is servable. */
+    readonly waiting?: ReadonlySet<string>;
     readonly acceptsMeaning?: Catalogue['acceptsMeaning'];
     readonly closeness?: Catalogue['closeness'];
   } = {},
@@ -55,6 +68,11 @@ export function catalogueOf(
     if (entry.parent !== null && !retired.has(entry.id))
       children.set(entry.parent, [...(children.get(entry.parent) ?? []), entry]);
   return {
+    galaxyBasis: (systemId) => ({
+      servableTopics: (children.get(systemId) ?? []).filter((entry) => !(options.waiting?.has(entry.id) ?? false))
+        .length,
+      galaxyPlanets: byId.get(systemId)?.galaxyPlanets ?? null,
+    }),
     releaseId: options.releaseId ?? 1,
     topic: (id) => byId.get(id),
     childrenOf: (systemId) => children.get(systemId) ?? [],

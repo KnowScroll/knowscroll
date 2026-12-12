@@ -17,7 +17,7 @@ function scopeReplying(respond: (request: Request) => Response | Promise<Respons
   });
 }
 const body = (overrides: Record<string, unknown> = {}) => ({
-  version: 'universe-place-groups.v1',
+  version: 'universe-place-groups.v2',
   universeId: account.universeId,
   privacyEpoch: 1,
   personalWatermark: 12,
@@ -25,20 +25,33 @@ const body = (overrides: Record<string, unknown> = {}) => ({
   superclusters: [{ id: id(10), name: 'Living things' }],
   clusters: [{ id: id(11), name: 'Seasons and weather', superclusterId: id(10) }],
   stars: [{ systemId: id(12), clusterId: id(11) }],
+  galaxies: [],
   ...overrides,
 });
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
 
 describe('readPlaceGroups (#871)', () => {
-  it('asks the groups route with no input and returns the groups unchanged', async () => {
+  it('asks the groups route for version 2 and returns the groups unchanged', async () => {
     const asked: { url: string; text: string }[] = [];
     const scope = scopeReplying(async (request) => {
       asked.push({ url: new URL(request.url).pathname, text: await request.text() });
       return json(body());
     });
     expect(await readPlaceGroups(scope)).toEqual({ status: 'ready', groups: body() });
-    expect(asked).toEqual([{ url: '/v1/universe/places/groups/read', text: '{}' }]);
+    expect(asked).toEqual([{ url: '/v1/universe/places/groups/read', text: '{"version":"universe-place-groups.v2"}' }]);
+  });
+
+  it('parses the galaxies the answer names', async () => {
+    const galaxies = [{ systemId: id(12), formedAt: '2026-12-12T10:00:00.000Z' }];
+    const scope = scopeReplying(() => json(body({ galaxies })));
+    expect(await readPlaceGroups(scope)).toEqual({ status: 'ready', groups: body({ galaxies }) });
+  });
+
+  it('refuses an answer of version 1, which holds no galaxies list', async () => {
+    const { galaxies: _none, ...old } = body({ version: 'universe-place-groups.v1' });
+    const scope = scopeReplying(() => json(old));
+    expect(await readPlaceGroups(scope)).toEqual({ status: 'unavailable', reason: 'invalid' });
   });
 
   it('says an empty answer is ready, never an error', async () => {
