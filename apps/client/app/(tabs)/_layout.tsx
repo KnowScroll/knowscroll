@@ -17,6 +17,11 @@ export default function TabsLayout() {
   const { breakpoint } = useDisplay();
   const insets = useSafeAreaInsets();
   const railed = usesRail(breakpoint);
+  // The page is drawn edge to edge (`viewport-fit=cover`, `public/index.html`): a phone's notch or cutout at a side (landscape) must
+  // not take a screen's content. Every tab but the Universe stands inside the sides; the Universe's sky draws under them and its
+  // own chrome stands inside them (`voyage/use-side-insets.ts`). The rail's margin already holds the left inset.
+  const rail = railed ? { marginLeft: railWidth(breakpoint) + insets.left } : null;
+  const insideSides = { ...rail, paddingLeft: railed ? 0 : insets.left, paddingRight: insets.right };
   return (
     <Tabs
       backBehavior="history"
@@ -24,11 +29,11 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarPosition: railed ? 'right' : 'bottom',
-        sceneStyle: railed ? { marginLeft: railWidth(breakpoint) + insets.left } : undefined,
+        sceneStyle: insideSides,
       }}
     >
       <Tabs.Screen name="explore" options={{ title: 'Explore' }} />
-      <Tabs.Screen name="universe" options={{ title: 'Universe' }} />
+      <Tabs.Screen name="universe" options={{ title: 'Universe', sceneStyle: rail ?? undefined }} />
       <Tabs.Screen name="conversations" options={{ title: 'Talk' }} />
       <Tabs.Screen name="saved" options={{ title: 'Keep' }} />
       {/* Not a tab: the bar draws only the four destinations; the avatar opens this route. */}

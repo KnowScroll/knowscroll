@@ -55,11 +55,16 @@ const target = (stop: VoyageTarget['stop'], systemId: string | null, planetId: s
 function rig(initial: VoyageTarget, scene: SpaceDefinition = definition, options: { web?: boolean } = {}) {
   const built = buildSpace(scene, size.width / size.height, 1);
   const showOnly: (string | null)[] = [];
+  const lights: [string, number][] = [];
   const space: BuiltSpace = {
     ...built,
     showOnly: (id) => {
       showOnly.push(id);
       built.showOnly(id);
+    },
+    light: (id, share) => {
+      lights.push([id, share]);
+      built.light(id, share);
     },
   };
   const frames: VoyageFrame[] = [];
@@ -128,6 +133,7 @@ function rig(initial: VoyageTarget, scene: SpaceDefinition = definition, options
     driver,
     frames,
     showOnly,
+    lights,
     renderer,
     compileAsync,
     step,
@@ -143,6 +149,54 @@ beforeEach(() => {
   jest.spyOn(performance, 'now').mockImplementation(() => (clock += 0.05));
 });
 afterEach(() => jest.restoreAllMocks());
+
+describe('the light on a place a finger is on', () => {
+  const lastShare = (lights: readonly [string, number][], id: string): number | undefined =>
+    [...lights].reverse().find(([lit]) => lit === id)?.[1];
+
+  it('eases a touched planet’s light up, and back down when the finger lifts, telling the scene each frame', () => {
+    const { control, step, lights } = rig(target('star', base.id));
+    for (let i = 0; i < 3; i += 1) step();
+    expect(lights).toEqual([]);
+    control.lit = PLANET;
+    step();
+    const first = lastShare(lights, PLANET)!;
+    expect(first).toBeGreaterThan(0);
+    expect(first).toBeLessThan(1);
+    for (let i = 0; i < 30; i += 1) step();
+    expect(lastShare(lights, PLANET)).toBeGreaterThan(0.99);
+    control.lit = null;
+    for (let i = 0; i < 60; i += 1) step();
+    expect(lastShare(lights, PLANET)).toBe(0);
+  });
+
+  it('is lit at once under reduced motion, and dark at once', () => {
+    const { control, step, lights } = rig(target('star', base.id));
+    control.reducedMotion = true;
+    step();
+    control.lit = base.id;
+    step();
+    expect(lastShare(lights, base.id)).toBe(1);
+    control.lit = null;
+    step();
+    expect(lastShare(lights, base.id)).toBe(0);
+  });
+
+  it('lights the star’s sun glow and a planet’s halo in the scene it is told of', () => {
+    const { control, step, built } = rig(target('star', base.id));
+    const sunGlow = (): number => {
+      const sun = built.anchors.find((anchor) => anchor.id === base.id)!.object;
+      return (sun.children.find((child) => (child as THREE.Sprite).isSprite) as THREE.Sprite).material.opacity;
+    };
+    const before = sunGlow();
+    control.lit = base.id;
+    for (let i = 0; i < 30; i += 1) step();
+    expect(sunGlow()).toBeGreaterThan(before);
+    control.lit = null;
+    for (let i = 0; i < 60; i += 1) step();
+    expect(sunGlow()).toBeCloseTo(before, 6);
+  });
+});
 
 describe('the voyage driver camera', () => {
   it('cuts straight to the stop of the first target, with no flight', () => {

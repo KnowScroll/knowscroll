@@ -73,6 +73,9 @@ import { ShipHandleContext, type ShipHandle } from './voyage/ship-handle';
 import { ShipSheet } from './voyage/ship-sheet';
 import { CAPTION_BELOW_GLOBE, captionBelowGlobe } from './voyage/voyage-chains';
 import { StageRoomContext } from './voyage/stage-room';
+import { railBoxes, railClearance } from './voyage/level-rail';
+import { railOf } from './voyage/rail-stops';
+import { useSideInsets } from './voyage/use-side-insets';
 import { globePlacement } from './planet/planet-globe';
 import { paletteOf } from './planet/planet-palette';
 import { planPlanet } from './planet/planet-plan';
@@ -173,6 +176,7 @@ export function UniverseSurface({
 }) {
   const { breakpoint } = useDisplay();
   const insets = useSafeAreaInsets();
+  const sides = useSideInsets();
   const { height: windowHeight } = useWindowDimensions();
   // Desktop navigation overlays the map; it never reserves a column.
   const wide = breakpoint === 'desktop';
@@ -222,6 +226,8 @@ export function UniverseSurface({
   // Where the open card's top edge stands, from the bottom of the stage, once the card and the stack under it are drawn.
   const [bottomStackHeight, setBottomStackHeight] = useState(0);
   const [captionHeight, setCaptionHeight] = useState(0);
+  /** Where the planet's title stands in its caption, once measured: the title keeps clear of the level rail's marks. */
+  const [titleBox, setTitleBox] = useState<{ readonly y: number; readonly height: number } | null>(null);
   // Where the header's block ends, for the stage's names (`StageRoomContext`).
   const [topHeight, setTopHeight] = useState(0);
   const [cardTopInStack, setCardTopInStack] = useState<number | undefined>(undefined);
@@ -617,6 +623,26 @@ export function UniverseSurface({
     voyage && !wide ? captionBelowGlobe(stageSize) : 0,
   );
   const captionTop = Math.min(usualCaptionTop, stageSize.height - bottomStackHeight - CAPTION_GAP - captionHeight);
+  // The level rail stands at the right edge, a third of the way down: on a short or narrow phone its current stop's name ("PLANET")
+  // would meet the end of a long title. The title is measured, and made to stop short of whatever mark reaches its lines.
+  const titleClear =
+    voyage && titleBox !== null && captionHeight > 0
+      ? railClearance(
+          railBoxes(
+            railOf('planet', {
+              otherUniverses: outer !== null,
+              ground: !visitor,
+              web: hasWeb,
+              groups: hasWeb && groupsRead !== null,
+            }),
+            stageSize,
+            wide,
+            sides.right,
+          ),
+          { top: captionTop + titleBox.y, bottom: captionTop + titleBox.y + titleBox.height },
+          stageSize.width - spacing[6] - sides.right,
+        )
+      : 0;
   // On a short phone the chips can leave the caption no room under a globe of the usual size: the caption then stands on
   // them, and the camera holds the globe small enough to stay clear of it (`globeRadiusPx`), easing as the chips change.
   const captionRaised =
@@ -643,6 +669,7 @@ export function UniverseSurface({
       <View
         style={[
           styles.caption,
+          { left: spacing[6] + sides.left, right: spacing[6] + sides.right },
           compactCaption ? styles.captionCompact : null,
           captionHeight > 0 ? { top: captionTop } : voyage && !wide ? { top: usualCaptionTop } : null,
         ]}
@@ -652,14 +679,22 @@ export function UniverseSurface({
         <Text variant="label" color={space.label2}>
           {`A planet in ${index.byId.get(shown.planet.parentId)?.label ?? 'your universe'}`}
         </Text>
-        <Text
-          variant="displayL"
-          heading={1}
-          color={space.label}
-          style={compactCaption ? styles.captionTitleCompact : styles.captionTitle}
+        <View
+          style={titleClear > 0 ? { marginRight: titleClear } : null}
+          onLayout={(event) => {
+            const { y, height } = event.nativeEvent.layout;
+            setTitleBox((was) => (was !== null && was.y === y && was.height === height ? was : { y, height }));
+          }}
         >
-          {shown.planet.label}
-        </Text>
+          <Text
+            variant="displayL"
+            heading={1}
+            color={space.label}
+            style={compactCaption ? styles.captionTitleCompact : styles.captionTitle}
+          >
+            {shown.planet.label}
+          </Text>
+        </View>
         {shown.planet.truthStatus === 'hypothetical' ? <Tag label="Hypothetical" variant="hypothetical" /> : null}
         <View style={compactCaption ? styles.globeHintCompact : styles.globeHint}>
           {voyage ? null : (
@@ -971,7 +1006,14 @@ export function UniverseSurface({
           {mapOpen ? null : (
             <View
               pointerEvents="box-none"
-              style={[styles.top, { paddingTop: insets.top + spacing[3] }]}
+              style={[
+                styles.top,
+                {
+                  paddingTop: insets.top + spacing[3],
+                  paddingLeft: layout.topControlsInset + sides.left,
+                  paddingRight: layout.topControlsInset + sides.right,
+                },
+              ]}
               // Measured for the new look's stage only: the shipping look renders exactly as it always has.
               {...(voyage
                 ? { onLayout: (event: LayoutChangeEvent) => setTopHeight(event.nativeEvent.layout.height) }
@@ -1005,7 +1047,14 @@ export function UniverseSurface({
           {mapOpen ? null : (
             <View
               pointerEvents="box-none"
-              style={[styles.bottom, { paddingBottom: bottomInset }]}
+              style={[
+                styles.bottom,
+                {
+                  paddingBottom: bottomInset,
+                  paddingLeft: layout.topControlsInset + sides.left,
+                  paddingRight: layout.topControlsInset + sides.right,
+                },
+              ]}
               onLayout={(event) => setBottomStackHeight(event.nativeEvent.layout.height)}
             >
               {view.kind === 'system' && state.lately && isDormant(index, view.system.objectId) ? (

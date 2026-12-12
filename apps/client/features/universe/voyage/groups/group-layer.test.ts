@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MAX_PIXEL_RATIO } from '../../space/frame-clock';
 import type { BuiltSpace } from '../../space/scene/build-scene';
 import { groupField } from './group-field';
+import { strongNameHalo, sceneryShare, SCENERY_ON_PHONE, starsLitShare, STARS_LIT_ON_PHONE } from './cluster-phone';
 import {
   ALPHA_DIM,
   ALPHA_FULL,
@@ -233,6 +234,31 @@ describe('the superclusters layer', () => {
     expect(uniform(space, 'history', 'uOpenSlot')).toBe(closed);
     expect(uniform(space, 'history', 'uOpen')).toBe(0);
     layer.dispose();
+  });
+
+  it('dims a cluster’s scenery on a phone, not on a tablet, and tells the shader how much', () => {
+    expect(sceneryShare(390)).toBe(SCENERY_ON_PHONE);
+    expect(sceneryShare(440)).toBe(SCENERY_ON_PHONE);
+    expect(sceneryShare(700)).toBe(1);
+    expect(sceneryShare(1440)).toBe(1);
+    expect(sceneryShare(570)).toBeGreaterThan(SCENERY_ON_PHONE);
+    expect(sceneryShare(570)).toBeLessThan(1);
+    const space = spaceOf();
+    const layer = createGroupLayer();
+    layer.attach(space, specs);
+    layer.show(frameOf(space));
+    expect(uniform(space, 'science', 'uScenery')).toBe(1);
+    layer.show(frameOf(space, { scenery: sceneryShare(390) }));
+    expect(uniform(space, 'science', 'uScenery')).toBe(SCENERY_ON_PHONE);
+    layer.dispose();
+  });
+
+  it('lights a cluster’s stars a little as they stand on a phone, and none on a tablet', () => {
+    expect(starsLitShare(390)).toBe(STARS_LIT_ON_PHONE);
+    expect(starsLitShare(1024)).toBe(0);
+    expect(STARS_LIT_ON_PHONE).toBeLessThan(1);
+    expect(strongNameHalo(390)).toBe(true);
+    expect(strongNameHalo(1024)).toBe(false);
   });
 
   it('sets a clump’s dots lighter than a thread’s and caps a dot at the mock’s speck: the constants and their uniforms', () => {

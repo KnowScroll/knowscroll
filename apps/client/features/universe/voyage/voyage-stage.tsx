@@ -14,8 +14,17 @@ import {
   useState,
   useSyncExternalStore,
   type ComponentRef,
+  type ReactNode,
 } from 'react';
-import { Platform, Pressable, StyleSheet, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
+import {
+  Animated,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+  type GestureResponderEvent,
+  type ViewStyle,
+} from 'react-native';
 import { useIsFocused } from 'expo-router';
 import Svg from 'react-native-svg';
 import type { CollectionLandmark } from '@knowscroll/client-core';
@@ -47,6 +56,8 @@ import { INITIAL_FRAME } from '../universe-camera';
 import { placeLabels, type LabelRequest, type UniverseView } from '../universe-layout';
 import type { UniverseMapSession } from '../universe-session';
 import { calmNames } from './calm-names';
+import { strongNameHalo } from './groups/cluster-phone';
+import { NameFadeIn } from './name-fade';
 import { GroupNames } from './groups/group-names';
 import {
   clusterOfStar,
@@ -63,6 +74,7 @@ import { LevelRail, railBoxes, railTargets } from './level-rail';
 import { NOWHERE, type Stands } from './ground-home';
 import { GROUND_SIZE, shipBoxOf } from './ship-ground';
 import { KeyScopeContext } from './key-scope';
+import { useSideInsets } from './use-side-insets';
 import { useStageKeys } from './use-stage-keys';
 import { createVoyageController, type VoyageController, type VoyageInputs } from './voyage-controller';
 import { FallInContext } from './fall-in';
@@ -78,7 +90,7 @@ import { ShipHandleContext } from './ship-handle';
 import { NAME_LEAST, nameOpacity, smoothStep } from './screen-effects';
 import { BirthCoreLayer } from './birth/birth-core-layer';
 import type { BirthHolder } from './birth/birth-holder';
-import { DESKTOP_WIDTH, LABEL_BANDS, nameBands, StageRoomContext, type StageRoom } from './stage-room';
+import { DESKTOP_WIDTH, LABEL_BANDS, nameBands, safeStrips, StageRoomContext, type StageRoom } from './stage-room';
 import { useBirthHold } from './birth/use-birth-hold';
 import { SceneEffects, StageEffects, useScreenEffects, type ScreenEffects } from './screen-layers';
 import { StationLayer } from './station-layer';
@@ -324,6 +336,26 @@ export function VoyageStage({
     ...(groupsOn ? { placeGroups: voyageGroups } : {}),
   };
   const [controller] = useState(() => createVoyageController(inputs));
+  // The place a finger, a mouse or the keyboard is on: lit in the sky and its name brought forward. Cleared when a flight
+  // starts, as the finger has done its work.
+  const [lit, setLit] = useState<string | null>(null);
+  const litNow = useRef<string | null>(null);
+  const light = useCallback(
+    (id: string, on: boolean) => {
+      const next = on ? id : litNow.current === id ? null : litNow.current;
+      if (next === litNow.current) return;
+      litNow.current = next;
+      setLit(next);
+      controller.setLit(next);
+    },
+    [controller],
+  );
+  useEffect(() => {
+    if (!flying || litNow.current === null) return;
+    litNow.current = null;
+    setLit(null);
+    controller.setLit(null);
+  }, [flying, controller]);
   // Before `SpaceView`'s own effects: under reduced motion it redraws its one still frame there, and that frame must
   // already see where you are now.
   useLayoutEffect(() => controller.sync(inputs));
@@ -350,8 +382,21 @@ export function VoyageStage({
       },
     };
   }, [outer, groupsOn, groups, inView, systemId]);
-  const railMarks = useMemo(() => railBoxes(rail, size, desktop), [rail, size, desktop]);
-  const railHits = useMemo(() => railTargets(rail, size, desktop), [rail, size, desktop]);
+  // A notch or cutout at a side (landscape) takes that strip: the sky draws under it, but the rail, the names and the buttons
+  // stand inside it.
+  const insets = useSideInsets();
+  const strips = useMemo(
+    () => safeStrips(size, { left: insets.left, right: insets.right }),
+    [size, insets.left, insets.right],
+  );
+  const railMarks = useMemo(
+    () => [...railBoxes(rail, size, desktop, insets.right), ...strips],
+    [rail, size, desktop, insets.right, strips],
+  );
+  const railHits = useMemo(
+    () => [...railTargets(rail, size, desktop, insets.right), ...strips],
+    [rail, size, desktop, insets.right, strips],
+  );
   /** The place the camera is at: its name wins a crowded spot. */
   const focusId = inputs.target.regionId ?? inputs.target.planetId ?? inputs.target.systemId;
   /** On the ground, the opened region the ship stands on: its name is a "you are here" pill under the ship. */
@@ -404,10 +449,7 @@ export function VoyageStage({
           calm={calmNames(named, index, state.lately)}
           written={STOPS[stop].written}
           room={room}
-          keepOff={[
-            ...railBoxes(rail, size, desktop),
-            ...(sun?.visible === true ? [squareAround(sun, SUN_CLEARANCE)] : []),
-          ]}
+          keepOff={[...railMarks, ...(sun?.visible === true ? [squareAround(sun, SUN_CLEARANCE)] : [])]}
           railHits={railHits}
           size={size}
           effects={effects}
@@ -418,6 +460,8 @@ export function VoyageStage({
           hereId={hereId}
           hereAt={hereAt}
           ground={stop === 'ground'}
+          litId={lit}
+          onLight={light}
           onPlace={(id) => void session.focus(id)}
           {...((stop === 'planet' && !visitor) ||
           (stop === 'ground' && ((planet?.labels.length ?? 0) > 0 || onMap !== undefined))
@@ -452,13 +496,15 @@ export function VoyageStage({
       state.reducedMotion,
       state.lately,
       index,
-      rail,
+      railMarks,
       railHits,
       desktop,
       visitor,
       effects,
       birth,
       room,
+      lit,
+      light,
     ],
   );
 
@@ -571,6 +617,7 @@ export function VoyageStage({
         stops={rail}
         height={size.height}
         desktop={desktop}
+        inset={insets.right}
         onGo={(to) => void goToStop(session, view, stop, to, railSwitch)}
       />
       <FlightLine
@@ -587,6 +634,7 @@ export function VoyageStage({
             : null
         }
         size={size}
+        reducedMotion={state.reducedMotion}
         onSkip={controller.skip}
       />
     </View>
@@ -677,14 +725,20 @@ const FLIGHT_LINE_TOP = { phone: 226, desktopShare: 0.2 } as const;
 function FlightLine({
   to,
   size,
+  reducedMotion,
   onSkip,
 }: {
   readonly to: string | null;
   readonly size: { readonly width: number; readonly height: number };
+  readonly reducedMotion: boolean;
   readonly onSkip: () => void;
 }) {
   const top = size.width >= DESKTOP_WIDTH ? size.height * FLIGHT_LINE_TOP.desktopShare : FLIGHT_LINE_TOP.phone;
+  // The line stands inside a notch or cutout at either side.
+  const insets = useSideInsets();
   const line = to === null ? null : `Going to ${to} · tap to skip`;
+  // The line comes in with the flight and fades as the ship arrives, instead of vanishing: the words stay while they fade.
+  const written = useFadingLine(line, reducedMotion);
   return (
     <>
       {/* Never in the keyboard's tab order: between flights it is invisible, and during one focus on it would fall to the
@@ -704,18 +758,53 @@ function FlightLine({
       {/* Always there, so a screen reader hears the line when it appears, once; empty between flights. */}
       <View
         pointerEvents="none"
-        style={[styles.flightLine, { top }]}
+        style={[styles.flightLine, { top, left: spacing[4] + insets.left, right: spacing[4] + insets.right }]}
         accessibilityLiveRegion="polite"
         testID="voyage-flight-line"
       >
-        {line === null ? null : (
-          <Text variant="label" color={space.label} align="center" testID="voyage-flight">
-            {line}
-          </Text>
+        {written.text === null ? null : (
+          <Animated.View style={{ opacity: written.opacity }}>
+            <Text variant="label" color={space.label} align="center" testID="voyage-flight">
+              {written.text}
+            </Text>
+          </Animated.View>
         )}
       </View>
     </>
   );
+}
+
+/** How long the flight line takes to come in, and to go as the ship arrives. */
+const LINE_IN_MS = 160;
+const LINE_OUT_MS = 480;
+
+/**
+ * The words of the flight line and how much of them shows: they come in when a flight starts and are kept while they fade
+ * out after it ends. Under reduced motion they are there while the flight is and gone with it.
+ */
+function useFadingLine(line: string | null, reducedMotion: boolean): { text: string | null; opacity: Animated.Value } {
+  const [opacity] = useState(() => new Animated.Value(0));
+  const [kept, setKept] = useState<string | null>(line);
+  // The newest words are kept for the fade after the flight. Set while rendering, as React asks for a value worked out from
+  // the props.
+  if (line !== null && line !== kept) setKept(line);
+  useEffect(() => {
+    if (line !== null) {
+      if (reducedMotion) opacity.setValue(1);
+      else Animated.timing(opacity, { toValue: 1, duration: LINE_IN_MS, useNativeDriver: false }).start();
+      return;
+    }
+    if (reducedMotion) {
+      opacity.setValue(0);
+      return;
+    }
+    const out = Animated.timing(opacity, { toValue: 0, duration: LINE_OUT_MS, useNativeDriver: false });
+    out.start(({ finished }) => {
+      if (finished) setKept(null);
+    });
+    return () => out.stop();
+  }, [line, reducedMotion, opacity]);
+  return { text: line ?? (reducedMotion ? null : kept), opacity };
 }
 
 /** The planet the camera is at or going to, as the driver draws it: its world, what is charted and its palette. */
@@ -854,6 +943,8 @@ function VoyageOverlay({
   hereId,
   hereAt,
   ground,
+  litId,
+  onLight,
   onPlace,
   onBare,
   onStation,
@@ -891,6 +982,10 @@ function VoyageOverlay({
   readonly hereAt: Point | null;
   /** The camera is at the ground: a region's name is written heavier and larger. */
   readonly ground: boolean;
+  /** The place a finger, a mouse or the keyboard is on: its name comes forward (the scene lights it). */
+  readonly litId: string | null;
+  /** A place's button is touched, hovered or focused (`on`), or that ends. */
+  readonly onLight: (id: string, on: boolean) => void;
   readonly onPlace: (id: string) => void;
   /**
    * A tap on the planet's land that no name took, under every name: focuses the opened region there, or on bare ground
@@ -946,6 +1041,8 @@ function VoyageOverlay({
   // "What we have in common" dims the rest of the sky and the names of the systems that are not shared.
   const ringed = search?.shows === 'common' || search?.shows === 'rings' ? new Set(search.lit ?? []) : undefined;
   const dims = search?.shows === 'common';
+  // At a cluster's stop on a phone the stars' names have a wider dark halo: the scenery behind them is busy.
+  const haloed = stop === 'cluster' && strongNameHalo(size.width);
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <SceneEffects effects={effects} size={size} stop={stop} visitor={visitor} desktop={desktop} />
@@ -1010,18 +1107,23 @@ function VoyageOverlay({
                   variant="plain"
                   calm={calm.has(anchor.id)}
                   fade={fades.get(anchor.id) ?? 1}
+                  lit={litId === anchor.id}
                 />
               </View>
             ) : (
-              <MapLabel
-                label={name}
-                text={writtenName(anchor, hereId)}
-                variant={
-                  anchor.id === hereId ? 'here' : anchor.kind === 'region' ? (ground ? 'ground' : 'land') : 'plain'
-                }
-                calm={calm.has(anchor.id)}
-                fade={fades.get(anchor.id) ?? 1}
-              />
+              <WrapRegionName fade={anchor.kind === 'region'} reducedMotion={reducedMotion}>
+                <MapLabel
+                  label={name}
+                  text={writtenName(anchor, hereId)}
+                  variant={
+                    anchor.id === hereId ? 'here' : anchor.kind === 'region' ? (ground ? 'ground' : 'land') : 'plain'
+                  }
+                  calm={calm.has(anchor.id)}
+                  fade={fades.get(anchor.id) ?? 1}
+                  lit={litId === anchor.id}
+                  strongHalo={haloed && anchor.kind === 'system'}
+                />
+              </WrapRegionName>
             )}
             <BodyTarget
               x={box.x}
@@ -1036,6 +1138,7 @@ function VoyageOverlay({
                     : anchor.name
               }
               {...(kind && !shared ? { kind } : {})}
+              onLight={(on) => onLight(anchor.id, on)}
               onPress={() => (anchor.kind === 'station' ? onStation(anchor.id) : onPlace(anchor.id))}
               testID={`voyage-${anchor.kind}-${anchor.id}`}
             />
@@ -1045,6 +1148,19 @@ function VoyageOverlay({
       {search && ringed === undefined ? <SearchSky answer={search} anchors={stars} size={size} scale={bodies} /> : null}
     </View>
   );
+}
+
+/** A region's name comes in over a moment as it is first drawn (`name-fade.tsx`); every other name is as it was. */
+function WrapRegionName({
+  fade,
+  reducedMotion,
+  children,
+}: {
+  readonly fade: boolean;
+  readonly reducedMotion: boolean;
+  readonly children: ReactNode;
+}) {
+  return fade ? <NameFadeIn reducedMotion={reducedMotion}>{children}</NameFadeIn> : children;
 }
 
 /**
