@@ -96,6 +96,12 @@ export function galaxyDistances(scale: GalaxyScale, size: ViewSize): GalaxyDista
   };
 }
 
+/**
+ * How far the camera stands from the star a galaxy was, before it outgrew it: the star's whole reach at a star's share of
+ * the short side. The moment of promotion starts here and ends at the galaxy stop (`galaxy-moment.ts`).
+ */
+export const formerStarDistance = (size: ViewSize): number => fitDistance(SYSTEM_REACH, STAR_SHARE, size);
+
 /** A galaxy as it stands this frame: where it is, how big, and how it is tipped and turned. */
 export interface GalaxyPose {
   readonly centre: Vec3;
