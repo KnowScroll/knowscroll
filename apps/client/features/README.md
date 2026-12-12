@@ -59,6 +59,15 @@ Room resident messages retain their AI badge and use `conversation_starter` for 
 spell (D-396). The resident controls show identity, availability and Ask actions without a repeated instruction
 paragraph. The existing first-visit notice and AI here settings explain reading and visibility; #667 owns room layout.
 
+Residents are written for the room (Rooms v6, #964, D-496; V6_P03, V6_P06, V6_P07). A resident's name, colour and role words come from its
+cast row: on its messages (the ring says "resident, AI" to a screen reader), its mention chip, the @ picker's "Living here" and the people
+("Living here · written for this room", with the footer that residents speak only while someone is here and never message you
+privately). A scene's lines are ordinary resident messages (`trigger: 'scene'`, why-line "Talking it over while you are here"). "Quiet for
+N minutes" stands above the first line. The last line names one person: it is tinted "Mentions you" for them, its time line reads "Asks a
+person in", and "Residents wait for a person now" stands under it. A welcome's time line reads "The room opened". "Residents are resting
+today" is one line under the header while the room view says so. The words that come from the messages alone are in
+`packages/client-core/src/room-residents.ts`.
+
 Room composers offer a roster in three sections when @ is typed at a word boundary: "Here now" (people with a fresh
 presence lease), "In this room" and "Living here" (the residents; no section in a room without them). The menu is labelled
 "People and residents to mention". "In this room" is the room's other current members, from the people read (`useRoomMembers`, D-493); a room too big to list

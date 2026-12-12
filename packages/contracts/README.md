@@ -1461,6 +1461,13 @@ Rooms also carries `conversation_starter` as an unprompted speech trigger (D-396
 shape and AI-level visibility rules. Readers must recognise this trigger to display a starter; no member identity,
 prompt or model reasoning is added to the wire. The backend rooms README owns admission and suppression rules.
 
+Rooms v6 (#964, D-496) writes residents per room. `ResidentRoleSchema` is the four roles (`explainer`, `skeptic`, `storyteller`, `connector`), `ResidentIdSchema` a resident's
+ID inside its room (`r1` to `r9`; a room has two or three) and `RESIDENT_COLOURS` the swatch words a resident may wear. `InhabitantIdSchema` is gone. An AI author, a room's resident,
+the resident status of a discussion and a resident's profile carry `residentId` and `role`, and the first three also the `name` and `colour` the room gave it; the label and the
+blurb are fixed by the role (`AI_INHABITANT_LABELS`, `AI_INHABITANT_BLURBS`: "Explains, with finds from the library", "Pushes back when a claim goes too far", "Tells the story
+behind it", "Connects it to other things"). `AskInhabitantSchema` and its acceptance name `residentId`. These shapes are strict, so a client built before them refuses a room that
+carries them until it updates.
+
 Rooms v6 (#964) adds two speech triggers: `scene` (one line of a short exchange between residents while a person is in the room) and
 `room_opened` (an engine room's welcome). `RoomLimits.unprompted` no longer has `perDay` (the 40 a day is gone): it says `turnsPerMessage` and
 `turnsPerPersonHour`, the two rates a room earns its unprompted turns by, next to the hourly ceiling; the member's `RoomView` carries

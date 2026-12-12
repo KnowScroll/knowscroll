@@ -1097,7 +1097,7 @@ Talk (`/conversations`) lists the person's rooms and invitations under the conve
   Reel), Channels (general, Feed, pinned topics), Threads with "All N", and who lives here. A row has one shape: an icon, a name, one small
   line (`channelLine`), a red dot that reads "new", and a Live tag only on a running Watch together. Showing a channel moves the person's
   read mark (`markRead`) and its dot goes. The people (`people-panel.tsx`, `useRoomMembers`) are "Here now", "Not here now" with a coarse
-  last-here and "Living here", with the ring mark "resident, AI". The "+" in the message box (`plus-menu.tsx`) offers Share a Reel or Scroll
+  last-here and "Living here · written for this room", with the ring mark "resident, AI". The "+" in the message box (`plus-menu.tsx`) offers Share a Reel or Scroll
   and New thread. The room menu (`room-menu.tsx`) holds About and guidelines, AI here (only with residents), Pins, Room sky, a
   moderator's tools and Leave; Notifications come later. `/rooms/<id>/threads` (`all-threads-screen.tsx`) is every thread with the Hot, New
   and Unanswered sorts (`topics-list.tsx`, "Share into room" in `share-into-room-sheet.tsx`; moderator Pause and Resume in `room-parts.tsx`).
@@ -1109,7 +1109,7 @@ Talk (`/conversations`) lists the person's rooms and invitations under the conve
   `ThreadEncounter` (given a `readHref`, so a Scroll opens in the ordinary reader), `ShareMomentSheet`, `SnippetCard` and the
   composer. There is no Ask bar: a resident is asked by an @mention or from a message's menu, and what an ask that ended without a reply came to is one line above the composer. `room-messages.tsx` draws a person's bubble, an AI inhabitant's (its label above, then an ordinary
   message with its resident's colour as a thick left edge; no dotted box and no footnote, R3 C1, D-237), a card, and the markers for a removed message, a deleted account and a message from someone the reader blocked (a moderator who blocked the author gets it collapsed with "Show for moderation", and the options to remove it). An open discussion reads afresh when the person comes back to it, and when the Friends session announces an accepted block or unblock (`announceBlocksChanged`, a counter in the scope's query cache). `inhabitant-bar.tsx` is the only way an inhabitant speaks: a button to ask each one, with the reason when it
-  cannot be asked. `message-options-sheet.tsx` holds "Start a topic from this message", "Ask Nova about this", "Other side",
+  cannot be asked. `message-options-sheet.tsx` holds "Start a topic from this message", "Ask <name> about this" (the resident's name in the room), "Other side",
   "Challenge" and "Useful" (v3 R-3, D-167, D-168; a resident that is busy or resting is named with the reason and its button
   is off), "Start a thread from this" and the moderator's remove and restore; a resident's answer to an ask says "Asked by Lena ·
   The other side" (`ask-words.ts`, `resident-message.tsx`) and has Challenge and Other side beside it. `start-topic-sheet.tsx` is
