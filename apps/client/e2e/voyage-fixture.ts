@@ -22,6 +22,8 @@ export const VOYAGE_READS: ReadonlySet<string> = new Set([
   '/v1/universe/formation/read',
   '/v1/universe/places/groups/read',
   '/v1/rooms/stations',
+  // The app's own notices: the banner reads them on every screen (D-494).
+  '/v1/notices/read',
   ...COLLECTION_READS,
 ]);
 

@@ -583,6 +583,20 @@ export async function everyStoreSeeder(
           joined_order: 1,
         })
         .execute();
+      // Authored erasure-only galaxy (#975): the fixture system as a subject that became the person's galaxy.
+      await tx
+        .insertInto('geography.galaxies')
+        .values({
+          universe_id: person.universeId,
+          privacy_epoch: 1,
+          system_id: geographyObjectId,
+          formed_at: new Date().toISOString(),
+          revision: 1,
+          rule_version: 'galaxy-rule.v1',
+          planets_required: 3,
+          planets_at_formation: 3,
+        })
+        .execute();
       await tx
         .insertInto('geography.relations')
         .values({
