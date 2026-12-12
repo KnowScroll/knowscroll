@@ -20,8 +20,12 @@ void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
  * pixel at offset `d` from a lens reads the background at `d · (1 - θE² / max(|d|, R)²)` from that lens's centre, the
  * shift faded out between 3R and 6R; shifts add. Where that falls off the picture it is the sky's own colour (the
  * renderer's clear colour, 0x020308), never a smear of the edge.
+ *
+ * A lens with a `ring` (a black hole's, whose R is its shadow and θE lies outside it) also lights its Einstein ring:
+ * where the sky is pulled into a ring round the shadow, at θE from the centre, what is there is made brighter, by the
+ * ring's strength, and a little of the galaxy's own warm light is added, so the bent sky reads as a ring.
  */
-const FRAGMENT = /* glsl */ `uniform sampler2D map; uniform vec4 lenses[${LENS_SLOTS}]; uniform vec2 view; varying vec2 vUv;
+const FRAGMENT = /* glsl */ `uniform sampler2D map; uniform vec4 lenses[${LENS_SLOTS}]; uniform float rings[${LENS_SLOTS}]; uniform vec2 view; varying vec2 vUv;
 void main(){
   vec2 p = vUv * view; vec2 shift = vec2(0.0);
   for (int i = 0; i < ${LENS_SLOTS}; i++) { vec4 l = lenses[i]; if (l.w <= 0.0) continue;
@@ -29,7 +33,11 @@ void main(){
     shift -= d * (l.w * l.w / (reach * reach)) * (1.0 - smoothstep(${FADE_START.toFixed(1)} * l.z, ${FADE_END.toFixed(1)} * l.z, r)); }
   vec2 src = vUv + shift / view;
   bool off = src.x < 0.0 || src.y < 0.0 || src.x > 1.0 || src.y > 1.0;
-  gl_FragColor = off ? vec4(0.0078, 0.0118, 0.0314, 1.0) : texture2D(map, src); }`;
+  vec4 sky = off ? vec4(0.0078, 0.0118, 0.0314, 1.0) : texture2D(map, src);
+  float lift = 0.0;
+  for (int i = 0; i < ${LENS_SLOTS}; i++) { vec4 l = lenses[i]; if (l.w <= 0.0 || rings[i] <= 0.0) continue;
+    float x = (length(p - l.xy) - l.w) / (0.22 * l.w); lift += rings[i] * exp(-x * x); }
+  gl_FragColor = vec4(sky.rgb * (1.0 + 3.4 * lift) + vec3(1.0, 0.8, 0.52) * 0.1 * lift, 1.0); }`;
 
 export interface SkyPass {
   /**
@@ -55,13 +63,19 @@ export function createSkyPass(): SkyPass {
     magFilter: THREE.LinearFilter,
   });
   const slots = Array.from({ length: LENS_SLOTS }, () => new THREE.Vector4(0, 0, 0, 0));
+  const rings = new Array<number>(LENS_SLOTS).fill(0);
   const view = new THREE.Vector2(1, 1);
   const material = new THREE.ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
     depthTest: false,
     depthWrite: false,
-    uniforms: { map: { value: target.texture }, lenses: { value: slots }, view: { value: view } },
+    uniforms: {
+      map: { value: target.texture },
+      lenses: { value: slots },
+      rings: { value: rings },
+      view: { value: view },
+    },
   });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   quad.frustumCulled = false;
@@ -80,6 +94,7 @@ export function createSkyPass(): SkyPass {
         // The shader measures from the bottom of the view; layout measures from the top.
         if (lens === undefined) slot.set(0, 0, 0, 0);
         else slot.set(lens.x, view.y - lens.y, lens.radius, lens.einstein);
+        rings[index] = lens?.ring ?? 0;
       });
 
       const layers = space.camera.layers.mask;

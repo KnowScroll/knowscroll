@@ -10,9 +10,9 @@
 import { galaxyHaze, HAZE_REACH, HAZE_SIZE } from './galaxy-haze';
 import { SPIRAL_COLOURS, type SpiralPoints } from './galaxy-shape';
 import type { GalaxyShape } from './galaxy-shape';
-import { SHIP_BAND, SHIP_BOARD_CENTRE, SHIP_COLOURS, SHIP_FLAME_ROOT, SHIP_PATHS, SHIP_PORTHOLE } from '../ship-art';
 import { fallRings, fallSmear, fallStreaks, fallVignette, reddened, type ShipMark, type StreakArc } from './fall-marks';
 import type { FallMoment } from './fall-run';
+import { shipSolid, type SolidFace } from './ship-solid';
 import {
   fieldCamera,
   TWINKLE_LEVELS,
@@ -132,25 +132,20 @@ function paintStreaks(
   ctx.restore();
 }
 
-let shipPaths: Record<keyof typeof SHIP_PATHS, Path2D> | null = null;
-const shipPath = (name: keyof typeof SHIP_PATHS): Path2D => {
-  shipPaths ??= {
-    flame: new Path2D(SHIP_PATHS.flame),
-    flame2: new Path2D(SHIP_PATHS.flame2),
-    fins: new Path2D(SHIP_PATHS.fins),
-    body: new Path2D(SHIP_PATHS.body),
-    shade: new Path2D(SHIP_PATHS.shade),
-    nose: new Path2D(SHIP_PATHS.nose),
-  };
-  return shipPaths[name];
-};
-
-/** The ship, as the prototype's `drawShip` draws it: nose up the board, `size` points across, the flame breathing. */
-function paintShip(ctx: CanvasRenderingContext2D, hole: HolePaint, mark: ShipMark, time: number): void {
+/**
+ * Draws the solid's polygons at `(x, y)` on `ctx`: the pull's stretch along the way to the hole (this canvas's own
+ * transform, over the solid), then the ship's heading and size. Reddening is each face's colour pulled toward dark red.
+ */
+function drawFaces(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  mark: ShipMark,
+  faces: readonly SolidFace[],
+): void {
   const colour = (hex: string): string => reddened(hex, mark.redden);
   ctx.save();
-  ctx.globalAlpha = mark.alpha;
-  ctx.translate(hole.x + mark.dx, hole.y + mark.dy);
+  ctx.translate(x, y);
   if (mark.stretch !== 1 || mark.squeeze !== 1) {
     // Stretched along the way to the hole, squeezed across it: the ship only; nothing else is bent.
     ctx.rotate(mark.radial);
@@ -159,36 +154,62 @@ function paintShip(ctx: CanvasRenderingContext2D, hole: HolePaint, mark: ShipMar
   }
   ctx.rotate(mark.heading);
   ctx.scale(mark.size / 60, mark.size / 60);
-  ctx.translate(-SHIP_BOARD_CENTRE.x, -SHIP_BOARD_CENTRE.y);
-  if (mark.flame > 0.02) {
-    ctx.save();
-    ctx.translate(SHIP_FLAME_ROOT.x, SHIP_FLAME_ROOT.y);
-    ctx.scale(1, 0.4 + mark.flame * (0.9 + 0.2 * Math.sin(time * 40)));
-    ctx.translate(-SHIP_FLAME_ROOT.x, -SHIP_FLAME_ROOT.y);
-    ctx.fillStyle = colour(SHIP_COLOURS.flame);
-    ctx.fill(shipPath('flame'));
-    ctx.fillStyle = colour(SHIP_COLOURS.flame2);
-    ctx.fill(shipPath('flame2'));
-    ctx.restore();
+  ctx.lineJoin = 'round';
+  for (const face of faces) {
+    ctx.beginPath();
+    ctx.moveTo(face.points[0]!, face.points[1]!);
+    for (let at = 2; at < face.points.length; at += 2) ctx.lineTo(face.points[at]!, face.points[at + 1]!);
+    ctx.closePath();
+    ctx.fillStyle = colour(face.fill);
+    ctx.fill();
+    ctx.lineWidth = face.rimWidth;
+    ctx.strokeStyle = colour(face.rim);
+    ctx.stroke();
   }
-  ctx.fillStyle = colour(SHIP_COLOURS.fins);
-  ctx.fill(shipPath('fins'));
-  ctx.fillStyle = colour(SHIP_COLOURS.body);
-  ctx.fill(shipPath('body'));
-  ctx.fillStyle = colour(SHIP_COLOURS.shade);
-  ctx.fill(shipPath('shade'));
-  ctx.fillStyle = colour(SHIP_COLOURS.nose);
-  ctx.fill(shipPath('nose'));
-  ctx.fillStyle = colour(SHIP_COLOURS.band);
-  ctx.fillRect(SHIP_BAND.x, SHIP_BAND.y, SHIP_BAND.width, SHIP_BAND.height);
-  ctx.fillStyle = colour(SHIP_COLOURS.porthole);
-  ctx.strokeStyle = colour(SHIP_COLOURS.portholeRim);
-  ctx.lineWidth = SHIP_PORTHOLE.rim;
-  ctx.beginPath();
-  ctx.arc(SHIP_PORTHOLE.x, SHIP_PORTHOLE.y, SHIP_PORTHOLE.radius, 0, FULL_TURN);
-  ctx.fill();
-  ctx.stroke();
   ctx.restore();
+}
+
+/** A canvas a faint ship is drawn whole on and then laid over the picture, so its overlapping faces do not show through each other. */
+let scratch: HTMLCanvasElement | null = null;
+
+/**
+ * The ship, as a solid (`ship-solid.ts`): turned, tipped and lit by the hole, `size` points across its board, its flame
+ * breathing. A faint ship (the pull's copies) is drawn whole at full strength on a scratch canvas, then laid over at its
+ * own strength: faces drawn translucent one by one would show their seams and the faces behind them.
+ */
+function paintShip(ctx: CanvasRenderingContext2D, hole: HolePaint, mark: ShipMark, time: number): void {
+  // The way to the hole, from the ship, in the ship's own frame (the canvas turns it by its heading).
+  const toX = -mark.dx;
+  const toY = -mark.dy;
+  const cos = Math.cos(mark.heading);
+  const sin = Math.sin(mark.heading);
+  const faces = shipSolid({
+    pitch: mark.pitch,
+    roll: mark.roll,
+    light: { x: toX * cos + toY * sin, y: -toX * sin + toY * cos },
+    lit: mark.lit,
+    flame: mark.flame > 0.02 ? 0.4 + mark.flame * (0.9 + 0.2 * Math.sin(time * 40)) : 0,
+  });
+  const x = hole.x + mark.dx;
+  const y = hole.y + mark.dy;
+  if (mark.alpha >= 0.98) {
+    drawFaces(ctx, x, y, mark, faces);
+    return;
+  }
+  // The stretched ship is at most about 2.5 times its size long, and its flame a little more.
+  const side = Math.ceil(mark.size * 5);
+  scratch ??= document.createElement('canvas');
+  if (scratch.width < side || scratch.height < side) {
+    scratch.width = side;
+    scratch.height = side;
+  }
+  const inner = scratch.getContext('2d');
+  if (inner === null) return;
+  inner.clearRect(0, 0, scratch.width, scratch.height);
+  drawFaces(inner, side / 2, side / 2, mark, faces);
+  ctx.globalAlpha = mark.alpha;
+  ctx.drawImage(scratch, 0, 0, side, side, x - side / 2, y - side / 2, side, side);
+  ctx.globalAlpha = 1;
 }
 
 /** What the marks over the galaxy are drawn from, for the steps from the flight in to the dive. */

@@ -4,8 +4,9 @@
  * (`fall-paint.ts`) draws what it is handed and decides nothing.
  *
  * Only the background bends in the new look, and bodies never do. So the spiralling matter, the rings of bent sky and
- * the smear of the frame are marks laid over the picture, and the ship keeps its shape unless the gallery's
- * `stretch=1` asks for the prototype's stretched and reddened ship (the owner's question 2, to be decided from a clip).
+ * the smear of the frame are marks laid over the picture. The ship is the one body that is stretched, and only the ship:
+ * in the pull it is stretched along the way in, squeezed across, reddened and darkened, with fainter copies behind it
+ * (the prototype's, the owner's choice in round 2), turned and lit as a solid (`ship-solid.ts`).
  */
 import { smootherstep } from '../../animation/easing';
 import { clamp, frac, lerp, smooth } from '../../space/paint';
@@ -202,6 +203,11 @@ export interface ShipMark {
   readonly stretch: number;
   readonly squeeze: number;
   readonly radial: number;
+  /** How it is turned as a solid (`ship-solid.ts`): the nose tipped toward (+) or away from you, and rolled about its length, radians. */
+  readonly pitch: number;
+  readonly roll: number;
+  /** How strongly the hole's light falls on it, 0 to 1. */
+  readonly lit: number;
   /** 0 to 1: how far it has gone red and dark (0: its own colours). */
   readonly redden: number;
   /** The engine's glow behind it, as an offset from the hole's centre, a radius in pixels and an alpha; null in the pull. */
@@ -214,7 +220,10 @@ const SHIP_SQUASH = 0.85;
 /** The ship holds at 2.6 hole radii; it comes in from 6.5. */
 const SHIP_HOLD = 2.6;
 const SHIP_FAR = 6.5;
-const SHIP_SIZE = 36;
+/** The ship is as large as the hole's rim is wide (a hole radius across the board), never under the prototype's 36 points. */
+const SHIP_SIZE_MIN = 36;
+const SHIP_SIZE_MAX = 96;
+export const shipSize = (holePx: number): number => clamp(holePx * 0.95, SHIP_SIZE_MIN, SHIP_SIZE_MAX);
 
 const onEllipse = (angle: number, radius: number): { dx: number; dy: number } => ({
   dx: Math.cos(angle) * radius,
@@ -236,12 +245,16 @@ export function edgeShip(seconds: number, holePx: number, time: number): ShipMar
     dx: at.dx + shake,
     dy: at.dy + shake * 0.6,
     heading: radial + Math.PI / 2,
-    size: SHIP_SIZE,
+    size: shipSize(holePx),
     flame: 0.75 + 0.25 * Math.sin(time * 23),
     alpha,
     stretch: 1,
     squeeze: 1,
     radial,
+    // Holding against the pull it rocks, so its roundness shows: nose a little toward you, rolling slowly to and fro.
+    pitch: 0.32 + 0.1 * Math.sin(time * 1.7),
+    roll: 0.55 * Math.sin(time * 1.1) + 0.25,
+    lit: 0.75,
     redden: 0,
     glow: {
       dx: at.dx + Math.cos(SHIP_ANGLE + Math.PI) * 16,
@@ -253,14 +266,15 @@ export function edgeShip(seconds: number, holePx: number, time: number): ShipMar
 }
 
 /**
- * The ship in the pull, `q` of the way through it: dragged round and in, smaller as it goes and gone by the end. With
- * `stretch` it is the prototype's: stretched along the way in, squeezed across, reddened and darkened, with three
- * fainter copies of it a little behind (the gallery's variant, for the owner to choose). Without, it keeps its shape and
- * colour, and is alone.
+ * The ship in the pull, `q` of the way through it: dragged round and in, smaller as it goes and gone by the end. It is the
+ * prototype's: stretched along the way in, squeezed across, reddened and darkened, with three fainter copies of it a little
+ * behind. As a solid it tips its tail away from you into the dive (the near end grows, the whole shortens) and rolls over
+ * faster as the pull wins, the hole's light on it growing as it nears. The last mark is the ship; the three before are
+ * its copies, faintest first.
  */
-export function pullShips(q: number, holePx: number, time: number, stretch: boolean): ShipMark[] {
+export function pullShips(q: number, holePx: number, time: number): ShipMark[] {
   const marks: ShipMark[] = [];
-  for (let behind = stretch ? 3 : 0; behind >= 0; behind -= 1) {
+  for (let behind = 3; behind >= 0; behind -= 1) {
     const along = clamp(q - behind * 0.045);
     const alpha = (behind > 0 ? 0.22 - behind * 0.05 : 1) * (1 - smooth(0.8, 1, along));
     if (alpha <= 0.01) continue;
@@ -270,13 +284,16 @@ export function pullShips(q: number, holePx: number, time: number, stretch: bool
       dx: at.dx,
       dy: at.dy,
       heading: radial + Math.PI / 2,
-      size: SHIP_SIZE * (1 - 0.3 * along),
+      size: shipSize(holePx) * (1 - 0.3 * along),
       flame: Math.max(0, 0.8 - 1.6 * along) * (0.6 + 0.4 * Math.sin(time * 40)),
       alpha,
-      stretch: stretch ? 1 + 2.8 * along * along : 1,
-      squeeze: stretch ? 1 - 0.5 * along : 1,
+      stretch: 1 + 2.8 * along * along,
+      squeeze: 1 - 0.5 * along,
       radial,
-      redden: stretch && along > 0.15 ? along : 0,
+      pitch: 0.32 - 1.25 * Math.pow(along, 1.3),
+      roll: 0.55 * Math.sin(time * 1.1) + 0.25 + 3.4 * along * along,
+      lit: 0.75 + 0.25 * along,
+      redden: along > 0.15 ? along : 0,
       glow: null,
     });
   }

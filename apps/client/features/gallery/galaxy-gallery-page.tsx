@@ -679,7 +679,6 @@ export function GalaxyGalleryPage() {
           onDragStart={fall.startDrag}
           onDrag={fall.drag}
           smearFrom={galaxyCanvas}
-          stretch={fallParams?.stretch ?? false}
           smear={fallParams?.smear ?? true}
           flat={fall.flat}
           onSkip={fall.skip}

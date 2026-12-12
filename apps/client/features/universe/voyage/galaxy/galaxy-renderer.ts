@@ -5,8 +5,8 @@
  *
  * - the deep field: the trial's star boxes (`sky-boxes.ts`, driven by `star-boxes.ts` as the voyage drives them), so the
  *   sky behind slides by depth as the camera moves and streaks in a fast flight;
- * - the spiral's 3,600 points (each twinkling a little, as the trial's stars do) and its glow, made once, on the
- *   background layer, so the black hole's lens bends them with the deep field;
+ * - the spiral's 3,600 points (each twinkling a little, as the trial's stars do), the crowded middle's 1,100 and its glow,
+ *   made once, on the background layer, so the black hole's lens bends them with the deep field;
  * - its stars, each an ordinary solar system (`buildSystem`) drawn `starScale` of its size on its arm slot, never bent;
  * - the black hole at the middle, one square facing the camera with its own shader (`black-hole-shader.ts`), and one
  *   lens round it through the trial's sky pass (`sky-pass.ts`), so only the background bends.
@@ -24,7 +24,7 @@ import { BACKGROUND_LAYER } from '../../space/scene/sky';
 import type { SpaceSystemDefinition } from '../../space/space-definition';
 import type { SpaceSurface } from '../../space/space-surface';
 import { CLUSTER_RADIUS } from '../groups/group-layout';
-import { EINSTEIN_SHARE, type Lens } from '../sky-lens';
+import type { Lens } from '../sky-lens';
 import { createSkyPass } from '../sky-pass';
 import { createStarBoxes } from '../star-boxes';
 import { focalOf, type ViewSize } from '../voyage-chains';
@@ -33,7 +33,14 @@ import { smooth } from '../../space/paint';
 import { BLACK_HOLE_FRAGMENT, BLACK_HOLE_VERTEX, QUAD_RADII } from './black-hole-shader';
 import { galaxyHaze, HAZE_REACH } from './galaxy-haze';
 import { galaxyLook, type GalaxyLook } from './galaxy-look';
-import { SPIRAL_COLOURS, spiralPoints, starSlot, type GalaxyShape } from './galaxy-shape';
+import {
+  corePoints,
+  SPIRAL_COLOURS,
+  spiralPoints,
+  starSlot,
+  type GalaxyShape,
+  type SpiralPoints,
+} from './galaxy-shape';
 import { HOLE_FLOOR_PX, HOLE_SHARE, leanFor, type GalaxyDistances, type GalaxyScale } from './galaxy-stops';
 import { systemFade, type SystemFade } from './system-fade';
 
@@ -121,6 +128,10 @@ export interface GalaxyRenderer {
   dispose(options?: { releaseContext?: boolean }): void;
 }
 
+/** The hole's Einstein radius, in shadow radii: just outside the shadow, so the sky it shows between them is turned over. */
+const HOLE_EINSTEIN = 1.28;
+/** The crowded middle's stars are this much dimmer than the spiral's, so they never drown the hole's disc. */
+const CORE_BRIGHTNESS = 0.62;
 /** No turn: a ring handed over keeps its own tilt. */
 const STILL = new THREE.Quaternion();
 /** The camera looks down at the map's plane from 30 degrees (`voyage-view.ts`). */
@@ -154,8 +165,7 @@ const premultipliedAdd = {
   depthWrite: false,
 } as const;
 
-function makeSpiral(world: GalaxyWorld, pixelRatio: number) {
-  const spiral = spiralPoints(world.name, world.shape);
+function makePoints(world: GalaxyWorld, pixelRatio: number, spiral: SpiralPoints, brightness = 1) {
   const count = spiral.sizes.length;
   const positions = new Float32Array(count * 3);
   for (let index = 0; index < count * 3; index += 1) positions[index] = spiral.positions[index]! * world.scale.radius;
@@ -166,7 +176,7 @@ function makeSpiral(world: GalaxyWorld, pixelRatio: number) {
   for (let index = 0; index < count; index += 1) {
     const [red, green, blue] = palette[spiral.colours[index]!]!;
     // Plain starlight a little brighter than the warm and pink ones, as the prototype's alphas have it.
-    const glow = spiral.colours[index] === 0 ? 0.85 : 0.75;
+    const glow = (spiral.colours[index] === 0 ? 0.85 : 0.75) * brightness;
     colours.set([red * glow, green * glow, blue * glow], index * 3);
     phases[index] = random();
   }
@@ -287,8 +297,11 @@ export function createGalaxyRenderer(surface: SpaceSurface, world: GalaxyWorld):
   const disc = new THREE.Group();
   galaxy.add(disc);
   scene.add(galaxy);
-  const spiral = makeSpiral(world, surface.pixelRatio);
+  const spiral = makePoints(world, surface.pixelRatio, spiralPoints(world.name, world.shape));
   disc.add(spiral.points);
+  // The crowded middle: the stars the hole's lens bends into arcs when you are close to it.
+  const core = makePoints(world, surface.pixelRatio, corePoints(world.name), CORE_BRIGHTNESS);
+  disc.add(core.points);
   const haze = makeHaze(world);
   disc.add(haze.mesh);
   const stars = world.stars.map((definition, ordinal) => {
@@ -365,9 +378,11 @@ export function createGalaxyRenderer(surface: SpaceSurface, world: GalaxyWorld):
       }
 
       haze.material.color.setScalar(look.haze);
-      spiral.uniforms.opacity.value = look.points;
-      spiral.uniforms.reach.value = frame.distance;
-      spiral.uniforms.time.value = frame.motion ? frame.t : 0;
+      for (const points of [spiral, core]) {
+        points.uniforms.opacity.value = look.points;
+        points.uniforms.reach.value = frame.distance;
+        points.uniforms.time.value = frame.motion ? frame.t : 0;
+      }
       for (const [ordinal, star] of stars.entries()) {
         const near = frame.dayside?.star === ordinal ? frame.dayside.share : 0;
         star.built.sun.setCloseUp(1 - 0.85 * near, 1 - 0.85 * near, 1 - smooth(0.3, 1, near));
@@ -413,12 +428,21 @@ export function createGalaxyRenderer(surface: SpaceSurface, world: GalaxyWorld):
       hole.uniforms.motion.value = frame.motion ? 1 : 0;
       hole.uniforms.alpha.value = look.hole;
 
-      // One lens, the hole's: the deep field and the spiral behind it bend; nothing drawn over them does.
-      const lensRadius = holePx * 2.4;
+      // One lens, the hole's: the deep field, the spiral and the crowded middle behind it bend; nothing drawn over them
+      // does. Its group is its shadow, and the Einstein ring lies just outside it (`HOLE_EINSTEIN` shadows out), so the
+      // sky is pulled into arcs round the shadow and brightens there into a ring.
       const lensShare = look.hole * smooth(8, 14, holePx) * (1 - smooth(380, 460, holePx));
       const lenses: Lens[] =
         lensShare > 0 && middle.depth > 0
-          ? [{ x: middle.x, y: middle.y, radius: lensRadius, einstein: EINSTEIN_SHARE * lensRadius * lensShare }]
+          ? [
+              {
+                x: middle.x,
+                y: middle.y,
+                radius: holePx,
+                einstein: HOLE_EINSTEIN * holePx * lensShare,
+                ring: lensShare,
+              },
+            ]
           : [];
       renderer.info.autoReset = false;
       renderer.info.reset();

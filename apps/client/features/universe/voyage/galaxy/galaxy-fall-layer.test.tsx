@@ -63,7 +63,6 @@ const props = (run: FallRun, t: number, overrides: Partial<GalaxyFallLayerProps>
   onDragStart: jest.fn(),
   onDrag: jest.fn(),
   smearFrom: null,
-  stretch: false,
   smear: true,
   flat: false,
   onSkip: jest.fn(),

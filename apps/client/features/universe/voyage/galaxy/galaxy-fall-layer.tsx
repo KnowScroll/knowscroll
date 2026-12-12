@@ -69,8 +69,7 @@ export interface GalaxyFallLayerProps {
   readonly onDrag: (dx: number, dy: number) => void;
   /** The galaxy's own canvas, for the smear. */
   readonly smearFrom: CanvasImageSource | null;
-  /** The owner's gallery switches: the stretched and reddened ship, and the smear of the frame. */
-  readonly stretch: boolean;
+  /** The owner's gallery switch: the smear of the frame. */
   readonly smear: boolean;
   /** The flat stand-in is drawn in place of the shader. */
   readonly flat: boolean;
@@ -280,7 +279,7 @@ export function GalaxyFallLayer(props: GalaxyFallLayerProps) {
         paintFall(ctx, { ...marks, ships: [edgeShip(moment.seconds, hole.radius, t)] });
         return;
       case 'pull':
-        paintFall(ctx, { ...marks, ships: pullShips(moment.q, hole.radius, t, props.stretch) });
+        paintFall(ctx, { ...marks, ships: pullShips(moment.q, hole.radius, t) });
         return;
       case 'dive':
         paintFall(ctx, { ...marks, ships: [] });

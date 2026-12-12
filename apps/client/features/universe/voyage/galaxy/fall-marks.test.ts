@@ -9,6 +9,7 @@ import {
   fallWords,
   plungeFadeIn,
   pullShips,
+  shipSize,
   reddened,
   STREAKS,
 } from './fall-marks';
@@ -136,7 +137,7 @@ describe('the ship', () => {
     expect(Math.hypot(held.dx, held.dy / 0.85)).toBeCloseTo(62 * 2.6, 0);
     expect(far.alpha).toBe(0);
     expect(held.alpha).toBe(1);
-    expect(held.size).toBe(36);
+    expect(held.size).toBe(shipSize(62));
   });
 
   it('shakes harder as the pull nears, and not at all at first', () => {
@@ -149,18 +150,11 @@ describe('the ship', () => {
 
   it('is lit behind by an engine glow at the edge, and not in the pull', () => {
     expect(edgeShip(1, 62, 0).glow).not.toBeNull();
-    expect(pullShips(0.5, 62, 0, false)[0]!.glow).toBeNull();
+    expect(pullShips(0.5, 62, 0)[0]!.glow).toBeNull();
   });
 
-  it('keeps its shape in the pull by default: one ship, not stretched, not red', () => {
-    const [ship, ...rest] = pullShips(0.6, 62, 1, false);
-    expect(rest).toEqual([]);
-    expect(ship).toMatchObject({ stretch: 1, squeeze: 1, redden: 0 });
-    expect(ship!.size).toBeLessThan(36);
-  });
-
-  it('is stretched along the way in, squeezed across, reddened and followed by three fainter copies, in the gallery variant', () => {
-    const ships = pullShips(0.6, 62, 1, true);
+  it('is stretched along the way in, squeezed across, reddened and followed by three fainter copies', () => {
+    const ships = pullShips(0.6, 62, 1);
     expect(ships).toHaveLength(4);
     const lead = ships[ships.length - 1]!;
     expect(lead.stretch).toBeCloseTo(1 + 2.8 * 0.36);
@@ -170,9 +164,24 @@ describe('the ship', () => {
     [0.07, 0.12, 0.17].forEach((alpha, index) => expect(ships[index]!.alpha).toBeCloseTo(alpha, 6));
   });
 
+  it('is as large as the hole is wide, never under 36 points nor over 96', () => {
+    expect(shipSize(10)).toBe(36);
+    expect(shipSize(60)).toBeCloseTo(57);
+    expect(shipSize(500)).toBe(96);
+    expect(pullShips(0.2, 60, 0).at(-1)!.size).toBeLessThan(shipSize(60));
+  });
+
+  it('turns as a solid: the tail tips away and the roll grows through the pull, the hole lighting it more as it nears', () => {
+    const early = pullShips(0.2, 62, 0).at(-1)!;
+    const late = pullShips(0.7, 62, 0).at(-1)!;
+    expect(late.pitch).toBeLessThan(early.pitch);
+    expect(late.roll).toBeGreaterThan(early.roll);
+    expect(late.lit).toBeGreaterThan(early.lit);
+    expect(edgeShip(1.5, 62, 0).pitch).toBeGreaterThan(0);
+  });
+
   it('is gone by the end of the pull; only the faintest trace of the copies is left', () => {
-    expect(pullShips(1, 62, 1, false)).toEqual([]);
-    for (const ship of pullShips(1, 62, 1, true)) expect(ship.alpha).toBeLessThan(0.06);
+    for (const ship of pullShips(1, 62, 1)) expect(ship.alpha).toBeLessThan(0.06);
   });
 
   it('draws the ship in its own colours until it reddens', () => {

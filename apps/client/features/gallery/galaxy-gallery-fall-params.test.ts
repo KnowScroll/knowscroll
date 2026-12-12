@@ -14,11 +14,10 @@ describe('what the galaxy gallery reads of the fall', () => {
     expect(readFallParams({ fall: 'all' })?.start).toBe('in');
   });
 
-  it("keeps the ship's shape, smears the frame and lets the page choose the shader, by default", () => {
+  it('smears the frame and lets the page choose the shader, by default', () => {
     expect(readFallParams({ fall: 'pull' })).toEqual({
       start: 'pull',
       only: false,
-      stretch: false,
       smear: true,
       shader: 'auto',
       look: null,
@@ -31,7 +30,6 @@ describe('what the galaxy gallery reads of the fall', () => {
       readFallParams({
         fall: 'jet',
         only: '1',
-        stretch: '1',
         smear: '0',
         flat: '1',
         look: '0.5,-0.25',
@@ -40,7 +38,6 @@ describe('what the galaxy gallery reads of the fall', () => {
     ).toEqual({
       start: 'jet',
       only: true,
-      stretch: true,
       smear: false,
       shader: 'flat',
       look: [0.5, -0.25],

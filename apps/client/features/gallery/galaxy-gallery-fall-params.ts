@@ -12,8 +12,6 @@ export interface FallGalleryParams {
   readonly start: FallStart;
   /** Stop after this step instead of going on to the next (a film of each step alone). */
   readonly only: boolean;
-  /** The owner's question 2: the ship stretched and reddened in the pull. Off: it keeps its shape. */
-  readonly stretch: boolean;
   /** The frame smeared toward the hole in the flight in and the dive. On. */
   readonly smear: boolean;
   /** `flat=1`: the flat picture in place of the shader; `flat=0`: never the flat picture; otherwise the page decides. */
@@ -32,7 +30,7 @@ const number = (value: string | undefined): number | null => {
 };
 
 /**
- * Reads `fall` (`in`, `edge`, `pull`, `dive`, `plunge`, `inside` or `jet`; `1` is `in`), `only=1`, `stretch=1`, `smear=0`,
+ * Reads `fall` (`in`, `edge`, `pull`, `dive`, `plunge`, `inside` or `jet`; `1` is `in`), `only=1`, `smear=0`,
  * `flat=1` or `flat=0`, `look=yaw,pitch` and `to` (a star's name, for `fall=jet`). Null when `fall` is absent or unknown.
  */
 export function readFallParams(raw: Raw): FallGalleryParams | null {
@@ -45,7 +43,6 @@ export function readFallParams(raw: Raw): FallGalleryParams | null {
   return {
     start,
     only: first(raw['only']) === '1',
-    stretch: first(raw['stretch']) === '1',
     smear: first(raw['smear']) !== '0',
     shader: flat === '1' ? 'flat' : flat === '0' ? 'shader' : 'auto',
     look: yaw === undefined || yaw === null || pitch === undefined || pitch === null ? null : [yaw, pitch],
