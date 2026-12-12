@@ -168,9 +168,15 @@ function VoyageGalleryStage({
     const { width, height } = event.nativeEvent.layout;
     if (width > 0 && height > 0) setSize({ width, height });
   };
+  // The tabs' layout stands the Universe after the shell's rail, with the left inset in its margin, from a tablet's width up.
+  const insets = useSafeAreaInsets();
+  const { breakpoint } = useDisplay();
   if (surface)
     return (
-      <View testID="voyage-gallery-stage" style={styles.stage}>
+      <View
+        testID="voyage-gallery-stage"
+        style={[styles.stage, breakpoint === 'phone' ? null : { marginLeft: insets.left }]}
+      >
         <UniverseSurface
           session={session}
           state={state}

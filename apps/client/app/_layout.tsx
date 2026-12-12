@@ -5,6 +5,7 @@ import { DisplayRoot } from '@knowscroll/ui';
 import { AccountScopeProvider } from '../providers/account-scope';
 import { parseDevicePreferences } from '../features/account/device-preferences';
 import { paintAppearance } from '../platform/appearance-page';
+import { PageSafeArea } from '../platform/page-safe-area';
 import { devicePreferencesStore } from '../platform/device-preferences-store';
 import { DevicePreferencesProvider, PreferredAppearance, PreferredDisplay } from '../providers/device-preferences';
 import { fontFamilies } from '../theme/fonts';
@@ -24,22 +25,26 @@ registerPictureFonts();
  * signed-in scope (one per account and privacy epoch) or of the signed-out period, and remounts
  * the tree when that changes, so no state of one account survives into another. The made-to-order switch (D-436) is not read
  * here: only a screen that can show a way into those features reads it (`providers/made-to-order.tsx`).
+ * On the web the page's real safe-area insets are given to every screen (`platform/page-safe-area.web.tsx`): the page is
+ * drawn edge to edge (`viewport-fit=cover`) and Expo Router's own web provider says zero.
  */
 export default function RootLayout() {
   const [loaded, error] = useFonts(fontFamilies);
   if (!loaded && error === null) return null;
   return (
-    <DisplayRoot>
-      <DevicePreferencesProvider>
-        <PreferredDisplay>
-          <PreferredAppearance>
-            <AccountScopeProvider>
-              <StatusBar style="auto" />
-              <Stack screenOptions={{ headerShown: false }} />
-            </AccountScopeProvider>
-          </PreferredAppearance>
-        </PreferredDisplay>
-      </DevicePreferencesProvider>
-    </DisplayRoot>
+    <PageSafeArea>
+      <DisplayRoot>
+        <DevicePreferencesProvider>
+          <PreferredDisplay>
+            <PreferredAppearance>
+              <AccountScopeProvider>
+                <StatusBar style="auto" />
+                <Stack screenOptions={{ headerShown: false }} />
+              </AccountScopeProvider>
+            </PreferredAppearance>
+          </PreferredDisplay>
+        </DevicePreferencesProvider>
+      </DisplayRoot>
+    </PageSafeArea>
   );
 }

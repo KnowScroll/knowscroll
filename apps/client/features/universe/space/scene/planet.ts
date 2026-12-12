@@ -142,8 +142,8 @@ export interface PlanetHandover {
 }
 
 /** A touched planet's halo is this many of its radii across, and this strong at a full share of light. */
-const LIFT_HALO_REACH = 3.6;
-const LIFT_HALO_OPACITY = 0.6;
+const LIFT_HALO_REACH = 5;
+const LIFT_HALO_OPACITY = 1;
 
 /** A built planet and the few things a camera move may change about it. */
 export interface BuiltPlanet extends Built {
