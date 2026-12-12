@@ -103,7 +103,7 @@ export interface VoyageOptions {
   readonly groups?: boolean;
   /**
    * With `groups`: CI system 0 has become a galaxy (#975): the groups read names it. Its topics are CI planet 2 and CI planet 3,
-   * and CI region 4 is a facet of the first (a planet of its star).
+   * and CI region 4 to CI region 7 are facets of the first (planets of its star).
    */
   readonly galaxy?: boolean;
 }

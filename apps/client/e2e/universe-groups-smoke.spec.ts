@@ -349,7 +349,7 @@ for (const [label, size] of [
       await topic('CI planet 2').click();
       await at(page, 'Star');
       await expect(heading(page, 'CI planet 2')).toBeVisible();
-      await expect(page.getByTestId('universe-galaxy-line')).toHaveText('A star in CI system 0 · 1 planet');
+      await expect(page.getByTestId('universe-galaxy-line')).toHaveText('A star in CI system 0 · 4 planets');
       await expect(stopButton(page, 'Ground')).toHaveCount(0);
       const facet = page.getByRole('button', { name: 'CI region 4, a planet', exact: true });
       await expect(facet).toBeVisible();
