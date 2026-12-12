@@ -1,4 +1,4 @@
--- #963 Rooms v6 PR 5b: invite links for private rooms, and the stored join rule goes (#958, D-492 follows).
+-- #963 Rooms v6 PR 5b: invite links for private rooms, and the stored join rule goes (#958, D-495).
 --
 -- rooms.invite_links (owner: rooms, authoritative): one row for each link a member made to let a friend, or a friend of a friend, into a
 -- private room. A link is a bearer secret `ksri_` + 43 characters; only its SHA-256 is stored, and the secret is shown once, when it is
