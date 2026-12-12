@@ -645,7 +645,7 @@ test('the room menu shows the limits to everyone, and says asked turns have thei
   await expect(page.getByTestId('limits-asked')).toContainText('10 asks an hour each');
   await expect(page.getByTestId('limits-asked')).toContainText('80 a day for the room');
   await expect(page.getByTestId('limits-asked')).toContainText('never uses up what AI may say on its own');
-  await expect(page.getByTestId('limits-unprompted')).toContainText('one turn for every 3 messages');
+  await expect(page.getByTestId('limits-unprompted')).toContainText('of a turn for each message people write');
   await expect(page.getByTestId('limits-unprompted')).toContainText(
     'at most 8 an hour and one reply for every 3 messages',
   );
