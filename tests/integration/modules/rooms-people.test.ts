@@ -98,7 +98,7 @@ describe('people and residents in the Feed (real PostgreSQL, CI fixture model)',
   const live = async (reader: Friend, roomId: string) => (await memberView(world, reader, roomId)).live;
 
   describe('resident introductions', () => {
-    // Migration 0137 deleted the `intro` discussions and their kind; the database refuses a new one and nothing makes one.
+    // Migration 0138 deleted the `intro` discussions and their kind; the database refuses a new one and nothing makes one.
     it('has no command: a moderator cannot have a resident introduce itself', () => {
       expect('introduceResident' in world.rooms).toBe(false);
     });
