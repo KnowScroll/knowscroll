@@ -66,6 +66,11 @@ export interface PersonaSpec {
   readonly reading: (offer: OfferView, context: StepContext) => ReadingKind;
   /** An explicit Like or Save after reading. */
   readonly react?: (offer: OfferView, reading: ReadingKind, context: StepContext) => 'like' | 'save' | undefined;
+  /**
+   * The person lets every friend visit once their map holds this many systems, sharing all of them (their own choice in
+   * Sharing). The worker then keeps the stored visit copy current, which I6 and I7 judge.
+   */
+  readonly share?: { readonly systems: number };
   /** Recording is paused before this encounter and resumed before the other (the person's own Pause in settings). */
   readonly recording?: { readonly pauseBefore: number; readonly resumeBefore: number };
   /**
