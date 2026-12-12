@@ -37,7 +37,7 @@ const skeptic: RoomMessage = {
   messageId: id(200),
   sequence: 3,
   status: 'available',
-  author: { kind: 'ai', inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic' },
+  author: { kind: 'ai', residentId: 'r2', role: 'skeptic', colour: 'lilac', name: 'Halley', label: 'AI · Skeptic' },
   recordedAt: at,
   body: { kind: 'text', text: 'Does that assume requests arrive in bursts?' },
   suggestion: 'assumption',
@@ -130,7 +130,7 @@ describe('room messages', () => {
     expect(actionsFor({ ...gap, author: asha }, 'member', undefined).canAsk).toBe(true);
   });
 
-  it('draws a resident’s edge in its colour in a room with a face, and the label stays whatever the colour', async () => {
+  it('draws a resident’s edge in the colour its cast row carries, not the room’s palette, and the label stays whatever the colour', async () => {
     const kit: RoomKit = {
       version: 'station-kit.v1',
       palette: { ground: 'paper', accent: 'rust', ink: 'soot' },
@@ -143,7 +143,7 @@ describe('room messages', () => {
       ...skeptic,
       messageId: id(201),
       sequence: 4,
-      author: { kind: 'ai', inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer' },
+      author: { kind: 'ai', residentId: 'r1', role: 'explainer', colour: 'sun', name: 'Nova', label: 'AI · Explainer' },
     };
     await render(
       <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
@@ -163,8 +163,8 @@ describe('room messages', () => {
       </DisplayProvider>,
     );
     const [halley, explainer] = screen.getAllByTestId('ai-message').map(styleOf);
-    expect(halley?.borderLeftColor).toBe(ROOM_SWATCHES.soot);
-    expect(explainer?.borderLeftColor).toBe(ROOM_SWATCHES.rust);
+    expect(halley?.borderLeftColor).toBe(ROOM_SWATCHES.lilac);
+    expect(explainer?.borderLeftColor).toBe(ROOM_SWATCHES.sun);
     expect(screen.getByRole('text', { name: 'AI, Skeptic' })).toBeOnTheScreen();
     expect(screen.getByRole('text', { name: 'AI, Explainer' })).toBeOnTheScreen();
   });

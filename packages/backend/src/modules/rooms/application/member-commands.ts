@@ -9,7 +9,7 @@ import {
 } from '@knowscroll/contracts';
 import type { z } from 'zod';
 import type { PersonalAuthority } from '../../identity/public.js';
-import { openWindowOnReturn } from './away.js';
+import { openWindowOnReturn } from './residents/away.js';
 import { receiptBase, runCommand } from './command.js';
 import { enterRoom } from './gate.js';
 import { ok, refuse, roomEnvelope, type Result, type RoomPorts } from './ports.js';

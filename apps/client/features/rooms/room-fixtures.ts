@@ -34,12 +34,21 @@ export const room = {
 };
 export const inhabitants = [
   {
-    inhabitant: 'explainer' as const,
+    residentId: 'r1',
+    role: 'explainer' as const,
     name: 'Nova',
+    colour: 'sun' as const,
     label: 'AI · Explainer',
-    blurb: 'Explains with finds from the library',
+    blurb: 'Explains, with finds from the library',
   },
-  { inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic', blurb: 'Checks claims that go too far' },
+  {
+    residentId: 'r2',
+    role: 'skeptic' as const,
+    name: 'Halley',
+    colour: 'lilac' as const,
+    label: 'AI · Skeptic',
+    blurb: 'Pushes back when a claim goes too far',
+  },
 ];
 
 export const member = (patch: Partial<Member> = {}): Member => ({

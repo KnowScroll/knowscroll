@@ -102,10 +102,10 @@ export function PeoplePanel({
           <View role="list" accessibilityLabel="Living here" style={styles.rows}>
             {view.residents.map((resident) => (
               <View
-                key={resident.inhabitant}
+                key={resident.residentId}
                 role="listitem"
                 style={styles.person}
-                testID={`people-resident-${resident.inhabitant}`}
+                testID={`people-resident-${resident.residentId}`}
               >
                 {identity === undefined ? (
                   <View style={styles.residentFallback} aria-hidden>
@@ -114,7 +114,7 @@ export function PeoplePanel({
                     </Text>
                   </View>
                 ) : (
-                  <ResidentMark kit={identity.kit} resident={resident.inhabitant} size={32} />
+                  <ResidentMark kit={identity.kit} resident={resident} size={32} />
                 )}
                 <View style={styles.name}>
                   <View style={styles.residentName}>

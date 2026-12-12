@@ -488,7 +488,7 @@ test('from any message a member can ask a resident about it, challenge it, hear 
   expect(callsTo(calls, '/v1/rooms/inhabitants/ask')[0]?.body).toMatchObject({
     about: { kind: 'challenge', messageId: messageIds(3) },
   });
-  expect(callsTo(calls, '/v1/rooms/inhabitants/ask')[0]?.body).not.toHaveProperty('inhabitant');
+  expect(callsTo(calls, '/v1/rooms/inhabitants/ask')[0]?.body).not.toHaveProperty('residentId');
 
   // Useful: one tap marks it, and the message says so to the person who marked it.
   await openOptions(page, 3);

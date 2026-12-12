@@ -22,13 +22,13 @@ describe('the people panel (V5_P03, V6_D01)', () => {
     expect(screen.getByText('here last night')).toBeOnTheScreen();
     expect(screen.getByText('here 2 days ago')).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Living here' })).toBeOnTheScreen();
-    expect(screen.getByText('Explains with finds from the library')).toBeOnTheScreen();
+    expect(screen.getByText('Explains, with finds from the library')).toBeOnTheScreen();
   });
 
   it('marks each resident with the ring and the words "resident, AI", and no person with either', async () => {
     await wrap(<PeoplePanel members={membersState()} identity={undefined} />);
     expect(screen.getAllByRole('img', { name: 'resident, AI' })).toHaveLength(2);
-    const nova = screen.getByTestId('people-resident-explainer');
+    const nova = screen.getByTestId('people-resident-r1');
     expect(within(nova).getByText('Nova')).toBeOnTheScreen();
     expect(within(screen.getByTestId(`people-here-${id(11)}`)).queryByRole('img', { name: 'resident, AI' })).toBeNull();
   });

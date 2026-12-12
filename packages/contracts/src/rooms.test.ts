@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { ROOM_KIT_VERSION } from './room-identity.js';
+import { RESIDENT_COLOURS, ROOM_KIT_VERSION, ROOM_SWATCHES } from './room-identity.js';
 import {
+  AI_INHABITANT_BLURBS,
+  AI_INHABITANT_LABELS,
+  AiAuthorSchema,
+  ResidentIdSchema,
+  ResidentRoleSchema,
   CreatePrivateRoomSchema,
   CreateRoomLinkResultSchema,
   CreateRoomLinkSchema,
@@ -74,7 +79,7 @@ describe('who is here (D-069)', () => {
   });
 
   it('has no place for an AI inhabitant among the faces', () => {
-    const ai = { person: { kind: 'ai', inhabitant: 'explainer', label: 'AI · Explainer' }, you: false };
+    const ai = { person: { kind: 'ai', residentId: 'r1', role: 'explainer', label: 'AI · Explainer' }, you: false };
     expect(RoomHereSchema.safeParse({ faces: [face(1, true), ai] }).success).toBe(false);
   });
 
@@ -299,7 +304,14 @@ describe('the values stored rows may no longer hold (migration 0137)', () => {
 describe('replies, reactions and mentions on room messages', () => {
   const command = { version: 'rooms.v1' as const, commandId: id(9), roomId: id(3), discussionId: id(4) };
   const person = face(1).person;
-  const resident = { kind: 'ai' as const, inhabitant: 'explainer' as const, name: 'Vega', label: 'AI · Explainer' };
+  const resident = {
+    kind: 'ai' as const,
+    residentId: 'r1',
+    role: 'explainer' as const,
+    name: 'Vega',
+    colour: 'mint' as const,
+    label: 'AI · Explainer',
+  };
   const available = {
     messageId: id(20),
     sequence: 5,
@@ -462,10 +474,12 @@ describe('the channel list, the people panel and the read mark', () => {
 
   it('lists the people of a small room, the reader first, and the residents with their one-line role', () => {
     const resident = {
-      inhabitant: 'explainer',
+      residentId: 'r1',
+      role: 'explainer',
       name: 'Nova',
+      colour: 'mint',
       label: 'AI · Explainer',
-      blurb: 'Explains with finds from the library',
+      blurb: 'Explains, with finds from the library',
     };
     const members = {
       ...envelope,
@@ -719,5 +733,42 @@ describe('a member’s own invite link on the room view', () => {
         link: { expiresAt: '2026-12-19T10:00:00.000Z', token: `ksri_${'a'.repeat(43)}` },
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('a resident of a room (Rooms v6: four roles, a face written for the room)', () => {
+  const author = {
+    kind: 'ai' as const,
+    residentId: 'r1',
+    role: 'storyteller' as const,
+    name: 'Wren',
+    colour: 'amber' as const,
+    label: 'AI · Storyteller',
+  };
+
+  it('is one of four roles, each with its label and its words, and names itself by an ID inside its room', () => {
+    expect(ResidentRoleSchema.options).toEqual(['explainer', 'skeptic', 'storyteller', 'connector']);
+    for (const role of ResidentRoleSchema.options) {
+      expect(AI_INHABITANT_LABELS[role]).toMatch(/^AI · /);
+      expect(AI_INHABITANT_BLURBS[role].length).toBeGreaterThan(0);
+    }
+    for (const id of ['r1', 'r2', 'r3']) expect(ResidentIdSchema.safeParse(id).success).toBe(true);
+    for (const id of ['explainer', 'r0', 'r10', 'R1', ''])
+      expect(ResidentIdSchema.safeParse(id).success, id).toBe(false);
+  });
+
+  it('is drawn as an author with its ID, role, name, colour word and the label of its role, and never without the label', () => {
+    expect(AiAuthorSchema.safeParse(author).success).toBe(true);
+    expect(AiAuthorSchema.safeParse({ ...author, label: 'AI · Skeptic' }).success).toBe(false);
+    expect(AiAuthorSchema.safeParse({ ...author, role: 'moderator' }).success).toBe(false);
+    expect(AiAuthorSchema.safeParse({ ...author, inhabitant: 'explainer' }).success).toBe(false);
+    const { colour: _colour, ...withoutColour } = author;
+    expect(AiAuthorSchema.safeParse(withoutColour).success).toBe(false);
+  });
+
+  it('wears a colour from the resident colours, which are swatches of the kit, and nothing else', () => {
+    for (const colour of RESIDENT_COLOURS) expect(ROOM_SWATCHES[colour], colour).toMatch(/^#[0-9A-F]{6}$/);
+    expect(AiAuthorSchema.safeParse({ ...author, colour: '#ff0000' }).success).toBe(false);
+    expect(AiAuthorSchema.safeParse({ ...author, colour: 'midnight' }).success).toBe(false);
   });
 });

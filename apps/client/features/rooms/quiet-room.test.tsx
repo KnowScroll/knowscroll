@@ -131,8 +131,22 @@ const memberView = (patch: Partial<Member> = {}): Member => ({
   role: 'member',
   hasModerator: false,
   inhabitants: [
-    { inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked' },
-    { inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic', blurb: 'Pushes back on claims' },
+    {
+      residentId: 'r1',
+      role: 'explainer',
+      colour: 'sun',
+      name: 'Nova',
+      label: 'AI · Explainer',
+      blurb: 'Answers when asked',
+    },
+    {
+      residentId: 'r2',
+      role: 'skeptic',
+      colour: 'lilac',
+      name: 'Halley',
+      label: 'AI · Skeptic',
+      blurb: 'Pushes back on claims',
+    },
   ],
   general: {
     discussionId: id(5),

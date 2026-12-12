@@ -58,7 +58,7 @@ export function WhoIsHere({
       ) : null}
       {inhabitants.map((entry) => (
         <View
-          key={entry.inhabitant}
+          key={entry.residentId}
           role="listitem"
           style={[styles.whoRow, stacked === true ? styles.whoRowStacked : null]}
         >

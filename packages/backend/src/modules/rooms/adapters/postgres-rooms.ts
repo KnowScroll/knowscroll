@@ -15,7 +15,17 @@ import {
 } from '../../../infrastructure/postgres/personal-scope.js';
 import type { MemberRow, RoomLock, RoomRow, RoomStore, Standing } from '../application/ports.js';
 import { RULES } from '../domain/kinds.js';
-import { aiLevelOf, endedByOf, inhabitantOf, kindOf, notifyOf, roleOf, statusOf, topicKindOf } from './columns.js';
+import {
+  aiLevelOf,
+  castMemberOf,
+  endedByOf,
+  kindOf,
+  notifyOf,
+  roleOf,
+  statusOf,
+  topicKindOf,
+  type CastColumns,
+} from './columns.js';
 import { ensureGeneral } from './seed.js';
 import { uuidv7 } from '../../../infrastructure/ids/index.js';
 
@@ -34,7 +44,7 @@ interface RoomColumns {
   invites_open: boolean;
   status: string;
   /** The room's cast as JSON, in the order it is shown (`CAST_JSON`). */
-  residents: { inhabitant: string; name: string }[];
+  residents: CastColumns[];
   /** The room's approved kit, null while none is approved (`FACE_JSON`). */
   face: { kit: unknown };
 }
@@ -61,8 +71,8 @@ const ROOM_FIELDS = sql`room.room_id, room.name, room.description, room.guidelin
 
 /** The room's cast as one JSON value for the query's `room` row (migration 0071: `rooms.room_cast`). */
 const CAST_JSON = sql<RoomColumns['residents']>`(
-  select coalesce(json_agg(json_build_object('inhabitant', resident.inhabitant, 'name', resident.name)
-    order by resident.position), '[]'::json)
+  select coalesce(json_agg(json_build_object('resident_id', resident.resident_id, 'role', resident.role, 'name', resident.name,
+      'voice', resident.voice, 'interests', resident.interests, 'colour', resident.colour) order by resident.position), '[]'::json)
   from rooms.room_cast resident where resident.room_id = room.room_id)`;
 
 /**
@@ -91,9 +101,7 @@ export const roomOf = (row: RoomColumns): RoomRow => {
     makerAccountId: row.maker_account_id,
     invitesOpen: row.invites_open,
     status: statusOf(row.status),
-    cast: RULES[kind].residents
-      ? row.residents.map((resident) => ({ inhabitant: inhabitantOf(resident.inhabitant), name: resident.name }))
-      : [],
+    cast: RULES[kind].residents ? row.residents.map(castMemberOf) : [],
     face: { kit: row.face.kit },
   };
 };

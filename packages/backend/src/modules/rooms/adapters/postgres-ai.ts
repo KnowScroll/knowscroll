@@ -1,17 +1,17 @@
 import { sql } from 'kysely';
 import { sharedTransactionOf, transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
-import { AnswerSupportRecordSchema, type AnswerSupportRecord } from '../domain/answer-support.js';
-import { QUEUED_ASK_LAPSES_MS } from '../domain/contribution.js';
-import { STARTER_COOLDOWN_MS, type CapCounts } from '../domain/router.js';
+import { AnswerSupportRecordSchema, type AnswerSupportRecord } from '../domain/residents/answer-support.js';
+import { QUEUED_ASK_LAPSES_MS } from '../domain/residents/contribution.js';
+import { STARTER_COOLDOWN_MS, type CapCounts } from '../domain/residents/router.js';
 import type { AiStore, AiTurnRow } from '../application/ports.js';
-import { askKindOf, contributionKindOf, inhabitantOf, turnStateOf, turnTriggerOf } from './columns.js';
+import { askKindOf, contributionKindOf, residentIdOf, turnStateOf, turnTriggerOf } from './columns.js';
 
 interface TurnColumns {
   turn_id: string;
   room_id: string;
   /** Null for a find that was not posted and for a memory refresh: neither is a turn of a discussion (migration 0091). */
   discussion_id: string | null;
-  inhabitant: string | null;
+  resident_id: string | null;
   requested_by_account_id: string | null;
   state: string;
   created_at: Date | string;
@@ -29,7 +29,7 @@ const TURN_COLUMNS = [
   'turn_id',
   'room_id',
   'discussion_id',
-  'inhabitant',
+  'resident_id',
   'requested_by_account_id',
   'state',
   'created_at',
@@ -68,7 +68,7 @@ const turnOf = (row: TurnColumns): AiTurnRow => ({
   turnId: row.turn_id,
   roomId: row.room_id,
   discussionId: discussionOf(row),
-  inhabitant: inhabitantOf(row.inhabitant),
+  residentId: residentIdOf(row.resident_id),
   requestedByAccountId: row.requested_by_account_id,
   state: turnStateOf(row.state),
   createdAt: new Date(row.created_at),
@@ -121,19 +121,19 @@ export const aiStore: AiStore = {
   async openAsks(lock, discussionId, now) {
     const rows = await sharedTransactionOf(lock.shared)
       .selectFrom('rooms.ai_turns')
-      .select('inhabitant')
+      .select('resident_id')
       .where('discussion_id', '=', discussionId)
       .where('trigger', '=', 'asked')
       .where('state', '=', 'queued')
       .where('created_at', '>', new Date(now.getTime() - QUEUED_ASK_LAPSES_MS))
       .execute();
-    return rows.map((row) => inhabitantOf(row.inhabitant));
+    return rows.map((row) => residentIdOf(row.resident_id));
   },
 
   async lastUnansweredAsk(lock, discussionId, accountId, since) {
     const row = await sharedTransactionOf(lock.shared)
       .selectFrom('rooms.ai_turns')
-      .select(['inhabitant', 'state'])
+      .select(['resident_id', 'state'])
       .where('discussion_id', '=', discussionId)
       .where('requested_by_account_id', '=', accountId)
       .where('state', 'in', ['declined', 'failed'])
@@ -142,7 +142,7 @@ export const aiStore: AiStore = {
       .limit(1)
       .executeTakeFirst();
     if (row === undefined) return undefined;
-    return { inhabitant: inhabitantOf(row.inhabitant), state: row.state === 'declined' ? 'declined' : 'failed' };
+    return { residentId: residentIdOf(row.resident_id), state: row.state === 'declined' ? 'declined' : 'failed' };
   },
 
   async insertAsk(lock, ask) {
@@ -152,7 +152,7 @@ export const aiStore: AiStore = {
         turn_id: ask.turnId,
         room_id: lock.roomId,
         discussion_id: ask.discussionId,
-        inhabitant: ask.inhabitant,
+        resident_id: ask.residentId,
         requested_by_account_id: ask.requestedByAccountId,
         command_id: ask.commandId,
         ask_kind: ask.askKind,
@@ -262,7 +262,7 @@ export const aiStore: AiStore = {
         'turn.turn_id',
         'turn.room_id',
         'turn.discussion_id',
-        'turn.inhabitant',
+        'turn.resident_id',
         'turn.requested_by_account_id',
         'turn.state',
         'turn.created_at',
@@ -316,8 +316,10 @@ export const aiStore: AiStore = {
       select
         count(*) filter (where turn.created_at >= ${hourStart}) as room_hour,
         count(*) filter (where turn.created_at >= ${dayStart}) as room_day,
-        count(*) filter (where turn.created_at >= ${hourStart} and turn.inhabitant = ${query.inhabitant}) as resident_hour,
-        count(*) filter (where turn.created_at >= ${hourStart} and turn.inhabitant = 'skeptic'
+        count(*) filter (where turn.created_at >= ${hourStart} and turn.resident_id = ${query.residentId}) as resident_hour,
+        count(*) filter (where turn.created_at >= ${hourStart}
+          and turn.resident_id = (select skeptic.resident_id from rooms.room_cast skeptic
+            where skeptic.room_id = ${lock.roomId}::uuid and skeptic.role = 'skeptic')
           and cause.author_account_id = ${query.authorAccountId}::uuid) as person_hour,
         max(turn.created_at) filter (where turn.state in ('queued', 'completed')
           and turn.trigger not in ('feed_find', 'memory_refresh')) as last_at
@@ -357,7 +359,7 @@ export const aiStore: AiStore = {
         turn_id: decision.turnId,
         room_id: lock.roomId,
         discussion_id: decision.discussionId,
-        inhabitant: decision.inhabitant,
+        resident_id: decision.residentId,
         trigger: decision.trigger,
         cause_message_id: decision.causeMessageId,
         state: refused ? 'refused' : 'queued',

@@ -79,9 +79,9 @@ export {
   type PurgeRoomJob,
   type SweepDeletedRoomsJob,
 } from './events.js';
-export { libraryRoomSeeds } from './application/library-rooms.js';
-export { DEFAULT_CAST, type CastMember } from './domain/cast.js';
-export { UNPROMPTED_CAPS } from './domain/router.js';
+export { LIBRARY_CAST, libraryRoomSeeds } from './application/library-rooms.js';
+export type { CastMember } from './domain/residents/cast.js';
+export { UNPROMPTED_CAPS } from './domain/residents/router.js';
 export type { RoomSeed } from './application/seeds.js';
 export type { PurgeRoom, SweepDeletedRooms } from './application/purge-room.js';
 

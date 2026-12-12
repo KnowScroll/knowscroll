@@ -10,17 +10,17 @@ import type { z } from 'zod';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
 import type { AiLevel } from '../domain/membership.js';
 import { RANK_RULES, arrange, windowStart, type FeedSort } from '../domain/feed-rank.js';
-import { dayStartOf, repliesShownTo } from '../domain/feed.js';
+import { dayStartOf, repliesShownTo } from '../domain/residents/feed.js';
 import { RULES } from '../domain/kinds.js';
 import { hostOf, mayPost } from '../domain/posts.js';
 import { enterRoom } from './gate.js';
-import type { MemoryView } from './feed-ports.js';
+import type { MemoryView } from './residents/feed-ports.js';
 import { ok, refuse, roomEnvelope, type ContentCard, type Result, type RoomLock, type RoomPorts } from './ports.js';
 import { roomAcceptsPosts } from '../domain/membership.js';
-import { authorsOf, type Signed } from './feed-authors.js';
-import { residentProfiles } from './resident-profiles.js';
+import { authorsOf, type Signed } from './residents/feed-authors.js';
+import { residentProfiles } from './residents/resident-profiles.js';
 import { identityOf, inhabitantsOf, limitsOf } from './view.js';
-import type { FindQuery, FindRow } from './feed-ports.js';
+import type { FindQuery, FindRow } from './residents/feed-ports.js';
 
 /** What a reader is told the residents remember: the words while they stand, nothing once they were erased. */
 const memoryShown = (memory: MemoryView | undefined): RoomMemory =>

@@ -24,20 +24,28 @@ import type { WatchSessionRow } from './watch-ports.js';
 import type { UnnoticedQuestion } from './question-ports.js';
 import type { LinkRow, NewLink } from './link-ports.js';
 import type { StarSources } from './sky-ports.js';
-import type { AnswerSupportRecord } from '../domain/answer-support.js';
-import type { AskKind } from '../domain/asks.js';
-import type { CastMember } from '../domain/cast.js';
-import type { ContributionKind, InhabitantId } from '../domain/contribution.js';
+import type { AnswerSupportRecord } from '../domain/residents/answer-support.js';
+import type { AskKind } from '../domain/residents/asks.js';
+import { memberOf, residentOfRole, type CastMember } from '../domain/residents/cast.js';
+import type { ContributionKind } from '../domain/residents/contribution.js';
+import type { ResidentId, ResidentRole } from '../domain/residents/roles.js';
 import { RULES, type RoomKind } from '../domain/kinds.js';
 import type { AiLevel, EarlierPlace, NotifySetting, RoomRole, RoomStatus } from '../domain/membership.js';
-import type { CapCounts, RefusalCap } from '../domain/router.js';
+import type { CapCounts, RefusalCap } from '../domain/residents/router.js';
 import type { StarAct } from '../domain/sky.js';
-import type { MessageTrigger, SpeechTrigger } from '../domain/triggers.js';
+import type { MessageTrigger, SpeechTrigger } from '../domain/residents/triggers.js';
 import type { RequestFriendshipIfAllowed } from '../../social/public.js';
 import type { LogEvent } from '../../../infrastructure/observability/index.js';
 import type { CastDueJob, CastPassJob, PurgeRoomJob, SummariseJob } from '../events.js';
 import type { ChannelReadFacts, FeedReadFacts } from '../domain/channels.js';
-import type { FindQuery, FindRow, MemoryStaleCause, MemoryView, PostAuthor, ResidentFacts } from './feed-ports.js';
+import type {
+  FindQuery,
+  FindRow,
+  MemoryStaleCause,
+  MemoryView,
+  PostAuthor,
+  ResidentFacts,
+} from './residents/feed-ports.js';
 
 /** `limit_reached`: the person already has the most private rooms they may make. It is the only refusal that tells the person why. */
 export type RoomRefusal = 'invalid_input' | 'unavailable' | 'command_key_reused' | 'rate_limited' | 'limit_reached';
@@ -90,11 +98,19 @@ export interface RoomRow {
 }
 
 /**
- * Whether the room has this resident. A kind without residents has none, whatever its cast rows say: this is the one question
+ * The resident of the room with this ID. A kind without residents has none, whatever its cast rows say: this is the one question
  * every place a resident might speak, be asked or be named puts to the room.
  */
-export const hasResident = (room: RoomRow, inhabitant: InhabitantId): boolean =>
-  RULES[room.kind].residents && room.cast.some((member) => member.inhabitant === inhabitant);
+export const residentOf = (room: RoomRow, residentId: ResidentId): CastMember | undefined =>
+  RULES[room.kind].residents ? memberOf(room.cast, residentId) : undefined;
+
+/** Whether the room has a resident with this ID (`residentOf`). */
+export const hasResident = (room: RoomRow, residentId: ResidentId): boolean =>
+  residentOf(room, residentId) !== undefined;
+
+/** The room's resident of a role, if it has one: the one that speaks when a trigger or a kind of ask is for that role. */
+export const residentOfRoleIn = (room: RoomRow, role: ResidentRole): CastMember | undefined =>
+  RULES[room.kind].residents ? residentOfRole(room.cast, role) : undefined;
 
 /**
  * The library topic of a room where residents work. Only such a room has residents, and its kind always has a topic, so a
@@ -361,7 +377,8 @@ export interface MessageRow {
   readonly hidden: boolean;
   /** The author's account, null for an AI inhabitant and for a tombstone. */
   readonly authorAccountId: string | null;
-  readonly inhabitant: InhabitantId | null;
+  /** The resident that wrote an AI message; null for a person's message and for a tombstone. */
+  readonly residentId: ResidentId | null;
   readonly aiKind: ContributionKind | null;
   readonly text: string | null;
   readonly content: ContentRef | null;
@@ -394,7 +411,7 @@ export type StoredMention =
     }
   | {
       readonly kind: 'resident';
-      readonly residentId: InhabitantId;
+      readonly residentId: ResidentId;
       readonly start: number;
       readonly length: number;
       readonly sequence: number;
@@ -418,7 +435,7 @@ export type NewMessage =
   | {
       readonly kind: 'ai';
       readonly messageId: string;
-      readonly inhabitant: InhabitantId;
+      readonly residentId: ResidentId;
       readonly aiKind: ContributionKind;
       readonly text: string;
       readonly recordedAt: Date;
@@ -439,8 +456,8 @@ export interface DiscussionFigures {
   readonly usefulCount: number;
   /** Someone other than its starter, or a resident, has written in it. */
   readonly answered: boolean;
-  /** Who wrote the newest shown message: a person's account, or a resident's role. */
-  readonly lastReplyBy: { readonly accountId: string } | { readonly inhabitant: InhabitantId } | undefined;
+  /** Who wrote the newest shown message: a person's account, or a resident's ID. */
+  readonly lastReplyBy: { readonly accountId: string } | { readonly residentId: ResidentId } | undefined;
 }
 
 /** A shown message of the room's recent window, and the kind of discussion it sits in (never that discussion's title). */
@@ -668,7 +685,7 @@ export interface AiTurnRow {
   readonly turnId: string;
   readonly roomId: string;
   readonly discussionId: string;
-  readonly inhabitant: InhabitantId;
+  readonly residentId: ResidentId;
   /** The member who asked; none for an unprompted turn, and none once the asker's account is deleted. */
   readonly requestedByAccountId: string | null;
   readonly state: TurnState;
@@ -719,7 +736,7 @@ export type TurnOutcome =
 export interface NewDecision {
   readonly turnId: string;
   readonly discussionId: string;
-  readonly inhabitant: InhabitantId;
+  readonly residentId: ResidentId;
   readonly trigger: SpeechTrigger;
   readonly causeMessageId: string;
   readonly decision: { readonly kind: 'allowed' } | { readonly kind: 'refused'; readonly cap: RefusalCap };
@@ -743,17 +760,17 @@ export interface AiStore {
     query: { readonly accountId: string; readonly dayStart: Date; readonly hourStart: Date },
   ): Promise<{ readonly room: number; readonly person: number; readonly personRequests: number }>;
   /**
-   * Asks of this discussion still queued and not lapsed at `now`, by inhabitant. A resident preparing an unprompted answer
+   * Asks of this discussion still queued and not lapsed at `now`, by resident. A resident preparing an unprompted answer
    * is not one: it never stops a member from asking.
    */
-  openAsks(lock: RoomLock, discussionId: string, now: Date): Promise<readonly InhabitantId[]>;
+  openAsks(lock: RoomLock, discussionId: string, now: Date): Promise<readonly ResidentId[]>;
   /** The caller's newest ask of this discussion that ended without a contribution since `since`. */
   lastUnansweredAsk(
     lock: RoomLock,
     discussionId: string,
     accountId: string,
     since: Date,
-  ): Promise<{ readonly inhabitant: InhabitantId; readonly state: 'declined' | 'failed' } | undefined>;
+  ): Promise<{ readonly residentId: ResidentId; readonly state: 'declined' | 'failed' } | undefined>;
   /** Writes a member's ask as a queued turn. */
   insertAsk(lock: RoomLock, ask: AiTurnRow & { readonly commandId: string }): Promise<void>;
   /** For these AI messages, what the member asked that they answer: the kind, who asked and which message it was about. */
@@ -780,7 +797,12 @@ export interface AiStore {
   /** The counts the unprompted caps compare at `now`, for the resident that would speak and the message's author. */
   capCounts(
     lock: RoomLock,
-    query: { readonly now: Date; readonly inhabitant: InhabitantId; readonly authorAccountId: string | null },
+    query: {
+      readonly now: Date;
+      /** The resident that would speak; none when the room has no resident of the role the trigger asks for. */
+      readonly residentId: ResidentId | undefined;
+      readonly authorAccountId: string | null;
+    },
   ): Promise<CapCounts>;
   /** Writes the router's decision as a turn row, in the same transaction as what follows from it. */
   insertDecision(lock: RoomLock, decision: NewDecision): Promise<void>;
@@ -837,6 +859,8 @@ export interface SummaryRow {
   readonly summaryId: string;
   readonly roomId: string;
   readonly windowNo: number;
+  /** The resident whose words the summary is (`awayResident`). */
+  readonly residentId: ResidentId;
   readonly state: SummaryState;
   readonly coversFrom: Date;
   readonly coversThrough: Date;
@@ -847,6 +871,7 @@ export interface SummaryRow {
 
 export interface NewSummary {
   readonly summaryId: string;
+  readonly residentId: ResidentId;
   readonly windowNo: number;
   readonly coversFrom: Date;
   readonly coversThrough: Date;
@@ -1110,7 +1135,7 @@ export interface FeedReadStore {
    */
   finds(lock: RoomLock, query: FindQuery): Promise<readonly FindRow[]>;
   /** One resident's facts for its profile (v3 R-8b). */
-  residentFacts(lock: RoomLock, inhabitant: InhabitantId): Promise<ResidentFacts>;
+  residentFacts(lock: RoomLock, residentId: ResidentId): Promise<ResidentFacts>;
   memory(lock: RoomLock): Promise<MemoryView | undefined>;
   /** Erases the words of a derived memory that read what was just removed, kept out or deleted. */
   markMemoryStale(lock: RoomLock, cause: MemoryStaleCause): Promise<void>;

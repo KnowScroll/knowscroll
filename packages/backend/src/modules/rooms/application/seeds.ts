@@ -1,4 +1,4 @@
-import type { CastMember } from '../domain/cast.js';
+import type { CastMember } from '../domain/residents/cast.js';
 
 /** A library room as the operator defines it. The slug is its stable name; seeding twice changes nothing. */
 export interface RoomSeed {

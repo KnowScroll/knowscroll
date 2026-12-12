@@ -1,6 +1,12 @@
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { ROOM_SWATCHES, type RoomKit } from '@knowscroll/contracts';
+import {
+  ROOM_SWATCHES,
+  type ResidentColour,
+  type ResidentRole,
+  type RoomEmblemGlyph,
+  type RoomKit,
+} from '@knowscroll/contracts';
 import { FRAME_OUTLINES, GLYPH_SHAPES, innerOutline, pathOf } from './shapes';
 
 /**
@@ -37,14 +43,24 @@ export function RoomEmblem({
   );
 }
 
-/** A resident's colour in a room: the Explainer wears the room's accent and the Skeptic its ink, as their marks do (D-170). */
-export const residentColourOf = (kit: Pick<RoomKit, 'palette'>, resident: 'explainer' | 'skeptic'): string =>
-  ROOM_SWATCHES[resident === 'explainer' ? kit.palette.accent : kit.palette.ink];
+/** A resident's colour: the word its cast row carries on the wire, as the swatch's value. The room's kit no longer decides it. */
+export const residentColourOf = (colour: ResidentColour): string => ROOM_SWATCHES[colour];
+
+/**
+ * The glyph a resident wears: the room kit's mark for the Explainer and the Skeptic. The Storyteller and the Connector have no
+ * mark in a kit (it names two), so each wears a fixed one: a book for the story, a spiral for what ties things together.
+ */
+export const FALLBACK_RESIDENT_GLYPHS = { storyteller: 'book', connector: 'spiral' } as const satisfies Record<
+  'storyteller' | 'connector',
+  RoomEmblemGlyph
+>;
+export const glyphOfResident = (kit: Pick<RoomKit, 'cast'>, role: ResidentRole): RoomEmblemGlyph =>
+  role === 'explainer' || role === 'skeptic' ? kit.cast[role] : FALLBACK_RESIDENT_GLYPHS[role];
 
 /**
  * The mark a resident wears in a room (D-170, R3 C): its glyph on a tile with square corners, which is how an AI is
- * drawn everywhere (never a face, never a person). The Explainer's tile is the room's accent and the Skeptic's its ink;
- * the glyph is drawn in the ground, which both contrast with. The AI label beside it carries the meaning.
+ * drawn everywhere (never a face, never a person). The tile is the resident's own colour from its cast row; the glyph is
+ * drawn in the room's ground, which every resident colour contrasts with. The AI label beside it carries the meaning.
  */
 export function ResidentMark({
   kit,
@@ -53,25 +69,22 @@ export function ResidentMark({
   testID,
 }: {
   readonly kit: Pick<RoomKit, 'palette' | 'cast'>;
-  readonly resident: 'explainer' | 'skeptic';
+  readonly resident: { readonly role: ResidentRole; readonly colour: ResidentColour };
   readonly size?: number;
   readonly testID?: string;
 }) {
-  const { ground, accent, ink } = kit.palette;
+  const { ground } = kit.palette;
+  const colour = residentColourOf(resident.colour);
   return (
     <View
       aria-hidden
       accessibilityElementsHidden
       testID={testID}
-      style={[styles.tile, { width: size, height: size, backgroundColor: residentColourOf(kit, resident) }]}
+      style={[styles.tile, { width: size, height: size, backgroundColor: colour }]}
     >
       <Svg width={size} height={size} viewBox="0 0 24 24">
-        {GLYPH_SHAPES[kit.cast[resident]].map((shape, index) => (
-          <Path
-            key={index}
-            d={pathOf(shape.contours)}
-            fill={ROOM_SWATCHES[shape.role === 'mark' ? ground : resident === 'explainer' ? accent : ink]}
-          />
+        {GLYPH_SHAPES[glyphOfResident(kit, resident.role)].map((shape, index) => (
+          <Path key={index} d={pathOf(shape.contours)} fill={shape.role === 'mark' ? ROOM_SWATCHES[ground] : colour} />
         ))}
       </Svg>
     </View>

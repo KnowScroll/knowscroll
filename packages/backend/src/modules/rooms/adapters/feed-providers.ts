@@ -9,8 +9,8 @@ import {
   type WithProductionScope,
 } from '../../../reasoning/public.js';
 import { CATALOGUE, READ_LIBRARY_FINDS, type Catalogue, type ReadLibraryFinds } from '../../content/public.js';
-import { makeFeedHeartbeat, type FeedHeartbeat } from '../application/feed-heartbeat.js';
-import type { FeedPassPorts } from '../application/feed-pass.js';
+import { makeFeedHeartbeat, type FeedHeartbeat } from '../application/residents/feed-heartbeat.js';
+import type { FeedPassPorts } from '../application/residents/feed-pass.js';
 import { RUN_FEED_HEARTBEAT, type RunFeedHeartbeat } from '../public.js';
 import { feedStore } from './postgres-feed.js';
 

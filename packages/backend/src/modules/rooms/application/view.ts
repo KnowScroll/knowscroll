@@ -1,6 +1,9 @@
 import {
   AI_INHABITANT_BLURBS,
   AI_INHABITANT_LABELS,
+  ResidentColourSchema,
+  type AiAuthor,
+  type ResidentColour,
   type RoomIdentity,
   type RoomInhabitant,
   type RoomLimits,
@@ -8,12 +11,13 @@ import {
   type RoomYou,
 } from '@knowscroll/contracts';
 import type { CatalogueSnapshot } from '../../content/public.js';
-import type { CastMember } from '../domain/cast.js';
-import { PERSON_ASKS_PER_HOUR, ROOM_ASKS_PER_DAY } from '../domain/contribution.js';
-import { FEED_RULES } from '../domain/feed.js';
+import { memberOf, type CastMember } from '../domain/residents/cast.js';
+import type { ResidentId } from '../domain/residents/roles.js';
+import { PERSON_ASKS_PER_HOUR, ROOM_ASKS_PER_DAY } from '../domain/residents/contribution.js';
+import { FEED_RULES } from '../domain/residents/feed.js';
 import { RULES } from '../domain/kinds.js';
 import { POST_RULES } from '../domain/posts.js';
-import { UNPROMPTED_CAPS } from '../domain/router.js';
+import { UNPROMPTED_CAPS } from '../domain/residents/router.js';
 import { kitToShow } from './kit.js';
 import type { MemberRow, RoomRow } from './ports.js';
 
@@ -41,13 +45,39 @@ export function roomSummary(room: RoomRow, catalogue: CatalogueSnapshot): RoomSu
   };
 }
 
-/** The labelled AI inhabitants a room has, with the names they go by. The label comes from the role, never from a message. */
+/** The colour a resident wears: the cast row's, which `checkCast` kept inside the resident colours of the contract. */
+const colourOf = (member: CastMember): ResidentColour => {
+  const parsed = ResidentColourSchema.safeParse(member.colour);
+  return parsed.success ? parsed.data : 'mint';
+};
+
+/**
+ * A resident as the wire draws a message's author: its name, role and colour from the room's cast, and the label every AI carries,
+ * which comes from the role and never from a message. A resident the cast does not have (it cannot happen: a cast row is never
+ * deleted while its room lives) is drawn as a plain Explainer under its ID, so a reader never meets an unlabelled author.
+ */
+export function residentAuthorOf(cast: readonly CastMember[], residentId: ResidentId): AiAuthor {
+  const member = memberOf(cast, residentId);
+  const role = member?.role ?? 'explainer';
+  return {
+    kind: 'ai',
+    residentId,
+    role,
+    name: member?.name ?? residentId,
+    colour: member === undefined ? 'mint' : colourOf(member),
+    label: AI_INHABITANT_LABELS[role],
+  };
+}
+
+/** The labelled AI residents a room has, with the names they go by. The label comes from the role, never from a message. */
 export function inhabitantsOf(cast: readonly CastMember[]): RoomInhabitant[] {
-  return cast.map(({ inhabitant, name }) => ({
-    inhabitant,
-    name,
-    label: AI_INHABITANT_LABELS[inhabitant],
-    blurb: AI_INHABITANT_BLURBS[inhabitant],
+  return cast.map((member) => ({
+    residentId: member.residentId,
+    role: member.role,
+    name: member.name,
+    colour: colourOf(member),
+    label: AI_INHABITANT_LABELS[member.role],
+    blurb: AI_INHABITANT_BLURBS[member.role],
   }));
 }
 

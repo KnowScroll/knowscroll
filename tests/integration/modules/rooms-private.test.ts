@@ -484,7 +484,7 @@ describe('private rooms (real PostgreSQL)', () => {
       expect(
         await resident.db
           .selectFrom('rooms.room_cast')
-          .select('inhabitant')
+          .select('resident_id')
           .where('room_id', '=', room.roomId)
           .execute(),
       ).toEqual([]);

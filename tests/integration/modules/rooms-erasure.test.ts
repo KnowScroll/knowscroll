@@ -420,7 +420,7 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     await sql`
       insert into rooms.summaries (summary_id, room_id, window_no, resident, state, covers_from, covers_through, body,
         created_at, settled_at, role_version, prompt_version, model, dispatched)
-      values (${summaryId}::uuid, ${roomId}::uuid, 1, 'skeptic', 'ready', ${from}, ${through},
+      values (${summaryId}::uuid, ${roomId}::uuid, 1, 'r2', 'ready', ${from}, ${through},
         'People compared notes about a claim.', ${through}, ${through}, 'away.1', 'hp2', 'fixture-model-v1', true)`.execute(
       world.db,
     );

@@ -25,7 +25,6 @@ import type {
   ConversationContentProjection,
   MessageReactionKind,
   RoomDiscussionSummary,
-  RoomKit,
   RoomMessage,
   ThreadEpisode,
 } from '@knowscroll/contracts';
@@ -171,7 +170,6 @@ function Bubble({
   onOpenSnippet,
   onStartThread,
   onOpenTopic,
-  kit,
   ownPersonId,
   quote,
   onJump,
@@ -185,8 +183,6 @@ function Bubble({
   readonly onOpenSnippet: (messageId: string) => void;
   readonly onStartThread: (messageId: string) => void;
   readonly onOpenTopic: (discussionId: string) => void;
-  /** The room's kit, for the colour of a resident's edge. */
-  readonly kit?: RoomKit | undefined;
   readonly ownPersonId: string | undefined;
   /** What this message answers, when it is a reply. */
   readonly quote: RoomQuoteView | undefined;
@@ -206,7 +202,7 @@ function Bubble({
         onLongPress={onActions}
       />
     );
-  const words = (text: string) => mentionedWords(text, message.mentions, { onOwnBubble: mine, ownPersonId, kit });
+  const words = (text: string) => mentionedWords(text, message.mentions, { onOwnBubble: mine, ownPersonId });
   if (body.kind === 'topic')
     return (
       <View style={align}>
@@ -246,12 +242,7 @@ function Bubble({
   if (message.author.kind === 'ai')
     return (
       <View
-        style={[
-          styles.bubble,
-          styles.aiBubble,
-          kit === undefined ? null : { borderLeftColor: residentColourOf(kit, message.author.inhabitant) },
-          align,
-        ]}
+        style={[styles.bubble, styles.aiBubble, { borderLeftColor: residentColourOf(message.author.colour) }, align]}
         testID="ai-message"
       >
         {quoted}
@@ -557,7 +548,7 @@ export function RoomMessages({
                         ask={message.ask}
                         ownPersonId={ownPersonId}
                         kit={state.view?.room.identity?.kit}
-                        inhabitant={message.author.inhabitant}
+                        resident={message.author}
                       />
                     ) : mine ? null : (
                       <View style={styles.nameLine}>
@@ -613,7 +604,6 @@ export function RoomMessages({
                               onOpenSnippet={onOpenSnippet}
                               onStartThread={onStartThread}
                               onOpenTopic={onOpenTopic}
-                              kit={state.view?.room.identity?.kit}
                               ownPersonId={ownPersonId}
                               quote={
                                 message.replyTo === undefined
@@ -821,7 +811,7 @@ const styles = StyleSheet.create({
   theirBubble: { backgroundColor: content.paper, borderWidth: borderWidth.regular, borderColor: content.ink },
   /** A message that names the reader: the highlight tint with a yellow ring (V6 P05's `.tome`). */
   toMeBubble: { backgroundColor: content.highlight, borderWidth: 2.5, borderColor: content.continue },
-  /** An AI inhabitant's words: a plain bubble with a thick left edge, in the resident's colour when the room has a kit. */
+  /** An AI inhabitant's words: a plain bubble with a thick left edge, in the colour of the resident's cast row. */
   aiBubble: {
     backgroundColor: content.paper,
     borderWidth: borderWidth.regular,

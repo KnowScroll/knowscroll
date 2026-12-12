@@ -31,15 +31,31 @@ const halley: RoomMessage = {
   messageId: id(200),
   sequence: 3,
   status: 'available',
-  author: { kind: 'ai', inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic' },
+  author: { kind: 'ai', residentId: 'r2', role: 'skeptic', colour: 'lilac', name: 'Halley', label: 'AI · Skeptic' },
   recordedAt: at,
   body: { kind: 'text', text: 'That holds for lensing. One gap: primordial black holes.' },
   suggestion: 'assumption',
   ask: { kind: 'challenge', by: asha, about: id(101) },
 };
 const inhabitants = (ask: InhabitantStatus['ask'] = 'available'): InhabitantStatus[] => [
-  { inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked', ask },
-  { inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic', blurb: 'Pushes back on claims', ask },
+  {
+    residentId: 'r1',
+    role: 'explainer',
+    colour: 'sun',
+    name: 'Nova',
+    label: 'AI · Explainer',
+    blurb: 'Answers when asked',
+    ask,
+  },
+  {
+    residentId: 'r2',
+    role: 'skeptic',
+    colour: 'lilac',
+    name: 'Halley',
+    label: 'AI · Skeptic',
+    blurb: 'Pushes back on claims',
+    ask,
+  },
 ];
 
 it('preserves deliberate asks with AI Off, while keep-out and unavailable states remain explicit', () => {
@@ -316,11 +332,18 @@ describe('starting a topic', () => {
 
 describe('the welcome and while you were away', () => {
   const welcome = {
-    resident: { kind: 'ai' as const, inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer' },
+    resident: {
+      kind: 'ai' as const,
+      residentId: 'r1',
+      role: 'explainer' as const,
+      colour: 'sun' as const,
+      name: 'Nova',
+      label: 'AI · Explainer',
+    },
     text: 'Welcome to Space room. Ask me anything here, or just say hello in General.',
   };
   const away = (patch: Partial<RoomAway> = {}): RoomAway => ({
-    resident: { kind: 'ai', inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic' },
+    resident: { kind: 'ai', residentId: 'r2', role: 'skeptic', colour: 'lilac', name: 'Halley', label: 'AI · Skeptic' },
     since: '2026-10-23T20:00:00.000Z',
     state: 'ready',
     text: 'Two people compared dark matter with modified gravity.',

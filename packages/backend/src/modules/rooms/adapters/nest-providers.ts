@@ -60,18 +60,18 @@ import {
   type ReadPublicPeople,
   type RequestFriendshipIfAllowed,
 } from '../../social/public.js';
-import { makeReadGround, type ReadGround } from '../application/answer-ground.js';
+import { makeReadGround, type ReadGround } from '../application/residents/answer-ground.js';
 import { makeDebateVotes } from '../application/debates.js';
 import { makeFeed } from '../application/feed-reads.js';
 import { makePostCommands } from '../application/post-commands.js';
-import { makeCastDue, type CastDuePorts } from '../application/cast-due.js';
-import { makeCastPass, type CastPassPorts } from '../application/cast-pass.js';
+import { makeCastDue, type CastDuePorts } from '../application/residents/cast-due.js';
+import { makeCastPass, type CastPassPorts } from '../application/residents/cast-pass.js';
 import { makeCheckRoomsRecordingRun } from '../application/check-recording-run.js';
-import { makeContribute, type ContributePorts } from '../application/contribute.js';
+import { makeContribute, type ContributePorts } from '../application/residents/contribute.js';
 import { makeChannels } from '../application/channels.js';
 import { makeDiscussionCommands } from '../application/discussion-commands.js';
 import { makeDiscussionReads } from '../application/discussion-reads.js';
-import { makeInhabitantCommands } from '../application/inhabitant-commands.js';
+import { makeInhabitantCommands } from '../application/residents/inhabitant-commands.js';
 import { makeMemberCommands } from '../application/member-commands.js';
 import { makeMembersRead } from '../application/members-read.js';
 import type { RoomPorts } from '../application/ports.js';
@@ -471,7 +471,8 @@ export function roomsPurgeProviders(tokens: {
 }
 
 export { seedRooms, setRoomModerator, type ModeratorOutcome } from './seed.js';
-export { makeReadGround, type ReadGround } from '../application/answer-ground.js';
+export { writeRoomCast, type WriteCastOutcome } from './write-cast.js';
+export { makeReadGround, type ReadGround } from '../application/residents/answer-ground.js';
 export { holdCast } from './typing-holds.js';
 export { readNoticeSubjects } from './notice-subjects.js';
 export { composeFeedHeartbeat, roomsFeedProviders } from './feed-providers.js';

@@ -2,9 +2,9 @@ import { ROOM_PRIVATE_MEMBERS_DEFAULT, ROOM_PRIVATE_PER_MAKER_DEFAULT } from '@k
 import { describe, expect, it } from 'vitest';
 import { planSnapshot } from '../../content/public.js';
 import type { PersonalScopeTx } from '../../identity/public.js';
-import { DEFAULT_CAST } from '../domain/cast.js';
 import { PRIVATE_ROOM_DEFAULTS, RULES } from '../domain/kinds.js';
 import { maxMembersOf, startingAiLevel } from './joining.js';
+import { LIBRARY_CAST } from './library-rooms.js';
 import { settleAfterExit } from './member-exit.js';
 import { hasResident, residentTopicOf, type RoomLock, type RoomPorts, type RoomRow } from './ports.js';
 import { roomSummary, youOf } from './view.js';
@@ -28,7 +28,7 @@ const libraryRoom = room({
   kind: 'library',
   topic: { kind: 'system', id: 'machine-learning' },
   makerAccountId: null,
-  cast: DEFAULT_CAST,
+  cast: LIBRARY_CAST,
 });
 
 describe('the settings of a private room', () => {
@@ -51,10 +51,10 @@ describe('the settings of a private room', () => {
 
 describe('a room with no residents', () => {
   it('has none even if rows say it has, and a library room keeps its two', () => {
-    expect(hasResident(room({ cast: DEFAULT_CAST }), 'explainer')).toBe(false);
-    expect(hasResident(room({ cast: DEFAULT_CAST }), 'skeptic')).toBe(false);
-    expect(hasResident(libraryRoom, 'explainer')).toBe(true);
-    expect(hasResident(libraryRoom, 'skeptic')).toBe(true);
+    expect(hasResident(room({ cast: LIBRARY_CAST }), 'r1')).toBe(false);
+    expect(hasResident(room({ cast: LIBRARY_CAST }), 'r2')).toBe(false);
+    expect(hasResident(libraryRoom, 'r1')).toBe(true);
+    expect(hasResident(libraryRoom, 'r2')).toBe(true);
   });
 
   it('has no topic that a resident could read, and fails loudly if code asks', () => {

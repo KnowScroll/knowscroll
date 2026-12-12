@@ -14,7 +14,7 @@ import type {
   StoredMention,
   WindowMessage,
 } from '../application/ports.js';
-import { contributionKindOf, discussionKindOf, inhabitantOf, messageTriggerOf, topicTagOf } from './columns.js';
+import { contributionKindOf, discussionKindOf, messageTriggerOf, residentIdOf, topicTagOf } from './columns.js';
 
 interface DiscussionColumns {
   discussion_id: string;
@@ -86,7 +86,7 @@ interface MessageColumns {
   recorded_at: Date | string;
   hidden_at: Date | null;
   author_account_id: string | null;
-  inhabitant: string | null;
+  resident_id: string | null;
   ai_kind: string | null;
   body_text: string | null;
   asset_id: string | null;
@@ -105,7 +105,7 @@ const MESSAGE_COLUMNS = [
   'recorded_at',
   'hidden_at',
   'author_account_id',
-  'inhabitant',
+  'resident_id',
   'ai_kind',
   'body_text',
   'asset_id',
@@ -124,7 +124,7 @@ const messageOf = (row: MessageColumns): MessageRow => ({
   recordedAt: new Date(row.recorded_at),
   hidden: row.hidden_at !== null,
   authorAccountId: row.author_account_id,
-  inhabitant: row.inhabitant === null ? null : inhabitantOf(row.inhabitant),
+  residentId: row.resident_id === null ? null : residentIdOf(row.resident_id),
   aiKind: row.ai_kind === null ? null : contributionKindOf(row.ai_kind),
   text: row.body_text,
   content:
@@ -249,7 +249,7 @@ export const discussionStore: DiscussionStore = {
       useful_count: string;
       answered: boolean;
       last_account: string | null;
-      last_inhabitant: string | null;
+      last_resident: string | null;
     }>`
       select discussion.discussion_id,
         -- The counter is every message ever appended; the removed ones and the cards are few and indexed, so this is not a
@@ -267,10 +267,10 @@ export const discussionStore: DiscussionStore = {
           where message.discussion_id = discussion.discussion_id and message.hidden_at is null
             and message.author_account_id is not null
             and message.author_account_id is distinct from discussion.started_by_account_id) as answered,
-        newest.author_account_id as last_account, newest.inhabitant as last_inhabitant
+        newest.author_account_id as last_account, newest.resident_id as last_resident
       from rooms.discussions discussion
       left join lateral (
-        select message.author_account_id, message.inhabitant from rooms.messages message
+        select message.author_account_id, message.resident_id from rooms.messages message
         where message.discussion_id = discussion.discussion_id and message.hidden_at is null
           and message.topic_discussion_id is null
           and (message.author_account_id is not null or message.author_kind = 'ai')
@@ -289,8 +289,8 @@ export const discussionStore: DiscussionStore = {
           lastReplyBy:
             row.last_account !== null
               ? { accountId: row.last_account }
-              : row.last_inhabitant !== null
-                ? { inhabitant: inhabitantOf(row.last_inhabitant) }
+              : row.last_resident !== null
+                ? { residentId: residentIdOf(row.last_resident) }
                 : undefined,
         },
       ]),
@@ -310,7 +310,7 @@ export const discussionStore: DiscussionStore = {
         'message.recorded_at',
         'message.hidden_at',
         'message.author_account_id',
-        'message.inhabitant',
+        'message.resident_id',
         'message.ai_kind',
         'message.body_text',
         'message.asset_id',
@@ -504,7 +504,7 @@ export const discussionStore: DiscussionStore = {
           ? {
               ...common,
               author_kind: 'ai',
-              inhabitant: message.inhabitant,
+              resident_id: message.residentId,
               ai_kind: message.aiKind,
               body_text: message.text,
               trigger: message.trigger ?? null,
@@ -686,7 +686,7 @@ export const discussionStore: DiscussionStore = {
       const place = { sequence: Number(row.message_sequence), start: row.start_at, length: row.length };
       if (row.account_id !== null) return [{ kind: 'person', accountId: row.account_id, ...place }];
       // The column holds the resident's role, which the room's cast maps to a name when the message is read.
-      return row.resident === null ? [] : [{ kind: 'resident', residentId: inhabitantOf(row.resident), ...place }];
+      return row.resident === null ? [] : [{ kind: 'resident', residentId: residentIdOf(row.resident), ...place }];
     });
   },
 
@@ -731,7 +731,7 @@ export const discussionStore: DiscussionStore = {
         'message.recorded_at',
         'message.hidden_at',
         'message.author_account_id',
-        'message.inhabitant',
+        'message.resident_id',
         'message.ai_kind',
         'message.body_text',
         'message.asset_id',

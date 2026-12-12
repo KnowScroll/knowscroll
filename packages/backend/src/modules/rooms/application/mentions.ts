@@ -6,8 +6,8 @@ import {
   type ResolvedMention,
 } from '../../messages/public.js';
 import { mentionRecipients, type NewNotice } from '../../notices/public.js';
-import type { CastMember } from '../domain/cast.js';
-import type { InhabitantId } from '../domain/contribution.js';
+import type { CastMember } from '../domain/residents/cast.js';
+import type { ResidentId } from '../domain/residents/roles.js';
 import type { NotifySetting } from '../domain/membership.js';
 
 /** Only this many `@words` of a text are looked at, so a text made of them cannot cost a long lookup. */
@@ -38,7 +38,7 @@ export async function storedMentionsOf(
   const current = found.length === 0 ? new Set<string>() : await lookups.currentMembers(found.map((p) => p.accountId));
   return resolveMentions(parsed, {
     people: found.filter((person) => current.has(person.accountId)),
-    residents: cast.map((member) => ({ residentId: member.inhabitant, name: member.name })),
+    residents: cast.map((member) => ({ residentId: member.residentId, name: member.name })),
   });
 }
 
@@ -46,11 +46,11 @@ export async function storedMentionsOf(
 export function askedResident(
   mentions: readonly ResolvedMention[],
   cast: readonly CastMember[],
-): InhabitantId | undefined {
+): ResidentId | undefined {
   for (const mention of mentions) {
     if (mention.kind !== 'resident') continue;
-    const member = cast.find((candidate) => candidate.inhabitant === mention.residentId);
-    if (member !== undefined) return member.inhabitant;
+    const member = cast.find((candidate) => candidate.residentId === mention.residentId);
+    if (member !== undefined) return member.residentId;
   }
   return undefined;
 }

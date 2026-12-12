@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { defineQueue } from '../../infrastructure/jobs/queues.js';
-import { ANSWER_CLAIM_SECONDS } from './domain/answer-support.js';
+import { ANSWER_CLAIM_SECONDS } from './domain/residents/answer-support.js';
 
 /**
  * One member's ask of an AI inhabitant. IDs only: the worker rechecks the asker's universe and epoch,

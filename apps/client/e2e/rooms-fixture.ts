@@ -65,8 +65,22 @@ export const FACES = {
   },
 } as const satisfies Record<string, RoomIdentity>;
 const inhabitants = [
-  { inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked' },
-  { inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic', blurb: 'Pushes back on claims' },
+  {
+    residentId: 'r1',
+    role: 'explainer' as const,
+    colour: 'sun' as const,
+    name: 'Nova',
+    label: 'AI · Explainer',
+    blurb: 'Answers when asked',
+  },
+  {
+    residentId: 'r2',
+    role: 'skeptic' as const,
+    colour: 'lilac' as const,
+    name: 'Halley',
+    label: 'AI · Skeptic',
+    blurb: 'Pushes back on claims',
+  },
 ];
 const cursor = (n: number) => `krc1_${'A'.repeat(25)}${String(n)}`;
 const text = (sequence: number, author: typeof asha, value: string, minutesAgo: number) => ({
@@ -184,7 +198,14 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
               messageId: id(604),
               sequence: 4,
               status: 'available' as const,
-              author: { kind: 'ai' as const, inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer' },
+              author: {
+                kind: 'ai' as const,
+                residentId: 'r1',
+                role: 'explainer' as const,
+                colour: 'sun' as const,
+                name: 'Nova',
+                label: 'AI · Explainer',
+              },
               recordedAt: new Date(Date.now() - Math.max(options.lastMessageMinutesAgo - 4, 0) * 60_000).toISOString(),
               body: {
                 kind: 'text' as const,
@@ -202,7 +223,14 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
           messageId: id(605),
           sequence: 5,
           status: 'available' as const,
-          author: { kind: 'ai' as const, inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic' },
+          author: {
+            kind: 'ai' as const,
+            residentId: 'r2',
+            role: 'skeptic' as const,
+            colour: 'lilac' as const,
+            name: 'Halley',
+            label: 'AI · Skeptic',
+          },
           recordedAt: new Date(Date.now() - Math.max(options.lastMessageMinutesAgo - 5, 0) * 60_000).toISOString(),
           body: {
             kind: 'text' as const,
@@ -219,7 +247,14 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
           messageId: id(607),
           sequence: 5,
           status: 'available' as const,
-          author: { kind: 'ai' as const, inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic' },
+          author: {
+            kind: 'ai' as const,
+            residentId: 'r2',
+            role: 'skeptic' as const,
+            colour: 'lilac' as const,
+            name: 'Halley',
+            label: 'AI · Skeptic',
+          },
           recordedAt: new Date(Date.now() - Math.max(options.lastMessageMinutesAgo - 5, 0) * 60_000).toISOString(),
           body: { kind: 'text' as const, text: ROOM_NOT_COVERED_LINE },
           suggestion: 'explanation' as const,
@@ -415,7 +450,14 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
           ...(options.welcome && !options.noticeSeen
             ? {
                 welcome: {
-                  resident: { kind: 'ai', inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer' },
+                  resident: {
+                    kind: 'ai',
+                    residentId: 'r1',
+                    role: 'explainer',
+                    colour: 'sun',
+                    name: 'Nova',
+                    label: 'AI · Explainer',
+                  },
                   text: 'Welcome to Space room. Stars, planets, black holes and how we know any of it. Ask me anything here, or just say hello in General.',
                 },
               }
@@ -423,7 +465,14 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
           ...(state.away && options.away !== undefined
             ? {
                 away: {
-                  resident: { kind: 'ai', inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic' },
+                  resident: {
+                    kind: 'ai',
+                    residentId: 'r2',
+                    role: 'skeptic',
+                    colour: 'lilac',
+                    name: 'Halley',
+                    label: 'AI · Skeptic',
+                  },
                   since: new Date(Date.now() - 14 * 3_600_000).toISOString(),
                   state: options.away === 'preparing' ? 'preparing' : 'ready',
                   ...(options.away === 'preparing'
@@ -656,7 +705,7 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
           operation: 'inhabitant.ask',
           roomId: theRoom.roomId,
           discussionId: body['discussionId'],
-          inhabitant: about === undefined ? body['inhabitant'] : about.kind === 'about' ? 'explainer' : 'skeptic',
+          residentId: about === undefined ? body['residentId'] : about.kind === 'about' ? 'r1' : 'r2',
           kind: about === undefined ? 'ask' : about.kind,
         },
       });

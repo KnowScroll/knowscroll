@@ -1,5 +1,4 @@
 import {
-  AI_INHABITANT_LABELS,
   DISCUSSIONS_LISTED_MAX,
   ROOM_FACES_MAX,
   ROOM_PRESENCE_LEASE_MS,
@@ -11,7 +10,6 @@ import {
   RoomReportsSchema,
   RoomTopicsSchema,
   RoomViewSchema,
-  type AiAuthor,
   type PublicPersonRef,
   type RoomAway,
   type RoomDiscussionSummary,
@@ -23,8 +21,8 @@ import {
 import type { z } from 'zod';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
 import type { CatalogueSnapshot } from '../../content/public.js';
-import { CARD_LIFE_MS, welcomeText } from '../domain/away.js';
-import { nameOf } from '../domain/cast.js';
+import { CARD_LIFE_MS, welcomeText } from '../domain/residents/away.js';
+import { nameOf, welcomingResident } from '../domain/residents/cast.js';
 import { RULES } from '../domain/kinds.js';
 import { isModerator, roomAcceptsPosts, type NotifySetting } from '../domain/membership.js';
 import { linkWorks } from '../domain/room-links.js';
@@ -54,7 +52,7 @@ import {
   type RoomRow,
   residentTopicOf,
 } from './ports.js';
-import { inhabitantsOf, limitsOf, roomSummary, youOf } from './view.js';
+import { inhabitantsOf, limitsOf, residentAuthorOf, roomSummary, youOf } from './view.js';
 
 /** The most discussions a room view lists. */
 export const DISCUSSIONS_PER_ROOM_VIEW = DISCUSSIONS_LISTED_MAX;
@@ -106,8 +104,8 @@ export async function discussionSummaries(
     const lastReplyBy =
       last === undefined
         ? undefined
-        : 'inhabitant' in last
-          ? { name: nameOf(cast, last.inhabitant), ai: true }
+        : 'residentId' in last
+          ? { name: nameOf(cast, last.residentId), ai: true }
           : blocked.has(last.accountId) || !people.has(last.accountId)
             ? undefined
             : { name: people.get(last.accountId)!.displayName, ai: false };
@@ -157,13 +155,6 @@ async function hereFor(p: RoomPorts, scope: PersonalScopeTx, entered: EnteredRoo
   return { faces, ...(count === undefined ? {} : { count }) };
 }
 
-const residentAuthor = (room: RoomRow, inhabitant: 'explainer' | 'skeptic'): AiAuthor => ({
-  kind: 'ai',
-  inhabitant,
-  name: nameOf(room.cast, inhabitant),
-  label: AI_INHABITANT_LABELS[inhabitant],
-});
-
 /**
  * The welcome a member reads until they have read the AI notice: the Explainer's own, from a template filled with the
  * room's name and the meaning of its topic. No model is asked, so it costs no call (D-168).
@@ -171,7 +162,7 @@ const residentAuthor = (room: RoomRow, inhabitant: 'explainer' | 'skeptic'): AiA
 function welcomeFor(room: RoomRow, catalogue: CatalogueSnapshot): RoomWelcome {
   const meaning = catalogue.concept(residentTopicOf(room).id)?.meaning;
   return {
-    resident: residentAuthor(room, 'explainer'),
+    resident: residentAuthorOf(room.cast, welcomingResident(room.cast)?.residentId ?? 'r1'),
     text: welcomeText({ name: room.name, topicMeaning: meaning }),
   };
 }
@@ -189,7 +180,7 @@ async function awayOf(p: RoomPorts, entered: EnteredRoom, member: MemberRow): Pr
   const summary = await p.summaries.forWindow(lock, position.awayWindow);
   if (summary === undefined || (summary.state !== 'queued' && summary.state !== 'ready')) return undefined;
   if (p.now().getTime() - summary.createdAt.getTime() > CARD_LIFE_MS) return undefined;
-  const resident = residentAuthor(standing.room, 'skeptic');
+  const resident = residentAuthorOf(standing.room.cast, summary.residentId);
   const since = position.awaySince.toISOString();
   return summary.state === 'queued' || summary.body === null
     ? { resident, since, state: 'preparing' }

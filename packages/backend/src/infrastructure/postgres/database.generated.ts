@@ -1447,7 +1447,7 @@ export interface OpsRoomTurns {
   decided_by: string | null;
   discussion_id: string | null;
   dispatched: boolean | null;
-  inhabitant: string | null;
+  resident_id: string | null;
   room_id: string | null;
   state: string | null;
   trigger: string | null;
@@ -1918,11 +1918,11 @@ export interface RoomsAiTurns {
   find_asset_revision: number | null;
   held_kind: string | null;
   held_text: string | null;
-  inhabitant: string | null;
   message_id: string | null;
   model: string | null;
   prompt_version: string | null;
   requested_by_account_id: string | null;
+  resident_id: string | null;
   role_version: string | null;
   room_id: string;
   settled_at: Timestamp | null;
@@ -2055,11 +2055,11 @@ export interface RoomsMessages {
   command_id: string | null;
   discussion_id: string;
   hidden_at: Timestamp | null;
-  inhabitant: string | null;
   message_id: string;
   note: string | null;
   recorded_at: Timestamp;
   reply_to_sequence: Int8 | null;
+  resident_id: string | null;
   sequence: Int8;
   topic_discussion_id: string | null;
   trigger: string | null;
@@ -2103,10 +2103,16 @@ export interface RoomsReadPositions {
 }
 
 export interface RoomsRoomCast {
-  inhabitant: string;
+  colour: string;
+  interests: string[];
   name: string;
   position: number;
+  resident_id: string;
+  role: string;
   room_id: string;
+  voice: string;
+  written_at: Timestamp;
+  written_by: string;
 }
 
 export interface RoomsRoomIdentity {

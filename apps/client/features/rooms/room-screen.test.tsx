@@ -50,8 +50,22 @@ const room = {
   status: 'open' as const,
 };
 const inhabitants = [
-  { inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked' },
-  { inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic', blurb: 'Pushes back on claims' },
+  {
+    residentId: 'r1',
+    role: 'explainer' as const,
+    colour: 'sun' as const,
+    name: 'Nova',
+    label: 'AI · Explainer',
+    blurb: 'Answers when asked',
+  },
+  {
+    residentId: 'r2',
+    role: 'skeptic' as const,
+    colour: 'lilac' as const,
+    name: 'Halley',
+    label: 'AI · Skeptic',
+    blurb: 'Pushes back on claims',
+  },
 ];
 type Preview = Extract<RoomView, { status: 'preview' }>;
 const preview = (patch: Partial<Preview> = {}): Preview => ({

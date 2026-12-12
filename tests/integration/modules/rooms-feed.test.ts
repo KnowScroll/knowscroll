@@ -149,7 +149,7 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       expect(messages[0]).toMatchObject({
         author_kind: 'ai',
         author_account_id: null,
-        inhabitant: 'explainer',
+        resident_id: 'r1',
         ai_kind: 'find',
         trigger: 'feed_find',
         body_text: FIND_NOTE,
@@ -176,7 +176,14 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       expect(feed.posts).toHaveLength(1);
       expect(feed.posts[0]).toMatchObject({
         discussionId: discussion!.discussion_id,
-        author: { kind: 'ai', inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer' },
+        author: {
+          kind: 'ai',
+          residentId: 'r1',
+          role: 'explainer',
+          name: 'Nova',
+          colour: 'sun',
+          label: 'AI · Explainer',
+        },
         note: FIND_NOTE,
         replies: 0,
       });
@@ -233,14 +240,14 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       await expect(stray({ asset: id, revision: 1 })).rejects.toThrow(/foreign key|discussions_root/i);
       // And a ledger row of a find without an asset that exists is refused for the same reason.
       await expect(
-        sql`insert into rooms.ai_turns (turn_id, room_id, inhabitant, trigger, state, decided_by, created_at, find_asset_id, find_asset_revision)
-          values (${randomUUID()}::uuid, ${roomId}::uuid, 'explainer', 'feed_find', 'queued', 'caps_clear', now(), ${id}::uuid, 1)`.execute(
+        sql`insert into rooms.ai_turns (turn_id, room_id, resident_id, trigger, state, decided_by, created_at, find_asset_id, find_asset_revision)
+          values (${randomUUID()}::uuid, ${roomId}::uuid, 'r1', 'feed_find', 'queued', 'caps_clear', now(), ${id}::uuid, 1)`.execute(
           world.db,
         ),
       ).rejects.toThrow(/ai_turns_find_asset_fkey/);
       await expect(
-        sql`insert into rooms.ai_turns (turn_id, room_id, inhabitant, trigger, state, decided_by, created_at)
-          values (${randomUUID()}::uuid, ${roomId}::uuid, 'explainer', 'feed_find', 'queued', 'caps_clear', now())`.execute(
+        sql`insert into rooms.ai_turns (turn_id, room_id, resident_id, trigger, state, decided_by, created_at)
+          values (${randomUUID()}::uuid, ${roomId}::uuid, 'r1', 'feed_find', 'queued', 'caps_clear', now())`.execute(
           world.db,
         ),
       ).rejects.toThrow(/ai_turns_decision_check/);
@@ -368,7 +375,7 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       at('2026-11-01T16:00:00Z');
       expect((await look(slug)).find.kind).toBe('posted');
       const turns = await feedTurns(world.db, roomId);
-      expect(turns.map((turn) => turn.inhabitant)).toEqual(['explainer', 'skeptic', 'explainer']);
+      expect(turns.map((turn) => turn.resident_id)).toEqual(['r1', 'r2', 'r1']);
       expect(turns.every((turn) => turn.state === 'completed')).toBe(true);
     });
 
@@ -377,13 +384,13 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       await libraryScroll(world.db, 'Yet another Scroll about water', 20);
       const { roomId, slug } = await listening();
       const { look, model } = feedHeartbeat(world);
-      for (const [name, hoursAgo] of [
-        ['explainer', 2],
-        ['skeptic', 3],
+      for (const [residentId, name, hoursAgo] of [
+        ['r1', 'Nova', 2],
+        ['r2', 'Halley', 3],
       ] as const) {
-        const asset = await libraryScroll(world.db, `Already shown by the ${name}`, 500);
-        await sql`insert into rooms.ai_turns (turn_id, room_id, inhabitant, trigger, state, decided_by, created_at, settled_at, dispatched, find_asset_id, find_asset_revision, role_version, prompt_version, model)
-          values (${randomUUID()}::uuid, ${roomId}::uuid, ${name}, 'feed_find', 'declined', 'caps_clear', ${new Date(START.getTime() - hoursAgo * HOUR)}, ${START}, true, ${asset}::uuid, 1, 'find.1', 'p', 'm')`.execute(
+        const asset = await libraryScroll(world.db, `Already shown by ${name}`, 500);
+        await sql`insert into rooms.ai_turns (turn_id, room_id, resident_id, trigger, state, decided_by, created_at, settled_at, dispatched, find_asset_id, find_asset_revision, role_version, prompt_version, model)
+          values (${randomUUID()}::uuid, ${roomId}::uuid, ${residentId}, 'feed_find', 'declined', 'caps_clear', ${new Date(START.getTime() - hoursAgo * HOUR)}, ${START}, true, ${asset}::uuid, 1, 'find.1', 'p', 'm')`.execute(
           world.db,
         );
       }
@@ -483,8 +490,8 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       const { roomId, slug, people } = await listening();
       for (let n = 0; n < 3; n++) {
         const asset = await libraryScroll(world.db, `Earlier Scroll about ${['air', 'sea', 'ice'][n]!}`, 600 + n);
-        await sql`insert into rooms.ai_turns (turn_id, room_id, inhabitant, trigger, state, decided_by, created_at, settled_at, dispatched, find_asset_id, find_asset_revision, role_version, prompt_version, model)
-          values (${randomUUID()}::uuid, ${roomId}::uuid, 'skeptic', 'feed_find', 'declined', 'caps_clear', ${new Date(START.getTime() - 30 * HOUR + n)}, ${START}, true, ${asset}::uuid, 1, 'find.1', 'p', 'm')`.execute(
+        await sql`insert into rooms.ai_turns (turn_id, room_id, resident_id, trigger, state, decided_by, created_at, settled_at, dispatched, find_asset_id, find_asset_revision, role_version, prompt_version, model)
+          values (${randomUUID()}::uuid, ${roomId}::uuid, 'r2', 'feed_find', 'declined', 'caps_clear', ${new Date(START.getTime() - 30 * HOUR + n)}, ${START}, true, ${asset}::uuid, 1, 'find.1', 'p', 'm')`.execute(
           world.db,
         );
       }
@@ -517,8 +524,8 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       await libraryScroll(world.db, 'Never offered Scroll today', 1);
       const { roomId, slug } = await listening();
       for (let n = 0; n < 8; n++)
-        await sql`insert into rooms.ai_turns (turn_id, room_id, inhabitant, trigger, state, decided_by, created_at, settled_at, dispatched, role_version, prompt_version, model)
-          values (${randomUUID()}::uuid, ${roomId}::uuid, 'explainer', 'memory_refresh', 'declined', 'caps_clear', ${new Date(START.getTime() - n * 60_000)}, ${START}, true, 'memory.1', 'p', 'm')`.execute(
+        await sql`insert into rooms.ai_turns (turn_id, room_id, resident_id, trigger, state, decided_by, created_at, settled_at, dispatched, role_version, prompt_version, model)
+          values (${randomUUID()}::uuid, ${roomId}::uuid, 'r1', 'memory_refresh', 'declined', 'caps_clear', ${new Date(START.getTime() - n * 60_000)}, ${START}, true, 'memory.1', 'p', 'm')`.execute(
           world.db,
         );
       const { look, model } = feedHeartbeat(world);

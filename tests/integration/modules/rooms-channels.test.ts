@@ -184,8 +184,8 @@ describe('the channel list, the people panel and the read marks (real PostgreSQL
         values (${discussionId}::uuid, ${roomId}::uuid, 'find', 'A find', ${reel}::uuid, 1, 1, 1, ${world.clock.now}, ${world.clock.now})`.execute(
         world.db,
       );
-      await sql`insert into rooms.messages (discussion_id, sequence, change_sequence, message_id, author_kind, inhabitant, ai_kind, body_text, recorded_at, trigger)
-        values (${discussionId}::uuid, 1, 1, ${randomUUID()}::uuid, 'ai', 'explainer', 'explanation', 'Worth a look.', ${world.clock.now}, 'feed_find')`.execute(
+      await sql`insert into rooms.messages (discussion_id, sequence, change_sequence, message_id, author_kind, resident_id, ai_kind, body_text, recorded_at, trigger)
+        values (${discussionId}::uuid, 1, 1, ${randomUUID()}::uuid, 'ai', 'r1', 'explanation', 'Worth a look.', ${world.clock.now}, 'feed_find')`.execute(
         world.db,
       );
       at(2 * MINUTE);
@@ -307,8 +307,8 @@ describe('the channel list, the people panel and the read marks (real PostgreSQL
       await sql`update rooms.discussions set last_sequence = 1, last_change_sequence = 1 where discussion_id = ${general}::uuid`.execute(
         world.db,
       );
-      await sql`insert into rooms.messages (discussion_id, sequence, change_sequence, message_id, author_kind, inhabitant, ai_kind, body_text, recorded_at, trigger)
-        values (${general}::uuid, 1, 1, ${randomUUID()}::uuid, 'ai', 'skeptic', 'counterexample', 'Careful with that claim.', ${world.clock.now}, 'overstated_claim')`.execute(
+      await sql`insert into rooms.messages (discussion_id, sequence, change_sequence, message_id, author_kind, resident_id, ai_kind, body_text, recorded_at, trigger)
+        values (${general}::uuid, 1, 1, ${randomUUID()}::uuid, 'ai', 'r2', 'counterexample', 'Careful with that claim.', ${world.clock.now}, 'overstated_claim')`.execute(
         world.db,
       );
       expect(await isNew(asha, roomId, general)).toBe(true);

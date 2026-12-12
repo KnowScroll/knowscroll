@@ -181,7 +181,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
         trigger: 'unanswered_question',
         state: 'completed',
         decided_by: 'caps_clear',
-        inhabitant: 'explainer',
+        resident_id: 'r1',
         requested_by_account_id: null,
         dispatched: true,
         role_version: 'resident.3',
@@ -193,7 +193,14 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       const spoken = read.messages.at(-1);
       expect(spoken).toMatchObject({
         status: 'available',
-        author: { kind: 'ai', inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer' },
+        author: {
+          kind: 'ai',
+          residentId: 'r1',
+          role: 'explainer',
+          name: 'Nova',
+          colour: 'sun',
+          label: 'AI · Explainer',
+        },
         trigger: 'unanswered_question',
         suggestion: 'explanation',
       });
@@ -374,9 +381,16 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       await decide(lastCheck().job);
       const turns = await turnsOf(room.roomId);
       expect(turns).toHaveLength(1);
-      expect(turns[0]).toMatchObject({ trigger: 'overstated_claim', inhabitant: 'skeptic', state: 'completed' });
+      expect(turns[0]).toMatchObject({ trigger: 'overstated_claim', resident_id: 'r2', state: 'completed' });
       expect((await view(room.asha, room)).messages.at(-1)).toMatchObject({
-        author: { kind: 'ai', inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic' },
+        author: {
+          kind: 'ai',
+          residentId: 'r2',
+          role: 'skeptic',
+          name: 'Halley',
+          colour: 'lilac',
+          label: 'AI · Skeptic',
+        },
         trigger: 'overstated_claim',
       });
 
@@ -544,9 +558,9 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
             ${room.asha.accountId}::uuid, ${START}, 'Earlier today'
           from earlier cross join generate_series(1, 40) as n
           returning discussion_id, message_id)
-        insert into rooms.ai_turns (turn_id, room_id, discussion_id, inhabitant, state, created_at, settled_at, dispatched,
+        insert into rooms.ai_turns (turn_id, room_id, discussion_id, resident_id, state, created_at, settled_at, dispatched,
           trigger, cause_message_id, decided_by)
-        select gen_random_uuid(), ${room.roomId}::uuid, discussion_id, 'explainer', 'declined',
+        select gen_random_uuid(), ${room.roomId}::uuid, discussion_id, 'r1', 'declined',
           ${START}::timestamptz - interval '3 hours', ${START}::timestamptz - interval '3 hours', true,
           'unanswered_question', message_id, 'caps_clear'
         from causes`.execute(world.db);
@@ -711,7 +725,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       await world.contribute(asked)(world.queued.at(-1)!);
       expect((await view(room.kenji, room)).messages.at(-1)).toMatchObject({
         status: 'available',
-        author: { kind: 'ai', inhabitant: 'skeptic' },
+        author: { kind: 'ai', residentId: 'r2', role: 'skeptic' },
       });
     });
 
@@ -831,17 +845,49 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       const room = await gathering();
       const cast = await world.db
         .selectFrom('rooms.room_cast')
-        .select(['inhabitant', 'name', 'position'])
+        .select(['resident_id', 'role', 'name', 'voice', 'interests', 'colour', 'written_by', 'position'])
         .where('room_id', '=', room.roomId)
         .orderBy('position')
         .execute();
       expect(cast).toEqual([
-        { inhabitant: 'explainer', name: 'Nova', position: 1 },
-        { inhabitant: 'skeptic', name: 'Halley', position: 2 },
+        {
+          resident_id: 'r1',
+          role: 'explainer',
+          name: 'Nova',
+          voice: 'Explains an idea plainly, with one clear example.',
+          interests: ['Plain explanations', 'Finds from the library', 'Where an idea comes from'],
+          colour: 'sun',
+          written_by: 'library',
+          position: 1,
+        },
+        {
+          resident_id: 'r2',
+          role: 'skeptic',
+          name: 'Halley',
+          voice: 'Politely asks what a strong claim rests on.',
+          interests: ['Strong claims', 'What the evidence says', 'Myths that stick'],
+          colour: 'lilac',
+          written_by: 'library',
+          position: 2,
+        },
       ]);
       expect((await memberView(world, room.asha, room.roomId)).inhabitants).toEqual([
-        { inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer', blurb: 'Explores ideas with you' },
-        { inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic', blurb: 'Offers another perspective' },
+        {
+          residentId: 'r1',
+          role: 'explainer',
+          name: 'Nova',
+          colour: 'sun',
+          label: 'AI · Explainer',
+          blurb: 'Explains, with finds from the library',
+        },
+        {
+          residentId: 'r2',
+          role: 'skeptic',
+          name: 'Halley',
+          colour: 'lilac',
+          label: 'AI · Skeptic',
+          blurb: 'Pushes back when a claim goes too far',
+        },
       ]);
     });
   });

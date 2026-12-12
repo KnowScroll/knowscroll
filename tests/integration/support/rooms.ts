@@ -30,7 +30,7 @@ import type { CheckPersonalOwnerActive } from '@knowscroll/backend/modules/ident
 import { readNoticeSubjects, type ReadGround } from '@knowscroll/backend/modules/rooms/nest-providers';
 import {
   castDueQueue,
-  DEFAULT_CAST,
+  LIBRARY_CAST,
   castPassQueue,
   contributeQueue,
   libraryRoomSeeds as seedsOfCatalogue,
@@ -84,7 +84,10 @@ import { geographyReader } from './visit-world.js';
 
 export type Rooms = ReturnType<typeof roomUseCases>;
 
-export { DEFAULT_CAST };
+export { LIBRARY_CAST };
+
+/** The resident of a library room that plays each role: Nova is `r1` and Halley `r2` (migration 0143). */
+export const LIBRARY_RESIDENT = { explainer: 'r1', skeptic: 'r2' } as const;
 
 /** Everything a rooms test needs over one database; `clock.now` can be moved to test the daily bound. */
 export interface RoomWorld {
@@ -378,7 +381,7 @@ export async function seedRoom(
     description: 'A CI fixture room about running models.',
     guidelines: 'Be kind.',
     topic: { kind: 'system', id: 'machine-learning' },
-    cast: DEFAULT_CAST,
+    cast: LIBRARY_CAST,
     ...overrides,
   };
   await seedRooms(world.db, [seed], world.clock.now);
@@ -512,8 +515,15 @@ export const ask = (
   person: Friend,
   roomId: string,
   discussionId: string,
-  inhabitant: 'explainer' | 'skeptic' = 'skeptic',
-) => world.rooms.ask(person.authority, { version, commandId: randomUUID(), roomId, discussionId, inhabitant });
+  role: 'explainer' | 'skeptic' = 'skeptic',
+) =>
+  world.rooms.ask(person.authority, {
+    version,
+    commandId: randomUUID(),
+    roomId,
+    discussionId,
+    residentId: LIBRARY_RESIDENT[role],
+  });
 
 /** A pointed ask: challenge a message, ask for the other side, or ask about it (D-167). */
 export const askAbout = (

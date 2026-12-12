@@ -233,8 +233,8 @@ describe('what the residents remember (real PostgreSQL, CI fixture model)', () =
       await talk(r, 12);
       at('2026-11-01T01:00:00Z');
       for (let n = 0; n < 8; n++)
-        await sql`insert into rooms.ai_turns (turn_id, room_id, inhabitant, trigger, state, decided_by, created_at, settled_at, dispatched, role_version, prompt_version, model)
-          values (${randomUUID()}::uuid, ${r.roomId}::uuid, 'skeptic', 'memory_refresh', 'completed', 'caps_clear', ${new Date(world.clock.now.getTime() - n * 60_000)}, now(), true, 'memory.1', 'p', 'm')`.execute(
+        await sql`insert into rooms.ai_turns (turn_id, room_id, resident_id, trigger, state, decided_by, created_at, settled_at, dispatched, role_version, prompt_version, model)
+          values (${randomUUID()}::uuid, ${r.roomId}::uuid, 'r2', 'memory_refresh', 'completed', 'caps_clear', ${new Date(world.clock.now.getTime() - n * 60_000)}, now(), true, 'memory.1', 'p', 'm')`.execute(
           world.db,
         );
       const { look, model } = feedHeartbeat(world);

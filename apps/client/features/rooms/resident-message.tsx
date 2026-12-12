@@ -1,7 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 import type {
   AiContributionKind,
-  InhabitantId,
+  ResidentColour,
+  ResidentRole,
   RoomKit,
   RoomMessageAsk,
   RoomSpeechTrigger,
@@ -48,7 +49,7 @@ export function ResidentHeader({
   ask,
   ownPersonId,
   kit,
-  inhabitant,
+  resident,
 }: {
   readonly name: string;
   readonly label: string;
@@ -58,7 +59,7 @@ export function ResidentHeader({
   readonly ownPersonId?: string | undefined;
   /** The room's kit and which resident this is: the mark it wears in this room (D-170). Absent, no mark is drawn. */
   readonly kit?: RoomKit | undefined;
-  readonly inhabitant?: InhabitantId | undefined;
+  readonly resident?: { readonly role: ResidentRole; readonly colour: ResidentColour } | undefined;
 }) {
   // Straight on the room's ground (General) these lines take the kit's ink; on a plain page they keep paper's.
   const ink = useGroundInk(content.ink);
@@ -66,8 +67,8 @@ export function ResidentHeader({
   return (
     <View style={styles.head} testID="resident-header">
       <View style={styles.line}>
-        {kit === undefined || inhabitant === undefined ? null : (
-          <ResidentMark kit={kit} resident={inhabitant} testID="resident-mark" />
+        {kit === undefined || resident === undefined ? null : (
+          <ResidentMark kit={kit} resident={resident} testID="resident-mark" />
         )}
         <Text variant="ui" color={ink}>
           {name}

@@ -1,8 +1,10 @@
-import type { AskKind } from '../domain/asks.js';
-import type { ContributionKind, InhabitantId } from '../domain/contribution.js';
+import type { AskKind } from '../domain/residents/asks.js';
+import type { CastMember } from '../domain/residents/cast.js';
+import type { ContributionKind } from '../domain/residents/contribution.js';
+import { RESIDENT_ID, RESIDENT_ROLES, type ResidentId, type ResidentRole } from '../domain/residents/roles.js';
 import type { RoomKind } from '../domain/kinds.js';
 import type { AiLevel, NotifySetting, RoomRole, RoomStatus } from '../domain/membership.js';
-import type { MessageTrigger } from '../domain/triggers.js';
+import type { MessageTrigger } from '../domain/residents/triggers.js';
 import type { SummaryState, TopicTag, TurnState, TurnTrigger } from '../application/ports.js';
 
 /**
@@ -18,7 +20,30 @@ function closed<T extends string>(column: string, values: readonly T[]): (value:
   };
 }
 
-export const inhabitantOf = closed<InhabitantId>('inhabitant', ['explainer', 'skeptic']);
+export const residentRoleOf = closed<ResidentRole>('role', RESIDENT_ROLES);
+/** A resident's ID as stored (`r1` to `r9`); a value outside it fails loudly, as every closed column does. */
+export function residentIdOf(value: string | null): ResidentId {
+  if (value === null || !RESIDENT_ID.test(value)) throw new Error('ROOMS_COLUMN_OUT_OF_RANGE: resident_id');
+  return value;
+}
+
+/** A row of `rooms.room_cast`, or the JSON a room query builds from it (`CAST_JSON`). */
+export interface CastColumns {
+  readonly resident_id: string;
+  readonly role: string;
+  readonly name: string;
+  readonly voice: string;
+  readonly interests: readonly string[];
+  readonly colour: string;
+}
+export const castMemberOf = (row: CastColumns): CastMember => ({
+  residentId: residentIdOf(row.resident_id),
+  role: residentRoleOf(row.role),
+  name: row.name,
+  voice: row.voice,
+  interests: [...row.interests],
+  colour: row.colour,
+});
 export const contributionKindOf = closed<ContributionKind>('ai_kind', [
   'explanation',
   'assumption',

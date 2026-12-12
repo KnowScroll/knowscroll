@@ -70,7 +70,7 @@ const SHOWN_COLUMNS: Readonly<Record<string, readonly string[]>> = {
     'room_id',
     'discussion_id',
     'trigger',
-    'inhabitant',
+    'resident_id',
     'state',
     'decided_by',
     'dispatched',

@@ -219,7 +219,14 @@ describe('a room on the client', () => {
 
   it('dismisses "while you were away" and the card goes from the view at once', async () => {
     const away = {
-      resident: { kind: 'ai' as const, inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic' },
+      resident: {
+        kind: 'ai' as const,
+        residentId: 'r2',
+        role: 'skeptic' as const,
+        colour: 'lilac' as const,
+        name: 'Halley',
+        label: 'AI · Skeptic',
+      },
       since: '2026-10-23T20:00:00.000Z',
       state: 'preparing' as const,
     };

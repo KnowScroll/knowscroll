@@ -536,9 +536,9 @@ describe('migration 0137 over rooms that hold the deleted features (real Postgre
     // A resident's find still holds its asset: a second find turn that reached the provider, for the same asset in the same room, is
     // refused by the index that the migration built again.
     await refusedBy(
-      sql`insert into rooms.ai_turns (turn_id, room_id, inhabitant, state, created_at, settled_at, dispatched, trigger, decided_by,
+      sql`insert into rooms.ai_turns (turn_id, room_id, resident_id, state, created_at, settled_at, dispatched, trigger, decided_by,
           find_asset_id, find_asset_revision)
-        values (${randomUUID()}::uuid, ${roomA}::uuid, 'skeptic', 'failed', ${minutes(500)}, ${minutes(500)}, true, 'feed_find',
+        values (${randomUUID()}::uuid, ${roomA}::uuid, 'r2', 'failed', ${minutes(500)}, ${minutes(500)}, true, 'feed_find',
           'caps_clear', ${residentAsset}::uuid, 1)`,
       /ai_turns_find_asset/,
     );

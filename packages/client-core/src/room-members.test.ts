@@ -33,7 +33,16 @@ const ready = (patch: Partial<Ready> = {}): Ready => ({
     { person: person(13, 'Kenji'), lastHere: { kind: 'days', days: 2 } },
     { person: person(14, 'Sana') },
   ],
-  residents: [{ inhabitant: 'explainer', name: 'Vega', label: 'AI · Explainer', blurb: 'Explores ideas with you' }],
+  residents: [
+    {
+      residentId: 'r1',
+      role: 'explainer',
+      colour: 'sun',
+      name: 'Vega',
+      label: 'AI · Explainer',
+      blurb: 'Explores ideas with you',
+    },
+  ],
   memberCount: 6,
   ...patch,
 });

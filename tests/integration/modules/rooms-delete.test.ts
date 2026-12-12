@@ -125,12 +125,13 @@ describe('deleting a private room and purging its rows (real PostgreSQL)', () =>
     await sql`insert into rooms.typing_holds (discussion_id, held_until) values (${general}::uuid, ${later})`.execute(
       db,
     );
-    await sql`insert into rooms.room_cast (room_id, inhabitant, name, position) values (${roomId}::uuid, 'explainer', 'Nova', 1)`.execute(
+    await sql`insert into rooms.room_cast (room_id, resident_id, role, name, voice, interests, colour, written_by, written_at, position)
+      values (${roomId}::uuid, 'r1', 'explainer', 'Nova', 'Explains plainly.', array['Stars'], 'sun', 'library', now(), 1)`.execute(
       db,
     );
     const turnId = randomUUID();
-    await sql`insert into rooms.ai_turns (turn_id, room_id, discussion_id, inhabitant, requested_by_account_id, command_id, state, created_at, settled_at, cause_message_id, trigger, ask_kind, dispatched)
-      values (${turnId}::uuid, ${roomId}::uuid, ${general}::uuid, 'explainer', ${one.accountId}::uuid, ${randomUUID()}::uuid, 'failed', ${now}, ${now}, ${hello.messageId}::uuid, 'asked', 'about', true)`.execute(
+    await sql`insert into rooms.ai_turns (turn_id, room_id, discussion_id, resident_id, requested_by_account_id, command_id, state, created_at, settled_at, cause_message_id, trigger, ask_kind, dispatched)
+      values (${turnId}::uuid, ${roomId}::uuid, ${general}::uuid, 'r1', ${one.accountId}::uuid, ${randomUUID()}::uuid, 'failed', ${now}, ${now}, ${hello.messageId}::uuid, 'asked', 'about', true)`.execute(
       db,
     );
     await sql`insert into rooms.message_snippets (message_id, kind, start_ms, end_ms)
@@ -138,7 +139,7 @@ describe('deleting a private room and purging its rows (real PostgreSQL)', () =>
     await sql`insert into rooms.room_memory (room_id, state, source, turn_id, updated_at)
       values (${roomId}::uuid, 'stale', 'derived', ${turnId}::uuid, ${now})`.execute(db);
     await sql`insert into rooms.summaries (summary_id, room_id, window_no, resident, state, covers_from, covers_through, created_at, settled_at, dispatched)
-      values (${randomUUID()}::uuid, ${roomId}::uuid, 1, 'skeptic', 'stale', ${now}, ${now}, ${now}, ${now}, true)`.execute(
+      values (${randomUUID()}::uuid, ${roomId}::uuid, 1, 'r2', 'stale', ${now}, ${now}, ${now}, ${now}, true)`.execute(
       db,
     );
     const sessionId = randomUUID();

@@ -46,8 +46,22 @@ const kit = {
 } as unknown as RoomFeed extends { identity: infer I } ? (I extends { kit: infer K } ? K : never) : never;
 const identity = { kit };
 
-const nova = { kind: 'ai' as const, inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer' };
-const halley = { kind: 'ai' as const, inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic' };
+const nova = {
+  kind: 'ai' as const,
+  residentId: 'r1',
+  role: 'explainer' as const,
+  colour: 'sun' as const,
+  name: 'Nova',
+  label: 'AI · Explainer',
+};
+const halley = {
+  kind: 'ai' as const,
+  residentId: 'r2',
+  role: 'skeptic' as const,
+  colour: 'lilac' as const,
+  name: 'Halley',
+  label: 'AI · Skeptic',
+};
 const card = (kind: 'reel' | 'scroll' = 'reel'): ConversationContentProjection => ({
   status: 'available',
   target: { assetId: id(40), assetRevision: 1 },
@@ -83,8 +97,22 @@ const feed = (patch: Partial<Extract<RoomFeed, { status: 'ready' }>> = {}): Extr
   identity,
   posts: [],
   residents: [
-    { inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked' },
-    { inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic', blurb: 'Pushes back on claims' },
+    {
+      residentId: 'r1',
+      role: 'explainer',
+      colour: 'sun',
+      name: 'Nova',
+      label: 'AI · Explainer',
+      blurb: 'Answers when asked',
+    },
+    {
+      residentId: 'r2',
+      role: 'skeptic',
+      colour: 'lilac',
+      name: 'Halley',
+      label: 'AI · Skeptic',
+      blurb: 'Pushes back on claims',
+    },
   ],
   memory: { state: 'none' },
   aiLevel: 'lively',
@@ -272,7 +300,7 @@ describe('the Feed screen', () => {
   it('lists the residents as labelled chips and opens a profile from one', async () => {
     await show(feed({ memory: { state: 'ready', text: 'People compared tides.\nOne question is open.' } }));
     expect(screen.getByRole('button', { name: /Nova, AI, Explainer\. Open profile/ })).toBeOnTheScreen();
-    await fireEvent.press(screen.getByTestId('feed-resident-skeptic'));
+    await fireEvent.press(screen.getByTestId('feed-resident-r2'));
     expect(screen.getByTestId('resident-sheet')).toBeOnTheScreen();
     expect(screen.getByTestId('resident-memory-text')).toHaveTextContent(has('People compared tides.'));
     expect(screen.getByTestId('resident-rhythm')).toHaveTextContent(has('Looks at the room about 3 times a day'));

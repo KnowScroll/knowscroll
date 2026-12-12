@@ -1,6 +1,6 @@
 import type { InhabitantStatus } from '@knowscroll/client-core';
-import type { PublicPersonRef, RoomKit, RoomYou } from '@knowscroll/contracts';
-import { content, printed } from '@knowscroll/design-tokens';
+import type { PublicPersonRef, RoomYou } from '@knowscroll/contracts';
+import { printed } from '@knowscroll/design-tokens';
 import type { MentionFace, MentionOption } from '../conversations/mention-input';
 import { initialOf } from '../conversations/person-avatar';
 import { residentColourOf } from './identity/room-emblem';
@@ -15,7 +15,6 @@ const foregroundOn = (colour: string): string =>
 export function residentMentionOptions(
   inhabitants: readonly InhabitantStatus[],
   you: Pick<RoomYou, 'aiLevel' | 'keepOut'> | undefined,
-  kit?: Pick<RoomKit, 'palette'>,
 ): readonly MentionOption[] {
   return inhabitants.map((entry) => {
     const unavailable =
@@ -28,9 +27,9 @@ export function residentMentionOptions(
             : entry.ask === 'paused'
               ? 'Room is paused'
               : undefined;
-    const colour = kit === undefined ? content.ink : residentColourOf(kit, entry.inhabitant);
+    const colour = residentColourOf(entry.colour);
     return {
-      id: entry.inhabitant,
+      id: entry.residentId,
       kind: 'resident' as const,
       name: entry.name,
       insert: entry.name,
@@ -38,7 +37,7 @@ export function residentMentionOptions(
       section: 'residents' as const,
       face: {
         colour,
-        foreground: kit === undefined ? content.paper : foregroundOn(colour),
+        foreground: foregroundOn(colour),
         initial: initialOf(entry.name),
       },
       disabled: unavailable !== undefined,
@@ -74,11 +73,10 @@ export function roomMentionOptions(input: {
   readonly others: readonly PublicPersonRef[];
   readonly inhabitants: readonly InhabitantStatus[];
   readonly you: Pick<RoomYou, 'aiLevel' | 'keepOut'> | undefined;
-  readonly kit?: Pick<RoomKit, 'palette'> | undefined;
 }): readonly MentionOption[] {
   return [
     ...input.hereNow.map((person) => personOption(person, 'here')),
     ...input.others.map((person) => personOption(person, 'room')),
-    ...residentMentionOptions(input.inhabitants, input.you, input.kit),
+    ...residentMentionOptions(input.inhabitants, input.you),
   ];
 }
