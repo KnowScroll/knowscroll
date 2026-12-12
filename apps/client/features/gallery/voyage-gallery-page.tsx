@@ -8,6 +8,7 @@ import { useDocumentTitle } from '../../platform/document-title';
 import { FrameRateReadout } from '../universe/frame-rate/frame-rate-readout';
 import type { SpaceFailure } from '../universe/space/space-surface';
 import { indexUniverse, viewFor, type Size } from '../universe/universe-layout';
+import { UniverseSurface } from '../universe/universe-surface';
 import { VoyageStage } from '../universe/voyage/voyage-stage';
 import { placeGroups } from '../universe/voyage/groups/group-layout';
 import { indexGroups, type GroupsRead } from '../universe/voyage/groups/group-view';
@@ -45,13 +46,15 @@ function sampleGroups(scene: SampleScene): PlaceGroupsState | null {
  * friend's-universe one (pure and local, over descriptors); it cannot land on a planet, which the flow does not need.
  * The stage fills the screen, as it does on the tab, with the heading and caption laid over it. `groups=1` gives the sample
  * the superclusters and clusters of an account that has them, and the web stop's store, so the group stops and the rail's
- * "Supercluster" and "Cluster" can be seen; `stop=cluster|supercluster` opens at one.
+ * "Supercluster" and "Cluster" can be seen; `stop=cluster|supercluster` opens at one. `surface=1` draws the whole Universe
+ * screen's chrome (header, chips, a planet's caption) over the stage, as the tab does; the heading and caption of this page
+ * stay under it.
  */
 export function VoyageGalleryPage({ birth = false }: { readonly birth?: boolean } = {}) {
   useDocumentTitle('Voyage · KnowScroll');
   const insets = useSafeAreaInsets();
   const { reducedMotion } = useDisplay();
-  const params = useLocalSearchParams<{ groups?: string; stop?: string }>();
+  const params = useLocalSearchParams<{ groups?: string; stop?: string; surface?: string }>();
   const [sample] = useState(sampleScene);
   const grouped = useMemo(() => (params.groups === '1' ? sampleGroups(sample) : null), [params.groups, sample]);
   const [outer] = useState<OuterStop | null>(() => (params.groups === '1' ? createOuterStop() : null));
@@ -102,29 +105,32 @@ export function VoyageGalleryPage({ birth = false }: { readonly birth?: boolean 
               scene={scene}
               rehearsing={rehearsal !== null}
               outer={outer}
+              surface={params.surface === '1'}
               onUnavailable={setFailure}
             />
           </PlaceGroupsContext>
         </SkyBirthContext>
       </FrameRateReadout>
-      <View pointerEvents="none" style={[styles.words, { top: insets.top + spacing[3] }]}>
-        <Text variant="heading" heading={1} color={space.label}>
-          Voyage
-        </Text>
-        <Text variant="label" color={space.label2}>
-          Labelled sample places, not yours. Tap a system to fly there; drag the ship to a place.
-        </Text>
-        {phase === null ? null : (
-          <Text variant="label" color={space.label2} testID="voyage-birth-phase">
-            {phase}
+      {params.surface === '1' ? null : (
+        <View pointerEvents="none" style={[styles.words, { top: insets.top + spacing[3] }]}>
+          <Text variant="heading" heading={1} color={space.label}>
+            Voyage
           </Text>
-        )}
-        {failure === undefined ? null : (
-          <Text variant="label" color={space.label2} testID="ks-voyage-failure">
-            {`Simple lists shown (${failure})`}
+          <Text variant="label" color={space.label2}>
+            Labelled sample places, not yours. Tap a system to fly there; drag the ship to a place.
           </Text>
-        )}
-      </View>
+          {phase === null ? null : (
+            <Text variant="label" color={space.label2} testID="voyage-birth-phase">
+              {phase}
+            </Text>
+          )}
+          {failure === undefined ? null : (
+            <Text variant="label" color={space.label2} testID="ks-voyage-failure">
+              {`Simple lists shown (${failure})`}
+            </Text>
+          )}
+        </View>
+      )}
     </View>
   );
 }
@@ -135,6 +141,7 @@ function VoyageGalleryStage({
   scene,
   rehearsing,
   outer,
+  surface,
   onUnavailable,
 }: {
   readonly session: VisitMapSession;
@@ -143,6 +150,8 @@ function VoyageGalleryStage({
   readonly rehearsing: boolean;
   /** The web stop's store, given with `groups=1`: the stage then draws the group stops. */
   readonly outer: OuterStop | null;
+  /** The whole Universe screen's chrome is drawn over the stage (the header, chips, a planet's caption). */
+  readonly surface: boolean;
   readonly onUnavailable: (reason: SpaceFailure) => void;
 }) {
   const shown = useSyncExternalStore(session.subscribe, session.getState, session.getState);
@@ -159,6 +168,19 @@ function VoyageGalleryStage({
     const { width, height } = event.nativeEvent.layout;
     if (width > 0 && height > 0) setSize({ width, height });
   };
+  if (surface)
+    return (
+      <View testID="voyage-gallery-stage" style={styles.stage}>
+        <UniverseSurface
+          session={session}
+          state={state}
+          index={index}
+          status={undefined}
+          voyage
+          stations={scene.stations}
+        />
+      </View>
+    );
   return (
     <View testID="voyage-gallery-stage" style={styles.stage} onLayout={onLayout}>
       <VoyageStage
