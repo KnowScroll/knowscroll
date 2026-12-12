@@ -2897,10 +2897,10 @@ export interface DB {
   "rooms.messages": RoomsMessages;
   "rooms.post_votes": RoomsPostVotes;
   "rooms.read_positions": RoomsReadPositions;
+  "rooms.residents_rest": RoomsResidentsRest;
   "rooms.room_cast": RoomsRoomCast;
   "rooms.room_identity": RoomsRoomIdentity;
   "rooms.room_memory": RoomsRoomMemory;
-  "rooms.residents_rest": RoomsResidentsRest;
   "rooms.room_presence": RoomsRoomPresence;
   "rooms.room_presence_time": RoomsRoomPresenceTime;
   "rooms.rooms": RoomsRooms;
