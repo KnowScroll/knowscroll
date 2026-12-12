@@ -730,6 +730,31 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
         },
       });
     }
+    if (path === '/v1/rooms/discussions/react') {
+      // Only the reader reacts in this fixture: a kind is there with them in it, or gone.
+      const messageId = body['messageId'] as string;
+      const kind = body['kind'] as string;
+      const rest = (reactions.get(messageId) ?? []).filter((reaction) => reaction.kind !== kind);
+      if (body['present'] === true) rest.push({ kind, mine: true, people: [ravi] });
+      if (rest.length === 0) reactions.delete(messageId);
+      else reactions.set(messageId, rest);
+      return route.fulfill({
+        json: {
+          ...base,
+          commandId: body['commandId'],
+          recordedAt: '2026-10-24T08:00:00.000Z',
+          replayed: false,
+          outcome: 'accepted',
+          operation: 'message.react',
+          roomId: room.roomId,
+          discussionId: body['discussionId'],
+          messageId,
+          kind,
+          present: body['present'],
+          changed: true,
+        },
+      });
+    }
     if (path === '/v1/rooms/discussions/useful')
       return route.fulfill({
         json: {
