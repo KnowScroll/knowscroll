@@ -44,26 +44,68 @@ import { identityScopeOwnerProviders } from '@knowscroll/backend/modules/identit
 import { REFRESH_VISIT_PUBLICATION, type RefreshVisitPublication } from '@knowscroll/backend/modules/social';
 import { socialPeopleProviders, visitRefreshProviders } from '@knowscroll/backend/modules/social/nest-providers';
 import {
+  engineLifecycleProviders,
+  engineStandingProviders,
+  readNoticeSubjects,
   roomsFeedProviders,
+  roomsPurgeProviders,
   roomsRecordingOwnerProviders,
   roomsWorkerProviders,
 } from '@knowscroll/backend/modules/rooms/nest-providers';
+import { noticesProviders } from '@knowscroll/backend/modules/notices/nest-providers';
+import {
+  REFRESH_MATCHMAKER_INPUTS,
+  RUN_FORCE_ROOM,
+  RUN_NIGHTLY,
+  RUN_SETTLE,
+  RUN_WRITE_ROOM,
+  SWEEP_MATCHMAKER_INPUTS,
+  forceRoomQueue,
+  matchQueue,
+  refreshInputsQueue,
+  settleQueue,
+  sweepInputsQueue,
+  writeRoomQueue,
+  type ForceRoom,
+  type Nightly,
+  type RefreshInputs,
+  type Settle,
+  type SweepInputs,
+  type WriteRoom,
+} from '@knowscroll/backend/modules/matchmaker';
+import {
+  matchmakerLifecycleProviders,
+  matchmakerWorkerProviders,
+} from '@knowscroll/backend/modules/matchmaker/nest-providers';
+import { READ_NOTICE_SUBJECTS } from '@knowscroll/backend/modules/notices';
 import {
   CONTRIBUTE_AS_INHABITANT,
   DECIDE_CAST,
+  DECIDE_SCENE,
+  PURGE_ROOM,
   RUN_CAST_PASS,
   RUN_FEED_HEARTBEAT,
+  RUN_SCENE_PASS,
   SUMMARISE,
+  SWEEP_DELETED_ROOMS,
   castDueQueue,
   castPassQueue,
   feedHeartbeatQueue,
+  purgeRoomQueue,
+  sceneDueQueue,
+  scenePassQueue,
   summariseQueue,
+  sweepDeletedRoomsQueue,
   contributeQueue,
   type ContributeAsInhabitant,
   type DecideCast,
+  type DecideScene,
+  type PurgeRoom,
   type RunCastPass,
   type RunFeedHeartbeat,
+  type RunScenePass,
   type Summarise,
+  type SweepDeletedRooms,
 } from '@knowscroll/backend/modules/rooms';
 import {
   askOrderAudienceProviders,
@@ -239,6 +281,9 @@ export const jobWiring: Provider[] = [
   // An AI inhabitant answers a member's ask through the recording-aware personal harness (D-270); it reads people and content only.
   ...socialPeopleProviders(),
   ...roomsRecordingOwnerProviders(),
+  // A scene's last line asks a person in by name and leaves them a notice: the worker records it through the same notices as the API.
+  { provide: READ_NOTICE_SUBJECTS, useValue: readNoticeSubjects },
+  ...noticesProviders({ withPersonalScope: WITH_PERSONAL_SCOPE }),
   ...roomsWorkerProviders({
     withPersonalScope: WITH_PERSONAL_SCOPE,
     workerConfig: WORKER_CONFIG,
@@ -247,6 +292,32 @@ export const jobWiring: Provider[] = [
   // Residents' finds about library assets and the room's memory, on a heartbeat (v3 R-8, D-248). They read the library's prose.
   ...libraryPassageProviders({ database: DATABASE }),
   ...roomsFeedProviders({ database: DATABASE, workerConfig: WORKER_CONFIG }),
+  // A deleted private room's rows, and the sweep that finds a deleted room nobody queued (#963). Database only: no model, no person.
+  ...roomsPurgeProviders({ database: DATABASE, boss: PG_BOSS, logEvent: LOG_EVENT }),
+  // Matching (v6 5.3): each opted-in person's inputs are refreshed inside their own scope, and a nightly pass groups them. The pass asks
+  // Rooms how many engine rooms a person is in, in that person's own scope, so it binds Rooms' standing read.
+  ...engineStandingProviders(),
+  ...matchmakerWorkerProviders({
+    withPersonalScope: WITH_PERSONAL_SCOPE,
+    database: DATABASE,
+    boss: PG_BOSS,
+    workerConfig: WORKER_CONFIG,
+  }),
+  // An engine room's life (v6 5.3): the nightly pass queues a room to be written for each group, one model call writes it, invitations
+  // open it at two yeses, and the settle tops it up, rests it and deletes it. Rooms' lifecycle and writer are bound here; the writer
+  // is called only where the worker holds the rooms grant.
+  ...engineLifecycleProviders({
+    database: DATABASE,
+    boss: PG_BOSS,
+    workerConfig: WORKER_CONFIG,
+    enqueueJob: ENQUEUE_JOB,
+  }),
+  ...matchmakerLifecycleProviders({
+    withPersonalScope: WITH_PERSONAL_SCOPE,
+    database: DATABASE,
+    boss: PG_BOSS,
+    workerConfig: WORKER_CONFIG,
+  }),
   ...cartographerWorkerProviders({ workerConfig: WORKER_CONFIG }),
   ...quietSweepProviders({ database: DATABASE, boss: PG_BOSS, workerConfig: WORKER_CONFIG }),
   {
@@ -352,7 +423,17 @@ export const jobWiring: Provider[] = [
       CONTRIBUTE_AS_INHABITANT,
       DECIDE_CAST,
       RUN_CAST_PASS,
+      DECIDE_SCENE,
+      RUN_SCENE_PASS,
       SUMMARISE,
+      PURGE_ROOM,
+      SWEEP_DELETED_ROOMS,
+      REFRESH_MATCHMAKER_INPUTS,
+      SWEEP_MATCHMAKER_INPUTS,
+      RUN_NIGHTLY,
+      RUN_WRITE_ROOM,
+      RUN_SETTLE,
+      RUN_FORCE_ROOM,
       APPLY_ACTION_EVIDENCE,
       PROJECT_SCROLL_READING,
       PROJECT_ENCOUNTER_ACTIVITY,
@@ -394,7 +475,17 @@ export const jobWiring: Provider[] = [
       contributeAsInhabitant: ContributeAsInhabitant,
       decideCast: DecideCast,
       runCastPass: RunCastPass,
+      decideScene: DecideScene,
+      runScenePass: RunScenePass,
       summarise: Summarise,
+      purgeRoom: PurgeRoom,
+      sweepDeletedRooms: SweepDeletedRooms,
+      refreshMatchmakerInputs: RefreshInputs,
+      sweepMatchmakerInputs: SweepInputs,
+      runNightly: Nightly,
+      writeRoom: WriteRoom,
+      settle: Settle,
+      forceRoom: ForceRoom,
       applyActionEvidence: ApplyActionEvidence,
       projectScrollReading: ProjectScrollReading,
       projectActivity: ProjectEncounterActivity,
@@ -553,18 +644,74 @@ export const jobWiring: Provider[] = [
             jobConsumer(castPassQueue, async (payload, delivery) => {
               await runCastPass(payload, delivery.signal);
             }),
+            // A person has a room open: may its residents hold a scene or welcome it (v6 5.4)? And the plan and the lines of one.
+            jobConsumer(sceneDueQueue, async (payload) => {
+              await decideScene(payload);
+            }),
+            jobConsumer(scenePassQueue, async (payload, delivery) => {
+              await runScenePass(payload, delivery.signal);
+            }),
             jobConsumer(summariseQueue, async (payload, delivery) => {
               await summarise(payload, delivery.signal);
             }),
           ]
         : []),
-      // Residents' heartbeat: finds and the room's memory, three times a day, only where its own switch is on as well (v3 R-8).
+      // Residents' look: finds and the room's memory, every ten minutes for a room that has someone in it, only where its own switch is on as well (v3 R-8).
       ...(config.reasoning.roomEnabled && config.reasoning.roomFeedEnabled
         ? [
             jobConsumer(feedHeartbeatQueue, async (_payload, delivery) => {
               await runFeedHeartbeat(delivery.signal, (slug, error) =>
                 logEvent('rooms.feed_room_failed', { context: slug, error }),
               );
+            }),
+          ]
+        : []),
+      // A deleted private room's rows, a few hundred at a time (#963). The room is hidden already; this only removes what it held.
+      jobConsumer(purgeRoomQueue, async (payload) => {
+        await purgeRoom(payload);
+      }),
+      // Every ten minutes: a deleted room nobody queued a purge for (account deletion deletes one without a job) is handed to one.
+      jobConsumer(sweepDeletedRoomsQueue, async () => {
+        await sweepDeletedRooms();
+      }),
+      // Every 30 minutes: opted-in people whose inputs are due are handed to a refresh (v6 5.3). Rules only, no model.
+      jobConsumer(sweepInputsQueue, async () => {
+        const { handedOver } = await sweepMatchmakerInputs();
+        if (handedOver > 0) logEvent('matchmaker.inputs_swept', { count: handedOver });
+      }),
+      // One person's inputs, copied from their own map inside their own scope while their reading is recorded.
+      jobConsumer(refreshInputsQueue, async (payload) => {
+        logEvent('matchmaker.inputs_refreshed', { outcome: await refreshMatchmakerInputs(payload) });
+      }),
+      // Nightly: strangers who read the same thing are grouped, and a room is queued to be written for each of the first groups (v6 5.3).
+      jobConsumer(matchQueue, async () => {
+        const { considered, dropped, proposed, queued } = await runNightly();
+        logEvent('matchmaker.match_ran', { count: proposed, eligible: considered, refused: dropped });
+        if (queued > 0) logEvent('matchmaker.rooms_queued', { count: queued });
+      }),
+      // Every 15 minutes, and after an answer: open, lapse, top up, rest and delete engine rooms. Rules only, no model.
+      jobConsumer(settleQueue, async () => {
+        const result = await settle();
+        for (const [outcome, count] of [
+          ['opened', result.opened],
+          ['lapsed', result.lapsed],
+          ['topped_up', result.toppedUp],
+          ['rested', result.rested],
+          ['deleted', result.deleted],
+        ] as const)
+          if (count > 0) logEvent('matchmaker.rooms_settled', { outcome, count });
+      }),
+      // Writing a room is a model call under the rooms scope, so it is registered only where the worker holds the rooms grant.
+      ...(config.reasoning.roomEnabled
+        ? [
+            jobConsumer(writeRoomQueue, async (payload, delivery) => {
+              const outcome = await writeRoom(payload, delivery.signal);
+              logEvent('matchmaker.room_written', { outcome: outcome.kind });
+            }),
+            jobConsumer(forceRoomQueue, async (payload) => {
+              const { outcome } = await forceRoom(payload);
+              // How many accounts were named, never which: they are people's accounts.
+              logEvent('matchmaker.room_forced', { outcome, count: payload.accountIds.length });
             }),
           ]
         : []),

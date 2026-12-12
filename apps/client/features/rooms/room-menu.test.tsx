@@ -1,10 +1,11 @@
 import type * as React from 'react';
+import type * as ReactNative from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { AccountScope, RoomController } from '@knowscroll/client-core';
 import { DisplayProvider } from '@knowscroll/ui';
 import { AiHere } from './ai-here';
 import { AiNoticeCard } from './ai-notice';
-import { id, inhabitants, member, roomState, type Member } from './room-fixtures';
+import { id, inhabitants, member, membersHandle, membersState, roomState, type Member } from './room-fixtures';
 import { RoomMenu } from './room-menu';
 
 const mockPush = jest.fn();
@@ -28,6 +29,12 @@ jest.mock('./use-room', () => ({
   }),
   useRoomTopics: () => undefined,
 }));
+
+// The "matched" switch has its own tests and its own reads; here the menu only has to give it its place.
+jest.mock('./match-notify-switch', () => {
+  const { Text } = jest.requireActual<typeof ReactNative>('react-native');
+  return { MatchNotifySwitch: () => <Text testID="match-notify-stub">matched switch</Text> };
+});
 
 const scope = {} as unknown as AccountScope;
 const controller = () =>
@@ -96,7 +103,17 @@ describe('the room menu (V5_P12)', () => {
     replyCount: 0,
   };
   const open = (view: Member, c = controller(), onClose = jest.fn()) =>
-    wrap(<RoomMenu scope={scope} view={view} controller={c} state={roomState()} visible onClose={onClose} />);
+    wrap(
+      <RoomMenu
+        scope={scope}
+        view={view}
+        controller={c}
+        state={roomState()}
+        members={membersHandle(membersState())}
+        visible
+        onClose={onClose}
+      />,
+    );
 
   it('lists About and guidelines, AI here, Pins, Room sky and Notifications, and no Activities, Feed, Members or Topics row', async () => {
     await open(member({ discussions: [pinned, { ...pinned, discussionId: id(12), pinned: false, title: 'Other' }] }));
@@ -147,6 +164,8 @@ describe('the room menu (V5_P12)', () => {
     const { rerender } = await open(view, c);
     await fireEvent.press(screen.getByTestId('menu-notify'));
     expect(screen.getByText('For Space room only.')).toBeOnTheScreen();
+    // The setting for every room stands under the three choices (V6_P08).
+    expect(screen.getByTestId('match-notify-stub')).toBeOnTheScreen();
     expect(screen.getByRole('radio', { name: /Only when someone mentions me/ })).toBeChecked();
     await fireEvent.press(screen.getByRole('radio', { name: /All messages/ }));
     expect(c.setPreferences).toHaveBeenCalledWith({ notify: 'all' });
@@ -158,6 +177,7 @@ describe('the room menu (V5_P12)', () => {
           view={{ ...view, you: { ...view.you, notify: 'all' } }}
           controller={c}
           state={roomState()}
+          members={membersHandle(membersState())}
           visible
           onClose={jest.fn()}
         />

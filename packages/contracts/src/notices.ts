@@ -30,7 +30,12 @@ export const NoticeCursorSchema = z.string().regex(/^kn1_[A-Za-z0-9_-]{8,200}$/)
 /** Who a notice is about: a person by their public profile, or a room's resident by its name in that room. */
 export const NoticeActorSchema = z.discriminatedUnion('kind', [
   PublicPersonRefSchema,
-  z.strictObject({ kind: z.literal('resident'), residentId: z.string().min(1).max(40) }),
+  /** A room's resident: its ID and the name it has in that room, which is how a person reads who asked them in (v6 5.4). */
+  z.strictObject({
+    kind: z.literal('resident'),
+    residentId: z.string().min(1).max(40),
+    name: z.string().min(1).max(24),
+  }),
 ]);
 export type NoticeActor = z.infer<typeof NoticeActorSchema>;
 

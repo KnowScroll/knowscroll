@@ -78,7 +78,7 @@ function YourRoom({ item, current }: { readonly item: RoomListItem; readonly cur
   const focus = useFocusRing('onLight');
   const { identity } = item.room;
   const kind =
-    item.room.joinRule === 'invite_only'
+    item.room.kind === 'private'
       ? 'private'
       : item.room.joinRule === 'friends_of_members'
         ? 'friends’ room'
@@ -180,13 +180,18 @@ function Panes({
         role="complementary"
         accessibilityLabel="People"
       >
-        <PeoplePanel members={workspace.members.state} identity={view.room.identity} />
+        <PeoplePanel
+          members={workspace.members.state}
+          identity={view.room.identity}
+          addFriendScope={view.room.kind === 'engine' ? scope : undefined}
+        />
       </ScrollView>
       <RoomMenu
         scope={scope}
         view={view}
         controller={workspace.controller}
         state={workspace.state}
+        members={workspace.members}
         visible={menu}
         onClose={() => setMenu(false)}
       />

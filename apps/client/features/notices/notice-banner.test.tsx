@@ -4,6 +4,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import type { AccountScope, AccountScopeState } from '@knowscroll/client-core';
 import type { Notice } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
+import { defaultDevicePreferences, type DevicePreferences } from '../account/device-preferences';
+import { DevicePreferencesProvider } from '../../providers/device-preferences';
 import { NoticeBanner, NoticeBannerHost } from './notice-banner';
 
 const mockPush = jest.fn();
@@ -87,16 +89,27 @@ function setup(first: readonly Notice[] = []) {
     },
   };
 }
-const mount = () =>
+const mount = (preferences: Partial<DevicePreferences> = {}) =>
   render(
     <QueryClientProvider
       client={mockAccount.status === 'signed_in' ? mockAccount.scope.queryClient : new QueryClient()}
     >
-      <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
-        <NoticeBannerHost />
-      </DisplayProvider>
+      <DevicePreferencesProvider initial={{ ...defaultDevicePreferences, ...preferences }}>
+        <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+          <NoticeBannerHost />
+        </DisplayProvider>
+      </DevicePreferencesProvider>
     </QueryClientProvider>,
   );
+const invite = (n: number, patch: Partial<Notice> = {}): Notice =>
+  notice(n, {
+    kind: 'match_invite',
+    discussionId: undefined,
+    messageSequence: undefined,
+    actor: undefined,
+    preview: undefined,
+    ...patch,
+  });
 afterEach(() => {
   mockPush.mockClear();
   mockPathname = '/conversations';
@@ -153,6 +166,44 @@ describe('the banner host', () => {
       target: { kind: 'notices', noticeIds: [id(102)] },
     });
     expect(await screen.findByText('Ravi mentioned you')).toBeOnTheScreen();
+    await screen.unmount();
+  });
+
+  it('shows a match invitation in its own words, and a tap opens Talk where the card is, not the room', async () => {
+    const server = setup([]);
+    await mount();
+    await server.firstRead();
+    await server.arrive([invite(4, { room: { roomId: roomB, name: 'Moon Hours' } })]);
+    expect(await screen.findByText('Matched by KnowScroll')).toBeOnTheScreen();
+    expect(screen.getByText('You were matched into Moon Hours')).toBeOnTheScreen();
+    // The notice holds no reason and the banner shows none.
+    expect(screen.queryByText(/mentioned you/)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Open Talk to answer the invitation to Moon Hours' }));
+    expect(mockPush).toHaveBeenCalledWith('/conversations');
+    expect(mockPush).not.toHaveBeenCalledWith(expect.stringContaining('/rooms/'));
+    expect(server.markRead).toHaveBeenCalledWith({
+      version: 'notices.v1',
+      target: { kind: 'notices', noticeIds: [id(104)] },
+    });
+    expect(screen.queryByTestId('notice-banner')).toBeNull();
+    await screen.unmount();
+  });
+
+  it('keeps the two device switches apart: invites off hides only the invitation, mentions off hides only the mention', async () => {
+    const off = setup([]);
+    await mount({ inviteBanners: false });
+    await off.firstRead();
+    await off.arrive([invite(4), notice(2, { room: { roomId: roomB, name: 'Space room' } })]);
+    expect(await screen.findByText('Omar mentioned you')).toBeOnTheScreen();
+    expect(screen.queryByText('Matched by KnowScroll')).toBeNull();
+    await screen.unmount();
+
+    const mentionsOff = setup([]);
+    await mount({ mentionBanners: false });
+    await mentionsOff.firstRead();
+    await mentionsOff.arrive([invite(4), notice(2, { room: { roomId: roomB, name: 'Space room' } })]);
+    expect(await screen.findByText('Matched by KnowScroll')).toBeOnTheScreen();
+    expect(screen.queryByText('Omar mentioned you')).toBeNull();
     await screen.unmount();
   });
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Text as NativeText } from 'react-native';
 import { mentionSpans } from '@knowscroll/client-core';
-import type { RoomKit, RoomMention } from '@knowscroll/contracts';
+import type { RoomMention } from '@knowscroll/contracts';
 import { content, printed } from '@knowscroll/design-tokens';
 import { residentColourOf } from './identity/room-emblem';
 import { contrastOf } from './identity/room-ground';
@@ -31,10 +31,9 @@ function chipLook(
   context: {
     readonly onOwnBubble: boolean;
     readonly ownPersonId: string | undefined;
-    readonly kit: RoomKit | undefined;
   },
 ): ChipLook {
-  const { onOwnBubble, ownPersonId, kit } = context;
+  const { onOwnBubble, ownPersonId } = context;
   if (mention.kind === 'person') {
     const { person } = mention;
     const words = `@${person.displayName}`;
@@ -49,12 +48,12 @@ function chipLook(
   const words = `@${resident.name}`;
   const label = `mentions ${resident.name}, resident, AI`;
   if (onOwnBubble) return { color: content.continue, backgroundColor: tinted(printed.onAccent, 0.22), label, words };
-  const colour = kit === undefined ? undefined : residentColourOf(kit, resident.inhabitant);
+  const colour = residentColourOf(resident.colour);
   // A swatch too light to read as words on the page is drawn in ink, and its colour stays in the tint.
-  const readable = colour !== undefined && contrastOf(colour, printed.onAccent) >= 4.5 ? colour : content.ink;
+  const readable = contrastOf(colour, printed.onAccent) >= 4.5 ? colour : content.ink;
   return {
     color: readable,
-    backgroundColor: tinted(colour ?? printed.ink, colour === undefined ? 0.08 : 0.18),
+    backgroundColor: tinted(colour, 0.18),
     label,
     words,
   };
@@ -70,7 +69,6 @@ export function mentionedWords(
   context: {
     readonly onOwnBubble: boolean;
     readonly ownPersonId: string | undefined;
-    readonly kit: RoomKit | undefined;
   },
 ): ReactNode {
   if (mentions === undefined || mentions.length === 0) return text;

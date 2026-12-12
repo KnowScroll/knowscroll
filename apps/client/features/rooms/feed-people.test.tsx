@@ -55,7 +55,8 @@ const kit = {
 } as unknown as Extract<RoomFeed, { status: 'ready' }>['identity']['kit'];
 const identity = { kit };
 const profile = (patch: Partial<RoomResidentProfile> = {}): RoomResidentProfile => ({
-  inhabitant: 'explainer',
+  residentId: 'r1',
+  role: 'explainer',
   madeBy: 'KnowScroll',
   caresAbout: ['Plain explanations', 'Finds from the library'],
   roomSince: '2026-10-02T10:00:00.000Z',
@@ -84,7 +85,16 @@ const feed = (patch: Partial<Extract<RoomFeed, { status: 'ready' }>> = {}): Extr
   window: 'week',
   posts: [],
   canPost: true,
-  residents: [{ inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked' }],
+  residents: [
+    {
+      residentId: 'r1',
+      role: 'explainer',
+      colour: 'sun',
+      name: 'Nova',
+      label: 'AI · Explainer',
+      blurb: 'Answers when asked',
+    },
+  ],
   memory: { state: 'none' },
   aiLevel: 'lively',
   limits: { postsPerDay: 3, restHours: 6, memberPostsPerDay: 3 },
@@ -239,7 +249,7 @@ describe('the feed screen’s profile', () => {
   it('opens from a resident, mutes through the controller and reports the newest post', async () => {
     const setMuted = jest.fn(() => Promise.resolve(true));
     await show(feed(), { setMuted });
-    await fireEvent.press(screen.getByTestId('feed-resident-explainer'));
+    await fireEvent.press(screen.getByTestId('feed-resident-r1'));
     await fireEvent.press(screen.getByTestId('resident-mute'));
     expect(setMuted).toHaveBeenCalledWith(true);
     await fireEvent.press(screen.getByTestId('resident-report'));

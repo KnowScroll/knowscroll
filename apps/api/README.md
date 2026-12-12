@@ -403,6 +403,12 @@ room's topics, sorted and tagged; a read), `POST /v1/rooms/discussions/useful` (
 `POST /v1/rooms/away/dismiss` (a command), and `POST /v1/rooms/inhabitants/ask` takes either a resident or an `about` message and a kind. Tests: `tests/integration/release/conversations-http.test.ts` runs the
 installed API, a typed client, a Socket.IO hint, recovery after a missed hint and the landing states.
 
+Private rooms (Rooms v6, #963) add five commands under `/v1/rooms/private/`: `create` (name, look, friends to invite), `rename`, `look`, `invites-open` and `members/remove`; the last four are the maker's alone. The
+sixth room a person tries to make is `limit_reached` in the use case and answers as the closed problem `UNPROCESSABLE_REQUEST`; every other refusal is the usual one. The use case reads `KS_ROOMS_PRIVATE_MAX_MEMBERS`,
+`KS_ROOMS_PRIVATE_PER_MAKER` and `KS_ROOMS_INVITE_LINK_DAYS` from `ApiConfig`.
+
+Invite links and delete (5b) add `POST /v1/rooms/private/delete` (the maker's), `/v1/rooms/private/links/create` (any member while invites are on, one link for each member; the first answer carries the secret once, `delivery: available`, the same command again does not) and `/v1/rooms/private/links/revoke` (the maker takes back every link of the room, any other member their own), and `POST /v1/rooms/links/resolve` (the page of a link: a name, a look, who made it, up to three faces and a count, or one `unavailable` for every link that cannot be used) and `/v1/rooms/links/join`. The secret is a bearer token in a JSON body, never in a path or a header, and no answer but the first carries it. A join answers a real link that ran out, was taken back or points at a full room with `outcome: 'refused'` and a `reason` (`link_expired`, `link_revoked`, `room_full`) as a normal 200 answer, because Social's closed problem set has no word for them; a block, a removal, a room that is gone and a missing sharing profile are the closed problem `SHARING_UNAVAILABLE`. All five answer `Cache-Control: private, no-store`.
+
 ### Content threads (#243, D-046)
 
 `ThreadsController` mounts private POSTs under `/v1/social/threads/`: `create`, `read`, `history`, `changes`, `send`,
@@ -447,6 +453,15 @@ the call does not have), `COMMAND_KEY_REUSED`, `PRIVACY_EPOCH_CHANGED`, `UNIVERS
 Both answer `Cache-Control: private, no-store`, and a refusal is one of Social's closed problems (`INVALID_REQUEST`, or `SHARING_UNAVAILABLE`, which
 says no more). The notices themselves are written by `RoomsController`'s `discussions/send`, in its own transaction. Tests: `src/http/notices.controller.test.ts`
 and `tests/integration/modules/notices.test.ts`. *Implemented. Not yet run on dev.*
+
+### Opt-in matching (#965)
+
+`MatchmakerController` mounts two private POSTs under `/v1/matchmaker/`: `opt-in/read` (whether the caller wants to be matched into engine rooms, whether
+they are told when they are, and whether they have a claimed profile, which turning matching on needs) and `opt-in` (turn either switch on or off: the state
+wanted, so asking for the state a switch has changes nothing). Both answer `Cache-Control: private, no-store`. Two more POSTs carry the invitations a written room sends: `invites/read` (the caller's waiting invitations, each as its card shows it) and `invites/answer` (yes or no). A yes counts the room's live yeses in the same transaction and opens the room at `KS_MATCHMAKER_OPEN_AT`: the people who said yes and can sit together become members and the residents' welcome is looked at; a later yes joins an open room while the invitation lasts and it has a place. A yes that cannot join is kept, and the answer carries `notJoined` (`waiting`, `full` or `closed_to_you`, the last meaning someone in the room is in a block with the person, either way). A "Not now" keeps the room's topic from the person for `KS_MATCHMAKER_DECLINE_COOLDOWN_DAYS`. The card's yes-sayers leave out anyone the caller blocked or who blocked the caller. A refusal is one of Social's closed problems
+(`INVALID_REQUEST`, `SHARING_UNAVAILABLE`); two are told apart, as `UNPROCESSABLE_REQUEST`: a missing profile when matching is turned on, and `limit_reached` when a "not now" is changed to a yes with no place to take (the rooms the person is in and their other waiting invitations are at `KS_MATCHMAKER_MAX_ENGINE_ROOMS`). Each is possible only on its own route. No answer says how anyone is matched. The refresh
+of a person's inputs and the nightly match run in the worker. Tests: `src/http/matchmaker.controller.test.ts` and `tests/integration/modules/matchmaker.test.ts`.
+*Implemented. Not yet run on dev.*
 
 ### Feedback and reports (#250, D-055)
 

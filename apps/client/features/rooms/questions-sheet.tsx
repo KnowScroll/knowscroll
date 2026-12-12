@@ -101,7 +101,7 @@ function Compose({
   const keptOut = view.you.keepOut;
   const [askNow, setAskNow] = useState(!keptOut);
   const [notify, setNotify] = useState(true);
-  const explainer = view.inhabitants.find((entry) => entry.inhabitant === 'explainer');
+  const explainer = view.inhabitants.find((entry) => entry.role === 'explainer');
   const ready = text.trim().length >= QUESTION_MIN_LENGTH && !state.working;
   const leave = () =>
     void controller.leaveQuestion({ text: text.trim(), askNow: askNow && !keptOut, notify }).then((left) => {

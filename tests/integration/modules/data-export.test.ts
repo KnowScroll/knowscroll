@@ -174,16 +174,19 @@ describe('personal data export (real database)', () => {
       'experience',
       'geography',
       'identity',
+      'matchmaker',
       'play',
       'social',
       'supply',
     ]);
     for (const internal of personalStores.map((declaration) => declaration.module))
-      if (!['experience', 'geography', 'identity', 'play', 'social', 'supply'].includes(internal))
+      if (!['experience', 'geography', 'identity', 'matchmaker', 'play', 'social', 'supply'].includes(internal))
         expect(text, `${internal} is internal`).not.toContain(`"${internal}"`);
     expect(file.sections['identity']).toMatchObject({
       account: { recordingOn: true, universeOpeningShown: false },
     });
+    // Matching holds whether it is on and whether the person is told: never what it read of them, and no invitation.
+    expect(file.sections['matchmaker']).toEqual({ matching: { on: true, tellMeWhenMatched: true } });
     expect(file.sections['social']).toMatchObject({
       profile: { handle: 'export.owner', displayName: 'Owner Display' },
       connections: { friends: 0, requestsSent: 1, requestsReceived: 0, blocked: 0 },
@@ -294,6 +297,8 @@ describe('personal data export (real database)', () => {
       'level',
       'line',
       'lockedAt',
+      'matchmaker',
+      'matching',
       'messagesWritten',
       'name',
       'notInterested',
@@ -335,6 +340,7 @@ describe('personal data export (real database)', () => {
       'state',
       'supply',
       'systemsYouShare',
+      'tellMeWhenMatched',
       'text',
       'thread',
       'threads',

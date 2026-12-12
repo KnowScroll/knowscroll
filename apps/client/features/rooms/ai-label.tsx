@@ -10,10 +10,19 @@ import { OrbitRing } from './orbit-ring';
  * without it. It always wears the orbit ring beside it (v3 R-8b, D-279): there is no way to draw this label without the ring, and the
  * ring has a name of its own for a screen reader.
  */
-export function AiLabel({ label, testID }: { readonly label: string; readonly testID?: string }) {
+export function AiLabel({
+  label,
+  testID,
+  ringLabel,
+}: {
+  readonly label: string;
+  readonly testID?: string;
+  /** What a screen reader says for the ring; a resident's says "resident, AI". */
+  readonly ringLabel?: string;
+}) {
   return (
     <View style={styles.row}>
-      <OrbitRing />
+      <OrbitRing {...(ringLabel === undefined ? {} : { label: ringLabel })} />
       <View
         testID={testID}
         accessible

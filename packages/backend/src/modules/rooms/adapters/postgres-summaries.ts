@@ -7,6 +7,7 @@ interface SummaryColumns {
   summary_id: string;
   room_id: string;
   window_no: string;
+  resident: string;
   state: string;
   covers_from: Date | string;
   covers_through: Date | string;
@@ -18,6 +19,7 @@ const COLUMNS = [
   'summary_id',
   'room_id',
   'window_no',
+  'resident',
   'state',
   'covers_from',
   'covers_through',
@@ -29,6 +31,7 @@ const summaryOf = (row: SummaryColumns): SummaryRow => ({
   summaryId: row.summary_id,
   roomId: row.room_id,
   windowNo: Number(row.window_no),
+  residentId: row.resident,
   state: summaryStateOf(row.state),
   coversFrom: new Date(row.covers_from),
   coversThrough: new Date(row.covers_through),
@@ -50,7 +53,7 @@ export const summaryStore: SummaryStore = {
         summary_id: summary.summaryId,
         room_id: lock.roomId,
         window_no: String(summary.windowNo),
-        resident: 'skeptic',
+        resident: summary.residentId,
         state: 'queued',
         covers_from: summary.coversFrom,
         covers_through: summary.coversThrough,

@@ -5,7 +5,7 @@ import { createBoss } from '@knowscroll/backend/infrastructure/jobs';
 import { makeWithPersonalScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import { checkLibrarySupportJob, checkLibrarySupportQueue } from '@knowscroll/backend/modules/content';
 import { makeEnqueueLibrarySupport } from '@knowscroll/backend/modules/content/nest-providers';
-import { DEFAULT_CAST } from '@knowscroll/backend/modules/rooms';
+import { LIBRARY_CAST } from '@knowscroll/backend/modules/rooms';
 import { seedRooms } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { cleanupOldScrollsCommand } from '../../../apps/worker/src/old-scroll-cleanup-operator.js';
 import { cleanupOldScrolls, type CleanupSummary } from '../../../apps/worker/src/old-scroll-cleanup.js';
@@ -376,8 +376,7 @@ describe('content cleanup-old-scrolls (real PostgreSQL)', () => {
           description: 'A CI fixture room about running models.',
           guidelines: 'Be kind.',
           topic: { kind: 'system', id: 'machine-learning' },
-          joinRule: 'open',
-          cast: DEFAULT_CAST,
+          cast: LIBRARY_CAST,
         },
       ],
       new Date(),
@@ -492,14 +491,14 @@ describe('content cleanup-old-scrolls (real PostgreSQL)', () => {
         .execute();
     // A resident's find of an old Scroll that never reached a discussion, and the answer of a kept turn that cites one.
     await sql`insert into rooms.ai_turns
-        (turn_id, room_id, inhabitant, trigger, state, decided_by, dispatched, find_asset_id, find_asset_revision, created_at, settled_at)
-      values (${randomUUID()}::uuid, ${roomId}::uuid, 'explainer', 'feed_find', 'refused', 'feed_day', false, ${libraryV2}::uuid, 1, now(), now())`.execute(
+        (turn_id, room_id, resident_id, trigger, state, decided_by, dispatched, find_asset_id, find_asset_revision, created_at, settled_at)
+      values (${randomUUID()}::uuid, ${roomId}::uuid, 'r1', 'feed_find', 'refused', 'feed_day', false, ${libraryV2}::uuid, 1, now(), now())`.execute(
       db(),
     );
     // Words a summary and the room's memory derived from messages that leave are erased, to be written again from what is left.
     await sql`insert into rooms.summaries
         (summary_id, room_id, resident, window_no, covers_from, covers_through, state, body, role_version, model, dispatched, created_at, settled_at)
-      values (${randomUUID()}::uuid, ${roomId}::uuid, 'skeptic', 1, now() - interval '1 hour', now() + interval '1 hour', 'ready', 'a summary',
+      values (${randomUUID()}::uuid, ${roomId}::uuid, 'r2', 1, now() - interval '1 hour', now() + interval '1 hour', 'ready', 'a summary',
         'ci-role', 'ci-model', true, now(), now())`.execute(db());
     await sql`insert into rooms.room_memory (room_id, state, source, body, covers_from, covers_through, messages_read, updated_at)
       values (${roomId}::uuid, 'ready', 'derived', 'what the room remembers', now() - interval '1 hour', now() + interval '1 hour', 3, now())`.execute(
