@@ -337,11 +337,12 @@ export function sceneFixture(
       if (path === '/v1/experience/resume/read') return { resume: collection.resume };
       if (path === '/v1/universe/places/groups/read')
         return {
-          version: 'universe-place-groups.v1',
+          version: 'universe-place-groups.v2',
           universeId: fixtureAccount.universeId,
           privacyEpoch: 1,
           personalWatermark: 40,
           geography,
+          galaxies: [],
           ...groups,
         };
       if (path === '/v1/universe/places/concepts/read')

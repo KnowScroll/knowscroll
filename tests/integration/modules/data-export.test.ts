@@ -188,6 +188,8 @@ describe('personal data export (real database)', () => {
       profile: { handle: 'export.owner', displayName: 'Owner Display' },
       connections: { friends: 0, requestsSent: 1, requestsReceived: 0, blocked: 0 },
     });
+    // Galaxies (#975) are listed by name and date beside the places and groups, and never by id.
+    expect(file.sections['geography']).toHaveProperty('galaxies');
     expect(file.sections['supply']).toMatchObject({
       requests: { items: [{ kind: 'topic', text: 'owner asks about tides', format: 'scroll' }] },
     });
@@ -274,8 +276,10 @@ describe('personal data export (real database)', () => {
       'expiresAt',
       'finish',
       'format',
+      'formedAt',
       'friends',
       'friendsYouChose',
+      'galaxies',
       'geography',
       'groups',
       'handle',
