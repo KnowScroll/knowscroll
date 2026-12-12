@@ -291,6 +291,95 @@ for (const [label, size] of [
       ).not.toEqual([]);
     });
 
+    test('a galaxy: its cluster names it, then its stars, planets and black hole, each a button, and Back comes down', async ({
+      page,
+    }) => {
+      test.setTimeout(300_000);
+      const paths: string[] = [];
+      // CI system 0 (in CI cluster A1) has become a galaxy: its topics CI planet 2 and CI planet 3 are its stars, and CI region 4
+      // is a planet of the first.
+      await openVoyage(page, paths, { size, groups: true, galaxy: true });
+      await expect(heading(page, 'CI supercluster B')).toBeVisible({ timeout: 60_000 });
+      await landed(page);
+      await press(page, '-');
+      await at(page, 'Universe');
+      await groupButton(page, 'CI supercluster A', 'supercluster').click();
+      await at(page, 'Supercluster');
+      await groupButton(page, 'CI cluster A1', 'cluster').click();
+      await at(page, 'Cluster');
+      // The galaxy is a star of its cluster until it is entered; its button takes it in.
+      await expect(star(page, 0)).toBeVisible();
+      await star(page, 0).click();
+      await at(page, 'Galaxy');
+      await expect(heading(page, 'CI system 0')).toBeVisible();
+      await expect(page.getByTestId('universe-galaxy-line')).toHaveText(
+        'A galaxy · 2 stars turning round one black hole',
+      );
+      expect(
+        await rail(page)
+          .getByRole('button')
+          .evaluateAll((all) => all.map((one) => one.getAttribute('aria-label'))),
+      ).toEqual(['Go to Other universes', 'Go to Universe', 'Go to Supercluster', 'Go to Cluster', 'Go to Galaxy']);
+      // Its topics are its stars, and its black hole a button of its own: buttons of at least 48 points, never a raycast.
+      const topic = (name: string) => page.getByRole('button', { name: `${name}, a star`, exact: true });
+      await expect(topic('CI planet 2')).toBeVisible();
+      await expect(topic('CI planet 3')).toBeVisible();
+      const hole = page.getByRole('button', { name: 'The heart of CI system 0, a black hole', exact: true });
+      await expect(hole).toBeVisible();
+      expect((await boxOf(hole)).width).toBeGreaterThanOrEqual(48);
+      await shot(page, `galaxy-1-galaxy-${label.replace(/\W+/g, '-')}`);
+      expect(await seriousViolations(page)).toEqual([]);
+
+      // The black hole opens its card, and Back comes out of it to the galaxy.
+      await hole.click();
+      await expect(page.getByTestId('galaxy-hole-card')).toBeVisible();
+      await expect(heading(page, 'The heart of CI system 0')).toBeVisible();
+      await at(page, 'Galaxy');
+      await shot(page, `galaxy-2-heart-${label.replace(/\W+/g, '-')}`);
+      await backTo(page, 'CI system 0').click();
+      await expect(page.getByTestId('galaxy-hole-card')).toHaveCount(0);
+      await expect(heading(page, 'CI system 0')).toBeVisible();
+
+      // A star: its planet is a facet, and a star has no ground.
+      await topic('CI planet 2').click();
+      await at(page, 'Star');
+      await expect(heading(page, 'CI planet 2')).toBeVisible();
+      await expect(page.getByTestId('universe-galaxy-line')).toHaveText('A star in CI system 0 · 1 planet');
+      await expect(stopButton(page, 'Ground')).toHaveCount(0);
+      const facet = page.getByRole('button', { name: 'CI region 4, a planet', exact: true });
+      await expect(facet).toBeVisible();
+      await shot(page, `galaxy-3-star-${label.replace(/\W+/g, '-')}`);
+      await facet.click();
+      await at(page, 'Planet');
+      await expect(page.getByTestId('universe-galaxy-line')).toHaveText('A planet of CI planet 2');
+      // Back comes down the way it went: planet, star, galaxy, cluster.
+      await backTo(page, 'CI planet 2').click();
+      await at(page, 'Star');
+      await backTo(page, 'CI system 0').click();
+      await at(page, 'Galaxy');
+      await press(page, '-');
+      await at(page, 'Cluster');
+      // The read is a read: nothing else was asked of the server.
+      expect(paths.filter((path) => !VOYAGE_READS.has(path))).toEqual([]);
+    });
+
+    test('a star of the cluster that is no galaxy is entered as a star, whatever else is one', async ({ page }) => {
+      test.setTimeout(300_000);
+      await openVoyage(page, [], { size, groups: true, galaxy: true });
+      await expect(heading(page, 'CI supercluster B')).toBeVisible({ timeout: 60_000 });
+      await landed(page);
+      await groupButton(page, 'CI cluster B1', 'cluster').click();
+      await at(page, 'Cluster');
+      await star(page, 3).click();
+      await at(page, 'Star');
+      await expect(page.getByTestId('universe-galaxy-line')).toHaveCount(0);
+      expect(
+        await rail(page)
+          .getByRole('button')
+          .evaluateAll((all) => all.map((one) => one.getAttribute('aria-label'))),
+      ).not.toContain('Go to Galaxy');
+    });
+
     test('the rail goes to the supercluster and the cluster of where you are', async ({ page }) => {
       test.setTimeout(300_000);
       await open(page, size);

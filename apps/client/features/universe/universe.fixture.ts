@@ -304,7 +304,9 @@ export function sceneFixture(
     superclusters: { id: string; name: string }[];
     clusters: { id: string; name: string; superclusterId: string }[];
     stars: { systemId: string; clusterId: string }[];
-  } = { superclusters: [], clusters: [], stars: [] };
+    /** The subjects that became the person's galaxies (#975): none until a test names one. */
+    galaxies: { systemId: string; formedAt: string }[];
+  } = { superclusters: [], clusters: [], stars: [], galaxies: [] };
   return {
     /** The map changed: the scene moves on one revision, in every system and every chunk, and a refresh reads it all again. */
     bump() {
@@ -342,7 +344,6 @@ export function sceneFixture(
           privacyEpoch: 1,
           personalWatermark: 40,
           geography,
-          galaxies: [],
           ...groups,
         };
       if (path === '/v1/universe/places/concepts/read')
