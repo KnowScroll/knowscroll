@@ -10,7 +10,7 @@
 --   One active link for each member of a room: the partial unique index on `(room_id, created_by_account_id) where revoked_at is null`.
 --   Making a new link revokes the same member's old one first, in the same transaction, whether or not it had expired; other members'
 --   links are left alone. The room's maker takes back every link of the room at once, and any other member only their own.
---   rooms.rooms.join_rule: no longer required, and not yet dropped. Nothing has read it since 0142 (every rule reads from the room's
+--   rooms.rooms.join_rule: no longer required, and not yet dropped. Nothing has read it since 0143 (every rule reads from the room's
 --   kind) and the code no longer writes it, but a binary of the previous release that is still running during a deploy inserts it when it
 --   makes a room, and a dropped column would fail that insert. It stays, nullable and unread, until PR 9 (#967) drops it.
 --   rooms.rooms.deleted_at: when the room was deleted (null while it is not, and for a room deleted before this migration). The sweep of
@@ -32,7 +32,7 @@
 --   instead of queueing behind a request. The new table is empty.
 -- Rollout: additive. The previous binary still inserts `join_rule` (now allowed to be null) and does not know `deleted_at`, which is
 --   nullable and so needs no value from it. A room the previous binary deletes has no `deleted_at` and sorts by its creation, which
---   is only an order for the sweep. Run the migration with the new binary, as for 0142.
+--   is only an order for the sweep. Run the migration with the new binary, as for 0143.
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
  * Rooms v6 deleted these features: Today and Spot the flaw, Launch and its replay, scouts, flair, polls and quizzes, kit approval
  * and backdrop painting, memory replace, resident introductions and the Ask bar (#959). This file is the check that they stay gone.
  * No file under `apps/`, `packages/` or `tests/` may import a module that was deleted, and no source outside `migrations/` may
- * name a table or a column that migration 0138 dropped. Migrations keep their history: they are SQL, and they are not scanned.
+ * name a table or a column that migration 0139 dropped. Migrations keep their history: they are SQL, and they are not scanned.
  */
 const repository = fileURLToPath(new URL('../../../../../', import.meta.url));
 const SKIPPED_FOLDERS = new Set(['node_modules', 'dist', 'dist-gallery', '.expo', 'test-results', 'coverage', '.git']);
@@ -88,11 +88,11 @@ const REMOVED_MODULES: readonly string[] = [
   'packages/contracts/src/room-launch',
 ];
 
-/** The tables migration 0138 dropped, and the view over some of them. Nothing outside the migrations may name one. */
+/** The tables migration 0139 dropped, and the view over some of them. Nothing outside the migrations may name one. */
 const DROPPED_TABLE =
   /\b(?:rooms\.(?:activities|poll_votes|rituals|ritual_solves|launches|launch_players|launch_answers|scouts|backdrop_attempts|room_backdrops|memory_edits)|ops\.room_faces)\b/;
 
-/** The columns migration 0138 dropped. Each name is used by no other table. */
+/** The columns migration 0139 dropped. Each name is used by no other table. */
 const DROPPED_COLUMN = /\b(?:flair_choice|agent_owner_account_id|intro_inhabitant)\b/;
 
 /** What a source file imports: `from '...'`, `import('...')`, `import '...'`, `require('...')` and `vi.mock('...')`. */

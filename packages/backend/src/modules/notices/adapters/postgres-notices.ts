@@ -31,7 +31,7 @@ const storedOf = (row: NoticeColumns): StoredNotice => ({
   readAt: row.read_at === null ? null : new Date(row.read_at),
 });
 
-/** Postgres notice rows (migration 0141). Reads only this module's table: whether a notice may still be shown is Rooms' to say. */
+/** Postgres notice rows (migration 0142). Reads only this module's table: whether a notice may still be shown is Rooms' to say. */
 export const noticeStore: NoticeStore = {
   async insert(scope, rows) {
     if (rows.length === 0) return;

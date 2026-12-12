@@ -69,7 +69,7 @@ const countOf = (result: { readonly numAffectedRows?: bigint | undefined }): num
   Number(result.numAffectedRows ?? 0);
 
 /**
- * The statements that delete a deleted room's rows (migration 0062 on, 0143). Each runs in its own short transaction, so a large room is
+ * The statements that delete a deleted room's rows (migration 0062 on, 0144). Each runs in its own short transaction, so a large room is
  * many small statements and no long lock, and the order the steps are asked in (`PURGE_STEPS`) is the order the foreign keys need.
  * It knows no person: it is the room's own data it removes.
  */
@@ -116,7 +116,7 @@ export const purgeRoomStore = (db: Kysely<Database>): PurgeRoomStore => ({
   },
 });
 
-/** A deleted room as the sweep reads it: its ID and when it was deleted, which is its creation for a room deleted before 0143 recorded it. */
+/** A deleted room as the sweep reads it: its ID and when it was deleted, which is its creation for a room deleted before 0144 recorded it. */
 interface DeletedRoomRow {
   readonly room_id: string;
   readonly deleted_at: string;
