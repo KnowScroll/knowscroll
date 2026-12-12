@@ -12,6 +12,7 @@ import { ScenariosController } from './http/scenarios.controller.js';
 import { ShareLandingController } from './http/share-landing.controller.js';
 import { RecordingController } from './http/recording.controller.js';
 import { FormationController } from './http/formation.controller.js';
+import { GalaxyMomentController } from './http/galaxy-moment.controller.js';
 import { KeepRemoveController } from './http/keep-remove.controller.js';
 import { RegionEncounterController } from './http/region-encounter.controller.js';
 import { KeepController } from './http/keep.controller.js';
@@ -61,4 +62,5 @@ export const apiControllers = [
   ShareLandingController,
   RegionEncounterController,
   FormationController,
+  GalaxyMomentController,
 ];

@@ -6,7 +6,17 @@ import { transactionOf } from '../../../infrastructure/postgres/personal-scope.j
 import { deleteJobPayloads, deleteClearJobPayloads } from '../../../infrastructure/jobs/erasure.js';
 import { projectSceneQueue, expireFormationQueue, recoverFormationQueue, backfillLooksQueue } from '../events.js';
 // Looks and the sky's rows reference objects, so they are erased first.
-const tables = ['formation_presentations', 'looks', 'systems', 'manifests', 'chunks', 'objects', 'state'] as const;
+// Moments reference Geography's galaxies, and Scenes erases before Geography, so they go first with the formation facts.
+const tables = [
+  'galaxy_moments',
+  'formation_presentations',
+  'looks',
+  'systems',
+  'manifests',
+  'chunks',
+  'objects',
+  'state',
+] as const;
 export const scenesErasure = declareErasure({
   module: 'scenes',
   tables: tables.map((table) => ({ schema: 'scenes', table, ownerColumn: 'universe_id' })),
