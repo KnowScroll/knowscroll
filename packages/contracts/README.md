@@ -1484,7 +1484,7 @@ a person or a resident with UTF-16 `start` and `length` into the text) and `ment
 and never for a reader who blocked the author). The message objects are strict, so a client that does not know these fields
 refuses such a page until it updates. The rules behind them are in the backend `messages` module.
 
-The channel list, the people and read marks in rooms (D-493, `rooms.ts`): `RoomChannelsSchema` (`POST /v1/rooms/channels/read`) is the
+The channel list, the people and read marks in rooms (D-499, `rooms.ts`): `RoomChannelsSchema` (`POST /v1/rooms/channels/read`) is the
 room's list in the order the screen draws: an optional `watch` row (a live session), `channels` (general, the Feed once it holds a
 post, pinned topics) and `threads` (`rows`, at most `ROOM_THREADS_LISTED_MAX` = 6, and `total` for "All N"). A `RoomChannelRowSchema`
 row has the same shape for every kind and carries `isNew`, the server's answer for this reader; for the Feed `discussionId` is its

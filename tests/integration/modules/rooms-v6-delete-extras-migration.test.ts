@@ -1,12 +1,12 @@
 /**
- * Migration 0138 over rooms that still hold what Rooms v6 deleted (#959): a database that stops at the migration before it gets two rooms with
+ * Migration 0139 over rooms that still hold what Rooms v6 deleted (#959): a database that stops at the migration before it gets two rooms with
  * Today and introduction discussions, a scout's find, stars of Spot the flaw and Launch, a moderator's memory text, kits waiting for
  * review and a row in each of the eleven tables the migration drops, then takes every pending migration as `migrate` does on dev.
  * What belongs to a deleted feature goes, in an order no foreign key blocks. What does not (the room, its General, its other
  * discussions and messages, a resident's find, the stars of a Useful answer and a closed debate) stays and keeps working, and the
  * narrowed checks refuse the old values.
  *
- * The rows are written in SQL: the generated database types describe the schema after 0138.
+ * The rows are written in SQL: the generated database types describe the schema after 0139.
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
@@ -16,7 +16,7 @@ import { loadMigrations } from '@knowscroll/migrations';
 import { createEmptyDatabase } from '../support/empty-database.js';
 import { libraryScroll } from '../support/rooms-feed.js';
 
-const MIGRATION = '0138_rooms_v6_delete_extras';
+const MIGRATION = '0139_rooms_v6_delete_extras';
 const DROPPED_TABLES = [
   'rooms.activities',
   'rooms.poll_votes',
@@ -43,13 +43,13 @@ const DROPPED_COLUMNS = [
   ['room_memory', 'edited_at'],
 ] as const;
 
-describe('migration 0138 over rooms that hold the deleted features (real PostgreSQL)', () => {
+describe('migration 0139 over rooms that hold the deleted features (real PostgreSQL)', () => {
   let empty: Awaited<ReturnType<typeof createEmptyDatabase>>;
   let handle: ReturnType<typeof createDatabase<Database>>;
   let migrator: ReturnType<typeof createDatabase<unknown>>;
 
   beforeAll(async () => {
-    empty = await createEmptyDatabase('migration_0138');
+    empty = await createEmptyDatabase('migration_0139');
     const settings = {
       url: empty.url,
       applicationName: 'knowscroll-it-migration-0133',

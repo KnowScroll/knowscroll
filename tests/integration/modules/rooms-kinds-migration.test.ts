@@ -1,10 +1,10 @@
 /**
- * Migration 0142 over rooms that already exist (#963): a database that stops at schema 0141 gets the public rooms people joined, one
+ * Migration 0143 over rooms that already exist (#963): a database that stops at schema 0142 gets the public rooms people joined, one
  * with a moderator, then takes every pending migration as `migrate` does on dev. Every old room becomes a `library` room with the rules it
  * had (no maker, invitations on, its topic), and the new checks hold the kinds to their shape: a private room has a maker and no topic, a
  * room of any other kind has a topic and no maker, and a deleted room may have lost its maker with the account.
  *
- * The rooms are written in SQL: the generated database types describe the schema after 0143, where `join_rule` is nullable and unused, so this test reads it in SQL and stops at 0142.
+ * The rooms are written in SQL: the generated database types describe the schema after 0144, where `join_rule` is nullable and unused, so this test reads it in SQL and stops at 0143.
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
@@ -13,13 +13,13 @@ import { createDatabase, migrateToLatest, type Database } from '@knowscroll/back
 import { loadMigrations } from '@knowscroll/migrations';
 import { createEmptyDatabase } from '../support/empty-database.js';
 
-describe('migration 0142 over existing rooms (real PostgreSQL)', () => {
+describe('migration 0143 over existing rooms (real PostgreSQL)', () => {
   let empty: Awaited<ReturnType<typeof createEmptyDatabase>>;
   let handle: ReturnType<typeof createDatabase<Database>>;
   let migrator: ReturnType<typeof createDatabase<unknown>>;
 
   beforeAll(async () => {
-    empty = await createEmptyDatabase('migration_0142');
+    empty = await createEmptyDatabase('migration_0143');
     const settings = {
       url: empty.url,
       applicationName: 'knowscroll-it-migration-0137',
@@ -39,7 +39,7 @@ describe('migration 0142 over existing rooms (real PostgreSQL)', () => {
     const migrations = loadMigrations();
     const before = migrations.slice(
       0,
-      migrations.findIndex((migration) => migration.name.startsWith('0142_')),
+      migrations.findIndex((migration) => migration.name.startsWith('0143_')),
     );
     expect(await migrateToLatest(migrator.db, before)).toMatchObject({ kind: 'migrated' });
 
@@ -57,16 +57,16 @@ describe('migration 0142 over existing rooms (real PostgreSQL)', () => {
     await sql`insert into rooms.members (room_id, account_id, role, joined_at)
       values (${rooms[0].roomId}::uuid, ${accountId}::uuid, 'moderator', ${created})`.execute(handle.db);
 
-    // Through 0142 only: the next migration lets `join_rule` be null (and PR 9 drops it), and this test reads and writes it as 0142 left it.
+    // Through 0143 only: the next migration lets `join_rule` be null (and PR 9 drops it), and this test reads and writes it as 0143 left it.
     const through = migrations.slice(
       0,
-      migrations.findIndex((migration) => migration.name.startsWith('0143_')),
+      migrations.findIndex((migration) => migration.name.startsWith('0144_')),
     );
     const rest = await migrateToLatest(migrator.db, through);
     expect(rest).toMatchObject({ kind: 'migrated' });
-    expect(rest.kind === 'migrated' && rest.applied).toContain('0142_room_kinds_private');
+    expect(rest.kind === 'migrated' && rest.applied).toContain('0143_room_kinds_private');
 
-    // Raw SQL: the generated types describe the schema after 0143, which has more columns than these.
+    // Raw SQL: the generated types describe the schema after 0144, which has more columns than these.
     const after = (
       await sql<
         Record<string, unknown>
@@ -92,7 +92,7 @@ describe('migration 0142 over existing rooms (real PostgreSQL)', () => {
         topic_kind: 'system',
         topic_id: 'machine-learning',
         status: 'paused',
-        // Kept, and read by nothing: migration 0143 lets it be null and PR 9 drops it.
+        // Kept, and read by nothing: migration 0144 lets it be null and PR 9 drops it.
         join_rule: 'invite_only',
       },
     ]);
