@@ -33,17 +33,35 @@ export function railBoxes(
   stops: readonly RailStop[],
   size: { readonly width: number; readonly height: number },
   desktop: boolean,
+  inset = 0,
 ): Box[] {
   const top = railTop(size.height, desktop);
   return stops.map((stop, row) => {
     const width = stop.current ? stop.name.length * NAME_LETTER + PILL_EXTRA : DOT_MARK;
     return {
-      x: size.width - RAIL_RIGHT - width,
+      x: size.width - RAIL_RIGHT - inset - width,
       y: top + row * STOP_TARGET + (STOP_TARGET - MARK_HEIGHT) / 2,
       width,
       height: MARK_HEIGHT,
     };
   });
+}
+
+/**
+ * How far in from a column's right edge `edge` a block of text that spans `span` down the stage must stop to stay clear of
+ * the rail's marks, `gap` away from the nearest (0 where no mark reaches it). The planet's title on a short or narrow phone
+ * would otherwise run under the current stop's name ("PLANET"); it wraps instead.
+ */
+export function railClearance(
+  marks: readonly Box[],
+  span: { readonly top: number; readonly bottom: number },
+  edge: number,
+  gap = 12,
+): number {
+  let clear = 0;
+  for (const mark of marks)
+    if (mark.y < span.bottom && mark.y + mark.height > span.top) clear = Math.max(clear, edge - (mark.x - gap));
+  return clear;
 }
 
 /**
@@ -55,11 +73,12 @@ export function railTargets(
   stops: readonly RailStop[],
   size: { readonly width: number; readonly height: number },
   desktop: boolean,
+  inset = 0,
 ): Box[] {
   const top = railTop(size.height, desktop);
-  return railBoxes(stops, size, desktop).map((mark, row) => {
+  return railBoxes(stops, size, desktop, inset).map((mark, row) => {
     const width = Math.max(STOP_TARGET, mark.width);
-    return { x: size.width - RAIL_RIGHT - width, y: top + row * STOP_TARGET, width, height: STOP_TARGET };
+    return { x: size.width - RAIL_RIGHT - inset - width, y: top + row * STOP_TARGET, width, height: STOP_TARGET };
   });
 }
 
@@ -72,19 +91,22 @@ export function LevelRail({
   stops,
   height,
   desktop,
+  inset = 0,
   onGo,
 }: {
   readonly stops: readonly RailStop[];
   /** The stage's height, for where the rail stands. */
   readonly height: number;
   readonly desktop: boolean;
+  /** How far a notch or a camera cutout takes from the right edge (the safe-area inset): the rail stands inside it. */
+  readonly inset?: number;
   readonly onGo: (stop: RailStop['stop']) => void;
 }) {
   const top = railTop(height, desktop);
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.rail, { top }]}
+      style={[styles.rail, { top, right: RAIL_RIGHT + inset }]}
       accessibilityRole="toolbar"
       accessibilityLabel="Where you are, from the ground out to other people’s universes"
       testID="voyage-rail"

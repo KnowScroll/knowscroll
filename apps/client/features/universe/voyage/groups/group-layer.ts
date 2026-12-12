@@ -93,6 +93,24 @@ export const DOT_MINE = 0.8;
 /** At a cluster's stop, the rest of the structure keeps this share of its light. */
 export const FIELD_AT_CLUSTER = 0.3;
 /**
+ * On a phone the cluster stop's scenery (the smudges round its stars, the rest of the structure and the threads' dots) is
+ * dimmer still, so the stars stand out from it (owner, 12 December: "in cluster in mobile stars/planets are very less
+ * visible due to bg"): this share of its light at a phone's width, whole from {@link SCENERY_FULL_FROM} (a tablet's) up.
+ * The mock's cluster is kept: only how much of it shows on a small screen changes.
+ */
+export const SCENERY_ON_PHONE = 0.55;
+const SCENERY_PHONE_UP_TO = 440;
+const SCENERY_FULL_FROM = 700;
+/** The share of the cluster scenery's light to show on a stage `width` points wide: smooth between a phone and a tablet. */
+export const sceneryShare = (width: number): number =>
+  SCENERY_ON_PHONE + (1 - SCENERY_ON_PHONE) * smooth(SCENERY_PHONE_UP_TO, SCENERY_FULL_FROM, width);
+/** A cluster's stars are lit this much more, standing, on a phone at its stop (the touch's light goes from here to full). */
+export const STARS_LIT_ON_PHONE = 0.6;
+/** The share of standing light a cluster's stars take on a stage `width` points wide: none from a tablet's width up. */
+export const starsLitShare = (width: number): number =>
+  STARS_LIT_ON_PHONE * (1 - smooth(SCENERY_PHONE_UP_TO, SCENERY_FULL_FROM, width));
+
+/**
  * A cluster opens between these multiples of its stop's distance from the camera: whole at its stop and nearer, closed
  * from a little over twice as far.
  */
@@ -158,6 +176,10 @@ export interface GroupsFrame {
   readonly webRadii?: number;
   /** The cluster the camera is at or coming to, if any. */
   readonly open?: OpenCluster;
+  /**
+   * How much of a cluster's scenery shows while it is open, 0 to 1 (`sceneryShare`: less on a phone); left out, all of it.
+   */
+  readonly scenery?: number;
 }
 
 export interface GroupLayer {
@@ -208,6 +230,7 @@ const VERTEX = /* glsl */ `
   uniform float uFarGone;
   uniform float uOpenSlot;
   uniform float uOpen;
+  uniform float uScenery;
   uniform float uFieldAtCluster;
   uniform float uGlowScenery;
   uniform float uGlowMine;
@@ -242,7 +265,8 @@ const VERTEX = /* glsl */ `
     glowLight *= 1.0 - smoothstep(most * 0.5, most, wide);
     float clumpDot = aThread > 0.5 || aSmudge > 0.5 ? uDotScenery : mix(uDotClump, uDotMine, aMine);
     float light = aGlow > 0.5 ? glowLight : clumpDot;
-    vAlpha = fade * shown * light;
+    // At a cluster's stop the scenery shows only this share of its light (a phone's is dimmer, so the stars stand out).
+    vAlpha = fade * shown * light * mix(1.0, uScenery, uOpen);
     gl_PointSize = (aGlow > 0.5 ? glowSize : dotSize) * kept * step(0.002, vAlpha);
     vColour = aColour;
     vGlow = aGlow;
@@ -311,6 +335,7 @@ function build(spec: GroupSpec): Built {
       uFarGone: { value: FAR_GONE },
       uOpenSlot: { value: NONE_OPEN },
       uOpen: { value: 0 },
+      uScenery: { value: 1 },
       uFieldAtCluster: { value: FIELD_AT_CLUSTER },
       uGlowScenery: { value: GLOW_SCENERY },
       uGlowMine: { value: GLOW_MINE },
@@ -424,6 +449,7 @@ export function createGroupLayer(): GroupLayer {
         uniforms['uAlpha']!.value = state === 'full' ? ALPHA_FULL : ALPHA_DIM;
         uniforms['uOpenSlot']!.value = open === undefined || open.slot === NO_SLOT ? NONE_OPEN : open.slot;
         uniforms['uOpen']!.value = open?.openness ?? 0;
+        uniforms['uScenery']!.value = frame.scenery ?? 1;
         // The cap: the scene's pixel ratio is already held to the drawing buffer's, and is held to it again here.
         uniforms['uSize']!.value = POINT_SIZE * pixelRatio;
         uniforms['uSizeLeast']!.value = SIZE_LEAST * pixelRatio;

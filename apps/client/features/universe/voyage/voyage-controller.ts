@@ -484,6 +484,11 @@ export interface VoyageController {
   /** Ends the flight under way at once: the camera is where it was going. A property, so the stage can hand it on. */
   readonly skip: () => void;
   /**
+   * The star or planet whose name button a finger, a mouse or the keyboard is on, or null for none: the scene lights it
+   * softly (`touch-light.ts`). Under reduced motion it asks for the still frame to be drawn again.
+   */
+  readonly setLit: (id: string | null) => void;
+  /**
    * A pointer came down on the stage (the web's own `pointerdown`, which a mouse button sends where the responder's
    * touch start does not): what the wheel or a pinch was still to move is ended, as any new touch ends it.
    */
@@ -600,6 +605,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     lean: { x: 0, y: 0 },
     zoom: null,
     skips: 0,
+    lit: null,
     fallIn: first.fallIn ?? null,
     birth: first.birth ?? null,
     globeRoom: first.globeRoom ?? null,
@@ -1512,6 +1518,11 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       if (tap.kind === 'region') void inputs.session.focus(tap.id);
       else if (tap.kind === 'land') void inputs.session.land();
       else if (tap.kind === 'map') inputs.onMap?.();
+    },
+    setLit(id) {
+      if (control.lit === id) return;
+      control.lit = id;
+      redrawStill();
     },
     skip() {
       control.skips += 1;

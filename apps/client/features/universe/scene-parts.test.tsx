@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
-import { GROUND_LABEL, groundLabelWidth, LABEL_HEIGHT, labelWidth, MapLabel } from './scene-parts';
+import { BodyTarget, GROUND_LABEL, groundLabelWidth, LABEL_HEIGHT, labelWidth, MapLabel } from './scene-parts';
 
 const placed = (width: number, height: number) => ({ id: 'r', x: 20, y: 30, width, height });
 const textStyle = (node: ReturnType<typeof screen.getByText>) =>
@@ -38,5 +38,91 @@ describe('a name on the ground', () => {
     expect(GROUND_LABEL.height).toBeGreaterThanOrEqual(GROUND_LABEL.lineHeight);
     // 16 px Bricolage 800 sets "CI region 7" 82 px wide (measured in the browser): the box holds it with room to spare.
     expect(groundLabelWidth('CI region 7')).toBeGreaterThanOrEqual(82 + 12);
+  });
+});
+
+describe('a place’s button lights its place while it is touched', () => {
+  const target = async (onLight: jest.Mock, onPress: jest.Mock = jest.fn()) => {
+    await render(
+      <BodyTarget x={50} y={60} label="Attention" kind="system" onPress={onPress} onLight={onLight} testID="t" />,
+    );
+  };
+
+  it('lights when a finger comes down and stops when it lifts, and then presses', async () => {
+    const onLight = jest.fn();
+    const onPress = jest.fn();
+    await target(onLight, onPress);
+    const button = screen.getByTestId('t');
+    await fireEvent(button, 'pressIn');
+    expect(onLight).toHaveBeenLastCalledWith(true);
+    await fireEvent(button, 'pressOut');
+    expect(onLight).toHaveBeenLastCalledWith(false);
+    await fireEvent.press(button);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops when the finger slides off before it lifts, and presses nothing', async () => {
+    const onLight = jest.fn();
+    const onPress = jest.fn();
+    await target(onLight, onPress);
+    const button = screen.getByTestId('t');
+    await fireEvent(button, 'pressIn');
+    await fireEvent(button, 'pressOut');
+    expect(onLight.mock.calls).toEqual([[true], [false]]);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('lights under a mouse and goes dark as it leaves', async () => {
+    const onLight = jest.fn();
+    await target(onLight);
+    const button = screen.getByTestId('t');
+    await fireEvent(button, 'hoverIn');
+    await fireEvent(button, 'hoverOut');
+    expect(onLight.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('lights when the keyboard reaches it, and not when a press focuses it', async () => {
+    const onLight = jest.fn();
+    await target(onLight);
+    const button = screen.getByTestId('t');
+    await fireEvent(button, 'focus', { target: { matches: () => true } });
+    expect(onLight).toHaveBeenLastCalledWith(true);
+    await fireEvent(button, 'blur');
+    expect(onLight).toHaveBeenLastCalledWith(false);
+    onLight.mockClear();
+    await fireEvent(button, 'focus', { target: { matches: () => false } });
+    expect(onLight).not.toHaveBeenCalled();
+  });
+
+  it('is as it was where nothing asks to be told', async () => {
+    await render(<BodyTarget x={50} y={60} label="Attention" onPress={jest.fn()} testID="t" />);
+    await fireEvent(screen.getByTestId('t'), 'pressIn');
+  });
+});
+
+describe('a touched place’s name', () => {
+  /** The label's box, the nearest parent that is placed (it has the label's `left`). */
+  const boxOf = (text: ReturnType<typeof screen.getByText>): Record<string, unknown> => {
+    for (let node = text.parent; node !== null; node = node.parent) {
+      const style = StyleSheet.flatten(node.props.style) as Record<string, unknown> | undefined;
+      if (style !== undefined && style['left'] !== undefined) return style;
+    }
+    throw new Error('no label box');
+  };
+
+  it('comes forward: whole, brighter and a little larger, even when it was faint or calm', async () => {
+    await render(<MapLabel label={placed(120, 20)} text="Attention" calm fade={0.4} />);
+    const faint = screen.getByText('Attention');
+    expect(boxOf(faint)['opacity']).toBe(0.4);
+    expect(boxOf(faint)['transform']).toBeUndefined();
+    const faintColour = textStyle(faint)['color'];
+    await screen.unmount();
+    await render(<MapLabel label={placed(120, 20)} text="Attention" calm fade={0.4} lit />);
+    const lit = screen.getByText('Attention');
+    expect(boxOf(lit)['opacity']).toBe(1);
+    const [lift] = boxOf(lit)['transform'] as { scale: number }[];
+    expect(lift!.scale).toBeGreaterThan(1);
+    expect(lift!.scale).toBeLessThan(1.3);
+    expect(textStyle(lit)['color']).not.toBe(faintColour);
   });
 });

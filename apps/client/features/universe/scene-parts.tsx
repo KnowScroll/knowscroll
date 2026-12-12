@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type NativeSyntheticEvent, type TargetedEvent } from 'react-native';
 import type { RoomStation } from '@knowscroll/contracts';
 import { content, fontFamily, highlightRing, space, target, universe } from '@knowscroll/design-tokens';
 import { Text, useFocusRing } from '@knowscroll/ui';
@@ -20,6 +20,11 @@ export interface SceneProps {
   readonly onStation?: (roomId: string) => void;
 }
 
+/** A touched place's name is written this much larger ... */
+const NAME_LIFT_SCALE = 1.14;
+/** ... and brighter than the cream the others are written in. */
+const LIT_NAME = '#FFFFFF';
+
 /** The cream halo round a name on land (the prototype's `#FFFDF2`, stroked 4 wide): it reads on sea and land alike. */
 const LAND_HALO = '#FFFDF2';
 /** Width of a map label in 13 px semibold, estimated because text cannot be measured before it is drawn. */
@@ -39,6 +44,12 @@ export const HERE_DOT_ROOM = 12;
 /** The kind word a screen reader hears after a place's name: "Machine learning, a system". */
 export const KIND_PHRASE = { system: 'a system', star: 'a star', planet: 'a planet', region: 'a region' } as const;
 
+/** Whether a focus event is the keyboard's (the web's `:focus-visible`: a press focuses a button too); anywhere else, every focus counts. */
+function keyboardFocus(event: NativeSyntheticEvent<TargetedEvent>): boolean {
+  const node = event.target as unknown as { matches?: (selector: string) => boolean } | null;
+  return typeof node?.matches === 'function' ? node.matches(':focus-visible') : true;
+}
+
 /**
  * One tappable place: a 48 px target named with its name and kind. The drawing beneath is
  * decoration; this is the control (keyboard focus, screen reader, 48 px hit area).
@@ -54,6 +65,7 @@ export function BodyTarget({
   plain = false,
   floor = target.comfortable,
   onPress,
+  onLight,
   testID,
 }: {
   readonly x: number;
@@ -70,6 +82,12 @@ export function BodyTarget({
   /** The smallest side, when crowded bodies make the usual 48 px impossible (see `separateTargets`). */
   readonly floor?: number;
   readonly onPress: () => void;
+  /**
+   * Told when a finger comes down on the place, a mouse is over it, or the keyboard reaches it (`true`), and when that ends
+   * (`false`): the new look lights the place and brings its name forward, so a person sees where they are about to go. A
+   * finger that slides off before it lifts ends it too, and does not press.
+   */
+  readonly onLight?: (on: boolean) => void;
   readonly testID: string;
 }) {
   const focus = useFocusRing('onDark');
@@ -83,6 +101,23 @@ export function BodyTarget({
       aria-current={selected ? 'true' : undefined}
       onPress={onPress}
       {...focus.props}
+      {...(onLight === undefined
+        ? {}
+        : {
+            onPressIn: () => onLight(true),
+            onPressOut: () => onLight(false),
+            onHoverIn: () => onLight(true),
+            onHoverOut: () => onLight(false),
+            // Only the keyboard's focus: a press focuses the button too, and must not light it again after it lets go.
+            onFocus: (event: NativeSyntheticEvent<TargetedEvent>) => {
+              focus.props.onFocus();
+              if (keyboardFocus(event)) onLight(true);
+            },
+            onBlur: () => {
+              focus.props.onBlur();
+              onLight(false);
+            },
+          })}
       style={[
         styles.target,
         { left: x - side / 2, top: y - side / 2, width: side, height: side, borderRadius: side / 2 },
@@ -100,6 +135,7 @@ export function MapLabel({
   variant = 'plain',
   calm,
   fade = 1,
+  lit = false,
 }: {
   readonly label: PlacedLabel;
   readonly text: string;
@@ -111,6 +147,8 @@ export function MapLabel({
   readonly calm?: boolean;
   /** How much of its light the name keeps, 0 to 1: the new look fades a name in with the size of what it names. */
   readonly fade?: number;
+  /** A finger, a mouse or the keyboard is on the place: its name comes forward, whole, brighter and a little larger . */
+  readonly lit?: boolean;
 }) {
   const pill = variant !== 'plain' && variant !== 'land' && variant !== 'ground';
   return (
@@ -122,7 +160,8 @@ export function MapLabel({
         pill ? styles.pill : null,
         variant === 'selected' ? styles.selectedPill : null,
         variant === 'here' ? styles.herePill : null,
-        fade < 1 ? { opacity: fade } : null,
+        fade < 1 ? { opacity: lit ? 1 : fade } : null,
+        lit ? styles.litLabel : null,
       ]}
     >
       {variant === 'here' ? <View style={styles.hereDot} /> : null}
@@ -144,9 +183,11 @@ export function MapLabel({
         color={
           variant === 'selected' || variant === 'here' || variant === 'land' || variant === 'ground'
             ? content.ink
-            : calm
-              ? space.label2
-              : space.label
+            : lit
+              ? LIT_NAME
+              : calm
+                ? space.label2
+                : space.label
         }
         align="center"
         numberOfLines={1}
@@ -178,6 +219,7 @@ export function SceneLayer({ children }: { readonly children: ReactNode }) {
 const styles = StyleSheet.create({
   target: { position: 'absolute', backgroundColor: 'transparent', cursor: 'pointer' as const },
   label: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  litLabel: { transform: [{ scale: NAME_LIFT_SCALE }] },
   pill: { backgroundColor: space.labelChip, borderRadius: 13, paddingHorizontal: 6 },
   selectedPill: { backgroundColor: space.focus },
   /** Where the ship stands, as the prototype marks it: a cream pill with the orange "you were here" dot. */

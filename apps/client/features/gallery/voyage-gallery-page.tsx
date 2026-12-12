@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +9,10 @@ import { FrameRateReadout } from '../universe/frame-rate/frame-rate-readout';
 import type { SpaceFailure } from '../universe/space/space-surface';
 import { indexUniverse, viewFor, type Size } from '../universe/universe-layout';
 import { VoyageStage } from '../universe/voyage/voyage-stage';
+import { placeGroups } from '../universe/voyage/groups/group-layout';
+import { indexGroups, type GroupsRead } from '../universe/voyage/groups/group-view';
+import { PlaceGroupsContext, type PlaceGroupsState } from '../universe/voyage/groups/use-place-groups';
+import { createOuterStop, type OuterStop } from '../universe/voyage/outer/outer-stop';
 import { createVisitMapSession, type VisitMapSession } from '../visit/visit-map-session';
 import { createSkyBirth, SkyBirthContext } from '../universe/voyage/birth/sky-birth';
 import { createBirthRehearsal, EMPTY_SAMPLE, rehearsedGeography, type RehearsalPhase } from './birth-rehearsal';
@@ -16,17 +21,45 @@ import { sampleScene, type SampleScene } from './sample-universe';
 /** What the stage's station and dust buttons do here: nothing, the sample has no rooms or forming places to open. */
 const noop = (): void => {};
 
+/** The group stop `?groups=1` opens at, as the rail names them: the sample's one cluster, or the supercluster round it. */
+const GROUP_STOPS = ['cluster', 'supercluster'] as const;
+const SAMPLE_SUPERCLUSTER = 'sample-supercluster';
+const SAMPLE_CLUSTER = 'sample-cluster';
+
+/** The sample's systems in one cluster of one supercluster, as an account with groups has them read (`use-place-groups.ts`). */
+function sampleGroups(scene: SampleScene): PlaceGroupsState | null {
+  const read: GroupsRead = {
+    superclusters: [{ id: SAMPLE_SUPERCLUSTER, name: 'Sample supercluster' }],
+    clusters: [{ id: SAMPLE_CLUSTER, name: 'Sample cluster', superclusterId: SAMPLE_SUPERCLUSTER }],
+    stars: scene.descriptors
+      .filter((descriptor) => descriptor.kind === 'system')
+      .map((descriptor) => ({ systemId: descriptor.objectId, clusterId: SAMPLE_CLUSTER })),
+  };
+  const groups = indexGroups(read);
+  return groups === null ? null : { groups, placement: placeGroups(read) };
+}
+
 /**
  * `?scene=voyage` of the developer space gallery: the Universe's trial look (`VoyageStage`) drawn over the labelled
  * sample universe, so the emulator lane, which cannot sign in, can fly it and drag the ship. The map session is a
  * friend's-universe one (pure and local, over descriptors); it cannot land on a planet, which the flow does not need.
- * The stage fills the screen, as it does on the tab, with the heading and caption laid over it.
+ * The stage fills the screen, as it does on the tab, with the heading and caption laid over it. `groups=1` gives the sample
+ * the superclusters and clusters of an account that has them, and the web stop's store, so the group stops and the rail's
+ * "Supercluster" and "Cluster" can be seen; `stop=cluster|supercluster` opens at one.
  */
 export function VoyageGalleryPage({ birth = false }: { readonly birth?: boolean } = {}) {
   useDocumentTitle('Voyage · KnowScroll');
   const insets = useSafeAreaInsets();
   const { reducedMotion } = useDisplay();
+  const params = useLocalSearchParams<{ groups?: string; stop?: string }>();
   const [sample] = useState(sampleScene);
+  const grouped = useMemo(() => (params.groups === '1' ? sampleGroups(sample) : null), [params.groups, sample]);
+  const [outer] = useState<OuterStop | null>(() => (params.groups === '1' ? createOuterStop() : null));
+  const groupStop = GROUP_STOPS.find((stop) => stop === params.stop) ?? 'cluster';
+  useEffect(() => {
+    if (outer === null) return;
+    outer.enterGroup({ level: groupStop, id: groupStop === 'cluster' ? SAMPLE_CLUSTER : SAMPLE_SUPERCLUSTER });
+  }, [outer, groupStop]);
   // `&birth=1` rehearses a first star's birth: the page starts on an empty universe (`birth-rehearsal.ts`).
   const [rehearsal] = useState(() => (birth ? createBirthRehearsal(sample) : null));
   const [scene, setScene] = useState<SampleScene>(rehearsal === null ? sample : EMPTY_SAMPLE);
@@ -63,12 +96,15 @@ export function VoyageGalleryPage({ birth = false }: { readonly birth?: boolean 
       {/* The readout is always on here: the emulator's screenshots carry the frame rate. */}
       <FrameRateReadout on>
         <SkyBirthContext value={skyBirth}>
-          <VoyageGalleryStage
-            session={session}
-            scene={scene}
-            rehearsing={rehearsal !== null}
-            onUnavailable={setFailure}
-          />
+          <PlaceGroupsContext value={grouped}>
+            <VoyageGalleryStage
+              session={session}
+              scene={scene}
+              rehearsing={rehearsal !== null}
+              outer={outer}
+              onUnavailable={setFailure}
+            />
+          </PlaceGroupsContext>
         </SkyBirthContext>
       </FrameRateReadout>
       <View pointerEvents="none" style={[styles.words, { top: insets.top + spacing[3] }]}>
@@ -98,12 +134,15 @@ function VoyageGalleryStage({
   session,
   scene,
   rehearsing,
+  outer,
   onUnavailable,
 }: {
   readonly session: VisitMapSession;
   readonly scene: SampleScene;
   /** The page rehearses a birth: the stage is given the shown places' geography. */
   readonly rehearsing: boolean;
+  /** The web stop's store, given with `groups=1`: the stage then draws the group stops. */
+  readonly outer: OuterStop | null;
   readonly onUnavailable: (reason: SpaceFailure) => void;
 }) {
   const shown = useSyncExternalStore(session.subscribe, session.getState, session.getState);
@@ -132,6 +171,7 @@ function VoyageGalleryStage({
         onDust={noop}
         onStation={noop}
         onUnavailable={onUnavailable}
+        {...(outer === null ? {} : { outerStop: outer, hasWeb: true })}
       />
     </View>
   );

@@ -4,6 +4,7 @@
  * Through a context, so `universe-stage.tsx`, between the two, need not carry it.
  */
 import { createContext } from 'react';
+import type { Box } from './rail-stops';
 import type { GlobeRoom } from './voyage-chains';
 
 export { DESKTOP_WIDTH, LABEL_BANDS } from './label-bands';
@@ -39,4 +40,21 @@ export function nameBands(
     top: Math.max(fixed.top, room.top + ROOM_GAP),
     bottom: Math.max(fixed.bottom, height - room.bottom + ROOM_GAP),
   };
+}
+
+/** What a phone's notch, camera cutout and home indicator take from the stage's edges, in points (the safe-area insets). */
+export interface SafeInsets {
+  readonly left: number;
+  readonly right: number;
+}
+
+/**
+ * The strips along the stage's sides that a notch or cutout takes (landscape), as boxes no name or tap target may stand in:
+ * the sky draws edge to edge, but nothing to be read or pressed sits under them. None where the insets are 0.
+ */
+export function safeStrips(size: { readonly width: number; readonly height: number }, insets: SafeInsets): Box[] {
+  const strips: Box[] = [];
+  if (insets.left > 0) strips.push({ x: 0, y: 0, width: insets.left, height: size.height });
+  if (insets.right > 0) strips.push({ x: size.width - insets.right, y: 0, width: insets.right, height: size.height });
+  return strips;
 }

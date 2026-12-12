@@ -1,6 +1,7 @@
 import {
   bendFade,
   EINSTEIN_SHARE,
+  STAR_EINSTEIN_SHARE,
   mergeOverlapping,
   sourceOf,
   strongestLenses,
@@ -56,9 +57,29 @@ describe('which masses bend the sky', () => {
 });
 
 describe('the lenses drawn', () => {
-  it('give each lens an Einstein radius of its group radius times the share and its weight', () => {
+  it('give a star an Einstein radius of its group radius times the star share and its weight', () => {
     const [lens] = strongestLenses([system('a', 100, 50)], new Map([['a', 0.5]]), 6);
-    expect(lens).toEqual({ x: 100, y: 300, radius: 50, einstein: EINSTEIN_SHARE * 50 * 0.5 });
+    expect(lens).toEqual({
+      x: 100,
+      y: 300,
+      radius: 50,
+      einstein: STAR_EINSTEIN_SHARE * 50 * 0.5,
+      share: STAR_EINSTEIN_SHARE,
+    });
+  });
+
+  it('bend round a star less than round a planet alone at its stop', () => {
+    expect(STAR_EINSTEIN_SHARE).toBeLessThan(EINSTEIN_SHARE);
+    const [star] = strongestLenses([system('a', 100, 50)], new Map([['a', 1]]), 6);
+    const [alone] = strongestLenses([planet('a.1', 'a', 100, 50)], new Map([['a.1', 1]]), 6);
+    expect(star!.einstein).toBeLessThan(alone!.einstein);
+    expect(alone).toEqual({ x: 100, y: 300, radius: 50, einstein: EINSTEIN_SHARE * 50, share: EINSTEIN_SHARE });
+  });
+
+  it('zoom the sky inside a star by at most 1.6, where the black hole’s share made it about 5', () => {
+    const [star] = strongestLenses([system('a', 100, 100)], new Map([['a', 1]]), 6);
+    const inside = Math.hypot(sourceOf({ x: 100 + 50, y: 300 }, [star!]).x - 100, 0) / 50;
+    expect(1 / inside).toBeLessThan(1.7);
   });
 
   it('drop a mass whose weight has eased to nothing, and keep the widest when there are too many', () => {
@@ -83,6 +104,19 @@ describe('groups that overlap on screen', () => {
   it('stay apart while their circles do not meet', () => {
     const apart = [full(100, 300, 50), full(201, 300, 50)];
     expect(mergeOverlapping(apart)).toEqual(apart);
+  });
+
+  it('hold a joined lens of stars to the star share of its circle', () => {
+    const star = (x: number): Lens => ({
+      x,
+      y: 300,
+      radius: 50,
+      einstein: STAR_EINSTEIN_SHARE * 50,
+      share: STAR_EINSTEIN_SHARE,
+    });
+    const [joined] = mergeOverlapping([star(100), star(101), star(102)]);
+    expect(joined!.einstein).toBeLessThanOrEqual(STAR_EINSTEIN_SHARE * joined!.radius + 1e-9);
+    expect(joined!.share).toBe(STAR_EINSTEIN_SHARE);
   });
 
   it('become one lens round both, whose mass is the sum of theirs', () => {
