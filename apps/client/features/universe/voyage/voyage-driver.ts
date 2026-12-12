@@ -838,12 +838,16 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       galaxyFrame.share = bodies;
       galaxyFrame.inside = [control.target, flight?.from].some(
         (place) =>
-          place?.systemId != null &&
+          place?.systemId !== undefined &&
+          place.systemId !== null &&
           galaxies?.has(place.systemId) === true &&
           (place.stop === 'galaxy' || place.stop === 'star' || place.stop === 'planet'),
       );
       galaxyFrame.near =
-        here?.systemId != null && here.planetId !== null && galaxies?.has(here.systemId) === true
+        here?.systemId !== undefined &&
+        here.systemId !== null &&
+        here.planetId !== null &&
+        galaxies?.has(here.systemId) === true
           ? { systemId: here.systemId, topicId: here.planetId, facetId: here.regionId }
           : null;
       /** Where "You are here" glows, for an account with groups: the supercluster in view, not the middle of the frame. */

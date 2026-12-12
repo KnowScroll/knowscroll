@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../space/camera-rig';
 import { FIELD_OF_VIEW } from '../../space/camera-rig';
-import { buildSystem, createSceneContext } from '../../space/scene/build-scene';
+import { createSceneContext } from '../../space/scene/build-scene';
 import { addStarBoxes } from '../../space/scene/sky-boxes';
 import { BACKGROUND_LAYER } from '../../space/scene/sky';
 import type { SpaceSystemDefinition } from '../../space/space-definition';

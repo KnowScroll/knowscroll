@@ -507,7 +507,7 @@ describe('the chain of a galaxy (#928)', () => {
   });
 
   it('leaves every other place as it was: a star that is no galaxy, and a universe with none', () => {
-    const without: ChainPlaces = { ...withGalaxy, galaxies: undefined } as ChainPlaces;
+    const without: ChainPlaces = { ...withGalaxy, galaxies: undefined };
     expect(chainOf(at('star', 's2'), withGalaxy, size)).toEqual(chainOf(at('star', 's2'), without, size));
     expect(chainOf(at('planet', 's2', 'p1'), withGalaxy, size)).toEqual(
       chainOf(at('planet', 's2', 'p1'), without, size),

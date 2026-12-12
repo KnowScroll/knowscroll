@@ -164,7 +164,9 @@ export function createGalaxyLayer(): GalaxyLayer {
         const near = frame.near?.systemId === systemId ? frame.near : null;
         const star = near === null ? -1 : world.stars.findIndex((each) => each.topicId === near.topicId);
         const index =
-          star < 0 || near?.facetId == null ? -1 : (world.stars[star]?.facetIds.indexOf(near.facetId) ?? -1);
+          star < 0 || near?.facetId === undefined || near.facetId === null
+            ? -1
+            : (world.stars[star]?.facetIds.indexOf(near.facetId) ?? -1);
         scene.setVisible(true);
         const view = scene.update(
           {

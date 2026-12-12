@@ -163,7 +163,10 @@ export function galaxyKey(world: GalaxyWorldData): string {
  * them the planets (its facets) of that star alone. Nothing else of a galaxy is named from another stop of it; the layer's
  * anchors carry their star's id as `systemId` for a planet, and the galaxy's for a star.
  */
-export function galaxyAnchorNamed(anchor: SpaceAnchor, target: Pick<VoyageTarget, 'stop' | 'systemId' | 'planetId'>): boolean {
+export function galaxyAnchorNamed(
+  anchor: SpaceAnchor,
+  target: Pick<VoyageTarget, 'stop' | 'systemId' | 'planetId'>,
+): boolean {
   if (target.stop === 'galaxy') return anchor.kind === 'system' && anchor.systemId === target.systemId;
   if (target.stop === 'star' && target.planetId !== null)
     return anchor.kind === 'planet' && anchor.systemId === target.planetId;
