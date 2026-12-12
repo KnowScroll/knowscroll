@@ -12,13 +12,18 @@ import {
   dayKey,
   dayLabel,
   feedAuthorName,
+  heldReactions,
+  roomQuoteView,
+  type AvailableRoomMessage,
   type OutgoingRoomMessage,
   type PointedAsk,
   type RoomDiscussionController,
   type RoomDiscussionState,
+  type RoomQuoteView,
 } from '@knowscroll/client-core';
 import type {
   ConversationContentProjection,
+  MessageReactionKind,
   RoomDiscussionSummary,
   RoomKit,
   RoomMessage,
@@ -26,15 +31,19 @@ import type {
 } from '@knowscroll/contracts';
 import { ROOM_NOT_COVERED_LINE } from '@knowscroll/contracts';
 import { borderWidth, content, layout, radius, spacing, status } from '@knowscroll/design-tokens';
-import { Button, IconButton, Tag, Text } from '@knowscroll/ui';
+import { Button, IconButton, QuoteStrip, ReactionPill, Tag, Text, useDisplay } from '@knowscroll/ui';
+import { ReactorSheet } from '../conversations/reactor-sheet';
+import { useMessageJump } from '../conversations/use-message-jump';
 import { SnippetCard } from '../threads/snippet-card';
 import { residentColourOf } from './identity/room-emblem';
 import { useGroundColour, useGroundInk, useQuietButton } from './identity/room-ground';
+import { mentionedWords } from './mention-words';
 import { FoldedResident, ResidentHeader } from './resident-message';
 import { StarCard } from './star-card';
+import { SwipeRow } from './swipe-row';
 import { TopicCard } from './topic-card';
 
-type Available = Extract<RoomMessage, { status: 'available' }>;
+type Available = AvailableRoomMessage;
 
 interface Group {
   readonly key: string;
@@ -109,6 +118,11 @@ export function actionsFor(
   };
 }
 
+/** A message that is shown, other than a topic's card, can be replied to and reacted to: a resident's too (never a collapsed one). */
+export function canReplyOrReact(message: RoomMessage): boolean {
+  return message.status === 'available' && message.blockedByYou !== true && message.body.kind !== 'topic';
+}
+
 /** A card for current content shared into the discussion (not an anchored moment). */
 function ContentCard({
   card,
@@ -158,6 +172,10 @@ function Bubble({
   onStartThread,
   onOpenTopic,
   kit,
+  ownPersonId,
+  quote,
+  onJump,
+  onActions,
 }: {
   readonly message: Available;
   readonly mine: boolean;
@@ -169,9 +187,26 @@ function Bubble({
   readonly onOpenTopic: (discussionId: string) => void;
   /** The room's kit, for the colour of a resident's edge. */
   readonly kit?: RoomKit | undefined;
+  readonly ownPersonId: string | undefined;
+  /** What this message answers, when it is a reply. */
+  readonly quote: RoomQuoteView | undefined;
+  readonly onJump: (sequence: number) => void;
+  readonly onActions: () => void;
 }) {
   const align = mine ? styles.mine : styles.theirs;
   const { body } = message;
+  // A reply quotes its original inside the bubble, as Talk's does; a press-and-hold on the quote opens the message's menu.
+  const quoted =
+    quote === undefined ? null : (
+      <QuoteStrip
+        onOwnBubble={mine}
+        author={quote.author}
+        preview={quote.preview}
+        onJump={quote.author === undefined ? undefined : () => onJump(quote.sequence)}
+        onLongPress={onActions}
+      />
+    );
+  const words = (text: string) => mentionedWords(text, message.mentions, { onOwnBubble: mine, ownPersonId, kit });
   if (body.kind === 'topic')
     return (
       <View style={align}>
@@ -219,15 +254,25 @@ function Bubble({
         ]}
         testID="ai-message"
       >
+        {quoted}
         <Text variant="bodyS" selectable>
-          {body.text}
+          {words(body.text)}
         </Text>
       </View>
     );
   return (
-    <View style={[styles.bubble, mine ? styles.mineBubble : styles.theirBubble, align]}>
+    <View
+      style={[
+        styles.bubble,
+        mine ? styles.mineBubble : styles.theirBubble,
+        message.mentionsYou === true ? styles.toMeBubble : null,
+        align,
+      ]}
+      testID={message.mentionsYou === true ? `bubble-tome-${String(message.sequence)}` : undefined}
+    >
+      {quoted}
       <Text variant="bodyS" color={mine ? content.onAccent : content.ink} selectable>
-        {body.text}
+        {words(body.text)}
       </Text>
     </View>
   );
@@ -358,6 +403,13 @@ export interface RoomMessagesProps {
   readonly canAsk?: boolean;
   /** Challenges a resident's message or asks for the other side of it. */
   readonly onAskAbout?: (kind: PointedAsk, messageId: string) => void;
+  /**
+   * Waits a reply to this message (a swipe right, or Reply in its menu). Absent when the room cannot be posted in: the
+   * rows then do not slide.
+   */
+  readonly onReply?: ((message: Available) => void) | undefined;
+  /** Puts the reader's reaction on a message, or takes it back (`present` is the wanted state). Absent when the room cannot be posted in. */
+  readonly onReact?: ((message: Available, kind: MessageReactionKind, present: boolean) => void) | undefined;
   /** What stands above the first message: where a topic began. */
   readonly header?: ReactNode;
   /** What stands after the newest message, where the conversation ends: the quiet room's offer (R3 F). */
@@ -388,6 +440,8 @@ export function RoomMessages({
   onOpenTopic = noop,
   canAsk = false,
   onAskAbout = noop,
+  onReply,
+  onReact,
   header,
   footer,
 }: RoomMessagesProps) {
@@ -396,6 +450,21 @@ export function RoomMessages({
   const ink = useGroundInk(content.ink2);
   const quiet = useQuietButton();
   const ground = useGroundColour(content.paper2);
+  const { reducedMotion } = useDisplay();
+  const jumper = useMessageJump(scrollRef, reducedMotion);
+  // The pill whose "who reacted" list is open, by message and kind; the list reads the message as it is now.
+  const [who, setWho] = useState<{ readonly messageId: string; readonly kind: MessageReactionKind }>();
+  const whoMessage =
+    who === undefined ? undefined : state.messages.find((message) => message.messageId === who.messageId);
+  const whoReaction =
+    whoMessage?.status === 'available'
+      ? whoMessage.reactions?.find((reaction) => reaction.kind === who?.kind)
+      : undefined;
+  const jumpTo = (sequence: number) =>
+    void jumper.jump(sequence, {
+      hasOlder: () => controller.getState().hasOlder,
+      loadOlder: () => controller.loadOlder(),
+    });
   const partOf = (assetId: string) => {
     const part = series ? episodes.find((episode) => episode.assetId === assetId)?.part : undefined;
     return part === undefined ? undefined : `Part ${String(part)}`;
@@ -460,7 +529,19 @@ export function RoomMessages({
               const mine = mineOf(message);
               const folded = foldedOf(message);
               return (
-                <View key={message.sequence} role="listitem" style={styles.item}>
+                <View
+                  key={message.sequence}
+                  ref={jumper.register(message.sequence)}
+                  role="listitem"
+                  style={[
+                    styles.item,
+                    jumper.lit === message.sequence
+                      ? jumper.flash === 'fill'
+                        ? styles.litFill
+                        : styles.litOutline
+                      : null,
+                  ]}
+                >
                   {message.status === 'available' && folded && message.author.kind !== 'person' ? (
                     <FoldedResident
                       name={feedAuthorName(message.author)}
@@ -486,71 +567,119 @@ export function RoomMessages({
                       </View>
                     )
                   ) : null}
+                  {message.status === 'available' &&
+                  !folded &&
+                  !collapsedOf(message) &&
+                  message.mentionsYou === true ? (
+                    <Tag variant="part" label="Mentions you" />
+                  ) : null}
                   {folded ? null : (
-                    <MessageLine
-                      sequence={message.sequence}
-                      hasActions={
-                        actions.canStartThread ||
-                        actions.canStartTopic ||
-                        actions.canAsk ||
-                        actions.canUseful ||
-                        actions.canModerate ||
-                        actions.canReport
-                      }
-                      onActions={() => onActions(message)}
+                    <RowSwipe
+                      message={message}
+                      onReply={canReplyOrReact(message) && !collapsedOf(message) ? onReply : undefined}
                     >
-                      {message.status === 'available' && collapsedOf(message) ? (
-                        <View style={styles.collapsed} testID="blocked-collapsed">
-                          <Marker words="A message from someone you blocked" mine={false} />
-                          <Button
-                            label="Show for moderation"
-                            size="sm"
-                            variant={quiet}
-                            onPress={() => toggleShown(message.messageId)}
-                            testID={`show-blocked-${message.messageId}`}
-                          />
-                        </View>
-                      ) : message.status === 'available' ? (
-                        <>
-                          <Bubble
-                            message={message}
-                            mine={mine}
-                            partOf={partOf}
-                            actions={actions}
-                            topics={topics}
-                            onOpenSnippet={onOpenSnippet}
-                            onStartThread={onStartThread}
-                            onOpenTopic={onOpenTopic}
-                            kit={state.view?.room.identity?.kit}
-                          />
-                          {message.usefulByYou === true ? (
-                            <Text variant="metaS" color={ink} testID={`useful-${message.messageId}`}>
-                              You marked this useful
-                            </Text>
-                          ) : null}
-                          {message.star === undefined ? null : <StarCard star={message.star} />}
-                          {message.blockedByYou === true ? (
-                            <View style={styles.revealed}>
-                              <Text variant="metaS" color={ink}>
-                                You blocked this person. Shown for moderation.
+                      <MessageLine
+                        sequence={message.sequence}
+                        hasActions={
+                          actions.canStartThread ||
+                          actions.canStartTopic ||
+                          actions.canAsk ||
+                          actions.canUseful ||
+                          actions.canModerate ||
+                          actions.canReport ||
+                          canReplyOrReact(message)
+                        }
+                        onActions={() => onActions(message)}
+                      >
+                        {message.status === 'available' && collapsedOf(message) ? (
+                          <View style={styles.collapsed} testID="blocked-collapsed">
+                            <Marker words="A message from someone you blocked" mine={false} />
+                            <Button
+                              label="Show for moderation"
+                              size="sm"
+                              variant={quiet}
+                              onPress={() => toggleShown(message.messageId)}
+                              testID={`show-blocked-${message.messageId}`}
+                            />
+                          </View>
+                        ) : message.status === 'available' ? (
+                          <>
+                            <Bubble
+                              message={message}
+                              mine={mine}
+                              partOf={partOf}
+                              actions={actions}
+                              topics={topics}
+                              onOpenSnippet={onOpenSnippet}
+                              onStartThread={onStartThread}
+                              onOpenTopic={onOpenTopic}
+                              kit={state.view?.room.identity?.kit}
+                              ownPersonId={ownPersonId}
+                              quote={
+                                message.replyTo === undefined
+                                  ? undefined
+                                  : roomQuoteView(message.replyTo, state.messages, ownPersonId)
+                              }
+                              onJump={jumpTo}
+                              onActions={() => onActions(message)}
+                            />
+                            {message.reactions === undefined ? null : (
+                              <View
+                                style={[styles.pills, mine ? styles.mine : styles.theirs]}
+                                testID={`reactions-${String(message.sequence)}`}
+                              >
+                                {message.reactions.map((reaction) => (
+                                  <ReactionPill
+                                    key={reaction.kind}
+                                    kind={reaction.kind}
+                                    count={reaction.people.length}
+                                    mine={reaction.mine}
+                                    hint={
+                                      onReact === undefined
+                                        ? 'Reactions are off for now'
+                                        : 'Adds or takes back your reaction. Press and hold to see who'
+                                    }
+                                    onPress={() =>
+                                      onReact?.(message, reaction.kind, !heldReactions(message).has(reaction.kind))
+                                    }
+                                    onLongPress={
+                                      onReact === undefined
+                                        ? undefined
+                                        : () => setWho({ messageId: message.messageId, kind: reaction.kind })
+                                    }
+                                  />
+                                ))}
+                              </View>
+                            )}
+                            {message.usefulByYou === true ? (
+                              <Text variant="metaS" color={ink} testID={`useful-${message.messageId}`}>
+                                You marked this useful
                               </Text>
-                              <Button
-                                label="Hide again"
-                                size="sm"
-                                variant={quiet}
-                                onPress={() => toggleShown(message.messageId)}
-                              />
-                            </View>
-                          ) : null}
-                        </>
-                      ) : message.status === 'removed' ? (
-                        <Marker words="Message removed by the moderator" mine={false} />
-                      ) : message.status === 'blocked' ? (
-                        <Marker words="A message from someone you blocked" mine={false} />
-                      ) : (
-                        <Marker words="Message removed" mine={false} />
-                      )}
-                    </MessageLine>
+                            ) : null}
+                            {message.star === undefined ? null : <StarCard star={message.star} />}
+                            {message.blockedByYou === true ? (
+                              <View style={styles.revealed}>
+                                <Text variant="metaS" color={ink}>
+                                  You blocked this person. Shown for moderation.
+                                </Text>
+                                <Button
+                                  label="Hide again"
+                                  size="sm"
+                                  variant={quiet}
+                                  onPress={() => toggleShown(message.messageId)}
+                                />
+                              </View>
+                            ) : null}
+                          </>
+                        ) : message.status === 'removed' ? (
+                          <Marker words="Message removed by the moderator" mine={false} />
+                        ) : message.status === 'blocked' ? (
+                          <Marker words="A message from someone you blocked" mine={false} />
+                        ) : (
+                          <Marker words="Message removed" mine={false} />
+                        )}
+                      </MessageLine>
+                    </RowSwipe>
                   )}
                   {message.status === 'available' &&
                   message.author.kind !== 'person' &&
@@ -590,7 +719,40 @@ export function RoomMessages({
         ))}
       </View>
       {footer}
+      <ReactorSheet
+        kind={whoReaction === undefined ? undefined : who?.kind}
+        people={whoReaction?.people ?? []}
+        ownPersonId={ownPersonId}
+        mine={whoReaction?.mine === true}
+        onToggle={() => {
+          if (whoMessage?.status === 'available' && who !== undefined)
+            onReact?.(whoMessage, who.kind, whoReaction?.mine !== true);
+        }}
+        onClose={() => setWho(undefined)}
+      />
     </ScrollView>
+  );
+}
+
+/** A message that is shown slides to reply when it can be replied to; a marker is drawn as it is. */
+function RowSwipe({
+  message,
+  onReply,
+  children,
+}: {
+  readonly message: RoomMessage;
+  readonly onReply: ((message: Available) => void) | undefined;
+  readonly children: ReactNode;
+}) {
+  if (message.status !== 'available') return <>{children}</>;
+  return (
+    <SwipeRow
+      enabled={onReply !== undefined}
+      onReply={() => onReply?.(message)}
+      testID={`swipe-${String(message.sequence)}`}
+    >
+      {children}
+    </SwipeRow>
   );
 }
 
@@ -625,13 +787,23 @@ const styles = StyleSheet.create({
     borderColor: content.rule,
   },
   item: { gap: spacing[1] },
+  /** The original a quote jumped to lights up for a moment; under reduced motion a steady outline stays instead. */
+  litFill: { backgroundColor: content.highlight },
+  litOutline: { borderWidth: borderWidth.regular, borderColor: content.accent },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[1] },
   askRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
   lineBody: { flex: 1 },
   hidden: { opacity: 0 },
   collapsed: { gap: spacing[1], alignItems: 'flex-start' },
   revealed: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing[2] },
-  bubble: { maxWidth: '82%', borderRadius: radius.panel, paddingHorizontal: spacing[4], paddingVertical: spacing[3] },
+  bubble: {
+    maxWidth: '82%',
+    gap: spacing[2],
+    borderRadius: radius.panel,
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[3],
+  },
   snippet: { gap: spacing[2], maxWidth: '100%' },
   card: {
     gap: spacing[2],
@@ -647,6 +819,8 @@ const styles = StyleSheet.create({
   theirs: { alignSelf: 'flex-start' },
   mineBubble: { backgroundColor: content.accent },
   theirBubble: { backgroundColor: content.paper, borderWidth: borderWidth.regular, borderColor: content.ink },
+  /** A message that names the reader: the highlight tint with a yellow ring (V6 P05's `.tome`). */
+  toMeBubble: { backgroundColor: content.highlight, borderWidth: 2.5, borderColor: content.continue },
   /** An AI inhabitant's words: a plain bubble with a thick left edge, in the resident's colour when the room has a kit. */
   aiBubble: {
     backgroundColor: content.paper,

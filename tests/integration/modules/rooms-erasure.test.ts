@@ -612,6 +612,139 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
   });
 
   /**
+   * Replies, reactions and mentions on three messages of the general discussion, written with SQL (the room use cases
+   * that write them come later): the person's message answers `first` and `third` answers it, the person and the other
+   * member both react to `first`, the other member reacts to the person's message, and mentions name each of them.
+   */
+  async function repliesReactionsMentions() {
+    const { roomId } = await seedRoom(world);
+    const person = await namedPerson();
+    const staying = await seedFriend(world.db, world.friends);
+    unwrap(await joinRoom(world, person, roomId));
+    unwrap(await joinRoom(world, staying, roomId));
+    const discussionId = (await memberView(world, person, roomId)).general.discussionId;
+    const first = unwrap(await say(world, staying, roomId, discussionId, 'first words, for @fixture and @vega'));
+    const second = unwrap(await say(world, person, roomId, discussionId, '@staying I agree'));
+    const third = unwrap(await say(world, staying, roomId, discussionId, 'thanks'));
+    const sequenceOf = async (messageId: string) =>
+      Number(
+        (
+          await sql<{
+            sequence: string;
+          }>`select sequence::text from rooms.messages where message_id = ${messageId}::uuid`.execute(world.db)
+        ).rows[0]!.sequence,
+      );
+    const sequences = {
+      first: await sequenceOf(first.messageId),
+      second: await sequenceOf(second.messageId),
+      third: await sequenceOf(third.messageId),
+    };
+    await sql`update rooms.messages set reply_to_sequence = ${sequences.first}
+      where discussion_id = ${discussionId}::uuid and sequence = ${sequences.second}`.execute(world.db);
+    await sql`update rooms.messages set reply_to_sequence = ${sequences.second}
+      where discussion_id = ${discussionId}::uuid and sequence = ${sequences.third}`.execute(world.db);
+    const react = (sequence: number, accountId: string, kind: string) =>
+      sql`insert into rooms.message_reactions (discussion_id, message_sequence, account_id, kind, reacted_at)
+        values (${discussionId}::uuid, ${sequence}, ${accountId}::uuid, ${kind}, now())`.execute(world.db);
+    await react(sequences.first, person.accountId, 'spark');
+    await react(sequences.first, staying.accountId, 'spark');
+    await react(sequences.second, staying.accountId, 'heart');
+    const mention = (sequence: number, start: number, target: { accountId: string } | { resident: string }) =>
+      'accountId' in target
+        ? sql`insert into rooms.message_mentions (discussion_id, message_sequence, start_at, length, target_kind, account_id)
+            values (${discussionId}::uuid, ${sequence}, ${start}, 8, 'person', ${target.accountId}::uuid)`.execute(
+            world.db,
+          )
+        : sql`insert into rooms.message_mentions (discussion_id, message_sequence, start_at, length, target_kind, resident)
+            values (${discussionId}::uuid, ${sequence}, ${start}, 5, 'resident', ${target.resident})`.execute(world.db);
+    await mention(sequences.first, 17, person);
+    await mention(sequences.first, 30, { resident: 'Vega' });
+    await mention(sequences.first, 40, staying);
+    await mention(sequences.second, 0, staying);
+    return { roomId, discussionId, person, staying, first, second, third, sequences };
+  }
+
+  const reactionsOn = async (discussionId: string, sequence: number) =>
+    (
+      await sql<{
+        account_id: string;
+      }>`select account_id from rooms.message_reactions
+        where discussion_id = ${discussionId}::uuid and message_sequence = ${sequence} order by account_id`.execute(
+        world.db,
+      )
+    ).rows.map((row) => row.account_id);
+  const mentionsOn = async (discussionId: string, sequence: number) =>
+    (
+      await sql<{ start_at: number }>`select start_at from rooms.message_mentions
+        where discussion_id = ${discussionId}::uuid and message_sequence = ${sequence} order by start_at`.execute(
+        world.db,
+      )
+    ).rows.map((row) => row.start_at);
+  const changeSequenceOf = async (discussionId: string, sequence: number) =>
+    Number(
+      (
+        await sql<{
+          change_sequence: string;
+        }>`select change_sequence::text from rooms.messages
+          where discussion_id = ${discussionId}::uuid and sequence = ${sequence}`.execute(world.db)
+      ).rows[0]!.change_sequence,
+    );
+
+  it('deletes a person’s reactions and the mentions of them, and drops the mentions and reactions that sat on their words', async () => {
+    const { discussionId, person, staying, sequences } = await repliesReactionsMentions();
+    expect(await reactionsOn(discussionId, sequences.first)).toHaveLength(2);
+    const changeBefore = await changeSequenceOf(discussionId, sequences.first);
+
+    // The export says which room and which kind, never whose message it was.
+    const exported = await makeWithPersonalScope(database.db, { lockTimeoutMs: 5_000 })(person.authority, (scope) =>
+      exportCurrentPerson(scope, { accountId: person.accountId }, openToEveryone),
+    );
+    if (exported.kind !== 'entered') throw new Error('export refused');
+    const section = exported.value.sections['rooms'] as { reactionsGiven: { room: string; kind: string }[] };
+    expect(section.reactionsGiven).toEqual([expect.objectContaining({ kind: 'spark' })]);
+    expect(JSON.stringify(section)).not.toContain('first words');
+
+    const receiptId = randomUUID();
+    const deleting = deleteAccountFor(database.db, boss, {
+      eraseAccountData: eraseCurrentAccount,
+      lockTimeoutMs: 5_000,
+    });
+    expect((await deleting.request(person.authority, { receiptId })).kind).toBe('accepted');
+    expect(await deleting.process({ v: 1, deletionId: receiptId })).toBe('completed');
+
+    // The person's reaction is gone; the other member's reaction on the same message stays.
+    expect(await countOf('rooms.message_reactions', 'account_id', person.accountId)).toBe(0);
+    expect(await reactionsOn(discussionId, sequences.first)).toEqual([staying.accountId]);
+    // The mention of the person is gone (the text reads as plain words); the mention of the other member and of the resident stay.
+    expect(await countOf('rooms.message_mentions', 'account_id', person.accountId)).toBe(0);
+    expect(await mentionsOn(discussionId, sequences.first)).toEqual([30, 40]);
+    // The message that lost a reaction and a mention gets a new change number, so catch-up replaces it.
+    expect(await changeSequenceOf(discussionId, sequences.first)).toBeGreaterThan(changeBefore);
+    // The person's own message is a tombstone: its reactions and mentions went with it, and so did its reply pointer.
+    expect(await reactionsOn(discussionId, sequences.second)).toEqual([]);
+    expect(await mentionsOn(discussionId, sequences.second)).toEqual([]);
+    const tombstone = await sql<{ reply_to_sequence: string | null; author_account_id: string | null }>`
+      select reply_to_sequence::text, author_account_id from rooms.messages
+      where discussion_id = ${discussionId}::uuid and sequence = ${sequences.second}`.execute(world.db);
+    expect(tombstone.rows).toEqual([{ reply_to_sequence: null, author_account_id: null }]);
+    // A reply to the person's message keeps pointing at the tombstone, which shows as unavailable.
+    const answer = await sql<{ reply_to_sequence: string | null }>`
+      select reply_to_sequence::text from rooms.messages
+      where discussion_id = ${discussionId}::uuid and sequence = ${sequences.third}`.execute(world.db);
+    expect(answer.rows).toEqual([{ reply_to_sequence: String(sequences.second) }]);
+  });
+
+  it('keeps replies, reactions and mentions through a Clear, as it keeps the room', async () => {
+    const { discussionId, person, staying, sequences } = await repliesReactionsMentions();
+    await clearRecordingPerson(database, boss, person);
+    expect(await countOf('rooms.message_reactions', 'account_id', person.accountId)).toBe(1);
+    expect(await reactionsOn(discussionId, sequences.first)).toHaveLength(2);
+    expect(await mentionsOn(discussionId, sequences.first)).toEqual([17, 30, 40]);
+    expect(await mentionsOn(discussionId, sequences.second)).toEqual([0]);
+    expect(await countOf('rooms.message_mentions', 'account_id', staying.accountId)).toBe(2);
+  });
+
+  /**
    * A person whose return a resident has been asked to write up: the summary is queued, and its model call is a real
    * pg-boss job under the person's universe.
    */

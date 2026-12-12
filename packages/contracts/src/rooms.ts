@@ -4,6 +4,8 @@ import {
   ConversationContentRefSchema,
   ConversationScopeSchema,
   ConversationTextSchema,
+  MESSAGE_REACTION_KINDS,
+  MessageReactionKindSchema,
 } from './conversations.js';
 import { AbuseCategorySchema } from './feedback.js';
 import { CommandIdSchema, UuidSchema } from './ids.js';
@@ -762,6 +764,59 @@ export const RoomMessageAskSchema = z.strictObject({
 });
 export type RoomMessageAsk = z.infer<typeof RoomMessageAskSchema>;
 
+/** The most people one kind of reaction lists on a message of a room: the pill counts these, and a room can be much larger than a chat. */
+export const ROOM_REACTION_PEOPLE_MAX = 50;
+/** One kind of reaction on a message, as the reader sees it: the people who put it there (never anyone the reader blocked) and whether the reader is one. Only people react. */
+export const RoomReactionSchema = z.strictObject({
+  kind: MessageReactionKindSchema,
+  mine: z.boolean(),
+  people: z.array(PublicPersonRefSchema).min(1).max(ROOM_REACTION_PEOPLE_MAX),
+});
+/** Each kind at most once, in the order of `MESSAGE_REACTION_KINDS`; a message with none omits the field. */
+export const RoomReactionsSchema = z
+  .array(RoomReactionSchema)
+  .min(1)
+  .max(MESSAGE_REACTION_KINDS.length)
+  .refine((items) => new Set(items.map((item) => item.kind)).size === items.length);
+
+/**
+ * The message a reply answers, in the same discussion. The original may be a person's or a resident's, so its author is a
+ * `RoomAuthor`. It reads `unavailable` once the original was removed, its author's account was deleted, or the reader
+ * blocked its author. A client that holds the original itself prefers what it holds.
+ */
+export const RoomMessageQuoteSchema = z.strictObject({
+  messageId: UuidSchema,
+  sequence: Revision,
+  original: z.discriminatedUnion('status', [
+    z.strictObject({
+      status: z.literal('available'),
+      author: RoomAuthorSchema,
+      /** The first words of a text message or a card's note; empty for a card without a note. */
+      preview: z.string().max(160),
+    }),
+    z.strictObject({ status: z.literal('unavailable') }),
+  ]),
+});
+export type RoomMessageQuote = z.infer<typeof RoomMessageQuoteSchema>;
+
+/** The most mentions one message carries. */
+export const ROOM_MENTIONS_MAX = 10;
+const MentionPlace = {
+  /** Where the `@` is in the message text, in UTF-16 code units. */
+  start: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  /** The `@` and the name together, in UTF-16 code units. */
+  length: z.number().int().min(2).max(41),
+};
+/**
+ * A person or a resident the server checked and stored as named by a message (at send time, against the room's members and
+ * cast). Anything else in the text stays plain words. The text itself holds the handle or the name; a client draws the span as a chip.
+ */
+export const RoomMentionSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('person'), person: PublicPersonRefSchema, ...MentionPlace }),
+  z.strictObject({ kind: z.literal('resident'), resident: AiAuthorSchema, ...MentionPlace }),
+]);
+export type RoomMention = z.infer<typeof RoomMentionSchema>;
+
 /** A topic named by a card in the discussion it began from: its title and tag. Its figures are the room list's. */
 export const RoomTopicCardSchema = z.strictObject({
   discussionId: UuidSchema,
@@ -810,6 +865,14 @@ export const RoomMessageSchema = z.discriminatedUnion('status', [
      * the client keeps them collapsed until the moderator chooses to show them.
      */
     blockedByYou: z.literal(true).optional(),
+    /** The reactions on it, without anyone the reader blocked. A message with none omits the field. */
+    reactions: RoomReactionsSchema.optional(),
+    /** The message it answers; present only on a reply. */
+    replyTo: RoomMessageQuoteSchema.optional(),
+    /** The people and residents its text names, as the server checked them, in text order; absent when it names none. */
+    mentions: z.array(RoomMentionSchema).min(1).max(ROOM_MENTIONS_MAX).optional(),
+    /** The text names the reader (another person's message, whose author the reader has not blocked): the screen tints it "Mentions you". */
+    mentionsYou: z.literal(true).optional(),
   }),
   /** A moderator removed it. It keeps its place; a moderator can restore it. */
   z.strictObject({ ...MessageIdentity, status: z.literal('removed') }),
@@ -878,12 +941,16 @@ export const SendRoomBodySchema = z.discriminatedUnion('kind', [
   }),
 ]);
 export type SendRoomBody = z.infer<typeof SendRoomBodySchema>;
-export const SendRoomMessageSchema = z.strictObject({
-  ...Command,
-  roomId: UuidSchema,
-  discussionId: UuidSchema,
-  body: SendRoomBodySchema,
-});
+export const SendRoomMessageSchema = z
+  .strictObject({
+    ...Command,
+    roomId: UuidSchema,
+    discussionId: UuidSchema,
+    body: SendRoomBodySchema,
+    /** The message of this discussion this one answers. Only a text message can reply. */
+    replyTo: UuidSchema.optional(),
+  })
+  .refine((command) => command.replyTo === undefined || command.body.kind === 'text');
 export const RoomMessageAcceptanceSchema = z.strictObject({
   ...Receipt,
   operation: z.literal('discussion.send'),
@@ -1231,6 +1298,30 @@ export const UsefulAcceptanceSchema = z.strictObject({
   star: z.literal(true).optional(),
 });
 
+/**
+ * Puts one of the five reactions on a message of a discussion, or takes it off. The wanted state is the command, so a
+ * repeat is accepted without a change. Only people react, and a member needs the standing to send. Conversation, never evidence.
+ */
+export const ReactToRoomMessageSchema = z.strictObject({
+  ...Command,
+  roomId: UuidSchema,
+  discussionId: UuidSchema,
+  messageId: UuidSchema,
+  kind: MessageReactionKindSchema,
+  present: z.boolean(),
+});
+export const RoomReactionAcceptanceSchema = z.strictObject({
+  ...Receipt,
+  operation: z.literal('message.react'),
+  roomId: UuidSchema,
+  discussionId: UuidSchema,
+  messageId: UuidSchema,
+  kind: MessageReactionKindSchema,
+  present: z.boolean(),
+  /** False when the reaction was already in the wanted state. */
+  changed: z.boolean(),
+});
+
 /** The member has read their "while you were away"; it is not shown again. The same command again is accepted. */
 export const DismissAwaySchema = z.strictObject({ ...Command, roomId: UuidSchema });
 export const AwayDismissalSchema = z.strictObject({
@@ -1266,6 +1357,7 @@ export const roomsDiscussionContract = {
   pin: roomsPost('/v1/rooms/discussions/pin', PinDiscussionSchema, DiscussionPinAcceptanceSchema),
   hideMessage: roomsPost('/v1/rooms/discussions/hide', HideRoomMessageSchema, RoomMessageHidingAcceptanceSchema),
   markUseful: roomsPost('/v1/rooms/discussions/useful', MarkUsefulSchema, UsefulAcceptanceSchema),
+  react: roomsPost('/v1/rooms/discussions/react', ReactToRoomMessageSchema, RoomReactionAcceptanceSchema),
   askInhabitant: roomsPost('/v1/rooms/inhabitants/ask', AskInhabitantSchema, InhabitantAskAcceptanceSchema),
 };
 

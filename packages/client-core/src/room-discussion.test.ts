@@ -337,6 +337,92 @@ describe('a room discussion on the client', () => {
     expect(controller.getState().messages[0]).not.toHaveProperty('usefulByYou');
   });
 
+  it('sends a reply with the id of the message it answers, and a retry sends the same reply again', async () => {
+    let attempts = 0;
+    const scope = scopeOf({
+      readDiscussion: () => Promise.resolve(readyView([text(1, 'the question')])),
+      send: () => {
+        attempts += 1;
+        if (attempts === 1) return Promise.reject(new TypeError('network'));
+        return Promise.resolve({ messageSequence: 2, replayed: false });
+      },
+      changes: () =>
+        Promise.resolve({ status: 'ready', changes: [], continuation: { kind: 'caught_up', cursor: cursor(2) } }),
+    });
+    const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });
+    await controller.load();
+    await controller.send({ kind: 'text', text: 'my answer' }, id(101));
+    const [bubble] = controller.getState().outgoing;
+    expect(bubble).toMatchObject({ status: 'unconfirmed', replyTo: id(101) });
+    await controller.retry(bubble!.commandId);
+    const sends = scope.calls.filter((call) => call.name === 'send').map((call) => call.input);
+    expect(sends).toHaveLength(2);
+    expect(sends[0]).toMatchObject({ replyTo: id(101), body: { text: 'my answer' } });
+    expect(sends[1]).toMatchObject({ replyTo: id(101), commandId: bubble!.commandId });
+    // A message that answers nothing carries no reply field at all.
+    await controller.send({ kind: 'text', text: 'hello' });
+    expect(scope.calls.filter((call) => call.name === 'send').at(-1)?.input).not.toHaveProperty('replyTo');
+  });
+
+  it('shows a reaction at once, sends the wanted state, and lets the server’s copy replace it', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const withServerReaction = {
+      ...text(1, 'worth a spark'),
+      reactions: [
+        { kind: 'spark' as const, mine: true, people: [asha, { ...asha, personId: id(11), displayName: 'Ravi' }] },
+      ],
+    } as RoomMessage;
+    const scope = scopeOf({
+      readDiscussion: () => Promise.resolve(readyView([text(1, 'worth a spark')])),
+      react: async () => {
+        await gate;
+        return { changed: true };
+      },
+      changes: () =>
+        Promise.resolve({
+          status: 'ready',
+          changes: [{ changeSequence: 2, message: withServerReaction }],
+          continuation: { kind: 'caught_up', cursor: cursor(2) },
+        }),
+    });
+    const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });
+    await controller.load();
+    const pending = controller.react(id(101), 'spark', true);
+    // Before the server has answered, the reader's own spark is already on the message.
+    expect(controller.getState().messages[0]).toMatchObject({
+      reactions: [{ kind: 'spark', mine: true, people: [{ personId: asha.personId }] }],
+    });
+    release();
+    expect(await pending).toBe(true);
+    expect(scope.calls.find((call) => call.name === 'react')?.input).toMatchObject({
+      roomId,
+      discussionId,
+      messageId: id(101),
+      kind: 'spark',
+      present: true,
+    });
+    // The catch-up carried the real picture, with the second person on it.
+    const [message] = controller.getState().messages;
+    expect(message?.status === 'available' ? message.reactions?.[0]?.people : []).toHaveLength(2);
+  });
+
+  it('takes a reaction back at once and puts the message as it was when the server refuses', async () => {
+    const reacted = {
+      ...text(1, 'a thought'),
+      reactions: [{ kind: 'ha' as const, mine: true, people: [asha] }],
+    } as RoomMessage;
+    const scope = scopeOf({
+      readDiscussion: () => Promise.resolve(readyView([reacted])),
+      react: () => Promise.reject(rejected('SHARING_UNAVAILABLE')),
+    });
+    const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });
+    await controller.load();
+    expect(await controller.react(id(101), 'ha', false)).toBe(false);
+    // The refusal sent the reader back to a fresh read, which still holds the reaction.
+    expect(controller.getState().messages[0]).toMatchObject({ reactions: [{ kind: 'ha', mine: true }] });
+  });
+
   it('shows the discussion as unavailable when the server refuses a read without saying why', async () => {
     const scope = scopeOf({ readDiscussion: () => Promise.reject(rejected('SHARING_UNAVAILABLE')) });
     const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });

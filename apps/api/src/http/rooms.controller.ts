@@ -175,6 +175,14 @@ export class RoomsController {
   }
 
   @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.react)
+  reactRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.react).handler(async ({ input }) =>
+      value(await this.useCases.react(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
   @Implement(apiContract.rooms.topics)
   topicsRoute(@Req() request: Request) {
     return implement(apiContract.rooms.topics).handler(async ({ input }) =>

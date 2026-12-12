@@ -5,7 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   createRoom,
   feedAuthorName,
+  liveRoomReply,
+  roomReplyBar,
   type AccountScope,
+  type AvailableRoomMessage,
   type AskOutcome,
   type FeedbackTarget,
   type PointedAsk,
@@ -13,6 +16,7 @@ import {
   type RoomDiscussionState,
 } from '@knowscroll/client-core';
 import type {
+  MessageReactionKind,
   ReelDocument,
   RoomDiscussionSummary,
   RoomMessage,
@@ -35,7 +39,7 @@ import { AiLabel } from './ai-label';
 import { DebateCard } from './debate-card';
 import { topicTitleFrom } from './ask-words';
 import { RoomWorkspaceContext } from './room-workspace-context';
-import { residentMentionOptions } from './resident-mentions';
+import { peopleSeen, roomMentionOptions } from './room-mentions';
 import { PostBar } from './post-bar';
 import { FeedbackSheet } from '../feedback/feedback-sheet';
 import { MessageOptionsSheet } from './message-options-sheet';
@@ -212,10 +216,16 @@ function ReadyDiscussion({
   const view = state.view!;
   const workspace = useContext(RoomWorkspaceContext);
   const roomView = workspace?.state.view;
-  const mentionOptions = residentMentionOptions(
-    view.inhabitants,
-    roomView?.status === 'member' ? roomView.you : undefined,
-  );
+  const member = roomView?.status === 'member' ? roomView : undefined;
+  // "Here now" is the people with a fresh presence lease; "In this room" is the other people this discussion has heard from.
+  const hereNow = (member?.here.faces ?? []).filter((face) => !face.you).map((face) => face.person);
+  const mentionOptions = roomMentionOptions({
+    hereNow,
+    others: peopleSeen(state.messages, view.you.personId, new Set(hereNow.map((person) => person.personId))),
+    inhabitants: view.inhabitants,
+    you: member?.you,
+    kit: view.room.identity?.kit,
+  });
   const place = useOwnPlace(scope, discussionId);
   const [draft, keepDraft] = useDraft(scope, discussionId);
   // Typing is announced so a resident does not answer over a person; the scope sends it at most every few seconds.
@@ -230,6 +240,20 @@ function ReadyDiscussion({
   const [snippet, setSnippet] = useState<string>();
   const [lastAsk, setLastAsk] = useState<Exclude<AskOutcome, 'asked'>>();
   const [starting, setStarting] = useState<RoomMessage>();
+  // The message a reply waits to answer; it goes with the reply, or once the original is no longer shown.
+  const [replying, setReplying] = useState<AvailableRoomMessage>();
+  const [replyFocus, setReplyFocus] = useState(0);
+  const waitingReply = liveRoomReply(replying, state.messages);
+  const replyTo = view.canPost
+    ? (message: AvailableRoomMessage) => {
+        setReplying(message);
+        setReplyFocus((count) => count + 1);
+      }
+    : undefined;
+  const react = view.canPost
+    ? (message: AvailableRoomMessage, kind: MessageReactionKind, present: boolean) =>
+        void controller.react(message.messageId, kind, present)
+    : undefined;
   // The last vote on a debate was not kept (it closed meanwhile, or the room did): the card says so beside the result.
   const [voteRefused, setVoteRefused] = useState(false);
   const [roomController] = useState(() => createRoom({ scope, roomId, newId: newCommandId }));
@@ -352,6 +376,8 @@ function ReadyDiscussion({
         onOpenTopic={(topicId) => router.push(discussionHref(roomId, topicId))}
         canAsk={view.canPost && skeptic?.ask === 'available'}
         onAskAbout={askAbout}
+        onReply={replyTo}
+        onReact={react}
         footer={listFooter}
         header={
           listHeader === undefined &&
@@ -402,11 +428,14 @@ function ReadyDiscussion({
             }
             value={draft}
             onChange={typeDraft}
-            focusSignal={focusSignal}
+            focusSignal={focusSignal === undefined && replyFocus === 0 ? undefined : (focusSignal ?? 0) + replyFocus}
+            replyTo={waitingReply === undefined ? undefined : roomReplyBar(waitingReply)}
+            onCancelReply={() => setReplying(undefined)}
             onSend={(text) => {
               keepDraft('');
               follow();
-              void controller.send({ kind: 'text', text });
+              void controller.send({ kind: 'text', text }, waitingReply?.messageId);
+              setReplying(undefined);
             }}
           />
         </>
@@ -446,6 +475,8 @@ function ReadyDiscussion({
         onStartThread={startThread}
         onStartTopic={setStarting}
         onAsk={askAbout}
+        onReply={replyTo}
+        onReact={react}
         onUseful={(messageId, useful) => void controller.markUseful(messageId, useful)}
         onHide={(messageId, hidden) => void controller.hide(messageId, hidden)}
         onRemoveAuthor={(personId) => void controller.removeMember(personId).then(() => controller.refresh())}

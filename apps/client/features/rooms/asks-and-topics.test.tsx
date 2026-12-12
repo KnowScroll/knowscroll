@@ -10,7 +10,7 @@ import { MessageOptionsSheet } from './message-options-sheet';
 import { RoomMessages } from './room-messages';
 import { StartTopicSheet } from './start-topic-sheet';
 import { topicFigures } from './topic-card';
-import { residentMentionOptions } from './resident-mentions';
+import { residentMentionOptions } from './room-mentions';
 
 const id = (n: number) => `0199c000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const asha = { kind: 'person' as const, personId: id(10), handle: 'ci.asha', displayName: 'Asha' };

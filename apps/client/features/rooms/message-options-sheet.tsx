@@ -1,9 +1,14 @@
 import { StyleSheet, View } from 'react-native';
-import type { InhabitantStatus, PointedAsk } from '@knowscroll/client-core';
-import type { InhabitantId, RoomMessage } from '@knowscroll/contracts';
+import {
+  heldReactions,
+  type AvailableRoomMessage,
+  type InhabitantStatus,
+  type PointedAsk,
+} from '@knowscroll/client-core';
+import type { InhabitantId, MessageReactionKind, RoomMessage } from '@knowscroll/contracts';
 import { content, spacing } from '@knowscroll/design-tokens';
-import { BottomSheet, Button, Text } from '@knowscroll/ui';
-import { actionsFor, cardWords } from './room-messages';
+import { BottomSheet, Button, ReactionBar, Text } from '@knowscroll/ui';
+import { actionsFor, canReplyOrReact, cardWords } from './room-messages';
 
 const REASONS = {
   available: undefined,
@@ -40,7 +45,8 @@ const ASKS: readonly {
 ];
 
 /**
- * What a person can do with one message: start a topic from it, ask a resident about it, challenge it or hear the other
+ * What a person can do with one message: reply to it or react to it with one of the five (as in Talk, at the top),
+ * start a topic from it, ask a resident about it, challenge it or hear the other
  * side, mark it Useful (never their own), report it; a moderator can also hide or restore it and remove its author from
  * the room. A resident that is busy or resting is named with the reason and its button is off. Nothing here is visible to
  * the author, changes anyone's universe, or counts as evidence.
@@ -59,6 +65,8 @@ export function MessageOptionsSheet({
   onHide,
   onRemoveAuthor,
   onReport,
+  onReply,
+  onReact,
 }: {
   readonly message: RoomMessage | undefined;
   readonly role: 'member' | 'moderator';
@@ -74,6 +82,10 @@ export function MessageOptionsSheet({
   readonly onRemoveAuthor: (personId: string) => void;
   /** Opens the report sheet for this message. */
   readonly onReport: (message: RoomMessage) => void;
+  /** Waits a reply to this message above the message box. */
+  readonly onReply?: ((message: AvailableRoomMessage) => void) | undefined;
+  /** Puts the reader's reaction on this message, or takes it back (`present` is the wanted state). */
+  readonly onReact?: ((message: AvailableRoomMessage, kind: MessageReactionKind, present: boolean) => void) | undefined;
 }) {
   const actions = message === undefined ? undefined : actionsFor(message, role, ownPersonId);
   const author = message?.status === 'available' && message.author.kind === 'person' ? message.author : undefined;
@@ -83,6 +95,26 @@ export function MessageOptionsSheet({
     <BottomSheet visible={message !== undefined} title="This message" onClose={onClose}>
       {message === undefined || actions === undefined ? null : (
         <View style={styles.body}>
+          {message.status === 'available' && canReplyOrReact(message) && canPost && onReact !== undefined ? (
+            <ReactionBar
+              held={heldReactions(message)}
+              onPick={(kind) => {
+                onClose();
+                onReact(message, kind, !heldReactions(message).has(kind));
+              }}
+            />
+          ) : null}
+          {message.status === 'available' && canReplyOrReact(message) && canPost && onReply !== undefined ? (
+            <Button
+              label="Reply"
+              icon="reply"
+              onPress={() => {
+                onClose();
+                onReply(message);
+              }}
+              testID="option-reply"
+            />
+          ) : null}
           {actions.canStartThread ? (
             <>
               <Text variant="bodyS" color={content.ink2}>

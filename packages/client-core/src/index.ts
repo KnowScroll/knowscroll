@@ -82,6 +82,7 @@ export {
   heldReactions,
   liveReplyTarget,
   messagePreview,
+  previewWords,
   quoteView,
   reactorNames,
   type QuotableMessage,
@@ -266,6 +267,18 @@ export {
   type RoomWatchState,
 } from './room-watch';
 export { QUESTION_LEFT_WORDS, laterWords, questionReplyLine, questionsChip } from './room-questions';
+export {
+  liveRoomReply,
+  mentionSpans,
+  roomAuthorName,
+  roomMessagePreview,
+  roomQuoteView,
+  roomReplyBar,
+  withReaction,
+  type AvailableRoomMessage,
+  type MentionSpan,
+  type RoomQuoteView,
+} from './room-reply';
 export {
   createRoomDiscussion,
   mergeRoomMessages,

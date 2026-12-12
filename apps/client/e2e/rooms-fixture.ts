@@ -212,6 +212,8 @@ export async function roomFixture(
       ]
     : [];
   const messages = [...spoken, ...resident, ...asked, ...gap, ...topicCard];
+  // The reader's own reactions, by message, as a read of the discussion carries them.
+  const reactions = new Map<string, { kind: string; mine: boolean; people: (typeof ravi)[] }[]>();
   const lastAt = spoken.at(-1)!.recordedAt;
   const topics = [
     {
@@ -344,7 +346,32 @@ export async function roomFixture(
         },
       });
     if (path === '/v1/rooms/discussions/send') {
-      const sent = text(messages.length + 1, ravi, (body['body'] as { text: string }).text, 0);
+      const words = (body['body'] as { text: string }).text;
+      // As the server stores them: the people the text names by handle (a resident's name stays plain here), and the quote of a reply.
+      const mentions = [...words.matchAll(/(?<![\w.])@([\w.]+)/gu)].flatMap((hit) => {
+        const named = [asha, kenji, person(3, 'Lena')].find((candidate) => candidate.handle === hit[1]);
+        return named === undefined
+          ? []
+          : [{ kind: 'person' as const, person: named, start: hit.index, length: hit[0].length }];
+      });
+      const original = messages.find((message) => message.messageId === body['replyTo']);
+      const sent = {
+        ...text(messages.length + 1, ravi, words, 0),
+        ...(mentions.length === 0 ? {} : { mentions }),
+        ...(original === undefined || original.status !== 'available'
+          ? {}
+          : {
+              replyTo: {
+                messageId: original.messageId,
+                sequence: original.sequence,
+                original: {
+                  status: 'available' as const,
+                  author: original.author,
+                  preview: original.body.kind === 'text' ? original.body.text : '',
+                },
+              },
+            }),
+      };
       messages.push(sent);
       return route.fulfill({
         json: {
@@ -373,23 +400,31 @@ export async function roomFixture(
           canPost: true,
           inhabitants: inhabitants.map((entry) => ({ ...entry, ask: 'available' })),
           latestMessageSequence: messages.length,
-          messages,
+          messages: messages.map((message) =>
+            reactions.has(message.messageId) ? { ...message, reactions: reactions.get(message.messageId) } : message,
+          ),
           limit: body['limit'],
           history: { kind: 'end' },
           catchUpCursor: cursor(messages.length),
         },
       });
-    if (path === '/v1/rooms/discussions/changes')
+    if (path === '/v1/rooms/discussions/changes') {
+      // The client shows a sent message as its stored copy only once catch-up brings it (its own bubble has no chips, quote
+      // or mentions): so hand over every message numbered after the cursor, as the server does.
+      const seen = Number(/(\d+)$/u.exec(String(body['cursor']))?.[1] ?? messages.length);
       return route.fulfill({
         json: {
           ...base,
           status: 'ready',
           limit: body['limit'],
           requestCursor: body['cursor'],
-          changes: [],
+          changes: messages
+            .filter((message) => message.sequence > seen)
+            .map((message) => ({ changeSequence: message.sequence, message })),
           continuation: { kind: 'caught_up', cursor: cursor(messages.length) },
         },
       });
+    }
     if (path === '/v1/rooms/topics/list') {
       const wanted = topics
         .filter((topic) => body['tag'] === undefined || topic.tag === body['tag'])
@@ -416,6 +451,31 @@ export async function roomFixture(
           outcome: 'accepted',
           operation: 'room.away-dismiss',
           roomId: room.roomId,
+        },
+      });
+    }
+    if (path === '/v1/rooms/discussions/react') {
+      // Only the reader reacts in this fixture: a kind is there with them in it, or gone.
+      const messageId = body['messageId'] as string;
+      const kind = body['kind'] as string;
+      const rest = (reactions.get(messageId) ?? []).filter((reaction) => reaction.kind !== kind);
+      if (body['present'] === true) rest.push({ kind, mine: true, people: [ravi] });
+      if (rest.length === 0) reactions.delete(messageId);
+      else reactions.set(messageId, rest);
+      return route.fulfill({
+        json: {
+          ...base,
+          commandId: body['commandId'],
+          recordedAt: '2026-10-24T08:00:00.000Z',
+          replayed: false,
+          outcome: 'accepted',
+          operation: 'message.react',
+          roomId: room.roomId,
+          discussionId: body['discussionId'],
+          messageId,
+          kind,
+          present: body['present'],
+          changed: true,
         },
       });
     }

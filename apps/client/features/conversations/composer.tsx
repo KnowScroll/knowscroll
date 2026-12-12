@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { layout, radius, spacing } from '@knowscroll/design-tokens';
 import { Icon, ReplyChip, Text, useFocusRing, useTalkTheme, useTypeStyle } from '@knowscroll/ui';
-import { insertMention, mentionedOption, mentionQuery, type MentionOption } from './mention-input';
+import { insertMention, mentionedOption, mentionQuery, optionMatches, type MentionOption } from './mention-input';
 import { MentionPicker } from './mention-picker';
 
 const MAX_LENGTH = 2000;
@@ -39,7 +39,7 @@ export function Composer({
   readonly onCancelReply?: (() => void) | undefined;
   /** Each new value puts the cursor in the box (a button elsewhere that says "answer here"). */
   readonly focusSignal?: number | undefined;
-  /** Only rooms supply this roster. Other conversation composers retain their existing behavior. */
+  /** Only rooms supply this roster (people and residents, in the order the menu draws them). Other conversation composers retain their existing behavior. */
   readonly mentions?: readonly MentionOption[];
 }) {
   const theme = useTalkTheme();
@@ -57,16 +57,13 @@ export function Composer({
   const menuId = useId();
   const query = mentions === undefined ? undefined : mentionQuery(value, caret);
   const queryKey = `${value}:${caret}`;
-  const matches =
-    mentions?.filter(
-      (option) => query !== undefined && option.name.toLowerCase().startsWith(query.query.toLowerCase()),
-    ) ?? [];
+  const matches = mentions?.filter((option) => query !== undefined && optionMatches(option, query.query)) ?? [];
   const open = focused && query !== undefined && dismissed !== queryKey;
   const selected = mentions === undefined ? undefined : mentionedOption(value, mentions);
   const activeIndex = Math.min(active, Math.max(0, matches.length - 1));
   const pick = (option: MentionOption) => {
     if (query === undefined || option.disabled === true) return;
-    const next = insertMention(value, query, option.name);
+    const next = insertMention(value, query, option.insert);
     if (next.text.length > MAX_LENGTH) return;
     onChange(next.text);
     setCaret(next.caret);

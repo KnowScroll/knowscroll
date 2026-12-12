@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_CAST } from '../domain/cast.js';
+import { askedResident, storedMentionsOf, type MentionLookups } from './mentions.js';
+
+const NOVA = { kind: 'resident', residentId: 'explainer' } as const;
+const HALLEY = { kind: 'resident', residentId: 'skeptic' } as const;
+
+/** Members of a room by handle, and which of them are still in it: the two reads a send makes. */
+function lookupsOver(people: Record<string, string>, current: readonly string[]) {
+  const asked = { handles: [] as string[][] };
+  const lookups: MentionLookups = {
+    handles: (names) => {
+      asked.handles.push([...names]);
+      return Promise.resolve(
+        names.flatMap((name) => (people[name] === undefined ? [] : [{ accountId: people[name], handle: name }])),
+      );
+    },
+    currentMembers: (accountIds) => Promise.resolve(new Set(accountIds.filter((id) => current.includes(id)))),
+  };
+  return { lookups, asked };
+}
+
+describe('the mentions a message stores', () => {
+  const mira = { mira: 'a1', 'asha.rao': 'a2', kenji: 'a3' };
+
+  it('stores a current member by handle and a resident by name, in text order', async () => {
+    const { lookups } = lookupsOver(mira, ['a1', 'a2', 'a3']);
+    expect(await storedMentionsOf('hi @Mira, @nova and @asha.rao.', DEFAULT_CAST, lookups)).toEqual([
+      { kind: 'person', accountId: 'a1', start: 3, length: 5 },
+      { ...NOVA, start: 10, length: 5 },
+      { kind: 'person', accountId: 'a2', start: 20, length: 9 },
+    ]);
+  });
+
+  it('leaves a person who is not a current member as plain text', async () => {
+    const { lookups } = lookupsOver(mira, ['a1']);
+    expect(await storedMentionsOf('@kenji hi, and @mira', DEFAULT_CAST, lookups)).toEqual([
+      { kind: 'person', accountId: 'a1', start: 15, length: 5 },
+    ]);
+  });
+
+  it('reads @Nova.thanks as Nova', async () => {
+    const { lookups } = lookupsOver(mira, ['a1']);
+    expect(await storedMentionsOf('@Nova.thanks!', DEFAULT_CAST, lookups)).toEqual([{ ...NOVA, start: 0, length: 5 }]);
+  });
+
+  it('prefers a current member whose handle is a resident name, and a resident when that member is gone', async () => {
+    const { lookups } = lookupsOver({ nova: 'a9' }, ['a9']);
+    expect(await storedMentionsOf('@nova', DEFAULT_CAST, lookups)).toEqual([
+      { kind: 'person', accountId: 'a9', start: 0, length: 5 },
+    ]);
+    const gone = lookupsOver({ nova: 'a9' }, []);
+    expect(await storedMentionsOf('@nova', DEFAULT_CAST, gone.lookups)).toEqual([{ ...NOVA, start: 0, length: 5 }]);
+  });
+
+  it('resolves no resident in a room without that cast member', async () => {
+    const { lookups } = lookupsOver({}, []);
+    const cast = DEFAULT_CAST.filter((member) => member.inhabitant === 'skeptic');
+    expect(await storedMentionsOf('@Nova @Halley', cast, lookups)).toEqual([{ ...HALLEY, start: 6, length: 7 }]);
+  });
+
+  it('looks nothing up when the text names nobody', async () => {
+    const none = lookupsOver(mira, ['a1']);
+    expect(await storedMentionsOf('no mentions, a@nova.example, @everyone', DEFAULT_CAST, none.lookups)).toEqual([]);
+    expect(none.asked.handles).toEqual([]);
+  });
+
+  it('asks the store for each name once, with the shorter forms of a dotted one', async () => {
+    const { lookups, asked } = lookupsOver(mira, ['a1']);
+    await storedMentionsOf('@Mira.thanks @mira', DEFAULT_CAST, lookups);
+    expect(asked.handles).toEqual([['mira.thanks', 'mira']]);
+  });
+
+  it('keeps ten and looks at no more than fifty @words', async () => {
+    const people = Object.fromEntries(
+      Array.from({ length: 60 }, (_, index) => [`p${String(index)}`, `a${String(index)}`]),
+    );
+    const { lookups, asked } = lookupsOver(people, Object.values(people));
+    const text = Array.from({ length: 60 }, (_, index) => `@p${String(index)}`).join(' ');
+    const stored = await storedMentionsOf(text, DEFAULT_CAST, lookups);
+    expect(stored).toHaveLength(10);
+    expect(asked.handles[0]).toHaveLength(50);
+  });
+});
+
+describe('the resident a message asks', () => {
+  it('is the first resident named, whatever people are named around it', async () => {
+    const { lookups } = lookupsOver({ mira: 'a1' }, ['a1']);
+    const stored = await storedMentionsOf('@mira, @Halley and @Nova, both of you', DEFAULT_CAST, lookups);
+    expect(askedResident(stored, DEFAULT_CAST)).toBe('skeptic');
+  });
+
+  it('is none for people only, and for a name the cast does not have', async () => {
+    const { lookups } = lookupsOver({ mira: 'a1' }, ['a1']);
+    expect(askedResident(await storedMentionsOf('@mira hi', DEFAULT_CAST, lookups), DEFAULT_CAST)).toBeUndefined();
+    expect(askedResident([], DEFAULT_CAST)).toBeUndefined();
+    expect(askedResident([{ kind: 'resident', residentId: 'skeptic', start: 0, length: 7 }], [])).toBeUndefined();
+  });
+
+  it('names no one for an address, a longer word or a name the room does not have', async () => {
+    const { lookups } = lookupsOver({}, []);
+    for (const text of ['write to asha@nova.example', '@Novae are exploding stars', '@Pixel start the quiz', 'Nova'])
+      expect(askedResident(await storedMentionsOf(text, DEFAULT_CAST, lookups), DEFAULT_CAST), text).toBeUndefined();
+  });
+});

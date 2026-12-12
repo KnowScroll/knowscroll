@@ -1,6 +1,8 @@
 import {
   AI_INHABITANT_LABELS,
+  ROOM_REACTION_PEOPLE_MAX,
   type PublicPersonRef,
+  type RoomMention,
   type RoomMessage,
   type ThreadEpisode,
 } from '@knowscroll/contracts';
@@ -9,7 +11,9 @@ import type { PersonalScopeTx } from '../../identity/public.js';
 import { snippetCard } from '../../social/public.js';
 import { nameOf, type CastMember } from '../domain/cast.js';
 import type { AiLevel } from '../domain/membership.js';
+import { extrasOf } from '../../messages/public.js';
 import { titlesFor } from './discussion-titles.js';
+import { readRoomExtras, type RoomExtras } from './room-extras.js';
 import type {
   AskedFor,
   ContentCard,
@@ -18,6 +22,7 @@ import type {
   MessageRow,
   RoomLock,
   RoomPorts,
+  StoredMention,
   TopicTag,
 } from './ports.js';
 
@@ -33,6 +38,8 @@ const isTombstone = (row: MessageRow): boolean =>
 
 /** Who is reading, as far as the shape of a message depends on it. */
 export interface Reader {
+  /** Their account: a message that mentions it is tinted for them. */
+  readonly accountId: string;
   /** A moderator can still review a blocked author's words. */
   readonly moderator: boolean;
   /** Their AI level: Off receives no words of a resident that spoke on its own. */
@@ -56,6 +63,35 @@ export interface ViewLookups {
   readonly useful: ReadonlySet<string>;
   /** Where the answers of the page that earned the room a star stand among their constellation's seven (D-346). */
   readonly starPlaces: ReadonlyMap<string, number>;
+  /** The reactions on the page's messages and the quote of each reply, as this reader may see them. */
+  readonly extras: RoomExtras;
+  /** The mentions stored on the page's messages, by sequence, in text order. */
+  readonly mentions: ReadonlyMap<number, readonly StoredMention[]>;
+}
+
+/**
+ * The chips of a message: each stored mention that names a person with a profile (a deleted account's mentions are gone, and an account with no
+ * profile reads as plain words) or a resident, in text order. A person who left the room is still a chip: it is part of what the author wrote.
+ */
+function mentionsOf(row: MessageRow, lookups: ViewLookups, reader: Reader): RoomMention[] {
+  return (lookups.mentions.get(row.sequence) ?? []).flatMap((mention): RoomMention[] => {
+    const place = { start: mention.start, length: mention.length };
+    if (mention.kind === 'resident')
+      return [
+        {
+          kind: 'resident',
+          resident: {
+            kind: 'ai',
+            inhabitant: mention.residentId,
+            name: nameOf(reader.cast, mention.residentId),
+            label: AI_INHABITANT_LABELS[mention.residentId],
+          },
+          ...place,
+        },
+      ];
+    const person = lookups.authors.get(mention.accountId);
+    return person === undefined ? [] : [{ kind: 'person', person, ...place }];
+  });
 }
 
 /**
@@ -81,6 +117,15 @@ export function viewRoomMessage(row: MessageRow, lookups: ViewLookups, reader: R
   if (blockedAuthor && !reader.moderator) return { ...identity, status: 'blocked' };
   // Only a person's own account earns a star: a resident has none to look up.
   const place = row.authorAccountId === null ? undefined : lookups.starPlaces.get(row.messageId);
+  const { reactions, replyTo } = extrasOf(row, lookups.extras);
+  const mentions = mentionsOf(row, lookups, reader);
+  // A reader who blocked the author reads the message collapsed, so it is never tinted for them. Your own words name you without a tint.
+  const mentionsYou =
+    !blockedAuthor &&
+    signer !== reader.accountId &&
+    (lookups.mentions.get(row.sequence) ?? []).some(
+      (mention) => mention.kind === 'person' && mention.accountId === reader.accountId,
+    );
   const base = {
     ...identity,
     status: 'available' as const,
@@ -88,6 +133,14 @@ export function viewRoomMessage(row: MessageRow, lookups: ViewLookups, reader: R
     ...(blockedAuthor ? { blockedByYou: true as const } : {}),
     ...(lookups.useful.has(row.messageId) ? { usefulByYou: true as const } : {}),
     ...(place === undefined ? {} : { star: { place } }),
+    ...(reactions === undefined
+      ? {}
+      : {
+          reactions: reactions.map((group) => ({ ...group, people: group.people.slice(0, ROOM_REACTION_PEOPLE_MAX) })),
+        }),
+    ...(replyTo === undefined ? {} : { replyTo }),
+    ...(mentions.length === 0 ? {} : { mentions }),
+    ...(mentionsYou ? { mentionsYou: true as const } : {}),
   };
   if (row.inhabitant !== null && row.aiKind !== null && row.text !== null) {
     if (row.trigger !== null && reader.aiLevel === 'off') return { ...identity, status: 'muted' };
@@ -153,9 +206,12 @@ export async function viewRoomMessages(
   scope: PersonalScopeTx,
   lock: RoomLock,
   rows: readonly MessageRow[],
-  viewer: Reader & { readonly accountId: string },
+  viewer: Reader,
+  discussionId: string,
 ): Promise<RoomMessage[]> {
   const shown = rows.filter((row) => !row.hidden);
+  const sequences = shown.map((row) => row.sequence);
+  const mentionRows = await p.discussions.mentionsOf(lock, discussionId, sequences);
   const withContent = shown.filter((row) => row.content !== null);
   const snippets = await p.discussions.snippetsOf(
     lock,
@@ -174,6 +230,7 @@ export async function viewRoomMessages(
         return signer === null ? [] : [signer];
       }),
       ...[...asks.values()].flatMap((asked) => (asked.byAccountId === null ? [] : [asked.byAccountId])),
+      ...mentionRows.flatMap((mention) => (mention.kind === 'person' ? [mention.accountId] : [])),
     ]),
   ];
   const authors =
@@ -197,6 +254,17 @@ export async function viewRoomMessages(
     lock,
     shown.filter((row) => row.authorAccountId !== null && row.text !== null).map((row) => row.messageId),
   );
+  const extras = await readRoomExtras(
+    p,
+    scope,
+    lock,
+    discussionId,
+    viewer,
+    shown.filter((row) => !isTombstone(row)),
+  );
+  const mentions = new Map<number, StoredMention[]>();
+  for (const mention of mentionRows)
+    mentions.set(mention.sequence, [...(mentions.get(mention.sequence) ?? []), mention]);
   const lookups: ViewLookups = {
     authors,
     snippets,
@@ -206,6 +274,8 @@ export async function viewRoomMessages(
     topics,
     useful,
     starPlaces,
+    extras,
+    mentions,
   };
   return rows.map((row) => viewRoomMessage(row, lookups, viewer));
 }
