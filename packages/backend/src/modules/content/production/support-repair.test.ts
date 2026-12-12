@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ScrollProvenanceV3 } from '@knowscroll/scroll-model/internal';
+import { COPY_RUN_WORDS } from '@knowscroll/scroll-model/producer';
 import { LIBRARY_CHECK_RULES, type LibrarySentence, type LibrarySentenceResult } from '../domain/library-support.js';
 import { RECIPES } from '../domain/library/index.js';
 import { evidencePassages } from './evidence.js';
@@ -253,6 +254,12 @@ describe('what a repair is told', () => {
       'No passage you cite states this. Remove the sentence, or say only what a cited passage states.',
     );
     expect(problems.text).toContain('Note: No passage says that nothing needs to be broken.');
+    // Under every flagged sentence, the own-words note: the fixed hints are shared with the ask order and say "say only what a cited passage states".
+    expect(
+      problems.text.match(
+        /If you keep it, say what the passage means in your own words: nine or more words in a row that match a passage are refused\./gu,
+      ),
+    ).toHaveLength(2);
     // An unclear sentence says only that nothing showed a passage states it, and has no note.
     expect(problems.text).toContain(
       '2. picture 2 (read aloud as its words) at pictures[1] (a label, note, cell or caption of the picture): "Standing out: A cell."',
@@ -332,9 +339,28 @@ describe('what a repair is told', () => {
     expect(writer.instructions).toContain(
       'SUPPORT. Every sentence is checked alone against the passages its own paragraph cites',
     );
-    expect(writer.instructions).toContain('let a connecting sentence add no fact');
+    expect(writer.instructions).toContain('Let a connecting sentence add no fact');
     expect(writer.instructions).toContain('where a passage says "sometimes", never write "often"');
     expect(writer.instructions).toContain('never cite a passage that does not say it');
+  });
+
+  it('asks for the meaning of a passage in the writer’s own words, with the copy check’s own threshold, in the SUPPORT rule and in the repair (D-484, amended)', () => {
+    // The copy check's number, said in words, as its own refusal says it ("Nine or more words in a row match the research").
+    expect(COPY_RUN_WORDS).toBe(9);
+    const writer = writerRoleV3One(context);
+    const rule = writer.instructions.split('\n').find((line) => line.startsWith('- SUPPORT.')) ?? '';
+    expect(rule).toContain(
+      'write only what a cited passage means, in your own words and your own sentence shape, never in its words',
+    );
+    expect(rule).toContain('nine or more words in a row that match a passage are refused');
+    expect(rule).toContain('a copy is no support');
+    // The rule no longer reads "write only what a cited passage says", which a writer took as an order to copy it.
+    expect(rule).not.toContain('write only what a cited passage says');
+    const added = supportRepairWriterRole(writer).instructions.slice(writer.instructions.length);
+    expect(added).toContain(
+      'in your own words and your own sentence shape: nine or more words in a row that match a passage are refused',
+    );
+    expect(added).toContain('never put the passage’s own words back');
   });
 });
 
