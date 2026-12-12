@@ -252,6 +252,15 @@ describe('the page a room link opens (V6_P11), in a browser', () => {
     expect(browser.replaceState).toHaveBeenCalledWith(null, '', '/rooms/join');
   });
 
+  it('while the account is still starting, keeps the secret in the address and says nothing yet', async () => {
+    browser = inBrowser(`#invite=${token}`);
+    mockAccountState = { status: 'starting' };
+    await wrap(<RoomLinkScreen />);
+    expect(browser.location.hash).toBe(`#invite=${token}`);
+    expect(browser.replaceState).not.toHaveBeenCalled();
+    expect(screen.queryByText('Sign in to open this link')).toBeNull();
+  });
+
   it('when the account cannot be reached, discards the secret too and asks the person to paste the link again after reconnecting', async () => {
     browser = inBrowser(`#invite=${token}`);
     mockAccountState = { status: 'unavailable' };

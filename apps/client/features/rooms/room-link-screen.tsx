@@ -34,9 +34,10 @@ const WELCOME_BACK = '/conversations';
 export function RoomLinkScreen() {
   const router = useRouter();
   const { state, manager } = useAccountScope();
-  // A signed-out visit keeps nothing: the fragment is erased, and the link is pasted again after signing in.
+  // A signed-out visit keeps nothing: the fragment is erased, and the link is pasted again after signing in. While the account is
+  // still starting nothing is decided yet, so the fragment stays until the person is known to be signed in or not.
   useEffect(() => {
-    if (state.status === 'signed_in') return undefined;
+    if (state.status === 'signed_in' || state.status === 'starting') return undefined;
     discardInitialNativeLink();
     if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
     let active = true;
@@ -60,7 +61,7 @@ export function RoomLinkScreen() {
       leading={<IconButton icon="back" label="Back" onPress={leave} />}
     >
       <View style={styles.body}>
-        {state.status === 'signed_in' ? (
+        {state.status === 'starting' ? null : state.status === 'signed_in' ? (
           <SignedInRoomLink scope={state.scope} />
         ) : state.status === 'unavailable' ? (
           <StateBlock
