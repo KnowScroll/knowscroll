@@ -53,11 +53,14 @@ import {
   groupForRail,
   groupInView,
   nameOfGroup,
+  ownGalaxies,
   superclusterOfGroup,
   systemOfPlace,
 } from './groups/group-view';
 import { usePlaceGroups } from './groups/use-place-groups';
-import { STOPS, targetOf, type GroupStop, type Stop } from './ladder';
+import { galaxyAnchorNamed, galaxyWorldsOf } from './galaxy/galaxy-data';
+import { HeartMark } from './galaxy/galaxy-heart';
+import { STOPS, targetOf, type GalaxyAt, type GroupStop, type Stop, type VoyageTarget } from './ladder';
 import { goToStop, placeTargets, railOf, type Box, type OuterSwitch } from './rail-stops';
 import { LevelRail, railBoxes, railTargets } from './level-rail';
 import { NOWHERE, type Stands } from './ground-home';
@@ -72,7 +75,7 @@ import { useOuterStopState, type OuterStop } from './outer/outer-stop';
 import { WebHere } from './web/web-here';
 import { BODIES_NAMED_FROM, BODIES_NAMED_FULL } from './web/web-look';
 import type { OuterFriends } from './outer/use-outer-friends';
-import type { VoyageGroups, VoyagePlanet } from './voyage-control';
+import type { VoyageGalaxies, VoyageGroups, VoyagePlanet } from './voyage-control';
 import { CommonSky, SearchSky, type SearchAnswer } from './search-sky';
 import { ShipHandleContext } from './ship-handle';
 import { NAME_LEAST, nameOpacity, smoothStep } from './screen-effects';
@@ -252,7 +255,16 @@ export function VoyageStage({
   const shipHandle = useContext(ShipHandleContext);
   // What the edges of the sky, the veils and the shades read: told by the controller, written without a render.
   const effects = useScreenEffects();
-  const here = targetOf(view, outerOn, webOn, inView);
+  // Your galaxies (#928): the systems the groups read names as one, where this Universe draws groups (your own, 3D). At the heart
+  // only while the view is that galaxy's own: a flag left set never moves a star.
+  const galaxySet = groupsOn ? ownGalaxies(groups?.groups ?? null, visitor) : null;
+  const heartOn =
+    outerState.heart && galaxySet !== null && view.kind === 'system' && galaxySet.has(view.system.objectId);
+  const galaxyAt = useMemo<GalaxyAt | null>(
+    () => (galaxySet === null ? null : { galaxies: galaxySet, heart: heartOn }),
+    [galaxySet, heartOn],
+  );
+  const here = targetOf(view, outerOn, webOn, inView, galaxyAt);
   // At a star or below, Back must land in the star's cluster: remember it as the person goes in (a star restored from memory
   // too). A star the read does not hold has none, so the cluster of the star before it is forgotten, not carried to it.
   const atGroupedStar = groupsOn && groups !== null && here.systemId !== null;
@@ -272,6 +284,13 @@ export function VoyageStage({
         : { index: groups.groups, placement: groups.placement, inView: { level: viewLevel, id: viewId } },
     [groups, viewLevel, viewId],
   );
+  // The galaxies as drawn: kept the same object while nothing drawn of them changes, so the driver builds none again.
+  const galaxyIds = useMemo(() => groups?.groups.read.galaxies.map((galaxy) => galaxy.systemId) ?? [], [groups]);
+  const nextWorlds = useMemo<VoyageGalaxies | null>(
+    () => (galaxySet === null ? null : galaxyWorldsOf(galaxyIds, space.definition.systems, index.regions, galaxySet)),
+    [galaxySet, galaxyIds, space, index],
+  );
+  const galaxyWorlds = useKeptWorlds(nextWorlds);
   // A star's planets for the play, in the index's order: the outer ones trail further behind a dragged sun.
   const planetsOf = useCallback(
     (systemId: string) => index.planets.get(systemId)?.map((planet) => planet.objectId) ?? [],
@@ -322,6 +341,7 @@ export function VoyageStage({
     birth,
     globeRoom: room?.globeRoom ?? null,
     ...(groupsOn ? { placeGroups: voyageGroups } : {}),
+    ...(galaxyWorlds === null ? {} : { galaxyWorlds }),
   };
   const [controller] = useState(() => createVoyageController(inputs));
   // Before `SpaceView`'s own effects: under reduced motion it redraws its one still frame there, and that frame must
@@ -329,18 +349,35 @@ export function VoyageStage({
   useLayoutEffect(() => controller.sync(inputs));
   useEffect(() => () => controller.dispose(), [controller]);
   const recordFrame = useFrameTimeRecorder();
+  // The black hole of the galaxy the camera is at: its button stands where the last frame drew it, and a tap on it opens its card
+  // and goes to the heart (the camera flies close).
+  const heartAt = useSyncExternalStore(controller.subscribe, controller.heart);
+  const openHeart = () => outer?.enterHeart();
 
   const systemId = inputs.target.systemId;
   const stop = inputs.target.stop;
+  // In a galaxy the rail lists "Galaxy", and a star of one has no ground to land on.
+  const inGalaxy =
+    galaxyAt !== null &&
+    systemId !== null &&
+    galaxyAt.galaxies.has(systemId) &&
+    (stop === 'galaxy' || stop === 'star' || stop === 'planet');
   const rail = useMemo(
-    () => railOf(stop, { otherUniverses: outer !== null, ground: !visitor, web: webAllowed, groups: groupsOn }),
-    [stop, outer, visitor, webAllowed, groupsOn],
+    () =>
+      railOf(stop, {
+        otherUniverses: outer !== null,
+        ground: !visitor && !inGalaxy,
+        web: webAllowed,
+        groups: groupsOn,
+        galaxy: inGalaxy,
+      }),
+    [stop, outer, visitor, webAllowed, groupsOn, inGalaxy],
   );
   // The rail's switch: with groups, "Supercluster" and "Cluster" go to those of where the person is (the star in view, else
   // the group in view). Without, none, as the rail was.
   const railSwitch = useMemo<OuterSwitch | null>(() => {
     if (outer === null) return null;
-    const base = { enter: outer.enter, leave: outer.leave, enterWeb: outer.enterWeb };
+    const base = { enter: outer.enter, leave: outer.leave, enterWeb: outer.enterWeb, leaveHeart: outer.leaveHeart };
     if (!groupsOn || groups === null || inView === null) return base;
     return {
       ...base,
@@ -380,13 +417,19 @@ export function VoyageStage({
   );
   // The ship and the gestures reach what this stop names, told as each frame is projected rather than after React has
   // shown it: a list a few frames old catches the ship where a place was, above all while the view leans.
+  const planetHere = here.planetId;
+  const heartHere = here.heart === true;
+  const namedPlace = useMemo(
+    () => ({ stop, systemId, planetId: planetHere, heart: heartHere }),
+    [stop, systemId, planetHere, heartHere],
+  );
   const shipAnchors = useCallback(
     (anchors: readonly SpaceAnchor[]) =>
       // Stars' bodies shrinking away toward the web are too small to be named, tapped or pulled at the ship.
       controller.setAnchors(
-        controller.bodies() < BODIES_NAMED_FROM ? [] : anchors.filter(namedAt(stop, systemId, birth)),
+        controller.bodies() < BODIES_NAMED_FROM ? [] : anchors.filter(namedAt(namedPlace, galaxySet, birth)),
       ),
-    [controller, stop, systemId, birth],
+    [controller, namedPlace, galaxySet, birth],
   );
   const overlay = useCallback(
     (info: SpaceOverlayInfo) => {
@@ -396,7 +439,7 @@ export function VoyageStage({
       const sun =
         stop === 'star' ? info.anchors.find((anchor) => anchor.kind === 'system' && anchor.id === systemId) : undefined;
       const bodies = controller.bodies();
-      const named = bodies < BODIES_NAMED_FROM ? [] : info.anchors.filter(namedAt(stop, systemId, birth));
+      const named = bodies < BODIES_NAMED_FROM ? [] : info.anchors.filter(namedAt(namedPlace, galaxySet, birth));
       return (
         <VoyageOverlay
           bodies={bodies}
@@ -459,6 +502,8 @@ export function VoyageStage({
       effects,
       birth,
       room,
+      namedPlace,
+      galaxySet,
     ],
   );
 
@@ -564,6 +609,10 @@ export function VoyageStage({
           }}
         />
       ) : null}
+      {/* A galaxy's black hole: its button at the galaxy and the heart (its card is the surface's, at the heart). Nothing is raycast. */}
+      {outer !== null && galaxyAt !== null && stop === 'galaxy' && heartAt !== null && heartAt.visible && !flying ? (
+        <HeartMark heart={heartAt} onOpen={openHeart} />
+      ) : null}
       {/* Over the sky and the ship, under the rail and the flight line: the edges closing in, the veil over a cut. */}
       <StageEffects effects={effects} size={size} desktop={desktop} reducedMotion={state.reducedMotion} />
       {/* Under the flight's skip target: a tap anywhere during a flight skips it, the rail's included. */}
@@ -571,7 +620,7 @@ export function VoyageStage({
         stops={rail}
         height={size.height}
         desktop={desktop}
-        onGo={(to) => void goToStop(session, view, stop, to, railSwitch)}
+        onGo={(to) => void goToStop(session, view, stop, to, railSwitch, galaxyAt)}
       />
       <FlightLine
         to={
@@ -609,12 +658,37 @@ const ownAt =
  */
 const atWholeUniverse = (stop: Stop): boolean => stop === 'universe' || stop === 'cluster' || stop === 'supercluster';
 
-/** What a stop names: its kinds of place, of the star you are at. */
-const namedAt = (stop: Stop, systemId: string | null, birth: BirthHolder | null) => {
+/**
+ * What a stop names: its kinds of place, of the star you are at. Inside a galaxy (#928) the places are the galaxy layer's own:
+ * at the galaxy its stars, at one of its stars that star's planets (`galaxyAnchorNamed`), and the rooms beside the galaxy.
+ */
+const namedAt = (
+  target: Pick<VoyageTarget, 'stop' | 'systemId' | 'planetId' | 'heart'>,
+  galaxies: ReadonlySet<string> | null,
+  birth: BirthHolder | null,
+) => {
+  const { stop, systemId } = target;
   const own = ownAt(stop, systemId);
-  return (anchor: SpaceAnchor): boolean =>
-    STOPS[stop].names.includes(anchor.kind) && own(anchor) && birth?.unnamed(anchor.id) !== true;
+  const inGalaxy =
+    galaxies !== null &&
+    systemId !== null &&
+    galaxies.has(systemId) &&
+    (stop === 'galaxy' || stop === 'star' || stop === 'planet');
+  return (anchor: SpaceAnchor): boolean => {
+    if (!STOPS[stop].names.includes(anchor.kind) || birth?.unnamed(anchor.id) === true) return false;
+    if (!inGalaxy) return own(anchor);
+    return anchor.kind === 'station' ? stop === 'galaxy' && own(anchor) : galaxyAnchorNamed(anchor, target);
+  };
 };
+
+/** The galaxies as drawn, kept the same object while nothing drawn of them changes (by their key), so the driver builds none again. */
+function useKeptWorlds(next: VoyageGalaxies | null): VoyageGalaxies | null {
+  const [kept, setKept] = useState(next);
+  const same = (next?.key ?? null) === (kept?.key ?? null);
+  // A change is taken while rendering, as React asks for a value worked out from the last render's: it settles in one more.
+  if (!same) setKept(next);
+  return same ? kept : next;
+}
 
 /**
  * What only the controller moves, as a string, to change the still frame's `redraw` under reduced motion, where there is

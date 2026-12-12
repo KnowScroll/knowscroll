@@ -104,6 +104,11 @@ export interface VoyageOptions {
    * Without it the read answers as the server does for an account with no groups: empty, so the ladder is as it was.
    */
   readonly groups?: boolean;
+  /**
+   * With `groups`: CI system 0 has become a galaxy (#975): the groups read names it. Its topics are CI planet 2 and CI planet 3,
+   * and CI region 4 to CI region 7 are facets of the first (planets of its star).
+   */
+  readonly galaxy?: boolean;
 }
 
 /** The ids of the fixture's three systems, as the groups read and the map name them. */
@@ -270,6 +275,8 @@ export async function openVoyage(page: Page, paths: string[], options: VoyageOpt
     world.groups.superclusters.push(...GROUP_FIXTURE.superclusters);
     world.groups.clusters.push(...GROUP_FIXTURE.clusters);
     world.groups.stars.push(...GROUP_FIXTURE.stars);
+    if (options.galaxy === true)
+      world.groups.galaxies.push({ systemId: GROUP_FIXTURE_SYSTEMS[0], formedAt: '2026-12-01T10:00:00.000Z' });
   }
   if (options.quiet === true)
     for (const place of world.descriptors)

@@ -44,6 +44,13 @@ export interface LookInput {
 const smoothLog = (from: number, to: number, value: number): number =>
   smooth(Math.log(from), Math.log(to), Math.log(Math.max(value, 1e-9)));
 
+/**
+ * How much of its light the cluster's other stars keep while the camera is in a galaxy, at `distance` from what it looks at:
+ * {@link NEIGHBOUR_DIM} from the galaxy stop in, whole at the cluster stop, smooth in the log of the distance between.
+ */
+export const neighboursShare = (distance: number, distances: Pick<GalaxyDistances, 'galaxy' | 'cluster'>): number =>
+  lerp(NEIGHBOUR_DIM, 1, smoothLog(distances.galaxy, distances.cluster, distance));
+
 export function galaxyLook({ distance, galaxyPx, holePx, distances }: LookInput): GalaxyLook {
   const stars = 1 - smooth(distances.galaxy * 1.6, distances.galaxy * 4, distance);
   return {
@@ -57,7 +64,7 @@ export function galaxyLook({ distance, galaxyPx, holePx, distances }: LookInput)
     starNames: smooth(60, 110, galaxyPx) * stars,
     heartName: smooth(60, 120, galaxyPx) * 0.9 * (1 - smooth(12, 30, holePx)),
     galaxyName: (1 - smooth(34, 70, galaxyPx)) * smooth(3.5, 7, galaxyPx),
-    neighbours: lerp(NEIGHBOUR_DIM, 1, smoothLog(distances.galaxy, distances.cluster, distance)),
+    neighbours: neighboursShare(distance, distances),
   };
 }
 

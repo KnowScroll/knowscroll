@@ -1,4 +1,15 @@
-import { climbsToGlobe, escapeOneStop, STOPS, stopOf, targetKey, targetOf, type GroupStop } from './ladder';
+import {
+  atHeart,
+  climbOneStop,
+  climbsToGlobe,
+  escapeOneStop,
+  STOPS,
+  stopOf,
+  targetKey,
+  targetOf,
+  type GalaxyAt,
+  type GroupStop,
+} from './ladder';
 
 const descriptor = { objectId: 'p' } as never;
 
@@ -214,5 +225,111 @@ describe('Escape', () => {
       escapeOneStop(session);
       expect(calls).toEqual(['escape']);
     }
+  });
+});
+
+describe('a galaxy (#928)', () => {
+  const galaxy = { objectId: 'g' } as never;
+  const topic = { objectId: 't', parentId: 'g' } as never;
+  const facet = { objectId: 'f', parentId: 't' } as never;
+  const ordinary = { objectId: 'o', parentId: 'plain' } as never;
+  const at: GalaxyAt = { galaxies: new Set(['g']), heart: false };
+
+  it('is the stop of the view of a system the groups read names, and a topic of it is one of its stars', () => {
+    expect(stopOf({ kind: 'system', system: galaxy }, false, false, null, at)).toBe('galaxy');
+    expect(stopOf({ kind: 'planet', planet: topic, landed: false }, false, false, null, at)).toBe('star');
+    // A topic has no ground: landed, it is still the star; a facet of it is the star's planet.
+    expect(stopOf({ kind: 'planet', planet: topic, landed: true }, false, false, null, at)).toBe('star');
+    expect(stopOf({ kind: 'planet', planet: topic, landed: true, selectedRegion: facet }, false, false, null, at)).toBe(
+      'planet',
+    );
+  });
+
+  it('is reached only by a system, a topic or a facet of a galaxy: everything else is as it was', () => {
+    const none: GalaxyAt = { galaxies: new Set(), heart: false };
+    for (const galaxyAt of [null, none, { galaxies: new Set(['other']), heart: true }]) {
+      expect(stopOf({ kind: 'system', system: galaxy }, false, false, null, galaxyAt)).toBe('star');
+      expect(stopOf({ kind: 'planet', planet: topic, landed: false }, false, false, null, galaxyAt)).toBe('planet');
+      expect(stopOf({ kind: 'planet', planet: topic, landed: true }, false, false, null, galaxyAt)).toBe('ground');
+      expect(targetOf({ kind: 'system', system: galaxy }, false, false, null, galaxyAt)).toEqual(
+        targetOf({ kind: 'system', system: galaxy }),
+      );
+    }
+    expect(stopOf({ kind: 'planet', planet: ordinary, landed: true }, false, false, null, at)).toBe('ground');
+    expect(stopOf({ kind: 'universe' }, false, false, null, at)).toBe('universe');
+    expect(targetOf({ kind: 'universe' }, false, false, null, at)).toEqual(targetOf({ kind: 'universe' }));
+  });
+
+  it('names the system, topic and facet in its target, with the heart as a flag only at the galaxy', () => {
+    expect(targetOf({ kind: 'system', system: galaxy }, false, false, null, at)).toEqual({
+      stop: 'galaxy',
+      systemId: 'g',
+      planetId: null,
+      regionId: null,
+    });
+    expect(targetOf({ kind: 'system', system: galaxy }, false, false, null, { ...at, heart: true })).toEqual({
+      stop: 'galaxy',
+      heart: true,
+      systemId: 'g',
+      planetId: null,
+      regionId: null,
+    });
+    expect(
+      targetOf({ kind: 'planet', planet: topic, landed: false }, false, false, null, { ...at, heart: true }),
+    ).toEqual({
+      stop: 'star',
+      systemId: 'g',
+      planetId: 't',
+      regionId: null,
+    });
+    expect(
+      targetOf({ kind: 'planet', planet: topic, landed: true, selectedRegion: facet }, false, false, null, at),
+    ).toEqual({ stop: 'planet', systemId: 'g', planetId: 't', regionId: 'f' });
+  });
+
+  it('has a key at the heart that differs from the galaxy’s, so the camera flies between them', () => {
+    const whole = targetOf({ kind: 'system', system: galaxy }, false, false, null, at);
+    const heart = targetOf({ kind: 'system', system: galaxy }, false, false, null, { ...at, heart: true });
+    expect(targetKey(heart)).not.toBe(targetKey(whole));
+    expect(targetKey(whole)).toBe('galaxy|g||');
+  });
+
+  it('names the stars at the galaxy and the planets at a star, as the stop rows say', () => {
+    expect(STOPS.galaxy.names).toContain('system');
+    expect(STOPS.star.names).toContain('planet');
+  });
+
+  it('has no globe to climb to for a topic: one step up is the galaxy, as Escape also goes', () => {
+    const view = { kind: 'planet', planet: topic, landed: true } as const;
+    expect(climbsToGlobe(view)).toBe(true);
+    expect(climbsToGlobe(view, new Set(['g']))).toBe(false);
+    const calls: string[] = [];
+    const session = {
+      focus: (id: string) => calls.push(`focus ${id}`) > 0,
+      up: () => calls.push('up') > 0,
+    } as never;
+    climbOneStop(session, view, new Set(['g']));
+    climbOneStop(session, view);
+    expect(calls).toEqual(['up', 'focus t']);
+    const escapes: string[] = [];
+    const state = {
+      getState: () => ({ focusId: 't', landed: true, overlay: null, selectedId: null }),
+      formation: { getState: () => ({}) },
+      places: () => [{ id: 't', kind: 'planet', parentId: 'g' }],
+      focus: (id: string) => escapes.push(`focus ${id}`) > 0,
+      escape: () => escapes.push('escape') > 0,
+    } as unknown as Parameters<typeof escapeOneStop>[0];
+    escapeOneStop(state, new Set(['g']));
+    escapeOneStop(state);
+    expect(escapes).toEqual(['escape', 'focus t']);
+  });
+
+  it('is at the heart only with the flag set and a galaxy of the read in focus', () => {
+    const galaxies = new Set(['g']);
+    expect(atHeart(true, 'g', galaxies)).toBe(true);
+    expect(atHeart(false, 'g', galaxies)).toBe(false);
+    expect(atHeart(true, 'plain', galaxies)).toBe(false);
+    expect(atHeart(true, null, galaxies)).toBe(false);
+    expect(atHeart(true, 'g', null)).toBe(false);
   });
 });

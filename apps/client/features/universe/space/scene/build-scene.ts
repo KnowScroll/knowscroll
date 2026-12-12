@@ -20,6 +20,7 @@ import { makeRocket, type Rocket, type RocketPose } from './rocket';
 import { addSky, splitSky } from './sky';
 import type { StarBoxes, StarBoxFrame } from './sky-boxes';
 import { makeSun, type BuiltSun } from './sun';
+import { systemFade, type SystemFade } from './system-fade';
 
 /** A point of the scene that a label or tap target follows. */
 export interface WorldAnchor {
@@ -100,6 +101,13 @@ export interface BuiltSpace {
    * shipping map, it does nothing: the three fixed shells have no frame.
    */
   readonly driveStars: (frame: StarBoxFrame) => void;
+  /**
+   * Steps every system built in full except those in `keep` back toward the sky by `share` (1 as built, nothing stepped back;
+   * 0.35 is what a galaxy asks of the stars round it): each melts toward the sky's colour through its own haze range and loses
+   * the light of its glows, nothing is resized or hidden. Taken at the next {@link BuiltSpace.setCamera}, which holds it from
+   * then on; a system built later follows it. Systems drawn only as points of the far field are not stepped back.
+   */
+  readonly dimSystems: (share: number, keep?: ReadonlySet<string>) => void;
   /** Pulses a warm glow around one system (picked on the Far level) or one planet (picked on the desktop), or none. */
   readonly highlight: (id: string | null) => void;
   /** What a camera script ("Enter a system", "Enter a planet") reads of the scene and changes in it. */
@@ -357,6 +365,9 @@ interface LiveSystem {
   /** The definition it was built from, as text: a changed one is built again. */
   readonly signature: string;
   readonly build: SystemBuild;
+  /** The haze range this system alone is drawn through, and what steps it back (`dimSystems`). */
+  readonly fog: THREE.Vector2;
+  readonly fade: SystemFade;
   readonly stations: readonly { readonly built: Built; readonly anchor: WorldAnchor }[];
   readonly textures: THREE.Texture[];
 }
@@ -426,11 +437,35 @@ export function buildSpace(
 
   const shownNow = (id: string): boolean => only === null || only === id;
 
+  /** How far the systems but `dimKeep` are stepped back (`dimSystems`). */
+  let dimShare = 1;
+  let dimKeep: ReadonlySet<string> | null = null;
+  /** The systems stepped back at the last frame, so a system that is not (any longer) is given back what it was built with, once. */
+  const dimmedNow = new Set<string>();
+  /** Puts each system's haze range where the camera's is, or, for one stepped back, where its share asks. */
+  const applyDim = (distance: number): void => {
+    for (const record of live.values()) {
+      const dimmed = dimShare < 1 && dimKeep?.has(record.id) !== true;
+      if (dimmed) {
+        const away = camera.position.distanceTo(record.build.built.object.position);
+        record.fade.set(dimShare, away, [distance, distance * 2.2]);
+        record.build.setHaze(dimShare);
+        dimmedNow.add(record.id);
+      } else if (dimmedNow.delete(record.id)) {
+        record.fade.set(1, 0, [distance, distance * 2.2]);
+        record.build.setHaze(1);
+      } else record.fog.set(distance, distance * 2.2);
+    }
+  };
+
   /** Builds one system in full, with its stations, and adds it to the scene. */
   const bringIn = (system: SpaceSystemDefinition): void => {
     const own: THREE.Texture[] = [];
+    // Each system has a haze range of its own, which follows the camera's unless the system is stepped back (`dimSystems`).
+    const fog = context.fog.clone();
     const scoped: SceneContext = {
       ...context,
+      fog,
       trackTexture: (image) => {
         const texture = pixelTexture(image);
         own.push(texture);
@@ -448,7 +483,15 @@ export function buildSpace(
     for (const { built } of stations) drawMeshes(built.object, stationsDrawn);
     belongings.set(system.id, objects);
     for (const [id, sprite] of build.picks) sprite.visible = id === highlighted;
-    live.set(system.id, { id: system.id, signature: signatureOf(system, definition), build, stations, textures: own });
+    live.set(system.id, {
+      id: system.id,
+      signature: signatureOf(system, definition),
+      build,
+      fog,
+      fade: systemFade(build.built.object, fog),
+      stations,
+      textures: own,
+    });
   };
 
   /** Takes a system out of the scene and releases everything it built. */
@@ -675,11 +718,16 @@ export function buildSpace(
       const follow = out > SKY_FOLLOWS_FROM ? (out - SKY_FOLLOWS_FROM) / out : 0;
       skyGroup.position.set(pose.position[0] * follow, pose.position[1] * follow, pose.position[2] * follow);
       context.fog.set(distance, distance * 2.2);
+      applyDim(distance);
       far?.setView(heightPx, pose.fov);
     },
     setViewHeight(height) {
       heightPx = height;
       far?.setView(heightPx, fov);
+    },
+    dimSystems(share, keep) {
+      dimShare = share;
+      dimKeep = keep ?? null;
     },
     showOnly(systemId) {
       only = systemId;

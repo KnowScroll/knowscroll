@@ -1,0 +1,408 @@
+/**
+ * One galaxy as three.js objects (#928), shared by the gallery's own renderer (`galaxy-renderer.ts`) and by the Universe's
+ * camera driver (`galaxy-layer.ts`), so both draw one thing. Loaded on demand with them, so three.js stays out of every other
+ * bundle. It builds, once, into a scene the caller owns:
+ *
+ * - the spiral's 3,600 points (each twinkling a little, as the trial's stars do) and its glow, on the background layer, so
+ *   the black hole's lens bends them with the deep field;
+ * - its stars, each an ordinary solar system (`buildSystem`) drawn `starScale` of its size on its arm slot, never bent;
+ * - the black hole at the middle, one square facing the camera with its own shader (`black-hole-shader.ts`).
+ *
+ * What shows at each distance is `galaxy-look.ts`'s. `update` is a pure function of what it is handed: it poses the objects
+ * for one frame and says where the places stand on screen and where the one lens goes. Drawing the scene (the camera, the
+ * sky pass that bends the background) is the caller's.
+ */
+import * as THREE from 'three';
+import { hexToUnit, seededRandom, smooth } from '../../space/paint';
+import { buildSystem, type SystemBuild } from '../../space/scene/build-scene';
+import { pixelTexture, type SceneContext } from '../../space/scene/context';
+import { BACKGROUND_LAYER } from '../../space/scene/sky';
+import type { SpaceSystemDefinition } from '../../space/space-definition';
+import { EINSTEIN_SHARE, type Lens } from '../sky-lens';
+import { focalOf, type ViewSize } from '../voyage-chains';
+import { BLACK_HOLE_FRAGMENT, BLACK_HOLE_VERTEX, QUAD_RADII } from './black-hole-shader';
+import { galaxyHaze, HAZE_REACH } from './galaxy-haze';
+import { galaxyLook, type GalaxyLook } from './galaxy-look';
+import { SPIRAL_COLOURS, spiralPoints, starSlot, type GalaxyShape } from './galaxy-shape';
+import { HOLE_FLOOR_PX, HOLE_SHARE, leanFor, type GalaxyDistances, type GalaxyScale } from './galaxy-stops';
+import { systemFade, type SystemFade } from '../../space/scene/system-fade';
+
+/** What is drawn of one galaxy: its name, shape, size, place and stars. */
+export interface GalaxySubject {
+  readonly name: string;
+  readonly shape: GalaxyShape;
+  readonly scale: GalaxyScale;
+  readonly centre: { readonly x: number; readonly z: number };
+  /** Its stars, in the order they formed (each was a topic): the first takes the first slot and none ever moves. */
+  readonly stars: readonly SpaceSystemDefinition[];
+}
+
+/** One frame of one galaxy. */
+export interface GalaxySceneFrame {
+  /** Scene time, seconds: planets' orbits, the suns' pulse, the hole's knots, the points' twinkle. */
+  readonly t: number;
+  /** False under reduced motion: nothing moves by itself. */
+  readonly motion: boolean;
+  /** How far the galaxy has turned about its axis, radians. */
+  readonly turn: number;
+  readonly distances: GalaxyDistances;
+  /** How far the camera is from the galaxy's middle: what the windows of `galaxy-look.ts` are measured by. */
+  readonly distance: number;
+  /** How much of the whole is shown, 0 to 1 (the Universe's web takes the bodies away as it comes in); 1 absent. */
+  readonly share?: number;
+  /**
+   * Near a planet that star's sun shrinks away as the voyage's does at a planet (`planet-close-up.ts`: its glows to 0.15,
+   * the sun gone once the planet is near), by `share` (0 at its star's stop, 1 at the planet's; the camera's turn toward
+   * the day side is the caller's). Going on down to the ground, the planet's air thins and its moon fades, as the voyage
+   * hands them over.
+   */
+  readonly dayside?: {
+    readonly star: number;
+    /** The planet's index in its star. */
+    readonly index: number;
+    readonly share: number;
+  };
+}
+
+/** A place on screen, in layout points. */
+export interface PlaceOnScreen {
+  readonly x: number;
+  readonly y: number;
+  readonly radiusPx: number;
+  /** In front of the camera. */
+  readonly visible: boolean;
+}
+
+/** What `update` says of the frame it posed. */
+export interface GalaxySceneView {
+  readonly look: GalaxyLook;
+  /** The galaxy, and its black hole, which stands at its middle. */
+  readonly galaxy: PlaceOnScreen;
+  readonly heart: PlaceOnScreen;
+  /** Each star (a sun, by its ordinal), and its planets (by ordinal, then index) as the star's system built them. */
+  readonly stars: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly sun: PlaceOnScreen;
+    readonly planets: readonly (PlaceOnScreen & { readonly id: string; readonly name: string })[];
+  }[];
+  /** The hole's one lens; null while it bends nothing. */
+  readonly lens: Lens | null;
+}
+
+export interface GalaxyScene {
+  /** Everything of the galaxy: the caller adds it to its scene, and removes it again before it frees the scene. */
+  readonly root: THREE.Group;
+  /** Poses the galaxy for a frame whose camera is `camera` (its world matrices up to date). */
+  update(frame: GalaxySceneFrame, camera: THREE.PerspectiveCamera, size: ViewSize): GalaxySceneView;
+  /** Shows or hides all of it. */
+  setVisible(visible: boolean): void;
+  /** Frees the galaxy's own geometries, materials and textures (the built systems' textures are the context's). */
+  dispose(): void;
+}
+
+/** No turn: a ring handed over keeps its own tilt. */
+const STILL = new THREE.Quaternion();
+
+/**
+ * The spiral's points: a speck each, never smaller than 0.4 of a point nor larger than 2.4 in radius (the prototype's
+ * `points`), twinkling between 0.85 and 1 at its own pace (the trial's stars twinkle; the prototype's are still).
+ */
+const SPIRAL_VERTEX = /* glsl */ `attribute float aSize; attribute vec3 aColour; attribute float aPhase;
+uniform float pr; uniform float reach; uniform float time; varying vec3 vColour;
+void main(){ float twinkle = 0.925 + 0.075 * sin(time * (0.5 + aPhase * 1.3) + aPhase * 6.28);
+  vColour = aColour * twinkle; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+  gl_PointSize = 2.0 * clamp(aSize * 0.72 * sqrt(reach / max(-mv.z, 0.0001)), 0.4, 2.4) * pr; }`;
+const SPIRAL_FRAGMENT = /* glsl */ `uniform float opacity; varying vec3 vColour;
+void main(){ float d = length(gl_PointCoord - 0.5); float a = (1.0 - smoothstep(0.38, 0.5, d)) * opacity; gl_FragColor = vec4(vColour * a, 1.0); }`;
+
+const premultipliedAdd = {
+  blending: THREE.CustomBlending,
+  blendSrc: THREE.OneFactor,
+  blendDst: THREE.OneFactor,
+  transparent: true,
+  depthWrite: false,
+} as const;
+
+function makeSpiral(subject: GalaxySubject, pixelRatio: number) {
+  const spiral = spiralPoints(subject.name, subject.shape);
+  const count = spiral.sizes.length;
+  const positions = new Float32Array(count * 3);
+  for (let index = 0; index < count * 3; index += 1) positions[index] = spiral.positions[index]! * subject.scale.radius;
+  const palette = SPIRAL_COLOURS.map((hex) => hexToUnit(hex));
+  const colours = new Float32Array(count * 3);
+  const phases = new Float32Array(count);
+  const random = seededRandom(`twinkle:${subject.name}`);
+  for (let index = 0; index < count; index += 1) {
+    const [red, green, blue] = palette[spiral.colours[index]!]!;
+    // Plain starlight a little brighter than the warm and pink ones, as the prototype's alphas have it.
+    const glow = spiral.colours[index] === 0 ? 0.85 : 0.75;
+    colours.set([red * glow, green * glow, blue * glow], index * 3);
+    phases[index] = random();
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('aSize', new THREE.BufferAttribute(spiral.sizes, 1));
+  geometry.setAttribute('aColour', new THREE.BufferAttribute(colours, 3));
+  geometry.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+  const uniforms = { pr: { value: pixelRatio }, reach: { value: 1 }, opacity: { value: 1 }, time: { value: 0 } };
+  const points = new THREE.Points(
+    geometry,
+    new THREE.ShaderMaterial({
+      vertexShader: SPIRAL_VERTEX,
+      fragmentShader: SPIRAL_FRAGMENT,
+      uniforms,
+      ...premultipliedAdd,
+    }),
+  );
+  points.layers.set(BACKGROUND_LAYER);
+  return { points, uniforms };
+}
+
+function makeHaze(subject: GalaxySubject) {
+  const texture = pixelTexture(galaxyHaze(subject.shape));
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  const side = 2 * HAZE_REACH * subject.scale.radius;
+  const material = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, ...premultipliedAdd });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(side, side), material);
+  // The plane is drawn in x and y; lying flat it is in x and z, with the picture's top row at +z.
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.layers.set(BACKGROUND_LAYER);
+  return { mesh, material, texture };
+}
+
+function makeHole() {
+  const uniforms = {
+    quad: { value: QUAD_RADII },
+    axis: { value: new THREE.Vector2(0, 1) },
+    axisLength: { value: 0.8 },
+    spin: { value: 1 },
+    pxPerRadius: { value: 10 },
+    time: { value: 0 },
+    motion: { value: 1 },
+    alpha: { value: 1 },
+  };
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.ShaderMaterial({
+      vertexShader: BLACK_HOLE_VERTEX,
+      fragmentShader: BLACK_HOLE_FRAGMENT,
+      uniforms,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  mesh.frustumCulled = false;
+  return { mesh, uniforms };
+}
+
+/** The materials of a built system that light its planets from a sun at a point in the world. */
+function sunUniforms(root: THREE.Object3D): THREE.IUniform<THREE.Vector3>[] {
+  const found: THREE.IUniform<THREE.Vector3>[] = [];
+  root.traverse((node) => {
+    const material = (node as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+    const sun = material?.uniforms?.['sun'];
+    if (sun?.value instanceof THREE.Vector3) found.push(sun as THREE.IUniform<THREE.Vector3>);
+  });
+  return found;
+}
+
+/** A solar system built with a haze range of its own, so it can be stepped back without touching any other. */
+export interface FadingSystem {
+  readonly definition: SpaceSystemDefinition;
+  readonly built: SystemBuild;
+  readonly fade: SystemFade;
+}
+
+/** Builds `definition` into `parent` with a haze range of its own (`system-fade.ts`). */
+export function buildFading(
+  context: SceneContext,
+  definition: SpaceSystemDefinition,
+  parent: THREE.Object3D,
+): FadingSystem {
+  const fog = new THREE.Vector2(1e9, 2e9);
+  const built = buildSystem(definition, { ...context, fog }, undefined);
+  parent.add(built.built.object);
+  return { definition, built, fade: systemFade(built.built.object, fog) };
+}
+
+/**
+ * Builds a galaxy. `context` is the scene context its stars are built with (its textures are the caller's to free);
+ * `pixelRatio` sizes the spiral's points. The caller adds `root` to its scene.
+ */
+export function createGalaxyScene(subject: GalaxySubject, context: SceneContext, pixelRatio: number): GalaxyScene {
+  const root = new THREE.Group();
+  // The galaxy: leant toward the camera as a whole, its disc turned inside that.
+  const lean = leanFor(subject.shape.tilt);
+  const galaxy = new THREE.Group();
+  galaxy.position.set(subject.centre.x, 0, subject.centre.z);
+  galaxy.rotation.x = lean;
+  const disc = new THREE.Group();
+  galaxy.add(disc);
+  root.add(galaxy);
+  const spiral = makeSpiral(subject, pixelRatio);
+  disc.add(spiral.points);
+  const haze = makeHaze(subject);
+  disc.add(haze.mesh);
+  const stars = subject.stars.map((definition, ordinal) => {
+    const slot = starSlot(ordinal, subject.shape);
+    const holder = new THREE.Group();
+    holder.position.set(slot.x * subject.scale.radius, slot.y * subject.scale.radius, slot.z * subject.scale.radius);
+    holder.scale.setScalar(subject.scale.starScale);
+    disc.add(holder);
+    const system = buildFading(context, { ...definition, position: { x: 0, z: 0 } }, holder);
+    return { ...system, holder, suns: sunUniforms(holder) };
+  });
+  const hole = makeHole();
+  hole.mesh.position.set(subject.centre.x, 0, subject.centre.z);
+  root.add(hole.mesh);
+
+  const centre = new THREE.Vector3(subject.centre.x, 0, subject.centre.z);
+  const normal = new THREE.Vector3(0, Math.cos(lean), Math.sin(lean));
+  const point = new THREE.Vector3();
+  const seen = new THREE.Vector3();
+  const at = new THREE.Vector3();
+  const planetAt = new THREE.Vector3();
+  const away = new THREE.Vector3();
+
+  return {
+    root,
+    setVisible(visible) {
+      root.visible = visible;
+    },
+    update(frame, camera, size) {
+      const focal = focalOf(size);
+      /** Layout points of a world point, and its depth in front of the camera. */
+      const project = (where: THREE.Vector3): { x: number; y: number; depth: number } => {
+        const depth = -seen.copy(where).applyMatrix4(camera.matrixWorldInverse).z;
+        point.copy(where).project(camera);
+        return { x: ((point.x + 1) / 2) * size.width, y: ((1 - point.y) / 2) * size.height, depth };
+      };
+      const shown = frame.share ?? 1;
+      disc.rotation.y = frame.turn;
+      root.updateMatrixWorld(true);
+
+      const galaxyDepth = camera.position.distanceTo(centre);
+      const galaxyPx = (focal * subject.scale.radius) / galaxyDepth;
+      const holePx = Math.max(HOLE_FLOOR_PX, (focal * HOLE_SHARE * subject.scale.radius) / galaxyDepth);
+      const base = galaxyLook({ distance: frame.distance, galaxyPx, holePx, distances: frame.distances });
+      const look: GalaxyLook =
+        shown >= 1
+          ? base
+          : {
+              ...base,
+              haze: base.haze * shown,
+              points: base.points * shown,
+              hole: base.hole * shown,
+              stars: base.stars * shown,
+              starNames: base.starNames * shown,
+              heartName: base.heartName * shown,
+              galaxyName: base.galaxyName * shown,
+            };
+
+      haze.material.color.setScalar(look.haze);
+      spiral.uniforms.opacity.value = look.points;
+      spiral.uniforms.reach.value = frame.distance;
+      spiral.uniforms.time.value = frame.motion ? frame.t : 0;
+      for (const [ordinal, star] of stars.entries()) {
+        const near = frame.dayside?.star === ordinal ? frame.dayside.share : 0;
+        star.built.sun.setCloseUp(1 - 0.85 * near, 1 - 0.85 * near, 1 - smooth(0.3, 1, near));
+        star.holder.visible = look.stars > 0.02;
+        star.built.built.tick(frame.t);
+        const toGround = smooth(
+          Math.log(frame.distances.planet),
+          Math.log(frame.distances.ground),
+          Math.log(frame.distance),
+        );
+        for (const [index, body] of star.built.bodies.entries()) {
+          const landing = near > 0 && frame.dayside?.index === index ? toGround : 0;
+          body.planet.setAtmosphere(1.15 * (1 - 0.8 * landing));
+          body.planet.handOver(
+            landing > 0
+              ? {
+                  ring: { inner: 1.4, outer: 2.4, weight: 0, fade: 1 - landing, turnTo: STILL },
+                  moon: { weight: 0, fade: 1 - landing, target: body.object.position, shrinkTo: 1 },
+                }
+              : null,
+          );
+        }
+        star.holder.getWorldPosition(at);
+        for (const light of star.suns) light.value.copy(at);
+        star.fade.set(look.stars, camera.position.distanceTo(at));
+        star.built.setHaze(look.stars);
+      }
+
+      // The black hole: never smaller than its floor, fading in as the galaxy grows past 60 points.
+      const holeWorld = (holePx * galaxyDepth) / focal;
+      hole.mesh.visible = look.hole > 0.01;
+      hole.mesh.quaternion.copy(camera.quaternion);
+      hole.mesh.scale.setScalar(QUAD_RADII * holeWorld);
+      const middle = project(centre);
+      const tip = project(away.copy(centre).addScaledVector(normal, holeWorld));
+      const axisX = tip.x - middle.x;
+      const axisY = middle.y - tip.y;
+      const axisLength = Math.hypot(axisX, axisY);
+      hole.uniforms.axis.value.set(axisX / (axisLength || 1), axisY / (axisLength || 1));
+      hole.uniforms.axisLength.value = Math.min(1, axisLength / holePx);
+      hole.uniforms.pxPerRadius.value = holePx;
+      hole.uniforms.time.value = frame.t;
+      hole.uniforms.motion.value = frame.motion ? 1 : 0;
+      hole.uniforms.alpha.value = look.hole;
+
+      // One lens, the hole's: the deep field and the spiral behind it bend; nothing drawn over them does.
+      const lensRadius = holePx * 2.4;
+      const lensShare = look.hole * smooth(8, 14, holePx) * (1 - smooth(380, 460, holePx));
+      const lens: Lens | null =
+        lensShare > 0 && middle.depth > 0
+          ? { x: middle.x, y: middle.y, radius: lensRadius, einstein: EINSTEIN_SHARE * lensRadius * lensShare }
+          : null;
+
+      const placeOf = (object: THREE.Object3D, radius: number): PlaceOnScreen => {
+        object.getWorldPosition(at);
+        const placed = project(at);
+        const worldRadius = radius * object.getWorldScale(planetAt).x;
+        return {
+          x: placed.x,
+          y: placed.y,
+          radiusPx: (focal * worldRadius) / Math.max(placed.depth, 1e-9),
+          visible: placed.depth > 0,
+        };
+      };
+      return {
+        look,
+        galaxy: { x: middle.x, y: middle.y, radiusPx: galaxyPx, visible: middle.depth > 0 },
+        heart: { x: middle.x, y: middle.y, radiusPx: holePx, visible: middle.depth > 0 },
+        lens,
+        stars: stars.map((star) => {
+          const sunAnchor = star.built.anchors.find((anchor) => anchor.kind === 'system');
+          return {
+            id: star.definition.id,
+            name: star.definition.name,
+            sun:
+              sunAnchor === undefined
+                ? { x: 0, y: 0, radiusPx: 0, visible: false }
+                : placeOf(sunAnchor.object, sunAnchor.radius),
+            planets: star.built.anchors.flatMap((anchor) =>
+              anchor.kind === 'planet'
+                ? [{ id: anchor.id, name: anchor.name, ...placeOf(anchor.object, anchor.radius) }]
+                : [],
+            ),
+          };
+        }),
+      };
+    },
+    dispose() {
+      root.traverse((node) => {
+        const mesh = node as THREE.Mesh;
+        mesh.geometry?.dispose();
+        const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
+        if (Array.isArray(material)) material.forEach((each) => each.dispose());
+        else material?.dispose();
+      });
+      haze.texture.dispose();
+    },
+  };
+}

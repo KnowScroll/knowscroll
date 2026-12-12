@@ -181,6 +181,35 @@ export interface ChainPlaces {
   readonly web?: boolean;
   /** Your stars' superclusters and clusters (#871), where they have groups; absent, the chain goes from a star to the universe. */
   readonly groups?: GroupChains;
+  /** Your galaxies (#928); absent, no star is one and every chain is as it was. */
+  readonly galaxies?: GalaxyChains;
+}
+
+/**
+ * How far the camera stands at each stop of a galaxy (`galaxy/galaxy-stops.ts`, `galaxyDistances`): the cluster it stands in,
+ * the galaxy, its heart (the black hole), one of its stars, a planet of the star, and the ground (the gallery's only).
+ */
+export type GalaxyStopDistances = Readonly<
+  Record<'cluster' | 'galaxy' | 'heart' | 'star' | 'planet' | 'ground', number>
+>;
+
+/** The id the chain of the black hole of galaxy `systemId` gives its first place. */
+export const heartIdOf = (systemId: string): string => `${systemId}:heart`;
+
+/**
+ * What a chain needs to know of your galaxies (`voyage/galaxy/`): which systems are one, how far the camera stands at each of
+ * its stops, and where its stars and their planets are this frame (they turn with the galaxy and go round their suns).
+ */
+export interface GalaxyChains {
+  readonly has: (systemId: string) => boolean;
+  /** The camera's distance at each stop of a galaxy, for a view of this size. */
+  readonly distances: (size: ViewSize) => GalaxyStopDistances;
+  /** Where the star of topic `topicId` of galaxy `systemId` stands now, in scene units; undefined for a topic it does not hold. */
+  readonly star: (systemId: string, topicId: string) => Vec3 | undefined;
+  /** Where a planet (a facet) of that star stands now. */
+  readonly planet: (systemId: string, topicId: string, regionId: string) => Vec3 | undefined;
+  /** A planet of a galaxy's star as it is drawn: its radius, scene units. */
+  readonly planetRadius: number;
 }
 
 /** What a chain needs to know of your groups: which a star is in, and where each is (`voyage/groups/group-layout.ts`). */
@@ -314,6 +343,43 @@ export function chainOf(target: VoyageTarget, places: ChainPlaces, size: ViewSiz
   // A grouped star sits in its cluster and supercluster, so a flight between stars of two groups climbs to the group they share.
   const membership = places.groups?.of(target.systemId);
   const groups = membership === undefined ? { ids: [], chain: [] } : above(membership.cluster, true);
+  if (places.galaxies?.has(target.systemId) === true) {
+    // A galaxy's own links stand between its cluster's and the universe's: the heart (the black hole), the topic's star at its
+    // slot, a facet's planet by that star, all inside the galaxy.
+    const galaxy = places.galaxies;
+    const systemId: string = target.systemId;
+    const stops = galaxy.distances(size);
+    const heart = { distance: stops.heart, point: system.target };
+    const whole = { distance: stops.galaxy, point: system.target };
+    const topicStar = target.planetId === null ? undefined : galaxy.star(systemId, target.planetId);
+    const facet =
+      target.planetId === null || target.regionId === null
+        ? undefined
+        : galaxy.planet(systemId, target.planetId, target.regionId);
+    const out = { ids: [...groups.ids, UNIVERSE_ID], links: [...groups.chain, universeLink] };
+    const place = (
+      own: { id: string; link: { distance: number; point: Vec3 } }[],
+      stopDistance: number,
+      radius: number | null,
+    ) => ({
+      ids: [...own.map((link) => link.id), systemId, ...out.ids],
+      chain: increasing([...own.map((link) => link.link), whole, ...out.links]),
+      stopDistance,
+      planetRadius: radius,
+    });
+    if (target.planetId !== null && topicStar !== undefined) {
+      const star = { id: target.planetId, link: { distance: stops.star, point: topicStar } };
+      if (target.regionId !== null && facet !== undefined)
+        return place(
+          [{ id: target.regionId, link: { distance: stops.planet, point: facet } }, star],
+          stops.planet,
+          galaxy.planetRadius,
+        );
+      return place([star], stops.star, null);
+    }
+    if (target.heart === true) return place([{ id: heartIdOf(systemId), link: heart }], stops.heart, null);
+    return place([], stops.galaxy, null);
+  }
   const planet = target.planetId === null ? undefined : places.planetAt(target.planetId);
   if (target.stop === 'star' || planet === undefined || target.planetId === null)
     return {

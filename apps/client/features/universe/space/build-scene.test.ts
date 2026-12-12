@@ -275,3 +275,59 @@ describe('the planet painting cache', () => {
     first.dispose();
   });
 });
+
+/** The haze ranges the lit materials of one system's objects are drawn through (the vectors the system was built with). */
+function hazeOf(space: ReturnType<typeof buildSpace>, systemId: string): THREE.Vector2 {
+  const body = space.anchors.find((anchor) => anchor.systemId === systemId && anchor.kind === 'planet')!;
+  let found: THREE.Vector2 | undefined;
+  body.object.traverse((node) => {
+    const uniforms = ((node as THREE.Mesh).material as THREE.ShaderMaterial | undefined)?.uniforms;
+    if (found === undefined && uniforms?.['fogR'] !== undefined) found = uniforms['fogR'].value as THREE.Vector2;
+  });
+  return found!;
+}
+
+describe('stepping the systems back (dimSystems)', () => {
+  const two: SpaceDefinition = {
+    ...SAMPLE_SPACE,
+    systems: [SAMPLE_SPACE.systems[0]!, { ...SAMPLE_SPACE.systems[0]!, id: 'other', position: { x: 12, z: 4 } }].map(
+      (system, at) =>
+        at === 0
+          ? system
+          : { ...system, planets: system.planets.map((planet) => ({ ...planet, id: `o-${planet.id}` })) },
+    ),
+  };
+  const pose = {
+    position: [0, 8, 14] as [number, number, number],
+    target: [0, 0, 0] as [number, number, number],
+    fov: 45,
+  };
+  const smoothstep = (u: number) => u * u * (3 - 2 * u);
+
+  it('follows the camera’s haze range for every system until one is asked to step back', () => {
+    const space = buildSpace(two, 390 / 844, 1);
+    space.setCamera(pose);
+    const distance = Math.hypot(0, 8, 14);
+    for (const id of [two.systems[0]!.id, 'other']) {
+      expect(hazeOf(space, id).x).toBeCloseTo(distance, 6);
+      expect(hazeOf(space, id).y).toBeCloseTo(distance * 2.2, 6);
+    }
+  });
+
+  it('melts the systems but those kept toward the sky by the share, and gives them back whole', () => {
+    const space = buildSpace(two, 390 / 844, 1);
+    const kept = two.systems[0]!.id;
+    space.dimSystems(0.35, new Set([kept]));
+    space.setCamera(pose);
+    const distance = Math.hypot(0, 8, 14);
+    expect(hazeOf(space, kept).x).toBeCloseTo(distance, 6);
+    // The other is drawn through a haze that takes 0.65 of the way to the sky at its own distance from the camera.
+    const away = Math.hypot(12 - 0, 0 - 8, 4 - 14);
+    const fog = hazeOf(space, 'other');
+    expect(smoothstep(Math.min(1, away / fog.y))).toBeCloseTo(0.65, 6);
+    space.dimSystems(1);
+    space.setCamera(pose);
+    expect(hazeOf(space, 'other').x).toBeCloseTo(distance, 6);
+    expect(hazeOf(space, 'other').y).toBeCloseTo(distance * 2.2, 6);
+  });
+});

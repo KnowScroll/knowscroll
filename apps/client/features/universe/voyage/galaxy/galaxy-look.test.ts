@@ -1,10 +1,22 @@
 import { lerp } from '../../space/paint';
 import { galaxyDistances, SCALE_A } from './galaxy-stops';
-import { galaxyLook, lightNameShare, NEIGHBOUR_DIM, planetNameShare, thrustStep } from './galaxy-look';
+import { galaxyLook, lightNameShare, neighboursShare, NEIGHBOUR_DIM, planetNameShare, thrustStep } from './galaxy-look';
 
 const distances = galaxyDistances(SCALE_A, { width: 390, height: 844 });
 const lookAt = (distance: number, galaxyPx: number, holePx = 6.5) =>
   galaxyLook({ distance, galaxyPx, holePx, distances });
+
+describe('the stars round a galaxy', () => {
+  it('keep the share the look gives them, from the galaxy stop (dim) out to the cluster stop (whole)', () => {
+    expect(neighboursShare(distances.cluster, distances)).toBeCloseTo(1, 9);
+    expect(neighboursShare(distances.galaxy, distances)).toBeCloseTo(NEIGHBOUR_DIM, 9);
+    expect(neighboursShare(distances.galaxy / 10, distances)).toBeCloseTo(NEIGHBOUR_DIM, 9);
+    const middle = neighboursShare(Math.sqrt(distances.galaxy * distances.cluster), distances);
+    expect(middle).toBeGreaterThan(NEIGHBOUR_DIM);
+    expect(middle).toBeLessThan(1);
+    expect(neighboursShare(distances.galaxy * 1.5, distances)).toBe(lookAt(distances.galaxy * 1.5, 50).neighbours);
+  });
+});
 
 describe('what of a galaxy shows at each distance', () => {
   it('steps the cluster’s other stars back at the galaxy, and has them whole at the cluster', () => {

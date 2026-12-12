@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import { HALO_REACH, type BuiltSpace } from '../space/scene/build-scene';
-import type { LensTarget, LensMass } from './sky-lens';
+import type { Lens, LensTarget, LensMass } from './sky-lens';
 import { LENS_SLOTS, strongestLenses, wantedMasses } from './sky-lens';
 import { createSkyPass } from './sky-pass';
 import type { GlobeOnScreen } from './voyage-control';
@@ -33,6 +33,11 @@ export interface SkyBendFrame {
    * and widens its star's group only as far as it shows. Absent, every place is whole.
    */
   readonly shown?: (id: string) => number;
+  /**
+   * Lenses of masses the scene does not hold as bodies, already worked out and weighted (a galaxy's black hole,
+   * `galaxy/galaxy-layer.ts`): drawn with the rest, and never more than the pass has slots for.
+   */
+  readonly extra?: readonly Lens[];
 }
 
 export interface SkyBend {
@@ -138,7 +143,8 @@ export function createSkyBend(): SkyBend {
         if (next < LENS_GONE && !wanted.has(id)) eased.delete(id);
         else eased.set(id, next);
       }
-      pass.draw(renderer, space, strongestLenses(masses, eased, LENS_SLOTS), frame.size);
+      const extra = (frame.extra ?? []).slice(0, LENS_SLOTS);
+      pass.draw(renderer, space, [...strongestLenses(masses, eased, LENS_SLOTS - extra.length), ...extra], frame.size);
     },
     dispose() {
       pass.dispose();

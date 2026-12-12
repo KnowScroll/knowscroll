@@ -31,20 +31,14 @@ import {
   type GalaxyTarget,
 } from '../universe/voyage/galaxy/galaxy-stops';
 import { STOPS, type Stop } from '../universe/voyage/ladder';
+import { HoleCard } from '../universe/voyage/galaxy/galaxy-heart';
 import { LevelRail } from '../universe/voyage/level-rail';
 import { railOf } from '../universe/voyage/rail-stops';
 import { scopeOf } from '../universe/voyage/stage-keys';
 import { useStageKeys } from '../universe/voyage/use-stage-keys';
 import { sampleGalaxy, type GalaxyFixture } from './galaxy-gallery-fixtures';
 import { readGalaxyParams, type NamedStop } from './galaxy-gallery-params';
-import {
-  HoleCard,
-  PlaceButton,
-  PlainGalaxy,
-  ThrustVignette,
-  WrittenNames,
-  type ShownPlace,
-} from './galaxy-gallery-parts';
+import { PlaceButton, PlainGalaxy, ThrustVignette, WrittenNames, type ShownPlace } from './galaxy-gallery-parts';
 
 /** A key press turns the galaxy this far (a 20-point drag). */
 const KEY_TURN = 20 * GALAXY_TURN_PER_POINT;
@@ -624,7 +618,7 @@ export function GalaxyGalleryPage() {
           </Text>
         </View>
       )}
-      {card ? <HoleCard fixture={fixture} onClose={() => setCard(false)} /> : null}
+      {card ? <HoleCard name={fixture.name} question={fixture.question} onClose={() => setCard(false)} /> : null}
       {desktop && !card ? (
         <Text variant="label" color={universe.label2} style={styles.hints} testID="galaxy-hints">
           {turnable ? 'Drag turns · ← → or J L turn · + − one stop · Esc back up' : '+ − one stop · Esc back up'}

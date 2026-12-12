@@ -22,7 +22,8 @@ import { isNotch, pinchStops, turnForStop, wheelTurn as turnOfWheel } from './wh
 import { groundHome, NOWHERE, standsOf, type Stands } from './ground-home';
 import { clusterToStepIn, groupsMoved } from './groups/group-screen';
 import { nameOfGroup, outwardOfGroup, superclusterOfGroup } from './groups/group-view';
-import { climbOneStop, targetKey, type GroupStop, type VoyageTarget } from './ladder';
+import { climbOneStop, targetKey, type GalaxyAt, type GroupStop, type VoyageTarget } from './ladder';
+import type { HeartOnScreen } from './voyage-control';
 import { createPlayController, type PlayInputs } from './play/play-controller';
 import { PLACE_PULL, pullOf } from './ship-gravity';
 import { footOf } from './ship-ground';
@@ -52,6 +53,7 @@ import type {
   UniverseOnScreen,
   VoyageControl,
   VoyageFrame,
+  VoyageGalaxies,
   VoyageGroups,
   VoyagePlanet,
 } from './voyage-control';
@@ -310,6 +312,8 @@ export interface VoyageInputs {
    * supercluster to the cluster nearest the middle of the screen (or the pinch). Absent or null: every step is as it was.
    */
   readonly placeGroups?: VoyageGroups | null;
+  /** The account's galaxies (#928), as the driver draws them; absent or null for none. */
+  readonly galaxyWorlds?: VoyageGalaxies | null;
 }
 
 /** The nearest visible anchor of one of `kinds` to a point on screen. */
@@ -333,14 +337,25 @@ export function descentOf(
   anchors: readonly SpaceAnchor[],
   x: number,
   y: number,
+  galaxy: GalaxyAt | null = null,
 ): { readonly focus: string } | 'land' | null {
   if (view.kind === 'universe') {
     const system = nearestAnchor(anchors, ['system'], x, y);
     return system === undefined ? null : { focus: system.id };
   }
   if (view.kind === 'system') {
+    // Down from a galaxy is the star (a topic) nearest the point; its black hole's inside is the fall's, not a step.
+    if (galaxy?.galaxies.has(view.system.objectId) === true) {
+      const star = galaxy.heart ? undefined : nearestAnchor(anchors, ['system'], x, y);
+      return star === undefined ? null : { focus: star.id };
+    }
     const planet = nearestAnchor(anchors, ['planet'], x, y);
     return planet === undefined ? null : { focus: planet.id };
+  }
+  // A topic of a galaxy goes down to the planet (a facet) nearest the point, and has no ground below that.
+  if (galaxy?.galaxies.has(view.planet.parentId) === true) {
+    const facet = view.selectedRegion === undefined ? nearestAnchor(anchors, ['planet'], x, y) : undefined;
+    return facet === undefined ? null : { focus: facet.id };
   }
   return view.landed ? null : 'land';
 }
@@ -358,8 +373,9 @@ export function descend(
   anchors: readonly SpaceAnchor[],
   x: number,
   y: number,
+  galaxy: GalaxyAt | null = null,
 ): boolean {
-  return goDown(session, descentOf(view, anchors, x, y));
+  return goDown(session, descentOf(view, anchors, x, y, galaxy));
 }
 
 /**
@@ -457,6 +473,8 @@ export interface VoyageController {
   readonly web: () => UniverseOnScreen | null;
   /** Where the groups' centres were last drawn, while a group stop is in play (the named buttons stand there); else null. */
   readonly groups: () => GroupsOnScreen | null;
+  /** Where the black hole of the galaxy the camera is at was last drawn (its named button stands there); else null. */
+  readonly heart: () => HeartOnScreen | null;
   /**
    * How much of your stars' bodies is drawn, 0 to 1: 1 from the universe stop in, and less as the camera climbs to the
    * web, where they are gone (`web/web-look.ts`). The names, buttons and the ship's targets of a body follow it.
@@ -552,6 +570,32 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     stillRedraws += 1;
     notify();
   };
+  /** Your galaxies and whether the person is at a black hole: what the ladder reads of them; null for a universe with none. */
+  const galaxyAt = (): GalaxyAt | null => {
+    const galaxies = inputs.placeGroups?.index.galaxies;
+    return galaxies === undefined || galaxies.size === 0
+      ? null
+      : { galaxies, heart: inputs.outer?.getState().heart === true };
+  };
+  /** The black hole of the galaxy the camera is at, as last told. */
+  let heartTold: HeartOnScreen | null = null;
+  const tellHeart = (next: HeartOnScreen | null) => {
+    const told = heartTold;
+    if (
+      told === next ||
+      (told !== null &&
+        next !== null &&
+        told.systemId === next.systemId &&
+        told.visible === next.visible &&
+        Math.abs(told.x - next.x) < 0.5 &&
+        Math.abs(told.y - next.y) < 0.5 &&
+        Math.abs(told.radiusPx - next.radiusPx) < 0.5 &&
+        Math.abs(told.nameShare - next.nameShare) < FADE_MOVED)
+    )
+      return;
+    heartTold = next;
+    notify();
+  };
   const atOuterStop = () => inputs.view.kind === 'universe' && inputs.outer?.getState().on === true;
   /** At the web stop: like the outer stop, a turn made here is not stored, but there is no field to move either. */
   const atWebStop = () => inputs.view.kind === 'universe' && inputs.outer?.getState().web === true;
@@ -604,6 +648,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     birth: first.birth ?? null,
     globeRoom: first.globeRoom ?? null,
     placeGroups: first.placeGroups ?? null,
+    galaxyWorlds: first.galaxyWorlds ?? null,
     // Where play is offered the motes exist from the first frame, so the driver builds them with the scene.
     starPlay: null,
     motes: first.play === true ? { stir: null } : null,
@@ -703,6 +748,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       inputs.onMotion?.({ thrust: frame.thrust ?? 0, entry: frame.entry ?? 0 });
       tellUniverse(frame.universe ?? null);
       tellGroups(frame.groups ?? null);
+      tellHeart(frame.heart ?? null);
       // A fall into the stop (a friend's Universe after the crossing film) is timed as a flight of its own, and the
       // screen says nothing of it: the film has just said where you are going.
       const falling = frame.falling === true;
@@ -746,7 +792,11 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
           inputs: {
             play: inputs.play === true,
             stop: inputs.target.stop,
-            systemId: inputs.target.stop === 'star' ? inputs.target.systemId : null,
+            // A topic of a galaxy is one of its stars, which the play has no sun or planets to move at.
+            systemId:
+              inputs.target.stop === 'star' && galaxyAt()?.galaxies.has(inputs.target.systemId ?? '') !== true
+                ? inputs.target.systemId
+                : null,
             size: inputs.size,
             reducedMotion: inputs.reducedMotion,
             planetsOf: inputs.planetsOf ?? noPlanets,
@@ -890,7 +940,14 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
    */
   const stepOut = (): boolean => {
     const outer = inputs.outer;
-    if (!outer || inputs.view.kind !== 'universe') return climbOneStop(inputs.session, inputs.view);
+    // The heart of a galaxy is a stop of it: one step out is the galaxy.
+    if (outer?.getState().heart === true) {
+      outer.leaveHeart();
+      tell('out of the heart');
+      return true;
+    }
+    if (!outer || inputs.view.kind !== 'universe')
+      return climbOneStop(inputs.session, inputs.view, galaxyAt()?.galaxies ?? null);
     const at = outer.getState();
     if (at.on) {
       tell('beyond your universe · nothing is farther out');
@@ -1097,7 +1154,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         }
         // A pinch a finger landed again on carries on toward the place it was going to.
         if (!gesture.resumes) {
-          pinchDescent = descentOf(inputs.view, anchors, gesture.between.x, gesture.between.y);
+          pinchDescent = descentOf(inputs.view, anchors, gesture.between.x, gesture.between.y, galaxyAt());
           pinchAt = { x: gesture.between.x, y: gesture.between.y };
         }
         // At a supercluster a pinch in goes toward the cluster under the fingers; elsewhere toward a star or planet.
@@ -1195,7 +1252,9 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
   const moveOne = (direction: 'in' | 'out', at: Point): boolean => {
     const from = targetKey(inputs.target);
     const moved =
-      direction === 'in' ? stepIn(() => descend(inputs.session, inputs.view, anchors, at.x, at.y), at) : stepOut();
+      direction === 'in'
+        ? stepIn(() => descend(inputs.session, inputs.view, anchors, at.x, at.y, galaxyAt()), at)
+        : stepOut();
     movedFrom = moved ? from : null;
     movedAt = seconds;
     return moved;
@@ -1242,7 +1301,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
   const towardAt = (at: Point): string | null => {
     const cluster = clusterToStepIn(inputs.target.stop, groupsTold, at.x, at.y);
     if (cluster !== undefined) return cluster.id;
-    const descent = descentOf(inputs.view, anchors, at.x, at.y);
+    const descent = descentOf(inputs.view, anchors, at.x, at.y, galaxyAt());
     return descent !== null && descent !== 'land' ? descent.focus : null;
   };
   /** Moves a stop for each stop's worth the wheel has turned (as far as the screen lets it now); the camera follows the rest. */
@@ -1399,6 +1458,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       control.birth = next.birth ?? null;
       control.globeRoom = next.globeRoom ?? null;
       control.placeGroups = next.placeGroups ?? null;
+      control.galaxyWorlds = next.galaxyWorlds ?? null;
     },
     setAnchors(next) {
       anchors = next;
@@ -1413,7 +1473,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         wheelResting = true;
         wheelTimer = setTimeout(() => (wheelResting = false), WHEEL_REST_MS);
         const at = centre();
-        if (deltaY < 0) stepIn(() => descend(inputs.session, inputs.view, anchors, at.x, at.y), at);
+        if (deltaY < 0) stepIn(() => descend(inputs.session, inputs.view, anchors, at.x, at.y, galaxyAt()), at);
         else stepOut();
         return;
       }
@@ -1463,7 +1523,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
           : atWebStop()
             ? undefined
             : turnBy(dx, dy);
-      const down = () => stepIn(() => descend(session, view, anchors, at.x, at.y), at);
+      const down = () => stepIn(() => descend(session, view, anchors, at.x, at.y, galaxyAt()), at);
       const actions: Readonly<Record<string, () => void>> = {
         ArrowLeft: () => lookBy(-KEY_PAN, 0),
         ArrowRight: () => lookBy(KEY_PAN, 0),
@@ -1490,6 +1550,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     web: () => (universeTold !== null && (universeTold.web ?? 0) > 0 ? universeTold : null),
     bodies: () => universeTold?.bodies ?? 1,
     groups: () => groupsTold,
+    heart: () => heartTold,
     fieldPan: () => (inputs.target.stop === 'outer' ? fieldPan : NO_PAN),
     stillRedraws: () => stillRedraws,
     subscribe: (listener) => {

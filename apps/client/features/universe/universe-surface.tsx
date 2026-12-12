@@ -60,10 +60,14 @@ import {
   groupInView,
   nameOfGroup,
   outwardOfGroup,
+  ownGalaxies,
   superclusterOfGroup,
   systemOfPlace,
 } from './voyage/groups/group-view';
 import { usePlaceGroups } from './voyage/groups/use-place-groups';
+import { HoleCard } from './voyage/galaxy/galaxy-heart';
+import { galaxyWords } from './voyage/galaxy/galaxy-words';
+import { climbOneStop } from './voyage/ladder';
 import { useOuterFriends } from './voyage/outer/use-outer-friends';
 import { NoteLine } from './voyage/note-line';
 import { PlanetMapScreen } from './voyage/maps/planet-map-screen';
@@ -303,6 +307,24 @@ export function UniverseSurface({
     hasWeb && groupsRead !== null && view.kind === 'system'
       ? nameOfGroup(groupsRead.groups, groupsRead.groups.starIn.get(view.system.objectId)?.cluster ?? '')
       : undefined;
+  // Inside a galaxy (#928; your own Universe, 3D drawn, the groups read naming one): the header says what the gallery's did.
+  const galaxies = hasWeb ? ownGalaxies(groupsRead?.groups ?? null, Boolean(visitor)) : null;
+  const galaxyHeaderOf = (shown: UniverseView) => {
+    if (galaxies === null || galaxies.size === 0 || outer === null) return undefined;
+    const system =
+      shown.kind === 'system' ? shown.system.objectId : shown.kind === 'planet' ? shown.planet.parentId : null;
+    const words = galaxyWords(shown, galaxies, outerState.heart, index, starBackName ?? OWN_UNIVERSE_NAME);
+    if (words === undefined || system === null) return undefined;
+    return {
+      title: words.title,
+      line: words.line,
+      backLabel: words.back,
+      onBack: () => {
+        if (outerState.heart) outer.store.leaveHeart();
+        else climbOneStop(session, shown, galaxies);
+      },
+    };
+  };
   const turnSimple = (on: boolean) => {
     if (!on) setUnavailable(null);
     session.setSimple(on);
@@ -580,6 +602,7 @@ export function UniverseSurface({
               }
             : {})}
           {...(starBackName !== undefined && shown.kind === 'system' ? { starBack: starBackName } : {})}
+          {...(galaxyHeaderOf(shown) === undefined ? {} : { galaxy: galaxyHeaderOf(shown)! })}
           {...(groupStop !== null && groupsRead !== null && outer !== null && shown.kind === 'universe'
             ? {
                 group: {
@@ -638,8 +661,11 @@ export function UniverseSurface({
         : null,
     [voyage, topHeight, stageSize.height, bottomStackHeight, globeBottom],
   );
+  // A topic of a galaxy is one of its stars, with no globe to name and no ground to land on: the header says where you are.
+  const inGalaxyStar = (shown: UniverseView): boolean =>
+    shown.kind === 'planet' && galaxies !== null && galaxies.has(shown.planet.parentId);
   const captionOf = (shown: UniverseView): ReactNode =>
-    shown.kind === 'planet' && !shown.landed && !simple ? (
+    shown.kind === 'planet' && !shown.landed && !simple && !inGalaxyStar(shown) ? (
       <View
         style={[
           styles.caption,
@@ -774,6 +800,19 @@ export function UniverseSurface({
     });
     return () => overStop.set(null);
   });
+  // The black hole's card (#928): it is the heart of a galaxy, so it is open exactly while the person is there, in the stack of
+  // sheets above the chips, and closing it goes back out to the galaxy.
+  const heartCard =
+    outer !== null &&
+    galaxies !== null &&
+    outerState.heart &&
+    view.kind === 'system' &&
+    galaxies.has(view.system.objectId) &&
+    !card &&
+    !sheet &&
+    !searching ? (
+      <HoleCard name={view.system.label} question={null} inStack onClose={outer.store.leaveHeart} />
+    ) : null;
   const chipsOf = (shown: UniverseView): ReactNode =>
     // Past the rim there is one chip, the way to every friend: nothing of your own universe is a place to go from here.
     atOuter && shown.kind === 'universe' ? (
@@ -788,7 +827,7 @@ export function UniverseSurface({
           />
         </View>
       )
-    ) : !card && !sheet && !searching && !shipSheet && awayCard === null ? (
+    ) : !card && !sheet && !searching && !shipSheet && !heartCard && awayCard === null ? (
       <View style={styles.chips}>
         {voyage && shown.kind === 'universe' ? commonOf?.chip : null}
         {mapOffered && shown.kind === 'planet' && shown.landed ? (
@@ -1019,6 +1058,7 @@ export function UniverseSurface({
               )}
               {visitor?.footer}
               {shipSheet}
+              {heartCard}
               {friendSheet}
               {awayCard}
               <ChromeSlot
@@ -1069,7 +1109,10 @@ export function UniverseSurface({
                 !voyage || shipHandle === null
                   ? null
                   : view.kind === 'system'
-                    ? 'star'
+                    ? // A galaxy's sun fell into its black hole: there is no sun to move.
+                      galaxies?.has(view.system.objectId) === true
+                      ? null
+                      : 'star'
                     : view.kind === 'universe' && !atOuter && !atWeb && groupStop?.level !== 'supercluster'
                       ? 'dust'
                       : null
