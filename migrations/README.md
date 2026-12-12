@@ -398,3 +398,12 @@ erased with the universe and on Clear, before the places it names. Written once 
 refuses every update); only erasure deletes it. It also adds the nullable `galaxy_planets` (0 to 12) to `content.concept_node_revisions`, a system's override
 of the planets a person must form for a galaxy, with a trigger that refuses it on a topic or a facet. Additive for older processes, which neither read nor
 write either; a person who qualified under an older process is promoted by their next structural delta of this release (a delta that only sets activity never writes a galaxy). While a galaxy row exists, the foreign key to `geography.objects` blocks an older process's erasure or Clear of the places: it fails closed and the job retries, as with 0128, until this release's erasure (which deletes galaxies first) runs.
+
+0138 adds `scenes.galaxy_moments` (#982, D-493): the mark of the moment a subject becomes a galaxy, one row per person per galaxy (`universe_id`,
+`system_id`, a foreign key to `geography.galaxies`), created by the first claim. It holds the claim (`claim_id`, `device_token`, `claimed_at`,
+`claim_expires_at` 30 seconds later) and, once finished, `disposition` (`shown` or `skipped`) with `finished_at`. Nothing lapses. A trigger refuses
+every change to a finished row, a change of the key, and a takeover of a claim that has not run out. Personal, erased with the universe and on Clear,
+by Scenes, which erases before Geography so the foreign key never blocks Geography's own erasure. Additive for older processes, which neither read nor
+write it; while a row exists the foreign key blocks an older process's erasure of the galaxies: it fails closed and the job retries until this release's
+erasure runs.
+
