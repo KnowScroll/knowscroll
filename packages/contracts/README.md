@@ -968,6 +968,12 @@ Camera, focus, map return and genuine player/block offsets remain private Accoun
 state, absent from this wire and browser history. Close/Back/selection alone are reads
 or local actions, never implicit Open. Offline/unavailable states retain the map.
 
+`apiContract.galaxyMoment` declares three own-scope POSTs under `galaxy-moment.v1` (#982, D-493): `/v1/universe/galaxy-moments/read`
+(the galaxies whose moment still awaits, never including one that was finished on any device), `/claim` (by system id and the
+device's own token; `claimed` for 30 seconds, or `not_claimed` with `already_claimed`, `finished` or `unavailable`) and `/finish`
+(by claim id, device token and `shown` or `skipped`). The moment waits with no time limit, unlike a birth's presentation. The
+declarations install nothing; Scenes owns the mark, the controller mounts the routes, and a visitor's contract carries none of them.
+
 `apiContract.formation` declares three private POSTs:
 `/v1/universe/formation/read`, `/claim`, and `/acknowledge` under
 `formation-presentation.v1`. These declarations install no backend, worker, storage,

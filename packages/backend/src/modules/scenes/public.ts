@@ -16,3 +16,7 @@ export const READ_OWN_SCENE_SKY = Symbol('scenes.readSky');
 export type { FormationUseCases } from './application/ports.js';
 export { expireFormationQueue, recoverFormationQueue } from './events.js';
 export const FORMATION_PRESENTATIONS = Symbol('scenes.formationPresentations');
+
+/** The mark of the moment a subject becomes a galaxy: read, claim, finish (#982, D-493). Own scope only. */
+export type { GalaxyMomentUseCases } from './application/ports.js';
+export const GALAXY_MOMENTS = Symbol('scenes.galaxyMoments');

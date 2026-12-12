@@ -10,6 +10,7 @@ import { scenariosContract } from './scenarios.js';
 import { contentSharesContract } from './content-shares.js';
 import { friendPagesContract } from './friend-pages.js';
 import { formationPresentationContract } from './formation-presentation.js';
+import { galaxyMomentContract } from './galaxy-moment.js';
 import { playContract } from './play.js';
 import { privacyContract } from './privacy.js';
 import { recordingContract } from './recording.js';
@@ -82,6 +83,7 @@ export const apiContract: {
     sky: typeof readSceneSkyContract;
   };
   formation: typeof formationPresentationContract;
+  galaxyMoment: typeof galaxyMomentContract;
   geography: {
     read: typeof readGeographyContract;
     deltas: typeof readUniverseDeltasContract;
@@ -148,6 +150,7 @@ export const apiContract: {
   publicContentShares: publicContentSharesContract,
   scenes: { manifest: readSceneManifestContract, chunk: readSceneChunkContract, sky: readSceneSkyContract },
   formation: formationPresentationContract,
+  galaxyMoment: galaxyMomentContract,
   geography: {
     read: readGeographyContract,
     deltas: readUniverseDeltasContract,
