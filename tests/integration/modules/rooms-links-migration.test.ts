@@ -1,5 +1,5 @@
 /**
- * Migration 0142 over rooms that already exist (#963, 5b): a database that stops at schema 0141 gets a public room and a private
+ * Migration 0143 over rooms that already exist (#963, 5b): a database that stops at schema 0142 gets a public room and a private
  * room, then takes every pending migration as `migrate` does on dev. The rooms keep every column, the stored join rule included: it is
  * still there for a previous binary that inserts it during a deploy, but it may be null now (PR 9 drops it). A room records when it was
  * deleted, the sweep of deleted rooms has its index, and the new table holds a room to one live invite link and a secret of exactly 32
@@ -14,13 +14,13 @@ import { createDatabase, migrateToLatest, type Database } from '@knowscroll/back
 import { loadMigrations } from '@knowscroll/migrations';
 import { createEmptyDatabase } from '../support/empty-database.js';
 
-describe('migration 0142 over existing rooms (real PostgreSQL)', () => {
+describe('migration 0143 over existing rooms (real PostgreSQL)', () => {
   let empty: Awaited<ReturnType<typeof createEmptyDatabase>>;
   let handle: ReturnType<typeof createDatabase<Database>>;
   let migrator: ReturnType<typeof createDatabase<unknown>>;
 
   beforeAll(async () => {
-    empty = await createEmptyDatabase('migration_0142');
+    empty = await createEmptyDatabase('migration_0143');
     const settings = {
       url: empty.url,
       applicationName: 'knowscroll-it-migration-0138',
@@ -40,7 +40,7 @@ describe('migration 0142 over existing rooms (real PostgreSQL)', () => {
     const migrations = loadMigrations();
     const before = migrations.slice(
       0,
-      migrations.findIndex((migration) => migration.name.startsWith('0142_')),
+      migrations.findIndex((migration) => migration.name.startsWith('0143_')),
     );
     expect(await migrateToLatest(migrator.db, before)).toMatchObject({ kind: 'migrated' });
 
@@ -60,7 +60,7 @@ describe('migration 0142 over existing rooms (real PostgreSQL)', () => {
 
     const rest = await migrateToLatest(migrator.db, migrations);
     expect(rest).toMatchObject({ kind: 'migrated' });
-    expect(rest.kind === 'migrated' && rest.applied).toContain('0142_room_invite_links');
+    expect(rest.kind === 'migrated' && rest.applied).toContain('0143_room_invite_links');
 
     // The stored rule is still there with its values, and a room may now be made without one; the room's deletion time is new and empty.
     const columns = await sql<{ column_name: string; is_nullable: string }>`
