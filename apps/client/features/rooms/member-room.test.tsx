@@ -318,6 +318,13 @@ describe('the quiet room', () => {
     expect(screen.queryByTestId('now-replay')).toBeNull();
   });
 
+  it('says the residents are resting for the day, in one line under the header, only when the room says so', async () => {
+    await room(workspaceValue());
+    expect(screen.queryByTestId('residents-resting')).toBeNull();
+    await room(workspaceValue({ view: member({ residentsResting: true }) }));
+    expect(screen.getByTestId('residents-resting')).toHaveTextContent('Residents are resting today');
+  });
+
   it('says a room nobody has written in is quiet, and invents no time', async () => {
     await room(quiet({ lastMessageAt: undefined }));
     expect(screen.getByTestId('quiet-pill')).toHaveTextContent('Quiet right now · no one has written yet');
@@ -523,6 +530,11 @@ describe('a private room (V6_P10)', () => {
     await privateRoom('member', { you, lastMessageAt: undefined });
     expect(screen.queryByTestId('ai-notice')).toBeNull();
     expect(screen.queryByTestId('quiet-line')).toBeNull();
+  });
+
+  it('says nothing of resting in a room that has no residents', async () => {
+    await privateRoom('member', { residentsResting: true });
+    expect(screen.queryByTestId('residents-resting')).toBeNull();
   });
 
   it('opens the people with no residents in them', async () => {

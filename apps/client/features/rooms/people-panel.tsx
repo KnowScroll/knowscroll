@@ -4,8 +4,12 @@ import type { RoomIdentity } from '@knowscroll/contracts';
 import { content, spacing } from '@knowscroll/design-tokens';
 import { Skeleton, Text } from '@knowscroll/ui';
 import { PersonAvatar } from '../conversations/person-avatar';
-import { ResidentMark } from './identity/room-emblem';
+import { ResidentMark, foregroundOnColour, residentColourOf } from './identity/room-emblem';
 import { OrbitRing } from './orbit-ring';
+
+/** What the ring means, and what residents do and do not do (V6 P07). */
+const RESIDENTS_FOOTER =
+  'The ring by a name means a resident, an AI that KnowScroll wrote for this room. Residents speak only while someone is here, and never message you privately.';
 
 /** A small heading over a group of people: quiet, and a heading for a screen reader. */
 function Heading({ words }: { readonly words: string }) {
@@ -18,7 +22,7 @@ function Heading({ words }: { readonly words: string }) {
 
 /**
  * Who is in the room (V5_P03, V6_D01): "Here now" with you first, "Not here now" with how long ago each was last here in a step too
- * coarse to read a time off, and "Living here" with the residents and their one line. The ring by a resident's name is a
+ * coarse to read a time off, and "Living here" with the residents and what each is for. The ring by a resident's name is a
  * mark with a word of its own, "resident, AI", so a resident is never mistaken for a person. A room too big to list its members says
  * who is here now and the residents, and never lists the rest. The same panel is the phone's sheet and the desktop's right pane.
  */
@@ -46,7 +50,7 @@ export function PeoplePanel({
   const footer = [
     away === undefined ? undefined : `${String(view.memberCount)} ${view.memberCount === 1 ? 'member' : 'members'}.`,
     // The ring explains the residents, so a room that has none says nothing of it.
-    view.residents.length === 0 ? undefined : 'The ring by a name means resident, an AI made by KnowScroll.',
+    view.residents.length === 0 ? undefined : RESIDENTS_FOOTER,
   ]
     .filter((part) => part !== undefined)
     .join(' ');
@@ -98,7 +102,7 @@ export function PeoplePanel({
       )}
       {view.residents.length === 0 ? null : (
         <>
-          <Heading words="Living here" />
+          <Heading words="Living here · written for this room" />
           <View role="list" accessibilityLabel="Living here" style={styles.rows}>
             {view.residents.map((resident) => (
               <View
@@ -108,8 +112,12 @@ export function PeoplePanel({
                 testID={`people-resident-${resident.residentId}`}
               >
                 {identity === undefined ? (
-                  <View style={styles.residentFallback} aria-hidden>
-                    <Text variant="ui" color={content.paper}>
+                  <View
+                    style={[styles.residentFallback, { backgroundColor: residentColourOf(resident.colour) }]}
+                    aria-hidden
+                    testID="resident-fallback-mark"
+                  >
+                    <Text variant="ui" color={foregroundOnColour(residentColourOf(resident.colour))}>
                       {resident.name.slice(0, 1)}
                     </Text>
                   </View>
@@ -153,7 +161,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: content.ink,
   },
   footer: { paddingTop: spacing[3] },
 });

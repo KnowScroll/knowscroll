@@ -10,8 +10,8 @@ import type {
 import { content, spacing } from '@knowscroll/design-tokens';
 import { Button, Text } from '@knowscroll/ui';
 import { AiLabel } from './ai-label';
-import { ResidentMark } from './identity/room-emblem';
-import { useGroundInk, useQuietButton } from './identity/room-ground';
+import { ResidentMark, residentColourOf } from './identity/room-emblem';
+import { useGroundInk, useQuietButton, useResidentInk } from './identity/room-ground';
 import { askedLine } from './ask-words';
 
 /** What an AI contribution is, in words: "A counterexample", never a score. */
@@ -35,8 +35,11 @@ export const WHY_WORDS = {
   answer_overstated: 'Replying to something said very strongly above',
   feed_find: 'Found something in the library that this room has not seen',
   scene: 'Talking it over while you are here',
-  room_opened: 'Welcoming you to a new room',
+  room_opened: 'The room opened',
 } as const satisfies Record<RoomSpeechTrigger, string>;
+
+/** What a scene's last line says about itself: it is the one that asks a person in. */
+export const ASKS_IN_WORDS = 'Asks a person in';
 
 /**
  * The head of a resident's message: its name, the AI label that never comes off, what kind of contribution it is and
@@ -48,6 +51,7 @@ export function ResidentHeader({
   label,
   suggestion,
   trigger,
+  asksIn = false,
   ask,
   ownPersonId,
   kit,
@@ -57,6 +61,8 @@ export function ResidentHeader({
   readonly label: string;
   readonly suggestion: AiContributionKind | undefined;
   readonly trigger: RoomSpeechTrigger | undefined;
+  /** This is the last line of a scene, the one that asks a person in. */
+  readonly asksIn?: boolean;
   readonly ask?: RoomMessageAsk | undefined;
   readonly ownPersonId?: string | undefined;
   /** The room's kit and which resident this is: the mark it wears in this room (D-170). Absent, no mark is drawn. */
@@ -66,16 +72,17 @@ export function ResidentHeader({
   // Straight on the room's ground (General) these lines take the kit's ink; on a plain page they keep paper's.
   const ink = useGroundInk(content.ink);
   const inkSoft = useGroundInk(content.ink2);
+  const nameInk = useResidentInk(resident === undefined ? content.ink : residentColourOf(resident.colour));
   return (
     <View style={styles.head} testID="resident-header">
       <View style={styles.line}>
         {kit === undefined || resident === undefined ? null : (
           <ResidentMark kit={kit} resident={resident} testID="resident-mark" />
         )}
-        <Text variant="ui" color={ink}>
+        <Text variant="ui" color={resident === undefined ? ink : nameInk} testID="resident-name">
           {name}
         </Text>
-        <AiLabel label={label} />
+        <AiLabel label={label} ringLabel="resident, AI" />
         {suggestion === undefined ? null : (
           <Text variant="metaS" color={inkSoft}>
             {KIND_WORDS[suggestion]}
@@ -84,7 +91,7 @@ export function ResidentHeader({
       </View>
       {trigger === undefined ? null : (
         <Text variant="metaS" color={inkSoft} testID="resident-why">
-          {WHY_WORDS[trigger]}
+          {asksIn ? ASKS_IN_WORDS : WHY_WORDS[trigger]}
         </Text>
       )}
       {ask === undefined ? null : (

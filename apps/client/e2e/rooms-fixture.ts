@@ -141,6 +141,11 @@ export interface RoomFixtureOptions {
   readonly questions?: () => Record<string, unknown> | undefined;
   /** Rooms v6 notices: the reader's own setting for the room at the start. Default: mentions only. */
   readonly notify?: RoomYou['notify'];
+  /**
+   * Rooms v6 residents: Nova and Halley held a scene after a quiet spell, three lines ending in a question that asks the reader in by
+   * name. Needs `lastMessageMinutesAgo` of 10 or more, so the scene is after the last person's message.
+   */
+  readonly scene?: boolean;
 }
 
 /** Every request the fixture answered, in order, so a test can see what the screen asked for. */
@@ -281,7 +286,47 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
         },
       ]
     : [];
-  const messages = [...spoken, ...resident, ...asked, ...gap, ...topicCard];
+  const lastSpokenAt = spoken.at(-1)!.recordedAt;
+  // Rooms v6: a scene of three lines. The last asks the reader in, and the server has stored that mention and tinted the line.
+  const sceneLine = (sequence: number, who: (typeof inhabitants)[number], minutesAfter: number, words: string) => ({
+    messageId: id(620 + sequence),
+    sequence,
+    status: 'available' as const,
+    author: {
+      kind: 'ai' as const,
+      residentId: who.residentId,
+      role: who.role,
+      colour: who.colour,
+      name: who.name,
+      label: who.label,
+    },
+    recordedAt: new Date(Date.parse(lastSpokenAt) + minutesAfter * 60_000).toISOString(),
+    body: { kind: 'text' as const, text: words },
+    suggestion: 'conversation' as const,
+    trigger: 'scene' as const,
+  });
+  const scene = options.scene
+    ? [
+        sceneLine(
+          10,
+          inhabitants[0]!,
+          6,
+          'Found this in the library: lensing maps show the missing mass spread in a halo.',
+        ),
+        sceneLine(11, inhabitants[1]!, 7, 'A halo, yes. Whether it is made of anything we know is the open part.'),
+        {
+          ...sceneLine(
+            12,
+            inhabitants[1]!,
+            8,
+            '@ci.ravi you read How Stars Age. Does Part 2 say what dark matter does to a galaxy?',
+          ),
+          mentions: [{ kind: 'person' as const, person: ravi, start: 0, length: 8 }],
+          mentionsYou: true as const,
+        },
+      ]
+    : [];
+  const messages = [...spoken, ...resident, ...asked, ...gap, ...topicCard, ...scene];
   // The reader's own reactions, by message, as a read of the discussion carries them.
   const reactions = new Map<string, { kind: string; mine: boolean; people: (typeof ravi)[] }[]>();
   const lastAt = spoken.at(-1)!.recordedAt;

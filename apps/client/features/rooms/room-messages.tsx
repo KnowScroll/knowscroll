@@ -13,7 +13,11 @@ import {
   dayLabel,
   feedAuthorName,
   heldReactions,
+  RESIDENTS_WAIT_LINE,
+  residentsWaiting,
   roomQuoteView,
+  asksAPersonIn,
+  sceneQuietWords,
   type AvailableRoomMessage,
   type OutgoingRoomMessage,
   type PointedAsk,
@@ -242,7 +246,14 @@ function Bubble({
   if (message.author.kind === 'ai')
     return (
       <View
-        style={[styles.bubble, styles.aiBubble, { borderLeftColor: residentColourOf(message.author.colour) }, align]}
+        style={[
+          styles.bubble,
+          styles.aiBubble,
+          // A line that asks the reader in is tinted like any message that names them; the edge stays the resident's own.
+          message.mentionsYou === true ? styles.toMeBubble : null,
+          { borderLeftColor: residentColourOf(message.author.colour) },
+          align,
+        ]}
         testID="ai-message"
       >
         {quoted}
@@ -519,6 +530,7 @@ export function RoomMessages({
               const actions = actionsFor(message, role, ownPersonId);
               const mine = mineOf(message);
               const folded = foldedOf(message);
+              const quietWords = sceneQuietWords(state.messages, state.messages.indexOf(message));
               return (
                 <View
                   key={message.sequence}
@@ -533,6 +545,16 @@ export function RoomMessages({
                       : null,
                   ]}
                 >
+                  {quietWords === undefined ? null : (
+                    <Text
+                      variant="monoXs"
+                      color={ink}
+                      align="center"
+                      testID={`scene-quiet-${String(message.sequence)}`}
+                    >
+                      {quietWords}
+                    </Text>
+                  )}
                   {message.status === 'available' && folded && message.author.kind !== 'person' ? (
                     <FoldedResident
                       name={feedAuthorName(message.author)}
@@ -545,6 +567,7 @@ export function RoomMessages({
                         label={message.author.label}
                         suggestion={message.suggestion}
                         trigger={message.trigger}
+                        asksIn={asksAPersonIn(message)}
                         ask={message.ask}
                         ownPersonId={ownPersonId}
                         kit={state.view?.room.identity?.kit}
@@ -708,6 +731,11 @@ export function RoomMessages({
           </View>
         ))}
       </View>
+      {residentsWaiting(state.messages) && state.outgoing.length === 0 ? (
+        <Text variant="monoXs" color={ink} align="center" testID="residents-wait">
+          {RESIDENTS_WAIT_LINE}
+        </Text>
+      ) : null}
       {footer}
       <ReactorSheet
         kind={whoReaction === undefined ? undefined : who?.kind}

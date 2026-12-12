@@ -7,6 +7,8 @@ import {
   type RoomEmblemGlyph,
   type RoomKit,
 } from '@knowscroll/contracts';
+import { printed } from '@knowscroll/design-tokens';
+import { contrastOf } from './room-ground';
 import { FRAME_OUTLINES, GLYPH_SHAPES, innerOutline, pathOf } from './shapes';
 
 /**
@@ -45,6 +47,10 @@ export function RoomEmblem({
 
 /** A resident's colour: the word its cast row carries on the wire, as the swatch's value. The room's kit no longer decides it. */
 export const residentColourOf = (colour: ResidentColour): string => ROOM_SWATCHES[colour];
+
+/** Cream or ink, whichever reads on a resident's colour: the letter on its tile, the words on its chip in the @ picker. */
+export const foregroundOnColour = (colour: string): string =>
+  contrastOf(colour, printed.onAccent) >= contrastOf(colour, printed.ink) ? printed.onAccent : printed.ink;
 
 /**
  * The glyph a resident wears: the room kit's mark for the Explainer and the Skeptic. The Storyteller and the Connector have no

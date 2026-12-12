@@ -5,6 +5,7 @@ import { useFocusEffect } from 'expo-router';
 import {
   questionsChip,
   quietPill,
+  RESIDENTS_RESTING_LINE,
   type AccountScope,
   type RoomController,
   type RoomState,
@@ -70,6 +71,18 @@ function QuietLine({ view, onQuestions }: { readonly view: Member; readonly onQu
           testID="quiet-questions"
         />
       ) : null}
+    </View>
+  );
+}
+
+/** One quiet line under the header when the room's residents have spent the day's budget and speak unprompted nowhere until it is over. */
+function RestingLine() {
+  const ink = useGroundInk(content.ink2);
+  return (
+    <View style={styles.firstLine} accessibilityLiveRegion="polite" testID="residents-resting">
+      <Text variant="monoXs" color={ink} align="center">
+        {RESIDENTS_RESTING_LINE}
+      </Text>
     </View>
   );
 }
@@ -161,6 +174,7 @@ export function GeneralStage({
           onDismiss={() => void controller.setQuestionNotice(reply.discussionId, { noticed: true })}
         />
       ))}
+      {hasAi && view.residentsResting === true ? <RestingLine /> : null}
       {hasAi ? <QuietLine view={view} onQuestions={() => quiet.questions.setOpen(true)} /> : null}
       {view.room.kind === 'private' && view.maker !== undefined ? <PrivateFirstLine maker={view.maker} /> : null}
       <OpenDiscussion

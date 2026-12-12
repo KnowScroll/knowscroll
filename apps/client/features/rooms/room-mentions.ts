@@ -3,13 +3,8 @@ import type { PublicPersonRef, RoomYou } from '@knowscroll/contracts';
 import { printed } from '@knowscroll/design-tokens';
 import type { MentionFace, MentionOption } from '../conversations/mention-input';
 import { initialOf } from '../conversations/person-avatar';
-import { residentColourOf } from './identity/room-emblem';
-import { contrastOf } from './identity/room-ground';
+import { foregroundOnColour, residentColourOf } from './identity/room-emblem';
 import { personColourOf } from './person-look';
-
-/** Cream or ink, whichever reads on this colour. */
-const foregroundOn = (colour: string): string =>
-  contrastOf(colour, printed.onAccent) >= contrastOf(colour, printed.ink) ? printed.onAccent : printed.ink;
 
 /** Off mutes ambient replies, not explicit asks. Keep-out prevents the resident reading this member's words. */
 export function residentMentionOptions(
@@ -37,7 +32,7 @@ export function residentMentionOptions(
       section: 'residents' as const,
       face: {
         colour,
-        foreground: foregroundOn(colour),
+        foreground: foregroundOnColour(colour),
         initial: initialOf(entry.name),
       },
       disabled: unavailable !== undefined,

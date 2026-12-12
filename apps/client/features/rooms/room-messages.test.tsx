@@ -2,6 +2,7 @@ import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { RoomDiscussionController, RoomDiscussionState } from '@knowscroll/client-core';
 import { ROOM_NOT_COVERED_LINE, ROOM_SWATCHES, type RoomKit, type RoomMessage } from '@knowscroll/contracts';
+import { content } from '@knowscroll/design-tokens';
 import { DisplayProvider } from '@knowscroll/ui';
 import { actionsFor, RoomMessages } from './room-messages';
 
@@ -58,7 +59,11 @@ const card: RoomMessage = {
 
 /** The flattened style of a rendered view, for the two things the tests read from it. */
 const styleOf = (node: { props: Record<string, unknown> }) =>
-  StyleSheet.flatten(node.props['style'] as object) as { borderStyle?: string; borderLeftColor?: string };
+  StyleSheet.flatten(node.props['style'] as object) as {
+    borderStyle?: string;
+    borderLeftColor?: string;
+    backgroundColor?: string;
+  };
 
 const state = (messages: RoomMessage[], patch: Partial<RoomDiscussionState> = {}): RoomDiscussionState => ({
   phase: 'ready',
@@ -178,6 +183,97 @@ describe('room messages', () => {
     // A resident that answered an ask gives no reason: it was asked.
     await show([skeptic]);
     expect(screen.getAllByTestId('resident-header').length).toBeGreaterThan(0);
+  });
+
+  describe('a scene the residents held while a person was here', () => {
+    const mira = { ...asha, displayName: 'Mira', handle: 'ci.mira' };
+    const vega = {
+      kind: 'ai' as const,
+      residentId: 'r1',
+      role: 'explainer' as const,
+      colour: 'cobalt' as const,
+      name: 'Vega',
+      label: 'AI · Explainer',
+    };
+    const rook = {
+      kind: 'ai' as const,
+      residentId: 'r2',
+      role: 'skeptic' as const,
+      colour: 'lilac' as const,
+      name: 'Rook',
+      label: 'AI · Skeptic',
+    };
+    const at = (minutes: number) => new Date(Date.UTC(2026, 9, 24, 8, minutes)).toISOString();
+    type Available = Extract<RoomMessage, { status: 'available' }>;
+    const sceneLine = (
+      sequence: number,
+      author: typeof vega | typeof rook,
+      minutes: number,
+      words: string,
+    ): Available => ({
+      ...skeptic,
+      messageId: id(300 + sequence),
+      sequence,
+      author,
+      recordedAt: at(minutes),
+      body: { kind: 'text', text: words },
+      suggestion: 'conversation',
+      trigger: 'scene',
+    });
+    const scene = (): RoomMessage[] => [
+      { ...(text(1, mira, 'hi all') as Available), recordedAt: at(0) },
+      sceneLine(2, vega, 6, 'Found this in the library: a black hole pulls no harder than a star.'),
+      sceneLine(3, rook, 7, 'From far away, yes. Up close is where people get it wrong.'),
+      {
+        ...sceneLine(4, rook, 8, '@Mira you read How Stars Age. Does Part 2 say the Sun could become one?'),
+        mentions: [{ kind: 'person', person: mira, start: 0, length: 5 }],
+        mentionsYou: true,
+      },
+    ];
+
+    it('names each speaker in its own colour with the ring, and says how long the room was quiet above the first line', async () => {
+      await show(scene());
+      expect(screen.getByText('Quiet for 6 minutes')).toBeOnTheScreen();
+      expect(screen.getAllByText('Vega')).toHaveLength(1);
+      expect(screen.getAllByText('Rook')).toHaveLength(2);
+      expect(screen.getAllByRole('img', { name: 'resident, AI' })).toHaveLength(3);
+      const edges = screen.getAllByTestId('ai-message').map((node) => styleOf(node).borderLeftColor);
+      expect(edges).toEqual([ROOM_SWATCHES.cobalt, ROOM_SWATCHES.lilac, ROOM_SWATCHES.lilac]);
+      const inkOf = (node: { props: Record<string, unknown> }) =>
+        (StyleSheet.flatten(node.props['style'] as object) as { color?: string }).color;
+      // A swatch that reads on the page is the name's colour; one too pale for words (lilac on paper) leaves the name in ink.
+      expect(inkOf(screen.getByText('Vega'))).toBe(ROOM_SWATCHES.cobalt);
+      expect(inkOf(screen.getAllByText('Rook')[0]!)).toBe(content.ink);
+    });
+
+    it('tints the line that asks the reader in "Mentions you" and says that it asks a person in', async () => {
+      await show(scene());
+      expect(screen.getAllByText('Mentions you')).toHaveLength(1);
+      const reasons = screen.getAllByTestId('resident-why').map((node) => node.props.children as string);
+      expect(reasons).toEqual([
+        'Talking it over while you are here',
+        'Talking it over while you are here',
+        'Asks a person in',
+      ]);
+      const closingBubble = styleOf(screen.getAllByTestId('ai-message')[2]!);
+      expect(closingBubble.backgroundColor).toBe(content.highlight);
+      expect(closingBubble.borderLeftColor).toBe(ROOM_SWATCHES.lilac);
+      expect(styleOf(screen.getAllByTestId('ai-message')[1]!)).not.toHaveProperty('backgroundColor', content.highlight);
+    });
+
+    it('ends with "Residents wait for a person now", until a person speaks', async () => {
+      await show(scene());
+      expect(screen.getByTestId('residents-wait')).toHaveTextContent('Residents wait for a person now');
+      await show([...scene(), { ...(text(5, mira, 'yes it says so') as Available), recordedAt: at(10) }]);
+      expect(screen.queryByTestId('residents-wait')).not.toBeOnTheScreen();
+    });
+
+    it('says the room opened above a welcome', async () => {
+      await show([
+        { ...sceneLine(1, vega, 0, 'Welcome, all five of you. What would you see?'), trigger: 'room_opened' },
+      ]);
+      expect(screen.getByTestId('resident-why')).toHaveTextContent('The room opened');
+    });
   });
 
   it('folds a resident’s unprompted message into one line for a Quieter reader, with the words one tap away', async () => {

@@ -421,6 +421,32 @@ test('a resident that answered on its own is named, labelled as AI and says why,
   expect(await seriousViolations(page)).toEqual([]);
 });
 
+test('a scene of three lines shows each resident by name and colour, asks the reader in, and then the residents wait', async ({
+  page,
+}) => {
+  await roomFixture(page, phone, { others: 1, lastMessageMinutesAgo: 20, noticeSeen: true, scene: true });
+  await page.goto(`/rooms/${room.roomId}`);
+  const lines = page.getByTestId('ai-message');
+  await expect(lines).toHaveCount(3);
+  await expect(page.getByText('Quiet for 6 minutes')).toBeVisible();
+  const names = page.getByTestId('resident-name');
+  await expect(names).toHaveText(['Nova', 'Halley', 'Halley']);
+  // Each line wears its resident's colour on its edge (sun for Nova, lilac for Halley), and each name keeps "resident, AI".
+  const edgeOf = (line: ReturnType<typeof page.getByTestId>) =>
+    line.evaluate((node) => getComputedStyle(node).borderLeftColor);
+  expect(await edgeOf(lines.nth(0))).toBe('rgb(255, 228, 77)');
+  expect(await edgeOf(lines.nth(1))).toBe('rgb(165, 139, 255)');
+  expect(await edgeOf(lines.nth(2))).toBe('rgb(165, 139, 255)');
+  await expect(page.getByRole('img', { name: 'resident, AI' })).toHaveCount(3);
+  // The last line names the reader: it is tinted "Mentions you" and says it asks a person in.
+  await expect(page.getByText('Mentions you')).toHaveCount(1);
+  const reasons = page.getByTestId('resident-why');
+  await expect(reasons.last()).toHaveText('Asks a person in');
+  await expect(reasons.first()).toHaveText('Talking it over while you are here');
+  await expect(page.getByTestId('residents-wait')).toHaveText('Residents wait for a person now');
+  await shoot(page, 'phone-scene');
+});
+
 test('for a Quieter reader a resident’s own message is one line with the words one tap away', async ({ page }) => {
   await roomFixture(page, phone, { others: 1, lastMessageMinutesAgo: 8, noticeSeen: true, resident: 'quieter' });
   await page.goto(`/rooms/${room.roomId}`);
