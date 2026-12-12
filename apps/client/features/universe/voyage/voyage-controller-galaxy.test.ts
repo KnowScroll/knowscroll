@@ -2,7 +2,7 @@ import type { SpaceAnchor } from '../space/space-surface';
 import type { UniverseMapSession } from '../universe-session';
 import { placeGroups } from './groups/group-layout';
 import { indexGroups, type GroupsRead } from './groups/group-view';
-import type { HeartOnScreen } from './galaxy/galaxy-layer';
+import type { HeartOnScreen } from './voyage-control';
 import { descentOf } from './voyage-controller';
 import type { VoyageTarget } from './ladder';
 import { createOuterStop } from './outer/outer-stop';

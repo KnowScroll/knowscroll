@@ -15,7 +15,6 @@ import type { DrawnShip } from './ship-motion';
 import type { LabelPoint } from './world-texture';
 import type { BirthHolder } from './birth/birth-holder';
 import type { GalaxyWorldData } from './galaxy/galaxy-data';
-import type { HeartOnScreen } from './galaxy/galaxy-layer';
 
 /**
  * An account's groups as the camera reads them (#871): which star is in which cluster, where each group sits, and the group
@@ -35,6 +34,20 @@ export interface VoyageGroups {
 export interface VoyageGalaxies {
   readonly key: string;
   readonly worlds: readonly GalaxyWorldData[];
+}
+
+/** The black hole of the galaxy the camera is at, as the last frame drew it: where its named button stands. */
+export interface HeartOnScreen {
+  readonly systemId: string;
+  /** "The heart of …" */
+  readonly name: string;
+  readonly x: number;
+  readonly y: number;
+  readonly radiusPx: number;
+  /** In front of the camera and drawn (the hole fades in as the galaxy grows). */
+  readonly visible: boolean;
+  /** How strongly "The heart of …" is written: only while the hole is small. */
+  readonly nameShare: number;
 }
 
 /** The planet the camera is at or going to, ready to be drawn as one world. */

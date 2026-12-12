@@ -14,7 +14,13 @@ import type { Vec3 } from '../../space/camera-rig';
 import { orbitSpeedOf, type SpaceSystemDefinition } from '../../space/space-definition';
 import type { Chain, ChainLink } from '../flight';
 import { STAR_REACH } from '../groups/group-layout';
-import { clusterStopDistance, focalOf, planetDistances, type ViewSize } from '../voyage-chains';
+import {
+  clusterStopDistance,
+  focalOf,
+  planetDistances,
+  type GalaxyStopDistances,
+  type ViewSize,
+} from '../voyage-chains';
 import type { DiscPoint } from './galaxy-shape';
 
 /** Where the camera is in or round a galaxy. */
@@ -79,7 +85,7 @@ export const SCALE_B: GalaxyScale = {
 };
 
 /** The camera's distance at each stop, for a view of `size`. */
-export type GalaxyDistances = Readonly<Record<GalaxyStop, number>>;
+export type GalaxyDistances = GalaxyStopDistances;
 
 export function galaxyDistances(scale: GalaxyScale, size: ViewSize): GalaxyDistances {
   const galaxy = fitDistance(scale.radius, GALAXY_SHARE, size);

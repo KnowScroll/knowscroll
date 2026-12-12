@@ -6,7 +6,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { universe } from '@knowscroll/design-tokens';
 import { Text } from '@knowscroll/ui';
-import type { HeartOnScreen } from './galaxy-layer';
+import type { HeartOnScreen } from '../voyage-control';
 
 /** Named buttons are at least this big, layout points. */
 const TARGET = 48;

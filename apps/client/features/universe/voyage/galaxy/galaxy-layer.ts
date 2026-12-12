@@ -15,7 +15,7 @@ import { createSceneContext, type BuiltSpace } from '../../space/scene/build-sce
 import type { SceneContext } from '../../space/scene/context';
 import type { SpaceAnchor } from '../../space/space-surface';
 import type { Lens } from '../sky-lens';
-import type { VoyageGalaxies } from '../voyage-control';
+import type { HeartOnScreen, VoyageGalaxies } from '../voyage-control';
 import type { ViewSize } from '../voyage-chains';
 import { galaxyKey, turnOf, type GalaxyWorldData } from './galaxy-data';
 import { createGalaxyScene, type GalaxyScene, type GalaxySceneView } from './galaxy-scene';
@@ -39,20 +39,6 @@ export interface GalaxyLayerFrame {
   readonly inside: boolean;
   /** The star and planet (by id) the camera is at or flying to, for the sun that fades; null for none. */
   readonly near: { readonly systemId: string; readonly topicId: string; readonly facetId: string | null } | null;
-}
-
-/** The black hole of the galaxy the camera is at, as the last frame drew it: where its named button stands. */
-export interface HeartOnScreen {
-  readonly systemId: string;
-  /** "The heart of …" */
-  readonly name: string;
-  readonly x: number;
-  readonly y: number;
-  readonly radiusPx: number;
-  /** In front of the camera and drawn (the hole fades in as the galaxy grows). */
-  readonly visible: boolean;
-  /** How strongly "The heart of …" is written: only while the hole is small. */
-  readonly nameShare: number;
 }
 
 export interface GalaxyLayer {

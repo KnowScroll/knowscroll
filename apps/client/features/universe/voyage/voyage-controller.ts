@@ -23,7 +23,7 @@ import { groundHome, NOWHERE, standsOf, type Stands } from './ground-home';
 import { clusterToStepIn, groupsMoved } from './groups/group-screen';
 import { nameOfGroup, outwardOfGroup, superclusterOfGroup } from './groups/group-view';
 import { climbOneStop, targetKey, type GalaxyAt, type GroupStop, type VoyageTarget } from './ladder';
-import type { HeartOnScreen } from './galaxy/galaxy-layer';
+import type { HeartOnScreen } from './voyage-control';
 import { createPlayController, type PlayInputs } from './play/play-controller';
 import { PLACE_PULL, pullOf } from './ship-gravity';
 import { footOf } from './ship-ground';

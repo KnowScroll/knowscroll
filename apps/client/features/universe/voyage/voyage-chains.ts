@@ -9,7 +9,6 @@ import type { Chain } from './flight';
 import { STOPS, type VoyageTarget } from './ladder';
 import { CLUSTER_RADIUS, SUPERCLUSTER_RADIUS } from './groups/group-layout';
 import { homeRadiusFor } from './outer/friend-field';
-import type { GalaxyDistances } from './galaxy/galaxy-stops';
 
 /** A width and a height, in layout points. */
 export interface ViewSize {
@@ -186,6 +185,14 @@ export interface ChainPlaces {
   readonly galaxies?: GalaxyChains;
 }
 
+/**
+ * How far the camera stands at each stop of a galaxy (`galaxy/galaxy-stops.ts`, `galaxyDistances`): the cluster it stands in,
+ * the galaxy, its heart (the black hole), one of its stars, a planet of the star, and the ground (the gallery's only).
+ */
+export type GalaxyStopDistances = Readonly<
+  Record<'cluster' | 'galaxy' | 'heart' | 'star' | 'planet' | 'ground', number>
+>;
+
 /** The id the chain of the black hole of galaxy `systemId` gives its first place. */
 export const heartIdOf = (systemId: string): string => `${systemId}:heart`;
 
@@ -196,7 +203,7 @@ export const heartIdOf = (systemId: string): string => `${systemId}:heart`;
 export interface GalaxyChains {
   readonly has: (systemId: string) => boolean;
   /** The camera's distance at each stop of a galaxy, for a view of this size. */
-  readonly distances: (size: ViewSize) => GalaxyDistances;
+  readonly distances: (size: ViewSize) => GalaxyStopDistances;
   /** Where the star of topic `topicId` of galaxy `systemId` stands now, in scene units; undefined for a topic it does not hold. */
   readonly star: (systemId: string, topicId: string) => Vec3 | undefined;
   /** Where a planet (a facet) of that star stands now. */
