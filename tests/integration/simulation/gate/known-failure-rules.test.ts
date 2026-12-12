@@ -1,6 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { groupViolations, settledOutcomeViolations, thrownBy, type Violation } from '../invariants.js';
-import { NO_GROUPS, type FormationPoint, type GroupView, type GroupsSnapshot } from '../model.js';
+import {
+  galaxyNumberFor,
+  galaxyViolations,
+  groupViolations,
+  settledOutcomeViolations,
+  thrownBy,
+  type Violation,
+} from '../invariants.js';
+import {
+  NO_GALAXIES,
+  NO_GROUPS,
+  type FormationPoint,
+  type GalaxiesSnapshot,
+  type GalaxyView,
+  type GroupView,
+  type GroupsSnapshot,
+  type PlaceView,
+} from '../model.js';
 import type { PersonaResult } from '../run.js';
 import { KNOWN_FAILURES, explainedBy, explains, type KnownFailure } from '../known-failures.js';
 
@@ -89,6 +105,7 @@ describe('known failure rules', () => {
       references,
       insufficientOutcomes,
       groups: NO_GROUPS,
+      galaxies: NO_GALAXIES,
     });
     const codes = (points: FormationPoint[]) => settledOutcomeViolations('a-reader', points).map((entry) => entry.code);
     // Healthy: nothing due, and no support yet while there are no references (also in the step the first one arrives).
@@ -139,6 +156,7 @@ describe('known failure rules', () => {
       references: 0,
       insufficientOutcomes: {},
       groups: { ...NO_GROUPS, ...groups },
+      galaxies: NO_GALAXIES,
     });
     const codes = (points: FormationPoint[]) => groupViolations('a-reader', points).map((entry) => entry.code);
     const one = point(1, 1, {
@@ -179,6 +197,167 @@ describe('known failure rules', () => {
       visitLeaks: [{ kind: 'name', value: 'Fixture Cluster A One', table: 'visit_systems' }],
     });
     expect(codes([leaked])).toEqual(['groups_in_visit']);
+  });
+
+  it("judges a person's galaxies over consecutive points (I7)", () => {
+    const place = (id: string, kind: string, conceptId: string, parentKey = 'universe', label = id): PlaceView => ({
+      id,
+      key: `${kind}:${conceptId}:factual`,
+      kind,
+      conceptId,
+      parentKey,
+      truthStatus: 'factual',
+      originTransitionId: 't1',
+      label,
+      subject: conceptId.split('.')[0]!,
+    });
+    const learning = place('s-ml', 'system', 'machine-learning');
+    const earth = place('s-earth', 'system', 'earth');
+    const planet = (id: string, topic: string, system: typeof learning) =>
+      place(id, 'planet', `machine-learning.${topic}`, system.key, `Planet ${topic}`);
+    const planets = ['a', 'b', 'c', 'd'].map((topic) => planet(`p-${topic}`, topic, learning));
+    const galaxy = (overrides: Partial<GalaxyView> = {}): GalaxyView => ({
+      systemId: 's-ml',
+      formedAt: '2026-12-12T10:00:00.000Z',
+      revision: 5,
+      ruleVersion: 'galaxy-rule.v1',
+      planetsRequired: 3,
+      planetsAtFormation: 3,
+      ...overrides,
+    });
+    const point = (
+      encounter: number,
+      snapshot: Partial<GalaxiesSnapshot>,
+      stars: GroupsSnapshot['stars'] = [],
+    ): FormationPoint => ({
+      encounter,
+      systems: 0,
+      planets: 0,
+      regions: 0,
+      trustedSupports: 0,
+      references: 0,
+      insufficientOutcomes: {},
+      groups: { ...NO_GROUPS, stars },
+      galaxies: { ...NO_GALAXIES, geographyRevision: 5, ...snapshot },
+    });
+    const codes = (points: FormationPoint[]) =>
+      galaxyViolations('a-reader', points)
+        .map((entry) => entry.code)
+        .sort();
+    const stars = [
+      { systemId: 's-ml', clusterId: 'c1' },
+      { systemId: 's-earth', clusterId: 'c2' },
+    ];
+    const before = point(1, { places: [learning, earth, ...planets.slice(0, 2)] }, stars);
+    const promoted = point(2, { places: [learning, earth, ...planets.slice(0, 3)], galaxies: [galaxy()] }, stars);
+
+    // The rule, stated again for the lab: Machine learning has four topics, so 3; Earth has three, so never.
+    expect(galaxyNumberFor('machine-learning')).toBe(3);
+    expect(galaxyNumberFor('earth')).toBeNull();
+
+    // Healthy: written at the third planet; a later planet leaves it alone.
+    expect(codes([before, promoted])).toEqual([]);
+    expect(
+      codes([before, promoted, point(3, { places: [learning, earth, ...planets], galaxies: [galaxy()] }, stars)]),
+    ).toEqual([]);
+
+    // (a) removed, and changed in any column.
+    expect(codes([promoted, point(3, { places: promoted.galaxies.places }, stars)])).toEqual(['galaxy_removed']);
+    expect(
+      codes([
+        promoted,
+        point(3, { places: promoted.galaxies.places, galaxies: [galaxy({ planetsAtFormation: 4 })] }, stars),
+      ]),
+    ).toEqual(['galaxy_changed']);
+
+    // (b) a place gone or changed, a star moved, once a galaxy exists.
+    expect(
+      codes([
+        before,
+        point(2, { places: [learning, earth, planets[0]!], galaxies: [galaxy({ planetsAtFormation: 3 })] }, stars),
+      ]),
+    ).toContain('place_removed_with_galaxy');
+    const renamed = place('s-earth', 'system', 'earth', 'universe', 'Earth, renamed');
+    expect(
+      codes([
+        before,
+        point(
+          2,
+          { places: [learning, { ...earth, kind: 'star' }, ...planets.slice(0, 3)], galaxies: [galaxy()] },
+          stars,
+        ),
+      ]),
+    ).toContain('place_changed_with_galaxy');
+    expect(
+      codes([before, point(2, { ...promoted.galaxies }, [{ systemId: 's-ml', clusterId: 'c9' }, stars[1]!])]),
+    ).toEqual(['star_moved_with_galaxy']);
+
+    // (c) a place outside the subject that became a galaxy differs, and a star outside it moves.
+    expect(
+      codes([before, point(2, { ...promoted.galaxies, places: [learning, renamed, ...planets.slice(0, 3)] }, stars)]),
+    ).toEqual(['outside_place_moved']);
+    expect(
+      codes([before, point(2, { ...promoted.galaxies }, [stars[0]!, { systemId: 's-earth', clusterId: 'c9' }])]),
+    ).toEqual(['outside_star_moved', 'star_moved_with_galaxy']);
+
+    // (e) too few planets, a subject whose rule says never, a number that is not the rule's, a count that is not the person's.
+    expect(
+      codes([
+        before,
+        point(2, { places: promoted.galaxies.places, galaxies: [galaxy({ planetsAtFormation: 2 })] }, stars),
+      ]),
+    ).toEqual(['galaxy_below_number']);
+    expect(
+      codes([
+        before,
+        point(
+          2,
+          { places: promoted.galaxies.places, galaxies: [galaxy({ planetsRequired: 2, planetsAtFormation: 2 })] },
+          stars,
+        ),
+      ]),
+    ).toEqual(['galaxy_number_not_the_rule']);
+    expect(codes([before, point(2, { places: [...before.galaxies.places], galaxies: [galaxy()] }, stars)])).toEqual([
+      'galaxy_before_planets',
+    ]);
+    expect(
+      codes([
+        before,
+        point(2, { places: promoted.galaxies.places, galaxies: [galaxy({ systemId: 's-earth' })] }, stars),
+      ]),
+    ).toContain('galaxy_for_never_subject');
+
+    // (d) the visit copy: a planet it holds that the person does not, a lost identity at the promotion.
+    const shared = (planetIds: string[], publicId = 'pub-ml') => ({
+      drawnFrom: 5,
+      systems: [
+        {
+          systemId: 's-ml',
+          publicSystemId: publicId,
+          label: 's-ml',
+          planets: planetIds.map((id) => ({
+            planetId: id,
+            publicPlanetId: `pub-${id}`,
+            label: planets.find((p) => p.id === id)!.label,
+          })),
+        },
+      ],
+    });
+    const kept = point(1, { places: [learning, earth, ...planets.slice(0, 2)], visit: shared(['p-a', 'p-b']) }, stars);
+    expect(codes([kept, point(2, { ...promoted.galaxies, visit: shared(['p-a', 'p-b', 'p-c']) }, stars)])).toEqual([]);
+    expect(codes([kept, point(2, { ...promoted.galaxies, visit: shared(['p-a', 'p-b']) }, stars)])).toEqual([
+      'galaxy_in_visit',
+    ]);
+    expect(
+      codes([kept, point(2, { ...promoted.galaxies, visit: shared(['p-a', 'p-b', 'p-c'], 'pub-other') }, stars)]),
+    ).toEqual(['visit_copy_changed_at_promotion']);
+    // A copy drawn from an older map is not judged against the places: it is stale, not wrong.
+    expect(
+      codes([
+        kept,
+        point(2, { ...promoted.galaxies, visit: { ...shared(['p-a', 'p-b', 'p-c']), drawnFrom: 4 } }, stars),
+      ]),
+    ).toEqual([]);
   });
 
   it('keeps every entry narrow: a world-level job failure is never explained', () => {

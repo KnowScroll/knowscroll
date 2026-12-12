@@ -105,6 +105,10 @@ export interface ContentConceptCurrent {
 export interface ContentConceptNodeRevisions {
   compatible_with: Generated<string[]>;
   created_at: Generated<Timestamp>;
+  /**
+   * A system's override of how many of its planets a person must form for the subject to become their galaxy: null = by the rule, 0 = never, 1 to 12 = that number. Systems only.
+   */
+  galaxy_planets: number | null;
   haze: string | null;
   introduced_in: number;
   label: string;
@@ -984,6 +988,17 @@ export interface GeographyDeltas {
   revision: number;
   run_id: string | null;
   transition_id: string;
+  universe_id: string;
+}
+
+export interface GeographyGalaxies {
+  formed_at: Timestamp;
+  planets_at_formation: number;
+  planets_required: number;
+  privacy_epoch: number;
+  revision: number;
+  rule_version: string;
+  system_id: string;
   universe_id: string;
 }
 
@@ -2787,6 +2802,7 @@ export interface DB {
   "experience.sessions": ExperienceSessions;
   "feedback.reports": FeedbackReports;
   "geography.deltas": GeographyDeltas;
+  "geography.galaxies": GeographyGalaxies;
   "geography.group_members": GeographyGroupMembers;
   "geography.objects": GeographyObjects;
   "geography.place_groups": GeographyPlaceGroups;
