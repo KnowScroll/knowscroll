@@ -17,6 +17,7 @@ import { fixtureRecordingHarness } from '../support/recording-harness.js';
 import { clearRecordingPerson, recordingPerson } from '../support/recording-person.js';
 import {
   ask,
+  joined,
   joinRoom,
   makeModerator,
   markUseful,
@@ -68,6 +69,17 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     const read = await world.friends.readProfile(person.authority);
     if (read.kind !== 'ok' || read.value.status !== 'claimed') throw new Error('profile unreadable');
     return { ...person, person: read.value.person };
+  }
+
+  /** Any coarse step: the tests say that there is one, not which. */
+  const someStep: unknown = expect.anything();
+  const someText: unknown = expect.any(String);
+
+  /** What a fellow member reads about `person` under "Not here now" (absent when the person is not listed there). */
+  async function notHereOf(reader: Friend, roomId: string, person: Friend) {
+    const read = unwrap(await world.rooms.members(reader.authority, { version, readId: randomUUID(), roomId }));
+    if (read.status !== 'ready') throw new Error('expected a ready panel');
+    return read.notHere?.find((entry) => entry.person.handle === person.person.handle);
   }
 
   const countOf = async (table: string, column: string, value: string) =>
@@ -203,7 +215,7 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     unwrap(await setPresence(world, erased, roomId));
     expect(await countOf('rooms.room_presence', 'account_id', erased.accountId)).toBe(1);
 
-    // The export holds the person's own choices about AI and says nothing about where they were.
+    // The export holds the person's own choices about AI and when they were last in each room (what other members read as "here 2 days ago").
     const exported = await makeWithPersonalScope(database.db, { lockTimeoutMs: 5_000 })(erased.authority, (scope) =>
       exportCurrentPerson(scope, { accountId: erased.accountId }, openToEveryone),
     );
@@ -211,6 +223,7 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     const section = exported.value.sections['rooms'] as { rooms: Record<string, unknown>[] };
     expect(section.rooms[0]).toMatchObject({ aiLevel: 'quieter', keepMessagesOutOfAi: true });
     expect(section.rooms[0]).toHaveProperty('aiNoticeSeenAt');
+    expect(section).toMatchObject({ lastHereInRooms: [{ room: someText, lastHereAt: someText }] });
     expect(JSON.stringify(section)).not.toMatch(/presence|lastSeen/i);
 
     const receiptId = randomUUID();
@@ -224,17 +237,32 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     expect(await countOf('rooms.members', 'account_id', erased.accountId)).toBe(0);
   });
 
-  it('leaves a person’s room settings and lease alone through a Clear, as it leaves their membership', async () => {
+  it('leaves a person’s room settings alone through a Clear, and erases when they were last here', async () => {
     const { roomId } = await seedRoom(world);
     const person = await namedPerson();
+    const [watcher] = await joined(world, roomId, 1);
     unwrap(await joinRoom(world, person, roomId));
     unwrap(await setPreferences(world, person, roomId, { aiLevel: 'off', keepOut: true }));
     unwrap(await setPresence(world, person, roomId));
+    unwrap(await setPresence(world, person, roomId, 'away'));
+    // Before the Clear another member reads how long ago the person was here.
+    expect(await notHereOf(watcher!, roomId, person)).toEqual({ person: person.person, lastHere: someStep });
+    expect(await countOf('rooms.room_presence', 'account_id', person.accountId)).toBe(1);
+
     await clearRecordingPerson(database, boss, person);
     const cleared = { ...person, authority: { ...person.authority, privacyEpoch: 2 } };
+    // The member stays, with their choices; only the record of when they were here goes.
     const view = await memberView(world, cleared, roomId);
     expect(view.you).toMatchObject({ aiLevel: 'off', keepOut: true });
+    expect(await countOf('rooms.room_presence', 'account_id', person.accountId)).toBe(0);
+    expect(await countOf('rooms.members', 'account_id', person.accountId)).toBe(1);
+    expect(await notHereOf(watcher!, roomId, person)).toEqual({ person: person.person });
+
+    // A fresh lease works again: they are here, and when they close the room the step comes back.
+    unwrap(await setPresence(world, cleared, roomId));
     expect(await countOf('rooms.room_presence', 'account_id', person.accountId)).toBe(1);
+    unwrap(await setPresence(world, cleared, roomId, 'away'));
+    expect(await notHereOf(watcher!, roomId, person)).toEqual({ person: person.person, lastHere: someStep });
   });
 
   it('keeps the room through a Clear and cancels only the asks that were waiting', async () => {
@@ -362,6 +390,16 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     );
     unwrap(await setPresence(world, person, roomId));
     unwrap(await setPresence(world, staying, roomId));
+    // How far each has read in General: their own bookkeeping, with no words in it.
+    for (const reader of [person, staying])
+      unwrap(
+        await world.rooms.markRead(reader.authority, {
+          version,
+          roomId,
+          discussionId: general,
+          throughSequence: theirs.messageSequence,
+        }),
+      );
     const written = await world.db
       .selectFrom('rooms.messages')
       .select('recorded_at')
@@ -414,6 +452,9 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     expect(await marks(theirs.messageId)).toEqual([]);
     expect(await countOf('rooms.read_positions', 'account_id', person.accountId)).toBe(0);
     expect(await countOf('rooms.read_positions', 'account_id', staying.accountId)).toBe(1);
+    // How far they had read goes with them, and the other member's mark stays.
+    expect(await countOf('rooms.discussion_reads', 'account_id', person.accountId)).toBe(0);
+    expect(await countOf('rooms.discussion_reads', 'account_id', staying.accountId)).toBe(1);
     expect(
       await world.db
         .selectFrom('rooms.summaries')
@@ -600,6 +641,7 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     await clearRecordingPerson(database, boss, person);
     expect(await countOf('rooms.message_useful', 'account_id', person.accountId)).toBe(1);
     expect(await countOf('rooms.read_positions', 'account_id', person.accountId)).toBe(1);
+    expect(await countOf('rooms.discussion_reads', 'account_id', person.accountId)).toBe(1);
     expect(
       await world.db.selectFrom('rooms.summaries').select('state').where('summary_id', '=', summaryId).execute(),
     ).toEqual([{ state: 'ready' }]);

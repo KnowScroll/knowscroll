@@ -1,14 +1,11 @@
 import type { InhabitantStatus } from '@knowscroll/client-core';
-import type { PublicPersonRef, RoomKit, RoomMessage, RoomYou } from '@knowscroll/contracts';
+import type { PublicPersonRef, RoomKit, RoomYou } from '@knowscroll/contracts';
 import { content, printed } from '@knowscroll/design-tokens';
 import type { MentionFace, MentionOption } from '../conversations/mention-input';
 import { initialOf } from '../conversations/person-avatar';
 import { residentColourOf } from './identity/room-emblem';
 import { contrastOf } from './identity/room-ground';
 import { personColourOf } from './person-look';
-
-/** The most people the menu offers under "In this room": the ones who spoke most lately. */
-const ROOM_PEOPLE_MAX = 20;
 
 /** Cream or ink, whichever reads on this colour. */
 const foregroundOn = (colour: string): string =>
@@ -68,28 +65,9 @@ const personOption = (person: PublicPersonRef, section: 'here' | 'room'): Mentio
 };
 
 /**
- * The people the screen has seen speak in this discussion, the latest speaker first, never the reader and never someone
- * in `leaveOut`. The room has no member list to read, so the menu's "In this room" is what the discussion shows; the
- * server decides again at send time, and a name that is not a current member stays plain words.
- */
-export function peopleSeen(
-  messages: readonly RoomMessage[],
-  ownPersonId: string | undefined,
-  leaveOut: ReadonlySet<string>,
-): readonly PublicPersonRef[] {
-  const seen = new Map<string, PublicPersonRef>();
-  for (const message of [...messages].reverse()) {
-    if (message.status !== 'available' || message.blockedByYou === true || message.author.kind !== 'person') continue;
-    const { personId } = message.author;
-    if (personId !== ownPersonId && !leaveOut.has(personId) && !seen.has(personId)) seen.set(personId, message.author);
-  }
-  return [...seen.values()].slice(0, ROOM_PEOPLE_MAX);
-}
-
-/**
  * Everyone the reader can @-mention in this discussion, in the order the menu draws them (V6 P04): people with a fresh
- * presence lease ("Here now"), the other people of the room ("In this room"), then the residents ("Living here"; none
- * when the room has none). Residents keep their reasons for being unavailable.
+ * presence lease ("Here now"), the room's other current members, as the room's people read gives them ("In this room"; none in a room too big to
+ * list its members), then the residents ("Living here"; none when the room has none). Residents keep their reasons for being unavailable.
  */
 export function roomMentionOptions(input: {
   readonly hereNow: readonly PublicPersonRef[];

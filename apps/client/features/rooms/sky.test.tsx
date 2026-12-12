@@ -1,10 +1,13 @@
+import { useState } from 'react';
 import type * as React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { AccountScope, RoomSkyController, RoomSkyState } from '@knowscroll/client-core';
 import type { RoomDebate, RoomSky } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { DebateCard } from './debate-card';
-import { NowStrip } from './now-strip';
+import { ChannelList } from './channel-list';
+import { channelsState, member, roomState } from './room-fixtures';
+import { RoomMenu } from './room-menu';
 import { StartTopicSheet } from './start-topic-sheet';
 
 const mockPush = jest.fn();
@@ -14,16 +17,46 @@ jest.mock('expo-router', () => ({
 const mockSky: { current: { controller: Partial<RoomSkyController>; state: Partial<RoomSkyState> } } = {
   current: { controller: {}, state: {} },
 };
-jest.mock('./use-room', () => ({ useRoomSky: () => mockSky.current }));
+jest.mock('./use-room', () => ({ useRoomSky: () => mockSky.current, useRoomTopics: () => undefined }));
 
 const id = (n: number) => `0199e000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 
 const wrap = (node: React.ReactNode) =>
   render(<DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>{node}</DisplayProvider>);
 
-describe('the Now strip and the room’s sky', () => {
+describe('the room’s sky', () => {
   const sky = (patch: Partial<RoomSky> = {}): RoomSky => ({ lit: 3, of: 7, state: 'forming', finished: 0, ...patch });
   const scope = {} as AccountScope;
+  /** The sky as the room menu opens it: the menu's Room sky row, then the page. */
+  const openSkyOf = async (value: RoomSky) => {
+    function Menu() {
+      const [visible, setVisible] = useState(true);
+      return (
+        <RoomMenu
+          scope={scope}
+          view={member({ sky: value })}
+          controller={{} as never}
+          state={roomState()}
+          visible={visible}
+          onClose={() => setVisible(false)}
+        />
+      );
+    }
+    const shown = await wrap(<Menu />);
+    await fireEvent.press(screen.getByTestId('menu-sky'));
+    return shown;
+  };
+  const listOf = (value: RoomSky) => (
+    <ChannelList
+      view={member({ sky: value })}
+      channels={channelsState()}
+      current={{ kind: 'general' }}
+      onOpen={jest.fn()}
+      onWatch={jest.fn()}
+      onAllThreads={jest.fn()}
+      onRoomMenu={jest.fn()}
+    />
+  );
   const skyView = (patch: Record<string, unknown> = {}) => ({
     status: 'ready',
     sky: sky(),
@@ -37,21 +70,20 @@ describe('the Now strip and the room’s sky', () => {
   });
 
   it('shows the sky as "3 of 7", never a number of people, and no Today chip', async () => {
-    await wrap(<NowStrip scope={scope} roomId={id(1)} sky={sky()} />);
-    expect(screen.getByLabelText('Room sky, 3 of 7 stars')).toBeOnTheScreen();
-    expect(screen.queryByText(/online|here/i)).not.toBeOnTheScreen();
+    await wrap(listOf(sky()));
+    expect(screen.getByLabelText('Room sky: 3 of 7 stars')).toBeOnTheScreen();
+    expect(screen.queryByText(/online/i)).not.toBeOnTheScreen();
     expect(screen.queryByTestId('now-today')).not.toBeOnTheScreen();
   });
 
   it('shows an empty sky as "0 of 7"', async () => {
-    await wrap(<NowStrip scope={scope} roomId={id(1)} sky={sky({ lit: 0 })} />);
-    expect(screen.getByLabelText('Room sky, 0 of 7 stars')).toBeOnTheScreen();
+    await wrap(listOf(sky({ lit: 0 })));
+    expect(screen.getByLabelText('Room sky: 0 of 7 stars')).toBeOnTheScreen();
   });
 
-  it('opens the sky: lit stars are buttons that say which moment they were, the rest are only marks', async () => {
+  it('opens the sky from the room menu: lit stars are buttons that say which moment they were, the rest are only marks', async () => {
     mockSky.current = { controller: {}, state: { phase: 'ready', view: skyView() as never, working: false } };
-    await wrap(<NowStrip scope={scope} roomId={id(1)} sky={sky()} />);
-    await fireEvent.press(screen.getByTestId('now-sky'));
+    await openSkyOf(sky());
     expect(screen.getByTestId('sky-line')).toHaveTextContent('3 of 7 stars');
     expect(screen.getByRole('button', { name: 'Star 1 of 7' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Star 3 of 7' })).toBeOnTheScreen();
@@ -90,8 +122,7 @@ describe('the Now strip and the room’s sky', () => {
           ...state,
         },
       };
-      await wrap(<NowStrip scope={scope} roomId={id(1)} sky={sky({ lit: 5 })} />);
-      await fireEvent.press(screen.getByTestId('now-sky'));
+      await openSkyOf(sky({ lit: 5 }));
     };
 
     it('lists each lit star’s moment below the art, newest first, in the words the server read for this reader', async () => {
@@ -114,13 +145,13 @@ describe('the Now strip and the room’s sky', () => {
       expect(screen.queryByRole('link', { name: /An answer marked useful · 26 Oct/ })).not.toBeOnTheScreen();
       expect(screen.queryByRole('link', { name: /An answer marked useful · 22 Oct/ })).not.toBeOnTheScreen();
       await fireEvent.press(screen.getByRole('link', { name: 'Asha’s answer marked useful · 25 Oct, open it' }));
-      expect(mockPush).toHaveBeenLastCalledWith(`/rooms/${id(1)}/t/${id(80)}`);
+      expect(mockPush).toHaveBeenLastCalledWith(`/rooms/${member().room.roomId}/t/${id(80)}`);
     });
 
     it('opens a debate’s discussion from its moment, and closes the sheet first', async () => {
       await openSky({});
       await fireEvent.press(screen.getByRole('link', { name: 'Debate closed: Is Pluto a planet? · 24 Oct, open it' }));
-      expect(mockPush).toHaveBeenLastCalledWith(`/rooms/${id(1)}/t/${id(81)}`);
+      expect(mockPush).toHaveBeenLastCalledWith(`/rooms/${member().room.roomId}/t/${id(81)}`);
       expect(screen.queryByTestId('star-moments')).not.toBeOnTheScreen();
     });
 
@@ -146,8 +177,7 @@ describe('the Now strip and the room’s sky', () => {
         view: skyView({ sky: sky({ lit: 7, state: 'naming', finished: 1 }), naming }) as never,
       },
     };
-    await wrap(<NowStrip scope={scope} roomId={id(1)} sky={sky({ lit: 7, state: 'naming', finished: 1 })} />);
-    await fireEvent.press(screen.getByTestId('now-sky'));
+    await openSkyOf(sky({ lit: 7, state: 'naming', finished: 1 }));
     expect(screen.getByText('Name this constellation')).toBeOnTheScreen();
     expect(screen.queryByText(/\d votes?$/)).not.toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId('sky-name-1'));
@@ -171,10 +201,7 @@ describe('the Now strip and the room’s sky', () => {
         view: skyView({ sky: sky({ lit: 7, state: 'naming', finished: 1 }), naming }) as never,
       },
     };
-    const first = await wrap(
-      <NowStrip scope={scope} roomId={id(1)} sky={sky({ lit: 7, state: 'naming', finished: 1 })} />,
-    );
-    await fireEvent.press(screen.getByTestId('now-sky'));
+    const first = await openSkyOf(sky({ lit: 7, state: 'naming', finished: 1 }));
     expect(screen.getByLabelText('The Kite, 2 votes')).toBeOnTheScreen();
     await first.unmount();
     const named = sky({ lit: 7, state: 'named', finished: 1, constellationName: 'The Kite' });
@@ -182,8 +209,7 @@ describe('the Now strip and the room’s sky', () => {
       controller: {},
       state: { phase: 'ready', working: false, view: skyView({ sky: named }) as never },
     };
-    await wrap(<NowStrip scope={scope} roomId={id(1)} sky={named} />);
-    await fireEvent.press(screen.getByTestId('now-sky'));
+    await openSkyOf(named);
     expect(screen.getByText(/Seven stars, named The Kite/)).toBeOnTheScreen();
     expect(screen.queryByText('Name this constellation')).not.toBeOnTheScreen();
   });

@@ -1,7 +1,7 @@
 /**
  * People and residents together in a room's Feed (v3 R-8b, second part; D-275 to D-279) over real PostgreSQL, with library assets
  * admitted through the real import use case and the real reasoning harness over a CI fixture model (never provider output). A
- * resident's profile and the live strip above General are read from rows that exist; a resident joins a member's post only through the room's own router, within its caps and ledger; an
+ * resident's profile is read from rows that exist; a resident joins a member's post only through the room's own router, within its caps and ledger; an
  * idle room makes no call.
  */
 import { randomUUID } from 'node:crypto';
@@ -23,9 +23,7 @@ import {
   votePost,
 } from '../support/rooms-feed.js';
 import {
-  hideMessage,
   joined,
-  makeModerator,
   memberView,
   readDiscussion,
   roomScope,
@@ -37,7 +35,7 @@ import {
   unwrap,
   type RoomWorld,
 } from '../support/rooms.js';
-import { friendCommand, type Friend } from '../support/talk.js';
+import type { Friend } from '../support/talk.js';
 
 const HOUR = 3_600_000;
 const MINUTE = 60_000;
@@ -95,7 +93,6 @@ describe('people and residents in the Feed (real PostgreSQL, CI fixture model)',
         ).execute(world.db)
       ).rows[0]!.n,
     );
-  const live = async (reader: Friend, roomId: string) => (await memberView(world, reader, roomId)).live;
 
   describe('resident introductions', () => {
     // Migration 0139 deleted the `intro` discussions and their kind; the database refuses a new one and nothing makes one.
@@ -190,102 +187,6 @@ describe('people and residents in the Feed (real PostgreSQL, CI fixture model)',
       const view = await readDiscussion(world, asha, roomId, profile.recent[0]!.discussionId);
       if (view.status !== 'ready') throw new Error('expected ready');
       expect(view.messages[0]!.messageId).toBe(messageId);
-    });
-  });
-
-  describe('the live strip above General', () => {
-    it('says nothing in a room where nothing has been posted, however long it is open', async () => {
-      const { roomId, people } = await scene(2);
-      const [asha] = people as [Friend];
-      expect(await live(asha, roomId)).toBeUndefined();
-      at(30 * HOUR);
-      expect(await live(asha, roomId)).toBeUndefined();
-    });
-
-    it('tells who posted and who replied, newest first, from the rows that exist, and nothing else about anyone', async () => {
-      const reel = await libraryReel(world.db, 'A Reel for the strip');
-      const { roomId, people } = await scene(3);
-      const [asha, ravi] = people as [Friend, Friend];
-      const post = await posted(asha, roomId, assetLink(reel));
-      at(20 * MINUTE);
-      unwrap(await say(world, ravi, roomId, post, 'Which arc is the far one?'));
-      at(25 * MINUTE);
-      const strip = (await live(ravi, roomId))!;
-      expect(strip.map((event) => [event.kind, event.by.kind, event.discussionId])).toEqual([
-        ['replied', 'person', post],
-        ['posted', 'person', post],
-      ]);
-      expect(strip[0]).toMatchObject({
-        at: new Date(START.getTime() + 20 * MINUTE).toISOString(),
-        by: { person: { personId: ravi.person.personId }, you: true },
-      });
-      expect(strip[1]).toMatchObject({ by: { person: { personId: asha.person.personId }, you: false } });
-      for (const event of strip) expect(Object.keys(event).sort()).toEqual(['at', 'by', 'discussionId', 'kind']);
-      expect(JSON.stringify(strip)).not.toMatch(/online|here now|count|total|watch|read/i);
-    });
-
-    it('names a resident that posted, shows at most three, and drops what is a day old', async () => {
-      await libraryScroll(world.db, 'A Scroll a resident finds', 10);
-      const reels = [
-        await libraryReel(world.db, 'One', 300),
-        await libraryReel(world.db, 'Two', 200),
-        await libraryReel(world.db, 'Three', 100),
-      ];
-      const { roomId, slug, people } = await scene(4);
-      const [asha, ravi, kenji, lena] = people as [Friend, Friend, Friend, Friend];
-      await posted(asha, roomId, assetLink(reels[0]!));
-      at(HOUR);
-      await posted(ravi, roomId, assetLink(reels[1]!));
-      at(2 * HOUR);
-      const { look } = feedHeartbeat(world, () => find());
-      expect((await look(slug)).find).toMatchObject({ kind: 'posted' });
-      at(3 * HOUR);
-      await posted(kenji, roomId, assetLink(reels[2]!));
-      const strip = (await live(lena, roomId))!;
-      expect(strip).toHaveLength(3);
-      expect(strip.map((event) => event.by.kind)).toEqual(['person', 'ai', 'person']);
-      expect(strip[1]!.by).toMatchObject({ kind: 'ai', name: 'Nova', label: 'AI · Explainer' });
-      at(30 * HOUR);
-      expect(await live(lena, roomId)).toBeUndefined();
-    });
-
-    it('leaves out what a reader whose AI is Off is not told of, a person the reader blocked, and a post a moderator removed', async () => {
-      await libraryScroll(world.db, 'A Scroll for the levels of the strip', 10);
-      const reel = await libraryReel(world.db, 'A Reel of a blocked person', 200);
-      const second = await libraryReel(world.db, 'A Reel a moderator removes', 100);
-      const { roomId, slug, people } = await scene(5);
-      const [moderator, asha, ravi, off, kenji] = people as [Friend, Friend, Friend, Friend, Friend];
-      await makeModerator(world, slug, moderator);
-      const { look } = feedHeartbeat(world, () => find());
-      await look(slug);
-      at(MINUTE);
-      await posted(asha, roomId, assetLink(reel));
-      at(2 * MINUTE);
-      const removed = await posted(ravi, roomId, assetLink(second));
-      unwrap(await setPreferences(world, off, roomId, { aiLevel: 'off' }));
-      expect((await live(off, roomId))!.map((event) => event.by.kind)).toEqual(['person', 'person']);
-      expect((await live(kenji, roomId))!.map((event) => event.by.kind)).toEqual(['person', 'person', 'ai']);
-      unwrap(await friendCommand(world.friends, kenji, asha, 'block'));
-      expect(
-        (await live(kenji, roomId))!.every(
-          (event) => event.by.kind !== 'person' || event.by.person.personId !== asha.person.personId,
-        ),
-      ).toBe(true);
-      expect(
-        (await live(ravi, roomId))!.some(
-          (event) => event.by.kind === 'person' && event.by.person.personId === asha.person.personId,
-        ),
-      ).toBe(true);
-      // A reply under the post is an event of its own, until the post it answers is removed.
-      at(3 * MINUTE);
-      unwrap(await say(world, kenji, roomId, removed, 'The tides are the interesting part.'));
-      expect((await live(ravi, roomId))!.map((event) => event.kind)).toContain('replied');
-      const view = await readDiscussion(world, moderator, roomId, removed);
-      if (view.status !== 'ready') throw new Error('expected ready');
-      unwrap(await hideMessage(world, moderator, roomId, removed, view.messages[0]!.messageId));
-      const afterRemoval = (await live(ravi, roomId))!;
-      expect(afterRemoval.map((event) => event.discussionId)).not.toContain(removed);
-      expect(afterRemoval.map((event) => event.kind)).not.toContain('replied');
     });
   });
 

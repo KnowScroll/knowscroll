@@ -421,3 +421,7 @@ discussion through a composite foreign key, comes after its original and is set 
 then validated). `rooms.message_reactions` holds one row per person, kind and message, with Talk's five kinds. `rooms.message_mentions` holds the
 mentions of a message as the server checked them (a person by account or a resident by name, with the offset and length in the text). Both new
 tables are declared for erasure. Additive for older processes, which never write them.
+
+0141 adds `rooms.discussion_reads` (#961, D-499): one read mark per member and discussion, moved only forward when the member is shown that
+channel, which decides a channel list row's "new" dot. A new table, declared for erasure (kept by a Clear, deleted with the account and when the
+member leaves or is removed). Additive for older processes, which never write it.

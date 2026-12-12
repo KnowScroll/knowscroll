@@ -1,15 +1,12 @@
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { AccountScope, RoomSkyController, RoomSkyState } from '@knowscroll/client-core';
 import { momentsOfCurrent, skyLine, starMomentWords, starsOfCurrent } from '@knowscroll/client-core';
 import type { RoomNaming, RoomSky } from '@knowscroll/contracts';
 import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
-import { Banner, BottomSheet, Skeleton, Text } from '@knowscroll/ui';
-import { closeThen } from '../../platform/close-then';
+import { Banner, Skeleton, Text } from '@knowscroll/ui';
 import { ChoiceRow } from './choice-row';
 import { ConstellationView } from './constellation-view';
-import { discussionHref } from './room-links';
 import { StarMoments } from './star-moments';
 import { closesWords } from './sky-words';
 import { useRoomSky } from './use-room';
@@ -122,37 +119,7 @@ function SkyBody({
 }
 
 /**
- * The room's sky (R3 E5): the constellation being made, a tap on a star for its moment, how each star was
- * earned and the name vote while one is open. A star says what happened, on which day and, where the room names them, whose answer
- * it was; no number counts people.
- */
-export function SkySheet({
-  scope,
-  roomId,
-  visible,
-  onClose,
-}: {
-  readonly scope: AccountScope;
-  readonly roomId: string;
-  readonly visible: boolean;
-  readonly onClose: () => void;
-}) {
-  const router = useRouter();
-  return (
-    // `fit`: the title and Close stay in view and the sky scrolls under them, whatever the text size (the list of
-    // moments makes it taller than a phone).
-    <BottomSheet visible={visible} title="Room sky" onClose={onClose} testID="sky-sheet" fit>
-      <SkyContent
-        scope={scope}
-        roomId={roomId}
-        onOpenMoment={(discussionId) => closeThen(onClose, () => router.push(discussionHref(roomId, discussionId)))}
-      />
-    </BottomSheet>
-  );
-}
-
-/**
- * Reads the sky while the sheet is open: a closed sheet mounts nothing, so a room that never opens it never asks. `onOpenMoment`
+ * Reads the sky while the room menu's Room sky page is open: a closed page mounts nothing, so a room that never opens it never asks. `onOpenMoment`
  * opens the discussion a star's moment lives in; the caller closes the sheet it sits in first.
  */
 export function SkyContent({

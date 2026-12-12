@@ -28,6 +28,7 @@ import {
   StopWatchSchema,
   WatchJoinedAcceptanceSchema,
   WatchLeftAcceptanceSchema,
+  WatchReelSchema,
   WatchReelsSchema,
   WatchStartedAcceptanceSchema,
   WatchStoppedAcceptanceSchema,
@@ -447,24 +448,6 @@ export const RoomFeedPersonSchema = z.strictObject({
 });
 export type RoomFeedPerson = z.infer<typeof RoomFeedPersonSchema>;
 
-/** The most events the live strip above General shows. */
-export const ROOM_LIVE_EVENTS_MAX = 3;
-
-/**
- * One thing that happened in the Feed lately, for the live strip above General (v3 R-8b, D-276): who posted, or who replied under a
- * post, and when. It is read from the rows the Feed already holds, so it is never made up: no event without a post or a reply, no
- * count of people, nothing about who is here. A resident's post is left out for a reader whose AI level is Off, and a
- * person the reader blocked is left out.
- */
-export const RoomLiveEventSchema = z.strictObject({
-  kind: z.enum(['posted', 'replied']),
-  by: z.discriminatedUnion('kind', [AiAuthorSchema, RoomFeedPersonSchema]),
-  at: z.iso.datetime(),
-  /** The post it is about: the strip opens it. */
-  discussionId: UuidSchema,
-});
-export type RoomLiveEvent = z.infer<typeof RoomLiveEventSchema>;
-
 /**
  * Read the room's Feed. `sort` is Hot unless the member asks for another; `window` only matters for Top and is a week unless
  * asked (D-274). Reading is not an event: it creates no evidence.
@@ -657,8 +640,6 @@ export const RoomViewSchema = z.discriminatedUnion('status', [
     sky: RoomSkySchema,
     /** Whether a Reel can be watched together, or one is on (v3 R-10). Absent when the room's topic has no Reel. Names no person and no number. */
     watch: RoomWatchStripSchema.optional(),
-    /** The newest find a resident posted that this reader may see (v3 R-8). Absent when there is none, or the reader's AI is Off. */
-    live: z.array(RoomLiveEventSchema).max(ROOM_LIVE_EVENTS_MAX).optional(),
     /** Questions waiting for a person, and the caller's own that a person answered (v3 R-7). Absent when both are none. */
     questions: RoomQuestionsSchema.optional(),
   }),
@@ -1276,6 +1257,138 @@ export const RoomTopicsSchema = z.discriminatedUnion('status', [
   }),
 ]);
 
+// --- The channel list, the people and the read mark (Rooms v6, v5 layout) ------------------------
+
+/** The most threads the channel list names itself; the rest are one tap away on the full thread page. */
+export const ROOM_THREADS_LISTED_MAX = 6;
+/**
+ * A room of at most this many members lists them by name, with when each was last here. Engine rooms hold four to eight and
+ * private rooms twenty; a bigger room (an older public one) still says who is here now and never lists the others.
+ */
+export const ROOM_MEMBERS_LISTED_MAX = 20;
+
+/**
+ * What a row of the channel list is: General, the Feed, a topic a moderator pinned (a channel of its own), or a thread (a Scroll's
+ * thread, a question, a debate, any other topic). It decides the row's icon and the one small line under its name.
+ */
+export const RoomChannelKindSchema = z.enum(['general', 'feed', 'pinned', 'scroll', 'question', 'debate', 'topic']);
+export type RoomChannelKind = z.infer<typeof RoomChannelKindSchema>;
+
+/**
+ * One row of the list. Every row has the same shape: what it is called, one small line of facts (never prose), and whether it holds
+ * something the reader has not seen. `discussionId` is the discussion the row opens; for the Feed it is the newest post, which is
+ * also the one to mark read (the Feed's own mark is the latest of the reader's marks on its posts).
+ */
+export const RoomChannelRowSchema = z.strictObject({
+  discussionId: UuidSchema,
+  kind: RoomChannelKindSchema,
+  title: DiscussionTitle,
+  /** A message from someone else, that the reader can see, came after what they last read (or after they joined, if they never opened it). */
+  isNew: z.boolean(),
+  /** The Scroll or Reel a thread hangs off, for its thumbnail. */
+  root: ConversationContentProjectionSchema.optional(),
+  lastActivityAt: z.iso.datetime(),
+  /** Messages in it that are shown. Absent on the Feed, whose posts are not messages of one discussion. */
+  replyCount: Counter.optional(),
+  /** Who spoke (or, on the Feed, posted) last, as a name and whether it is a resident; absent when the reader blocked them. */
+  lastReplyBy: z.strictObject({ name: z.string().min(1).max(80), ai: z.boolean() }).optional(),
+  /** A question no person but its asker has answered yet. */
+  waiting: z.literal(true).optional(),
+  /** When a debate that is still open closes. */
+  closesAt: z.iso.datetime().optional(),
+});
+export type RoomChannelRow = z.infer<typeof RoomChannelRowSchema>;
+
+/** The Watch together session that is on, as the row at the top of the list. Names no person and no number. */
+export const RoomChannelWatchSchema = z.strictObject({
+  sessionId: UuidSchema,
+  title: WatchReelSchema.shape.title,
+  live: z.literal(true),
+});
+export type RoomChannelWatch = z.infer<typeof RoomChannelWatchSchema>;
+
+export const ReadRoomChannelsSchema = z.strictObject({ ...Read, roomId: UuidSchema });
+/**
+ * The room's list of channels and threads, in the order the screen draws: a live Watch together row, then General, the Feed (only once
+ * it holds a post the reader may see) and pinned topics, then the first threads by the Hot order. The full set of threads, with its
+ * Hot, New and Unanswered sorts, is the topics list. Only a member reads it; everyone else gets the same answer as for a room that is
+ * not there. Reading creates nothing and tells nobody.
+ */
+export const RoomChannelsSchema = z.discriminatedUnion('status', [
+  z.strictObject({ ...ScopedRead, status: z.literal('unavailable') }),
+  z.strictObject({
+    ...ScopedRead,
+    status: z.literal('ready'),
+    roomId: UuidSchema,
+    watch: RoomChannelWatchSchema.optional(),
+    channels: z.array(RoomChannelRowSchema).max(DISCUSSIONS_LISTED_MAX),
+    threads: z.strictObject({
+      rows: z.array(RoomChannelRowSchema).max(ROOM_THREADS_LISTED_MAX),
+      /** How many threads the room has (up to the most one read ranks), so "All N" can say it. */
+      total: Counter,
+    }),
+  }),
+]);
+export type RoomChannels = z.infer<typeof RoomChannelsSchema>;
+
+/**
+ * How long ago someone was last here, in steps too coarse to read a timestamp off: hours today, last night, days, weeks, long ago.
+ * The server picks the step; no answer carries the time.
+ */
+export const RoomLastHereSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('today_hours'), hours: z.number().int().min(1).max(23) }),
+  z.strictObject({ kind: z.literal('last_night') }),
+  z.strictObject({ kind: z.literal('days'), days: z.number().int().min(1).max(6) }),
+  z.strictObject({ kind: z.literal('weeks'), weeks: z.number().int().min(1).max(4) }),
+  z.strictObject({ kind: z.literal('long_ago') }),
+]);
+export type RoomLastHere = z.infer<typeof RoomLastHereSchema>;
+
+export const ReadRoomMembersSchema = z.strictObject({ ...Read, roomId: UuidSchema });
+/**
+ * Who is in the room, for the people panel: who has it open now (the reader first), the other current members with how long ago they were
+ * last here (only in a room of at most `ROOM_MEMBERS_LISTED_MAX` members), and the residents with their one-line role. A person the
+ * reader blocked, a person with no public profile, and anyone who left or was removed are in none of the lists.
+ */
+export const RoomMembersSchema = z.discriminatedUnion('status', [
+  z.strictObject({ ...ScopedRead, status: z.literal('unavailable') }),
+  z.strictObject({
+    ...ScopedRead,
+    status: z.literal('ready'),
+    roomId: UuidSchema,
+    here: z.array(RoomFaceSchema).max(ROOM_MEMBERS_LISTED_MAX),
+    /** Absent in a room of more than `ROOM_MEMBERS_LISTED_MAX` members. `lastHere` is absent for a member who never opened the room. */
+    notHere: z
+      .array(z.strictObject({ person: PublicPersonRefSchema, lastHere: RoomLastHereSchema.optional() }))
+      .max(ROOM_MEMBERS_LISTED_MAX)
+      .optional(),
+    residents: z.array(RoomInhabitantSchema).max(4),
+    /** How many current members the room has. */
+    memberCount: Counter,
+  }),
+]);
+export type RoomMembers = z.infer<typeof RoomMembersSchema>;
+
+/**
+ * The reader has looked at a discussion up to this message, so its dot goes. Private bookkeeping: no receipt, nothing announced, and
+ * the mark only ever moves forward, so the same call again, or an older one arriving late, changes nothing. A number beyond the newest
+ * message counts as the newest, so a mark can never cover a message that does not exist yet.
+ */
+export const MarkRoomReadSchema = z.strictObject({
+  version: Version,
+  roomId: UuidSchema,
+  discussionId: UuidSchema,
+  throughSequence: Revision,
+});
+export const RoomReadMarkSchema = z.strictObject({
+  version: Version,
+  scope: ConversationScopeSchema,
+  roomId: UuidSchema,
+  discussionId: UuidSchema,
+  /** Where the mark stands now. */
+  readThroughSequence: Counter,
+});
+
 /**
  * Marks a message Useful, or takes the mark back (R3 B2). One mark per member per message, never on one's own message,
  * and there is no downvote. The same value again is accepted. It is conversation, never evidence.
@@ -1341,6 +1454,8 @@ export const roomsRoomContract = {
   presence: roomsPost('/v1/rooms/presence', SetRoomPresenceSchema, RoomPresenceAckSchema),
   dismissAway: roomsPost('/v1/rooms/away/dismiss', DismissAwaySchema, AwayDismissalSchema),
   topics: roomsPost('/v1/rooms/topics/list', ReadRoomTopicsSchema, RoomTopicsSchema),
+  channels: roomsPost('/v1/rooms/channels/read', ReadRoomChannelsSchema, RoomChannelsSchema),
+  people: roomsPost('/v1/rooms/members/read', ReadRoomMembersSchema, RoomMembersSchema),
   moderate: roomsPost('/v1/rooms/moderate', ModerateRoomSchema, RoomModerationAcceptanceSchema),
   reports: roomsPost('/v1/rooms/reports', ReadRoomReportsSchema, RoomReportsSchema),
   stations: roomsPost('/v1/rooms/stations', ReadRoomStationsSchema, RoomStationsSchema),
@@ -1350,6 +1465,7 @@ export const roomsRoomContract = {
 export const roomsDiscussionContract = {
   createDiscussion: roomsPost('/v1/rooms/discussions/create', CreateDiscussionSchema, DiscussionCreationSchema),
   readDiscussion: roomsPost('/v1/rooms/discussions/read', ReadDiscussionSchema, DiscussionViewSchema),
+  markRead: roomsPost('/v1/rooms/discussions/mark-read', MarkRoomReadSchema, RoomReadMarkSchema),
   history: roomsPost('/v1/rooms/discussions/history', ReadDiscussionHistorySchema, DiscussionHistoryPageSchema),
   changes: roomsPost('/v1/rooms/discussions/changes', ReadDiscussionChangesSchema, DiscussionChangesPageSchema),
   send: roomsPost('/v1/rooms/discussions/send', SendRoomMessageSchema, RoomMessageAcceptanceSchema),
@@ -1499,6 +1615,72 @@ export const ROOM_COUNT_AND_ACTIVITY_FIELDS: readonly {
     view: 'ready',
     path: 'topics.usefulCount',
     why: 'how many marks of Useful its answers have: shown on the topic, never on a message or to an author',
+  },
+  {
+    route: 'channels',
+    view: 'ready',
+    path: 'channels.lastActivityAt',
+    why: 'when the channel last had a message: the Feed row says how long ago it was posted to (v5 screen V5_P02)',
+  },
+  {
+    route: 'channels',
+    view: 'ready',
+    path: 'channels.replyCount',
+    why: 'how many messages the channel shows: the one small line of its row (V5_P02)',
+  },
+  {
+    route: 'channels',
+    view: 'ready',
+    path: 'channels.lastReplyBy',
+    why: 'who spoke or posted last, as a name and whether it is an AI: the row names them (V5_P02); left out for a blocked person',
+  },
+  {
+    route: 'channels',
+    view: 'ready',
+    path: 'threads.rows.lastActivityAt',
+    why: 'when the thread last had a message: the list is in the Hot order, which reads it (V5_P02)',
+  },
+  {
+    route: 'channels',
+    view: 'ready',
+    path: 'threads.rows.replyCount',
+    why: 'how many messages the thread shows: "4 replies" under its name (V5_P02)',
+  },
+  {
+    route: 'channels',
+    view: 'ready',
+    path: 'threads.rows.lastReplyBy',
+    why: 'who spoke last in the thread, as a name and whether it is an AI; left out for a blocked person',
+  },
+  {
+    route: 'channels',
+    view: 'ready',
+    path: 'threads.total',
+    why: 'how many threads the room has, for "All N" (V5_P02, V5_03)',
+  },
+  {
+    route: 'people',
+    view: 'ready',
+    path: 'here',
+    why: 'who has the room open now, by public profile, the reader first and never an AI: "Here now" (V6_D01, V5_P03)',
+  },
+  {
+    route: 'people',
+    view: 'ready',
+    path: 'notHere',
+    why: 'the other current members of a room of at most 20 people, who are not here now: a room that small lists its members (V6_D01, V6_P04)',
+  },
+  {
+    route: 'people',
+    view: 'ready',
+    path: 'notHere.lastHere',
+    why: 'how long ago a member was last here, in a coarse step (hours today, last night, days, weeks, long ago) and never a time: a room of at most 20 people lists its members (V6_D01, V6_P04)',
+  },
+  {
+    route: 'people',
+    view: 'ready',
+    path: 'memberCount',
+    why: 'current members, for the footer line of the people panel: a room of at most 20 people lists its members (V6_D01, V6_P04)',
   },
   {
     route: 'preferences',

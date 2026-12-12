@@ -30,6 +30,7 @@ export function Composer({
   onCancelReply,
   focusSignal,
   mentions,
+  onPlus,
 }: {
   readonly name: string;
   readonly value: string;
@@ -41,6 +42,8 @@ export function Composer({
   readonly focusSignal?: number | undefined;
   /** Only rooms supply this roster (people and residents, in the order the menu draws them). Other conversation composers retain their existing behavior. */
   readonly mentions?: readonly MentionOption[];
+  /** Only a room's channel supplies this: the "+" before the box, which opens what can be added (share, a new thread). */
+  readonly onPlus?: (() => void) | undefined;
 }) {
   const theme = useTalkTheme();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
@@ -49,6 +52,7 @@ export function Composer({
   }, [focusSignal]);
   const type = useTypeStyle('bodyS');
   const sendFocus = useFocusRing('onDark');
+  const plusFocus = useFocusRing('onDark');
   const [focused, setFocused] = useState(false);
   const [caret, setCaret] = useState(value.length);
   const [selection, setSelection] = useState<{ start: number; end: number }>();
@@ -94,6 +98,18 @@ export function Composer({
           <ReplyChip author={replyTo.author} preview={replyTo.preview} onCancel={onCancelReply} />
         )}
         <View style={styles.row}>
+          {onPlus === undefined ? null : (
+            <Pressable
+              {...plusFocus.props}
+              accessibilityRole="button"
+              accessibilityLabel="Share or start a thread"
+              onPress={onPlus}
+              testID="composer-plus"
+              style={[styles.plus, { backgroundColor: theme.input.fill }, plusFocus.style]}
+            >
+              <Icon name="plus" size={22} color={theme.input.text} />
+            </Pressable>
+          )}
           <TextInput
             ref={input}
             accessibilityLabel={`Message ${name}`}
@@ -211,6 +227,14 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     paddingHorizontal: spacing[4],
     paddingVertical: spacing[3],
+  },
+  plus: {
+    width: SEND_SIZE,
+    height: SEND_SIZE,
+    marginBottom: spacing[1],
+    borderRadius: SEND_SIZE / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   send: {
     width: SEND_SIZE,

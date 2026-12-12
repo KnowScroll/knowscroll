@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { announceBlocksChanged, type AccountScope } from '@knowscroll/client-core';
-import { RoomTabOpenProvider } from './room-tab-open';
-import { useRoom, useRoomDiscussion, useRoomFeed, useRoomTopics } from './use-room';
+import { TALK_QUERY_KEY, announceBlocksChanged, type AccountScope } from '@knowscroll/client-core';
+import { useRoom, useRoomChannels, useRoomDiscussion, useRoomFeed, useRoomMembers, useRoomTopics } from './use-room';
 
-jest.mock('expo-router', () => ({ useIsFocused: () => true }));
+let mockFocused = true;
+jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused }));
 jest.mock('../../platform/command-id', () => {
   let next = 40000;
   return { newCommandId: () => `0199c000-0000-7000-8000-${(next++).toString(16).padStart(12, '0')}` };
@@ -181,7 +181,7 @@ describe('an open room and who is here', () => {
   });
 });
 
-describe('a room tab that is not open', () => {
+describe('a room screen that is not in front', () => {
   /** A scope that counts how often the feed and the topics are read. */
   function countingScope() {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -207,15 +207,12 @@ describe('a room tab that is not open', () => {
     return { scope, reads, queryClient };
   }
 
-  it('is not polled for the feed while another tab is open, or a discussion is over the room, and is read once when shown', async () => {
+  it('is not polled for the feed while a discussion is over the room, and is read once when shown again', async () => {
     jest.useFakeTimers();
     try {
       const { scope, reads, queryClient } = countingScope();
-      const tab = { open: true };
       const wrapper = ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={queryClient}>
-          <RoomTabOpenProvider value={tab.open}>{children}</RoomTabOpenProvider>
-        </QueryClientProvider>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
       );
       const hook = await renderHook(() => useRoomFeed(scope, id(1)), { wrapper });
       await waitFor(() => expect(reads.feed).toBe(1));
@@ -223,15 +220,16 @@ describe('a room tab that is not open', () => {
       await act(() => jest.advanceTimersByTimeAsync(20_500));
       expect(reads.feed).toBe(2);
 
-      tab.open = false;
+      mockFocused = false;
       await hook.rerender({});
       await act(() => jest.advanceTimersByTimeAsync(120_000));
       expect(reads.feed).toBe(2);
 
-      tab.open = true;
+      mockFocused = true;
       await hook.rerender({});
       await waitFor(() => expect(reads.feed).toBe(3));
     } finally {
+      mockFocused = true;
       jest.useRealTimers();
     }
   });
@@ -250,5 +248,106 @@ describe('a room tab that is not open', () => {
     expect(reads.topics).toBe(1);
     await hook.rerender({ paused: false, key: {} });
     await waitFor(() => expect(reads.topics).toBe(2));
+  });
+});
+
+describe('the channel list and the people of an open room', () => {
+  const personRef = (n: number, name: string) => ({
+    kind: 'person' as const,
+    personId: id(n),
+    handle: `ci.${name.toLowerCase()}`,
+    displayName: name,
+  });
+  /** A scope that counts how often the list and the people are read. */
+  function listScope() {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const reads = { channels: 0, people: 0 };
+    const scope = {
+      active: true,
+      id: 'scope-3',
+      queryClient,
+      queryKey: (...parts: (string | number)[]) => ['scope', 'scope-3', ...parts],
+      api: {
+        rooms: {
+          channels: () => {
+            reads.channels++;
+            return Promise.resolve({
+              status: 'ready',
+              roomId: id(1),
+              channels: [
+                {
+                  discussionId: id(2),
+                  kind: 'general',
+                  title: 'General',
+                  isNew: false,
+                  lastActivityAt: '2026-10-24T08:00:00.000Z',
+                },
+              ],
+              threads: { rows: [], total: 0 },
+            });
+          },
+          people: () => {
+            reads.people++;
+            return Promise.resolve({
+              status: 'ready',
+              roomId: id(1),
+              here: [{ person: personRef(10, 'Asha'), you: true }],
+              residents: [],
+              memberCount: 1,
+            });
+          },
+        },
+      },
+    } as unknown as AccountScope;
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    return { scope, reads, queryClient, wrapper };
+  }
+
+  it('reads the list and the people, and reads them again when the room says something changed', async () => {
+    const { scope, reads, queryClient, wrapper } = listScope();
+    const hook = await renderHook(
+      () => ({ list: useRoomChannels(scope, id(1), true), people: useRoomMembers(scope, id(1), true) }),
+      {
+        wrapper,
+      },
+    );
+    await waitFor(() => expect(hook.result.current.list.state.phase).toBe('ready'));
+    await waitFor(() => expect(hook.result.current.people.state.phase).toBe('ready'));
+    expect([reads.channels, reads.people]).toEqual([1, 1]);
+    // The room's hint marks the room's queries stale; the list and the people sit under that key.
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: scope.queryKey(TALK_QUERY_KEY, 'room', id(1)) });
+    });
+    await waitFor(() => expect([reads.channels, reads.people]).toEqual([2, 2]));
+    await hook.unmount();
+  });
+
+  it('reads nothing for a room the person is only previewing', async () => {
+    const { scope, reads, wrapper } = listScope();
+    const hook = await renderHook(
+      () => ({ list: useRoomChannels(scope, id(1), false), people: useRoomMembers(scope, id(1), false) }),
+      { wrapper },
+    );
+    await act(() => Promise.resolve());
+    expect([reads.channels, reads.people]).toEqual([0, 0]);
+    await hook.unmount();
+  });
+
+  it('is not read again by the slow poll while a discussion is over the room', async () => {
+    jest.useFakeTimers();
+    try {
+      const { scope, reads, wrapper } = listScope();
+      const hook = await renderHook(() => useRoomChannels(scope, id(1), true), { wrapper });
+      await waitFor(() => expect(reads.channels).toBe(1));
+      mockFocused = false;
+      await hook.rerender({});
+      await act(() => jest.advanceTimersByTimeAsync(120_000));
+      expect(reads.channels).toBe(1);
+    } finally {
+      mockFocused = true;
+      jest.useRealTimers();
+    }
   });
 });

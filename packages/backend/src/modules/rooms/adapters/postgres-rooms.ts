@@ -79,9 +79,18 @@ interface MemberColumns {
   ai_level: string;
   keep_out: boolean;
   notice_seen_at: Date | string | null;
+  joined_at: Date | string;
 }
 
-const MEMBER_COLUMNS = ['account_id', 'role', 'ended_by', 'ai_level', 'keep_out', 'notice_seen_at'] as const;
+const MEMBER_COLUMNS = [
+  'account_id',
+  'role',
+  'ended_by',
+  'ai_level',
+  'keep_out',
+  'notice_seen_at',
+  'joined_at',
+] as const;
 
 const memberOf = (row: MemberColumns): MemberRow => ({
   accountId: row.account_id,
@@ -90,6 +99,7 @@ const memberOf = (row: MemberColumns): MemberRow => ({
   aiLevel: aiLevelOf(row.ai_level),
   keepOut: row.keep_out,
   noticeSeenAt: row.notice_seen_at === null ? null : new Date(row.notice_seen_at),
+  joinedAt: new Date(row.joined_at),
 });
 
 /** The locked room's row with its cast. */

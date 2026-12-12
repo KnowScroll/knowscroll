@@ -30,7 +30,8 @@ import type { CapCounts, RefusalCap } from '../domain/router.js';
 import type { StarAct } from '../domain/sky.js';
 import type { MessageTrigger, SpeechTrigger } from '../domain/triggers.js';
 import type { CastDueJob, CastPassJob, SummariseJob } from '../events.js';
-import type { FindQuery, FindRow, LiveEventRow, MemoryStaleCause, MemoryView, ResidentFacts } from './feed-ports.js';
+import type { ChannelReadFacts, FeedReadFacts } from '../domain/channels.js';
+import type { FindQuery, FindRow, MemoryStaleCause, MemoryView, PostAuthor, ResidentFacts } from './feed-ports.js';
 
 export type RoomRefusal = 'invalid_input' | 'unavailable' | 'command_key_reused' | 'rate_limited';
 export type Result<T> =
@@ -83,6 +84,8 @@ export interface MemberRow {
   readonly keepOut: boolean;
   /** When they acknowledged the AI notice; null until they do. */
   readonly noticeSeenAt: Date | null;
+  /** When they joined, or joined again: what the room said before that was never theirs to catch up on. */
+  readonly joinedAt: Date;
 }
 
 /** A member's own settings in a room; each is changed on its own. */
@@ -463,6 +466,61 @@ export interface PresenceStore {
   clear(lock: RoomLock, accountId: string): Promise<boolean>;
   /** Members whose lease is newer than `since`, most recently renewed first, at most `limit`. */
   fresh(lock: RoomLock, since: Date, limit: number): Promise<readonly string[]>;
+  /**
+   * The member closed the room: the lease ends now but the time they were last here is kept, so the people panel can say how long ago.
+   * Whether the lease was still fresh.
+   */
+  end(lock: RoomLock, accountId: string, now: Date, leaseMs: number): Promise<boolean>;
+  /** The room's current members with when each was last here (none for one who never opened the room), the most recent first, at most `limit`. */
+  roster(lock: RoomLock, limit: number): Promise<readonly RosterEntry[]>;
+}
+
+/** A current member and when their device last had the room open. */
+export interface RosterEntry {
+  readonly accountId: string;
+  readonly lastSeenAt: Date | undefined;
+}
+
+// --- The channel list and read marks ------------------------------------------------------
+
+/** Who a channel read is for: their account, whether their AI is Off (they are told nothing of what a resident said on its own), and when they joined. */
+export interface ChannelViewer {
+  readonly accountId: string;
+  readonly aiOff: boolean;
+  readonly joinedAt: Date;
+}
+
+/** What the Feed row says: its newest post the reader may see, and what is new in it for them. */
+export interface FeedFacts extends FeedReadFacts {
+  /** The newest post (a find or a member's post) the reader may be told of, from anyone; none while the Feed has none. */
+  readonly newestPost: { readonly discussionId: string; readonly at: Date; readonly author: PostAuthor } | undefined;
+}
+
+/**
+ * How far each member has read in each discussion (migration 0141) and what that says about a list row. Private to the member: only
+ * their own mark is ever read, and only for the discussions a list names. Every method is one explicit query inside the room's lock.
+ */
+export interface ChannelStore {
+  /**
+   * For each of these discussions: the newest message from someone else the reader may be told is new (shown, not a card, not a
+   * deleted account's, not their own, and for a reader whose AI is Off not a resident's own speech), and the reader's mark.
+   */
+  readFacts(
+    lock: RoomLock,
+    viewer: ChannelViewer,
+    discussionIds: readonly string[],
+  ): Promise<ReadonlyMap<string, ChannelReadFacts>>;
+  /** The Feed's newest post and what is new in it: the same rules over the room's posts, with the latest mark on any of them as the time they looked. */
+  feedFacts(lock: RoomLock, viewer: ChannelViewer): Promise<FeedFacts>;
+  /** The number of the newest message of a discussion of this room, shown or not; none when the discussion is not in this room. */
+  newestSequence(lock: RoomLock, discussionId: string): Promise<number | undefined>;
+  /**
+   * Moves the member's mark in a discussion to `to` unless it is already further, and says where it stands. One atomic upsert, so two
+   * devices never move it back. The time of the look moves forward each time: the Feed reads it.
+   */
+  advance(lock: RoomLock, accountId: string, discussionId: string, to: number, now: Date): Promise<number>;
+  /** Deletes the member's marks in this room: they left or were removed. */
+  forgetMember(lock: RoomLock, accountId: string): Promise<void>;
 }
 
 // --- AI turns -----------------------------------------------------------------------------
@@ -930,8 +988,6 @@ export interface FeedReadStore {
   finds(lock: RoomLock, query: FindQuery): Promise<readonly FindRow[]>;
   /** One resident's facts for its profile (v3 R-8b). */
   residentFacts(lock: RoomLock, inhabitant: InhabitantId): Promise<ResidentFacts>;
-  /** The posts and the replies under them made since `since`, newest first, at most `limit`: what the live strip chooses among. */
-  liveEvents(lock: RoomLock, since: Date, limit: number): Promise<readonly LiveEventRow[]>;
   memory(lock: RoomLock): Promise<MemoryView | undefined>;
   /** Erases the words of a derived memory that read what was just removed, kept out or deleted. */
   markMemoryStale(lock: RoomLock, cause: MemoryStaleCause): Promise<void>;
@@ -998,6 +1054,7 @@ export interface RoomPorts {
   readonly ai: AiStore;
   readonly cast: CastStore;
   readonly positions: PositionStore;
+  readonly channels: ChannelStore;
   readonly summaries: SummaryStore;
   readonly sky: SkyStore;
   readonly debates: DebateStore;

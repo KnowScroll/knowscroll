@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import {
+  MarkRoomReadSchema,
   ROOM_COUNT_AND_ACTIVITY_FIELDS,
   ROOM_HERE_COUNT_FROM,
+  ROOM_MEMBERS_LISTED_MAX,
+  ROOM_THREADS_LISTED_MAX,
+  RoomChannelRowSchema,
+  RoomChannelsSchema,
+  RoomLastHereSchema,
+  RoomMembersSchema,
   RoomDiscussionKindSchema,
   RoomHereSchema,
   ROOM_REACTION_PEOPLE_MAX,
@@ -310,5 +317,124 @@ describe('replies, reactions and mentions on room messages', () => {
     expect(
       RoomMessageSchema.safeParse({ messageId: id(20), sequence: 5, status: 'removed', reactions: [] }).success,
     ).toBe(false);
+  });
+});
+
+describe('the channel list, the people panel and the read mark', () => {
+  const scope = { accountId: id(1), privacyEpoch: 1 };
+  const envelope = { version: 'rooms.v1' as const, scope, readId: id(2) };
+  const row = (n: number, extra: Record<string, unknown> = {}) => ({
+    discussionId: id(100 + n),
+    kind: 'topic' as const,
+    title: `Thread ${String(n)}`,
+    isNew: false,
+    lastActivityAt: '2026-10-24T08:00:00.000Z',
+    replyCount: 2,
+    ...extra,
+  });
+  const ready = (extra: Record<string, unknown> = {}) => ({
+    ...envelope,
+    status: 'ready' as const,
+    roomId: id(3),
+    channels: [row(1, { kind: 'general' })],
+    threads: { rows: [row(2)], total: 1 },
+    ...extra,
+  });
+
+  it('serves the three routes beside the old ones', () => {
+    expect(Object.keys(roomsContract)).toEqual(expect.arrayContaining(['channels', 'people', 'markRead']));
+  });
+
+  it('draws one shape for every row, with no free text but the title', () => {
+    expect(RoomChannelsSchema.safeParse(ready()).success).toBe(true);
+    expect(
+      RoomChannelRowSchema.safeParse(row(1, { kind: 'debate', closesAt: '2026-10-26T08:00:00.000Z' })).success,
+    ).toBe(true);
+    expect(RoomChannelRowSchema.safeParse(row(1, { kind: 'question', waiting: true })).success).toBe(true);
+    expect(RoomChannelRowSchema.safeParse(row(1, { waiting: false })).success).toBe(false);
+    expect(RoomChannelRowSchema.safeParse(row(1, { kind: 'today' })).success).toBe(false);
+    expect(RoomChannelRowSchema.safeParse(row(1, { line: 'asks a thing' })).success).toBe(false);
+  });
+
+  it('names a live Watch session by its Reel and nothing else', () => {
+    const watch = { sessionId: id(7), title: 'A Star in Balance', live: true };
+    expect(RoomChannelsSchema.safeParse(ready({ watch })).success).toBe(true);
+    expect(RoomChannelsSchema.safeParse(ready({ watch: { ...watch, live: false } })).success).toBe(false);
+    expect(RoomChannelsSchema.safeParse(ready({ watch: { ...watch, watching: 3 } })).success).toBe(false);
+  });
+
+  it('lists at most as many threads as the list names itself', () => {
+    const rows = Array.from({ length: ROOM_THREADS_LISTED_MAX + 1 }, (_, index) => row(index + 2));
+    expect(
+      RoomChannelsSchema.safeParse(ready({ threads: { rows: rows.slice(0, ROOM_THREADS_LISTED_MAX), total: 9 } }))
+        .success,
+    ).toBe(true);
+    expect(RoomChannelsSchema.safeParse(ready({ threads: { rows, total: 9 } })).success).toBe(false);
+  });
+
+  it('says last here in steps and never as a time', () => {
+    for (const lastHere of [
+      { kind: 'today_hours', hours: 1 },
+      { kind: 'today_hours', hours: 12 },
+      { kind: 'today_hours', hours: 23 },
+      { kind: 'last_night' },
+      { kind: 'days', days: 6 },
+      { kind: 'weeks', weeks: 4 },
+      { kind: 'long_ago' },
+    ])
+      expect(RoomLastHereSchema.safeParse(lastHere).success, JSON.stringify(lastHere)).toBe(true);
+    for (const lastHere of [
+      { kind: 'today_hours', hours: 0 },
+      { kind: 'today_hours', hours: 24 },
+      { kind: 'days', days: 7 },
+      { kind: 'weeks', weeks: 5 },
+      { kind: 'last_night', at: '2026-10-23T21:00:00.000Z' },
+      { kind: 'at', at: '2026-10-23T21:00:00.000Z' },
+    ])
+      expect(RoomLastHereSchema.safeParse(lastHere).success, JSON.stringify(lastHere)).toBe(false);
+  });
+
+  it('lists the people of a small room, the reader first, and the residents with their one-line role', () => {
+    const resident = {
+      inhabitant: 'explainer',
+      name: 'Nova',
+      label: 'AI · Explainer',
+      blurb: 'Explains with finds from the library',
+    };
+    const members = {
+      ...envelope,
+      status: 'ready' as const,
+      roomId: id(3),
+      here: [face(1, true), face(2)],
+      notHere: [{ person: face(3).person, lastHere: { kind: 'days', days: 2 } }, { person: face(4).person }],
+      residents: [resident],
+      memberCount: 4,
+    };
+    expect(RoomMembersSchema.safeParse(members).success).toBe(true);
+    expect(RoomMembersSchema.safeParse({ ...members, notHere: undefined }).success).toBe(true);
+    expect(RoomMembersSchema.safeParse({ ...members, residents: [{ ...resident, label: 'a person' }] }).success).toBe(
+      false,
+    );
+    const crowd = Array.from({ length: ROOM_MEMBERS_LISTED_MAX + 1 }, (_, index) => ({
+      person: face(index + 10).person,
+    }));
+    expect(RoomMembersSchema.safeParse({ ...members, notHere: crowd }).success).toBe(false);
+  });
+
+  it('gives a stranger one answer, whatever the reason', () => {
+    expect(RoomChannelsSchema.safeParse({ ...envelope, status: 'unavailable' }).success).toBe(true);
+    expect(RoomMembersSchema.safeParse({ ...envelope, status: 'unavailable' }).success).toBe(true);
+    expect(RoomMembersSchema.safeParse({ ...envelope, status: 'unavailable', reason: 'removed' }).success).toBe(false);
+  });
+
+  it('asks for a mark with the discussion and a sequence of one or more, and nothing else', () => {
+    const mark = { version: 'rooms.v1' as const, roomId: id(3), discussionId: id(4), throughSequence: 12 };
+    expect(MarkRoomReadSchema.safeParse(mark).success).toBe(true);
+    for (const bad of [
+      { ...mark, throughSequence: 0 },
+      { ...mark, throughSequence: 1.5 },
+      { ...mark, commandId: id(5) },
+    ])
+      expect(MarkRoomReadSchema.safeParse(bad).success).toBe(false);
   });
 });

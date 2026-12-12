@@ -3,16 +3,8 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { id } from './encounter-fixture';
-import {
-  deviPostId,
-  feedRoutes,
-  liveStrip,
-  feedWorld,
-  findId,
-  sourcePostId,
-  type FeedWorld,
-} from './rooms-feed-fixture';
-import { roomFixture } from './rooms-fixture';
+import { deviPostId, feedRoutes, feedRow, feedWorld, findId, sourcePostId, type FeedWorld } from './rooms-feed-fixture';
+import { openChannel, roomFixture } from './rooms-fixture';
 
 /**
  * People's posts and votes in the Feed (v3 R-8b, T3 "Rooms with residents") in the production export over labelled HTTP fixtures.
@@ -90,14 +82,14 @@ async function openFeed(page: Page, size: { width: number; height: number }, wor
     others: 1,
     lastMessageMinutesAgo: 5,
     noticeSeen: true,
-    live: () => liveStrip(world),
+    feed: () => feedRow(world),
   });
   const { calls } = await feedRoutes(page, world, scope);
   await keepOneReel(page);
   await page.goto(address);
-  // The Feed chip is on the Now strip at every width, whatever the strip says of what happened lately.
-  await page.getByTestId('now-feed-open').click();
-  await expect(page.getByTestId('room-tab-feed')).toHaveAttribute('aria-selected', 'true');
+  // The Feed's row is in the room's list at every width; here the room has posts, so it is there.
+  await openChannel(page, /^Feed/u);
+  await expect(page).toHaveURL(/\/feed$/u);
   await expect(page.getByTestId('feed-screen')).toBeVisible();
   return { calls };
 }

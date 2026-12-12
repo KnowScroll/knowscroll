@@ -447,6 +447,15 @@ describe('account deletion (real database)', () => {
         unwrap(await joinRoom(rooms, stayer, room.roomId));
         const others = unwrap(await say(rooms, stayer, room.roomId, discussionId, 'words by someone who stays'));
         unwrap(await markUseful(rooms, erasedAsFriend, room.roomId, discussionId, others.messageId));
+        // They have read the discussion up to that message.
+        unwrap(
+          await rooms.rooms.markRead(erasedAsFriend.authority, {
+            version: 'rooms.v1',
+            roomId: room.roomId,
+            discussionId,
+            throughSequence: others.messageSequence,
+          }),
+        );
         // They reacted to that message and were mentioned in it (labelled fixture rows: the use cases are proved in rooms-replies-reactions.test.ts).
         const { sequence: othersSequence } = await rooms.db
           .selectFrom('rooms.messages')

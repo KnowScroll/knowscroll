@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fixtureAccount, fixtureId, sceneFixture } from '../features/universe/universe.fixture';
 import { id } from './encounter-fixture';
 import { emptyInbox, isInboxPath } from './empty-inbox';
-import { FACES, room, roomFixture } from './rooms-fixture';
+import { FACES, channelList, room, roomFixture } from './rooms-fixture';
 import { answerTopicId, skyOf, skyRoutes, skyWorld, type SkyWorld } from './rooms-sky-fixture';
 
 /**
@@ -106,18 +106,23 @@ async function openMapOfC(page: Page, world: SkyWorld, size: { width: number; he
   await page.goto('/universe');
 }
 
+/** The room's sky is the "Room sky" row of the room menu, which the list's band opens: the list first on a phone, beside the room on a desktop. */
+async function openSky(page: Page) {
+  const list = await channelList(page);
+  await list.getByRole('button', { name: 'Room menu' }).click();
+  await page.getByTestId('menu-sky').click();
+}
+
 /**
  * D-140: on a phone the conversation keeps at least 60 percent of the screen. The room's messages are measured beside the
- * header, the Now strip and the ask bar, as a share of the 844 px screen.
+ * header and the message bar, as a share of the 844 px screen.
  */
 async function expectConversationKeepsMostOfThePhone(page: Page) {
   const messages = await page.getByTestId('room-messages').boundingBox();
   expect(messages).not.toBeNull();
   const share = messages!.height / VIEWPORTS[0].size.height;
   // eslint-disable-next-line no-console -- the measurement is the evidence the slice reports
-  console.log(
-    `room at 390x844 with the Now strip: messages ${String(Math.round(messages!.height))} px (${(share * 100).toFixed(1)} %)`,
-  );
+  console.log(`room at 390x844: messages ${String(Math.round(messages!.height))} px (${(share * 100).toFixed(1)} %)`);
   expect(share).toBeGreaterThanOrEqual(0.6);
 }
 
@@ -136,18 +141,17 @@ for (const { name, size } of VIEWPORTS) {
     });
     const { calls } = await skyRoutes(page, world, scope);
 
-    // The Now strip: the sky, and no Today chip. No number says how many people are here or active.
+    // The list's band: the sky as seven stars. No number says how many people are here or active.
     await page.goto(address);
-    await expect(page.getByTestId('now-strip')).toBeVisible();
-    await expect(page.getByTestId('now-today')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Room sky, 7 of 7 stars' })).toBeVisible();
-    await expect(page.getByText(/online/i)).toHaveCount(0);
-    await shoot(page, `${name}-room-now-strip`);
-    expect(await seriousViolations(page)).toEqual([]);
     if (name === 'phone') await expectConversationKeepsMostOfThePhone(page);
+    const list = await channelList(page);
+    await expect(list.getByRole('img', { name: 'Room sky: 7 of 7 stars' })).toBeVisible();
+    await expect(page.getByText(/online/i)).toHaveCount(0);
+    await shoot(page, `${name}-room-channel-list`);
+    expect(await seriousViolations(page)).toEqual([]);
 
     // The room's sky says the constellation is finished and offers three names.
-    await page.getByTestId('now-sky').click();
+    await openSky(page);
     await expect(page.getByTestId('sky-line')).toHaveText('7 of 7 stars');
     await expect(page.getByTestId('constellation').getByRole('button')).toHaveCount(7);
     await page.getByRole('button', { name: 'Star 1 of 7' }).click();
@@ -197,7 +201,7 @@ for (const { name, size } of VIEWPORTS) {
     });
     await skyRoutes(page, world, scope);
     await page.goto(address);
-    await page.getByTestId('now-sky').click();
+    await openSky(page);
 
     // Each lit star says what earned it, newest first, naming a person only where the room does, and never who marked it.
     const moments = page.getByTestId('star-moments');
@@ -254,9 +258,7 @@ async function expectSkyFits(page: Page) {
   expect(last.height).toBeGreaterThanOrEqual(44);
 }
 
-test('320 px: the sky fits the sheet and the room menu page, with the whole target of the seventh star', async ({
-  page,
-}) => {
+test('320 px: the sky fits the room menu page, with the whole target of the seventh star', async ({ page }) => {
   const world = skyWorld(7);
   const { address } = await roomFixture(
     page,
@@ -270,22 +272,14 @@ test('320 px: the sky fits the sheet and the room menu page, with the whole targ
   );
   await skyRoutes(page, world, scope);
   await page.goto(address);
-  await page.getByTestId('now-sky').click();
-  await expectSkyFits(page);
-  await shoot(page, 'small-sky-sheet');
-  expect(await seriousViolations(page)).toEqual([]);
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('sky-sheet')).toHaveCount(0);
-  // The room menu's page holds the same content.
-  await page.getByTestId('room-menu-open').click();
-  await page.getByTestId('menu-sky').click();
+  await openSky(page);
   await expect(page.getByTestId('sky-line')).toHaveText('7 of 7 stars');
   await expectSkyFits(page);
   await shoot(page, 'small-sky-menu');
   expect(await seriousViolations(page)).toEqual([]);
 });
 
-test('phone: a quiet room, with its pill under the faces and the Now strip, still keeps 60 percent for the messages', async ({
+test('phone: a quiet room, with its pill and its question button, still keeps 60 percent for the messages', async ({
   page,
 }) => {
   const world = skyWorld(2);
@@ -298,13 +292,11 @@ test('phone: a quiet room, with its pill under the faces and the Now strip, stil
   await skyRoutes(page, world, scope);
   await page.goto(address);
   await expect(page.getByTestId('quiet-pill')).toBeVisible();
-  await expect(page.getByTestId('now-strip')).toBeVisible();
+  await expect(page.getByTestId('quiet-line')).toBeVisible();
   await expectConversationKeepsMostOfThePhone(page);
 });
 
-test('phone: the room menu has a Room sky row, the way to the sky once the Now strip has scrolled away', async ({
-  page,
-}) => {
+test('phone: the room menu has a Room sky row, the way to the sky, with its way back', async ({ page }) => {
   const world = skyWorld(4);
   const { address } = await roomFixture(page, VIEWPORTS[0].size, {
     others: 1,
@@ -314,7 +306,8 @@ test('phone: the room menu has a Room sky row, the way to the sky once the Now s
   });
   await skyRoutes(page, world, scope);
   await page.goto(address);
-  await page.getByTestId('room-menu-open').click();
+  const list = await channelList(page);
+  await list.getByRole('button', { name: 'Room menu' }).click();
   await expect(page.getByTestId('menu-sky')).toContainText('4 of 7');
   // The sky opens inside the menu, with its way back.
   await page.getByTestId('menu-sky').click();

@@ -138,6 +138,7 @@ function roomSteps(): readonly RemovalStep[] {
     { table: 'rooms.debate_votes', action: 'delete', where: inRemovedDiscussion('t.discussion_id') },
     { table: 'rooms.debates', action: 'delete', where: inRemovedDiscussion('t.discussion_id') },
     { table: 'rooms.post_votes', action: 'delete', where: inRemovedDiscussion('t.discussion_id') },
+    { table: 'rooms.discussion_reads', action: 'delete', where: inRemovedDiscussion('t.discussion_id') },
     {
       table: 'rooms.discussions',
       action: 'update',

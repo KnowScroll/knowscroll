@@ -9,6 +9,7 @@ import type {
   DiscussionPinAcceptanceSchema,
   DiscussionViewSchema,
   InhabitantAskAcceptanceSchema,
+  RoomChannelsSchema,
   RoomFeedSchema,
   RoomFindPostedAcceptanceSchema,
   RoomPostVoteAcceptanceSchema,
@@ -19,11 +20,13 @@ import type {
   RoomJoinAcceptanceSchema,
   RoomLeaveAcceptanceSchema,
   RoomListSchema,
+  RoomMembersSchema,
   RoomMessageAcceptanceSchema,
   RoomMessageHidingAcceptanceSchema,
   RoomModerationAcceptanceSchema,
   RoomPreferencesAcceptanceSchema,
   RoomPresenceAckSchema,
+  RoomReadMarkSchema,
   RoomReportsSchema,
   RoomSkyViewSchema,
   RoomSnippetOpeningSchema,
@@ -153,6 +156,22 @@ export interface RoomUseCases {
   setPresence(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomPresenceAckSchema>>>;
   /** The caller has read their "while you were away": it is not shown again. */
   dismissAway(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof AwayDismissalSchema>>>;
+  /**
+   * The room's channels and threads for a member, in the order the screen draws them: a live Watch together row, General, the Feed
+   * (once it holds a post they may see) and pinned topics, then the first threads by the Hot order, each with whether it holds
+   * something new for them (a message from someone else after what they last read). Only a member reads it. Writes nothing.
+   */
+  channels(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomChannelsSchema>>>;
+  /**
+   * The people panel for a member: who has the room open (themselves first), the other current members with how long ago they were last
+   * here in coarse steps (only in a room of at most 20 people) and the residents with their role. Only a member reads it. Writes nothing.
+   */
+  members(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomMembersSchema>>>;
+  /**
+   * The member has looked at a discussion up to a message, so its dot goes. Private bookkeeping with no receipt: the mark only moves
+   * forward, never past the newest message, and nothing is announced.
+   */
+  markRead(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomReadMarkSchema>>>;
   /** The room's topics as a forum list: pinned first, then Hot, New or Unanswered, with one tag when asked (D-167). */
   topics(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomTopicsSchema>>>;
   create(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof DiscussionCreationSchema>>>;

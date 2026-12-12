@@ -1,10 +1,12 @@
 import type * as React from 'react';
+import type * as ReactNative from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { AccountScope, RoomController, RoomState } from '@knowscroll/client-core';
+import type { RoomController, RoomState } from '@knowscroll/client-core';
 import type { RoomView } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
-import { MemberBody, PreviewBody } from './room-screen';
+import { PreviewBody, RoomScreen } from './room-screen';
 import { RoomRow, roomRowSubtitle } from './room-row';
+import { member, roomState as memberState, workspaceValue } from './room-fixtures';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => {
@@ -12,8 +14,30 @@ jest.mock('expo-router', () => {
   return {
     useRouter: () => ({ navigate: jest.fn(), push: mockPush, replace: jest.fn(), canGoBack: () => false }),
     useFocusEffect: (effect: () => void | (() => void)) => useEffect(effect, [effect]),
+    useIsFocused: () => true,
   };
 });
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+const mockAccount = { current: { status: 'signed_in', scope: {} } as { status: string; scope?: object } };
+jest.mock('../../providers/account-scope', () => ({
+  useAccountScope: () => ({ state: mockAccount.current, manager: { refresh: jest.fn() } }),
+}));
+const mockRoom = { current: undefined as ReturnType<typeof workspaceValue> | undefined };
+jest.mock('./use-room', () => ({
+  ...jest.requireActual<object>('./use-room'),
+  useRoom: () => ({ controller: mockRoom.current!.controller, state: mockRoom.current!.state }),
+  useRoomChannels: () => mockRoom.current!.channels,
+  useRoomMembers: () => mockRoom.current!.members,
+}));
+// The member's screen is tested in member-room.test.tsx; here it only says which channel it was asked to open.
+jest.mock('./member-room', () => ({
+  MemberRoom: ({ channel }: { channel: { kind: string } }) => {
+    const { Text } = jest.requireActual<typeof ReactNative>('react-native');
+    return <Text testID="member-room">{channel.kind}</Text>;
+  },
+}));
 
 const id = (n: number) => `0199d000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const room = {
@@ -29,7 +53,6 @@ const inhabitants = [
   { inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic', blurb: 'Pushes back on claims' },
 ];
 type Preview = Extract<RoomView, { status: 'preview' }>;
-type Member = Extract<RoomView, { status: 'member' }>;
 const preview = (patch: Partial<Preview> = {}): Preview => ({
   version: 'rooms.v1',
   readId: id(9),
@@ -40,36 +63,6 @@ const preview = (patch: Partial<Preview> = {}): Preview => ({
   inhabitants,
   invited: false,
   join: { allowed: true },
-  ...patch,
-});
-const member = (patch: Partial<Member> = {}): Member => ({
-  version: 'rooms.v1',
-  readId: id(9),
-  scope: { accountId: id(2), privacyEpoch: 1 },
-  status: 'member',
-  room,
-  role: 'member',
-  hasModerator: false,
-  inhabitants,
-  general: {
-    discussionId: id(5),
-    kind: 'general',
-    title: 'General',
-    pinned: false,
-    lastActivityAt: '2026-10-24T08:00:00.000Z',
-    replyCount: 0,
-  },
-  discussions: [],
-  canPost: true,
-  you: { aiLevel: 'lively', keepOut: false, noticeSeenAt: '2026-10-24T08:00:00.000Z' },
-  here: { faces: [] },
-  memberTotal: 3,
-  sky: { lit: 0, of: 7 as const, state: 'forming' as const, finished: 0 },
-  limits: {
-    asked: { perPersonPerHour: 10, perRoomPerDay: 80 },
-    unprompted: { humanMessagesPerTurn: 3, perHour: 8, perDay: 40, explainerPerHour: 4, skepticPerHour: 3 },
-    feed: { postsPerDay: 3, restHours: 6, memberPostsPerDay: 3 },
-  },
   ...patch,
 });
 const roomState = (patch: Partial<RoomState> = {}): RoomState => ({
@@ -83,13 +76,8 @@ const roomState = (patch: Partial<RoomState> = {}): RoomState => ({
 const controller = () =>
   ({
     join: jest.fn(),
-    leave: jest.fn(),
-    moderate: jest.fn(),
-    startDiscussion: jest.fn(),
   }) as unknown as RoomController & {
     join: jest.Mock;
-    leave: jest.Mock;
-    moderate: jest.Mock;
   };
 
 const wrap = (node: React.ReactNode) =>
@@ -147,73 +135,6 @@ describe('a room preview (R01)', () => {
   });
 });
 
-describe('a room as a member (R02)', () => {
-  const scope = {} as AccountScope;
-  const discussions = [
-    {
-      discussionId: id(10),
-      kind: 'topic' as const,
-      title: 'Offline inference',
-      pinned: false,
-      lastActivityAt: '2026-10-24T08:00:00.000Z',
-      replyCount: 0,
-    },
-    {
-      discussionId: id(11),
-      kind: 'topic' as const,
-      title: 'What one answer costs to serve',
-      pinned: true,
-      lastActivityAt: '2026-10-24T07:00:00.000Z',
-      replyCount: 0,
-      root: {
-        status: 'available' as const,
-        target: { assetId: id(30), assetRevision: 1 },
-        metadata: { kind: 'reel' as const, title: 'What one answer costs', summary: '', language: 'en' },
-      },
-      startedBy: { kind: 'person' as const, personId: id(40), handle: 'ci.ravi', displayName: 'Ravi' },
-    },
-  ];
-
-  it('lists the discussions with the pinned one marked, and opens one', async () => {
-    mockPush.mockClear();
-    await wrap(
-      <MemberBody scope={scope} view={member({ discussions })} controller={controller()} state={roomState()} />,
-    );
-    expect(screen.getByText('Pinned by the moderator')).toBeOnTheScreen();
-    expect(screen.getByText('Reel · started by Ravi · No replies yet')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByTestId(`discussion-${id(11)}`));
-    expect(mockPush).toHaveBeenCalledWith(`/rooms/${id(1)}/t/${id(11)}`);
-  });
-
-  it('says honestly that a room with nothing in it is empty, and never fills it', async () => {
-    await wrap(<MemberBody scope={scope} view={member()} controller={controller()} state={roomState()} />);
-    expect(screen.getByText('Nothing here yet')).toBeOnTheScreen();
-  });
-
-  it('shows moderator tools only to a moderator, and a paused room as read-only', async () => {
-    const c = controller();
-    await wrap(
-      <MemberBody
-        scope={scope}
-        view={member({ role: 'moderator', hasModerator: true, canPost: false, room: { ...room, status: 'paused' } })}
-        controller={c}
-        state={roomState()}
-      />,
-    );
-    expect(screen.getByText('Moderator tools')).toBeOnTheScreen();
-    expect(screen.getByText('Paused by the moderator.')).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Share into room' })).not.toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Resume the room' }));
-    expect(c.moderate).toHaveBeenCalledWith({ kind: 'resume' });
-  });
-
-  it('hides the moderator tools from an ordinary member', async () => {
-    await wrap(<MemberBody scope={scope} view={member()} controller={controller()} state={roomState()} />);
-    expect(screen.queryByText('Moderator tools')).not.toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Share into room' })).toBeOnTheScreen();
-  });
-});
-
 describe('a room in Talk', () => {
   it('words a joined room and an invitation without any count or activity, and opens the room', async () => {
     mockPush.mockClear();
@@ -226,5 +147,52 @@ describe('a room in Talk', () => {
     expect(screen.getByText('Invited')).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId(`talk-room-${id(1)}`));
     expect(mockPush).toHaveBeenCalledWith(`/rooms/${id(1)}`);
+  });
+});
+
+describe('opening a room', () => {
+  const open = (patch: Parameters<typeof workspaceValue>[0], channel?: 'general' | 'feed') => {
+    mockRoom.current = workspaceValue(patch);
+    return wrap(<RoomScreen roomId={id(1)} {...(channel === undefined ? {} : { channel })} />);
+  };
+
+  beforeEach(() => {
+    mockAccount.current = { status: 'signed_in', scope: {} };
+  });
+
+  it('lands a member in # general, and /rooms/<id>/feed in the Feed channel', async () => {
+    await open({ view: member() });
+    expect(screen.getByTestId('member-room')).toHaveTextContent('general');
+    await open({ view: member() }, 'feed');
+    expect(screen.getByTestId('member-room')).toHaveTextContent('feed');
+  });
+
+  it('shows the preview to someone who is not a member, and joins on request', async () => {
+    const join = jest.fn();
+    await open({ view: preview() as never, state: { phase: 'preview' }, controller: { join } });
+    expect(screen.queryByTestId('member-room')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Join room' }));
+    expect(join).toHaveBeenCalledTimes(1);
+  });
+
+  it('says plainly that a room is not available, or cannot be reached', async () => {
+    mockRoom.current = { ...workspaceValue(), state: memberState({ phase: 'unavailable', view: undefined }) };
+    await wrap(<RoomScreen roomId={id(1)} />);
+    expect(screen.getByText('This room isn’t available')).toBeOnTheScreen();
+    mockRoom.current = { ...workspaceValue(), state: memberState({ phase: 'failed', view: undefined }) };
+    await wrap(<RoomScreen roomId={id(1)} />);
+    expect(screen.getByText('Can’t open this room')).toBeOnTheScreen();
+  });
+
+  it('never asks the API for an address that is not a room', async () => {
+    await open({ view: member() });
+    await wrap(<RoomScreen roomId="not-a-room" />);
+    expect(screen.getByText('Check the address and try again.')).toBeOnTheScreen();
+  });
+
+  it('asks a signed-out person to sign in', async () => {
+    mockAccount.current = { status: 'signed_out' };
+    await wrap(<RoomScreen roomId={id(1)} />);
+    expect(screen.getByText('Sign in to see this room')).toBeOnTheScreen();
   });
 });

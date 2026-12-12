@@ -5,7 +5,7 @@ import type { RoomMessage, RoomMention } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { MessageOptionsSheet } from './message-options-sheet';
 import { RoomMessages } from './room-messages';
-import { peopleSeen, roomMentionOptions } from './room-mentions';
+import { roomMentionOptions } from './room-mentions';
 
 const id = (n: number) => `0199c000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const person = (n: number, name: string) => ({
@@ -331,22 +331,5 @@ describe('who the @ menu offers', () => {
     expect(none).toEqual([]);
     const people = roomMentionOptions({ hereNow: [lena], others: [], inhabitants: [], you: undefined });
     expect(people.map((option) => option.section)).toEqual(['here']);
-  });
-
-  it('finds the room’s other people among those who spoke, the latest first, never the reader or someone already here', () => {
-    const spoken = [
-      say(1, kenji, 'one'),
-      say(2, lena, 'two'),
-      say(3, mira, 'three'),
-      say(4, vega, 'four'),
-      say(5, omar, 'five'),
-      say(6, kenji, 'six'),
-      say(7, omar, 'blocked words', { blockedByYou: true }),
-      { messageId: id(108), sequence: 8, status: 'removed' } as RoomMessage,
-    ];
-    expect(peopleSeen(spoken, mira.personId, new Set([lena.personId])).map((entry) => entry.displayName)).toEqual([
-      'Kenji',
-      'Omar',
-    ]);
   });
 });

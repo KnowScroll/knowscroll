@@ -14,6 +14,7 @@ import {
   OUTSIDER_ROOM_ID,
   programCounts,
   readoutOf,
+  serveStationRoom,
   shot,
   VOYAGE_READS,
 } from './voyage-fixture';
@@ -1117,7 +1118,8 @@ test('a room’s station is drawn flat over the canvas, its named button stays, 
   ).toHaveCount(1);
   await shot(page, 'stations-2-star');
 
-  // The button, not the picture, is the tap: it opens the room.
+  // The button, not the picture, is the tap: it opens the room, whose own reads are answered like any room's.
+  await serveStationRoom(page);
   await member.click();
   await expect(page).toHaveURL(new RegExp(MEMBER_ROOM_ID));
 });

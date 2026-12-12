@@ -1969,6 +1969,13 @@ export interface RoomsDebateVotes {
   voted_at: Timestamp;
 }
 
+export interface RoomsDiscussionReads {
+  account_id: string;
+  discussion_id: string;
+  read_at: Timestamp;
+  read_through_sequence: Int8;
+}
+
 export interface RoomsDiscussions {
   answer_noticed_at: Timestamp | null;
   created_at: Timestamp;
@@ -2826,6 +2833,7 @@ export interface DB {
   "rooms.constellations": RoomsConstellations;
   "rooms.debate_votes": RoomsDebateVotes;
   "rooms.debates": RoomsDebates;
+  "rooms.discussion_reads": RoomsDiscussionReads;
   "rooms.discussions": RoomsDiscussions;
   "rooms.invitations": RoomsInvitations;
   "rooms.members": RoomsMembers;

@@ -110,6 +110,12 @@ export const iconShapes = {
   flag: [path('M5 21V4'), path('M5 4h12l-2.5 4.5L17 13H5')],
   // The Feed's vote (v3 R-8b): up only.
   up: [path('M12 19V6'), path('M6 11.5l6-6 6 6')],
+  // The room's channel list (Rooms v6, V5_P02): a channel (#), the Feed, Watch together, a debate and a pin.
+  hash: [path('M4 9h16M4 15h16M10 3L8 21M16 3l-2 18')],
+  find: [circle(12, 12, 9), path('M15.5 8.5l-2 5-5 2 2-5z')],
+  tv: [path('M3 7h18v13H3z'), path('M8 2l4 5 4-5')],
+  scales: [path('M12 3v18M7 21h10M4 7h16M4 7l-3 7a3 3 0 0 0 6 0zM20 7l-3 7a3 3 0 0 0 6 0z')],
+  pin: [path('M12 17v5M9 3h6l-1 6 4 4H6l4-4z')],
 } as const satisfies Record<string, readonly IconShape[]>;
 
 export type IconName = keyof typeof iconShapes;

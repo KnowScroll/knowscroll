@@ -219,6 +219,54 @@ describe('RoomsController', () => {
     expect(refusedPresence).toMatchObject({ status: problemDetails('SHARING_UNAVAILABLE').status });
   });
 
+  it('serves the channel list, the people panel and the read mark to their use cases, as the caller', async () => {
+    const channels = vi.fn<RoomUseCases['channels']>(() =>
+      Promise.resolve({
+        kind: 'ok',
+        value: {
+          version: 'rooms.v1',
+          scope,
+          readId: commandId,
+          status: 'ready',
+          roomId,
+          channels: [
+            {
+              discussionId,
+              kind: 'general',
+              title: 'General',
+              isNew: true,
+              lastActivityAt: '2026-10-24T08:00:00.000Z',
+              replyCount: 3,
+            },
+          ],
+          threads: { rows: [], total: 0 },
+        },
+      }),
+    );
+    const members = vi.fn<RoomUseCases['members']>(() => refused('unavailable'));
+    const markRead = vi.fn<RoomUseCases['markRead']>(() =>
+      Promise.resolve({
+        kind: 'ok',
+        value: { version: 'rooms.v1', scope, roomId, discussionId, readThroughSequence: 5 },
+      }),
+    );
+    const request = await admitted();
+    const controller = controllerOver({ channels, members, markRead });
+    const read = { version: 'rooms.v1' as const, readId: commandId, roomId };
+    expect(await call(controller.channelsRoute(request), read)).toMatchObject({
+      status: 'ready',
+      channels: [{ kind: 'general', isNew: true }],
+    });
+    expect(channels).toHaveBeenCalledExactlyOnceWith(authority, read);
+    // A person who is not a member is refused in the one shape every room refusal has.
+    const failure = await call(controller.membersRoute(request), read).catch((error: unknown) => error);
+    expect(failure).toMatchObject({ status: problemDetails('SHARING_UNAVAILABLE').status });
+    expect(members).toHaveBeenCalledExactlyOnceWith(authority, read);
+    const mark = { version: 'rooms.v1' as const, roomId, discussionId, throughSequence: 5 };
+    expect(await call(controller.markReadRoute(request), mark)).toMatchObject({ readThroughSequence: 5 });
+    expect(markRead).toHaveBeenCalledExactlyOnceWith(authority, mark);
+  });
+
   it.each([
     ['invalid_input', 'INVALID_REQUEST'],
     ['command_key_reused', 'COMMAND_KEY_REUSED'],

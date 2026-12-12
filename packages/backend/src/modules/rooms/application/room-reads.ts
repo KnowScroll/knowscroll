@@ -16,7 +16,6 @@ import {
   type RoomAway,
   type RoomDiscussionSummary,
   type RoomHere,
-  type RoomLiveEvent,
   type RoomWatchStrip,
   type RoomQuestions,
   type RoomWelcome,
@@ -31,7 +30,6 @@ import { COUNT_FROM, hereOf } from '../domain/presence.js';
 import { reportedOnDay } from '../domain/reports.js';
 import { orderTopics } from '../domain/topics.js';
 import { titlesFor } from './discussion-titles.js';
-import { liveStrip } from './live-strip.js';
 import { enterRoom, type EnteredRoom } from './gate.js';
 import { watchStrip } from './watch-view.js';
 import { questionsView } from './questions.js';
@@ -56,7 +54,7 @@ const FRIEND_LOOKUP_LIMIT = 1000;
 /** The most discussions a room view lists. */
 export const DISCUSSIONS_PER_ROOM_VIEW = DISCUSSIONS_LISTED_MAX;
 /** The most topics one list read ranks before it keeps the first `DISCUSSIONS_LISTED_MAX` of them. */
-const TOPICS_RANKED = 200;
+export const TOPICS_RANKED = 200;
 /** The most fresh leases one read looks at; a room with more people here than this counts this many. */
 const PRESENCE_READ_LIMIT = 200;
 /** The most reported messages a moderator's list shows. */
@@ -70,7 +68,7 @@ const keyOf = (ref: { assetId: string; assetRevision: number }) => `${ref.assetI
  * reader has blocked them, as in every other part of a room (D-051). A title made from a message is shown only while the
  * reader may read that message (D-168).
  */
-async function discussionSummaries(
+export async function discussionSummaries(
   p: RoomPorts,
   scope: PersonalScopeTx,
   entered: EnteredRoom,
@@ -202,7 +200,6 @@ async function awayOf(p: RoomPorts, entered: EnteredRoom, member: MemberRow): Pr
 
 const awayFor = (away: RoomAway | undefined) => (away === undefined ? {} : { away });
 const watchFor = (watch: RoomWatchStrip | undefined) => (watch === undefined ? {} : { watch });
-const liveFor = (live: readonly RoomLiveEvent[] | undefined) => (live === undefined ? {} : { live: [...live] });
 const questionsFor = (questions: RoomQuestions | undefined) => (questions === undefined ? {} : { questions });
 
 /** A member's view of the room: General, the other discussions, their own settings, who is here and how quiet it is. */
@@ -243,7 +240,6 @@ async function memberView(p: RoomPorts, scope: PersonalScopeTx, entered: Entered
     ...awayFor(await awayOf(p, entered, entered.member)),
     sky: await skyOfRoom(p, lock),
     ...watchFor(await watchStrip(p, scope, lock, room.topic, p.now())),
-    ...liveFor(await liveStrip(p, scope, lock, entered.member, room.cast, p.now())),
     ...questionsFor(await questionsView(p, scope, entered)),
   };
 }
