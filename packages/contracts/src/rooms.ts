@@ -9,28 +9,10 @@ import { AbuseCategorySchema } from './feedback.js';
 import { CommandIdSchema, UuidSchema } from './ids.js';
 import { RoomIdentitySchema } from './room-identity.js';
 import {
-  AnswerLaunchSchema,
-  FinishLaunchSchema,
-  JoinLaunchSchema,
-  LaunchAnsweredAcceptanceSchema,
-  LaunchFinishedAcceptanceSchema,
-  LaunchJoinedAcceptanceSchema,
-  LaunchStartedAcceptanceSchema,
-  ReadRoomLaunchSchema,
-  RoomLaunchSchema,
-  RoomLaunchStripSchema,
-  StartLaunchSchema,
-} from './room-launch.js';
-import {
   LeaveQuestionSchema,
   QuestionLeftAcceptanceSchema,
   QuestionNoticeAcceptanceSchema,
-  ReadReplayRoundSchema,
-  ReadRoomReplaySchema,
-  ReplayRoundSchema,
   RoomQuestionsSchema,
-  RoomReplaySchema,
-  RoomReplayStripSchema,
   SetQuestionNoticeSchema,
 } from './room-quiet.js';
 import {
@@ -60,15 +42,13 @@ import {
   VoteRoomPostSchema,
 } from './room-posts.js';
 import {
-  ChooseRoomFlairSchema,
-  ReadRoomFlairSchema,
-  RoomFlairChosenAcceptanceSchema,
-  RoomFlairKindSchema,
-  RoomFlairViewSchema,
+  NewDebateSchema,
+  RoomDebateSchema,
   RoomMessageStarSchema,
-} from './room-flair.js';
-import { NewDebateSchema, RoomDebateSchema, RoomNamingSchema, RoomSkySchema, RoomStarSchema } from './room-sky.js';
-import { RecordingGenerationSchema } from './recording.js';
+  RoomNamingSchema,
+  RoomSkySchema,
+  RoomStarSchema,
+} from './room-sky.js';
 import { PublicPersonRefSchema } from './sharing.js';
 import { roomsPost } from './social-problems.js';
 import { ResolvedSnippetAnchorSchema, SnippetAnchorSchema, SnippetCardSchema, ThreadEpisodeSchema } from './threads.js';
@@ -164,7 +144,6 @@ export const RoomSpeechTriggerSchema = z.enum([
   'overstated_claim',
   'answer_overstated',
   'feed_find',
-  'scout_find',
 ]);
 export type RoomSpeechTrigger = z.infer<typeof RoomSpeechTriggerSchema>;
 
@@ -184,21 +163,6 @@ export const AiAuthorSchema = z
   .refine((author) => author.label === AI_INHABITANT_LABELS[author.inhabitant]);
 export type AiAuthor = z.infer<typeof AiAuthorSchema>;
 
-/** The label a scout's notes always carry. Fixed by the kind of author, so no client can show a scout without it. */
-export const SCOUT_LABEL = 'AI · Scout';
-
-/**
- * A scout's note is signed by the member who sent it (v3 R-9, D-259): the owner's public profile and a label that says it is an
- * AI. A scout is not a person and not a resident: it has no profile of its own and it never votes, messages or counts as the
- * owner being present. `sentBy` is a person's public reference, so a screen can write "Sent by Asha" and nothing else about them.
- */
-export const ScoutAuthorSchema = z.strictObject({
-  kind: z.literal('agent'),
-  sentBy: PublicPersonRefSchema,
-  label: z.literal(SCOUT_LABEL),
-});
-export type ScoutAuthor = z.infer<typeof ScoutAuthorSchema>;
-
 const RoomName = z.string().min(1).max(80).refine(isPublicLabel);
 const DiscussionTitle = z.string().min(1).max(80).refine(isPublicLabel);
 
@@ -216,17 +180,17 @@ export const RoomSummarySchema = z.strictObject({
   topic: RoomTopicSchema,
   joinRule: RoomJoinRuleSchema,
   status: RoomStatusSchema,
-  /** The room's face (D-170): its emblem, palette, motif, motion and cast skins, and an approved painted backdrop if any. */
+  /** The room's face (D-170): its emblem, palette, motif, motion and cast skins. */
   identity: RoomIdentitySchema.optional(),
 });
 export type RoomSummary = z.infer<typeof RoomSummarySchema>;
 
 /**
  * What a discussion is for. Every room has one `general`, its place to talk, made with the room. A `topic` is
- * any other discussion, `today` is the daily channel, and a `find` is a resident's post about one library asset: it has a
- * root, no starter, and lives in the room's Feed (v3 R-8).
+ * any other discussion, and a `find` is a resident's post about one library asset: it has a root, no starter, and lives in
+ * the room's Feed (v3 R-8).
  */
-export const RoomDiscussionKindSchema = z.enum(['general', 'topic', 'today', 'find', 'intro']);
+export const RoomDiscussionKindSchema = z.enum(['general', 'topic', 'find']);
 export type RoomDiscussionKind = z.infer<typeof RoomDiscussionKindSchema>;
 
 /**
@@ -303,121 +267,7 @@ const continuation = <T extends z.ZodType>(cursor: T) =>
 export const RoomHistoryCursorSchema = z.string().regex(/^krh1_[A-Za-z0-9_-]{22,1024}$/);
 export const RoomChangesCursorSchema = z.string().regex(/^krc1_[A-Za-z0-9_-]{22,1024}$/);
 
-// --- Today and the sky (v3 R-5) --------------------------------------------------------------
-
-const Sentence = z.string().min(1).max(320).refine(isPublicLabel);
-const FlawIndex = z.number().int().min(0).max(4);
-
-/**
- * What the Now strip says of today (R3 B): the room's Today discussion, and, when an operator approved them, the day's
- * question and whether there is a Spot the flaw. Nothing here is a count.
- */
-export const RoomTodayStripSchema = z.strictObject({
-  discussionId: UuidSchema,
-  prompt: z.string().min(1).max(200).refine(isPublicLabel).optional(),
-  flaw: z.boolean(),
-});
-export type RoomTodayStrip = z.infer<typeof RoomTodayStripSchema>;
-
-/**
- * The day's question: a template filled from a library Scroll, never a model's words, and the Scroll it points at. A
- * resident asks it and says so; the answers are messages in the Today discussion.
- */
-export const RoomTodayQuestionSchema = z.strictObject({
-  ritualId: UuidSchema,
-  prompt: z.string().min(1).max(200).refine(isPublicLabel),
-  detail: z.string().min(1).max(300).refine(isPublicLabel).optional(),
-  by: AiAuthorSchema,
-  source: ConversationContentProjectionSchema,
-  /**
-   * How many messages people have written in Today since UTC midnight: a real count of messages (not all of them answer
-   * the question), shown as a number of messages.
-   */
-  messagesToday: Counter,
-});
-export type RoomTodayQuestion = z.infer<typeof RoomTodayQuestionSchema>;
-
-const FlawBase = { ritualId: UuidSchema, by: AiAuthorSchema, sentences: z.array(Sentence).min(3).max(5) };
-
-/**
- * Spot the flaw: a passage of a library Scroll with one sentence altered. The key stays on the server until the reader has
- * tapped; the tap is final. After it the reader sees which sentence was altered, the Scroll's own sentence and the Scroll.
- */
-export const RoomTodayFlawSchema = z.discriminatedUnion('state', [
-  z.strictObject({ state: z.literal('open'), ...FlawBase }),
-  z.strictObject({
-    state: z.literal('done'),
-    ...FlawBase,
-    yourPick: FlawIndex,
-    correct: z.boolean(),
-    flawIndex: FlawIndex,
-    original: Sentence,
-    source: ConversationContentProjectionSchema,
-    /** How many people found it, for a reader who has tapped. */
-    found: Counter,
-  }),
-]);
-export type RoomTodayFlaw = z.infer<typeof RoomTodayFlawSchema>;
-
-export const ReadRoomTodaySchema = z.strictObject({ ...Read, roomId: UuidSchema });
-export const RoomTodaySchema = z.discriminatedUnion('status', [
-  z.strictObject({ ...ScopedRead, status: z.literal('unavailable') }),
-  z.strictObject({
-    ...ScopedRead,
-    status: z.literal('ready'),
-    /** The UTC day these items are for. */
-    day: z.iso.date(),
-    discussionId: UuidSchema,
-    canPost: z.boolean(),
-    question: RoomTodayQuestionSchema.optional(),
-    flaw: RoomTodayFlawSchema.optional(),
-    /** The questions of the days before, newest first. */
-    past: z
-      .array(z.strictObject({ day: z.iso.date(), prompt: z.string().min(1).max(200).refine(isPublicLabel) }))
-      .max(7),
-  }),
-]);
-export type RoomToday = z.infer<typeof RoomTodaySchema>;
-
-/**
- * The reader taps one sentence. Final: a second command for the same item is the first one's answer. A tap is a play result
- * the server stores, so it carries the recording generation the device knows, as a call in a Scroll does (D-083, D-182).
- */
-export const SolveFlawSchema = z.strictObject({
-  ...Command,
-  roomId: UuidSchema,
-  ritualId: UuidSchema,
-  sentence: FlawIndex,
-  recordingGeneration: RecordingGenerationSchema,
-});
-export const FlawSolvedAcceptanceSchema = z.discriminatedUnion('outcome', [
-  z.strictObject({
-    ...Receipt,
-    operation: z.literal('today.solve'),
-    roomId: UuidSchema,
-    ritualId: UuidSchema,
-    correct: z.boolean(),
-    flawIndex: FlawIndex,
-    original: Sentence,
-    /** This tap earned the room a star: the first right answer of the day, within the daily cap. */
-    star: z.boolean(),
-  }),
-  /**
-   * Nothing was stored and the key stays on the server: recording is paused (the person's choice, D-057, so a tap that
-   * the server would keep is refused) or the device's generation is out of date. No receipt is written, so the same tap
-   * may be sent again, under a new command, after recording is back on.
-   */
-  z.strictObject({
-    version: Version,
-    scope: ConversationScopeSchema,
-    commandId: CommandIdSchema,
-    outcome: z.literal('not_saved'),
-    operation: z.literal('today.solve'),
-    roomId: UuidSchema,
-    ritualId: UuidSchema,
-    reason: z.enum(['recording_paused', 'recording_generation_stale']),
-  }),
-]);
+// --- The sky (v3 R-5) ------------------------------------------------------------------------
 
 /** A member reads the room's sky: the stars, the constellation, and the name vote while one is open. */
 export const ReadRoomSkySchema = z.strictObject({ ...Read, roomId: UuidSchema });
@@ -573,8 +423,6 @@ export type RoomAway = z.infer<typeof RoomAwaySchema>;
 
 // --- Residents' feed and the room's memory (v3 R-8, D-247 to D-249) ---------------------------
 
-/** The longest introduction a resident says: the same bound as a message of its own. */
-export const ROOM_INTRODUCTION_MAX_CHARS = 400;
 /** The most finds one read of the feed carries: the newest. The feed is a window, not an archive. */
 export const ROOM_FEED_POSTS_MAX = 30;
 
@@ -603,12 +451,12 @@ export const ROOM_LIVE_EVENTS_MAX = 3;
 /**
  * One thing that happened in the Feed lately, for the live strip above General (v3 R-8b, D-276): who posted, or who replied under a
  * post, and when. It is read from the rows the Feed already holds, so it is never made up: no event without a post or a reply, no
- * count of people, nothing about who is here. A resident's or scout's post is left out for a reader whose AI level is Off, and a
+ * count of people, nothing about who is here. A resident's post is left out for a reader whose AI level is Off, and a
  * person the reader blocked is left out.
  */
 export const RoomLiveEventSchema = z.strictObject({
   kind: z.enum(['posted', 'replied']),
-  by: z.discriminatedUnion('kind', [AiAuthorSchema, ScoutAuthorSchema, RoomFeedPersonSchema]),
+  by: z.discriminatedUnion('kind', [AiAuthorSchema, RoomFeedPersonSchema]),
   at: z.iso.datetime(),
   /** The post it is about: the strip opens it. */
   discussionId: UuidSchema,
@@ -632,7 +480,7 @@ const FeedPostBase = {
   postedAt: z.iso.datetime(),
   /** Messages shown after the post's own first one: what people and residents said under it. */
   replies: Counter,
-  /** People's votes on it: a number, never who (D-273). Residents and scouts cannot vote and are not counted. */
+  /** People's votes on it: a number, never who (D-273). Residents cannot vote and are not counted. */
   votes: Counter,
   /** The reader voted on it. Told to the reader only. */
   youVoted: z.boolean(),
@@ -641,7 +489,7 @@ const FeedPostBase = {
 };
 
 /**
- * A find by a resident or a member's scout: the discussion it opens, who posted it, the library asset it is about (the card the
+ * A find by a resident: the discussion it opens, who posted it, the library asset it is about (the card the
  * member opens) and the short note. For a reader whose AI level is Quieter the note is held back (`folded`), and it is one tap away.
  * A find always has a card, because a find without a real asset is never made; a card whose asset was since withdrawn says so
  * (`unavailable`).
@@ -650,8 +498,7 @@ export const RoomFeedFindSchema = z
   .strictObject({
     kind: z.literal('find'),
     ...FeedPostBase,
-    /** A resident, or a member's scout signed by its owner (v3 R-9). */
-    author: z.discriminatedUnion('kind', [AiAuthorSchema, ScoutAuthorSchema]),
+    author: AiAuthorSchema,
     content: ConversationContentProjectionSchema,
     note: z.string().min(1).max(ROOM_FIND_NOTE_MAX_CHARS).optional(),
     folded: z.literal(true).optional(),
@@ -676,24 +523,8 @@ export const RoomFeedPersonPostSchema = z.strictObject({
 });
 export type RoomFeedPersonPost = z.infer<typeof RoomFeedPersonPostSchema>;
 
-/**
- * A resident's introduction (v3 R-8b, D-275): the fixed words a moderator had it say once, who it is and when it speaks. A resident
- * has one per room. It is the product's text, so it is shown whole at any AI level that lists a resident's post at all.
- */
-export const RoomFeedIntroSchema = z.strictObject({
-  kind: z.literal('intro'),
-  ...FeedPostBase,
-  author: AiAuthorSchema,
-  text: z.string().min(1).max(ROOM_INTRODUCTION_MAX_CHARS),
-});
-export type RoomFeedIntro = z.infer<typeof RoomFeedIntroSchema>;
-
-/** One post of the Feed: a resident's or scout's find, a resident's introduction, or a member's own post. Votes come from people alone. */
-export const RoomFeedPostSchema = z.discriminatedUnion('kind', [
-  RoomFeedFindSchema,
-  RoomFeedPersonPostSchema,
-  RoomFeedIntroSchema,
-]);
+/** One post of the Feed: a resident's find or a member's own post. Votes come from people alone. */
+export const RoomFeedPostSchema = z.discriminatedUnion('kind', [RoomFeedFindSchema, RoomFeedPersonPostSchema]);
 export type RoomFeedPost = z.infer<typeof RoomFeedPostSchema>;
 
 /**
@@ -711,8 +542,6 @@ export const RoomResidentProfileSchema = z.strictObject({
   /** The last time it spoke in this room. */
   lastAt: z.iso.datetime().optional(),
   nextAfter: z.iso.datetime().optional(),
-  /** Its introduction has been made (or not): a moderator may make it once. */
-  introduced: z.boolean(),
   recent: z
     .array(
       z.strictObject({
@@ -730,55 +559,16 @@ export type RoomResidentProfile = z.infer<typeof RoomResidentProfileSchema>;
 /**
  * What the room's residents remember about it: a few short lines derived from what members discussed, naming no member (code
  * refuses a text with a member's name or handle in it) and never from a member who keeps their messages out of what AI reads.
- * `moderator` says a moderator wrote it, in words of their own choosing. It goes (`none`) when a message it read is removed,
- * kept out or deleted, and is written again from what is left.
+ * It goes (`none`) when a message it read is removed, kept out or deleted, and is written again from what is left.
  */
 export const RoomMemorySchema = z.discriminatedUnion('state', [
   z.strictObject({ state: z.literal('none') }),
   z.strictObject({
     state: z.literal('ready'),
     text: z.string().min(1).max(ROOM_MEMORY_MAX_CHARS),
-    by: z.enum(['residents', 'moderator']),
   }),
 ]);
 export type RoomMemory = z.infer<typeof RoomMemorySchema>;
-
-// --- Scouts (v3 R-9, D-259 to D-261) ------------------------------------------------------------
-
-/** The most topics a scout looks in: the member's own choice among the room's. */
-export const ROOM_SCOUT_INTERESTS_MAX = 5;
-/** How often a scout may post in a room: once a day at most, or once a week. Both are caps, not promises. */
-export const RoomScoutCadenceSchema = z.enum(['daily', 'weekly']);
-export type RoomScoutCadence = z.infer<typeof RoomScoutCadenceSchema>;
-
-/** One of the room's topics a member may send a scout to look in: a catalogue topic and its plain label. */
-export const RoomScoutChoiceSchema = z.strictObject({
-  id: z.string().min(1).max(160),
-  label: z.string().min(1).max(80),
-});
-export type RoomScoutChoice = z.infer<typeof RoomScoutChoiceSchema>;
-
-/**
- * The reader's own scout in this room. `none`: they have not sent one, and these are the topics they may choose from. `on`: their
- * choice (which topics, how often, whether it is paused) and whether a moderator stopped it. Absent from the feed when scouts are
- * not switched on in this world. Only the owner is told any of it; a moderator is told only that a scout stands.
- */
-export const RoomScoutSchema = z.discriminatedUnion('state', [
-  z.strictObject({ state: z.literal('none'), choices: z.array(RoomScoutChoiceSchema).max(40) }),
-  z.strictObject({
-    state: z.literal('on'),
-    choices: z.array(RoomScoutChoiceSchema).max(40),
-    interests: z.array(z.string().min(1).max(160)).min(1).max(ROOM_SCOUT_INTERESTS_MAX),
-    cadence: RoomScoutCadenceSchema,
-    paused: z.boolean(),
-    stopped: z.boolean(),
-    /** The owner's recording is paused, so the scout posts nothing until it is back on (D-259). Absent while it is on. */
-    recordingPaused: z.literal(true).optional(),
-    /** When it last posted in this room, so the sheet can say when it may post again. */
-    lastPostedAt: z.iso.datetime().optional(),
-  }),
-]);
-export type RoomScout = z.infer<typeof RoomScoutSchema>;
 
 /** The caps on what residents post on their own, as the rules in force say them (D-248). */
 export const RoomFeedLimitsSchema = RoomLimitsSchema.shape.feed;
@@ -808,48 +598,11 @@ export const RoomFeedSchema = z.discriminatedUnion('status', [
     /** One profile for each resident, in the order of `residents`. */
     profiles: z.array(RoomResidentProfileSchema).max(4),
     memory: RoomMemorySchema,
-    /** Moderators may replace what the residents remember. */
-    canEditMemory: z.boolean(),
     aiLevel: RoomAiLevelSchema,
     limits: RoomFeedLimitsSchema,
-    /** The reader's own scout (v3 R-9). Absent while scouts are not switched on in this world. */
-    scout: RoomScoutSchema.optional(),
   }),
 ]);
 export type RoomFeed = z.infer<typeof RoomFeedSchema>;
-
-/**
- * A moderator replaces what the residents remember with their own words, or clears it (`text: null`) so it is written again
- * from the room's messages. Either is audited. The same command again is accepted.
- */
-export const ReplaceRoomMemorySchema = z.strictObject({
-  ...Command,
-  roomId: UuidSchema,
-  text: z.string().min(1).max(ROOM_MEMORY_MAX_CHARS).nullable(),
-});
-export const RoomMemoryReplacementSchema = z.strictObject({
-  ...Receipt,
-  operation: z.literal('room.memory-replace'),
-  roomId: UuidSchema,
-  memory: RoomMemorySchema,
-});
-
-/**
- * A moderator has a resident introduce itself, once (v3 R-8b, D-275): a post in the Feed made of the resident's fixed words, not a
- * model's. A resident has one introduction per room; asking again answers `already_introduced` and changes nothing. A moderator only.
- */
-export const IntroduceResidentSchema = z.strictObject({
-  ...Command,
-  roomId: UuidSchema,
-  inhabitant: InhabitantIdSchema,
-});
-export const ResidentIntroducedAcceptanceSchema = z.strictObject({
-  ...Receipt,
-  operation: z.literal('room.resident-introduce'),
-  roomId: UuidSchema,
-  discussionId: UuidSchema,
-  result: z.enum(['introduced', 'already_introduced']),
-});
 
 export const ReadRoomSchema = z.strictObject({ ...Read, roomId: UuidSchema });
 export const RoomViewSchema = z.discriminatedUnion('status', [
@@ -900,16 +653,10 @@ export const RoomViewSchema = z.discriminatedUnion('status', [
     away: RoomAwaySchema.optional(),
     /** The room's sky: stars lit, the constellation and its name (D-174). */
     sky: RoomSkySchema,
-    /** The daily channel and, when an operator approved today's items, what they are (v3 R-5). */
-    today: RoomTodayStripSchema.optional(),
-    /** Whether a Launch can be started, is starting, is on, or just finished (v3 R-6). Absent when there is nothing to say. */
-    launch: RoomLaunchStripSchema.optional(),
     /** Whether a Reel can be watched together, or one is on (v3 R-10). Absent when the room's topic has no Reel. Names no person and no number. */
     watch: RoomWatchStripSchema.optional(),
     /** The newest find a resident posted that this reader may see (v3 R-8). Absent when there is none, or the reader's AI is Off. */
     live: z.array(RoomLiveEventSchema).max(ROOM_LIVE_EVENTS_MAX).optional(),
-    /** A finished Launch this member did not play, whose answers are still kept: it can be replayed (v3 R-7). */
-    replay: RoomReplayStripSchema.optional(),
     /** Questions waiting for a person, and the caller's own that a person answered (v3 R-7). Absent when both are none. */
     questions: RoomQuestionsSchema.optional(),
   }),
@@ -946,9 +693,6 @@ export const RoomModerationActionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('resume') }),
   /** Removes a person from the room. They can read nothing more and cannot join again. */
   z.strictObject({ kind: z.literal('remove_member'), personId: UuidSchema }),
-  /** Stops a member's scout in this room until a moderator lets it post again (v3 R-9, D-261). The member stays. */
-  z.strictObject({ kind: z.literal('stop_scout'), personId: UuidSchema }),
-  z.strictObject({ kind: z.literal('allow_scout'), personId: UuidSchema }),
 ]);
 export const ModerateRoomSchema = z.strictObject({
   ...Command,
@@ -959,7 +703,7 @@ export const RoomModerationAcceptanceSchema = z.strictObject({
   ...Receipt,
   operation: z.literal('room.moderate'),
   roomId: UuidSchema,
-  action: z.enum(['pause', 'resume', 'remove_member', 'stop_scout', 'allow_scout']),
+  action: z.enum(['pause', 'resume', 'remove_member']),
 });
 
 /**
@@ -1005,11 +749,7 @@ export const RoomPresenceAckSchema = z.strictObject({
 // --- Discussions and messages ---------------------------------------------------------------
 
 const MessageIdentity = { messageId: UuidSchema, sequence: Revision };
-export const RoomAuthorSchema = z.discriminatedUnion('kind', [
-  PublicPersonRefSchema,
-  AiAuthorSchema,
-  ScoutAuthorSchema,
-]);
+export const RoomAuthorSchema = z.discriminatedUnion('kind', [PublicPersonRefSchema, AiAuthorSchema]);
 export type RoomAuthor = z.infer<typeof RoomAuthorSchema>;
 
 /** What a member asked that a resident's message answers: the kind, who asked and which message it was about (D-167). */
@@ -1062,11 +802,6 @@ export const RoomMessageSchema = z.discriminatedUnion('status', [
     folded: z.literal(true).optional(),
     /** The reader marked this message Useful. No count is ever sent with a message, and an author is never told who marked theirs. */
     usefulByYou: z.literal(true).optional(),
-    /**
-     * The flair the author chose to show beside their name (R3 E5, D-342, D-344): present only on a person's message, only while they are
-     * a member, and never for a person the reader has blocked or who has blocked the reader. An AI inhabitant or a scout never has one.
-     */
-    flair: RoomFlairKindSchema.optional(),
     /** This answer earned the room a star, and it was the `place`th of its constellation (R3 F4, D-346). */
     star: RoomMessageStarSchema.optional(),
     /**
@@ -1195,7 +930,7 @@ export const DiscussionViewSchema = z.discriminatedUnion('status', [
         startedBy: PublicPersonRefSchema.optional(),
         /** The address a member's post cites in place of a library asset (v3 R-8b), shown as a plain link; erased with the account. */
         source: RoomSourceSchema.optional(),
-        /** For a post of the Feed (a find, a member's post or an introduction): what people's votes made of it, for the reader (D-273). */
+        /** For a post of the Feed (a find or a member's post): what people's votes made of it, for the reader (D-273). */
         post: z.strictObject({ votes: Counter, youVoted: z.boolean(), canVote: z.boolean() }).optional(),
       }),
       /** The message a topic began from, as this reader may see it: its first item. Absent for any other discussion. */
@@ -1399,182 +1134,16 @@ export const RoomStationSchema = z.strictObject({
    */
   sky: RoomSkySchema.optional(),
   /**
-   * What is on in the room (D-178, D-268), for a member or moderator only: a Launch or a Reel watched together. The station says
-   * which on their map (R3 E: "a live Launch pulses the station"). A room's activity is not shown to people who have not joined
-   * it. A room holds one thing at a time (D-257), so there is one value. Names no person and no number.
+   * What is on in the room (D-178, D-268), for a member or moderator only: a Reel watched together. The station says so on their
+   * map. A room's activity is not shown to people who have not joined it. Names no person and no number.
    */
-  live: z.enum(['launch', 'reel']).optional(),
+  live: z.enum(['reel']).optional(),
 });
 export type RoomStation = z.infer<typeof RoomStationSchema>;
 export const RoomStationsSchema = z.strictObject({
   ...ScopedRead,
   status: z.literal('ready'),
   stations: z.array(RoomStationSchema).max(100),
-});
-
-// --- Optional room activity (R03) -----------------------------------------------------------
-
-/**
- * A moderator's poll or quiz, inside one room and only there: never in a feed, never required, never
- * scored, never part of how a universe forms. A poll's votes are visible to the room and can be changed
- * until the moderator closes it. A quiz is read one question at a time and answered on the device: the
- * server stores no answer, no score and no position, so there is nothing to rank or to resume.
- */
-const ActivityPrompt = z.string().min(1).max(160).refine(isPublicLabel);
-const OptionText = z.string().min(1).max(80).refine(isPublicLabel);
-const OptionId = z.string().regex(/^o[1-5]$/);
-const UniqueOptions = (options: readonly string[]) =>
-  new Set(options.map((o) => o.toLowerCase())).size === options.length;
-const Explanation = z.strictObject({
-  heading: z.string().min(1).max(80).refine(isPublicLabel),
-  text: z.string().min(1).max(240).refine(isPublicLabel),
-  note: z.string().min(1).max(160).refine(isPublicLabel).optional(),
-});
-const QuizQuestionInput = z.strictObject({
-  prompt: ActivityPrompt,
-  options: z.array(OptionText).min(2).max(4).refine(UniqueOptions),
-  explanation: Explanation,
-});
-
-export const NewActivitySchema = z.discriminatedUnion('kind', [
-  z.strictObject({
-    kind: z.literal('poll'),
-    prompt: ActivityPrompt,
-    options: z.array(OptionText).min(2).max(5).refine(UniqueOptions),
-  }),
-  z.strictObject({
-    kind: z.literal('quiz'),
-    title: ActivityPrompt,
-    questions: z.array(QuizQuestionInput).min(1).max(5),
-  }),
-]);
-export type NewActivity = z.infer<typeof NewActivitySchema>;
-export const CreateActivitySchema = z.strictObject({ ...Command, roomId: UuidSchema, activity: NewActivitySchema });
-export const ActivityCreationSchema = z.strictObject({
-  ...Receipt,
-  operation: z.literal('activity.create'),
-  roomId: UuidSchema,
-  activityId: UuidSchema,
-});
-
-export const ActivityStateSchema = z.enum(['open', 'closed']);
-export const RoomActivitySummarySchema = z.strictObject({
-  activityId: UuidSchema,
-  kind: z.enum(['poll', 'quiz']),
-  title: ActivityPrompt,
-  state: ActivityStateSchema,
-  startedAt: z.iso.datetime(),
-  /** For a poll, whether the caller has voted. Absent for a quiz, which keeps nothing about the caller. */
-  voted: z.boolean().optional(),
-});
-export type RoomActivitySummary = z.infer<typeof RoomActivitySummarySchema>;
-
-/** Open activities first, then closed ones, newest first. A moderator's removed activity is not listed. */
-export const ReadActivitiesSchema = z.strictObject({ ...Read, roomId: UuidSchema });
-export const ActivityListSchema = z.discriminatedUnion('status', [
-  z.strictObject({ ...ScopedRead, status: z.literal('unavailable') }),
-  z.strictObject({
-    ...ScopedRead,
-    status: z.literal('ready'),
-    roomId: UuidSchema,
-    /** The caller may start one: a moderator of a room that is open. */
-    canCreate: z.boolean(),
-    activities: z.array(RoomActivitySummarySchema).max(30),
-  }),
-]);
-
-export const ReadActivitySchema = z.strictObject({ ...Read, roomId: UuidSchema, activityId: UuidSchema });
-const PollOptionView = z.strictObject({
-  optionId: OptionId,
-  text: OptionText,
-  /**
-   * Present only while the poll's results are visible (the caller has voted, or the poll is closed): a
-   * member who has not voted yet is not shown how others voted, so the tally never leads their choice.
-   */
-  votes: Counter.optional(),
-  /** The first voters, by public profile: a vote is visible to the room once results are. */
-  voters: z.array(PublicPersonRefSchema).max(12).optional(),
-});
-export const ActivityViewSchema = z.discriminatedUnion('status', [
-  /** Unknown, removed by a moderator, or not a room the caller may read: one shape for all. */
-  z.strictObject({ ...ScopedRead, status: z.literal('unavailable') }),
-  z.strictObject({
-    ...ScopedRead,
-    status: z.literal('ready'),
-    roomId: UuidSchema,
-    activityId: UuidSchema,
-    state: ActivityStateSchema,
-    startedAt: z.iso.datetime(),
-    /** The caller is a moderator: they may close or remove it. */
-    canModerate: z.boolean(),
-    activity: z.discriminatedUnion('kind', [
-      z
-        .strictObject({
-          kind: z.literal('poll'),
-          prompt: ActivityPrompt,
-          /** The caller has voted or the poll is closed: tallies and voters follow. Otherwise they are absent. */
-          resultsVisible: z.boolean(),
-          options: z.array(PollOptionView).min(2).max(5),
-          yourVote: OptionId.optional(),
-          /** Open, in a room that accepts posts, for a member. */
-          canVote: z.boolean(),
-        })
-        .refine((poll) =>
-          poll.options.every((option) =>
-            poll.resultsVisible
-              ? option.votes !== undefined && option.voters !== undefined
-              : option.votes === undefined && option.voters === undefined,
-          ),
-        ),
-      z.strictObject({
-        kind: z.literal('quiz'),
-        title: ActivityPrompt,
-        questions: z
-          .array(
-            z.strictObject({
-              questionId: z.string().regex(/^q[1-5]$/),
-              prompt: ActivityPrompt,
-              options: z
-                .array(z.strictObject({ optionId: OptionId, text: OptionText }))
-                .min(2)
-                .max(4),
-              explanation: Explanation,
-            }),
-          )
-          .min(1)
-          .max(5),
-      }),
-    ]),
-  }),
-]);
-export type ActivityView = z.infer<typeof ActivityViewSchema>;
-
-export const VotePollSchema = z.strictObject({
-  ...Command,
-  roomId: UuidSchema,
-  activityId: UuidSchema,
-  optionId: OptionId,
-});
-export const PollVoteAcceptanceSchema = z.strictObject({
-  ...Receipt,
-  operation: z.literal('poll.vote'),
-  roomId: UuidSchema,
-  activityId: UuidSchema,
-  optionId: OptionId,
-});
-
-export const ModerateActivitySchema = z.strictObject({
-  ...Command,
-  roomId: UuidSchema,
-  activityId: UuidSchema,
-  action: z.enum(['close', 'remove']),
-});
-export const ActivityModerationAcceptanceSchema = z.strictObject({
-  ...Receipt,
-  operation: z.literal('activity.moderate'),
-  roomId: UuidSchema,
-  activityId: UuidSchema,
-  action: z.enum(['close', 'remove']),
 });
 
 // --- AI inhabitants -------------------------------------------------------------------------
@@ -1700,61 +1269,12 @@ export const roomsDiscussionContract = {
   askInhabitant: roomsPost('/v1/rooms/inhabitants/ask', AskInhabitantSchema, InhabitantAskAcceptanceSchema),
 };
 
-/** A moderator's polls and quizzes (R03). */
-export const roomsActivityContract = {
-  activities: roomsPost('/v1/rooms/activities/list', ReadActivitiesSchema, ActivityListSchema),
-  readActivity: roomsPost('/v1/rooms/activities/read', ReadActivitySchema, ActivityViewSchema),
-  createActivity: roomsPost('/v1/rooms/activities/create', CreateActivitySchema, ActivityCreationSchema),
-  votePoll: roomsPost('/v1/rooms/activities/vote', VotePollSchema, PollVoteAcceptanceSchema),
-  moderateActivity: roomsPost(
-    '/v1/rooms/activities/moderate',
-    ModerateActivitySchema,
-    ActivityModerationAcceptanceSchema,
-  ),
-};
-
-/** Today's items, the room's sky, a member's flair and a debate's vote (v3 R-5, R-11). */
+/** The room's sky and a debate's vote (v3 R-5). */
 export const roomsSkyContract = {
-  today: roomsPost('/v1/rooms/today/read', ReadRoomTodaySchema, RoomTodaySchema),
-  solveFlaw: roomsPost('/v1/rooms/today/solve', SolveFlawSchema, FlawSolvedAcceptanceSchema),
   sky: roomsPost('/v1/rooms/sky/read', ReadRoomSkySchema, RoomSkyViewSchema),
   nameConstellation: roomsPost('/v1/rooms/sky/name', NameConstellationSchema, ConstellationVoteAcceptanceSchema),
-  flair: roomsPost('/v1/rooms/flair/read', ReadRoomFlairSchema, RoomFlairViewSchema),
-  chooseFlair: roomsPost('/v1/rooms/flair/choose', ChooseRoomFlairSchema, RoomFlairChosenAcceptanceSchema),
   voteDebate: roomsPost('/v1/rooms/debates/vote', VoteDebateSchema, DebateVoteAcceptanceSchema),
 };
-
-/** The Launch: read it, start one, join, answer, and settle it when it is over (v3 R-6). */
-export const roomsLaunchContract = {
-  launch: roomsPost('/v1/rooms/launch/read', ReadRoomLaunchSchema, RoomLaunchSchema),
-  startLaunch: roomsPost('/v1/rooms/launch/start', StartLaunchSchema, LaunchStartedAcceptanceSchema),
-  joinLaunch: roomsPost('/v1/rooms/launch/join', JoinLaunchSchema, LaunchJoinedAcceptanceSchema),
-  answerLaunch: roomsPost('/v1/rooms/launch/answer', AnswerLaunchSchema, LaunchAnsweredAcceptanceSchema),
-  finishLaunch: roomsPost('/v1/rooms/launch/finish', FinishLaunchSchema, LaunchFinishedAcceptanceSchema),
-};
-
-/**
- * Sends the caller's scout into a room, changes it, pauses it or takes it back (`scout: null`). The same command again is
- * accepted. The topics are the caller's own choice among the room's; the server checks each against the room's topics and reads
- * nothing of the caller to fill them in. Refused while scouts are not switched on in this world.
- */
-export const SetRoomScoutSchema = z.strictObject({
-  ...Command,
-  roomId: UuidSchema,
-  scout: z
-    .strictObject({
-      interests: z.array(z.string().min(1).max(160)).min(1).max(ROOM_SCOUT_INTERESTS_MAX),
-      cadence: RoomScoutCadenceSchema,
-      paused: z.boolean(),
-    })
-    .nullable(),
-});
-export const RoomScoutAcceptanceSchema = z.strictObject({
-  ...Receipt,
-  operation: z.literal('room.scout-set'),
-  roomId: UuidSchema,
-  scout: RoomScoutSchema,
-});
 
 /** Watch together: read the stage, the Reels a room may watch, start one, join, leave and stop (v3 R-10). */
 export const roomsWatchContract = {
@@ -1766,41 +1286,32 @@ export const roomsWatchContract = {
   stopWatch: roomsPost('/v1/rooms/watch/stop', StopWatchSchema, WatchStoppedAcceptanceSchema),
 };
 
-/** The Feed (residents' finds and people's posts), what the residents remember, votes and the member's own scout (v3 R-8, R-8b, R-9). */
+/** The Feed (residents' finds and people's posts), what the residents remember and votes (v3 R-8, R-8b). */
 export const roomsFeedContract = {
   feed: roomsPost('/v1/rooms/feed/read', ReadRoomFeedSchema, RoomFeedSchema),
-  replaceMemory: roomsPost('/v1/rooms/memory/replace', ReplaceRoomMemorySchema, RoomMemoryReplacementSchema),
-  setScout: roomsPost('/v1/rooms/scout/set', SetRoomScoutSchema, RoomScoutAcceptanceSchema),
-  introduceResident: roomsPost('/v1/rooms/feed/introduce', IntroduceResidentSchema, ResidentIntroducedAcceptanceSchema),
   postFind: roomsPost('/v1/rooms/feed/post', PostRoomFindSchema, RoomFindPostedAcceptanceSchema),
   votePost: roomsPost('/v1/rooms/feed/vote', VoteRoomPostSchema, RoomPostVoteAcceptanceSchema),
 };
 
-/** The quiet room: replay a finished Launch alone, and leave a question for people (v3 R-7). */
+/** The quiet room: leave a question for people (v3 R-7). */
 export const roomsQuietContract = {
-  replay: roomsPost('/v1/rooms/replay/read', ReadRoomReplaySchema, RoomReplaySchema),
-  replayRound: roomsPost('/v1/rooms/replay/round', ReadReplayRoundSchema, ReplayRoundSchema),
   leaveQuestion: roomsPost('/v1/rooms/questions/leave', LeaveQuestionSchema, QuestionLeftAcceptanceSchema),
   questionNotice: roomsPost('/v1/rooms/questions/notice', SetQuestionNoticeSchema, QuestionNoticeAcceptanceSchema),
 };
 
 /**
- * Served by the API's rooms controller, with Social's problem family and cache policy. The six parts are
+ * Served by the API's rooms controller, with Social's problem family and cache policy. The parts are
  * named so that the declaration the compiler writes for this object stays bounded.
  */
 export const roomsContract: typeof roomsRoomContract &
   typeof roomsDiscussionContract &
-  typeof roomsActivityContract &
   typeof roomsSkyContract &
-  typeof roomsLaunchContract &
   typeof roomsWatchContract &
   typeof roomsFeedContract &
   typeof roomsQuietContract = {
   ...roomsRoomContract,
   ...roomsDiscussionContract,
-  ...roomsActivityContract,
   ...roomsSkyContract,
-  ...roomsLaunchContract,
   ...roomsWatchContract,
   ...roomsFeedContract,
   ...roomsQuietContract,

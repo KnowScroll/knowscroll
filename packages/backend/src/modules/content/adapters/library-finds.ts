@@ -24,12 +24,9 @@ const READ_LIMIT_MAX = 100;
  */
 export const makeReadLibraryFinds =
   (db: Kysely<Database>): ReadLibraryFinds =>
-  async (topic, limit, only, within, format) => {
+  async (topic, limit, only, format) => {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > READ_LIMIT_MAX) throw new Error('LIBRARY_FINDS_LIMIT');
-    // A choice of planets narrows the topic and never widens it: only the topic's own planets count.
-    const topicIds = topicIdsOf(await readCatalogueIn(db), topic).filter(
-      (id) => within === undefined || within.includes(id),
-    );
+    const topicIds = topicIdsOf(await readCatalogueIn(db), topic);
     if (topicIds.length === 0) return [];
     const result = await sql<Row>`select a.id as asset_id, a.revision, a.kind, r.title, d.summary
       from content.assets a

@@ -385,3 +385,33 @@ third refuses a pair that is not of two systems. The scores are outside the rele
 star's cluster. Personal, erased with the universe and on Clear, before the places they name. Set once: a membership is never updated, and a
 group's key, level, supercluster and order are never changed (triggers); only its name and `name_source` may change, when the group gains a star.
 Additive for older processes, which never read them; a star an older process forms is grouped by the next run of this release.
+
+0136 adds `content.concept_node_revisions.question` (#976, D-490): the question of a system or a topic, which a galaxy's black hole shows, a nullable
+text of 8 to 120 characters that ends in "?" (a check, added `NOT VALID` and validated in the same step; every existing row is null). Only a system or a topic has one:
+the table cannot see a node's kind, so the release planner refuses a question on a facet. A new question is a new revision made by a release; the immutability trigger
+of 0117 still refuses any rewrite of an old one. The question is outside the release digest. Additive for older processes, which never name the column: their
+inserts leave it null and they read the catalogue as before. Tests: `tests/integration/modules/catalogue-release.test.ts`.
+
+0137 adds `geography.galaxies` (#975, D-492): a subject that became a galaxy for one person, one row per person per subject (`universe_id`,
+`system_id`), with `formed_at`, the Geography `revision` it was written in, `rule_version`, `planets_required` and `planets_at_formation`. Personal,
+erased with the universe and on Clear, before the places it names. Written once in a Cartographer run's apply transaction and never updated (a trigger
+refuses every update); only erasure deletes it. It also adds the nullable `galaxy_planets` (0 to 12) to `content.concept_node_revisions`, a system's override
+of the planets a person must form for a galaxy, with a trigger that refuses it on a topic or a facet. Additive for older processes, which neither read nor
+write either; a person who qualified under an older process is promoted by their next structural delta of this release (a delta that only sets activity never writes a galaxy). While a galaxy row exists, the foreign key to `geography.objects` blocks an older process's erasure or Clear of the places: it fails closed and the job retries, as with 0128, until this release's erasure (which deletes galaxies first) runs.
+
+0138 adds `scenes.galaxy_moments` (#982, D-493): the mark of the moment a subject becomes a galaxy, one row per person per galaxy (`universe_id`,
+`system_id`, a foreign key to `geography.galaxies`), created by the first claim. It holds the claim (`claim_id`, `device_token`, `claimed_at`,
+`claim_expires_at` 30 seconds later) and, once finished, `disposition` (`shown` or `skipped`) with `finished_at`. Nothing lapses. A trigger refuses
+every change to a finished row, a change of the key, and a takeover of a claim that has not run out. Personal, erased with the universe and on Clear,
+by Scenes, which erases before Geography so the foreign key never blocks Geography's own erasure. Additive for older processes, which neither read nor
+write it; while a row exists the foreign key blocks an older process's erasure of the galaxies: it fails closed and the job retries until this release's
+erasure runs.
+
+0139 deletes the room features Rooms v6 removed (#959, D-488). It deletes their rows first (the `today` and `intro` discussions and everything on them,
+the finds a scout posted, the scout, Spot the flaw and Launch stars with the constellations they no longer fill, a moderator's memory text, and every
+kit that was not the approved one), erases the summaries and the room memory that read a deleted message, then drops `ops.room_faces` and eleven tables
+(`activities`, `poll_votes`, `rituals`, `ritual_solves`, `launches`, `launch_players`, `launch_answers`, `scouts`, `backdrop_attempts`, `room_backdrops`,
+`memory_edits`) and the columns `members.flair_choice`, `messages.agent_owner_account_id`, `discussions.intro_inhabitant`, `rooms.inhabitants`, the
+three review columns of `room_identity` (a room's kit is now its highest revision) and `room_memory.edited_by_account_id` and `edited_at`. The CHECKs
+that listed a removed value (`discussions.kind`, `stars.act`, the message author and trigger sets, the turn trigger and cap sets, `room_memory.source`)
+are replaced by narrower ones, `NOT VALID` then validated. Not backward compatible by design: apply it with the binary that no longer writes these.

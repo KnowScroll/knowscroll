@@ -202,9 +202,9 @@ export function noteProblem(text: string): NoteProblem | undefined {
 }
 
 /**
- * The replies under one post that were written by the same signer in the same voice. `signer` is the member who wrote them, or the
- * member whose scout did; a resident's reply has none. `ownVoice` is a reply nobody asked for (a resident speaking on its own, or a
- * scout): the one an AI level of Off keeps from a reader. A resident's answer to a question someone asked is not.
+ * The replies under one post that were written by the same signer in the same voice. `signer` is the member who wrote them; a
+ * resident's reply has none. `ownVoice` is a reply nobody asked for (a resident speaking on its own): the one an AI level of Off
+ * keeps from a reader. A resident's answer to a question someone asked is not.
  */
 export interface ReplyGroup {
   readonly signer: string | null;

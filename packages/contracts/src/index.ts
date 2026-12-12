@@ -33,15 +33,14 @@ export * from './keep-remove.js';
 export * from './saved-page.js';
 
 export * from './formation-presentation.js';
+export * from './galaxy-moment.js';
 
 export * from './conversations.js';
 export * from './threads.js';
 export * from './room-identity.js';
-export * from './room-launch.js';
 export * from './room-posts.js';
 export * from './room-quiet.js';
 export * from './room-watch.js';
-export * from './room-flair.js';
 export * from './room-sky.js';
 export * from './rooms.js';
 export * from './scenarios.js';

@@ -9,6 +9,7 @@ import { scenariosContract } from './scenarios.js';
 import { contentSharesContract } from './content-shares.js';
 import { friendPagesContract } from './friend-pages.js';
 import { formationPresentationContract } from './formation-presentation.js';
+import { galaxyMomentContract } from './galaxy-moment.js';
 import { playContract } from './play.js';
 import { privacyContract } from './privacy.js';
 import { recordingContract } from './recording.js';
@@ -18,6 +19,7 @@ import { sharingContract } from './sharing.js';
 import { readSceneManifestContract, readSceneChunkContract, readSceneSkyContract } from './scenes.js';
 import {
   readEmergingUniverseContract,
+  readFacetScrollsContract,
   readGeographyContract,
   readPlaceConceptsContract,
   readPlaceGroupsContract,
@@ -79,6 +81,7 @@ export const apiContract: {
     sky: typeof readSceneSkyContract;
   };
   formation: typeof formationPresentationContract;
+  galaxyMoment: typeof galaxyMomentContract;
   geography: {
     read: typeof readGeographyContract;
     deltas: typeof readUniverseDeltasContract;
@@ -86,6 +89,7 @@ export const apiContract: {
     placeConcepts: typeof readPlaceConceptsContract;
     placeGroups: typeof readPlaceGroupsContract;
     systemFinds: typeof readSystemFindsContract;
+    facetScrolls: typeof readFacetScrollsContract;
   };
   media: { grant: typeof mediaGrantContract };
   supply: {
@@ -143,6 +147,7 @@ export const apiContract: {
   publicContentShares: publicContentSharesContract,
   scenes: { manifest: readSceneManifestContract, chunk: readSceneChunkContract, sky: readSceneSkyContract },
   formation: formationPresentationContract,
+  galaxyMoment: galaxyMomentContract,
   geography: {
     read: readGeographyContract,
     deltas: readUniverseDeltasContract,
@@ -150,6 +155,7 @@ export const apiContract: {
     placeConcepts: readPlaceConceptsContract,
     placeGroups: readPlaceGroupsContract,
     systemFinds: readSystemFindsContract,
+    facetScrolls: readFacetScrollsContract,
   },
   media: { grant: mediaGrantContract },
   supply: {

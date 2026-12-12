@@ -105,6 +105,10 @@ export interface ContentConceptCurrent {
 export interface ContentConceptNodeRevisions {
   compatible_with: Generated<string[]>;
   created_at: Generated<Timestamp>;
+  /**
+   * A system's override of how many of its planets a person must form for the subject to become their galaxy: null = by the rule, 0 = never, 1 to 12 = that number. Systems only.
+   */
+  galaxy_planets: number | null;
   haze: string | null;
   introduced_in: number;
   label: string;
@@ -113,6 +117,10 @@ export interface ContentConceptNodeRevisions {
   node_id: string;
   planet_facets: number | null;
   planet_units: number | null;
+  /**
+   * The question of a system or a topic, one sentence ending in "?" (8 to 120 characters), shown by a galaxy's black hole; null when the node has none. Never set on a facet (the release planner refuses it). Outside the release digest.
+   */
+  question: string | null;
   revision: number;
   scene_family: string | null;
   system_units: number | null;
@@ -983,6 +991,17 @@ export interface GeographyDeltas {
   universe_id: string;
 }
 
+export interface GeographyGalaxies {
+  formed_at: Timestamp;
+  planets_at_formation: number;
+  planets_required: number;
+  privacy_epoch: number;
+  revision: number;
+  rule_version: string;
+  system_id: string;
+  universe_id: string;
+}
+
 export interface GeographyGroupMembers {
   cluster_id: string;
   joined_order: number;
@@ -1422,16 +1441,6 @@ export interface OpsRejectedAnswers {
   run_id: string | null;
   step: string | null;
   truncated: boolean | null;
-}
-
-export interface OpsRoomFaces {
-  backdrop_attempts: Int8 | null;
-  backdrop_spent_micro_usd: Int8 | null;
-  backdrop_unresolved: Int8 | null;
-  backdrops_approved: Int8 | null;
-  backdrops_pending: Int8 | null;
-  kits_approved: Int8 | null;
-  kits_pending: Int8 | null;
 }
 
 export interface OpsRoomTurns {
@@ -1896,18 +1905,6 @@ export interface ReceiptsSharedCommands {
   scope_kind: string;
 }
 
-export interface RoomsActivities {
-  activity_id: string;
-  closed_at: Timestamp | null;
-  created_at: Timestamp;
-  created_by_account_id: string | null;
-  definition: Json;
-  kind: string;
-  room_id: string;
-  state: Generated<string>;
-  title: string;
-}
-
 export interface RoomsAiTurns {
   answer_support: Json | null;
   ask_kind: string | null;
@@ -1934,25 +1931,6 @@ export interface RoomsAiTurns {
   state: string;
   trigger: Generated<string>;
   turn_id: string;
-}
-
-export interface RoomsBackdropAttempts {
-  attempt_id: string;
-  charge_micro_usd: number;
-  dispatched_at: Timestamp;
-  estimate_micro_usd: number;
-  kit_revision: number | null;
-  model: string;
-  note: string | null;
-  outcome_code: string | null;
-  price_checked_on: Timestamp;
-  price_source: string;
-  prompt_sha256: string;
-  requested_by: string;
-  room_id: string;
-  settled_at: Timestamp | null;
-  settled_by: string | null;
-  state: string;
 }
 
 export interface RoomsConstellations {
@@ -1995,7 +1973,6 @@ export interface RoomsDiscussions {
   answer_noticed_at: Timestamp | null;
   created_at: Timestamp;
   discussion_id: string;
-  intro_inhabitant: string | null;
   kind: Generated<string>;
   last_activity_at: Timestamp;
   last_change_sequence: Generated<Int8>;
@@ -2021,41 +1998,11 @@ export interface RoomsInvitations {
   room_id: string;
 }
 
-export interface RoomsLaunchAnswers {
-  account_id: string;
-  answered_at: Timestamp;
-  choice: number;
-  correct: boolean;
-  elapsed_ms: number;
-  launch_id: string;
-  round: number;
-}
-
-export interface RoomsLaunches {
-  created_at: Timestamp;
-  deck_ritual_id: string;
-  finished_at: Timestamp | null;
-  launch_id: string;
-  played: number | null;
-  questions: Json;
-  room_id: string;
-  star: boolean | null;
-  starts_at: Timestamp;
-  state: string;
-}
-
-export interface RoomsLaunchPlayers {
-  account_id: string;
-  joined_at: Timestamp;
-  launch_id: string;
-}
-
 export interface RoomsMembers {
   account_id: string;
   ai_level: Generated<string>;
   ended_at: Timestamp | null;
   ended_by: string | null;
-  flair_choice: string | null;
   joined_at: Timestamp;
   keep_out: Generated<boolean>;
   notice_seen_at: Timestamp | null;
@@ -2063,17 +2010,7 @@ export interface RoomsMembers {
   room_id: string;
 }
 
-export interface RoomsMemoryEdits {
-  action: string;
-  at: Timestamp;
-  body_sha256: string | null;
-  by_account_id: string | null;
-  edit_id: string;
-  room_id: string;
-}
-
 export interface RoomsMessages {
-  agent_owner_account_id: string | null;
   ai_kind: string | null;
   asset_id: string | null;
   asset_revision: number | null;
@@ -2116,13 +2053,6 @@ export interface RoomsMessageUseful {
   message_id: string;
 }
 
-export interface RoomsPollVotes {
-  account_id: string;
-  activity_id: string;
-  option_id: string;
-  voted_at: Timestamp;
-}
-
 export interface RoomsPostVotes {
   account_id: string;
   discussion_id: string;
@@ -2135,45 +2065,6 @@ export interface RoomsReadPositions {
   away_window: Int8 | null;
   here_until: Timestamp;
   room_id: string;
-}
-
-export interface RoomsRituals {
-  attempt_id: string | null;
-  created_at: Timestamp;
-  day: Timestamp;
-  decided_at: Timestamp | null;
-  decided_by: string | null;
-  kind: string;
-  made_by: string;
-  model: string | null;
-  payload: Json;
-  payload_version: string;
-  ritual_id: string;
-  role_version: string | null;
-  room_id: string;
-  state: string;
-}
-
-export interface RoomsRitualSolves {
-  account_id: string;
-  correct: boolean;
-  picked: number;
-  ritual_id: string;
-  solved_at: Timestamp;
-}
-
-export interface RoomsRoomBackdrops {
-  attempt_id: string;
-  backdrop_id: string;
-  created_at: Timestamp;
-  media_key: string;
-  mime: string;
-  review_state: string;
-  reviewed_at: Timestamp | null;
-  reviewed_by: string | null;
-  room_id: string;
-  sha256: string;
-  size_bytes: number;
 }
 
 export interface RoomsRoomCast {
@@ -2189,9 +2080,6 @@ export interface RoomsRoomIdentity {
   kit_version: string;
   model: string;
   proposed_at: Timestamp;
-  review_state: string;
-  reviewed_at: Timestamp | null;
-  reviewed_by: string | null;
   revision: number;
   role_version: string;
   room_id: string;
@@ -2201,8 +2089,6 @@ export interface RoomsRoomMemory {
   body: string | null;
   covers_from: Timestamp | null;
   covers_through: Timestamp | null;
-  edited_at: Timestamp | null;
-  edited_by_account_id: string | null;
   messages_read: Generated<number>;
   room_id: string;
   source: string;
@@ -2221,7 +2107,6 @@ export interface RoomsRooms {
   created_at: Timestamp;
   description: string;
   guidelines: string | null;
-  inhabitants: Generated<string[]>;
   join_rule: string;
   name: string;
   room_id: string;
@@ -2229,19 +2114,6 @@ export interface RoomsRooms {
   status: Generated<string>;
   topic_id: string;
   topic_kind: string;
-}
-
-export interface RoomsScouts {
-  cadence: string;
-  created_at: Timestamp;
-  interests: string[];
-  owner_account_id: string;
-  paused: Generated<boolean>;
-  room_id: string;
-  scout_id: string;
-  stopped_at: Timestamp | null;
-  stopped_by_account_id: string | null;
-  updated_at: Timestamp;
 }
 
 export interface RoomsStars {
@@ -2371,6 +2243,18 @@ export interface ScenesFormationPresentations {
   target_count: number;
   terminal_at: Timestamp | null;
   transition_id: string;
+  universe_id: string;
+}
+
+export interface ScenesGalaxyMoments {
+  claim_expires_at: Timestamp;
+  claim_id: string;
+  claimed_at: Timestamp;
+  device_token: string;
+  disposition: string | null;
+  finished_at: Timestamp | null;
+  privacy_epoch: number;
+  system_id: string;
   universe_id: string;
 }
 
@@ -2853,6 +2737,7 @@ export interface DB {
   "experience.sessions": ExperienceSessions;
   "feedback.reports": FeedbackReports;
   "geography.deltas": GeographyDeltas;
+  "geography.galaxies": GeographyGalaxies;
   "geography.group_members": GeographyGroupMembers;
   "geography.objects": GeographyObjects;
   "geography.place_groups": GeographyPlaceGroups;
@@ -2885,7 +2770,6 @@ export interface DB {
   "ops.reel_attempts": OpsReelAttempts;
   "ops.reel_orders": OpsReelOrders;
   "ops.rejected_answers": OpsRejectedAnswers;
-  "ops.room_faces": OpsRoomFaces;
   "ops.room_turns": OpsRoomTurns;
   "ops.supply_gaps": OpsSupplyGaps;
   "ops.watchdog": OpsWatchdog;
@@ -2918,35 +2802,24 @@ export interface DB {
   "reasoning.usage_receipts": ReasoningUsageReceipts;
   "receipts.personal_commands": ReceiptsPersonalCommands;
   "receipts.shared_commands": ReceiptsSharedCommands;
-  "rooms.activities": RoomsActivities;
   "rooms.ai_turns": RoomsAiTurns;
-  "rooms.backdrop_attempts": RoomsBackdropAttempts;
   "rooms.constellation_votes": RoomsConstellationVotes;
   "rooms.constellations": RoomsConstellations;
   "rooms.debate_votes": RoomsDebateVotes;
   "rooms.debates": RoomsDebates;
   "rooms.discussions": RoomsDiscussions;
   "rooms.invitations": RoomsInvitations;
-  "rooms.launch_answers": RoomsLaunchAnswers;
-  "rooms.launch_players": RoomsLaunchPlayers;
-  "rooms.launches": RoomsLaunches;
   "rooms.members": RoomsMembers;
-  "rooms.memory_edits": RoomsMemoryEdits;
   "rooms.message_snippets": RoomsMessageSnippets;
   "rooms.message_useful": RoomsMessageUseful;
   "rooms.messages": RoomsMessages;
-  "rooms.poll_votes": RoomsPollVotes;
   "rooms.post_votes": RoomsPostVotes;
   "rooms.read_positions": RoomsReadPositions;
-  "rooms.ritual_solves": RoomsRitualSolves;
-  "rooms.rituals": RoomsRituals;
-  "rooms.room_backdrops": RoomsRoomBackdrops;
   "rooms.room_cast": RoomsRoomCast;
   "rooms.room_identity": RoomsRoomIdentity;
   "rooms.room_memory": RoomsRoomMemory;
   "rooms.room_presence": RoomsRoomPresence;
   "rooms.rooms": RoomsRooms;
-  "rooms.scouts": RoomsScouts;
   "rooms.stars": RoomsStars;
   "rooms.summaries": RoomsSummaries;
   "rooms.typing_holds": RoomsTypingHolds;
@@ -2956,6 +2829,7 @@ export interface DB {
   "scenarios.nodes": ScenariosNodes;
   "scenes.chunks": ScenesChunks;
   "scenes.formation_presentations": ScenesFormationPresentations;
+  "scenes.galaxy_moments": ScenesGalaxyMoments;
   "scenes.looks": ScenesLooks;
   "scenes.manifests": ScenesManifests;
   "scenes.objects": ScenesObjects;

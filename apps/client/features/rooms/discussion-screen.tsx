@@ -13,23 +13,13 @@ import {
   type RoomDiscussionState,
 } from '@knowscroll/client-core';
 import type {
-  InhabitantId,
   ReelDocument,
   RoomDiscussionSummary,
   RoomMessage,
   RoomTopicTag,
   SendRoomBody,
 } from '@knowscroll/contracts';
-import {
-  BottomSheet,
-  Banner,
-  Button,
-  Skeleton,
-  StateBlock,
-  Text,
-  useDisplay,
-  type ReelPositionHandle,
-} from '@knowscroll/ui';
+import { BottomSheet, Banner, Button, Skeleton, StateBlock, Text, type ReelPositionHandle } from '@knowscroll/ui';
 import { borderWidth, content, layout, radius, spacing } from '@knowscroll/design-tokens';
 import { afterPendingBack } from '../../platform/after-pending-back';
 import { newCommandId } from '../../platform/command-id';
@@ -44,7 +34,6 @@ import { ThreadHeader } from '../threads/thread-chrome';
 import { AiLabel } from './ai-label';
 import { DebateCard } from './debate-card';
 import { topicTitleFrom } from './ask-words';
-import { InhabitantBar } from './inhabitant-bar';
 import { RoomWorkspaceContext } from './room-workspace-context';
 import { residentMentionOptions } from './resident-mentions';
 import { PostBar } from './post-bar';
@@ -118,7 +107,7 @@ const ASK_WORDS: Record<Exclude<AskOutcome, 'asked'>, string> = {
   failed: 'Couldn’t ask just now. Try again in a moment.',
 };
 
-/** What the last ask came to, in words: from the server's record of an ask that ended without a reply, or this device's own attempt. */
+/** What the last ask (an @mention or the message menu) came to, in words: from the server's record of an ask that ended without a reply, or this device's own attempt. */
 function askWords(state: RoomDiscussionState, lastAsk: Exclude<AskOutcome, 'asked'> | undefined): string | undefined {
   if (lastAsk !== undefined) return ASK_WORDS[lastAsk];
   const unanswered = state.view?.yourAsk;
@@ -211,7 +200,7 @@ function ReadyDiscussion({
   readonly header: ReactNode | undefined;
   /** The room's own list of discussions, read with the room: what a topic card says about its topic. */
   readonly topics: readonly RoomDiscussionSummary[] | undefined;
-  /** What stands first in the list of messages: Today's cards, or the Now strip. */
+  /** What stands first in the list of messages: the Now strip. */
   readonly listHeader: ReactNode | undefined;
   /** What stands after the newest message. */
   readonly listFooter: ReactNode | undefined;
@@ -220,7 +209,6 @@ function ReadyDiscussion({
   readonly focusSignal: number | undefined;
 }) {
   const router = useRouter();
-  const { breakpoint } = useDisplay();
   const view = state.view!;
   const workspace = useContext(RoomWorkspaceContext);
   const roomView = workspace?.state.view;
@@ -268,14 +256,11 @@ function ReadyDiscussion({
   // A moderator pins a topic; General is where everyone lands and is never pinned.
   const moderator = view.role === 'moderator' && view.discussion.kind !== 'general';
 
-  const ask = (inhabitant: InhabitantId) => {
-    setLastAsk(undefined);
-    void controller.ask(inhabitant).then((outcome) => setLastAsk(outcome === 'asked' ? undefined : outcome));
-  };
   const askAbout = (kind: PointedAsk, messageId: string) => {
     setLastAsk(undefined);
     void controller.askAbout(kind, messageId).then((outcome) => setLastAsk(outcome === 'asked' ? undefined : outcome));
   };
+  const outcomeOfAsk = askWords(state, lastAsk);
   const startTopic = (title: string, tag: RoomTopicTag | undefined) => {
     if (starting === undefined) return;
     void roomController
@@ -401,24 +386,19 @@ function ReadyDiscussion({
       />
       {view.canPost ? (
         <>
-          <InhabitantBar
-            inhabitants={view.inhabitants}
-            asking={state.asking}
-            outcome={askWords(state, lastAsk)}
-            onAsk={ask}
-            compact={breakpoint === 'desktop'}
-            collapsible={breakpoint !== 'desktop'}
-          />
+          {outcomeOfAsk === undefined ? null : (
+            <View style={styles.askOutcome} accessibilityLiveRegion="polite" testID="ask-outcome">
+              <Text variant="metaS">{outcomeOfAsk}</Text>
+            </View>
+          )}
           <Composer
             mentions={mentionOptions}
             name={
               view.discussion.kind === 'general'
                 ? 'General'
-                : view.discussion.kind === 'today'
-                  ? 'Today'
-                  : view.discussion.post === undefined
-                    ? 'this discussion'
-                    : 'this post'
+                : view.discussion.post === undefined
+                  ? 'this discussion'
+                  : 'this post'
             }
             value={draft}
             onChange={typeDraft}
@@ -638,6 +618,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: content.paper },
   body: { padding: layout.gutter },
   banner: { paddingHorizontal: layout.gutter, paddingTop: spacing[2] },
+  askOutcome: { paddingHorizontal: layout.gutter, paddingVertical: spacing[1] },
   origin: {
     gap: spacing[1],
     padding: spacing[3],

@@ -47,11 +47,21 @@ export interface RevisionRow {
   readonly meaning: string;
   /** The canonical SHA-256 of the meaning's text: the identity of this wording. */
   readonly meaningSha256: string;
+  /**
+   * The question of a system or a topic (#976, D-490): one sentence ending in "?", shown by a galaxy's black hole; `null` when the node has
+   * none. Never set on a facet. Outside the release digest.
+   */
+  readonly question: string | null;
   /** Earlier wordings of the same meaning (their `meaningSha256`), so a wording-only edit keeps certificates valid. */
   readonly compatibleWith: readonly string[];
   readonly systemUnits: number | null;
   readonly planetUnits: number | null;
   readonly planetFacets: number | null;
+  /**
+   * A system's override of how many of its planets a person must form for the subject to become their galaxy (D-492): `null` leaves it
+   * to the rule, `0` is never, 1 to 12 is that number. Always `null` on a topic and a facet. Outside the release digest.
+   */
+  readonly galaxyPlanets: number | null;
   /** The silhouette family a system or topic is drawn with; `null` on a topic means its system's. */
   readonly sceneFamily: SceneFamilyName | null;
   /** The haze around a system's sun; set on a system only. */
@@ -94,6 +104,8 @@ export const CATALOGUE_LIMITS = Object.freeze({
   labelMax: 80,
   meaningMin: 16,
   meaningMax: 300,
+  questionMin: 8,
+  questionMax: 120,
   facetsMin: 2,
   facetsMax: 16,
   nodesPerRelease: 20_000,

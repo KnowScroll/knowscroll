@@ -1,10 +1,10 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { AccountScope, RoomController, RoomState } from '@knowscroll/client-core';
-import { hereView, launchStripOf } from '@knowscroll/client-core';
-import { LAUNCH_HOST, type RoomView } from '@knowscroll/contracts';
+import { hereView } from '@knowscroll/client-core';
+import type { RoomView } from '@knowscroll/contracts';
 import { borderWidth, content, layout, radius, spacing, status } from '@knowscroll/design-tokens';
 import { Icon, IconButton, Text } from '@knowscroll/ui';
 import { afterPendingBack } from '../../platform/after-pending-back';
@@ -16,19 +16,14 @@ import { RoomGround } from './identity/room-ground';
 import { AwayCard } from './away-card';
 import { OpenDiscussion } from './discussion-screen';
 import { HereStrip } from './here-strip';
-import { LaunchPodium } from './launch-podium';
-import { LaunchStage } from './launch-stage';
-import { LaunchStartSheet } from './launch-start-sheet';
 import { NowStrip } from './now-strip';
-import { QuestionReplyCard, QuietOfferCard } from './quiet-cards';
+import { QuestionReplyCard } from './quiet-cards';
 import { QuestionsSheet } from './questions-sheet';
-import { ReplaySheet } from './replay-sheet';
 import { discussionHref } from './room-links';
 import { RoomMenu } from './room-menu';
 import { RULE_WORDS } from './room-parts';
 import { RoomPanels, RoomTabBar, type RoomTab } from './room-tabs';
 import { ShareIntoRoomSheet } from './share-into-room-sheet';
-import { useRoomLaunch } from './use-launch';
 import { useRoomWatch } from './use-watch';
 import { WatchSheet } from './watch-sheet';
 import { WatchStage } from './watch-stage';
@@ -85,13 +80,7 @@ export function CampfireHeader({
             <Text variant="monoXs" color={tone.inkSoft} testID="campfire-subline">
               {count === undefined ? RULE_WORDS[view.room.joinRule] : `A room · ${count}`}
             </Text>
-            {view.launch?.state === 'lobby' || view.launch?.state === 'live' ? (
-              <View style={styles.live} accessible accessibilityLabel="A Launch is live" testID="band-live">
-                <Text variant="monoXs" color={content.onAccent}>
-                  LIVE · LAUNCH
-                </Text>
-              </View>
-            ) : view.watch?.state === 'live' ? (
+            {view.watch?.state === 'live' ? (
               <View
                 style={styles.live}
                 accessible
@@ -154,7 +143,7 @@ export function MemberTabs({
 /**
  * A member's room on a phone: the campfire band, then the General / Feed / Topics bar and the tab that is open. General
  * is where the room talks (with the AI notice until it has been read); Feed and Topics are the room's other two places.
- * Everything else (about, guidelines, AI level, members, pins, sharing, activity, moderation, leaving) is behind the room's name.
+ * Everything else (about, guidelines, AI level, members, pins, sharing, moderation, leaving) is behind the room's name.
  */
 export function PhoneRoom({
   scope,
@@ -227,12 +216,8 @@ export function GeneralStage({
   readonly onOpenFeed?: () => void;
 }) {
   const roomId = view.room.roomId;
-  const quiet = useQuietRoom(scope, view);
-  // The Launch is read only while the room says there is one to read: a room with no deck and no Launch asks nothing.
-  const { controller: launchController, state: launchState } = useRoomLaunch(scope, roomId, view.launch !== undefined);
-  const launch = launchState.view?.launch;
-  const [starting, setStarting] = useState(false);
-  // Watch together is read while the room says a Reel can be watched or one is on, as the Launch is.
+  const quiet = useQuietRoom(roomId);
+  // Watch together is read while the room says a Reel can be watched or one is on.
   const { controller: watchController, state: watchState } = useRoomWatch(scope, roomId, view.watch !== undefined);
   const watching = watchState.view?.session;
   const [staging, setStaging] = useState(false);
@@ -243,33 +228,12 @@ export function GeneralStage({
     setOnStage(watching !== undefined);
     if (watching !== undefined) setStaging(false);
   }
-  const [podiumFor, setPodiumFor] = useState<string>();
-  const sawLive = useRef(new Set<string>());
-  // The podium opens by itself only for a person who watched this Launch go by: coming back to a room hours later does not.
-  useEffect(() => {
-    if (launch === undefined) return;
-    if (launch.phase !== 'finished') sawLive.current.add(launch.launchId);
-    else if (launch.youIn && sawLive.current.has(launch.launchId)) {
-      sawLive.current.delete(launch.launchId);
-      setPodiumFor(launch.launchId);
-    }
-  }, [launch]);
-  const strip = launchStripOf(launch, view.launch);
-  const onLaunch = () => {
-    if (strip?.state === 'ready') {
-      void launchController.load();
-      setStarting(true);
-    } else if (strip?.state === 'finished' && launch?.phase === 'finished') setPodiumFor(launch.launchId);
-  };
   const onWatch = () => {
     void watchController.load();
     setStaging(true);
   };
   return (
     <View style={styles.stage}>
-      {launch === undefined || launch.phase === 'finished' || launchState.view === undefined ? null : (
-        <LaunchStage launch={launch} host={launchState.view.host} state={launchState} controller={launchController} />
-      )}
       {watching === undefined ? null : (
         <WatchStage scope={scope} session={watching} state={watchState} controller={watchController} />
       )}
@@ -313,43 +277,17 @@ export function GeneralStage({
           <NowStrip
             scope={scope}
             roomId={roomId}
-            roomName={view.room.name}
-            today={view.today}
             sky={view.sky}
-            launch={strip}
             live={view.live}
-            onLaunch={onLaunch}
             onOpenFeed={onOpenFeed}
             watch={watching === undefined ? view.watch : { state: 'live' }}
             onWatch={onWatch}
-            replay={view.replay}
-            onReplay={() => quiet.replay.setOpen(true)}
             questions={view.questions}
             canAsk={view.canPost}
             onQuestions={() => quiet.questions.setOpen(true)}
           />
         }
-        // The offer is the newest thing in the room, as R3 F draws it, so it is what a room that opens at its end shows first.
-        listFooter={
-          quiet.offer === undefined ? undefined : (
-            <QuietOfferCard
-              host={LAUNCH_HOST}
-              line={quiet.offer.line}
-              onReplay={() => {
-                quiet.putOfferAway(quiet.offer!.key);
-                quiet.replay.setOpen(true);
-              }}
-              onDismiss={() => quiet.putOfferAway(quiet.offer!.key)}
-            />
-          )
-        }
         startAtEnd
-      />
-      <ReplaySheet
-        visible={quiet.replay.open}
-        state={quiet.replay.state}
-        controller={quiet.replay.controller}
-        onClose={() => quiet.replay.setOpen(false)}
       />
       <QuestionsSheet
         scope={scope}
@@ -364,36 +302,8 @@ export function GeneralStage({
         visible={staging && watching === undefined}
         state={watchState}
         controller={watchController}
-        canStartQuiz={strip?.state === 'ready'}
-        onStartQuiz={() => {
-          setStaging(false);
-          void launchController.load();
-          setStarting(true);
-        }}
         onClose={() => setStaging(false)}
       />
-      {launchState.view === undefined ? null : (
-        <LaunchStartSheet
-          visible={starting}
-          host={launchState.view.host}
-          view={launchState.view}
-          state={launchState}
-          onStart={() => void launchController.start().then((began) => began && setStarting(false))}
-          onClose={() => setStarting(false)}
-        />
-      )}
-      {launch?.phase !== 'finished' ? null : (
-        <LaunchPodium
-          scope={scope}
-          launch={launch}
-          roomId={roomId}
-          roomName={view.room.name}
-          generalId={view.general.discussionId}
-          sky={view.sky}
-          visible={podiumFor === launch.launchId}
-          onClose={() => setPodiumFor(undefined)}
-        />
-      )}
     </View>
   );
 }

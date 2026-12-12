@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   EMERGING_LIMITS,
   EmergingUniverseSchema,
+  FACET_SCROLLS_LIMIT,
+  FacetScrollsSchema,
   GEOGRAPHY_LIMITS,
   GeographyAliasSchema,
   GeographyObjectSchema,
@@ -9,6 +11,8 @@ import {
   GeographyRouteSchema,
   GeographySnapshotSchema,
   PlaceGroupsSchema,
+  PlaceGroupsV2Schema,
+  ReadFacetScrollsSchema,
   ReadPlaceGroupsSchema,
   ReadEmergingUniverseSchema,
   ReadGeographySchema,
@@ -464,8 +468,110 @@ describe("the person's place groups (#871)", () => {
       expect(PlaceGroupsSchema.safeParse({ ...groups, ...change }).success).toBe(false);
   });
 
-  it('takes no input, so a caller cannot name an account', () => {
+  it('takes no account in its input, so a caller cannot name one', () => {
     expect(ReadPlaceGroupsSchema.parse({})).toEqual({});
+    expect(ReadPlaceGroupsSchema.parse({ version: 'universe-place-groups.v2' })).toEqual({
+      version: 'universe-place-groups.v2',
+    });
     expect(ReadPlaceGroupsSchema.safeParse({ accountId: uuid(1) }).success).toBe(false);
+    expect(ReadPlaceGroupsSchema.safeParse({ version: 'universe-place-groups.v1' }).success).toBe(false);
+  });
+});
+
+describe("the person's galaxies, asked for with place groups v2 (#975)", () => {
+  const { version: _v1, ...lists } = {
+    version: 'universe-place-groups.v1',
+    ...scope,
+    geography,
+    superclusters: [{ id: uuid(30), name: 'Living things' }],
+    clusters: [{ id: uuid(31), name: 'Seasons and weather', superclusterId: uuid(30) }],
+    stars: [{ systemId: uuid(32), clusterId: uuid(31) }],
+  };
+  const v2 = {
+    version: 'universe-place-groups.v2',
+    ...lists,
+    galaxies: [{ systemId: uuid(32), formedAt: '2026-12-12T10:00:00.000Z' }],
+  };
+
+  it('parses galaxies, and none', () => {
+    expect(PlaceGroupsV2Schema.parse(v2)).toEqual(v2);
+    expect(PlaceGroupsV2Schema.parse({ ...v2, galaxies: [] }).galaxies).toEqual([]);
+  });
+
+  it('refuses a missing list, a repeated subject, a bad date and an extra field', () => {
+    const { galaxies: _g, ...without } = v2;
+    expect(PlaceGroupsV2Schema.safeParse(without).success).toBe(false);
+    expect(PlaceGroupsV2Schema.safeParse({ ...v2, galaxies: [...v2.galaxies, ...v2.galaxies] }).success).toBe(false);
+    expect(
+      PlaceGroupsV2Schema.safeParse({ ...v2, galaxies: [{ ...v2.galaxies[0], formedAt: 'yesterday' }] }).success,
+    ).toBe(false);
+    expect(PlaceGroupsV2Schema.safeParse({ ...v2, galaxies: [{ ...v2.galaxies[0], planets: 5 }] }).success).toBe(false);
+    expect(PlaceGroupsV2Schema.safeParse({ ...v2, score: 1 }).success).toBe(false);
+  });
+
+  it('keeps the groups checks, and keeps version 1 free of galaxies so an older client still parses it', () => {
+    expect(PlaceGroupsV2Schema.safeParse({ ...v2, stars: [{ systemId: uuid(32), clusterId: uuid(99) }] }).success).toBe(
+      false,
+    );
+    expect(PlaceGroupsSchema.safeParse({ ...v2, version: 'universe-place-groups.v1' }).success).toBe(false);
+  });
+});
+
+describe("the Scrolls a person read under a region's facet (#977)", () => {
+  const ready = {
+    version: 'universe-facet-scrolls.v1',
+    ...scope,
+    geography,
+    regionId: uuid(40),
+    status: 'ready',
+    scrolls: [
+      { assetId: uuid(41), title: 'Why the tilt matters' },
+      { assetId: uuid(42), title: 'Two hemispheres, two seasons' },
+    ],
+    more: true,
+  };
+
+  it('parses a ready answer, an answer with nothing read yet, and an unavailable one', () => {
+    expect(FacetScrollsSchema.parse(ready)).toEqual(ready);
+    expect(FacetScrollsSchema.parse({ ...ready, scrolls: [], more: false })).toMatchObject({
+      scrolls: [],
+      more: false,
+    });
+    const gap = {
+      version: 'universe-facet-scrolls.v1',
+      ...scope,
+      geography,
+      regionId: uuid(40),
+      status: 'unavailable',
+      reason: 'temporarily_unavailable',
+    };
+    expect(FacetScrollsSchema.parse(gap)).toEqual(gap);
+  });
+
+  it('bounds the list, so a longer one is refused', () => {
+    const row = (n: number) => ({ assetId: uuid(100 + n), title: `Scroll ${String(n)}` });
+    const many = Array.from({ length: FACET_SCROLLS_LIMIT + 1 }, (_, n) => row(n));
+    expect(FacetScrollsSchema.safeParse({ ...ready, scrolls: many.slice(0, FACET_SCROLLS_LIMIT) }).success).toBe(true);
+    expect(FacetScrollsSchema.safeParse({ ...ready, scrolls: many }).success).toBe(false);
+  });
+
+  it('is strict, so no count, unread title or other field can ride along', () => {
+    for (const change of [
+      { unreadCount: 3 },
+      { total: 5 },
+      { scrolls: [{ ...ready.scrolls[0], assetRevision: 1 }] },
+      { scrolls: [{ ...ready.scrolls[0], summary: 'x' }] },
+      { more: 2 },
+      { version: 'universe-facet-scrolls.v2' },
+    ])
+      expect(FacetScrollsSchema.safeParse({ ...ready, ...change }).success).toBe(false);
+  });
+
+  it('asks for one region by its id and takes no account or scope', () => {
+    const input = { version: 'universe-facet-scrolls.v1', regionId: uuid(40) };
+    expect(ReadFacetScrollsSchema.parse(input)).toEqual(input);
+    for (const extra of [{ accountId: uuid(1) }, { universeId: uuid(1) }, { limit: 5 }])
+      expect(ReadFacetScrollsSchema.safeParse({ ...input, ...extra }).success).toBe(false);
+    expect(ReadFacetScrollsSchema.safeParse({ ...input, regionId: 'earth.seasons' }).success).toBe(false);
   });
 });

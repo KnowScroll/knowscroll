@@ -59,7 +59,6 @@ async function openRoom(
     lastMessageMinutesAgo: 5,
     noticeSeen: true,
     watch: () => world.strip(),
-    launch: () => ({ state: 'ready' as const }),
     ...(extra.recordingPaused === true ? { recordingPaused: true } : {}),
   });
   const network = await watchRoutes(page, world, who, scope);
@@ -135,8 +134,7 @@ for (const { name, size } of VIEWPORTS) {
     await page.getByTestId('now-watch').click();
     await expect(page.getByTestId('watch-sheet')).toBeVisible();
     await expect(page.getByTestId('watch-nothing-live')).toContainText('Nothing on stage right now');
-    await expect(page.getByTestId('watch-last')).toContainText(/^Last on stage: the Launch, /);
-    await expect(page.getByTestId('watch-quiz')).toBeVisible();
+    await expect(page.getByTestId('watch-last')).toContainText(/^Last on stage: the Reel “Tilt, not distance”, /);
     await expect(page.getByTestId('watch-sheet')).toHaveCSS('opacity', '1');
     await shoot(page, `${name}-1-nothing-live`);
     expect(await seriousViolations(page)).toEqual([]);
@@ -260,7 +258,7 @@ for (const { name, size } of VIEWPORTS) {
     await readAgain(asha);
     await expect(asha.getByTestId('watch-stage')).toHaveCount(0, { timeout: 25_000 });
     await shoot(asha, `${name}-7-ended-asha`);
-    // The sheet now names the Reel that was last on the stage, as it names "the Launch".
+    // The sheet now names the Reel that was last on the stage, as it first named another Reel.
     await page.getByTestId('now-watch').click();
     await expect(page.getByTestId('watch-last')).toContainText(
       /^Last on stage: the Reel “How big is the universe\?”, /,

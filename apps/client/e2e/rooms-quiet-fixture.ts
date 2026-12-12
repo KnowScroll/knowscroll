@@ -1,33 +1,21 @@
 import type { Page } from '@playwright/test';
-import { LAUNCH_HOST } from '@knowscroll/contracts';
 import { id } from './encounter-fixture';
-import { DECK } from './rooms-launch-fixture';
 import { room } from './rooms-fixture';
 
 /**
- * The quiet room (v3 R-7) over labelled HTTP fixtures, for two people who share one room: Ravi, alone, replays a Launch that Kenji and
- * Asha played and leaves a question; Lena, in another browser, finds it waiting and answers it; Ravi is told when he comes back.
- * The world keeps the server's rules in a test's own words: the questions go out without a key, the key comes with each answer, the
- * answers are the recorded ones of the two people who played, nothing about the replaying person is kept, a question stays open
- * until a person answers it and its asker is told once. Authored people and questions: never product data, never a model's words.
+ * The quiet room (v3 R-7) over labelled HTTP fixtures, for two people who share one room: Ravi, alone, leaves a question; Lena, in
+ * another browser, finds it waiting and answers it; Ravi is told when he comes back. The world keeps the server's rules in a test's
+ * own words: a question stays open until a person answers it and its asker is told once. Authored people and questions: never
+ * product data, never a model's words.
  */
 export type Who = 'ravi' | 'lena';
 const PEOPLE = {
   ravi: { kind: 'person' as const, personId: id(10), handle: 'ci.ravi', displayName: 'Ravi' },
-  asha: { kind: 'person' as const, personId: id(11), handle: 'ci.asha', displayName: 'Asha' },
-  kenji: { kind: 'person' as const, personId: id(12), handle: 'ci.kenji', displayName: 'Kenji' },
   lena: { kind: 'person' as const, personId: id(13), handle: 'ci.lena', displayName: 'Lena' },
 };
-const launchId = id(950);
 const questionId = id(951);
 const questionMessageId = id(952);
 const DAY = 86_400_000;
-
-/** What Kenji and Asha answered last time: Kenji is right on all five; Asha is right on three. Nobody's speed is kept in the fixture. */
-const RECORDED = {
-  kenji: { right: [true, true, true, true, true] },
-  asha: { right: [true, true, true, false, false] },
-} as const;
 
 interface QuestionMessage {
   readonly messageId: string;
@@ -37,7 +25,6 @@ interface QuestionMessage {
 }
 
 export class QuietWorld {
-  readonly day = '2026-10-31';
   /** The question Ravi left, once he did. */
   question:
     | {
@@ -49,11 +36,6 @@ export class QuietWorld {
       }
     | undefined;
   readonly calls: { who: Who; path: string; body: Record<string, unknown> }[] = [];
-
-  /** The replay strip of the room view: Ravi did not play, so he may replay it; so may Lena. */
-  strip(): Record<string, unknown> {
-    return { day: this.day };
-  }
 
   /** What a member's view says of questions: how many wait, and whether a person answered the caller's own. */
   questionsFor(who: Who): Record<string, unknown> | undefined {
@@ -74,42 +56,6 @@ export class QuietWorld {
           ]
         : [];
     return waiting === 0 && replies.length === 0 ? undefined : { waiting, replies };
-  }
-
-  /** The five questions, without a key. */
-  replay() {
-    return {
-      launchId,
-      day: this.day,
-      played: 2,
-      questions: DECK.map((question, index) => ({
-        round: index + 1,
-        prompt: question.prompt,
-        options: question.options,
-      })),
-      answerSeconds: 8,
-    };
-  }
-
-  /**
-   * One question shown: the key, the reason, and the recorded answers of the two people who played. Nothing of the person's tap or time
-   * comes in and nothing of anyone's speed goes out: the faces are in person order (D-241).
-   */
-  round(round: number) {
-    const question = DECK[round - 1]!;
-    const answered = (['kenji', 'asha'] as const).filter((who) => RECORDED[who].right.length >= round);
-    const right = answered.filter((who) => RECORDED[who].right[round - 1]);
-    return {
-      launchId,
-      round,
-      correct: question.answer,
-      explain: question.explain,
-      locked: answered.length,
-      right: right.length,
-      calledIt: right
-        .map((who) => ({ person: PEOPLE[who], you: false }))
-        .toSorted((a, b) => a.person.personId.localeCompare(b.person.personId)),
-    };
   }
 
   leave(body: Record<string, unknown>): 'queued' | 'not_asked' {
@@ -188,7 +134,7 @@ const inhabitants = [
 ];
 
 /**
- * Answers the replay and question routes (and the question topic) for one person. Register it after `roomFixture`: its routes are
+ * Answers the question routes (and the question topic) for one person. Register it after `roomFixture`: its routes are
  * matched first and everything else falls through to the room's own fixture.
  */
 export async function quietRoutes(
@@ -197,16 +143,6 @@ export async function quietRoutes(
   who: Who,
   scope: { accountId: string; privacyEpoch: number },
 ) {
-  await page.route('**/v1/rooms/replay/**', (route) => {
-    const path = new URL(route.request().url()).pathname;
-    const body = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
-    world.calls.push({ who, path, body });
-    const base = { version: 'rooms.v1', readId: body['readId'], scope };
-    if (path.endsWith('/read'))
-      return route.fulfill({ json: { ...base, status: 'ready', host: LAUNCH_HOST, replay: world.replay() } });
-    const answer = world.round(body['round'] as number);
-    return route.fulfill({ json: { ...base, status: 'ready', ...answer } });
-  });
   await page.route('**/v1/rooms/questions/**', (route) => {
     const path = new URL(route.request().url()).pathname;
     const body = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;

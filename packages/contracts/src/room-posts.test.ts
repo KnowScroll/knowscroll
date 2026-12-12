@@ -74,7 +74,7 @@ describe('a member’s post in the Feed (v3 R-8b, D-271)', () => {
       }).success,
     ).toBe(false);
     expect(
-      RoomFeedPostSchema.safeParse({ ...base, link, author: { ...base.author, label: 'AI · Scout' } }).success,
+      RoomFeedPostSchema.safeParse({ ...base, link, author: { ...base.author, label: 'AI · Explainer' } }).success,
     ).toBe(false);
   });
 

@@ -10,6 +10,7 @@ export type {
   ReadOwnEmerging,
   ReadOwnPlaceConcepts,
   ReadOwnPlaceGroups,
+  ReadOwnFacetScrolls,
   PublishGeographyDelta,
 } from './application/ports.js';
 export { CartographyJobSchema, type CartographyJob, cartographyQueue, publishDeltaQueue } from './events.js';
@@ -25,6 +26,7 @@ export const READ_OWN_DELTAS = Symbol('geography.readDeltas');
 export const READ_OWN_EMERGING = Symbol('geography.readEmerging');
 export const READ_OWN_PLACE_CONCEPTS = Symbol('geography.readPlaceConcepts');
 export const READ_OWN_PLACE_GROUPS = Symbol('geography.readPlaceGroups');
+export const READ_OWN_FACET_SCROLLS = Symbol('geography.readFacetScrolls');
 export const PUBLISH_GEOGRAPHY_DELTA = Symbol('geography.publishDelta');
 export const SETTLE_QUIET = Symbol('geography.settleQuiet');
 export const SWEEP_QUIET = Symbol('geography.sweepQuiet');
@@ -44,6 +46,8 @@ export type { GeographyRegionConstraint, ReadOwnRegionConstraint } from './appli
 export const READ_OWN_REGION_CONSTRAINT = Symbol('geography.readOwnRegionConstraint');
 export type { ReadOwnSystemTopic } from './application/ports.js';
 export const READ_OWN_SYSTEM_TOPIC = Symbol('geography.readOwnSystemTopic');
+export type { ReadOwnGalaxies, OwnGalaxy } from './application/ports.js';
+export const READ_OWN_GALAXIES = Symbol('geography.readOwnGalaxies');
 export { GeographyRegionConstraintSchema } from './application/region-constraint.js';
 
 export { CHECK_GEOGRAPHY_RECORDING_RUN } from '../../reasoning/public.js';

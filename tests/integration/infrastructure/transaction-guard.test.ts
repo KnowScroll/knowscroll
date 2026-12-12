@@ -9,7 +9,6 @@ import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import type { HarnessPorts, ModelPort } from '@knowscroll/backend/reasoning/nest-providers';
 import { fixtureHarness, fixtureModel } from '../support/fixture-model.js';
 import { fixtureModelPort } from '../support/fixture-model-port.js';
-import { fixtureImagePort } from '../support/fixture-image.js';
 import { seedPerson } from '../support/fixtures.js';
 
 describe('the transaction network guard (real database)', () => {
@@ -61,21 +60,17 @@ describe('the transaction network guard (real database)', () => {
     expect(model.calls).toHaveLength(1);
   });
 
-  it('refuses an image request inside a transaction (D-166) and allows it outside', async () => {
-    const person = await seedPerson(database.db);
-    const image = fixtureImagePort();
-    const withPersonalScope = makeWithPersonalScope(database.db, { lockTimeoutMs: 5_000 });
+  it('refuses a model call inside a plain transaction (not only a personal one) and allows it outside', async () => {
+    const model = fixtureModel();
+    const body = model.encode(request);
     await expect(
-      withPersonalScope(person.authority, () => image.generate({ prompt: 'x' }, new AbortController().signal)),
+      withTransaction(database.db, 'ci', () => model.send(body, new AbortController().signal)),
     ).rejects.toBeInstanceOf(NetworkInTransactionError);
-    await expect(
-      withTransaction(database.db, 'ci', () => image.generate({ prompt: 'x' }, new AbortController().signal)),
-    ).rejects.toBeInstanceOf(NetworkInTransactionError);
-    expect(image.calls).toEqual([]);
-    await expect(image.generate({ prompt: 'x' }, new AbortController().signal)).resolves.toMatchObject({
-      kind: 'image',
+    expect(model.calls).toEqual([]);
+    await expect(model.send(body, new AbortController().signal)).resolves.toMatchObject({
+      answer: { kind: 'text' },
     });
-    expect(image.calls).toHaveLength(1);
+    expect(model.calls).toHaveLength(1);
   });
 
   it('keeps the marker across awaits inside the transaction', async () => {

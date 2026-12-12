@@ -8,6 +8,8 @@ import {
   finishesConstellation,
   namingClosesAt,
   skyOf,
+  STAR_ACTS,
+  type StarAct,
   starDecision,
   usefulEarnsStar,
   winningCandidate,
@@ -18,6 +20,15 @@ const RAVI = 'a0000000-0000-4000-8000-000000000002';
 const KENJI = 'a0000000-0000-4000-8000-000000000003';
 
 describe('what earns a star (D-174)', () => {
+  it('awards a star only for a Useful answer or a closed debate', () => {
+    expect([...STAR_ACTS]).toEqual(['answer_useful', 'debate_closed']);
+    const acts: readonly StarAct[] = STAR_ACTS;
+    expect(acts).toHaveLength(2);
+    // @ts-expect-error any other act is not a star act
+    const other: StarAct = 'daily_solved';
+    expect(STAR_ACTS as readonly string[]).not.toContain(other);
+  });
+
   it('earns once per act and source, and stops at the day cap', () => {
     expect(starDecision({ alreadyAwarded: false, earnedToday: 0, perDay: ROOM_STARS_PER_DAY_DEFAULT })).toBe('award');
     expect(starDecision({ alreadyAwarded: false, earnedToday: 2, perDay: 3 })).toBe('award');
@@ -27,14 +38,14 @@ describe('what earns a star (D-174)', () => {
   });
 
   const facts = (over: Record<string, unknown> = {}) => ({
-    discussion: { kind: 'today' as const, tag: null, startedByAccountId: null },
+    discussion: { kind: 'topic' as const, tag: 'question' as const, startedByAccountId: KENJI as string | null },
     authorAccountId: ASHA,
     giverAccountId: RAVI,
     hasWords: true,
     ...over,
   });
 
-  it('counts a person words in Today that someone else marked', () => {
+  it('counts a person words in a question topic that someone else marked', () => {
     expect(usefulEarnsStar(facts())).toBe(true);
   });
 

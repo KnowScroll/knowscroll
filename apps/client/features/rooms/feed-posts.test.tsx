@@ -104,7 +104,6 @@ const feed = (patch: Partial<Extract<RoomFeed, { status: 'ready' }>> = {}): Extr
   canPost: true,
   residents: [{ inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked' }],
   memory: { state: 'none' },
-  canEditMemory: false,
   aiLevel: 'lively',
   limits: { postsPerDay: 3, restHours: 6, memberPostsPerDay: 3 },
   ...patch,

@@ -124,6 +124,10 @@ describe('the seeded catalogue is the old constant (catalogue-equivalence, no da
     expect(seeded.hazeOf('earth.seasons')).toBeUndefined();
     expect(seeded.concept('earth')?.policy).toEqual({ systemUnits: 2, planetUnits: 3, planetFacets: 2 });
     expect(seeded.concept('earth.tides')?.policy).toEqual({ systemUnits: 2, planetUnits: 3, planetFacets: 2 });
+    expect(RELEASE_1_PLAN.map((system) => seeded.concept(system.id)?.galaxyPlanets)).toEqual(
+      RELEASE_1_PLAN.map(() => null),
+    );
+    expect(seeded.concept('earth.tides')?.galaxyPlanets).toBeNull();
   });
 
   it('slices the named nodes in catalogue order and skips ids it does not hold', () => {
@@ -144,6 +148,7 @@ describe('the catalogue after releases', () => {
     meaning,
     sceneFamily: null,
     haze: null,
+    question: null,
     sameMeaningAs: [],
   });
   const newTopic = [
@@ -302,6 +307,7 @@ describe('what a revision does to the certificates decided against the old wordi
   const semantic = {
     ...earthTides!,
     meaning: 'A coast is where land meets the sea and tides are higher in bays.',
+    question: null,
     sameMeaningAs: [],
   };
 

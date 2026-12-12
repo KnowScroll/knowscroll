@@ -182,8 +182,15 @@ requests both answer `NOT_FOUND`; refusals disclose no private request body or b
 These routes do not authorize production or wait for a provider.
 
 `POST /v1/universe/places/groups/read` serves the person's own superclusters and clusters (`PlaceGroupsSchema`, #871) from the
-admitted caller alone, as `places/concepts/read` serves planet topics: no input, a refusal answers `UNIVERSE_UNAVAILABLE`, and
+admitted caller alone, as `places/concepts/read` serves planet topics: no account or scope in the input (only an optional `version: 'universe-place-groups.v2'`, which also lists the person's galaxies, #975; no version answers v1 as before), a refusal answers `UNIVERSE_UNAVAILABLE`, and
 the read never forms, moves or names anything.
+
+`POST /v1/universe/region/scrolls/read` serves the Scrolls the person read under one of their own regions' facet
+(`FacetScrollsSchema`, #977, D-491) from the admitted caller and a region id alone: at most 24, in the order first read, each as the
+address of the Scroll route and a title, with `more` (a yes or no) for released Scrolls of the facet they have not read. It names and
+counts no unread Scroll. A refusal of scope answers `UNIVERSE_UNAVAILABLE`; another person's region, a place that is not a region and an
+unknown id all answer `NOT_FOUND`. A gap in the reading proof answers 200 with `status: 'unavailable'`. A read only: no friend's visit
+has it, and it records no exposure.
 
 Geography's read-only `POST /v1/universe/geography/read` and
 `POST /v1/universe/geography/deltas/read` use the existing strict bounded snapshot/cursor and
@@ -304,6 +311,10 @@ are distinct from deployed disposable-account and native/media acceptance.
 ### Private Region navigation (U04)
 
 The central `apiControllers` registry mounts `RegionEncounterController` exactly once. Both POST `/v1/experience/region/preview` and `/v1/experience/region/open` use the normal session/native caller and current scope guard, and receive `private, no-store` before Origin/auth/body parsing. Closed problem projection masks rejected values and unrecognized paths. Preview is provider-free and read-only; Open composes the existing session/offer/activation engine with actual Geography and canonical Content ports. The response must echo the exact caller scope, request target, capabilities, displayed expectation and command/session identity. No client geometry, renderer position, operational approval or global fallback enters this API.
+
+The galaxy moment (#982, D-493) mounts `/v1/universe/galaxy-moments/read`, `/claim` and `/finish` through `GalaxyMomentController`:
+own scope only, `private, no-store`, the normal session and X-KS-Scope, and an answer that must name the caller's own universe and
+epoch. Scenes owns the mark; no job, model or provider is called.
 
 U05 (#363) mounts the three strict private POSTs `/v1/universe/formation/read`, `/claim` and
 `/acknowledge` through the central controller index and existing Scenes wiring. Cache and closed
@@ -428,14 +439,6 @@ Both answer `Cache-Control: private, no-store`. A lock answers `recorded: true` 
 problems: `NOT_FOUND` (a revision, call or exposure the caller does not have: one answer), `UNPROCESSABLE_REQUEST` (an option
 the call does not have), `COMMAND_KEY_REUSED`, `PRIVACY_EPOCH_CHANGED`, `UNIVERSE_UNAVAILABLE`. Tests:
 `tests/integration/modules/play.test.ts`. *Implemented. Not yet run on dev.*
-
-### Room backdrops (v3 R-4, D-166, D-171)
-
-`RoomBackdropController` serves `GET` and `HEAD /media/room/<sha256>`: the painted backdrop of a room, only while an operator has approved it, to a
-signed-in session (the same credential rules as `/media/:digest`, which the edge already sends to the API). It answers the stored type with
-`nosniff`, an ETag and `Cache-Control: private, no-cache` (a device keeps the bytes but asks before each use, and an ask is checked against the approval, so a rejection takes effect at the next use; a repeat visit is a 304); a digest that is not an approved backdrop, a
-signed-out caller and a stored size that is not the file's are all one `NOT_FOUND`. It reads `READ_ROOM_BACKDROP` and the media store; it writes
-nothing. Tests: `src/http/room-backdrop.controller.test.ts`. *Implemented. Not yet run on dev.*
 
 ### Feedback and reports (#250, D-055)
 

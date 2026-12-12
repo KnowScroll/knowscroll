@@ -147,7 +147,7 @@ describe('idea rooms over the installed API (disposable accounts)', () => {
     expect(room.discussions[0]).toMatchObject({ discussionId: started.discussionId, pinned: true });
   });
 
-  it('places a station beside the system of the person’s own map, and runs a poll to its close', async () => {
+  it('places a station beside the system of the person’s own map', async () => {
     // The room's station: only on a map that holds its system; a person with no map has none.
     expect(await clientOf(b).rooms.stations({ version, readId: randomUUID() })).toMatchObject({ stations: [] });
     const seeded = await seedAuthoredGeography(db.db, b, [{ conceptId: slug, label: 'Machine learning', planets: [] }]);
@@ -155,32 +155,6 @@ describe('idea rooms over the installed API (disposable accounts)', () => {
     expect(stations.stations).toMatchObject([
       { room: { roomId }, standing: 'member', placement: { systemId: seeded.systems[0]?.id } },
     ]);
-
-    // A moderator's poll: members vote, change their mind, and the moderator closes it.
-    const created = await clientOf(a).rooms.createActivity({
-      version,
-      commandId: randomUUID(),
-      roomId,
-      activity: { kind: 'poll', prompt: 'Which first?', options: ['Batching', 'More instances'] },
-    });
-    const ids = { roomId, activityId: created.activityId };
-    await clientOf(b).rooms.votePoll({ version, commandId: randomUUID(), ...ids, optionId: 'o1' });
-    await clientOf(b).rooms.votePoll({ version, commandId: randomUUID(), ...ids, optionId: 'o2' });
-    // The voter sees the tally; the moderator, who has not voted, would not.
-    const open = await clientOf(b).rooms.readActivity({ version, readId: randomUUID(), ...ids });
-    if (open.status !== 'ready' || open.activity.kind !== 'poll') throw new Error('CI poll view');
-    expect(open.activity.options.map((option) => option.votes)).toEqual([0, 1]);
-    await clientOf(a).rooms.moderateActivity({ version, commandId: randomUUID(), ...ids, action: 'close' });
-    const refused = await fetch(origin + '/v1/rooms/activities/vote', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${b.tokens.native}`,
-        'x-ks-scope': `${b.accountId}:1`,
-      },
-      body: JSON.stringify({ version, commandId: randomUUID(), ...ids, optionId: 'o1' }),
-    });
-    expect(SocialProblemSchema.parse(await refused.json()).code).toBe('SHARING_UNAVAILABLE');
   });
 
   describe('the room as a place, over the API and the socket (v3 R-1)', () => {

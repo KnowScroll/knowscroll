@@ -39,10 +39,12 @@ function invented(
     label: concept.id,
     meaning: `Invented meaning of ${concept.id}.`,
     meaningSha256: canonicalSha256(concept.id),
+    question: null,
     compatibleWith: [],
     systemUnits: null,
     planetUnits: null,
     planetFacets: null,
+    galaxyPlanets: null,
     sceneFamily: concept.parent === null ? 'terraced.v1' : null,
     haze: concept.parent === null ? 'teal' : null,
   }));

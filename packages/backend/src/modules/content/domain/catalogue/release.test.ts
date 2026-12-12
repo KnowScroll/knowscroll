@@ -28,6 +28,7 @@ const draft = (
   meaning: `An authored meaning for ${id} that is long enough.`,
   sceneFamily: kind === 'system' ? 'ridged.v1' : null,
   haze: kind === 'system' ? 'pink' : null,
+  question: null,
   sameMeaningAs: [],
   ...overrides,
 });
@@ -200,6 +201,82 @@ describe('revisions, visibility and retirement', () => {
     expect(
       refusedWith(plan([{ kind: 'revise', draft: { ...coasts, id: 'earth.tides.nope', meaning: 'x'.repeat(40) } }])),
     ).toContain('node_missing');
+  });
+
+  describe('a system’s galaxy override (D-492)', () => {
+    const earth = nodesOfPlan(RELEASE_1_PLAN).find((node) => node.id === 'earth')!;
+    const galaxyOf = (rows: ReleaseRows, id: string) => makeSnapshot(rows, canonicalSha256).concept(id)?.galaxyPlanets;
+
+    it('starts with none, which leaves the number to the rule', () => {
+      expect(galaxyOf(seedRows, 'earth')).toBeNull();
+      expect(galaxyOf(seedRows, 'earth.seasons')).toBeNull();
+    });
+
+    it('sets one in a release, and sets it to never', () => {
+      const set = plan([{ kind: 'revise', draft: { ...earth, galaxyPlanets: 2 } }]);
+      if (set.kind !== 'release') throw new Error('expected a release');
+      expect(set.summary.revised).toBe(1);
+      expect(galaxyOf(set.rows, 'earth')).toBe(2);
+      const never = plan([{ kind: 'revise', draft: { ...earth, galaxyPlanets: 0 } }], set.rows);
+      if (never.kind !== 'release') throw new Error('expected a release');
+      expect(galaxyOf(never.rows, 'earth')).toBe(0);
+      // Release 1 still reads the same: an earlier release never changes.
+      expect(galaxyOf(set.rows, 'earth')).toBe(2);
+    });
+
+    it('can be cleared back to the rule, and is not a change when it stays the same', () => {
+      const set = plan([{ kind: 'revise', draft: { ...earth, galaxyPlanets: 4 } }]);
+      if (set.kind !== 'release') throw new Error('expected a release');
+      expect(plan([{ kind: 'revise', draft: { ...earth, galaxyPlanets: 4 } }], set.rows).kind).toBe('unchanged');
+      const cleared = plan([{ kind: 'revise', draft: { ...earth, galaxyPlanets: null } }], set.rows);
+      if (cleared.kind !== 'release') throw new Error('expected a release');
+      expect(galaxyOf(cleared.rows, 'earth')).toBeNull();
+    });
+
+    it('is kept when a later revision names none, so rewording a subject never resets it', () => {
+      const set = plan([{ kind: 'revise', draft: { ...earth, galaxyPlanets: 3 } }]);
+      if (set.kind !== 'release') throw new Error('expected a release');
+      const reworded = plan(
+        [{ kind: 'revise', draft: { ...earth, meaning: 'A reworded meaning for the whole of earth.' } }],
+        set.rows,
+      );
+      if (reworded.kind !== 'release') throw new Error('expected a release');
+      expect(galaxyOf(reworded.rows, 'earth')).toBe(3);
+    });
+
+    it('can be set when a system is added, and is outside the digest', () => {
+      const added = plan([
+        add(draft('volcanology', 'system', null, { galaxyPlanets: 5, haze: 'amber', sceneFamily: 'ridged.v1' })),
+      ]);
+      if (added.kind !== 'release') throw new Error('expected a release');
+      expect(galaxyOf(added.rows, 'volcanology')).toBe(5);
+      const without = plan([add(draft('volcanology', 'system', null, { haze: 'amber', sceneFamily: 'ridged.v1' }))]);
+      if (without.kind !== 'release') throw new Error('expected a release');
+      expect(added.digest).toBe(without.digest);
+    });
+
+    it('is refused on a topic or a facet, and when it is not a whole number from 0 to 12', () => {
+      const topic = nodesOfPlan(RELEASE_1_PLAN).find((node) => node.id === 'earth.seasons')!;
+      expect(refusedWith(plan([{ kind: 'revise', draft: { ...topic, galaxyPlanets: 3 } }]))).toContain(
+        'galaxy_planets',
+      );
+      expect(refusedWith(plan([{ kind: 'revise', draft: { ...coasts, galaxyPlanets: 3 } }]))).toContain(
+        'galaxy_planets',
+      );
+      for (const value of [13, -1, 2.5, Number.NaN])
+        expect(refusedWith(plan([{ kind: 'revise', draft: { ...earth, galaxyPlanets: value } }]))).toContain(
+          'galaxy_planets',
+        );
+      expect(
+        refusedWith(
+          plan(
+            topicWithFacets('earth.volcanoes', 'earth', ['one', 'two']).map((node) =>
+              add({ ...node, galaxyPlanets: 2 }),
+            ),
+          ),
+        ),
+      ).toContain('galaxy_planets');
+    });
   });
 
   it('shows a topic once, only a topic and never a retired one', () => {
@@ -405,5 +482,81 @@ describe('a star added by the plan import brings its closeness scores (#871)', (
     expect(topic).toMatchObject({ kind: 'release', newCloseness: [] });
     const unscored = plan([add(star)]);
     expect(unscored).toMatchObject({ kind: 'release', newCloseness: [] });
+  });
+});
+
+describe('a node’s question (#976, D-490)', () => {
+  const question = 'Why do the tides rise and fall?';
+
+  it('is stored with a new system or topic and read back on its concept', () => {
+    const [topic, ...facets] = topicWithFacets('earth.volcanoes', 'earth');
+    const result = plan([add({ ...topic!, question }), ...facets.map(add)]);
+    if (result.kind !== 'release') throw new Error(`expected a release, got ${result.kind}`);
+    expect(result.newRevisions.find((revision) => revision.nodeId === 'earth.volcanoes')?.question).toBe(question);
+    expect(
+      result.newRevisions.filter((revision) => revision.nodeId !== 'earth.volcanoes').map((r) => r.question),
+    ).toEqual([null, null]);
+    expect(makeSnapshot(result.rows, canonicalSha256).concept('earth.volcanoes')?.question).toBe(question);
+  });
+
+  it('is refused on a facet and when it is not one short question', () => {
+    const [topic, facet, other] = topicWithFacets('earth.volcanoes', 'earth');
+    expect(refusedWith(plan([add(topic!), add({ ...facet!, question }), add(other!)]))).toContain('question_on_facet');
+    for (const bad of [
+      'No question mark here',
+      'Why so?',
+      'One? Two?',
+      `${'a'.repeat(120)}?`,
+      'See <b>this</b> now?',
+    ]) {
+      expect(refusedWith(plan([add({ ...topic!, question: bad }), ...[facet!, other!].map(add)])), bad).toContain(
+        'question_shape',
+      );
+    }
+  });
+
+  it('is a new revision when it is the only thing that changes, and it is outside the digest', () => {
+    const tides = nodesOfPlan(RELEASE_1_PLAN).find((node) => node.id === 'earth.tides')!;
+    const result = plan([{ kind: 'revise', draft: { ...tides, question } }]);
+    if (result.kind !== 'release') throw new Error(`expected a release, got ${result.kind}`);
+    expect(result.summary).toMatchObject({ revised: 1, rewordedOnly: 0 });
+    expect(result.newRevisions[0]).toMatchObject({ nodeId: 'earth.tides', revision: 2, question });
+    expect(result.digest).toBe(seedRows.digest);
+    // The same question again is not a change.
+    expect(plan([{ kind: 'revise', draft: { ...tides, question } }], result.rows).kind).toBe('unchanged');
+  });
+
+  it('is brought by a library plan that names one, and kept when the plan names none', () => {
+    const withQuestion: LibrarySystem[] = RELEASE_1_PLAN.map((system) =>
+      system.id === 'earth'
+        ? {
+            ...system,
+            question: 'What makes a planet a home?',
+            topics: system.topics.map((topic) => (topic.id === 'earth.tides' ? { ...topic, question } : topic)),
+          }
+        : system,
+    );
+    const snapshot = makeSnapshot(seedRows, canonicalSha256);
+    const difference = changesToMatch(snapshot, nodesOfPlan(withQuestion));
+    expect(difference.changes.map((change) => (change.kind === 'revise' ? change.draft.id : ''))).toEqual([
+      'earth',
+      'earth.tides',
+    ]);
+    const released = plan(difference.changes);
+    if (released.kind !== 'release') throw new Error(`expected a release, got ${released.kind}`);
+    const stored = makeSnapshot(released.rows, canonicalSha256);
+    expect(stored.concept('earth.tides')?.question).toBe(question);
+    // Running the import again makes nothing, and the plan that names none later does not take the question away.
+    expect(changesToMatch(stored, nodesOfPlan(withQuestion)).changes).toEqual([]);
+    expect(changesToMatch(stored, nodesOfPlan(RELEASE_1_PLAN)).changes).toEqual([]);
+    // A label or meaning change in a plan that names no question carries the stored question into its revision.
+    const reworded = RELEASE_1_PLAN.map((system) => ({
+      ...system,
+      topics: system.topics.map((topic) =>
+        topic.id === 'earth.tides' ? { ...topic, meaning: 'Tides are the daily rise and fall of the sea.' } : topic,
+      ),
+    }));
+    const [change] = changesToMatch(stored, nodesOfPlan(reworded)).changes;
+    expect(change).toMatchObject({ kind: 'revise', draft: { id: 'earth.tides', question } });
   });
 });

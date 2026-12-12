@@ -7,19 +7,12 @@ import {
   TALK_QUERY_KEY,
   blocksRevisionKey,
   createRoom,
-  createRoomActivities,
-  createRoomActivity,
   createRoomDiscussion,
   createRoomFeed,
   createRoomSky,
-  createRoomToday,
   readRoomList,
   readRoomTopics,
   type AccountScope,
-  type RoomActivitiesController,
-  type RoomActivitiesState,
-  type RoomActivityController,
-  type RoomActivityState,
   type RoomController,
   type RoomDiscussionController,
   type RoomDiscussionState,
@@ -28,8 +21,6 @@ import {
   type RoomSkyController,
   type RoomSkyState,
   type RoomState,
-  type RoomTodayController,
-  type RoomTodayState,
 } from '@knowscroll/client-core';
 import { useMemo } from 'react';
 import type { RoomTopicItem, RoomTopicSort, RoomTopicTag } from '@knowscroll/contracts';
@@ -40,6 +31,8 @@ import { useRoomTabOpen } from './room-tab-open';
 const POLL_MS = 20_000;
 /** How often Talk asks again for the person's rooms. */
 const LIST_POLL_MS = 30_000;
+/** How often a room's sky is read again. */
+const SKY_POLL_MS = 15_000;
 
 /**
  * While a member has the room open and on screen: renew the lease that shows their face every
@@ -213,74 +206,6 @@ export function useRoomList(scope: AccountScope | undefined) {
   };
 }
 
-/** How often a room's activities are read again; a poll's tally is read more often than the list of them. */
-const ACTIVITY_POLL_MS = 15_000;
-
-/** One room's activities (R03): read on mount, again on focus, and by the slow poll. */
-export function useRoomActivities(
-  scope: AccountScope,
-  roomId: string,
-): { controller: RoomActivitiesController; state: RoomActivitiesState } {
-  const [controller] = useState(() => createRoomActivities({ scope, roomId, newId: newCommandId }));
-  const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
-  useQuery({
-    queryKey: scope.queryKey(TALK_QUERY_KEY, 'room-activities', roomId),
-    queryFn: async () => {
-      await controller.load();
-      return Date.now();
-    },
-    staleTime: 0,
-    refetchInterval: ACTIVITY_POLL_MS,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-  });
-  return { controller, state };
-}
-
-/** One poll or quiz. A quiz is served whole and never read again; a poll's tally is. */
-export function useRoomActivity(
-  scope: AccountScope,
-  roomId: string,
-  activityId: string,
-): { controller: RoomActivityController; state: RoomActivityState } {
-  const [controller] = useState(() => createRoomActivity({ scope, roomId, activityId, newId: newCommandId }));
-  const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
-  const quiz = state.view?.activity.kind === 'quiz';
-  useQuery({
-    queryKey: scope.queryKey(TALK_QUERY_KEY, 'room-activity', activityId),
-    queryFn: async () => {
-      await controller.load();
-      return Date.now();
-    },
-    staleTime: 0,
-    refetchInterval: quiz ? false : ACTIVITY_POLL_MS,
-    refetchOnWindowFocus: !quiz,
-    refetchOnReconnect: !quiz,
-  });
-  return { controller, state };
-}
-
-/** Today's items and the member's tap: read on mount, on focus and by the slow poll, so a new day's items arrive. */
-export function useRoomToday(
-  scope: AccountScope,
-  roomId: string,
-): { controller: RoomTodayController; state: RoomTodayState } {
-  const [controller] = useState(() => createRoomToday({ scope, roomId, newId: newCommandId }));
-  const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
-  useQuery({
-    queryKey: scope.queryKey(TALK_QUERY_KEY, 'room-today', roomId),
-    queryFn: async () => {
-      await controller.load();
-      return Date.now();
-    },
-    staleTime: 0,
-    refetchInterval: POLL_MS,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-  });
-  return { controller, state };
-}
-
 /** The room's feed and what the residents remember: read on mount, on focus and by the slow poll, so a new find arrives. */
 export function useRoomFeed(
   scope: AccountScope,
@@ -319,7 +244,7 @@ export function useRoomSky(
       return Date.now();
     },
     staleTime: 0,
-    refetchInterval: ACTIVITY_POLL_MS,
+    refetchInterval: SKY_POLL_MS,
     refetchOnWindowFocus: true,
   });
   return { controller, state };

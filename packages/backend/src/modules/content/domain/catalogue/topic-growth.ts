@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { overlapOf, textHasAddress, textHasMarkup, tokensOf } from '../library/recipe-draft.js';
 import type { NodeDraft } from './plan-import.js';
+import { isCatalogueQuestion } from './question.js';
 import { normalised, type RefusalCode, type ReleaseChange } from './release.js';
 import type { CatalogueConcept, CatalogueSnapshot } from './snapshot.js';
+import { CATALOGUE_LIMITS } from './types.js';
 
 /**
  * Topic growth (#674, D-422): new topics grow under the systems that exist, from pages code finds, with a model proposing where a
@@ -16,7 +18,8 @@ import type { CatalogueConcept, CatalogueSnapshot } from './snapshot.js';
  * new version, so an earlier decision is read against the numbers it was made under.
  */
 export const TOPIC_GROWTH_POLICY = Object.freeze({
-  version: 'topic-growth.v1',
+  // v2 (#976, D-490): a proposal carries the topic's question, and admission checks it (one sentence ending in "?", 8 to 120 characters, not the label or the meaning again).
+  version: 'topic-growth.v2',
   /** A page gives the writer at least this many evidence passages, or it is a stub (a recipe needs a pool of six). */
   minEvidencePassages: 8,
   /** A page title that shares at least this much of its words with an existing topic's label is that topic again. */
@@ -254,6 +257,8 @@ const TopicSchema = z.strictObject({
   systemId: z.string().min(1).max(160),
   label: z.string().trim().min(2).max(80),
   meaning: z.string().trim().min(16).max(300),
+  /** The question the topic answers, drafted in the same call (#976, D-490): one sentence ending in "?". The owner reads it before approving the topic. */
+  question: z.string().trim().min(CATALOGUE_LIMITS.questionMin).max(CATALOGUE_LIMITS.questionMax),
   facets: z.array(FacetSchema).min(TOPIC_GROWTH_POLICY.facetsMin).max(TOPIC_GROWTH_POLICY.facetsMax),
 });
 
@@ -268,6 +273,8 @@ export const TOPIC_REFUSALS = [
   'system_full',
   'text_has_address',
   'text_has_markup',
+  'question_shape',
+  'question_copies_label',
   'label_unsluggable',
   'label_collision',
   'id_collision',
@@ -320,7 +327,7 @@ const squash = (text: string): string => text.replace(/\s+/gu, ' ').trim();
 
 /**
  * Decides one proposal. The proposal is the model's; every other input is code's. The first check it fails names its refusal.
- * It must name a system code offered, which still exists and has room; carry no address or markup; make a label that gives an id
+ * It must name a system code offered, which still exists and has room; carry no address or markup; carry a question of one sentence that ends in "?" and is not its label or meaning said again (#976); make a label that gives an id
  * of the plan's shape that no node (of any status) already has, and that no existing topic's label equals or nearly equals; have
  * at least three facets with distinct labels, each quoting a stretch of the page, no two quoting the same one; a label that shares a key word with the
  * page's title, and facet words that share key words with the stretch each quotes. What passes is the
@@ -337,9 +344,18 @@ export function admitTopicProposal(output: TopicProposalOutput, context: TopicAd
   if (!context.offered.includes(system.id)) return refuse('system_not_offered');
   if (topicsOfSystem(snapshot, system.id).length >= context.maxTopicsPerSystem) return refuse('system_full');
 
-  const texts = [proposal.label, proposal.meaning, ...proposal.facets.flatMap((facet) => [facet.label, facet.meaning])];
+  const texts = [
+    proposal.label,
+    proposal.meaning,
+    proposal.question,
+    ...proposal.facets.flatMap((facet) => [facet.label, facet.meaning]),
+  ];
   if (texts.some(textHasAddress)) return refuse('text_has_address');
   if (texts.some(textHasMarkup)) return refuse('text_has_markup');
+  // The question is the model's draft of what the black hole shows for the topic: one sentence ending in "?", and not the label or the meaning said again.
+  if (!isCatalogueQuestion(proposal.question)) return refuse('question_shape');
+  if ([proposal.label, proposal.meaning].some((own) => normalised(own) === normalised(proposal.question)))
+    return refuse('question_copies_label');
 
   const slug = slugOfLabel(proposal.label);
   if (slug === undefined) return refuse('label_unsluggable');
@@ -380,6 +396,7 @@ export function admitTopicProposal(output: TopicProposalOutput, context: TopicAd
     parentId: system.id,
     label: proposal.label,
     meaning: proposal.meaning,
+    question: proposal.question,
     sceneFamily: null,
     haze: null,
     sameMeaningAs: [],
@@ -391,6 +408,7 @@ export function admitTopicProposal(output: TopicProposalOutput, context: TopicAd
     parentId: topicId,
     label: facet.label,
     meaning: facet.meaning,
+    question: null,
     sceneFamily: null,
     haze: null,
     sameMeaningAs: [],

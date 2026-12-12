@@ -17,14 +17,11 @@ import { kitToShow } from './kit.js';
 import type { MemberRow, RoomRow } from './ports.js';
 
 /**
- * The face a room shows (D-170): its approved kit if it still validates, else the default its ID gives it, and the
- * address of its approved backdrop when it has one. A stored value never reaches a client unchecked.
+ * The face a room shows (D-170): its approved kit if it still validates, else the default its ID gives it. A stored
+ * value never reaches a client unchecked.
  */
 export function identityOf(room: RoomRow): RoomIdentity {
-  return {
-    kit: kitToShow(room.face.kit, room.roomId),
-    ...(room.face.backdropSha256 === null ? {} : { backdrop: { path: `/media/room/${room.face.backdropSha256}` } }),
-  };
+  return { kit: kitToShow(room.face.kit, room.roomId) };
 }
 
 /** A room as lists and previews name it. No member, activity or online count. */

@@ -65,17 +65,11 @@ describe('a room’s identity on the wire', () => {
     expect(RoomKitSchema.safeParse(value).success).toBe(false);
   });
 
-  it('names a backdrop only by an address under the media route', () => {
-    const digest = 'ab'.repeat(32);
-    expect(RoomIdentitySchema.safeParse({ kit, backdrop: { path: `/media/room/${digest}` } }).success).toBe(true);
-    for (const path of [
-      `https://example.test/${digest}.jpg`,
-      `/media/room/${digest}.jpg`,
-      `/media/${digest}`,
-      '/media/room/../../etc/passwd',
-      `//evil.test/media/room/${digest}`,
-    ])
-      expect(RoomIdentitySchema.safeParse({ kit, backdrop: { path } }).success, path).toBe(false);
+  it('carries the kit and nothing else: a painted backdrop is not part of a face', () => {
+    expect(RoomIdentitySchema.safeParse({ kit }).success).toBe(true);
+    expect(RoomIdentitySchema.safeParse({ kit, backdrop: { path: `/media/room/${'ab'.repeat(32)}` } }).success).toBe(
+      false,
+    );
   });
 
   it('is optional on a room summary, so a server or fixture without a face still parses', () => {

@@ -15,31 +15,9 @@ const scrollId = id(533);
 const nova = { kind: 'ai' as const, inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer' };
 const halley = { kind: 'ai' as const, inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic' };
 
-/** The member who sent a scout, as a find signs it: an authored example, never product data. */
-export const asha = { kind: 'person' as const, personId: id(540), handle: 'asha', displayName: 'Asha' };
-export const scoutFindId = id(541);
-const scoutAuthor = { kind: 'agent' as const, sentBy: asha, label: 'AI · Scout' as const };
-const CHOICES = [
-  { id: 'astro.dark-matter', label: 'Dark matter' },
-  { id: 'astro.galaxies', label: 'Galaxies' },
-  { id: 'astro.lensing', label: 'Gravitational lensing' },
-  { id: 'astro.pulsars', label: 'Pulsars' },
-];
-
-/** The reader's own scout as the server would say it; absent while scouts are off in the world. */
-export interface ScoutWorld {
-  state: 'none' | 'on';
-  interests: string[];
-  cadence: 'daily' | 'weekly';
-  paused: boolean;
-  stopped: boolean;
-}
-
 /** Members' posts (v3 R-8b): authored examples, never product data. */
 export const deviPostId = id(550);
 export const sourcePostId = id(551);
-export const introId = id(553);
-const secondIntroId = id(554);
 export const devi = { kind: 'person' as const, personId: id(560), handle: 'devi', displayName: 'Devi' };
 export const omar = { kind: 'person' as const, personId: id(561), handle: 'omar', displayName: 'Omar' };
 export const you = { kind: 'person' as const, personId: id(562), handle: 'you', displayName: 'You' };
@@ -69,46 +47,24 @@ export interface FeedWorld {
   canPost: boolean;
   /** The next post the reader makes is one the room already has (`already_there`), or is refused as too many. */
   nextPost?: 'already_there' | 'rate_limited';
-  /** The reader is a moderator and each resident's introduction (v3 R-8b): made or not yet. */
-  introduced: { explainer: boolean; skeptic: boolean };
-  /** The reader's scout; absent while scouts are not switched on. */
-  scout?: ScoutWorld;
-  /** A find a scout posted, signed by Asha, is in the feed. */
-  scoutPost: boolean;
   aiLevel: 'lively' | 'quieter' | 'off';
-  canEditMemory: boolean;
-  memory: { state: 'none' } | { state: 'ready'; text: string; by: 'residents' | 'moderator' };
+  memory: { state: 'none' } | { state: 'ready'; text: string };
   /** Whether the library has had anything new for the room: an empty feed says so honestly. */
   posts: boolean;
 }
 
 export const feedWorld = (patch: Partial<FeedWorld> = {}): FeedWorld => ({
   memberPosts: false,
-  introduced: { explainer: false, skeptic: false },
   votes: {},
   made: [],
   sort: 'hot',
   window: 'week',
   canPost: true,
   aiLevel: 'lively',
-  canEditMemory: false,
   memory: { state: 'none' },
   posts: true,
-  scoutPost: false,
   ...patch,
 });
-
-const scoutView = (scout: ScoutWorld) =>
-  scout.state === 'none'
-    ? { state: 'none' as const, choices: CHOICES }
-    : {
-        state: 'on' as const,
-        choices: CHOICES,
-        interests: scout.interests,
-        cadence: scout.cadence,
-        paused: scout.paused,
-        stopped: scout.stopped,
-      };
 
 const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
 
@@ -120,11 +76,7 @@ export const liveStrip = (world: FeedWorld) => {
   const agents =
     world.aiLevel === 'off' || !world.posts
       ? []
-      : [
-          world.scoutPost
-            ? { kind: 'posted', by: scoutAuthor, at: hoursAgo(1), discussionId: scoutFindId }
-            : { kind: 'posted', by: nova, at: hoursAgo(2), discussionId: findId },
-        ];
+      : [{ kind: 'posted', by: nova, at: hoursAgo(2), discussionId: findId }];
   const people = world.memberPosts
     ? [
         {
@@ -176,7 +128,7 @@ function postsOf(world: FeedWorld) {
   };
   const find = (
     discussionId: string,
-    author: typeof nova | typeof halley | typeof scoutAuthor,
+    author: typeof nova | typeof halley,
     postedAt: string,
     content: typeof REEL | typeof SCROLL,
     text: string,
@@ -197,19 +149,6 @@ function postsOf(world: FeedWorld) {
     !world.posts || world.aiLevel === 'off'
       ? []
       : [
-          ...(world.scoutPost
-            ? [
-                find(
-                  scoutFindId,
-                  scoutAuthor,
-                  hoursAgo(1),
-                  SCROLL,
-                  'A short walk through the two ways to weigh a galaxy, and where they differ.',
-                  0,
-                  0,
-                ),
-              ]
-            : []),
           find(
             findId,
             nova,
@@ -291,23 +230,7 @@ function postsOf(world: FeedWorld) {
         ),
       ]
     : [];
-  const intros = (['explainer', 'skeptic'] as const).flatMap((inhabitant) =>
-    world.introduced[inhabitant] && world.aiLevel !== 'off'
-      ? [
-          {
-            kind: 'intro' as const,
-            discussionId: inhabitant === 'explainer' ? introId : secondIntroId,
-            author: inhabitant === 'explainer' ? nova : halley,
-            postedAt: hoursAgo(0.5),
-            text: `Hi, I'm ${inhabitant === 'explainer' ? 'Nova' : 'Halley'}. I say what I do once, and then I only speak when there is something to add.`,
-            replies: 0,
-            ...counted(inhabitant === 'explainer' ? introId : secondIntroId, 0),
-            canVote: true,
-          },
-        ]
-      : [],
-  );
-  const all = [...finds, ...people, ...intros];
+  const all = [...finds, ...people];
   const time = (post: { postedAt: string }) => new Date(post.postedAt).getTime();
   if (world.sort === 'new') return all.sort((x, y) => time(y) - time(x));
   if (world.sort === 'top') return all.sort((x, y) => y.votes - x.votes || time(y) - time(x));
@@ -332,7 +255,6 @@ function profilesOf(world: FeedWorld) {
     caresAbout,
     roomSince: '2026-10-02T10:00:00.000Z',
     ...(last === undefined ? {} : { lastAt: hoursAgo(last), nextAfter: hoursAgo(last - 6) }),
-    introduced: world.introduced[inhabitant],
     recent,
   });
   return [
@@ -359,7 +281,7 @@ export interface FeedCall {
 }
 
 /**
- * Answers the feed read and the moderator's memory command for one person. Register it after `roomFixture`: its routes are matched
+ * Answers the feed read and the member's post and vote for one person. Register it after `roomFixture`: its routes are matched
  * first and everything else falls through to the room's own fixture.
  */
 export async function feedRoutes(page: Page, world: FeedWorld, scope: { accountId: string; privacyEpoch: number }) {
@@ -407,23 +329,6 @@ export async function feedRoutes(page: Page, world: FeedWorld, scope: { accountI
           operation: 'room.preferences',
           roomId: room.roomId,
           you: { aiLevel: world.aiLevel, keepOut: false },
-        },
-      });
-    }
-    if (path === '/v1/rooms/feed/introduce') {
-      const inhabitant = body['inhabitant'] as 'explainer' | 'skeptic';
-      world.introduced[inhabitant] = true;
-      return route.fulfill({
-        json: {
-          ...base,
-          commandId: body['commandId'],
-          recordedAt: new Date().toISOString(),
-          replayed: false,
-          outcome: 'accepted',
-          operation: 'room.resident-introduce',
-          roomId: room.roomId,
-          discussionId: inhabitant === 'explainer' ? introId : secondIntroId,
-          result: 'introduced',
         },
       });
     }
@@ -487,65 +392,13 @@ export async function feedRoutes(page: Page, world: FeedWorld, scope: { accountI
             { inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic', blurb: 'Pushes back on claims' },
           ],
           memory: world.memory,
-          canEditMemory: world.canEditMemory,
           aiLevel: world.aiLevel,
           limits: { postsPerDay: 3, restHours: 6, memberPostsPerDay: 3 },
-          ...(world.scout === undefined ? {} : { scout: scoutView(world.scout) }),
         },
       });
-    if (path === '/v1/rooms/scout/set' && world.scout !== undefined) {
-      const chosen = body['scout'] as { interests: string[]; cadence: 'daily' | 'weekly'; paused: boolean } | null;
-      world.scout =
-        chosen === null
-          ? { ...world.scout, state: 'none', interests: [], paused: false }
-          : { ...world.scout, state: 'on', ...chosen };
-      return route.fulfill({
-        json: {
-          ...base,
-          commandId: body['commandId'],
-          recordedAt: new Date().toISOString(),
-          replayed: false,
-          outcome: 'accepted',
-          operation: 'room.scout-set',
-          roomId: room.roomId,
-          scout: scoutView(world.scout),
-        },
-      });
-    }
-    if (path === '/v1/rooms/moderate') {
-      return route.fulfill({
-        json: {
-          ...base,
-          commandId: body['commandId'],
-          recordedAt: new Date().toISOString(),
-          replayed: false,
-          outcome: 'accepted',
-          operation: 'room.moderate',
-          roomId: room.roomId,
-          action: (body['action'] as { kind: string }).kind,
-        },
-      });
-    }
-    if (path === '/v1/rooms/memory/replace') {
-      const text = body['text'] as string | null;
-      world.memory = text === null ? { state: 'none' } : { state: 'ready', text, by: 'moderator' };
-      return route.fulfill({
-        json: {
-          ...base,
-          commandId: body['commandId'],
-          recordedAt: new Date().toISOString(),
-          replayed: false,
-          outcome: 'accepted',
-          operation: 'room.memory-replace',
-          roomId: room.roomId,
-          memory: world.memory,
-        },
-      });
-    }
     return route.fulfill({ status: 404, json: {} });
   };
-  await page.route('**/v1/rooms/{feed,memory,scout}/**', answer);
+  await page.route('**/v1/rooms/feed/**', answer);
   await page.route('**/v1/rooms/preferences', answer);
-  await page.route('**/v1/rooms/moderate', answer);
   return { calls };
 }
