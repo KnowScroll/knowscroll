@@ -6,7 +6,7 @@ const GUIDELINES = 'Be kind, say what you are unsure about, and keep personal de
 
 /**
  * The two residents of every library room: Nova the Explainer (`r1`) and Halley the Skeptic (`r2`). They are written once, here and
- * by migration 0143, until the library rooms go (PR 9). The same faces, so a room seeded today reads like one the migration
+ * by migration 0144, until the library rooms go (PR 9). The same faces, so a room seeded today reads like one the migration
  * backfilled.
  */
 export const LIBRARY_CAST: readonly CastMember[] = [

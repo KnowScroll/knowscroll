@@ -46,7 +46,7 @@ export async function allowanceCounts(
 
 /**
  * The lines the room's scenes have planned and not yet said, among the scenes begun at or after `since`: held back from the allowance
- * and the hourly ceiling until they are said or the scene stops (`rooms.ai_turns.scene_reserved`, migration 0145). A refused scene holds
+ * and the hourly ceiling until they are said or the scene stops (`rooms.ai_turns.scene_reserved`, migration 0146). A refused scene holds
  * nothing, and a scene that ended, failed or was lost holds nothing any more.
  */
 export async function reservedLinesSince(

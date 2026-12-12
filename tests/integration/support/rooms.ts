@@ -92,7 +92,7 @@ export type Rooms = ReturnType<typeof roomUseCases>;
 
 export { LIBRARY_CAST };
 
-/** The resident of a library room that plays each role: Nova is `r1` and Halley `r2` (migration 0143). */
+/** The resident of a library room that plays each role: Nova is `r1` and Halley `r2` (migration 0144). */
 export const LIBRARY_RESIDENT = { explainer: 'r1', skeptic: 'r2' } as const;
 
 /** Everything a rooms test needs over one database; `clock.now` can be moved to test the daily bound. */
