@@ -400,6 +400,7 @@ matchmaker uses it to keep a person at the limit of engine rooms out of the nigh
 
 ## Room kinds and private rooms (Rooms v6, #963, D-497)
 
+
 A room's kind is its rule set (D-497 replaces D-051's stored join rule and its "people cannot create rooms"). `domain/kinds.ts` holds `RULES` for the three kinds, and every rule the code used to read from the stored `join_rule` reads from `RULES[kind]`:
 
 | Rule           | `engine`          | `private`                                   | `library` (the six public rooms, until they go) |

@@ -37,6 +37,7 @@ export function pinCatalogue(snapshot: CatalogueSnapshot): Catalogue {
       label: concept.label,
       facets: concept.facets,
       ...(policy === undefined ? {} : { policy }),
+      ...(concept.galaxyPlanets === null ? {} : { galaxyPlanets: concept.galaxyPlanets }),
     };
     entries.set(id, entry);
     return entry;
@@ -63,6 +64,11 @@ export function pinCatalogue(snapshot: CatalogueSnapshot): Catalogue {
     retired: (id) => snapshot.concept(id)?.retired ?? false,
     acceptsMeaning: (topicId, facetId, sha256) => snapshot.acceptsMeaning(topicId, facetId, sha256),
     closeness: (systemA, systemB) => snapshot.closeness(systemA, systemB) ?? 0,
+    // `children` lists the servable topics of a system and never a retired one.
+    galaxyBasis: (systemId) => ({
+      servableTopics: snapshot.children(systemId).length,
+      galaxyPlanets: snapshot.concept(systemId)?.galaxyPlanets ?? null,
+    }),
   };
   pinned.set(snapshot, catalogue);
   return catalogue;

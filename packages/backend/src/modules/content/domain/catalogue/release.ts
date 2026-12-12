@@ -38,7 +38,8 @@ export type ReleaseChange =
  * gives a topic that grew (D-422): a change that would make such a topic servable before then is refused whole, like any other.
  * The closeness codes are about a plan's scores (#871): a new system with no score to another system, an authored score that differs
  * from the one already stored for a pair, and a score the table does not accept. The question codes are about a node's question
- * (#976): text that is not one short question, and a question on a facet, which never has one.
+ * (#976): text that is not one short question, and a question on a facet, which never has one. `galaxy_planets` is a galaxy
+ * override on a node that is not a system, or one that is not a whole number from 0 to 12 (D-492).
  */
 export const REFUSAL_CODES = [
   'id_shape',
@@ -69,6 +70,7 @@ export const REFUSAL_CODES = [
   'closeness_missing',
   'closeness_changed',
   'closeness_score',
+  'galaxy_planets',
 ] as const;
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
 
@@ -132,6 +134,7 @@ function revisionOf(
   revision: number,
   releaseId: number,
   compatibleWith: readonly string[],
+  galaxyPlanets: number | null,
   hash: JsonHash,
 ): RevisionRow {
   return {
@@ -146,6 +149,7 @@ function revisionOf(
     systemUnits: draft.kind === 'system' ? FORMATION_DEFAULTS.systemUnits : null,
     planetUnits: draft.kind === 'topic' ? FORMATION_DEFAULTS.planetUnits : null,
     planetFacets: draft.kind === 'topic' ? FORMATION_DEFAULTS.planetFacets : null,
+    galaxyPlanets,
     sceneFamily: draft.sceneFamily,
     haze: draft.haze,
   };
@@ -178,6 +182,15 @@ function bookOf(rows: ReleaseRows): Book {
 
 const retired = (node: NodeRow | undefined, releaseId: number): boolean =>
   node?.retiredIn !== null && node?.retiredIn !== undefined && node.retiredIn <= releaseId;
+
+/** A galaxy override is a whole number from 0 (never) to 12, and only a system may set one. */
+function galaxyRefusal(draft: NodeDraft): RefusalCode | undefined {
+  const { galaxyPlanets } = draft;
+  if (galaxyPlanets === undefined || galaxyPlanets === null) return undefined;
+  if (draft.kind !== 'system' || !Number.isInteger(galaxyPlanets) || galaxyPlanets < 0 || galaxyPlanets > 12)
+    return 'galaxy_planets';
+  return undefined;
+}
 
 function textRefusal(draft: NodeDraft): RefusalCode | undefined {
   const { label, meaning } = draft;
@@ -343,7 +356,7 @@ export function planRelease(
     const slug = slugOf(id, parentId);
     if (slug === undefined) return refuse('id_not_under_parent', id);
     if (!SLUG.test(slug)) return refuse('id_shape', id);
-    const text = textRefusal(draft);
+    const text = textRefusal(draft) ?? galaxyRefusal(draft);
     if (text !== undefined) return refuse(text, id);
     const siblings = siblingsOf(kind, parentId);
     if (siblings.ids.has(normalised(slug))) return refuse('id_duplicate', id);
@@ -365,7 +378,7 @@ export function planRelease(
     ofKindAt(kind).push(id);
     siblings.ids.add(normalised(slug));
     siblings.labels.add(normalised(draft.label));
-    const revision = revisionOf(draft, 1, releaseId, [], hash);
+    const revision = revisionOf(draft, 1, releaseId, [], draft.galaxyPlanets ?? null, hash);
     newest.set(id, revision);
     newRevisions.push(revision);
     if (kind === 'topic') touchedTopics.add(id);
@@ -382,10 +395,18 @@ export function planRelease(
     if (node.kind !== draft.kind || node.parentId !== draft.parentId) return refuse('identity_changed', draft.id);
     if (draft.sceneFamily !== current.sceneFamily || draft.haze !== current.haze)
       return refuse('look_changed', draft.id);
-    const text = textRefusal(draft);
+    const text = textRefusal(draft) ?? galaxyRefusal(draft);
     if (text !== undefined) return refuse(text, draft.id);
     const reworded = draft.meaning !== current.meaning;
-    if (!reworded && draft.label === current.label && draft.question === current.question) return;
+    // A revision that names no override keeps the one the node has, so rewording a subject never resets it.
+    const galaxyPlanets = draft.galaxyPlanets === undefined ? current.galaxyPlanets : draft.galaxyPlanets;
+    if (
+      !reworded &&
+      draft.label === current.label &&
+      draft.question === current.question &&
+      galaxyPlanets === current.galaxyPlanets
+    )
+      return;
     if (draft.label !== current.label) {
       const siblings = siblingsOf(node.kind, node.parentId);
       if (siblings.labels.has(normalised(draft.label))) return refuse('label_duplicate', draft.id);
@@ -399,7 +420,7 @@ export function planRelease(
       compatibleWith =
         draft.sameMeaningAs.length > 0 ? [...new Set([current.meaningSha256, ...current.compatibleWith])] : [];
     }
-    const revision = revisionOf(draft, current.revision + 1, releaseId, compatibleWith, hash);
+    const revision = revisionOf(draft, current.revision + 1, releaseId, compatibleWith, galaxyPlanets, hash);
     newest.set(draft.id, revision);
     newRevisions.push(revision);
     counts.revised += 1;
