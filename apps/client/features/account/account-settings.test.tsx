@@ -190,6 +190,16 @@ describe('P01 Notifications', () => {
     expect(JSON.parse(mockWrite.mock.calls.at(-1)?.[0] ?? '{}')).toMatchObject({ readyNotices: false });
     await f.app.unmount();
   });
+
+  it('turns the room-mention banner off on this device, and says the badge in Talk stays', async () => {
+    const f = await mount('/account/notifications');
+    const banner = await screen.findByRole('switch', { name: 'Room mentions', checked: true });
+    expect(screen.getByText(/The badge in Talk stays/)).toBeOnTheScreen();
+    await fireEvent.press(banner);
+    expect(screen.getByRole('switch', { name: 'Room mentions', checked: false })).toBeOnTheScreen();
+    expect(JSON.parse(mockWrite.mock.calls.at(-1)?.[0] ?? '{}')).toMatchObject({ mentionBanners: false });
+    await f.app.unmount();
+  });
 });
 
 function MotionProbe() {
@@ -217,6 +227,7 @@ describe('P01 Accessibility & playback', () => {
       textSize: 'larger',
       reelSound: false,
       readyNotices: true,
+      mentionBanners: true,
       appearance: 'dark',
       universeTrial: false,
       universeFrameRate: false,

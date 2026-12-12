@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { COLLECTION_READS, fixtureAccount, fixtureId, sceneFixture } from '../features/universe/universe.fixture';
 import { emptyInbox, isInboxPath } from './empty-inbox';
+import { serveRoom } from './rooms-fixture';
 
 /**
  * Opens the Universe with the Round 7.3 trial ("Try the new Universe") over authored HTTP fixtures: three systems, and
@@ -21,6 +22,8 @@ export const VOYAGE_READS: ReadonlySet<string> = new Set([
   '/v1/universe/formation/read',
   '/v1/universe/places/groups/read',
   '/v1/rooms/stations',
+  // The app's own notices: the banner reads them on every screen (D-494).
+  '/v1/notices/read',
   ...COLLECTION_READS,
 ]);
 
@@ -365,6 +368,22 @@ export async function openVoyage(page: Page, paths: string[], options: VoyageOpt
     return route.fulfill({ json: world.reply(path, body) });
   });
   await page.goto('/universe');
+}
+
+/**
+ * Lets the member's room ({@link MEMBER_ROOM_ID}) open from its station: every read and command of the room screen (its channel list,
+ * its people, General, the read marks, presence) is answered the way the room fixtures answer them. The Universe's own reads, the
+ * station read and the room list stay the Universe's. Call it after {@link openVoyage}.
+ */
+export async function serveStationRoom(page: Page): Promise<void> {
+  await serveRoom(
+    page,
+    { others: 1, lastMessageMinutesAgo: 5, noticeSeen: true },
+    {
+      room: { roomId: MEMBER_ROOM_ID, name: 'CI room' },
+      passThrough: (path) => !path.startsWith('/v1/rooms/') || isInboxPath(path),
+    },
+  );
 }
 
 /**

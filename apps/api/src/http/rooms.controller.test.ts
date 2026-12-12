@@ -114,6 +114,49 @@ describe('RoomsController', () => {
     expect(dismissAway).toHaveBeenCalledExactlyOnceWith(authority, dismissal);
   });
 
+  it('serves a reaction to its use case as the caller, and a refusal as one of Social’s problems', async () => {
+    const react = vi.fn<RoomUseCases['react']>(() =>
+      Promise.resolve({
+        kind: 'ok',
+        value: {
+          version: 'rooms.v1',
+          scope,
+          commandId,
+          recordedAt: '2026-10-24T08:00:00.000Z',
+          replayed: false,
+          outcome: 'accepted',
+          operation: 'message.react',
+          roomId,
+          discussionId,
+          messageId: id(8),
+          kind: 'heart',
+          present: true,
+          changed: false,
+        },
+      }),
+    );
+    const request = await admitted();
+    const reaction = {
+      version: 'rooms.v1' as const,
+      commandId,
+      roomId,
+      discussionId,
+      messageId: id(8),
+      kind: 'heart' as const,
+      present: true,
+    };
+    expect(await call(controllerOver({ react }).reactRoute(request), reaction)).toMatchObject({
+      operation: 'message.react',
+      changed: false,
+    });
+    expect(react).toHaveBeenCalledExactlyOnceWith(authority, reaction);
+    const refusing = vi.fn<RoomUseCases['react']>(() => refused('unavailable'));
+    const failure = await call(controllerOver({ react: refusing }).reactRoute(request), reaction).catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toMatchObject({ status: problemDetails('SHARING_UNAVAILABLE').status });
+  });
+
   it('serves the stations of a map and a refused command by the same rules', async () => {
     const stations = vi.fn<RoomUseCases['stations']>(() =>
       Promise.resolve({
@@ -151,7 +194,7 @@ describe('RoomsController', () => {
           outcome: 'accepted',
           operation: 'room.preferences',
           roomId,
-          you: { aiLevel: 'off', keepOut: true },
+          you: { aiLevel: 'off', notify: 'mentions', keepOut: true },
         },
       }),
     );
@@ -162,7 +205,7 @@ describe('RoomsController', () => {
     const controller = controllerOver({ setPreferences, setPresence });
     const preferences = { version: 'rooms.v1' as const, commandId, roomId, aiLevel: 'off' as const, keepOut: true };
     expect(await call(controller.preferencesRoute(request), preferences)).toMatchObject({
-      you: { aiLevel: 'off', keepOut: true },
+      you: { aiLevel: 'off', notify: 'mentions', keepOut: true },
     });
     expect(setPreferences).toHaveBeenCalledExactlyOnceWith(authority, preferences);
     const presence = { version: 'rooms.v1' as const, roomId, state: 'here' as const };
@@ -174,6 +217,54 @@ describe('RoomsController', () => {
       presence,
     ).catch((error: unknown) => error);
     expect(refusedPresence).toMatchObject({ status: problemDetails('SHARING_UNAVAILABLE').status });
+  });
+
+  it('serves the channel list, the people panel and the read mark to their use cases, as the caller', async () => {
+    const channels = vi.fn<RoomUseCases['channels']>(() =>
+      Promise.resolve({
+        kind: 'ok',
+        value: {
+          version: 'rooms.v1',
+          scope,
+          readId: commandId,
+          status: 'ready',
+          roomId,
+          channels: [
+            {
+              discussionId,
+              kind: 'general',
+              title: 'General',
+              isNew: true,
+              lastActivityAt: '2026-10-24T08:00:00.000Z',
+              replyCount: 3,
+            },
+          ],
+          threads: { rows: [], total: 0 },
+        },
+      }),
+    );
+    const members = vi.fn<RoomUseCases['members']>(() => refused('unavailable'));
+    const markRead = vi.fn<RoomUseCases['markRead']>(() =>
+      Promise.resolve({
+        kind: 'ok',
+        value: { version: 'rooms.v1', scope, roomId, discussionId, readThroughSequence: 5 },
+      }),
+    );
+    const request = await admitted();
+    const controller = controllerOver({ channels, members, markRead });
+    const read = { version: 'rooms.v1' as const, readId: commandId, roomId };
+    expect(await call(controller.channelsRoute(request), read)).toMatchObject({
+      status: 'ready',
+      channels: [{ kind: 'general', isNew: true }],
+    });
+    expect(channels).toHaveBeenCalledExactlyOnceWith(authority, read);
+    // A person who is not a member is refused in the one shape every room refusal has.
+    const failure = await call(controller.membersRoute(request), read).catch((error: unknown) => error);
+    expect(failure).toMatchObject({ status: problemDetails('SHARING_UNAVAILABLE').status });
+    expect(members).toHaveBeenCalledExactlyOnceWith(authority, read);
+    const mark = { version: 'rooms.v1' as const, roomId, discussionId, throughSequence: 5 };
+    expect(await call(controller.markReadRoute(request), mark)).toMatchObject({ readThroughSequence: 5 });
+    expect(markRead).toHaveBeenCalledExactlyOnceWith(authority, mark);
   });
 
   it.each([

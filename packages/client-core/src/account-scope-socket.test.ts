@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PRESENCE_HEARTBEAT_MS, ROOM_TYPING_HINT_MS, socketEvents } from '@knowscroll/contracts';
 import { connectScopeSocket } from './account-scope-socket';
+import { noticesKey } from './notices';
+import { roomListKey } from './room';
 import { id, visitServer } from './test-support/visit-fixture';
 
 /** A labelled stand-in for the Socket.IO client: it records what the app says and lets a test connect it. */
@@ -180,6 +182,23 @@ describe('the scope socket’s typing hint (D-165)', () => {
     fake.socket.connected = false;
     connection.noteTyping?.(room, discussion);
     expect(typing()).toHaveLength(0);
+    connection.close();
+  });
+});
+
+describe('the scope socket’s inbox hint', () => {
+  it('reads the room list and the notices again, because both live under Talk’s key', () => {
+    const { server, connection } = connect();
+    const { scope } = server;
+    scope.queryClient.setQueryData(roomListKey(scope), []);
+    scope.queryClient.setQueryData(noticesKey(scope), []);
+    fake.handlers.get(socketEvents.scopeChanged)?.({
+      scope: { kind: 'inbox', id: scope.account.universeId },
+      revision: 5,
+      eventId: id(905),
+    });
+    expect(scope.queryClient.getQueryState(roomListKey(scope))?.isInvalidated).toBe(true);
+    expect(scope.queryClient.getQueryState(noticesKey(scope))?.isInvalidated).toBe(true);
     connection.close();
   });
 });

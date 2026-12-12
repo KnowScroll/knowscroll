@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import seasons from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
 import { encounterFixture, id } from './encounter-fixture';
-import { roomFixture } from './rooms-fixture';
-import { feedRoutes, feedWorld, secondFindId } from './rooms-feed-fixture';
+import { openChannel, roomFixture } from './rooms-fixture';
+import { feedRoutes, feedRow, feedWorld, secondFindId } from './rooms-feed-fixture';
 import { conversation, talkFixture } from './talk-fixture';
 
 const playableVideo = readFileSync(join(__dirname, 'fixtures', 'blue-60s.webm'));
@@ -38,15 +38,19 @@ async function returnShot(page: Page, name: string) {
 for (const viewport of [phone, desktop]) {
   const size = String(viewport.width);
   test(`a shared stage Scroll returns to the same room Feed and scroll position at ${size}`, async ({ page }) => {
+    const world = feedWorld();
     const { address } = await roomFixture(page, viewport, {
       noticeSeen: true,
       others: 1,
       lastMessageMinutesAgo: 5,
+      feed: () => feedRow(world),
     });
-    await feedRoutes(page, feedWorld(), { accountId: id(1), privacyEpoch: 1 });
+    await feedRoutes(page, world, { accountId: id(1), privacyEpoch: 1 });
     const reader = await directStage(page, viewport);
     await page.goto(address);
-    await page.getByRole('tab', { name: 'Feed', exact: true }).click();
+    // The Feed is a channel of the room: its row in the list (the sheet on a phone, the left pane on a desktop) opens it.
+    await openChannel(page, /^Feed/u);
+    await expect(page).toHaveURL(new RegExp(`${address}/feed$`));
     const card = page.getByTestId(`feed-post-${secondFindId}`);
     await card.getByRole('link', { name: 'Open Scroll', exact: true }).click();
     await expect(page.getByRole('group', { name: 'Scroll reader' })).toBeVisible();
@@ -54,8 +58,9 @@ for (const viewport of [phone, desktop]) {
     await returnShot(page, `room-reader-${size}`);
     const opens = reader.commands.length;
     await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`${address}$`));
-    await expect(page.getByRole('tab', { name: 'Feed', exact: true })).toHaveAttribute('aria-selected', 'true');
+    // Back is the Feed channel, not General: the same address, the same Feed, and the post where it was.
+    await expect(page).toHaveURL(new RegExp(`${address}/feed$`));
+    await expect(page.getByTestId('feed-screen')).toBeVisible();
     await expect(card.getByRole('link', { name: 'Open Scroll', exact: true })).toBeInViewport();
     expect(reader.commands).toHaveLength(opens);
     await returnShot(page, `room-return-${size}`);

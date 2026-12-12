@@ -186,12 +186,12 @@ module.exports = {
     {
       name: 'thread-pick-wall-only-listed-modules-import-social',
       comment:
-        "The same wall around a pick on a thread's call (D-063, D-156), an allow-list. Social stores it (`social.thread_calls`) because it needs the thread's lock, its members, their places and the blocks between them, so the wall that `play` has cannot surround it. Which option a member picked is a play result: no module that ranks, plans, remembers or forms places may import Social, whatever it is called today or tomorrow, and a path through a module that is not on the list (planner imports supply, so planner to supply to social) would go unseen if the rule named the modules to fear. Only Social itself, the modules that already use its people, friends and thread reads (feedback, rooms, scenarios: none of those reads carries a pick, and the table is not named outside Social: see `social/wall.test.ts`), and the erasure registry may import it; a later module must be added here on purpose.",
+        "The same wall around a pick on a thread's call (D-063, D-156), an allow-list. Social stores it (`social.thread_calls`) because it needs the thread's lock, its members, their places and the blocks between them, so the wall that `play` has cannot surround it. Which option a member picked is a play result: no module that ranks, plans, remembers or forms places may import Social, whatever it is called today or tomorrow, and a path through a module that is not on the list (planner imports supply, so planner to supply to social) would go unseen if the rule named the modules to fear. Only Social itself, the modules that already use its people, friends and thread reads (feedback, rooms, scenarios: none of those reads carries a pick, and the table is not named outside Social: see `social/wall.test.ts`), notices (which uses only Social's people and block reads and the port that bumps an inbox revision: no pick is in any of them) and the erasure registry may import it; a later module must be added here on purpose.",
       severity: 'error',
       from: {
         path: '^packages/',
         pathNot: [
-          '^packages/backend/src/modules/(?:social|feedback|rooms|scenarios)/',
+          '^packages/backend/src/modules/(?:social|feedback|rooms|scenarios|notices)/',
           '^packages/backend/src/erasure-registry\\.ts$',
         ],
       },

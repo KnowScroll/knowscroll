@@ -17,6 +17,7 @@ import { fixtureRecordingHarness } from '../support/recording-harness.js';
 import { clearRecordingPerson, recordingPerson } from '../support/recording-person.js';
 import {
   ask,
+  joined,
   joinRoom,
   makeModerator,
   markUseful,
@@ -68,6 +69,17 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     const read = await world.friends.readProfile(person.authority);
     if (read.kind !== 'ok' || read.value.status !== 'claimed') throw new Error('profile unreadable');
     return { ...person, person: read.value.person };
+  }
+
+  /** Any coarse step: the tests say that there is one, not which. */
+  const someStep: unknown = expect.anything();
+  const someText: unknown = expect.any(String);
+
+  /** What a fellow member reads about `person` under "Not here now" (absent when the person is not listed there). */
+  async function notHereOf(reader: Friend, roomId: string, person: Friend) {
+    const read = unwrap(await world.rooms.members(reader.authority, { version, readId: randomUUID(), roomId }));
+    if (read.status !== 'ready') throw new Error('expected a ready panel');
+    return read.notHere?.find((entry) => entry.person.handle === person.person.handle);
   }
 
   const countOf = async (table: string, column: string, value: string) =>
@@ -199,18 +211,26 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     const { roomId } = await seedRoom(world);
     const erased = await namedPerson();
     unwrap(await joinRoom(world, erased, roomId));
-    unwrap(await setPreferences(world, erased, roomId, { aiLevel: 'quieter', keepOut: true, noticeSeen: true }));
+    unwrap(
+      await setPreferences(world, erased, roomId, {
+        aiLevel: 'quieter',
+        keepOut: true,
+        noticeSeen: true,
+        notify: 'all',
+      }),
+    );
     unwrap(await setPresence(world, erased, roomId));
     expect(await countOf('rooms.room_presence', 'account_id', erased.accountId)).toBe(1);
 
-    // The export holds the person's own choices about AI and says nothing about where they were.
+    // The export holds the person's own choices about AI and when they were last in each room (what other members read as "here 2 days ago").
     const exported = await makeWithPersonalScope(database.db, { lockTimeoutMs: 5_000 })(erased.authority, (scope) =>
       exportCurrentPerson(scope, { accountId: erased.accountId }, openToEveryone),
     );
     if (exported.kind !== 'entered') throw new Error('export refused');
     const section = exported.value.sections['rooms'] as { rooms: Record<string, unknown>[] };
-    expect(section.rooms[0]).toMatchObject({ aiLevel: 'quieter', keepMessagesOutOfAi: true });
+    expect(section.rooms[0]).toMatchObject({ aiLevel: 'quieter', keepMessagesOutOfAi: true, notifications: 'all' });
     expect(section.rooms[0]).toHaveProperty('aiNoticeSeenAt');
+    expect(section).toMatchObject({ lastHereInRooms: [{ room: someText, lastHereAt: someText }] });
     expect(JSON.stringify(section)).not.toMatch(/presence|lastSeen/i);
 
     const receiptId = randomUUID();
@@ -224,17 +244,32 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     expect(await countOf('rooms.members', 'account_id', erased.accountId)).toBe(0);
   });
 
-  it('leaves a person’s room settings and lease alone through a Clear, as it leaves their membership', async () => {
+  it('leaves a person’s room settings alone through a Clear, and erases when they were last here', async () => {
     const { roomId } = await seedRoom(world);
     const person = await namedPerson();
+    const [watcher] = await joined(world, roomId, 1);
     unwrap(await joinRoom(world, person, roomId));
     unwrap(await setPreferences(world, person, roomId, { aiLevel: 'off', keepOut: true }));
     unwrap(await setPresence(world, person, roomId));
+    unwrap(await setPresence(world, person, roomId, 'away'));
+    // Before the Clear another member reads how long ago the person was here.
+    expect(await notHereOf(watcher!, roomId, person)).toEqual({ person: person.person, lastHere: someStep });
+    expect(await countOf('rooms.room_presence', 'account_id', person.accountId)).toBe(1);
+
     await clearRecordingPerson(database, boss, person);
     const cleared = { ...person, authority: { ...person.authority, privacyEpoch: 2 } };
+    // The member stays, with their choices; only the record of when they were here goes.
     const view = await memberView(world, cleared, roomId);
     expect(view.you).toMatchObject({ aiLevel: 'off', keepOut: true });
+    expect(await countOf('rooms.room_presence', 'account_id', person.accountId)).toBe(0);
+    expect(await countOf('rooms.members', 'account_id', person.accountId)).toBe(1);
+    expect(await notHereOf(watcher!, roomId, person)).toEqual({ person: person.person });
+
+    // A fresh lease works again: they are here, and when they close the room the step comes back.
+    unwrap(await setPresence(world, cleared, roomId));
     expect(await countOf('rooms.room_presence', 'account_id', person.accountId)).toBe(1);
+    unwrap(await setPresence(world, cleared, roomId, 'away'));
+    expect(await notHereOf(watcher!, roomId, person)).toEqual({ person: person.person, lastHere: someStep });
   });
 
   it('keeps the room through a Clear and cancels only the asks that were waiting', async () => {
@@ -362,6 +397,16 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     );
     unwrap(await setPresence(world, person, roomId));
     unwrap(await setPresence(world, staying, roomId));
+    // How far each has read in General: their own bookkeeping, with no words in it.
+    for (const reader of [person, staying])
+      unwrap(
+        await world.rooms.markRead(reader.authority, {
+          version,
+          roomId,
+          discussionId: general,
+          throughSequence: theirs.messageSequence,
+        }),
+      );
     const written = await world.db
       .selectFrom('rooms.messages')
       .select('recorded_at')
@@ -414,6 +459,9 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     expect(await marks(theirs.messageId)).toEqual([]);
     expect(await countOf('rooms.read_positions', 'account_id', person.accountId)).toBe(0);
     expect(await countOf('rooms.read_positions', 'account_id', staying.accountId)).toBe(1);
+    // How far they had read goes with them, and the other member's mark stays.
+    expect(await countOf('rooms.discussion_reads', 'account_id', person.accountId)).toBe(0);
+    expect(await countOf('rooms.discussion_reads', 'account_id', staying.accountId)).toBe(1);
     expect(
       await world.db
         .selectFrom('rooms.summaries')
@@ -600,6 +648,7 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     await clearRecordingPerson(database, boss, person);
     expect(await countOf('rooms.message_useful', 'account_id', person.accountId)).toBe(1);
     expect(await countOf('rooms.read_positions', 'account_id', person.accountId)).toBe(1);
+    expect(await countOf('rooms.discussion_reads', 'account_id', person.accountId)).toBe(1);
     expect(
       await world.db.selectFrom('rooms.summaries').select('state').where('summary_id', '=', summaryId).execute(),
     ).toEqual([{ state: 'ready' }]);
@@ -609,6 +658,139 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     expect(view.messages.find((message) => message.messageId === theirs.messageId)).toMatchObject({
       usefulByYou: true,
     });
+  });
+
+  /**
+   * Replies, reactions and mentions on three messages of the general discussion, written with SQL (the room use cases
+   * that write them come later): the person's message answers `first` and `third` answers it, the person and the other
+   * member both react to `first`, the other member reacts to the person's message, and mentions name each of them.
+   */
+  async function repliesReactionsMentions() {
+    const { roomId } = await seedRoom(world);
+    const person = await namedPerson();
+    const staying = await seedFriend(world.db, world.friends);
+    unwrap(await joinRoom(world, person, roomId));
+    unwrap(await joinRoom(world, staying, roomId));
+    const discussionId = (await memberView(world, person, roomId)).general.discussionId;
+    const first = unwrap(await say(world, staying, roomId, discussionId, 'first words, for @fixture and @vega'));
+    const second = unwrap(await say(world, person, roomId, discussionId, '@staying I agree'));
+    const third = unwrap(await say(world, staying, roomId, discussionId, 'thanks'));
+    const sequenceOf = async (messageId: string) =>
+      Number(
+        (
+          await sql<{
+            sequence: string;
+          }>`select sequence::text from rooms.messages where message_id = ${messageId}::uuid`.execute(world.db)
+        ).rows[0]!.sequence,
+      );
+    const sequences = {
+      first: await sequenceOf(first.messageId),
+      second: await sequenceOf(second.messageId),
+      third: await sequenceOf(third.messageId),
+    };
+    await sql`update rooms.messages set reply_to_sequence = ${sequences.first}
+      where discussion_id = ${discussionId}::uuid and sequence = ${sequences.second}`.execute(world.db);
+    await sql`update rooms.messages set reply_to_sequence = ${sequences.second}
+      where discussion_id = ${discussionId}::uuid and sequence = ${sequences.third}`.execute(world.db);
+    const react = (sequence: number, accountId: string, kind: string) =>
+      sql`insert into rooms.message_reactions (discussion_id, message_sequence, account_id, kind, reacted_at)
+        values (${discussionId}::uuid, ${sequence}, ${accountId}::uuid, ${kind}, now())`.execute(world.db);
+    await react(sequences.first, person.accountId, 'spark');
+    await react(sequences.first, staying.accountId, 'spark');
+    await react(sequences.second, staying.accountId, 'heart');
+    const mention = (sequence: number, start: number, target: { accountId: string } | { resident: string }) =>
+      'accountId' in target
+        ? sql`insert into rooms.message_mentions (discussion_id, message_sequence, start_at, length, target_kind, account_id)
+            values (${discussionId}::uuid, ${sequence}, ${start}, 8, 'person', ${target.accountId}::uuid)`.execute(
+            world.db,
+          )
+        : sql`insert into rooms.message_mentions (discussion_id, message_sequence, start_at, length, target_kind, resident)
+            values (${discussionId}::uuid, ${sequence}, ${start}, 5, 'resident', ${target.resident})`.execute(world.db);
+    await mention(sequences.first, 17, person);
+    await mention(sequences.first, 30, { resident: 'Vega' });
+    await mention(sequences.first, 40, staying);
+    await mention(sequences.second, 0, staying);
+    return { roomId, discussionId, person, staying, first, second, third, sequences };
+  }
+
+  const reactionsOn = async (discussionId: string, sequence: number) =>
+    (
+      await sql<{
+        account_id: string;
+      }>`select account_id from rooms.message_reactions
+        where discussion_id = ${discussionId}::uuid and message_sequence = ${sequence} order by account_id`.execute(
+        world.db,
+      )
+    ).rows.map((row) => row.account_id);
+  const mentionsOn = async (discussionId: string, sequence: number) =>
+    (
+      await sql<{ start_at: number }>`select start_at from rooms.message_mentions
+        where discussion_id = ${discussionId}::uuid and message_sequence = ${sequence} order by start_at`.execute(
+        world.db,
+      )
+    ).rows.map((row) => row.start_at);
+  const changeSequenceOf = async (discussionId: string, sequence: number) =>
+    Number(
+      (
+        await sql<{
+          change_sequence: string;
+        }>`select change_sequence::text from rooms.messages
+          where discussion_id = ${discussionId}::uuid and sequence = ${sequence}`.execute(world.db)
+      ).rows[0]!.change_sequence,
+    );
+
+  it('deletes a person’s reactions and the mentions of them, and drops the mentions and reactions that sat on their words', async () => {
+    const { discussionId, person, staying, sequences } = await repliesReactionsMentions();
+    expect(await reactionsOn(discussionId, sequences.first)).toHaveLength(2);
+    const changeBefore = await changeSequenceOf(discussionId, sequences.first);
+
+    // The export says which room and which kind, never whose message it was.
+    const exported = await makeWithPersonalScope(database.db, { lockTimeoutMs: 5_000 })(person.authority, (scope) =>
+      exportCurrentPerson(scope, { accountId: person.accountId }, openToEveryone),
+    );
+    if (exported.kind !== 'entered') throw new Error('export refused');
+    const section = exported.value.sections['rooms'] as { reactionsGiven: { room: string; kind: string }[] };
+    expect(section.reactionsGiven).toEqual([expect.objectContaining({ kind: 'spark' })]);
+    expect(JSON.stringify(section)).not.toContain('first words');
+
+    const receiptId = randomUUID();
+    const deleting = deleteAccountFor(database.db, boss, {
+      eraseAccountData: eraseCurrentAccount,
+      lockTimeoutMs: 5_000,
+    });
+    expect((await deleting.request(person.authority, { receiptId })).kind).toBe('accepted');
+    expect(await deleting.process({ v: 1, deletionId: receiptId })).toBe('completed');
+
+    // The person's reaction is gone; the other member's reaction on the same message stays.
+    expect(await countOf('rooms.message_reactions', 'account_id', person.accountId)).toBe(0);
+    expect(await reactionsOn(discussionId, sequences.first)).toEqual([staying.accountId]);
+    // The mention of the person is gone (the text reads as plain words); the mention of the other member and of the resident stay.
+    expect(await countOf('rooms.message_mentions', 'account_id', person.accountId)).toBe(0);
+    expect(await mentionsOn(discussionId, sequences.first)).toEqual([30, 40]);
+    // The message that lost a reaction and a mention gets a new change number, so catch-up replaces it.
+    expect(await changeSequenceOf(discussionId, sequences.first)).toBeGreaterThan(changeBefore);
+    // The person's own message is a tombstone: its reactions and mentions went with it, and so did its reply pointer.
+    expect(await reactionsOn(discussionId, sequences.second)).toEqual([]);
+    expect(await mentionsOn(discussionId, sequences.second)).toEqual([]);
+    const tombstone = await sql<{ reply_to_sequence: string | null; author_account_id: string | null }>`
+      select reply_to_sequence::text, author_account_id from rooms.messages
+      where discussion_id = ${discussionId}::uuid and sequence = ${sequences.second}`.execute(world.db);
+    expect(tombstone.rows).toEqual([{ reply_to_sequence: null, author_account_id: null }]);
+    // A reply to the person's message keeps pointing at the tombstone, which shows as unavailable.
+    const answer = await sql<{ reply_to_sequence: string | null }>`
+      select reply_to_sequence::text from rooms.messages
+      where discussion_id = ${discussionId}::uuid and sequence = ${sequences.third}`.execute(world.db);
+    expect(answer.rows).toEqual([{ reply_to_sequence: String(sequences.second) }]);
+  });
+
+  it('keeps replies, reactions and mentions through a Clear, as it keeps the room', async () => {
+    const { discussionId, person, staying, sequences } = await repliesReactionsMentions();
+    await clearRecordingPerson(database, boss, person);
+    expect(await countOf('rooms.message_reactions', 'account_id', person.accountId)).toBe(1);
+    expect(await reactionsOn(discussionId, sequences.first)).toHaveLength(2);
+    expect(await mentionsOn(discussionId, sequences.first)).toEqual([17, 30, 40]);
+    expect(await mentionsOn(discussionId, sequences.second)).toEqual([0]);
+    expect(await countOf('rooms.message_mentions', 'account_id', staying.accountId)).toBe(2);
   });
 
   /**

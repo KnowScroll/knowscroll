@@ -43,6 +43,7 @@ export * from './room-quiet.js';
 export * from './room-watch.js';
 export * from './room-sky.js';
 export * from './rooms.js';
+export * from './notices.js';
 export * from './scenarios.js';
 export * from './content-shares.js';
 export * from './social-problems.js';

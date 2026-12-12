@@ -22,9 +22,16 @@ export function NotificationsScreen() {
         on={preferences.readyNotices}
         onChange={(readyNotices) => update({ readyNotices })}
       />
+      <SwitchRow
+        label="Room mentions"
+        description="Someone mentions you in a room you are not in. The badge in Talk stays if you turn this off."
+        on={preferences.mentionBanners}
+        onChange={(mentionBanners) => update({ mentionBanners })}
+      />
       <View style={{ paddingTop: spacing[4], gap: spacing[2] }}>
         <Text variant="meta" color={content.ink2}>
-          Messages follow each conversation: mute one from its menu in Talk.
+          Messages follow each conversation: mute one from its menu in Talk. A room has its own Notifications choice in
+          its menu.
         </Text>
         <Text variant="meta" color={content.ink2}>
           We never send streak or "you missed" reminders. This choice is kept on this device.

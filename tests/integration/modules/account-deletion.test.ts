@@ -447,6 +447,45 @@ describe('account deletion (real database)', () => {
         unwrap(await joinRoom(rooms, stayer, room.roomId));
         const others = unwrap(await say(rooms, stayer, room.roomId, discussionId, 'words by someone who stays'));
         unwrap(await markUseful(rooms, erasedAsFriend, room.roomId, discussionId, others.messageId));
+        // They have read the discussion up to that message.
+        unwrap(
+          await rooms.rooms.markRead(erasedAsFriend.authority, {
+            version: 'rooms.v1',
+            roomId: room.roomId,
+            discussionId,
+            throughSequence: others.messageSequence,
+          }),
+        );
+        // They reacted to that message and were mentioned in it (labelled fixture rows: the use cases are proved in rooms-replies-reactions.test.ts).
+        const { sequence: othersSequence } = await rooms.db
+          .selectFrom('rooms.messages')
+          .select('sequence')
+          .where('message_id', '=', others.messageId)
+          .executeTakeFirstOrThrow();
+        await rooms.db
+          .insertInto('rooms.message_reactions')
+          .values({
+            discussion_id: discussionId,
+            message_sequence: othersSequence,
+            account_id: erasedAsFriend.accountId,
+            kind: 'spark',
+            reacted_at: new Date('2026-10-24T08:30:00Z'),
+          })
+          .execute();
+        await rooms.db
+          .insertInto('rooms.message_mentions')
+          .values({
+            discussion_id: discussionId,
+            message_sequence: othersSequence,
+            start_at: 0,
+            length: 8,
+            target_kind: 'person',
+            account_id: erasedAsFriend.accountId,
+          })
+          .execute();
+        // A mention in each direction leaves an in-app notice: one the person was left, and one that names them as the actor.
+        unwrap(await say(rooms, stayer, room.roomId, discussionId, `a mention of @${erasedAsFriend.person.handle}`));
+        unwrap(await say(rooms, erasedAsFriend, room.roomId, discussionId, `a mention of @${stayer.person.handle}`));
         // The person is the room's moderator, so deleting them also covers a moderator's standing.
         await makeModerator(rooms, room.slug, erasedAsFriend);
         // The sky: a debate they started and voted on, seven stars from answers the person who stays wrote and they found useful, and

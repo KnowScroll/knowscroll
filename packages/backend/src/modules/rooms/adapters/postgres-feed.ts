@@ -508,41 +508,6 @@ export const feedReadStore: FeedReadStore = {
     };
   },
 
-  async liveEvents(lock, since, limit) {
-    const rows = await sql<{
-      kind: 'posted' | 'replied';
-      discussion_id: string;
-      at: Date | string;
-      author_account_id: string | null;
-      inhabitant: string | null;
-    }>`
-      select events.kind, events.discussion_id, events.at, events.author_account_id, events.inhabitant
-      from (
-        select 'posted' as kind, discussion.discussion_id, discussion.created_at as at, first.author_account_id,
-          first.inhabitant
-        from rooms.discussions discussion
-        join rooms.messages first on first.discussion_id = discussion.discussion_id and first.sequence = 1
-        where discussion.room_id = ${lock.roomId}::uuid and discussion.kind = 'find'
-          and first.hidden_at is null and first.body_text is not null and discussion.created_at >= ${since}
-        union all
-        select 'replied', discussion.discussion_id, reply.recorded_at, reply.author_account_id, null::text
-        from rooms.messages reply
-        join rooms.discussions discussion on discussion.discussion_id = reply.discussion_id
-        join rooms.messages first on first.discussion_id = discussion.discussion_id and first.sequence = 1
-        where discussion.room_id = ${lock.roomId}::uuid and discussion.kind = 'find'
-          and first.hidden_at is null and first.body_text is not null
-          and reply.sequence > 1 and reply.author_account_id is not null and reply.hidden_at is null
-          and reply.recorded_at >= ${since}
-      ) events
-      order by events.at desc limit ${limit}`.execute(sharedTransactionOf(lock.shared));
-    return rows.rows.map((row) => ({
-      kind: row.kind,
-      discussionId: row.discussion_id,
-      at: new Date(row.at),
-      author: authorOf(row),
-    }));
-  },
-
   async memory(lock) {
     const row = await sharedTransactionOf(lock.shared)
       .selectFrom('rooms.room_memory')

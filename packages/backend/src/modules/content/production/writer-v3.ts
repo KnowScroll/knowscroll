@@ -33,10 +33,10 @@ import { writerInstructionsV3, type WriterV3Plan, type WriterV3Step } from './wr
  * figure hint points to the repair notes too, and the instructions say a picture's short texts are the writer's own words and how a
  * figure that ends a range is read; D-445: the instructions say a repair changes only the parts its notes name, and the role has a
  * second repair for copies). The one-reply and prose roles moved to `.v5` with D-484, because the instructions they share gained the SUPPORT
- * rule; the stager's instructions did not (a stager writes no sentence of the Scroll's prose), so its version stays.
+ * rule, and to `.v6` with its amendment, because that rule was reworded to ask for the passage's meaning in the writer's own words; the stager's instructions did not (a stager writes no sentence of the Scroll's prose), so its version stays.
  */
-export const WRITER_V3A_VERSION = 'scroll-writer-v3a.v5';
-export const WRITER_V3B_VERSION = 'scroll-writer-v3b.v5';
+export const WRITER_V3A_VERSION = 'scroll-writer-v3a.v6';
+export const WRITER_V3B_VERSION = 'scroll-writer-v3b.v6';
 export const STAGER_V3_VERSION = 'scroll-stager-v3.v4';
 
 /** The kicker every library Scroll carries, the same as a v2 library Scroll's (`publicationV2`): code's, never the model's. */

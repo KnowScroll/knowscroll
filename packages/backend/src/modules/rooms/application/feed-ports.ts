@@ -222,14 +222,6 @@ export interface ResidentFacts {
   }[];
 }
 
-/** One event of the live strip before it is checked for the reader: a post or a reply, and who wrote it. */
-export interface LiveEventRow {
-  readonly kind: 'posted' | 'replied';
-  readonly discussionId: string;
-  readonly at: Date;
-  readonly author: PostAuthor;
-}
-
 export interface MemoryView {
   readonly state: 'ready' | 'stale';
   readonly body: string | null;

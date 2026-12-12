@@ -1,11 +1,14 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Keyboard, StyleSheet, View } from 'react-native';
 import {
   createRoom,
   feedAuthorName,
+  liveRoomReply,
+  peopleNotHere,
+  roomReplyBar,
   type AccountScope,
+  type AvailableRoomMessage,
   type AskOutcome,
   type FeedbackTarget,
   type PointedAsk,
@@ -13,6 +16,7 @@ import {
   type RoomDiscussionState,
 } from '@knowscroll/client-core';
 import type {
+  MessageReactionKind,
   ReelDocument,
   RoomDiscussionSummary,
   RoomMessage,
@@ -24,7 +28,6 @@ import { borderWidth, content, layout, radius, spacing } from '@knowscroll/desig
 import { afterPendingBack } from '../../platform/after-pending-back';
 import { newCommandId } from '../../platform/command-id';
 import { useDocumentTitle } from '../../platform/document-title';
-import { useAccountScope } from '../../providers/account-scope';
 import { Composer } from '../conversations/composer';
 import { useFollowEnd } from '../conversations/message-list';
 import { EpisodeNavigator } from '../threads/episode-navigator';
@@ -35,11 +38,11 @@ import { AiLabel } from './ai-label';
 import { DebateCard } from './debate-card';
 import { topicTitleFrom } from './ask-words';
 import { RoomWorkspaceContext } from './room-workspace-context';
-import { residentMentionOptions } from './resident-mentions';
+import { roomMentionOptions } from './room-mentions';
 import { PostBar } from './post-bar';
 import { FeedbackSheet } from '../feedback/feedback-sheet';
 import { MessageOptionsSheet } from './message-options-sheet';
-import { discussionHref, isRoomId, roomHref } from './room-links';
+import { discussionHref, roomHref } from './room-links';
 import { RoomMessages } from './room-messages';
 import { RoomSnippetSheet } from './room-snippet-sheet';
 import { StartTopicSheet } from './start-topic-sheet';
@@ -185,10 +188,9 @@ function ReadyDiscussion({
   onBack,
   header,
   topics,
-  listHeader,
-  listFooter,
-  startAtEnd,
   focusSignal,
+  channelName,
+  onPlus,
 }: {
   readonly scope: AccountScope;
   readonly roomId: string;
@@ -200,21 +202,44 @@ function ReadyDiscussion({
   readonly header: ReactNode | undefined;
   /** The room's own list of discussions, read with the room: what a topic card says about its topic. */
   readonly topics: readonly RoomDiscussionSummary[] | undefined;
-  /** What stands first in the list of messages: the Now strip. */
-  readonly listHeader: ReactNode | undefined;
-  /** What stands after the newest message. */
-  readonly listFooter: ReactNode | undefined;
-  /** The list opens at the newest message even with a header (General); without it a list with a header opens at the top. */
-  readonly startAtEnd: boolean | undefined;
   readonly focusSignal: number | undefined;
+  /** How the message box names the place it writes to ("# general"). */
+  readonly channelName: string | undefined;
+  /** The "+" in the message box, when the room offers one here. */
+  readonly onPlus: (() => void) | undefined;
 }) {
   const router = useRouter();
   const view = state.view!;
   const workspace = useContext(RoomWorkspaceContext);
   const roomView = workspace?.state.view;
-  const mentionOptions = residentMentionOptions(
-    view.inhabitants,
-    roomView?.status === 'member' ? roomView.you : undefined,
+  const member = roomView?.status === 'member' ? roomView : undefined;
+  // "Here now" is the people with a fresh presence lease; "In this room" is the room's other current members, as the room says (a room too
+  // big to list its members offers none; a name that is not a member stays plain words, and the server decides again at send time).
+  const hereNow = (member?.here.faces ?? []).filter((face) => !face.you).map((face) => face.person);
+  const hereIds = new Set(hereNow.map((person) => person.personId));
+  const mentionOptions = roomMentionOptions({
+    hereNow,
+    others: peopleNotHere(workspace?.members.state.view).filter(
+      (person) => person.personId !== view.you.personId && !hereIds.has(person.personId),
+    ),
+    inhabitants: view.inhabitants,
+    you: member?.you,
+    kit: view.room.identity?.kit,
+  });
+  // Showing the channel moves the person's read mark on, so its dot in the list goes (and comes back for what arrives after).
+  const channels = workspace?.channels;
+  const row = [...(channels?.state.view?.channels ?? []), ...(channels?.state.view?.threads.rows ?? [])].find(
+    (entry) => entry.discussionId === discussionId,
+  );
+  const markRead = channels?.controller.markRead;
+  const newest = view.latestMessageSequence;
+  const rowIsNew = row?.isNew;
+  useFocusEffect(
+    useCallback(() => {
+      if (newest > 0) void markRead?.(discussionId, newest);
+      // The dot coming back for a place already sent (`rowIsNew`) asks again: the controller sends it only then.
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- `rowIsNew` is a trigger, not a value read here
+    }, [markRead, discussionId, newest, rowIsNew]),
   );
   const place = useOwnPlace(scope, discussionId);
   const [draft, keepDraft] = useDraft(scope, discussionId);
@@ -230,15 +255,25 @@ function ReadyDiscussion({
   const [snippet, setSnippet] = useState<string>();
   const [lastAsk, setLastAsk] = useState<Exclude<AskOutcome, 'asked'>>();
   const [starting, setStarting] = useState<RoomMessage>();
+  // The message a reply waits to answer; it goes with the reply, or once the original is no longer shown.
+  const [replying, setReplying] = useState<AvailableRoomMessage>();
+  const [replyFocus, setReplyFocus] = useState(0);
+  const waitingReply = liveRoomReply(replying, state.messages);
+  const replyTo = view.canPost
+    ? (message: AvailableRoomMessage) => {
+        setReplying(message);
+        setReplyFocus((count) => count + 1);
+      }
+    : undefined;
+  const react = view.canPost
+    ? (message: AvailableRoomMessage, kind: MessageReactionKind, present: boolean) =>
+        void controller.react(message.messageId, kind, present)
+    : undefined;
   // The last vote on a debate was not kept (it closed meanwhile, or the room did): the card says so beside the result.
   const [voteRefused, setVoteRefused] = useState(false);
   const [roomController] = useState(() => createRoom({ scope, roomId, newId: newCommandId }));
   const positionRef = useRef<ReelPositionHandle>(null);
-  const {
-    ref: scrollRef,
-    onScroll,
-    follow,
-  } = useFollowEnd(String(state.messages.length), listHeader !== undefined && startAtEnd !== true);
+  const { ref: scrollRef, onScroll, follow } = useFollowEnd(String(state.messages.length));
   // The keyboard opening folds the player, and folding pauses it (C04).
   useEffect(() => {
     const subscription = Keyboard.addListener('keyboardDidShow', () => place.setFolded(true));
@@ -352,14 +387,25 @@ function ReadyDiscussion({
         onOpenTopic={(topicId) => router.push(discussionHref(roomId, topicId))}
         canAsk={view.canPost && skeptic?.ask === 'available'}
         onAskAbout={askAbout}
-        footer={listFooter}
+        onReply={replyTo}
+        onReact={react}
         header={
-          listHeader === undefined &&
           view.debate === undefined &&
           view.origin === undefined &&
-          view.discussion.post === undefined ? undefined : (
+          view.discussion.post === undefined &&
+          !(header !== undefined && moderator) ? undefined : (
             <>
-              {listHeader}
+              {/* A channel has no thread header, so the moderator's pin is here, above its messages. */}
+              {header !== undefined && moderator ? (
+                <View style={styles.pin}>
+                  <Button
+                    label={view.discussion.pinned ? 'Unpin from the room' : 'Pin to the room'}
+                    size="sm"
+                    onPress={() => void controller.pin(!view.discussion.pinned)}
+                    testID="channel-pin"
+                  />
+                </View>
+              ) : null}
               {view.discussion.post === undefined ? null : (
                 <PostBar
                   discussionId={discussionId}
@@ -394,19 +440,24 @@ function ReadyDiscussion({
           <Composer
             mentions={mentionOptions}
             name={
-              view.discussion.kind === 'general'
-                ? 'General'
+              channelName ??
+              (view.discussion.kind === 'general'
+                ? '# general'
                 : view.discussion.post === undefined
                   ? 'this discussion'
-                  : 'this post'
+                  : 'this post')
             }
+            onPlus={onPlus}
             value={draft}
             onChange={typeDraft}
-            focusSignal={focusSignal}
+            focusSignal={focusSignal === undefined && replyFocus === 0 ? undefined : (focusSignal ?? 0) + replyFocus}
+            replyTo={waitingReply === undefined ? undefined : roomReplyBar(waitingReply)}
+            onCancelReply={() => setReplying(undefined)}
             onSend={(text) => {
               keepDraft('');
               follow();
-              void controller.send({ kind: 'text', text });
+              void controller.send({ kind: 'text', text }, waitingReply?.messageId);
+              setReplying(undefined);
             }}
           />
         </>
@@ -446,6 +497,8 @@ function ReadyDiscussion({
         onStartThread={startThread}
         onStartTopic={setStarting}
         onAsk={askAbout}
+        onReply={replyTo}
+        onReact={react}
         onUseful={(messageId, useful) => void controller.markUseful(messageId, useful)}
         onHide={(messageId, hidden) => void controller.hide(messageId, hidden)}
         onRemoveAuthor={(personId) => void controller.removeMember(personId).then(() => controller.refresh())}
@@ -488,7 +541,7 @@ function ReadyDiscussion({
 
 /**
  * A discussion read and kept fresh: the messages, the composer and the person's own place in it. `header` replaces
- * the thread header when the room draws its own above it (General's campfire band).
+ * the thread header when the room draws its own above it (a channel, under the room's header).
  */
 export function OpenDiscussion({
   scope,
@@ -496,10 +549,9 @@ export function OpenDiscussion({
   discussionId,
   header,
   topics,
-  listHeader,
-  listFooter,
-  startAtEnd,
   focusSignal,
+  channelName,
+  onPlus,
 }: {
   readonly scope: AccountScope;
   readonly roomId: string;
@@ -507,11 +559,12 @@ export function OpenDiscussion({
   readonly header?: ReactNode;
   /** The room's own list of discussions, for the cards of topics begun from messages here. */
   readonly topics?: readonly RoomDiscussionSummary[];
-  readonly listHeader?: ReactNode;
-  readonly listFooter?: ReactNode;
-  readonly startAtEnd?: boolean;
   /** Each new value puts the cursor in the composer. */
   readonly focusSignal?: number;
+  /** How the message box names the place it writes to ("# general"): a channel is named for itself, a thread says "this discussion". */
+  readonly channelName?: string;
+  /** The "+" in the message box, when the room offers one here. */
+  readonly onPlus?: (() => void) | undefined;
 }) {
   const router = useRouter();
   const { controller, state } = useRoomDiscussion(scope, roomId, discussionId);
@@ -558,59 +611,10 @@ export function OpenDiscussion({
       onBack={backToRoom}
       header={header}
       topics={topics}
-      listHeader={listHeader}
-      listFooter={listFooter}
-      startAtEnd={startAtEnd}
       focusSignal={focusSignal}
+      channelName={channelName}
+      onPlus={onPlus}
     />
-  );
-}
-
-/**
- * R02: one discussion of a room. The same thread as a friend's (episodes, the encounter, messages,
- * snippets), with room membership instead of invitations. Messages are conversation, never evidence;
- * what is selected, folded or played is this person's own and stays on this device. AI inhabitants are
- * labelled, answer when asked, may join in on their own within limits, and make nothing.
- */
-export function RoomDiscussionScreen(params: { readonly roomId: string; readonly discussionId: string }) {
-  const { state, manager } = useAccountScope();
-  const insets = useSafeAreaInsets();
-  const router = useRouter();
-  return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
-    >
-      {!isRoomId(params.roomId) || !isRoomId(params.discussionId) ? (
-        <StateBlock title="This discussion isn’t available" body="Check the address and try again." />
-      ) : state.status === 'signed_in' ? (
-        <OpenDiscussion
-          key={params.discussionId}
-          scope={state.scope}
-          roomId={params.roomId}
-          discussionId={params.discussionId}
-        />
-      ) : state.status === 'unavailable' ? (
-        <StateBlock
-          title="Can’t reach your account"
-          body="Reconnect to read this discussion."
-          actions={[{ label: 'Reconnect', onPress: () => void manager.refresh() }]}
-        />
-      ) : (
-        <StateBlock
-          title="Sign in to read this discussion"
-          actions={[
-            {
-              label: 'Sign in',
-              variant: 'primary',
-              role: 'link',
-              href: '/welcome',
-              onPress: () => router.navigate('/welcome'),
-            },
-          ]}
-        />
-      )}
-    </KeyboardAvoidingView>
   );
 }
 
@@ -631,4 +635,5 @@ const styles = StyleSheet.create({
   sheet: { gap: spacing[3] },
   /** The episodes and the encounter keep the reading measure, centred, on wide screens (the multi-pane layout is D04). */
   column: { width: '100%', maxWidth: layout.measureDesktop, alignSelf: 'center' },
+  pin: { flexDirection: 'row' },
 });

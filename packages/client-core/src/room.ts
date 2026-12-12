@@ -3,6 +3,7 @@ import type {
   QuestionAsked,
   RoomAiLevel,
   RoomListItem,
+  RoomNotify,
   RoomReports,
   RoomStation,
   RoomTopicItem,
@@ -11,9 +12,14 @@ import type {
   RoomView,
 } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
+import { TALK_QUERY_KEY } from './account-scope-socket';
 import { talkFailure } from './talk-failure';
 
 const VERSION = 'rooms.v1' as const;
+
+/** The person's rooms under Talk's key, so a hint on their inbox, a focus and a reconnect read them again with the rest of Talk. */
+export const roomListKey = (scope: AccountScope): readonly (string | number)[] =>
+  scope.queryKey(TALK_QUERY_KEY, 'rooms');
 
 /** The rooms the person belongs to or is invited to (for Talk). A failed request throws; `talkFailure` classifies it. */
 export async function readRoomList(scope: AccountScope, newId: () => string): Promise<readonly RoomListItem[]> {
@@ -88,6 +94,8 @@ export type ModerateAction = { readonly kind: 'pause' } | { readonly kind: 'resu
 export interface RoomPreferencesChange {
   readonly aiLevel?: RoomAiLevel;
   readonly keepOut?: boolean;
+  /** What they are told about the room inside the app. */
+  readonly notify?: RoomNotify;
   /** The AI notice was read. */
   readonly noticeSeen?: true;
 }
@@ -123,8 +131,8 @@ export interface RoomController {
   /** A member invites a friend by their public person ID. */
   readonly invite: (friendPersonId: string) => Promise<boolean>;
   /**
-   * Changes the member's own AI level, keep-out choice or notice mark. The room's own settings in the view change
-   * as soon as the server accepts it. Returns whether it was accepted.
+   * Changes the member's own AI level, keep-out choice, notifications or notice mark. The room's own settings in the view change
+   * as soon as the server accepts it, and Talk's room list is read again. Returns whether it was accepted.
    */
   readonly setPreferences: (change: RoomPreferencesChange) => Promise<boolean>;
   /**
@@ -270,6 +278,8 @@ export function createRoom(options: RoomOptions): RoomController {
       );
       if (accepted === undefined) return false;
       if (state.view?.status === 'member') publish({ view: { ...state.view, you: accepted.you } });
+      // Talk's room row shows the Notifications setting too (a muted mark, an unread count): read the list again.
+      void scope.queryClient.invalidateQueries({ queryKey: roomListKey(scope) });
       return true;
     },
     async leaveQuestion(question) {

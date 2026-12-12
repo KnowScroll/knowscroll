@@ -43,11 +43,14 @@ import {
   type FencePersonalRecording,
   type WithPersonalScope,
 } from '../../identity/public.js';
+import { NOTICES, READ_NOTICE_SUBJECTS, type Notices } from '../../notices/public.js';
 import {
   READ_BLOCKED_AMONG,
+  READ_BLOCKERS_AMONG,
   READ_FRIEND_ACCOUNTS,
   READ_PUBLIC_PEOPLE,
   type ReadBlockedAmong,
+  type ReadBlockersAmong,
   type ReadFriendAccounts,
   type ReadPublicPeople,
 } from '../../social/public.js';
@@ -59,10 +62,12 @@ import { makeCastDue, type CastDuePorts } from '../application/cast-due.js';
 import { makeCastPass, type CastPassPorts } from '../application/cast-pass.js';
 import { makeCheckRoomsRecordingRun } from '../application/check-recording-run.js';
 import { makeContribute, type ContributePorts } from '../application/contribute.js';
+import { makeChannels } from '../application/channels.js';
 import { makeDiscussionCommands } from '../application/discussion-commands.js';
 import { makeDiscussionReads } from '../application/discussion-reads.js';
 import { makeInhabitantCommands } from '../application/inhabitant-commands.js';
 import { makeMemberCommands } from '../application/member-commands.js';
+import { makeMembersRead } from '../application/members-read.js';
 import type { RoomPorts } from '../application/ports.js';
 import { makeRoomCommands } from '../application/room-commands.js';
 import { makeRoomReads } from '../application/room-reads.js';
@@ -92,10 +97,12 @@ import {
 } from '../public.js';
 import { aiStore } from './postgres-ai.js';
 import { castStore } from './postgres-cast.js';
+import { channelStore } from './postgres-channels.js';
 import { holdCast } from './typing-holds.js';
 import { positionStore } from './postgres-positions.js';
 import { presenceStore } from './postgres-presence.js';
 import { readRoomMembership } from './membership-reads.js';
+import { readNoticeSubjects } from './notice-subjects.js';
 import { discussionStore } from './postgres-discussions.js';
 import { roomStore } from './postgres-rooms.js';
 import { feedReadStore } from './postgres-feed.js';
@@ -119,6 +126,13 @@ export interface RoomsDeps {
   readonly readFriends: ReadFriendAccounts;
   /** Which of some accounts the caller has blocked: their words are collapsed for the caller, never for anyone else. */
   readonly readBlocked: ReadBlockedAmong;
+  /**
+   * Which of some accounts blocked the sender, to leave a notice out for them; only the API's send reads it, and the answer is
+   * never shown to anyone.
+   */
+  readonly readBlockers?: ReadBlockersAmong;
+  /** Leaves in-app notices and counts unread mentions; only the API's send and room list use it. */
+  readonly notices?: Notices;
   readonly readContent: ReadShareableContent;
   /** The library Reels under a topic, for Watch together; only the API serves the commands that read them (v3 R-10). */
   readonly readReels?: ReadLibraryReels;
@@ -158,6 +172,7 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
     ai: aiStore,
     cast: castStore,
     positions: positionStore,
+    channels: channelStore,
     summaries: summaryStore,
     sky: skyStore,
     debates: debateStore,
@@ -177,8 +192,26 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
       async hasProfile(scope, accountId) {
         return (await deps.readPeople(scope, { accountIds: [accountId] })).length > 0;
       },
+      async byHandles(scope, handles) {
+        const people = await deps.readPeople(scope, { handles });
+        return people.map((entry) => ({ accountId: entry.accountId, handle: entry.person.handle }));
+      },
     },
     blocked: (scope, accountId, candidates) => deps.readBlocked(scope, accountId, candidates),
+    blockers: (scope, accountId, candidates) => {
+      if (deps.readBlockers === undefined) throw new Error('ROOMS_BLOCKERS_NOT_CONFIGURED');
+      return deps.readBlockers(scope, accountId, candidates);
+    },
+    notices: {
+      record: (scope, notices, now) => {
+        if (deps.notices === undefined) throw new Error('ROOMS_NOTICES_NOT_CONFIGURED');
+        return deps.notices.record(scope, notices, now);
+      },
+      unreadMentions: (scope, accountId, roomIds) => {
+        if (deps.notices === undefined) throw new Error('ROOMS_NOTICES_NOT_CONFIGURED');
+        return deps.notices.unreadMentions(scope, accountId, roomIds);
+      },
+    },
     friends: {
       async accounts(scope, accountId, limit) {
         return (await deps.readFriends(scope, accountId, { limit })).map((friend) => friend.accountId);
@@ -246,6 +279,8 @@ export function roomUseCases(deps: RoomsDeps): RoomUseCases {
   const ports = roomPorts(deps);
   return {
     ...makeRoomReads(ports),
+    ...makeChannels(ports),
+    ...makeMembersRead(ports),
     ...makeRoomCommands(ports),
     ...makeMemberCommands(ports),
     ...makeDiscussionCommands(ports),
@@ -333,6 +368,7 @@ export function runSummarise(
 export { seedRooms, setRoomModerator, type ModeratorOutcome } from './seed.js';
 export { makeReadGround, type ReadGround } from '../application/answer-ground.js';
 export { holdCast } from './typing-holds.js';
+export { readNoticeSubjects } from './notice-subjects.js';
 export { composeFeedHeartbeat, roomsFeedProviders } from './feed-providers.js';
 
 /** The API's room use cases, and the room read the report use cases ask for. */
@@ -345,6 +381,8 @@ export function roomsProviders(tokens: {
 }) {
   return [
     { provide: READ_REPORTABLE_ROOM_MESSAGE, useValue: readReportableRoomMessage },
+    // Notices ask Rooms whether a mention may still be shown: only Rooms reads its messages and members.
+    { provide: READ_NOTICE_SUBJECTS, useValue: readNoticeSubjects },
     {
       provide: HOLD_CAST,
       inject: [tokens.database],
@@ -376,6 +414,8 @@ export function roomsProviders(tokens: {
         FENCE_PERSONAL_RECORDING,
         READ_LIBRARY_REELS,
         CATALOGUE,
+        READ_BLOCKERS_AMONG,
+        NOTICES,
       ],
       useFactory: (
         withScope: WithPersonalScope,
@@ -396,6 +436,8 @@ export function roomsProviders(tokens: {
         fenceRecording: FencePersonalRecording,
         readReels: ReadLibraryReels,
         catalogue: Catalogue,
+        readBlockers: ReadBlockersAmong,
+        notices: Notices,
       ) =>
         roomUseCases({
           catalogue,
@@ -405,6 +447,8 @@ export function roomsProviders(tokens: {
           readPeople,
           readFriends,
           readBlocked,
+          readBlockers,
+          notices,
           readContent,
           readReels,
           readSequence,

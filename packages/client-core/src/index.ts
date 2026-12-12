@@ -82,6 +82,7 @@ export {
   heldReactions,
   liveReplyTarget,
   messagePreview,
+  previewWords,
   quoteView,
   reactorNames,
   type QuotableMessage,
@@ -181,8 +182,23 @@ export {
   type ThreadRowView,
 } from './thread-inbox';
 export {
+  NOTIFY_CHOICES,
+  createNoticeBanner,
+  markNoticesRead,
+  noticeActorName,
+  noticesKey,
+  notifyWords,
+  readNotices,
+  roomRowView,
+  type NoticeBanner,
+  type NoticeTarget,
+  type NotifyChoice,
+  type RoomRowView,
+} from './notices';
+export {
   createRoom,
   readRoomList,
+  roomListKey,
   readRoomReports,
   readRoomStations,
   readRoomTopics,
@@ -206,6 +222,24 @@ export {
   type HereView,
 } from './room-presence';
 export {
+  channelLine,
+  createRoomChannels,
+  shortAgo,
+  type RoomChannelsController,
+  type RoomChannelsOptions,
+  type RoomChannelsReady,
+  type RoomChannelsState,
+} from './room-channels';
+export {
+  createRoomMembers,
+  lastHereWords,
+  peopleNotHere,
+  type RoomMembersController,
+  type RoomMembersOptions,
+  type RoomMembersReady,
+  type RoomMembersState,
+} from './room-members';
+export {
   CONSTELLATION_POINTS,
   createRoomSky,
   currentConstellation,
@@ -226,7 +260,6 @@ export {
   emptyFeedWords,
   emptyPostDraft,
   feedAuthorName,
-  liveChips,
   timeOfDayWords,
   feedSorts,
   feedWindows,
@@ -243,7 +276,6 @@ export {
   voteWords,
   type PostDraft,
   type PostOutcome,
-  type LiveChip,
   type RoomFeedController,
   type RoomFeedOptions,
   type RoomFeedState,
@@ -266,6 +298,18 @@ export {
   type RoomWatchState,
 } from './room-watch';
 export { QUESTION_LEFT_WORDS, laterWords, questionReplyLine, questionsChip } from './room-questions';
+export {
+  liveRoomReply,
+  mentionSpans,
+  roomAuthorName,
+  roomMessagePreview,
+  roomQuoteView,
+  roomReplyBar,
+  withReaction,
+  type AvailableRoomMessage,
+  type MentionSpan,
+  type RoomQuoteView,
+} from './room-reply';
 export {
   createRoomDiscussion,
   mergeRoomMessages,

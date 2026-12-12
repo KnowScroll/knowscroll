@@ -1466,3 +1466,35 @@ places `places/read`, `places/set`, `places/hide`, and for Call it together `cal
 Rooms also carries `conversation_starter` as an unprompted speech trigger (D-396). It uses the existing AI message
 shape and AI-level visibility rules. Readers must recognise this trigger to display a starter; no member identity,
 prompt or model reasoning is added to the wire. The backend rooms README owns admission and suppression rules.
+
+Replies, reactions and mentions in rooms (D-489, `rooms.ts`): `SendRoomMessageSchema` takes an optional `replyTo` (a message
+ID of the same discussion; text messages only). `ReactToRoomMessageSchema` (`POST /v1/rooms/discussions/react`) states the wanted
+state of one of Talk's five kinds (`MessageReactionKindSchema`), and `RoomReactionAcceptanceSchema` (`operation: 'message.react'`)
+says whether anything `changed`. An available `RoomMessage` may carry `reactions` (each kind once, with the reader's own mark and
+up to `ROOM_REACTION_PEOPLE_MAX` = 50 people, none the reader blocked; Talk lists 9), `replyTo` (a quote of the original's
+author, which may be a resident, and its first 120 characters, or `unavailable`), `mentions` (up to `ROOM_MENTIONS_MAX` = 10, each
+a person or a resident with UTF-16 `start` and `length` into the text) and `mentionsYou` (never on the reader's own message
+and never for a reader who blocked the author). The message objects are strict, so a client that does not know these fields
+refuses such a page until it updates. The rules behind them are in the backend `messages` module.
+
+The channel list, the people and read marks in rooms (D-499, `rooms.ts`): `RoomChannelsSchema` (`POST /v1/rooms/channels/read`) is the
+room's list in the order the screen draws: an optional `watch` row (a live session), `channels` (general, the Feed once it holds a
+post, pinned topics) and `threads` (`rows`, at most `ROOM_THREADS_LISTED_MAX` = 6, and `total` for "All N"). A `RoomChannelRowSchema`
+row has the same shape for every kind and carries `isNew`, the server's answer for this reader; for the Feed `discussionId` is its
+newest post. `RoomMembersSchema` (route key `people`, path `/v1/rooms/members/read`) has `here` (the reader first), `notHere`
+(present only in a room of at most `ROOM_MEMBERS_LISTED_MAX` = 20 members), `residents` and `memberCount`. `RoomLastHereSchema` is
+the coarse step (`today_hours`, `last_night`, `days`, `weeks`, `long_ago`), never a time. `MarkRoomReadSchema`
+(`POST /v1/rooms/discussions/mark-read`) moves the reader's mark forward only. `RoomView.live`, `RoomLiveEventSchema` and
+`ROOM_LIVE_EVENTS_MAX` (the live strip) are gone. Each new count or activity field is in `ROOM_COUNT_AND_ACTIVITY_FIELDS` with its
+reason.
+
+In-app notices and a room's notification setting (#962, `notices.ts` and `rooms.ts`): `RoomNotifySchema` (`all`, `mentions`, `off`) is a member's own
+setting; `SetRoomPreferencesSchema` takes it as `notify`, and `RoomYouSchema` carries it back as `you.notify`. A `RoomListItem` carries `notify` for a room
+the caller is a member of, `unread` (with All messages only) and `mentions` (with All messages or Only when someone mentions me), each the reader's own
+figure and at most `ROOM_BADGE_COUNT_MAX` = 99 (the client shows "99+"); an invitation carries none. `unread` and `mentions` are in
+`ROOM_COUNT_AND_ACTIVITY_FIELDS` ("the reader's own unread and mentions, never anyone else's"), and the contract test's detector counts a number
+named `mentions` as a count. `NoticesPageSchema` (`POST /v1/notices/read`, route key `notices.read`) lists the caller's notices newest first, at most
+`NOTICES_PAGE_MAX` = 20, with `next` while there is more; a `NoticeSchema` names the kind, the room (ID and name), for a mention the discussion and message
+number, the actor (a person's public profile, or a resident's ID), the first words of the message while it can still be read (at most
+`NOTICE_PREVIEW_MAX_CHARS` = 120), when it came and when it was read. `MarkNoticesReadSchema` (`POST /v1/notices/mark-read`) marks the notices named (at
+most `NOTICES_MARK_MAX` = 50) or every mention of one room read; it is private bookkeeping with no receipt. Both routes share Social's closed problem set.

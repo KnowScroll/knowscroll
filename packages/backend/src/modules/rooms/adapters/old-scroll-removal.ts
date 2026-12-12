@@ -17,10 +17,10 @@ import { NEUTRAL_TOPIC_TITLE } from '../domain/titles.js';
  * so selective Clear, which the cleanup runs first, keeps them all.
  *
  * - A discussion rooted at an old revision (a resident's find, a daily item, a Scroll's own talk) has no revision to be about and
- *   no later one to point at, so it goes whole: its messages, snippets, Useful marks, debate and votes, the turns that wrote into
- *   it and the typing hold. A find turn that never reached a discussion goes too, because a find turn must name its asset.
+ *   no later one to point at, so it goes whole: its messages, snippets, Useful marks, reactions, mentions, debate and votes, the turns
+ *   that wrote into it and the typing hold. A find turn that never reached a discussion goes too, because a find turn must name its asset.
  * - A card to an old revision in a discussion that stays becomes a tombstone, as account deletion makes one (`erasure.ts`): no
- *   author, words, card or note, the same place and number, a fresh change number.
+ *   author, words, card, note or reply pointer, the same place and number, a fresh change number. The reactions and mentions on it go.
  * - What a derived summary or the room's memory read from a message that leaves is erased and written again later from what is left
  *   (D-247); a memory's pointer to a deleted turn is let go.
  * - An answer's recorded support that cites an asset that goes whole is cleared: the cited Scroll is gone, and the answer's words
@@ -73,7 +73,7 @@ const tombstoneStatement = (where: RawBuilder<unknown>) => sql`
     returning d.discussion_id, d.last_change_sequence as top, counted.total
   )
   update rooms.messages m set author_kind = 'person', author_account_id = null,
-    ai_kind = null, trigger = null, command_id = null, body_text = null,
+    ai_kind = null, trigger = null, command_id = null, body_text = null, reply_to_sequence = null,
     asset_id = null, asset_revision = null, note = null, topic_discussion_id = null,
     change_sequence = bumped.top - bumped.total + mine.position
   from mine join bumped on bumped.discussion_id = mine.discussion_id
@@ -92,6 +92,11 @@ function roomSteps(): readonly RemovalStep[] {
   const tombstoneWhere = tombstoned('t');
   const onMessageThatLeaves = (alias: string) =>
     sql<boolean>`exists (select 1 from rooms.messages m where m.message_id = ${sql.ref(`${alias}.message_id`)} and ${messageLeaves('m')})`;
+  /** Rows keyed by (discussion, message sequence), such as reactions and mentions, that sit on a message that leaves. */
+  const onMessageBySequence = (alias: string) =>
+    sql<boolean>`exists (select 1 from rooms.messages m
+      where m.discussion_id = ${sql.ref(`${alias}.discussion_id`)} and m.sequence = ${sql.ref(`${alias}.message_sequence`)}
+        and ${messageLeaves('m')})`;
   return [
     {
       table: 'rooms.summaries',
@@ -128,9 +133,12 @@ function roomSteps(): readonly RemovalStep[] {
     { table: 'rooms.typing_holds', action: 'delete', where: inRemovedDiscussion('t.discussion_id') },
     { table: 'rooms.message_useful', action: 'delete', where: onMessageThatLeaves('t') },
     { table: 'rooms.message_snippets', action: 'delete', where: onMessageThatLeaves('t') },
+    { table: 'rooms.message_reactions', action: 'delete', where: onMessageBySequence('t') },
+    { table: 'rooms.message_mentions', action: 'delete', where: onMessageBySequence('t') },
     { table: 'rooms.debate_votes', action: 'delete', where: inRemovedDiscussion('t.discussion_id') },
     { table: 'rooms.debates', action: 'delete', where: inRemovedDiscussion('t.discussion_id') },
     { table: 'rooms.post_votes', action: 'delete', where: inRemovedDiscussion('t.discussion_id') },
+    { table: 'rooms.discussion_reads', action: 'delete', where: inRemovedDiscussion('t.discussion_id') },
     {
       table: 'rooms.discussions',
       action: 'update',

@@ -1,4 +1,4 @@
-import type { ConversationContentProjectionSchema, PublicPersonRef } from '@knowscroll/contracts';
+import type { ConversationContentProjectionSchema, MessageReactionKind, PublicPersonRef } from '@knowscroll/contracts';
 import type { z } from 'zod';
 import type {
   Catalogue,
@@ -17,6 +17,8 @@ import type {
   SharedScopeTx,
   WithPersonalScope,
 } from '../../identity/public.js';
+import type { MessageRef, ReactionKey, ResolvedMention } from '../../messages/public.js';
+import type { Notices } from '../../notices/public.js';
 import type { WatchSessionRow } from './watch-ports.js';
 import type { UnnoticedQuestion } from './question-ports.js';
 import type { StarSources } from './sky-ports.js';
@@ -24,12 +26,13 @@ import type { AnswerSupportRecord } from '../domain/answer-support.js';
 import type { AskKind } from '../domain/asks.js';
 import type { CastMember } from '../domain/cast.js';
 import type { ContributionKind, InhabitantId } from '../domain/contribution.js';
-import type { AiLevel, EarlierPlace, JoinRule, RoomRole, RoomStatus } from '../domain/membership.js';
+import type { AiLevel, EarlierPlace, JoinRule, NotifySetting, RoomRole, RoomStatus } from '../domain/membership.js';
 import type { CapCounts, RefusalCap } from '../domain/router.js';
 import type { StarAct } from '../domain/sky.js';
 import type { MessageTrigger, SpeechTrigger } from '../domain/triggers.js';
 import type { CastDueJob, CastPassJob, SummariseJob } from '../events.js';
-import type { FindQuery, FindRow, LiveEventRow, MemoryStaleCause, MemoryView, ResidentFacts } from './feed-ports.js';
+import type { ChannelReadFacts, FeedReadFacts } from '../domain/channels.js';
+import type { FindQuery, FindRow, MemoryStaleCause, MemoryView, PostAuthor, ResidentFacts } from './feed-ports.js';
 
 export type RoomRefusal = 'invalid_input' | 'unavailable' | 'command_key_reused' | 'rate_limited';
 export type Result<T> =
@@ -80,14 +83,19 @@ export interface MemberRow {
   readonly aiLevel: AiLevel;
   /** Their messages are replaced by a placeholder before any model reads the room. */
   readonly keepOut: boolean;
+  /** What they are told about the room inside the app; private to them. */
+  readonly notify: NotifySetting;
   /** When they acknowledged the AI notice; null until they do. */
   readonly noticeSeenAt: Date | null;
+  /** When they joined, or joined again: what the room said before that was never theirs to catch up on. */
+  readonly joinedAt: Date;
 }
 
 /** A member's own settings in a room; each is changed on its own. */
 export interface MemberPreferences {
   readonly aiLevel?: AiLevel;
   readonly keepOut?: boolean;
+  readonly notify?: NotifySetting;
   /** Acknowledges the AI notice; the first acknowledgement is kept. */
   readonly noticeSeen?: true;
 }
@@ -112,6 +120,8 @@ export interface Standing {
 export interface RoomListRow {
   readonly room: RoomRow;
   readonly standing: 'member' | 'moderator' | 'invited';
+  /** The caller's own notification setting; none for a room they are only invited to. */
+  readonly notify: NotifySetting | undefined;
 }
 
 /** A room on the caller's map: where the caller stands in it (`none` for an outsider). */
@@ -143,9 +153,31 @@ export interface RoomStore {
   roomRow(lock: RoomLock): Promise<RoomRow>;
   /** Whether any of these accounts is a current member. */
   anyMember(lock: RoomLock, accountIds: readonly string[]): Promise<boolean>;
+  /** Which of these accounts are current members: not left and not removed. */
+  membersAmong(lock: RoomLock, accountIds: readonly string[]): Promise<ReadonlySet<string>>;
   memberOf(lock: RoomLock, accountId: string): Promise<MemberRow | undefined>;
   /** The caller's open rooms and open invitations, newest first. */
   listFor(scope: PersonalScopeTx, accountId: string): Promise<readonly RoomListRow[]>;
+  /**
+   * For each of these rooms the caller is a member of with "All messages": how many shown messages from other people came after their
+   * read marks, at most 99. Counted by the same rule as the channel list's dot (a message that is shown, with words, not a card that
+   * points at a topic, not their own, not by an author the reader blocked and, with their AI Off, not a resident's own speech), over every discussion of the room; with no
+   * mark in a discussion, only what came after they joined counts. The Feed's posts count by the time they last looked at the Feed.
+   * One unlocked read of the caller's own figures; a room with none is absent.
+   */
+  unreadFor(
+    scope: PersonalScopeTx,
+    accountId: string,
+    roomIds: readonly string[],
+    blockedAuthors: readonly string[],
+  ): Promise<ReadonlyMap<string, number>>;
+  /**
+   * Every account other than the caller that is or was a member of any of these rooms: the people whose messages the caller may
+   * have blocked. A candidate list for the block check, never shown to anyone.
+   */
+  fellowsIn(scope: PersonalScopeTx, accountId: string, roomIds: readonly string[]): Promise<readonly string[]>;
+  /** The notification setting of each of these accounts that is a current member; anyone else is absent. */
+  notifyAmong(lock: RoomLock, accountIds: readonly string[]): Promise<ReadonlyMap<string, NotifySetting>>;
   /**
    * The rooms of these topics that are not closed, with the caller's standing in each, ordered by name.
    * An unlocked read of rows that change rarely; it shows no member, count or activity.
@@ -248,7 +280,35 @@ export interface MessageRow {
   readonly trigger: MessageTrigger | null;
   /** The topic a card names; set only on the card a topic started from a message leaves (D-167). */
   readonly topicDiscussionId: string | null;
+  /** The sequence of the message of this discussion it answers; set only on a person's reply. */
+  readonly replyToSequence: number | null;
 }
+
+/**
+ * A message found by ID inside one discussion, for a reply or a reaction. `removed` is true for a message a moderator hid, for a
+ * tombstone and for a topic card (which has no words to answer): none of them can be replied to or reacted to.
+ */
+export interface RoomMessageRef extends MessageRef {
+  /** The author's account, null for a resident and for a tombstone. */
+  readonly authorAccountId: string | null;
+}
+
+/** One mention of a person or a resident that a message stores, with the sequence of the message it is on. */
+export type StoredMention =
+  | {
+      readonly kind: 'person';
+      readonly accountId: string;
+      readonly start: number;
+      readonly length: number;
+      readonly sequence: number;
+    }
+  | {
+      readonly kind: 'resident';
+      readonly residentId: InhabitantId;
+      readonly start: number;
+      readonly length: number;
+      readonly sequence: number;
+    };
 
 export type NewMessage =
   | {
@@ -262,6 +322,8 @@ export type NewMessage =
       readonly note?: string;
       /** A topic card: the discussion started from a message of this one. It has no words of its own. */
       readonly topicDiscussionId?: string;
+      /** The sequence of the message of this discussion that this one answers. */
+      readonly replyToSequence?: number;
     }
   | {
       readonly kind: 'ai';
@@ -360,6 +422,32 @@ export interface DiscussionStore {
     query: { readonly before?: number; readonly after?: number; readonly limit: number },
   ): Promise<readonly MessageRow[]>;
   messageById(lock: RoomLock, discussionId: string, messageId: string): Promise<MessageRow | undefined>;
+  /** The message with this ID in this discussion (never another one's, nor another room's), for a reply or a reaction. */
+  messageRef(lock: RoomLock, discussionId: string, messageId: string): Promise<RoomMessageRef | undefined>;
+  /** The messages of this discussion at these sequences (what replies quote); one that does not exist is absent. */
+  messagesAt(lock: RoomLock, discussionId: string, sequences: readonly number[]): Promise<readonly MessageRow[]>;
+  /** Whether the person holds this reaction on this message now. `scopeId` is the discussion. */
+  hasReaction(lock: RoomLock, reaction: ReactionKey): Promise<boolean>;
+  /**
+   * Puts the reaction on or takes it off, and gives the message a fresh change number so catch-up carries it again.
+   * The caller has already seen that the state differs.
+   */
+  setReaction(lock: RoomLock, reaction: ReactionKey & { readonly present: boolean; readonly now: Date }): Promise<void>;
+  /** The reactions on these messages of a discussion: who put which kind on which message. Nobody's blocks are applied here. */
+  reactionsOf(
+    lock: RoomLock,
+    discussionId: string,
+    sequences: readonly number[],
+  ): Promise<readonly { readonly sequence: number; readonly kind: MessageReactionKind; readonly accountId: string }[]>;
+  /** Stores the mentions of the message just appended at `sequence`, in the send's transaction. */
+  saveMentions(
+    lock: RoomLock,
+    discussionId: string,
+    sequence: number,
+    mentions: readonly ResolvedMention[],
+  ): Promise<void>;
+  /** The stored mentions of these messages, in text order for each message. */
+  mentionsOf(lock: RoomLock, discussionId: string, sequences: readonly number[]): Promise<readonly StoredMention[]>;
   /** A message of this room, in any discussion, by its ID (for starting a discussion from a card). */
   messageInRoom(
     lock: RoomLock,
@@ -404,6 +492,64 @@ export interface PresenceStore {
   clear(lock: RoomLock, accountId: string): Promise<boolean>;
   /** Members whose lease is newer than `since`, most recently renewed first, at most `limit`. */
   fresh(lock: RoomLock, since: Date, limit: number): Promise<readonly string[]>;
+  /**
+   * The member closed the room: the lease ends now but the time they were last here is kept, so the people panel can say how long ago.
+   * Whether the lease was still fresh.
+   */
+  end(lock: RoomLock, accountId: string, now: Date, leaseMs: number): Promise<boolean>;
+  /** The room's current members with when each was last here (none for one who never opened the room), the most recent first, at most `limit`. */
+  roster(lock: RoomLock, limit: number): Promise<readonly RosterEntry[]>;
+}
+
+/** A current member and when their device last had the room open. */
+export interface RosterEntry {
+  readonly accountId: string;
+  readonly lastSeenAt: Date | undefined;
+}
+
+// --- The channel list and read marks ------------------------------------------------------
+
+/** Who a channel read is for: their account, whether their AI is Off (they are told nothing of what a resident said on its own), and when they joined. */
+export interface ChannelViewer {
+  readonly accountId: string;
+  readonly aiOff: boolean;
+  readonly joinedAt: Date;
+  /** Accounts the reader blocked: what they wrote is never new for the reader. */
+  readonly blockedAuthors: readonly string[];
+}
+
+/** What the Feed row says: its newest post the reader may see, and what is new in it for them. */
+export interface FeedFacts extends FeedReadFacts {
+  /** The newest post (a find or a member's post) the reader may be told of, from anyone; none while the Feed has none. */
+  readonly newestPost: { readonly discussionId: string; readonly at: Date; readonly author: PostAuthor } | undefined;
+}
+
+/**
+ * How far each member has read in each discussion (migration 0141) and what that says about a list row. Private to the member: only
+ * their own mark is ever read, and only for the discussions a list names. Every method is one explicit query inside the room's lock.
+ */
+export interface ChannelStore {
+  /**
+   * For each of these discussions: the newest message from someone else the reader may be told is new (shown, not a card, not a
+   * deleted account's, not their own, not by an author the reader blocked, and for a reader whose AI is Off not a resident's own
+   * speech), and the reader's mark.
+   */
+  readFacts(
+    lock: RoomLock,
+    viewer: ChannelViewer,
+    discussionIds: readonly string[],
+  ): Promise<ReadonlyMap<string, ChannelReadFacts>>;
+  /** The Feed's newest post and what is new in it: the same rules over the room's posts, with the latest mark on any of them as the time they looked. */
+  feedFacts(lock: RoomLock, viewer: ChannelViewer): Promise<FeedFacts>;
+  /** The number of the newest message of a discussion of this room, shown or not; none when the discussion is not in this room. */
+  newestSequence(lock: RoomLock, discussionId: string): Promise<number | undefined>;
+  /**
+   * Moves the member's mark in a discussion to `to` unless it is already further, and says where it stands. One atomic upsert, so two
+   * devices never move it back. The time of the look moves forward each time: the Feed reads it.
+   */
+  advance(lock: RoomLock, accountId: string, discussionId: string, to: number, now: Date): Promise<number>;
+  /** Deletes the member's marks in this room: they left or were removed. */
+  forgetMember(lock: RoomLock, accountId: string): Promise<void>;
 }
 
 // --- AI turns -----------------------------------------------------------------------------
@@ -833,6 +979,11 @@ export interface PersonLookup {
   accountOf(scope: PersonalScopeTx, personId: string): Promise<string | undefined>;
   /** Whether the account has a claimed sharing profile. */
   hasProfile(scope: PersonalScopeTx, accountId: string): Promise<boolean>;
+  /** The accounts that hold these handles (lower case): only a claimed profile of an active account is found. */
+  byHandles(
+    scope: PersonalScopeTx,
+    handles: readonly string[],
+  ): Promise<readonly { readonly accountId: string; readonly handle: string }[]>;
 }
 
 /** Which of these accounts the caller has blocked (their words are collapsed for the caller only). */
@@ -841,6 +992,12 @@ export type BlockedLookup = (
   accountId: string,
   candidates: readonly string[],
 ) => Promise<ReadonlySet<string>>;
+
+/**
+ * Which of these accounts have blocked the caller. Server-only: the answer decides only whether a notice is written for the
+ * blocker and is never shown to anyone, so the caller can never learn of a block.
+ */
+export type BlockersLookup = BlockedLookup;
 
 export interface FriendLookup {
   /** The caller's current friends' account IDs, at most `limit`. */
@@ -866,8 +1023,6 @@ export interface FeedReadStore {
   finds(lock: RoomLock, query: FindQuery): Promise<readonly FindRow[]>;
   /** One resident's facts for its profile (v3 R-8b). */
   residentFacts(lock: RoomLock, inhabitant: InhabitantId): Promise<ResidentFacts>;
-  /** The posts and the replies under them made since `since`, newest first, at most `limit`: what the live strip chooses among. */
-  liveEvents(lock: RoomLock, since: Date, limit: number): Promise<readonly LiveEventRow[]>;
   memory(lock: RoomLock): Promise<MemoryView | undefined>;
   /** Erases the words of a derived memory that read what was just removed, kept out or deleted. */
   markMemoryStale(lock: RoomLock, cause: MemoryStaleCause): Promise<void>;
@@ -934,6 +1089,7 @@ export interface RoomPorts {
   readonly ai: AiStore;
   readonly cast: CastStore;
   readonly positions: PositionStore;
+  readonly channels: ChannelStore;
   readonly summaries: SummaryStore;
   readonly sky: SkyStore;
   readonly debates: DebateStore;
@@ -948,6 +1104,10 @@ export interface RoomPorts {
   readonly people: PersonLookup;
   readonly friends: FriendLookup;
   readonly blocked: BlockedLookup;
+  /** Which of some accounts blocked the caller: only ever used to leave a notice out. */
+  readonly blockers: BlockersLookup;
+  /** Leaves in-app notices inside the caller's transaction, and counts a person's unread mentions by room. */
+  readonly notices: Notices;
   readonly readContent: ReadContent;
   /** The library Reels under a topic, for Watch together (v3 R-10). */
   readonly readReels: ReadLibraryReels;

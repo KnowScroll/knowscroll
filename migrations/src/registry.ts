@@ -186,4 +186,10 @@ export const migrationRegistry: readonly { readonly name: string; readonly sha25
   { name: '0137_geography_galaxies', sha256: '1ab091df0fb5d0cf70e4da33d8242d279b02c473ee16dfc730449dd898da8ec3' },
   { name: '0138_scene_galaxy_moments', sha256: '88bec9e4aab24a3189566e01bf66203757073d0388059fec918eed5760a14815' },
   { name: '0139_rooms_v6_delete_extras', sha256: 'b8f302641cafad0ce1996ffba5c2b5666873a2b07cff5b15ff728bbef660e6f7' },
+  {
+    name: '0140_room_replies_reactions_mentions',
+    sha256: '8f155f16cf1458899877f962eeb798edbfb98e7f99d48baf16e079b64991fdbe',
+  },
+  { name: '0141_room_discussion_reads', sha256: '02a8fa58a5fd0f3b0e0529646b34778f52125849c38632f80741222a99d07dfb' },
+  { name: '0142_notices', sha256: '788381e8689e216de898cea1802eee87ca5686c003eeab1caaf009d12cf9bec1' },
 ];

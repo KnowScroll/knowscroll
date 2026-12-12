@@ -51,6 +51,7 @@ export function inhabitantsOf(cast: readonly CastMember[]): RoomInhabitant[] {
 export const youOf = (member: MemberRow): RoomYou => ({
   aiLevel: member.aiLevel,
   keepOut: member.keepOut,
+  notify: member.notify,
   ...(member.noticeSeenAt === null ? {} : { noticeSeenAt: member.noticeSeenAt.toISOString() }),
 });
 

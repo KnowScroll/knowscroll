@@ -18,8 +18,9 @@ const QUEUES = [contributeQueue.name, castDueQueue.name, castPassQueue.name, sum
 
 /**
  * Every Rooms store is keyed by account, not universe: a room, its members and its discussions are
- * explicit communication, not exploration evidence, so selective Clear keeps all of them. What Clear
- * (and a full erasure of the universe) does remove is the queued work that names the universe: the
+ * explicit communication, not exploration evidence, so selective Clear keeps all of them, except two records of where the person
+ * was: who they were watching with and when they were last in each room (`room_presence`, which other members read as "here 2 days
+ * ago"). What Clear (and a full erasure of the universe) also removes is the queued work that names the universe: the
  * pending ask jobs, and with them the asks they would have answered, which end as failed so no
  * discussion waits for an inhabitant that will not come.
  *
@@ -30,22 +31,29 @@ const QUEUES = [contributeQueue.name, castDueQueue.name, castPassQueue.name, sum
  * An AI contribution a deleted person asked for stays: it belongs to the room. An unprompted turn never had an asker,
  * and its message belongs to the room. `room_cast` (a room's residents) and `typing_holds` (a discussion and a few
  * seconds) hold no account, so they have no owner to erase for. Account deletion also deletes the person's marks of
- * Useful and the marks on the messages that become tombstones, deletes the place where they left off, and erases the
+ * Useful and the marks on the messages that become tombstones, deletes the place where they left off and how far they have read in each discussion, and erases the
  * words of every "while you were away" that covered a message they wrote (D-167, D-169). `summaries` hold a window's
  * words and no account; a queued one whose job is erased with a universe ends as failed, like a queued turn.
  */
 const LIFECYCLE = {
   'rooms.members': 'the account membership is removed, with its AI level, keep-out choice and notice mark',
-  'rooms.room_presence': 'the lease is deleted with the membership; it also ends by itself after a minute',
+  'rooms.room_presence':
+    'the account lease stays after the room is closed, as the coarse "last here" other members read, so it is a standing record: a Clear deletes it too, and so do leaving, removal and deleting the account',
   'rooms.invitations': 'invitations made to or by the account are removed',
   'rooms.discussions':
     'the starter link is cleared; the discussion stays for the others; the starter\'s "tell me when a person answers" switch and the marker of the answer they noticed are cleared by a Clear too, and when they leave or are removed',
   'rooms.messages': 'the account authored messages become tombstones (no author, no words, same place and number)',
   'rooms.message_snippets': 'deleted with the author tombstoned message',
+  'rooms.message_reactions':
+    'the account reactions, and every reaction on its tombstoned messages, are deleted; a message of someone else that loses one gets a new change number, so catch-up replaces it',
+  'rooms.message_mentions':
+    'the mentions that name the account are deleted (the text stays and reads as plain words), and so are the mentions on its tombstoned messages; a message of someone else that loses one gets a new change number',
   'rooms.ai_turns': 'the asker link is cleared; a turn and its contribution stay with the room',
   'rooms.message_useful': 'the account marks are deleted, and so are the marks on messages that become tombstones',
   'rooms.read_positions':
     'the place where the account left off is deleted; it also goes when they leave or are removed',
+  'rooms.discussion_reads':
+    'the places where the account has read up to in each discussion are deleted; they also go when they leave or are removed; a Clear keeps them as it keeps the room (a mark holds a message number and a time, no words and no reading of the library)',
   'rooms.debates': 'kept with its discussion: two sides and a close time, no account',
   'rooms.room_memory':
     'holds no account since the moderator link went; the words of a derived memory that read what the account wrote are erased (stale) before their messages become tombstones, and written again from what is left',
@@ -106,7 +114,7 @@ async function lockRoomsOf(trx: ReturnType<typeof transactionOf>, account: strin
 }
 
 /**
- * Takes the row of every discussion the account wrote in or started, in id order, before anything else of
+ * Takes the row of every discussion the account wrote in, started, reacted in or was mentioned in, in id order, before anything else of
  * theirs is touched. A send in flight holds its discussion's row; waiting here first, in one order, means
  * two deletions that touch the same discussions never wait on each other in opposite orders.
  */
@@ -114,7 +122,57 @@ async function lockDiscussionsOf(trx: ReturnType<typeof transactionOf>, account:
   await sql`select discussion_id from rooms.discussions
     where started_by_account_id = ${account}::uuid
       or discussion_id in (select discussion_id from rooms.messages where author_account_id = ${account}::uuid)
+      or discussion_id in (select discussion_id from rooms.message_reactions where account_id = ${account}::uuid)
+      or discussion_id in (select discussion_id from rooms.message_mentions where account_id = ${account}::uuid)
     order by discussion_id for update`.execute(trx);
+}
+
+/**
+ * The account's reactions, the mentions that name it, and every reaction and mention on its own messages (those messages
+ * become tombstones next, and a tombstone shows nothing). Each message of someone else that loses one gets the
+ * discussion's next change number, in one statement like the tombstones below, so the other people's catch-up replaces
+ * it and the chip or the count goes. Returns how many rows went.
+ */
+async function eraseReactionsAndMentions(trx: ReturnType<typeof transactionOf>, account: string): Promise<number> {
+  await sql`
+    with touched as (
+      select discussion_id, message_sequence as sequence from rooms.message_reactions where account_id = ${account}::uuid
+      union
+      select discussion_id, message_sequence from rooms.message_mentions where account_id = ${account}::uuid
+    ), others as (
+      select touched.discussion_id, touched.sequence
+      from touched join rooms.messages message
+        on message.discussion_id = touched.discussion_id and message.sequence = touched.sequence
+      where message.author_account_id is distinct from ${account}::uuid
+    ), numbered as (
+      select discussion_id, sequence,
+        row_number() over (partition by discussion_id order by sequence) as position,
+        count(*) over (partition by discussion_id) as total
+      from others
+    ), bumped as (
+      update rooms.discussions d set last_change_sequence = d.last_change_sequence + t.total
+      from (select discussion_id, max(total) as total from numbered group by discussion_id) t
+      where d.discussion_id = t.discussion_id
+      returning d.discussion_id, d.last_change_sequence as top, t.total
+    )
+    update rooms.messages m set change_sequence = bumped.top - bumped.total + numbered.position
+    from numbered join bumped on bumped.discussion_id = numbered.discussion_id
+    where m.discussion_id = numbered.discussion_id and m.sequence = numbered.sequence`.execute(trx);
+  const count = (result: { numAffectedRows?: bigint | undefined }) => Number(result.numAffectedRows ?? 0);
+  return (
+    count(
+      await sql`delete from rooms.message_reactions reaction using rooms.messages message
+        where message.discussion_id = reaction.discussion_id and message.sequence = reaction.message_sequence
+          and message.author_account_id = ${account}::uuid`.execute(trx),
+    ) +
+    count(await sql`delete from rooms.message_reactions where account_id = ${account}::uuid`.execute(trx)) +
+    count(
+      await sql`delete from rooms.message_mentions mention using rooms.messages message
+        where message.discussion_id = mention.discussion_id and message.sequence = mention.message_sequence
+          and message.author_account_id = ${account}::uuid`.execute(trx),
+    ) +
+    count(await sql`delete from rooms.message_mentions where account_id = ${account}::uuid`.execute(trx))
+  );
 }
 
 /** The most messages one export file carries; the file says how many there are and whether it was cut. */
@@ -147,10 +205,13 @@ export const roomsErasure: ModuleErasure = declareErasure({
     { schema: 'rooms', table: 'discussions', ownerColumn: 'started_by_account_id' },
     { schema: 'rooms', table: 'messages', ownerColumn: 'author_account_id' },
     { schema: 'rooms', table: 'message_snippets', ownerColumn: 'message_id' },
+    { schema: 'rooms', table: 'message_reactions', ownerColumn: 'account_id' },
+    { schema: 'rooms', table: 'message_mentions', ownerColumn: 'account_id' },
     { schema: 'rooms', table: 'ai_turns', ownerColumn: 'requested_by_account_id' },
     { schema: 'rooms', table: 'room_presence', ownerColumn: 'account_id' },
     { schema: 'rooms', table: 'message_useful', ownerColumn: 'account_id' },
     { schema: 'rooms', table: 'read_positions', ownerColumn: 'account_id' },
+    { schema: 'rooms', table: 'discussion_reads', ownerColumn: 'account_id' },
     { schema: 'rooms', table: 'debates', ownerColumn: 'discussion_id' },
     { schema: 'rooms', table: 'room_memory', ownerColumn: 'room_id' },
     { schema: 'rooms', table: 'constellation_votes', ownerColumn: 'account_id' },
@@ -165,10 +226,13 @@ export const roomsErasure: ModuleErasure = declareErasure({
     { schema: 'rooms', table: 'invitations', column: 'inviter_account_id' },
     { schema: 'rooms', table: 'discussions', column: 'started_by_account_id' },
     { schema: 'rooms', table: 'messages', column: 'author_account_id' },
+    { schema: 'rooms', table: 'message_reactions', column: 'account_id' },
+    { schema: 'rooms', table: 'message_mentions', column: 'account_id' },
     { schema: 'rooms', table: 'ai_turns', column: 'requested_by_account_id' },
     { schema: 'rooms', table: 'room_presence', column: 'account_id' },
     { schema: 'rooms', table: 'message_useful', column: 'account_id' },
     { schema: 'rooms', table: 'read_positions', column: 'account_id' },
+    { schema: 'rooms', table: 'discussion_reads', column: 'account_id' },
     { schema: 'rooms', table: 'constellation_votes', column: 'account_id' },
     { schema: 'rooms', table: 'debate_votes', column: 'account_id' },
     { schema: 'rooms', table: 'watch_sessions', column: 'started_by' },
@@ -224,6 +288,7 @@ export const roomsErasure: ModuleErasure = declareErasure({
           and person_post)`.execute(trx),
     );
     removed += count(await sql`delete from rooms.read_positions where account_id = ${account}::uuid`.execute(trx));
+    removed += count(await sql`delete from rooms.discussion_reads where account_id = ${account}::uuid`.execute(trx));
     removed += count(await sql`delete from rooms.constellation_votes where account_id = ${account}::uuid`.execute(trx));
     removed += count(await sql`delete from rooms.debate_votes where account_id = ${account}::uuid`.execute(trx));
     removed += count(await sql`delete from rooms.watch_viewers where account_id = ${account}::uuid`.execute(trx));
@@ -238,6 +303,7 @@ export const roomsErasure: ModuleErasure = declareErasure({
         where title_derived and origin_message_id in (
           select message_id from rooms.messages where author_account_id = ${account}::uuid)`.execute(trx),
     );
+    removed += await eraseReactionsAndMentions(trx, account);
     removed += count(
       await sql`delete from rooms.message_snippets where message_id in (
         select message_id from rooms.messages where author_account_id = ${account}::uuid)`.execute(trx),
@@ -256,7 +322,7 @@ export const roomsErasure: ModuleErasure = declareErasure({
           returning d.discussion_id, d.last_change_sequence as top, t.total
         )
         update rooms.messages m set author_kind = 'person', author_account_id = null,
-          ai_kind = null, trigger = null, command_id = null, body_text = null,
+          ai_kind = null, trigger = null, command_id = null, body_text = null, reply_to_sequence = null,
           asset_id = null, asset_revision = null, note = null, topic_discussion_id = null,
           change_sequence = bumped.top - bumped.total + mine.position
         from mine join bumped on bumped.discussion_id = mine.discussion_id
@@ -297,6 +363,8 @@ export const roomsErasure: ModuleErasure = declareErasure({
       ...Object.fromEntries(Object.keys(LIFECYCLE).map((store) => [store, 'preserve' as const])),
       // Who is watching is the person's own and a Clear erases it; the link that says they shared a session is emptied too (D-258).
       'rooms.watch_viewers': 'erase' as const,
+      // The lease outlives the open room as "last here", a record of when the person was there that other members read, so a Clear erases it.
+      'rooms.room_presence': 'erase' as const,
       ...Object.fromEntries(QUEUES.map((name) => [`store:pgboss/${name}`, 'erase' as const])),
     },
     async erase(scope) {
@@ -308,7 +376,11 @@ export const roomsErasure: ModuleErasure = declareErasure({
       const shared = await sql`update rooms.watch_sessions set started_by = null where started_by = ${owner}`.execute(
         trx,
       );
-      const played = Number(watching.numAffectedRows ?? 0) + Number(shared.numAffectedRows ?? 0);
+      const lastHere = await sql`delete from rooms.room_presence where account_id = ${owner}`.execute(trx);
+      const played =
+        Number(watching.numAffectedRows ?? 0) +
+        Number(shared.numAffectedRows ?? 0) +
+        Number(lastHere.numAffectedRows ?? 0);
       // The topics stay with the room; the starter's switch and the answer they noticed are their own and go. Rows are taken in id order,
       // as account deletion takes them, so this waits on a send in flight in the same order.
       const notices = await sql`
@@ -343,6 +415,7 @@ function exportRooms(declaration: ModuleErasure): ModuleExport {
       'rooms.discussions',
       'rooms.messages',
       'rooms.message_snippets',
+      'rooms.message_reactions',
       'rooms.ai_turns',
       'rooms.message_useful',
       'rooms.constellation_votes',
@@ -350,8 +423,9 @@ function exportRooms(declaration: ModuleErasure): ModuleExport {
       'rooms.watch_sessions',
       'rooms.watch_viewers',
       'rooms.post_votes',
+      'rooms.room_presence',
     ],
-    'What the residents remember belongs to the room and is derived from many people; an invitation is a notice between two members and holds no words of the person; a presence lease lasts a minute and records only that the room was open; the place where they left off is private bookkeeping that holds no words; a summary holds a window of the room and no one of its own; the job queue is delivery bookkeeping.',
+    "A mention names the person in someone else's words, so it is theirs and not the person's; what the residents remember belongs to the room and is derived from many people; an invitation is a notice between two members and holds no words of the person; the place where they left off, and how far they have read in each discussion, are private bookkeeping that holds no words; a summary holds a window of the room and no one of its own; the job queue is delivery bookkeeping.",
     async (scope, person) => {
       const trx = transactionOf(scope);
       const rooms = await sql<{
@@ -361,10 +435,11 @@ function exportRooms(declaration: ModuleErasure): ModuleExport {
         ended_at: Date | null;
         ai_level: string;
         keep_out: boolean;
+        notify: string;
         notice_seen_at: Date | null;
       }>`
         select room.name, member.role, member.joined_at, member.ended_at, member.ai_level, member.keep_out,
-          member.notice_seen_at
+          member.notify, member.notice_seen_at
         from rooms.members member join rooms.rooms room on room.room_id = member.room_id
         where member.account_id = ${person.accountId}::uuid
         order by member.joined_at desc limit 500`.execute(trx);
@@ -416,6 +491,14 @@ function exportRooms(declaration: ModuleErasure): ModuleExport {
         join rooms.rooms room on room.room_id = discussion.room_id
         where vote.account_id = ${person.accountId}::uuid
         order by vote.voted_at desc limit 500`.execute(trx);
+      // Which room, which kind and when, never whose message it was: a reaction is the reactor's own, the message its author's.
+      const reactions = await sql<{ room: string; kind: string; reacted_at: Date }>`
+        select room.name as room, reaction.kind, reaction.reacted_at
+        from rooms.message_reactions reaction
+        join rooms.discussions discussion on discussion.discussion_id = reaction.discussion_id
+        join rooms.rooms room on room.room_id = discussion.room_id
+        where reaction.account_id = ${person.accountId}::uuid
+        order by reaction.reacted_at desc limit 500`.execute(trx);
       const marks = await sql<{ room: string; marked_at: Date }>`
         select room.name as room, mark.marked_at
         from rooms.message_useful mark
@@ -454,6 +537,13 @@ function exportRooms(declaration: ModuleErasure): ModuleExport {
         join rooms.rooms room on room.room_id = session.room_id
         where viewer.account_id = ${person.accountId}::uuid
         order by day desc limit 500`.execute(trx);
+      // When the person was last in each room they are in: what other members read as "here 2 days ago", in steps. The file has the stored
+      // time itself, which is theirs. After they close a room it is set back to just past the one-minute lease, so it is within a minute.
+      const lastHere = await sql<{ room: string; last_seen_at: Date }>`
+        select room.name as room, presence.last_seen_at
+        from rooms.room_presence presence join rooms.rooms room on room.room_id = presence.room_id
+        where presence.account_id = ${person.accountId}::uuid
+        order by presence.last_seen_at desc limit 500`.execute(trx);
       const messageCount = Number(written.rows[0]?.n ?? 0);
       const askCount = Number(asks.rows[0]?.n ?? 0);
       // A person who never took part in a room has no section: the file does not name the module.
@@ -463,9 +553,11 @@ function exportRooms(declaration: ModuleErasure): ModuleExport {
         messageCount === 0 &&
         askCount === 0 &&
         marks.rows.length === 0 &&
+        reactions.rows.length === 0 &&
         skyVotes.rows.length === 0 &&
         debateVotes.rows.length === 0 &&
         watching.rows.length === 0 &&
+        lastHere.rows.length === 0 &&
         postVotes.rows.length === 0
       )
         return {};
@@ -477,6 +569,7 @@ function exportRooms(declaration: ModuleErasure): ModuleExport {
           ...(row.ended_at === null ? {} : { leftAt: row.ended_at.toISOString() }),
           aiLevel: row.ai_level,
           keepMessagesOutOfAi: row.keep_out,
+          notifications: row.notify,
           ...(row.notice_seen_at === null ? {} : { aiNoticeSeenAt: row.notice_seen_at.toISOString() }),
         })),
         discussionsStarted: started.rows.map((row) => ({
@@ -510,6 +603,11 @@ function exportRooms(declaration: ModuleErasure): ModuleExport {
         inhabitantAsks: askCount,
         // Which room and when, never whose message or what it said: the message belongs to its author.
         postVotes: postVotes.rows.map((row) => ({ room: row.room, votedAt: row.voted_at.toISOString() })),
+        reactionsGiven: reactions.rows.map((row) => ({
+          room: row.room,
+          kind: row.kind,
+          reactedAt: row.reacted_at.toISOString(),
+        })),
         usefulMarks: marks.rows.map((row) => ({ room: row.room, markedAt: row.marked_at.toISOString() })),
         constellationNameVotes: skyVotes.rows.map((row) => ({
           room: row.room,
@@ -522,6 +620,7 @@ function exportRooms(declaration: ModuleErasure): ModuleExport {
           votedAt: row.voted_at.toISOString(),
         })),
         watchTogether: watching.rows.map((row) => ({ room: row.room, day: row.day, you: row.role })),
+        lastHereInRooms: lastHere.rows.map((row) => ({ room: row.room, lastHereAt: row.last_seen_at.toISOString() })),
       };
     },
   );

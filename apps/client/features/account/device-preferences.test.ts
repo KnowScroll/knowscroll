@@ -8,6 +8,7 @@ describe('device preferences', () => {
       textSize: 'device',
       reelSound: true,
       readyNotices: true,
+      mentionBanners: true,
       appearance: 'dark',
       universeTrial: false,
       universeFrameRate: false,
@@ -22,6 +23,7 @@ describe('device preferences', () => {
           textSize: 'largest',
           reelSound: false,
           readyNotices: false,
+          mentionBanners: false,
           appearance: 'light',
           universeTrial: true,
           universeFrameRate: true,
@@ -35,6 +37,7 @@ describe('device preferences', () => {
       textSize: 'largest',
       reelSound: false,
       readyNotices: false,
+      mentionBanners: false,
       appearance: 'light',
       universeTrial: true,
       universeFrameRate: true,
@@ -69,6 +72,12 @@ describe('device preferences', () => {
     expect(needsRewrite(JSON.stringify(before))).toBe(false);
   });
 
+  it('start the room mention banner on, for a value stored before it existed or damaged', () => {
+    expect(parseDevicePreferences(JSON.stringify({ reelSound: false })).mentionBanners).toBe(true);
+    expect(parseDevicePreferences(JSON.stringify({ mentionBanners: 'no' })).mentionBanners).toBe(true);
+    expect(parseDevicePreferences(JSON.stringify({ mentionBanners: false })).mentionBanners).toBe(false);
+  });
+
   it('read a Universe switch that is not a true or false as off', () => {
     for (const stored of ['yes', 1, null, {}, []]) {
       const read = parseDevicePreferences(JSON.stringify({ universeTrial: stored, universeFrameRate: stored }));
@@ -79,7 +88,7 @@ describe('device preferences', () => {
 
   describe('carrying the Talk theme (D-151) over to Appearance (#666)', () => {
     const before = { motion: 'reduce', textSize: 'larger', reelSound: false, readyNotices: true };
-    const universe = { universeTrial: false, universeFrameRate: false };
+    const universe = { mentionBanners: true, universeTrial: false, universeFrameRate: false };
 
     it('turns Paper into Light and keeps every other choice', () => {
       expect(parseDevicePreferences(JSON.stringify({ ...before, talkTheme: 'paper' }))).toEqual({

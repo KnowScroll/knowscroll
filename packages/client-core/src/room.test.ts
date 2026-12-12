@@ -1,8 +1,9 @@
 import { ORPCError } from '@orpc/client';
-import { describe, expect, it } from 'vitest';
+import { QueryClient } from '@tanstack/react-query';
+import { describe, expect, it, vi } from 'vitest';
 import { problemDetails } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
-import { createRoom, readRoomTopics } from './room';
+import { createRoom, readRoomTopics, roomListKey } from './room';
 
 const id = (n: number) => `0199b000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const roomId = id(1);
@@ -47,7 +48,14 @@ function scopeOf(rooms: Api): AccountScope & { calls: { name: string; input: unk
       },
     ]),
   );
-  return { active: true, api: { rooms: wrapped }, calls } as unknown as AccountScope & {
+  const queryClient = new QueryClient();
+  return {
+    active: true,
+    api: { rooms: wrapped },
+    queryClient,
+    queryKey: (...parts: readonly (string | number)[]) => ['scope', 'test', ...parts],
+    calls,
+  } as unknown as AccountScope & {
     calls: { name: string; input: unknown }[];
   };
 }
@@ -160,6 +168,30 @@ describe('a room on the client', () => {
       aiLevel: 'quieter',
       keepOut: true,
     });
+  });
+
+  it('reads Talk’s room list again once a settings change is accepted, so the row shows the new setting', async () => {
+    const scope = scopeOf({
+      read: () => Promise.resolve(member),
+      preferences: () => Promise.resolve({ you: { aiLevel: 'lively', keepOut: false, notify: 'off' } }),
+    });
+    const invalidate = vi.spyOn(scope.queryClient, 'invalidateQueries');
+    const controller = createRoom({ scope, roomId, newId });
+    await controller.load();
+    expect(await controller.setPreferences({ notify: 'off' })).toBe(true);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: roomListKey(scope) });
+  });
+
+  it('leaves Talk’s room list alone when a settings change is not accepted', async () => {
+    const scope = scopeOf({
+      read: () => Promise.resolve(member),
+      preferences: () => Promise.reject(new TypeError('network')),
+    });
+    const invalidate = vi.spyOn(scope.queryClient, 'invalidateQueries');
+    const controller = createRoom({ scope, roomId, newId });
+    await controller.load();
+    expect(await controller.setPreferences({ notify: 'off' })).toBe(false);
+    expect(invalidate).not.toHaveBeenCalled();
   });
 
   it('retries an unconfirmed settings change with the same command', async () => {

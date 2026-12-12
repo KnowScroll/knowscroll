@@ -4,12 +4,12 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { ROOM_NOT_COVERED_LINE } from '@knowscroll/contracts';
 import { id } from './encounter-fixture';
-import { generalId, room, roomFixture, type RoomCall } from './rooms-fixture';
+import { channelList, generalId, room, roomFixture, type RoomCall } from './rooms-fixture';
 
 /**
- * The room as a place (v3 R-1) in the production export over labelled HTTP fixtures: General under the room's band, the
+ * The room as a place (v3 R-1, Rooms v6) in the production export over labelled HTTP fixtures: # general under the room's header, the
  * faces of who has the room open, the honest quiet pill, the AI notice once, the room menu with the member's own AI
- * settings, and D04's rail. Axe covers names, roles and contrast. With `KS_ROOM_SHOTS` set to a folder, each step also
+ * settings, and the desktop's three panes. Axe covers names, roles and contrast. With `KS_ROOM_SHOTS` set to a folder, each step also
  * saves a screenshot there (for the PR; never inside the repository).
  */
 const shotsFolder = process.env['KS_ROOM_SHOTS'];
@@ -34,15 +34,22 @@ async function seriousViolations(page: Page, within?: string) {
 }
 
 const callsTo = (calls: readonly RoomCall[], path: string) => calls.filter((call) => call.path === path);
+
+/** The room menu: from the list's band (the list is a sheet on a phone and the left pane on a desktop). */
+async function openRoomMenu(page: Page) {
+  const list = await channelList(page);
+  await list.getByRole('button', { name: 'Room menu' }).click();
+  await expect(page.getByTestId('room-menu')).toBeVisible();
+}
 const phone = { width: 390, height: 844 };
 const desktop = { width: 1440, height: 900 };
 
 test('a phone composer suggests actual AI residents and inserts a mention without sending', async ({ page }) => {
   const { calls, address } = await roomFixture(page, phone, { others: 0, lastMessageMinutesAgo: 30, noticeSeen: true });
   await page.goto(address);
-  const input = page.getByRole('textbox', { name: 'Message General' });
+  const input = page.getByRole('textbox', { name: 'Message # general' });
   await input.fill('@');
-  await expect(page.getByRole('menu', { name: 'AI residents to mention' })).toBeVisible();
+  await expect(page.getByRole('menu', { name: 'People and residents to mention' })).toBeVisible();
   await shoot(page, 'mention-phone-options');
   expect(await seriousViolations(page)).toEqual([]);
   await input.fill('@No');
@@ -73,9 +80,10 @@ test('desktop mention selection consumes Enter and Escape dismisses suggestions,
     noticeSeen: true,
   });
   await page.goto(address);
-  const input = page.getByRole('textbox', { name: 'Message General' });
+  const input = page.getByRole('textbox', { name: 'Message # general' });
+  // The menu draws the room's people before its residents (Asha, Kenji, then Nova and Halley): three steps down is Halley.
   await input.fill('@');
-  await input.press('ArrowDown');
+  for (let step = 0; step < 3; step += 1) await input.press('ArrowDown');
   await input.press('Enter');
   await expect(input).toHaveValue('@Halley ');
   expect(callsTo(calls, '/v1/rooms/discussions/send')).toHaveLength(0);
@@ -98,23 +106,84 @@ test('AI Off is visible while explicit mentions still work, without sending on s
     noticeSeen: true,
   });
   await page.goto(address);
+  await openRoomMenu(page);
+  await page.getByTestId('menu-ai').click();
   await page.getByRole('radio', { name: 'Off', exact: true }).click();
   await expect.poll(() => callsTo(calls, '/v1/rooms/preferences').length).toBe(1);
-  await page.getByRole('textbox', { name: 'Message General' }).fill('@');
+  await page.keyboard.press('Escape');
+  await page.getByRole('textbox', { name: 'Message # general' }).fill('@');
   const option = page.getByRole('menuitem', { name: /Mention Nova.*AI is Off/u });
   await expect(option).toBeEnabled();
   expect(await seriousViolations(page)).toEqual([]);
   await option.click();
-  await expect(page.getByRole('textbox', { name: 'Message General' })).toHaveValue('@Nova ');
+  await expect(page.getByRole('textbox', { name: 'Message # general' })).toHaveValue('@Nova ');
+  await openRoomMenu(page);
+  await page.getByTestId('menu-ai').click();
   await page.getByRole('switch', { name: 'Keep my messages out of what AI reads' }).click();
   await expect.poll(() => callsTo(calls, '/v1/rooms/preferences').length).toBe(2);
-  await page.getByRole('textbox', { name: 'Message General' }).fill('@');
+  await page.keyboard.press('Escape');
+  await page.getByRole('textbox', { name: 'Message # general' }).fill('@');
   await expect(page.getByRole('menuitem', { name: /Mention Nova.*kept out/u })).toBeDisabled();
   expect(callsTo(calls, '/v1/rooms/discussions/send')).toHaveLength(0);
 });
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+});
+
+test('a member replies to a message, reacts, and mentions a person who is here, and the mention shows as a chip', async ({
+  page,
+}) => {
+  const { calls, address } = await roomFixture(page, desktop, {
+    others: 1,
+    lastMessageMinutesAgo: 30,
+    noticeSeen: true,
+  });
+  await page.goto(address);
+  await expect(page.getByText('Huh. Then what is it?')).toBeVisible();
+
+  // Reply: from the menu, with the bar above the box naming whom it answers.
+  await openOptions(page, 3);
+  await expect(page.getByRole('button', { name: 'Spark', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Reply', exact: true }).click();
+  await expect(page.getByTestId('reply-chip')).toContainText('Replying to Asha');
+  const input = page.getByRole('textbox', { name: 'Message # general' });
+
+  // Mention: Asha has the room open, so she is under "Here now"; the draft holds her handle.
+  await input.fill('@ci.');
+  await expect(
+    page
+      .getByRole('menu', { name: 'People and residents to mention' })
+      .getByRole('group', { name: 'Here now', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Mention Asha, in the room now', exact: true }).click();
+  await expect(input).toHaveValue('@ci.asha ');
+  expect(await seriousViolations(page)).toEqual([]);
+  await input.fill('@ci.asha it is both, I think');
+  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await expect.poll(() => callsTo(calls, '/v1/rooms/discussions/send').length).toBe(1);
+  expect(callsTo(calls, '/v1/rooms/discussions/send')[0]?.body).toMatchObject({
+    replyTo: messageIds(3),
+    body: { kind: 'text', text: '@ci.asha it is both, I think' },
+  });
+  await expect(page.getByTestId('reply-chip')).toHaveCount(0);
+  await expect(page.getByLabel('mentions Asha')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Reply to Asha: Huh\. Then what is it\?/u })).toBeVisible();
+
+  // React: from the menu, then a tap on the pill takes it back.
+  await openOptions(page, 3);
+  await page.getByRole('button', { name: 'Spark', exact: true }).click();
+  const pill = page.getByRole('button', { name: 'Spark, 1 person, including you' });
+  await expect(pill).toBeVisible();
+  expect(callsTo(calls, '/v1/rooms/discussions/react')[0]?.body).toMatchObject({
+    messageId: messageIds(3),
+    kind: 'spark',
+    present: true,
+  });
+  await shoot(page, 'reply-reaction-mention-desktop');
+  await pill.click();
+  await expect(pill).toHaveCount(0);
+  expect(callsTo(calls, '/v1/rooms/discussions/react')[1]?.body).toMatchObject({ kind: 'spark', present: false });
 });
 
 test('on a phone a member lands in General under the room’s band, sees the notice once, and says the room is open', async ({
@@ -126,11 +195,12 @@ test('on a phone a member lands in General under the room’s band, sees the not
     noticeSeen: false,
   });
   await page.goto(address);
-  await expect(page.getByTestId('campfire-header')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Space room, room menu' })).toBeVisible();
+  await expect(page.getByTestId('channel-header')).toBeVisible();
+  // The title names the room over the channel you are in, and opens the list.
+  await expect(page.getByRole('button', { name: 'Channels and threads in this room' })).toContainText('general');
   // Two people here: named faces and no number. Nothing says "online".
-  await expect(page.getByTestId('here-caption')).toHaveText('You and Asha are here');
-  await expect(page.getByTestId('campfire-subline')).toHaveText(/Open to everyone/i);
+  await expect(page.getByRole('button', { name: 'Who is here: Asha. Residents: Nova, Halley' })).toBeVisible();
+  await expect(page.getByTestId('channel-subline')).toHaveText('Space room');
   await expect(page.getByText(/online/i)).toHaveCount(0);
   await expect(page.getByTestId('quiet-pill')).toHaveText(/Quiet right now · last person wrote 3 h ago/i);
   await expect(page.getByText('Huh. Then what is it?')).toBeVisible();
@@ -143,7 +213,7 @@ test('on a phone a member lands in General under the room’s band, sees the not
   await page.getByTestId('ai-notice-ack').click();
   await expect(page.getByTestId('ai-notice')).toHaveCount(0);
   expect(callsTo(calls, '/v1/rooms/preferences')[0]?.body).toMatchObject({ noticeSeen: true });
-  await shoot(page, 'phone-2-campfire');
+  await shoot(page, 'phone-2-general');
   // There is no Ask bar: residents are asked by @mention or from a message's menu, and the messages keep at least 60 % of the screen.
   await page.getByTestId('room-messages').waitFor();
   await expect(page.getByTestId('inhabitants-toggle')).toHaveCount(0);
@@ -164,8 +234,8 @@ test('every room has a face: its emblem and band in its own colours on a phone a
   await page.goto(address);
   await expect(page.getByTestId('room-emblem')).toBeVisible();
   // The band is the kit's ground (midnight), and the room's name on it is the kit's ink (cream).
-  await expect(page.getByTestId('campfire-header')).toHaveCSS('background-color', 'rgb(4, 10, 23)');
-  await expect(page.getByRole('button', { name: 'Space room, room menu' })).toBeVisible();
+  await expect(page.getByTestId('channel-header')).toHaveCSS('background-color', 'rgb(4, 10, 23)');
+  await expect(page.getByRole('button', { name: 'Channels and threads in this room' })).toBeVisible();
   await expect(page.getByTestId('room-motif')).toBeAttached();
   // The mark sits in the head of the resident's own message, beside its name and its AI label.
   const head = page.getByTestId('resident-header');
@@ -178,8 +248,8 @@ test('every room has a face: its emblem and band in its own colours on a phone a
   await page.setViewportSize(desktop);
   await page.reload();
   await expect(page.getByTestId('room-rail')).toBeVisible();
-  await expect(page.getByTestId('room-header')).toHaveCSS('background-color', 'rgb(4, 10, 23)');
-  await expect(page.getByTestId('room-emblem')).toBeVisible();
+  await expect(page.getByTestId('channel-list-band')).toHaveCSS('background-color', 'rgb(4, 10, 23)');
+  await expect(page.getByTestId('channel-list-emblem')).toBeVisible();
   await shoot(page, 'desktop-face-space');
   expect(await seriousViolations(page)).toEqual([]);
 });
@@ -193,9 +263,9 @@ test('a room with a light face keeps its words readable on its band, on a phone 
     face: 'history',
   });
   await page.goto(address);
-  await expect(page.getByTestId('campfire-header')).toHaveCSS('background-color', 'rgb(244, 237, 216)');
-  await expect(page.getByRole('button', { name: 'Space room, room menu' })).toBeVisible();
-  await expect(page.getByTestId('here-caption')).toBeVisible();
+  await expect(page.getByTestId('channel-header')).toHaveCSS('background-color', 'rgb(244, 237, 216)');
+  await expect(page.getByRole('button', { name: 'Channels and threads in this room' })).toBeVisible();
+  await expect(page.getByTestId('people-open')).toBeVisible();
   await expect(page.getByTestId('quiet-pill')).toBeVisible();
   await shoot(page, 'phone-face-history');
   // Axe judges the contrast of the name, the caption and the pill on the paper ground, in the kit's ink.
@@ -216,8 +286,8 @@ test('a server that sends no face keeps the dark band and draws no emblem or mar
     face: 'none',
   });
   await page.goto(address);
-  await expect(page.getByTestId('campfire-header')).toBeVisible();
-  await expect(page.getByTestId('campfire-header')).toHaveCSS('background-color', 'rgb(4, 10, 23)');
+  await expect(page.getByTestId('channel-header')).toBeVisible();
+  await expect(page.getByTestId('channel-header')).toHaveCSS('background-color', 'rgb(4, 10, 23)');
   await expect(page.getByTestId('room-emblem')).toHaveCount(0);
   await expect(page.getByTestId('room-motif')).toHaveCount(0);
   await expect(page.getByTestId('resident-mark')).toHaveCount(0);
@@ -260,26 +330,27 @@ test('a room draws its kit and asks for no picture', async ({ page }) => {
 test('it says a number only from three people here', async ({ page }) => {
   const { address } = await roomFixture(page, phone, { others: 3, lastMessageMinutesAgo: 1, noticeSeen: true });
   await page.goto(address);
-  await expect(page.getByTestId('campfire-subline')).toHaveText(/A room · 4 here/i);
-  await expect(page.getByTestId('here-caption')).toHaveText('4 here');
+  await expect(page.getByTestId('channel-subline')).toHaveText('Space room · 4 here');
   // Talking now: no quiet pill and no notice.
   await expect(page.getByTestId('quiet-pill')).toHaveCount(0);
   await expect(page.getByTestId('ai-notice')).toHaveCount(0);
   await shoot(page, 'phone-3-four-here');
 });
 
-test('the room menu holds About, Guidelines, AI here, Members, Pins and Topics, and saves the AI settings', async ({
+test('the room menu holds About and guidelines, AI here, Pins and Room sky, and saves the AI settings', async ({
   page,
 }) => {
   const { calls, address } = await roomFixture(page, phone, { others: 1, lastMessageMinutesAgo: 2, noticeSeen: true });
   await page.goto(address);
-  await page.getByRole('button', { name: 'Space room, room menu' }).click();
+  await openRoomMenu(page);
   const menu = page.getByRole('dialog');
   await expect(menu).toBeVisible();
-  for (const label of ['About', 'Guidelines', 'AI here', 'Members', 'Pins', 'Topics'])
+  for (const label of ['About and guidelines', 'AI here', 'Pins', 'Room sky'])
     await expect(menu.getByText(label, { exact: true }).first()).toBeVisible();
-  await expect(page.getByTestId('menu-members')).toContainText('24');
   await expect(page.getByTestId('menu-pins')).toContainText('1');
+  // What is not built yet, or has moved, is not there.
+  for (const gone of ['menu-members', 'menu-topics', 'menu-feed', 'menu-share', 'menu-notifications'])
+    await expect(page.getByTestId(gone)).toHaveCount(0);
   await page.waitForTimeout(400);
   await shoot(page, 'phone-4-room-menu');
   expect(await seriousViolations(page, '[role="dialog"]')).toEqual([]);
@@ -301,18 +372,29 @@ test('the room menu holds About, Guidelines, AI here, Members, Pins and Topics, 
   await expect(page.getByText('Dark matter or modified gravity?')).toBeVisible();
 });
 
-test('on a desktop the rail has General first, the member’s AI settings and the total, and Here now is on the right', async ({
+test('on a desktop the list has # general first and marked, the people are on the right, and your rooms are above the list', async ({
   page,
 }) => {
-  const { address } = await roomFixture(page, desktop, { others: 2, lastMessageMinutesAgo: 1, noticeSeen: true });
+  // Ravi, Asha and Kenji are here; Mira is a member who was in the room before and is not here now.
+  const { address } = await roomFixture(page, desktop, {
+    others: 2,
+    absent: 1,
+    lastMessageMinutesAgo: 1,
+    noticeSeen: true,
+  });
   await page.goto(address);
   await expect(page.getByTestId('room-workspace')).toBeVisible();
-  await expect(page.getByTestId('general-row')).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByTestId(`channel-row-${generalId}`)).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('Huh. Then what is it?')).toBeVisible();
-  await expect(page.getByTestId('rail-members')).toHaveText('Members · 24');
-  await expect(page.getByTestId('rail-ai-here')).toBeVisible();
-  await expect(page.getByTestId('here-now')).toContainText('Ravi (you)');
-  await expect(page.getByTestId('here-now')).toContainText('Here now · 3');
+  await expect(page.getByTestId('your-rooms')).toContainText('Space room');
+  // The member's own AI settings are in the room menu, not in the pane.
+  await expect(page.getByTestId('rail-ai-here')).toHaveCount(0);
+  const people = page.getByTestId('people-panel');
+  await expect(people).toContainText('Here now · 3');
+  await expect(people).toContainText('Ravi (you)');
+  await expect(people).toContainText('Not here now · 1');
+  await expect(people).toContainText('Mira');
+  await expect(people).toContainText('here last night');
   await expect(page.getByText(/online/i)).toHaveCount(0);
   await shoot(page, 'desktop-1-room');
   expect(await seriousViolations(page)).toEqual([]);
@@ -496,17 +578,19 @@ test('the topics list is a forum: tags, replies and who spoke last, sorted Hot, 
     topics: true,
   });
   await page.goto(address);
-  await page.getByRole('button', { name: 'Space room, room menu' }).click();
-  await page.getByTestId('menu-topics').click();
-  const menu = page.getByRole('dialog');
+  // The list names the threads, and "All N" opens every one of them with the sorts and tags that live only there.
+  const list = await channelList(page);
+  await expect(list.getByTestId(`channel-row-${topicIds(3)}`)).toContainText('question · 7 replies');
+  await list.getByRole('link', { name: /^All \d+ threads$/u }).click();
+  await expect(page).toHaveURL(new RegExp(`/rooms/${room.roomId}/threads$`, 'u'));
+  const menu = page.getByTestId('topics-screen');
   await expect(menu.getByTestId(`discussion-${topicIds(2)}`)).toContainText('Pinned by the moderator');
   await expect(menu.getByTestId(`discussion-${topicIds(2)}`)).toContainText('8 replies · last: Halley');
   await expect(menu.getByTestId(`discussion-${topicIds(2)}`)).toContainText('9 useful');
   await expect(menu.getByTestId(`discussion-${topicIds(4)}`)).toContainText('No replies yet');
   await expect(menu.getByTestId('sort-hot')).toHaveAttribute('aria-checked', 'true');
-  await page.waitForTimeout(400);
   await shoot(page, 'phone-12-topics');
-  expect(await seriousViolations(page, '[role="dialog"]')).toEqual([]);
+  expect(await seriousViolations(page)).toEqual([]);
 
   await menu.getByTestId('sort-unanswered').click();
   await expect.poll(() => callsTo(calls, '/v1/rooms/topics/list').at(-1)?.body['sort']).toBe('unanswered');
@@ -521,7 +605,7 @@ test('the topics list is a forum: tags, replies and who spoke last, sorted Hot, 
   await expect(menu.getByTestId(`discussion-${topicIds(2)}`)).toHaveCount(0);
   await expect(menu.getByTestId('new-topic')).toBeVisible();
 
-  // Picking a topic closes the menu and opens the topic: the sheet is never left over it.
+  // Picking a topic opens it, and no sheet is left over it.
   await menu.getByTestId(`discussion-${topicIds(3)}`).click();
   await expect(page).toHaveURL(new RegExp(`/rooms/${room.roomId}/t/${topicIds(3)}`));
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -530,7 +614,7 @@ test('the topics list is a forum: tags, replies and who spoke last, sorted Hot, 
 test('the room menu shows the limits to everyone, and says asked turns have their own', async ({ page }) => {
   await roomFixture(page, phone, { others: 1, lastMessageMinutesAgo: 2, noticeSeen: true });
   await page.goto(`/rooms/${room.roomId}`);
-  await page.getByRole('button', { name: 'Space room, room menu' }).click();
+  await openRoomMenu(page);
   await page.getByTestId('menu-ai').click();
   await expect(page.getByTestId('limits-asked')).toContainText('10 asks an hour each');
   await expect(page.getByTestId('limits-asked')).toContainText('80 a day for the room');
@@ -619,7 +703,7 @@ test('while the resident is still writing the card says so, and for a Quieter me
   await expect(page.getByTestId('away-text')).toBeVisible();
 });
 
-test('on a desktop the topics list sits in the rail, the card and the asked answer are in General, and the away card leads', async ({
+test('on a desktop the threads sit in the list, the card and the asked answer are in # general, and the away card leads', async ({
   page,
 }) => {
   await roomFixture(page, desktop, {
@@ -634,8 +718,42 @@ test('on a desktop the topics list sits in the rail, the card and the asked answ
   await expect(page.getByTestId('room-workspace')).toBeVisible();
   await expect(page.getByTestId(`topic-card-${topicIds(3)}`).first()).toBeVisible();
   await expect(page.getByTestId('resident-asked')).toHaveText('Asked by Asha · Challenge');
-  await expect(page.getByTestId('sort-hot')).toBeVisible();
-  await expect(page.getByTestId(`discussion-${topicIds(2)}`)).toContainText('9 useful');
+  await expect(page.getByTestId(`channel-row-${topicIds(3)}`)).toContainText(
+    'Could we ever detect dark matter directly?',
+  );
+  await expect(page.getByTestId(`channel-row-${topicIds(2)}`)).toContainText('pinned');
+  await expect(page.getByTestId('away-card')).toBeVisible();
   await shoot(page, 'desktop-3-asks-topics-away');
   expect(await seriousViolations(page)).toEqual([]);
+});
+
+test('another person’s mention gives the room row an "@ 1" badge and a banner; opening the room clears both', async ({
+  page,
+}) => {
+  const fixture = await roomFixture(page, phone, { others: 0, lastMessageMinutesAgo: 30, noticeSeen: true });
+  await page.goto('/conversations');
+  const row = page.getByTestId(`talk-room-${room.roomId}`);
+  await expect(row).toBeVisible();
+  await expect(page.getByTestId(`talk-room-mentions-${room.roomId}`)).toHaveCount(0);
+  await expect(page.getByTestId('notice-banner')).toHaveCount(0);
+  // Omar mentions the person; the app reads Talk again when the page comes back into view (a hint does the same).
+  fixture.mentionArrives();
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByTestId(`talk-room-mentions-${room.roomId}`)).toHaveText('@ 1');
+  await expect(row).toHaveAccessibleName(/1 mention/u);
+  const banner = page.getByTestId('notice-banner');
+  await expect(banner).toContainText('Space room · now');
+  await expect(banner).toContainText('Omar mentioned you');
+  await expect(banner).toContainText('Ravi did Part 2');
+  await shoot(page, 'mention-banner-and-badge');
+  expect(await seriousViolations(page)).toEqual([]);
+  // Opening the room reads it: the banner is never shown inside the room it is about, and the badge is gone on the way back.
+  await row.click();
+  await expect(page.getByRole('textbox', { name: 'Message # general' })).toBeVisible();
+  await expect(banner).toHaveCount(0);
+  await expect.poll(() => fixture.calls.some((call) => call.path === '/v1/notices/mark-read')).toBe(true);
+  await page.goBack();
+  await expect(row).toBeVisible();
+  await expect(page.getByTestId(`talk-room-mentions-${room.roomId}`)).toHaveCount(0);
+  await expect(banner).toHaveCount(0);
 });

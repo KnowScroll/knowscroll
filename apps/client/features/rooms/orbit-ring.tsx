@@ -8,12 +8,19 @@ import { content } from '@knowscroll/design-tokens';
  * it, so a resident is never mistaken for a person. It has its own name for a screen reader ("Agent ring"), read before the
  * label that says what kind of agent it is; it never relies on colour.
  */
-export function OrbitRing({ size = 18 }: { readonly size?: number }) {
+export function OrbitRing({
+  size = 18,
+  label = 'Agent ring',
+}: {
+  readonly size?: number;
+  /** What a screen reader says for it; the people panel names the mark "resident, AI". */
+  readonly label?: string;
+}) {
   return (
     <View
       accessible
       role="img"
-      accessibilityLabel="Agent ring"
+      accessibilityLabel={label}
       testID="orbit-ring"
       style={[styles.ring, { width: size, height: size }]}
     >

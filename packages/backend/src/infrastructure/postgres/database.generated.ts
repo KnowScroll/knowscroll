@@ -1227,6 +1227,19 @@ export interface IdentityUniverses {
   status: Generated<string>;
 }
 
+export interface NoticesNotices {
+  account_id: string;
+  actor_account_id: string | null;
+  actor_resident: string | null;
+  created_at: Timestamp;
+  discussion_id: string | null;
+  kind: string;
+  message_sequence: Int8 | null;
+  notice_id: string;
+  read_at: Timestamp | null;
+  room_id: string;
+}
+
 export interface OpsBusinessRuns {
   closed_at: Timestamp | null;
   created_at: Timestamp | null;
@@ -1969,6 +1982,13 @@ export interface RoomsDebateVotes {
   voted_at: Timestamp;
 }
 
+export interface RoomsDiscussionReads {
+  account_id: string;
+  discussion_id: string;
+  read_at: Timestamp;
+  read_through_sequence: Int8;
+}
+
 export interface RoomsDiscussions {
   answer_noticed_at: Timestamp | null;
   created_at: Timestamp;
@@ -2006,8 +2026,27 @@ export interface RoomsMembers {
   joined_at: Timestamp;
   keep_out: Generated<boolean>;
   notice_seen_at: Timestamp | null;
+  notify: Generated<string>;
   role: Generated<string>;
   room_id: string;
+}
+
+export interface RoomsMessageMentions {
+  account_id: string | null;
+  discussion_id: string;
+  length: number;
+  message_sequence: Int8;
+  resident: string | null;
+  start_at: number;
+  target_kind: string;
+}
+
+export interface RoomsMessageReactions {
+  account_id: string;
+  discussion_id: string;
+  kind: string;
+  message_sequence: Int8;
+  reacted_at: Timestamp;
 }
 
 export interface RoomsMessages {
@@ -2025,6 +2064,7 @@ export interface RoomsMessages {
   message_id: string;
   note: string | null;
   recorded_at: Timestamp;
+  reply_to_sequence: Int8 | null;
   sequence: Int8;
   topic_discussion_id: string | null;
   trigger: string | null;
@@ -2755,6 +2795,7 @@ export interface DB {
   "identity.sessions": IdentitySessions;
   "identity.sign_in_links": IdentitySignInLinks;
   "identity.universes": IdentityUniverses;
+  "notices.notices": NoticesNotices;
   "ops.business_runs": OpsBusinessRuns;
   "ops.feedback_reports": OpsFeedbackReports;
   "ops.geography_runs": OpsGeographyRuns;
@@ -2807,9 +2848,12 @@ export interface DB {
   "rooms.constellations": RoomsConstellations;
   "rooms.debate_votes": RoomsDebateVotes;
   "rooms.debates": RoomsDebates;
+  "rooms.discussion_reads": RoomsDiscussionReads;
   "rooms.discussions": RoomsDiscussions;
   "rooms.invitations": RoomsInvitations;
   "rooms.members": RoomsMembers;
+  "rooms.message_mentions": RoomsMessageMentions;
+  "rooms.message_reactions": RoomsMessageReactions;
   "rooms.message_snippets": RoomsMessageSnippets;
   "rooms.message_useful": RoomsMessageUseful;
   "rooms.messages": RoomsMessages;

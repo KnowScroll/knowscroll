@@ -400,10 +400,19 @@ describe('the room as a place (real PostgreSQL)', () => {
       at(start);
       const { roomId } = await seedRoom(world);
       const [asha] = await joined(world, roomId, 1);
-      expect((await memberView(world, asha!, roomId)).you).toEqual({ aiLevel: 'lively', keepOut: false });
+      expect((await memberView(world, asha!, roomId)).you).toEqual({
+        aiLevel: 'lively',
+        notify: 'mentions',
+        keepOut: false,
+      });
 
       const first = unwrap(await setPreferences(world, asha!, roomId, { noticeSeen: true }));
-      expect(first.you).toEqual({ aiLevel: 'lively', keepOut: false, noticeSeenAt: world.clock.now.toISOString() });
+      expect(first.you).toEqual({
+        aiLevel: 'lively',
+        notify: 'mentions',
+        keepOut: false,
+        noticeSeenAt: world.clock.now.toISOString(),
+      });
       // Reading it again later does not move the time it was first read.
       at('2026-10-24T09:00:00Z');
       unwrap(await setPreferences(world, asha!, roomId, { noticeSeen: true }));

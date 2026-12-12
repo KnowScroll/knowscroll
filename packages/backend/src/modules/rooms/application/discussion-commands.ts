@@ -5,8 +5,10 @@ import {
   HideRoomMessageSchema,
   MarkUsefulSchema,
   PinDiscussionSchema,
+  ReactToRoomMessageSchema,
   RoomMessageAcceptanceSchema,
   RoomMessageHidingAcceptanceSchema,
+  RoomReactionAcceptanceSchema,
   SendRoomMessageSchema,
   UsefulAcceptanceSchema,
   type NewDebate,
@@ -16,7 +18,7 @@ import {
 import type { z } from 'zod';
 import type { SnippetAnchorInput, StoredSnippetAnchor } from '../../content/public.js';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
-import { isGreetingOnly, mentionedResident } from '../domain/asks.js';
+import { planReaction, resolveReplyTarget, type ReactionStore } from '../../messages/public.js';
 import { NOT_COVERED_LINE } from '../domain/answer-support.js';
 import { closesAtOf, debateStartProblem } from '../domain/debate.js';
 import { roomAcceptsPosts } from '../domain/membership.js';
@@ -26,6 +28,8 @@ import { usefulEarnsStar } from '../domain/sky.js';
 import { askDecisionFor, queueAsk } from './ask-turn.js';
 import { scheduleCastCheck } from './cast-schedule.js';
 import { receiptBase, runCommand } from './command.js';
+import { isGreetingOnly } from './greetings.js';
+import { askedResident, recordMentionNotices, storedMentionsOf } from './mentions.js';
 import { awardStar } from './sky.js';
 import {
   ok,
@@ -173,6 +177,25 @@ export function makeDiscussionCommands(p: RoomPorts) {
     return discussion === undefined ? refuse('unavailable') : ok(discussion);
   }
 
+  /**
+   * The rooms store as the shared reply and reaction rules see it: the scope is the discussion, which the store looks the
+   * message up inside, so a message of another discussion or room is simply not found. A message the caller blocked the author
+   * of is collapsed for them, so for them it is as good as removed: a reply or a reaction to it is `unavailable`.
+   */
+  function messageRules(scope: PersonalScopeTx, accountId: string): ReactionStore<RoomLock> {
+    return {
+      async messageRef(lock, discussionId, messageId) {
+        const ref = await p.discussions.messageRef(lock, discussionId, messageId);
+        if (ref === undefined) return undefined;
+        const author = ref.authorAccountId;
+        const blocked = !ref.removed && author !== null && (await p.blocked(scope, accountId, [author])).has(author);
+        return { sequence: ref.sequence, removed: ref.removed || blocked };
+      },
+      hasReaction: (lock, reaction) => p.discussions.hasReaction(lock, reaction),
+      setReaction: (lock, reaction) => p.discussions.setReaction(lock, reaction),
+    };
+  }
+
   return {
     /**
      * Starts a discussion in a room that is open: about a topic in words, about a Reel or Scroll the
@@ -245,7 +268,8 @@ export function makeDiscussionCommands(p: RoomPorts) {
     /**
      * Sends a text message, a card for current content, or a snippet. A snippet is checked against
      * the exact current revision and the discussion's own content; the message and its anchor commit
-     * together. A text message that names a resident (@Nova, @Halley) asks it, within the asked-turn bounds (D-167);
+     * together. A text message may answer another message of the same discussion, and it stores the people and residents its
+     * text names (the members and cast of the room now) and leaves an in-app notice for each person it names who should hear of it. A text message that names a resident (@Nova, @Halley) asks it, within the asked-turn bounds (D-167);
      * one that reads as a question or a strong claim queues the check of whether a resident answers it, in the same
      * transaction (D-164). Sending is not consumption evidence for anyone.
      */
@@ -276,6 +300,14 @@ export function makeDiscussionCommands(p: RoomPorts) {
             if (checked.kind === 'refused') return checked;
             snippet = checked.value;
           }
+          // A reply answers an available message of this discussion; anything else is the same `unavailable`, and nothing is written.
+          const target = await resolveReplyTarget(
+            messageRules(scope, owner.accountId),
+            lock,
+            command.discussionId,
+            command.replyTo,
+          );
+          if (target.kind === 'unavailable') return refuse('unavailable');
           return ok(async () => {
             const messageId = p.newId();
             const starterGreeting = body.kind === 'text' && found.value.kind === 'general' && isGreetingOnly(body.text);
@@ -305,13 +337,37 @@ export function makeDiscussionCommands(p: RoomPorts) {
               commandId: command.commandId,
               authorAccountId: owner.accountId,
               recordedAt: now,
+              ...(target.sequence === undefined ? {} : { replyToSequence: target.sequence }),
               ...(body.kind === 'text'
                 ? { text: body.text }
                 : { content: body.target, ...(body.note === undefined ? {} : { note: body.note }) }),
             });
             if (snippet !== undefined) await p.discussions.saveSnippet(lock, messageId, snippet);
             if (body.kind === 'text') {
-              const mention = mentionedResident(body.text, standing.room.cast);
+              // What the text names is checked now, against who is in the room now, and stored with the message.
+              const mentions = await storedMentionsOf(body.text, standing.room.cast, {
+                handles: (names) => p.people.byHandles(scope, names),
+                currentMembers: (accountIds) => p.rooms.membersAmong(lock, accountIds),
+              });
+              await p.discussions.saveMentions(lock, command.discussionId, stored.sequence, mentions);
+              // The people it names who should hear of it get an in-app notice in this same transaction, after the message and its
+              // mentions are written; each recipient's inbox is hinted last, in account order (see the rooms README, "Lock order").
+              await recordMentionNotices(
+                {
+                  notifyAmong: (accountIds) => p.rooms.notifyAmong(lock, accountIds),
+                  blockers: (accountIds) => p.blockers(scope, owner.accountId, accountIds),
+                  record: (notices, at) => p.notices.record(scope, notices, at),
+                },
+                {
+                  mentions,
+                  authorAccountId: owner.accountId,
+                  roomId: command.roomId,
+                  discussionId: command.discussionId,
+                  messageSequence: stored.sequence,
+                  now,
+                },
+              );
+              const mention = askedResident(mentions, standing.room.cast);
               // A message that names a resident is addressed to it: it is an ask (within the asked bounds), and no
               // resident also decides on its own whether to answer the same words.
               if (mention !== undefined || followUp !== undefined) {
@@ -450,6 +506,58 @@ export function makeDiscussionCommands(p: RoomPorts) {
               messageId: command.messageId,
               useful: command.useful,
               ...(awarded ? { star: true as const } : {}),
+            });
+          });
+        },
+      });
+    },
+
+    /**
+     * Puts one of the five reactions on a message of a discussion, or takes it off. The wanted state is the command, so a
+     * repeat (a retry, a second tap, another device) is accepted without a change; a change gives the message a fresh change
+     * number, so everyone's catch-up reads it again. It needs the standing to send and a message that is shown to the caller.
+     * Only people react. It is conversation: no evidence for anyone.
+     */
+    react(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomReactionAcceptanceSchema>>> {
+      const parsed = ReactToRoomMessageSchema.safeParse(input);
+      if (!parsed.success) return Promise.resolve(refuse('invalid_input'));
+      const command = parsed.data;
+      return runCommand(p, authority, {
+        operation: 'rooms.message-react',
+        commandId: command.commandId,
+        roomId: command.roomId,
+        request: command,
+        acceptance: RoomReactionAcceptanceSchema,
+        requires: 'member',
+        mode: 'read',
+        async decide({ scope, entered, now }) {
+          const { lock, owner, standing } = entered;
+          if (!roomAcceptsPosts(standing.room.status)) return refuse('unavailable');
+          const found = await discussionOf(lock, command.discussionId);
+          if (found.kind === 'refused') return found;
+          const plan = await planReaction(messageRules(scope, owner.accountId), lock, {
+            scopeId: command.discussionId,
+            messageId: command.messageId,
+            accountId: owner.accountId,
+            kind: command.kind,
+            present: command.present,
+            now,
+          });
+          if (plan.kind === 'unavailable') return refuse('unavailable');
+          return ok(async () => {
+            if (plan.changed) {
+              await plan.apply();
+              await p.rooms.announce(lock, now);
+            }
+            return RoomReactionAcceptanceSchema.parse({
+              ...receiptBase(scope, now, command.commandId),
+              operation: 'message.react',
+              roomId: command.roomId,
+              discussionId: command.discussionId,
+              messageId: command.messageId,
+              kind: command.kind,
+              present: command.present,
+              changed: plan.changed,
             });
           });
         },

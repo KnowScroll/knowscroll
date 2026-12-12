@@ -3,6 +3,7 @@ import { BlockStateSnapshot } from '@knowscroll/scroll-model';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { sharedTransactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import type { StoredSnippetAnchor } from '../../content/public.js';
+import type { MessageReactionKind } from '@knowscroll/contracts';
 import type {
   Counters,
   DiscussionFigures,
@@ -10,6 +11,7 @@ import type {
   DiscussionStore,
   MessageRow,
   RoomLock,
+  StoredMention,
   WindowMessage,
 } from '../application/ports.js';
 import { contributionKindOf, discussionKindOf, inhabitantOf, messageTriggerOf, topicTagOf } from './columns.js';
@@ -92,6 +94,7 @@ interface MessageColumns {
   note: string | null;
   trigger: string | null;
   topic_discussion_id: string | null;
+  reply_to_sequence: string | null;
 }
 
 const MESSAGE_COLUMNS = [
@@ -110,6 +113,7 @@ const MESSAGE_COLUMNS = [
   'note',
   'trigger',
   'topic_discussion_id',
+  'reply_to_sequence',
 ] as const;
 
 const messageOf = (row: MessageColumns): MessageRow => ({
@@ -130,6 +134,7 @@ const messageOf = (row: MessageColumns): MessageRow => ({
   note: row.note,
   trigger: row.trigger === null ? null : messageTriggerOf(row.trigger),
   topicDiscussionId: row.topic_discussion_id,
+  replyToSequence: row.reply_to_sequence === null ? null : Number(row.reply_to_sequence),
 });
 
 const trxOf = (lock: RoomLock): Transaction<Database> => sharedTransactionOf(lock.shared);
@@ -313,6 +318,7 @@ export const discussionStore: DiscussionStore = {
         'message.note',
         'message.trigger',
         'message.topic_discussion_id',
+        'message.reply_to_sequence',
       ])
       .where('discussion.room_id', '=', lock.roomId)
       .where('message.hidden_at', 'is', null)
@@ -508,6 +514,7 @@ export const discussionStore: DiscussionStore = {
               author_kind: 'person',
               author_account_id: message.authorAccountId,
               command_id: message.commandId,
+              ...(message.replyToSequence === undefined ? {} : { reply_to_sequence: String(message.replyToSequence) }),
               ...(message.topicDiscussionId !== undefined
                 ? { topic_discussion_id: message.topicDiscussionId }
                 : message.text === undefined
@@ -549,6 +556,138 @@ export const discussionStore: DiscussionStore = {
       .where('message_id', '=', messageId)
       .executeTakeFirst();
     return row === undefined ? undefined : messageOf(row);
+  },
+
+  async messageRef(lock, discussionId, messageId) {
+    const row = await trxOf(lock)
+      .selectFrom('rooms.messages as message')
+      .innerJoin('rooms.discussions as discussion', 'discussion.discussion_id', 'message.discussion_id')
+      .select([
+        'message.sequence',
+        'message.author_kind',
+        'message.author_account_id',
+        'message.hidden_at',
+        'message.topic_discussion_id',
+      ])
+      .where('discussion.room_id', '=', lock.roomId)
+      .where('message.discussion_id', '=', discussionId)
+      .where('message.message_id', '=', messageId)
+      .executeTakeFirst();
+    if (row === undefined) return undefined;
+    // A resident's message has no account and is not a tombstone; a person's message with no account is one (D-051's erasure).
+    const tombstone = row.author_kind === 'person' && row.author_account_id === null;
+    return {
+      sequence: Number(row.sequence),
+      removed: row.hidden_at !== null || tombstone || row.topic_discussion_id !== null,
+      authorAccountId: row.author_account_id,
+    };
+  },
+
+  async messagesAt(lock, discussionId, sequences) {
+    if (sequences.length === 0) return [];
+    const rows = await trxOf(lock)
+      .selectFrom('rooms.messages')
+      .select(MESSAGE_COLUMNS)
+      .where('discussion_id', '=', discussionId)
+      .where('sequence', 'in', sequences.map(String))
+      .execute();
+    return rows.map(messageOf);
+  },
+
+  async hasReaction(lock, reaction) {
+    const row = await trxOf(lock)
+      .selectFrom('rooms.message_reactions')
+      .select('kind')
+      .where('discussion_id', '=', reaction.scopeId)
+      .where('message_sequence', '=', String(reaction.sequence))
+      .where('account_id', '=', reaction.accountId)
+      .where('kind', '=', reaction.kind)
+      .executeTakeFirst();
+    return row !== undefined;
+  },
+
+  async setReaction(lock, reaction) {
+    const trx = trxOf(lock);
+    const where = { discussion_id: reaction.scopeId, message_sequence: String(reaction.sequence) };
+    if (reaction.present)
+      await trx
+        .insertInto('rooms.message_reactions')
+        .values({ ...where, account_id: reaction.accountId, kind: reaction.kind, reacted_at: reaction.now })
+        .onConflict((conflict) => conflict.doNothing())
+        .execute();
+    else
+      await trx
+        .deleteFrom('rooms.message_reactions')
+        .where('discussion_id', '=', where.discussion_id)
+        .where('message_sequence', '=', where.message_sequence)
+        .where('account_id', '=', reaction.accountId)
+        .where('kind', '=', reaction.kind)
+        .execute();
+    // The message gets the discussion's next change number, so everyone's catch-up reads it again with its new reactions.
+    const bumped = await trx
+      .updateTable('rooms.discussions')
+      .set({ last_change_sequence: sql`last_change_sequence + 1` })
+      .where('discussion_id', '=', reaction.scopeId)
+      .where('room_id', '=', lock.roomId)
+      .returning('last_change_sequence')
+      .executeTakeFirstOrThrow();
+    await trx
+      .updateTable('rooms.messages')
+      .set({ change_sequence: bumped.last_change_sequence })
+      .where('discussion_id', '=', reaction.scopeId)
+      .where('sequence', '=', where.message_sequence)
+      .execute();
+  },
+
+  async reactionsOf(lock, discussionId, sequences) {
+    if (sequences.length === 0) return [];
+    const rows = await trxOf(lock)
+      .selectFrom('rooms.message_reactions')
+      .select(['message_sequence', 'kind', 'account_id'])
+      .where('discussion_id', '=', discussionId)
+      .where('message_sequence', 'in', sequences.map(String))
+      .execute();
+    return rows.map((row) => ({
+      sequence: Number(row.message_sequence),
+      kind: row.kind as MessageReactionKind,
+      accountId: row.account_id,
+    }));
+  },
+
+  async saveMentions(lock, discussionId, sequence, mentions) {
+    if (mentions.length === 0) return;
+    await trxOf(lock)
+      .insertInto('rooms.message_mentions')
+      .values(
+        mentions.map((mention) => ({
+          discussion_id: discussionId,
+          message_sequence: String(sequence),
+          start_at: mention.start,
+          length: mention.length,
+          target_kind: mention.kind,
+          account_id: mention.kind === 'person' ? mention.accountId : null,
+          resident: mention.kind === 'resident' ? mention.residentId : null,
+        })),
+      )
+      .execute();
+  },
+
+  async mentionsOf(lock, discussionId, sequences): Promise<readonly StoredMention[]> {
+    if (sequences.length === 0) return [];
+    const rows = await trxOf(lock)
+      .selectFrom('rooms.message_mentions')
+      .select(['message_sequence', 'start_at', 'length', 'account_id', 'resident'])
+      .where('discussion_id', '=', discussionId)
+      .where('message_sequence', 'in', sequences.map(String))
+      .orderBy('message_sequence')
+      .orderBy('start_at')
+      .execute();
+    return rows.flatMap((row): StoredMention[] => {
+      const place = { sequence: Number(row.message_sequence), start: row.start_at, length: row.length };
+      if (row.account_id !== null) return [{ kind: 'person', accountId: row.account_id, ...place }];
+      // The column holds the resident's role, which the room's cast maps to a name when the message is read.
+      return row.resident === null ? [] : [{ kind: 'resident', residentId: inhabitantOf(row.resident), ...place }];
+    });
   },
 
   async locate(lock, messageIds) {
@@ -600,6 +739,7 @@ export const discussionStore: DiscussionStore = {
         'message.note',
         'message.trigger',
         'message.topic_discussion_id',
+        'message.reply_to_sequence',
       ])
       .where('discussion.room_id', '=', lock.roomId)
       .where('message.message_id', '=', messageId)

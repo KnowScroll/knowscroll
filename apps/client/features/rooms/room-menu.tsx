@@ -1,20 +1,20 @@
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import type { AccountScope, RoomController, RoomState } from '@knowscroll/client-core';
+import { notifyWords, type AccountScope, type RoomController, type RoomState } from '@knowscroll/client-core';
 import type { RoomAiLevel, RoomView } from '@knowscroll/contracts';
 import { borderWidth, content, spacing } from '@knowscroll/design-tokens';
 import { BottomSheet, Button, Icon, Text } from '@knowscroll/ui';
-import { afterPendingBack } from '../../platform/after-pending-back';
 import { closeThen } from '../../platform/close-then';
 import { AiHere } from './ai-here';
+import { NotifyChoices } from './notify-sheet';
 import { discussionHref } from './room-links';
 import { ModeratorTools, RULE_WORDS, WhoIsHere } from './room-parts';
-import { SkyContent } from './sky-sheet';
+import { SkyContent } from './sky-content';
 import { TopicsList } from './topics-list';
 
 type Member = Extract<RoomView, { status: 'member' }>;
-type Page = 'root' | 'about' | 'guidelines' | 'ai' | 'pins' | 'topics' | 'sky' | 'moderation';
+type Page = 'root' | 'about' | 'ai' | 'notify' | 'pins' | 'sky' | 'moderation';
 
 const LEVEL_WORDS: Record<RoomAiLevel, string> = { lively: 'Lively', quieter: 'Quieter', off: 'Off' };
 
@@ -79,10 +79,10 @@ function PageFrame({
 }
 
 /**
- * The room menu behind the room's name (R3 A1 "name tapped"): About, Guidelines, AI here, Members with the member
- * total, Pins, Topics, a moderator's tools and Leave. It is where the AI notice
- * lives for good after it was shown once, and where the member's own AI level and keep-out choice are changed.
- * Sharing into the room opens its own screen, so the menu never holds a second sheet.
+ * The room menu (V5_P12): About and guidelines, AI here (only in a room that has residents), Pins, Room sky, Notifications, a moderator's
+ * tools and Leave. It opens from the room's list, or from a desktop's channel head. It is where the AI notice lives for good after it was
+ * shown once, and where the member's own AI level, keep-out choice and notification choice (V6_P08) are changed. Sharing into the room is
+ * the "+" in the message box, so it is not here.
  */
 export function RoomMenu({
   scope,
@@ -91,8 +91,6 @@ export function RoomMenu({
   state,
   visible,
   onClose,
-  onShare,
-  onOpenFeed,
 }: {
   readonly scope: AccountScope;
   readonly view: Member;
@@ -100,10 +98,6 @@ export function RoomMenu({
   readonly state: RoomState;
   readonly visible: boolean;
   readonly onClose: () => void;
-  /** Opens the share sheet once the menu has closed. */
-  readonly onShare: () => void;
-  /** Opens the Feed tab behind the sheet, which closes first. */
-  readonly onOpenFeed: () => void;
 }) {
   const router = useRouter();
   const [page, setPage] = useState<Page>('root');
@@ -118,46 +112,31 @@ export function RoomMenu({
     <BottomSheet visible={visible} title={view.room.name} onClose={close} testID="room-menu" fit={page === 'sky'}>
       {page === 'root' ? (
         <View style={styles.list}>
-          <MenuRow label="About" onPress={() => setPage('about')} testID="menu-about" />
-          <MenuRow label="Guidelines" onPress={() => setPage('guidelines')} testID="menu-guidelines" />
-          <MenuRow
-            label="AI here"
-            value={LEVEL_WORDS[view.you.aiLevel]}
-            onPress={() => setPage('ai')}
-            testID="menu-ai"
-          />
-          <MenuRow
-            label="Feed"
-            onPress={() => {
-              close();
-              onOpenFeed();
-            }}
-            testID="menu-feed"
-          />
+          <Text variant="meta" color={content.ink2}>
+            {RULE_WORDS[view.room.joinRule]}
+          </Text>
+          <MenuRow label="About and guidelines" onPress={() => setPage('about')} testID="menu-about" />
+          {view.inhabitants.length === 0 ? null : (
+            <MenuRow
+              label="AI here"
+              value={LEVEL_WORDS[view.you.aiLevel]}
+              onPress={() => setPage('ai')}
+              testID="menu-ai"
+            />
+          )}
+          <MenuRow label="Pins" value={String(pinned)} onPress={() => setPage('pins')} testID="menu-pins" />
           <MenuRow
             label="Room sky"
             value={`${String(view.sky.lit)} of ${String(view.sky.of)}`}
             onPress={() => setPage('sky')}
             testID="menu-sky"
           />
-          <MenuRow label="Members" value={String(view.memberTotal)} testID="menu-members" />
-          <MenuRow label="Pins" value={String(pinned)} onPress={() => setPage('pins')} testID="menu-pins" />
           <MenuRow
-            label="Topics"
-            value={String(view.discussions.length)}
-            onPress={() => setPage('topics')}
-            testID="menu-topics"
+            label="Notifications"
+            value={notifyWords(view.you.notify)}
+            onPress={() => setPage('notify')}
+            testID="menu-notify"
           />
-          {view.canPost ? (
-            <MenuRow
-              label="Share a Reel or Scroll"
-              onPress={() => {
-                close();
-                afterPendingBack(onShare);
-              }}
-              testID="menu-share"
-            />
-          ) : null}
           {moderator ? (
             <MenuRow label="Moderation" onPress={() => setPage('moderation')} testID="menu-moderation" />
           ) : null}
@@ -174,17 +153,12 @@ export function RoomMenu({
           />
         </View>
       ) : page === 'about' ? (
-        <PageFrame title="About" onBack={() => setPage('root')}>
+        <PageFrame title="About and guidelines" onBack={() => setPage('root')}>
           <Text variant="bodyS" color={content.ink2}>
             {view.room.description}
           </Text>
-          <Text variant="meta" color={content.ink2}>
-            {RULE_WORDS[view.room.joinRule]}
-          </Text>
           <WhoIsHere hasModerator={view.hasModerator} inhabitants={view.inhabitants} />
-        </PageFrame>
-      ) : page === 'guidelines' ? (
-        <PageFrame title="Guidelines" onBack={() => setPage('root')}>
+          <Text variant="ui">Guidelines</Text>
           <Text variant="bodyS" color={content.ink2}>
             {view.guidelines ?? 'This room has no written guidelines.'}
           </Text>
@@ -196,6 +170,16 @@ export function RoomMenu({
             working={state.working}
             limits={view.limits}
             onChange={(change) => void controller.setPreferences(change)}
+          />
+        </PageFrame>
+      ) : page === 'notify' ? (
+        <PageFrame title="Notifications" onBack={() => setPage('root')}>
+          <NotifyChoices
+            roomName={view.room.name}
+            notify={view.you.notify}
+            working={state.working}
+            onChoose={(notify) => controller.setPreferences({ notify })}
+            onDone={() => setPage('root')}
           />
         </PageFrame>
       ) : page === 'pins' ? (
@@ -210,17 +194,6 @@ export function RoomMenu({
             onOpenMoment={(discussionId) =>
               closeThen(close, () => router.push(discussionHref(view.room.roomId, discussionId)))
             }
-          />
-        </PageFrame>
-      ) : page === 'topics' ? (
-        <PageFrame title="Topics" onBack={() => setPage('root')}>
-          <TopicsList
-            scope={scope}
-            view={view}
-            controller={controller}
-            state={state}
-            canShare={false}
-            closeSheet={close}
           />
         </PageFrame>
       ) : (

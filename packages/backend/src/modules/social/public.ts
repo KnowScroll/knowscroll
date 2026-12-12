@@ -266,13 +266,17 @@ export interface PublicPerson {
 }
 
 /**
- * Port: the public profiles of people, by account or by public person ID, read inside the caller's
+ * Port: the public profiles of people, by account, by public person ID or by handle, read inside the caller's
  * personal transaction. Only a claimed profile of an active account is returned; a person with none
  * is absent. It decides nothing about who may see whom.
  */
 export type ReadPublicPeople = (
   scope: PersonalScopeTx,
-  query: { readonly accountIds: readonly string[] } | { readonly personIds: readonly string[] },
+  query:
+    | { readonly accountIds: readonly string[] }
+    | { readonly personIds: readonly string[] }
+    /** Handles in lower case, as the handle rule makes them. */
+    | { readonly handles: readonly string[] },
 ) => Promise<readonly PublicPerson[]>;
 export const READ_PUBLIC_PEOPLE = Symbol('social.readPublicPeople');
 
@@ -300,6 +304,35 @@ export type ReadBlockedAmong = (
   candidates: readonly string[],
 ) => Promise<ReadonlySet<string>>;
 export const READ_BLOCKED_AMONG = Symbol('social.readBlockedAmong');
+
+/**
+ * Port: of these accounts, the ones that have blocked `accountId`: the other direction of {@link ReadBlockedAmong}.
+ *
+ * **Server-only.** The answer decides one thing, whether a notice is written for the blocker, and is never returned to a client,
+ * written to a log or turned into any visible difference. A person must never be able to learn that another blocked them:
+ * a notice that is not written leaves no trace, and no refusal, count or timing may depend on this answer in a way the
+ * blocked person can see. A module that calls it may only use the result to leave something out.
+ *
+ * Read inside the caller's personal transaction; it decides nothing else and reads no row of its own.
+ */
+export type ReadBlockersAmong = (
+  scope: PersonalScopeTx,
+  accountId: string,
+  candidates: readonly string[],
+) => Promise<ReadonlySet<string>>;
+export const READ_BLOCKERS_AMONG = Symbol('social.readBlockersAmong');
+
+/**
+ * Port: tells these accounts' inboxes that something new is waiting, in the caller's open transaction. It bumps each account's
+ * inbox revision and queues one disposable live hint to that person's own universe, after commit. The hint names no person, room or
+ * content, only the revision, as Talk's own hints do, and a lost hint costs a delay: the person's next read finds the
+ * change. An account with no active universe is skipped.
+ *
+ * The caller holds its own locks first; the heads are written last, in canonical account order, the order Social's own
+ * commands take them in, so two transactions that touch the same accounts cannot take them crosswise.
+ */
+export type TellInboxes = (scope: PersonalScopeTx, accountIds: readonly string[]) => Promise<void>;
+export const TELL_INBOXES = Symbol('social.tellInboxes');
 
 /**
  * Port: a message the caller can see in a conversation or content thread, for a report: the account

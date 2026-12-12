@@ -16,7 +16,6 @@ import {
   type RoomAway,
   type RoomDiscussionSummary,
   type RoomHere,
-  type RoomLiveEvent,
   type RoomWatchStrip,
   type RoomQuestions,
   type RoomWelcome,
@@ -26,12 +25,11 @@ import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.j
 import type { CatalogueSnapshot } from '../../content/public.js';
 import { CARD_LIFE_MS, welcomeText } from '../domain/away.js';
 import { nameOf } from '../domain/cast.js';
-import { isModerator, joinDecision, roomAcceptsPosts } from '../domain/membership.js';
+import { isModerator, joinDecision, roomAcceptsPosts, type NotifySetting } from '../domain/membership.js';
 import { COUNT_FROM, hereOf } from '../domain/presence.js';
 import { reportedOnDay } from '../domain/reports.js';
 import { orderTopics } from '../domain/topics.js';
 import { titlesFor } from './discussion-titles.js';
-import { liveStrip } from './live-strip.js';
 import { enterRoom, type EnteredRoom } from './gate.js';
 import { watchStrip } from './watch-view.js';
 import { questionsView } from './questions.js';
@@ -46,6 +44,7 @@ import {
   type DiscussionRow,
   type MemberRow,
   type Result,
+  type RoomListRow,
   type RoomPorts,
   type RoomRow,
 } from './ports.js';
@@ -56,7 +55,7 @@ const FRIEND_LOOKUP_LIMIT = 1000;
 /** The most discussions a room view lists. */
 export const DISCUSSIONS_PER_ROOM_VIEW = DISCUSSIONS_LISTED_MAX;
 /** The most topics one list read ranks before it keeps the first `DISCUSSIONS_LISTED_MAX` of them. */
-const TOPICS_RANKED = 200;
+export const TOPICS_RANKED = 200;
 /** The most fresh leases one read looks at; a room with more people here than this counts this many. */
 const PRESENCE_READ_LIMIT = 200;
 /** The most reported messages a moderator's list shows. */
@@ -70,7 +69,7 @@ const keyOf = (ref: { assetId: string; assetRevision: number }) => `${ref.assetI
  * reader has blocked them, as in every other part of a room (D-051). A title made from a message is shown only while the
  * reader may read that message (D-168).
  */
-async function discussionSummaries(
+export async function discussionSummaries(
   p: RoomPorts,
   scope: PersonalScopeTx,
   entered: EnteredRoom,
@@ -202,7 +201,6 @@ async function awayOf(p: RoomPorts, entered: EnteredRoom, member: MemberRow): Pr
 
 const awayFor = (away: RoomAway | undefined) => (away === undefined ? {} : { away });
 const watchFor = (watch: RoomWatchStrip | undefined) => (watch === undefined ? {} : { watch });
-const liveFor = (live: readonly RoomLiveEvent[] | undefined) => (live === undefined ? {} : { live: [...live] });
 const questionsFor = (questions: RoomQuestions | undefined) => (questions === undefined ? {} : { questions });
 
 /** A member's view of the room: General, the other discussions, their own settings, who is here and how quiet it is. */
@@ -243,7 +241,6 @@ async function memberView(p: RoomPorts, scope: PersonalScopeTx, entered: Entered
     ...awayFor(await awayOf(p, entered, entered.member)),
     sky: await skyOfRoom(p, lock),
     ...watchFor(await watchStrip(p, scope, lock, room.topic, p.now())),
-    ...liveFor(await liveStrip(p, scope, lock, entered.member, room.cast, p.now())),
     ...questionsFor(await questionsView(p, scope, entered)),
   };
 }
@@ -283,6 +280,31 @@ async function previewOf(p: RoomPorts, scope: PersonalScopeTx, entered: EnteredR
 }
 
 /**
+ * The two figures a room row may carry, for the caller only: with "All messages" how many messages from others came after their read
+ * marks (not those by a person they blocked), and with "All messages" or "Only when someone mentions me" how many unread notices of a mention they hold in the room. A
+ * room set to Off carries neither, and neither does a room the caller is only invited to. Both stop at 99 (the client shows "99+").
+ */
+async function badgesOf(
+  p: RoomPorts,
+  scope: PersonalScopeTx,
+  accountId: string,
+  rows: readonly RoomListRow[],
+): Promise<(row: RoomListRow) => { unread?: number; mentions?: number }> {
+  const idsWith = (...settings: readonly NotifySetting[]) =>
+    rows.filter((row) => row.notify !== undefined && settings.includes(row.notify)).map((row) => row.room.roomId);
+  const countedRooms = idsWith('all');
+  // What a blocked author wrote is not unread for the reader: the check asks about the people who share these rooms with them.
+  const fellows = await p.rooms.fellowsIn(scope, accountId, countedRooms);
+  const blocked = fellows.length === 0 ? new Set<string>() : await p.blocked(scope, accountId, fellows);
+  const unread = await p.rooms.unreadFor(scope, accountId, countedRooms, [...blocked]);
+  const mentions = await p.notices.unreadMentions(scope, accountId, idsWith('all', 'mentions'));
+  return (row) => ({
+    ...(row.notify === 'all' ? { unread: unread.get(row.room.roomId) ?? 0 } : {}),
+    ...(row.notify === 'all' || row.notify === 'mentions' ? { mentions: mentions.get(row.room.roomId) ?? 0 } : {}),
+  });
+}
+
+/**
  * The reads of rooms: the caller's own room list and one room, as a member (General, its discussions, who is
  * here) or as an outsider (a preview and what holds them back). Every read checks current authority and creates
  * no evidence or receipt. Counts follow D-069: a list and a preview count nobody, and a member's own view says
@@ -298,14 +320,21 @@ export function makeRoomReads(p: RoomPorts) {
         if (scope.authority.actor.kind !== 'account') return refuse('unavailable');
         const gate = await p.fenceOwn(scope);
         if (gate.kind !== 'active') return refuse('unavailable');
-        const rows = await p.rooms.listFor(scope, gate.owner.accountId);
+        const accountId = gate.owner.accountId;
+        const rows = await p.rooms.listFor(scope, accountId);
         const catalogue = await p.catalogue.current();
+        const badges = await badgesOf(p, scope, accountId, rows);
         return ok(
           RoomListSchema.parse({
             ...roomEnvelope(scope),
             readId: parsed.data.readId,
             status: 'ready',
-            items: rows.map((row) => ({ room: roomSummary(row.room, catalogue), standing: row.standing })),
+            items: rows.map((row) => ({
+              room: roomSummary(row.room, catalogue),
+              standing: row.standing,
+              ...(row.notify === undefined ? {} : { notify: row.notify }),
+              ...badges(row),
+            })),
           }),
         );
       });

@@ -4,6 +4,7 @@ import { transactionOf } from '../../../infrastructure/postgres/personal-scope.j
 import type {
   PublicPerson,
   ReadBlockedAmong,
+  ReadBlockersAmong,
   ReadFriendAccounts,
   ReadPublicPeople,
   ReadReportableMessage,
@@ -26,13 +27,15 @@ const personOf = (row: PersonColumns): PublicPerson => ({
   }),
 });
 
-/** Claimed profiles of active accounts, by account ID or by public person ID. A person with no claimed profile is absent. */
+/** Claimed profiles of active accounts, by account ID, by public person ID or by handle. A person with no claimed profile is absent. */
 export const readPublicPeople: ReadPublicPeople = async (scope, query) => {
-  const wanted =
+  const [wanted, count] =
     'accountIds' in query
-      ? sql`profile.account_id = any(${[...query.accountIds]}::uuid[])`
-      : sql`profile.person_id = any(${[...query.personIds]}::uuid[])`;
-  if (('accountIds' in query ? query.accountIds : query.personIds).length === 0) return [];
+      ? [sql`profile.account_id = any(${[...query.accountIds]}::uuid[])`, query.accountIds.length]
+      : 'personIds' in query
+        ? [sql`profile.person_id = any(${[...query.personIds]}::uuid[])`, query.personIds.length]
+        : [sql`profile.handle = any(${[...query.handles]}::text[])`, query.handles.length];
+  if (count === 0) return [];
   const rows = await sql<PersonColumns>`
     select profile.account_id, profile.person_id, profile.handle, profile.display_name
     from social.profiles profile
@@ -74,6 +77,23 @@ export const readBlockedAmong: ReadBlockedAmong = async (scope, accountId, candi
     transactionOf(scope),
   );
   return new Set(rows.rows.map((row) => row.other));
+};
+
+/**
+ * Which of these accounts have blocked the caller: their own side of the pair says so. Server-only: it is read to leave a
+ * notice out for the blocker and is never shown to anyone (see the port).
+ */
+export const readBlockersAmong: ReadBlockersAmong = async (scope, accountId, candidates) => {
+  if (candidates.length === 0) return new Set();
+  const rows = await sql<{ blocker: string }>`
+    select side.account_id as blocker
+    from social.pairs pair
+    join social.pair_sides side on side.pair_id = pair.pair_id and side.account_id <> ${accountId}::uuid
+    where side.own_blocked and side.account_id = any(${[...candidates]}::uuid[])
+      and (pair.low_account_id = ${accountId}::uuid or pair.high_account_id = ${accountId}::uuid)`.execute(
+    transactionOf(scope),
+  );
+  return new Set(rows.rows.map((row) => row.blocker));
 };
 
 /**

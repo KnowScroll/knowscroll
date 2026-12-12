@@ -23,7 +23,8 @@ render values and report semantic actions; backend authority remains on the serv
 | Talk | [conversations-screen.tsx](conversations/conversations-screen.tsx) | Direct inbox and conversation screen |
 | Threads | [thread-screen.tsx](threads/thread-screen.tsx) | Member-only discussion, coarse shared places and per-person reading |
 | What if | [branch-screen.tsx](scenarios/branch-screen.tsx) | Open a thread branch; choosing a direction is separate from proposing one. Off in every world (D-436): [the switch](../providers/made-to-order.tsx) decides whether any of it is drawn |
-| Rooms | [room-workspace.tsx](rooms/room-workspace.tsx) | Shared room context for General and discussions |
+| Rooms | [room-workspace.tsx](rooms/room-workspace.tsx) | The room's layout: one room, its channel list and its people for every screen in it; three panes from 1024 px (D-499) |
+| Notices | [notice-banner.tsx](notices/notice-banner.tsx) | The in-app banner for a mention (D-494) and the reads behind it; the room's Notifications sheet is in `rooms/notify-sheet.tsx` and the row badges in `rooms/room-row.tsx` |
 | Sharing | [shared-links-screen.tsx](sharing/shared-links-screen.tsx) | List/revoke the person's links; API serves the public `/s` landing |
 | Privacy | [guide](privacy/README.md) | Recording, export, Clear and deletion |
 | Visibility | [guide](visibility/README.md) | Choose what friends may see; current server revisions govern writes |
@@ -58,9 +59,28 @@ Room resident messages retain their AI badge and use `conversation_starter` for 
 spell (D-396). The resident controls show identity, availability and Ask actions without a repeated instruction
 paragraph. The existing first-visit notice and AI here settings explain reading and visibility; #667 owns room layout.
 
-Room composers offer the current server roster when @ is typed at a word boundary, filter partial names, and
-insert one canonical mention using pointer/touch or arrows and Enter/Tab. Escape dismisses it. Typing and picking
-only edit the account-scoped draft; Send uses the existing room command. A small “To … · AI” line confirms the
-recipient. Paused, resting, busy and Off states remain visible without changing any setting. The menu unmounts
-with the discussion/account scope; neither its roster nor selection is persisted. Other conversation composers
-receive no mention roster. The broad room layout remains #667’s scope. D-399 governs the related social reply.
+Room composers offer a roster in three sections when @ is typed at a word boundary: "Here now" (people with a fresh
+presence lease), "In this room" and "Living here" (the residents; no section in a room without them). The menu is labelled
+"People and residents to mention". "In this room" is the room's other current members, from the people read (`useRoomMembers`, D-499); a room too big to list
+(more than 20 members) has none. The options filter partial names and
+insert one canonical mention (`@handle ` for a person, `@Name ` for a resident) using pointer/touch or arrows and Enter/Tab.
+Escape dismisses it. Typing and picking only edit the account-scoped draft; Send uses the existing room command. A small
+"To ... · AI" line confirms a resident recipient. Paused, resting, busy and Off states remain visible without changing any
+setting. The menu unmounts with the discussion/account scope; neither its roster nor selection is persisted. Other
+conversation composers receive no mention roster. The server checks and stores the mentions (D-489): the client draws a chip
+in the person's or resident's colour, and tints a message that mentions you with a "Mentions you" tag. D-399 governs the
+related social reply.
+
+Room messages reuse Talk's reply and reaction pieces (D-489): swipe or long-press to reply, the five reactions in the
+press-and-hold menu, a reply quote above the bubble and reaction pills under it. A pill lists up to 50 people in a room (Talk
+lists 9).
+
+In-app notices (D-494, #962): the room menu has a "Notifications" row that opens a sheet with three choices (All messages, Only when
+someone mentions me, Off) for that room only. Talk's room row shows "@ N" for unread mentions, a count for All messages ("99+"
+at the cap) and a muted mark for Off; the same words are in the row's accessible name. `notices/notice-banner.tsx` mounts once
+in the root layout, signed in only: one banner at a time for a mention that arrives after the app opened, never for the room the
+person has open, with the room, "now", who mentioned them and the first words. A tap opens the discussion (it does not scroll to the
+message) and marks the notice read; the close button only marks it read. Opening a room as a member marks its mentions read
+(`useReadRoomNotices`). "Room mentions" under Account, Notifications is a device switch for the banner alone, on by default;
+the badge stays when it is off. Notices are read by `useNotices` under Talk's key, so a hint, a focus or a reconnect reads them again,
+with a 30 second read as a backup.

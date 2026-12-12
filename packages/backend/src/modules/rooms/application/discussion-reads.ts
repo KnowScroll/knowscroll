@@ -226,12 +226,21 @@ export function makeDiscussionReads(p: RoomPorts) {
           const starter =
             discussion.startedByAccountId === null ? undefined : people.get(discussion.startedByAccountId);
           // A topic that began from a message shows that message first, as this reader may see it (hidden, blocked, kept as written).
-          const originRow =
+          const originFound =
             discussion.originMessageId === null || discussion.root !== null
               ? undefined
-              : (await p.discussions.messageInRoom(lock, discussion.originMessageId))?.message;
+              : await p.discussions.messageInRoom(lock, discussion.originMessageId);
           const [origin] =
-            originRow === undefined ? [] : await viewRoomMessages(p, scope, lock, [originRow], viewerOf(entered));
+            originFound === undefined
+              ? []
+              : await viewRoomMessages(
+                  p,
+                  scope,
+                  lock,
+                  [originFound.message],
+                  viewerOf(entered),
+                  originFound.discussionId,
+                );
           const debate =
             discussion.tag === 'debate'
               ? await debateViewOf(p, lock, discussion.discussionId, entered.owner.accountId, p.now())
@@ -281,7 +290,7 @@ export function makeDiscussionReads(p: RoomPorts) {
             inhabitants: asks.inhabitants,
             ...(asks.yourAsk === undefined ? {} : { yourAsk: asks.yourAsk }),
             latestMessageSequence: discussion.lastSequence,
-            messages: await viewRoomMessages(p, scope, lock, rows, viewerOf(entered)),
+            messages: await viewRoomMessages(p, scope, lock, rows, viewerOf(entered), discussion.discussionId),
             limit: query.limit,
             history:
               oldest && oldest.sequence > 1
@@ -333,7 +342,7 @@ export function makeDiscussionReads(p: RoomPorts) {
             status: 'ready',
             limit: query.limit,
             requestCursor: query.cursor,
-            messages: await viewRoomMessages(p, scope, lock, rows, viewerOf(entered)),
+            messages: await viewRoomMessages(p, scope, lock, rows, viewerOf(entered), discussion.discussionId),
             continuation:
               oldest && oldest.sequence > 1
                 ? {
@@ -374,7 +383,7 @@ export function makeDiscussionReads(p: RoomPorts) {
             after: position.afterChangeSequence,
             limit: query.limit,
           });
-          const views = await viewRoomMessages(p, scope, lock, rows, viewerOf(entered));
+          const views = await viewRoomMessages(p, scope, lock, rows, viewerOf(entered), discussion.discussionId);
           const last = rows.at(-1);
           const next = changesCursor.encode({
             discussionId: discussion.discussionId,
