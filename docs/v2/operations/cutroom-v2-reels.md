@@ -61,6 +61,18 @@ A timeout, a dropped connection or a 5xx leaves the attempt `unknown`: the engin
 
 A new take (after a refusal, a failed job or a cut that was not approved) is a new `order` with a new request id; it costs again.
 
+## Orders from rooms ("Make it a Reel", #966, D-500)
+
+Since Rooms v6 the worker also orders. A member of a room asks for the Reel of a library Scroll, and the job `rooms.reel-feed` places the order, once a minute, through the same code as `cutroom2 order` and `follow`. It is on only where `KS_ROOMS_REEL_ENABLED=1` (dev today). It is not run by hand and it prints nothing.
+
+- **They share the ledger and the rule of one job at a time.** A room's order is a row in `content.cutroom_v2_orders` and an attempt in `content.cutroom_v2_attempts`, like yours. While any attempt of the world is dispatched or running, `engine_busy` holds the next order, whoever it is for. A room request stays `queued` and the feed tries again a minute later. **Before you run `cutroom2 order` by hand, look at `cutroom2 status` and at the queue below.** The feed may have just taken the engine, and your order will then be refused as `engine_busy`. The reverse also holds.
+- **Limits.** One person, one room and the world have a limit each for the UTC day (`KS_ROOMS_REEL_PERSON_DAILY_CAP` 2, `KS_ROOMS_REEL_ROOM_DAILY_CAP` 3, `KS_ROOMS_REEL_WORLD_DAILY_CAP` 20 on dev). They are set in `ops/vps/ansible/group_vars/all.yml` (`ks_v2_rooms_reel_*_daily_cap`). Your own `cutroom2 order` counts against none of them.
+- **A request gives up by itself:** after 12 hours in the queue or 3 hours at the engine. It then posts "Could not make this one", and nothing is counted.
+- **See them.** `cutroom2 status` shows every attempt, whoever asked. The room side is in `rooms.reel_requests`: a row for each ask, with `state`, `attempt_id` (join it to `content.cutroom_v2_attempts.id`), `failure_code` and the UTC `day`. A `joined` row is a second ask for a recipe already live, and it spends nothing. Count the day's spend as the attempts whose `attempt_id` appears in `rooms.reel_requests`. `/operator/reels` lists the orders as before.
+- **Stop them.** To stop new asks, set the three limits to 0, or set `KS_ROOMS_REEL_ENABLED` to 0 (Ansible, then restart the API and the worker). With the switch off the feed does not run, so nothing is ordered or followed. A job that is already at the engine cannot be recalled and finishes on its own; `cutroom2 follow` brings its Reel in as for any order. The requests that are live wait, and the feed settles or gives them up on its next turns once the switch is on again. To let go of an attempt whose answer never came (`unknown`), follow the steps in "When no answer came (unknown) and resend": `cutroom2 write-off --attempt <uuid> --reason "<why>"`. The feed then ends the room's request as failed at its next turn, with a failure card, and counts nothing.
+- **The worker needs the engine's settings.** It reads `KS_CUTROOM_V2_URL` and `KS_CUTROOM_V2_TOKEN` from the drop-in `/etc/systemd/system/ks2-worker@dev.service.d/cutroom-v2.conf`, which the `cutroom_v2` role writes (`--tags cutroom_v2`). With the switch on and no drop-in the worker refuses to start. Restart it after the role runs.
+- **Spend.** A room's Reel costs the same, about $0.3 to $0.6, and its cost is on its attempt like any other. After rooms have ordered on dev, report how many Reels and what they cost from `cutroom2 status` (`totalCostUsd`), in #906 as for every real job.
+
 ## Status and cost
 
 ```sh
