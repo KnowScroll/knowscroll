@@ -19,6 +19,7 @@ import { sharingContract } from './sharing.js';
 import { readSceneManifestContract, readSceneChunkContract, readSceneSkyContract } from './scenes.js';
 import {
   readEmergingUniverseContract,
+  readFacetScrollsContract,
   readGeographyContract,
   readPlaceConceptsContract,
   readPlaceGroupsContract,
@@ -88,6 +89,7 @@ export const apiContract: {
     placeConcepts: typeof readPlaceConceptsContract;
     placeGroups: typeof readPlaceGroupsContract;
     systemFinds: typeof readSystemFindsContract;
+    facetScrolls: typeof readFacetScrollsContract;
   };
   media: { grant: typeof mediaGrantContract };
   supply: {
@@ -153,6 +155,7 @@ export const apiContract: {
     placeConcepts: readPlaceConceptsContract,
     placeGroups: readPlaceGroupsContract,
     systemFinds: readSystemFindsContract,
+    facetScrolls: readFacetScrollsContract,
   },
   media: { grant: mediaGrantContract },
   supply: {

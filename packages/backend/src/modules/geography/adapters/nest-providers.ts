@@ -1,19 +1,26 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { sql } from 'kysely';
 import { canonicalSha256 } from '@knowscroll/scroll-model';
-import { CATALOGUE, type Catalogue } from '../../content/public.js';
+import {
+  CATALOGUE,
+  READ_RELEASED_FACET_SCROLLS,
+  type Catalogue,
+  type ReadReleasedFacetScrolls,
+} from '../../content/public.js';
 import {
   CLEAR_COVERAGE_DIRTY,
   MARK_COVERAGE_DIRTY,
   READ_COVERAGE_DIRTY,
   READ_COVERAGE_INPUTS,
   READ_EXPLORATION_SNAPSHOT,
+  READ_FACET_FIRST_READS,
   READ_TRUSTED_COVERAGE,
   type ClearCoverageDirty,
   type MarkCoverageDirty,
   type ReadCoverageDirty,
   type ReadCoverageInputs,
   type ReadExplorationSnapshot,
+  type ReadFacetFirstReads,
   type ReadTrustedCoverage,
 } from '../../personal-context/public.js';
 import {
@@ -60,6 +67,7 @@ import {
   READ_OWN_PLACE_CONCEPTS,
   READ_OWN_PLACE_GROUPS,
   READ_OWN_GALAXIES,
+  READ_OWN_FACET_SCROLLS,
   PUBLISH_GEOGRAPHY_DELTA,
   READ_OWN_REGION_CONSTRAINT,
   READ_OWN_SYSTEM_TOPIC,
@@ -73,6 +81,7 @@ import { makeReadOwnEmerging } from '../application/emerging.js';
 import { makeReadOwnPlaceConcepts } from '../application/place-concepts.js';
 import { makeReadOwnPlaceGroups } from '../application/place-groups.js';
 import { makeReadOwnGalaxies } from '../application/galaxies.js';
+import { makeReadOwnFacetScrolls } from '../application/facet-scrolls.js';
 import {
   makeRunCartographer,
   makePublishDelta,
@@ -403,6 +412,15 @@ export function geographyProviders(t: { readonly withPersonalScope: symbol; read
       provide: READ_OWN_PLACE_GROUPS,
       inject: [GEOGRAPHY_PORTS],
       useFactory: (p: GeographyPorts) => makeReadOwnPlaceGroups(p),
+    },
+    {
+      provide: READ_OWN_FACET_SCROLLS,
+      inject: [GEOGRAPHY_PORTS, READ_FACET_FIRST_READS, READ_RELEASED_FACET_SCROLLS],
+      useFactory: (
+        p: GeographyPorts,
+        readFirstReads: ReadFacetFirstReads,
+        readFacetScrolls: ReadReleasedFacetScrolls,
+      ) => makeReadOwnFacetScrolls({ ...p, readFirstReads, readFacetScrolls }),
     },
     {
       provide: PUBLISH_GEOGRAPHY_DELTA,

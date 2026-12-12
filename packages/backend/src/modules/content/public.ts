@@ -26,6 +26,7 @@ import type { AccountAccess, PersonalAuthority, PersonalScopeTx, ReadOn } from '
 import type { AssetKind } from './domain/provenance.js';
 import type { CoverageAuthority } from './domain/coverage.js';
 import type { ReadingFacts } from './domain/reading-facts.js';
+import type { FacetScrollsRead } from './domain/library/facet-scrolls.js';
 import type { PlayLevel } from './domain/traits.js';
 import { seedSnapshot } from './domain/catalogue/seed.js';
 import { labelOfId, makeSnapshot, type CatalogueSnapshot } from './domain/catalogue/snapshot.js';
@@ -933,6 +934,27 @@ export type ReadLibraryFinds = (
   format?: 'reel' | 'scroll',
 ) => Promise<readonly LibraryFindSource[]>;
 export const READ_LIBRARY_FINDS = Symbol('content.readLibraryFinds');
+
+export type { FacetScrollsRead, ReadFacetScroll } from './domain/library/facet-scrolls.js';
+/**
+ * The released Scrolls mapped to one facet of a topic, split by the explanation units a reader read (#977, D-491): the Scrolls of
+ * those units, each with the asset a client opens and its title, in the order of `readUnits`, and whether any other released Scroll
+ * of the facet exists. A Scroll is released when its asset is admitted and its current revision has active coverage binding the facet
+ * (never one held for review or withdrawn), and a binding counts only while `catalogue` still accepts the meaning it pinned.
+ *
+ * It never names an unread Scroll and never counts one: `hasUnread` is the only trace of them. The caller says what was read; this
+ * read knows nothing of any person. Shared public content read inside the caller's transaction: nothing is written or recorded.
+ */
+export type ReadReleasedFacetScrolls = (
+  scope: PersonalScopeTx,
+  query: {
+    readonly catalogue: CatalogueSnapshot;
+    readonly topicId: string;
+    readonly facetId: string;
+    readonly readUnits: readonly string[];
+  },
+) => Promise<FacetScrollsRead>;
+export const READ_RELEASED_FACET_SCROLLS = Symbol('content.readReleasedFacetScrolls');
 
 /**
  * Scrolls ordered from code (D-049). A module that holds shared work (a scenario branch) builds a
