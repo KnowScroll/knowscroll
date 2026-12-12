@@ -31,10 +31,10 @@ it.
    word (name 1 to 40 characters, one sentence of at most 140 with no link, `@`, address, number or person's name, a look from the kit
    whose palette reads, two or three residents through `checkCast`). The harness gives one repair; a draft that still breaks a rule is
    no room, and the group is made again the next night. A good room is stored by Rooms as `forming`: invisible to everyone, with its
-   General, look and cast. Each person is then asked in, in their own scope: an invitation that lasts `KS_MATCHMAKER_INVITE_DAYS` (3) and
+   General, look, cast and `made_for`, the number of people who still qualified when it was written. Each person is then asked in, in their own scope: an invitation that lasts `KS_MATCHMAKER_INVITE_DAYS` (3) and
    a `match_invite` notice unless they turned "Tell me when I'm matched" off. If fewer than `KS_MATCHMAKER_OPEN_AT` (2) could be asked
    in, the room is deleted again.
-7. A person sees the invitation as a card (`GET`-like `POST /v1/matchmaker/invites/read`): the room's name, description and look, its
+7. A person sees the invitation as a card (`POST /v1/matchmaker/invites/read`): the room's name, description and look, its
    topic and title, "N readers", how many said yes and who (by name), and the residents with what each role does. They answer yes or no
    (`POST /v1/matchmaker/invites/answer`). The second yes opens the room in the same transaction: its status becomes `open`, everyone who
    said yes becomes a member, and the residents' welcome is looked at as soon as someone is here. A later yes joins an open room while the
@@ -93,7 +93,37 @@ model call). Settings, all read by the worker (`KS_MATCHMAKER_OPEN_AT` also by t
 Operator commands (`apps/worker/src/matchmaker-operator.ts`): `matchmaker run-now` queues tonight's match now, and `matchmaker force
 --accounts a,b,c,d` queues one room for those accounts (dev, stage, ci and local only). The forced room goes through the same match
 narrowed to these accounts, so each must be opted in, hold a claimed profile, record, have room for another engine room, and not be
-blocked with one another or all friends; only the closeness ranking and the nightly limit are skipped.
+blocked with one another or all friends; only the closeness ranking and the nightly limit are skipped. The command only sends a job
+(`matchmaker.force-room`); it writes no room itself.
+
+The three room commands are Rooms' (`apps/worker/src/rooms-operator.ts`, `rooms/adapters/engine-operator.ts`) and work on an engine room only,
+in every world: `rooms hide-message --room --message`, `rooms remove-person --room --account` (the person is never matched on that topic
+again) and `rooms close --room` (a closed room is read-only and no longer one of anybody's 3). Engine rooms have no moderator, so reports
+reach the operator. Each is recorded as the event `rooms.operator_action` with who ran it.
+
+## What the room says of itself
+
+- **Made for N readers.** `rooms.rooms.made_for` is set once, when the room is written. The first line of General says "Room opened · made for 5
+  readers" from it, every time the room is opened. The invitation card says "N readers" from the invitations sent. The two can differ by one
+  if a person stopped qualifying between the check and their own invitation, because that check is made again, alone, in their own scope.
+- **Joined Tuesday.** The members read of an engine room carries when each person joined. The client says "joined today", "joined yesterday",
+  a weekday within six days, else a date. Only an engine room does.
+- **Add friend.** The people panel of an engine room reads the pair with each person first (`readFriendOffer`) and draws "Add friend" only for
+  someone who is not a friend and not blocked either way. It sends Social's existing friend request (`sendFriendRequest`). Matchmaker
+  adds no Social port.
+
+## What a person can do
+
+| Capability | Status |
+| --- | --- |
+| Turn matching on (a claimed profile needed) or off; turning it off stops new invitations and forgets the inputs, rooms and invitations stay | Implemented (unit and integration tests) |
+| Turn "Tell me when I'm matched into a new room" on or off, whether or not matching is on | Implemented |
+| Read their waiting invitations and say yes or Not now; the second yes opens the room | Implemented |
+| Join an open room that is short of people while the invitation lasts | Implemented |
+| Be topped up into an open room below four; leave any room; block or report anyone | Implemented (leave and block are Rooms' and Social's) |
+| Write in a resting room to wake it | Implemented (`wakeOnMessage`, the owner's answer of 12 December) |
+| See "made for N readers", "joined <weekday>" and Add friend in an engine room | Implemented |
+| Operator: run the match now, force a room for named accounts (not live), hide a message, remove a person, close an engine room | Implemented |
 
 ## The wall
 
@@ -125,8 +155,39 @@ said yes (by name) and the residents. They never carry a reading, a star, a plan
 sky, notices) for people who each formed two other planets and stars, and fails if any of them appears. A notice that points at a room that
 was deleted is no longer shown, but its row stays in the notices table until the person's own deletion or Clear, as every notice does.
 
+## Lock order
+
+- A person's own work (opt-in, refresh, a visit, an invitation, an answer) takes that person's personal root first, in one scope. An answer
+  that opens a room then takes Rooms' shared root for the room (`enterSharedRoot`, the room row `for update`), inside the same scope, and
+  marks the invitations joined in the same transaction. The room is always taken after the person and never the other way round.
+- The settle's room steps (`restQuiet`, `deleteRested`, `deleteForming`, `deleteStaleForming`, `openRoomsBelow`) hold no personal scope. Each
+  is one short transaction with a `lock_timeout` of 2 seconds and a `statement_timeout` of 10, taking the room rows `for update skip locked`.
+- Nothing holds a lock across the model call. `matchmaker.write-room` visits people (a scope each, released), calls the writer, then stores
+  the room in one transaction and asks each person in under their own scope, one at a time.
+- Two jobs never hold two people's roots at once. A person whose root is busy (`SCOPE_BUSY`) is left out of that pass and the pass goes on.
+
+## Tests and CI
+
+- Unit: `domain/*.test.ts` (grouping, qualify, inputs, lifecycle), `application/*.test.ts` (match, nightly, opt-in, refresh), Rooms'
+  `room-writer-check.test.ts`, `engine-lifecycle.test.ts` and `kinds.test.ts`, `wall.test.ts`, `packages/contracts/src/matchmaker.test.ts`.
+- Integration (CI only): `tests/integration/modules/matchmaker.test.ts` (opt-in, inputs, paused recording, Clear and account deletion),
+  `matchmaker-rooms.test.ts` (writing, invitations, opening, lapse, top-up, rest, wake, erasure of the queued jobs, forcing a room, the
+  operator's three room commands, and the privacy wall over every engine-room surface), `rooms-engine-standing.test.ts`, and the shared
+  `privacy-clear`, `account-deletion` and `data-export` tests; the simulation lab classifies the queues
+  (`tests/integration/simulation/queues.ts`).
+- Client: `features/rooms/{matching-sheet,match-invite-card,match-notify-switch,people-panel,member-room}.test.tsx`,
+  `features/conversations/talk-matching.test.tsx`, `features/account/account-settings.test.tsx`, and the e2e smoke
+  `apps/client/e2e/rooms-matching-smoke.spec.ts` (run in GitHub Actions only).
+
+## Calls the builder made
+
+- Closeness is a tie-break between systems that gather the same number of readers. It never lets a smaller group win and never judges a pair.
+- A room the operator closed does not count toward the 3; a resting room does. A closed room's topic stays avoided.
+- `matchmaker force` only sends a job (`matchmaker.force-room`); the worker does the match narrowed to those accounts.
+- One person is invited to a room each settle, from the first ten candidates that fit.
+
 ## Not done here
 
-- The client: the opt-in sheet, the invitation card, the first visit and the "Tell me when I'm matched" switch (task 3).
 - A hook that refreshes a person's inputs when Geography forms a new planet (`GEOGRAPHY_APPLIED`). The 20-hour refresh and the sweep cover
-  it; a person who forms a planet is matched the next night after their next refresh.
+  it; a person who forms a planet is matched the night after their next refresh.
+- Matching is not shown to the person in any "why": there is no such surface, on purpose.

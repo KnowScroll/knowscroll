@@ -24,7 +24,7 @@ joining. The module owns one table, the rule of who is told, and the person's ow
 | Read their own notices, newest first, a page at a time: kind, room, place, who, the first words, when, and whether read                                                      | Implemented (CI-verified); not yet seen on dev    |
 | Mark notices read: those named, or every mention of one room                                                                                                                | Implemented (CI-verified); not yet seen on dev    |
 | See a count of unread mentions for each room on Talk's room list (at most 99; Rooms asks `NOTICES.unreadMentions`)                                                           | Implemented (CI-verified); not yet seen on dev    |
-| A match invite or a member joining leaves a notice (`match_invite`, `member_joined`: the table and the routes accept them; the steps that record them come later)            | Planned                                           |
+| A match invite (Matchmaker, #965, D-498: unless the person turned "Tell me when I'm matched" off) or a member joining (Rooms, #963) leaves a notice (`match_invite`, `member_joined`) | Implemented (CI-verified); not yet seen on dev    |
 
 ## What the module owns
 
@@ -41,7 +41,7 @@ It owns no queue and no job. Its use cases are `NOTICE_USE_CASES` (`list`, `mark
 - **Who is told.** A person named by a message, who is a current member, is not the author, has not turned the room Off and has not blocked
   the author. The block is read from Social's server-only `READ_BLOCKERS_AMONG` and used only to leave the notice out: nothing the author
   sees changes, and the author never learns of the block. `member_joined` goes only to members whose setting is All messages and
-  `match_invite` ignores a room's setting (both come with their steps).
+  `match_invite` ignores a room's setting.
 - **No words.** A notice names where the message sits and who wrote it. The list asks Rooms (`READ_NOTICE_SUBJECTS`, bound at the
   composition root) which of a page's notices may still be shown and what the room and message say now. A message that is hidden or has no
   words, a room the person left or came back to, or a room turned Off is not shown and not counted, so nothing about it outlives the
