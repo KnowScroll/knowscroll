@@ -7,6 +7,7 @@ import type {
 } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
 import { apiProblem } from './api-client';
+import { type ReelAsk, type ReelAskOutcome } from './room-reels';
 import { withReaction } from './room-reply';
 import { talkFailure } from './talk-failure';
 
@@ -53,6 +54,8 @@ export interface RoomDiscussionState {
   readonly offline: boolean;
   /** An ask of an inhabitant is in flight. */
   readonly asking: boolean;
+  /** The last ask for a Reel from this screen: in flight, or what it came to (until the next ask). */
+  readonly reelAsk?: ReelAsk | undefined;
 }
 
 export interface RoomDiscussionController {
@@ -82,6 +85,11 @@ export interface RoomDiscussionController {
   readonly react: (messageId: string, kind: MessageReactionKind, present: boolean) => Promise<boolean>;
   /** Marks a message Useful, or takes the mark back. The message shows the change at once; returns whether the server accepted it. */
   readonly markUseful: (messageId: string, useful: boolean) => Promise<boolean>;
+  /**
+   * Asks for a Reel of the Scroll a message shows. The discussion is read again at once, so the card shows how the ask stands (or the Reel
+   * that was posted); a refusal changes nothing and comes back as the limit it met. The same ask whose answer never came keeps its command.
+   */
+  readonly requestReel: (messageId: string) => Promise<ReelAskOutcome>;
   /** Votes on a debate's side, or changes the vote until it closes. The discussion is read again; returns whether the server accepted it. */
   readonly voteDebate: (side: 'a' | 'b') => Promise<boolean>;
   /** Votes up on this post of the Feed, or takes the vote back (D-273). The discussion is read again; returns whether the server accepted it. */
@@ -261,6 +269,16 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
     return syncing;
   }
 
+  /**
+   * A Scroll card whose Reel is queued or being made changes without a new message (the queue moves under it), so catch-up cannot carry it:
+   * only a fresh read of the newest page does.
+   */
+  const reelLive = (): boolean =>
+    state.messages.some(
+      (message) =>
+        message.status === 'available' && (message.reel?.state === 'queued' || message.reel?.state === 'making'),
+    );
+
   const preparing = (): boolean => state.view?.inhabitants.some((entry) => entry.ask === 'preparing') === true;
 
   /** One moderator command under an intent's command ID, retired by any definitive answer. */
@@ -313,6 +331,39 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
     }
   }
 
+  /** One ask for a Reel under a command ID that lives until the server answers for good. */
+  async function requestReelOf(messageId: string): Promise<ReelAskOutcome> {
+    if (state.reelAsk?.outcome === 'asking') return { kind: 'failed' };
+    publish({ reelAsk: { messageId, outcome: 'asking' } });
+    const intent = `reel:${messageId}`;
+    const commandId = intents.get(intent) ?? newId();
+    intents.set(intent, commandId);
+    const settle = (outcome: ReelAskOutcome): ReelAskOutcome => {
+      publish({ reelAsk: { messageId, outcome } });
+      return outcome;
+    };
+    try {
+      const accepted = await scope.api.rooms.requestReel({ version: VERSION, commandId, ...ids, messageId });
+      intents.delete(intent);
+      if (accepted.result === 'refused') return settle({ kind: 'refused', reason: accepted.reason });
+      // The Reel card, or how the ask stands under its Scroll, is in the newest messages: catch up, then read the page again.
+      await catchUp();
+      await load();
+      return settle(
+        accepted.result === 'queued' ? { kind: 'queued', ahead: accepted.ahead } : { kind: accepted.result },
+      );
+    } catch (error) {
+      const kind = talkFailure(error);
+      if (kind === 'ended') return { kind: 'failed' };
+      if (kind !== 'offline') intents.delete(intent);
+      if (kind === 'unavailable') {
+        await load();
+        return settle({ kind: 'unavailable' });
+      }
+      return settle({ kind: 'failed' });
+    }
+  }
+
   async function attempt(commandId: string, body: SendRoomBody, replyTo: string | undefined): Promise<void> {
     setOutgoing(commandId, { status: 'sending' });
     try {
@@ -359,6 +410,7 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
         // other state (pins, the bound) are only in a fresh read.
         if (preparing()) await refreshStatus();
         if (state.phase === 'ready') await catchUp();
+        if (state.phase === 'ready' && reelLive()) await load();
       }
     },
     async loadOlder() {
@@ -437,6 +489,7 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
       await catchUp();
       return true;
     },
+    requestReel: (messageId) => requestReelOf(messageId),
     askAbout: (kind, messageId) => requestAsk(`ask:${kind}:${messageId}`, { kind, messageId }),
     async markUseful(messageId, useful) {
       const accepted = await moderate(`useful:${messageId}:${String(useful)}`, (commandId) =>

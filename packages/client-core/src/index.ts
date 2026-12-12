@@ -323,6 +323,16 @@ export {
   type RoomQuoteView,
 } from './room-reply';
 export {
+  reelAskWords,
+  reelAskedWords,
+  reelStateWords,
+  REEL_FAILED_WORDS,
+  REEL_MAKING_WORDS,
+  REEL_NOTHING_USED_WORDS,
+  type ReelAsk,
+  type ReelAskOutcome,
+} from './room-reels';
+export {
   createRoomDiscussion,
   mergeRoomMessages,
   type AskOutcome,

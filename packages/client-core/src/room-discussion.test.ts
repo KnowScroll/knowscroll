@@ -258,6 +258,129 @@ describe('a room discussion on the client', () => {
     expect(await controller.askAbout('about', id(101))).toBe('unavailable');
   });
 
+  it('asks for a Reel of a Scroll card, reads the discussion again so the card shows how it stands, and says what the ask came to', async () => {
+    const queued = (replayed = false) => ({
+      version: 'rooms.v1',
+      operation: 'room.reel-request',
+      result: 'queued',
+      ahead: 1,
+      replayed,
+    });
+    let answer: () => Promise<unknown> = () => Promise.resolve(queued());
+    const scope = scopeOf({
+      readDiscussion: () => Promise.resolve(readyView([text(1, 'a Scroll')])),
+      changes: () =>
+        Promise.resolve({ status: 'ready', changes: [], continuation: { kind: 'caught_up', cursor: cursor(1) } }),
+      requestReel: () => answer(),
+    });
+    const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });
+    await controller.load();
+    const reads = scope.calls.filter((call) => call.name === 'readDiscussion').length;
+    expect(await controller.requestReel(id(101))).toEqual({ kind: 'queued', ahead: 1 });
+    expect(scope.calls.find((call) => call.name === 'requestReel')?.input).toMatchObject({
+      version: 'rooms.v1',
+      roomId,
+      discussionId,
+      messageId: id(101),
+    });
+    expect(scope.calls.filter((call) => call.name === 'readDiscussion')).toHaveLength(reads + 1);
+    expect(controller.getState().reelAsk).toEqual({ messageId: id(101), outcome: { kind: 'queued', ahead: 1 } });
+    answer = () => Promise.resolve({ ...queued(), result: 'posted' });
+    expect(await controller.requestReel(id(101))).toEqual({ kind: 'posted' });
+    answer = () => Promise.resolve({ ...queued(), result: 'already_there' });
+    expect(await controller.requestReel(id(101))).toEqual({ kind: 'already_there' });
+  });
+
+  it('hands back the limit a refused Reel ask met, and reads nothing again because nothing changed', async () => {
+    const scope = scopeOf({
+      readDiscussion: () => Promise.resolve(readyView([text(1, 'a Scroll')])),
+      requestReel: () =>
+        Promise.resolve({
+          version: 'rooms.v1',
+          operation: 'room.reel-request',
+          result: 'refused',
+          reason: 'room_limit',
+        }),
+    });
+    const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });
+    await controller.load();
+    const reads = scope.calls.filter((call) => call.name === 'readDiscussion').length;
+    expect(await controller.requestReel(id(101))).toEqual({ kind: 'refused', reason: 'room_limit' });
+    expect(scope.calls.filter((call) => call.name === 'readDiscussion')).toHaveLength(reads);
+    expect(controller.getState().reelAsk).toEqual({
+      messageId: id(101),
+      outcome: { kind: 'refused', reason: 'room_limit' },
+    });
+  });
+
+  it('shows a Reel ask as in flight, keeps its command when the answer never came, and tells an unavailable Scroll from a failed try', async () => {
+    let release: (value: unknown) => void = () => undefined;
+    let answer: () => Promise<unknown> = () => new Promise((resolve) => (release = resolve));
+    const scope = scopeOf({
+      readDiscussion: () => Promise.resolve(readyView([text(1, 'a Scroll')])),
+      changes: () =>
+        Promise.resolve({ status: 'ready', changes: [], continuation: { kind: 'caught_up', cursor: cursor(1) } }),
+      requestReel: () => answer(),
+    });
+    const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });
+    await controller.load();
+    const pending = controller.requestReel(id(101));
+    expect(controller.getState().reelAsk).toEqual({ messageId: id(101), outcome: 'asking' });
+    release(Promise.reject(new TypeError('network')));
+    expect(await pending).toEqual({ kind: 'failed' });
+    answer = () => Promise.reject(new TypeError('network'));
+    await controller.requestReel(id(101));
+    const commands = scope.calls
+      .filter((call) => call.name === 'requestReel')
+      .map((call) => (call.input as { commandId: string }).commandId);
+    expect(new Set(commands).size).toBe(1);
+    answer = () => Promise.reject(rejected('SHARING_UNAVAILABLE'));
+    expect(await controller.requestReel(id(101))).toEqual({ kind: 'unavailable' });
+    answer = () => Promise.resolve({ version: 'rooms.v1', operation: 'room.reel-request', result: 'posted' });
+    await controller.requestReel(id(101));
+    const last = scope.calls.filter((call) => call.name === 'requestReel').at(-1)?.input as { commandId: string };
+    expect(last.commandId).not.toBe(commands[0]);
+  });
+
+  it('reads the discussion again while a Reel is queued or being made, since the card changes without a new message', async () => {
+    let stage: 'queued' | 'making' | 'can_ask' = 'queued';
+    const scrollCard = (): RoomMessage => ({
+      ...(text(1, 'x') as Extract<RoomMessage, { status: 'available' }>),
+      body: {
+        kind: 'content',
+        content: {
+          status: 'available',
+          target: { assetId: id(300), assetRevision: 1 },
+          metadata: { kind: 'scroll', title: 'A Scroll', summary: '', language: 'en' },
+        },
+      },
+      reel:
+        stage === 'queued'
+          ? { state: 'queued', ahead: 2 }
+          : stage === 'making'
+            ? { state: 'making' }
+            : { state: 'can_ask' },
+    });
+    const scope = scopeOf({
+      readDiscussion: () => Promise.resolve(readyView([scrollCard()])),
+      changes: () =>
+        Promise.resolve({ status: 'ready', changes: [], continuation: { kind: 'caught_up', cursor: cursor(1) } }),
+    });
+    const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });
+    await controller.load();
+    stage = 'making';
+    await controller.refresh();
+    const card = controller.getState().messages[0];
+    expect(card?.status === 'available' ? card.reel : undefined).toEqual({ state: 'making' });
+    // Nothing live is on screen any more: a refresh is only a catch-up again.
+    stage = 'can_ask';
+    await controller.refresh();
+    await controller.refresh();
+    const reads = scope.calls.filter((call) => call.name === 'readDiscussion').length;
+    await controller.refresh();
+    expect(scope.calls.filter((call) => call.name === 'readDiscussion')).toHaveLength(reads);
+  });
+
   it('keeps the same command for a pointed ask whose outcome is unknown, so a retry never asks twice', async () => {
     let fail = true;
     const scope = scopeOf({

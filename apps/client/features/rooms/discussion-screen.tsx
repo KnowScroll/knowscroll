@@ -397,6 +397,9 @@ function ReadyDiscussion({
         onAskAbout={askAbout}
         onReply={replyTo}
         onReact={react}
+        onRequestReel={view.canPost ? (messageId) => void controller.requestReel(messageId) : undefined}
+        reelAsk={state.reelAsk}
+        onOpenReel={(assetId) => router.push({ pathname: '/reel/[assetId]', params: { assetId } })}
         header={
           view.debate === undefined &&
           view.origin === undefined &&
