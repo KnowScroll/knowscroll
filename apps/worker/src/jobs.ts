@@ -45,35 +45,24 @@ import { REFRESH_VISIT_PUBLICATION, type RefreshVisitPublication } from '@knowsc
 import { socialPeopleProviders, visitRefreshProviders } from '@knowscroll/backend/modules/social/nest-providers';
 import {
   roomsFeedProviders,
-  roomsScoutProviders,
-  roomsRitualProviders,
   roomsRecordingOwnerProviders,
   roomsWorkerProviders,
 } from '@knowscroll/backend/modules/rooms/nest-providers';
 import {
   CONTRIBUTE_AS_INHABITANT,
   DECIDE_CAST,
-  SETTLE_LAUNCH,
   RUN_CAST_PASS,
   RUN_FEED_HEARTBEAT,
-  RUN_NIGHTLY_RITUALS,
-  RUN_SCOUT_HEARTBEAT,
   SUMMARISE,
   castDueQueue,
-  launchSettleQueue,
   castPassQueue,
   feedHeartbeatQueue,
-  nightlyRitualsQueue,
-  scoutHeartbeatQueue,
   summariseQueue,
   contributeQueue,
   type ContributeAsInhabitant,
   type DecideCast,
-  type SettleLaunch,
   type RunCastPass,
   type RunFeedHeartbeat,
-  type RunNightlyRituals,
-  type RunScoutHeartbeat,
   type Summarise,
 } from '@knowscroll/backend/modules/rooms';
 import {
@@ -255,13 +244,9 @@ export const jobWiring: Provider[] = [
     workerConfig: WORKER_CONFIG,
     enqueueJob: ENQUEUE_JOB,
   }),
-  // The night's daily items for each room, drafted from the library's prose for an operator to approve (D-176).
+  // Residents' finds about library assets and the room's memory, on a heartbeat (v3 R-8, D-248). They read the library's prose.
   ...libraryPassageProviders({ database: DATABASE }),
-  ...roomsRitualProviders({ database: DATABASE, workerConfig: WORKER_CONFIG }),
-  // Residents' finds about library assets and the room's memory, on a heartbeat (v3 R-8, D-248).
   ...roomsFeedProviders({ database: DATABASE, workerConfig: WORKER_CONFIG }),
-  // Members' scouts: one find a day at most, signed by the owner (v3 R-9, D-259).
-  ...roomsScoutProviders({ database: DATABASE, workerConfig: WORKER_CONFIG }),
   ...cartographerWorkerProviders({ workerConfig: WORKER_CONFIG }),
   ...quietSweepProviders({ database: DATABASE, boss: PG_BOSS, workerConfig: WORKER_CONFIG }),
   {
@@ -366,7 +351,6 @@ export const jobWiring: Provider[] = [
       PRUNE_COVER_OUTCOMES,
       CONTRIBUTE_AS_INHABITANT,
       DECIDE_CAST,
-      SETTLE_LAUNCH,
       RUN_CAST_PASS,
       SUMMARISE,
       APPLY_ACTION_EVIDENCE,
@@ -377,9 +361,7 @@ export const jobWiring: Provider[] = [
       SWEEP_DISPATCHED_ATTEMPTS,
       PURGE_REPORTS,
       RUN_WATCHDOG,
-      RUN_NIGHTLY_RITUALS,
       RUN_FEED_HEARTBEAT,
-      RUN_SCOUT_HEARTBEAT,
       PRODUCTION_REASONING_HARNESS,
       ANTHROPIC_PRODUCTION_REASONING_HARNESS,
       WITH_PRODUCTION_SCOPE,
@@ -411,7 +393,6 @@ export const jobWiring: Provider[] = [
       pruneCoverOutcomes: PruneCoverOutcomes,
       contributeAsInhabitant: ContributeAsInhabitant,
       decideCast: DecideCast,
-      settleLaunch: SettleLaunch,
       runCastPass: RunCastPass,
       summarise: Summarise,
       applyActionEvidence: ApplyActionEvidence,
@@ -422,9 +403,7 @@ export const jobWiring: Provider[] = [
       sweepDispatchedAttempts: SweepDispatchedAttempts,
       purgeReports: PurgeReports,
       runWatchdog: RunWatchdog,
-      runNightlyRituals: RunNightlyRituals,
       runFeedHeartbeat: RunFeedHeartbeat,
-      runScoutHeartbeat: RunScoutHeartbeat,
       productionHarness: ProductionReasoningHarness,
       anthropicHarness: ProductionReasoningHarness | null,
       withProductionScope: WithProductionScope,
@@ -564,10 +543,6 @@ export const jobWiring: Provider[] = [
       jobConsumer(contributeQueue, async (payload, delivery) => {
         await contributeAsInhabitant(payload, delivery.signal);
       }),
-      // A Launch whose play time ended is settled here, so no device has to say it saw the end (D-298).
-      jobConsumer(launchSettleQueue, async (payload) => {
-        await settleLaunch(payload);
-      }),
       // Residents speaking on their own are registered only when this worker holds the rooms grant
       // (KS_REASONING_ROOM_ENABLED), so a world that leaves them off keeps the jobs for one that has it (D-162).
       ...(config.reasoning.roomEnabled
@@ -581,12 +556,6 @@ export const jobWiring: Provider[] = [
             jobConsumer(summariseQueue, async (payload, delivery) => {
               await summarise(payload, delivery.signal);
             }),
-            // Once a night: each room's question and Spot the flaw, drafted for an operator to approve (D-176).
-            jobConsumer(nightlyRitualsQueue, async (_payload, delivery) => {
-              await runNightlyRituals(delivery.signal, (slug, error) =>
-                logEvent('rooms.rituals_room_failed', { context: slug, error }),
-              );
-            }),
           ]
         : []),
       // Residents' heartbeat: finds and the room's memory, three times a day, only where its own switch is on as well (v3 R-8).
@@ -595,16 +564,6 @@ export const jobWiring: Provider[] = [
             jobConsumer(feedHeartbeatQueue, async (_payload, delivery) => {
               await runFeedHeartbeat(delivery.signal, (slug, error) =>
                 logEvent('rooms.feed_room_failed', { context: slug, error }),
-              );
-            }),
-          ]
-        : []),
-      // Scouts' heartbeat, only where its own switch is on as well (v3 R-9).
-      ...(config.reasoning.roomEnabled && config.reasoning.roomScoutsEnabled
-        ? [
-            jobConsumer(scoutHeartbeatQueue, async (_payload, delivery) => {
-              await runScoutHeartbeat(delivery.signal, (slug, error) =>
-                logEvent('rooms.scout_room_failed', { context: slug, error }),
               );
             }),
           ]

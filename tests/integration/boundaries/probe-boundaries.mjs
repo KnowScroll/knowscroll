@@ -42,13 +42,13 @@ const socialForbidden = [
   'modules/experience',
 ];
 /**
- * The wall around a Launch answer (D-178, D-220) is the same allow-list: Rooms stores it, so no module that is not on the rule's
+ * The wall around every room play result (D-178, D-220) is the same allow-list: Rooms stores it, so no module that is not on the rule's
  * short list may import Rooms. One forbidden import from every walled module, the reasoning engine and the modules a deny-list
  * would forget.
  */
 const roomsForbidden = [...socialForbidden, 'modules/social', 'modules/scenarios'];
 const importsSocial = 'thread-pick-wall-only-listed-modules-import-social';
-const importsRooms = 'launch-wall-only-listed-modules-import-rooms';
+const importsRooms = 'only-listed-modules-import-rooms';
 const importsPlay = 'play-wall-only-roots-import-play';
 const playImports = 'play-wall-play-imports-three-public-surfaces';
 

@@ -502,7 +502,7 @@ plan in TypeScript is still where an author writes them, and the first release i
 3. **Import.** `content catalogue sync` appends the release (the plan's changes, in as many releases as the 20,000-node limit needs) and then makes servable the
    topics whose supply has been released. Running it again makes nothing. Any refusal (an id taken, a parent missing, a duplicate label, a meaning out of
    bounds, a topic with fewer than two facets, a changed silhouette or haze) writes nothing and prints its code and the node.
-4. **A new topic is invisible** to readers (not offered, not matched to a request, not a room, not a scout's choice) until the library has released three
+4. **A new topic is invisible** to readers (not offered, not matched to a request, not a room) until the library has released three
    explanations over two of its facets. Write for it as for any planet (`content propose-recipes --topic <new planet>`, `content produce-library --only gen-<key>`,
    `content review-list`, `content release`); `showServableTopics` runs in the gap scan's every pass and in `content catalogue sync`, and makes the topic
    servable in a release of its own (`source` `visibility`).

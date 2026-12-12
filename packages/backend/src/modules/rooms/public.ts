@@ -1,9 +1,5 @@
 import type { z } from 'zod';
 import type {
-  ActivityCreationSchema,
-  ActivityListSchema,
-  ActivityModerationAcceptanceSchema,
-  ActivityViewSchema,
   AwayDismissalSchema,
   ConstellationVoteAcceptanceSchema,
   DebateVoteAcceptanceSchema,
@@ -12,40 +8,25 @@ import type {
   DiscussionHistoryPageSchema,
   DiscussionPinAcceptanceSchema,
   DiscussionViewSchema,
-  FlawSolvedAcceptanceSchema,
   InhabitantAskAcceptanceSchema,
-  LaunchAnsweredAcceptanceSchema,
-  LaunchFinishedAcceptanceSchema,
-  LaunchJoinedAcceptanceSchema,
-  LaunchStartedAcceptanceSchema,
-  PollVoteAcceptanceSchema,
   RoomFeedSchema,
-  ResidentIntroducedAcceptanceSchema,
   RoomFindPostedAcceptanceSchema,
   RoomPostVoteAcceptanceSchema,
   QuestionLeftAcceptanceSchema,
   QuestionNoticeAcceptanceSchema,
   RoomInviteAcceptanceSchema,
   RoomJoinAcceptanceSchema,
-  ReplayRoundSchema,
-  RoomLaunchSchema,
-  RoomReplaySchema,
   RoomLeaveAcceptanceSchema,
   RoomListSchema,
   RoomMessageAcceptanceSchema,
-  RoomMemoryReplacementSchema,
-  RoomScoutAcceptanceSchema,
   RoomMessageHidingAcceptanceSchema,
   RoomModerationAcceptanceSchema,
   RoomPreferencesAcceptanceSchema,
   RoomPresenceAckSchema,
   RoomReportsSchema,
-  RoomFlairChosenAcceptanceSchema,
-  RoomFlairViewSchema,
   RoomSkyViewSchema,
   RoomSnippetOpeningSchema,
   RoomStationsSchema,
-  RoomTodaySchema,
   RoomTopicsSchema,
   RoomViewSchema,
   RoomWatchSchema,
@@ -57,7 +38,7 @@ import type {
   WatchStoppedAcceptanceSchema,
 } from '@knowscroll/contracts';
 import type { PersonalAuthority, PersonalScopeTx } from '../identity/public.js';
-import type { CastDueJob, CastPassJob, ContributeJob, LaunchSettleJob, SummariseJob } from './events.js';
+import type { CastDueJob, CastPassJob, ContributeJob, SummariseJob } from './events.js';
 import type { Result } from './application/ports.js';
 
 export type { Result as RoomResult, RoomRefusal, ReadRoomReports, RoomReportRow } from './application/ports.js';
@@ -65,27 +46,18 @@ export {
   CastDueJobSchema,
   CastPassJobSchema,
   ContributeJobSchema,
-  LaunchSettleJobSchema,
   SummariseJobSchema,
-  NightlyRitualsJobSchema,
   FeedHeartbeatJobSchema,
-  ScoutHeartbeatJobSchema,
   castDueQueue,
   castPassQueue,
   contributeQueue,
-  launchSettleQueue,
   summariseQueue,
-  nightlyRitualsQueue,
   feedHeartbeatQueue,
-  scoutHeartbeatQueue,
   type CastDueJob,
   type CastPassJob,
   type ContributeJob,
-  type LaunchSettleJob,
   type SummariseJob,
-  type NightlyRitualsJob,
   type FeedHeartbeatJob,
-  type ScoutHeartbeatJob,
 } from './events.js';
 export { libraryRoomSeeds } from './application/library-rooms.js';
 export { DEFAULT_CAST, type CastMember } from './domain/cast.js';
@@ -103,7 +75,7 @@ export type { RoomSeed } from './application/seeds.js';
  */
 export interface RoomUseCases {
   /**
-   * The room's Feed for a member (v3 R-8, R-8b, D-248, D-274): residents' and scouts' finds and members' own posts side by side, in
+   * The room's Feed for a member (v3 R-8, R-8b, D-248, D-274): residents' finds and members' own posts side by side, in
    * the order they ask for (Hot, New or Top), each with its votes as a number, and what the residents remember. Off lists no find;
    * Quieter holds a find's note back. Writes nothing.
    */
@@ -116,30 +88,8 @@ export interface RoomUseCases {
     authority: PersonalAuthority,
     input: unknown,
   ): Promise<Result<z.infer<typeof RoomFindPostedAcceptanceSchema>>>;
-  /**
-   * A moderator has a resident introduce itself, once: a post in the Feed of the resident's fixed words, not a model's (v3 R-8b,
-   * D-275). One per resident per room; asking again changes nothing.
-   */
-  introduceResident(
-    authority: PersonalAuthority,
-    input: unknown,
-  ): Promise<Result<z.infer<typeof ResidentIntroducedAcceptanceSchema>>>;
   /** A member votes up on a post or takes the vote back (D-273). People only; a count and never who. */
   votePost(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomPostVoteAcceptanceSchema>>>;
-  /**
-   * Sends the caller's scout into a room, changes it, pauses it or takes it back (v3 R-9, D-259). Their own choice of the room's
-   * topics; reads nothing of them, starts no encounter and writes no evidence. Refused while scouts are off in this world.
-   */
-  setScout(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomScoutAcceptanceSchema>>>;
-  /** A moderator replaces what the residents remember with their own words, or clears it; audited (D-247). */
-  replaceMemory(
-    authority: PersonalAuthority,
-    input: unknown,
-  ): Promise<Result<z.infer<typeof RoomMemoryReplacementSchema>>>;
-  /** Today for a member: the day's approved question and Spot the flaw, the messages in Today so far and the days before (v3 R-5). */
-  today(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomTodaySchema>>>;
-  /** The member's one, final tap on today's Spot the flaw; a right first tap earns the room a star (D-174). */
-  solveFlaw(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof FlawSolvedAcceptanceSchema>>>;
   /** The room's sky for a member: stars, the constellation and the name vote while one is open (D-174, D-175). */
   sky(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomSkyViewSchema>>>;
   /** The member's vote for a constellation's name, changeable until the vote closes. */
@@ -147,38 +97,6 @@ export interface RoomUseCases {
     authority: PersonalAuthority,
     input: unknown,
   ): Promise<Result<z.infer<typeof ConstellationVoteAcceptanceSchema>>>;
-  /** The member's own flair card for the room: what they have earned, how far they are on the rest, and what shows beside their name (v3 R-11, D-342). */
-  flair(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomFlairViewSchema>>>;
-  /** The member chooses which earned flair shows beside their name, hides it, or leaves it automatic (v3 R-11, D-344). */
-  chooseFlair(
-    authority: PersonalAuthority,
-    input: unknown,
-  ): Promise<Result<z.infer<typeof RoomFlairChosenAcceptanceSchema>>>;
-  /**
-   * The room's Launch for a member: the one running or, for a day, the last one's podium, and whether they may start one now
-   * (v3 R-6, D-178). A question that is open carries no key, no count and no name. Writes nothing.
-   */
-  launch(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomLaunchSchema>>>;
-  /** A member starts a Launch from the newest approved deck; refused while recording is paused (D-178, D-220). */
-  startLaunch(
-    authority: PersonalAuthority,
-    input: unknown,
-  ): Promise<Result<z.infer<typeof LaunchStartedAcceptanceSchema>>>;
-  /** A member says they are in a Launch that is on. */
-  joinLaunch(
-    authority: PersonalAuthority,
-    input: unknown,
-  ): Promise<Result<z.infer<typeof LaunchJoinedAcceptanceSchema>>>;
-  /** A player's answer to the open question; the server's clock decides whether it is in time and how long it took. */
-  answerLaunch(
-    authority: PersonalAuthority,
-    input: unknown,
-  ): Promise<Result<z.infer<typeof LaunchAnsweredAcceptanceSchema>>>;
-  /** A device found the Launch over: it is settled now, with the room's star when two people played. */
-  finishLaunch(
-    authority: PersonalAuthority,
-    input: unknown,
-  ): Promise<Result<z.infer<typeof LaunchFinishedAcceptanceSchema>>>;
   /**
    * The room's stage for a member: the Reel being watched together (the time on the server's clock, whether they joined, "N watching"
    * only from three) or, when none is, whether they may start one and what was last on the stage (v3 R-10, D-256). No answer carries
@@ -201,13 +119,6 @@ export interface RoomUseCases {
     authority: PersonalAuthority,
     input: unknown,
   ): Promise<Result<z.infer<typeof WatchStoppedAcceptanceSchema>>>;
-  /**
-   * The finished Launch this member may replay and its five questions without their keys, or none (v3 R-7, D-241). Writes nothing:
-   * nothing about the person replaying is kept.
-   */
-  replay(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomReplaySchema>>>;
-  /** One question of the replay shown: the key and reason, and who got it right, in an order that says nothing of speed. Writes nothing. */
-  replayRound(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ReplayRoundSchema>>>;
   /** Leaves a question for the next person: a topic, a card in General and, when asked, a resident's answer (v3 R-7, D-242). */
   leaveQuestion(
     authority: PersonalAuthority,
@@ -261,15 +172,6 @@ export interface RoomUseCases {
   ask(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof InhabitantAskAcceptanceSchema>>>;
   /** The room stations of the caller's own map (U01, U02), each beside the place of its topic. */
   stations(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomStationsSchema>>>;
-  /** Optional room activity (R03): a moderator's polls and quizzes, for members of the room only. */
-  activities(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ActivityListSchema>>>;
-  readActivity(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ActivityViewSchema>>>;
-  createActivity(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ActivityCreationSchema>>>;
-  votePoll(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof PollVoteAcceptanceSchema>>>;
-  moderateActivity(
-    authority: PersonalAuthority,
-    input: unknown,
-  ): Promise<Result<z.infer<typeof ActivityModerationAcceptanceSchema>>>;
 }
 export const ROOM_USE_CASES = Symbol('rooms.useCases');
 
@@ -291,7 +193,7 @@ export const CONTRIBUTE_AS_INHABITANT = Symbol('rooms.contributeAsInhabitant');
 
 /**
  * Port: a message of a room discussion the caller can see, for a report: its room and the account that
- * wrote it (none for an AI inhabitant; for a scout's note, the member who sent it). A caller who is not a current member of the room, a message a
+ * wrote it (none for an AI inhabitant). A caller who is not a current member of the room, a message a
  * moderator removed or that was deleted, and an unknown ID are all absent. Read inside the caller's
  * personal transaction; it decides nothing else.
  */
@@ -318,13 +220,6 @@ export type RunCastPass = (job: CastPassJob, signal: AbortSignal) => Promise<voi
 export const RUN_CAST_PASS = Symbol('rooms.runCastPass');
 
 /**
- * The worker's consumer of `rooms.launch-settle` (D-298): marks a Launch finished and awards the room's star when its play time
- * has ended, with no one's device asking. Needs no model grant, so it is registered in every worker.
- */
-export type SettleLaunch = (job: LaunchSettleJob) => Promise<void>;
-export const SETTLE_LAUNCH = Symbol('rooms.settleLaunch');
-
-/**
  * The worker's consumer of `rooms.summarise` (D-169): the model call that writes one window's "while you were away", under
  * the room scope, as a resident's habit. Registered with the cast jobs, only where the worker holds the rooms grant.
  */
@@ -343,30 +238,6 @@ export type HoldCast = (hint: {
 export const HOLD_CAST = Symbol('rooms.holdCast');
 
 /**
- * The picture of an approved painted backdrop, by the digest in its address (D-166): where it is in the media store and
- * what it is. Only an approved backdrop answers; a pending, rejected or replaced one is `undefined`, so a picture nobody
- * reviewed is never served. The API's media route reads it.
- */
-export type ReadRoomBackdrop = (
-  sha256: string,
-) => Promise<
-  { readonly key: string; readonly mime: 'image/jpeg' | 'image/png' | 'image/webp'; readonly size: number } | undefined
->;
-export const READ_ROOM_BACKDROP = Symbol('rooms.readRoomBackdrop');
-
-/**
- * The worker's consumer of `rooms.nightly-rituals` (D-176): drafts each room's day, a question from a library Scroll (a
- * template) and a Spot the flaw (one call under the room scope, as an `ambient` role), for an operator to approve. Registered
- * with the cast jobs, only where the worker holds the rooms grant. It throws when a room could not be drafted, so the job
- * retries; everything it stores is idempotent by (room, day, kind).
- */
-export type RunNightlyRituals = (
-  signal: AbortSignal,
-  onRoomFailed: (slug: string, error: unknown) => void,
-) => Promise<void>;
-export const RUN_NIGHTLY_RITUALS = Symbol('rooms.runNightlyRituals');
-
-/**
  * The worker's consumer of `rooms.feed-heartbeat` (v3 R-8, D-248): three times a day each open room with someone listening gets
  * a look from its residents. A look writes the room's memory again when due (one call, as an `ambient` role) and posts a find about
  * a library asset the room has not seen (one call, the model writing only the note; code chose the asset). Both run under the
@@ -379,17 +250,3 @@ export type RunFeedHeartbeat = (
   onRoomFailed: (slug: string, error: unknown) => void,
 ) => Promise<void>;
 export const RUN_FEED_HEARTBEAT = Symbol('rooms.runFeedHeartbeat');
-
-/**
- * The worker's consumer of `rooms.scout-heartbeat` (v3 R-9, D-259): three times a day each scout that may post gets one look. A
- * look picks, by code, a library asset in the topics the owner chose that the room has not seen, and asks a model only for the
- * short note (one call, as an `ambient` role under the nonpersonal `rooms` scope). A scout that is paused, stopped or resting,
- * whose owner left or paused recording, whose room nobody listens to, or for which the library holds nothing new, makes no call.
- * Registered only where the worker holds the rooms grant and `KS_ROOMS_SCOUTS_ENABLED` is on. It throws when a look failed, so the
- * job retries; everything it stores is idempotent by (room, owner, slot).
- */
-export type RunScoutHeartbeat = (
-  signal: AbortSignal,
-  onScoutFailed: (slug: string, error: unknown) => void,
-) => Promise<void>;
-export const RUN_SCOUT_HEARTBEAT = Symbol('rooms.runScoutHeartbeat');

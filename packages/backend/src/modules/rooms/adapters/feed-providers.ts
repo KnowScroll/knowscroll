@@ -11,8 +11,7 @@ import {
 import { CATALOGUE, READ_LIBRARY_FINDS, type Catalogue, type ReadLibraryFinds } from '../../content/public.js';
 import { makeFeedHeartbeat, type FeedHeartbeat } from '../application/feed-heartbeat.js';
 import type { FeedPassPorts } from '../application/feed-pass.js';
-import { makeScoutHeartbeat, type ScoutHeartbeat } from '../application/scout-heartbeat.js';
-import { RUN_FEED_HEARTBEAT, RUN_SCOUT_HEARTBEAT, type RunFeedHeartbeat, type RunScoutHeartbeat } from '../public.js';
+import { RUN_FEED_HEARTBEAT, type RunFeedHeartbeat } from '../public.js';
 import { feedStore } from './postgres-feed.js';
 
 interface HeartbeatDeps {
@@ -26,7 +25,7 @@ interface HeartbeatDeps {
   readonly now?: () => Date;
 }
 
-/** The pass's ports over a database: the same for residents and scouts, so both look at a room the same way. */
+/** The pass's ports over a database: the same in the worker's job and the operator command. */
 function passPorts(deps: HeartbeatDeps): FeedPassPorts {
   return {
     catalogue: deps.catalogue,
@@ -34,8 +33,7 @@ function passPorts(deps: HeartbeatDeps): FeedPassPorts {
     readFinds: deps.readFinds,
     model: deps.model,
     generation: deps.generation,
-    turnIdFor: (roomId, kind, slot, owner) =>
-      stableUuid(owner === undefined ? `rooms-${kind}:${roomId}:${slot}` : `rooms-${kind}:${roomId}:${owner}:${slot}`),
+    turnIdFor: (roomId, kind, slot) => stableUuid(`rooms-${kind}:${roomId}:${slot}`),
     newId: uuidv7,
     now: deps.now ?? (() => new Date()),
   };
@@ -48,14 +46,6 @@ function passPorts(deps: HeartbeatDeps): FeedPassPorts {
  */
 export function composeFeedHeartbeat(deps: HeartbeatDeps): FeedHeartbeat {
   return makeFeedHeartbeat(passPorts(deps), deps.harness, deps.withRoomScope);
-}
-
-/**
- * The scouts' heartbeat over the same database, harness and library reads (v3 R-9, D-259): the residents' pass with a member's
- * scout as the author. Composed by the worker's job and by an operator command.
- */
-export function composeScoutHeartbeat(deps: HeartbeatDeps): ScoutHeartbeat {
-  return makeScoutHeartbeat(passPorts(deps), deps.harness, deps.withRoomScope);
 }
 
 const heartbeatInjections = (tokens: { readonly database: symbol; readonly workerConfig: symbol }) => [
@@ -95,37 +85,6 @@ export function roomsFeedProviders(tokens: { readonly database: symbol; readonly
         });
         return async (signal, onRoomFailed) => {
           await heartbeat.lookAtAll({ signal, onRoomFailed });
-        };
-      },
-    },
-  ];
-}
-
-/** The worker's scouts' heartbeat (`rooms.scout-heartbeat`). Registered like the residents' one; it runs only where its own switch is on. */
-export function roomsScoutProviders(tokens: { readonly database: symbol; readonly workerConfig: symbol }) {
-  return [
-    {
-      provide: RUN_SCOUT_HEARTBEAT,
-      inject: heartbeatInjections(tokens),
-      useFactory: (
-        db: Kysely<Database>,
-        harness: ProductionReasoningHarness,
-        withRoomScope: WithProductionScope,
-        readFinds: ReadLibraryFinds,
-        config: WorkerConfig,
-        catalogue: Catalogue,
-      ): RunScoutHeartbeat => {
-        const heartbeat = composeScoutHeartbeat({
-          catalogue,
-          db,
-          harness,
-          withRoomScope,
-          readFinds,
-          model: config.reasoning.minimax?.model ?? 'unconfigured',
-          generation: config.reasoning.roomGeneration,
-        });
-        return async (signal, onScoutFailed) => {
-          await heartbeat.lookAtAll({ signal, onScoutFailed });
         };
       },
     },

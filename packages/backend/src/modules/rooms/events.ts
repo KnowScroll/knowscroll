@@ -145,65 +145,6 @@ export const summariseQueue = defineQueue({
 });
 
 /**
- * The settlement of one Launch, queued when it starts to run at the end of its play time (D-178, D-224). IDs only. The worker acts
- * for the universe of the member who started it, only to take the room lock in order and to stop when that person is gone; a Launch
- * it cannot settle is settled by the room's next member command, as before, and counts from its end either way. A redelivery or a
- * Launch already settled changes nothing.
- */
-export const LaunchSettleJobSchema = z.strictObject({
-  v: z.literal(1),
-  universeId: z.uuid(),
-  privacyEpoch: z.number().int().positive(),
-  roomId: z.uuid(),
-  launchId: z.uuid(),
-});
-export type LaunchSettleJob = z.infer<typeof LaunchSettleJobSchema>;
-
-export const launchSettleQueue = defineQueue({
-  name: 'rooms.launch-settle',
-  purpose:
-    "Mark a Launch finished and award the room's star when its play time has ended, with no one's device asking.",
-  payload: LaunchSettleJobSchema,
-  policy: {
-    expireInSeconds: 120,
-    retryLimit: 3,
-    retryDelaySeconds: 10,
-    retryBackoff: true,
-    retentionSeconds: 3 * 86400,
-    deleteAfterSeconds: 86400,
-    deadLetter: true,
-  },
-  consumer: { localConcurrency: 2, pollingIntervalSeconds: 2 },
-});
-
-/**
- * Once a night: drafts the day's question and Spot the flaw for every open room that has a member (D-176). No payload but
- * its version: the rooms and the day are read when it runs. A room's items are unique by (room, day, kind) and the model run
- * is fixed by the room and day, so a late, repeated or retried delivery changes nothing and pays for nothing twice. What it
- * drafts waits for an operator; nothing here shows a member anything.
- */
-export const NightlyRitualsJobSchema = z.strictObject({ v: z.literal(1) });
-export type NightlyRitualsJob = z.infer<typeof NightlyRitualsJobSchema>;
-
-export const nightlyRitualsQueue = defineQueue({
-  name: 'rooms.nightly-rituals',
-  purpose: "Draft each room's daily question and Spot the flaw from the library, for an operator to approve.",
-  payload: NightlyRitualsJobSchema,
-  policy: {
-    // One call per room, each up to two attempts at the largest provider deadline: an hour covers a dozen rooms.
-    expireInSeconds: 3600,
-    retryLimit: 2,
-    retryDelaySeconds: 300,
-    retryBackoff: true,
-    retentionSeconds: 3 * 86400,
-    deleteAfterSeconds: 86400,
-    deadLetter: true,
-  },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30 },
-  schedule: { cron: '10 3 * * *', payload: { v: 1 } },
-});
-
-/**
  * The residents' heartbeat (v3 R-8, D-248): three times a day, at the start of each 8-hour UTC slot, every open room that has a
  * resident and someone listening gets one look. A look writes the room's memory again when it is due and posts a find about a
  * library asset the room has not seen when a resident's rest is over and the caps allow it; a room with nothing new, nothing due
@@ -213,31 +154,6 @@ export const nightlyRitualsQueue = defineQueue({
  */
 export const FeedHeartbeatJobSchema = z.strictObject({ v: z.literal(1) });
 export type FeedHeartbeatJob = z.infer<typeof FeedHeartbeatJobSchema>;
-
-/**
- * The scouts' heartbeat (v3 R-9, D-259): every scout that may post gets one look, on the residents' rhythm but a little after it.
- * IDs only; the job carries nothing of any member.
- */
-export const ScoutHeartbeatJobSchema = z.strictObject({ v: z.literal(1) });
-export type ScoutHeartbeatJob = z.infer<typeof ScoutHeartbeatJobSchema>;
-
-export const scoutHeartbeatQueue = defineQueue({
-  name: 'rooms.scout-heartbeat',
-  purpose: "Let each member's scout look in the library for one find for the room it was sent to.",
-  payload: ScoutHeartbeatJobSchema,
-  policy: {
-    // One call a scout, each up to two attempts at the largest provider deadline: three hours cover a handful of scouts.
-    expireInSeconds: 10_800,
-    retryLimit: 2,
-    retryDelaySeconds: 300,
-    retryBackoff: true,
-    retentionSeconds: 3 * 86400,
-    deleteAfterSeconds: 86400,
-    deadLetter: true,
-  },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30 },
-  schedule: { cron: '37 0,8,16 * * *', payload: { v: 1 } },
-});
 
 export const feedHeartbeatQueue = defineQueue({
   name: 'rooms.feed-heartbeat',

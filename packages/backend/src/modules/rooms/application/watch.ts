@@ -25,7 +25,7 @@ import { lastOnStage, liveSession, sessionViewOf, startDecision } from './watch-
 /**
  * Settles the room's session when its Reel has run out: it is marked stopped at the moment the last frame was due, and the people
  * who joined are deleted (D-258). There is no job: the first member command in the room after the end settles it (a presence beat,
- * which an open room sends every 25 seconds, or a Watch command), as a Launch is settled. The session row is taken FOR UPDATE, so a
+ * which an open room sends every 25 seconds, or a Watch command). The session row is taken FOR UPDATE, so a
  * join in flight commits first and is deleted with the others, and two commands at once settle it once. Sessions that ended more than
  * seven days ago are deleted by the same commands, so a room that stops watching does not keep them.
  */
@@ -124,7 +124,7 @@ export function makeWatch(p: RoomPorts) {
 
     /**
      * A member starts Watch together on a library Reel of the room's topic and joins it. The Reel must still be the current revision of
-     * a served library Reel under the topic; the stage must be free (no session, no Launch); two members must have the room open and
+     * a served library Reel under the topic; the stage must be free (no session); two members must have the room open and
      * the room's day cap must not be reached. The first frame is due five seconds on. The room is locked FOR UPDATE, so two starts at
      * once make one session. The same command again replays.
      */

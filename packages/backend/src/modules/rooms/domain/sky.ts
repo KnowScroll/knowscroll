@@ -10,8 +10,14 @@ export const STARS_PER_CONSTELLATION = 7;
 /** How long the name vote of a finished constellation stays open, in hours (the contract's `ROOM_NAMING_HOURS`). */
 export const NAMING_HOURS = 24;
 
-/** What earns a star (the contract's `RoomStarAct`). */
-export type StarAct = 'answer_useful' | 'debate_closed' | 'daily_solved' | 'launch_finished';
+/** The two acts that earn a new star: a human answer marked Useful, and a debate that closed with voters. */
+export const STAR_ACTS = ['answer_useful', 'debate_closed'] as const;
+
+/** What earns a star now. */
+export type StarAct = (typeof STAR_ACTS)[number];
+
+/** The UTC day of an instant, as `YYYY-MM-DD`: the unit the stars' daily cap is counted in. */
+export const dayOf = (at: Date): string => at.toISOString().slice(0, 10);
 
 /** The sky as a station draws it; the contract's `RoomSky` has the same shape. */
 export interface Sky {
@@ -44,7 +50,7 @@ export function starDecision(input: {
 /** The facts of a Useful mark that decide whether the message it marks is a human answer worth a star. */
 export interface UsefulStarFacts {
   readonly discussion: {
-    readonly kind: 'general' | 'topic' | 'today' | 'find' | 'intro';
+    readonly kind: 'general' | 'topic' | 'find';
     readonly tag: 'question' | 'debate' | 'explainer' | 'share' | null;
     readonly startedByAccountId: string | null;
   };
@@ -56,15 +62,14 @@ export interface UsefulStarFacts {
 }
 
 /**
- * A human answer marked Useful by someone else. The answer is a person's words in today's channel, or in a topic tagged a
- * question by someone other than the person who asked it. A resident's words never earn (an AI is not a person who
- * answered), nor does a mark on one's own message, a card, General chat, a debate or a find (a resident's post about a library asset).
+ * A human answer marked Useful by someone else. The answer is a person's words in a topic tagged a question, by someone
+ * other than the person who asked it. A resident's words never earn (an AI is not a person who answered), nor does a mark
+ * on one's own message, a card, General chat, a debate or a find (a resident's post about a library asset).
  */
 export function usefulEarnsStar(facts: UsefulStarFacts): boolean {
   if (facts.authorAccountId === null || !facts.hasWords) return false;
   if (facts.authorAccountId === facts.giverAccountId) return false;
   const { discussion } = facts;
-  if (discussion.kind === 'today') return true;
   return (
     discussion.kind === 'topic' &&
     discussion.tag === 'question' &&

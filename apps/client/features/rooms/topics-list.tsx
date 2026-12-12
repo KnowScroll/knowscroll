@@ -15,7 +15,7 @@ import { afterPendingBack } from '../../platform/after-pending-back';
 import { closeThen } from '../../platform/close-then';
 import { TAGS, TAG_WORDS } from './ask-words';
 import { useGroundInk } from './identity/room-ground';
-import { discussionHref, roomHref, todayHref } from './room-links';
+import { discussionHref, roomHref } from './room-links';
 import { useRoomTabOpen } from './room-tab-open';
 import { PanelScroll } from './room-tabs';
 import { ShareIntoRoomSheet } from './share-into-room-sheet';
@@ -141,32 +141,6 @@ function DiscussionRow({
   );
 }
 
-/** Today's row (R3 B): the daily channel is never a topic of the list; it sits under General in the rail. */
-function TodayRow({ roomId, prompt }: { readonly roomId: string; readonly prompt: string | undefined }) {
-  const router = useRouter();
-  return (
-    <Pressable
-      role="link"
-      accessibilityLabel={`Today${prompt === undefined ? '' : `, ${prompt}`}`}
-      onPress={() => router.push(todayHref(roomId))}
-      style={styles.row}
-      testID="today-row"
-    >
-      <View style={styles.rowMain}>
-        <View style={styles.tile} aria-hidden>
-          <Icon name="star" size={20} color={content.onAccent} />
-        </View>
-        <View style={styles.rowText}>
-          <Text variant="ui">Today</Text>
-          <Text variant="meta" color={content.ink2} numberOfLines={2}>
-            {prompt ?? 'The day’s question and Spot the flaw'}
-          </Text>
-        </View>
-      </View>
-    </Pressable>
-  );
-}
-
 /** General's own row: it is where a member lands, so it leads the list and is never pinned or counted as a topic. */
 function GeneralRow({ roomId, selected }: { readonly roomId: string; readonly selected: boolean }) {
   const router = useRouter();
@@ -242,7 +216,7 @@ export function TopicsList({
   });
   const items: readonly (RoomDiscussionSummary & Partial<Pick<RoomTopicItem, 'usefulCount'>>)[] = pinned
     ? view.discussions.filter((item) => item.pinned)
-    : (forum ?? view.discussions.filter((item) => item.kind !== 'today' && (tag === undefined || item.tag === tag)));
+    : (forum ?? view.discussions.filter((item) => tag === undefined || item.tag === tag));
   return (
     <>
       <View style={styles.listHeader}>
@@ -292,9 +266,6 @@ export function TopicsList({
         </View>
       )}
       {general === undefined ? null : <GeneralRow roomId={view.room.roomId} selected={general.selected} />}
-      {general === undefined || view.today === undefined ? null : (
-        <TodayRow roomId={view.room.roomId} prompt={view.today.prompt} />
-      )}
       {items.length === 0 ? (
         <View style={styles.quiet}>
           <Text variant="ui">

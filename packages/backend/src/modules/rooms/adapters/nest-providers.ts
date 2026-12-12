@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import type { Kysely } from 'kysely';
 import type { ApiConfig, WorkerConfig } from '../../../infrastructure/config/index.js';
 import type { Database } from '../../../infrastructure/postgres/database.js';
@@ -11,7 +10,6 @@ import {
   ROOM_REASONING_HARNESS,
   WITH_ROOM_SCOPE,
   type CheckPersonalRecordingRun,
-  type ImagePort,
   type ProductionReasoningHarness,
   type RecordingReasoningHarness,
   type WithProductionScope,
@@ -53,15 +51,11 @@ import {
   type ReadFriendAccounts,
   type ReadPublicPeople,
 } from '../../social/public.js';
-import { makeActivities } from '../application/activities.js';
 import { makeReadGround, type ReadGround } from '../application/answer-ground.js';
 import { makeDebateVotes } from '../application/debates.js';
 import { makeFeed } from '../application/feed-reads.js';
-import { makeIntroductionCommands } from '../application/introduction-commands.js';
 import { makePostCommands } from '../application/post-commands.js';
-import { makeScoutCommands } from '../application/scout-commands.js';
 import { makeCastDue, type CastDuePorts } from '../application/cast-due.js';
-import { makeLaunchSettle, type LaunchSettlePorts } from '../application/launch-settle.js';
 import { makeCastPass, type CastPassPorts } from '../application/cast-pass.js';
 import { makeCheckRoomsRecordingRun } from '../application/check-recording-run.js';
 import { makeContribute, type ContributePorts } from '../application/contribute.js';
@@ -72,30 +66,21 @@ import { makeMemberCommands } from '../application/member-commands.js';
 import type { RoomPorts } from '../application/ports.js';
 import { makeRoomCommands } from '../application/room-commands.js';
 import { makeRoomReads } from '../application/room-reads.js';
-import { BACKDROP_MONEY, makeFaceBackdropOperator, type BackdropMoney } from '../application/face-backdrop.js';
-import { makeFaceKitOperator } from '../application/face-kit.js';
-import { makeFlairUseCases } from '../application/flair.js';
 import { makeSkyUseCases } from '../application/sky.js';
 import { makeStationReads } from '../application/stations.js';
 import { makeSummarise, type SummarisePorts } from '../application/summarise.js';
-import { makeLaunch } from '../application/launch.js';
 import { makeWatch } from '../application/watch.js';
 import { makeQuestions } from '../application/questions.js';
-import { makeReplay } from '../application/replay.js';
-import { makeToday } from '../application/today.js';
-import { LAUNCH_GAP_MINUTES_DEFAULT } from '../domain/launch.js';
-import { castDueQueue, castPassQueue, contributeQueue, launchSettleQueue, summariseQueue } from '../events.js';
+import { castDueQueue, castPassQueue, contributeQueue, summariseQueue } from '../events.js';
 import {
   CONTRIBUTE_AS_INHABITANT,
   DECIDE_CAST,
   HOLD_CAST,
   READ_REPORTABLE_ROOM_MESSAGE,
-  READ_ROOM_BACKDROP,
   READ_ROOM_MEMBERSHIP,
   READ_ROOM_REPORTS,
   ROOM_USE_CASES,
   RUN_CAST_PASS,
-  SETTLE_LAUNCH,
   SUMMARISE,
   type ContributeAsInhabitant,
   type DecideCast,
@@ -103,14 +88,10 @@ import {
   type ReadRoomReports,
   type RoomUseCases,
   type RunCastPass,
-  type SettleLaunch,
   type Summarise,
 } from '../public.js';
-import { localBackdropMedia } from './backdrop-media.js';
-import { activityStore } from './postgres-activities.js';
 import { aiStore } from './postgres-ai.js';
 import { castStore } from './postgres-cast.js';
-import { faceStore, readApprovedBackdrop } from './postgres-face.js';
 import { holdCast } from './typing-holds.js';
 import { positionStore } from './postgres-positions.js';
 import { presenceStore } from './postgres-presence.js';
@@ -119,19 +100,16 @@ import { discussionStore } from './postgres-discussions.js';
 import { roomStore } from './postgres-rooms.js';
 import { feedReadStore } from './postgres-feed.js';
 import { postStore } from './postgres-posts.js';
-import { scoutReadStore } from './postgres-scouts.js';
-import { launchStore } from './postgres-launch.js';
 import { watchStore } from './postgres-watch.js';
 import { questionStore } from './postgres-questions.js';
-import { flairStore } from './postgres-flair.js';
-import { debateStore, skyStore, todayStore } from './postgres-sky.js';
+import { debateStore, skyStore } from './postgres-sky.js';
 import { summaryStore } from './postgres-summaries.js';
 import { readReportableRoomMessage } from './report-reads.js';
 import { gateSnippetAnchors } from './snippet-audience.js';
 
 /** What every room use case needs from the rest of the system, chosen by the composition root. */
 export interface RoomsDeps {
-  /** The topic catalogue (D-419): a room's topic meaning and label, and the planets a scout may look in. */
+  /** The topic catalogue (D-419): a room's topic meaning and label. */
   readonly catalogue: Catalogue;
   readonly withScope: WithPersonalScope;
   readonly fenceOwn: FenceOwnAccount;
@@ -161,12 +139,8 @@ export interface RoomsDeps {
   readonly enqueue?: EnqueueJob;
   /** Residents may speak unprompted in this world (`KS_REASONING_ROOM_ENABLED`, D-162). Off queues nothing. */
   readonly residentsEnabled?: boolean;
-  /** Members may send scouts in this world (`KS_ROOMS_SCOUTS_ENABLED`, v3 R-9, D-259). Off, no scout can be set. */
-  readonly scoutsEnabled?: boolean;
   /** The most stars a room earns on one UTC day (`KS_ROOMS_STARS_PER_DAY`, D-174): a process's configuration always names it, so none can fall back to another number. */
   readonly starsPerDay: number;
-  /** The rest between the start of one Launch and the next, in minutes (`KS_ROOMS_LAUNCH_GAP_MINUTES`, D-178); the default is two hours. */
-  readonly launchGapMinutes?: number;
   readonly now?: () => Date;
   readonly newId?: () => string;
 }
@@ -185,17 +159,12 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
     cast: castStore,
     positions: positionStore,
     summaries: summaryStore,
-    activities: activityStore,
     sky: skyStore,
     debates: debateStore,
-    today: todayStore,
-    launches: launchStore,
     watches: watchStore,
     feed: feedReadStore,
-    scouts: scoutReadStore,
     posts: postStore,
     questions: questionStore,
-    flair: flairStore,
     people: {
       async byAccounts(scope, accountIds) {
         const people = await deps.readPeople(scope, { accountIds });
@@ -243,22 +212,12 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
       );
     },
     residentsEnabled: deps.residentsEnabled ?? false,
-    scoutsEnabled: deps.scoutsEnabled ?? false,
     starsPerDay: deps.starsPerDay,
-    launchGapMs: (deps.launchGapMinutes ?? LAUNCH_GAP_MINUTES_DEFAULT) * 60_000,
     enqueueCastDue: async (scope, job, startAfter) => {
       if (deps.enqueue === undefined) throw new Error('ROOMS_ENQUEUE_NOT_CONFIGURED');
       await deps.enqueue(scope, castDueQueue, job, {
         // One job per message, trigger and look: a redelivery of the send or of a look cannot queue a second.
         jobId: stableUuid(`rooms-cast-due:${job.causeMessageId}:${job.trigger}:${String(job.round)}`),
-        duplicate: 'ignore',
-        startAfter,
-      });
-    },
-    enqueueLaunchSettle: async (scope, job, startAfter) => {
-      if (deps.enqueue === undefined) throw new Error('ROOMS_ENQUEUE_NOT_CONFIGURED');
-      await deps.enqueue(scope, launchSettleQueue, job, {
-        jobId: stableUuid(`rooms-launch-settle:${job.launchId}`),
         duplicate: 'ignore',
         startAfter,
       });
@@ -293,19 +252,12 @@ export function roomUseCases(deps: RoomsDeps): RoomUseCases {
     ...makeDiscussionReads(ports),
     ...makeInhabitantCommands(ports),
     ...makeStationReads(ports),
-    ...makeActivities(ports),
     ...makeSkyUseCases(ports),
-    ...makeFlairUseCases(ports),
-    ...makeToday(ports),
-    ...makeLaunch(ports),
     ...makeWatch(ports),
-    ...makeReplay(ports),
     ...makeQuestions(ports),
     ...makeDebateVotes(ports),
     ...makeFeed(ports),
-    ...makeScoutCommands(ports),
     ...makePostCommands(ports),
-    ...makeIntroductionCommands(ports),
   };
 }
 
@@ -335,12 +287,6 @@ export function contributeAsInhabitant(
 export function decideCast(deps: RoomsDeps & { readonly ownerActive: CheckPersonalOwnerActive }): DecideCast {
   const ports: CastDuePorts = { ...roomPorts(deps), ownerActive: deps.ownerActive };
   return makeCastDue(ports);
-}
-
-/** The worker's settlement of a Launch whose play time has ended: no model, no harness. */
-export function settleLaunch(deps: RoomsDeps & { readonly ownerActive: CheckPersonalOwnerActive }): SettleLaunch {
-  const ports: LaunchSettlePorts = { ...roomPorts(deps), ownerActive: deps.ownerActive };
-  return makeLaunchSettle(ports);
 }
 
 /** The worker's model call of an allowed unprompted turn, under the room scope. */
@@ -384,65 +330,10 @@ export function runSummarise(
   return makeSummarise(ports, deps.harness, deps.withRoomScope);
 }
 
-/**
- * The operator's controls over every room's face (D-166, D-170, D-171): kit proposals and their review, painted backdrops
- * inside the $1 cap, and the spend ledger. Composed by an operator command or a test with a database, the room scope's
- * harness and, for pictures, an image port and a media root. A missing image port or media root only refuses the commands
- * that need it.
- */
-export function composeFaceOperator(deps: {
-  readonly db: Kysely<Database>;
-  readonly catalogue: Catalogue;
-  readonly harness: ProductionReasoningHarness;
-  readonly withRoomScope: WithProductionScope;
-  readonly image: ImagePort | undefined;
-  readonly mediaRoot: string | undefined;
-  readonly model: string;
-  readonly generation: number;
-  /** Tests inject a smaller cap or another price; production uses the constants of the money rule. */
-  readonly money?: BackdropMoney;
-  readonly now?: () => Date;
-}) {
-  const store = faceStore(deps.db);
-  const now = deps.now ?? (() => new Date());
-  return {
-    kit: makeFaceKitOperator(
-      {
-        catalogue: deps.catalogue,
-        store,
-        model: deps.model,
-        generation: deps.generation,
-        runIdFor: (roomId, revision, sequence) =>
-          stableUuid(`rooms-kit:${roomId}:${String(revision)}:${String(sequence)}`),
-        now,
-      },
-      deps.harness,
-      deps.withRoomScope,
-    ),
-    backdrop: makeFaceBackdropOperator({
-      catalogue: deps.catalogue,
-      store,
-      media: deps.mediaRoot === undefined ? undefined : localBackdropMedia(deps.mediaRoot),
-      image: deps.image,
-      money: deps.money ?? BACKDROP_MONEY,
-      now,
-      newId: uuidv7,
-      sha256: (text) => createHash('sha256').update(text).digest('hex'),
-    }),
-  };
-}
-
 export { seedRooms, setRoomModerator, type ModeratorOutcome } from './seed.js';
 export { makeReadGround, type ReadGround } from '../application/answer-ground.js';
 export { holdCast } from './typing-holds.js';
-export { readApprovedBackdrop } from './postgres-face.js';
-export { composeRitualOperator, roomsRitualProviders } from './ritual-providers.js';
-export {
-  composeFeedHeartbeat,
-  composeScoutHeartbeat,
-  roomsFeedProviders,
-  roomsScoutProviders,
-} from './feed-providers.js';
+export { composeFeedHeartbeat, roomsFeedProviders } from './feed-providers.js';
 
 /** The API's room use cases, and the room read the report use cases ask for. */
 export function roomsProviders(tokens: {
@@ -454,11 +345,6 @@ export function roomsProviders(tokens: {
 }) {
   return [
     { provide: READ_REPORTABLE_ROOM_MESSAGE, useValue: readReportableRoomMessage },
-    {
-      provide: READ_ROOM_BACKDROP,
-      inject: [tokens.database],
-      useFactory: (db: Kysely<Database>) => readApprovedBackdrop(db),
-    },
     {
       provide: HOLD_CAST,
       inject: [tokens.database],
@@ -530,9 +416,7 @@ export function roomsProviders(tokens: {
           readReports,
           enqueue,
           residentsEnabled: config.roomResidentsEnabled,
-          scoutsEnabled: config.roomScoutsEnabled,
           starsPerDay: config.roomStarsPerDay,
-          launchGapMinutes: config.roomLaunchGapMinutes,
         }),
     },
   ];
@@ -597,61 +481,6 @@ export function roomsWorkerProviders(tokens: {
         catalogue: Catalogue,
       ) =>
         decideCast({
-          catalogue,
-          withScope,
-          fenceOwn,
-          readPeople,
-          readFriends,
-          readContent,
-          readSequence,
-          readVisited,
-          validateSnippet,
-          resolveSnippet,
-          checkAudience,
-          readBlocked,
-          ownerActive,
-          enqueue,
-          residentsEnabled: config.reasoning.roomEnabled,
-          starsPerDay: config.roomStarsPerDay,
-        }),
-    },
-    {
-      provide: SETTLE_LAUNCH,
-      inject: [
-        tokens.withPersonalScope,
-        FENCE_OWN_ACCOUNT,
-        READ_PUBLIC_PEOPLE,
-        READ_FRIEND_ACCOUNTS,
-        READ_SHAREABLE_CONTENT,
-        READ_CONTENT_SEQUENCE,
-        READ_VISITED_ASSETS,
-        VALIDATE_SNIPPET_ANCHOR,
-        RESOLVE_SNIPPET_ANCHOR,
-        CHECK_ASSET_AUDIENCE,
-        READ_BLOCKED_AMONG,
-        CHECK_PERSONAL_OWNER_ACTIVE,
-        tokens.enqueueJob,
-        tokens.workerConfig,
-        CATALOGUE,
-      ],
-      useFactory: (
-        withScope: WithPersonalScope,
-        fenceOwn: FenceOwnAccount,
-        readPeople: ReadPublicPeople,
-        readFriends: ReadFriendAccounts,
-        readContent: ReadShareableContent,
-        readSequence: ReadContentSequence,
-        readVisited: ReadVisitedAssets,
-        validateSnippet: ValidateSnippetAnchor,
-        resolveSnippet: ResolveSnippetAnchor,
-        checkAudience: CheckAssetAudience,
-        readBlocked: ReadBlockedAmong,
-        ownerActive: CheckPersonalOwnerActive,
-        enqueue: EnqueueJob,
-        config: WorkerConfig,
-        catalogue: Catalogue,
-      ) =>
-        settleLaunch({
           catalogue,
           withScope,
           fenceOwn,

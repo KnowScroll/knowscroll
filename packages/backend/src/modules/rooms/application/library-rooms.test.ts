@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureSnapshot, planSnapshot } from '../../content/public.js';
 import { libraryRoomSeeds } from './library-rooms.js';
-import { roomTopicChoices } from './scout-commands.js';
 
 describe('one room for each servable system of the catalogue (D-419)', () => {
   it('seeds the six rooms of the library plan, named from the catalogue', () => {
@@ -26,19 +25,5 @@ describe('one room for each servable system of the catalogue (D-419)', () => {
       { id: 'geology.rocks', parent: 'geology', facets: ['geology.rocks.igneous', 'geology.rocks.sediment'] },
     ]);
     expect(libraryRoomSeeds(served).map((seed) => seed.slug)).toEqual(['geology']);
-  });
-
-  it('offers a scout the servable planets of a room, by their labels, and nothing for a planet that is not one', () => {
-    const catalogue = planSnapshot();
-    expect(roomTopicChoices(catalogue, { kind: 'system', id: 'earth' })).toEqual([
-      { id: 'earth.seasons', label: 'Seasons' },
-      { id: 'earth.tides', label: 'Tides' },
-      { id: 'earth.greenhouse-effect', label: 'Greenhouse effect' },
-    ]);
-    expect(roomTopicChoices(catalogue, { kind: 'planet', id: 'earth.tides' })).toEqual([
-      { id: 'earth.tides', label: 'Tides' },
-    ]);
-    expect(roomTopicChoices(catalogue, { kind: 'planet', id: 'earth' })).toEqual([]);
-    expect(roomTopicChoices(catalogue, { kind: 'planet', id: 'earth.nothing' })).toEqual([]);
   });
 });

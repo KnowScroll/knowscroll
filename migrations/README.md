@@ -407,3 +407,11 @@ by Scenes, which erases before Geography so the foreign key never blocks Geograp
 write it; while a row exists the foreign key blocks an older process's erasure of the galaxies: it fails closed and the job retries until this release's
 erasure runs.
 
+0139 deletes the room features Rooms v6 removed (#959, D-488). It deletes their rows first (the `today` and `intro` discussions and everything on them,
+the finds a scout posted, the scout, Spot the flaw and Launch stars with the constellations they no longer fill, a moderator's memory text, and every
+kit that was not the approved one), erases the summaries and the room memory that read a deleted message, then drops `ops.room_faces` and eleven tables
+(`activities`, `poll_votes`, `rituals`, `ritual_solves`, `launches`, `launch_players`, `launch_answers`, `scouts`, `backdrop_attempts`, `room_backdrops`,
+`memory_edits`) and the columns `members.flair_choice`, `messages.agent_owner_account_id`, `discussions.intro_inhabitant`, `rooms.inhabitants`, the
+three review columns of `room_identity` (a room's kit is now its highest revision) and `room_memory.edited_by_account_id` and `edited_at`. The CHECKs
+that listed a removed value (`discussions.kind`, `stars.act`, the message author and trigger sets, the turn trigger and cap sets, `room_memory.source`)
+are replaced by narrower ones, `NOT VALID` then validated. Not backward compatible by design: apply it with the binary that no longer writes these.

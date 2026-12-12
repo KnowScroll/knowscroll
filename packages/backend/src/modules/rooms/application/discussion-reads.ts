@@ -46,8 +46,7 @@ const viewerOf = (entered: EnteredRoom) => ({
 });
 
 /**
- * What people's votes made of a post, for its own page (D-273): only a find (a resident's, a scout's or a member's post) has any; a
- * resident's introduction takes no votes (D-300). A member cannot vote on their own post, and nobody is told who voted.
+ * What people's votes made of a post, for its own page (D-273): only a find (a resident's or a member's post) has any. A member cannot vote on their own post, and nobody is told who voted.
  */
 async function postFigures(
   p: RoomPorts,
@@ -103,7 +102,7 @@ async function postStanding(
   lock: RoomLock,
   discussion: Pick<DiscussionRow, 'discussionId' | 'kind' | 'personPost'>,
 ): Promise<PostStanding> {
-  if (discussion.kind !== 'find' && discussion.kind !== 'intro') return 'shown';
+  if (discussion.kind !== 'find') return 'shown';
   const [first] = await p.discussions.messages(lock, discussion.discussionId, { before: 2, limit: 1 });
   if (first === undefined || first.hidden) return 'removed';
   return discussion.personPost && first.text === null ? 'author_deleted' : 'shown';

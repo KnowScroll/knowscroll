@@ -1,8 +1,7 @@
 /**
  * People and residents together in a room's Feed (v3 R-8b, second part; D-275 to D-279) over real PostgreSQL, with library assets
  * admitted through the real import use case and the real reasoning harness over a CI fixture model (never provider output). A
- * moderator has a resident introduce itself, once, in the product's own words; a resident's profile and the live strip above General
- * are read from rows that exist; a resident joins a member's post only through the room's own router, within its caps and ledger; an
+ * resident's profile and the live strip above General are read from rows that exist; a resident joins a member's post only through the room's own router, within its caps and ledger; an
  * idle room makes no call.
  */
 import { randomUUID } from 'node:crypto';
@@ -16,7 +15,6 @@ import {
   assetLink,
   feedHeartbeat,
   find,
-  introduceResident,
   libraryReel,
   libraryScroll,
   postFind,
@@ -29,11 +27,9 @@ import {
   joined,
   makeModerator,
   memberView,
-  PERSONAL_UNIVERSE_SCHEMAS,
   readDiscussion,
   roomScope,
   roomWorld,
-  rowsIn,
   say,
   seedRoom,
   setPreferences,
@@ -46,7 +42,6 @@ import { friendCommand, type Friend } from '../support/talk.js';
 const HOUR = 3_600_000;
 const MINUTE = 60_000;
 const START = new Date('2026-11-01T07:59:00Z');
-const version = 'rooms.v1' as const;
 const CLAIM = "so we've proven it, the Moon causes the tides alone";
 const pushesBack: FixtureScenario = {
   kind: 'success',
@@ -102,131 +97,10 @@ describe('people and residents in the Feed (real PostgreSQL, CI fixture model)',
     );
   const live = async (reader: Friend, roomId: string) => (await memberView(world, reader, roomId)).live;
 
-  describe('an introduction', () => {
-    it('is made by a moderator once, in the resident’s fixed words, with no call, no job and no ledger row', async () => {
-      const { roomId, slug, people } = await scene();
-      const [moderator, asha] = people as [Friend, Friend];
-      await makeModerator(world, slug, moderator);
-      const before = {
-        queued: world.queued.length,
-        checks: world.castChecks.length,
-        passes: world.castPasses.length,
-        turns: await turnCount(),
-      };
-      const made = unwrap(await introduceResident(world, moderator, roomId, 'explainer'));
-      expect(made.result).toBe('introduced');
-      const [intro] = (await readFeed(world, asha, roomId)).posts;
-      expect(intro).toMatchObject({
-        kind: 'intro',
-        discussionId: made.discussionId,
-        author: { kind: 'ai', inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer' },
-        votes: 0,
-        canVote: false,
-      });
-      expect(intro).toHaveProperty('text', expect.stringContaining("Hi, I'm Nova."));
-      expect(intro).not.toHaveProperty('title');
-      expect({
-        queued: world.queued.length,
-        checks: world.castChecks.length,
-        passes: world.castPasses.length,
-        turns: await turnCount(),
-      }).toEqual(before);
-    });
-
-    it('is called "A removed post" and shows nothing of the resident’s words once a moderator removes it', async () => {
-      const { roomId, slug, people } = await scene(2);
-      const [moderator, asha] = people as [Friend, Friend];
-      await makeModerator(world, slug, moderator);
-      const { discussionId } = unwrap(await introduceResident(world, moderator, roomId, 'skeptic'));
-      const read = async () => {
-        const view = await readDiscussion(world, asha, roomId, discussionId);
-        if (view.status !== 'ready') throw new Error('expected ready');
-        return view;
-      };
-      const before = await read();
-      expect(before.discussion.title).not.toBe('A removed post');
-      expect(before.discussion).not.toHaveProperty('post');
-      unwrap(await hideMessage(world, moderator, roomId, discussionId, before.messages[0]!.messageId));
-      const removed = await read();
-      expect(removed.discussion.title).toBe('A removed post');
-      expect(removed.discussion).not.toHaveProperty('post');
-      expect(
-        await readFeed(world, asha, roomId).then((feed) => feed.posts.map((post) => post.discussionId)),
-      ).not.toContain(discussionId);
-    });
-
-    it('is one per resident: asking again is accepted, says so, and makes nothing', async () => {
-      const { roomId, slug, people } = await scene(2);
-      const [moderator] = people as [Friend];
-      await makeModerator(world, slug, moderator);
-      const first = unwrap(await introduceResident(world, moderator, roomId, 'skeptic'));
-      const again = unwrap(await introduceResident(world, moderator, roomId, 'skeptic'));
-      expect(again).toMatchObject({ result: 'already_introduced', discussionId: first.discussionId });
-      const other = unwrap(await introduceResident(world, moderator, roomId, 'explainer'));
-      expect(other.discussionId).not.toBe(first.discussionId);
-      const rows = await world.db
-        .selectFrom('rooms.discussions')
-        .select(['intro_inhabitant', 'kind', 'started_by_account_id'])
-        .where('room_id', '=', roomId)
-        .where('kind', '=', 'intro')
-        .execute();
-      expect(rows.map((row) => row.intro_inhabitant).sort()).toEqual(['explainer', 'skeptic']);
-      expect(rows.every((row) => row.started_by_account_id === moderator.accountId)).toBe(true);
-    });
-
-    it('is for a moderator only, for a resident the room has, in a room that is open; and writes nothing to a person’s universe', async () => {
-      const { roomId, slug, people } = await scene(3);
-      const [moderator, asha] = people as [Friend, Friend];
-      await makeModerator(world, slug, moderator);
-      expect(await introduceResident(world, asha, roomId)).toEqual({ kind: 'refused', code: 'unavailable' });
-      expect(
-        await world.rooms.introduceResident(moderator.authority, {
-          version,
-          commandId: randomUUID(),
-          roomId,
-          inhabitant: 'quizmaster',
-        }),
-      ).toEqual({ kind: 'refused', code: 'invalid_input' });
-      await world.db.updateTable('rooms.rooms').set({ status: 'paused' }).where('room_id', '=', roomId).execute();
-      expect(await introduceResident(world, moderator, roomId)).toEqual({ kind: 'refused', code: 'unavailable' });
-      await world.db.updateTable('rooms.rooms').set({ status: 'open' }).where('room_id', '=', roomId).execute();
-      const universe = await rowsIn(world.db, PERSONAL_UNIVERSE_SCHEMAS);
-      unwrap(await introduceResident(world, moderator, roomId));
-      expect(await rowsIn(world.db, PERSONAL_UNIVERSE_SCHEMAS)).toBe(universe);
-    });
-
-    it('takes no vote, can be replied under, and is not a topic of the room', async () => {
-      const { roomId, slug, people } = await scene(3);
-      const [moderator, asha, ravi] = people as [Friend, Friend, Friend];
-      await makeModerator(world, slug, moderator);
-      const { discussionId } = unwrap(await introduceResident(world, moderator, roomId, 'skeptic'));
-      expect(await votePost(world, asha, roomId, discussionId)).toEqual({ kind: 'refused', code: 'unavailable' });
-      unwrap(await say(world, ravi, roomId, discussionId, 'Welcome, Halley.'));
-      expect((await readFeed(world, ravi, roomId)).posts[0]).toMatchObject({
-        kind: 'intro',
-        votes: 0,
-        canVote: false,
-        replies: 1,
-      });
-      const view = await readDiscussion(world, asha, roomId, discussionId);
-      if (view.status !== 'ready') throw new Error('expected ready');
-      expect(view.discussion).toMatchObject({ kind: 'intro', title: 'Meet Halley' });
-      expect(view.discussion).not.toHaveProperty('post');
-      expect(view.messages[0]).toMatchObject({ author: { kind: 'ai', name: 'Halley', label: 'AI · Skeptic' } });
-      const room = await memberView(world, asha, roomId);
-      expect(room.discussions.map((entry) => entry.discussionId)).not.toContain(discussionId);
-    });
-
-    it('is listed for a reader whose AI is Lively or Quieter, and for a reader whose AI is Off it is not', async () => {
-      const { roomId, slug, people } = await scene(4);
-      const [moderator, lively, quieter, off] = people as [Friend, Friend, Friend, Friend];
-      await makeModerator(world, slug, moderator);
-      unwrap(await introduceResident(world, moderator, roomId));
-      unwrap(await setPreferences(world, quieter, roomId, { aiLevel: 'quieter' }));
-      unwrap(await setPreferences(world, off, roomId, { aiLevel: 'off' }));
-      expect((await readFeed(world, lively, roomId)).posts.map((post) => post.kind)).toEqual(['intro']);
-      expect((await readFeed(world, quieter, roomId)).posts.map((post) => post.kind)).toEqual(['intro']);
-      expect((await readFeed(world, off, roomId)).posts).toEqual([]);
+  describe('resident introductions', () => {
+    // Migration 0139 deleted the `intro` discussions and their kind; the database refuses a new one and nothing makes one.
+    it('has no command: a moderator cannot have a resident introduce itself', () => {
+      expect('introduceResident' in world.rooms).toBe(false);
     });
   });
 
@@ -237,7 +111,7 @@ describe('people and residents in the Feed (real PostgreSQL, CI fixture model)',
       const { profiles, residents } = await readFeed(world, asha, roomId);
       expect(profiles.map((profile) => profile.inhabitant)).toEqual(residents.map((resident) => resident.inhabitant));
       for (const profile of profiles) {
-        expect(profile).toMatchObject({ madeBy: 'KnowScroll', introduced: false, recent: [] });
+        expect(profile).toMatchObject({ madeBy: 'KnowScroll', recent: [] });
         expect(profile.caresAbout.length).toBeGreaterThan(0);
         expect(profile).not.toHaveProperty('lastAt');
         expect(profile).not.toHaveProperty('nextAfter');
@@ -274,12 +148,10 @@ describe('people and residents in the Feed (real PostgreSQL, CI fixture model)',
 
     it('tells a reader whose AI is Off nothing of what a resident posted or when it will, and keeps who made it and what it cares about', async () => {
       await libraryScroll(world.db, 'A Scroll an Off reader is not told of', 10);
-      const { roomId, slug, people } = await scene(3);
-      const [moderator, asha, ravi] = people as [Friend, Friend, Friend];
-      await makeModerator(world, slug, moderator);
+      const { roomId, slug, people } = await scene(2);
+      const [asha, ravi] = people as [Friend, Friend];
       const { look } = feedHeartbeat(world, () => find());
       expect((await look(slug)).find).toMatchObject({ kind: 'posted' });
-      unwrap(await introduceResident(world, moderator, roomId, 'explainer'));
       unwrap(await setPreferences(world, asha, roomId, { aiLevel: 'off' }));
       const profileFor = async (reader: Friend) =>
         (await readFeed(world, reader, roomId)).profiles.find((entry) => entry.inhabitant === 'explainer')!;
@@ -288,7 +160,7 @@ describe('people and residents in the Feed (real PostgreSQL, CI fixture model)',
       expect(lively).toHaveProperty('lastAt');
       expect(lively).toHaveProperty('nextAfter');
       const off = await profileFor(asha);
-      expect(off).toMatchObject({ madeBy: 'KnowScroll', introduced: true, recent: [] });
+      expect(off).toMatchObject({ madeBy: 'KnowScroll', recent: [] });
       expect(off.caresAbout.length).toBeGreaterThan(0);
       expect(off).not.toHaveProperty('lastAt');
       expect(off).not.toHaveProperty('nextAfter');
@@ -307,16 +179,13 @@ describe('people and residents in the Feed (real PostgreSQL, CI fixture model)',
       expect(await skeptic()).not.toHaveProperty('lastAt');
     });
 
-    it('carries the first message of a find, so it can be reported, and says an introduction was made', async () => {
+    it('carries the first message of a find, so it can be reported', async () => {
       await libraryScroll(world.db, 'A Scroll to report', 10);
       const { roomId, slug, people } = await scene(2);
-      const [moderator, asha] = people as [Friend, Friend];
-      await makeModerator(world, slug, moderator);
+      const [asha] = people as [Friend];
       const { look } = feedHeartbeat(world, () => find());
       await look(slug);
-      unwrap(await introduceResident(world, moderator, roomId, 'explainer'));
       const profile = (await readFeed(world, asha, roomId)).profiles.find((entry) => entry.inhabitant === 'explainer')!;
-      expect(profile.introduced).toBe(true);
       const messageId = profile.recent[0]!.messageId;
       const view = await readDiscussion(world, asha, roomId, profile.recent[0]!.discussionId);
       if (view.status !== 'ready') throw new Error('expected ready');

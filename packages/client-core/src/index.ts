@@ -206,23 +206,9 @@ export {
   type HereView,
 } from './room-presence';
 export {
-  createRoomActivities,
-  createRoomActivity,
-  type RoomActivitiesController,
-  type RoomActivitiesOptions,
-  type RoomActivitiesState,
-  type RoomActivityController,
-  type RoomActivityOptions,
-  type RoomActivityState,
-} from './room-activity';
-export {
   CONSTELLATION_POINTS,
-  FLAIR_HOW,
-  FLAIR_WORDS,
   createRoomSky,
-  createRoomToday,
   currentConstellation,
-  flairProgressWords,
   momentsOfCurrent,
   skyLine,
   starMomentWords,
@@ -231,10 +217,8 @@ export {
   stationMapCaption,
   stationSkyLine,
   type RoomSkyController,
+  type RoomSkyOptions,
   type RoomSkyState,
-  type RoomTodayController,
-  type RoomTodayOptions,
-  type RoomTodayState,
 } from './room-sky';
 export {
   createRoomFeed,
@@ -257,37 +241,13 @@ export {
   rhythmLines,
   sortWords,
   voteWords,
-  scoutCadenceWords,
-  scoutDraftOf,
-  scoutSignature,
-  scoutStatusWords,
-  toggleInterest,
   type PostDraft,
   type PostOutcome,
   type LiveChip,
   type RoomFeedController,
   type RoomFeedOptions,
   type RoomFeedState,
-  type ScoutDraft,
 } from './room-feed';
-export {
-  START_BLOCK_WORDS,
-  createRoomLaunch,
-  hostLine,
-  launchChip,
-  launchDayWords,
-  launchStripOf,
-  launchShareText,
-  msUntilNextRead,
-  secondsLeft,
-  shareLaunchResult,
-  squaresOf,
-  timeLeftMs,
-  type LaunchPhase,
-  type RoomLaunchController,
-  type RoomLaunchOptions,
-  type RoomLaunchState,
-} from './room-launch';
 export {
   SYNC_TOLERANCE_MS,
   WATCH_START_BLOCK_WORDS,
@@ -305,28 +265,7 @@ export {
   type RoomWatchOptions,
   type RoomWatchState,
 } from './room-watch';
-export {
-  REPLAY_ANSWER_MS,
-  createRoomReplay,
-  replayBanner,
-  replayChip,
-  replayCountLine,
-  replayHostLine,
-  replayScoreLine,
-  type ReplayData,
-  type ReplayStep,
-  type RoomReplayController,
-  type RoomReplayOptions,
-  type RoomReplayState,
-} from './room-replay';
-export {
-  QUESTION_LEFT_WORDS,
-  QUIET_OFFER_AFTER_MS,
-  laterWords,
-  questionReplyLine,
-  questionsChip,
-  quietOffer,
-} from './room-questions';
+export { QUESTION_LEFT_WORDS, laterWords, questionReplyLine, questionsChip } from './room-questions';
 export {
   createRoomDiscussion,
   mergeRoomMessages,

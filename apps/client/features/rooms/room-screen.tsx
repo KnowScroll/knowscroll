@@ -8,7 +8,6 @@ import { borderWidth, content, layout, radius, spacing } from '@knowscroll/desig
 import { Banner, Button, IconButton, Skeleton, StateBlock, Tag, Text } from '@knowscroll/ui';
 import { useDocumentTitle } from '../../platform/document-title';
 import { useAccountScope } from '../../providers/account-scope';
-import { ActivitiesSection } from './activities-section';
 import { AiHere } from './ai-here';
 import { MemberTabs, PhoneRoom } from './campfire';
 import { isRoomId } from './room-links';
@@ -19,7 +18,7 @@ import { Guidelines, ModeratorTools, RULE_WORDS, WhoIsHere } from './room-parts'
 import type { RoomTab } from './room-tabs';
 import { RoomWorkspaceContext } from './room-workspace-context';
 import { TopicsList } from './topics-list';
-import { useRoom, useRoomActivities } from './use-room';
+import { useRoom } from './use-room';
 
 type Preview = Extract<RoomView, { status: 'preview' }>;
 type Member = Extract<RoomView, { status: 'member' }>;
@@ -159,15 +158,9 @@ export function PreviewBody({
   );
 }
 
-/** R03's way in on a phone: the room's polls and quizzes under its threads. */
-function PageActivities({ scope, roomId }: { readonly scope: AccountScope; readonly roomId: string }) {
-  const { controller, state } = useRoomActivities(scope, roomId);
-  return <ActivitiesSection roomId={roomId} state={state} controller={controller} />;
-}
-
 /**
  * The room's details as one page: what it is for, who is here to help, its discussions with the ways to start one,
- * its polls and quizzes, the guidelines, a moderator's tools and Leave. On a phone these live behind the room's name
+ * the guidelines, a moderator's tools and Leave. On a phone these live behind the room's name
  * (`RoomMenu`); D04's left pane shows them as the rail, with General first and the member's own AI settings.
  */
 export function MemberBody({
@@ -182,7 +175,7 @@ export function MemberBody({
   readonly view: Member;
   readonly controller: RoomController;
   readonly state: RoomState;
-  /** D04's left pane: no activity here (it has its own pane), General leads the list and the open discussion is marked. */
+  /** D04's left pane: General leads the list and the open discussion is marked. */
   readonly rail?: boolean;
   readonly selectedDiscussionId?: string;
 }) {
@@ -225,9 +218,7 @@ export function MemberBody({
             {`Members · ${String(view.memberTotal)}`}
           </Text>
         </>
-      ) : (
-        <PageActivities scope={scope} roomId={view.room.roomId} />
-      )}
+      ) : null}
       {view.guidelines === undefined ? null : <Guidelines text={view.guidelines} />}
       {moderator ? <ModeratorTools scope={scope} view={view} controller={controller} state={state} /> : null}
       <Button

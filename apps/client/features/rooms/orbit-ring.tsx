@@ -5,7 +5,7 @@ import { content } from '@knowscroll/design-tokens';
 /**
  * The ring that marks an agent (T3 "The ring next to a name means agent. It can't be removed or hidden", v3 R-8b, D-279): a small
  * orbit, a body and the thing that goes round it, drawn in ink. Every AI label wears one and there is no way to draw a label without
- * it, so a resident or a scout is never mistaken for a person. It has its own name for a screen reader ("Agent ring"), read before the
+ * it, so a resident is never mistaken for a person. It has its own name for a screen reader ("Agent ring"), read before the
  * label that says what kind of agent it is; it never relies on colour.
  */
 export function OrbitRing({ size = 18 }: { readonly size?: number }) {

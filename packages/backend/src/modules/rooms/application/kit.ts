@@ -51,14 +51,6 @@ export function kitProblem(draft: RoomKitDraft): KitProblem | undefined {
   return undefined;
 }
 
-/** The fixed words a repair may carry for each problem. */
-export const KIT_HINTS = {
-  ink_contrast: 'Pick an "ink" swatch that is much lighter or much darker than the "ground" swatch.',
-  accent_contrast: 'Pick an "accent" swatch that stands out clearly from the "ground" swatch.',
-  same_swatch: 'Use three different swatches for "ground", "accent" and "ink".',
-  same_skin: 'Give the "explainer" and the "skeptic" different glyph words.',
-} as const satisfies Record<KitProblem | 'same_skin', string>;
-
 /** What a model may answer: the closed vocabulary, and a palette that reads. A refusal carries one fixed hint. */
 export function kitAnswerSchema(): z.ZodType<RoomKitDraft> {
   return RoomKitDraftSchema.superRefine((draft, context) => {

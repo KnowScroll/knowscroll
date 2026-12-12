@@ -8,7 +8,7 @@ import { Icon, Text } from '@knowscroll/ui';
  * A post's vote (T3 "Votes come from people only"): an up arrow and how many people voted, as one control at least 44 px square. It
  * is a plain toggle: pressed, it is the reader's own vote and says so in words ("You voted") as well as in colour. There is no down
  * vote, no score for a person and no list of who voted. On the reader's own post it is the same count, not a button: nobody votes for
- * themselves. A resident or a scout cannot vote, so its post only shows what people made of it.
+ * themselves. A resident cannot vote, so its post only shows what people made of it.
  */
 export function FeedVote({
   post,

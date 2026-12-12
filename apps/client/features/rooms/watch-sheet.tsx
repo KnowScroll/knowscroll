@@ -12,7 +12,7 @@ import { Banner, BottomSheet, Button, Skeleton, Text } from '@knowscroll/ui';
 
 /**
  * The room's stage when nothing is on it (R3 A2 "Nothing live"): it says so, says what was last on the stage, and offers what can go on
- * it: a Reel to watch together, from the Reels the room's topic rests on, or a quiz. It is a sheet from the Now strip, so a room with
+ * it: a Reel to watch together, from the Reels the room's topic rests on. It is a sheet from the Now strip, so a room with
  * nothing on its stage keeps the whole screen for the conversation (D-140). Nothing starts without a tap, and a Reel offered here is a
  * library Reel: the room never makes one up. While recording is paused it says so before any tap, since joining is kept in the room (D-258).
  */
@@ -20,27 +20,16 @@ export function WatchSheet({
   visible,
   state,
   controller,
-  canStartQuiz,
-  onStartQuiz,
   onClose,
 }: {
   readonly visible: boolean;
   readonly state: RoomWatchState;
   readonly controller: RoomWatchController;
-  /** A Launch can be started from here: the room's deck is ready and its stage is free. */
-  readonly canStartQuiz: boolean;
-  readonly onStartQuiz: () => void;
   readonly onClose: () => void;
 }) {
   return (
     <BottomSheet visible={visible} title="On stage" onClose={onClose} testID="watch-sheet">
-      <SheetBody
-        state={state}
-        controller={controller}
-        canStartQuiz={canStartQuiz}
-        onStartQuiz={onStartQuiz}
-        onClose={onClose}
-      />
+      <SheetBody state={state} controller={controller} onClose={onClose} />
     </BottomSheet>
   );
 }
@@ -49,14 +38,10 @@ export function WatchSheet({
 function SheetBody({
   state,
   controller,
-  canStartQuiz,
-  onStartQuiz,
   onClose,
 }: {
   readonly state: RoomWatchState;
   readonly controller: RoomWatchController;
-  readonly canStartQuiz: boolean;
-  readonly onStartQuiz: () => void;
   readonly onClose: () => void;
 }) {
   const [choosing, setChoosing] = useState(false);
@@ -95,19 +80,14 @@ function SheetBody({
       {choosing ? (
         <Reels state={state} controller={controller} disabled={start?.allowed !== true} onStarted={onClose} />
       ) : (
-        <>
-          <Button
-            label="Watch a Reel together"
-            variant="default"
-            icon="play"
-            disabled={start?.allowed !== true || state.recordingPaused}
-            onPress={pick}
-            testID="watch-choose"
-          />
-          {canStartQuiz ? (
-            <Button label="Start a quiz" variant="default" onPress={onStartQuiz} testID="watch-quiz" />
-          ) : null}
-        </>
+        <Button
+          label="Watch a Reel together"
+          variant="default"
+          icon="play"
+          disabled={start?.allowed !== true || state.recordingPaused}
+          onPress={pick}
+          testID="watch-choose"
+        />
       )}
       <Button label="Not now" variant="ghost" onPress={onClose} />
     </View>
