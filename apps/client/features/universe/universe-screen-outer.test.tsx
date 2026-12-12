@@ -144,6 +144,7 @@ describe('with the switch on', () => {
       webAllowed: false,
       group: null,
       groupsOn: false,
+      heart: false,
     });
     expect(backs().back()).toBe(true);
     expect(store.getState().on).toBe(false);
@@ -167,6 +168,7 @@ describe('with the switch on', () => {
       webAllowed: false,
       group: null,
       groupsOn: false,
+      heart: false,
     });
     expect(backs().escape()).toBe(true);
     expect(store.getState().on).toBe(false);

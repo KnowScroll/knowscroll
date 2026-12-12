@@ -32,6 +32,11 @@ export interface GalaxyLayerFrame {
   readonly focusDistance: number;
   /** How much of the stars' bodies is drawn, 0 to 1 (the web takes them away as the camera climbs): 1 off the web. */
   readonly share: number;
+  /**
+   * The camera is at, or flying to or from, a place of a galaxy (the galaxy, its heart, a star, a planet): it comes closer
+   * to a thing there than the scene's near plane allows, and the plane is drawn in to match while it is.
+   */
+  readonly inside: boolean;
   /** The star and planet (by id) the camera is at or flying to, for the sun that fades; null for none. */
   readonly near: { readonly systemId: string; readonly topicId: string; readonly facetId: string | null } | null;
 }
@@ -72,6 +77,11 @@ interface Built {
   readonly scene: GalaxyScene;
   view: GalaxySceneView | null;
 }
+
+/** The scene's own near plane (`buildSpace`), which the layer gives back once the camera is out of a galaxy. */
+const SCENE_NEAR = 0.1;
+/** Inside a galaxy the near plane is this share of the distance to what the camera looks at, at most the scene's. */
+const NEAR_SHARE = 0.05;
 
 /** A star's sun and a planet of it are drawn as anchors only while their light is this much of its whole. */
 const STARS_SHOWN = 0.02;
@@ -137,6 +147,12 @@ export function createGalaxyLayer(): GalaxyLayer {
         drawnIn = space.scene;
       }
       const camera = space.camera;
+      if (built.size === 0) return [];
+      const near = frame.inside ? Math.min(SCENE_NEAR, frame.focusDistance * NEAR_SHARE) : SCENE_NEAR;
+      if (camera.near !== near) {
+        camera.near = near;
+        camera.updateProjectionMatrix();
+      }
       camera.updateMatrixWorld();
       const lenses: Lens[] = [];
       const anchors: SpaceAnchor[] = [];

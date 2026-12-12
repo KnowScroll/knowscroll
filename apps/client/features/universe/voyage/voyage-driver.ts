@@ -188,6 +188,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
     size: { width: 1, height: 1 },
     focusDistance: 1,
     share: 1,
+    inside: false,
     near: null,
   };
   /**
@@ -835,6 +836,12 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       galaxyFrame.motion = !control.reducedMotion;
       galaxyFrame.focusDistance = distance;
       galaxyFrame.share = bodies;
+      galaxyFrame.inside = [control.target, flight?.from].some(
+        (place) =>
+          place?.systemId != null &&
+          galaxies?.has(place.systemId) === true &&
+          (place.stop === 'galaxy' || place.stop === 'star' || place.stop === 'planet'),
+      );
       galaxyFrame.near =
         here?.systemId != null && here.planetId !== null && galaxies?.has(here.systemId) === true
           ? { systemId: here.systemId, topicId: here.planetId, facetId: here.regionId }

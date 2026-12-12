@@ -12,7 +12,7 @@ import type { HeartOnScreen } from './galaxy-layer';
 const TARGET = 48;
 
 /** The black hole's button, over the hole. */
-export function HeartButton({
+function HeartButton({
   name,
   x,
   y,

@@ -19,7 +19,7 @@ const facets = new Map(
   ]),
 );
 const worldsOf = (ids: readonly string[]): VoyageGalaxies => galaxyWorldsOf(ids, definition.systems, facets);
-const frame: GalaxyLayerFrame = { t: 3, motion: true, size, focusDistance: 30, share: 1, near: null };
+const frame: GalaxyLayerFrame = { t: 3, motion: true, size, focusDistance: 30, share: 1, inside: false, near: null };
 
 /** A scene with the camera `distance` from the galaxy's middle, looking at it from the voyage's 30 degrees. */
 function sceneAt(distance: number) {
@@ -119,6 +119,29 @@ describe('the galaxy layer', () => {
     const whole = layer.heart(base.id)!.nameShare;
     layer.draw(space, { ...frame, share: 0.25 });
     expect(layer.heart(base.id)!.nameShare).toBeCloseTo(whole * 0.25, 6);
+    layer.dispose();
+  });
+
+  it('draws the near plane in while the camera is inside a galaxy, close to something small, and gives it back out', () => {
+    const layer = createGalaxyLayer();
+    const space = sceneAt(galaxyDistances(SCALE_A, size).planet);
+    layer.attach(space, worldsOf([base.id]));
+    layer.draw(space, { ...frame, inside: true, focusDistance: 0.2 });
+    expect(space.camera.near).toBeCloseTo(0.01, 9);
+    layer.draw(space, { ...frame, inside: true, focusDistance: 30 });
+    expect(space.camera.near).toBe(0.1);
+    layer.draw(space, { ...frame, inside: false, focusDistance: 0.2 });
+    expect(space.camera.near).toBe(0.1);
+    layer.dispose();
+  });
+
+  it('leaves the camera alone when the person has no galaxy', () => {
+    const layer = createGalaxyLayer();
+    const space = sceneAt(0.5);
+    layer.attach(space, null);
+    space.camera.near = 0.3;
+    expect(layer.draw(space, { ...frame, inside: true, focusDistance: 0.2 })).toEqual([]);
+    expect(space.camera.near).toBe(0.3);
     layer.dispose();
   });
 });
