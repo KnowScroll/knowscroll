@@ -25,7 +25,7 @@ import { galaxyHaze, HAZE_REACH } from './galaxy-haze';
 import { galaxyLook, type GalaxyLook } from './galaxy-look';
 import { SPIRAL_COLOURS, spiralPoints, starSlot, type GalaxyShape } from './galaxy-shape';
 import { HOLE_FLOOR_PX, HOLE_SHARE, leanFor, type GalaxyDistances, type GalaxyScale } from './galaxy-stops';
-import { systemFade, type SystemFade } from './system-fade';
+import { systemFade, type SystemFade } from '../../space/scene/system-fade';
 
 /** What is drawn of one galaxy: its name, shape, size, place and stars. */
 export interface GalaxySubject {

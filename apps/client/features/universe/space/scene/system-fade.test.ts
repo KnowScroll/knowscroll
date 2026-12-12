@@ -19,6 +19,9 @@ describe('stepping a solar system back toward the sky', () => {
     expect(glow.material.opacity).toBeCloseTo(0.8 * 0.35, 9);
     fade.set(1, 40);
     expect(fog.x).toBeGreaterThan(1e6);
+    // With the scene's own range it is that range at a share of 1.
+    fade.set(1, 40, [12, 26]);
+    expect([fog.x, fog.y]).toEqual([12, 26]);
     expect(glow.material.opacity).toBeCloseTo(0.8, 9);
   });
 });

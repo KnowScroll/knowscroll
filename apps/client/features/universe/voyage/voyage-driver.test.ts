@@ -60,8 +60,14 @@ function rig(
 ) {
   const built = buildSpace(scene, size.width / size.height, 1);
   const showOnly: (string | null)[] = [];
+  /** The share every frame stepped the other systems back by (`dimSystems`). */
+  const dims: number[] = [];
   const space: BuiltSpace = {
     ...built,
+    dimSystems: (share, keep) => {
+      dims.push(share);
+      built.dimSystems(share, keep);
+    },
     showOnly: (id) => {
       showOnly.push(id);
       built.showOnly(id);
@@ -134,6 +140,7 @@ function rig(
     driver,
     frames,
     showOnly,
+    dims,
     renderer,
     compileAsync,
     step,
@@ -1099,5 +1106,35 @@ describe('a galaxy of your own universe (#928)', () => {
     r.step();
     expect(hidden(r.built.script.planet('second-sample-planet-one')!.object)).toBe(false);
     expect(r.driver.anchors(r.space, size)).toEqual([]);
+  });
+
+  it('draws the other stars of the cluster at the galaxy, stepped back, where it draws a star’s own system alone', () => {
+    const r = rig(galaxyTarget(), definition, { galaxyWorlds: worlds });
+    const { dims } = r;
+    r.step();
+    expect(hidden(r.built.script.planet(PLANET)!.object)).toBe(false);
+    expect(dims.at(-1)).toBeCloseTo(0.35, 6);
+    // At a star of the galaxy too; out at the cluster they are whole.
+    r.control.target = {
+      stop: 'star',
+      systemId: 'second-system',
+      planetId: 'second-sample-planet-one',
+      regionId: null,
+    };
+    r.settle();
+    r.step();
+    expect(hidden(r.built.script.planet(PLANET)!.object)).toBe(false);
+    expect(dims.at(-1)).toBeCloseTo(0.35, 6);
+    r.control.target = target('universe', null);
+    r.settle();
+    r.step();
+    expect(dims.at(-1)).toBe(1);
+  });
+
+  it('keeps hiding the other stars at a star that is no part of a galaxy, and never steps any back', () => {
+    const r = rig(target('star', 'second-system'), definition);
+    r.step();
+    expect(hidden(r.built.script.planet(PLANET)!.object)).toBe(true);
+    expect(r.dims.every((share) => share === 1)).toBe(true);
   });
 });

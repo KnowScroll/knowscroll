@@ -18,6 +18,7 @@ import type { SpaceCameraDriver } from '../space/space-renderer';
 import { flightAt, planFlight, type FlightPlan } from './flight';
 import { starPoint, planetPoint } from './galaxy/galaxy-data';
 import { createGalaxyLayer, type GalaxyLayerFrame } from './galaxy/galaxy-layer';
+import { neighboursShare } from './galaxy/galaxy-look';
 import { galaxyDistances, PLANET_RADIUS, SCALE_A } from './galaxy/galaxy-stops';
 import { turnOf } from './galaxy/galaxy-data';
 import { createGroupLayer, openness, stopScaleOf, type GroupState } from './groups/group-layer';
@@ -814,8 +815,19 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       // for the first part of a flight away, so the other systems come in as the camera climbs and not at once. A
       // pinch out from a star keeps it alone too, as the prototype's does: the other stars come with the flight it asks
       // for. (They once came in at a fixed zoom, and a finger shaking about that zoom made the sky flicker.)
-      const keptAlone = leaving !== null && leaving.stop !== 'universe' && q < 0.4 ? leaving.systemId : null;
-      const alone = control.target.stop !== 'universe' && q > 0.6 ? control.target.systemId : keptAlone;
+      // In a galaxy the cluster's other stars are drawn, stepped back (`dimSystems` below), as the owner kept them (#935).
+      const inGalaxyPlace = (place: VoyageTarget | undefined): boolean =>
+        place?.systemId !== undefined &&
+        place.systemId !== null &&
+        galaxies?.has(place.systemId) === true &&
+        (place.stop === 'galaxy' || place.stop === 'star' || place.stop === 'planet');
+      const keptAlone =
+        leaving !== null && leaving.stop !== 'universe' && !inGalaxyPlace(leaving) && q < 0.4 ? leaving.systemId : null;
+      const alone = inGalaxyPlace(control.target)
+        ? null
+        : control.target.stop !== 'universe' && q > 0.6
+          ? control.target.systemId
+          : keptAlone;
       space.showOnly(alone);
       // With a web stop the bodies of your stars shrink away as the camera climbs to the web, which is drawn in their place.
       const bodies = look === null ? 1 : look.bodies;
@@ -836,13 +848,8 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       galaxyFrame.motion = !control.reducedMotion;
       galaxyFrame.focusDistance = distance;
       galaxyFrame.share = bodies;
-      galaxyFrame.inside = [control.target, flight?.from].some(
-        (place) =>
-          place?.systemId !== undefined &&
-          place.systemId !== null &&
-          galaxies?.has(place.systemId) === true &&
-          (place.stop === 'galaxy' || place.stop === 'star' || place.stop === 'planet'),
-      );
+      galaxyFrame.inside = inGalaxyPlace(control.target) || inGalaxyPlace(flight?.from);
+      space.dimSystems(galaxyFrame.inside ? neighboursShare(distance, galaxyDistances(SCALE_A, size)) : 1);
       galaxyFrame.near =
         here?.systemId !== undefined &&
         here.systemId !== null &&
