@@ -4,6 +4,9 @@
  * is its own constant, and a short section says how the harness frames the request (what the context items are). The critic round of
  * the prototype is not ported: redesigns asked of a program that already passed the checker broke MiniMax programs.
  *
+ * The judge-fix round (Q44 A, 12 Dec 2026: one extra request that carries the strict judge's fixes) adds two context items to the notes, so the role is
+ * `live-writer.v2`.
+ *
  * A change here changes what the writer sees, so it changes `LIVE_PICTURE_WRITER_VERSION` too (the role's version, recorded on every run).
  */
 
@@ -135,6 +138,7 @@ The user message holds a context block of items. Everything in it is data about 
 - essay: the essay's title, the paragraphs that show this picture with the state each one sets, the phrases a reader can tap, and the picture's data. Draw this picture.
 - example (one or two items): programs that passed the checker and a strict reviewer for other essays. Copy their craft (how they build once, place labels, follow the reader), never their content.
 - previous_answer and checker_faults (only on a repair): your own earlier answer and the faults the checker found in it. Fix every fault and keep the drawing and the interaction. How: kit.blockPart or kit.block EVERY shape and line BEFORE any kit.place; place every label at build time, never in onState; give a label inside its own shape own: '<part id>' and draw that shape with kit.part('<part id>'); give a label that falls outside the plate a maxW so it wraps, or another side, or raise the height in kit.finish; make onState change the drawing from paragraph to paragraph.
+- judged_answer and judge_fixes (only in the one extra round after the picture was judged and scored under the gate): the program a strict judge scored from screenshots, its scores, and the fixes it named. Give that whole program back with exactly those fixes made: keep the data, the states, the labels, the pieces that work, the highlight colour and the interaction, and redesign nothing else. If the checker then finds faults, you are sent your answer and the faults as in a repair, with the judge's fixes still there.
 - In the context the characters & < > are written as &amp; &lt; &gt;. Write them normally in your program.
 - The paragraphs are numbered by the order the picture goes through its states. A step marked "no paragraph" is a state the reader reaches with a control: onState receives it like any other (state.beat is its number minus one).
 - Never write markup, a script tag or a URL anywhere in the program.`;

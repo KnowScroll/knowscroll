@@ -470,6 +470,7 @@ export {
   makeLivePicture,
   MAX_BEST,
   MAX_ROUNDS,
+  requestBounds,
   type JudgementSeen,
   type MakeObserver,
   type MakeResult,
