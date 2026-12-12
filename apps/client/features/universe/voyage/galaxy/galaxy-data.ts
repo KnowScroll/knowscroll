@@ -165,11 +165,18 @@ export function galaxyKey(world: GalaxyWorldData): string {
  */
 export function galaxyAnchorNamed(
   anchor: SpaceAnchor,
-  target: Pick<VoyageTarget, 'stop' | 'systemId' | 'planetId'>,
+  target: Pick<VoyageTarget, 'stop' | 'systemId' | 'planetId' | 'heart'>,
 ): boolean {
-  // The scene's own anchor of the galaxy's system (the galaxy is drawn by the layer, and its button is the black hole's) is not one.
+  // At the heart the camera is a hole's width from the middle: the stars stand thousands of points off the screen, and a button
+  // there would be reached only by a focus that scrolls the whole stage. So nothing is named at the heart. The scene's own anchor
+  // of the galaxy's system (the layer draws the galaxy, and its button is the black hole's) is no star.
   if (target.stop === 'galaxy')
-    return anchor.kind === 'system' && anchor.systemId === target.systemId && anchor.id !== target.systemId;
+    return (
+      target.heart !== true &&
+      anchor.kind === 'system' &&
+      anchor.systemId === target.systemId &&
+      anchor.id !== target.systemId
+    );
   if (target.stop === 'star' && target.planetId !== null)
     return anchor.kind === 'planet' && anchor.systemId === target.planetId;
   return false;

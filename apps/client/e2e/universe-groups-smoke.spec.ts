@@ -331,6 +331,7 @@ for (const [label, size] of [
       expect(await seriousViolations(page)).toEqual([]);
 
       // The black hole opens its card, and Back comes out of it to the galaxy.
+      await expect(hole).toBeInViewport();
       await hole.click();
       await expect(page.getByTestId('galaxy-hole-card')).toBeVisible();
       await expect(page.getByTestId('galaxy-hole-card')).toBeInViewport();
@@ -341,7 +342,10 @@ for (const [label, size] of [
       await expect(page.getByTestId('galaxy-hole-card')).toHaveCount(0);
       await expect(heading(page, 'CI system 0')).toBeVisible();
 
-      // A star: its planet is a facet, and a star has no ground.
+      // A star: its planet is a facet, and a star has no ground. The camera is still coming out of the heart when Back is pressed: the
+      // star is tapped once it stands on the screen (a button off it would be scrolled to, and the stage with it).
+      await expect(topic('CI planet 2')).toBeInViewport();
+      await landed(page);
       await topic('CI planet 2').click();
       await at(page, 'Star');
       await expect(heading(page, 'CI planet 2')).toBeVisible();
@@ -349,6 +353,7 @@ for (const [label, size] of [
       await expect(stopButton(page, 'Ground')).toHaveCount(0);
       const facet = page.getByRole('button', { name: 'CI region 4, a planet', exact: true });
       await expect(facet).toBeVisible();
+      await expect(facet).toBeInViewport();
       await shot(page, `galaxy-3-star-${label.replace(/\W+/g, '-')}`);
       // A planet of a star is a region of its topic: the region's own card opens, and Back comes down the way it went.
       await facet.click();

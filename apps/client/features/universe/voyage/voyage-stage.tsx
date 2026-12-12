@@ -418,7 +418,11 @@ export function VoyageStage({
   // The ship and the gestures reach what this stop names, told as each frame is projected rather than after React has
   // shown it: a list a few frames old catches the ship where a place was, above all while the view leans.
   const planetHere = here.planetId;
-  const namedPlace = useMemo(() => ({ stop, systemId, planetId: planetHere }), [stop, systemId, planetHere]);
+  const heartHere = here.heart === true;
+  const namedPlace = useMemo(
+    () => ({ stop, systemId, planetId: planetHere, heart: heartHere }),
+    [stop, systemId, planetHere, heartHere],
+  );
   const shipAnchors = useCallback(
     (anchors: readonly SpaceAnchor[]) =>
       // Stars' bodies shrinking away toward the web are too small to be named, tapped or pulled at the ship.
@@ -659,7 +663,7 @@ const atWholeUniverse = (stop: Stop): boolean => stop === 'universe' || stop ===
  * at the galaxy its stars, at one of its stars that star's planets (`galaxyAnchorNamed`), and the rooms beside the galaxy.
  */
 const namedAt = (
-  target: Pick<VoyageTarget, 'stop' | 'systemId' | 'planetId'>,
+  target: Pick<VoyageTarget, 'stop' | 'systemId' | 'planetId' | 'heart'>,
   galaxies: ReadonlySet<string> | null,
   birth: BirthHolder | null,
 ) => {
