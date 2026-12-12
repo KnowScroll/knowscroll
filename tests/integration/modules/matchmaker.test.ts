@@ -46,7 +46,10 @@ describe('opt-in matching (real PostgreSQL)', () => {
     db().selectFrom('matchmaker.inputs').selectAll().where('universe_id', '=', person.universeId).executeTakeFirst();
   const optInOf = (person: Friend) =>
     db().selectFrom('matchmaker.opt_ins').selectAll().where('universe_id', '=', person.universeId).executeTakeFirst();
-  const rowsOf = async (table: 'matchmaker.opt_ins' | 'matchmaker.inputs' | 'matchmaker.invites', person: Friend) =>
+  const rowsOf = async (
+    table: 'matchmaker.opt_ins' | 'matchmaker.inputs' | 'matchmaker.invites' | 'matchmaker.avoided_topics',
+    person: Friend,
+  ) =>
     (await db().selectFrom(table).select('universe_id').where('universe_id', '=', person.universeId).execute()).length;
   /** The people who got a group, by account, so a test can say who stays out. */
   const grouped = async () => (await matching.match()).groups.flatMap((group) => group.accountIds);
@@ -342,6 +345,81 @@ describe('opt-in matching (real PostgreSQL)', () => {
     });
   });
 
+  describe('who is considered, and what is remembered', () => {
+    async function nobodyElse() {
+      await db().updateTable('matchmaker.opt_ins').set({ enabled: false }).execute();
+      await db().deleteFrom('matchmaker.invites').execute();
+      await db().deleteFrom('matchmaker.avoided_topics').execute();
+      await db().updateTable('rooms.rooms').set({ status: 'deleted' }).where('kind', '=', 'engine').execute();
+    }
+
+    it('considers everyone over successive nights when the pool is larger than one pass reads', async () => {
+      await nobodyElse();
+      const eight = await readers(8);
+      const mine = new Set(eight.map((person) => person.accountId));
+      const first = await matching.match(undefined, 4);
+      clock.now = new Date(clock.now.getTime() + 3_600_000);
+      const second = await matching.match(undefined, 4);
+      clock.now = new Date(clock.now.getTime() + 3_600_000);
+      // A pass reads four people and groups them; the next pass reads the other four, not the same first four again.
+      expect([first.considered, second.considered]).toEqual([4, 4]);
+      const nights = [first, second].map((night) => night.groups.flatMap((group) => group.accountIds));
+      expect(nights.map((people) => people.length)).toEqual([4, 4]);
+      expect(new Set(nights.flat())).toEqual(mine);
+      // The third pass starts over with whoever was considered longest ago.
+      const third = await matching.match(undefined, 4);
+      expect(third.groups.flatMap((group) => group.accountIds).sort()).toEqual(nights[0]!.sort());
+    });
+
+    it('does not move anyone in the rotation when an operator forces a room', async () => {
+      await nobodyElse();
+      const four = await readers(4);
+      await matching.match(undefined, undefined, { only: four.map((person) => person.accountId) });
+      expect(
+        await db().selectFrom('matchmaker.opt_ins').select('last_considered_at').where('enabled', '=', true).execute(),
+      ).toEqual(four.map(() => ({ last_considered_at: null })));
+    });
+
+    it('remembers a topic a person left after their room is purged, and never groups them on it again', async () => {
+      await nobodyElse();
+      const four = await readers(4);
+      const [leaver] = four;
+      // Every reader also formed the star of the `earth` system, so the system is the other topic they share.
+      await matching.engineRoom({ kind: 'planet', id: PLANET }, [{ person: leaver!, ended: 'left' }]);
+      await matching.engineRoom({ kind: 'system', id: 'earth' }, [{ person: leaver!, ended: 'left' }]);
+      // Matching notes it at the person's next refresh, while the room still says so.
+      expect(await matching.refresh(matching.refreshJob(leaver!))).toBe('refreshed');
+      expect(await grouped()).toEqual([]);
+      // The room is deleted and purged: the standing no longer says anything, the matchmaker still does.
+      await db().updateTable('rooms.rooms').set({ status: 'deleted' }).where('kind', '=', 'engine').execute();
+      await db().deleteFrom('rooms.members').where('account_id', '=', leaver!.accountId).execute();
+      expect(await grouped()).toEqual([]);
+      expect(
+        await db()
+          .selectFrom('matchmaker.avoided_topics')
+          .select(['topic_kind', 'topic_id', 'lifts_at'])
+          .where('universe_id', '=', leaver!.universeId)
+          .orderBy('topic_kind')
+          .execute(),
+      ).toEqual([
+        { topic_kind: 'planet', topic_id: PLANET, lifts_at: null },
+        { topic_kind: 'system', topic_id: 'earth', lifts_at: null },
+      ]);
+      // A person who was removed is remembered the same way, and a topic they are only in now is not written down.
+      const other = (await readers(1))[0]!;
+      await matching.engineRoom({ kind: 'planet', id: 'earth.tides' }, [{ person: other }]);
+      await matching.engineRoom({ kind: 'planet', id: 'space.stars' }, [{ person: other, ended: 'removed' }]);
+      expect(await matching.refresh(matching.refreshJob(other))).toBe('refreshed');
+      expect(
+        await db()
+          .selectFrom('matchmaker.avoided_topics')
+          .select('topic_id')
+          .where('universe_id', '=', other.universeId)
+          .execute(),
+      ).toEqual([{ topic_id: 'space.stars' }]);
+    });
+  });
+
   describe('Clear and account deletion', () => {
     it('Clear deletes the person’s opt-in, inputs and invitations and keeps their membership of an engine room', async () => {
       const person = await matching.reader({ planets: [PLANET] });
@@ -349,10 +427,15 @@ describe('opt-in matching (real PostgreSQL)', () => {
       const waiting = await matching.engineRoom({ kind: 'planet', id: 'space.stars' }, []);
       await matching.invite(person, waiting);
       await matching.invite(person, roomId, { answer: 'yes' });
+      await db()
+        .insertInto('matchmaker.avoided_topics')
+        .values({ universe_id: person.universeId, topic_kind: 'planet', topic_id: 'space.stars', noted_at: clock.now })
+        .execute();
       const bystander = await matching.reader({ planets: [PLANET] });
       await matching.invite(bystander, waiting);
       expect([await rowsOf('matchmaker.opt_ins', person), await rowsOf('matchmaker.inputs', person)]).toEqual([1, 1]);
       expect(await rowsOf('matchmaker.invites', person)).toBe(2);
+      expect(await rowsOf('matchmaker.avoided_topics', person)).toBe(1);
       // A refresh the sweep queued for the universe goes with it.
       await sql`insert into pgboss.job (id, name, data, state)
         values (gen_random_uuid(), 'matchmaker.refresh-inputs', ${JSON.stringify(matching.refreshJob(person))}::jsonb, 'created')`.execute(
@@ -365,7 +448,8 @@ describe('opt-in matching (real PostgreSQL)', () => {
         await rowsOf('matchmaker.opt_ins', person),
         await rowsOf('matchmaker.inputs', person),
         await rowsOf('matchmaker.invites', person),
-      ]).toEqual([0, 0, 0]);
+        await rowsOf('matchmaker.avoided_topics', person),
+      ]).toEqual([0, 0, 0, 0]);
       const queued = await sql<{ n: number }>`select count(*)::int as n from pgboss.job
         where name = 'matchmaker.refresh-inputs' and data ->> 'universeId' = ${person.universeId}`.execute(db());
       expect(queued.rows[0]?.n).toBe(0);

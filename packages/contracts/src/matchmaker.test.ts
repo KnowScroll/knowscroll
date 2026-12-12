@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   AnswerMatchInviteSchema,
+  MatchInviteAnsweredSchema,
   MatchInviteSchema,
   MatchmakerOptInSchema,
   SetMatchmakerOptInSchema,
@@ -58,6 +59,8 @@ describe('an invitation', () => {
       },
       topic: { kind: 'planet', id: 'space.black-holes', title: 'Black holes' },
       open: false,
+      full: false,
+      closedToYou: false,
       readers: 5,
       yes: 0,
       yesPeople: [],
@@ -71,6 +74,31 @@ describe('an invitation', () => {
     for (const extra of [{ reason: 'same planet' }, { friends: [] }, { score: 0.9 }, { planets: [] }])
       expect(MatchInviteSchema.safeParse({ ...invite, room: { ...invite.room, ...extra } }).success).toBe(false);
     expect(MatchInviteSchema.safeParse({ ...invite, reason: 'same planet' }).success).toBe(false);
+  });
+
+  it('says whether the room is full or closed to the caller, as two plain facts and no more', () => {
+    expect(MatchInviteSchema.safeParse({ ...invite, room: { ...invite.room, full: true } }).success).toBe(true);
+    expect(MatchInviteSchema.safeParse({ ...invite, room: { ...invite.room, closedToYou: true } }).success).toBe(true);
+    const { full: _full, ...unsaid } = invite.room;
+    expect(MatchInviteSchema.safeParse({ ...invite, room: unsaid }).success).toBe(false);
+    // Which member, and which way, is never sayable.
+    expect(MatchInviteSchema.safeParse({ ...invite, room: { ...invite.room, blockedBy: [id(1)] } }).success).toBe(
+      false,
+    );
+  });
+
+  it('says why a yes did not join, in three words, and nothing else', () => {
+    const answered = {
+      version: 'matchmaker.v1',
+      scope,
+      inviteId: id(7),
+      answer: 'yes',
+      joined: false,
+    };
+    for (const notJoined of ['waiting', 'full', 'closed_to_you'])
+      expect(MatchInviteAnsweredSchema.safeParse({ ...answered, notJoined }).success).toBe(true);
+    expect(MatchInviteAnsweredSchema.safeParse({ ...answered, notJoined: 'blocked' }).success).toBe(false);
+    expect(MatchInviteAnsweredSchema.safeParse(answered).success).toBe(true);
   });
 
   it('is answered yes or no, nothing else', () => {

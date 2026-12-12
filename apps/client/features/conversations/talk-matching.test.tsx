@@ -81,6 +81,8 @@ const card = (): MatchInvite => ({
     look: engineRoom.identity.kit,
     topic: { kind: 'planet', id: 'black-holes', title: 'Black holes' },
     open: false,
+    full: false,
+    closedToYou: false,
     readers: 5,
     yes: 1,
     yesPeople: [person(51, 'Lena')],

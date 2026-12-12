@@ -398,9 +398,11 @@ A member tells the room what they want to hear inside the app: `all` (every mess
 ## What the matchmaker may ask (Rooms v6, #965)
 
 `READ_ENGINE_STANDING` (`adapters/engine-standing.ts`, bound by `engineStandingProviders`) answers one question for the matchmaker, inside the asking person's
-own personal scope: how many engine rooms they are a current member of, and the topics (kind and library ID) of the engine rooms they are in, left or were
-removed from, each once. A deleted room counts for nothing. It names no room, member, message or time, and reads only the asking person's own rows. The
-matchmaker uses it to keep a person at the limit of engine rooms out of the night's groups and never to group them again on a topic they have a room on or left.
+own personal scope: how many engine rooms they are a current member of, the topics (kind and library ID) of the engine rooms they are in, left or were
+removed from, each once (`topics`), and which of those they left or were removed from (`left`). A deleted room counts for nothing. It names no room, member,
+message or time, and reads only the asking person's own rows. The matchmaker uses it to keep a person at the limit of engine rooms out of the night's groups and
+never to group them again on a topic they have a room on or left. Because a room is purged some time after it rests and its membership rows go with it, the
+matchmaker copies `left` into its own table (`matchmaker.avoided_topics`) while the room still says so, so "never matched again on a topic you left" does not fade.
 
 ## Room kinds and private rooms (Rooms v6, #963, D-497)
 
@@ -442,7 +444,10 @@ An engine room is made by the matchmaker and has a life the matchmaker drives (s
   already, left or was removed is left out; members who asked to hear of everything get a `member_joined` notice when someone joins an open room; open devices are
   hinted; and the residents' welcome is looked at at once (`scheduleSceneLook`), so the first person who arrives is welcomed without waiting for a beat.
 - **The card.** `ENGINE_ROOMS.cards` reads the name, description, look, topic and residents (as a room view shows them) of rooms that are `forming` or `open`, for an
-  invitation card. It takes no lock and says nothing of members.
+  invitation card. It takes no lock. Besides the card's own words it gives the matchmaker, server-side only, whether the room is `full` (as many people as the kind
+  holds) and the accounts of its current members, so the matchmaker can judge blocks and say "full"; the invitation read never returns those accounts.
+- **Looking a room up.** `ENGINE_LIFECYCLE.find` says how a room stands by its ID (`forming`, `open`, `over`, or none), so a redelivered `matchmaker.write-room` finds the room it
+  already stored and does not write it again.
 - **The writer.** `WRITE_ENGINE_ROOM` (`application/room-writer.ts`, role `rooms.room-writer`, `ambient` budget class, nonpersonal `rooms` scope, purpose `room-writer`) is one model
   call with the topic's title and description only. `checkRoomDraft` (`room-writer-check.ts`) judges every word: a name of 1 to 40 characters and one sentence of at
   most 140, with no link, `@`, address, number or line break and no word that names one of the people invited (their handles and display names, which stay in code); a
@@ -465,7 +470,7 @@ An engine room is made by the matchmaker and has a life the matchmaker drives (s
 - **The writer's role.** `rooms.room-writer` has no tool and no personal scope. It is told the topic and nothing about any person, and its answer reaches a room only
   through `checkRoomDraft`.
 - **What counts for a person.** `READ_ENGINE_STANDING` counts the rooms a person is a member of that are not deleted or closed (resting counts); topics of rooms they
-  left or were removed from are kept so they are never matched on that topic again.
+  left or were removed from are named apart (`left`) so the matchmaker can keep them for good in its own table, past the room's purge.
 
 ## Invite links, delete and purge (Rooms v6, #963, 5b, D-495)
 

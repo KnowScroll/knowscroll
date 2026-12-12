@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DAY_MS,
   answerPlan,
+  canTakePlace,
   holdsPlace,
   inviteWindow,
   opensNow,
@@ -81,5 +82,14 @@ describe('topping up', () => {
     expect(seatsToFill({ members: 3, waiting: 1, minGroup: 4 })).toBe(0);
     expect(seatsToFill({ members: 2, waiting: 0, minGroup: 4 })).toBe(2);
     expect(seatsToFill({ members: 4, waiting: 0, minGroup: 4 })).toBe(0);
+  });
+});
+
+describe('taking a place back', () => {
+  it('is allowed while the rooms a person is in and the invitations that wait stay below the limit', () => {
+    expect(canTakePlace({ engineRooms: 2, waitingElsewhere: 0, maxEngineRooms: 3 })).toBe(true);
+    expect(canTakePlace({ engineRooms: 1, waitingElsewhere: 1, maxEngineRooms: 3 })).toBe(true);
+    expect(canTakePlace({ engineRooms: 2, waitingElsewhere: 1, maxEngineRooms: 3 })).toBe(false);
+    expect(canTakePlace({ engineRooms: 3, waitingElsewhere: 0, maxEngineRooms: 3 })).toBe(false);
   });
 });

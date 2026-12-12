@@ -9,14 +9,15 @@ import { clearCoreTransactionOf } from '../../../infrastructure/postgres/privacy
 import { refreshInputsQueue, writeRoomQueue } from '../events.js';
 
 /**
- * Invitations first, then the opt-in and the inputs: none refers to another, but the order is the order they were made in.
+ * Invitations first, then what matching remembers, the inputs and the opt-in: none refers to another, but the order is the order they
+ * were made in.
  */
-const tables = ['invites', 'inputs', 'opt_ins'] as const;
+const tables = ['invites', 'avoided_topics', 'inputs', 'opt_ins'] as const;
 
 /**
  * Everything matching keeps of a person is keyed by their universe: whether they opted in and whether they are told, the copy of
- * the library topics of their planets and stars, and the invitations they were sent. A Clear and a full erasure delete all three
- * and the queued refresh of the universe, so a Clear also cancels every invitation the person had not answered. A room is not
+ * the library topics of their planets and stars, the topics it must not use for them (those of rooms they left, and a "not now" for a
+ * while) and the invitations they were sent. A Clear and a full erasure delete all four and the queued refresh of the universe, so a Clear also cancels every invitation the person had not answered. A room is not
  * Matchmaker's: the person's membership of an engine room survives a Clear, as every room does, and they stay in it until they
  * leave it themselves. Account deletion deletes the same rows through the universe eraser, so there is nothing account-keyed left
  * for `eraseAccount` to remove: the `account_id` columns are rows of the universe's own tables.

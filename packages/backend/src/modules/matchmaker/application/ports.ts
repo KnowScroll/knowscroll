@@ -13,10 +13,11 @@ import type { MatchInputs } from '../domain/inputs.js';
 import type { Topic } from '../domain/grouping.js';
 
 /**
- * `profile_required`: matching needs a claimed sharing profile and the person has none. It is the one refusal that tells the person
- * why, because they can act on it.
+ * `profile_required`: matching needs a claimed sharing profile and the person has none. `limit_reached`: a "not now" is changed to a
+ * yes, and the rooms the person is in, with the invitations that wait, already fill the places they may hold. They are the two
+ * refusals that tell the person why, because they can act on it.
  */
-export type MatchmakerRefusal = 'invalid_input' | 'unavailable' | 'profile_required';
+export type MatchmakerRefusal = 'invalid_input' | 'unavailable' | 'profile_required' | 'limit_reached';
 export type Result<T> =
   { readonly kind: 'ok'; readonly value: T } | { readonly kind: 'refused'; readonly code: MatchmakerRefusal };
 export const refuse = (code: MatchmakerRefusal): Result<never> => ({ kind: 'refused', code });
@@ -62,6 +63,20 @@ export interface MatchmakerStore {
    * limit while their invitations wait.
    */
   waitingInvites(scope: PersonalScopeTx, accountId: string, now: Date): Promise<readonly InviteRow[]>;
+  /**
+   * The topics matching must not use for the person, from its own memory: topics of rooms they left or were removed from, which
+   * never lift, and topics they answered "Not now" to, until their cooldown lifts. Lifted ones are not returned.
+   */
+  readAvoided(scope: PersonalScopeTx, now: Date): Promise<readonly Topic[]>;
+  /**
+   * Remembers topics for the person, and forgets the cooldowns that have lifted. `liftsAt: null` is for good, and is never turned into a
+   * cooldown by a later note; a cooldown is only moved later. With nothing to note it only forgets.
+   */
+  noteAvoided(
+    scope: PersonalScopeTx,
+    notes: readonly { readonly topic: Topic; readonly liftsAt: Date | null }[],
+    now: Date,
+  ): Promise<void>;
 }
 
 /** The person that a job names: the universe and its epoch, the account and the recording generation the pass saw. IDs only. */
@@ -144,9 +159,12 @@ export interface InviteStore {
 export interface PoolStore {
   /**
    * Opted-in universes that are active, not being cleared and recording, with inputs refreshed since `freshSince` that name at
-   * least one planet: at most `limit`, in a fixed order.
+   * least one planet: at most `limit`, those considered longest ago first (never considered first), then by universe ID. The same
+   * people are never always the first `limit`.
    */
   readPool(query: { readonly freshSince: Date; readonly limit: number }): Promise<readonly PoolRow[]>;
+  /** Says these universes were considered at `at`, so the next pool takes others first. Moves nothing else. */
+  markConsidered(universeIds: readonly string[], at: Date): Promise<void>;
 }
 
 /** Discovery of universes whose inputs are due; the adapter hands each over in the same transaction as the lease. */
@@ -186,6 +204,8 @@ export interface RefreshPorts {
   readonly withScope: WithPersonalScope;
   readonly fenceOwn: FenceOwnAccount;
   readonly fenceRecording: FencePersonalRecording;
+  /** Rooms' standing of the person: the refresh keeps the topics they left, so matching remembers them when the room is gone. */
+  readonly readEngineStanding: ReadEngineStanding;
   /** Geography's public read of the person's own map. Never a table of Geography's. */
   readonly readGeography: ReadGeographySceneInput;
   readonly store: MatchmakerStore;
@@ -212,6 +232,8 @@ export interface MatchPorts {
   readonly pool: PoolStore;
   readonly catalogue: Catalogue;
   readonly rules: () => MatchRules;
+  /** The most people one pass reads (`POOL_LIMIT` unless a test says less). */
+  readonly poolLimit?: number;
   now(): Date;
 }
 
@@ -259,10 +281,20 @@ export interface AnswerPorts {
   readonly withScope: WithPersonalScope;
   readonly fenceOwn: FenceOwnAccount;
   readonly readPeople: ReadPublicPeople;
+  /** Which of some accounts the person blocked: leaves them off the card and decides who may sit with them. */
+  readonly readBlocked: ReadBlockedAmong;
+  /** Server-only: which of some accounts blocked the person. It only ever leaves someone out and is never shown. */
+  readonly readBlockers: ReadBlockersAmong;
+  readonly readEngineStanding: ReadEngineStanding;
+  readonly store: MatchmakerStore;
   readonly invites: InviteStore;
   readonly rooms: EngineRooms;
   readonly catalogue: Catalogue;
   readonly openAt: () => number;
+  /** `KS_MATCHMAKER_MAX_ENGINE_ROOMS`: the most engine rooms, and waiting invitations, one person holds at once. */
+  readonly maxEngineRooms: () => number;
+  /** `KS_MATCHMAKER_DECLINE_COOLDOWN_DAYS`: how long a "Not now" keeps the topic from the person. */
+  readonly declineCooldownDays: () => number;
   /** Queues a settle soon after a yes, in the same transaction, so two yeses given at the same moment still open the room. */
   settleSoon(scope: PersonalScopeTx, roomId: string, now: Date): Promise<void>;
   now(): Date;

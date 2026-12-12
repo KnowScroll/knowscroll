@@ -43,6 +43,9 @@ describe('the engine standing Rooms gives the matchmaker (real PostgreSQL)', () 
     const standing = await standingOf(person);
     expect(standing.engineRooms).toBe(1);
     expect(standing.topics).toHaveLength(3);
+    // The topics they left or were removed from are named apart, so matching can remember them after their rooms are gone.
+    expect(standing.left).toHaveLength(3);
+    expect(standing.left).toEqual(expect.arrayContaining([{ kind: 'system', id: 'space' }]));
     expect(standing.topics).toEqual(
       expect.arrayContaining([
         { kind: 'planet', id: 'earth.tides' },
@@ -51,20 +54,24 @@ describe('the engine standing Rooms gives the matchmaker (real PostgreSQL)', () 
       ]),
     );
     // The answer is a count and topics: no room, member, name or time.
-    expect(Object.keys(standing).sort()).toEqual(['engineRooms', 'topics']);
+    expect(Object.keys(standing).sort()).toEqual(['engineRooms', 'left', 'topics']);
   });
 
   it('counts a room that is resting or paused, and nothing of a deleted room', async () => {
     const person = await matching.reader({ optedIn: false });
     await matching.engineRoom({ kind: 'planet', id: 'earth.tides' }, [{ person }], 'paused');
     await matching.engineRoom({ kind: 'planet', id: 'space.stars' }, [{ person }], 'deleted');
-    expect(await standingOf(person)).toEqual({ engineRooms: 1, topics: [{ kind: 'planet', id: 'earth.tides' }] });
+    expect(await standingOf(person)).toEqual({
+      engineRooms: 1,
+      topics: [{ kind: 'planet', id: 'earth.tides' }],
+      left: [],
+    });
   });
 
   it('counts no room of another person', async () => {
     const person = await matching.reader({ optedIn: false });
     const stranger = await matching.reader({ optedIn: false });
     await matching.engineRoom({ kind: 'planet', id: 'earth.tides' }, [{ person: stranger }]);
-    expect(await standingOf(person)).toEqual({ engineRooms: 0, topics: [] });
+    expect(await standingOf(person)).toEqual({ engineRooms: 0, topics: [], left: [] });
   });
 });

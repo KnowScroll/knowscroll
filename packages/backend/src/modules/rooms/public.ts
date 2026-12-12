@@ -385,6 +385,11 @@ export interface EngineStanding {
    * a person on one of these again: a person is in one room on a topic, and "Rooms you left … are never matched with you again".
    */
   readonly topics: readonly { readonly kind: 'planet' | 'system'; readonly id: string }[];
+  /**
+   * The topics of the engine rooms the person left or was removed from, each once, while those rooms still exist. The matchmaker
+   * keeps them in its own table, so the memory outlasts the room, which is purged some time after it rests.
+   */
+  readonly left: readonly { readonly kind: 'planet' | 'system'; readonly id: string }[];
 }
 
 /**

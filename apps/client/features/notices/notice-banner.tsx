@@ -2,7 +2,8 @@ import { usePathname, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { createNoticeBanner, markNoticesRead, noticeActorName, type AccountScope } from '@knowscroll/client-core';
+import { createNoticeBanner, markNoticesRead, noticeBannerView, type AccountScope } from '@knowscroll/client-core';
+import type { NoticeKind } from '@knowscroll/contracts';
 import type { Notice } from '@knowscroll/contracts';
 import { content, layer, layout, radius, space, spacing } from '@knowscroll/design-tokens';
 import { IconButton, Text, useFocusRing } from '@knowscroll/ui';
@@ -13,9 +14,11 @@ import { discussionHref, roomHref } from '../rooms/room-links';
 import { useNotices } from './use-notices';
 
 /**
- * One mention, as a card at the top of the screen (V6_P08): the room and "now", who mentioned the person, and the first words of
- * the message. A tap opens the room at the message; the close button dismisses it. It carries no text of its own beyond the
- * notice's: the quote is the message's own words while the message can still be read.
+ * One notice, as a card at the top of the screen (V6_P08). A mention says the room and "now", who mentioned the person, and the first
+ * words of the message; a tap opens the room at the message. An invitation says "Matched by KnowScroll" and the room the person was
+ * matched into; a tap opens Talk, where the invitation card is, never the room, which nobody can see until it opens. The close
+ * button dismisses either. It carries no text of its own beyond the notice's (`noticeBannerView`): the quote is the message's own
+ * words while the message can still be read, and an invitation holds no reason.
  */
 export function NoticeBanner({
   notice,
@@ -27,30 +30,32 @@ export function NoticeBanner({
   readonly onClose: () => void;
 }) {
   const focus = useFocusRing('onDark');
-  const who = noticeActorName(notice);
+  const view = noticeBannerView(notice);
   return (
     <View style={styles.card} role="status" testID="notice-banner">
       <Pressable
         {...focus.props}
         role="button"
-        accessibilityLabel={`Open ${notice.room.name} at the message`}
+        accessibilityLabel={view.action}
         onPress={onOpen}
         style={[styles.press, focus.style]}
         testID="notice-open"
       >
-        {notice.actor?.kind === 'person' ? (
+        {view.opens === 'message' && notice.actor?.kind === 'person' ? (
           <PersonAvatar person={notice.actor} size={36} />
         ) : (
           <View style={styles.face} aria-hidden />
         )}
         <View style={styles.text}>
           <Text variant="monoXs" color={space.label2} numberOfLines={1}>
-            {`${notice.room.name} · now`}
+            {view.label}
           </Text>
-          <Text variant="ui" color={space.label}>{`${who} mentioned you`}</Text>
-          {notice.preview === undefined ? null : (
+          <Text variant="ui" color={space.label}>
+            {view.lead}
+          </Text>
+          {view.quote === undefined ? null : (
             <Text variant="meta" color={space.label2} numberOfLines={2}>
-              {`“${notice.preview}”`}
+              {view.quote}
             </Text>
           )}
         </View>
@@ -59,6 +64,9 @@ export function NoticeBanner({
     </View>
   );
 }
+
+/** Talk, where an invitation to a new room waits above the list. */
+const TALK_HREF = '/conversations';
 
 /** The room a path is inside, if it is one of a room's screens. */
 const ROOM_PATH = /^\/rooms\/([0-9a-f-]{36})(?:\/|$)/i;
@@ -75,10 +83,18 @@ function SignedInBanner({ scope }: { readonly scope: AccountScope }) {
   const [closings, setClosings] = useState(0);
   const items = notices.data;
   // Nothing read yet: the first read says what was already waiting, so it must not be mistaken for an arrival.
-  const current = useMemo(
-    () => (items === undefined ? undefined : queue.observe(items, openRoom)),
+  // The device's two switches, apart: a kind that is off is never queued, so the other still shows.
+  const kinds = useMemo(
+    (): readonly NoticeKind[] => [
+      ...(preferences.mentionBanners ? (['mention'] as const) : []),
+      ...(preferences.inviteBanners ? (['match_invite'] as const) : []),
+    ],
+    [preferences.mentionBanners, preferences.inviteBanners],
+  );
+  const showing = useMemo(
+    () => (items === undefined ? undefined : queue.observe(items, openRoom, kinds)),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `closings` only counts the queue's own changes
-    [items, openRoom, queue, closings],
+    [items, openRoom, queue, closings, kinds],
   );
   const tried = useRef(new Set<string>());
   useEffect(() => {
@@ -100,7 +116,6 @@ function SignedInBanner({ scope }: { readonly scope: AccountScope }) {
     setClosings((count) => count + 1);
     void markNoticesRead(scope, { kind: 'notice', noticeId: notice.noticeId }).catch(() => undefined);
   };
-  const showing = preferences.mentionBanners ? current : undefined;
   return (
     <View pointerEvents="box-none" style={[styles.host, { top: insets.top + spacing[2] }]} testID="notice-host">
       {showing === undefined ? null : (
@@ -108,11 +123,14 @@ function SignedInBanner({ scope }: { readonly scope: AccountScope }) {
           notice={showing}
           onOpen={() => {
             done(showing);
-            router.push(
-              showing.discussionId === undefined
-                ? roomHref(showing.room.roomId)
-                : discussionHref(showing.room.roomId, showing.discussionId),
-            );
+            // An invitation is answered in Talk; the room it is for cannot be opened yet.
+            if (showing.kind === 'match_invite') router.push(TALK_HREF);
+            else
+              router.push(
+                showing.discussionId === undefined
+                  ? roomHref(showing.room.roomId)
+                  : discussionHref(showing.room.roomId, showing.discussionId),
+              );
           }}
           onClose={() => done(showing)}
         />
@@ -122,9 +140,11 @@ function SignedInBanner({ scope }: { readonly scope: AccountScope }) {
 }
 
 /**
- * The in-app banner for a mention (Rooms v6, #962): wherever the person is in the app, a new unread mention of them in a room they
- * are not in shows once, one at a time. It is never shown inside the room it is about. The device's "Room mentions" switch (Account:
- * Notifications) turns the banner off; the badge in Talk stays. Nothing is shown signed out.
+ * The in-app banner (Rooms v6, #962 and #965): wherever the person is in the app, a new unread mention of them in a room they are not
+ * in, or an invitation to a new room they were matched into, shows once, one at a time. It is never shown inside the room it is about.
+ * Two device switches (Account: Notifications), apart from each other, turn them off: "Room mentions" (the badge in Talk stays) and
+ * "Room invites" (the invitation in Talk stays). Whether a person is told of a match at all is "Tell me when I'm matched", kept on the
+ * server: no notice is written when it is off. Nothing is shown signed out.
  */
 export function NoticeBannerHost() {
   const { state } = useAccountScopeIfPresent();

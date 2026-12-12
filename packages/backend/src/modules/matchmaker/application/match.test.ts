@@ -23,6 +23,8 @@ interface Person {
   rooms: { kind: 'planet' | 'system'; id: string }[];
   /** Accounts that are their friends. */
   friends: Set<string>;
+  /** Topics matching itself remembers: left or removed from for good, or a "not now" still in its cooldown. */
+  remembered: { kind: 'planet' | 'system'; id: string }[];
   /** Accounts they blocked. */
   blocked: Set<string>;
   /** Accounts that blocked them. */
@@ -40,6 +42,7 @@ const person = (n: number, planets: string[] = ['space.black-holes'], patch: Par
   engineRooms: 0,
   waiting: 0,
   rooms: [],
+  remembered: [],
   friends: new Set(),
   blocked: new Set(),
   blockedBy: new Set(),
@@ -56,6 +59,8 @@ interface World {
   readonly actors: PersonalAuthority['actor'][];
   readonly poolReads: { count: number };
   readonly seen: { freshSince?: Date; limit?: number };
+  /** The universes the pool was told were considered, and when. */
+  readonly considered: { universeIds: readonly string[]; at: Date }[];
 }
 
 function world(
@@ -68,6 +73,7 @@ function world(
   const actors: PersonalAuthority['actor'][] = [];
   const poolReads = { count: 0 };
   const seen: World['seen'] = {};
+  const considered: World['considered'] = [];
   const owner = (scope: PersonalScopeTx) => byUniverse.get(scope.authority.universeId)!;
   const pool: PoolRow[] = (options.pool ?? people).map((p) => ({
     universeId: universe(p),
@@ -120,7 +126,7 @@ function world(
     readBlockers: (scope, _account, candidates) =>
       Promise.resolve(new Set(candidates.filter((other) => owner(scope).blockedBy.has(other)))),
     readEngineStanding: (scope): Promise<EngineStanding> =>
-      Promise.resolve({ engineRooms: owner(scope).engineRooms, topics: owner(scope).rooms }),
+      Promise.resolve({ engineRooms: owner(scope).engineRooms, topics: owner(scope).rooms, left: [] }),
     store: {
       readOptIn: (scope: PersonalScopeTx) => Promise.resolve(owner(scope).optedIn ? optedIn : undefined),
       readInputs: (scope: PersonalScopeTx) =>
@@ -128,6 +134,7 @@ function world(
       // Each unanswered invitation holds a place: only how many matters to the match, so each is a bare row.
       waitingInvites: (scope: PersonalScopeTx) =>
         Promise.resolve(Array.from({ length: owner(scope).waiting }, () => ({}) as never)),
+      readAvoided: (scope: PersonalScopeTx) => Promise.resolve(owner(scope).remembered),
     } as unknown as MatchPorts['store'],
     pool: {
       readPool: (query) => {
@@ -135,6 +142,10 @@ function world(
         seen.freshSince = query.freshSince;
         seen.limit = query.limit;
         return Promise.resolve(pool);
+      },
+      markConsidered: (universeIds, at) => {
+        considered.push({ universeIds, at });
+        return Promise.resolve();
       },
     },
     catalogue: {
@@ -153,7 +164,7 @@ function world(
     now: () => NOW,
   };
   void accountsOf;
-  return { ports, visits, actors, poolReads, seen };
+  return { ports, visits, actors, poolReads, seen, considered };
 }
 
 /** Four readers of one planet, made fresh for each test: a test may give them blocks or friends. */
@@ -181,6 +192,31 @@ describe('the nightly match (v6 5.3)', () => {
     expect(w.poolReads.count).toBe(1);
     expect(w.seen.freshSince).toEqual(new Date(NOW.getTime() - 48 * 3_600_000));
     expect(w.seen.limit).toBe(5000);
+  });
+
+  it('says which people it read, so the next pass reads the ones considered longest ago first', async () => {
+    const people = [...four, person(5)];
+    const w = world(people);
+    await makeMatch(w.ports)();
+    expect(w.considered).toEqual([{ universeIds: people.map(universe), at: NOW }]);
+  });
+
+  it('reads as many people as the pool limit says, and no more', async () => {
+    const w = world(four);
+    await makeMatch({ ...w.ports, poolLimit: 3 })();
+    expect(w.seen.limit).toBe(3);
+  });
+
+  it('does not move anyone in the rotation when it is narrowed to named accounts, as an operator’s forced room is', async () => {
+    const w = world(four);
+    await makeMatch(w.ports)({ only: four.map(account) });
+    expect(w.considered).toEqual([]);
+  });
+
+  it('does not group a person on a topic matching remembers: one they left, or a "not now" still cooling', async () => {
+    four[0]!.remembered = [{ kind: 'planet', id: 'space.black-holes' }];
+    const w = world(four);
+    expect((await makeMatch(w.ports)()).groups).toEqual([]);
   });
 
   it('enters nobody’s scope for a reader no group needs', async () => {

@@ -182,15 +182,18 @@ export {
   type ThreadRowView,
 } from './thread-inbox';
 export {
+  BANNER_KINDS,
   NOTIFY_CHOICES,
   createNoticeBanner,
   markNoticesRead,
   noticeActorName,
+  noticeBannerView,
   noticesKey,
   notifyWords,
   readNotices,
   roomRowView,
   type NoticeBanner,
+  type NoticeBannerView,
   type NoticeTarget,
   type NotifyChoice,
   type RoomRowView,
@@ -600,7 +603,11 @@ export {
 } from './new-private-room';
 export {
   answerMatchInvite,
+  INVITE_CLOSED_LINE,
+  INVITE_FULL_LINE,
+  INVITE_LIMIT_LINE,
   inviteHeadline,
+  inviteLine,
   inviteWhoIsIn,
   matchInvitesKey,
   matchmakerKey,

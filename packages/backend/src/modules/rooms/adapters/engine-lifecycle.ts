@@ -81,6 +81,17 @@ export function engineLifecycle(deps: {
         return 'created';
       }),
 
+    async find(roomId) {
+      const row = await db
+        .selectFrom('rooms.rooms')
+        .select('status')
+        .where('room_id', '=', roomId)
+        .where('kind', '=', 'engine')
+        .executeTakeFirst();
+      if (row === undefined) return undefined;
+      return row.status === 'forming' ? 'forming' : row.status === 'open' ? 'open' : 'over';
+    },
+
     deleteForming: (roomId, now) =>
       withTransaction(db, 'rooms.engine-delete-forming', async (trx) => {
         await guarded(trx);

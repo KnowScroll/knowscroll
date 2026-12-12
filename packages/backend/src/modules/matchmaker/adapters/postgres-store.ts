@@ -109,12 +109,43 @@ export const matchmakerStore: MatchmakerStore = {
       .execute();
     return rows.map(inviteOf);
   },
+
+  async readAvoided(scope, now) {
+    const rows = await transactionOf(scope)
+      .selectFrom('matchmaker.avoided_topics')
+      .select(['topic_kind', 'topic_id'])
+      .where('universe_id', '=', scope.authority.universeId)
+      .where((builder) => builder.or([builder('lifts_at', 'is', null), builder('lifts_at', '>', now)]))
+      .execute();
+    return rows.map((row) => ({ kind: row.topic_kind === 'planet' ? 'planet' : 'system', id: row.topic_id }));
+  },
+
+  async noteAvoided(scope, notes, now) {
+    const trx = transactionOf(scope);
+    const universeId = scope.authority.universeId;
+    await trx
+      .deleteFrom('matchmaker.avoided_topics')
+      .where('universe_id', '=', universeId)
+      .where('lifts_at', '<=', now)
+      .execute();
+    for (const { topic, liftsAt } of notes)
+      // A topic that never lifts stays so; a cooldown only moves later; a note that never lifts makes any cooldown permanent.
+      await sql`
+        insert into matchmaker.avoided_topics (universe_id, topic_kind, topic_id, lifts_at, noted_at)
+        values (${universeId}::uuid, ${topic.kind}, ${topic.id}, ${liftsAt}, ${now})
+        on conflict (universe_id, topic_kind, topic_id) do update set
+          lifts_at = case
+            when matchmaker.avoided_topics.lifts_at is null or excluded.lifts_at is null then null
+            else greatest(matchmaker.avoided_topics.lifts_at, excluded.lifts_at) end,
+          noted_at = excluded.noted_at`.execute(trx);
+  },
 };
 
 /**
  * The nightly pool: opted-in universes with inputs fresh enough, as one indexed query over Matchmaker's two tables. The universe's
  * epoch and recording generation come from its Identity row, the way Geography's own sweeps read them, so the person's own scope
- * can recheck exactly what this saw. A universe that is not active, is being cleared or has recording off is not in the pool, and
+ * can recheck exactly what this saw. It takes the people considered longest ago first, so a pool larger than one pass reads is read
+ * over several nights (`markConsidered` says who was read). A universe that is not active, is being cleared or has recording off is not in the pool, and
  * neither is one whose inputs name no planet.
  */
 export function poolStore(db: Kysely<Database>): PoolStore {
@@ -135,7 +166,7 @@ export function poolStore(db: Kysely<Database>): PoolStore {
         join identity.accounts a on a.id = u.account_id
         where o.enabled and i.refreshed_at >= ${freshSince.toISOString()}::timestamptz and cardinality(i.planet_keys) > 0
           and u.status = 'active' and a.status = 'active' and u.clear_operation_id is null and u.recording_on
-        order by o.universe_id
+        order by o.last_considered_at nulls first, o.universe_id
         limit ${limit}`.execute(db);
       return rows.rows.map((row): PoolRow => ({
         universeId: row.universe_id,
@@ -145,6 +176,16 @@ export function poolStore(db: Kysely<Database>): PoolStore {
         planetKeys: row.planet_keys,
         systemKeys: row.system_keys,
       }));
+    },
+
+    async markConsidered(universeIds, at) {
+      if (universeIds.length === 0) return;
+      // Matchmaker's own bookkeeping about when the pool last read a row: the opt-in's content is not touched.
+      await db
+        .updateTable('matchmaker.opt_ins')
+        .set({ last_considered_at: at })
+        .where('universe_id', 'in', [...universeIds])
+        .execute();
     },
   };
 }

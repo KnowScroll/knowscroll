@@ -1314,6 +1314,16 @@ describe('durable selective Clear', () => {
           })
           .execute();
         await tx
+          .insertInto('matchmaker.avoided_topics')
+          .values({
+            universe_id: person.universeId,
+            topic_kind: 'planet',
+            topic_id: 'earth.seasons',
+            lifts_at: null,
+            noted_at: new Date(),
+          })
+          .execute();
+        await tx
           .insertInto('matchmaker.invites')
           .values({
             invite_id: randomUUID(),

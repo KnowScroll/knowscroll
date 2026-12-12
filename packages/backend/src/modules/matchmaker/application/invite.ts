@@ -12,7 +12,7 @@ export type InviteOne = (
 /**
  * Sends one invitation (v6 5.3), the last step before a person sees a room. Under the person's own scope it qualifies them once more
  * (opted in, recording on, a claimed profile, room for another engine room, the topic still in what matching read of them and not a
- * topic of a room they are in, left or were removed from), then stores the invitation, which lapses after `KS_MATCHMAKER_INVITE_DAYS`,
+ * topic of a room they are in, left or were removed from, or a "not now" still cooling), then stores the invitation, which lapses after `KS_MATCHMAKER_INVITE_DAYS`,
  * and leaves a `match_invite` notice unless the person turned "Tell me when I'm matched" off. The notice holds the room and no reason.
  *
  * Safe to run twice: an invitation exists once for a person and room, and a second run writes no second notice.
@@ -35,6 +35,7 @@ export function makeInviteOne(p: InvitePorts, purpose: string): InviteOne {
         const optIn = await p.store.readOptIn(scope);
         const inputs = await p.store.readInputs(scope);
         const standing = await p.readEngineStanding(scope, person.accountId);
+        const remembered = await p.store.readAvoided(scope, now);
         const people = await p.readPeople(scope, { accountIds: [person.accountId] });
         const verdict = qualify(
           {
@@ -50,6 +51,7 @@ export function makeInviteOne(p: InvitePorts, purpose: string): InviteOne {
         const held = room.topic.kind === 'planet' ? inputs?.planetKeys : inputs?.systemKeys;
         if (held?.includes(room.topic.id) !== true) return 'out';
         if (standing.topics.some((topic) => topicKey(topic) === topicKey(room.topic))) return 'out';
+        if (remembered.some((topic) => topicKey(topic) === topicKey(room.topic))) return 'out';
         if (waiting.some((invite) => invite.topic !== undefined && topicKey(invite.topic) === topicKey(room.topic)))
           return 'out';
         const window = inviteWindow(now, rules.inviteDays);

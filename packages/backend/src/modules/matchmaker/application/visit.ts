@@ -1,6 +1,7 @@
 import { topicKey } from '../domain/grouping.js';
 import { qualify, type QualifyRules } from '../domain/qualify.js';
 import type { PersonRef, VisitPorts } from './ports.js';
+import { isScopeBusy } from './scope-busy.js';
 
 /**
  * Friends one person's check reads. A person with more friends than this has friends among a group's strangers that the check
@@ -13,17 +14,16 @@ export type Visit =
   | { readonly kind: 'out' }
   | {
       readonly kind: 'in';
-      /** The topics the person must not be grouped on again: rooms they are in, left or were removed from, and invitations that wait. */
+      /**
+       * The topics the person must not be grouped on again: rooms they are in, left or were removed from (and matching's own memory
+       * of those, which outlasts the room), a "not now" still cooling, and invitations that wait.
+       */
       readonly avoided: ReadonlySet<string>;
       readonly relations: readonly { readonly other: string; readonly friends: boolean; readonly blocked: boolean }[];
       /** The words that name the person to the rest of a room (their handle and display name): public, and only for code to check words against. */
       readonly words: readonly string[];
       readonly handle: string;
     };
-
-/** Whether an error is the personal root being held too long: the person is left out for now and the pass goes on. */
-const isBusy = (error: unknown): boolean =>
-  typeof error === 'object' && error !== null && 'code' in error && error.code === 'SCOPE_BUSY';
 
 /**
  * One visit to a person's own scope, as the system actor `purpose` (`matchmaker.match`, `matchmaker.write-room` or
@@ -47,6 +47,7 @@ export function makeVisit(p: VisitPorts, purpose: string) {
           const optIn = await p.store.readOptIn(scope);
           const standing = await p.readEngineStanding(scope, person.accountId);
           const waiting = await p.store.waitingInvites(scope, person.accountId, now);
+          const remembered = await p.store.readAvoided(scope, now);
           const inputs = await p.store.readInputs(scope);
           const people = await p.readPeople(scope, { accountIds: [person.accountId] });
           const verdict = qualify(
@@ -73,6 +74,7 @@ export function makeVisit(p: VisitPorts, purpose: string) {
             kind: 'in',
             avoided: new Set([
               ...standing.topics.map(topicKey),
+              ...remembered.map(topicKey),
               ...waiting.flatMap((invite) => (invite.topic === undefined ? [] : [topicKey(invite.topic)])),
             ]),
             relations: others.map((other) => ({
@@ -87,7 +89,7 @@ export function makeVisit(p: VisitPorts, purpose: string) {
       );
       return entered.kind === 'entered' ? entered.value : { kind: 'out' };
     } catch (error) {
-      if (isBusy(error)) return { kind: 'out' };
+      if (isScopeBusy(error)) return { kind: 'out' };
       throw error;
     }
   };

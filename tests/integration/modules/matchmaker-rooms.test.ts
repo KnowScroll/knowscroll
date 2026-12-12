@@ -46,6 +46,7 @@ describe('an engine room from the nightly pass to its rest (real PostgreSQL, CI 
     await db().updateTable('matchmaker.opt_ins').set({ enabled: false }).execute();
     await db().deleteFrom('matchmaker.invites').execute();
     await db().updateTable('rooms.rooms').set({ status: 'deleted' }).where('kind', '=', 'engine').execute();
+    await db().deleteFrom('matchmaker.avoided_topics').execute();
     await sql`delete from pgboss.job where name like 'matchmaker.%'`.execute(db());
     world.sceneLooks.length = 0;
     rooms.calls.length = 0;
@@ -99,7 +100,7 @@ describe('an engine room from the nightly pass to its rest (real PostgreSQL, CI 
     expect(night.queued).toBe(1);
     const [job] = await rooms.queued();
     const outcome = await rooms.written()(job!, never);
-    expect(outcome).toEqual({ kind: 'invited', invited: count });
+    expect(outcome).toEqual({ kind: 'invited', invited: count, busy: 0 });
     const invited = await db()
       .selectFrom('matchmaker.invites')
       .select('room_id')
@@ -117,7 +118,7 @@ describe('an engine room from the nightly pass to its rest (real PostgreSQL, CI 
       expect(job).toMatchObject({ v: 1, topic: { kind: 'planet', id: PLANET } });
       expect(job!.members.map((member) => member.accountId).sort()).toEqual(people.map((p) => p.accountId).sort());
 
-      expect(await rooms.written()(job!, never)).toEqual({ kind: 'invited', invited: 4 });
+      expect(await rooms.written()(job!, never)).toEqual({ kind: 'invited', invited: 4, busy: 0 });
       expect(rooms.calls).toEqual(['write']);
 
       const [room] = await roomsOf();
@@ -430,7 +431,19 @@ describe('an engine room from the nightly pass to its rest (real PostgreSQL, CI 
         expect(text).not.toContain(key);
       for (const other of ['earth.tides', 'space.stars']) expect(text).not.toContain(other);
       expect(Object.keys(card.room).sort()).toEqual(
-        ['description', 'look', 'name', 'open', 'readers', 'residents', 'topic', 'yes', 'yesPeople'].sort(),
+        [
+          'closedToYou',
+          'description',
+          'full',
+          'look',
+          'name',
+          'open',
+          'readers',
+          'residents',
+          'topic',
+          'yes',
+          'yesPeople',
+        ].sort(),
       );
       // Nobody who has not said yes is named, and nobody's account.
       for (const person of [people[0]!, people[2]!, people[3]!]) expect(text).not.toContain(person.person.handle);
@@ -884,6 +897,219 @@ describe('an engine room from the nightly pass to its rest (real PostgreSQL, CI 
       if (other !== undefined)
         expect(await operator.closeRoom({ roomId: other.room_id, now: clock.now })).toBe('unknown_room');
       expect(await operator.closeRoom({ roomId: randomUUID(), now: clock.now })).toBe('unknown_room');
+    });
+  });
+
+  describe('after the review: a retried write, the limit, blocks, full rooms and Not now', () => {
+    const planet = (id: string) => ({ kind: 'planet' as const, id });
+    const cardOf = async (viewer: Friend) =>
+      unwrap(await rooms.invites.read(viewer.authority, { version })).invites[0]!;
+
+    it('asks in whoever is missing when a write is delivered again after the room was stored, with no second model call', async () => {
+      const { people, roomId, job } = await formedRoom();
+      expect(rooms.calls).toEqual(['write']);
+      // A crash after the room was stored and two people were asked leaves the other two with no invitation.
+      await db()
+        .deleteFrom('matchmaker.invites')
+        .where('room_id', '=', roomId)
+        .where('account_id', 'in', [people[2]!.accountId, people[3]!.accountId])
+        .execute();
+      expect(await rooms.written()(job, never)).toEqual({ kind: 'invited', invited: 4, busy: 0 });
+      expect(rooms.calls).toEqual(['write']);
+      expect(await invitesOf(roomId)).toHaveLength(4);
+      expect(await roomsOf()).toHaveLength(1);
+      // A third delivery changes nothing, and nobody is told twice.
+      const told = async () => (await noticesOf(people[2]!)).filter((notice) => notice.kind === 'match_invite').length;
+      const before = await told();
+      expect(await rooms.written()(job, never)).toEqual({ kind: 'invited', invited: 4, busy: 0 });
+      expect(await told()).toBe(before);
+      expect(await invitesOf(roomId)).toHaveLength(4);
+    });
+
+    it('does nothing for a room that was deleted since it was written', async () => {
+      const { roomId, job } = await formedRoom();
+      await db().updateTable('rooms.rooms').set({ status: 'deleted' }).where('room_id', '=', roomId).execute();
+      expect(await rooms.written()(job, never)).toEqual({ kind: 'dropped' });
+      expect(rooms.calls).toEqual(['write']);
+    });
+
+    it('goes on past a person whose root is busy, and asks them on the next delivery', async () => {
+      const { people, roomId, job } = await formedRoom();
+      await db()
+        .deleteFrom('matchmaker.invites')
+        .where('room_id', '=', roomId)
+        .where('account_id', 'in', [people[1]!.accountId, people[2]!.accountId])
+        .execute();
+      const quick = matchmakerRoomsWorld(database, world, matching, { lockTimeoutMs: 150 });
+      const client = await database.pool.connect();
+      try {
+        await client.query('begin');
+        await client.query('select id from identity.universes where id = $1 for no key update', [
+          people[1]!.universeId,
+        ]);
+        expect(await quick.written()(job, never)).toEqual({ kind: 'invited', invited: 3, busy: 1 });
+      } finally {
+        await client.query('rollback');
+        client.release();
+      }
+      expect((await invitesOf(roomId)).map((invite) => invite.account_id).sort()).toEqual(
+        [people[0]!, people[2]!, people[3]!].map((person) => person.accountId).sort(),
+      );
+      expect(await quick.written()(job, never)).toEqual({ kind: 'invited', invited: 4, busy: 0 });
+      expect(await invitesOf(roomId)).toHaveLength(4);
+    });
+
+    it('refuses a changed answer to yes at the limit, counting the rooms a person is in and the invitations that wait', async () => {
+      const { people, roomId } = await formedRoom();
+      const late = people[3]!;
+      const inviteId = await inviteOf(late, roomId);
+      expect(await answer(late, inviteId, 'no')).toMatchObject({ kind: 'ok', value: { answer: 'no' } });
+      // Their place was freed: they are asked into two other rooms' worth of places, and one invitation waits elsewhere.
+      await matching.engineRoom(planet('earth.tides'), [{ person: late }]);
+      await matching.engineRoom(planet('space.stars'), [{ person: late }]);
+      const elsewhere = await matching.engineRoom(planet('space.black-holes'), []);
+      await matching.invite(late, elsewhere);
+      expect(await answer(late, inviteId, 'yes')).toEqual({ kind: 'refused', code: 'limit_reached' });
+      // The answer stays "not now", and nobody joined.
+      expect((await invitesOf(roomId)).find((invite) => invite.invite_id === inviteId)).toMatchObject({
+        answer: 'no',
+        joined_at: null,
+      });
+      // Below the limit the same change works.
+      await db().deleteFrom('matchmaker.invites').where('room_id', '=', elsewhere).execute();
+      expect(await answer(late, inviteId, 'yes')).toMatchObject({ kind: 'ok', value: { answer: 'yes' } });
+    });
+
+    it('leaves out of the card anyone the viewer blocked or who blocked the viewer, and counts only who it shows', async () => {
+      const { people, roomId } = await formedRoom();
+      await answer(people[1]!, await inviteOf(people[1]!, roomId), 'yes');
+      expect((await cardOf(people[0]!)).room).toMatchObject({ yes: 1 });
+      expect(await friendCommand(world.friends, people[0]!, people[1]!, 'block')).toMatchObject({ kind: 'ok' });
+      expect((await cardOf(people[0]!)).room).toMatchObject({ yes: 0, yesPeople: [] });
+      await friendCommand(world.friends, people[0]!, people[1]!, 'unblock');
+      expect(await friendCommand(world.friends, people[1]!, people[0]!, 'block')).toMatchObject({ kind: 'ok' });
+      // The other way round hides them too, and says nothing of why.
+      const hidden = await cardOf(people[0]!);
+      expect(hidden.room).toMatchObject({ yes: 0, yesPeople: [] });
+      expect(JSON.stringify(hidden)).not.toContain(people[1]!.person.handle);
+      // Someone not in a block with them sees them.
+      expect((await cardOf(people[3]!)).room).toMatchObject({ yes: 1 });
+    });
+
+    it('does not let a yes-sayer into an open room where a member is in a block with them, either way, and the card says so', async () => {
+      const { people, roomId } = await formedRoom(5);
+      await answer(people[1]!, await inviteOf(people[1]!, roomId), 'yes');
+      await answer(people[2]!, await inviteOf(people[2]!, roomId), 'yes');
+      expect(await membersOf(roomId)).toHaveLength(2);
+      // people[3] blocked a member; a member blocked people[0].
+      expect(await friendCommand(world.friends, people[3]!, people[2]!, 'block')).toMatchObject({ kind: 'ok' });
+      expect(await friendCommand(world.friends, people[1]!, people[0]!, 'block')).toMatchObject({ kind: 'ok' });
+      for (const person of [people[3]!, people[0]!]) {
+        expect(await answer(person, await inviteOf(person, roomId), 'yes')).toMatchObject({
+          kind: 'ok',
+          value: { answer: 'yes', joined: false, notJoined: 'closed_to_you' },
+        });
+        // The answer is kept; the card says only that the room is closed to them.
+        expect(await cardOf(person)).toMatchObject({ answer: 'yes', room: { open: true, closedToYou: true } });
+      }
+      expect(await membersOf(roomId)).toHaveLength(2);
+      // A person in no block joins as usual.
+      expect(await answer(people[4]!, await inviteOf(people[4]!, roomId), 'yes')).toMatchObject({
+        kind: 'ok',
+        value: { joined: true, roomId },
+      });
+    });
+
+    it('does not open a room for two yes-sayers who are in a block, when the settle would open it', async () => {
+      const { people, roomId } = await formedRoom();
+      for (const person of [people[0]!, people[1]!])
+        await db()
+          .updateTable('matchmaker.invites')
+          .set({ answer: 'yes', answered_at: START })
+          .where('room_id', '=', roomId)
+          .where('account_id', '=', person.accountId)
+          .execute();
+      expect(await friendCommand(world.friends, people[0]!, people[1]!, 'block')).toMatchObject({ kind: 'ok' });
+      expect(await rooms.settle()).toMatchObject({ opened: 0 });
+      expect(await roomsOf('forming')).toHaveLength(1);
+      expect(await membersOf(roomId)).toEqual([]);
+    });
+
+    it('does not admit a yes-sayer whose invitation has lapsed, and does not count their yes toward opening', async () => {
+      const { people, roomId } = await formedRoom();
+      await db()
+        .updateTable('matchmaker.invites')
+        .set({
+          answer: 'yes',
+          answered_at: new Date(START.getTime() - 3 * DAY),
+          sent_at: new Date(START.getTime() - 4 * DAY),
+          expires_at: new Date(START.getTime() - DAY),
+        })
+        .where('room_id', '=', roomId)
+        .where('account_id', '=', people[0]!.accountId)
+        .execute();
+      expect(await answer(people[1]!, await inviteOf(people[1]!, roomId), 'yes')).toMatchObject({
+        kind: 'ok',
+        value: { answer: 'yes', joined: false, notJoined: 'waiting' },
+      });
+      expect(await rooms.settle()).toMatchObject({ opened: 0 });
+      expect(await roomsOf('forming')).toHaveLength(1);
+      expect(await membersOf(roomId)).toEqual([]);
+    });
+
+    it('says that an open room is full, and does not take a yes it has no place for', async () => {
+      const { people, roomId } = await formedRoom();
+      await answer(people[1]!, await inviteOf(people[1]!, roomId), 'yes');
+      await answer(people[2]!, await inviteOf(people[2]!, roomId), 'yes');
+      // Six more people fill the eight places.
+      for (let at = 0; at < 6; at++) {
+        const extra = await matching.reader({ optedIn: false });
+        await db()
+          .insertInto('rooms.members')
+          .values({ room_id: roomId, account_id: extra.accountId, joined_at: clock.now })
+          .execute();
+      }
+      expect(await membersOf(roomId)).toHaveLength(8);
+      expect((await cardOf(people[0]!)).room).toMatchObject({ open: true, full: true, closedToYou: false });
+      expect(await answer(people[0]!, await inviteOf(people[0]!, roomId), 'yes')).toMatchObject({
+        kind: 'ok',
+        value: { answer: 'yes', joined: false, notJoined: 'full' },
+      });
+      expect(await membersOf(roomId)).toHaveLength(8);
+    });
+
+    it('puts a 30-day cooldown on the topic after "Not now", for that person only', async () => {
+      const { people, roomId } = await formedRoom();
+      expect(await answer(people[3]!, await inviteOf(people[3]!, roomId), 'no')).toMatchObject({ kind: 'ok' });
+      expect(
+        await db()
+          .selectFrom('matchmaker.avoided_topics')
+          .select(['universe_id', 'topic_kind', 'topic_id', 'lifts_at'])
+          .execute(),
+      ).toEqual([
+        {
+          universe_id: people[3]!.universeId,
+          topic_kind: 'planet',
+          topic_id: PLANET,
+          lifts_at: new Date(START.getTime() + 30 * DAY),
+        },
+      ]);
+      // The room is never opened and goes after three days; the same four readers are asked about again.
+      clock.now = new Date(START.getTime() + 3 * DAY);
+      expect(await rooms.settle()).toMatchObject({ lapsed: 1 });
+      const refreshAll = async () => {
+        for (const person of people) expect(await matching.refresh(matching.refreshJob(person))).toBe('refreshed');
+      };
+      // Every reader also formed the star of the `earth` system: while the cooldown holds, that is the only topic the four share.
+      const topics = async () => (await rooms.match()).groups.map((group) => group.topic.id);
+      await refreshAll();
+      expect(await topics()).toEqual(['earth']);
+      clock.now = new Date(START.getTime() + 29 * DAY);
+      await refreshAll();
+      expect(await topics()).toEqual(['earth']);
+      clock.now = new Date(START.getTime() + 30 * DAY);
+      await refreshAll();
+      expect(await topics()).toEqual([PLANET]);
     });
   });
 });

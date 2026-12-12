@@ -140,6 +140,10 @@ export interface ApiConfig extends ReleaseIdentity {
   readonly roomInviteLinkDays: number;
   /** `KS_MATCHMAKER_OPEN_AT`: how many yeses open an engine room (2). The API opens a room when a person's yes makes this many. */
   readonly matchmakerOpenAt: number;
+  /** `KS_MATCHMAKER_MAX_ENGINE_ROOMS` (3): the most engine rooms, and waiting invitations, one person holds. The API checks it when a "not now" becomes a yes. */
+  readonly matchmakerMaxEngineRooms: number;
+  /** `KS_MATCHMAKER_DECLINE_COOLDOWN_DAYS` (30): how long a "Not now" keeps the topic from the person. The API writes it when the answer is given. */
+  readonly matchmakerDeclineCooldownDays: number;
   /**
    * What the residents of a room may spend unprompted (v6 5.5): `KS_ROOMS_RESIDENT_TURNS_PER_MESSAGE` (0.34, about one turn for
    * three human messages) and `KS_ROOMS_RESIDENT_TURNS_PER_PERSON_HOUR` (2, for each hour one person has the room open). The API
@@ -608,6 +612,8 @@ export function readApiConfig(env: Environment): ApiConfig {
       KS_ROOMS_PRIVATE_PER_MAKER: positiveInteger(ROOM_PRIVATE_PER_MAKER_DEFAULT, ROOM_PRIVATE_PER_MAKER_MAX),
       KS_ROOMS_INVITE_LINK_DAYS: positiveInteger(7, 90),
       KS_MATCHMAKER_OPEN_AT: positiveInteger(2, 8),
+      KS_MATCHMAKER_MAX_ENGINE_ROOMS: positiveInteger(3, 20),
+      KS_MATCHMAKER_DECLINE_COOLDOWN_DAYS: positiveInteger(30, 365),
       ...roomResidentAllowanceVariables,
       KS_COMPOSER_POLICY: composerPolicyVariable,
     }),
@@ -641,6 +647,8 @@ export function readApiConfig(env: Environment): ApiConfig {
       'KS_ROOMS_PRIVATE_PER_MAKER',
       'KS_ROOMS_INVITE_LINK_DAYS',
       'KS_MATCHMAKER_OPEN_AT',
+      'KS_MATCHMAKER_MAX_ENGINE_ROOMS',
+      'KS_MATCHMAKER_DECLINE_COOLDOWN_DAYS',
       ...Object.keys(roomResidentAllowanceVariables),
       'KS_COMPOSER_POLICY',
     ]),
@@ -698,6 +706,8 @@ export function readApiConfig(env: Environment): ApiConfig {
     privateRooms: { maxMembers: parsed.KS_ROOMS_PRIVATE_MAX_MEMBERS, perMaker: parsed.KS_ROOMS_PRIVATE_PER_MAKER },
     roomInviteLinkDays: parsed.KS_ROOMS_INVITE_LINK_DAYS,
     matchmakerOpenAt: parsed.KS_MATCHMAKER_OPEN_AT,
+    matchmakerMaxEngineRooms: parsed.KS_MATCHMAKER_MAX_ENGINE_ROOMS,
+    matchmakerDeclineCooldownDays: parsed.KS_MATCHMAKER_DECLINE_COOLDOWN_DAYS,
     roomResidentAllowance: {
       perMessage: parsed.KS_ROOMS_RESIDENT_TURNS_PER_MESSAGE,
       perPersonHour: parsed.KS_ROOMS_RESIDENT_TURNS_PER_PERSON_HOUR,

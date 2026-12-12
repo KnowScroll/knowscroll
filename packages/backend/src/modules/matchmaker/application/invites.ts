@@ -7,7 +7,8 @@ import {
 } from '@knowscroll/contracts';
 import type { z } from 'zod';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
-import { answerPlan, holdsPlace, opensNow, type InviteFacts } from '../domain/lifecycle.js';
+import { DAY_MS, answerPlan, canTakePlace, holdsPlace, type InviteFacts } from '../domain/lifecycle.js';
+import { admitYesSayers, liveYes } from './admit.js';
 import { ok, refuse, type AnswerPorts, type InviteRow, type Result } from './ports.js';
 
 /** What the lifecycle rules read of an invitation. */
@@ -33,8 +34,10 @@ export function makeInviteUseCases(p: AnswerPorts) {
   return {
     /**
      * The invitations that wait for the caller: not lapsed, not answered "not now", and not joined, newest first. A yes the person
-     * gave while the room waits for a second yes still shows, as "you're in". A room that has since been deleted is not shown. Writes
-     * nothing and creates no evidence.
+     * gave while the room waits for a second yes still shows, as "you're in". A room that has since been deleted is not shown. The
+     * people who said yes leave out anyone the caller blocked or who blocked the caller, and the count is of those shown; the room says
+     * whether it is full, and whether it is closed to the caller because someone in it is in a block with them, without saying who
+     * or which way. Writes nothing and creates no evidence.
      */
     async read(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof MatchInvitesSchema>>> {
       if (!ReadMatchInvitesSchema.safeParse(input).success) return refuse('invalid_input');
@@ -54,9 +57,18 @@ export function makeInviteUseCases(p: AnswerPorts) {
             const card = cards.get(invite.roomId);
             if (card === undefined) continue;
             const all = await p.invites.ofRoom(scope, invite.roomId);
-            const yes = all.filter((other) => other.answer === 'yes');
+            const yes = all.filter((other) => liveYes(other, now));
+            // Blocks either way: the second only decides, and is never shown, not even as a count.
+            const near = [...new Set([...card.memberAccountIds, ...yes.map((other) => other.accountId)])].filter(
+              (other) => other !== accountId,
+            );
+            const apart = new Set([
+              ...(await p.readBlocked(scope, accountId, near)),
+              ...(await p.readBlockers(scope, accountId, near)),
+            ]);
+            const shown = yes.filter((other) => !apart.has(other.accountId));
             const people = new Map(
-              (await p.readPeople(scope, { accountIds: yes.map((other) => other.accountId) })).map((entry) => [
+              (await p.readPeople(scope, { accountIds: shown.map((other) => other.accountId) })).map((entry) => [
                 entry.accountId,
                 entry.person,
               ]),
@@ -73,9 +85,11 @@ export function makeInviteUseCases(p: AnswerPorts) {
                 look: card.kit,
                 topic: { ...card.topic, title: catalogue.concept(card.topic.id)?.label ?? card.name },
                 open: card.status === 'open',
+                full: card.full,
+                closedToYou: card.memberAccountIds.some((member) => apart.has(member)),
                 readers: all.length,
-                yes: yes.length,
-                yesPeople: yes.flatMap((other) => {
+                yes: shown.length,
+                yesPeople: shown.flatMap((other) => {
                   const person = people.get(other.accountId);
                   return person === undefined ? [] : [person];
                 }),
@@ -96,10 +110,13 @@ export function makeInviteUseCases(p: AnswerPorts) {
     },
 
     /**
-     * Answers one invitation. Yes asks to join: once `KS_MATCHMAKER_OPEN_AT` people have said yes the room opens, in this same
-     * transaction, and every person who said yes becomes a member and the residents' welcome is looked at; a later yes joins an open
-     * room while the invitation lasts and the room has room. No ("Not now") puts the card away. The same answer again changes nothing,
-     * a "not now" may become a yes until the invitation lapses, and a lapsed or someone else's invitation is `unavailable`.
+     * Answers one invitation. Yes asks to join: once `KS_MATCHMAKER_OPEN_AT` people who can sit together have said yes the room opens,
+     * in this same transaction, and they become members and the residents' welcome is looked at; a later yes joins an open room while
+     * the invitation lasts and the room has room. A yes that cannot join is kept, and the answer says why in a word (`notJoined`): it
+     * waits for a second yes, the room is full, or the room is closed to the person because someone in it is in a block with them.
+     * No ("Not now") puts the card away and keeps the topic from the person for `KS_MATCHMAKER_DECLINE_COOLDOWN_DAYS`. The same
+     * answer again changes nothing, a "not now" may become a yes until the invitation lapses (refused with `limit_reached` when the
+     * person's places are full by then), and a lapsed or someone else's invitation is `unavailable`.
      */
     async answer(
       authority: PersonalAuthority,
@@ -118,37 +135,55 @@ export function makeInviteUseCases(p: AnswerPorts) {
           if (invite === undefined) return refuse('unavailable');
           const plan = answerPlan({ invite: factsOf(invite), wanted: command.answer, now });
           if (plan === 'refuse') return refuse('unavailable');
-          const view = (joined: boolean, source: InviteRow) =>
+          const view = (joined: boolean, notJoined?: z.infer<typeof MatchInviteAnsweredSchema>['notJoined']) =>
             ok(
               MatchInviteAnsweredSchema.parse({
                 version: 'matchmaker.v1',
                 scope: { accountId, privacyEpoch: scope.authority.privacyEpoch },
-                inviteId: source.inviteId,
+                inviteId: invite.inviteId,
                 answer: command.answer,
                 joined,
-                ...(joined ? { roomId: source.roomId } : {}),
+                ...(joined ? { roomId: invite.roomId } : {}),
+                ...(notJoined === undefined || joined ? {} : { notJoined }),
               }),
             );
+          if (plan === 'record' && command.answer === 'yes' && invite.answer === 'no') {
+            // A "not now" freed the person's place and they may have been asked elsewhere since: taking it back needs a place.
+            const standing = await p.readEngineStanding(scope, accountId);
+            const elsewhere = (await p.invites.waiting(scope, accountId, now)).filter(
+              (other) => other.inviteId !== invite.inviteId,
+            );
+            if (
+              !canTakePlace({
+                engineRooms: standing.engineRooms,
+                waitingElsewhere: elsewhere.length,
+                maxEngineRooms: p.maxEngineRooms(),
+              })
+            )
+              return refuse('limit_reached');
+          }
           if (plan === 'record') await p.invites.setAnswer(scope, invite.inviteId, command.answer, now);
-          if (command.answer === 'no') return view(invite.joinedAt !== undefined, invite);
-          // A yes: count the yeses of the room, this one included, and let people in when the room opens or is open.
-          const all = await p.invites.ofRoom(scope, invite.roomId);
-          const yes = all.filter((other) => other.answer === 'yes' || other.inviteId === invite.inviteId);
-          const wanting = yes.filter((other) => other.joinedAt === undefined).map((other) => other.accountId);
-          if (invite.joinedAt !== undefined) return view(true, invite);
+          if (command.answer === 'no') {
+            if (plan === 'record') {
+              // The topic is kept from the person for a while, whether or not the room is still there to be read.
+              const topic = invite.topic ?? (await p.rooms.cards(scope, [invite.roomId])).get(invite.roomId)?.topic;
+              if (topic !== undefined)
+                await p.store.noteAvoided(
+                  scope,
+                  [{ topic, liftsAt: new Date(now.getTime() + p.declineCooldownDays() * DAY_MS) }],
+                  now,
+                );
+            }
+            return view(invite.joinedAt !== undefined);
+          }
+          if (invite.joinedAt !== undefined) return view(true);
           // Two people who answer at the same moment each count only their own yes: the settle opens the room for them.
           await p.settleSoon(scope, invite.roomId, now);
-          const opens = opensNow({ yes: yes.length, openAt: p.openAt() });
-          // Below the number that opens it the room stays forming; once it is open the later yeses are admitted as they come.
-          const admitted = await p.rooms.admit(scope, {
-            roomId: invite.roomId,
-            accountIds: wanting,
-            open: opens,
-            now,
-          });
-          if (admitted.kind !== 'admitted') return view(false, invite);
-          await p.invites.markJoined(scope, invite.roomId, admitted.joined, now);
-          return view(admitted.joined.includes(accountId), invite);
+          const result = await admitYesSayers(p, scope, { me: accountId, roomId: invite.roomId, now });
+          if (result.kind === 'done' && result.joined.includes(accountId)) return view(true);
+          if (result.kind === 'closed_to_you') return view(false, 'closed_to_you');
+          if (result.kind === 'done' && !result.meLetIn) return view(false, 'closed_to_you');
+          return view(false, result.kind === 'done' ? 'full' : 'waiting');
         },
       );
       return entered.kind === 'entered' ? entered.value : refuse('unavailable');

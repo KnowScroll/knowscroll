@@ -67,3 +67,13 @@ export const seatsToFill = (facts: {
   readonly waiting: number;
   readonly minGroup: number;
 }): number => Math.max(0, facts.minGroup - facts.members - facts.waiting);
+
+/**
+ * Whether a person who gave up their place (a "not now") may take it back: the rooms they are in now, with the other invitations that
+ * hold a place, must stay below `KS_MATCHMAKER_MAX_ENGINE_ROOMS`. A "not now" frees the place, so they may have been asked elsewhere.
+ */
+export const canTakePlace = (facts: {
+  readonly engineRooms: number;
+  readonly waitingElsewhere: number;
+  readonly maxEngineRooms: number;
+}): boolean => facts.engineRooms + facts.waitingElsewhere < facts.maxEngineRooms;

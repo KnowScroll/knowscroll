@@ -24,6 +24,10 @@ interface Fake {
   readonly written: MatchInputs[];
   readonly scheduled: Date[];
   readonly mapReads: { count: number };
+  /** What was noted as avoided for good, for each refresh. */
+  readonly noted: { topic: { kind: 'planet' | 'system'; id: string }; liftsAt: Date | null }[][];
+  /** The accounts whose engine standing was read. */
+  readonly standingReads: string[];
 }
 
 function fake(
@@ -33,12 +37,15 @@ function fake(
     active?: boolean;
     map?: 'read' | 'unavailable' | 'refused';
     objects?: readonly ReturnType<typeof object>[];
+    left?: { kind: 'planet' | 'system'; id: string }[];
   } = {},
 ): Fake {
   const actors: PersonalAuthority['actor'][] = [];
   const written: MatchInputs[] = [];
   const scheduled: Date[] = [];
   const mapReads = { count: 0 };
+  const noted: Fake['noted'] = [];
+  const standingReads: string[] = [];
   const store = {
     readOptIn: () => Promise.resolve('optIn' in options ? options.optIn : optedIn),
     writeInputs: (_scope: PersonalScopeTx, inputs: MatchInputs) => {
@@ -47,6 +54,10 @@ function fake(
     },
     scheduleCheck: (_scope: PersonalScopeTx, at: Date) => {
       scheduled.push(at);
+      return Promise.resolve();
+    },
+    noteAvoided: (_scope: PersonalScopeTx, notes: Fake['noted'][number]) => {
+      noted.push([...notes]);
       return Promise.resolve();
     },
   } as unknown as MatchmakerStore;
@@ -71,6 +82,10 @@ function fake(
             : { kind },
       );
     },
+    readEngineStanding: (_scope, accountId) => {
+      standingReads.push(accountId);
+      return Promise.resolve({ engineRooms: 0, topics: options.left ?? [], left: options.left ?? [] });
+    },
     readGeography: () => {
       mapReads.count += 1;
       const kind = options.map ?? 'read';
@@ -90,7 +105,7 @@ function fake(
     store,
     now: () => NOW,
   };
-  return { ports, actors, written, scheduled, mapReads };
+  return { ports, actors, written, scheduled, mapReads, noted, standingReads };
 }
 
 describe('refreshing what matching reads of one person (v6 5.3)', () => {
@@ -101,6 +116,36 @@ describe('refreshing what matching reads of one person (v6 5.3)', () => {
     expect(await makeRefreshInputs(f.ports)(job)).toBe('refreshed');
     expect(f.written).toEqual([{ planetKeys: ['earth.oceans', 'space.black-holes'], systemKeys: ['space'] }]);
     expect(f.scheduled).toEqual([new Date(NOW.getTime() + 20 * HOUR)]);
+  });
+
+  it('remembers for good the topics of the engine rooms the person left or was removed from, in matching’s own table', async () => {
+    const f = fake({
+      left: [
+        { kind: 'planet', id: 'earth.tides' },
+        { kind: 'system', id: 'space' },
+      ],
+    });
+    expect(await makeRefreshInputs(f.ports)(job)).toBe('refreshed');
+    expect(f.standingReads).toEqual([id(1)]);
+    expect(f.noted).toEqual([
+      [
+        { topic: { kind: 'planet', id: 'earth.tides' }, liftsAt: null },
+        { topic: { kind: 'system', id: 'space' }, liftsAt: null },
+      ],
+    ]);
+    // With nothing left, the same call only forgets the cooldowns that lifted.
+    const none = fake();
+    await makeRefreshInputs(none.ports)(job);
+    expect(none.noted).toEqual([[]]);
+  });
+
+  it('reads no rooms and notes nothing while recording is paused or the person is off', async () => {
+    for (const options of [{ recording: 'paused' as const }, { optIn: undefined }, { map: 'unavailable' as const }]) {
+      const f = fake(options);
+      await makeRefreshInputs(f.ports)(job);
+      expect(f.standingReads).toEqual([]);
+      expect(f.noted).toEqual([]);
+    }
   });
 
   it('acts as the system actor matchmaker.refresh for the universe and epoch the sweep saw', async () => {

@@ -261,6 +261,20 @@ describe('P01 Notifications', () => {
     await f.app.unmount();
   });
 
+  it('turns the room-invitation banner off on this device without touching the mention banner, and says the card in Talk stays', async () => {
+    const f = await mount('/account/notifications');
+    const banner = await screen.findByRole('switch', { name: 'Room invites', checked: true });
+    expect(screen.getByText(/The invitation in Talk stays/)).toBeOnTheScreen();
+    await fireEvent.press(banner);
+    expect(screen.getByRole('switch', { name: 'Room invites', checked: false })).toBeOnTheScreen();
+    expect(screen.getByRole('switch', { name: 'Room mentions', checked: true })).toBeOnTheScreen();
+    expect(JSON.parse(mockWrite.mock.calls.at(-1)?.[0] ?? '{}')).toMatchObject({
+      inviteBanners: false,
+      mentionBanners: true,
+    });
+    await f.app.unmount();
+  });
+
   it('turns the room-mention banner off on this device, and says the badge in Talk stays', async () => {
     const f = await mount('/account/notifications');
     const banner = await screen.findByRole('switch', { name: 'Room mentions', checked: true });
@@ -298,6 +312,7 @@ describe('P01 Accessibility & playback', () => {
       reelSound: false,
       readyNotices: true,
       mentionBanners: true,
+      inviteBanners: true,
       appearance: 'dark',
       universeTrial: false,
       universeFrameRate: false,

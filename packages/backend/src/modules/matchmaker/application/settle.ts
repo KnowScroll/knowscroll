@@ -2,6 +2,7 @@ import { topicKey } from '../domain/grouping.js';
 import { DAY_MS, seatsToFill } from '../domain/lifecycle.js';
 import { INPUTS_STALE_MS, POOL_LIMIT } from '../domain/schedule.js';
 import type { PersonRef, PoolRow, SettlePorts } from './ports.js';
+import { admitYesSayers } from './admit.js';
 import { makeVisit } from './visit.js';
 
 /** Counts of one settle, for logs. No room, no person. */
@@ -43,7 +44,8 @@ function fnv1a(text: string): number {
  * expects and none depends on another having run, so a second run, or two at once, finds nothing left to do.
  *
  * 1. Opens a room that two people said yes to at the same moment, so neither saw the other's answer: one of the yes-sayers' own scope
- *    is entered as the system actor `matchmaker.settle` and the room's people are let in, as the answer itself does.
+ *    is entered as the system actor `matchmaker.settle` and the room's people are let in, as the answer itself does (a lapsed yes is
+ *    not counted or let in, and two people in a block are not let in together).
  * 2. Deletes the forming rooms whose invitations have all lapsed with nobody in (fewer than two yeses in three days), and the invitations
  *    with them: nothing is left. A forming room older than its invitations ever were, with none to show for it, goes too.
  * 3. Rests the open rooms nobody has written in for `RULES.engine.restAfterDays`, and deletes the rooms that have rested for
@@ -67,14 +69,12 @@ export function makeSettle(p: SettlePorts): Settle {
         },
         async (scope) => {
           if ((await p.fenceOwn(scope)).kind !== 'active') return false;
-          const invites = await p.invites.ofRoom(scope, ready.roomId);
-          const yes = invites.filter((invite) => invite.answer === 'yes');
-          const wanting = yes.filter((invite) => invite.joinedAt === undefined).map((invite) => invite.accountId);
-          if (yes.length < rules.openAt || wanting.length === 0) return false;
-          const admitted = await p.rooms.admit(scope, { roomId: ready.roomId, accountIds: wanting, open: true, now });
-          if (admitted.kind !== 'admitted') return false;
-          await p.invites.markJoined(scope, ready.roomId, admitted.joined, now);
-          return admitted.opened;
+          const result = await admitYesSayers({ ...p, openAt: () => rules.openAt }, scope, {
+            me: ready.person.accountId,
+            roomId: ready.roomId,
+            now,
+          });
+          return result.kind === 'done' && result.opened;
         },
       );
       if (entered.kind === 'entered' && entered.value) opened += 1;

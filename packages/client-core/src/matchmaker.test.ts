@@ -5,7 +5,11 @@ import { problemDetails, type MatchInvite } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
 import {
   answerMatchInvite,
+  INVITE_CLOSED_LINE,
+  INVITE_FULL_LINE,
+  INVITE_LIMIT_LINE,
   inviteHeadline,
+  inviteLine,
   inviteWhoIsIn,
   matchInvitesKey,
   matchmakerKey,
@@ -64,6 +68,8 @@ const invite = (room: Partial<MatchInvite['room']> = {}, patch: Partial<MatchInv
     },
     topic: { kind: 'planet', id: 'black-holes', title: 'Black holes' },
     open: false,
+    full: false,
+    closedToYou: false,
     readers: 5,
     yes: 2,
     yesPeople: [person(1, 'Lena'), person(2, 'Omar')],
@@ -157,6 +163,26 @@ describe('the invitations and the answer (V6_P02)', () => {
     expect(seen).toEqual([{ version: 'matchmaker.v1', inviteId: id(40), answer: 'yes' }]);
   });
 
+  it('says why a yes did not join, in the word the server gave, and that a "not now" at the limit needs a place', async () => {
+    for (const notJoined of ['waiting', 'full', 'closed_to_you'] as const) {
+      const { scope } = scopeOf({
+        answerInvite: () =>
+          Promise.resolve({
+            version: 'matchmaker.v1',
+            scope: { accountId: id(2), privacyEpoch: 1 },
+            inviteId: id(40),
+            answer: 'yes',
+            joined: false,
+            notJoined,
+          }),
+      });
+      expect(await answerMatchInvite(scope, id(40), 'yes')).toEqual({ kind: 'done', joined: false, notJoined });
+    }
+    // The one refusal a person can act on: leave a room, or answer another invitation.
+    const full = scopeOf({ answerInvite: () => Promise.reject(problem('UNPROCESSABLE_REQUEST', 422)) });
+    expect(await answerMatchInvite(full.scope, id(40), 'yes')).toEqual({ kind: 'limit_reached' });
+  });
+
   it('says a yes that waits for a second reader has not joined, and that a lapsed invitation is gone', async () => {
     const waiting = scopeOf({
       answerInvite: () =>
@@ -195,6 +221,27 @@ describe('the invitation card in words (V6_P02)', () => {
     // Once the reader said yes they are among those in, and are not "more".
     const said = invite({ yes: 3, yesPeople: [...lena, person(2, 'Omar'), person(9, 'Mira')] }, { answer: 'yes' });
     expect(inviteWhoIsIn(said)).toBe('Lena, Omar and Mira are in. 2 more invited.');
+  });
+});
+
+describe('what the card says instead of the Join button', () => {
+  it('says nothing for a room a yes can join, or one that waits for a second yes', () => {
+    expect(inviteLine(invite().room)).toBeUndefined();
+    expect(inviteLine(invite({ open: true }).room)).toBeUndefined();
+    expect(inviteLine(invite({}, { answer: 'yes' }).room)).toBeUndefined();
+  });
+
+  it('says an open room that has no place left is full, and one with a block in it is no longer open to the person', () => {
+    expect(inviteLine(invite({ open: true, full: true }).room)).toBe(INVITE_FULL_LINE);
+    expect(INVITE_FULL_LINE).toBe('This room is full now.');
+    expect(inviteLine(invite({ open: true, closedToYou: true }).room)).toBe(INVITE_CLOSED_LINE);
+    expect(INVITE_CLOSED_LINE).toBe('This room is no longer open to you.');
+    // A room closed to the person is closed whether or not it is full: the block is the nearer reason, and it says no more.
+    expect(inviteLine(invite({ open: true, full: true, closedToYou: true }).room)).toBe(INVITE_CLOSED_LINE);
+  });
+
+  it('says what to do at the limit, without naming a number', () => {
+    expect(INVITE_LIMIT_LINE).toBe('You are in as many matched rooms as you can be. Leave one to join this one.');
   });
 });
 

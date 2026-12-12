@@ -107,6 +107,8 @@ export async function matchingFixture(
       look: kit,
       topic: { kind: 'planet', id: 'black-holes', title: 'Black holes' },
       open: false,
+      full: false,
+      closedToYou: false,
       readers: 5,
       yes: 2,
       yesPeople: [lena, omar],

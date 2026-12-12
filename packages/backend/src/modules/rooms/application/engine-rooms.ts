@@ -17,6 +17,10 @@ export interface EngineRoomCard {
   readonly residents: readonly RoomInhabitant[];
   /** Current members: none while the room is forming. */
   readonly members: number;
+  /** The accounts of the current members: server-only, for the matchmaker's block checks; a client is never given them. */
+  readonly memberAccountIds: readonly string[];
+  /** The room has as many people as an engine room holds (`RULES.engine.maxMembers`): a yes cannot join it now. */
+  readonly full: boolean;
 }
 
 export type AdmitOutcome =
@@ -79,6 +83,11 @@ export interface OpenEngineRoom {
 export interface EngineLifecycle {
   /** Stores a room that is being formed: invisible to everyone, with its General, look and cast. A room that exists already is left as it is. */
   createForming(room: FormingRoom): Promise<'created' | 'exists'>;
+  /**
+   * How a room stands, by its ID: `forming`, `open`, `over` (resting, paused, closed or deleted: nobody is asked in) or none for an
+   * ID that is no engine room. The matchmaker asks it before it pays for a room that may be stored already.
+   */
+  find(roomId: string): Promise<'forming' | 'open' | 'over' | undefined>;
   /** Deletes a room only while it is still `forming`: it never opened, so nothing is left of it. */
   deleteForming(roomId: string, now: Date): Promise<'deleted' | 'not_forming'>;
   /** Deletes the rooms still `forming` that were created before `createdBefore` (their invitations are long over, or never went out). Returns their IDs. */

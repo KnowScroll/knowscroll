@@ -710,7 +710,8 @@ export const jobWiring: Provider[] = [
             }),
             jobConsumer(forceRoomQueue, async (payload) => {
               const { outcome } = await forceRoom(payload);
-              logEvent('matchmaker.room_forced', { outcome });
+              // How many accounts were named, never which: they are people's accounts.
+              logEvent('matchmaker.room_forced', { outcome, count: payload.accountIds.length });
             }),
           ]
         : []),

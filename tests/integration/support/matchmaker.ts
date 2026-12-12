@@ -19,7 +19,7 @@ import {
   sweepInputs,
   writeRoom,
 } from '@knowscroll/backend/modules/matchmaker/nest-providers';
-import type { LifecycleRules, MatchRules, WriteRoomJob } from '@knowscroll/backend/modules/matchmaker';
+import type { LifecycleRules, MatchOptions, MatchRules, WriteRoomJob } from '@knowscroll/backend/modules/matchmaker';
 import { noticeRecorder } from '@knowscroll/backend/modules/notices/nest-providers';
 import { makeWriteEngineRoom } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { readEngineStanding, readNoticeSubjects } from '@knowscroll/backend/modules/rooms/nest-providers';
@@ -83,9 +83,10 @@ export function matchmakerWorld(
     fenceOwn: access.fenceOwnAccount,
     fenceRecording: fencePersonalRecording,
     readGeography,
+    readEngineStanding,
     now,
   });
-  const match = (rules: MatchRules = MATCH_RULES) =>
+  const match = (rules: MatchRules = MATCH_RULES, poolLimit?: number, options?: MatchOptions) =>
     nightlyMatch({
       db,
       withScope,
@@ -98,8 +99,9 @@ export function matchmakerWorld(
       readEngineStanding,
       catalogue: catalogueOf(db),
       rules: () => rules,
+      ...(poolLimit === undefined ? {} : { poolLimit }),
       now,
-    })();
+    })(options);
   return {
     optIn,
     refresh,
@@ -224,12 +226,13 @@ export function matchmakerRoomsWorld(
   database: TestDatabase<Database>,
   world: RoomWorld,
   matching: ReturnType<typeof matchmakerWorld>,
-  options: { readonly rules?: Partial<LifecycleRules> } = {},
+  options: { readonly rules?: Partial<LifecycleRules>; readonly lockTimeoutMs?: number } = {},
 ) {
   const db: Kysely<Database> = database.db;
   const clock = world.clock;
-  const access = accountAccessUseCases({ db, lockTimeoutMs: 10_000 });
-  const withScope = makeWithPersonalScope(db, { lockTimeoutMs: 10_000 });
+  const lockTimeoutMs = options.lockTimeoutMs ?? 10_000;
+  const access = accountAccessUseCases({ db, lockTimeoutMs });
+  const withScope = makeWithPersonalScope(db, { lockTimeoutMs });
   const now = () => clock.now;
   const rules: LifecycleRules = { ...LIFECYCLE_RULES, ...options.rules };
   const notices = noticeRecorder({
@@ -267,6 +270,11 @@ export function matchmakerRoomsWorld(
     // The test world's own queue, which also records what the use cases queue.
     enqueue: (scope, queue, payload, enqueueOptions) => world.enqueue(scope, queue, payload, enqueueOptions),
     openAt: rules.openAt,
+    maxEngineRooms: rules.maxEngineRooms,
+    declineCooldownDays: 30,
+    readBlocked: readBlockedAmong,
+    readBlockers: readBlockersAmong,
+    readEngineStanding,
     now,
   });
   const boss = world.boss;

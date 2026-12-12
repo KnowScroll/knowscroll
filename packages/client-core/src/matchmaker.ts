@@ -52,8 +52,18 @@ export async function readMatchInvites(scope: AccountScope): Promise<readonly Ma
 }
 
 export type AnswerMatchInvite =
-  /** `joined`: the person is in the room now (and `roomId` says which); false while the room waits for a second yes. */
-  | { readonly kind: 'done'; readonly joined: boolean; readonly roomId?: string }
+  /**
+   * `joined`: the person is in the room now (and `roomId` says which). When not, `notJoined` says why in a word: the room waits for
+   * a second yes, it is full, or it is closed to the person. The answer is kept in each case.
+   */
+  | {
+      readonly kind: 'done';
+      readonly joined: boolean;
+      readonly roomId?: string;
+      readonly notJoined?: 'waiting' | 'full' | 'closed_to_you';
+    }
+  /** A "not now" became a yes, and the rooms the person is in with their other invitations fill the places they may hold. The one refusal they can act on. */
+  | { readonly kind: 'limit_reached' }
   | { readonly kind: 'unavailable' | 'offline' | 'failed' | 'ended' };
 
 /**
@@ -67,8 +77,15 @@ export async function answerMatchInvite(
 ): Promise<AnswerMatchInvite> {
   try {
     const result = await scope.api.matchmaker.answerInvite({ version: VERSION, inviteId, answer });
-    return { kind: 'done', joined: result.joined, ...(result.roomId === undefined ? {} : { roomId: result.roomId }) };
+    return {
+      kind: 'done',
+      joined: result.joined,
+      ...(result.roomId === undefined ? {} : { roomId: result.roomId }),
+      ...(result.notJoined === undefined ? {} : { notJoined: result.notJoined }),
+    };
   } catch (error) {
+    // Only a "not now" changed to a yes can be refused as unprocessable: the person is at the limit of the rooms they may hold.
+    if (apiProblem(error)?.code === 'UNPROCESSABLE_REQUEST') return { kind: 'limit_reached' };
     const failure = talkFailure(error);
     return { kind: failure === 'stale' ? 'failed' : failure };
   }
@@ -98,6 +115,19 @@ export function inviteWhoIsIn(invite: MatchInvite): string {
   if (room.yes === 0) return `Nobody has said yes yet.${left}`;
   const names = listOf(room.yesPeople.map((person) => person.displayName));
   return `${names} ${room.yes === 1 ? 'is' : 'are'} in.${left}`;
+}
+
+/** An open room with no place left: the card says so in place of the Join button. */
+export const INVITE_FULL_LINE = 'This room is full now.';
+/** An open room with someone in it who is in a block with the person, either way. It says no more: not who, and not which way. */
+export const INVITE_CLOSED_LINE = 'This room is no longer open to you.';
+/** A "not now" changed to a yes with no place to take. No number: the limit is a setting. */
+export const INVITE_LIMIT_LINE = 'You are in as many matched rooms as you can be. Leave one to join this one.';
+
+/** The line that stands in place of the Join button, or none when a yes can join (or wait for a second reader). */
+export function inviteLine(room: MatchInvite['room']): string | undefined {
+  if (room.closedToYou) return INVITE_CLOSED_LINE;
+  return room.open && room.full ? INVITE_FULL_LINE : undefined;
 }
 
 /** The first line of an engine room's # general (V6_P03): how many readers it was made for. None when the room does not say. */

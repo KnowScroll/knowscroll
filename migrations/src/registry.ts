@@ -199,4 +199,5 @@ export const migrationRegistry: readonly { readonly name: string; readonly sha25
   { name: '0147_matchmaker', sha256: '0742b1d0a9de0e757f82930797521e128ec13c74783b635c655f29ae2dbaa1f2' },
   { name: '0148_engine_room_lifecycle', sha256: 'fa65a3857abacda9c480859f5533a3d38ea18b9da6965f2f4babd2d446d22b37' },
   { name: '0149_engine_room_made_for', sha256: 'dbc99ee06b4b00b6ff4dffa39d03daf25bb0f669d5d5f7ec9dac6a3d7c9c41d8' },
+  { name: '0150_matchmaker_memory', sha256: '46189062b5b4537a84f2b65515483ab079a53a8a8b4b47b80c565d93d9e3efe9' },
 ];

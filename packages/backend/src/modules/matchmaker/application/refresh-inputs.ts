@@ -27,7 +27,8 @@ export type SweepInputs = () => Promise<{ readonly handedOver: number }>;
  * Geography holds is read only while recording is on, so matching never learns of reading done while it was off. It reads the map
  * through Geography's public read and nothing else, and only for a person who is opted in.
  *
- * Side effects: the person's `matchmaker.inputs` row is replaced and their next look is set 20 hours on, in one transaction. Safe
+ * Side effects: the person's `matchmaker.inputs` row is replaced, the topics of the engine rooms they left or were removed from are
+ * remembered for good (`matchmaker.avoided_topics`), and their next look is set 20 hours on, in one transaction. Safe
  * to run twice or late: the second run writes the same keys.
  */
 export function makeRefreshInputs(p: RefreshPorts): RefreshInputs {
@@ -40,7 +41,8 @@ export function makeRefreshInputs(p: RefreshPorts): RefreshInputs {
         actor: { kind: 'system', purpose: 'matchmaker.refresh' },
       },
       async (scope): Promise<RefreshOutcome> => {
-        if ((await p.fenceOwn(scope)).kind !== 'active') return 'not_current';
+        const own = await p.fenceOwn(scope);
+        if (own.kind !== 'active') return 'not_current';
         const gate = await p.fenceRecording(scope, job.recordingGeneration);
         if (gate.kind === 'paused') {
           // Only the schedule moves: nothing of the person's reading is read or kept.
@@ -57,6 +59,14 @@ export function makeRefreshInputs(p: RefreshPorts): RefreshInputs {
         }
         const now = p.now();
         await p.store.writeInputs(scope, inputsOf(map.input.objects), now);
+        // Matching remembers the topics of rooms the person left or was removed from, in its own table, because the room that says so
+        // is purged some time after it rests. This is also where lifted cooldowns are forgotten.
+        const standing = await p.readEngineStanding(scope, own.owner.accountId);
+        await p.store.noteAvoided(
+          scope,
+          standing.left.map((topic) => ({ topic, liftsAt: null })),
+          now,
+        );
         await p.store.scheduleCheck(scope, new Date(now.getTime() + SWEEP.refreshEveryMs));
         return 'refreshed';
       },

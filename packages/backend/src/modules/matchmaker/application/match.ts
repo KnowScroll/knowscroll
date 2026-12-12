@@ -34,14 +34,16 @@ const ROUNDS_MAX = 6;
 const pairKey = (a: string, b: string): string => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
 /**
- * The nightly pass (v6 5.3): it groups opted-in people who formed the same planet or star, and proposes the groups. It writes
- * nothing, so it is safe to run twice or late; a room is written for a group, and the people invited, by the step after it.
+ * The nightly pass (v6 5.3): it groups opted-in people who formed the same planet or star, and proposes the groups. It writes nothing
+ * of anyone's except when it last read each person, so it is safe to run twice or late; a room is written for a group, and the people
+ * invited, by the step after it.
  *
- * What it reads. The pool is one query over Matchmaker's own opt-ins and inputs: it never reads Geography. What only a person's own
- * scope can tell, who they have blocked or been blocked by, who their friends are and which engine rooms they are in, is read
- * inside that person's own scope as the system actor `matchmaker.match`, never across people, and only for people the grouping
- * actually proposes. Each such visit also checks the person again from scratch: still opted in, still recording, a claimed profile,
- * a formed planet and room for another engine room.
+ * What it reads. The pool is one query over Matchmaker's own opt-ins and inputs: it never reads Geography. It takes the people
+ * considered longest ago first, at most `POOL_LIMIT` of them, and then says they were considered, so everyone is read over successive
+ * nights. What only a person's own scope can tell, who they have blocked or been blocked by, who their friends are and which engine
+ * rooms they are in, is read inside that person's own scope as the system actor `matchmaker.match`, never across people, and only for
+ * people the grouping actually proposes. Each such visit also checks the person again from scratch: still opted in, still recording,
+ * a claimed profile, a formed planet and room for another engine room.
  *
  * How it settles. It groups the pool, visits the people in the groups it made, learns what each visit says (a person who no longer
  * qualifies is dropped, the topics a person must not be grouped on again, who is blocked or a friend), and groups again, until
@@ -68,8 +70,15 @@ export function makeMatch(p: MatchPorts): Match {
     const only = options.only === undefined ? undefined : new Set(options.only);
     const everyone = await p.pool.readPool({
       freshSince: new Date(now.getTime() - INPUTS_STALE_MS),
-      limit: POOL_LIMIT,
+      limit: p.poolLimit ?? POOL_LIMIT,
     });
+    // A pool larger than one pass reads is read over several nights: those read tonight go to the back. An operator's forced room
+    // reads a few named people and takes nobody's turn.
+    if (only === undefined)
+      await p.pool.markConsidered(
+        everyone.map((row) => row.universeId),
+        now,
+      );
     const pool = only === undefined ? everyone : everyone.filter((row) => only.has(row.accountId));
     const rows = new Map<string, PoolRow>(pool.map((row) => [row.accountId, row]));
     const avoided = new Map<string, ReadonlySet<string>>();

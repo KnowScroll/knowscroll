@@ -96,6 +96,7 @@ export interface RefreshDeps {
   readonly fenceOwn: FenceOwnAccount;
   readonly fenceRecording: FencePersonalRecording;
   readonly readGeography: ReadGeographySceneInput;
+  readonly readEngineStanding: ReadEngineStanding;
   readonly now?: () => Date;
 }
 
@@ -126,6 +127,8 @@ export interface MatchDeps {
   readonly readEngineStanding: ReadEngineStanding;
   readonly catalogue: Catalogue;
   readonly rules: () => MatchRules;
+  /** The most people one pass reads; `POOL_LIMIT` unless a test says less. */
+  readonly poolLimit?: number;
   readonly now?: () => Date;
 }
 
@@ -259,10 +262,17 @@ export interface InviteDeps {
   readonly withScope: WithPersonalScope;
   readonly fenceOwn: FenceOwnAccount;
   readonly readPeople: ReadPublicPeople;
+  readonly readBlocked: ReadBlockedAmong;
+  readonly readBlockers: ReadBlockersAmong;
+  readonly readEngineStanding: ReadEngineStanding;
   readonly rooms: EngineRooms;
   readonly catalogue: Catalogue;
   readonly enqueue: EnqueueJob;
   readonly openAt: number;
+  /** `KS_MATCHMAKER_MAX_ENGINE_ROOMS`. */
+  readonly maxEngineRooms: number;
+  /** `KS_MATCHMAKER_DECLINE_COOLDOWN_DAYS`. */
+  readonly declineCooldownDays: number;
   readonly now?: () => Date;
 }
 
@@ -272,10 +282,16 @@ export function inviteUseCases(deps: InviteDeps) {
     withScope: deps.withScope,
     fenceOwn: deps.fenceOwn,
     readPeople: deps.readPeople,
+    readBlocked: deps.readBlocked,
+    readBlockers: deps.readBlockers,
+    readEngineStanding: deps.readEngineStanding,
+    store: matchmakerStore,
     invites: inviteStore(deps.db),
     rooms: deps.rooms,
     catalogue: deps.catalogue,
     openAt: () => deps.openAt,
+    maxEngineRooms: () => deps.maxEngineRooms,
+    declineCooldownDays: () => deps.declineCooldownDays,
     settleSoon: (scope, roomId, now) =>
       deps.enqueue(
         scope,
@@ -313,6 +329,9 @@ export function matchmakerApiProviders(tokens: {
         tokens.withPersonalScope,
         FENCE_OWN_ACCOUNT,
         READ_PUBLIC_PEOPLE,
+        READ_BLOCKED_AMONG,
+        READ_BLOCKERS_AMONG,
+        READ_ENGINE_STANDING,
         ENGINE_ROOMS,
         CATALOGUE,
         tokens.enqueueJob,
@@ -323,6 +342,9 @@ export function matchmakerApiProviders(tokens: {
         withScope: WithPersonalScope,
         fenceOwn: FenceOwnAccount,
         readPeople: ReadPublicPeople,
+        readBlocked: ReadBlockedAmong,
+        readBlockers: ReadBlockersAmong,
+        readEngineStanding: ReadEngineStanding,
         rooms: EngineRooms,
         catalogue: Catalogue,
         enqueue: EnqueueJob,
@@ -333,10 +355,15 @@ export function matchmakerApiProviders(tokens: {
           withScope,
           fenceOwn,
           readPeople,
+          readBlocked,
+          readBlockers,
+          readEngineStanding,
           rooms,
           catalogue,
           enqueue,
           openAt: config.matchmakerOpenAt,
+          maxEngineRooms: config.matchmakerMaxEngineRooms,
+          declineCooldownDays: config.matchmakerDeclineCooldownDays,
         }),
     },
   ];
@@ -355,13 +382,20 @@ export function matchmakerWorkerProviders(tokens: {
   return [
     {
       provide: REFRESH_MATCHMAKER_INPUTS,
-      inject: [tokens.withPersonalScope, FENCE_OWN_ACCOUNT, FENCE_PERSONAL_RECORDING, READ_GEOGRAPHY_SCENE_INPUT],
+      inject: [
+        tokens.withPersonalScope,
+        FENCE_OWN_ACCOUNT,
+        FENCE_PERSONAL_RECORDING,
+        READ_GEOGRAPHY_SCENE_INPUT,
+        READ_ENGINE_STANDING,
+      ],
       useFactory: (
         withScope: WithPersonalScope,
         fenceOwn: FenceOwnAccount,
         fenceRecording: FencePersonalRecording,
         readGeography: ReadGeographySceneInput,
-      ) => refreshInputs({ withScope, fenceOwn, fenceRecording, readGeography }),
+        readEngineStanding: ReadEngineStanding,
+      ) => refreshInputs({ withScope, fenceOwn, fenceRecording, readGeography, readEngineStanding }),
     },
     {
       provide: SWEEP_MATCHMAKER_INPUTS,

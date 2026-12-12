@@ -480,6 +480,15 @@ describe('process configuration', () => {
       readApiConfig({ ...production, DATABASE_URL: secretUrl, PORT: '4330', ...release, ...extra });
     expect(api({}).matchmakerOpenAt).toBe(2);
     expect(api({ KS_MATCHMAKER_OPEN_AT: '3' }).matchmakerOpenAt).toBe(3);
+    // The API checks a changed answer against the limit of rooms, and writes the cooldown a "Not now" starts.
+    expect(api({})).toMatchObject({ matchmakerMaxEngineRooms: 3, matchmakerDeclineCooldownDays: 30 });
+    expect(api({ KS_MATCHMAKER_MAX_ENGINE_ROOMS: '2', KS_MATCHMAKER_DECLINE_COOLDOWN_DAYS: '7' })).toMatchObject({
+      matchmakerMaxEngineRooms: 2,
+      matchmakerDeclineCooldownDays: 7,
+    });
+    for (const name of ['KS_MATCHMAKER_MAX_ENGINE_ROOMS', 'KS_MATCHMAKER_DECLINE_COOLDOWN_DAYS'])
+      for (const bad of ['0', '-1', '2.5', 'many'])
+        expect(configurationError(() => api({ [name]: bad })).problems, `${name}=${bad}`).toHaveLength(1);
   });
 
   it('keeps half of every daily cap for roles a person asks for, and reads the share as whole percent', () => {

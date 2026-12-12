@@ -14,8 +14,10 @@ import { admittedCaller } from './scope-guard.js';
 import { socialProblem } from './social-problems.js';
 
 /**
- * A refusal becomes one of Social's closed problems. Only a missing sharing profile has its own answer, because the person can act on
- * it: it is the same "unprocessable" a person at the limit of private rooms gets, and the opt-in read says beforehand whether it will.
+ * A refusal becomes one of Social's closed problems. Only two have their own answer, because the person can act on them: a missing
+ * sharing profile when turning matching on (the opt-in read says beforehand whether it will), and the limit of places when a "not now"
+ * becomes a yes (leave a room, or answer another invitation). Both are the same "unprocessable" a person at the limit of private rooms
+ * gets; each is only possible on its own route, so the client reads each by where it came from.
  */
 function value<T>(result: MatchmakerResult<T>): T {
   if (result.kind === 'ok') return result.value;
@@ -23,6 +25,7 @@ function value<T>(result: MatchmakerResult<T>): T {
     case 'invalid_input':
       throw socialProblem('INVALID_REQUEST');
     case 'profile_required':
+    case 'limit_reached':
       throw socialProblem('UNPROCESSABLE_REQUEST');
     case 'unavailable':
       throw socialProblem('SHARING_UNAVAILABLE');

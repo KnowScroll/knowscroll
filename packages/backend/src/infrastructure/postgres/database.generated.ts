@@ -1227,6 +1227,14 @@ export interface IdentityUniverses {
   status: Generated<string>;
 }
 
+export interface MatchmakerAvoidedTopics {
+  lifts_at: Timestamp | null;
+  noted_at: Timestamp;
+  topic_id: string;
+  topic_kind: string;
+  universe_id: string;
+}
+
 export interface MatchmakerInputs {
   planet_keys: string[];
   refreshed_at: Timestamp;
@@ -1252,6 +1260,7 @@ export interface MatchmakerOptIns {
   account_id: string;
   changed_at: Timestamp;
   enabled: Generated<boolean>;
+  last_considered_at: Timestamp | null;
   next_check_at: Timestamp | null;
   notify_match: Generated<boolean>;
   universe_id: string;
@@ -2853,6 +2862,7 @@ export interface DB {
   "identity.sessions": IdentitySessions;
   "identity.sign_in_links": IdentitySignInLinks;
   "identity.universes": IdentityUniverses;
+  "matchmaker.avoided_topics": MatchmakerAvoidedTopics;
   "matchmaker.inputs": MatchmakerInputs;
   "matchmaker.invites": MatchmakerInvites;
   "matchmaker.opt_ins": MatchmakerOptIns;

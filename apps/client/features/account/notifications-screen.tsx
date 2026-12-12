@@ -28,6 +28,12 @@ export function NotificationsScreen() {
         on={preferences.mentionBanners}
         onChange={(mentionBanners) => update({ mentionBanners })}
       />
+      <SwitchRow
+        label="Room invites"
+        description="KnowScroll matches you into a new room. The invitation in Talk stays if you turn this off."
+        on={preferences.inviteBanners}
+        onChange={(inviteBanners) => update({ inviteBanners })}
+      />
       <View style={{ paddingTop: spacing[4], gap: spacing[2] }}>
         <Text variant="meta" color={content.ink2}>
           Messages follow each conversation: mute one from its menu in Talk. A room has its own Notifications choice in

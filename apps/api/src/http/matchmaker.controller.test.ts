@@ -72,6 +72,7 @@ describe('MatchmakerController', () => {
     expect(await answer('invalid_input')).toMatchObject({ status: problemDetails('INVALID_REQUEST').status });
     expect(await answer('unavailable')).toMatchObject({ status: problemDetails('SHARING_UNAVAILABLE').status });
     expect(await answer('profile_required')).toMatchObject({ status: problemDetails('UNPROCESSABLE_REQUEST').status });
+    expect(await answer('limit_reached')).toMatchObject({ status: problemDetails('UNPROCESSABLE_REQUEST').status });
   });
 
   it('hands the invitation routes the caller’s authority and the unparsed body', async () => {

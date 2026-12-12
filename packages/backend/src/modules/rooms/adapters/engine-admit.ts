@@ -41,12 +41,13 @@ export function engineRooms(deps: EngineRoomsDeps): EngineRooms {
         description: string;
         topic_kind: string;
         topic_id: string;
-        members: string;
+        members: string[];
         residents: CastColumns[];
         face: { kit: unknown };
       }>`
         select room.room_id, room.status, room.name, room.description, room.topic_kind, room.topic_id,
-          (select count(*) from rooms.members member where member.room_id = room.room_id and member.ended_at is null) as members,
+          coalesce((select array_agg(member.account_id::text order by member.joined_at, member.account_id)
+            from rooms.members member where member.room_id = room.room_id and member.ended_at is null), '{}') as members,
           ${CAST_JSON} as residents, ${FACE_JSON} as face
         from rooms.rooms room
         where room.room_id = any(${[...roomIds]}::uuid[]) and room.kind = 'engine' and room.status in ('forming', 'open')
@@ -62,7 +63,9 @@ export function engineRooms(deps: EngineRoomsDeps): EngineRooms {
             topic: { kind: row.topic_kind === 'planet' ? 'planet' : 'system', id: row.topic_id },
             kit: kitToShow(row.face.kit, row.room_id),
             residents: inhabitantsOf(row.residents.map(castMemberOf)),
-            members: Number(row.members),
+            members: row.members.length,
+            memberAccountIds: row.members,
+            full: seatsLeft({ members: row.members.length, maxMembers: RULES.engine.maxMembers }) <= 0,
           },
         ]),
       );

@@ -79,9 +79,11 @@ export async function matchmakerCommand(
         const send = sendOperatorJobs({ db: database.db, enqueueInTransaction: makeEnqueueInTransaction(boss) });
         if (isForce) await send.force(accounts);
         else await send.runNow();
+        // A forced room names accounts: the event says how many, never which.
         logEvent('rooms.operator_action', {
           outcome: `${isForce ? 'force' : 'run-now'}:queued`,
           reasonCode: source,
+          ...(isForce ? { count: accounts.length } : {}),
         });
         print({ command: `matchmaker ${command}`, result: 'queued' });
         return 0;

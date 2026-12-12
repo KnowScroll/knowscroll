@@ -71,11 +71,18 @@ export const MatchInviteSchema = z.strictObject({
     }),
     /** Whether the room has opened: a yes then lets the person in at once. */
     open: z.boolean(),
+    /** The room has as many people as it holds: "This room is full now". A yes cannot join it. */
+    full: z.boolean(),
+    /**
+     * The room is open and someone in it is in a block with the caller, either way: "This room is no longer open to you". It says
+     * nothing of who or which way, and never that anyone blocked the caller.
+     */
+    closedToYou: z.boolean(),
     /** How many readers were invited, the caller included ("Matched · 5 readers"). */
     readers: z.number().int().min(1).max(20),
-    /** How many have said yes ("2 said yes"). */
+    /** How many have said yes and are shown ("2 said yes"): not counting anyone the caller blocked or who blocked the caller. */
     yes: z.number().int().min(0).max(20),
-    /** Who said yes, by name. */
+    /** Who said yes, by name, leaving out anyone the caller blocked or who blocked the caller. */
     yesPeople: z.array(PublicPersonRefSchema).max(20),
     residents: z.array(RoomInhabitantSchema).max(4),
   }),
@@ -91,7 +98,8 @@ export const MatchInvitesSchema = z.strictObject({
 /**
  * Answers one invitation. Yes asks to join: the room opens when two have said yes, and a later yes joins an open room while the
  * invitation lasts and the room has room. No ("Not now") puts the card away, and a later yes still works until the invitation lapses.
- * The same answer again changes nothing.
+ * The same answer again changes nothing. A "not now" changed to a yes is refused with the "unprocessable" problem when the rooms the
+ * person is in and the invitations that wait already fill the places they may hold.
  */
 export const AnswerMatchInviteSchema = z.strictObject({
   version: Version,
@@ -104,8 +112,14 @@ export const MatchInviteAnsweredSchema = z.strictObject({
   scope: ConversationScopeSchema,
   inviteId: UuidSchema,
   answer: z.enum(['yes', 'no']),
-  /** Whether the person is now in the room: false while it waits for a second yes, and when the room has no room left. */
+  /** Whether the person is now in the room: false while it waits for a second yes, and when the room cannot take them. */
   joined: z.boolean(),
+  /**
+   * Why a yes did not join: `waiting` (the room opens when a second reader says yes), `full` (an open room with no place left) or
+   * `closed_to_you` (someone in the room is in a block with the person). The answer is kept in every case. Absent for a no and for a
+   * person who is in.
+   */
+  notJoined: z.enum(['waiting', 'full', 'closed_to_you']).optional(),
   /** The room, so a client can open it once the person is in; none while they are not. */
   roomId: UuidSchema.optional(),
 });

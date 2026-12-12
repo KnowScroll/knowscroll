@@ -4,9 +4,10 @@ import type { PersonalAuthority } from '../identity/public.js';
 import type { Result } from './application/ports.js';
 
 /**
- * Matchmaker: the opt-in to being matched into engine rooms, what matching reads of a person, and the nightly pass that groups
- * strangers who read the same thing. Task 1 of Rooms v6 PR 7 stops at proposed groups; writing a room, inviting people, opening it,
- * topping it up and resting it come next.
+ * Matchmaker: the opt-in to being matched into engine rooms, what matching reads of a person and remembers for them, the nightly pass
+ * that groups strangers who read the same thing, and the life of the engine room that follows: the room written for a group, the
+ * invitations and their answers, opening at two yeses, topping up, resting and deleting. The room's own rows are Rooms'; the
+ * opt-in, the inputs, what matching remembers and the invitations are Matchmaker's, keyed by universe.
  */
 export type {
   Result as MatchmakerResult,

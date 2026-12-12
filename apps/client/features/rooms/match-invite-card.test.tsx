@@ -11,6 +11,17 @@ const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ navigate: jest.fn(), push: mockPush, replace: jest.fn(), canGoBack: () => false }),
 }));
+/** What the answer comes to when a test says so, as the client-core call reports it; otherwise the real call over the test scope. */
+let mockOutcome: unknown;
+jest.mock('@knowscroll/client-core', () => {
+  const actual: { answerMatchInvite: (...args: never[]) => Promise<unknown> } =
+    jest.requireActual('@knowscroll/client-core');
+  return {
+    ...actual,
+    answerMatchInvite: (...args: never[]) =>
+      mockOutcome === undefined ? actual.answerMatchInvite(...args) : Promise.resolve(mockOutcome),
+  };
+});
 
 const invite = (room: Partial<MatchInvite['room']> = {}, patch: Partial<MatchInvite> = {}): MatchInvite => ({
   inviteId: id(40),
@@ -23,6 +34,8 @@ const invite = (room: Partial<MatchInvite['room']> = {}, patch: Partial<MatchInv
     look: engineRoom.identity.kit,
     topic: { kind: 'planet', id: 'black-holes', title: 'Black holes' },
     open: false,
+    full: false,
+    closedToYou: false,
     readers: 5,
     yes: 2,
     yesPeople: [person(51, 'Lena'), person(52, 'Omar')],
@@ -72,7 +85,10 @@ const show = async (scope: AccountScope, queryClient: QueryClient, card: MatchIn
     </QueryClientProvider>,
   );
 
-beforeEach(() => mockPush.mockClear());
+beforeEach(() => {
+  mockPush.mockClear();
+  mockOutcome = undefined;
+});
 
 describe('the card for a room you were matched into (V6_P02)', () => {
   it('shows the room’s own words, how many readers and who said yes, and what lives there', async () => {
@@ -141,6 +157,55 @@ describe('the card for a room you were matched into (V6_P02)', () => {
     await show(scope, queryClient, invite());
     await fireEvent.press(screen.getByRole('button', { name: 'Join the room' }));
     expect(await screen.findByText('Couldn’t reach KnowScroll.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Join the room' })).toBeOnTheScreen();
+  });
+
+  it('says an open room with no place left is full, and offers Not now but no Join button', async () => {
+    const { scope, queryClient } = scopeOf(() => Promise.resolve(answered(false)));
+    await show(scope, queryClient, invite({ open: true, full: true }));
+    expect(screen.getByText('This room is full now.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Join the room' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Not now' })).toBeOnTheScreen();
+  });
+
+  it('says a room with someone in it who is in a block with you is no longer open to you, and no more', async () => {
+    const { scope, queryClient } = scopeOf(() => Promise.resolve(answered(false)));
+    await show(scope, queryClient, invite({ open: true, closedToYou: true }, { answer: 'yes' }));
+    expect(screen.getByText('This room is no longer open to you.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Join the room' })).toBeNull();
+    expect(screen.queryByText(/block/i)).toBeNull();
+    // Their yes is kept, but "waiting for a second reader" would be untrue of a room that is open.
+    expect(screen.queryByTestId('match-invite-waiting')).toBeNull();
+  });
+
+  it('says why a yes did not join, in the card, from the word the answer came with', async () => {
+    mockOutcome = { kind: 'done', joined: false, notJoined: 'closed_to_you' };
+    const { scope, queryClient } = scopeOf(() => Promise.resolve(answered(false)));
+    await show(scope, queryClient, invite({ open: true }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Join the room' }));
+    expect(await screen.findByText('This room is no longer open to you.')).toBeOnTheScreen();
+    expect(screen.queryByTestId('match-invite-waiting')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Join the room' })).toBeNull();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('says a full room is full when a yes finds no place', async () => {
+    mockOutcome = { kind: 'done', joined: false, notJoined: 'full' };
+    const { scope, queryClient } = scopeOf(() => Promise.resolve(answered(false)));
+    await show(scope, queryClient, invite({ open: true }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Join the room' }));
+    expect(await screen.findByText('This room is full now.')).toBeOnTheScreen();
+    expect(screen.queryByTestId('match-invite-waiting')).toBeNull();
+  });
+
+  it('says what to do at the limit of rooms, and keeps the card for when there is a place', async () => {
+    mockOutcome = { kind: 'limit_reached' };
+    const { scope, queryClient } = scopeOf(() => Promise.resolve(answered(false)));
+    await show(scope, queryClient, invite());
+    await fireEvent.press(screen.getByRole('button', { name: 'Join the room' }));
+    expect(
+      await screen.findByText(/You are in as many matched rooms as you can be\. Leave one to join this one\./),
+    ).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Join the room' })).toBeOnTheScreen();
   });
 
