@@ -15,6 +15,9 @@ export function useNotices(scope: AccountScope) {
   return useQuery({
     queryKey: noticesKey(scope),
     queryFn: () => readNotices(scope, newCommandId),
+    // A read is never fresh enough to skip a focus: the app's default 30 s of freshness would let a person who comes back to
+    // the page soon after a read miss a mention until the next poll.
+    staleTime: 0,
     refetchInterval: POLL_MS,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
