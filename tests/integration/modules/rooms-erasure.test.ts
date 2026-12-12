@@ -211,7 +211,14 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     const { roomId } = await seedRoom(world);
     const erased = await namedPerson();
     unwrap(await joinRoom(world, erased, roomId));
-    unwrap(await setPreferences(world, erased, roomId, { aiLevel: 'quieter', keepOut: true, noticeSeen: true }));
+    unwrap(
+      await setPreferences(world, erased, roomId, {
+        aiLevel: 'quieter',
+        keepOut: true,
+        noticeSeen: true,
+        notify: 'all',
+      }),
+    );
     unwrap(await setPresence(world, erased, roomId));
     expect(await countOf('rooms.room_presence', 'account_id', erased.accountId)).toBe(1);
 
@@ -221,7 +228,7 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     );
     if (exported.kind !== 'entered') throw new Error('export refused');
     const section = exported.value.sections['rooms'] as { rooms: Record<string, unknown>[] };
-    expect(section.rooms[0]).toMatchObject({ aiLevel: 'quieter', keepMessagesOutOfAi: true });
+    expect(section.rooms[0]).toMatchObject({ aiLevel: 'quieter', keepMessagesOutOfAi: true, notifications: 'all' });
     expect(section.rooms[0]).toHaveProperty('aiNoticeSeenAt');
     expect(section).toMatchObject({ lastHereInRooms: [{ room: someText, lastHereAt: someText }] });
     expect(JSON.stringify(section)).not.toMatch(/presence|lastSeen/i);

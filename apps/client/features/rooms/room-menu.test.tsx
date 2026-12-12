@@ -62,7 +62,9 @@ describe('the AI notice', () => {
 describe('AI here', () => {
   it('sets Lively, Quieter or Off and the keep-out switch, each on its own', async () => {
     const onChange = jest.fn();
-    await wrap(<AiHere you={{ aiLevel: 'lively', keepOut: false }} working={false} onChange={onChange} />);
+    await wrap(
+      <AiHere you={{ aiLevel: 'lively', notify: 'mentions', keepOut: false }} working={false} onChange={onChange} />,
+    );
     expect(screen.getByRole('radio', { name: 'Lively' })).toBeChecked();
     await fireEvent.press(screen.getByRole('radio', { name: 'Quieter' }));
     expect(onChange).toHaveBeenLastCalledWith({ aiLevel: 'quieter' });
@@ -74,7 +76,9 @@ describe('AI here', () => {
 
   it('shows the person’s saved choices, and does not resend the level that is already set', async () => {
     const onChange = jest.fn();
-    await wrap(<AiHere you={{ aiLevel: 'off', keepOut: true }} working={false} onChange={onChange} />);
+    await wrap(
+      <AiHere you={{ aiLevel: 'off', notify: 'mentions', keepOut: true }} working={false} onChange={onChange} />,
+    );
     expect(screen.getByRole('radio', { name: 'Off' })).toBeChecked();
     expect(screen.getByRole('switch', { name: 'Keep my messages out of what AI reads' })).toBeChecked();
     await fireEvent.press(screen.getByRole('radio', { name: 'Off' }));
@@ -94,15 +98,16 @@ describe('the room menu (V5_P12)', () => {
   const open = (view: Member, c = controller(), onClose = jest.fn()) =>
     wrap(<RoomMenu scope={scope} view={view} controller={c} state={roomState()} visible onClose={onClose} />);
 
-  it('lists About and guidelines, AI here, Pins and Room sky, and no Notifications, Activities, Feed, Members or Topics row', async () => {
+  it('lists About and guidelines, AI here, Pins, Room sky and Notifications, and no Activities, Feed, Members or Topics row', async () => {
     await open(member({ discussions: [pinned, { ...pinned, discussionId: id(12), pinned: false, title: 'Other' }] }));
-    for (const testID of ['menu-about', 'menu-ai', 'menu-pins', 'menu-sky', 'leave-room'])
+    for (const testID of ['menu-about', 'menu-ai', 'menu-pins', 'menu-sky', 'menu-notify', 'leave-room'])
       expect(screen.getByTestId(testID)).toBeOnTheScreen();
     expect(screen.getByTestId('menu-pins')).toHaveTextContent('Pins1');
     expect(screen.getByTestId('menu-ai')).toHaveTextContent('AI hereLively');
     for (const gone of ['menu-moderation', 'menu-feed', 'menu-members', 'menu-topics', 'menu-share', 'menu-guidelines'])
       expect(screen.queryByTestId(gone)).toBeNull();
-    for (const words of [/Notifications/, /Activities/]) expect(screen.queryByText(words)).toBeNull();
+    expect(screen.getByTestId('menu-notify')).toHaveTextContent('NotificationsMentions');
+    expect(screen.queryByText(/Activities/)).toBeNull();
   });
 
   it('has no AI here row in a room without residents', async () => {
@@ -122,12 +127,44 @@ describe('the room menu (V5_P12)', () => {
 
   it('keeps the AI notice, and the person’s choices, under AI here', async () => {
     const c = controller();
-    await open(member({ you: { aiLevel: 'quieter', keepOut: false, noticeSeenAt: '2026-10-24T08:00:00.000Z' } }), c);
+    await open(
+      member({
+        you: { aiLevel: 'quieter', notify: 'mentions', keepOut: false, noticeSeenAt: '2026-10-24T08:00:00.000Z' },
+      }),
+      c,
+    );
     await fireEvent.press(screen.getByTestId('menu-ai'));
     expect(screen.getByRole('radio', { name: 'Quieter' })).toBeChecked();
     expect(screen.getByText(/always labelled AI/)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('switch', { name: 'Keep my messages out of what AI reads' }));
     expect(c.setPreferences).toHaveBeenCalledWith({ keepOut: true });
+  });
+
+  it('opens Notifications in place, saves the choice and shows it in the menu row', async () => {
+    const c = controller();
+    c.setPreferences.mockResolvedValue(true);
+    const view = member();
+    const { rerender } = await open(view, c);
+    await fireEvent.press(screen.getByTestId('menu-notify'));
+    expect(screen.getByText('For Space room only.')).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: /Only when someone mentions me/ })).toBeChecked();
+    await fireEvent.press(screen.getByRole('radio', { name: /All messages/ }));
+    expect(c.setPreferences).toHaveBeenCalledWith({ notify: 'all' });
+    // The room answers with the saved setting, as the controller publishes it.
+    await rerender(
+      <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+        <RoomMenu
+          scope={scope}
+          view={{ ...view, you: { ...view.you, notify: 'all' } }}
+          controller={c}
+          state={roomState()}
+          visible
+          onClose={jest.fn()}
+        />
+      </DisplayProvider>,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByTestId('menu-notify')).toHaveTextContent('NotificationsAll messages');
   });
 
   it('opens Pins as a list, and says honestly when nothing is pinned', async () => {

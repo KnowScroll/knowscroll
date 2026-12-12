@@ -4,6 +4,7 @@ import { transactionOf } from '../../../infrastructure/postgres/personal-scope.j
 import type {
   PublicPerson,
   ReadBlockedAmong,
+  ReadBlockersAmong,
   ReadFriendAccounts,
   ReadPublicPeople,
   ReadReportableMessage,
@@ -76,6 +77,23 @@ export const readBlockedAmong: ReadBlockedAmong = async (scope, accountId, candi
     transactionOf(scope),
   );
   return new Set(rows.rows.map((row) => row.other));
+};
+
+/**
+ * Which of these accounts have blocked the caller: their own side of the pair says so. Server-only: it is read to leave a
+ * notice out for the blocker and is never shown to anyone (see the port).
+ */
+export const readBlockersAmong: ReadBlockersAmong = async (scope, accountId, candidates) => {
+  if (candidates.length === 0) return new Set();
+  const rows = await sql<{ blocker: string }>`
+    select side.account_id as blocker
+    from social.pairs pair
+    join social.pair_sides side on side.pair_id = pair.pair_id and side.account_id <> ${accountId}::uuid
+    where side.own_blocked and side.account_id = any(${[...candidates]}::uuid[])
+      and (pair.low_account_id = ${accountId}::uuid or pair.high_account_id = ${accountId}::uuid)`.execute(
+    transactionOf(scope),
+  );
+  return new Set(rows.rows.map((row) => row.blocker));
 };
 
 /**

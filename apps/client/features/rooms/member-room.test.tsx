@@ -271,7 +271,7 @@ describe('General and the AI notice', () => {
     const setPreferences = jest.fn();
     await room(
       workspaceValue({
-        view: member({ you: { aiLevel: 'lively', keepOut: false } }),
+        view: member({ you: { aiLevel: 'lively', notify: 'mentions', keepOut: false } }),
         controller: { setPreferences },
       }),
     );
@@ -287,7 +287,9 @@ describe('General and the AI notice', () => {
   });
 
   it('shows the AI notice in General only, not in another channel', async () => {
-    await room(workspaceValue({ view: member({ you: { aiLevel: 'lively', keepOut: false } }) }), { kind: 'feed' });
+    await room(workspaceValue({ view: member({ you: { aiLevel: 'lively', notify: 'mentions', keepOut: false } }) }), {
+      kind: 'feed',
+    });
     expect(screen.queryByTestId('ai-notice')).toBeNull();
   });
 });

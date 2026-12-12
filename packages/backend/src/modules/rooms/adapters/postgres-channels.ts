@@ -10,8 +10,8 @@ import { inhabitantOf } from './columns.js';
  *
  * "Something the reader could be told is new" is the same test everywhere here: a message that is shown (not removed by a moderator,
  * not a deleted account's, which has no words), is not a card that only points at a topic (the topic is its own row), is not the
- * reader's own, and, for a reader whose AI is Off, is not a resident's own speech (`trigger` is set only on that), which their view
- * of the discussion mutes too.
+ * reader's own, is not by an author the reader blocked, and, for a reader whose AI is Off, is not a resident's own speech (`trigger`
+ * is set only on that), which their view of the discussion mutes too.
  */
 export const channelStore: ChannelStore = {
   async readFacts(lock, viewer, discussionIds) {
@@ -31,6 +31,7 @@ export const channelStore: ChannelStore = {
           and (message.body_text is not null or message.asset_id is not null)
           and message.topic_discussion_id is null
           and message.author_account_id is distinct from ${viewer.accountId}::uuid
+          and (message.author_account_id is null or message.author_account_id <> all(${[...viewer.blockedAuthors]}::uuid[]))
           and (${viewer.aiOff}::boolean = false or message.trigger is null)
         order by message.sequence desc limit 1
       ) newest on true
@@ -92,6 +93,7 @@ export const channelStore: ChannelStore = {
         where message.discussion_id = discussion.discussion_id and message.hidden_at is null
           and message.body_text is not null and message.recorded_at > ${since}
           and message.author_account_id is distinct from ${viewer.accountId}::uuid
+          and (message.author_account_id is null or message.author_account_id <> all(${[...viewer.blockedAuthors]}::uuid[]))
           and (${viewer.aiOff}::boolean = false or message.trigger is null)
         order by message.recorded_at desc limit 1
       ) newest

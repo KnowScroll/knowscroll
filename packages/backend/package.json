@@ -211,6 +211,16 @@
       "types": "./dist/modules/scenes/adapters/nest-providers.d.ts",
       "default": "./dist/modules/scenes/adapters/nest-providers.js"
     },
+    "./modules/notices": {
+      "@knowscroll/source": "./src/modules/notices/public.ts",
+      "types": "./dist/modules/notices/public.d.ts",
+      "default": "./dist/modules/notices/public.js"
+    },
+    "./modules/notices/nest-providers": {
+      "@knowscroll/source": "./src/modules/notices/adapters/nest-providers.ts",
+      "types": "./dist/modules/notices/adapters/nest-providers.d.ts",
+      "default": "./dist/modules/notices/adapters/nest-providers.js"
+    },
     "./modules/rooms": {
       "@knowscroll/source": "./src/modules/rooms/public.ts",
       "types": "./dist/modules/rooms/public.d.ts",

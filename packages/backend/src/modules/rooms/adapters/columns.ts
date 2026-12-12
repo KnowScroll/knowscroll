@@ -1,6 +1,6 @@
 import type { AskKind } from '../domain/asks.js';
 import type { ContributionKind, InhabitantId } from '../domain/contribution.js';
-import type { AiLevel, JoinRule, RoomRole, RoomStatus } from '../domain/membership.js';
+import type { AiLevel, JoinRule, NotifySetting, RoomRole, RoomStatus } from '../domain/membership.js';
 import type { MessageTrigger } from '../domain/triggers.js';
 import type { SummaryState, TopicTag, TurnState, TurnTrigger } from '../application/ports.js';
 
@@ -28,6 +28,7 @@ export const contributionKindOf = closed<ContributionKind>('ai_kind', [
 ]);
 export const roleOf = closed<RoomRole>('role', ['member', 'moderator']);
 export const aiLevelOf = closed<AiLevel>('ai_level', ['lively', 'quieter', 'off']);
+export const notifyOf = closed<NotifySetting>('notify', ['all', 'mentions', 'off']);
 export const discussionKindOf = closed<'general' | 'topic' | 'find'>('kind', ['general', 'topic', 'find']);
 export const joinRuleOf = closed<JoinRule>('join_rule', ['open', 'friends_of_members', 'invite_only']);
 export const statusOf = closed<RoomStatus>('status', ['open', 'paused', 'closed']);

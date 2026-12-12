@@ -14,6 +14,7 @@ import {
   createRoomSky,
   readRoomList,
   readRoomTopics,
+  roomListKey,
   type AccountScope,
   type RoomChannelsController,
   type RoomChannelsState,
@@ -186,10 +187,7 @@ export function useRoomDiscussion(
 /** The person's rooms under the scope's Talk key, so a focus and a reconnect refresh them with the rest of Talk. */
 export function useRoomList(scope: AccountScope | undefined) {
   const key = useMemo(
-    () =>
-      scope === undefined
-        ? ([TALK_QUERY_KEY, 'signed-out', 'rooms'] as const)
-        : scope.queryKey(TALK_QUERY_KEY, 'rooms'),
+    () => (scope === undefined ? ([TALK_QUERY_KEY, 'signed-out', 'rooms'] as const) : roomListKey(scope)),
     [scope],
   );
   const query = useQuery({
@@ -199,6 +197,8 @@ export function useRoomList(scope: AccountScope | undefined) {
       if (scope === undefined) throw new Error('no scope');
       return readRoomList(scope, newCommandId);
     },
+    // Not fresh for the app's default 30 s: a focus reads the list again, so a mention badge shows when the person comes back.
+    staleTime: 0,
     refetchInterval: LIST_POLL_MS,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,

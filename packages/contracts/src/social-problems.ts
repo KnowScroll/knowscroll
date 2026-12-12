@@ -160,8 +160,8 @@ function problemResponses(
 }
 
 function privatePost<I extends z.ZodType, O extends z.ZodType>(
-  path: `/v1/${'social' | 'rooms'}/${string}`,
-  tag: 'social' | 'rooms',
+  path: `/v1/${'social' | 'rooms' | 'notices'}/${string}`,
+  tag: 'social' | 'rooms' | 'notices',
   input: I,
   output: O,
 ) {
@@ -184,6 +184,15 @@ export function socialPost<I extends z.ZodType, O extends z.ZodType>(
 /** Idea-room POSTs share Social's closed problem set: a room refusal is as plain as a friend's. */
 export function roomsPost<I extends z.ZodType, O extends z.ZodType>(path: `/v1/rooms/${string}`, input: I, output: O) {
   return privatePost(path, 'rooms', input, output);
+}
+
+/** In-app notices share Social's closed problem set too: a refused read of one's own notices says no more than a refused room read. */
+export function noticesPost<I extends z.ZodType, O extends z.ZodType>(
+  path: `/v1/notices/${string}`,
+  input: I,
+  output: O,
+) {
+  return privatePost(path, 'notices', input, output);
 }
 export type SocialProblem = z.infer<typeof SocialProblemSchema>;
 

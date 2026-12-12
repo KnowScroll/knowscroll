@@ -144,6 +144,7 @@ for (const [earlier, appearance] of [
         reelSound: false,
         readyNotices: true,
         appearance,
+        mentionBanners: true,
         universeTrial: false,
         universeFrameRate: false,
       });
@@ -174,6 +175,7 @@ test('the covers trial choice an earlier version stored is dropped the next time
       reelSound: false,
       readyNotices: true,
       appearance: 'light',
+      mentionBanners: true,
       universeTrial: false,
       universeFrameRate: false,
     });

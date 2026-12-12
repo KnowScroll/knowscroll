@@ -66,6 +66,12 @@ export function canRemove(
 export type AiLevel = 'lively' | 'quieter' | 'off';
 
 /**
+ * What a member wants to be told about the room inside the app: every message, only a message that names them (the default) or
+ * nothing. It is the member's own and nobody else reads it. The notices module has the rule of who is told.
+ */
+export type NotifySetting = 'all' | 'mentions' | 'off';
+
+/**
  * The level a new member starts at: Lively in a room anyone can enter, Quieter in a room that is closed to
  * strangers. Their own choice replaces it and a person who comes back keeps what they chose.
  */

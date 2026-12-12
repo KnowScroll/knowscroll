@@ -397,7 +397,7 @@ available" page with status 200, naming nobody. A read failure renders a "try ag
 the member's `inbox_heads` revision. A `room` scope (v3 R-1, named by a room's ID) is subscribed only by a current member of
 that room (`READ_ROOM_MEMBERSHIP`, read again on every relayed hint: a room scope skips the authorisation cache, so a removed member hears nothing more at once) and acks revision 0; its
 hints (a message sent, a presence lease starting or ending, someone leaving) carry the commit time in milliseconds.
-`RoomsController` also serves `POST /v1/rooms/preferences` (a member's own AI level, keep-out choice and notice mark; a
+`RoomsController` also serves `POST /v1/rooms/preferences` (a member's own AI level, keep-out choice, notification setting and notice mark; a
 command) and `POST /v1/rooms/presence` (`here` or `away`; not a command). v3 R-3 (D-167 to D-169) adds `POST /v1/rooms/topics/list` (the
 room's topics, sorted and tagged; a read), `POST /v1/rooms/discussions/useful` (mark a message Useful or take it back; a command),
 `POST /v1/rooms/away/dismiss` (a command), and `POST /v1/rooms/inhabitants/ask` takes either a resident or an `about` message and a kind. Tests: `tests/integration/release/conversations-http.test.ts` runs the
@@ -439,6 +439,14 @@ Both answer `Cache-Control: private, no-store`. A lock answers `recorded: true` 
 problems: `NOT_FOUND` (a revision, call or exposure the caller does not have: one answer), `UNPROCESSABLE_REQUEST` (an option
 the call does not have), `COMMAND_KEY_REUSED`, `PRIVACY_EPOCH_CHANGED`, `UNIVERSE_UNAVAILABLE`. Tests:
 `tests/integration/modules/play.test.ts`. *Implemented. Not yet run on dev.*
+
+### In-app notices (#962)
+
+`NoticesController` mounts two private POSTs under `/v1/notices/`: `read` (the caller's own notices, newest first, a page at a time; a read) and
+`mark-read` (the notices named, or every mention of one room; no receipt, and it hints the caller's own inbox so their other devices clear the badge).
+Both answer `Cache-Control: private, no-store`, and a refusal is one of Social's closed problems (`INVALID_REQUEST`, or `SHARING_UNAVAILABLE`, which
+says no more). The notices themselves are written by `RoomsController`'s `discussions/send`, in its own transaction. Tests: `src/http/notices.controller.test.ts`
+and `tests/integration/modules/notices.test.ts`. *Implemented. Not yet run on dev.*
 
 ### Feedback and reports (#250, D-055)
 

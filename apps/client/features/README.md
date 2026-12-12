@@ -24,6 +24,7 @@ render values and report semantic actions; backend authority remains on the serv
 | Threads | [thread-screen.tsx](threads/thread-screen.tsx) | Member-only discussion, coarse shared places and per-person reading |
 | What if | [branch-screen.tsx](scenarios/branch-screen.tsx) | Open a thread branch; choosing a direction is separate from proposing one. Off in every world (D-436): [the switch](../providers/made-to-order.tsx) decides whether any of it is drawn |
 | Rooms | [room-workspace.tsx](rooms/room-workspace.tsx) | The room's layout: one room, its channel list and its people for every screen in it; three panes from 1024 px (D-499) |
+| Notices | [notice-banner.tsx](notices/notice-banner.tsx) | The in-app banner for a mention (D-494) and the reads behind it; the room's Notifications sheet is in `rooms/notify-sheet.tsx` and the row badges in `rooms/room-row.tsx` |
 | Sharing | [shared-links-screen.tsx](sharing/shared-links-screen.tsx) | List/revoke the person's links; API serves the public `/s` landing |
 | Privacy | [guide](privacy/README.md) | Recording, export, Clear and deletion |
 | Visibility | [guide](visibility/README.md) | Choose what friends may see; current server revisions govern writes |
@@ -73,3 +74,13 @@ related social reply.
 Room messages reuse Talk's reply and reaction pieces (D-489): swipe or long-press to reply, the five reactions in the
 press-and-hold menu, a reply quote above the bubble and reaction pills under it. A pill lists up to 50 people in a room (Talk
 lists 9).
+
+In-app notices (D-494, #962): the room menu has a "Notifications" row that opens a sheet with three choices (All messages, Only when
+someone mentions me, Off) for that room only. Talk's room row shows "@ N" for unread mentions, a count for All messages ("99+"
+at the cap) and a muted mark for Off; the same words are in the row's accessible name. `notices/notice-banner.tsx` mounts once
+in the root layout, signed in only: one banner at a time for a mention that arrives after the app opened, never for the room the
+person has open, with the room, "now", who mentioned them and the first words. A tap opens the discussion (it does not scroll to the
+message) and marks the notice read; the close button only marks it read. Opening a room as a member marks its mentions read
+(`useReadRoomNotices`). "Room mentions" under Account, Notifications is a device switch for the banner alone, on by default;
+the badge stays when it is off. Notices are read by `useNotices` under Talk's key, so a hint, a focus or a reconnect reads them again,
+with a 30 second read as a backup.

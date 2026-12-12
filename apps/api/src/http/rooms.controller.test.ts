@@ -194,7 +194,7 @@ describe('RoomsController', () => {
           outcome: 'accepted',
           operation: 'room.preferences',
           roomId,
-          you: { aiLevel: 'off', keepOut: true },
+          you: { aiLevel: 'off', notify: 'mentions', keepOut: true },
         },
       }),
     );
@@ -205,7 +205,7 @@ describe('RoomsController', () => {
     const controller = controllerOver({ setPreferences, setPresence });
     const preferences = { version: 'rooms.v1' as const, commandId, roomId, aiLevel: 'off' as const, keepOut: true };
     expect(await call(controller.preferencesRoute(request), preferences)).toMatchObject({
-      you: { aiLevel: 'off', keepOut: true },
+      you: { aiLevel: 'off', notify: 'mentions', keepOut: true },
     });
     expect(setPreferences).toHaveBeenCalledExactlyOnceWith(authority, preferences);
     const presence = { version: 'rooms.v1' as const, roomId, state: 'here' as const };

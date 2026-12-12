@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CAST } from '../domain/cast.js';
-import { askedResident, storedMentionsOf, type MentionLookups } from './mentions.js';
+import type { NewNotice } from '../../notices/public.js';
+import type { NotifySetting } from '../domain/membership.js';
+import {
+  askedResident,
+  recordMentionNotices,
+  storedMentionsOf,
+  type MentionLookups,
+  type MentionNoticeReads,
+} from './mentions.js';
 
 const NOVA = { kind: 'resident', residentId: 'explainer' } as const;
 const HALLEY = { kind: 'resident', residentId: 'skeptic' } as const;
@@ -101,5 +109,80 @@ describe('the resident a message asks', () => {
     const { lookups } = lookupsOver({}, []);
     for (const text of ['write to asha@nova.example', '@Novae are exploding stars', '@Pixel start the quiz', 'Nova'])
       expect(askedResident(await storedMentionsOf(text, DEFAULT_CAST, lookups), DEFAULT_CAST), text).toBeUndefined();
+  });
+});
+
+describe('the notices a message with mentions leaves', () => {
+  const NOW = new Date('2026-12-12T09:00:00Z');
+  const place = { roomId: 'room', discussionId: 'talk', messageSequence: 7, authorAccountId: 'author', now: NOW };
+  const person = (accountId: string) => ({ kind: 'person' as const, accountId, start: 0, length: 5 });
+
+  /** The reads a send makes: who is a member with which setting, who blocked the author, and where the notices go. */
+  function world(settings: Record<string, NotifySetting>, blockedAuthor: readonly string[] = []) {
+    const asked = { blockers: [] as string[][] };
+    const recorded: { notices: readonly NewNotice[]; now: Date }[] = [];
+    const reads: MentionNoticeReads = {
+      notifyAmong: (accountIds) =>
+        Promise.resolve(new Map(accountIds.flatMap((id) => (settings[id] === undefined ? [] : [[id, settings[id]]])))),
+      blockers: (accountIds) => {
+        asked.blockers.push([...accountIds]);
+        return Promise.resolve(new Set(accountIds.filter((id) => blockedAuthor.includes(id))));
+      },
+      record: (notices, now) => {
+        recorded.push({ notices, now });
+        return Promise.resolve();
+      },
+    };
+    return { reads, asked, recorded };
+  }
+  const told = (recorded: { notices: readonly NewNotice[] }[]) =>
+    recorded.flatMap((call) => call.notices.map((notice) => notice.accountId));
+
+  it('tells each person named once, naming where the message sits and who wrote it', async () => {
+    const { reads, recorded } = world({ a1: 'mentions', a2: 'all' });
+    await recordMentionNotices(reads, { ...place, mentions: [person('a1'), person('a2'), person('a1')] });
+    expect(recorded).toEqual([
+      {
+        now: NOW,
+        notices: ['a1', 'a2'].map((accountId) => ({
+          accountId,
+          kind: 'mention',
+          roomId: 'room',
+          discussionId: 'talk',
+          messageSequence: 7,
+          actor: { kind: 'person', accountId: 'author' },
+        })),
+      },
+    ]);
+  });
+
+  it('tells nobody who turned the room Off, who is not a member, who blocked the author or who is the author', async () => {
+    const { reads, recorded } = world({ off: 'off', blocker: 'mentions', author: 'all', kept: 'mentions' }, [
+      'blocker',
+    ]);
+    await recordMentionNotices(reads, {
+      ...place,
+      mentions: ['off', 'ghost', 'blocker', 'author', 'kept'].map(person),
+    });
+    expect(told(recorded)).toEqual(['kept']);
+  });
+
+  it('asks about blocks only for the people it might tell', async () => {
+    const { reads, asked } = world({ off: 'off', a1: 'mentions' });
+    await recordMentionNotices(reads, {
+      ...place,
+      mentions: [person('off'), person('ghost'), person('author'), person('a1')],
+    });
+    expect(asked.blockers).toEqual([['a1']]);
+  });
+
+  it('leaves nothing and asks nothing when no person is named', async () => {
+    const { reads, asked, recorded } = world({ a1: 'mentions' });
+    await recordMentionNotices(reads, {
+      ...place,
+      mentions: [{ kind: 'resident', residentId: 'explainer', start: 0, length: 6 }],
+    });
+    expect(recorded).toEqual([]);
+    expect(asked.blockers).toEqual([]);
   });
 });

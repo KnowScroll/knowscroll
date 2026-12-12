@@ -375,7 +375,7 @@ describe('the limits in the room menu', () => {
   it('states the asked and the unprompted bounds from the numbers the room sends', async () => {
     await wrap(
       <AiHere
-        you={{ aiLevel: 'lively', keepOut: false }}
+        you={{ aiLevel: 'lively', notify: 'mentions', keepOut: false }}
         working={false}
         limits={{
           asked: { perPersonPerHour: 10, perRoomPerDay: 80 },

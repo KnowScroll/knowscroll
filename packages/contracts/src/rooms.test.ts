@@ -15,6 +15,7 @@ import {
   ROOM_REACTION_PEOPLE_MAX,
   ReactToRoomMessageSchema,
   RoomMemorySchema,
+  RoomListItemSchema,
   RoomMentionSchema,
   RoomMessageSchema,
   RoomReactionsSchema,
@@ -87,6 +88,32 @@ describe('who is here (D-069)', () => {
   });
 });
 
+describe('the room list badges', () => {
+  const room = {
+    roomId: id(3),
+    name: 'Black Hole Hours',
+    description: 'A room',
+    topic: { kind: 'system' as const, id: 'physics', label: 'Physics' },
+    joinRule: 'open' as const,
+    status: 'open' as const,
+  };
+
+  it('carries the setting and the two figures for a member, and none of them for an invitation', () => {
+    expect(
+      RoomListItemSchema.safeParse({ room, standing: 'member', notify: 'all', unread: 99, mentions: 3 }).success,
+    ).toBe(true);
+    expect(RoomListItemSchema.safeParse({ room, standing: 'invited' }).success).toBe(true);
+  });
+
+  it('never says more than 99, so the client shows 99+', () => {
+    expect(RoomListItemSchema.safeParse({ room, standing: 'member', notify: 'all', unread: 100 }).success).toBe(false);
+    expect(RoomListItemSchema.safeParse({ room, standing: 'member', notify: 'all', mentions: 100 }).success).toBe(
+      false,
+    );
+    expect(RoomListItemSchema.safeParse({ room, standing: 'member', unread: -1 }).success).toBe(false);
+  });
+});
+
 describe('a member’s own settings and presence', () => {
   const command = { version: 'rooms.v1' as const, commandId: id(9), roomId: id(3) };
 
@@ -97,6 +124,12 @@ describe('a member’s own settings and presence', () => {
     expect(SetRoomPreferencesSchema.safeParse({ ...command, noticeSeen: true }).success).toBe(true);
     expect(SetRoomPreferencesSchema.safeParse({ ...command, noticeSeen: false }).success).toBe(false);
     expect(SetRoomPreferencesSchema.safeParse({ ...command, aiLevel: 'loud' }).success).toBe(false);
+  });
+
+  it('sets what the member is told about a room to one of three choices', () => {
+    for (const notify of ['all', 'mentions', 'off'])
+      expect(SetRoomPreferencesSchema.safeParse({ ...command, notify }).success, notify).toBe(true);
+    expect(SetRoomPreferencesSchema.safeParse({ ...command, notify: 'loud' }).success).toBe(false);
   });
 
   it('says only here or away about a room, with no clock time from the client', () => {
@@ -130,13 +163,22 @@ interface Def {
 const LEAVES = new Set(['string', 'number', 'int', 'boolean', 'literal', 'enum', 'null', 'undefined', 'date', 'any']);
 /**
  * A key speaks of a count or of activity when one of its camelCase words does, or it starts with lastMessage,
- * lastActivity or lastReply (who spoke last), or it says whether anyone has answered.
+ * lastActivity or lastReply (who spoke last), or it says whether anyone has answered. `mentions` is a count only
+ * when it is a number (a room's badge); on a message it lists what the text names.
  */
-const SPEAKS_OF_PEOPLE_OR_ACTIVITY = (key: string): boolean =>
+const SPEAKS_OF_PEOPLE_OR_ACTIVITY = (key: string, child: z.ZodType): boolean =>
   /^last(Message|Activity|Reply)/.test(key) ||
+  (key === 'mentions' && isNumber(child)) ||
   (key.match(/[A-Z]?[a-z]+/g) ?? []).some((word) =>
     /^(count|total|online|here|active|unread|seen|answered)$/.test(word.toLowerCase()),
   );
+
+/** Whether a schema is a number, through any `optional` or `nullable` around it. */
+function isNumber(schema: z.ZodType): boolean {
+  const def = (schema as unknown as { _zod: { def: Def } })._zod.def;
+  if (def.type === 'number') return true;
+  return def.innerType === undefined ? false : isNumber(def.innerType);
+}
 
 /** Every key path of a schema whose name matches, with the `status` branch it sits on. */
 function matchingKeys(schema: z.ZodType, path: string, view: string | undefined, found: string[]): void {
@@ -151,7 +193,7 @@ function matchingKeys(schema: z.ZodType, path: string, view: string | undefined,
     const here = status ?? view;
     for (const [key, child] of Object.entries(shape)) {
       const next = path === '' ? key : `${path}.${key}`;
-      if (SPEAKS_OF_PEOPLE_OR_ACTIVITY(key)) found.push(`${here ?? ''}|${next}`);
+      if (SPEAKS_OF_PEOPLE_OR_ACTIVITY(key, child)) found.push(`${here ?? ''}|${next}`);
       matchingKeys(child, next, here, found);
     }
     return;
@@ -204,11 +246,18 @@ describe('the allow-list of counts and activity (D-069)', () => {
     const onRead = found().filter((entry) => entry.startsWith('read|'));
     expect(onRead.length).toBeGreaterThan(0);
     expect(onRead.every((entry) => entry.startsWith('read|member|'))).toBe(true);
-    for (const route of ['list', 'stations', 'join', 'leave', 'invite', 'moderate'])
+    for (const route of ['stations', 'join', 'leave', 'invite', 'moderate'])
       expect(
         found().filter((entry) => entry.startsWith(`${route}|`)),
         route,
       ).toEqual([]);
+  });
+
+  it('puts only the reader’s own unread and mention figures on the room list, and nothing about anyone else', () => {
+    expect(found().filter((entry) => entry.startsWith('list|'))).toEqual([
+      'list|ready|items.mentions',
+      'list|ready|items.unread',
+    ]);
   });
 });
 

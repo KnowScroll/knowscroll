@@ -26,7 +26,7 @@ import {
   identityScopeOwnerProviders,
 } from '@knowscroll/backend/modules/identity/nest-providers';
 import type { CheckPersonalOwnerActive } from '@knowscroll/backend/modules/identity';
-import type { ReadGround } from '@knowscroll/backend/modules/rooms/nest-providers';
+import { readNoticeSubjects, type ReadGround } from '@knowscroll/backend/modules/rooms/nest-providers';
 import {
   castDueQueue,
   DEFAULT_CAST,
@@ -49,10 +49,13 @@ import {
   seedRooms,
   setRoomModerator,
 } from '@knowscroll/backend/modules/rooms/nest-providers';
+import { noticeRecorder, noticeUseCases } from '@knowscroll/backend/modules/notices/nest-providers';
 import {
   readBlockedAmong,
+  readBlockersAmong,
   readFriendAccounts,
   readPublicPeople,
+  tellInboxes,
 } from '@knowscroll/backend/modules/social/nest-providers';
 import { makeCheckAssetAudience } from '../../../packages/backend/src/modules/content/adapters/made-to-order.js';
 import type {
@@ -82,6 +85,8 @@ export interface RoomWorld {
   readonly db: Kysely<Database>;
   readonly clock: { now: Date };
   readonly rooms: Rooms;
+  /** The person's own in-app notices, as the API serves them. */
+  readonly notices: ReturnType<typeof noticeUseCases>;
   readonly friends: ReturnType<typeof talkCases>['friends'];
   readonly threads: ReturnType<typeof talkCases>['threads'];
   /** The ask jobs the use cases queued, in order. */
@@ -233,14 +238,26 @@ export async function roomWorld(
     await forwarding(scope, queue, payload, forwarded);
   };
   const access = accountAccessUseCases({ db: database.db, lockTimeoutMs: 10_000 });
+  const withScope = makeWithPersonalScope(database.db, { lockTimeoutMs: 10_000 });
+  const noticeDeps = {
+    withScope,
+    fenceOwn: access.fenceOwnAccount,
+    readSubjects: readNoticeSubjects,
+    readPeople: readPublicPeople,
+    readBlocked: readBlockedAmong,
+    tellInboxes,
+    now: () => clock.now,
+  };
   const deps = {
     catalogue: catalogueOf(database.db),
-    withScope: makeWithPersonalScope(database.db, { lockTimeoutMs: 10_000 }),
+    withScope,
     fenceOwn: access.fenceOwnAccount,
     fenceRecording: fencePersonalRecording,
     readPeople: readPublicPeople,
     readFriends: readFriendAccounts,
     readBlocked: readBlockedAmong,
+    readBlockers: readBlockersAmong,
+    notices: noticeRecorder(noticeDeps),
     readContent: readShareableContent,
     readReels: readLibraryReels,
     readSequence: readContentSequence,
@@ -261,6 +278,7 @@ export async function roomWorld(
     db: database.db,
     clock,
     rooms: roomUseCases({ ...deps, enqueue }),
+    notices: noticeUseCases(noticeDeps),
     friends: cases.friends,
     threads: cases.threads,
     queued,
@@ -539,7 +557,12 @@ export const setPreferences = (
   world: RoomWorld,
   person: Friend,
   roomId: string,
-  patch: { aiLevel?: 'lively' | 'quieter' | 'off'; keepOut?: boolean; noticeSeen?: true },
+  patch: {
+    aiLevel?: 'lively' | 'quieter' | 'off';
+    keepOut?: boolean;
+    notify?: 'all' | 'mentions' | 'off';
+    noticeSeen?: true;
+  },
 ) => world.rooms.setPreferences(person.authority, { version, commandId: randomUUID(), roomId, ...patch });
 
 /** The room as this person reads it, which must be a member's view. */

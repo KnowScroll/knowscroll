@@ -435,10 +435,11 @@ function exportRooms(declaration: ModuleErasure): ModuleExport {
         ended_at: Date | null;
         ai_level: string;
         keep_out: boolean;
+        notify: string;
         notice_seen_at: Date | null;
       }>`
         select room.name, member.role, member.joined_at, member.ended_at, member.ai_level, member.keep_out,
-          member.notice_seen_at
+          member.notify, member.notice_seen_at
         from rooms.members member join rooms.rooms room on room.room_id = member.room_id
         where member.account_id = ${person.accountId}::uuid
         order by member.joined_at desc limit 500`.execute(trx);
@@ -568,6 +569,7 @@ function exportRooms(declaration: ModuleErasure): ModuleExport {
           ...(row.ended_at === null ? {} : { leftAt: row.ended_at.toISOString() }),
           aiLevel: row.ai_level,
           keepMessagesOutOfAi: row.keep_out,
+          notifications: row.notify,
           ...(row.notice_seen_at === null ? {} : { aiNoticeSeenAt: row.notice_seen_at.toISOString() }),
         })),
         discussionsStarted: started.rows.map((row) => ({

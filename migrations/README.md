@@ -425,3 +425,8 @@ tables are declared for erasure. Additive for older processes, which never write
 0141 adds `rooms.discussion_reads` (#961, D-499): one read mark per member and discussion, moved only forward when the member is shown that
 channel, which decides a channel list row's "new" dot. A new table, declared for erasure (kept by a Clear, deleted with the account and when the
 member leaves or is removed). Additive for older processes, which never write it.
+0142 adds in-app notices and a room's notification setting (#962). `notices.notices` (a new schema and table) holds one row for each notice left for a
+person: its kind (`mention`, `match_invite`, `member_joined`), the room (a plain ID), for a mention the discussion and message number, the actor (an account or
+a resident's ID), and the times it came and was read. It holds no message text. Indexed by (account, read time, created time) and by actor. `rooms.members.notify`
+(`all`, `mentions` by default, `off`) is the member's own setting. Additive: older processes read and write neither. Account-keyed; a Clear keeps both; account
+deletion deletes the person's notices and every notice whose actor is that account.

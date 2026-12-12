@@ -18,6 +18,7 @@ import type {
   WithPersonalScope,
 } from '../../identity/public.js';
 import type { MessageRef, ReactionKey, ResolvedMention } from '../../messages/public.js';
+import type { Notices } from '../../notices/public.js';
 import type { WatchSessionRow } from './watch-ports.js';
 import type { UnnoticedQuestion } from './question-ports.js';
 import type { StarSources } from './sky-ports.js';
@@ -25,7 +26,7 @@ import type { AnswerSupportRecord } from '../domain/answer-support.js';
 import type { AskKind } from '../domain/asks.js';
 import type { CastMember } from '../domain/cast.js';
 import type { ContributionKind, InhabitantId } from '../domain/contribution.js';
-import type { AiLevel, EarlierPlace, JoinRule, RoomRole, RoomStatus } from '../domain/membership.js';
+import type { AiLevel, EarlierPlace, JoinRule, NotifySetting, RoomRole, RoomStatus } from '../domain/membership.js';
 import type { CapCounts, RefusalCap } from '../domain/router.js';
 import type { StarAct } from '../domain/sky.js';
 import type { MessageTrigger, SpeechTrigger } from '../domain/triggers.js';
@@ -82,6 +83,8 @@ export interface MemberRow {
   readonly aiLevel: AiLevel;
   /** Their messages are replaced by a placeholder before any model reads the room. */
   readonly keepOut: boolean;
+  /** What they are told about the room inside the app; private to them. */
+  readonly notify: NotifySetting;
   /** When they acknowledged the AI notice; null until they do. */
   readonly noticeSeenAt: Date | null;
   /** When they joined, or joined again: what the room said before that was never theirs to catch up on. */
@@ -92,6 +95,7 @@ export interface MemberRow {
 export interface MemberPreferences {
   readonly aiLevel?: AiLevel;
   readonly keepOut?: boolean;
+  readonly notify?: NotifySetting;
   /** Acknowledges the AI notice; the first acknowledgement is kept. */
   readonly noticeSeen?: true;
 }
@@ -116,6 +120,8 @@ export interface Standing {
 export interface RoomListRow {
   readonly room: RoomRow;
   readonly standing: 'member' | 'moderator' | 'invited';
+  /** The caller's own notification setting; none for a room they are only invited to. */
+  readonly notify: NotifySetting | undefined;
 }
 
 /** A room on the caller's map: where the caller stands in it (`none` for an outsider). */
@@ -152,6 +158,26 @@ export interface RoomStore {
   memberOf(lock: RoomLock, accountId: string): Promise<MemberRow | undefined>;
   /** The caller's open rooms and open invitations, newest first. */
   listFor(scope: PersonalScopeTx, accountId: string): Promise<readonly RoomListRow[]>;
+  /**
+   * For each of these rooms the caller is a member of with "All messages": how many shown messages from other people came after their
+   * read marks, at most 99. Counted by the same rule as the channel list's dot (a message that is shown, with words, not a card that
+   * points at a topic, not their own, not by an author the reader blocked and, with their AI Off, not a resident's own speech), over every discussion of the room; with no
+   * mark in a discussion, only what came after they joined counts. The Feed's posts count by the time they last looked at the Feed.
+   * One unlocked read of the caller's own figures; a room with none is absent.
+   */
+  unreadFor(
+    scope: PersonalScopeTx,
+    accountId: string,
+    roomIds: readonly string[],
+    blockedAuthors: readonly string[],
+  ): Promise<ReadonlyMap<string, number>>;
+  /**
+   * Every account other than the caller that is or was a member of any of these rooms: the people whose messages the caller may
+   * have blocked. A candidate list for the block check, never shown to anyone.
+   */
+  fellowsIn(scope: PersonalScopeTx, accountId: string, roomIds: readonly string[]): Promise<readonly string[]>;
+  /** The notification setting of each of these accounts that is a current member; anyone else is absent. */
+  notifyAmong(lock: RoomLock, accountIds: readonly string[]): Promise<ReadonlyMap<string, NotifySetting>>;
   /**
    * The rooms of these topics that are not closed, with the caller's standing in each, ordered by name.
    * An unlocked read of rows that change rarely; it shows no member, count or activity.
@@ -488,6 +514,8 @@ export interface ChannelViewer {
   readonly accountId: string;
   readonly aiOff: boolean;
   readonly joinedAt: Date;
+  /** Accounts the reader blocked: what they wrote is never new for the reader. */
+  readonly blockedAuthors: readonly string[];
 }
 
 /** What the Feed row says: its newest post the reader may see, and what is new in it for them. */
@@ -503,7 +531,8 @@ export interface FeedFacts extends FeedReadFacts {
 export interface ChannelStore {
   /**
    * For each of these discussions: the newest message from someone else the reader may be told is new (shown, not a card, not a
-   * deleted account's, not their own, and for a reader whose AI is Off not a resident's own speech), and the reader's mark.
+   * deleted account's, not their own, not by an author the reader blocked, and for a reader whose AI is Off not a resident's own
+   * speech), and the reader's mark.
    */
   readFacts(
     lock: RoomLock,
@@ -964,6 +993,12 @@ export type BlockedLookup = (
   candidates: readonly string[],
 ) => Promise<ReadonlySet<string>>;
 
+/**
+ * Which of these accounts have blocked the caller. Server-only: the answer decides only whether a notice is written for the
+ * blocker and is never shown to anyone, so the caller can never learn of a block.
+ */
+export type BlockersLookup = BlockedLookup;
+
 export interface FriendLookup {
   /** The caller's current friends' account IDs, at most `limit`. */
   accounts(scope: PersonalScopeTx, accountId: string, limit: number): Promise<readonly string[]>;
@@ -1069,6 +1104,10 @@ export interface RoomPorts {
   readonly people: PersonLookup;
   readonly friends: FriendLookup;
   readonly blocked: BlockedLookup;
+  /** Which of some accounts blocked the caller: only ever used to leave a notice out. */
+  readonly blockers: BlockersLookup;
+  /** Leaves in-app notices inside the caller's transaction, and counts a person's unread mentions by room. */
+  readonly notices: Notices;
   readonly readContent: ReadContent;
   /** The library Reels under a topic, for Watch together (v3 R-10). */
   readonly readReels: ReadLibraryReels;
