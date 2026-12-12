@@ -420,6 +420,28 @@ describe('process configuration', () => {
         expect(configurationError(() => worker({ [name]: bad })).problems, `${name}=${bad}`).toHaveLength(1);
   });
 
+  it('reads how big a matched room is and how many a person may be in: three numbers in the worker, with checks against each other', () => {
+    const worker = (extra: Record<string, string>) =>
+      readWorkerConfig({ DATABASE_URL: secretUrl, KS_WORLD: 'local', ...extra });
+    // The starting values equal the matchmaker's own defaults (4 to 8 readers, three engine rooms a person).
+    expect(worker({}).matchmaker).toEqual({ minGroup: 4, maxGroup: 8, maxEngineRooms: 3 });
+    expect(
+      worker({ KS_MATCHMAKER_MIN_GROUP: '3', KS_MATCHMAKER_MAX_GROUP: '6', KS_MATCHMAKER_MAX_ENGINE_ROOMS: '2' })
+        .matchmaker,
+    ).toEqual({ minGroup: 3, maxGroup: 6, maxEngineRooms: 2 });
+    for (const name of ['KS_MATCHMAKER_MIN_GROUP', 'KS_MATCHMAKER_MAX_GROUP', 'KS_MATCHMAKER_MAX_ENGINE_ROOMS'])
+      for (const bad of ['0', '-1', '2.5', 'many', '21'])
+        expect(configurationError(() => worker({ [name]: bad })).problems, `${name}=${bad}`).toHaveLength(1);
+    // A room cannot be at once smaller than its smallest size and larger than its largest.
+    expect(
+      configurationError(() => worker({ KS_MATCHMAKER_MIN_GROUP: '9', KS_MATCHMAKER_MAX_GROUP: '8' })).problems,
+    ).toEqual(['KS_MATCHMAKER_MIN_GROUP: must_not_exceed_max_group']);
+    // A group of one is not a room of strangers.
+    expect(configurationError(() => worker({ KS_MATCHMAKER_MIN_GROUP: '1' })).problems).toEqual([
+      'KS_MATCHMAKER_MIN_GROUP: must_be_at_least_two',
+    ]);
+  });
+
   it('keeps half of every daily cap for roles a person asks for, and reads the share as whole percent', () => {
     const env = { DATABASE_URL: secretUrl, KS_WORLD: 'local' };
     expect(readWorkerConfig(env).reasoning.backgroundSharePercent).toBe(50);

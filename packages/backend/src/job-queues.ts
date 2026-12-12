@@ -23,6 +23,7 @@ import {
   growTopicsQueue,
 } from './modules/content/public.js';
 import { plannerQueue } from './modules/planner/public.js';
+import { matchQueue, refreshInputsQueue, sweepInputsQueue } from './modules/matchmaker/public.js';
 import { purgeReportsQueue } from './modules/feedback/public.js';
 import { watchdogQueue } from './modules/operator/public.js';
 import {
@@ -105,6 +106,9 @@ export const releaseQueuesFor = (options: { readonly pageSearch: boolean }) =>
     feedHeartbeatQueue,
     purgeRoomQueue,
     sweepDeletedRoomsQueue,
+    sweepInputsQueue,
+    refreshInputsQueue,
+    matchQueue,
     applyActionEvidenceQueue,
     projectScrollReadingQueue,
     projectEncounterActivityQueue,

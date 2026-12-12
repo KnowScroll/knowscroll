@@ -1,0 +1,137 @@
+import { sql, type Kysely } from 'kysely';
+import type { Database } from '../../../infrastructure/postgres/database.js';
+import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
+import type { MatchmakerStore, OptInRow, PoolRow, PoolStore } from '../application/ports.js';
+
+const optInOf = (row: {
+  enabled: boolean;
+  notify_match: boolean;
+  changed_at: Date | string;
+  next_check_at: Date | string | null;
+}): OptInRow => ({
+  enabled: row.enabled,
+  notifyMatch: row.notify_match,
+  changedAt: new Date(row.changed_at),
+  nextCheckAt: row.next_check_at === null ? null : new Date(row.next_check_at),
+});
+
+/**
+ * Matchmaker's rows of one universe (migration 0146). Every method runs inside the caller's open personal scope, so a write
+ * happens under the personal root; it reads only Matchmaker's own tables.
+ */
+export const matchmakerStore: MatchmakerStore = {
+  async readOptIn(scope) {
+    const row = await transactionOf(scope)
+      .selectFrom('matchmaker.opt_ins')
+      .select(['enabled', 'notify_match', 'changed_at', 'next_check_at'])
+      .where('universe_id', '=', scope.authority.universeId)
+      .executeTakeFirst();
+    return row === undefined ? undefined : optInOf(row);
+  },
+
+  async saveOptIn(scope, accountId, row) {
+    await transactionOf(scope)
+      .insertInto('matchmaker.opt_ins')
+      .values({
+        universe_id: scope.authority.universeId,
+        account_id: accountId,
+        enabled: row.enabled,
+        notify_match: row.notifyMatch,
+        changed_at: row.changedAt,
+        next_check_at: row.nextCheckAt,
+      })
+      .onConflict((conflict) =>
+        conflict.column('universe_id').doUpdateSet({
+          enabled: row.enabled,
+          notify_match: row.notifyMatch,
+          changed_at: row.changedAt,
+          next_check_at: row.nextCheckAt,
+        }),
+      )
+      .execute();
+  },
+
+  async writeInputs(scope, inputs, now) {
+    const planetKeys = [...inputs.planetKeys];
+    const systemKeys = [...inputs.systemKeys];
+    await transactionOf(scope)
+      .insertInto('matchmaker.inputs')
+      .values({
+        universe_id: scope.authority.universeId,
+        planet_keys: planetKeys,
+        system_keys: systemKeys,
+        refreshed_at: now,
+      })
+      .onConflict((conflict) =>
+        conflict
+          .column('universe_id')
+          .doUpdateSet({ planet_keys: planetKeys, system_keys: systemKeys, refreshed_at: now }),
+      )
+      .execute();
+  },
+
+  async deleteInputs(scope) {
+    await transactionOf(scope)
+      .deleteFrom('matchmaker.inputs')
+      .where('universe_id', '=', scope.authority.universeId)
+      .execute();
+  },
+
+  async scheduleCheck(scope, at) {
+    await transactionOf(scope)
+      .updateTable('matchmaker.opt_ins')
+      .set({ next_check_at: at })
+      .where('universe_id', '=', scope.authority.universeId)
+      .where('enabled', '=', true)
+      .execute();
+  },
+
+  async waitingInvites(scope, accountId, now) {
+    const row = await transactionOf(scope)
+      .selectFrom('matchmaker.invites')
+      .select(({ fn }) => fn.countAll<string>().as('waiting'))
+      .where('account_id', '=', accountId)
+      .where('answer', 'is', null)
+      .where('expires_at', '>', now)
+      .executeTakeFirstOrThrow();
+    return Number(row.waiting);
+  },
+};
+
+/**
+ * The nightly pool: opted-in universes with inputs fresh enough, as one indexed query over Matchmaker's two tables. The universe's
+ * epoch and recording generation come from its Identity row, the way Geography's own sweeps read them, so the person's own scope
+ * can recheck exactly what this saw. A universe that is not active, is being cleared or has recording off is not in the pool, and
+ * neither is one whose inputs name no planet.
+ */
+export function poolStore(db: Kysely<Database>): PoolStore {
+  return {
+    async readPool({ freshSince, limit }) {
+      const rows = await sql<{
+        universe_id: string;
+        account_id: string;
+        privacy_epoch: number;
+        recording_generation: number;
+        planet_keys: string[];
+        system_keys: string[];
+      }>`
+        select o.universe_id, o.account_id, u.privacy_epoch, u.recording_generation, i.planet_keys, i.system_keys
+        from matchmaker.opt_ins o
+        join matchmaker.inputs i on i.universe_id = o.universe_id
+        join identity.universes u on u.id = o.universe_id
+        join identity.accounts a on a.id = u.account_id
+        where o.enabled and i.refreshed_at >= ${freshSince.toISOString()}::timestamptz and cardinality(i.planet_keys) > 0
+          and u.status = 'active' and a.status = 'active' and u.clear_operation_id is null and u.recording_on
+        order by o.universe_id
+        limit ${limit}`.execute(db);
+      return rows.rows.map((row): PoolRow => ({
+        universeId: row.universe_id,
+        accountId: row.account_id,
+        privacyEpoch: row.privacy_epoch,
+        recordingGeneration: row.recording_generation,
+        planetKeys: row.planet_keys,
+        systemKeys: row.system_keys,
+      }));
+    },
+  };
+}

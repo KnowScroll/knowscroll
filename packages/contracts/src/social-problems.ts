@@ -162,8 +162,8 @@ function problemResponses(
 }
 
 function privatePost<I extends z.ZodType, O extends z.ZodType>(
-  path: `/v1/${'social' | 'rooms' | 'notices'}/${string}`,
-  tag: 'social' | 'rooms' | 'notices',
+  path: `/v1/${'social' | 'rooms' | 'notices' | 'matchmaker'}/${string}`,
+  tag: 'social' | 'rooms' | 'notices' | 'matchmaker',
   input: I,
   output: O,
 ) {
@@ -195,6 +195,15 @@ export function noticesPost<I extends z.ZodType, O extends z.ZodType>(
   output: O,
 ) {
   return privatePost(path, 'notices', input, output);
+}
+
+/** Matching shares Social's closed problem set too: a refused read or change of one's own opt-in says no more than a refused room read. */
+export function matchmakerPost<I extends z.ZodType, O extends z.ZodType>(
+  path: `/v1/matchmaker/${string}`,
+  input: I,
+  output: O,
+) {
+  return privatePost(path, 'matchmaker', input, output);
 }
 export type SocialProblem = z.infer<typeof SocialProblemSchema>;
 

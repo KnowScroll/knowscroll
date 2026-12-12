@@ -332,6 +332,13 @@ export const diagnosticCatalogue = {
   'geography.quiet_settled': { severity: 'info', module: 'geography', fields: ['outcome', 'count'] },
   // The operator's backfill of groups for one universe (#871): how many stars it grouped. No person, no star, no group name.
   'geography.groups_backfilled': { severity: 'info', module: 'geography', fields: ['count'] },
+  // The matchmaker's sweep of due inputs (#965): how many universes it handed to a refresh. No person.
+  'matchmaker.inputs_swept': { severity: 'info', module: 'matchmaker', fields: ['count'] },
+  // One universe's refresh of what matching reads: what it did (a code). No person, no planet, no star.
+  'matchmaker.inputs_refreshed': { severity: 'info', module: 'matchmaker', fields: ['outcome'] },
+  // One nightly match: `eligible` people were in the pool, `refused` of them did not qualify when their own scope checked them, and
+  // `count` groups were proposed. Counts only: no person, no topic, no reason.
+  'matchmaker.match_ran': { severity: 'info', module: 'matchmaker', fields: ['count', 'eligible', 'refused'] },
   // A room's look by the residents' heartbeat failed for one room: its slug and the sanitised error. The other rooms are still looked at and the job retries.
   'rooms.feed_room_failed': { severity: 'warn', module: 'rooms', fields: ['context', 'error'] },
   // A member joined by a link and the friend request that follows the join failed (a lock timeout, say). The join stands. No room, link or person.

@@ -56,6 +56,9 @@ export const NOT_DRAINED: Readonly<Record<string, string>> = {
   'rooms.feed-heartbeat': 'scheduled room work',
   'rooms.purge-room': "deleting a deleted room's rows is room housekeeping, not reading",
   'rooms.sweep-deleted-rooms': 'scheduled room housekeeping',
+  'matchmaker.sweep-inputs': 'scheduled: opted-in people are matched into rooms, which is not reading activity',
+  'matchmaker.refresh-inputs': 'scheduled: opted-in people are matched into rooms, which is not reading activity',
+  'matchmaker.match': 'scheduled nightly: strangers are grouped into rooms, which is not reading activity',
   'composer.prune-decisions': 'maintenance sweep on a timer (every 30 minutes): stored decisions past their expiry',
   'experience.prune-cover-outcomes':
     'maintenance sweep on a timer (every 30 minutes): cover outcomes past their 30-day life',

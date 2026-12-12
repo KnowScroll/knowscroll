@@ -450,6 +450,15 @@ Both answer `Cache-Control: private, no-store`, and a refusal is one of Social's
 says no more). The notices themselves are written by `RoomsController`'s `discussions/send`, in its own transaction. Tests: `src/http/notices.controller.test.ts`
 and `tests/integration/modules/notices.test.ts`. *Implemented. Not yet run on dev.*
 
+### Opt-in matching (#965)
+
+`MatchmakerController` mounts two private POSTs under `/v1/matchmaker/`: `opt-in/read` (whether the caller wants to be matched into engine rooms, whether
+they are told when they are, and whether they have a claimed profile, which turning matching on needs) and `opt-in` (turn either switch on or off: the state
+wanted, so asking for the state a switch has changes nothing). Both answer `Cache-Control: private, no-store`. A refusal is one of Social's closed problems
+(`INVALID_REQUEST`, `SHARING_UNAVAILABLE`); only a missing profile is told apart, as `UNPROCESSABLE_REQUEST`. No answer says how anyone is matched. The refresh
+of a person's inputs and the nightly match run in the worker. Tests: `src/http/matchmaker.controller.test.ts` and `tests/integration/modules/matchmaker.test.ts`.
+*Implemented. Not yet run on dev.*
+
 ### Feedback and reports (#250, D-055)
 
 `FeedbackController` mounts private POSTs under `/v1/feedback/`: `not-interested`, `not-interested/undo`, `content-errors` and

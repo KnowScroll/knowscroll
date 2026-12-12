@@ -1212,6 +1212,33 @@ export interface IdentityUniverses {
   status: Generated<string>;
 }
 
+export interface MatchmakerInputs {
+  planet_keys: string[];
+  refreshed_at: Timestamp;
+  system_keys: string[];
+  universe_id: string;
+}
+
+export interface MatchmakerInvites {
+  account_id: string;
+  answer: string | null;
+  answered_at: Timestamp | null;
+  expires_at: Timestamp;
+  invite_id: string;
+  room_id: string;
+  sent_at: Timestamp;
+  universe_id: string;
+}
+
+export interface MatchmakerOptIns {
+  account_id: string;
+  changed_at: Timestamp;
+  enabled: Generated<boolean>;
+  next_check_at: Timestamp | null;
+  notify_match: Generated<boolean>;
+  universe_id: string;
+}
+
 export interface NoticesNotices {
   account_id: string;
   actor_account_id: string | null;
@@ -2804,6 +2831,9 @@ export interface DB {
   "identity.sessions": IdentitySessions;
   "identity.sign_in_links": IdentitySignInLinks;
   "identity.universes": IdentityUniverses;
+  "matchmaker.inputs": MatchmakerInputs;
+  "matchmaker.invites": MatchmakerInvites;
+  "matchmaker.opt_ins": MatchmakerOptIns;
   "notices.notices": NoticesNotices;
   "ops.business_runs": OpsBusinessRuns;
   "ops.feedback_reports": OpsFeedbackReports;

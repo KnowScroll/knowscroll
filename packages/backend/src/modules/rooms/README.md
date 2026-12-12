@@ -391,6 +391,13 @@ A member tells the room what they want to hear inside the app: `all` (every mess
 - **Lock order.** Unchanged up to the rows: personal root, own account gate, the room root (FOR UPDATE for a text send), the discussion row, the message, its mentions, then the notice rows. The recipients' inbox heads (`social.inbox_heads`, through `TELL_INBOXES`) are written last, in canonical account order, as Talk's own `bumpInboxHeads` does, so two transactions that touch the same accounts never take the heads crosswise; a head is a single-row upsert, and only the room's own hint and the receipt follow it, neither of which takes another person's row. No other person's personal root is ever taken. A rollback takes the notices and their hints with it. The hint carries the recipient's own inbox revision and universe, never a room or a person. Marking notices read takes only the caller's own rows and their own head.
 - **Erasure.** `notify` is part of the membership: Clear keeps it, and account deletion removes it with the row. Notices are the notices module's store (account-keyed).
 
+## What the matchmaker may ask (Rooms v6, #965)
+
+`READ_ENGINE_STANDING` (`adapters/engine-standing.ts`, bound by `engineStandingProviders`) answers one question for the matchmaker, inside the asking person's
+own personal scope: how many engine rooms they are a current member of, and the topics (kind and library ID) of the engine rooms they are in, left or were
+removed from, each once. A deleted room counts for nothing. It names no room, member, message or time, and reads only the asking person's own rows. The
+matchmaker uses it to keep a person at the limit of engine rooms out of the night's groups and never to group them again on a topic they have a room on or left.
+
 ## Room kinds and private rooms (Rooms v6, #963, D-492)
 
 A room's kind is its rule set (D-492 replaces D-051's stored join rule and its "people cannot create rooms"). `domain/kinds.ts` holds `RULES` for the three kinds, and every rule the code used to read from the stored `join_rule` reads from `RULES[kind]`:

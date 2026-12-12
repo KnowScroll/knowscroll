@@ -44,6 +44,7 @@ import { identityScopeOwnerProviders } from '@knowscroll/backend/modules/identit
 import { REFRESH_VISIT_PUBLICATION, type RefreshVisitPublication } from '@knowscroll/backend/modules/social';
 import { socialPeopleProviders, visitRefreshProviders } from '@knowscroll/backend/modules/social/nest-providers';
 import {
+  engineStandingProviders,
   readNoticeSubjects,
   roomsFeedProviders,
   roomsPurgeProviders,
@@ -51,6 +52,18 @@ import {
   roomsWorkerProviders,
 } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { noticesProviders } from '@knowscroll/backend/modules/notices/nest-providers';
+import {
+  REFRESH_MATCHMAKER_INPUTS,
+  RUN_MATCH,
+  SWEEP_MATCHMAKER_INPUTS,
+  matchQueue,
+  refreshInputsQueue,
+  sweepInputsQueue,
+  type Match,
+  type RefreshInputs,
+  type SweepInputs,
+} from '@knowscroll/backend/modules/matchmaker';
+import { matchmakerWorkerProviders } from '@knowscroll/backend/modules/matchmaker/nest-providers';
 import { READ_NOTICE_SUBJECTS } from '@knowscroll/backend/modules/notices';
 import {
   CONTRIBUTE_AS_INHABITANT,
@@ -268,6 +281,15 @@ export const jobWiring: Provider[] = [
   ...roomsFeedProviders({ database: DATABASE, workerConfig: WORKER_CONFIG }),
   // A deleted private room's rows, and the sweep that finds a deleted room nobody queued (#963). Database only: no model, no person.
   ...roomsPurgeProviders({ database: DATABASE, boss: PG_BOSS, logEvent: LOG_EVENT }),
+  // Matching (v6 5.3): each opted-in person's inputs are refreshed inside their own scope, and a nightly pass groups them. The pass asks
+  // Rooms how many engine rooms a person is in, in that person's own scope, so it binds Rooms' standing read.
+  ...engineStandingProviders(),
+  ...matchmakerWorkerProviders({
+    withPersonalScope: WITH_PERSONAL_SCOPE,
+    database: DATABASE,
+    boss: PG_BOSS,
+    workerConfig: WORKER_CONFIG,
+  }),
   ...cartographerWorkerProviders({ workerConfig: WORKER_CONFIG }),
   ...quietSweepProviders({ database: DATABASE, boss: PG_BOSS, workerConfig: WORKER_CONFIG }),
   {
@@ -378,6 +400,9 @@ export const jobWiring: Provider[] = [
       SUMMARISE,
       PURGE_ROOM,
       SWEEP_DELETED_ROOMS,
+      REFRESH_MATCHMAKER_INPUTS,
+      SWEEP_MATCHMAKER_INPUTS,
+      RUN_MATCH,
       APPLY_ACTION_EVIDENCE,
       PROJECT_SCROLL_READING,
       PROJECT_ENCOUNTER_ACTIVITY,
@@ -424,6 +449,9 @@ export const jobWiring: Provider[] = [
       summarise: Summarise,
       purgeRoom: PurgeRoom,
       sweepDeletedRooms: SweepDeletedRooms,
+      refreshMatchmakerInputs: RefreshInputs,
+      sweepMatchmakerInputs: SweepInputs,
+      runMatch: Match,
       applyActionEvidence: ApplyActionEvidence,
       projectScrollReading: ProjectScrollReading,
       projectActivity: ProjectEncounterActivity,
@@ -611,6 +639,20 @@ export const jobWiring: Provider[] = [
       // Every ten minutes: a deleted room nobody queued a purge for (account deletion deletes one without a job) is handed to one.
       jobConsumer(sweepDeletedRoomsQueue, async () => {
         await sweepDeletedRooms();
+      }),
+      // Every 30 minutes: opted-in people whose inputs are due are handed to a refresh (v6 5.3). Rules only, no model.
+      jobConsumer(sweepInputsQueue, async () => {
+        const { handedOver } = await sweepMatchmakerInputs();
+        if (handedOver > 0) logEvent('matchmaker.inputs_swept', { count: handedOver });
+      }),
+      // One person's inputs, copied from their own map inside their own scope while their reading is recorded.
+      jobConsumer(refreshInputsQueue, async (payload) => {
+        logEvent('matchmaker.inputs_refreshed', { outcome: await refreshMatchmakerInputs(payload) });
+      }),
+      // Nightly: strangers who read the same thing are grouped. It proposes and writes nothing yet: a room is written for a group next.
+      jobConsumer(matchQueue, async () => {
+        const { groups, considered, dropped } = await runMatch();
+        logEvent('matchmaker.match_ran', { count: groups.length, eligible: considered, refused: dropped });
       }),
       jobConsumer(applyActionEvidenceQueue, async (payload) => {
         const result = await applyActionEvidence(payload);

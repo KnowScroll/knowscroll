@@ -110,6 +110,7 @@ import {
   DECIDE_SCENE,
   HOLD_CAST,
   PURGE_ROOM,
+  READ_ENGINE_STANDING,
   READ_REPORTABLE_ROOM_MESSAGE,
   READ_ROOM_MEMBERSHIP,
   READ_ROOM_REPORTS,
@@ -136,6 +137,7 @@ import { positionStore } from './postgres-positions.js';
 import { presenceStore } from './postgres-presence.js';
 import { readRoomMembership } from './membership-reads.js';
 import { readNoticeSubjects } from './notice-subjects.js';
+import { readEngineStanding } from './engine-standing.js';
 import { discussionStore } from './postgres-discussions.js';
 import { roomStore } from './postgres-rooms.js';
 import { linkStore } from './postgres-links.js';
@@ -562,7 +564,16 @@ export { writeRoomCast, type WriteCastOutcome } from './write-cast.js';
 export { makeReadGround, type ReadGround } from '../application/residents/answer-ground.js';
 export { holdCast } from './typing-holds.js';
 export { readNoticeSubjects } from './notice-subjects.js';
+export { readEngineStanding } from './engine-standing.js';
 export { composeFeedHeartbeat, roomsFeedProviders } from './feed-providers.js';
+
+/**
+ * What the matchmaker may ask of Rooms: a person's standing among the engine rooms. The worker binds it for the nightly match; it
+ * reads only the asking person's own membership rows.
+ */
+export function engineStandingProviders() {
+  return [{ provide: READ_ENGINE_STANDING, useValue: readEngineStanding }];
+}
 
 /** The API's room use cases, and the room read the report use cases ask for. */
 export function roomsProviders(tokens: {

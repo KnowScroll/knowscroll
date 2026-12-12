@@ -371,3 +371,25 @@ export type RunFeedHeartbeat = (
   onRoomFailed: (slug: string, error: unknown) => void,
 ) => Promise<void>;
 export const RUN_FEED_HEARTBEAT = Symbol('rooms.runFeedHeartbeat');
+
+/**
+ * What the matchmaker may know of one person's engine rooms (v6 5.3): how many they are in now, and the topics of the engine rooms
+ * they are in, left or were removed from. Nothing else of a room: no name, no member, no message and no time. A room that was
+ * deleted counts for nothing.
+ */
+export interface EngineStanding {
+  /** Engine rooms the person is a current member of. A room has a person once it is open, so a room still being formed has none. */
+  readonly engineRooms: number;
+  /**
+   * The topics of those rooms and of the engine rooms the person left or was removed from, each once. The matchmaker never groups
+   * a person on one of these again: a person is in one room on a topic, and "Rooms you left … are never matched with you again".
+   */
+  readonly topics: readonly { readonly kind: 'planet' | 'system'; readonly id: string }[];
+}
+
+/**
+ * Port, implemented by Rooms and bound at the composition root: the standing of `accountId` among the engine rooms. Read inside the
+ * caller's personal transaction (the caller is that person's own scope); it decides nothing and writes nothing.
+ */
+export type ReadEngineStanding = (scope: PersonalScopeTx, accountId: string) => Promise<EngineStanding>;
+export const READ_ENGINE_STANDING = Symbol('rooms.readEngineStanding');

@@ -226,6 +226,15 @@ export interface WorkerConfig extends ReleaseIdentity {
    * and at most one begins in `KS_ROOMS_SCENE_EVERY_MINUTES` (15).
    */
   readonly roomScene: { readonly quietMinutes: number; readonly everyMinutes: number };
+  /**
+   * How the nightly match groups people (v6 5.3): `KS_MATCHMAKER_MIN_GROUP` (4) and `KS_MATCHMAKER_MAX_GROUP` (8) readers in a
+   * room, and `KS_MATCHMAKER_MAX_ENGINE_ROOMS` (3), the most engine rooms one person is in at once.
+   */
+  readonly matchmaker: {
+    readonly minGroup: number;
+    readonly maxGroup: number;
+    readonly maxEngineRooms: number;
+  };
   readonly database: DatabaseSettings;
   readonly shutdownGraceMs: number;
   /** Personal-scope lock wait; always shorter than the statement timeout. */
@@ -1183,6 +1192,9 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
         ...roomResidentAllowanceVariables,
         KS_ROOMS_SCENE_QUIET_MINUTES: positiveInteger(5, 1_440),
         KS_ROOMS_SCENE_EVERY_MINUTES: positiveInteger(15, 1_440),
+        KS_MATCHMAKER_MIN_GROUP: positiveInteger(4, 20),
+        KS_MATCHMAKER_MAX_GROUP: positiveInteger(8, 20),
+        KS_MATCHMAKER_MAX_ENGINE_ROOMS: positiveInteger(3, 20),
         KS_DB_POOL_MAX: positiveInteger(5, 100),
         KS_SHUTDOWN_GRACE_SECONDS: positiveInteger(20, 300),
         KS_SCOPE_LOCK_TIMEOUT_MS: positiveInteger(5_000, 60_000),
@@ -1212,6 +1224,9 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
         ...Object.keys(roomResidentAllowanceVariables),
         'KS_ROOMS_SCENE_QUIET_MINUTES',
         'KS_ROOMS_SCENE_EVERY_MINUTES',
+        'KS_MATCHMAKER_MIN_GROUP',
+        'KS_MATCHMAKER_MAX_GROUP',
+        'KS_MATCHMAKER_MAX_ENGINE_ROOMS',
         'DATABASE_URL',
         'KS_DB_STATEMENT_TIMEOUT_MS',
         'KS_DB_POOL_MAX',
@@ -1226,6 +1241,11 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
     [
       parsed.KS_SCOPE_LOCK_TIMEOUT_MS >= parsed.KS_DB_STATEMENT_TIMEOUT_MS,
       'KS_SCOPE_LOCK_TIMEOUT_MS: must_be_below_statement_timeout',
+    ],
+    [parsed.KS_MATCHMAKER_MIN_GROUP < 2, 'KS_MATCHMAKER_MIN_GROUP: must_be_at_least_two'],
+    [
+      parsed.KS_MATCHMAKER_MIN_GROUP > parsed.KS_MATCHMAKER_MAX_GROUP,
+      'KS_MATCHMAKER_MIN_GROUP: must_not_exceed_max_group',
     ],
   ]);
   return {
@@ -1258,6 +1278,11 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
       perPersonHour: parsed.KS_ROOMS_RESIDENT_TURNS_PER_PERSON_HOUR,
     },
     roomScene: { quietMinutes: parsed.KS_ROOMS_SCENE_QUIET_MINUTES, everyMinutes: parsed.KS_ROOMS_SCENE_EVERY_MINUTES },
+    matchmaker: {
+      minGroup: parsed.KS_MATCHMAKER_MIN_GROUP,
+      maxGroup: parsed.KS_MATCHMAKER_MAX_GROUP,
+      maxEngineRooms: parsed.KS_MATCHMAKER_MAX_ENGINE_ROOMS,
+    },
     database: databaseSettings(parsed, `knowscroll-worker-${release.world}`, parsed.KS_DB_POOL_MAX),
     shutdownGraceMs: parsed.KS_SHUTDOWN_GRACE_SECONDS * 1000,
     scopeLockTimeoutMs: parsed.KS_SCOPE_LOCK_TIMEOUT_MS,
