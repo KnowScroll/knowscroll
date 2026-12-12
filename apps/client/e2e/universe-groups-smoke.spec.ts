@@ -358,6 +358,11 @@ for (const [label, size] of [
       // A planet of a star is a region of its topic: the region's own card opens, and Back comes down the way it went.
       await facet.click();
       await expect(page.getByRole('dialog', { name: 'CI region 4, a region of CI planet 2' })).toBeVisible();
+      // Back closes the card first, which leaves the planet (the region's view) and its words; the next Back is the star.
+      await backTo(page, 'CI planet 2').click();
+      await expect(page.getByRole('dialog', { name: 'CI region 4, a region of CI planet 2' })).toHaveCount(0);
+      await at(page, 'Planet');
+      await expect(page.getByTestId('universe-galaxy-line')).toHaveText('A planet of CI planet 2');
       await backTo(page, 'CI planet 2').click();
       await at(page, 'Star');
       await backTo(page, 'CI system 0').click();
