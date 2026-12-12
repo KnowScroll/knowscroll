@@ -146,13 +146,13 @@ ks_v2_live_pictures_worlds: [dev]
 # stays. Dev only, and only a world that also serves live pictures (above) and has the Sonnet judge (ks_v2_scroll_writer_anthropic_worlds, below): the role
 # refuses any other. Listing a world writes four settings into its settings file and nothing else; the command refuses to run without the writer's cap
 # (the writer is `content.live-picture-writer`, its own role: it never draws on the Scroll writer's cap). A full run with three attempts and two repairs is up
-# to 9 writer requests (about 25,000 tokens each with MiniMax's thinking) and up to 3 judge requests, so 36 requests and 1,200,000 tokens a day is
-# about four pictures; the judge keeps its own cap below. Chrome is the one the cutroom_v2 role installs (/usr/bin/google-chrome, with its AppArmor
+# to 9 writer requests (about 22,000 tokens each with MiniMax's thinking, measured 12 Dec) and up to 3 judge requests, so 100 requests and 3,000,000
+# tokens a day is about eleven pictures (the owner raised it from 36 on 12 Dec 2026); the judge keeps its own cap below. Chrome is the one the cutroom_v2 role installs (/usr/bin/google-chrome, with its AppArmor
 # profile, so Chrome's own sandbox starts for the service user; do not add --no-sandbox: see docs/v2/operations/scroll-production.md). The frame folder
 # is the web export Caddy serves, so the checker runs the very live-frame.html and live-frame.js a reader gets, and finds the two fonts the pen draws with.
 ks_v2_live_picture_writer_worlds: [dev]
-ks_v2_reasoning_live_picture_writer_requests_per_day: { dev: 36 }
-ks_v2_reasoning_live_picture_writer_tokens_per_day: { dev: 1200000 }
+ks_v2_reasoning_live_picture_writer_requests_per_day: { dev: 100 }
+ks_v2_reasoning_live_picture_writer_tokens_per_day: { dev: 3000000 }
 ks_v2_live_picture_chrome_path: { dev: /usr/bin/google-chrome }
 # How many shared Scroll productions Quartermaster's Create may start per UTC day, per world
 # (KS_SUPPLY_CREATE_DAILY_CAP, #239, D-037). Both the API (people's requests) and the worker (the

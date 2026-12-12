@@ -16,6 +16,8 @@ import { spikePlanV3 } from '../../../packages/backend/src/modules/content/produ
 import {
   productionVersionOf,
   REQUEST_BOUND_V3_PER_TOPIC,
+  SCROLL_PRODUCTION_V3_EIGHTH_ANTHROPIC_VERSION,
+  SCROLL_PRODUCTION_V3_EIGHTH_VERSION,
   SCROLL_PRODUCTION_V3_FIRST_VERSION,
   SCROLL_PRODUCTION_V3_FOURTH_VERSION,
   SCROLL_PRODUCTION_V3_FIFTH_VERSION,
@@ -327,6 +329,8 @@ describe('A document v3 library recipe is written, held, attributed, covered, ch
     ['sixth', SCROLL_PRODUCTION_V3_SIXTH_VERSION, 'scroll-writer-v3.v5'],
     ['seventh', SCROLL_PRODUCTION_V3_SEVENTH_VERSION, 'scroll-writer-v3.v5'],
     ['seventh Sonnet', SCROLL_PRODUCTION_V3_SEVENTH_ANTHROPIC_VERSION, 'scroll-writer-v3.v5'],
+    ['eighth', SCROLL_PRODUCTION_V3_EIGHTH_VERSION, 'scroll-writer-v3.v6'],
+    ['eighth Sonnet', SCROLL_PRODUCTION_V3_EIGHTH_ANTHROPIC_VERSION, 'scroll-writer-v3.v6'],
   ])(
     'still releases, serves and reads as published a revision written at the %s v3 version, after the version moved (D-438, D-441, D-444, D-445, D-450, D-452, D-484)',
     async (_which, earlier, earlierPrompt) => {
