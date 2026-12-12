@@ -13,7 +13,7 @@ import { EnsureRoom } from './room-workspace';
 import { RoomWorkspaceContext } from './room-workspace-context';
 
 /**
- * What `/rooms/<id>/t/<discussionId>` shows once the room is known: a topic a moderator pinned is a channel of the room and opens under
+ * What `/rooms/<id>/t/<discussionId>` shows once the room is known: a topic the maker pinned is a channel of the room and opens under
  * the room's own header, with the list one tap away; any other discussion is a thread, a page of its own with Back to where it came from.
  */
 function DiscussionOrChannel({

@@ -210,7 +210,7 @@ export interface FindRow {
   /** The discussion's title: a person's own headline, or the asset's title for a find. */
   readonly title: string;
   readonly postedAt: Date;
-  /** The note or the words; none when a moderator removed them or their account is gone, and then the post is not listed. */
+  /** The note or the words; none when the operator hid them or their account is gone, and then the post is not listed. */
   readonly note: string | null;
   /** The messages after the first, grouped by who signed them: what a reader is shown of them depends on the reader. */
   readonly replies: readonly ReplyGroup[];
@@ -255,7 +255,7 @@ export interface MemoryView {
 
 /** Why a derived memory is no longer to be trusted. */
 export type MemoryStaleCause =
-  /** A message recorded at this time was removed by a moderator. */
+  /** A message recorded at this time was hidden by the operator. */
   | { readonly coveringAt: Date }
   /** Everything this account wrote is out of what AI reads now: kept out, or the account was deleted. */
   | { readonly byAccount: string };

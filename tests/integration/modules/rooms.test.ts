@@ -1,18 +1,14 @@
-/** Idea rooms over real PostgreSQL: membership and access, discussions, moderation, isolation from friend threads. */
+/** Rooms over real PostgreSQL: membership and access, discussions, pins, hidden messages, isolation from friend threads. */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DiscussionView, RoomView } from '@knowscroll/contracts';
-import { planSnapshot } from '@knowscroll/backend/modules/content';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
-import { seedRooms, setRoomModerator } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import {
-  ask,
   befriend,
   joinRoom,
   joined,
-  libraryRoomSeeds,
-  makeModerator,
+  hideMessage,
   makePrivateRoom,
   readDiscussion,
   roomWorld,
@@ -23,15 +19,11 @@ import {
   type RoomWorld,
 } from '../support/rooms.js';
 import { consumptionRows, friendCommand, seedContent, seedFriend, withdraw, type Friend } from '../support/talk.js';
-import { seedPerson } from '../support/fixtures.js';
 import { addReelRevision, seedReel } from '../support/thread-fixtures.js';
-
-/** The catalogue of the library plan (release 1), which the migrated database seeds: the topics these journeys use. */
-const CONCEPTS = planSnapshot().all();
 
 const version = 'rooms.v1' as const;
 
-describe('idea rooms (real PostgreSQL)', () => {
+describe('rooms (real PostgreSQL)', () => {
   let database: TestDatabase<Database>;
   let world: RoomWorld;
 
@@ -50,99 +42,64 @@ describe('idea rooms (real PostgreSQL)', () => {
   const send = (person: Friend, roomId: string, discussionId: string, body: object) =>
     world.rooms.send(person.authority, { version, commandId: randomUUID(), roomId, discussionId, body });
 
-  describe('the seeded rooms', () => {
-    it('are one room for each library system, with nobody in them and nothing said', async () => {
-      const seeds = libraryRoomSeeds();
-      const systems = CONCEPTS.filter((concept) => concept.parent === null).map((concept) => concept.id);
-      expect(seeds.map((seed) => seed.topic.id).sort()).toEqual([...systems].sort());
-      const first = await seedRooms(world.db, seeds, world.clock.now);
-      expect(first.created).toHaveLength(seeds.length);
-      expect((await seedRooms(world.db, seeds, world.clock.now)).created).toEqual([]);
-
-      const seeded = await world.db
-        .selectFrom('rooms.rooms')
-        .select('room_id')
-        .where(
-          'slug',
-          'in',
-          seeds.map((seed) => seed.slug),
-        )
-        .execute();
-      expect(seeded).toHaveLength(seeds.length);
-      const roomIds = seeded.map((row) => row.room_id);
-      for (const table of ['members', 'invitations', 'ai_turns'] as const) {
-        const rows = await world.db
-          .selectFrom(`rooms.${table}`)
-          .select('room_id')
-          .where('room_id', 'in', roomIds)
-          .execute();
-        expect(rows, table).toEqual([]);
-      }
-      // The only thing a seeded room holds besides itself is an empty General, with no starter.
-      const discussions = await world.db
-        .selectFrom('rooms.discussions')
-        .select(['discussion_id', 'kind', 'title', 'started_by_account_id', 'last_sequence'])
-        .where('room_id', 'in', roomIds)
-        .execute();
-      expect(discussions).toHaveLength(seeds.length);
-      for (const discussion of discussions)
-        expect(discussion).toMatchObject({ kind: 'general', title: 'General', started_by_account_id: null });
-      expect(discussions.filter((discussion) => discussion.kind === 'general')).toHaveLength(seeds.length);
-      expect(discussions.map((discussion) => Number(discussion.last_sequence))).toEqual(discussions.map(() => 0));
-    });
-
-    it('label their AI inhabitants and give a visitor no member, activity or online count', async () => {
+  describe('what an engine room shows', () => {
+    it('labels its AI inhabitants for a member, and is no room at all for anyone outside it', async () => {
       const { roomId } = await seedRoom(world);
-      const stranger = await seedFriend(world.db, world.friends);
-      const view = await readRoom(stranger, roomId);
-      if (view.status !== 'preview') throw new Error('expected a preview');
+      const [member] = await joined(world, roomId, 1);
+      const view = await readRoom(member!, roomId);
+      if (view.status !== 'member') throw new Error('expected a member view');
       expect(view.inhabitants).toEqual([
         {
           residentId: 'r1',
           role: 'explainer',
-          name: 'Nova',
-          colour: 'sun',
+          name: 'Vega',
+          colour: 'mint',
           label: 'AI · Explainer',
           blurb: 'Explains, with finds from the library',
         },
         {
           residentId: 'r2',
           role: 'skeptic',
-          name: 'Halley',
-          colour: 'lilac',
+          name: 'Rook',
+          colour: 'coral',
           label: 'AI · Skeptic',
           blurb: 'Pushes back when a claim goes too far',
         },
       ]);
-      expect(view.hasModerator).toBe(false);
-      expect(JSON.stringify(view)).not.toMatch(/memberCount|"members"|online|activity/i);
-      expect(view.join).toEqual({ allowed: true });
+      expect(view.room.kind).toBe('engine');
+      const stranger = await seedFriend(world.db, world.friends);
+      expect(await readRoom(stranger, roomId)).toMatchObject({ status: 'unavailable' });
     });
   });
 
   describe('membership and access', () => {
-    it('lets a person join an open room, read it, and leave it again', async () => {
+    it('lets a member read an engine room and leave it, and never takes them back by asking', async () => {
       const { roomId } = await seedRoom(world);
       const [asha] = await joined(world, roomId, 1);
       const member = await readRoom(asha!, roomId);
-      expect(member).toMatchObject({ status: 'member', role: 'member', canPost: true, discussions: [] });
+      expect(member).toMatchObject({ status: 'member', canPost: true, discussions: [] });
       const left = await world.rooms.leave(asha!.authority, { version, commandId: randomUUID(), roomId });
       expect(left.kind).toBe('ok');
-      expect((await readRoom(asha!, roomId)).status).toBe('preview');
-      // Joining again is allowed when the rule allows it.
-      expect((await joinRoom(world, asha!, roomId)).kind).toBe('ok');
+      // Nobody outside an engine room is told it is there, and the engine does not match a person who left with it again.
+      expect((await readRoom(asha!, roomId)).status).toBe('unavailable');
+      expect((await joinRoom(world, asha!, roomId)).kind).toBe('refused');
+      expect((await world.rooms.join(asha!.authority, { version, commandId: randomUUID(), roomId })).kind).toBe(
+        'refused',
+      );
     });
 
     it('replays a join with the same command, so a lost answer costs nothing', async () => {
-      const { roomId } = await seedRoom(world);
-      const person = await seedFriend(world.db, world.friends);
+      const founder = await seedFriend(world.db, world.friends);
+      const friend = await seedFriend(world.db, world.friends);
+      await befriend(world.friends, founder, friend);
+      const roomId = await makePrivateRoom(world, founder, { friends: [friend] });
       const commandId = randomUUID();
-      const joinedOnce = unwrap(await world.rooms.join(person.authority, { version, commandId, roomId }));
-      const again = unwrap(await world.rooms.join(person.authority, { version, commandId, roomId }));
+      const joinedOnce = unwrap(await world.rooms.join(friend.authority, { version, commandId, roomId }));
+      const again = unwrap(await world.rooms.join(friend.authority, { version, commandId, roomId }));
       expect(again).toMatchObject({ replayed: true, roomId });
       expect(again.recordedAt).toBe(joinedOnce.recordedAt);
       // A new command by someone who is already in is refused, not applied twice.
-      expect((await joinRoom(world, person, roomId)).kind).toBe('refused');
+      expect((await joinRoom(world, friend, roomId)).kind).toBe('refused');
     });
 
     it('answers a stranger, a missing room and a left member with the same shapes', async () => {
@@ -165,16 +122,6 @@ describe('idea rooms (real PostgreSQL)', () => {
       expect((await readRoom(outsider, randomUUID())).status).toBe('unavailable');
       await world.rooms.leave(other!.authority, { version, commandId: randomUUID(), roomId });
       expect((await read(other!)).status).toBe('unavailable');
-    });
-
-    it('needs a sharing profile to join, and says so', async () => {
-      const { roomId } = await seedRoom(world);
-      const unnamed = await seedPerson(world.db);
-      const view = await readRoom(unnamed, roomId);
-      expect(view).toMatchObject({ status: 'preview', join: { allowed: false, reason: 'profile_needed' } });
-      expect((await world.rooms.join(unnamed.authority, { version, commandId: randomUUID(), roomId })).kind).toBe(
-        'refused',
-      );
     });
 
     it('lets a member invite a friend into a private room, and nobody else in, and shows it to no one else', async () => {
@@ -205,7 +152,7 @@ describe('idea rooms (real PostgreSQL)', () => {
         status: 'preview',
         invited: true,
         join: { allowed: true },
-        room: { kind: 'private', joinRule: 'invite_only' },
+        room: { kind: 'private' },
       });
       const list = unwrap(await world.rooms.list(friend.authority, { version, readId: randomUUID() }));
       expect(list.items).toMatchObject([{ standing: 'invited', room: { roomId } }]);
@@ -215,47 +162,7 @@ describe('idea rooms (real PostgreSQL)', () => {
       expect((await readRoom(stranger, roomId)).status).toBe('unavailable');
     });
 
-    it('pauses and resumes a room for a moderator only: members read, nobody posts, nobody joins', async () => {
-      const { roomId, slug } = await seedRoom(world);
-      const moderator = await seedFriend(world.db, world.friends);
-      await makeModerator(world, slug, moderator);
-      const [member] = await joined(world, roomId, 1);
-      const discussionId = await startTopic(world, member!, roomId);
-      const outsider = await seedFriend(world.db, world.friends);
-      const moderate = (person: Friend, kind: 'pause' | 'resume') =>
-        world.rooms.moderate(person.authority, { version, commandId: randomUUID(), roomId, action: { kind } });
-
-      expect((await moderate(member!, 'pause')).kind).toBe('refused');
-      unwrap(await moderate(moderator, 'pause'));
-      expect(await readRoom(member!, roomId)).toMatchObject({ status: 'member', canPost: false });
-      expect((await say(world, member!, roomId, discussionId, 'still there?')).kind).toBe('refused');
-      expect((await ask(world, member!, roomId, discussionId)).kind).toBe('refused');
-      expect(await readRoom(outsider, roomId)).toMatchObject({ join: { allowed: false, reason: 'paused' } });
-      expect((await moderate(moderator, 'pause')).kind).toBe('refused');
-      unwrap(await moderate(moderator, 'resume'));
-      expect((await say(world, member!, roomId, discussionId, 'back')).kind).toBe('ok');
-    });
-
-    it('lets a moderator remove an ordinary member, who cannot read or join again', async () => {
-      const { roomId, slug } = await seedRoom(world);
-      const moderator = await seedFriend(world.db, world.friends);
-      await makeModerator(world, slug, moderator);
-      const [member, other] = await joined(world, roomId, 2);
-      const remove = (actor: Friend, target: Friend) =>
-        world.rooms.moderate(actor.authority, {
-          version,
-          commandId: randomUUID(),
-          roomId,
-          action: { kind: 'remove_member', personId: target.person.personId },
-        });
-      expect((await remove(other!, member!)).kind).toBe('refused');
-      expect((await remove(moderator, moderator)).kind).toBe('refused');
-      unwrap(await remove(moderator, member!));
-      expect(await readRoom(member!, roomId)).toMatchObject({ status: 'preview', join: { reason: 'removed' } });
-      expect((await joinRoom(world, member!, roomId)).kind).toBe('refused');
-    });
-
-    it('lets members read a closed room but not post, and takes no one new', async () => {
+    it('lets members read a closed room but not post, and tells no outsider it is there', async () => {
       const { roomId } = await seedRoom(world);
       const [member] = await joined(world, roomId, 1);
       const discussionId = await startTopic(world, member!, roomId);
@@ -263,7 +170,7 @@ describe('idea rooms (real PostgreSQL)', () => {
       expect(await readRoom(member!, roomId)).toMatchObject({ status: 'member', canPost: false });
       expect((await say(world, member!, roomId, discussionId, 'hello')).kind).toBe('refused');
       const outsider = await seedFriend(world.db, world.friends);
-      expect(await readRoom(outsider, roomId)).toMatchObject({ join: { allowed: false, reason: 'closed' } });
+      expect(await readRoom(outsider, roomId)).toMatchObject({ status: 'unavailable' });
     });
   });
 
@@ -499,57 +406,70 @@ describe('idea rooms (real PostgreSQL)', () => {
     });
   });
 
-  describe('moderation', () => {
-    it('lets only a moderator pin, shows a pinned discussion first, and changes nobody’s universe', async () => {
-      const { roomId, slug } = await seedRoom(world);
-      const moderator = await seedFriend(world.db, world.friends);
-      await makeModerator(world, slug, moderator);
-      const [member] = await joined(world, roomId, 1);
-      const quiet = await startTopic(world, member!, roomId, 'Quiet');
-      const wanted = await startTopic(world, member!, roomId, 'Pin me');
-      await startTopic(world, member!, roomId, 'Newest');
+  describe('pins and hidden messages', () => {
+    it('lets only the maker pin, shows a pinned discussion first, and changes nobody’s universe', async () => {
+      const maker = await seedFriend(world.db, world.friends);
+      const friend = await seedFriend(world.db, world.friends);
+      await befriend(world.friends, maker, friend);
+      const roomId = await makePrivateRoom(world, maker, { friends: [friend] });
+      unwrap(await joinRoom(world, friend, roomId));
+      const quiet = await startTopic(world, friend, roomId, 'Quiet');
+      const wanted = await startTopic(world, friend, roomId, 'Pin me');
+      await startTopic(world, friend, roomId, 'Newest');
       const pin = (person: Friend, pinned: boolean) =>
         world.rooms.pin(person.authority, { version, commandId: randomUUID(), roomId, discussionId: wanted, pinned });
       const before = await consumptionRows(world.db);
 
-      expect((await pin(member!, true)).kind).toBe('refused');
-      unwrap(await pin(moderator, true));
-      const view = await readRoom(member!, roomId);
+      expect((await pin(friend, true)).kind).toBe('refused');
+      unwrap(await pin(maker, true));
+      const view = await readRoom(friend, roomId);
       if (view.status !== 'member') throw new Error('expected member');
       expect(view.discussions[0]).toMatchObject({ discussionId: wanted, pinned: true });
-      expect(view.hasModerator).toBe(true);
-      const outsider = await seedFriend(world.db, world.friends);
-      expect(await readRoom(outsider, roomId)).toMatchObject({ pinned: 'Pin me' });
-      unwrap(await pin(moderator, false));
-      const after = await readRoom(member!, roomId);
+      // A person who is invited later reads the pin in the preview.
+      const invitee = await seedFriend(world.db, world.friends);
+      await befriend(world.friends, maker, invitee);
+      unwrap(
+        await world.rooms.invite(maker.authority, {
+          version,
+          commandId: randomUUID(),
+          roomId,
+          friendPersonId: invitee.person.personId,
+        }),
+      );
+      expect(await readRoom(invitee, roomId)).toMatchObject({ pinned: 'Pin me' });
+      unwrap(await pin(maker, false));
+      const after = await readRoom(friend, roomId);
       if (after.status !== 'member') throw new Error('expected member');
       expect(after.discussions.map((discussion) => discussion.discussionId)).toContain(quiet);
       expect(after.discussions.every((discussion) => !discussion.pinned)).toBe(true);
       expect(await consumptionRows(world.db)).toBe(before);
     });
 
-    it('hides a message with its place kept, shows it to catch-up as removed, and can restore it', async () => {
-      const { roomId, slug } = await seedRoom(world);
-      const moderator = await seedFriend(world.db, world.friends);
-      await makeModerator(world, slug, moderator);
+    it('lets nobody in an engine room pin: the operator looks after it', async () => {
+      const { roomId } = await seedRoom(world);
+      const [member] = await joined(world, roomId, 1);
+      const discussionId = await startTopic(world, member!, roomId);
+      const pinned = await world.rooms.pin(member!.authority, {
+        version,
+        commandId: randomUUID(),
+        roomId,
+        discussionId,
+        pinned: true,
+      });
+      expect(pinned.kind).toBe('refused');
+    });
+
+    it('shows a message the operator hid with its place kept, and to catch-up as removed', async () => {
+      const { roomId } = await seedRoom(world);
       const [member, reader] = await joined(world, roomId, 2);
       const discussionId = await startTopic(world, member!, roomId);
       unwrap(await say(world, member!, roomId, discussionId, 'fine'));
       const bad = unwrap(await say(world, member!, roomId, discussionId, 'not fine'));
       const view = await readDiscussion(world, reader!, roomId, discussionId);
       if (view.status !== 'ready') throw new Error('expected ready');
-      const hide = (person: Friend, hidden: boolean) =>
-        world.rooms.hideMessage(person.authority, {
-          version,
-          commandId: randomUUID(),
-          roomId,
-          discussionId,
-          messageId: bad.messageId,
-          hidden,
-        });
 
-      expect((await hide(reader!, true)).kind).toBe('refused');
-      unwrap(await hide(moderator, true));
+      expect(await hideMessage(world, roomId, bad.messageId)).toBe('hidden');
+      expect(await hideMessage(world, roomId, bad.messageId)).toBe('nothing_to_do');
       const changes = unwrap(
         await world.rooms.changes(reader!.authority, {
           version,
@@ -568,10 +488,6 @@ describe('idea rooms (real PostgreSQL)', () => {
       if (hidden.status !== 'ready') throw new Error('expected ready');
       expect(hidden.messages.map((message) => message.status)).toEqual(['available', 'removed']);
       expect(JSON.stringify(hidden)).not.toContain('not fine');
-      unwrap(await hide(moderator, false));
-      const restored = await readDiscussion(world, reader!, roomId, discussionId);
-      if (restored.status !== 'ready') throw new Error('expected ready');
-      expect(restored.messages.map((message) => message.status)).toEqual(['available', 'available']);
     });
   });
 
@@ -618,88 +534,10 @@ describe('idea rooms (real PostgreSQL)', () => {
       expect(JSON.stringify(view)).not.toContain('PRIVATE-FRIEND-WORDS');
     });
   });
-  describe('the moderator role and the operator’s control', () => {
-    const roleOf = async (roomId: string, person: Friend) =>
-      world.db
-        .selectFrom('rooms.members')
-        .select(['role', 'ended_at', 'ended_by'])
-        .where('room_id', '=', roomId)
-        .where('account_id', '=', person.accountId)
-        .executeTakeFirstOrThrow();
-
-    it('does not keep the role when a moderator leaves and comes back: it is the operator’s to give again', async () => {
-      const { roomId, slug } = await seedRoom(world);
-      const moderator = await seedFriend(world.db, world.friends);
-      unwrap(await joinRoom(world, moderator, roomId));
-      await makeModerator(world, slug, moderator);
-      unwrap(await world.rooms.leave(moderator.authority, { version, commandId: randomUUID(), roomId }));
-      expect(await roleOf(roomId, moderator)).toMatchObject({ role: 'member', ended_by: 'left' });
-      expect(unwrap(await joinRoom(world, moderator, roomId)).role).toBe('member');
-      expect(await readRoom(moderator, roomId)).toMatchObject({ status: 'member', role: 'member' });
-      await makeModerator(world, slug, moderator);
-      expect(await readRoom(moderator, roomId)).toMatchObject({ role: 'moderator' });
-    });
-
-    it('takes the role back only from a current member, and never brings back someone who left', async () => {
-      const { roomId, slug } = await seedRoom(world);
-      const moderator = await seedFriend(world.db, world.friends);
-      unwrap(await joinRoom(world, moderator, roomId));
-      await makeModerator(world, slug, moderator);
-      const take = () =>
-        setRoomModerator(world.db, { slug, accountId: moderator.accountId, moderator: false, now: world.clock.now });
-      unwrap(await world.rooms.leave(moderator.authority, { version, commandId: randomUUID(), roomId }));
-      expect(await take()).toBe('not_a_member');
-      expect(await roleOf(roomId, moderator)).toMatchObject({ ended_by: 'left' });
-      expect(await readRoom(moderator, roomId)).toMatchObject({ status: 'preview' });
-
-      unwrap(await joinRoom(world, moderator, roomId));
-      await makeModerator(world, slug, moderator);
-      expect(await take()).toBe('removed');
-      expect(await roleOf(roomId, moderator)).toMatchObject({ role: 'member', ended_at: null });
-    });
-
-    it('names only a person with a claimed profile, and does not undo a moderator’s removal', async () => {
-      const { roomId, slug } = await seedRoom(world);
-      const unnamed = await seedPerson(world.db);
-      const name = (accountId: string) =>
-        setRoomModerator(world.db, { slug, accountId, moderator: true, now: world.clock.now });
-      expect(await name(unnamed.accountId)).toBe('profile_needed');
-      expect(
-        await world.db.selectFrom('rooms.members').select('role').where('account_id', '=', unnamed.accountId).execute(),
-      ).toEqual([]);
-
-      const moderator = await seedFriend(world.db, world.friends);
-      await makeModerator(world, slug, moderator);
-      const removed = await seedFriend(world.db, world.friends);
-      unwrap(await joinRoom(world, removed, roomId));
-      unwrap(
-        await world.rooms.moderate(moderator.authority, {
-          version,
-          commandId: randomUUID(),
-          roomId,
-          action: { kind: 'remove_member', personId: removed.person.personId },
-        }),
-      );
-      expect(await name(removed.accountId)).toBe('removed_from_room');
-      expect(await roleOf(roomId, removed)).toMatchObject({ ended_by: 'removed' });
-      expect(await name(randomUUID())).toBe('unknown_account');
-      expect(
-        await setRoomModerator(world.db, {
-          slug: 'no-such-room',
-          accountId: moderator.accountId,
-          moderator: true,
-          now: world.clock.now,
-        }),
-      ).toBe('unknown_room');
-    });
-  });
-
   describe('blocks between members', () => {
     it('collapses a blocked person’s words for the person who blocked them, and for no one else', async () => {
-      const { roomId, slug } = await seedRoom(world);
-      const moderator = await seedFriend(world.db, world.friends);
-      await makeModerator(world, slug, moderator);
-      const [asha, ravi] = (await joined(world, roomId, 2)) as [Friend, Friend];
+      const { roomId } = await seedRoom(world);
+      const [asha, ravi, third] = (await joined(world, roomId, 3)) as [Friend, Friend, Friend];
       const discussionId = await startTopic(world, asha, roomId, 'A topic');
       unwrap(await say(world, asha, roomId, discussionId, 'words of Asha'));
       const first = await readDiscussion(world, asha, roomId, discussionId);
@@ -731,7 +569,7 @@ describe('idea rooms (real PostgreSQL)', () => {
       expect(JSON.stringify(changes)).not.toContain('BLOCKED-WORDS');
 
       // The blocked person and everyone else read the room as before: nothing tells Ravi he was blocked.
-      for (const reader of [ravi, moderator]) {
+      for (const reader of [ravi, third]) {
         const view = await readDiscussion(world, reader, roomId, discussionId);
         if (view.status !== 'ready') throw new Error('expected ready');
         expect(view.messages.map((message) => message.status)).toEqual(['available', 'available', 'available']);
@@ -741,47 +579,25 @@ describe('idea rooms (real PostgreSQL)', () => {
       expect(JSON.stringify(await readDiscussion(world, asha, roomId, discussionId))).toContain('BLOCKED-WORDS after');
     });
 
-    it('lets a moderator who blocked an author still moderate them: the words arrive flagged, and can be removed', async () => {
-      const { roomId, slug } = await seedRoom(world);
-      const moderator = await seedFriend(world.db, world.friends);
-      unwrap(await joinRoom(world, moderator, roomId));
-      await makeModerator(world, slug, moderator);
-      const [member] = (await joined(world, roomId, 1)) as [Friend];
+    it('shows a message the operator hid as removed to everyone, a reader who blocked its author included', async () => {
+      const { roomId } = await seedRoom(world);
+      const [blocker, member] = (await joined(world, roomId, 2)) as [Friend, Friend];
       const discussionId = await startTopic(world, member, roomId, 'A topic');
-      const said = unwrap(await say(world, member, roomId, discussionId, 'WORDS TO MODERATE'));
-      unwrap(await friendCommand(world.friends, moderator, member, 'block'));
+      const said = unwrap(await say(world, member, roomId, discussionId, 'WORDS TO HIDE'));
+      unwrap(await friendCommand(world.friends, blocker, member, 'block'));
+      const asBlocker = await readDiscussion(world, blocker, roomId, discussionId);
+      if (asBlocker.status !== 'ready') throw new Error('expected ready');
+      expect(asBlocker.messages[0]).toMatchObject({ status: 'blocked' });
+      expect(JSON.stringify(asBlocker)).not.toContain('WORDS TO HIDE');
+      // A reader's block never carries words, and nobody is flagged: the marker is all there is.
+      expect(JSON.stringify(asBlocker)).not.toContain('blockedByYou');
 
-      // A member who blocked them gets a marker; the moderator gets the words, flagged, to review and act on.
-      const asModerator = await readDiscussion(world, moderator, roomId, discussionId);
-      if (asModerator.status !== 'ready') throw new Error('expected ready');
-      expect(asModerator.messages[0]).toMatchObject({
-        status: 'available',
-        blockedByYou: true,
-        body: { text: 'WORDS TO MODERATE' },
-      });
-      const other = (await joined(world, roomId, 1))[0]!;
-      unwrap(await friendCommand(world.friends, other, member, 'block'));
-      const asMember = await readDiscussion(world, other, roomId, discussionId);
-      if (asMember.status !== 'ready') throw new Error('expected ready');
-      expect(asMember.messages[0]).toMatchObject({ status: 'blocked' });
-      expect(JSON.stringify(asMember)).not.toContain('WORDS TO MODERATE');
-      // Unblocked readers see no flag at all.
-      const stranger = (await joined(world, roomId, 1))[0]!;
-      expect(JSON.stringify(await readDiscussion(world, stranger, roomId, discussionId))).not.toContain('blockedByYou');
-
-      unwrap(
-        await world.rooms.hideMessage(moderator.authority, {
-          version,
-          commandId: randomUUID(),
-          roomId,
-          discussionId,
-          messageId: said.messageId,
-          hidden: true,
-        }),
-      );
-      const after = await readDiscussion(world, moderator, roomId, discussionId);
-      if (after.status !== 'ready') throw new Error('expected ready');
-      expect(after.messages[0]).toMatchObject({ status: 'removed' });
+      expect(await hideMessage(world, roomId, said.messageId)).toBe('hidden');
+      for (const reader of [blocker, member]) {
+        const after = await readDiscussion(world, reader, roomId, discussionId);
+        if (after.status !== 'ready') throw new Error('expected ready');
+        expect(after.messages[0]).toMatchObject({ status: 'removed' });
+      }
     });
 
     it('does not open a moment a blocked person shared', async () => {

@@ -140,11 +140,9 @@ export async function skyRoutes(page: Page, world: SkyWorld, scope: { accountId:
           name: 'Space room',
           description: 'x',
           topic: { kind: 'system', id: 'astronomy', label: 'Astronomy' },
-          kind: 'library',
-          joinRule: 'open',
+          kind: 'engine',
           status: 'open',
         },
-        role: 'member',
         you: person(0, 'Ravi'),
         discussion: {
           discussionId: answerTopicId,

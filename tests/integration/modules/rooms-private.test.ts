@@ -99,14 +99,12 @@ describe('private rooms (real PostgreSQL)', () => {
       expect(row.topic_id).toBeNull();
       const view = await memberView(world, maker, roomId);
       expect(view).toMatchObject({
-        role: 'member',
-        room: { kind: 'private', name: 'Sunday gang 🎲', joinRule: 'invite_only', status: 'open' },
+        room: { kind: 'private', name: 'Sunday gang 🎲', status: 'open' },
         you: { isMaker: true, aiLevel: 'off' },
         maker: { personId: maker.person.personId },
         invitesOpen: true,
         memberTotal: 1,
         inhabitants: [],
-        hasModerator: false,
       });
       expect(view.room.topic).toBeUndefined();
       expect(view.room.identity?.kit.palette).toEqual(sampleLook.palette);
@@ -261,11 +259,11 @@ describe('private rooms (real PostgreSQL)', () => {
       const stranger = await person();
       const roomId = await makePrivateRoom(world, maker);
       expect((await invite(maker, roomId, stranger)).kind).toBe('refused');
-      // A library room takes no invitations: anyone may join it.
-      const library = await seedRoom(world);
+      // An engine room takes no invitations: only the engine adds people to it.
+      const engine = await seedRoom(world);
       const [friend] = await friendsOf(maker, 1);
-      await joinWith(maker, library.roomId);
-      expect((await invite(maker, library.roomId, friend!)).kind).toBe('refused');
+      await joinWith(maker, engine.roomId);
+      expect((await invite(maker, engine.roomId, friend!)).kind).toBe('refused');
     });
   });
 
@@ -345,25 +343,6 @@ describe('private rooms (real PostgreSQL)', () => {
       const general = (await memberView(world, maker, roomId)).general.discussionId;
       expect((await pin(maker, general, true)).kind).toBe('refused');
     });
-
-    it('does not let a moderator’s command do what only the maker may, and has no moderator at all', async () => {
-      const maker = await person();
-      const [member] = await friendsOf(maker, 1);
-      const roomId = await makePrivateRoom(world, maker, { friends: [member!] });
-      await joinWith(member!, roomId);
-      for (const who of [maker, member!])
-        expect(
-          (
-            await world.rooms.moderate(who.authority, {
-              version,
-              commandId: randomUUID(),
-              roomId,
-              action: { kind: 'pause' },
-            })
-          ).kind,
-        ).toBe('refused');
-      expect((await memberView(world, maker, roomId)).hasModerator).toBe(false);
-    });
   });
 
   describe('when people leave', () => {
@@ -437,7 +416,7 @@ describe('private rooms (real PostgreSQL)', () => {
       const before = resident.castChecks.length;
       unwrap(await say(resident, room.maker, room.roomId, room.discussionId, 'Why do we have seasons at all?'));
       const sent = unwrap(
-        await say(resident, room.friend, room.roomId, room.discussionId, '@Nova can you explain that?'),
+        await say(resident, room.friend, room.roomId, room.discussionId, '@Vega can you explain that?'),
       );
       expect(resident.castChecks).toHaveLength(before);
       expect(resident.queued.filter((job) => job.universeId === room.maker.universeId)).toEqual([]);
@@ -454,7 +433,7 @@ describe('private rooms (real PostgreSQL)', () => {
       const message = discussion.messages.find(
         (entry) => entry.status === 'available' && entry.messageId === sent.messageId,
       );
-      expect(message).toMatchObject({ body: { kind: 'text', text: '@Nova can you explain that?' } });
+      expect(message).toMatchObject({ body: { kind: 'text', text: '@Vega can you explain that?' } });
       expect(message).not.toHaveProperty('mentions');
       expect(
         await resident.db.selectFrom('rooms.ai_turns').select('turn_id').where('room_id', '=', room.roomId).execute(),
@@ -552,20 +531,17 @@ describe('private rooms (real PostgreSQL)', () => {
     });
   });
 
-  it('keeps the six old rooms as library rooms with the rules they had', async () => {
-    const library = await seedRoom(world);
-    expect(await rowOf(library.roomId)).toMatchObject({ kind: 'library', maker_account_id: null });
-    const [first] = await (async () => {
-      const people = [await person()];
-      await joinWith(people[0]!, library.roomId);
-      return people;
-    })();
-    const view = await memberView(world, first!, library.roomId);
-    expect(view).toMatchObject({ room: { kind: 'library', joinRule: 'open' }, you: { aiLevel: 'lively' } });
+  it('keeps the rules of an engine room: a topic, residents, limits, no maker and no invitations', async () => {
+    const engine = await seedRoom(world);
+    expect(await rowOf(engine.roomId)).toMatchObject({ kind: 'engine', maker_account_id: null });
+    const first = await person();
+    await joinWith(first, engine.roomId);
+    const view = await memberView(world, first, engine.roomId);
+    expect(view).toMatchObject({ room: { kind: 'engine' }, you: { aiLevel: 'lively' } });
     expect(view.room.topic).toBeDefined();
     expect(view.limits).toBeDefined();
     expect(view.maker).toBeUndefined();
     expect(view.invitesOpen).toBeUndefined();
-    await startTopic(world, first!, library.roomId);
+    await startTopic(world, first, engine.roomId);
   });
 });

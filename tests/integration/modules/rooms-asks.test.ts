@@ -16,9 +16,11 @@ import type { FixtureScenario } from '../support/fixture-model-port.js';
 import {
   ask,
   askAbout,
+  befriend,
   hideMessage,
+  joinRoom,
   joined,
-  makeModerator,
+  makePrivateRoom,
   markUseful,
   memberView,
   PERSONAL_UNIVERSE_SCHEMAS,
@@ -34,7 +36,7 @@ import {
   topicsOf,
   unwrap,
   type RoomWorld,
-  LIBRARY_RESIDENT,
+  RESIDENT,
 } from '../support/rooms.js';
 import { friendCommand, seedFriend, type Friend } from '../support/talk.js';
 
@@ -64,11 +66,28 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
     world.clock.now = new Date(START.getTime() + minutes * MINUTE);
   };
 
-  /** A room with three talking members and a few messages in General. */
-  async function gathering() {
+  /**
+   * A room with three talking members and a few messages in General. An engine room by default (it has residents and the operator
+   * hides its messages); `private` makes a private room instead, whose maker (Asha) pins a topic and which has no residents.
+   */
+  async function gathering(kind: 'engine' | 'private' = 'engine') {
     at(0);
-    const { roomId, slug } = await seedRoom(world);
-    const [asha, ravi, kenji] = (await joined(world, roomId, 3)) as [Friend, Friend, Friend];
+    let roomId: string;
+    let slug = '';
+    let asha: Friend, ravi: Friend, kenji: Friend;
+    if (kind === 'engine') {
+      ({ roomId, slug } = await seedRoom(world));
+      [asha, ravi, kenji] = (await joined(world, roomId, 3)) as [Friend, Friend, Friend];
+    } else {
+      [asha, ravi, kenji] = [
+        await seedFriend(world.db, world.friends),
+        await seedFriend(world.db, world.friends),
+        await seedFriend(world.db, world.friends),
+      ];
+      for (const friend of [ravi, kenji]) await befriend(world.friends, asha, friend);
+      roomId = await makePrivateRoom(world, asha, { friends: [ravi, kenji] });
+      for (const friend of [ravi, kenji]) unwrap(await joinRoom(world, friend, roomId));
+    }
     const general = (await memberView(world, asha, roomId)).general.discussionId;
     const claim = unwrap(
       await say(world, ravi, roomId, general, 'So the Moon alone explains why the tides swing so far every month'),
@@ -119,7 +138,7 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
           trigger: 'asked',
           ask_kind: kind,
           cause_message_id: room.claim.messageId,
-          resident_id: LIBRARY_RESIDENT[resident],
+          resident_id: RESIDENT[resident],
           requested_by_account_id: room.asha.accountId,
           decided_by: 'asked_bounds',
           state: 'queued',
@@ -137,7 +156,7 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
         const spoken = read.messages.at(-1)!;
         expect(spoken).toMatchObject({
           status: 'available',
-          author: { kind: 'ai', residentId: LIBRARY_RESIDENT[resident], role: resident },
+          author: { kind: 'ai', residentId: RESIDENT[resident], role: resident },
           suggestion: contribution,
           ask: { kind, about: room.claim.messageId, by: { personId: room.asha.person.personId } },
         });
@@ -152,15 +171,15 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
       unwrap(await ask(world, room.asha, room.roomId, room.general, 'explainer'));
       const { contribute } = modelFor(() => answer('explanation', 'The Sun pulls on the oceans too.'));
       await contribute(world.queued.at(-1)!);
-      const nova = (await view(room.asha, room.roomId, room.general)).messages.at(-1)!;
-      unwrap(await askAbout(world, room.ravi, room.roomId, room.general, 'challenge', nova.messageId));
+      const vega = (await view(room.asha, room.roomId, room.general)).messages.at(-1)!;
+      unwrap(await askAbout(world, room.ravi, room.roomId, room.general, 'challenge', vega.messageId));
       await modelFor(() => answer('counterexample', 'Spring tides depend on the Sun too.')).contribute(
         world.queued.at(-1)!,
       );
-      // Kenji blocked Ravi: Halley's answer still reads, without "asked by Ravi".
+      // Kenji blocked Ravi: Rook's answer still reads, without "asked by Ravi".
       unwrap(await friendCommand(world.friends, room.kenji, room.ravi, 'block'));
       const seen = (await view(room.kenji, room.roomId, room.general)).messages.at(-1)!;
-      expect(seen).toMatchObject({ status: 'available', ask: { kind: 'challenge', about: nova.messageId } });
+      expect(seen).toMatchObject({ status: 'available', ask: { kind: 'challenge', about: vega.messageId } });
       expect(JSON.stringify(seen)).not.toContain(room.ravi.person.handle);
       const unblocked = (await view(room.asha, room.roomId, room.general)).messages.at(-1)!;
       expect(unblocked).toMatchObject({ ask: { by: { personId: room.ravi.person.personId } } });
@@ -168,12 +187,10 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
 
     it('refuses a message that is removed, in another discussion, or written by someone the asker blocked, and a request that names both', async () => {
       const room = await gathering();
-      const moderator = await seedFriend(world.db, world.friends);
-      await makeModerator(world, room.slug, moderator);
       const other = await startTopic(world, room.asha, room.roomId, 'Somewhere else');
       const elsewhere = unwrap(await say(world, room.asha, room.roomId, other, 'a message in another discussion'));
       const hidden = unwrap(await say(world, room.ravi, room.roomId, room.general, 'something I will regret'));
-      unwrap(await hideMessage(world, moderator, room.roomId, room.general, hidden.messageId));
+      expect(await hideMessage(world, room.roomId, hidden.messageId)).toBe('hidden');
 
       const code = async (result: ReturnType<typeof askAbout>) => {
         const found = await result;
@@ -261,10 +278,8 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
 
     it('ends without a call when the message it pointed at was removed meanwhile', async () => {
       const room = await gathering();
-      const moderator = await seedFriend(world.db, world.friends);
-      await makeModerator(world, room.slug, moderator);
       unwrap(await askAbout(world, room.asha, room.roomId, room.general, 'other_side', room.claim.messageId));
-      unwrap(await hideMessage(world, moderator, room.roomId, room.general, room.claim.messageId));
+      expect(await hideMessage(world, room.roomId, room.claim.messageId)).toBe('hidden');
       const { model, contribute } = modelFor(() => answer('perspective', 'anything'));
       await contribute(world.queued.at(-1)!);
       expect(model.calls).toHaveLength(0);
@@ -277,7 +292,7 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
       const room = await gathering();
       at(1);
       const checks = world.castChecks.length;
-      const message = unwrap(await say(world, room.asha, room.roomId, room.general, '@Nova what is a spring tide?'));
+      const message = unwrap(await say(world, room.asha, room.roomId, room.general, '@Vega what is a spring tide?'));
       const [turn] = await ledger(room.roomId);
       expect(turn).toMatchObject({
         trigger: 'asked',
@@ -290,9 +305,9 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
       expect(world.castChecks).toHaveLength(checks);
       const { model, contribute } = modelFor(() => answer('explanation', 'A spring tide is the biggest tide.'));
       await contribute(world.queued.at(-1)!);
-      expect(model.calls[0]!.request.user).toContain('@Nova what is a spring tide?');
+      expect(model.calls[0]!.request.user).toContain('@Vega what is a spring tide?');
       expect((await view(room.ravi, room.roomId, room.general)).messages.at(-1)).toMatchObject({
-        author: { kind: 'ai', residentId: 'r1', role: 'explainer', name: 'Nova' },
+        author: { kind: 'ai', residentId: 'r1', role: 'explainer', name: 'Vega' },
         ask: { kind: 'mention', about: message.messageId, by: { personId: room.asha.person.personId } },
       });
     });
@@ -300,7 +315,7 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
     it('answers the message that named the resident even when more than a window of talk landed before the job ran', async () => {
       const room = await gathering();
       at(1);
-      const message = unwrap(await say(world, room.asha, room.roomId, room.general, '@Nova what is a spring tide?'));
+      const message = unwrap(await say(world, room.asha, room.roomId, room.general, '@Vega what is a spring tide?'));
       const job = world.queued.at(-1)!;
       for (let index = 0; index < 25; index++) {
         at(index + 2);
@@ -311,7 +326,7 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
       const { model, contribute } = modelFor(() => answer('explanation', 'A spring tide is the biggest tide.'));
       await contribute(job);
       expect(model.calls).toHaveLength(1);
-      expect(model.calls[0]!.request.user).toContain('@Nova what is a spring tide?');
+      expect(model.calls[0]!.request.user).toContain('@Vega what is a spring tide?');
       expect((await ledger(room.roomId))[0]).toMatchObject({
         state: 'completed',
         ask_kind: 'mention',
@@ -323,17 +338,17 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
       const room = await gathering();
       unwrap(await say(world, room.asha, room.roomId, room.general, 'write to asha@nova.example about it'));
       unwrap(await say(world, room.asha, room.roomId, room.general, '@Pixel start the quiz'));
-      unwrap(await say(world, room.asha, room.roomId, room.general, 'Halley without an at sign'));
+      unwrap(await say(world, room.asha, room.roomId, room.general, 'Rook without an at sign'));
       expect(await ledger(room.roomId)).toEqual([]);
-      unwrap(await say(world, room.asha, room.roomId, room.general, '@Halley is that so?'));
-      const second = await say(world, room.ravi, room.roomId, room.general, '@Nova and what about the Sun?');
+      unwrap(await say(world, room.asha, room.roomId, room.general, '@Rook is that so?'));
+      const second = await say(world, room.ravi, room.roomId, room.general, '@Vega and what about the Sun?');
       expect(second.kind).toBe('ok');
       expect(await ledger(room.roomId)).toHaveLength(1);
     });
 
     it('is paid by the person who asked, as an interactive call, and never by the room scope', async () => {
       const room = await gathering();
-      unwrap(await say(world, room.asha, room.roomId, room.general, '@Halley is that so?'));
+      unwrap(await say(world, room.asha, room.roomId, room.general, '@Rook is that so?'));
       const model = fixtureModel(() => answer('assumption', 'Is the Sun’s pull small enough to ignore?'), {
         label: 'rooms-asks-personal',
       });
@@ -450,9 +465,8 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
     });
 
     it('lists topics with tags, replies and who spoke last, and sorts Hot, New and Unanswered with pinned first', async () => {
-      const room = await gathering();
-      const moderator = await seedFriend(world.db, world.friends);
-      await makeModerator(world, room.slug, moderator);
+      // A private room: its maker pins; an engine room has no one who does.
+      const room = await gathering('private');
       at(3);
       const first = await startTopic(world, room.asha, room.roomId, 'Quiet one');
       at(4);
@@ -472,7 +486,7 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
       at(5);
       const pinnedTopic = await startTopic(world, room.ravi, room.roomId, 'Pinned one');
       unwrap(
-        await world.rooms.pin(moderator.authority, {
+        await world.rooms.pin(room.asha.authority, {
           version: 'rooms.v1',
           commandId: randomUUID(),
           roomId: room.roomId,
@@ -502,10 +516,8 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
       expect(await topicsOf(world, room.asha, room.roomId, 'new', 'share')).toEqual([]);
     });
 
-    it('counts the replies a discussion shows from its counter: a removed message and a topic card are not replies', async () => {
+    it('counts the replies a discussion shows from its counter: a message the operator hid and a topic card are not replies', async () => {
       const room = await gathering();
-      const moderator = await seedFriend(world.db, world.friends);
-      await makeModerator(world, room.slug, moderator);
       const said = [];
       for (let index = 0; index < 3; index++)
         said.push(
@@ -537,10 +549,8 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
         (await topicsOf(world, room.asha, room.roomId)).find((entry) => entry.discussionId === topic),
       ).toMatchObject({ replyCount: 1 });
 
-      unwrap(await hideMessage(world, moderator, room.roomId, room.general, said[0]!.messageId));
+      expect(await hideMessage(world, room.roomId, said[0]!.messageId)).toBe('hidden');
       expect(await generalFigure()).toBe(3);
-      unwrap(await hideMessage(world, moderator, room.roomId, room.general, said[0]!.messageId, false));
-      expect(await generalFigure()).toBe(4);
       expect(await generalFigure()).toBe(await shown(room.general));
     });
 
@@ -566,12 +576,10 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
       expect(second.model.calls[0]!.request.user).toContain("[a member's message]");
     });
 
-    it('names a topic from a message only for readers who may read it: removed and blocked words give the neutral title, a typed one stays', async () => {
+    it('names a topic from a message only for readers who may read it: hidden and blocked words give the neutral title, a typed one stays', async () => {
       const NEUTRAL = 'A topic from a message';
       const WORDS = 'So the Moon alone explains why the tides swing so far every month';
       const room = await gathering();
-      const moderator = await seedFriend(world.db, world.friends);
-      await makeModerator(world, room.slug, moderator);
       const second = unwrap(
         await say(world, room.ravi, room.roomId, room.general, 'A second claim about neap tides and the quarter Moon'),
       );
@@ -611,18 +619,8 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
         [sameWords]: true,
         [typed]: false,
       });
-      unwrap(
-        await world.rooms.pin(moderator.authority, {
-          version: 'rooms.v1',
-          commandId: randomUUID(),
-          roomId: room.roomId,
-          discussionId: derived,
-          pinned: true,
-        }),
-      );
-      const outsider = await seedFriend(world.db, world.friends);
 
-      /** Every place a title is served to a reader: the topics list, the room view, the topic card, the header, the preview. */
+      /** Every place a title is served to a member: the topics list, the room view, the topic card and the header. */
       const titlesSeenBy = async (person: Friend) => {
         const list = await topicsOf(world, person, room.roomId, 'new');
         const roomView = await memberView(world, person, room.roomId);
@@ -638,6 +636,61 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
           header: (await view(person, room.roomId, derived)).discussion.title,
         };
       };
+      const expectTitles = (seen: Awaited<ReturnType<typeof titlesSeenBy>>, words: string) => {
+        for (const place of [seen.list, seen.roomView, seen.cards]) {
+          expect(place[derived]).toBe(words);
+          expect(place[sameWords]).toBe(words);
+          expect(place[typed]).toBe('Neap tides, in my own words');
+        }
+        expect(seen.header).toBe(words);
+      };
+
+      expectTitles(await titlesSeenBy(room.asha), WORDS);
+
+      // Kenji blocks the author: for Kenji the words are not readable, for Asha they still are.
+      unwrap(await friendCommand(world.friends, room.kenji, room.ravi, 'block'));
+      expectTitles(await titlesSeenBy(room.kenji), NEUTRAL);
+      expectTitles(await titlesSeenBy(room.asha), WORDS);
+      unwrap(await friendCommand(world.friends, room.kenji, room.ravi, 'unblock'));
+      expectTitles(await titlesSeenBy(room.kenji), WORDS);
+
+      // The operator hides the message: nobody reads its words through a title, and the typed title is untouched.
+      expect(await hideMessage(world, room.roomId, room.claim.messageId)).toBe('hidden');
+      expectTitles(await titlesSeenBy(room.asha), NEUTRAL);
+      expectTitles(await titlesSeenBy(room.kenji), NEUTRAL);
+    });
+
+    it('names the pinned topic in a private room’s preview from the message only for an invited person who may read it', async () => {
+      const NEUTRAL = 'A topic from a message';
+      const WORDS = 'So the Moon alone explains why the tides swing so far every month';
+      const room = await gathering('private');
+      at(2);
+      const derived = unwrap(
+        await startTopicFrom(world, room.asha, room.roomId, {
+          discussionId: room.general,
+          messageId: room.claim.messageId,
+        }),
+      ).discussionId;
+      unwrap(
+        await world.rooms.pin(room.asha.authority, {
+          version: 'rooms.v1',
+          commandId: randomUUID(),
+          roomId: room.roomId,
+          discussionId: derived,
+          pinned: true,
+        }),
+      );
+      // A friend of the maker who is invited and has not joined sees the room's preview.
+      const outsider = await seedFriend(world.db, world.friends);
+      await befriend(world.friends, room.asha, outsider);
+      unwrap(
+        await world.rooms.invite(room.asha.authority, {
+          version: 'rooms.v1',
+          commandId: randomUUID(),
+          roomId: room.roomId,
+          friendPersonId: outsider.person.personId,
+        }),
+      );
       const previewPinned = async () => {
         const preview = unwrap(
           await world.rooms.read(outsider.authority, {
@@ -649,42 +702,18 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
         if (preview.status !== 'preview') throw new Error('expected a preview');
         return preview.pinned;
       };
-      const expectTitles = (seen: Awaited<ReturnType<typeof titlesSeenBy>>, words: string) => {
-        for (const place of [seen.list, seen.roomView, seen.cards]) {
-          expect(place[derived]).toBe(words);
-          expect(place[sameWords]).toBe(words);
-          expect(place[typed]).toBe('Neap tides, in my own words');
-        }
-        expect(seen.header).toBe(words);
-      };
-
-      expectTitles(await titlesSeenBy(room.asha), WORDS);
       expect(await previewPinned()).toBe(WORDS);
-
-      // Kenji blocks the author: for Kenji the words are not readable, for Asha they still are.
-      unwrap(await friendCommand(world.friends, room.kenji, room.ravi, 'block'));
-      expectTitles(await titlesSeenBy(room.kenji), NEUTRAL);
-      expectTitles(await titlesSeenBy(room.asha), WORDS);
-      unwrap(await friendCommand(world.friends, room.kenji, room.ravi, 'unblock'));
-      expectTitles(await titlesSeenBy(room.kenji), WORDS);
-
-      // A moderator removes the message: nobody reads its words through a title, and the typed title is untouched.
-      unwrap(await hideMessage(world, moderator, room.roomId, room.general, room.claim.messageId));
-      expectTitles(await titlesSeenBy(room.asha), NEUTRAL);
-      expectTitles(await titlesSeenBy(room.kenji), NEUTRAL);
+      // The invited person blocks the author: the words are not theirs to read, and the preview gives the neutral title.
+      unwrap(await friendCommand(world.friends, outsider, room.ravi, 'block'));
       expect(await previewPinned()).toBe(NEUTRAL);
-      // The words are still stored, so restoring the message restores the title.
-      unwrap(await hideMessage(world, moderator, room.roomId, room.general, room.claim.messageId, false));
-      expectTitles(await titlesSeenBy(room.asha), WORDS);
+      unwrap(await friendCommand(world.friends, outsider, room.ravi, 'unblock'));
       expect(await previewPinned()).toBe(WORDS);
     });
 
     it('refuses a removed message, a topic card, a message of someone the starter blocked and another room’s message', async () => {
       const room = await gathering();
-      const moderator = await seedFriend(world.db, world.friends);
-      await makeModerator(world, room.slug, moderator);
       const gone = unwrap(await say(world, room.asha, room.roomId, room.general, 'I take this back'));
-      unwrap(await hideMessage(world, moderator, room.roomId, room.general, gone.messageId));
+      expect(await hideMessage(world, room.roomId, gone.messageId)).toBe('hidden');
       const code = async (from: { discussionId: string; messageId: string }, person: Friend, roomId = room.roomId) => {
         const result = await startTopicFrom(world, person, roomId, from);
         return result.kind === 'refused' ? result.code : 'ok';
@@ -747,8 +776,6 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
 
     it('is refused on one’s own message, a removed one or a stranger’s room, and there is no negative mark', async () => {
       const room = await gathering();
-      const moderator = await seedFriend(world.db, world.friends);
-      await makeModerator(world, room.slug, moderator);
       const own = unwrap(await say(world, room.asha, room.roomId, room.general, 'my own words'));
       const marksBefore = (await world.db.selectFrom('rooms.message_useful').selectAll().execute()).length;
       const code = async (result: ReturnType<typeof markUseful>) => {
@@ -756,7 +783,7 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
         return found.kind === 'refused' ? found.code : 'ok';
       };
       expect(await code(markUseful(world, room.asha, room.roomId, room.general, own.messageId))).toBe('invalid_input');
-      unwrap(await hideMessage(world, moderator, room.roomId, room.general, room.claim.messageId));
+      expect(await hideMessage(world, room.roomId, room.claim.messageId)).toBe('hidden');
       expect(await code(markUseful(world, room.kenji, room.roomId, room.general, room.claim.messageId))).toBe(
         'unavailable',
       );
@@ -781,8 +808,8 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
       await modelFor(() => answer('explanation', 'The tides have more than one cause.')).contribute(
         world.queued.at(-1)!,
       );
-      const nova = (await view(room.asha, room.roomId, room.general)).messages.at(-1)!;
-      unwrap(await markUseful(world, room.asha, room.roomId, room.general, nova.messageId));
+      const vega = (await view(room.asha, room.roomId, room.general)).messages.at(-1)!;
+      unwrap(await markUseful(world, room.asha, room.roomId, room.general, vega.messageId));
       expect((await view(room.asha, room.roomId, room.general)).messages.at(-1)).toMatchObject({ usefulByYou: true });
       unwrap(await friendCommand(world.friends, room.kenji, room.ravi, 'block'));
       const refused = await markUseful(world, room.kenji, room.roomId, room.general, room.claim.messageId);
@@ -817,8 +844,8 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
           kind: 'ai',
           residentId: 'r1',
           role: 'explainer',
-          name: 'Nova',
-          colour: 'sun',
+          name: 'Vega',
+          colour: 'mint',
           label: 'AI · Explainer',
         },
       });
@@ -837,8 +864,6 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
 
   it('writes nothing to the personal universe: every ask, topic, mark and removal is conversation', async () => {
     const room = await gathering();
-    const moderator = await seedFriend(world.db, world.friends);
-    await makeModerator(world, room.slug, moderator);
     // Counted after the people and the room exist: only what the commands below do is measured.
     const before = await rowsIn(world.db, PERSONAL_UNIVERSE_SCHEMAS);
     for (const kind of ['challenge', 'other_side', 'about'] as const) {
@@ -847,7 +872,7 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
         world.queued.at(-1)!,
       );
     }
-    unwrap(await say(world, room.kenji, room.roomId, room.general, '@Nova what is a spring tide?'));
+    unwrap(await say(world, room.kenji, room.roomId, room.general, '@Vega what is a spring tide?'));
     await modelFor(() => answer('explanation', 'The biggest tide.')).contribute(world.queued.at(-1)!);
     const topic = unwrap(
       await startTopicFrom(world, room.kenji, room.roomId, {
@@ -859,7 +884,7 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
     unwrap(await markUseful(world, room.asha, room.roomId, room.general, room.claim.messageId, false));
     unwrap(await setPresence(world, room.asha, room.roomId));
     unwrap(await setPreferences(world, room.asha, room.roomId, { keepOut: true }));
-    unwrap(await hideMessage(world, moderator, room.roomId, room.general, room.claim.messageId));
+    expect(await hideMessage(world, room.roomId, room.claim.messageId)).toBe('hidden');
     await topicsOf(world, room.asha, room.roomId);
     await memberView(world, room.asha, room.roomId);
     await view(room.kenji, room.roomId, topic);

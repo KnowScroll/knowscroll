@@ -28,7 +28,7 @@ function value<T>(result: RoomResult<T>): T {
 }
 
 /**
- * `/v1/rooms/*`: idea rooms, their discussions and messages, moderation and the ask of a labelled AI
+ * `/v1/rooms/*`: rooms, their discussions and messages and the ask of a labelled AI
  * inhabitant. Handlers only authenticate (the scope guard already admitted the caller) and map the use
  * cases' outcomes; authority is rechecked inside each use case.
  */
@@ -161,14 +161,6 @@ export class RoomsController {
   }
 
   @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.moderate)
-  moderateRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.moderate).handler(async ({ input }) =>
-      value(await this.useCases.moderate(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
   @Implement(apiContract.rooms.preferences)
   preferencesRoute(@Req() request: Request) {
     return implement(apiContract.rooms.preferences).handler(async ({ input }) =>
@@ -265,14 +257,6 @@ export class RoomsController {
   }
 
   @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.hideMessage)
-  hideMessageRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.hideMessage).handler(async ({ input }) =>
-      value(await this.useCases.hideMessage(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
   @Implement(apiContract.rooms.markUseful)
   markUsefulRoute(@Req() request: Request) {
     return implement(apiContract.rooms.markUseful).handler(async ({ input }) =>
@@ -301,14 +285,6 @@ export class RoomsController {
   dismissAwayRoute(@Req() request: Request) {
     return implement(apiContract.rooms.dismissAway).handler(async ({ input }) =>
       value(await this.useCases.dismissAway(this.authority(request), input)),
-    );
-  }
-
-  @Header('Cache-Control', 'private, no-store')
-  @Implement(apiContract.rooms.reports)
-  reportsRoute(@Req() request: Request) {
-    return implement(apiContract.rooms.reports).handler(async ({ input }) =>
-      value(await this.useCases.reports(this.authority(request), input)),
     );
   }
 

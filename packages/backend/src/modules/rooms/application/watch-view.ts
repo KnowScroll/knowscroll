@@ -6,8 +6,8 @@ import {
   type WatchStartBlock,
 } from '@knowscroll/contracts';
 import type { PersonalScopeTx } from '../../identity/public.js';
-import { isModerator, roomAcceptsPosts } from '../domain/membership.js';
-import { dayStartOf, mayStop, phaseAt, startBlock, watchingShown } from '../domain/watch.js';
+import { roomAcceptsPosts } from '../domain/membership.js';
+import { dayStartOf, phaseAt, startBlock, watchingShown } from '../domain/watch.js';
 import type { EnteredRoom } from './gate.js';
 import type { RoomLock, RoomPorts } from './ports.js';
 import type { WatchSessionRow } from './watch-ports.js';
@@ -75,7 +75,7 @@ export async function sessionViewOf(
     reel: { assetId: row.assetId, assetRevision: row.assetRevision, title: row.title, durationMs: row.durationMs },
     youIn: joined.includes(owner.accountId),
     ...(person === undefined ? {} : { sharedBy: person }),
-    canStop: mayStop({ isStarter: sharer === owner.accountId, isModerator: isModerator(entered.member.role) }),
+    canStop: sharer === owner.accountId,
     ...(watching === undefined ? {} : { watching }),
   };
   return phase.kind === 'starting'

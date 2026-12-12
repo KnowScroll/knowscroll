@@ -17,8 +17,7 @@ Entries: the encounter's ⋯ (More) has "Not interested", "Report a content erro
 right-click, Shift+F10 or the menu key opens the P03 menu (`session.openFeedback`); the conversation's ⋯ has "Report {name}",
 and a long-press or screen-reader action on another person's message reports it (the browser's right-click stays the browser's, so the text can be copied); a room's message options have
 "Report this message"; the friend visit bar has "Report". A Scroll's reading surface keeps text selection and the browser's
-menu, so its only entry is ⋯. Moderators of a room see the reported messages under Moderator tools
-(`features/rooms/reported-messages.tsx`).
+menu, so its only entry is ⋯. Only the operator reads reports.
 
 How it takes part in the journey: "Not interested" saves, then moves to the next subject (`session.notInterested`); Undo removes
 the constraint and returns to the Reel left behind (`session.undoNotInterested`). A report is saved on the device, sent with

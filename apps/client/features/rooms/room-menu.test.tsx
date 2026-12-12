@@ -40,7 +40,6 @@ const scope = {} as unknown as AccountScope;
 const controller = () =>
   ({
     leave: jest.fn(),
-    moderate: jest.fn(),
     startDiscussion: jest.fn(),
     setPreferences: jest.fn(),
   }) as unknown as RoomController & {
@@ -217,10 +216,9 @@ describe('the room menu (V5_P12)', () => {
     expect(screen.getByText('This room has no written guidelines.')).toBeOnTheScreen();
   });
 
-  it('gives a moderator the moderation page and nobody else', async () => {
-    await open(member({ role: 'moderator', hasModerator: true }));
-    await fireEvent.press(screen.getByTestId('menu-moderation'));
-    expect(screen.getByText('Moderator tools')).toBeOnTheScreen();
+  it('has no moderation page: engine rooms are looked after by the operator', async () => {
+    await open(member());
+    expect(screen.queryByTestId('menu-moderation')).toBeNull();
   });
 
   it('leaves the room from the menu', async () => {

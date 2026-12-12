@@ -7,7 +7,6 @@ import {
   MESSAGE_REACTION_KINDS,
   MessageReactionKindSchema,
 } from './conversations.js';
-import { AbuseCategorySchema } from './feedback.js';
 import { CommandIdSchema, UuidSchema } from './ids.js';
 import { ResidentColourSchema, RoomIdentitySchema, RoomKitDraftSchema } from './room-identity.js';
 import {
@@ -77,7 +76,7 @@ import { ResolvedSnippetAnchorSchema, SnippetAnchorSchema, SnippetCardSchema, Th
  *
  * AI inhabitants are labelled authors of their own kind (`kind: 'ai'`), never a person. They answer when a member
  * asks and, under the room's caps, speak on their own (D-068); a message they wrote on their own carries why. Each
- * has a name from a fixed catalogue, shown beside its label. A moderator's hidden message keeps its place and number.
+ * has a name from a fixed catalogue, shown beside its label. A message the operator hid keeps its place and number.
  */
 const Version = z.literal('rooms.v1');
 const Revision = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
@@ -111,20 +110,15 @@ function isPublicLabel(value: string): boolean {
   );
 }
 
-export const RoomJoinRuleSchema = z.enum(['open', 'friends_of_members', 'invite_only']);
-export type RoomJoinRule = z.infer<typeof RoomJoinRuleSchema>;
 /**
  * What a room is: its kind is its rule set (who may join and invite, whether AI residents live there, who looks after it).
- * `library` is the six public subject rooms and goes in a later release; `engine` rooms are made by the matchmaker and `private`
- * rooms by a person.
+ * `engine` rooms are made by the matchmaker and `private` rooms by a person; no room is open to anyone.
  */
-export const RoomKindSchema = z.enum(['engine', 'private', 'library']);
+export const RoomKindSchema = z.enum(['engine', 'private']);
 export type RoomKind = z.infer<typeof RoomKindSchema>;
 /** `resting`: an engine room nobody has written in for a long time. It can be read; a member's message wakes it. */
-export const RoomStatusSchema = z.enum(['open', 'paused', 'closed', 'resting']);
+export const RoomStatusSchema = z.enum(['open', 'closed', 'resting']);
 export type RoomStatus = z.infer<typeof RoomStatusSchema>;
-export const RoomRoleSchema = z.enum(['member', 'moderator']);
-export type RoomRole = z.infer<typeof RoomRoleSchema>;
 
 /**
  * The roles an AI resident can play (v6 5.4). A role is fixed behaviour; a room writes the face on top of it. Their words are
@@ -224,8 +218,6 @@ export const RoomSummarySchema = z.strictObject({
   description: z.string().min(1).max(400),
   /** The library topic the room is about. A private room has none. */
   topic: RoomTopicSchema.optional(),
-  /** How people get in, as the kind decides it: `open` for a library room, `invite_only` for any other. */
-  joinRule: RoomJoinRuleSchema,
   status: RoomStatusSchema,
   /** The room's face (D-170): its emblem, palette, motif, motion and cast skins. */
   identity: RoomIdentitySchema.optional(),
@@ -296,7 +288,6 @@ export type RoomDiscussionSummary = z.infer<typeof RoomDiscussionSummarySchema>;
 export const RoomJoinBlockSchema = z.enum([
   'invite_only',
   'profile_needed',
-  'paused',
   'closed',
   'removed',
   /** The room already has the most people it takes. */
@@ -385,7 +376,7 @@ export const DebateVoteAcceptanceSchema = z.strictObject({
 export const ReadRoomListSchema = z.strictObject({ ...Read });
 export const RoomListItemSchema = z.strictObject({
   room: RoomSummarySchema,
-  standing: z.enum(['member', 'moderator', 'invited']),
+  standing: z.enum(['member', 'invited']),
   /** The member's own notification setting for the room; absent for a room the caller is only invited to. */
   notify: RoomNotifySchema.optional(),
   /**
@@ -679,9 +670,8 @@ export const RoomViewSchema = z.discriminatedUnion('status', [
     status: z.literal('preview'),
     room: RoomSummarySchema,
     guidelines: z.string().min(1).max(600).optional(),
-    hasModerator: z.boolean(),
     inhabitants: z.array(RoomInhabitantSchema).max(4),
-    /** The pinned discussion's title, when a moderator pinned one. */
+    /** The pinned discussion's title, when the maker pinned one. */
     pinned: DiscussionTitle.optional(),
     /** Who made the room, for a private room: an invited person is told whose it is. */
     maker: PublicPersonRefSchema.optional(),
@@ -695,9 +685,7 @@ export const RoomViewSchema = z.discriminatedUnion('status', [
     ...ScopedRead,
     status: z.literal('member'),
     room: RoomSummarySchema,
-    role: RoomRoleSchema,
     guidelines: z.string().min(1).max(600).optional(),
-    hasModerator: z.boolean(),
     inhabitants: z.array(RoomInhabitantSchema).max(4),
     /** The room's General: where a member lands. It is not in `discussions`. */
     general: RoomDiscussionSummarySchema,
@@ -737,7 +725,6 @@ export const RoomViewSchema = z.discriminatedUnion('status', [
   }),
 ]);
 export type RoomView = z.infer<typeof RoomViewSchema>;
-export type RoomReports = z.infer<typeof RoomReportsSchema>;
 
 // --- Membership -----------------------------------------------------------------------------
 
@@ -746,7 +733,6 @@ export const RoomJoinAcceptanceSchema = z.strictObject({
   ...Receipt,
   operation: z.literal('room.join'),
   roomId: UuidSchema,
-  role: RoomRoleSchema,
 });
 export const LeaveRoomSchema = z.strictObject({ ...Command, roomId: UuidSchema });
 export const RoomLeaveAcceptanceSchema = z.strictObject({
@@ -760,25 +746,6 @@ export const RoomInviteAcceptanceSchema = z.strictObject({
   ...Receipt,
   operation: z.literal('room.invite'),
   roomId: UuidSchema,
-});
-
-/** Moderator actions on the room itself. Each is checked against the caller's current role. */
-export const RoomModerationActionSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('pause') }),
-  z.strictObject({ kind: z.literal('resume') }),
-  /** Removes a person from the room. They can read nothing more and cannot join again. */
-  z.strictObject({ kind: z.literal('remove_member'), personId: UuidSchema }),
-]);
-export const ModerateRoomSchema = z.strictObject({
-  ...Command,
-  roomId: UuidSchema,
-  action: RoomModerationActionSchema,
-});
-export const RoomModerationAcceptanceSchema = z.strictObject({
-  ...Receipt,
-  operation: z.literal('room.moderate'),
-  roomId: UuidSchema,
-  action: z.enum(['pause', 'resume', 'remove_member']),
 });
 
 // --- Private rooms --------------------------------------------------------------------------
@@ -1118,12 +1085,6 @@ export const RoomMessageSchema = z.discriminatedUnion('status', [
     usefulByYou: z.literal(true).optional(),
     /** This answer earned the room a star, and it was the `place`th of its constellation (R3 F4, D-346). */
     star: RoomMessageStarSchema.optional(),
-    /**
-     * The reader is a moderator who has blocked the author. A block collapses the author's words for the
-     * reader (`blocked`), but a moderator must still be able to moderate them, so the words are sent and
-     * the client keeps them collapsed until the moderator chooses to show them.
-     */
-    blockedByYou: z.literal(true).optional(),
     /** The reactions on it, without anyone the reader blocked. A message with none omits the field. */
     reactions: RoomReactionsSchema.optional(),
     /** The message it answers; present only on a reply. */
@@ -1147,7 +1108,7 @@ export const RoomMessageSchema = z.discriminatedUnion('status', [
     card: RoomReelCardSchema,
     askedBy: PublicPersonRefSchema.optional(),
   }),
-  /** A moderator removed it. It keeps its place; a moderator can restore it. */
+  /** The operator hid it. It keeps its place and number. */
   z.strictObject({ ...MessageIdentity, status: z.literal('removed') }),
   /** Written by someone the reader has blocked: collapsed for the reader, shown as usual to everyone else (D-051). */
   z.strictObject({ ...MessageIdentity, status: z.literal('blocked') }),
@@ -1260,7 +1221,6 @@ export const DiscussionViewSchema = z.discriminatedUnion('status', [
       ...ScopedRead,
       status: z.literal('ready'),
       room: RoomSummarySchema,
-      role: RoomRoleSchema,
       /** The caller's own public profile, so a screen can set their messages apart. */
       you: PublicPersonRefSchema,
       discussion: z.strictObject({
@@ -1388,7 +1348,7 @@ export const RoomSnippetOpeningSchema = z.discriminatedUnion('status', [
 ]);
 export type RoomSnippetOpening = z.infer<typeof RoomSnippetOpeningSchema>;
 
-// --- Moderation -----------------------------------------------------------------------------
+// --- Pins -----------------------------------------------------------------------------------
 
 /** Pins a discussion at the top of the room, or lets it go. A pin changes nobody's universe, player or evidence. */
 export const PinDiscussionSchema = z.strictObject({
@@ -1405,78 +1365,27 @@ export const DiscussionPinAcceptanceSchema = z.strictObject({
   pinned: z.boolean(),
 });
 /** Removes a message from view, or restores it. The message keeps its place and number. */
-// --- Reports on room messages -----------------------------------------------------------------
-
-export const ReadRoomReportsSchema = z.strictObject({ version: Version, readId: UuidSchema, roomId: UuidSchema });
-
-/**
- * What a room's moderators may see of reports (P03, D-055): which messages in their room were reported,
- * why and when. Never who reported, what they wrote, or a report about the moderator's own message.
- * Reading it creates nothing and tells nobody.
- */
-export const RoomReportsSchema = z.strictObject({
-  version: Version,
-  scope: ConversationScopeSchema,
-  readId: UuidSchema,
-  roomId: UuidSchema,
-  /** Newest report first. */
-  reports: z
-    .array(
-      z.strictObject({
-        messageId: UuidSchema,
-        discussionId: UuidSchema,
-        discussionTitle: z.string().min(1).max(80),
-        /** The message's number in its discussion. */
-        sequence: Revision,
-        /** How many different people reported it. */
-        count: z.number().int().min(1),
-        categories: z.array(AbuseCategorySchema).min(1).max(7),
-        /** The start of the UTC day of the newest report: the day, never the time. */
-        lastReportedAt: z.iso.datetime(),
-      }),
-    )
-    .max(50),
-});
-
-export const HideRoomMessageSchema = z.strictObject({
-  ...Command,
-  roomId: UuidSchema,
-  discussionId: UuidSchema,
-  messageId: UuidSchema,
-  hidden: z.boolean(),
-});
-export const RoomMessageHidingAcceptanceSchema = z.strictObject({
-  ...Receipt,
-  operation: z.literal('discussion.hide'),
-  roomId: UuidSchema,
-  discussionId: UuidSchema,
-  messageId: UuidSchema,
-  hidden: z.boolean(),
-});
-
 // --- Stations on the map --------------------------------------------------------------------
 
 /**
- * The room stations of the caller's own map (U01, U02): a room whose topic is a system (or a planet)
+ * The room stations of the caller's own map (U01, U02): an engine room the caller is in, whose topic is a system (or a planet)
  * the caller's Geography has established, placed beside that place. A placement is personal (the same
  * room can sit beside different places on different maps) and is not membership: it exists because
  * the person's own map holds the topic, and it says nothing about who is in the room. No answer
- * counts members or shows who is online.
+ * counts members or shows who is online. A room the caller is not in has no station: nobody is told it is there.
  */
 export const ReadRoomStationsSchema = z.strictObject({ ...Read });
 export const RoomStationSchema = z.strictObject({
   room: RoomSummarySchema,
-  /** `none` is an outsider: the station opens the room's preview. */
-  standing: z.enum(['member', 'moderator', 'invited', 'none']),
   /** The caller's own objects the station sits beside: always a system, and the planet when the topic is one. */
   placement: z.strictObject({ systemId: UuidSchema, planetId: UuidSchema.optional() }),
   /**
-   * The room's sky, for a member or moderator of the room only (D-174): stars lit, whether a constellation is finished and
+   * The room's sky, for a member of the room (D-174): stars lit, whether a constellation is finished and
    * its name. Room-level facts that name no person; an outsider's station carries none.
    */
   sky: RoomSkySchema.optional(),
   /**
-   * What is on in the room (D-178, D-268), for a member or moderator only: a Reel watched together. The station says so on their
+   * What is on in the room (D-178, D-268), for a member: a Reel watched together. The station says so on their
    * map. A room's activity is not shown to people who have not joined it. Names no person and no number.
    */
   live: z.enum(['reel']).optional(),
@@ -1562,7 +1471,7 @@ export const ROOM_THREADS_LISTED_MAX = 6;
 export const ROOM_MEMBERS_LISTED_MAX = 20;
 
 /**
- * What a row of the channel list is: General, the Feed, a topic a moderator pinned (a channel of its own), or a thread (a Scroll's
+ * What a row of the channel list is: General, the Feed, a topic the maker pinned (a channel of its own), or a thread (a Scroll's
  * thread, a question, a debate, any other topic). It decides the row's icon and the one small line under its name.
  */
 export const RoomChannelKindSchema = z.enum(['general', 'feed', 'pinned', 'scroll', 'question', 'debate', 'topic']);
@@ -1761,8 +1670,6 @@ export const roomsRoomContract = {
   topics: roomsPost('/v1/rooms/topics/list', ReadRoomTopicsSchema, RoomTopicsSchema),
   channels: roomsPost('/v1/rooms/channels/read', ReadRoomChannelsSchema, RoomChannelsSchema),
   people: roomsPost('/v1/rooms/members/read', ReadRoomMembersSchema, RoomMembersSchema),
-  moderate: roomsPost('/v1/rooms/moderate', ModerateRoomSchema, RoomModerationAcceptanceSchema),
-  reports: roomsPost('/v1/rooms/reports', ReadRoomReportsSchema, RoomReportsSchema),
   stations: roomsPost('/v1/rooms/stations', ReadRoomStationsSchema, RoomStationsSchema),
 };
 
@@ -1797,7 +1704,6 @@ export const roomsDiscussionContract = {
   send: roomsPost('/v1/rooms/discussions/send', SendRoomMessageSchema, RoomMessageAcceptanceSchema),
   openSnippet: roomsPost('/v1/rooms/discussions/snippets/open', OpenRoomSnippetSchema, RoomSnippetOpeningSchema),
   pin: roomsPost('/v1/rooms/discussions/pin', PinDiscussionSchema, DiscussionPinAcceptanceSchema),
-  hideMessage: roomsPost('/v1/rooms/discussions/hide', HideRoomMessageSchema, RoomMessageHidingAcceptanceSchema),
   markUseful: roomsPost('/v1/rooms/discussions/useful', MarkUsefulSchema, UsefulAcceptanceSchema),
   react: roomsPost('/v1/rooms/discussions/react', ReactToRoomMessageSchema, RoomReactionAcceptanceSchema),
   askInhabitant: roomsPost('/v1/rooms/inhabitants/ask', AskInhabitantSchema, InhabitantAskAcceptanceSchema),
@@ -2047,11 +1953,5 @@ export const ROOM_COUNT_AND_ACTIVITY_FIELDS: readonly {
     view: 'ready',
     path: 'content.sequence.total',
     why: "how many Parts the discussion's series has: a fact about content, not people",
-  },
-  {
-    route: 'reports',
-    view: undefined,
-    path: 'reports.count',
-    why: 'how many different people reported a message, for its moderators only (D-055)',
   },
 ];

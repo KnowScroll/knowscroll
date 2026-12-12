@@ -247,7 +247,7 @@ export interface ReplyGroup {
 
 /**
  * How many replies a reader's thread shows under a post (D-299): a reply from someone the reader blocked is a collapsed marker and a
- * reply an Off reader is told nothing of is a muted one, so neither counts for them. A moderator's removal is not a reply at all.
+ * reply an Off reader is told nothing of is a muted one, so neither counts for them. The operator hiding a message is not a reply at all.
  */
 export function repliesShownTo(
   groups: readonly ReplyGroup[],

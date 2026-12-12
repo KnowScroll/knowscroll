@@ -21,27 +21,19 @@ describe('who may invite', () => {
   });
 
   it('lets no one invite into a kind that has no invitations', () => {
-    expect(mayInvite('library', { invitesOpen: true, isMaker: false })).toBe(false);
+    expect(mayInvite('engine', { invitesOpen: true, isMaker: false })).toBe(false);
     expect(mayInvite('engine', { invitesOpen: true, isMaker: true })).toBe(false);
   });
 });
 
 describe('who looks after a room', () => {
-  const nobody = { isMaker: false, isModerator: false };
-  it('is the maker of a private room, and never a moderator there', () => {
-    expect(mayLookAfter('private', { ...nobody, isMaker: true })).toBe(true);
-    expect(mayLookAfter('private', nobody)).toBe(false);
-    expect(mayLookAfter('private', { ...nobody, isModerator: true })).toBe(false);
-  });
-
-  it('is a moderator of a library room, and never a maker', () => {
-    expect(mayLookAfter('library', { ...nobody, isModerator: true })).toBe(true);
-    expect(mayLookAfter('library', nobody)).toBe(false);
-    expect(mayLookAfter('library', { ...nobody, isMaker: true })).toBe(false);
+  it('is the maker of a private room, and no other member', () => {
+    expect(mayLookAfter('private', { isMaker: true })).toBe(true);
+    expect(mayLookAfter('private', { isMaker: false })).toBe(false);
   });
 
   it('is the operator of an engine room, who is no member', () => {
-    expect(mayLookAfter('engine', { isMaker: true, isModerator: true })).toBe(false);
+    expect(mayLookAfter('engine', { isMaker: true })).toBe(false);
   });
 });
 
@@ -57,7 +49,6 @@ describe('how many people a room holds', () => {
   it('fits people up to the limit and no more', () => {
     expect(fitsInRoom({ current: 18, adding: 2, limit: 20 })).toBe(true);
     expect(fitsInRoom({ current: 18, adding: 3, limit: 20 })).toBe(false);
-    expect(fitsInRoom({ current: 500, adding: 500, limit: null })).toBe(true);
   });
 });
 
@@ -95,8 +86,9 @@ describe('who becomes the maker when the maker goes', () => {
 });
 
 describe('who may see a room they are not in', () => {
-  it('shows a library room to anyone', () => {
-    expect(strangerMayPreview('library', { invited: false, removed: false })).toBe(true);
+  it('shows an engine room to nobody outside it, invited or not', () => {
+    expect(strangerMayPreview('engine', { invited: true, removed: false })).toBe(false);
+    expect(strangerMayPreview('engine', { invited: false, removed: false })).toBe(false);
   });
 
   it('shows a private room only to a person with an invitation who was not removed', () => {

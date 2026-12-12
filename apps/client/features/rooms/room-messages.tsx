@@ -78,7 +78,7 @@ const titleOf = (card: ConversationContentProjection): string | undefined =>
       ? card.current.metadata.title
       : undefined;
 
-/** What the person can do with a message beyond reading it, found from the message and their role. */
+/** What the person can do with a message beyond reading it, found from the message. */
 export interface MessageActions {
   readonly canStartThread: boolean;
   /** A message with words, not a card or a topic's card, can begin a topic (D-167). */
@@ -87,7 +87,6 @@ export interface MessageActions {
   readonly canAsk: boolean;
   /** Anyone can mark a message Useful that is not their own; a resident's answer included. */
   readonly canUseful: boolean;
-  readonly canModerate: boolean;
   /** Anyone can report a message that is not their own, an AI inhabitant's included (P03). */
   readonly canReport: boolean;
 }
@@ -105,29 +104,23 @@ export function isGapLine(message: RoomMessage): boolean {
   );
 }
 
-export function actionsFor(
-  message: RoomMessage,
-  role: 'member' | 'moderator',
-  ownPersonId: string | undefined,
-): MessageActions {
+export function actionsFor(message: RoomMessage, ownPersonId: string | undefined): MessageActions {
   const isCard = message.status === 'available' && message.body.kind === 'content';
   const mine =
     message.status === 'available' && message.author.kind === 'person' && message.author.personId === ownPersonId;
-  const collapsed = message.status === 'available' && message.blockedByYou === true;
-  const available = message.status === 'available' && !collapsed;
+  const available = message.status === 'available';
   return {
     canStartThread: isCard,
     canStartTopic: available && message.body.kind === 'text',
     canAsk: available && message.body.kind !== 'topic' && message.suggestion !== 'conversation' && !isGapLine(message),
     canUseful: available && !mine && message.body.kind !== 'topic',
-    canModerate: role === 'moderator' && (message.status === 'removed' || message.status === 'available'),
     canReport: message.status === 'available' && !mine,
   };
 }
 
-/** A message that is shown, other than a topic's card, can be replied to and reacted to: a resident's too (never a collapsed one). */
+/** A message that is shown, other than a topic's card, can be replied to and reacted to: a resident's too. */
 export function canReplyOrReact(message: RoomMessage): boolean {
-  return message.status === 'available' && message.blockedByYou !== true && message.body.kind !== 'topic';
+  return message.status === 'available' && message.body.kind !== 'topic';
 }
 
 /** A card for current content shared into the discussion (not an anchored moment). */
@@ -408,7 +401,6 @@ function OutgoingBubble({
 export interface RoomMessagesProps {
   readonly state: RoomDiscussionState;
   readonly controller: RoomDiscussionController;
-  readonly role: 'member' | 'moderator';
   /** The caller's own public person ID: their messages sit on the right. */
   readonly ownPersonId: string | undefined;
   readonly episodes: readonly ThreadEpisode[];
@@ -417,7 +409,7 @@ export interface RoomMessagesProps {
   readonly onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   readonly onOpenSnippet: (messageId: string) => void;
   readonly onStartThread: (messageId: string) => void;
-  /** Opens the message's actions (moderator tools, starting a thread). */
+  /** Opens the message's actions (starting a thread, replying, reporting). */
   readonly onActions: (message: RoomMessage) => void;
   /** The room's own figures for its topics, read with the room: what a topic card says about its topic. */
   readonly topics?: ReadonlyMap<string, RoomDiscussionSummary>;
@@ -456,7 +448,6 @@ const noop = () => undefined;
 export function RoomMessages({
   state,
   controller,
-  role,
   ownPersonId,
   episodes,
   series,
@@ -503,8 +494,7 @@ export function RoomMessages({
   };
   const mineOf = (message: RoomMessage) =>
     message.status === 'available' && message.author.kind === 'person' && message.author.personId === ownPersonId;
-  // A moderator who blocked an author still has to moderate them: their words arrive collapsed, and stay so
-  // until the moderator asks to see them (on this screen only; nothing is remembered).
+  // The messages the reader asked to see in full, a Quieter reader's folded ones (on this screen only; nothing is remembered).
   const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set());
   const toggleShown = (messageId: string) =>
     setShown((current) => {
@@ -512,8 +502,6 @@ export function RoomMessages({
       if (!next.delete(messageId)) next.add(messageId);
       return next;
     });
-  const collapsedOf = (message: RoomMessage) =>
-    message.status === 'available' && message.blockedByYou === true && !shown.has(message.messageId);
   // A Quieter reader sees a resident's unprompted message as one line until they ask for the words.
   const foldedOf = (message: RoomMessage) =>
     message.status === 'available' && message.folded === true && !shown.has(message.messageId);
@@ -557,7 +545,7 @@ export function RoomMessages({
             {group.items.map((message) => {
               // A resident spoke on its own and this reader's AI level is Off: nothing is drawn, not even a marker.
               if (message.status === 'muted') return null;
-              const actions = actionsFor(message, role, ownPersonId);
+              const actions = actionsFor(message, ownPersonId);
               const mine = mineOf(message);
               const folded = foldedOf(message);
               const quietWords = sceneQuietWords(state.messages, state.messages.indexOf(message));
@@ -590,7 +578,7 @@ export function RoomMessages({
                       name={feedAuthorName(message.author)}
                       onShow={() => toggleShown(message.messageId)}
                     />
-                  ) : message.status === 'available' && !collapsedOf(message) ? (
+                  ) : message.status === 'available' ? (
                     message.author.kind !== 'person' ? (
                       <ResidentHeader
                         name={feedAuthorName(message.author)}
@@ -611,17 +599,11 @@ export function RoomMessages({
                       </View>
                     )
                   ) : null}
-                  {message.status === 'available' &&
-                  !folded &&
-                  !collapsedOf(message) &&
-                  message.mentionsYou === true ? (
+                  {message.status === 'available' && !folded && message.mentionsYou === true ? (
                     <Tag variant="part" label="Mentions you" />
                   ) : null}
                   {folded ? null : (
-                    <RowSwipe
-                      message={message}
-                      onReply={canReplyOrReact(message) && !collapsedOf(message) ? onReply : undefined}
-                    >
+                    <RowSwipe message={message} onReply={canReplyOrReact(message) ? onReply : undefined}>
                       <MessageLine
                         sequence={message.sequence}
                         hasActions={
@@ -629,24 +611,12 @@ export function RoomMessages({
                           actions.canStartTopic ||
                           actions.canAsk ||
                           actions.canUseful ||
-                          actions.canModerate ||
                           actions.canReport ||
                           canReplyOrReact(message)
                         }
                         onActions={() => onActions(message)}
                       >
-                        {message.status === 'available' && collapsedOf(message) ? (
-                          <View style={styles.collapsed} testID="blocked-collapsed">
-                            <Marker words="A message from someone you blocked" mine={false} />
-                            <Button
-                              label="Show for moderation"
-                              size="sm"
-                              variant={quiet}
-                              onPress={() => toggleShown(message.messageId)}
-                              testID={`show-blocked-${message.messageId}`}
-                            />
-                          </View>
-                        ) : message.status === 'available' ? (
+                        {message.status === 'available' ? (
                           <>
                             <Bubble
                               message={message}
@@ -713,24 +683,11 @@ export function RoomMessages({
                               </Text>
                             ) : null}
                             {message.star === undefined ? null : <StarCard star={message.star} />}
-                            {message.blockedByYou === true ? (
-                              <View style={styles.revealed}>
-                                <Text variant="metaS" color={ink}>
-                                  You blocked this person. Shown for moderation.
-                                </Text>
-                                <Button
-                                  label="Hide again"
-                                  size="sm"
-                                  variant={quiet}
-                                  onPress={() => toggleShown(message.messageId)}
-                                />
-                              </View>
-                            ) : null}
                           </>
                         ) : message.status === 'reel_card' ? (
                           <PostedReelCard card={message.card} askedBy={message.askedBy} onOpenReel={onOpenReel} />
                         ) : message.status === 'removed' ? (
-                          <Marker words="Message removed by the moderator" mine={false} />
+                          <Marker words="Message removed by the team" mine={false} />
                         ) : message.status === 'blocked' ? (
                           <Marker words="A message from someone you blocked" mine={false} />
                         ) : (
@@ -858,8 +815,6 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
   lineBody: { flex: 1 },
   hidden: { opacity: 0 },
-  collapsed: { gap: spacing[1], alignItems: 'flex-start' },
-  revealed: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing[2] },
   bubble: {
     maxWidth: '82%',
     gap: spacing[2],

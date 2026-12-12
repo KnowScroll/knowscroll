@@ -11,25 +11,14 @@ import { MatchNotifySwitch } from './match-notify-switch';
 import { NotifyChoices } from './notify-sheet';
 import { InvitePage, MembersPage, NameAndLookPage } from './private-room-pages';
 import { discussionHref } from './room-links';
-import { ModeratorTools, RULE_WORDS, WhoIsHere } from './room-parts';
+import { WhoIsHere } from './room-parts';
 import type { RoomWorkspaceValue } from './room-workspace-context';
 import { SkyContent } from './sky-content';
 import { TopicsList } from './topics-list';
 
 type Member = Extract<RoomView, { status: 'member' }>;
 type Page =
-  | 'root'
-  | 'leave-last'
-  | 'about'
-  | 'ai'
-  | 'notify'
-  | 'pins'
-  | 'sky'
-  | 'moderation'
-  | 'invite'
-  | 'members'
-  | 'name-look'
-  | 'delete';
+  'root' | 'leave-last' | 'about' | 'ai' | 'notify' | 'pins' | 'sky' | 'invite' | 'members' | 'name-look' | 'delete';
 
 const LEVEL_WORDS: Record<RoomAiLevel, string> = { lively: 'Lively', quieter: 'Quieter', off: 'Off' };
 
@@ -165,8 +154,8 @@ function privateLine(view: Member): string {
 }
 
 /**
- * The room menu (V5_P12): About and guidelines, AI here (only in a room that has residents), Pins, Room sky, Notifications, a moderator's
- * tools and Leave. A private room's menu is its own (V6_P12): the maker has Invite friends, Members, Name and look, Pins,
+ * The room menu (V5_P12): About and guidelines, AI here (only in a room that has residents), Pins, Room sky, Notifications
+ * and Leave. A private room's menu is its own (V6_P12): the maker has Invite friends, Members, Name and look, Pins,
  * Notifications and Leave; another member has Invite friends (while the maker allows it), Members, Pins, Notifications and Leave.
  * A private room has no residents, no sky and no written guidelines, so none of those rows is there. It opens from the room's list, or from a desktop's channel head. It is where the AI notice lives for good after it was
  * shown once, and where the member's own AI level, keep-out choice and notification choice (V6_P08) are changed. Sharing into the room is
@@ -197,7 +186,6 @@ export function RoomMenu({
     onClose();
   };
   const pinned = view.discussions.filter((item) => item.pinned).length;
-  const moderator = view.role === 'moderator';
   const privateRoom = view.room.kind === 'private';
   const maker = view.you.isMaker === true;
   return (
@@ -285,9 +273,6 @@ export function RoomMenu({
         </PageFrame>
       ) : page === 'root' ? (
         <View style={styles.list}>
-          <Text variant="meta" color={content.ink2}>
-            {RULE_WORDS[view.room.joinRule]}
-          </Text>
           <MenuRow label="About and guidelines" onPress={() => setPage('about')} testID="menu-about" />
           {view.inhabitants.length === 0 ? null : (
             <MenuRow
@@ -310,9 +295,6 @@ export function RoomMenu({
             onPress={() => setPage('notify')}
             testID="menu-notify"
           />
-          {moderator ? (
-            <MenuRow label="Moderation" onPress={() => setPage('moderation')} testID="menu-moderation" />
-          ) : null}
           <Button
             label="Leave room"
             variant="ghost"
@@ -342,7 +324,7 @@ export function RoomMenu({
           <Text variant="bodyS" color={content.ink2}>
             {view.room.description}
           </Text>
-          <WhoIsHere hasModerator={view.hasModerator} inhabitants={view.inhabitants} />
+          <WhoIsHere inhabitants={view.inhabitants} />
           <Text variant="ui">Guidelines</Text>
           <Text variant="bodyS" color={content.ink2}>
             {view.guidelines ?? 'This room has no written guidelines.'}
@@ -372,7 +354,7 @@ export function RoomMenu({
         <PageFrame title="Pins" onBack={() => setPage('root')}>
           <TopicsList scope={scope} view={view} controller={controller} state={state} pinnedOnly closeSheet={close} />
         </PageFrame>
-      ) : page === 'sky' ? (
+      ) : (
         <PageFrame title="Room sky" onBack={() => setPage('root')}>
           <SkyContent
             scope={scope}
@@ -381,10 +363,6 @@ export function RoomMenu({
               closeThen(close, () => router.push(discussionHref(view.room.roomId, discussionId)))
             }
           />
-        </PageFrame>
-      ) : (
-        <PageFrame title="Moderation" onBack={() => setPage('root')}>
-          <ModeratorTools scope={scope} view={view} controller={controller} state={state} />
         </PageFrame>
       )}
     </BottomSheet>

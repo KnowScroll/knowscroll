@@ -12,7 +12,6 @@ import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import {
   hideMessage,
   joined,
-  makeModerator,
   memberView,
   reactTo,
   readDiscussion,
@@ -42,7 +41,7 @@ describe('replies, reactions and stored mentions (real PostgreSQL)', () => {
     await database.drop();
   });
 
-  /** A room with three members, a moderator among them is not needed unless asked. */
+  /** An engine room with three members. */
   async function gathering() {
     world.clock.now = START;
     const { roomId, slug } = await seedRoom(world);
@@ -133,7 +132,7 @@ describe('replies, reactions and stored mentions (real PostgreSQL)', () => {
       const message = await availableOf(room.asha, room.roomId, room.general, reply.messageId);
       expect(message.replyTo).toMatchObject({
         messageId: spoken.messageId,
-        original: { status: 'available', author: { kind: 'ai', residentId: 'r1', role: 'explainer', name: 'Nova' } },
+        original: { status: 'available', author: { kind: 'ai', residentId: 'r1', role: 'explainer', name: 'Vega' } },
       });
     });
 
@@ -144,9 +143,7 @@ describe('replies, reactions and stored mentions (real PostgreSQL)', () => {
       const other = await gathering();
       const foreign = unwrap(await say(world, other.asha, other.roomId, other.general, 'In another room'));
       const hidden = unwrap(await say(world, room.asha, room.roomId, room.general, 'Soon hidden'));
-      const moderator = (await joined(world, room.roomId, 1))[0]!;
-      await makeModerator(world, room.slug, moderator);
-      unwrap(await hideMessage(world, moderator, room.roomId, room.general, hidden.messageId));
+      expect(await hideMessage(world, room.roomId, hidden.messageId)).toBe('hidden');
       const before = await messageCount(room.general);
       for (const target of [elsewhere.messageId, foreign.messageId, hidden.messageId, randomUUID()]) {
         const refused = await replyTo(world, room.ravi, room.roomId, room.general, target, 'does not land');
@@ -198,9 +195,7 @@ describe('replies, reactions and stored mentions (real PostgreSQL)', () => {
         original: { status: 'unavailable' },
       });
       expect(JSON.stringify(await view(room.asha, room.roomId, room.general))).not.toContain('Words that will go');
-      const moderator = (await joined(world, room.roomId, 1))[0]!;
-      await makeModerator(world, room.slug, moderator);
-      unwrap(await hideMessage(world, moderator, room.roomId, room.general, original.messageId));
+      expect(await hideMessage(world, room.roomId, original.messageId)).toBe('hidden');
       expect((await availableOf(room.kenji, room.roomId, room.general, reply.messageId)).replyTo?.original).toEqual({
         status: 'unavailable',
       });
@@ -259,7 +254,7 @@ describe('replies, reactions and stored mentions (real PostgreSQL)', () => {
 
     it('can be put on a resident’s message, and by the person who wrote the message', async () => {
       const room = await gathering();
-      const spoken = await residentSays(room.general, 'Nova explains');
+      const spoken = await residentSays(room.general, 'Vega explains');
       unwrap(await reactTo(world, room.asha, room.roomId, room.general, spoken.messageId, 'mind_blown'));
       const own = unwrap(await say(world, room.asha, room.roomId, room.general, 'Mine'));
       unwrap(await reactTo(world, room.asha, room.roomId, room.general, own.messageId, 'ha'));
@@ -271,9 +266,7 @@ describe('replies, reactions and stored mentions (real PostgreSQL)', () => {
       const other = await gathering();
       const foreign = unwrap(await say(world, other.asha, other.roomId, other.general, 'Over there'));
       const hidden = unwrap(await say(world, room.asha, room.roomId, room.general, 'Soon hidden'));
-      const moderator = (await joined(world, room.roomId, 1))[0]!;
-      await makeModerator(world, room.slug, moderator);
-      unwrap(await hideMessage(world, moderator, room.roomId, room.general, hidden.messageId));
+      expect(await hideMessage(world, room.roomId, hidden.messageId)).toBe('hidden');
       const topic = await startTopic(world, room.asha, room.roomId);
       const inTopic = unwrap(await say(world, room.asha, room.roomId, topic, 'In the topic'));
       for (const [discussionId, messageId] of [
@@ -341,7 +334,7 @@ describe('replies, reactions and stored mentions (real PostgreSQL)', () => {
 
     it('stores a member by handle and a resident by name, draws them as chips for everyone and tints the message for the person named', async () => {
       const room = await gathering();
-      const text = `@${handle(room.kenji)}, ask @Nova about tides`;
+      const text = `@${handle(room.kenji)}, ask @Vega about tides`;
       const sent = unwrap(await say(world, room.asha, room.roomId, room.general, text));
       const length = handle(room.kenji).length + 1;
       expect(await mentionRows(room.general)).toEqual([
@@ -370,8 +363,8 @@ describe('replies, reactions and stored mentions (real PostgreSQL)', () => {
             kind: 'ai',
             residentId: 'r1',
             role: 'explainer',
-            name: 'Nova',
-            colour: 'sun',
+            name: 'Vega',
+            colour: 'mint',
             label: 'AI · Explainer',
           },
           start: length + 6,
@@ -395,7 +388,7 @@ describe('replies, reactions and stored mentions (real PostgreSQL)', () => {
       const room = await gathering();
       const queued = world.queued.length;
       const message = unwrap(
-        await say(world, room.asha, room.roomId, room.general, `@${handle(room.ravi)} and @halley, @Nova too`),
+        await say(world, room.asha, room.roomId, room.general, `@${handle(room.ravi)} and @rook, @Vega too`),
       );
       expect(world.queued).toHaveLength(queued + 1);
       const turns = await world.db
@@ -429,7 +422,7 @@ describe('replies, reactions and stored mentions (real PostgreSQL)', () => {
 
     it('reads a name followed by a dot as the name alone, and a dotted handle whole', async () => {
       const room = await gathering();
-      const text = `@Nova.thanks and @${handle(room.kenji)}.`;
+      const text = `@Vega.thanks and @${handle(room.kenji)}.`;
       unwrap(await say(world, room.asha, room.roomId, room.general, text));
       const rows = await mentionRows(room.general);
       expect(rows.map((row) => [row.start_at, row.length, row.target_kind])).toEqual([
@@ -457,32 +450,29 @@ describe('replies, reactions and stored mentions (real PostgreSQL)', () => {
 
     it('stores the mention of a person who blocked the author, shows its chip to others and tints nothing for the blocker', async () => {
       const room = await gathering();
-      const moderator = (await joined(world, room.roomId, 1))[0]!;
-      await makeModerator(world, room.slug, moderator);
+      const lena = (await joined(world, room.roomId, 1))[0]!;
       unwrap(await friendCommand(world.friends, room.kenji, room.ravi, 'block'));
-      unwrap(await friendCommand(world.friends, moderator, room.ravi, 'block'));
+      unwrap(await friendCommand(world.friends, lena, room.ravi, 'block'));
       const sent = unwrap(
         await say(
           world,
           room.ravi,
           room.roomId,
           room.general,
-          `@${handle(room.kenji)} @${handle(moderator)} are you there?`,
+          `@${handle(room.kenji)} @${handle(lena)} are you there?`,
         ),
       );
       // Stored all the same: the author never learns of the block.
       expect(await mentionRows(room.general)).toHaveLength(2);
       expect((await availableOf(room.asha, room.roomId, room.general, sent.messageId)).mentions).toHaveLength(2);
       expect((await availableOf(room.ravi, room.roomId, room.general, sent.messageId)).mentions).toHaveLength(2);
-      // The blocker reads it collapsed, with no words and no tint.
-      const collapsed = (await view(room.kenji, room.roomId, room.general)).messages.find(
-        (item) => item.messageId === sent.messageId,
-      );
-      expect(collapsed).toEqual({ messageId: sent.messageId, sequence: sent.messageSequence, status: 'blocked' });
-      // A moderator who blocked the author gets the words to moderate, flagged, and still no tint.
-      const flagged = await availableOf(moderator, room.roomId, room.general, sent.messageId);
-      expect(flagged.blockedByYou).toBe(true);
-      expect(flagged.mentionsYou).toBeUndefined();
+      // Each blocker reads it collapsed, with no words and no tint.
+      for (const blocker of [room.kenji, lena]) {
+        const collapsed = (await view(blocker, room.roomId, room.general)).messages.find(
+          (item) => item.messageId === sent.messageId,
+        );
+        expect(collapsed).toEqual({ messageId: sent.messageId, sequence: sent.messageSequence, status: 'blocked' });
+      }
     });
 
     it('shows nothing of a message that became a tombstone, its chips included', async () => {

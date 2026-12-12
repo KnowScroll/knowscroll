@@ -1,4 +1,4 @@
-/** The installed API and a real PostgreSQL: an idea room over HTTP, from preview to a moderator's pin. */
+/** The installed API and a real PostgreSQL: a private room over HTTP from invitation to the maker's pin, and an engine room as a place. */
 import { randomUUID } from 'node:crypto';
 import { io, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -10,9 +10,7 @@ import {
   type ScopeChangedHint,
 } from '@knowscroll/contracts';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
-import { planSnapshot } from '@knowscroll/backend/modules/content';
-import { libraryRoomSeeds } from '@knowscroll/backend/modules/rooms';
-import { seedRooms, setRoomModerator } from '@knowscroll/backend/modules/rooms/nest-providers';
+import { writeRoomCast } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { apiClient } from '../support/api-client.js';
 import { createEmptyDatabase } from '../support/empty-database.js';
 import { seedKeepSessions } from '../support/keep-fixture.js';
@@ -22,16 +20,25 @@ import { seedAuthoredGeography } from '../support/visit-world.js';
 
 const version = 'rooms.v1' as const;
 const messageCanary = 'PRIVATE-ROOM-MESSAGE-CANARY';
+/** A look a person may give a private room: a kit of the closed vocabulary whose palette reads. */
+const look = {
+  palette: { ground: 'midnight', accent: 'sun', ink: 'cream' },
+  emblem: { frame: 'circle', glyph: 'ringed-planet' },
+  motif: 'constellation',
+  motion: 'twinkle',
+  cast: { explainer: 'star', skeptic: 'hourglass' },
+} as const;
 
 type Person = Friend & { tokens: Awaited<ReturnType<typeof seedKeepSessions>> };
 
-describe('idea rooms over the installed API (disposable accounts)', () => {
+describe('rooms over the installed API (disposable accounts)', () => {
   let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
   let db: DatabaseHandle<Database>;
   let api: ReleaseProcess;
   let origin: string;
   let a: Person;
   let b: Person;
+  /** An engine room both people are in, written straight to its rows as the matchmaker leaves one. */
   let roomId: string;
   const slug = 'machine-learning';
   const secrets = new Set<string>();
@@ -70,17 +77,43 @@ describe('idea rooms over the installed API (disposable accounts)', () => {
     };
     a = await withSessions(friends.a);
     b = await withSessions(friends.b);
-    // The operator's seed: one room for each library system, with nobody in it.
-    await seedRooms(db.db, [...libraryRoomSeeds(planSnapshot())], new Date());
-    const row = await db.db
-      .selectFrom('rooms.rooms')
-      .select('room_id')
-      .where('slug', '=', slug)
-      .executeTakeFirstOrThrow();
-    roomId = row.room_id;
-    expect(await setRoomModerator(db.db, { slug, accountId: a.accountId, moderator: true, now: new Date() })).toBe(
-      'set',
-    );
+    roomId = randomUUID();
+    const now = new Date();
+    await db.db
+      .insertInto('rooms.rooms')
+      .values({
+        room_id: roomId,
+        slug: `ci-engine-${roomId.slice(0, 8)}`,
+        name: 'CI engine room',
+        description: 'A CI engine room about machine learning.',
+        kind: 'engine',
+        topic_kind: 'system',
+        topic_id: slug,
+        status: 'open',
+        made_for: 2,
+        opened_at: now,
+        created_at: now,
+      })
+      .execute();
+    await db.db
+      .insertInto('rooms.discussions')
+      .values({
+        discussion_id: randomUUID(),
+        room_id: roomId,
+        kind: 'general',
+        title: 'General',
+        last_activity_at: now,
+        created_at: now,
+      })
+      .execute();
+    expect(await writeRoomCast(db.db, { roomId, roles: ['explainer', 'skeptic'], now })).toMatchObject({
+      kind: 'written',
+    });
+    for (const person of [a, b])
+      await db.db
+        .insertInto('rooms.members')
+        .values({ room_id: roomId, account_id: person.accountId, joined_at: now, ai_level: 'lively' })
+        .execute();
   });
 
   afterAll(async () => {
@@ -98,23 +131,36 @@ describe('idea rooms over the installed API (disposable accounts)', () => {
 
   const clientOf = (person: Person) => apiClient(origin, `Bearer ${person.tokens.native}`, `${person.accountId}:1`);
 
-  it('runs the path: preview an empty room, join, start a discussion, talk, and pin it as moderator', async () => {
-    // A person who is not yet a member sees the room as it is: nobody in it, nothing said.
-    const preview = await clientOf(b).rooms.read({ version, readId: randomUUID(), roomId });
-    expect(preview).toMatchObject({ status: 'preview', room: { roomId, topic: { kind: 'system', id: slug } } });
+  it('runs the path: invite, preview, join, start a discussion, talk, and pin it as the maker', async () => {
+    // `a` makes a private room and invites `b`, who is `a`'s friend.
+    const made = await clientOf(a).rooms.createPrivate({
+      version,
+      commandId: randomUUID(),
+      name: 'Sunday gang',
+      look,
+      friendPersonIds: [b.person.personId],
+    });
+    const privateId = made.roomId;
+    // The invited person sees the room as it is: who made it, nobody joined, nothing said.
+    const preview = await clientOf(b).rooms.read({ version, readId: randomUUID(), roomId: privateId });
+    expect(preview).toMatchObject({
+      status: 'preview',
+      invited: true,
+      room: { roomId: privateId, kind: 'private' },
+      maker: { personId: a.person.personId },
+    });
     expect(JSON.stringify(preview)).not.toMatch(/online|memberCount|messageCount/i);
 
-    // The operator named `a` the moderator, which makes `a` a member; `b` joins by the room's open rule.
-    const joined = await clientOf(b).rooms.join({ version, commandId: randomUUID(), roomId });
+    const joined = await clientOf(b).rooms.join({ version, commandId: randomUUID(), roomId: privateId });
     expect(joined).toMatchObject({ outcome: 'accepted', replayed: false });
 
     const started = await clientOf(b).rooms.createDiscussion({
       version,
       commandId: randomUUID(),
-      roomId,
+      roomId: privateId,
       start: { kind: 'topic', title: 'Where should it run?' },
     });
-    const ids = { roomId, discussionId: started.discussionId };
+    const ids = { roomId: privateId, discussionId: started.discussionId };
     await clientOf(b).rooms.send({
       version,
       commandId: randomUUID(),
@@ -127,7 +173,7 @@ describe('idea rooms over the installed API (disposable accounts)', () => {
     expect(seen.messages).toMatchObject([{ status: 'available', author: { kind: 'person' }, body: { kind: 'text' } }]);
     expect(JSON.stringify(seen)).not.toMatch(/position|playhead|presence/i);
 
-    // Only the moderator may pin.
+    // Only the maker may pin.
     const refused = await fetch(origin + '/v1/rooms/discussions/pin', {
       method: 'POST',
       headers: {
@@ -142,19 +188,17 @@ describe('idea rooms over the installed API (disposable accounts)', () => {
     expect(SocialProblemSchema.parse(await refused.json()).code).toBe('SHARING_UNAVAILABLE');
 
     await clientOf(a).rooms.pin({ version, commandId: randomUUID(), ...ids, pinned: true });
-    const room = await clientOf(b).rooms.read({ version, readId: randomUUID(), roomId });
+    const room = await clientOf(b).rooms.read({ version, readId: randomUUID(), roomId: privateId });
     if (room.status !== 'member') throw new Error('CI room view');
     expect(room.discussions[0]).toMatchObject({ discussionId: started.discussionId, pinned: true });
   });
 
   it('places a station beside the system of the person’s own map', async () => {
-    // The room's station: only on a map that holds its system; a person with no map has none.
+    // The room's station: only on a map that holds its system, and only for a member; a person with no map has none.
     expect(await clientOf(b).rooms.stations({ version, readId: randomUUID() })).toMatchObject({ stations: [] });
     const seeded = await seedAuthoredGeography(db.db, b, [{ conceptId: slug, label: 'Machine learning', planets: [] }]);
     const stations = await clientOf(b).rooms.stations({ version, readId: randomUUID() });
-    expect(stations.stations).toMatchObject([
-      { room: { roomId }, standing: 'member', placement: { systemId: seeded.systems[0]?.id } },
-    ]);
+    expect(stations.stations).toMatchObject([{ room: { roomId }, placement: { systemId: seeded.systems[0]?.id } }]);
   });
 
   describe('the room as a place, over the API and the socket (v3 R-1)', () => {

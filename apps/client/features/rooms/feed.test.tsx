@@ -330,7 +330,7 @@ describe('a resident’s profile', () => {
   it('says there is nothing remembered yet, and who wrote it when there is', async () => {
     await open(feed());
     expect(screen.getByTestId('resident-memory-text')).toHaveTextContent(has('Nothing yet.'));
-    // Nobody edits it: a moderator no longer replaces what the residents remember.
+    // Nobody edits it: what the residents remember is theirs alone.
     expect(screen.queryByTestId('memory-editor')).not.toBeOnTheScreen();
   });
 

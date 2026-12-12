@@ -170,7 +170,7 @@ export interface RoomWatchController {
   readonly join: () => Promise<boolean>;
   /** Leaves the stage: no longer counted, nothing of theirs kept. Always possible. */
   readonly leave: () => Promise<boolean>;
-  /** Ends the session for everyone (the member who shared it, or a moderator). */
+  /** Ends the session for everyone (the member who shared it). */
   readonly stop: () => Promise<boolean>;
 }
 

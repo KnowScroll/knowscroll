@@ -9,7 +9,6 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ROOM_PRESENCE_LEASE_MS, type RoomView } from '@knowscroll/contracts';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
-import { seedRooms } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureModel, protectedRequestsOf } from '../support/fixture-model.js';
 import { fixtureRecordingHarness } from '../support/recording-harness.js';
@@ -18,8 +17,7 @@ import {
   befriend,
   joinRoom,
   joined,
-  libraryRoomSeeds,
-  makeModerator,
+  hideMessage,
   makePrivateRoom,
   memberView,
   roomWorld,
@@ -75,10 +73,8 @@ describe('the room as a place (real PostgreSQL)', () => {
       expect(after.general.discussionId).toBe(view.general.discussionId);
     });
 
-    it('is restored by seeding for a room that has none, and the schema allows only one', async () => {
-      const { roomId, slug } = await seedRoom(world);
-      await world.db.deleteFrom('rooms.discussions').where('room_id', '=', roomId).execute();
-      await seedRooms(world.db, [{ ...libraryRoomSeeds()[0]!, slug }], world.clock.now);
+    it('is made with the room, and the schema allows only one', async () => {
+      const { roomId } = await seedRoom(world);
       const generals = await world.db
         .selectFrom('rooms.discussions')
         .select('discussion_id')
@@ -102,11 +98,10 @@ describe('the room as a place (real PostgreSQL)', () => {
     });
 
     it('cannot be pinned: a pin would only hide it behind itself', async () => {
-      const { roomId, slug } = await seedRoom(world);
-      const moderator = await seedFriend(world.db, world.friends);
-      await makeModerator(world, slug, moderator);
-      const view = await memberView(world, moderator, roomId);
-      const pinned = await world.rooms.pin(moderator.authority, {
+      const maker = await seedFriend(world.db, world.friends);
+      const roomId = await makePrivateRoom(world, maker);
+      const view = await memberView(world, maker, roomId);
+      const pinned = await world.rooms.pin(maker.authority, {
         version,
         commandId: randomUUID(),
         roomId,
@@ -116,11 +111,9 @@ describe('the room as a place (real PostgreSQL)', () => {
       expect(refusal(pinned)).toBe('unavailable');
     });
 
-    it('says when the newest message a member can see was sent, across all discussions, and never counts a removed one', async () => {
+    it('says when the newest message a member can see was sent, across all discussions, and never counts a hidden one', async () => {
       at(start);
-      const { roomId, slug } = await seedRoom(world);
-      const moderator = await seedFriend(world.db, world.friends);
-      await makeModerator(world, slug, moderator);
+      const { roomId } = await seedRoom(world);
       const [asha] = await joined(world, roomId, 1);
       expect((await memberView(world, asha!, roomId)).lastMessageAt).toBeUndefined();
       const general = (await memberView(world, asha!, roomId)).general.discussionId;
@@ -130,22 +123,13 @@ describe('the room as a place (real PostgreSQL)', () => {
       unwrap(await say(world, asha!, roomId, topic, 'in the topic, later'));
       expect((await memberView(world, asha!, roomId)).lastMessageAt).toBe('2026-10-24T09:00:00.000Z');
 
-      // A moderator removes the newest: the room has not heard it, so it is not when the room last spoke.
+      // The operator hides the newest: the room has not heard it, so it is not when the room last spoke.
       const newest = await world.db
         .selectFrom('rooms.messages')
         .select('message_id')
         .where('discussion_id', '=', topic)
         .executeTakeFirstOrThrow();
-      unwrap(
-        await world.rooms.hideMessage(moderator.authority, {
-          version,
-          commandId: randomUUID(),
-          roomId,
-          discussionId: topic,
-          messageId: newest.message_id,
-          hidden: true,
-        }),
-      );
+      expect(await hideMessage(world, roomId, newest.message_id)).toBe('hidden');
       expect((await memberView(world, asha!, roomId)).lastMessageAt).toBe('2026-10-24T08:00:00.000Z');
       at(start);
     });
@@ -422,20 +406,32 @@ describe('the room as a place (real PostgreSQL)', () => {
     });
 
     it('keep the level and the keep-out choice across leaving and joining again', async () => {
-      const { roomId } = await seedRoom(world);
-      const [asha] = await joined(world, roomId, 1);
-      unwrap(await setPreferences(world, asha!, roomId, { aiLevel: 'quieter' }));
-      unwrap(await setPreferences(world, asha!, roomId, { keepOut: true, noticeSeen: true }));
-      expect((await memberView(world, asha!, roomId)).you).toMatchObject({ aiLevel: 'quieter', keepOut: true });
-      unwrap(await world.rooms.leave(asha!.authority, { version, commandId: randomUUID(), roomId }));
-      unwrap(await joinRoom(world, asha!, roomId));
-      expect((await memberView(world, asha!, roomId)).you).toMatchObject({
+      // A person comes back to a private room by an invitation; an engine room never takes a person back.
+      const maker = await seedFriend(world.db, world.friends);
+      const asha = await seedFriend(world.db, world.friends);
+      await befriend(world.friends, maker, asha);
+      const roomId = await makePrivateRoom(world, maker, { friends: [asha] });
+      unwrap(await joinRoom(world, asha, roomId));
+      unwrap(await setPreferences(world, asha, roomId, { aiLevel: 'quieter' }));
+      unwrap(await setPreferences(world, asha, roomId, { keepOut: true, noticeSeen: true }));
+      expect((await memberView(world, asha, roomId)).you).toMatchObject({ aiLevel: 'quieter', keepOut: true });
+      unwrap(await world.rooms.leave(asha.authority, { version, commandId: randomUUID(), roomId }));
+      unwrap(
+        await world.rooms.invite(maker.authority, {
+          version,
+          commandId: randomUUID(),
+          roomId,
+          friendPersonId: asha.person.personId,
+        }),
+      );
+      unwrap(await joinRoom(world, asha, roomId));
+      expect((await memberView(world, asha, roomId)).you).toMatchObject({
         aiLevel: 'quieter',
         keepOut: true,
         noticeSeenAt: expect.any(String) as string,
       });
-      unwrap(await setPreferences(world, asha!, roomId, { aiLevel: 'off', keepOut: false }));
-      expect((await memberView(world, asha!, roomId)).you).toMatchObject({ aiLevel: 'off', keepOut: false });
+      unwrap(await setPreferences(world, asha, roomId, { aiLevel: 'off', keepOut: false }));
+      expect((await memberView(world, asha, roomId)).you).toMatchObject({ aiLevel: 'off', keepOut: false });
     });
 
     it('are idempotent: a replay answers the first time, the same value again is accepted, another body under the same ID is refused', async () => {

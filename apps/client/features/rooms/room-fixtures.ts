@@ -28,8 +28,7 @@ export const room = {
   name: 'Space room',
   description: 'Stars, planets, black holes.',
   topic: { kind: 'system' as const, id: 'astronomy', label: 'Astronomy' },
-  kind: 'library' as const,
-  joinRule: 'open' as const,
+  kind: 'engine' as const,
   status: 'open' as const,
 };
 export const inhabitants = [
@@ -57,8 +56,6 @@ export const member = (patch: Partial<Member> = {}): Member => ({
   scope: { accountId: id(2), privacyEpoch: 1 },
   status: 'member',
   room,
-  role: 'member',
-  hasModerator: false,
   inhabitants,
   general: {
     discussionId: id(5),
@@ -193,7 +190,6 @@ export function workspaceValue(
   return {
     controller: {
       leave: jest.fn(),
-      moderate: jest.fn(),
       startDiscussion: jest.fn(),
       setPreferences: jest.fn(),
       setQuestionNotice: jest.fn(),
@@ -230,7 +226,6 @@ export const privateRoom = {
   name: 'Sunday physics gang',
   kind: 'private' as const,
   description: 'A private room for friends.',
-  joinRule: 'invite_only' as const,
   status: 'open' as const,
   identity: { kit: privateKit },
 };
@@ -289,7 +284,6 @@ export const engineRoom = {
   kind: 'engine' as const,
   description: 'For five people who keep reading about black holes and how stars die.',
   topic: { kind: 'planet' as const, id: 'black-holes', label: 'Black holes' },
-  joinRule: 'invite_only' as const,
   status: 'open' as const,
   identity: { kit: privateKit },
 };

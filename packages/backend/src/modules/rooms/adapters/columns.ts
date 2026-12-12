@@ -3,7 +3,7 @@ import type { CastMember } from '../domain/residents/cast.js';
 import type { ContributionKind } from '../domain/residents/contribution.js';
 import { RESIDENT_ID, RESIDENT_ROLES, type ResidentId, type ResidentRole } from '../domain/residents/roles.js';
 import type { RoomKind } from '../domain/kinds.js';
-import type { AiLevel, NotifySetting, RoomRole, RoomStatus } from '../domain/membership.js';
+import type { AiLevel, NotifySetting, RoomStatus } from '../domain/membership.js';
 import type { MessageTrigger } from '../domain/residents/triggers.js';
 import type { SummaryState, TopicTag, TurnState, TurnTrigger } from '../application/ports.js';
 
@@ -52,13 +52,12 @@ export const contributionKindOf = closed<ContributionKind>('ai_kind', [
   'find',
   'conversation',
 ]);
-export const roleOf = closed<RoomRole>('role', ['member', 'moderator']);
 export const aiLevelOf = closed<AiLevel>('ai_level', ['lively', 'quieter', 'off']);
 export const notifyOf = closed<NotifySetting>('notify', ['all', 'mentions', 'off']);
 export const discussionKindOf = closed<'general' | 'topic' | 'find'>('kind', ['general', 'topic', 'find']);
-export const kindOf = closed<RoomKind>('kind', ['engine', 'private', 'library']);
+export const kindOf = closed<RoomKind>('kind', ['engine', 'private']);
 /** A deleted room is hidden by the queries that read rooms, so no reader meets the status `deleted` (nor `forming`, which has no members and is not locked); if one does, it fails loudly. */
-export const statusOf = closed<RoomStatus>('status', ['open', 'paused', 'closed', 'resting']);
+export const statusOf = closed<RoomStatus>('status', ['open', 'closed', 'resting']);
 export const topicKindOf = closed<'system' | 'planet'>('topic_kind', ['system', 'planet']);
 /**
  * The topic of a room that has one. A query that looks for rooms where residents work already leaves a private room out, so a

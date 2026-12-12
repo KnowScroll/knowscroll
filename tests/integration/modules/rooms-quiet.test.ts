@@ -18,7 +18,6 @@ import type { FixtureScenario } from '../support/fixture-model-port.js';
 import {
   hideMessage,
   joined,
-  makeModerator,
   markUseful,
   memberView,
   PERSONAL_UNIVERSE_SCHEMAS,
@@ -295,15 +294,14 @@ describe('the quiet room (real PostgreSQL, labelled CI fixtures)', () => {
       );
     });
 
-    it('takes the notice back when a moderator removes the answer, and counts the question as waiting again', async () => {
+    it('takes the notice back when the operator hides the answer, and counts the question as waiting again', async () => {
       begin();
-      const { roomId, slug } = await seedRoom(world);
-      const [asha, lena, mod] = (await joined(world, roomId, 3)) as [Friend, Friend, Friend];
-      await makeModerator(world, slug, mod);
+      const { roomId } = await seedRoom(world);
+      const [asha, lena] = (await joined(world, roomId, 2)) as [Friend, Friend];
       const left = unwrap(await leave(asha, roomId, { askNow: false }));
       const said = unwrap(await say(world, lena, roomId, left.discussionId, 'Parallax, I think.'));
       expect((await memberView(world, asha, roomId)).questions?.replies).toHaveLength(1);
-      unwrap(await hideMessage(world, mod, roomId, left.discussionId, said.messageId));
+      expect(await hideMessage(world, roomId, said.messageId)).toBe('hidden');
       expect((await memberView(world, asha, roomId)).questions).toEqual({ waiting: 1, replies: [] });
       expect((await memberView(world, lena, roomId)).questions).toEqual({ waiting: 1, replies: [] });
     });
@@ -335,14 +333,14 @@ describe('the quiet room (real PostgreSQL, labelled CI fixtures)', () => {
       expect(stars).toEqual([{ act: 'answer_useful' }]);
     });
 
-    it('is refused for a person who is not a member, in a paused room, and once its asker has left', async () => {
+    it('is refused for a person who is not a member, in a closed room, and once its asker has left', async () => {
       begin();
       const { roomId } = await seedRoom(world);
       const [asha] = (await joined(world, roomId, 1)) as [Friend];
       const [stranger] = (await joined(world, (await seedRoom(world)).roomId, 1)) as [Friend];
       expect((await leave(stranger, roomId)).kind).toBe('refused');
       const left = unwrap(await leave(asha, roomId, { askNow: false }));
-      await world.db.updateTable('rooms.rooms').set({ status: 'paused' }).where('room_id', '=', roomId).execute();
+      await world.db.updateTable('rooms.rooms').set({ status: 'closed' }).where('room_id', '=', roomId).execute();
       expect((await leave(asha, roomId)).kind).toBe('refused');
       await world.db.updateTable('rooms.rooms').set({ status: 'open' }).where('room_id', '=', roomId).execute();
       unwrap(await world.rooms.leave(asha.authority, { version, commandId: randomUUID(), roomId }));
@@ -428,11 +426,10 @@ describe('the quiet room (real PostgreSQL, labelled CI fixtures)', () => {
 
     async function leftQuestion() {
       const t0 = begin();
-      const { roomId, slug } = await seedRoom(world);
-      const [asha, ravi, omar, mod] = (await joined(world, roomId, 4)) as [Friend, Friend, Friend, Friend];
-      await makeModerator(world, slug, mod);
+      const { roomId } = await seedRoom(world);
+      const [asha, ravi, omar] = (await joined(world, roomId, 3)) as [Friend, Friend, Friend];
       const left = unwrap(await leave(asha, roomId, { text: WORDS, askNow: false }));
-      return { t0, roomId, asha, ravi, omar, mod, discussionId: left.discussionId };
+      return { t0, roomId, asha, ravi, omar, discussionId: left.discussionId };
     }
 
     it('is a title made from its first message, as any topic begun from a message is', async () => {
@@ -453,19 +450,17 @@ describe('the quiet room (real PostgreSQL, labelled CI fixtures)', () => {
       expect(await titlesSeenBy(asha, roomId, discussionId)).toEqual(everywhere(WORDS));
     });
 
-    it('reads as the neutral title for everyone while a moderator has removed its first message, and the words return when it is restored', async () => {
-      const { roomId, asha, ravi, mod, discussionId } = await leftQuestion();
+    it('reads as the neutral title for everyone once the operator has hidden its first message', async () => {
+      const { roomId, asha, ravi, omar, discussionId } = await leftQuestion();
       const first = await world.db
         .selectFrom('rooms.messages')
         .select('message_id')
         .where('discussion_id', '=', discussionId)
         .where('sequence', '=', '1')
         .executeTakeFirstOrThrow();
-      unwrap(await hideMessage(world, mod, roomId, discussionId, first.message_id));
-      for (const person of [asha, ravi, mod])
+      expect(await hideMessage(world, roomId, first.message_id)).toBe('hidden');
+      for (const person of [asha, ravi, omar])
         expect(await titlesSeenBy(person, roomId, discussionId), 'removed').toEqual(everywhere(NEUTRAL));
-      unwrap(await hideMessage(world, mod, roomId, discussionId, first.message_id, false));
-      expect(await titlesSeenBy(ravi, roomId, discussionId)).toEqual(everywhere(WORDS));
     });
 
     it('reads as the neutral title for a reader who blocked the asker, and as the words for everyone else', async () => {

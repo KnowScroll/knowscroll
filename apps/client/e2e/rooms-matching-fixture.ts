@@ -58,7 +58,6 @@ const summary = {
   kind: 'engine',
   description: 'For five people who keep reading about black holes and how stars die. You don’t know each other yet.',
   topic: { kind: 'planet', id: 'black-holes', label: 'Black holes' },
-  joinRule: 'invite_only',
   status: 'open',
   identity: { kit },
 };
@@ -164,8 +163,6 @@ export async function matchingFixture(
           ...base,
           status: 'member',
           room: summary,
-          role: 'member',
-          hasModerator: false,
           inhabitants: residents,
           general: {
             discussionId: generalId,
@@ -240,7 +237,6 @@ export async function matchingFixture(
           ...base,
           status: 'ready',
           room: summary,
-          role: 'member',
           you: mira,
           discussion: { discussionId: generalId, kind: 'general', title: 'General', pinned: false },
           canPost: true,

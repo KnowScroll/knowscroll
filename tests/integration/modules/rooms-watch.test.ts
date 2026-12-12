@@ -12,15 +12,14 @@ import { eraseCurrentAccount, exportCurrentPerson } from '@knowscroll/backend/er
 import { createBoss } from '@knowscroll/backend/infrastructure/jobs';
 import { makeWithPersonalScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import { deleteAccountFor } from '@knowscroll/backend/modules/identity/nest-providers';
-import { seedRooms } from '@knowscroll/backend/modules/rooms/nest-providers';
+import { engineOperator } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { LEAD_IN_MS, SESSIONS_PER_ROOM_DAY } from '../../../packages/backend/src/modules/rooms/domain/watch.js';
 import { openToEveryone } from '../support/audience.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { clearRecordingPerson, recordingPerson } from '../support/recording-person.js';
 import {
+  joinRoom,
   joined,
-  libraryRoomSeeds,
-  makeModerator,
   memberView,
   PERSONAL_UNIVERSE_SCHEMAS,
   roomWorld,
@@ -269,15 +268,15 @@ describe('Watch together (real PostgreSQL, labelled CI fixtures)', () => {
       const sessionId = sessionIdOf(await start(asha, roomId, reel.assetId));
       expect(sessionId).toMatch(/^[0-9a-f-]{36}$/);
 
-      // A room that is paused is not started in.
-      const paused = await readyRoom(2);
+      // A room that is closed is not started in.
+      const closed = await readyRoom(2);
       await world.db
         .updateTable('rooms.rooms')
-        .set({ status: 'paused' })
-        .where('room_id', '=', paused.roomId)
+        .set({ status: 'closed' })
+        .where('room_id', '=', closed.roomId)
         .execute();
-      expect((await stage(paused.people[0]!, paused.roomId)).start).toEqual({ allowed: false, reason: 'room_paused' });
-      expect((await start(paused.people[0]!, paused.roomId, paused.reel.assetId)).kind).toBe('refused');
+      expect((await stage(closed.people[0]!, closed.roomId)).start).toEqual({ allowed: false, reason: 'room_paused' });
+      expect((await start(closed.people[0]!, closed.roomId, closed.reel.assetId)).kind).toBe('refused');
     });
 
     it('puts the starter among those watching, with the Reel and its length frozen, and the first frame five seconds on', async () => {
@@ -712,25 +711,26 @@ describe('Watch together (real PostgreSQL, labelled CI fixtures)', () => {
       expect(unwrap(await join(ravi, roomId, sessionId))).toMatchObject({ outcome: 'accepted' });
     });
 
-    it('lets the member who shared it and a moderator stop it for everyone, and nobody else', async () => {
+    it('lets the member who shared it stop it for everyone, and nobody else', async () => {
       begin();
-      const { roomId, slug, people, reel } = await readyRoom(4);
-      const [asha, ravi, kenji, mod] = people as [Friend, Friend, Friend, Friend];
-      await makeModerator(world, slug, mod);
+      const { roomId, people, reel } = await readyRoom(4);
+      const [asha, ravi, kenji, other] = people as [Friend, Friend, Friend, Friend];
       const first = sessionIdOf(await start(asha, roomId, reel.assetId));
       for (const person of [ravi, kenji]) unwrap(await join(person, roomId, first));
       expect(await stop(ravi, roomId, first)).toEqual({ kind: 'refused', code: 'unavailable' });
       expect((await sessionFor(ravi, roomId)).canStop).toBe(false);
-      expect((await sessionFor(mod, roomId)).canStop).toBe(true);
+      expect((await sessionFor(asha, roomId)).canStop).toBe(true);
+      expect((await sessionFor(other, roomId)).canStop).toBe(false);
       expect(unwrap(await stop(asha, roomId, first))).toMatchObject({ outcome: 'accepted', operation: 'watch.stop' });
       expect((await stage(kenji, roomId)).session).toBeUndefined();
       expect(
         await world.db.selectFrom('rooms.watch_viewers').select('account_id').where('session_id', '=', first).execute(),
       ).toEqual([]);
       expect(await stop(asha, roomId, first)).toEqual({ kind: 'refused', code: 'unavailable' });
-      // A moderator can stop one they did not start.
+      // Another member's session is theirs to stop, and no one else's.
       const second = sessionIdOf(await start(kenji, roomId, reel.assetId));
-      expect(unwrap(await stop(mod, roomId, second))).toMatchObject({ outcome: 'accepted' });
+      expect(await stop(asha, roomId, second)).toEqual({ kind: 'refused', code: 'unavailable' });
+      expect(unwrap(await stop(kenji, roomId, second))).toMatchObject({ outcome: 'accepted' });
       expect((await stage(asha, roomId)).last?.kind).toBe('reel');
     });
   });
@@ -824,10 +824,7 @@ describe('Watch together (real PostgreSQL, labelled CI fixtures)', () => {
 
     it('says on a member’s station that a Reel is on, and on no one else’s, and not once it is over', async () => {
       const t0 = begin();
-      await seedRooms(world.db, libraryRoomSeeds(), world.clock.now);
-      const earth = (
-        await world.db.selectFrom('rooms.rooms').select('room_id').where('slug', '=', 'earth').executeTakeFirstOrThrow()
-      ).room_id;
+      const { roomId: earth } = await seedRoom(world, { slug: 'earth', topic: { kind: 'system', id: 'earth' } });
       const [asha, ravi] = (await joined(world, earth, 2)) as [Friend, Friend];
       for (const person of [asha, ravi]) unwrap(await setPresence(world, person, earth));
       const reel = await addReel({ topic: 'earth.seasons' });
@@ -840,8 +837,8 @@ describe('Watch together (real PostgreSQL, labelled CI fixtures)', () => {
       expect(await stationOf(asha)).not.toHaveProperty('live');
       sessionIdOf(await start(asha, earth, reel.assetId));
       expect((await stationOf(asha))?.live).toBe('reel');
-      expect(await stationOf(outsider)).not.toHaveProperty('live');
-      expect((await stationOf(outsider))?.standing).toBe('none');
+      // A person outside the room has no station for it at all.
+      expect(await stationOf(outsider)).toBeUndefined();
       at(LEAD_IN_MS + LENGTH, t0);
       expect(await stationOf(asha)).not.toHaveProperty('live');
     });
@@ -887,7 +884,7 @@ describe('Watch together (real PostgreSQL, labelled CI fixtures)', () => {
       begin();
       const { roomId, reel, slug } = await readyRoom(0);
       const person = await realMember();
-      unwrap(await world.rooms.join(person.authority, { version, commandId: randomUUID(), roomId }));
+      unwrap(await joinRoom(world, person, roomId));
       const [asha] = (await joined(world, roomId, 1)) as [Friend];
       for (const member of [person, asha]) unwrap(await setPresence(world, member, roomId));
       const sessionId = sessionIdOf(await start(person, roomId, reel.assetId));
@@ -928,21 +925,19 @@ describe('Watch together (real PostgreSQL, labelled CI fixtures)', () => {
       expect(await exportNow(cleared)).toContain('"watchTogether":[]');
     });
 
-    it('does the same when they leave the room or are removed from it, and when the account is deleted', async () => {
+    it('does the same when they leave the room or the operator removes them from it, and when the account is deleted', async () => {
       const left = await sharedByMember();
       unwrap(await world.rooms.leave(left.person.authority, { version, commandId: randomUUID(), roomId: left.roomId }));
       expect(await held(left.person.accountId)).toEqual({ viewers: 0, shared: 0 });
       expect((await sessionFor(left.asha, left.roomId)).sharedBy).toBeUndefined();
 
       const removed = await sharedByMember();
-      await makeModerator(world, removed.slug, removed.asha);
-      const removal = await world.rooms.moderate(removed.asha.authority, {
-        version,
-        commandId: randomUUID(),
+      const removal = await engineOperator(world.db).removePerson({
         roomId: removed.roomId,
-        action: { kind: 'remove_member', personId: removed.person.person.personId },
+        accountId: removed.person.accountId,
+        now: world.clock.now,
       });
-      expect(removal.kind).toBe('ok');
+      expect(removal).toBe('removed');
       expect(await held(removed.person.accountId)).toEqual({ viewers: 0, shared: 0 });
 
       const deleted = await sharedByMember();

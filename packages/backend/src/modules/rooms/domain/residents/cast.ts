@@ -15,7 +15,7 @@ export interface CastMember {
   readonly colour: string;
 }
 
-/** An engine room has two or three residents (v6 5.4). A library room keeps exactly the two it has always had. */
+/** An engine room has two or three residents (v6 5.4). */
 export const CAST_ENGINE_MIN = 2;
 export const CAST_ENGINE_MAX = 3;
 

@@ -135,7 +135,7 @@ describe('deleting a private room and purging its rows (real PostgreSQL)', () =>
       db,
     );
     await sql`insert into rooms.room_cast (room_id, resident_id, role, name, voice, interests, colour, written_by, written_at, position)
-      values (${roomId}::uuid, 'r1', 'explainer', 'Nova', 'Explains plainly.', array['Stars'], 'sun', 'library', now(), 1)`.execute(
+      values (${roomId}::uuid, 'r1', 'explainer', 'Vega', 'Explains plainly.', array['Stars'], 'sun', 'operator', now(), 1)`.execute(
       db,
     );
     const turnId = randomUUID();

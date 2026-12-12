@@ -2,7 +2,7 @@
  * "While you were away" (v3 R-3, D-169) over real PostgreSQL and the real reasoning harness with a CI fixture model (never
  * provider output): a member who comes back after a long absence to enough new messages is owed one summary written by a
  * resident; the room is charged one call per 12-hour window however many members return; what a member keeps out of what
- * AI reads and what a moderator removed never reaches the model; and a summary that read what was later removed, kept
+ * AI reads and what the operator hid never reaches the model; and a summary that read what was later removed, kept
  * out or deleted is erased.
  */
 import { randomUUID } from 'node:crypto';
@@ -16,7 +16,6 @@ import {
   dismissAway,
   hideMessage,
   joined,
-  makeModerator,
   memberView,
   PERSONAL_UNIVERSE_SCHEMAS,
   roomScope,
@@ -31,7 +30,7 @@ import {
   unwrap,
   type RoomWorld,
 } from '../support/rooms.js';
-import { seedFriend, type Friend } from '../support/talk.js';
+import type { Friend } from '../support/talk.js';
 
 const today = new Date();
 const START = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 6, 0, 0));
@@ -74,12 +73,10 @@ describe('while you were away (real PostgreSQL, CI fixture model)', () => {
       Friend,
       Friend,
     ];
-    const moderator = await seedFriend(world.db, world.friends);
-    await makeModerator(world, slug, moderator);
     unwrap(await setPreferences(world, kept, roomId, { keepOut: true }));
     const general = (await memberView(world, asha, roomId)).general.discussionId;
     for (const person of [asha, ravi, writerOne, writerTwo, kept]) unwrap(await setPresence(world, person, roomId));
-    return { roomId, slug, general, asha, ravi, writerOne, writerTwo, kept, moderator };
+    return { roomId, slug, general, asha, ravi, writerOne, writerTwo, kept };
   }
   type Room = Awaited<ReturnType<typeof room>>;
 
@@ -123,8 +120,8 @@ describe('while you were away (real PostgreSQL, CI fixture model)', () => {
     it('is written once by the resident: kept-out members and removed messages never reach the model, and the card is the member’s own', async () => {
       const r = await room();
       await talk(r, 16, 13);
-      // A message of a member who keeps theirs out of what AI reads, a topic that began from a message a moderator then
-      // removed (titled with that message's words), and a topic whose title a member typed: no topic title is read, so
+      // A message of a member who keeps theirs out of what AI reads, a topic that began from a message the operator then
+      // hid (titled with that message's words), and a topic whose title a member typed: no topic title is read, so
       // none can outlive what it was made of in a cached summary.
       at(13, 30);
       unwrap(await say(world, r.kept, r.roomId, r.general, 'KEPT-OUT-WORDS about the lunar orbit'));
@@ -136,7 +133,7 @@ describe('while you were away (real PostgreSQL, CI fixture model)', () => {
       unwrap(await say(world, r.writerOne, r.roomId, topic.discussionId, 'A reply inside the topic about neap tides'));
       const typed = await startTopic(world, r.kept, r.roomId, 'TYPED-TITLE of a member who keeps theirs out');
       unwrap(await say(world, r.writerTwo, r.roomId, typed, 'A reply inside the typed topic about moons'));
-      unwrap(await hideMessage(world, r.moderator, r.roomId, r.general, removed.messageId));
+      expect(await hideMessage(world, r.roomId, removed.messageId)).toBe('hidden');
 
       // She comes back: a job is queued in the same transaction, and her card says it is being written.
       at(14);
@@ -151,8 +148,8 @@ describe('while you were away (real PostgreSQL, CI fixture model)', () => {
           kind: 'ai',
           residentId: 'r2',
           role: 'skeptic',
-          name: 'Halley',
-          colour: 'lilac',
+          name: 'Rook',
+          colour: 'coral',
           label: 'AI · Skeptic',
         },
       });
@@ -176,7 +173,7 @@ describe('while you were away (real PostgreSQL, CI fixture model)', () => {
       expect(sent).not.toContain("[a member's topic]");
 
       const ready = await awayOf(r.asha, r.roomId);
-      expect(ready).toMatchObject({ state: 'ready', text: TEXT, resident: { name: 'Halley' } });
+      expect(ready).toMatchObject({ state: 'ready', text: TEXT, resident: { name: 'Rook' } });
       expect(ready!.coversFrom).toBeDefined();
       expect(ready).not.toHaveProperty('folded');
 
@@ -362,7 +359,7 @@ describe('while you were away (real PostgreSQL, CI fixture model)', () => {
       expect(await awayOf(r.asha, r.roomId)).toMatchObject({ state: 'ready' });
     }
 
-    it('is erased when a moderator removes a message it read, and is not written again in that window', async () => {
+    it('is erased when the operator hides a message it read, and is not written again in that window', async () => {
       const r = await room();
       await ready(r);
       const [row] = await summariesOf(r.roomId);
@@ -374,7 +371,7 @@ describe('while you were away (real PostgreSQL, CI fixture model)', () => {
         .where('recorded_at', '<=', row!.covers_through)
         .where('author_kind', '=', 'person')
         .executeTakeFirstOrThrow();
-      unwrap(await hideMessage(world, r.moderator, r.roomId, r.general, read.message_id));
+      expect(await hideMessage(world, r.roomId, read.message_id)).toBe('hidden');
       expect(await summariesOf(r.roomId)).toMatchObject([{ state: 'stale', body: null }]);
       expect(await awayOf(r.asha, r.roomId)).toBeUndefined();
       // Another member returning in the same window finds nothing and costs nothing.

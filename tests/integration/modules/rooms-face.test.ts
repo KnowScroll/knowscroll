@@ -9,8 +9,17 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RoomKitSchema, type RoomKit } from '@knowscroll/contracts';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
-import { joined, memberView, roomWorld, seedRoom, unwrap, type RoomWorld } from '../support/rooms.js';
-import { seedFriend } from '../support/talk.js';
+import {
+  joined,
+  makePrivateRoom,
+  memberView,
+  roomWorld,
+  sampleLook,
+  seedRoom,
+  unwrap,
+  type RoomWorld,
+} from '../support/rooms.js';
+import { befriend, seedFriend } from '../support/talk.js';
 
 const START = new Date('2026-10-31T09:00:00Z');
 
@@ -71,17 +80,26 @@ describe('every room has a face (real PostgreSQL)', () => {
     expect((await shown(other.roomId))?.kit).not.toEqual(first?.kit);
   });
 
-  it('shows the stored kit to members and previews', async () => {
+  it('shows the stored kit to members, and the kit of a private room to an invited person', async () => {
     const { roomId } = await room();
     await storeKit(roomId, 1);
     const kit = (await shown(roomId))?.kit as RoomKit;
     expect(kit).toMatchObject(KIT);
-    // A person who has not joined sees the same face in the room's preview.
+    // An engine room shows nothing to a person outside it.
     const stranger = await seedFriend(world.db, world.friends);
-    const preview = unwrap(
+    const outside = unwrap(
       await world.rooms.read(stranger.authority, { version: 'rooms.v1', readId: randomUUID(), roomId }),
     );
-    expect(preview).toMatchObject({ status: 'preview', room: { identity: { kit: { emblem: KIT.emblem } } } });
+    expect(outside).toMatchObject({ status: 'unavailable' });
+    // A person invited to a private room sees the same face in the room's preview.
+    const maker = await seedFriend(world.db, world.friends);
+    const invited = await seedFriend(world.db, world.friends);
+    await befriend(world.friends, maker, invited);
+    const privateId = await makePrivateRoom(world, maker, { friends: [invited] });
+    const preview = unwrap(
+      await world.rooms.read(invited.authority, { version: 'rooms.v1', readId: randomUUID(), roomId: privateId }),
+    );
+    expect(preview).toMatchObject({ status: 'preview', room: { identity: { kit: { emblem: sampleLook.emblem } } } });
   });
 
   it('shows the highest revision and not an earlier one', async () => {

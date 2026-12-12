@@ -2,12 +2,10 @@ import {
   CreateDiscussionSchema,
   DiscussionCreationSchema,
   DiscussionPinAcceptanceSchema,
-  HideRoomMessageSchema,
   MarkUsefulSchema,
   PinDiscussionSchema,
   ReactToRoomMessageSchema,
   RoomMessageAcceptanceSchema,
-  RoomMessageHidingAcceptanceSchema,
   RoomReactionAcceptanceSchema,
   SendRoomMessageSchema,
   UsefulAcceptanceSchema,
@@ -84,9 +82,9 @@ interface StartingPoint {
 }
 
 /**
- * The commands of discussions: start one, send a message, and the moderator's pin and hide. Each
+ * The commands of discussions: start one, send a message, and the maker's pin. Each
  * runs in the caller's personal scope and the room's lock (FOR SHARE: who is in does not change
- * here), checks that the caller is a member (a moderator for the last two), and commits its effect
+ * here), checks that the caller is a member (the maker for the pin), and commits its effect
  * and receipt together. Counters are atomic increments on the discussion row. A message is
  * conversation: nothing here is consumption evidence for anyone.
  */
@@ -415,7 +413,7 @@ export function makeDiscussionCommands(p: RoomPorts) {
     },
 
     /**
-     * Whoever looks after the room (a moderator, or the maker of a private room) pins a discussion at the top of the room or lets
+     * The maker of a private room pins a discussion at the top of the room or lets
      * it go. A pin organises the room's list; it moves nobody's player, changes nobody's universe and starts no production.
      */
     pin(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof DiscussionPinAcceptanceSchema>>> {
@@ -564,54 +562,6 @@ export function makeDiscussionCommands(p: RoomPorts) {
               kind: command.kind,
               present: command.present,
               changed: plan.changed,
-            });
-          });
-        },
-      });
-    },
-
-    /**
-     * A moderator removes a message from view, or restores it. The message keeps its place and gets a
-     * fresh change number, so everyone's catch-up replaces the bubble with the marker.
-     */
-    hideMessage(
-      authority: PersonalAuthority,
-      input: unknown,
-    ): Promise<Result<z.infer<typeof RoomMessageHidingAcceptanceSchema>>> {
-      const parsed = HideRoomMessageSchema.safeParse(input);
-      if (!parsed.success) return Promise.resolve(refuse('invalid_input'));
-      const command = parsed.data;
-      return runCommand(p, authority, {
-        operation: 'rooms.discussion-hide',
-        commandId: command.commandId,
-        roomId: command.roomId,
-        request: command,
-        acceptance: RoomMessageHidingAcceptanceSchema,
-        requires: 'moderator',
-        mode: 'read',
-        async decide({ scope, entered, now }) {
-          const { lock } = entered;
-          const found = await discussionOf(lock, command.discussionId);
-          if (found.kind === 'refused') return found;
-          const message = await p.discussions.messageById(lock, command.discussionId, command.messageId);
-          if (message === undefined || message.hidden === command.hidden) return refuse('unavailable');
-          return ok(async () => {
-            await p.discussions.setHidden(lock, command.discussionId, command.messageId, command.hidden ? now : null);
-            // A summary that read this message may carry its words: erase it (D-169).
-            if (command.hidden) {
-              await p.summaries.markStale(lock, { coveringAt: message.recordedAt });
-              // So does what the room remembers (D-247): it is erased and written again from what is left. It reads only
-              // people's text, so a removed resident's note or card changes nothing in it.
-              if (message.authorAccountId !== null && message.text !== null)
-                await p.feed.markMemoryStale(lock, { coveringAt: message.recordedAt });
-            }
-            return RoomMessageHidingAcceptanceSchema.parse({
-              ...receiptBase(scope, now, command.commandId),
-              operation: 'discussion.hide',
-              roomId: command.roomId,
-              discussionId: command.discussionId,
-              messageId: command.messageId,
-              hidden: command.hidden,
             });
           });
         },

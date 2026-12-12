@@ -32,12 +32,9 @@ import type {
   RoomListSchema,
   RoomMembersSchema,
   RoomMessageAcceptanceSchema,
-  RoomMessageHidingAcceptanceSchema,
-  RoomModerationAcceptanceSchema,
   RoomPreferencesAcceptanceSchema,
   RoomPresenceAckSchema,
   RoomReadMarkSchema,
-  RoomReportsSchema,
   RoomSkyViewSchema,
   RoomSnippetOpeningSchema,
   RoomStationsSchema,
@@ -56,7 +53,7 @@ import type { PersonalAuthority, PersonalScopeTx } from '../identity/public.js';
 import type { CastDueJob, CastPassJob, ContributeJob, SceneDueJob, ScenePassJob, SummariseJob } from './events.js';
 import type { Result } from './application/ports.js';
 
-export type { Result as RoomResult, RoomRefusal, ReadRoomReports, RoomReportRow } from './application/ports.js';
+export type { Result as RoomResult, RoomRefusal } from './application/ports.js';
 export {
   CastDueJobSchema,
   CastPassJobSchema,
@@ -89,10 +86,8 @@ export {
   type ReelFeedJob,
   type SweepDeletedRoomsJob,
 } from './events.js';
-export { LIBRARY_CAST, libraryRoomSeeds } from './application/library-rooms.js';
 export type { CastMember } from './domain/residents/cast.js';
 export { UNPROMPTED_CAPS } from './domain/residents/router.js';
-export type { RoomSeed } from './application/seeds.js';
 export type { PurgeRoom, SweepDeletedRooms } from './application/purge-room.js';
 
 /**
@@ -154,7 +149,7 @@ export interface RoomUseCases {
   joinWatch(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof WatchJoinedAcceptanceSchema>>>;
   /** A member leaves the stage: they are no longer counted and nothing of theirs is kept. */
   leaveWatch(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof WatchLeftAcceptanceSchema>>>;
-  /** The member who shared the session, or a moderator, ends it for everyone. */
+  /** The member who shared the session ends it for everyone. */
   stopWatch(
     authority: PersonalAuthority,
     input: unknown,
@@ -230,10 +225,6 @@ export interface RoomUseCases {
    * keeps the holder out is `unavailable`.
    */
   joinRoomByLink(authority: PersonalAuthority, input: unknown): Promise<Result<JoinRoomByLinkResult>>;
-  moderate(
-    authority: PersonalAuthority,
-    input: unknown,
-  ): Promise<Result<z.infer<typeof RoomModerationAcceptanceSchema>>>;
   /** The caller's own AI level, keep-out choice and notice acknowledgement in a room (D-062). */
   setPreferences(
     authority: PersonalAuthority,
@@ -267,10 +258,6 @@ export interface RoomUseCases {
   create(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof DiscussionCreationSchema>>>;
   send(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomMessageAcceptanceSchema>>>;
   pin(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof DiscussionPinAcceptanceSchema>>>;
-  hideMessage(
-    authority: PersonalAuthority,
-    input: unknown,
-  ): Promise<Result<z.infer<typeof RoomMessageHidingAcceptanceSchema>>>;
   /** The caller marks a message Useful, or takes the mark back: one per member per message, never their own (D-167). */
   markUseful(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof UsefulAcceptanceSchema>>>;
   /**
@@ -278,8 +265,6 @@ export interface RoomUseCases {
    * (Talk's kinds, as in a chat).
    */
   react(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomReactionAcceptanceSchema>>>;
-  /** The reports on this room's messages, for its moderators alone (D-055). */
-  reports(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomReportsSchema>>>;
   readDiscussion(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof DiscussionViewSchema>>>;
   history(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof DiscussionHistoryPageSchema>>>;
   changes(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof DiscussionChangesPageSchema>>>;
@@ -309,7 +294,7 @@ export const CONTRIBUTE_AS_INHABITANT = Symbol('rooms.contributeAsInhabitant');
 /**
  * Port: a message of a room discussion the caller can see, for a report: its room and the account that
  * wrote it (none for an AI inhabitant). A caller who is not a current member of the room, a message a
- * moderator removed or that was deleted, and an unknown ID are all absent. Read inside the caller's
+ * the operator hid or that was deleted, and an unknown ID are all absent. Read inside the caller's
  * personal transaction; it decides nothing else.
  */
 export type ReadReportableRoomMessage = (
@@ -318,9 +303,6 @@ export type ReadReportableRoomMessage = (
   messageId: string,
 ) => Promise<{ readonly roomId: string; readonly authorAccountId: string | null } | undefined>;
 export const READ_REPORTABLE_ROOM_MESSAGE = Symbol('rooms.readReportableRoomMessage');
-
-/** Bound by Feedback: the reports on one room's messages, for that room's moderators. */
-export const READ_ROOM_REPORTS = Symbol('rooms.readRoomReports');
 
 /**
  * The worker's consumers of `rooms.cast-due` and `rooms.cast-pass` (D-162, D-164): whether a resident answers a

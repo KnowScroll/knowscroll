@@ -21,12 +21,11 @@ import {
   endedByOf,
   kindOf,
   notifyOf,
-  roleOf,
   statusOf,
   topicKindOf,
   type CastColumns,
 } from './columns.js';
-import { ensureGeneral } from './seed.js';
+import { ensureGeneral } from './general.js';
 import { uuidv7 } from '../../../infrastructure/ids/index.js';
 
 /** The root kind of a room in the lock hierarchy and in shared receipts. */
@@ -108,7 +107,6 @@ export const roomOf = (row: RoomColumns): RoomRow => {
 
 interface MemberColumns {
   account_id: string;
-  role: string;
   ended_by: string | null;
   ai_level: string;
   keep_out: boolean;
@@ -119,7 +117,6 @@ interface MemberColumns {
 
 const MEMBER_COLUMNS = [
   'account_id',
-  'role',
   'ended_by',
   'ai_level',
   'keep_out',
@@ -130,7 +127,6 @@ const MEMBER_COLUMNS = [
 
 const memberOf = (row: MemberColumns): MemberRow => ({
   accountId: row.account_id,
-  role: roleOf(row.role),
   endedBy: row.ended_by === null ? null : endedByOf(row.ended_by),
   aiLevel: aiLevelOf(row.ai_level),
   keepOut: row.keep_out,
@@ -202,19 +198,10 @@ export const roomStore: RoomStore = {
           and inviter.account_id = invitation.inviter_account_id and inviter.ended_at is null
         where invitation.room_id = ${lock.roomId}::uuid and invitation.invitee_account_id = ${accountId}::uuid
       ) as invited`.execute(trx);
-    const moderator = await trx
-      .selectFrom('rooms.members')
-      .select('account_id')
-      .where('room_id', '=', lock.roomId)
-      .where('role', '=', 'moderator')
-      .where('ended_at', 'is', null)
-      .limit(1)
-      .executeTakeFirst();
     return {
       room,
       own: own === undefined ? undefined : memberOf(own),
       invited: invitation.rows[0]?.invited === true,
-      hasModerator: moderator !== undefined,
     };
   },
 
@@ -241,9 +228,9 @@ export const roomStore: RoomStore = {
   },
 
   async listFor(scope, accountId) {
-    const rows = await sql<RoomColumns & { standing: 'member' | 'moderator' | 'invited'; notify: string | null }>`
+    const rows = await sql<RoomColumns & { standing: 'member' | 'invited'; notify: string | null }>`
       select ${ROOM_FIELDS}, ${CAST_JSON} as residents, ${FACE_JSON} as face,
-        case when member.role = 'moderator' then 'moderator' else 'member' end as standing, member.notify as notify,
+        'member' as standing, member.notify as notify,
         member.joined_at as at
       from rooms.members member
       join rooms.rooms room on room.room_id = member.room_id
@@ -332,30 +319,18 @@ export const roomStore: RoomStore = {
     if (topics.length === 0) return [];
     const wanted = new Set(topics.map((topic) => `${topic.kind}:${topic.id}`));
     const ids = [...new Set(topics.map((topic) => topic.id))];
-    const rows = await sql<RoomColumns & { standing: 'member' | 'moderator' | 'invited' | 'none' }>`
-      select ${ROOM_FIELDS}, ${CAST_JSON} as residents, ${FACE_JSON} as face,
-        case
-          when member.role = 'moderator' then 'moderator'
-          when member.account_id is not null then 'member'
-          when exists (
-            select 1 from rooms.invitations invitation
-            join rooms.members inviter on inviter.room_id = invitation.room_id
-              and inviter.account_id = invitation.inviter_account_id and inviter.ended_at is null
-            where invitation.room_id = room.room_id and invitation.invitee_account_id = ${accountId}::uuid
-          ) then 'invited'
-          else 'none'
-        end as standing
+    // A room shows on the map of its members only: a station is a doorway, and nobody else is told it is there.
+    const rows = await sql<RoomColumns>`
+      select ${ROOM_FIELDS}, ${CAST_JSON} as residents, ${FACE_JSON} as face
       from rooms.rooms room
-      left join rooms.members member on member.room_id = room.room_id
+      join rooms.members member on member.room_id = room.room_id
         and member.account_id = ${accountId}::uuid and member.ended_at is null
       where room.status not in ('closed', 'deleted') and room.topic_id = any(${ids}::text[])
-        -- A room of another kind shows on the map of its members only: a station is a doorway, and nobody else is told it is there.
-        and (room.kind = 'library' or member.account_id is not null)
       order by room.name, room.room_id
       limit 100`.execute(transactionOf(scope));
     return rows.rows
       .filter((row) => wanted.has(`${String(row.topic_kind)}:${String(row.topic_id)}`))
-      .map((row) => ({ room: roomOf(row), standing: row.standing }));
+      .map((row) => roomOf(row));
   },
 
   async exists(scope, roomId) {
@@ -445,30 +420,25 @@ export const roomStore: RoomStore = {
 
   async join(lock, accountId, aiLevel, now) {
     const trx = sharedTransactionOf(lock.shared);
-    const joined = await trx
+    await trx
       .insertInto('rooms.members')
-      .values({ room_id: lock.roomId, account_id: accountId, role: 'member', joined_at: now, ai_level: aiLevel })
-      // A person who comes back is an ordinary member (a moderator's role is the operator's to give again) and keeps
-      // the AI level, keep-out choice, notification setting and notice mark they already made.
+      .values({ room_id: lock.roomId, account_id: accountId, joined_at: now, ai_level: aiLevel })
+      // A person who comes back keeps the AI level, keep-out choice, notification setting and notice mark they already made.
       .onConflict((conflict) =>
-        conflict
-          .columns(['room_id', 'account_id'])
-          .doUpdateSet({ ended_at: null, ended_by: null, joined_at: now, role: 'member' }),
+        conflict.columns(['room_id', 'account_id']).doUpdateSet({ ended_at: null, ended_by: null, joined_at: now }),
       )
-      .returning('role')
-      .executeTakeFirstOrThrow();
+      .execute();
     await trx
       .deleteFrom('rooms.invitations')
       .where('room_id', '=', lock.roomId)
       .where('invitee_account_id', '=', accountId)
       .execute();
-    return roleOf(joined.role);
   },
 
   async end(lock, accountId, by, now) {
     await sharedTransactionOf(lock.shared)
       .updateTable('rooms.members')
-      .set({ ended_at: now, ended_by: by, role: 'member' })
+      .set({ ended_at: now, ended_by: by })
       .where('room_id', '=', lock.roomId)
       .where('account_id', '=', accountId)
       .where('ended_at', 'is', null)
@@ -548,14 +518,6 @@ export const roomStore: RoomStore = {
           created_at: input.now,
         }),
       )
-      .execute();
-  },
-
-  async setStatus(lock, status) {
-    await sharedTransactionOf(lock.shared)
-      .updateTable('rooms.rooms')
-      .set({ status })
-      .where('room_id', '=', lock.roomId)
       .execute();
   },
 

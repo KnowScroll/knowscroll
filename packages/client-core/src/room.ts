@@ -5,7 +5,6 @@ import type {
   RoomKitDraft,
   RoomListItem,
   RoomNotify,
-  RoomReports,
   RoomStation,
   RoomTopicItem,
   RoomTopicSort,
@@ -36,20 +35,6 @@ export async function readRoomList(scope: AccountScope, newId: () => string): Pr
 export async function readRoomStations(scope: AccountScope, newId: () => string): Promise<readonly RoomStation[]> {
   const answer = await scope.api.rooms.stations({ version: VERSION, readId: newId() });
   return answer.stations;
-}
-
-/**
- * The reports on this room's messages, for a moderator (D-055): which message, why and how often. Never who
- * sent them or what they wrote. A failed request throws; `talkFailure` classifies it, and a person who is not
- * a moderator of the room gets the same refusal as a room that is not there.
- */
-export async function readRoomReports(
-  scope: AccountScope,
-  newId: () => string,
-  roomId: string,
-): Promise<RoomReports['reports']> {
-  const answer = await scope.api.rooms.reports({ version: VERSION, readId: newId(), roomId });
-  return answer.reports;
 }
 
 /**
@@ -90,8 +75,6 @@ export type StartDiscussion =
       readonly tag?: RoomTopicTag;
     };
 
-export type ModerateAction = { readonly kind: 'pause' } | { readonly kind: 'resume' };
-
 /** What a member changes about themselves in a room; each field on its own. */
 export interface RoomPreferencesChange {
   readonly aiLevel?: RoomAiLevel;
@@ -112,7 +95,7 @@ export interface RoomState {
   readonly view: Exclude<RoomView, { status: 'unavailable' }> | undefined;
   /** The last read did not arrive; what is shown may be out of date. */
   readonly offline: boolean;
-  /** A command (join, leave, start, moderate) is in flight. */
+  /** A command (join, leave, start) is in flight. */
   readonly working: boolean;
   /** The last command the server refused, so the screen can say it plainly; cleared by the next one. */
   readonly refused: boolean;
@@ -126,8 +109,6 @@ export interface RoomController {
   /** Joins the room. Returns whether the server accepted it; the room is read again either way. */
   readonly join: () => Promise<boolean>;
   readonly leave: () => Promise<boolean>;
-  /** A moderator pauses or resumes the room. */
-  readonly moderate: (action: ModerateAction) => Promise<boolean>;
   /** Starts a discussion and returns its ID; `undefined` when the server refused or could not be reached. */
   readonly startDiscussion: (start: StartDiscussion) => Promise<string | undefined>;
   /** A member invites a friend by their public person ID. */
@@ -276,13 +257,6 @@ export function createRoom(options: RoomOptions): RoomController {
     async leave() {
       const accepted = await command('leave', (commandId) =>
         scope.api.rooms.leave({ version: VERSION, commandId, roomId }),
-      );
-      if (accepted !== undefined) await load();
-      return accepted !== undefined;
-    },
-    async moderate(action) {
-      const accepted = await command(`moderate:${action.kind}`, (commandId) =>
-        scope.api.rooms.moderate({ version: VERSION, commandId, roomId, action }),
       );
       if (accepted !== undefined) await load();
       return accepted !== undefined;

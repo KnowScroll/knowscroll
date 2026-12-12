@@ -119,7 +119,6 @@ describe('a resident’s answer to an ask, and the cards a topic leaves', () => 
       <RoomMessages
         state={state(messages)}
         controller={{} as RoomDiscussionController}
-        role="member"
         ownPersonId={ravi.personId}
         episodes={[]}
         series={false}
@@ -223,7 +222,6 @@ describe('the message menu', () => {
       shown: wrap(
         <MessageOptionsSheet
           message={message}
-          role="member"
           ownPersonId={ravi.personId}
           inhabitants={inhabitants()}
           canPost

@@ -217,8 +217,7 @@ export function makePrivateRooms(p: RoomPorts) {
     },
 
     /**
-     * The maker removes another current member. The person can read nothing more and cannot join again, by invitation or by link
-     * (as for a moderator's removal). The maker cannot remove themselves: they leave, and the room passes on.
+     * The maker removes another current member. The person can read nothing more and cannot join again, by invitation or by link. The maker cannot remove themselves: they leave, and the room passes on.
      */
     removeMember(
       authority: PersonalAuthority,

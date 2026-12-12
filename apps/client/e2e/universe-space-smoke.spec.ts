@@ -48,8 +48,7 @@ const station = {
     name: 'CI room',
     description: 'A room about the first system.',
     topic: { kind: 'system', id: 'ci-topic', label: 'CI topic' },
-    kind: 'library',
-    joinRule: 'open',
+    kind: 'engine',
     status: 'open',
     // The room's face (D-170): its emblem is drawn on the station over the 3D map (the Simple views draw none).
     identity: {
@@ -63,14 +62,12 @@ const station = {
       },
     },
   },
-  standing: 'none',
   placement: { systemId: fixtureId(10) },
 } as const;
 
 /** The same room as a member sees it while a Reel is watched together in it (D-268). */
 const liveStation = {
   ...station,
-  standing: 'member',
   sky: { lit: 2, of: 7, state: 'forming', finished: 0 },
   live: 'reel',
 } as const;

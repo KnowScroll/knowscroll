@@ -1,8 +1,7 @@
 /**
  * What a room’s residents remember (v3 R-8, D-247) over real PostgreSQL and a CI fixture model (never provider output): a
  * bounded text derived from the newest retained messages, written again and never added to; erased when something it read is
- * removed, kept out or deleted, and never carrying a kept-out member’s words. A moderator no longer replaces it; a text a moderator
- * wrote earlier is still read, stands, and keeps its audit row.
+ * hidden by the operator, kept out or deleted, and never carrying a kept-out member’s words. Nobody replaces it.
  */
 import { randomUUID } from 'node:crypto';
 import { sql, type Transaction } from 'kysely';
@@ -32,7 +31,6 @@ import {
   hideMessage,
   joinRoom,
   joined,
-  makeModerator,
   memberView,
   PERSONAL_UNIVERSE_SCHEMAS,
   roomWorld,
@@ -43,7 +41,7 @@ import {
   unwrap,
   type RoomWorld,
 } from '../support/rooms.js';
-import { seedFriend, type Friend } from '../support/talk.js';
+import type { Friend } from '../support/talk.js';
 
 const HOUR = 3_600_000;
 const START = new Date('2026-11-01T00:30:00Z');
@@ -73,14 +71,13 @@ describe('what the residents remember (real PostgreSQL, CI fixture model)', () =
   const at = (iso: string) => {
     world.clock.now = new Date(iso);
   };
-  /** A room with a moderator and `people` ordinary members, and the General discussion's ID. */
+  /** A room with `people` members who talk and one who only listens, and the General discussion's ID. */
   async function room(people = 3) {
     const { roomId, slug } = await seedRoom(world);
     const members = await joined(world, roomId, people);
-    const moderator = await seedFriend(world.db, world.friends);
-    await makeModerator(world, slug, moderator);
+    const [listener] = await joined(world, roomId, 1);
     const general = (await memberView(world, members[0]!, roomId)).general.discussionId;
-    return { roomId, slug, members, moderator, general };
+    return { roomId, slug, members, listener: listener!, general };
   }
   type Room = Awaited<ReturnType<typeof room>>;
 
@@ -111,7 +108,7 @@ describe('what the residents remember (real PostgreSQL, CI fixture model)', () =
       const kept = unwrap(await say(world, r.members[3]!, r.roomId, r.general, 'KEPT-OUT-WORDS about batching'));
       const removed = unwrap(await say(world, r.members[0]!, r.roomId, r.general, 'REMOVED-WORDS about batching'));
       await talk(r, 10);
-      unwrap(await hideMessage(world, r.moderator, r.roomId, r.general, removed.messageId));
+      expect(await hideMessage(world, r.roomId, removed.messageId)).toBe('hidden');
       const { look, model } = feedHeartbeat(world);
       at('2026-11-01T01:00:00Z');
       const result = await look(r.slug);
@@ -193,7 +190,7 @@ describe('what the residents remember (real PostgreSQL, CI fixture model)', () =
       expect((await look(r.slug)).memory).toEqual({ kind: 'dropped', reason: 'not_due' });
       expect(model.calls).toHaveLength(1);
       // Everyone turns the AI off: a refresh that would otherwise be due still calls nothing.
-      for (const member of [...r.members, r.moderator])
+      for (const member of [...r.members, r.listener])
         unwrap(await setPreferences(world, member, r.roomId, { aiLevel: 'off' }));
       await talk(r, 25, 'again');
       at('2026-11-02T00:10:00Z');
@@ -256,10 +253,10 @@ describe('what the residents remember (real PostgreSQL, CI fixture model)', () =
     }
     const seen = async (r: Room, person: Friend) => (await readFeed(world, person, r.roomId)).memory;
 
-    it('is erased when a moderator removes a message it read, and written again from what is left', async () => {
+    it('is erased when the operator hides a message it read, and written again from what is left', async () => {
       const { r, sent, look, model } = await remembered();
       expect(await seen(r, r.members[0]!)).toMatchObject({ state: 'ready' });
-      unwrap(await hideMessage(world, r.moderator, r.roomId, r.general, sent[3]!));
+      expect(await hideMessage(world, r.roomId, sent[3]!)).toBe('hidden');
       expect(await memoryRow(world.db, r.roomId)).toMatchObject({
         state: 'stale',
         body: null,
@@ -276,7 +273,7 @@ describe('what the residents remember (real PostgreSQL, CI fixture model)', () =
     it('is not erased by a message it did not read', async () => {
       const { r } = await remembered();
       const later = await talk(r, 1, 'after');
-      unwrap(await hideMessage(world, r.moderator, r.roomId, r.general, later[0]!));
+      expect(await hideMessage(world, r.roomId, later[0]!)).toBe('hidden');
       expect(await memoryRow(world.db, r.roomId)).toMatchObject({ state: 'ready' });
     });
 
@@ -309,8 +306,8 @@ describe('what the residents remember (real PostgreSQL, CI fixture model)', () =
       const r = await room(3);
       const sent = await talk(r, 12);
       const { look } = feedHeartbeat(world, async () => {
-        // A moderator removes a message the call read, while it is in flight.
-        unwrap(await hideMessage(world, r.moderator, r.roomId, r.general, sent[5]!));
+        // The operator hides a message the call read, while it is in flight.
+        expect(await hideMessage(world, r.roomId, sent[5]!)).toBe('hidden');
         return memory();
       });
       at('2026-11-01T01:00:00Z');
@@ -556,12 +553,12 @@ describe('what the residents remember (real PostgreSQL, CI fixture model)', () =
     });
   });
 
-  describe('a moderator’s own words', () => {
+  describe('nobody’s own words', () => {
     // Migration 0139 deleted the moderator's texts and the table that audited them; the column only holds a derived text now.
-    it('has no command: a moderator cannot replace or clear what the residents remember', async () => {
+    it('has no command: no member can replace or clear what the residents remember', async () => {
       const r = await room();
       expect('replaceMemory' in world.rooms).toBe(false);
-      const feed = await readFeed(world, r.moderator, r.roomId);
+      const feed = await readFeed(world, r.listener, r.roomId);
       expect(feed).not.toHaveProperty('canEditMemory');
       expect(await memoryRow(world.db, r.roomId)).toBeUndefined();
     });

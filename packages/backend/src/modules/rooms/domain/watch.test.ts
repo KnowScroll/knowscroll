@@ -9,7 +9,6 @@ import {
   dayStartOf,
   endsAt,
   keptUntil,
-  mayStop,
   phaseAt,
   startBlock,
   startsAtFrom,
@@ -85,13 +84,7 @@ describe('when a Reel may be started', () => {
   });
 });
 
-describe('who may stop a session, and what is kept', () => {
-  it('lets the member who shared it and a moderator stop it, and nobody else', () => {
-    expect(mayStop({ isStarter: true, isModerator: false })).toBe(true);
-    expect(mayStop({ isStarter: false, isModerator: true })).toBe(true);
-    expect(mayStop({ isStarter: false, isModerator: false })).toBe(false);
-  });
-
+describe('what is kept of a session', () => {
   it('counts a room day from the start of the UTC day, and keeps an ended session seven days', () => {
     expect(dayStartOf(new Date('2026-11-01T23:59:59.999Z')).toISOString()).toBe('2026-11-01T00:00:00.000Z');
     expect(ENDED_KEPT_DAYS).toBe(7);

@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
-import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
-import { Icon, Text } from '@knowscroll/ui';
+import { content, radius, spacing } from '@knowscroll/design-tokens';
+import { Text } from '@knowscroll/ui';
 import { OrbitRing } from './orbit-ring';
 
 /**
@@ -38,18 +38,6 @@ export function AiLabel({
   );
 }
 
-/** The moderator's mark: a shield and the word. A moderator is a person, never an AI. */
-export function ModeratorLabel() {
-  return (
-    <View accessible accessibilityRole="text" accessibilityLabel="Moderator" style={styles.moderator}>
-      <Icon name="shield" size={12} color={content.freshInk} />
-      <Text variant="label" color={content.freshInk}>
-        Moderator
-      </Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing['1.5'] },
   pill: {
@@ -59,17 +47,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing['2.5'],
     borderRadius: radius.pill,
     backgroundColor: content.ink,
-  },
-  moderator: {
-    alignSelf: 'flex-start',
-    minHeight: 26,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing['1.5'],
-    paddingHorizontal: spacing['2.5'],
-    borderRadius: radius.pill,
-    borderWidth: borderWidth.light,
-    borderColor: content.freshInk,
-    backgroundColor: content.paper,
   },
 });

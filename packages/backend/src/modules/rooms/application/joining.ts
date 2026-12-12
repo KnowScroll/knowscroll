@@ -6,9 +6,9 @@ import { earlierPlaceOf, type RoomPorts } from './ports.js';
 
 /**
  * The most current members a room of this kind holds in this world: a private room's number is a setting
- * (`KS_ROOMS_PRIVATE_MAX_MEMBERS`), any other kind's is its rule's. None: no limit.
+ * (`KS_ROOMS_PRIVATE_MAX_MEMBERS`), an engine room's is its rule's.
  */
-export const maxMembersOf = (p: Pick<RoomPorts, 'privateRooms'>, kind: RoomKind): number | null =>
+export const maxMembersOf = (p: Pick<RoomPorts, 'privateRooms'>, kind: RoomKind): number =>
   kind === 'private' ? p.privateRooms.maxMembers : RULES[kind].maxMembers;
 
 /** The AI level a person who joins this kind of room starts at (their own choice replaces it). */
@@ -29,6 +29,6 @@ export async function joinOutcome(p: RoomPorts, scope: PersonalScopeTx, entered:
     earlier: earlierPlaceOf(standing.own),
     hasProfile: await p.people.hasProfile(scope, owner.accountId),
     invited: standing.invited,
-    full: limit !== null && (await p.rooms.memberTotal(lock)) >= limit,
+    full: (await p.rooms.memberTotal(lock)) >= limit,
   });
 }

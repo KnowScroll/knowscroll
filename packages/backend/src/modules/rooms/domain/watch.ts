@@ -76,7 +76,3 @@ export const dayStartOf = (at: Date): Date =>
 
 /** Sessions that ended before this moment are past their days and are deleted. */
 export const keptUntil = (now: Date): Date => new Date(now.getTime() - ENDED_KEPT_DAYS * 86_400_000);
-
-/** Whether the caller may stop the session for everyone: the member who shared it, or a moderator of the room. */
-export const mayStop = (input: { readonly isStarter: boolean; readonly isModerator: boolean }): boolean =>
-  input.isStarter || input.isModerator;

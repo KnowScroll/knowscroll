@@ -9,7 +9,7 @@ import { RULES } from '../domain/kinds.js';
 import { purgeRoomQueue } from '../events.js';
 import { insertKit } from './postgres-rooms.js';
 import type { EngineLifecycle, OpenEngineRoom } from '../application/engine-rooms.js';
-import { ensureGeneral } from './seed.js';
+import { ensureGeneral } from './general.js';
 
 const SLUG = (roomId: string) => `engine-${roomId.replaceAll('-', '')}`;
 const DELETE_BATCH = 200;

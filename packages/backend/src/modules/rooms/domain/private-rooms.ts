@@ -17,26 +17,22 @@ export function mayInvite(
 }
 
 /**
- * Whether a member does what the room's kind says its keeper does (pinning a topic): the maker of a private room, a moderator of a
- * library room. An engine room is looked after by the operator, who is no member, so no member does.
+ * Whether a member does what the room's kind says its keeper does (pinning a topic): the maker of a private room. An engine room is
+ * looked after by the operator, who is no member, so no member does.
  */
-export function mayLookAfter(
-  kind: RoomKind,
-  facts: { readonly isMaker: boolean; readonly isModerator: boolean },
-): boolean {
-  const care = RULES[kind].care;
-  return care === 'maker' ? facts.isMaker : care === 'moderator' ? facts.isModerator : false;
+export function mayLookAfter(kind: RoomKind, facts: { readonly isMaker: boolean }): boolean {
+  return RULES[kind].care === 'maker' && facts.isMaker;
 }
 
 /** Whether a person who has made `made` private rooms (not counting deleted ones) may make one more. */
 export const canMakeAnother = (made: number, limit: number): boolean => made < limit;
 
-/** Whether `adding` more people fit in a room that has `current` members, against its limit (none: no limit). */
+/** Whether `adding` more people fit in a room that has `current` members, against its limit. */
 export const fitsInRoom = (input: {
   readonly current: number;
   readonly adding: number;
-  readonly limit: number | null;
-}): boolean => input.limit === null || input.current + input.adding <= input.limit;
+  readonly limit: number;
+}): boolean => input.current + input.adding <= input.limit;
 
 /** The maker removes another member, never themselves (they leave, and the room passes on). */
 export const makerMayRemove = (
@@ -65,16 +61,15 @@ export function successorOf(
 }
 
 /**
- * Whether a person who is not a member may see the room's preview (its name, its maker and whether they may join). A room anyone may
- * join shows itself to anyone. A room that is joined by invitation shows itself only to a person with a standing invitation, and never to one
- * who was removed; an engine room shows itself to nobody outside it. To everyone else it is a room that does not exist.
+ * Whether a person who is not a member may see the room's preview (its name, its maker and whether they may join). A room that is
+ * joined by invitation shows itself only to a person with a standing invitation, and never to one who was removed; an engine room
+ * shows itself to nobody outside it. To everyone else it is a room that does not exist.
  */
 export function strangerMayPreview(
   kind: RoomKind,
   facts: { readonly invited: boolean; readonly removed: boolean },
 ): boolean {
-  const join = RULES[kind].join;
-  return join === 'open' || (join === 'invite' && !facts.removed && facts.invited);
+  return RULES[kind].join === 'invite' && !facts.removed && facts.invited;
 }
 
 /** The unique name a private room has inside the system (the `slug` column), from its ID alone. Nobody sees or types it. */

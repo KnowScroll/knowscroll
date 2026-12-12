@@ -4,15 +4,15 @@
  * from here, so a kind can never drift from its rules. No database, clock or crypto.
  */
 
-/** `engine` rooms are made by the matchmaker; `private` rooms by a person; `library` rooms are the six public subject rooms (transitional: they go in PR 9). */
-export type RoomKind = 'engine' | 'private' | 'library';
+/** `engine` rooms are made by the matchmaker; `private` rooms by a person. No room is open to anyone. */
+export type RoomKind = 'engine' | 'private';
 
-/** `engine`: only the engine adds people. `invite`: a member's invitation or an invite link. `open`: anyone with a sharing profile. */
-export type KindJoin = 'engine' | 'invite' | 'open';
+/** `engine`: only the engine adds people. `invite`: a member's invitation or an invite link. */
+export type KindJoin = 'engine' | 'invite';
 /** `none`: no one invites. `members`: any member (the maker may turn it off). */
 export type KindInvite = 'none' | 'members';
-/** Who looks after the room: the operator, the person who made it, or a moderator the operator names. */
-export type KindCare = 'operator' | 'maker' | 'moderator';
+/** Who looks after the room: the operator, or the person who made it. */
+export type KindCare = 'operator' | 'maker';
 
 export interface KindRules {
   readonly join: KindJoin;
@@ -20,8 +20,8 @@ export interface KindRules {
   /** Whether AI residents live in the room. When false, no resident may speak, be asked, be named or be offered. */
   readonly residents: boolean;
   readonly care: KindCare;
-  /** The most current members; none for a room that has no limit. A private room's number is a setting (`KS_ROOMS_PRIVATE_MAX_MEMBERS`). */
-  readonly maxMembers: number | null;
+  /** The most current members. A private room's number is a setting (`KS_ROOMS_PRIVATE_MAX_MEMBERS`). */
+  readonly maxMembers: number;
   /** Quiet days after which the room rests; none for a room that never does. */
   readonly restAfterDays: number | null;
   /**
@@ -39,7 +39,7 @@ export interface KindRules {
 export const PRIVATE_ROOM_DEFAULTS = { maxMembers: 20, perMaker: 5 } as const;
 
 /**
- * The three rule sets. The numbers are the defaults of settings, not constants of the code: a world that sets
+ * The two rule sets. The numbers are the defaults of settings, not constants of the code: a world that sets
  * `KS_ROOMS_PRIVATE_MAX_MEMBERS` or `KS_ROOMS_PRIVATE_PER_MAKER` overrides them for private rooms, and the rest of the code
  * reads the setting where it counts.
  */
@@ -64,18 +64,9 @@ export const RULES: Readonly<Record<RoomKind, KindRules>> = {
     wakeOnMessage: false,
     perMaker: PRIVATE_ROOM_DEFAULTS.perMaker,
   },
-  library: {
-    join: 'open',
-    invite: 'none',
-    residents: true,
-    care: 'moderator',
-    maxMembers: null,
-    restAfterDays: null,
-    wakeOnMessage: false,
-  },
 };
 
-const KINDS: readonly RoomKind[] = ['engine', 'private', 'library'];
+const KINDS: readonly RoomKind[] = ['engine', 'private'];
 
 /** The kinds whose rooms have residents: what a query lists when it looks for rooms a resident may work in. */
 export const kindsWithResidents = (): readonly RoomKind[] => KINDS.filter((kind) => RULES[kind].residents);

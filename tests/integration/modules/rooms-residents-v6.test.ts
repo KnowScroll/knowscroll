@@ -41,7 +41,7 @@ const HOUR = 60 * MINUTE;
 
 const sceneLine = (speaker: string, text: string, cites: readonly string[] = ['e1']) => ({ speaker, text, cites });
 const ASK = 'What do you make of that, do you think?';
-/** A scene between the library room's two residents, Nova (`r1`) and Halley (`r2`), ending on a question. */
+/** A scene between an engine room's two residents, Vega (`r1`) and Rook (`r2`), ending on a question. */
 const FOUR_LINES = [
   sceneLine('r1', 'Serving a model batches requests together, which raises throughput.'),
   sceneLine('r2', 'Does it also add latency for each request?'),
@@ -78,7 +78,7 @@ describe('residents of Rooms v6 (real PostgreSQL, CI fixture model)', () => {
     world.clock.now = new Date(START.getTime() + ms);
   };
 
-  /** Two people who said something at the start of the day, in a library room (Nova and Halley), then went quiet. */
+  /** Two people who said something at the start of the day, in an engine room (Vega and Rook), then went quiet. */
   async function quietRoom(options: { readonly engine?: readonly string[] } = {}) {
     at(0);
     const { roomId, slug } = await seedRoom(world);
@@ -88,7 +88,6 @@ describe('residents of Rooms v6 (real PostgreSQL, CI fixture model)', () => {
     // A room that has had people in it all day has earned plenty to spend; the tests of the allowance set their own.
     await earnPresence(world, roomId, 100);
     if (options.engine !== undefined) {
-      await world.db.updateTable('rooms.rooms').set({ kind: 'engine' }).where('room_id', '=', roomId).execute();
       expect(await writeRoomCast(world.db, { roomId, roles: options.engine, now: world.clock.now })).toMatchObject({
         kind: 'written',
       });
@@ -217,7 +216,7 @@ describe('residents of Rooms v6 (real PostgreSQL, CI fixture model)', () => {
         insert into rooms.ai_turns (turn_id, room_id, resident_id, trigger, state, decided_by, created_at, settled_at, dispatched, role_version, prompt_version, model)
         select gen_random_uuid(), ${room.roomId}::uuid, 'r1', 'memory_refresh', 'declined', 'caps_clear', ${world.clock.now}, ${world.clock.now}, true, 'memory.1', 'p', 'm'
         from generate_series(1, 8)`.execute(world.db);
-      unwrap(await say(world, room.asha, room.roomId, room.general, '@Nova what is a batch?'));
+      unwrap(await say(world, room.asha, room.roomId, room.general, '@Vega what is a batch?'));
       const asked = fixtureModel(
         () => ({
           kind: 'success',
@@ -231,7 +230,7 @@ describe('residents of Rooms v6 (real PostgreSQL, CI fixture model)', () => {
       );
       await world.contribute(fixtureRecordingHarness(world.db, { model: asked }).harness)(world.queued.at(-1)!);
       expect(asked.calls).toHaveLength(1);
-      expect((await aiLines(room)).map((line) => line.name)).toEqual(['Nova']);
+      expect((await aiLines(room)).map((line) => line.name)).toEqual(['Vega']);
       const [ledger] = (await turnsOf(room.roomId)).filter((turn) => turn.trigger === 'asked');
       expect(ledger).toMatchObject({ state: 'completed', decided_by: 'asked_bounds' });
     });
@@ -291,7 +290,7 @@ describe('residents of Rooms v6 (real PostgreSQL, CI fixture model)', () => {
       }
       const lines = await aiLines(room);
       expect(lines.map((entry) => entry.residentId)).toEqual(['r1', 'r2', 'r1', 'r2']);
-      expect(lines.map((entry) => entry.name)).toEqual(['Nova', 'Halley', 'Nova', 'Halley']);
+      expect(lines.map((entry) => entry.name)).toEqual(['Vega', 'Rook', 'Vega', 'Rook']);
       expect(lines.every((entry) => entry.trigger === 'scene')).toBe(true);
       // Ravi has not written yet, so he is the one the scene asks in: by his handle, first, once.
       const handle = (
@@ -313,9 +312,7 @@ describe('residents of Rooms v6 (real PostgreSQL, CI fixture model)', () => {
       const notices = unwrap(
         await world.notices.list(room.ravi.authority, { version: 'notices.v1', readId: randomUUID() }),
       ).items;
-      expect(notices).toMatchObject([
-        { kind: 'mention', actor: { kind: 'resident', residentId: 'r2', name: 'Halley' } },
-      ]);
+      expect(notices).toMatchObject([{ kind: 'mention', actor: { kind: 'resident', residentId: 'r2', name: 'Rook' } }]);
       // Asha was not asked and has none.
       expect(
         unwrap(await world.notices.list(room.asha.authority, { version: 'notices.v1', readId: randomUUID() })).items,
@@ -498,7 +495,7 @@ describe('residents of Rooms v6 (real PostgreSQL, CI fixture model)', () => {
       const { model } = await plan(room, scene(cut));
       expect(model.calls).toHaveLength(1);
       const [first] = await turnsOf(room.roomId);
-      // The storyteller's line had no passage, so code cut it before anything was said; Nova and Halley go on.
+      // The storyteller's line had no passage, so code cut it before anything was said; Vega and Rook go on.
       expect(first!.scene_plan).toMatchObject({ lines: [{ speaker: 'r1' }, { speaker: 'r2' }] });
       for (let line = 1; line <= 2; line++) await nextLine(room, line === 1 ? 0 : 20 * SECOND);
       const said = await aiLines(room);
@@ -567,7 +564,6 @@ describe('residents of Rooms v6 (real PostgreSQL, CI fixture model)', () => {
       at(0);
       const { roomId } = await seedRoom(world);
       const [asha, ravi] = (await joined(world, roomId, 2)) as [Friend, Friend];
-      await world.db.updateTable('rooms.rooms').set({ kind: 'engine' }).where('room_id', '=', roomId).execute();
       await writeRoomCast(world.db, { roomId, roles: ['explainer', 'skeptic'], now: world.clock.now });
       unwrap(await setPreferences(world, asha, roomId, { aiLevel: 'off' }));
       expect(ravi.accountId).not.toBe(asha.accountId);
@@ -815,8 +811,6 @@ describe('residents of Rooms v6 (real PostgreSQL, CI fixture model)', () => {
       at(0);
       const { roomId } = await seedRoom(world);
       const [asha, ravi] = (await joined(world, roomId, 2)) as [Friend, Friend];
-      await world.db.updateTable('rooms.rooms').set({ kind: 'engine' }).where('room_id', '=', roomId).execute();
-      await writeRoomCast(world.db, { roomId, roles: ['explainer', 'skeptic'], now: world.clock.now });
       const general = (await memberView(world, asha, roomId)).general.discussionId;
       const room: Room = { roomId, slug: '', asha, ravi, general };
 
@@ -849,18 +843,11 @@ describe('residents of Rooms v6 (real PostgreSQL, CI fixture model)', () => {
         { trigger: 'room_opened', state: 'completed', scene_plan: null, decided_by: 'caps_clear' },
       ]);
 
-      // A room is welcomed once, and a library room is not welcomed at all.
+      // A room is welcomed once.
       at(30 * MINUTE);
       unwrap(await setPresence(world, ravi, roomId));
       await world.decideScene()(world.sceneLooks.at(-1)!.job);
       expect((await turnsOf(roomId)).filter((turn) => turn.trigger === 'room_opened')).toHaveLength(1);
-      at(31 * MINUTE);
-      const library = await seedRoom(world);
-      const [person, other] = (await joined(world, library.roomId, 2)) as [Friend, Friend];
-      const libraryGeneral = (await memberView(world, person, library.roomId)).general.discussionId;
-      await earnPresence(world, library.roomId, 100);
-      await plan({ ...library, asha: person, ravi: other, general: libraryGeneral }, welcome);
-      expect((await turnsOf(library.roomId)).filter((turn) => turn.trigger === 'room_opened')).toEqual([]);
     });
   });
 

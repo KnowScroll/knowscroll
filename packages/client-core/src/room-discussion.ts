@@ -94,12 +94,8 @@ export interface RoomDiscussionController {
   readonly voteDebate: (side: 'a' | 'b') => Promise<boolean>;
   /** Votes up on this post of the Feed, or takes the vote back (D-273). The discussion is read again; returns whether the server accepted it. */
   readonly votePost: (voted: boolean) => Promise<boolean>;
-  /** Moderator: pin or unpin this discussion in the room. */
+  /** The maker of a private room pins or unpins this discussion in the room. */
   readonly pin: (pinned: boolean) => Promise<boolean>;
-  /** Moderator: remove a message from view, or restore it. */
-  readonly hide: (messageId: string, hidden: boolean) => Promise<boolean>;
-  /** Moderator: remove a member (named by a message's author) from the room. */
-  readonly removeMember: (personId: string) => Promise<boolean>;
 }
 
 export interface RoomDiscussionOptions {
@@ -121,7 +117,7 @@ const emptyState: RoomDiscussionState = {
 };
 
 /**
- * Newer states replace older ones by sequence, so a moderator's hide and restore reach everyone's
+ * Newer states replace older ones by sequence, so an operator's hide reaches everyone's
  * screen. A deleted account's marker (`unavailable`) is final: no later copy of the message brings
  * its words back.
  */
@@ -281,8 +277,8 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
 
   const preparing = (): boolean => state.view?.inhabitants.some((entry) => entry.ask === 'preparing') === true;
 
-  /** One moderator command under an intent's command ID, retired by any definitive answer. */
-  async function moderate<T>(intent: string, run: (commandId: string) => Promise<T>): Promise<T | undefined> {
+  /** One command under an intent's command ID, retired by any definitive answer. */
+  async function runIntent<T>(intent: string, run: (commandId: string) => Promise<T>): Promise<T | undefined> {
     const commandId = intents.get(intent) ?? newId();
     intents.set(intent, commandId);
     try {
@@ -481,7 +477,7 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
         });
       const shown = withReaction(before, kind, present, reader);
       setReactions(shown);
-      const accepted = await moderate(`react:${messageId}:${kind}:${String(present)}`, (commandId) =>
+      const accepted = await runIntent(`react:${messageId}:${kind}:${String(present)}`, (commandId) =>
         scope.api.rooms.react({ version: VERSION, commandId, ...ids, messageId, kind, present }),
       );
       if (accepted === undefined) {
@@ -497,7 +493,7 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
     requestReel: (messageId) => requestReelOf(messageId),
     askAbout: (kind, messageId) => requestAsk(`ask:${kind}:${messageId}`, { kind, messageId }),
     async markUseful(messageId, useful) {
-      const accepted = await moderate(`useful:${messageId}:${String(useful)}`, (commandId) =>
+      const accepted = await runIntent(`useful:${messageId}:${String(useful)}`, (commandId) =>
         scope.api.rooms.markUseful({ version: VERSION, commandId, ...ids, messageId, useful }),
       );
       if (accepted === undefined) return false;
@@ -514,41 +510,24 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
       return true;
     },
     async voteDebate(side) {
-      const accepted = await moderate(`debate:${side}`, (commandId) =>
+      const accepted = await runIntent(`debate:${side}`, (commandId) =>
         scope.api.rooms.voteDebate({ version: VERSION, commandId, ...ids, side }),
       );
       if (accepted !== undefined) await load();
       return accepted !== undefined;
     },
     async votePost(voted) {
-      const accepted = await moderate(`vote:${String(voted)}`, (commandId) =>
+      const accepted = await runIntent(`vote:${String(voted)}`, (commandId) =>
         scope.api.rooms.votePost({ version: VERSION, commandId, roomId, discussionId, voted }),
       );
       if (accepted !== undefined) await load();
       return accepted !== undefined;
     },
     async pin(pinned) {
-      const accepted = await moderate(`pin:${String(pinned)}`, (commandId) =>
+      const accepted = await runIntent(`pin:${String(pinned)}`, (commandId) =>
         scope.api.rooms.pin({ version: VERSION, commandId, ...ids, pinned }),
       );
       if (accepted !== undefined) await load();
-      return accepted !== undefined;
-    },
-    async hide(messageId, hidden) {
-      const accepted = await moderate(`hide:${messageId}:${String(hidden)}`, (commandId) =>
-        scope.api.rooms.hideMessage({ version: VERSION, commandId, ...ids, messageId, hidden }),
-      );
-      if (accepted !== undefined) {
-        // The change feed applies the message itself, wherever it is loaded; the read refreshes what the header says of a removed post.
-        await catchUp();
-        await load();
-      }
-      return accepted !== undefined;
-    },
-    async removeMember(personId) {
-      const accepted = await moderate(`remove:${personId}`, (commandId) =>
-        scope.api.rooms.moderate({ version: VERSION, commandId, roomId, action: { kind: 'remove_member', personId } }),
-      );
       return accepted !== undefined;
     },
   };

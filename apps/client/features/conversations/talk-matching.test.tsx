@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { AccountScope } from '@knowscroll/client-core';
 import type { MatchInvite, MatchmakerOptIn, RoomListItem } from '@knowscroll/contracts';
 import { DisplayProvider, TalkThemeProvider } from '@knowscroll/ui';
-import { engineRoom, id, person, room } from '../rooms/room-fixtures';
+import { engineRoom, id, person, privateRoom } from '../rooms/room-fixtures';
 import { TalkList } from './conversations-screen';
 
 jest.mock('expo-router', () => ({
@@ -65,8 +65,8 @@ const optIn = (patch: Partial<MatchmakerOptIn> = {}): MatchmakerOptIn => ({
   profileClaimed: true,
   ...patch,
 });
-const listed = (kind: 'library' | 'engine'): RoomListItem => ({
-  room: kind === 'engine' ? engineRoom : room,
+const listed = (kind: 'private' | 'engine'): RoomListItem => ({
+  room: kind === 'engine' ? engineRoom : privateRoom,
   standing: 'member',
   notify: 'mentions',
 });
@@ -99,7 +99,7 @@ afterEach(() => {
 describe('Talk and matching (V6_P01, V6_P02)', () => {
   it('offers matching to a person who has said nothing and is in no engine room, and opens the sheet', async () => {
     mockOptIn = optIn();
-    mockRooms = [listed('library')];
+    mockRooms = [listed('private')];
     await wrap(<TalkList scope={scope} />);
     expect(screen.queryByTestId('fake-matching-sheet')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Meet people who read what you read' }));
@@ -115,7 +115,7 @@ describe('Talk and matching (V6_P01, V6_P02)', () => {
   });
 
   it('offers nothing once matching is on, once the person is in an engine room, or while the opt-in is not known', async () => {
-    mockRooms = [listed('library')];
+    mockRooms = [listed('private')];
     mockOptIn = optIn({ enabled: true });
     await wrap(<TalkList scope={scope} />);
     expect(screen.queryByRole('button', { name: 'Meet people who read what you read' })).toBeNull();
@@ -126,7 +126,7 @@ describe('Talk and matching (V6_P01, V6_P02)', () => {
     expect(screen.queryByRole('button', { name: 'Meet people who read what you read' })).toBeNull();
     await screen.unmount();
     mockOptIn = undefined;
-    mockRooms = [listed('library')];
+    mockRooms = [listed('private')];
     await wrap(<TalkList scope={scope} />);
     expect(screen.queryByRole('button', { name: 'Meet people who read what you read' })).toBeNull();
   });
@@ -142,7 +142,7 @@ describe('Talk and matching (V6_P01, V6_P02)', () => {
 
   it('draws the card above the Rooms list', async () => {
     mockOptIn = optIn({ enabled: true });
-    mockRooms = [listed('library')];
+    mockRooms = [listed('private')];
     mockInvites = [card()];
     await wrap(<TalkList scope={scope} />);
     // The tree's testIDs in the order they are drawn.

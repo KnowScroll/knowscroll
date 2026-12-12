@@ -123,7 +123,8 @@ function askWords(state: RoomDiscussionState, lastAsk: Exclude<AskOutcome, 'aske
     : `${label} couldn’t answer this time.`;
 }
 
-function ModeratorSheet({
+/** The maker of a private room pins this discussion to the top of the room, or lets it go. */
+function PinSheet({
   visible,
   title,
   pinned,
@@ -252,7 +253,7 @@ function ReadyDiscussion({
     if (text.trim() !== '') scope.noteTyping(roomId, discussionId);
   };
   const [moment, setMoment] = useState<ShareableMoment>();
-  const [moderating, setModerating] = useState(false);
+  const [pinning, setPinning] = useState(false);
   const [options, setOptions] = useState<RoomMessage>();
   const [reporting, setReporting] = useState<FeedbackTarget>();
   const [snippet, setSnippet] = useState<string>();
@@ -291,11 +292,10 @@ function ReadyDiscussion({
     rootContent?.root.status === 'available' && rootContent.root.target.assetId === current?.assetId
       ? rootContent.root.metadata.summary
       : undefined;
-  // Whoever looks after the room pins a topic (a moderator, or the maker of a private room); General is where everyone lands and is never pinned.
+  // Whoever looks after the room pins a topic (the maker of a private room); General is where everyone lands and is never pinned.
   const mayPin = mayPinHere({
     discussionKind: view.discussion.kind,
     roomKind: view.room.kind,
-    role: view.role,
     isMaker: member?.you.isMaker === true,
   });
 
@@ -338,7 +338,7 @@ function ReadyDiscussion({
           title={view.discussion.title}
           people={`in ${view.room.name}`}
           onBack={onBack}
-          onMenu={mayPin ? () => setModerating(true) : undefined}
+          onMenu={mayPin ? () => setPinning(true) : undefined}
         />
       )}
       {state.offline ? (
@@ -373,7 +373,7 @@ function ReadyDiscussion({
             folded={place.folded}
             onToggleFold={() => place.setFolded(!place.folded)}
             onShareMoment={setMoment}
-            paused={moment !== undefined || moderating || options !== undefined || snippet !== undefined}
+            paused={moment !== undefined || pinning || options !== undefined || snippet !== undefined}
             positionRef={positionRef}
             summary={rootSummary}
           />
@@ -382,7 +382,6 @@ function ReadyDiscussion({
       <RoomMessages
         state={state}
         controller={controller}
-        role={view.role}
         ownPersonId={view.you.personId}
         episodes={episodes}
         series={rootContent?.sequence.kind === 'series'}
@@ -489,19 +488,18 @@ function ReadyDiscussion({
           }}
         />
       )}
-      <ModeratorSheet
-        visible={moderating}
-        title={view.room.kind === 'private' ? 'Actions for this discussion' : 'Moderator actions for this discussion'}
+      <PinSheet
+        visible={pinning}
+        title="Actions for this discussion"
         pinned={view.discussion.pinned}
         onPin={() => {
-          setModerating(false);
+          setPinning(false);
           void controller.pin(!view.discussion.pinned);
         }}
-        onClose={() => setModerating(false)}
+        onClose={() => setPinning(false)}
       />
       <MessageOptionsSheet
         message={options}
-        role={view.role}
         ownPersonId={view.you.personId}
         inhabitants={view.inhabitants}
         canPost={view.canPost}
@@ -512,8 +510,6 @@ function ReadyDiscussion({
         onReply={replyTo}
         onReact={react}
         onUseful={(messageId, useful) => void controller.markUseful(messageId, useful)}
-        onHide={(messageId, hidden) => void controller.hide(messageId, hidden)}
-        onRemoveAuthor={(personId) => void controller.removeMember(personId).then(() => controller.refresh())}
         onReport={(message) =>
           setReporting({
             kind: 'room_message',

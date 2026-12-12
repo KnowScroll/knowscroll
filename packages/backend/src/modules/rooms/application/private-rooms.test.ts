@@ -4,10 +4,30 @@ import { planSnapshot } from '../../content/public.js';
 import type { PersonalScopeTx } from '../../identity/public.js';
 import { PRIVATE_ROOM_DEFAULTS, RULES } from '../domain/kinds.js';
 import { maxMembersOf, startingAiLevel } from './joining.js';
-import { LIBRARY_CAST } from './library-rooms.js';
+import type { CastMember } from '../domain/residents/cast.js';
 import { settleAfterExit } from './member-exit.js';
 import { hasResident, residentTopicOf, type RoomLock, type RoomPorts, type RoomRow } from './ports.js';
 import { roomSummary, youOf } from './view.js';
+
+/** A room's written cast in these tests: an Explainer and a Skeptic, as a room writer's check gives them. */
+const CAST: readonly CastMember[] = [
+  {
+    residentId: 'r1',
+    role: 'explainer',
+    name: 'Nova',
+    voice: 'Explains an idea plainly, with one clear example.',
+    interests: ['Plain explanations', 'Finds from the library', 'Where an idea comes from'],
+    colour: 'sun',
+  },
+  {
+    residentId: 'r2',
+    role: 'skeptic',
+    name: 'Halley',
+    voice: 'Politely asks what a strong claim rests on.',
+    interests: ['Strong claims', 'What the evidence says', 'Myths that stick'],
+    colour: 'lilac',
+  },
+];
 
 const room = (overrides: Partial<RoomRow> = {}): RoomRow => ({
   roomId: '0192f0a0-0001-7000-8000-000000000001',
@@ -24,11 +44,11 @@ const room = (overrides: Partial<RoomRow> = {}): RoomRow => ({
   ...overrides,
 });
 
-const libraryRoom = room({
-  kind: 'library',
+const engineRoom = room({
+  kind: 'engine',
   topic: { kind: 'system', id: 'machine-learning' },
   makerAccountId: null,
-  cast: LIBRARY_CAST,
+  cast: CAST,
 });
 
 describe('the settings of a private room', () => {
@@ -41,20 +61,19 @@ describe('the settings of a private room', () => {
     });
   });
 
-  it('decide how many a private room holds, and leave the other kinds to their rules', () => {
+  it('decide how many a private room holds, and leave an engine room to its rule', () => {
     const ports = { privateRooms: { maxMembers: 6, perMaker: 2 } };
     expect(maxMembersOf(ports, 'private')).toBe(6);
     expect(maxMembersOf(ports, 'engine')).toBe(8);
-    expect(maxMembersOf(ports, 'library')).toBeNull();
   });
 });
 
 describe('a room with no residents', () => {
-  it('has none even if rows say it has, and a library room keeps its two', () => {
-    expect(hasResident(room({ cast: LIBRARY_CAST }), 'r1')).toBe(false);
-    expect(hasResident(room({ cast: LIBRARY_CAST }), 'r2')).toBe(false);
-    expect(hasResident(libraryRoom, 'r1')).toBe(true);
-    expect(hasResident(libraryRoom, 'r2')).toBe(true);
+  it('has none even if rows say it has, and an engine room keeps its written two', () => {
+    expect(hasResident(room({ cast: CAST }), 'r1')).toBe(false);
+    expect(hasResident(room({ cast: CAST }), 'r2')).toBe(false);
+    expect(hasResident(engineRoom, 'r1')).toBe(true);
+    expect(hasResident(engineRoom, 'r2')).toBe(true);
   });
 
   it('has no topic that a resident could read, and fails loudly if code asks', () => {
@@ -62,25 +81,24 @@ describe('a room with no residents', () => {
     expect(() => residentTopicOf(room({ topic: { kind: 'system', id: 'machine-learning' } }))).toThrow(
       'ROOMS_NO_RESIDENT_TOPIC',
     );
-    expect(residentTopicOf(libraryRoom)).toEqual({ kind: 'system', id: 'machine-learning' });
+    expect(residentTopicOf(engineRoom)).toEqual({ kind: 'system', id: 'machine-learning' });
   });
 
-  it('starts every member with the AI Off', () => {
+  it('starts a private member with the AI Off and an engine member Quieter', () => {
     expect(startingAiLevel('private')).toBe('off');
-    expect(startingAiLevel('library')).toBe('lively');
+    expect(startingAiLevel('engine')).toBe('quieter');
   });
 });
 
 describe('how a room is named to a client', () => {
   const catalogue = planSnapshot();
 
-  it('says private, invite-only and no topic for a private room, and open with its topic for a library room', () => {
+  it('says private and no topic for a private room, and engine with its topic for an engine room', () => {
     const summary = roomSummary(room(), catalogue);
-    expect(summary).toMatchObject({ kind: 'private', joinRule: 'invite_only', name: 'Sunday gang' });
+    expect(summary).toMatchObject({ kind: 'private', name: 'Sunday gang' });
     expect(summary.topic).toBeUndefined();
-    expect(roomSummary(libraryRoom, catalogue)).toMatchObject({
-      kind: 'library',
-      joinRule: 'open',
+    expect(roomSummary(engineRoom, catalogue)).toMatchObject({
+      kind: 'engine',
       topic: { kind: 'system', id: 'machine-learning' },
     });
   });
@@ -88,7 +106,6 @@ describe('how a room is named to a client', () => {
   it('says the member is the maker only for the maker of the room', () => {
     const member = {
       accountId: 'maker',
-      role: 'member' as const,
       endedBy: null,
       aiLevel: 'off' as const,
       keepOut: false,
@@ -98,7 +115,7 @@ describe('how a room is named to a client', () => {
     };
     expect(youOf(member, room())).toMatchObject({ isMaker: true });
     expect(youOf({ ...member, accountId: 'someone' }, room())).not.toHaveProperty('isMaker');
-    expect(youOf(member, libraryRoom)).not.toHaveProperty('isMaker');
+    expect(youOf(member, engineRoom)).not.toHaveProperty('isMaker');
   });
 });
 
@@ -149,10 +166,10 @@ describe('what a private room does when a person has gone', () => {
   it('leaves the role alone when someone else goes, and touches no other kind of room', async () => {
     const { p, lock, calls, scope } = ports([{ accountId: 'maker', joinedAt: at('2026-12-01T00:00:00Z') }]);
     await settleAfterExit(p, scope, lock, room(), 'someone');
-    await settleAfterExit(p, scope, lock, libraryRoom, 'maker');
+    await settleAfterExit(p, scope, lock, engineRoom, 'maker');
     expect(calls).toEqual([]);
     const empty = ports([]);
-    await settleAfterExit(empty.p, empty.scope, empty.lock, libraryRoom, 'anyone');
+    await settleAfterExit(empty.p, empty.scope, empty.lock, engineRoom, 'anyone');
     expect(empty.calls).toEqual([]);
   });
 });

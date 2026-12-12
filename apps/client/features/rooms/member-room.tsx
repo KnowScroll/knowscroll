@@ -271,7 +271,7 @@ function channelTitle(view: Member, channel: CurrentChannel): { name: string; ha
 /**
  * A member's room: the header, the channel they are in, and the sheets that go with it (the list, the people, the "+", the room
  * menu, sharing and a new thread). On a desktop the list and the people are the panes beside it and this draws only the channel
- * under its own head. The channel is General, the Feed or a topic a moderator pinned; a thread opens as its own page.
+ * under its own head. The channel is General, the Feed or a topic the maker pinned; a thread opens as its own page.
  */
 export function MemberRoom({
   scope,

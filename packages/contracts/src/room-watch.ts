@@ -42,7 +42,7 @@ const Session = {
   youIn: z.boolean(),
   /** The member who shared it, when they are still a member the reader has not blocked. */
   sharedBy: PublicPersonRefSchema.optional(),
-  /** The caller started it, or moderates the room: they may stop it for everyone. */
+  /** The caller started it: they may stop it for everyone. */
   canStop: z.boolean(),
   /**
    * How many people who joined are watching, only from three (`WATCH_COUNT_FROM`) and only among people who still have the room
@@ -166,7 +166,7 @@ export const WatchLeftAcceptanceSchema = z.strictObject({
   sessionId: UuidSchema,
 });
 
-/** The member who shared the session, or a moderator, ends it for everyone. */
+/** The member who shared the session ends it for everyone. */
 export const StopWatchSchema = z.strictObject({ ...Command, roomId: UuidSchema, sessionId: UuidSchema });
 export const WatchStoppedAcceptanceSchema = z.strictObject({
   ...Receipt,

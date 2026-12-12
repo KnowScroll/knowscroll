@@ -218,8 +218,8 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
           kind: 'ai',
           residentId: 'r1',
           role: 'explainer',
-          name: 'Nova',
-          colour: 'sun',
+          name: 'Vega',
+          colour: 'mint',
           label: 'AI · Explainer',
         },
         trigger: 'unanswered_question',
@@ -292,7 +292,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       await decide(lastCheck().job);
       await decide({ ...lastCheck().job, round: 1 });
       expect(await turnsOf(room.roomId)).toHaveLength(1);
-      expect(spokenBy((await view(room.asha, room)).messages)).toEqual(['Nova']);
+      expect(spokenBy((await view(room.asha, room)).messages)).toEqual(['Vega']);
     });
 
     it('drops an answer a person beat it to while the model ran, and puts one off while someone types, at no second cost', async () => {
@@ -349,7 +349,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       const third = roomScope(world.db, again);
       await world.pass(third.harness, third.withScope)(putOff.job);
       expect(again.calls).toHaveLength(0);
-      expect(spokenBy((await view(typing.asha, typing)).messages)).toEqual(['Nova']);
+      expect(spokenBy((await view(typing.asha, typing)).messages)).toEqual(['Vega']);
       expect(await turnsOf(typing.roomId)).toMatchObject([{ state: 'completed' }]);
     });
 
@@ -408,8 +408,8 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
           kind: 'ai',
           residentId: 'r2',
           role: 'skeptic',
-          name: 'Halley',
-          colour: 'lilac',
+          name: 'Rook',
+          colour: 'coral',
           label: 'AI · Skeptic',
         },
         trigger: 'overstated_claim',
@@ -448,7 +448,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       expect(reply.startAfter!.getTime()).toBe(world.clock.now.getTime() + MINUTE);
 
       await runTurn(room, pushesBack('Does the distance really never matter, even a little?'));
-      expect(spokenBy((await view(room.asha, room)).messages)).toEqual(['Nova', 'Halley']);
+      expect(spokenBy((await view(room.asha, room)).messages)).toEqual(['Vega', 'Rook']);
       // The reply to a reply is never scheduled, and the question cannot be answered a third time.
       expect(lastCheck().job.trigger).toBe('answer_overstated');
       const checksAfter = world.castChecks.length;
@@ -675,7 +675,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       expect(await turnsOf(room.roomId)).toMatchObject([
         { state: 'completed', dispatched: true, held_kind: null, held_text: null },
       ]);
-      expect(spokenBy((await view(room.asha, room)).messages)).toEqual(['Nova']);
+      expect(spokenBy((await view(room.asha, room)).messages)).toEqual(['Vega']);
     });
 
     it('never lowers dispatched when a later step hands the turn back', async () => {
@@ -848,14 +848,14 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       // The router allowed it; the room scope had nothing left, so nothing was sent and the turn was handed back.
       expect(spent.model.calls).toHaveLength(0);
       expect((await turnsOf(room.roomId)).at(-1)).toMatchObject({ state: 'failed', dispatched: false });
-      expect(spokenBy((await view(room.asha, room)).messages)).toEqual(['Nova']);
+      expect(spokenBy((await view(room.asha, room)).messages)).toEqual(['Vega']);
 
       // A person asking is on their own scope and works as ever.
       const model = fixtureModel(() => pushesBack(), { label: 'asked-still-works' });
       unwrap(await ask(world, room.ravi, room.roomId, room.general, 'skeptic'));
       await world.contribute(fixtureRecordingHarness(world.db, { model }).harness)(world.queued.at(-1)!);
       expect(model.calls).toHaveLength(1);
-      expect(spokenBy((await view(room.asha, room)).messages)).toEqual(['Nova', 'Halley']);
+      expect(spokenBy((await view(room.asha, room)).messages)).toEqual(['Vega', 'Rook']);
     });
 
     it('keeps ambient spend to its share of the global cap so nothing a person asked for is ever taken', async () => {
@@ -887,21 +887,21 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
         {
           resident_id: 'r1',
           role: 'explainer',
-          name: 'Nova',
-          voice: 'Explains an idea plainly, with one clear example.',
+          name: 'Vega',
+          voice: 'Explains plainly, one clear example at a time.',
           interests: ['Plain explanations', 'Finds from the library', 'Where an idea comes from'],
-          colour: 'sun',
-          written_by: 'library',
+          colour: 'mint',
+          written_by: 'operator',
           position: 1,
         },
         {
           resident_id: 'r2',
           role: 'skeptic',
-          name: 'Halley',
-          voice: 'Politely asks what a strong claim rests on.',
+          name: 'Rook',
+          voice: 'Pushes back politely when a claim goes too far.',
           interests: ['Strong claims', 'What the evidence says', 'Myths that stick'],
-          colour: 'lilac',
-          written_by: 'library',
+          colour: 'coral',
+          written_by: 'operator',
           position: 2,
         },
       ]);
@@ -909,16 +909,16 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
         {
           residentId: 'r1',
           role: 'explainer',
-          name: 'Nova',
-          colour: 'sun',
+          name: 'Vega',
+          colour: 'mint',
           label: 'AI · Explainer',
           blurb: 'Explains, with finds from the library',
         },
         {
           residentId: 'r2',
           role: 'skeptic',
-          name: 'Halley',
-          colour: 'lilac',
+          name: 'Rook',
+          colour: 'coral',
           label: 'AI · Skeptic',
           blurb: 'Pushes back when a claim goes too far',
         },
@@ -936,7 +936,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       await runTurn(room, explains('It is always the tilt, obviously, and the distance never matters at all.'));
       await runTurn(room, pushesBack());
       unwrap(await ask(world, room.kenji, room.roomId, room.general, 'explainer'));
-      expect(spokenBy((await view(room.asha, room)).messages)).toEqual(['Nova', 'Halley']);
+      expect(spokenBy((await view(room.asha, room)).messages)).toEqual(['Vega', 'Rook']);
       expect(await rowsIn(world.db, schemas)).toBe(before);
     });
   });
@@ -956,7 +956,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
     const row = panels.rooms.calls.data.rooms.find((entry) => entry.roomId === room.roomId);
     expect(row).toMatchObject({ asked: 1, unprompted: 1, refused: [{ cap: 'ratio', count: 1 }] });
     // Ids, counts and codes only: nothing anyone typed or an AI wrote is in the panel.
-    expect(JSON.stringify(panels.rooms)).not.toMatch(/seasons|tides|Lensing|Nova|Halley/i);
+    expect(JSON.stringify(panels.rooms)).not.toMatch(/seasons|tides|Lensing|Vega|Rook/i);
   });
 
   it('has a turn row for every AI message there is, and the message says why only when it was unprompted', async () => {

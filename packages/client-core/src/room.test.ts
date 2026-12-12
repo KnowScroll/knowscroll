@@ -12,14 +12,12 @@ const room = {
   name: 'Machine learning room',
   description: 'How computers learn.',
   topic: { kind: 'system' as const, id: 'machine-learning', label: 'Machine learning' },
-  kind: 'library' as const,
-  joinRule: 'open' as const,
+  kind: 'engine' as const,
   status: 'open' as const,
 };
 const preview = {
   status: 'preview' as const,
   room,
-  hasModerator: false,
   inhabitants: [],
   invited: false,
   join: { allowed: true as const },
@@ -27,8 +25,6 @@ const preview = {
 const member = {
   status: 'member' as const,
   room,
-  role: 'member' as const,
-  hasModerator: false,
   inhabitants: [],
   discussions: [],
   canPost: true,
@@ -85,7 +81,7 @@ describe('a room on the client', () => {
       read: () => Promise.resolve(joined ? member : preview),
       join: () => {
         joined = true;
-        return Promise.resolve({ role: 'member' });
+        return Promise.resolve({});
       },
     });
     const controller = createRoom({ scope, roomId, newId });
@@ -100,7 +96,7 @@ describe('a room on the client', () => {
       read: () => Promise.resolve(preview),
       join: () => {
         attempts += 1;
-        return attempts === 1 ? Promise.reject(new TypeError('network')) : Promise.resolve({ role: 'member' });
+        return attempts === 1 ? Promise.reject(new TypeError('network')) : Promise.resolve({});
       },
     });
     const controller = createRoom({ scope, roomId, newId });
@@ -144,7 +140,7 @@ describe('a room on the client', () => {
     let release: () => void = () => undefined;
     const scope = scopeOf({
       read: () => Promise.resolve(preview),
-      join: () => new Promise((resolve) => (release = () => resolve({ role: 'member' }))),
+      join: () => new Promise((resolve) => (release = () => resolve({}))),
     });
     const controller = createRoom({ scope, roomId, newId });
     await controller.load();
