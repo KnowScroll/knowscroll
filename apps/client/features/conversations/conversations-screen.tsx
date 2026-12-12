@@ -135,70 +135,74 @@ export function TalkList({ scope, currentId }: { readonly scope: AccountScope; r
   const personRows = inbox.items
     .map((item) => ({ item, at: inboxRowView(item).at?.getTime() ?? 0 }))
     .sort((first, second) => second.at - first.at);
+  // The sheet is the second child of a fragment here and on the first-visit screen above: when the new room reaches the list and Talk
+  // changes from one to the other, React keeps the sheet (and so its "ready" step) instead of mounting a fresh one.
   return (
-    <View style={styles.list}>
-      {inbox.failed || threads.failed ? (
-        <View style={styles.banner}>
-          <Banner kind="offline" lead="Offline." message="This list may be out of date." />
-        </View>
-      ) : null}
-      {invitations.map((item) => (
-        <InvitationCard key={item.thread.threadId} scope={scope} item={item} />
-      ))}
-      {threadRows.length === 0 ? null : (
-        <View style={styles.section}>
-          <SectionLabel label="THREADS" />
-          <View role="list" accessibilityLabel="Threads">
-            {threadRows.map(({ item }) => (
-              <View key={item.thread.threadId} role="listitem">
-                <ThreadRow item={item} current={item.thread.threadId === currentId} />
-              </View>
-            ))}
+    <>
+      <View style={styles.list}>
+        {inbox.failed || threads.failed ? (
+          <View style={styles.banner}>
+            <Banner kind="offline" lead="Offline." message="This list may be out of date." />
           </View>
-        </View>
-      )}
-      {personRows.length === 0 ? null : (
-        <View style={styles.section}>
-          <SectionLabel label="PEOPLE" />
-          <View role="list" accessibilityLabel="People">
-            {personRows.map(({ item }) => (
-              <View key={item.conversation.conversationId} role="listitem">
-                <InboxRow item={item} current={item.conversation.conversationId === currentId} />
-              </View>
-            ))}
+        ) : null}
+        {invitations.map((item) => (
+          <InvitationCard key={item.thread.threadId} scope={scope} item={item} />
+        ))}
+        {threadRows.length === 0 ? null : (
+          <View style={styles.section}>
+            <SectionLabel label="THREADS" />
+            <View role="list" accessibilityLabel="Threads">
+              {threadRows.map(({ item }) => (
+                <View key={item.thread.threadId} role="listitem">
+                  <ThreadRow item={item} current={item.thread.threadId === currentId} />
+                </View>
+              ))}
+            </View>
           </View>
-        </View>
-      )}
-      {rooms.items.length === 0 ? (
-        <View style={styles.newRoom}>{newRoom}</View>
-      ) : (
-        <View style={styles.section}>
-          <View style={styles.sectionHead}>
-            <SectionLabel label="ROOMS" />
-            {newRoom}
+        )}
+        {personRows.length === 0 ? null : (
+          <View style={styles.section}>
+            <SectionLabel label="PEOPLE" />
+            <View role="list" accessibilityLabel="People">
+              {personRows.map(({ item }) => (
+                <View key={item.conversation.conversationId} role="listitem">
+                  <InboxRow item={item} current={item.conversation.conversationId === currentId} />
+                </View>
+              ))}
+            </View>
           </View>
-          <View role="list" accessibilityLabel="Rooms">
-            {rooms.items.map((item) => (
-              <View key={item.room.roomId} role="listitem">
-                <RoomRow item={item} />
-              </View>
-            ))}
+        )}
+        {rooms.items.length === 0 ? (
+          <View style={styles.newRoom}>{newRoom}</View>
+        ) : (
+          <View style={styles.section}>
+            <View style={styles.sectionHead}>
+              <SectionLabel label="ROOMS" />
+              {newRoom}
+            </View>
+            <View role="list" accessibilityLabel="Rooms">
+              {rooms.items.map((item) => (
+                <View key={item.room.roomId} role="listitem">
+                  <RoomRow item={item} />
+                </View>
+              ))}
+            </View>
           </View>
-        </View>
-      )}
-      {inbox.hasMore ? (
-        <View style={styles.more}>
-          <Button
-            label="Show older conversations"
-            surface={look.dark ? 'dark' : 'light'}
-            busy={inbox.loadingMore}
-            busyLabel="Loading"
-            onPress={inbox.loadMore}
-          />
-        </View>
-      ) : null}
+        )}
+        {inbox.hasMore ? (
+          <View style={styles.more}>
+            <Button
+              label="Show older conversations"
+              surface={look.dark ? 'dark' : 'light'}
+              busy={inbox.loadingMore}
+              busyLabel="Loading"
+              onPress={inbox.loadMore}
+            />
+          </View>
+        ) : null}
+      </View>
       {sheet}
-    </View>
+    </>
   );
 }
 

@@ -30,7 +30,9 @@ import {
   castPassQueue,
   contributeQueue,
   feedHeartbeatQueue,
+  purgeRoomQueue,
   summariseQueue,
+  sweepDeletedRoomsQueue,
 } from './modules/rooms/public.js';
 import { prepareBufferQueue, pruneDecisionsQueue } from './modules/composer/public.js';
 import { pruneCoverOutcomesQueue } from './modules/experience/public.js';
@@ -97,6 +99,8 @@ export const releaseQueuesFor = (options: { readonly pageSearch: boolean }) =>
     castPassQueue,
     summariseQueue,
     feedHeartbeatQueue,
+    purgeRoomQueue,
+    sweepDeletedRoomsQueue,
     applyActionEvidenceQueue,
     projectScrollReadingQueue,
     projectEncounterActivityQueue,

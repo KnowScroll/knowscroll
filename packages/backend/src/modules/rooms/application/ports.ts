@@ -11,6 +11,7 @@ import type {
 import type { ReadVisitedAssets } from '../../experience/public.js';
 import type { ReadGeographySceneInput } from '../../geography/public.js';
 import type {
+  FenceAccountPair,
   FenceOwnAccount,
   FencePersonalRecording,
   PersonalScopeTx,
@@ -21,6 +22,7 @@ import type { MessageRef, ReactionKey, ResolvedMention } from '../../messages/pu
 import type { Notices } from '../../notices/public.js';
 import type { WatchSessionRow } from './watch-ports.js';
 import type { UnnoticedQuestion } from './question-ports.js';
+import type { LinkRow, NewLink } from './link-ports.js';
 import type { StarSources } from './sky-ports.js';
 import type { AnswerSupportRecord } from '../domain/answer-support.js';
 import type { AskKind } from '../domain/asks.js';
@@ -31,7 +33,9 @@ import type { AiLevel, EarlierPlace, NotifySetting, RoomRole, RoomStatus } from 
 import type { CapCounts, RefusalCap } from '../domain/router.js';
 import type { StarAct } from '../domain/sky.js';
 import type { MessageTrigger, SpeechTrigger } from '../domain/triggers.js';
-import type { CastDueJob, CastPassJob, SummariseJob } from '../events.js';
+import type { RequestFriendshipIfAllowed } from '../../social/public.js';
+import type { LogEvent } from '../../../infrastructure/observability/index.js';
+import type { CastDueJob, CastPassJob, PurgeRoomJob, SummariseJob } from '../events.js';
 import type { ChannelReadFacts, FeedReadFacts } from '../domain/channels.js';
 import type { FindQuery, FindRow, MemoryStaleCause, MemoryView, PostAuthor, ResidentFacts } from './feed-ports.js';
 
@@ -168,6 +172,28 @@ export interface NewPrivateRoom {
   readonly now: Date;
 }
 
+/**
+ * Invite link rows. Writes and locked reads take a `RoomLock`, obtained after the caller's gates; the one unlocked read says which
+ * room a secret belongs to, so the caller knows which room to lock.
+ */
+export interface LinkStore {
+  /** The link a secret's hash names, and the room it is for, whether or not it still works. An unlocked read; nothing is decided by it. */
+  byHash(scope: PersonalScopeTx, tokenHash: string): Promise<LinkRow | undefined>;
+  /** The same read under the room's lock, to decide on. A link of another room is absent. */
+  byHashIn(lock: RoomLock, tokenHash: string): Promise<LinkRow | undefined>;
+  /** Every link of the room that has not been replaced or taken back, whoever made it (some may have run out). */
+  active(lock: RoomLock): Promise<readonly LinkRow[]>;
+  /**
+   * Makes a link the live link of the member who made it: whichever link that member had not taken back is taken back first (run out
+   * or not), other members' links are left alone, and the links that ended more than the retention ago are deleted.
+   */
+  replace(lock: RoomLock, link: NewLink): Promise<void>;
+  /** Takes back every link of the room that has not been taken back, whoever made it. Returns whether there was one. */
+  revokeAll(lock: RoomLock, now: Date): Promise<boolean>;
+  /** Takes back every link this member made in this room, when they take it back, leave or are removed. Returns whether there was one. */
+  revokeMadeBy(lock: RoomLock, accountId: string, now: Date): Promise<boolean>;
+}
+
 export interface ReceiptKey {
   readonly commandId: string;
   readonly operation: string;
@@ -247,9 +273,10 @@ export interface RoomStore {
   currentMembers(lock: RoomLock): Promise<readonly { readonly accountId: string; readonly joinedAt: Date }[]>;
   /**
    * Hides the room from everyone and refuses every command from now on (status `deleted`). The room lock is gone for good: no
-   * later read finds the room. Idempotent. A job removes the rows later.
+   * later read finds the room. Idempotent: a second call keeps the first time. `now` is when it was deleted, which orders the sweep of
+   * deleted rooms. A job removes the rows later.
    */
-  markDeleted(lock: RoomLock): Promise<void>;
+  markDeleted(lock: RoomLock, now: Date): Promise<void>;
   /** Joins (or rejoins) as an ordinary member. A new member starts at `aiLevel`; a person who comes back keeps their own settings. */
   join(lock: RoomLock, accountId: string, aiLevel: AiLevel, now: Date): Promise<RoomRole>;
   end(lock: RoomLock, accountId: string, by: 'left' | 'removed', now: Date): Promise<void>;
@@ -1142,9 +1169,16 @@ export interface RoomPorts {
   readonly catalogue: Catalogue;
   readonly withScope: WithPersonalScope;
   readonly fenceOwn: FenceOwnAccount;
+  /**
+   * The caller's own account and one other's, both held in share mode, for the friend request that follows joining by a link (to the
+   * person who made it). It opens a transaction of its own: a transaction holds one shared row, and the room is the one the join holds.
+   */
+  readonly fencePair: FenceAccountPair;
   /** Whether the person's recording is on, for the commands whose result the server stores as a play result (D-083). */
   readonly fenceRecording: FencePersonalRecording;
   readonly rooms: RoomStore;
+  /** The invite links of private rooms (migration 0144). */
+  readonly links: LinkStore;
   readonly discussions: DiscussionStore;
   readonly presence: PresenceStore;
   readonly ai: AiStore;
@@ -1196,6 +1230,21 @@ export interface RoomPorts {
   readonly starsPerDay: number;
   /** What a private room allows in this world: most members and most rooms one person makes (`KS_ROOMS_PRIVATE_*`). */
   readonly privateRooms: { readonly maxMembers: number; readonly perMaker: number };
+  /** How many days a link works from the day it is made (`KS_ROOMS_INVITE_LINK_DAYS`). */
+  readonly inviteLinkDays: number;
+  /** The secret of an invite link and its hash: made by code, shown once, and only the hash is kept. */
+  readonly linkSecrets: {
+    /** A new secret: `ksri_` and 32 random bytes in base64url. */
+    mint(): string;
+    /** The SHA-256 of a secret, in hex. */
+    digest(secret: string): string;
+  };
+  /** Opens a friend request from the caller to the person behind a fenced pair, when Social's rules allow it, and says nothing otherwise. */
+  readonly requestFriendship: RequestFriendshipIfAllowed;
+  /** Where a use case records what went wrong after its own work had committed. It carries no person, room or word. */
+  readonly logEvent: LogEvent;
+  /** Queues the job that deletes a deleted room's rows, in the caller's open transaction. One job for one room. */
+  enqueuePurgeRoom(scope: PersonalScopeTx, job: PurgeRoomJob): Promise<void>;
   /** Queues the check that decides whether a resident answers a message, to run at `startAfter`. */
   enqueueCastDue(scope: PersonalScopeTx, job: CastDueJob, startAfter: Date): Promise<void>;
   /** Queues the model call of an allowed unprompted turn, now or at `startAfter`. */

@@ -462,6 +462,14 @@ describe('account deletion (real database)', () => {
           }),
         );
         unwrap(await joinRoom(rooms, stayer, keptRoom));
+        // They made the room's invite link, which goes with them.
+        unwrap(
+          await rooms.rooms.createRoomLink(erased.authority, {
+            version: 'rooms.v1',
+            commandId: randomUUID(),
+            roomId: keptRoom,
+          }),
+        );
         stayerAccountId = stayer.accountId;
         const others = unwrap(await say(rooms, stayer, room.roomId, discussionId, 'words by someone who stays'));
         unwrap(await markUseful(rooms, erasedAsFriend, room.roomId, discussionId, others.messageId));
@@ -747,6 +755,9 @@ describe('account deletion (real database)', () => {
           .executeTakeFirstOrThrow(),
       ).toEqual({ status: 'deleted', maker_account_id: null });
       expect(await countWhere('rooms.rooms', 'maker_account_id', erased.accountId)).toBe(0);
+      // The link they made is gone, and the room it opened goes on.
+      expect(await countWhere('rooms.invite_links', 'created_by_account_id', erased.accountId)).toBe(0);
+      expect(await countWhere('rooms.invite_links', 'room_id', keptRoom)).toBe(0);
 
       // Other people are untouched.
       expect(await countWhere('social.roster_entries', 'owner_account_id', friend.accountId)).toBe(0);

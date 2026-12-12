@@ -331,6 +331,80 @@ describe('RoomsController', () => {
     });
   });
 
+  it('serves delete, the invite link’s three commands and the link page’s read to their use cases as the caller', async () => {
+    const receipt = {
+      version: 'rooms.v1' as const,
+      scope,
+      commandId,
+      recordedAt: '2026-12-12T08:00:00.000Z',
+      replayed: false,
+      outcome: 'accepted' as const,
+      roomId,
+    };
+    const token = `ksri_${'A'.repeat(43)}`;
+    const deleteRoom = vi.fn<RoomUseCases['deleteRoom']>(() =>
+      Promise.resolve({ kind: 'ok', value: { ...receipt, operation: 'room.delete' } }),
+    );
+    const createRoomLink = vi.fn<RoomUseCases['createRoomLink']>(() =>
+      Promise.resolve({
+        kind: 'ok',
+        value: {
+          acceptance: {
+            ...receipt,
+            operation: 'room.link-create',
+            linkId: id(7),
+            expiresAt: '2026-12-19T08:00:00.000Z',
+          },
+          delivery: { status: 'available', token },
+        },
+      }),
+    );
+    const revokeRoomLink = vi.fn<RoomUseCases['revokeRoomLink']>(() =>
+      Promise.resolve({ kind: 'ok', value: { ...receipt, operation: 'room.link-revoke' } }),
+    );
+    const resolveRoomLink = vi.fn<RoomUseCases['resolveRoomLink']>(() =>
+      Promise.resolve({
+        kind: 'ok',
+        value: { version: 'rooms.v1', readId: id(8), scope, status: 'unavailable' },
+      }),
+    );
+    const joinRoomByLink = vi.fn<RoomUseCases['joinRoomByLink']>(() =>
+      Promise.resolve({
+        kind: 'ok',
+        value: { version: 'rooms.v1', scope, commandId, outcome: 'refused', reason: 'room_full' },
+      }),
+    );
+    const request = await admitted();
+    const controller = controllerOver({ deleteRoom, createRoomLink, revokeRoomLink, resolveRoomLink, joinRoomByLink });
+    const command = { version: 'rooms.v1' as const, commandId, roomId };
+    expect(await call(controller.deleteRoomRoute(request), command)).toMatchObject({ operation: 'room.delete' });
+    expect(deleteRoom).toHaveBeenCalledExactlyOnceWith(authority, command);
+    expect(await call(controller.createLinkRoute(request), command)).toMatchObject({
+      acceptance: { operation: 'room.link-create' },
+      delivery: { status: 'available', token },
+    });
+    expect(createRoomLink).toHaveBeenCalledExactlyOnceWith(authority, command);
+    expect(await call(controller.revokeLinkRoute(request), command)).toMatchObject({ operation: 'room.link-revoke' });
+    expect(revokeRoomLink).toHaveBeenCalledExactlyOnceWith(authority, command);
+    const read = { version: 'rooms.v1' as const, readId: id(8), token };
+    expect(await call(controller.resolveLinkRoute(request), read)).toMatchObject({ status: 'unavailable' });
+    expect(resolveRoomLink).toHaveBeenCalledExactlyOnceWith(authority, read);
+    const join = { version: 'rooms.v1' as const, commandId, token };
+    // A real link that cannot be used is an answer with its reason, not a problem: the closed set has no word for it.
+    expect(await call(controller.joinByLinkRoute(request), join)).toMatchObject({
+      outcome: 'refused',
+      reason: 'room_full',
+    });
+    expect(joinRoomByLink).toHaveBeenCalledExactlyOnceWith(authority, join);
+    // Every other refusal is the usual closed problem, and the secret never comes back in one.
+    const failure = (await call(
+      controllerOver({ joinRoomByLink: () => refused('unavailable') }).joinByLinkRoute(request),
+      join,
+    ).catch((error: unknown) => error)) as { code: string; data: Record<string, unknown> };
+    expect(failure).toMatchObject({ code: 'SHARING_UNAVAILABLE' });
+    expect(JSON.stringify(failure)).not.toContain(token);
+  });
+
   it.each([
     ['invalid_input', 'INVALID_REQUEST'],
     ['command_key_reused', 'COMMAND_KEY_REUSED'],

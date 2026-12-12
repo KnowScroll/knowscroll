@@ -2018,6 +2018,16 @@ export interface RoomsInvitations {
   room_id: string;
 }
 
+export interface RoomsInviteLinks {
+  created_at: Timestamp;
+  created_by_account_id: string;
+  expires_at: Timestamp;
+  link_id: string;
+  revoked_at: Timestamp | null;
+  room_id: string;
+  token_hash: Buffer;
+}
+
 export interface RoomsMembers {
   account_id: string;
   ai_level: Generated<string>;
@@ -2145,10 +2155,11 @@ export interface RoomsRoomPresence {
 
 export interface RoomsRooms {
   created_at: Timestamp;
+  deleted_at: Timestamp | null;
   description: string;
   guidelines: string | null;
   invites_open: Generated<boolean>;
-  join_rule: string;
+  join_rule: string | null;
   kind: string;
   maker_account_id: string | null;
   name: string;
@@ -2854,6 +2865,7 @@ export interface DB {
   "rooms.discussion_reads": RoomsDiscussionReads;
   "rooms.discussions": RoomsDiscussions;
   "rooms.invitations": RoomsInvitations;
+  "rooms.invite_links": RoomsInviteLinks;
   "rooms.members": RoomsMembers;
   "rooms.message_mentions": RoomsMessageMentions;
   "rooms.message_reactions": RoomsMessageReactions;

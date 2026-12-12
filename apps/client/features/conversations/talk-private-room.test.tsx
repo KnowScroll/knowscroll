@@ -31,14 +31,22 @@ jest.mock('../threads/use-thread-inbox', () => ({
 jest.mock('../rooms/use-room', () => ({
   useRoomList: () => ({ items: mockRooms, loading: false, failed: false, retry: jest.fn() }),
 }));
-// The sheet has its own tests; here it only has to open, and to say a room was made.
+// The sheet has its own tests; here it only has to open, say a room was made, and keep what it holds across Talk's own re-renders.
 jest.mock('../rooms/new-private-room-sheet', () => {
-  const { Pressable } = jest.requireActual<typeof ReactNative>('react-native');
+  const { Pressable, Text, View } = jest.requireActual<typeof ReactNative>('react-native');
+  const { useState } = jest.requireActual<typeof React>('react');
   return {
-    NewPrivateRoomSheet: ({ visible, onMade }: { visible: boolean; onMade: (roomId: string) => void }) =>
-      visible ? (
-        <Pressable testID="fake-new-room-sheet" onPress={() => onMade('0199d000-0000-7000-8000-000000000077')} />
-      ) : null,
+    NewPrivateRoomSheet: ({ visible, onMade }: { visible: boolean; onMade: (roomId: string) => void }) => {
+      // Stands for the sheet's "ready" step, which lives in the sheet's own state.
+      const [ready, setReady] = useState(false);
+      return visible ? (
+        <View>
+          <Pressable testID="fake-new-room-sheet" onPress={() => onMade('0199d000-0000-7000-8000-000000000077')} />
+          <Pressable testID="fake-make-room" onPress={() => setReady(true)} />
+          {ready ? <Text testID="fake-room-ready">ready</Text> : null}
+        </View>
+      ) : null;
+    },
   };
 });
 
@@ -86,6 +94,24 @@ describe('making a private room from Talk (V6_03 Q9)', () => {
     expect(screen.getByText('No conversations yet')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'New private room' }));
     expect(screen.getByTestId('fake-new-room-sheet')).toBeOnTheScreen();
+  });
+
+  it('keeps the sheet on its ready step when the new room reaches the list, even for a person with nothing in Talk yet', async () => {
+    const view = await wrap(<TalkList scope={scope} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'New private room' }));
+    await fireEvent.press(screen.getByTestId('fake-make-room'));
+    expect(screen.getByTestId('fake-room-ready')).toBeOnTheScreen();
+    // The room is made, so Talk's list is read again and the first-visit screen gives way to the list.
+    mockRooms = [listed('private')];
+    await view.rerender(
+      <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+        <TalkThemeProvider>
+          <TalkList scope={scope} />
+        </TalkThemeProvider>
+      </DisplayProvider>,
+    );
+    expect(screen.getByText('ROOMS')).toBeOnTheScreen();
+    expect(screen.getByTestId('fake-room-ready')).toBeOnTheScreen();
   });
 
   it('marks a private room’s row "Private" and no other', async () => {

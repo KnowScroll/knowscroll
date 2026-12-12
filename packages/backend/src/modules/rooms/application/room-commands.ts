@@ -85,7 +85,7 @@ export function makeRoomCommands(p: RoomPorts) {
             ok(async () => {
               await sendOut(p, entered.lock, entered.owner.accountId, 'left', now);
               // A private room whose last member went is deleted, and one whose maker went passes to the earliest member.
-              await settleAfterExit(p, entered.lock, entered.standing.room, entered.owner.accountId);
+              await settleAfterExit(p, scope, entered.lock, entered.standing.room, entered.owner.accountId);
               await p.rooms.announce(entered.lock, now);
               return RoomLeaveAcceptanceSchema.parse({
                 ...receiptBase(scope, now, command.commandId),

@@ -14,6 +14,7 @@ import type {
 } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
 import { TALK_QUERY_KEY } from './account-scope-socket';
+import { makeRoomLink, type MadeRoomLink } from './room-link-make';
 import { talkFailure } from './talk-failure';
 
 const VERSION = 'rooms.v1' as const;
@@ -142,6 +143,21 @@ export interface RoomController {
   readonly setInvitesOpen: (open: boolean) => Promise<boolean>;
   /** The maker removes a person from a private room; the room is read again. Returns whether it was accepted. */
   readonly removeMember: (personId: string) => Promise<boolean>;
+  /**
+   * Makes the member's invite link, replacing their own earlier one, and reads the room again so the view says when it ends. The
+   * secret is only in the answer: the room shows it once, and nothing here keeps it.
+   */
+  readonly createLink: () => Promise<MadeRoomLink>;
+  /**
+   * Stops links: the maker stops every link of the room, any other member their own. The room is read again. Returns whether it was
+   * accepted.
+   */
+  readonly stopLinks: () => Promise<boolean>;
+  /**
+   * The maker deletes a private room for everyone. Talk's list is read again; the room is not (it is gone). Returns whether it was
+   * accepted.
+   */
+  readonly deleteRoom: () => Promise<boolean>;
   /**
    * Changes the member's own AI level, keep-out choice, notifications or notice mark. The room's own settings in the view change
    * as soon as the server accepts it, and Talk's room list is read again. Returns whether it was accepted.
@@ -317,12 +333,39 @@ export function createRoom(options: RoomOptions): RoomController {
       if (accepted !== undefined) await load();
       return accepted !== undefined;
     },
+    async createLink() {
+      if (state.working) return { status: 'failed' };
+      publish({ working: true, refused: false });
+      const made = await makeRoomLink(scope, newId, roomId);
+      publish({ working: false });
+      if (made.status === 'made') await load();
+      return made;
+    },
+    async stopLinks() {
+      const accepted = await command('stop-links', (commandId) =>
+        scope.api.rooms.revokeLink({ version: VERSION, commandId, roomId }),
+      );
+      if (accepted !== undefined) await load();
+      return accepted !== undefined;
+    },
+    async deleteRoom() {
+      const accepted = await command('delete', (commandId) =>
+        scope.api.rooms.deleteRoom({ version: VERSION, commandId, roomId }),
+      );
+      if (accepted === undefined) return false;
+      void scope.queryClient.invalidateQueries({ queryKey: roomListKey(scope) });
+      return true;
+    },
     async setPreferences(change) {
       const accepted = await command(`preferences:${JSON.stringify(change)}`, (commandId) =>
         scope.api.rooms.preferences({ version: VERSION, commandId, roomId, ...change }),
       );
       if (accepted === undefined) return false;
-      if (state.view?.status === 'member') publish({ view: { ...state.view, you: accepted.you } });
+      if (state.view?.status === 'member') {
+        // The answer is the member's settings; their link is not one, so the view's own is kept.
+        const { link } = state.view.you;
+        publish({ view: { ...state.view, you: { ...accepted.you, ...(link === undefined ? {} : { link }) } } });
+      }
       // Talk's room row shows the Notifications setting too (a muted mark, an unread count): read the list again.
       void scope.queryClient.invalidateQueries({ queryKey: roomListKey(scope) });
       return true;

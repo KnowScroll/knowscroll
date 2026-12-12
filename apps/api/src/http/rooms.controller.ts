@@ -121,6 +121,46 @@ export class RoomsController {
   }
 
   @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.deleteRoom)
+  deleteRoomRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.deleteRoom).handler(async ({ input }) =>
+      value(await this.useCases.deleteRoom(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.createLink)
+  createLinkRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.createLink).handler(async ({ input }) =>
+      value(await this.useCases.createRoomLink(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.revokeLink)
+  revokeLinkRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.revokeLink).handler(async ({ input }) =>
+      value(await this.useCases.revokeRoomLink(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.resolveLink)
+  resolveLinkRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.resolveLink).handler(async ({ input }) =>
+      value(await this.useCases.resolveRoomLink(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.joinByLink)
+  joinByLinkRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.joinByLink).handler(async ({ input }) =>
+      value(await this.useCases.joinRoomByLink(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
   @Implement(apiContract.rooms.moderate)
   moderateRoute(@Req() request: Request) {
     return implement(apiContract.rooms.moderate).handler(async ({ input }) =>
