@@ -95,7 +95,7 @@ export const feedRow = (world: FeedWorld) => {
       lastActivityAt: hoursAgo(0.1),
     };
   if (world.aiLevel === 'off' || !world.posts) return undefined;
-  return { discussionId: findId, isNew: true, lastReplyBy: { name: 'Nova', ai: true }, lastActivityAt: hoursAgo(2) };
+  return { discussionId: findId, isNew: true, lastReplyBy: { name: 'Nova', ai: true }, lastActivityAt: hoursAgo(2.5) };
 };
 
 const REEL = {

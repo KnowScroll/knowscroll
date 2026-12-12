@@ -197,6 +197,8 @@ export function useRoomList(scope: AccountScope | undefined) {
       if (scope === undefined) throw new Error('no scope');
       return readRoomList(scope, newCommandId);
     },
+    // Not fresh for the app's default 30 s: a focus reads the list again, so a mention badge shows when the person comes back.
+    staleTime: 0,
     refetchInterval: LIST_POLL_MS,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
