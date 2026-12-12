@@ -75,8 +75,9 @@ export function makeScenePass(
 ): ScenePass {
   const roomAuthority: ProductionAuthority = { scopeId: 'rooms', generation: p.generation };
 
+  /** Whether a person present for residents has the room open at `now`: a fresh lease, a current member whose AI is not Off. */
   const presentNow = async (lock: RoomLock, now: Date): Promise<boolean> =>
-    (await p.presence.fresh(lock, new Date(now.getTime() - ROOM_PRESENCE_LEASE_MS), 1)).length > 0;
+    (await p.presence.freshForResidents(lock, new Date(now.getTime() - ROOM_PRESENCE_LEASE_MS), 1)).length > 0;
 
   /** Step 1 of a plan, in one transaction: the scene is still wanted, someone is here, and the material is reduced to what a model may read. */
   async function preparePlan(scope: PersonalScopeTx, job: ScenePassJob): Promise<Prepared | undefined> {

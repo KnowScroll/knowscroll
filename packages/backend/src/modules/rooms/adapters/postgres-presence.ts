@@ -2,6 +2,7 @@ import { sql } from 'kysely';
 import { sharedTransactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import type { PresenceStore } from '../application/ports.js';
 import { allowanceWindowStart } from '../domain/residents/allowance.js';
+import { residentPresent } from './resident-presence.js';
 
 /**
  * Adds `ms` to the room's present-time of the UTC day of `now`, in one upsert. A row of an earlier day is replaced, so one row stays
@@ -109,6 +110,22 @@ export const presenceStore: PresenceStore = {
       .where('presence.room_id', '=', lock.roomId)
       .where('presence.last_seen_at', '>', since)
       .where('member.ended_at', 'is', null)
+      .orderBy('presence.last_seen_at', 'desc')
+      .orderBy('presence.account_id')
+      .limit(limit)
+      .execute();
+    return rows.map((row) => row.account_id);
+  },
+
+  async freshForResidents(lock, since, limit) {
+    const rows = await sharedTransactionOf(lock.shared)
+      .selectFrom('rooms.room_presence as presence')
+      .innerJoin('rooms.members as member', (join) =>
+        join.onRef('member.room_id', '=', 'presence.room_id').onRef('member.account_id', '=', 'presence.account_id'),
+      )
+      .select('presence.account_id')
+      .where('presence.room_id', '=', lock.roomId)
+      .where(residentPresent(since))
       .orderBy('presence.last_seen_at', 'desc')
       .orderBy('presence.account_id')
       .limit(limit)

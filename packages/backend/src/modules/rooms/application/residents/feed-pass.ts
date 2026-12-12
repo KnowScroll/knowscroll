@@ -211,8 +211,9 @@ export function makeFeedPass(
     }
     const discussionId = p.newId();
     const result = await withRoomScope(authority, async (scope) => {
+      // The time is read once the room is locked: a wait for the lock must not leave the lease tested against the time it began.
+      const locked = await p.store.lockRoom(scope, call.room.roomId, p.now);
       const at = p.now();
-      const locked = await p.store.lockRoom(scope, call.room.roomId, at);
       // The turn may have ended while the model was called (a Clear fails the queued turns of its owner's universe).
       const current = await p.store.turn(scope, turn.turnId);
       if (current?.state !== 'queued' || !stillStands(locked, turn.author)) {

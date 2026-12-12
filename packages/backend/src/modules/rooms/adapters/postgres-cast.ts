@@ -3,6 +3,7 @@ import { sharedTransactionOf } from '../../../infrastructure/postgres/personal-s
 import type { CastStore } from '../application/ports.js';
 import { afterSceneOf, noteScopeSpentOn, scopeSpentOn } from './allowance-counts.js';
 import { residentIdOf } from './columns.js';
+import { askableByResidents } from './resident-presence.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -86,8 +87,7 @@ export const castStore: CastStore = {
       select presence.account_id
       from rooms.room_presence presence
       join rooms.members member on member.room_id = presence.room_id and member.account_id = presence.account_id
-      where presence.room_id = ${lock.roomId}::uuid and presence.last_seen_at > ${since}
-        and member.ended_at is null and member.ai_level <> 'off'
+      where presence.room_id = ${lock.roomId}::uuid and ${askableByResidents(since)}
       order by (
           select max(message.recorded_at) from rooms.messages message
             join rooms.discussions discussion on discussion.discussion_id = message.discussion_id

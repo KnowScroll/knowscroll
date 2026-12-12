@@ -39,7 +39,11 @@ export async function scheduleCastCheck(
       ? 'conversation_starter'
       : triggerOfPersonMessage(message.text);
   if (trigger === undefined || residentOfRoleIn(message.room, residentFor(trigger)) === undefined) return;
-  const here = await p.presence.fresh(lock, new Date(message.now.getTime() - ROOM_PRESENCE_LEASE_MS), FACES_NEEDED);
+  const here = await p.presence.freshForResidents(
+    lock,
+    new Date(message.now.getTime() - ROOM_PRESENCE_LEASE_MS),
+    FACES_NEEDED,
+  );
   const onlyAuthorHere = here.every((account) => account === message.authorAccountId);
   await queueCastDue(p, scope, {
     roomId: lock.roomId,

@@ -6,7 +6,7 @@ import { STARTER_COOLDOWN_MS, type CapCounts } from '../domain/residents/router.
 import { z } from 'zod';
 import type { AiStore, AiTurnRow, DroppedReason, ScenePlan, SceneRow } from '../application/ports.js';
 import type { SceneTrigger } from '../domain/residents/triggers.js';
-import { allowanceCounts } from './allowance-counts.js';
+import { allowanceCounts, reservedLinesSince } from './allowance-counts.js';
 import { askKindOf, contributionKindOf, residentIdOf, turnStateOf, turnTriggerOf } from './columns.js';
 
 interface TurnColumns {
@@ -255,6 +255,8 @@ export const aiStore: AiStore = {
         state: outcome.state,
         settled_at: outcome.at,
         dispatched: sql<boolean>`dispatched or ${outcome.dispatched}`,
+        // A scene whose first row ends without a word has no lines left to say: what it held back is given back.
+        scene_reserved: 0,
         held_kind: null,
         held_text: null,
         answer_support: supportValue(outcome.support),
@@ -365,7 +367,8 @@ export const aiStore: AiStore = {
               and message.recorded_at > ${lastAt}`.execute(trx);
     return {
       ...(humans === undefined ? {} : { humanSinceLastTurn: Number(humans.rows[0]?.humans ?? 0) }),
-      roomLastHour: Number(row?.room_hour ?? 0),
+      // The lines a running scene has planned and not yet said fill the hour too.
+      roomLastHour: Number(row?.room_hour ?? 0) + (await reservedLinesSince(trx, lock.roomId, hourStart)),
       ...(Number(starters.total) > 0 ? { startersLastDay: Number(starters.total) } : {}),
       ...(await allowanceCounts(trx, lock.roomId, query.now)),
       residentLastHour: Number(row?.resident_hour ?? 0),
@@ -404,6 +407,7 @@ export const aiStore: AiStore = {
         trigger: scene.trigger,
         scene_id: scene.turnId,
         scene_line: 1,
+        scene_reserved: refused ? 0 : scene.reservedLines,
         state: refused ? 'refused' : 'queued',
         decided_by: scene.decision.kind === 'refused' ? scene.decision.cap : 'caps_clear',
         caps: JSON.stringify(scene.counts),
@@ -461,6 +465,8 @@ export const aiStore: AiStore = {
       .updateTable('rooms.ai_turns')
       .set({
         scene_plan: JSON.stringify(plan),
+        // The lines the plan kept after its first are the ones still held back; the planner may have kept fewer than were reserved.
+        scene_reserved: Math.max(0, Math.min(3, plan.lines.length - 1)),
         attempt_id: plan.attemptId,
         dispatched: true,
         answer_support: supportValue(plan.support),
@@ -473,7 +479,16 @@ export const aiStore: AiStore = {
   },
 
   async insertLine(lock, line) {
-    await sharedTransactionOf(lock.shared)
+    const trx = sharedTransactionOf(lock.shared);
+    // This line now counts as a turn of its own, so the scene holds one line fewer.
+    await trx
+      .updateTable('rooms.ai_turns')
+      .set({ scene_reserved: sql<number>`greatest(scene_reserved - 1, 0)` })
+      .where('turn_id', '=', line.sceneId)
+      .where('room_id', '=', lock.roomId)
+      .where('scene_line', '=', 1)
+      .execute();
+    await trx
       .insertInto('rooms.ai_turns')
       .values({
         turn_id: line.turnId,
@@ -502,7 +517,7 @@ export const aiStore: AiStore = {
   async endScene(lock, turnId, dropped) {
     await sharedTransactionOf(lock.shared)
       .updateTable('rooms.ai_turns')
-      .set({ scene_plan: null, ...(dropped === undefined ? {} : { dropped }) })
+      .set({ scene_plan: null, scene_reserved: 0, ...(dropped === undefined ? {} : { dropped }) })
       .where('turn_id', '=', turnId)
       .where('room_id', '=', lock.roomId)
       .where('scene_line', '=', 1)
@@ -513,7 +528,7 @@ export const aiStore: AiStore = {
     const trx = sharedTransactionOf(lock.shared);
     await trx
       .updateTable('rooms.ai_turns')
-      .set({ state: 'failed', settled_at: at, dispatched: true, scene_plan: null })
+      .set({ state: 'failed', settled_at: at, dispatched: true, scene_plan: null, scene_reserved: 0 })
       .where('room_id', '=', lock.roomId)
       .where('scene_line', '=', 1)
       .where('state', '=', 'queued')
@@ -521,7 +536,7 @@ export const aiStore: AiStore = {
       .execute();
     await trx
       .updateTable('rooms.ai_turns')
-      .set({ scene_plan: null })
+      .set({ scene_plan: null, scene_reserved: 0 })
       .where('room_id', '=', lock.roomId)
       .where('scene_plan', 'is not', null)
       .where('created_at', '<', before)

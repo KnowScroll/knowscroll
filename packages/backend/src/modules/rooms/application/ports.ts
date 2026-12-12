@@ -602,8 +602,16 @@ export interface PresenceStore {
   renew(lock: RoomLock, accountId: string, now: Date, leaseMs: number): Promise<'began' | 'renewed'>;
   /** Ends the member's lease; whether they had one. */
   clear(lock: RoomLock, accountId: string): Promise<boolean>;
-  /** Members whose lease is newer than `since`, most recently renewed first, at most `limit`. */
+  /**
+   * Members whose lease is newer than `since`, most recently renewed first, at most `limit`. This is who has the room open, whatever
+   * their AI level: the "N here" header and the People panel are about people. Residents decide with `freshForResidents`.
+   */
   fresh(lock: RoomLock, since: Date, limit: number): Promise<readonly string[]>;
+  /**
+   * The members present for residents: a lease newer than `since`, a current member, and an AI level that is not Off (`adapters/resident-presence.ts`).
+   * Every place a resident decides to wake, spend or speak, or rechecks that someone is here, reads this and never `fresh`.
+   */
+  freshForResidents(lock: RoomLock, since: Date, limit: number): Promise<readonly string[]>;
   /**
    * The member closed the room: the lease ends now but the time they were last here is kept, so the people panel can say how long ago.
    * Whether the lease was still fresh.
@@ -770,6 +778,11 @@ export interface NewScene {
   readonly trigger: SceneTrigger;
   readonly decision: { readonly kind: 'allowed' } | { readonly kind: 'refused'; readonly cap: RefusalCap };
   readonly counts: CapCounts;
+  /**
+   * The lines the scene may still say after its first, held against the room's allowance and its hourly ceiling from now until they are
+   * said or the scene stops: `maxLines - 1` for a scene, none for a welcome or a refusal.
+   */
+  readonly reservedLines: number;
   readonly now: Date;
 }
 
@@ -876,11 +889,17 @@ export interface AiStore {
   insertScene(lock: RoomLock, scene: NewScene): Promise<boolean>;
   /** A scene's first row, with the planned lines that remain and how many of its lines were posted. */
   readScene(lock: RoomLock, turnId: string): Promise<SceneRow | undefined>;
-  /** Keeps the lines that passed the checks on the scene's first row, and marks the turn as having reached the provider. */
+  /**
+   * Keeps the lines that passed the checks on the scene's first row, and marks the turn as having reached the provider. The lines held
+   * back for the scene shrink to the ones the plan kept after its first.
+   */
   keepPlan(lock: RoomLock, turnId: string, plan: ScenePlan): Promise<void>;
-  /** Writes a later line of a scene as a turn of its own, completed with its message: the ledger counts exactly the lines that were said. */
+  /**
+   * Writes a later line of a scene as a turn of its own, completed with its message: the ledger counts exactly the lines that were said.
+   * The line stops being held back for the scene, since it now counts as a turn.
+   */
   insertLine(lock: RoomLock, line: NewSceneLine): Promise<void>;
-  /** Ends a scene: its plan is cleared and, when a reason is given, the reason is kept on its first row. */
+  /** Ends a scene: its plan is cleared, the lines it held back and did not say are given back, and, when a reason is given, the reason is kept on its first row. */
   endScene(lock: RoomLock, turnId: string, dropped?: DroppedReason): Promise<void>;
   /** Keeps why a turn that was paid for was not posted. The turn is settled by `settle`. */
   markDropped(lock: RoomLock, turnId: string, reason: DroppedReason): Promise<void>;
@@ -915,8 +934,8 @@ export interface CastStore {
   /** Notes that the scope ran out of budget today (idempotent), and forgets the days of more than a week ago. */
   noteScopeSpent(lock: RoomLock, now: Date): Promise<void>;
   /**
-   * The people who may be asked in to a scene: current members with a fresh lease since `since`, whose AI level is not Off, the one who has been quiet
-   * longest first (one who never wrote first), then by account.
+   * The people who may be asked in to a scene: present for residents since `since` (a fresh lease, a current member, AI level not Off) who also
+   * do not keep their messages out, the one who has been quiet longest first (one who never wrote first), then by account.
    */
   askInCandidates(lock: RoomLock, since: Date, limit: number): Promise<readonly string[]>;
 }

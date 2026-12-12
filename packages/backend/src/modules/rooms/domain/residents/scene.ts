@@ -40,8 +40,10 @@ export interface SceneFacts {
     /** Current members whose AI level is not Off. */
     readonly listeners: number;
   };
-  /** People whose 60-second lease is fresh now. */
+  /** People present for residents now: a fresh 60-second lease, a current member whose AI level is not Off. */
   readonly presentPeople: number;
+  /** Of those, the people the closing line may ask in by name: not one who keeps their messages out. A scene never runs without one. */
+  readonly askablePeople: number;
   /** The room scope has spent its day. */
   readonly scopeSpent: boolean;
   readonly rates: AllowanceRates;
@@ -67,6 +69,7 @@ export type SceneDrop =
   | 'nobody_here'
   | 'scope_spent'
   | 'nobody_listening'
+  | 'nobody_to_ask'
   | 'after_scene'
   | 'not_quiet'
   | 'too_soon';
@@ -89,7 +92,8 @@ export type SceneDecision =
 /**
  * Whether a scene starts now. The order is the policy, and the first four steps make no read of the library and no call:
  * - nothing to do for a window already decided, a closed room, a room with fewer than two residents;
- * - nobody has the room open (`nobody_here`), or the room scope has spent its day (`scope_spent`), or nobody listens;
+ * - nobody present for residents (`nobody_here`), or the room scope has spent its day (`scope_spent`), or nobody listens, or nobody
+ *   there may be asked in (`nobody_to_ask`);
  * - residents wait for a person after a scene (`after_scene`), and for the room to be quiet (`not_quiet`), and for the quarter
  *   hour since the last scene began (`too_soon`);
  * - someone typing holds it; then the hour and the allowance must leave at least two lines (a quiet refusal otherwise).
@@ -102,6 +106,8 @@ export function routeScene(facts: SceneFacts, settings: SceneSettings): SceneDec
   if (facts.presentPeople === 0) return { kind: 'drop', reason: 'nobody_here' };
   if (facts.scopeSpent) return { kind: 'drop', reason: 'scope_spent' };
   if (room.listeners === 0) return { kind: 'drop', reason: 'nobody_listening' };
+  // A scene ends by asking one present person in, so it is never begun when there is nobody it may ask.
+  if (facts.askablePeople === 0) return { kind: 'drop', reason: 'nobody_to_ask' };
   if (facts.afterScene) return { kind: 'drop', reason: 'after_scene' };
   const nowMs = facts.now.getTime();
   if (facts.lastHumanAt !== undefined && nowMs - facts.lastHumanAt.getTime() < settings.quietMs)
@@ -283,6 +289,7 @@ export interface GreetingFacts {
     readonly residents: readonly { readonly residentId: ResidentId; readonly role: ResidentRole }[];
     readonly listeners: number;
   };
+  /** People present for residents now (a fresh lease, AI level not Off). */
   readonly presentPeople: number;
   readonly scopeSpent: boolean;
   /** Nobody, person or resident, has said anything in the room yet: the welcome is its first message. */

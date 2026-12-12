@@ -27,7 +27,7 @@ export interface FeedRoom extends FeedRoomRef {
   readonly cast: readonly CastMember[];
   /** Current members whose AI level is not Off. */
   readonly listeners: number;
-  /** People whose 60-second lease is fresh at the time the room was locked: who has the room open. */
+  /** People present for residents at the time the room was locked: a fresh 60-second lease, a current member, AI level not Off. */
   readonly present: number;
 }
 
@@ -118,8 +118,8 @@ export interface FeedStore {
   // --- Reads on the pool: the cheap look before any transaction ---------------------------------
 
   /**
-   * Open rooms with a resident, at least one member whose AI level is not Off and at least one person who has the room open at `now`
-   * (a fresh 60-second lease), in a stable order. A room nobody has open is never looked at.
+   * Open rooms with a resident and at least one person present for residents at `now` (a fresh 60-second lease, a current member whose
+   * AI level is not Off), in a stable order. A room nobody a resident may speak to has open is never looked at.
    */
   roomsToLook(limit: number, now: Date): Promise<readonly FeedRoomRef[]>;
   /** A room by its slug, for an operator who names it. */
@@ -133,8 +133,12 @@ export interface FeedStore {
 
   // --- In the room scope's transaction ------------------------------------------------------------
 
-  /** Locks the room's row FOR UPDATE, so every count below is exact, and reads it with its cast, its listeners and who has it open at `now`. */
-  lockRoom(scope: ProductionScopeTx, roomId: string, now: Date): Promise<FeedRoom | undefined>;
+  /**
+   * Locks the room's row FOR UPDATE, so every count below is exact, and reads it with its cast, its listeners and who is present for
+   * residents at `now`. A function is called once the lock is held, so a long wait for it never leaves a lease tested against the time
+   * the wait began.
+   */
+  lockRoom(scope: ProductionScopeTx, roomId: string, now: Date | (() => Date)): Promise<FeedRoom | undefined>;
   /** Ends the room's queued finds and refreshes created before `before`: their job is gone. They stay counted. */
   lapseLost(scope: ProductionScopeTx, roomId: string, before: Date, at: Date): Promise<void>;
   turn(scope: ProductionScopeTx, turnId: string): Promise<FeedTurn | undefined>;

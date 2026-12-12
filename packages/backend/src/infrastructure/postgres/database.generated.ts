@@ -1930,6 +1930,7 @@ export interface RoomsAiTurns {
   scene_id: string | null;
   scene_line: number | null;
   scene_plan: Json | null;
+  scene_reserved: Generated<number>;
   settled_at: Timestamp | null;
   state: string;
   trigger: Generated<string>;

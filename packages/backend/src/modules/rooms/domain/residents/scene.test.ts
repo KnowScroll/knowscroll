@@ -32,6 +32,7 @@ const facts = (overrides: Partial<SceneFacts> = {}): SceneFacts => ({
   now,
   room: { open: true, residents: CAST, listeners: 1 },
   presentPeople: 1,
+  askablePeople: 1,
   scopeSpent: false,
   rates: ALLOWANCE_DEFAULTS,
   lastHumanAt: ago(10 * MINUTE),
@@ -64,6 +65,13 @@ describe('when a scene may start', () => {
     expect(routeScene(facts({ presentPeople: 0, lastHumanAt: ago(HOUR) }), SETTINGS)).toEqual({
       kind: 'drop',
       reason: 'nobody_here',
+    });
+  });
+
+  it('never starts when nobody here can be asked in, because a scene must end by asking one person in', () => {
+    expect(routeScene(facts({ presentPeople: 2, askablePeople: 0 }), SETTINGS)).toEqual({
+      kind: 'drop',
+      reason: 'nobody_to_ask',
     });
   });
 

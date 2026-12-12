@@ -29,7 +29,7 @@ async function factsOf(
   const author = cause.authorAccountId;
   // The room's resident of the role the trigger asks for: the one whose hourly count the caps compare.
   const speaker = residentOfRoleIn(room, residentFor(job.trigger));
-  const fresh = await p.presence.fresh(lock, new Date(now.getTime() - ROOM_PRESENCE_LEASE_MS), 2);
+  const fresh = await p.presence.freshForResidents(lock, new Date(now.getTime() - ROOM_PRESENCE_LEASE_MS), 2);
   const [authorMember, keptOut, authorMessages, listeners, after, typingUntil, decidedBefore, counts, scopeSpent] =
     await Promise.all([
       author === null ? undefined : p.rooms.memberOf(lock, author),

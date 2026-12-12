@@ -9,8 +9,15 @@ import type { FeedReadStore } from '../application/ports.js';
 import { ROOM_PRESENCE_LEASE_MS } from '@knowscroll/contracts';
 import { dayStartOf } from '../domain/residents/feed.js';
 import { kindsWithResidents } from '../domain/kinds.js';
-import { afterSceneOf, allowanceCounts, noteScopeSpentOn, scopeSpentOn } from './allowance-counts.js';
+import {
+  afterSceneOf,
+  allowanceCounts,
+  noteScopeSpentOn,
+  reservedLinesSince,
+  scopeSpentOn,
+} from './allowance-counts.js';
 import { castMemberOf, requiredTopicOf, residentIdOf, statusOf } from './columns.js';
+import { residentPresent } from './resident-presence.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -22,12 +29,11 @@ const listenersOf = (room: RawBuilder<unknown>) =>
   sql`(select count(*) from rooms.members member
         where member.room_id = ${room} and member.ended_at is null and member.ai_level <> 'off')`;
 
-/** Current members of the room with a fresh lease at `now`: the people who have it open. */
+/** Current members of the room with a fresh lease at `now` whose AI level is not Off: the people present for residents (`resident-presence.ts`). */
 const presentOf = (room: RawBuilder<unknown>, now: Date) =>
   sql`(select count(*) from rooms.room_presence presence
         join rooms.members member on member.room_id = presence.room_id and member.account_id = presence.account_id
-        where presence.room_id = ${room} and member.ended_at is null
-          and presence.last_seen_at > ${new Date(now.getTime() - ROOM_PRESENCE_LEASE_MS)})`;
+        where presence.room_id = ${room} and ${residentPresent(new Date(now.getTime() - ROOM_PRESENCE_LEASE_MS))})`;
 
 /**
  * Which of `assetIds` this room has seen: a find about it, a find turn that was made or is being made, or a card of it that
@@ -117,6 +123,7 @@ export function feedStore(db: Kysely<Database>): FeedStore {
     seenAmong: (roomId, assetIds) => seenIn(db, roomId, assetIds),
 
     async lockRoom(scope, roomId, now) {
+      // A clock is read once the row is held: a wait for the lock must not leave who is here judged at the time the wait began.
       const trx = productionTransactionOf(scope);
       const room = await trx
         .selectFrom('rooms.rooms')
@@ -127,6 +134,7 @@ export function feedStore(db: Kysely<Database>): FeedStore {
         .forUpdate()
         .executeTakeFirst();
       if (room === undefined) return undefined;
+      const at = typeof now === 'function' ? now() : now;
       const cast = await trx
         .selectFrom('rooms.room_cast')
         .select(['resident_id', 'role', 'name', 'voice', 'interests', 'colour'])
@@ -134,7 +142,7 @@ export function feedStore(db: Kysely<Database>): FeedStore {
         .orderBy('position')
         .execute();
       const listeners = await sql<{ n: string; present: string }>`
-        select ${listenersOf(sql`${roomId}::uuid`)} as n, ${presentOf(sql`${roomId}::uuid`, now)} as present`.execute(
+        select ${listenersOf(sql`${roomId}::uuid`)} as n, ${presentOf(sql`${roomId}::uuid`, at)} as present`.execute(
         trx,
       );
       return {
@@ -203,7 +211,8 @@ export function feedStore(db: Kysely<Database>): FeedStore {
       return {
         lastFindAt: Object.fromEntries(last.rows.map((entry) => [residentIdOf(entry.resident_id), new Date(entry.at)])),
         counts: {
-          roomLastHour: Number(row?.room_hour ?? 0),
+          // The lines a running scene has planned and not yet said fill the hour too.
+          roomLastHour: Number(row?.room_hour ?? 0) + (await reservedLinesSince(trx, roomId, hourStart)),
           ...(await allowanceCounts(trx, roomId, now)),
           feedToday: Number(row?.feed_day ?? 0),
         },

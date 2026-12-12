@@ -150,8 +150,8 @@ function capBroken(counts: FeedCounts, perHour: number, rates: AllowanceRates): 
 }
 
 /**
- * Decides one look at one room. The order is the policy: a room that is closed, has no resident, has nobody here (a find is news
- * for a person who is in the room), whose scope has spent its day, that has nobody listening, or that has just heard a scene and
+ * Decides one look at one room. The order is the policy: a room that is closed, has no resident, has nobody listening, has nobody here (a find is news
+ * for a person who is in the room), whose scope has spent its day, or that has just heard a scene and
  * waits for a person, is let go first; then no new asset (the library is finite, so a feed runs dry honestly instead of
  * repeating itself); then every resident resting; only then the caps, which are the room's own unprompted ceiling (`roomPerHour`,
  * shared with the router), its allowance for the day (`allowance.ts`) and the feed's three a day. A refusal is recorded and quiet.
@@ -161,9 +161,10 @@ export function routeFeed(facts: FeedFacts, caps: { readonly roomPerHour: number
   const { room, counts } = facts;
   if (!room.open) return { kind: 'drop', reason: 'room_closed' };
   if (room.cast.length === 0) return { kind: 'drop', reason: 'no_resident' };
+  // Everyone's AI Off is "nobody listens" before it is "nobody is here": the more telling reason comes first.
+  if (room.listeners === 0) return { kind: 'drop', reason: 'nobody_listening' };
   if (facts.presentPeople === 0) return { kind: 'drop', reason: 'nobody_here' };
   if (facts.scopeSpent) return { kind: 'drop', reason: 'scope_spent' };
-  if (room.listeners === 0) return { kind: 'drop', reason: 'nobody_listening' };
   if (facts.afterScene) return { kind: 'drop', reason: 'after_scene' };
   if (facts.candidate === undefined) return { kind: 'drop', reason: 'nothing_new' };
   const residentId = residentToPost(room.cast, facts.lastFindAt, facts.now);

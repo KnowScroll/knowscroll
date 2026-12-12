@@ -13,7 +13,7 @@ export interface SceneDuePorts extends RoomPorts {
   readonly ownerActive: CheckPersonalOwnerActive;
 }
 
-/** Who is here is read from fresh leases; two or three are enough to tell none from some. */
+/** Who is present for residents is read from fresh leases; two or three are enough to tell none from some. */
 const PEOPLE_READ = 3;
 /** A scene still queued or still holding its plan after this long is taken to be lost: its lines take minutes, never an hour. */
 const SCENE_LAPSES_AFTER_MS = 60 * 60_000;
@@ -82,6 +82,8 @@ export function makeSceneDue(p: SceneDuePorts): SceneDue {
       trigger: 'room_opened',
       decision: refused ? { kind: 'refused', cap: decision.cap } : { kind: 'allowed' },
       counts: decision.counts,
+      // A welcome is one line: nothing is held back for it.
+      reservedLines: 0,
       now,
     });
     if (inserted && !refused)
@@ -116,14 +118,17 @@ export function makeSceneDue(p: SceneDuePorts): SceneDue {
       const now = p.now();
       // A scene whose jobs were lost does not hold the room's allowance or its quarter hour open for ever.
       await p.ai.lapseScenes(lock, new Date(now.getTime() - SCENE_LAPSES_AFTER_MS), now);
-      const present = await p.presence.fresh(lock, new Date(now.getTime() - ROOM_PRESENCE_LEASE_MS), PEOPLE_READ);
-      // Nobody here: nothing is read, nothing is written and nothing is asked of a model.
+      const since = new Date(now.getTime() - ROOM_PRESENCE_LEASE_MS);
+      const present = await p.presence.freshForResidents(lock, since, PEOPLE_READ);
+      // Nobody here a resident may speak to (a person whose AI is Off is no reason to wake): nothing is read, nothing is written and
+      // nothing is asked of a model.
       if (present.length === 0) return;
       if ((await welcome(scope, lock, job, room, general.discussionId, now, present.length)) === 'decided') return;
 
       const turnId = p.idFor(`rooms-scene:${job.roomId}:${String(Math.floor(now.getTime() / settings.everyMs))}`);
-      const [listeners, scopeSpent, lastHumanAt, facts, typingUntil, counts, existing] = await Promise.all([
+      const [listeners, askable, scopeSpent, lastHumanAt, facts, typingUntil, counts, existing] = await Promise.all([
         p.cast.listeners(lock),
+        p.cast.askInCandidates(lock, since, 1),
         p.cast.scopeSpent(lock, now),
         p.discussions.lastMessageAt(lock),
         p.cast.sceneFacts(lock, now),
@@ -140,6 +145,7 @@ export function makeSceneDue(p: SceneDuePorts): SceneDue {
             listeners,
           },
           presentPeople: present.length,
+          askablePeople: askable.length,
           scopeSpent,
           rates: p.residentSettings.allowance,
           lastHumanAt,
@@ -163,6 +169,9 @@ export function makeSceneDue(p: SceneDuePorts): SceneDue {
         trigger: 'scene',
         decision: refused ? { kind: 'refused', cap: decision.cap } : { kind: 'allowed' },
         counts: decision.counts,
+        // The lines after the first are held against the allowance and the hour from this moment, so a find decided while the scene
+        // is planned or said cannot spend what it needs.
+        reservedLines: refused ? 0 : decision.maxLines - 1,
         now,
       });
       if (inserted && !refused)

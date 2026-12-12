@@ -63,7 +63,7 @@ interface Standing {
   readonly room: RoomRow;
   readonly discussion: DiscussionRow;
   readonly wanted: boolean;
-  /** A person has the room open now (a fresh lease): a resident that speaks on its own speaks to someone who is here. */
+  /** A person present for residents now (a fresh lease, AI not Off): a resident that speaks on its own speaks to someone who is here. */
   readonly present: boolean;
 }
 
@@ -105,7 +105,8 @@ async function standingTurn(p: RoomPorts, lock: RoomLock, turnId: string): Promi
           turn.trigger === 'conversation_starter' ? null : author,
         )
       : undefined;
-  const present = (await p.presence.fresh(lock, new Date(p.now().getTime() - ROOM_PRESENCE_LEASE_MS), 1)).length > 0;
+  const present =
+    (await p.presence.freshForResidents(lock, new Date(p.now().getTime() - ROOM_PRESENCE_LEASE_MS), 1)).length > 0;
   return {
     turn,
     room,

@@ -116,14 +116,14 @@ async function failQueuedTurns(trx: ReturnType<typeof transactionOf>, universeId
   ];
   const residents = await sql`
     update rooms.ai_turns set state = 'failed', settled_at = now(), dispatched = true, held_kind = null, held_text = null,
-      scene_plan = null
+      scene_plan = null, scene_reserved = 0
     where state = 'queued' and trigger <> 'asked' and turn_id in (
       select (job.data ->> 'turnId')::uuid from ${sql.table(`${JOB_SCHEMA}.job`)} as job
       where job.name = any(${names}::text[]) and job.data ->> 'universeId' = ${universeId})`.execute(trx);
   // A scene that has said its first line is no longer queued, and the lines it still had to say are erased with their jobs: its plan goes
   // too, so no unsaid line is kept for a scene that will not go on.
   await sql`
-    update rooms.ai_turns set scene_plan = null
+    update rooms.ai_turns set scene_plan = null, scene_reserved = 0
     where scene_plan is not null and turn_id in (
       select (job.data ->> 'turnId')::uuid from ${sql.table(`${JOB_SCHEMA}.job`)} as job
       where job.name = any(${names}::text[]) and job.data ->> 'universeId' = ${universeId})`.execute(trx);

@@ -80,7 +80,7 @@ export function memoryMaterial(
  * and settles the turn. The words are bounded and replace what stood: nothing is appended.
  *
  * Zero calls: fewer than a handful of readable messages, nothing removed or new, a room nobody
- * listens to, a rest after a refresh that wrote nothing, and a cap all end before step 2.
+ * listens to or nobody present for residents is in, a rest after a refresh that wrote nothing, and a cap all end before step 2.
  */
 export function makeMemoryRefresh(
   p: Pick<FeedPassPorts, 'catalogue' | 'store' | 'model' | 'generation' | 'turnIdFor' | 'now'>,
@@ -104,6 +104,9 @@ export function makeMemoryRefresh(
       return earlier.state === 'queued' ? callOf(earlier) : { kind: 'dropped', reason: 'already_looked' };
     if (!roomAcceptsPosts(locked.status) || locked.listeners === 0)
       return { kind: 'dropped', reason: locked.listeners === 0 ? 'nobody_listening' : 'room_closed' };
+    // The heartbeat chose this room from a look taken earlier in its round, and the rooms before it took time: the person it saw may
+    // have left. Who is present is read again under the lock, before a turn is written or a call is paid for.
+    if (locked.present === 0) return { kind: 'dropped', reason: 'nobody_here' };
     const memory = await store.memory(scope, room.roomId);
     const newSince =
       memory?.state === 'ready' && memory.coversThrough !== undefined
@@ -154,8 +157,8 @@ export function makeMemoryRefresh(
   async function apply(call: Call, text: string, attemptId: string): Promise<MemoryLook> {
     const { turn, window } = call;
     const stored = await withRoomScope(authority, async (scope) => {
+      const locked = await store.lockRoom(scope, call.room.roomId, p.now);
       const at = p.now();
-      const locked = await store.lockRoom(scope, call.room.roomId, at);
       const retained =
         locked === undefined
           ? 0

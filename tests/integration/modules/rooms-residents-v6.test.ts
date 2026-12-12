@@ -13,7 +13,7 @@ import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureModel, fixtureSettings } from '../support/fixture-model.js';
 import type { FixtureScenario } from '../support/fixture-model-port.js';
 import { fixtureRecordingHarness } from '../support/recording-harness.js';
-import { feedHeartbeat, find, libraryScroll, never } from '../support/rooms-feed.js';
+import { feedHeartbeat, find, libraryScroll, memory, never } from '../support/rooms-feed.js';
 import {
   earnPresence,
   joined,
@@ -23,6 +23,7 @@ import {
   roomWorld,
   say,
   seedRoom,
+  setPreferences,
   setPresence,
   stayHere,
   unwrap,
@@ -523,6 +524,196 @@ describe('residents of Rooms v6 (real PostgreSQL, CI fixture model)', () => {
     });
   });
 
+  describe('a person a resident may speak to', () => {
+    /** The second member's handle, which a scene's closing line starts with. */
+    const handleOf = async (person: Friend) =>
+      (
+        await sql<{
+          handle: string;
+        }>`select handle from social.profiles where account_id = ${person.accountId}::uuid`.execute(world.db)
+      ).rows[0]!.handle;
+
+    /** A library room in which Asha has her AI Off and has the room open, and Ravi, whose AI is on, has not. */
+    async function onlyAiOffIsHere() {
+      const room = await quietRoom();
+      unwrap(await setPreferences(world, room.asha, room.roomId, { aiLevel: 'off' }));
+      return room;
+    }
+
+    it('answers a question nobody is here for before any call, when the only person here has their AI Off', async () => {
+      const room = await onlyAiOffIsHere();
+      at(MINUTE);
+      unwrap(await say(world, room.ravi, room.roomId, room.general, 'Why does batching raise throughput?'));
+      const check = world.castChecks.at(-1)!;
+      at(5 * MINUTE);
+      unwrap(await setPresence(world, room.asha, room.roomId));
+      const passes = world.castPasses.length;
+      await world.decide({ unstaged: true })(check.job);
+      expect(await turnsOf(room.roomId)).toEqual([]);
+      expect(world.castPasses).toHaveLength(passes);
+    });
+
+    it('holds no scene for a room in which the only person here has their AI Off: no row, no call, no job', async () => {
+      const room = await onlyAiOffIsHere();
+      at(6 * MINUTE);
+      unwrap(await setPresence(world, room.asha, room.roomId));
+      const passes = world.scenePasses.length;
+      await world.decideScene()(world.sceneLooks.at(-1)!.job);
+      expect(await turnsOf(room.roomId)).toEqual([]);
+      expect(world.scenePasses).toHaveLength(passes);
+    });
+
+    it('does not welcome an engine room in which the only person here has their AI Off', async () => {
+      at(0);
+      const { roomId } = await seedRoom(world);
+      const [asha, ravi] = (await joined(world, roomId, 2)) as [Friend, Friend];
+      await world.db.updateTable('rooms.rooms').set({ kind: 'engine' }).where('room_id', '=', roomId).execute();
+      await writeRoomCast(world.db, { roomId, roles: ['explainer', 'skeptic'], now: world.clock.now });
+      unwrap(await setPreferences(world, asha, roomId, { aiLevel: 'off' }));
+      expect(ravi.accountId).not.toBe(asha.accountId);
+      at(6 * MINUTE);
+      unwrap(await setPresence(world, asha, roomId));
+      const passes = world.scenePasses.length;
+      await world.decideScene()(world.sceneLooks.at(-1)!.job);
+      expect(await turnsOf(roomId)).toEqual([]);
+      expect(world.scenePasses).toHaveLength(passes);
+    });
+
+    it('posts no find and refreshes no memory for a room in which the only person here has their AI Off, and does not look at it at all', async () => {
+      await libraryScroll(world.db, 'A Scroll for a room with nobody to tell', 5);
+      const room = await onlyAiOffIsHere();
+      for (let index = 0; index < 12; index++) {
+        at((index + 1) * MINUTE);
+        unwrap(
+          await say(
+            world,
+            index % 2 === 0 ? room.ravi : room.asha,
+            room.roomId,
+            room.general,
+            `Remark ${index} on running models`,
+          ),
+        );
+      }
+      at(30 * MINUTE);
+      unwrap(await setPresence(world, room.asha, room.roomId));
+      const { heartbeat, model } = feedHeartbeat(world, () => memory(), { unstaged: true });
+      expect(await heartbeat.lookAtAll({ signal: never })).toEqual([]);
+      const named = await heartbeat.lookAt((await heartbeat.roomBySlug(room.slug))!, never);
+      expect(named.find).toEqual({ kind: 'dropped', reason: 'nobody_here' });
+      expect(named.memory).toEqual({ kind: 'dropped', reason: 'nobody_here' });
+      expect(model.calls).toHaveLength(0);
+      expect(await turnsOf(room.roomId)).toEqual([]);
+    });
+
+    it('refreshes no memory when the lease lapsed between the heartbeat’s look and its claim: no turn row and no call', async () => {
+      const room = await quietRoom();
+      for (let index = 0; index < 12; index++) {
+        at((index + 1) * MINUTE);
+        unwrap(
+          await say(
+            world,
+            index % 2 === 0 ? room.ravi : room.asha,
+            room.roomId,
+            room.general,
+            `Remark ${index} on running models`,
+          ),
+        );
+      }
+      // The heartbeat saw Asha here when it chose the room; by the time it reaches the room her lease is more than a minute old.
+      at(20 * MINUTE);
+      unwrap(await setPresence(world, room.asha, room.roomId));
+      const { heartbeat, model } = feedHeartbeat(world, () => memory(), { unstaged: true });
+      const [seen] = await heartbeat.lookAtAll({ signal: never });
+      expect(seen!.memory.kind).toBe('written');
+      await world.db.deleteFrom('rooms.room_memory').where('room_id', '=', room.roomId).execute();
+      await world.db.deleteFrom('rooms.ai_turns').where('room_id', '=', room.roomId).execute();
+      const callsBefore = model.calls.length;
+      at(20 * MINUTE + 61 * SECOND);
+      const late = await heartbeat.lookAt((await heartbeat.roomBySlug(room.slug))!, never);
+      expect(late.memory).toEqual({ kind: 'dropped', reason: 'nobody_here' });
+      expect(model.calls).toHaveLength(callsBefore);
+      expect(await turnsOf(room.roomId)).toEqual([]);
+    });
+
+    it('asks in the person whose AI is on, when the one who has waited longest has theirs Off', async () => {
+      const room = await quietRoom();
+      // Asha spoke first and has waited longest, so she would be asked in first: but her AI is Off.
+      at(MINUTE);
+      unwrap(await say(world, room.ravi, room.roomId, room.general, 'I have just arrived'));
+      unwrap(await setPreferences(world, room.asha, room.roomId, { aiLevel: 'off' }));
+      at(7 * MINUTE);
+      await plan(room, scene());
+      for (let line = 1; line <= 4; line++) await nextLine(room, line === 1 ? 0 : 20 * SECOND);
+      // Asha's own AI is Off, so what residents said is read as Ravi reads it.
+      const lines = await aiLines({ ...room, asha: room.ravi });
+      expect(lines[3]!.text).toBe(`@${await handleOf(room.ravi)} ${ASK}`);
+    });
+
+    it('never asks in, and so never begins a scene for, a person who keeps their messages out', async () => {
+      const room = await quietRoom();
+      // Ravi has never written, so he would be asked in first: but he keeps his messages out of what residents read.
+      unwrap(await setPreferences(world, room.ravi, room.roomId, { keepOut: true }));
+      at(6 * MINUTE);
+      await plan(room, scene());
+      for (let line = 1; line <= 4; line++) await nextLine(room, line === 1 ? 0 : 20 * SECOND);
+      expect((await aiLines(room))[3]!.text).toBe(`@${await handleOf(room.asha)} ${ASK}`);
+
+      // With nobody else to ask the scene is not begun at all: no row, no call.
+      const alone = await quietRoom();
+      unwrap(await setPreferences(world, alone.asha, alone.roomId, { keepOut: true }));
+      unwrap(await setPreferences(world, alone.ravi, alone.roomId, { keepOut: true }));
+      at(40 * MINUTE);
+      const result = await plan(alone, scene());
+      expect(result.started).toBe(false);
+      expect(result.model.calls).toHaveLength(0);
+      expect(await turnsOf(alone.roomId)).toEqual([]);
+    });
+  });
+
+  describe('the person-here check is made after the room is locked', () => {
+    it('drops a find whose last lease lapsed while the post waited for the room lock', async () => {
+      await libraryScroll(world.db, 'A Scroll about waiting for a lock', 5);
+      const { roomId, slug } = await seedRoom(world);
+      const [person] = (await joined(world, roomId, 1)) as [Friend];
+      await earnPresence(world, roomId, 100);
+      unwrap(await setPresence(world, person, roomId));
+      let release: (scenario: FixtureScenario) => void = () => undefined;
+      const held = new Promise<FixtureScenario>((resolve) => (release = resolve));
+      const { heartbeat, model } = feedHeartbeat(world, () => ({ kind: 'hold', until: held }), { unstaged: true });
+      const running = heartbeat.lookAt((await heartbeat.roomBySlug(slug))!, never);
+      await expect.poll(() => model.calls.length).toBe(1);
+      // Somebody else holds the room's row; the post waits for it, and the lease lapses while it does.
+      let letGo: () => void = () => undefined;
+      const open = new Promise<void>((resolve) => (letGo = resolve));
+      let taken: () => void = () => undefined;
+      const holding = new Promise<void>((resolve) => (taken = resolve));
+      const holder = world.db.transaction().execute(async (trx) => {
+        await sql`select 1 from rooms.rooms where room_id = ${roomId}::uuid for update`.execute(trx);
+        taken();
+        await open;
+      });
+      await holding;
+      release(find());
+      await expect
+        .poll(async () =>
+          Number(
+            (
+              await sql<{
+                n: string;
+              }>`select count(*)::text as n from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()`.execute(
+                world.db,
+              )
+            ).rows[0]!.n,
+          ),
+        )
+        .toBeGreaterThan(0);
+      world.clock.now = new Date(world.clock.now.getTime() + 61 * SECOND);
+      letGo();
+      await holder;
+      expect((await running).find).toEqual({ kind: 'dropped', reason: 'nobody_here_at_post' });
+    });
+  });
+
   describe('the allowance', () => {
     it('adds the time between a person’s beats while their lease holds, adds nothing for a gap, and starts again each UTC day', async () => {
       const room = await quietRoom();
@@ -556,6 +747,37 @@ describe('residents of Rooms v6 (real PostgreSQL, CI fixture model)', () => {
       const after = (await row())!;
       expect(after.present_ms).toBe('25000');
       expect(after.day).not.toBe(before);
+    });
+
+    it('reserves the lines a scene has planned: a find decided while the scene runs is refused when the allowance is just what the scene needs, and the lines never said are given back when it stops', async () => {
+      await libraryScroll(world.db, 'A Scroll that arrives during a scene', 5);
+      const room = await quietRoom();
+      // One message and one and nine tenths person-hours earn four turns: exactly one scene of four lines, and no more.
+      await earnPresence(world, room.roomId, 1.9);
+      at(6 * MINUTE);
+      await plan(room, scene());
+      const { heartbeat, model } = feedHeartbeat(world, () => find(), { unstaged: true });
+      const during = await heartbeat.lookAt((await heartbeat.roomBySlug(room.slug))!, never);
+      expect(during.find).toEqual({ kind: 'refused', cap: 'allowance' });
+      expect(model.calls).toHaveLength(0);
+      // The refusal compared what the scene holds as well as what it has said: one line paid for and three to come.
+      const refused = (await turnsOf(room.roomId)).find((turn) => turn.trigger === 'feed_find')!;
+      expect(refused).toMatchObject({ state: 'refused', decided_by: 'allowance' });
+      expect(refused.caps).toMatchObject({ spentToday: 4, roomLastHour: 4 });
+
+      // A scene that stops after its first line gives back the three it did not say, and the room may then post a find.
+      const stopped = await quietRoom();
+      await earnPresence(world, stopped.roomId, 1.9);
+      at(40 * MINUTE);
+      await plan(stopped, scene());
+      await nextLine(stopped, 0);
+      at(40 * MINUTE + 10 * SECOND);
+      unwrap(await say(world, stopped.ravi, stopped.roomId, stopped.general, 'Hold on, I was reading'));
+      await nextLine(stopped, 10 * SECOND);
+      expect((await aiLines(stopped)).map((entry) => entry.residentId)).toEqual(['r1']);
+      const after = feedHeartbeat(world, () => find(), { unstaged: true });
+      const allowed = await after.heartbeat.lookAt((await after.heartbeat.roomBySlug(stopped.slug))!, never);
+      expect(allowed.find.kind).toBe('posted');
     });
 
     it('says the residents are resting today for everyone once the scope’s day is spent, speaks nowhere until it is over, and wakes the next day', async () => {
