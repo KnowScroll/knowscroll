@@ -30,7 +30,7 @@ joining. The module owns one table, the rule of who is told, and the person's ow
 
 | Table             | Holds                                                                                                                                                                                                                                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `notices.notices` | One row per notice: who it is for (`account_id`), its kind (`mention`, `match_invite`, `member_joined`), the room (a plain ID, no foreign key), for a mention the discussion and message number, the actor (a person's account or a resident's ID), when it came and when it was read (migration 0141) |
+| `notices.notices` | One row per notice: who it is for (`account_id`), its kind (`mention`, `match_invite`, `member_joined`), the room (a plain ID, no foreign key), for a mention the discussion and message number, the actor (a person's account or a resident's ID), when it came and when it was read (migration 0142) |
 
 It owns no queue and no job. Its use cases are `NOTICE_USE_CASES` (`list`, `markRead`); its recorder is `NOTICES` (`record`,
 `unreadMentions`). Rules are in `domain/` (`mentionRecipients`, the preview of a message, the list's cursor), use cases in `application/`

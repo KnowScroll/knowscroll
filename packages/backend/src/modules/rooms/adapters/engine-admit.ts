@@ -29,7 +29,7 @@ export interface EngineRoomsDeps {
   readonly readBlockers?: ReadBlockersAmong;
 }
 
-/** The engine rooms' scope-level operations over PostgreSQL (migrations 0062, 0142 and 0148). */
+/** The engine rooms' scope-level operations over PostgreSQL (migrations 0062, 0143 and 0149). */
 export function engineRooms(deps: EngineRoomsDeps): EngineRooms {
   return {
     async cards(scope, roomIds) {

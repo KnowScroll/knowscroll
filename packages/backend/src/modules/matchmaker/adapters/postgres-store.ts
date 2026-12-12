@@ -17,7 +17,7 @@ const optInOf = (row: {
 });
 
 /**
- * Matchmaker's rows of one universe (migration 0147). Every method runs inside the caller's open personal scope, so a write
+ * Matchmaker's rows of one universe (migration 0148). Every method runs inside the caller's open personal scope, so a write
  * happens under the personal root; it reads only Matchmaker's own tables.
  */
 export const matchmakerStore: MatchmakerStore = {

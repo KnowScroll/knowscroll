@@ -6,7 +6,7 @@ import { inviteOf } from './invite-row.js';
 import { matchmakerStore } from './postgres-store.js';
 
 /**
- * Matchmaker's invitations over PostgreSQL (migrations 0147 and 0148). The scope methods write the caller's own rows in their own
+ * Matchmaker's invitations over PostgreSQL (migrations 0148 and 0149). The scope methods write the caller's own rows in their own
  * scope; reading the other invitations of one room, and marking the people a room opened for as joined, are Matchmaker's own
  * bookkeeping about a room and touch no personal content. The settle's methods work by room and hold no scope.
  */

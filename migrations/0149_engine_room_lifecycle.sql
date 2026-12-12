@@ -30,7 +30,7 @@
 --   a handful of rows on dev; the new CHECK is added NOT VALID and validated after, as earlier migrations do; a lock that cannot be had
 --   in 5 s fails the migration instead of queueing behind a request.
 -- Rollout: additive. The previous binary reads `status` through a closed list that fails loudly for a value it does not know, so run
---   the migration with the new binary, as for 0142: no room has either new status until the matchmaker writes one.
+--   the migration with the new binary, as for 0143: no room has either new status until the matchmaker writes one.
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 

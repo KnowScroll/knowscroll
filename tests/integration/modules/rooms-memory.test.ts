@@ -557,7 +557,7 @@ describe('what the residents remember (real PostgreSQL, CI fixture model)', () =
   });
 
   describe('a moderator’s own words', () => {
-    // Migration 0138 deleted the moderator's texts and the table that audited them; the column only holds a derived text now.
+    // Migration 0139 deleted the moderator's texts and the table that audited them; the column only holds a derived text now.
     it('has no command: a moderator cannot replace or clear what the residents remember', async () => {
       const r = await room();
       expect('replaceMemory' in world.rooms).toBe(false);

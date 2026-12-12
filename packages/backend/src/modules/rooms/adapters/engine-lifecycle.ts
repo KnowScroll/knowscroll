@@ -26,7 +26,7 @@ async function markDeleted(
   if (enqueue !== undefined) await enqueue(trx, purgeRoomQueue, { v: 1, roomId });
 }
 
-/** The engine lifecycle over PostgreSQL (migrations 0062, 0142 and 0148). `enqueueInTransaction` queues a purge with the delete. */
+/** The engine lifecycle over PostgreSQL (migrations 0062, 0143 and 0149). `enqueueInTransaction` queues a purge with the delete. */
 export function engineLifecycle(deps: {
   readonly db: Kysely<Database>;
   readonly enqueueInTransaction?: EnqueueInTransaction;

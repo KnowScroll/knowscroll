@@ -1,6 +1,6 @@
 /**
- * Migration 0144 over rooms that already exist (Rooms v6 PR 6): a database that stops at schema 0143 gets a library room with its two
- * residents, their messages, asks, a mention, a notice and an away summary, then takes migration 0144. Nova and Halley stay (as `r1` and
+ * Migration 0145 over rooms that already exist (Rooms v6 PR 6): a database that stops at schema 0144 gets a library room with its two
+ * residents, their messages, asks, a mention, a notice and an away summary, then takes migration 0145. Nova and Halley stay (as `r1` and
  * `r2`, written by the library), every stored value that named a role now names the ID, and the new checks refuse what a cast
  * and its messages must never hold.
  */
@@ -11,7 +11,7 @@ import { createDatabase, migrateToLatest, type Database } from '@knowscroll/back
 import { loadMigrations } from '@knowscroll/migrations';
 import { createEmptyDatabase } from '../support/empty-database.js';
 
-describe('migration 0144 over existing library rooms (real PostgreSQL)', () => {
+describe('migration 0145 over existing library rooms (real PostgreSQL)', () => {
   let empty: Awaited<ReturnType<typeof createEmptyDatabase>>;
   let handle: ReturnType<typeof createDatabase<Database>>;
   let migrator: ReturnType<typeof createDatabase<unknown>>;
@@ -24,7 +24,7 @@ describe('migration 0144 over existing library rooms (real PostgreSQL)', () => {
   const created = new Date('2026-12-01T10:00:00Z');
 
   beforeAll(async () => {
-    empty = await createEmptyDatabase('migration_0144');
+    empty = await createEmptyDatabase('migration_0145');
     const settings = {
       url: empty.url,
       applicationName: 'knowscroll-it-migration-0143',
@@ -44,7 +44,7 @@ describe('migration 0144 over existing library rooms (real PostgreSQL)', () => {
     const migrations = loadMigrations();
     const before = migrations.slice(
       0,
-      migrations.findIndex((migration) => migration.name.startsWith('0144_')),
+      migrations.findIndex((migration) => migration.name.startsWith('0145_')),
     );
     expect(await migrateToLatest(migrator.db, before)).toMatchObject({ kind: 'migrated' });
 
@@ -52,7 +52,7 @@ describe('migration 0144 over existing library rooms (real PostgreSQL)', () => {
       insert into rooms.rooms (room_id, slug, name, description, topic_kind, topic_id, kind, created_at)
       values (${roomId}::uuid, 'machine-learning', 'Machine learning room', 'A library room', 'system', 'machine-learning',
         'library', ${created})`.execute(handle.db);
-    // Schema 0143 names the residents by role, so the cast is written in those columns here.
+    // Schema 0144 names the residents by role, so the cast is written in those columns here.
     await sql`
       insert into rooms.room_cast (room_id, inhabitant, name, position)
       values (${roomId}::uuid, 'explainer', 'Nova', 1), (${roomId}::uuid, 'skeptic', 'Halley', 2)`.execute(handle.db);
@@ -104,7 +104,7 @@ describe('migration 0144 over existing library rooms (real PostgreSQL)', () => {
 
     const rest = await migrateToLatest(migrator.db, migrations);
     expect(rest).toMatchObject({ kind: 'migrated' });
-    expect(rest.kind === 'migrated' && rest.applied).toContain('0144_room_written_casts');
+    expect(rest.kind === 'migrated' && rest.applied).toContain('0145_room_written_casts');
 
     const cast = await handle.db
       .selectFrom('rooms.room_cast')

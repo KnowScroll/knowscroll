@@ -63,7 +63,7 @@ describe('a written room', () => {
     for (const description of [
       'Read more at www.example.com today.',
       'Write to mira@example.com about it.',
-      'Call 555 0142 7788 any time.',
+      'Call 555 0143 7788 any time.',
       'A room for @someone and friends.',
     ])
       expect(problemOf(draft({ description }))).toBe('description_chars');

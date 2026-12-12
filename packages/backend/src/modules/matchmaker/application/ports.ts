@@ -95,7 +95,7 @@ export interface LifecycleRules extends MatchRules {
   readonly restingDeleteDays: number;
 }
 
-/** One invitation as the matchmaker stores it (migrations 0147 and 0148). */
+/** One invitation as the matchmaker stores it (migrations 0148 and 0149). */
 export interface InviteRow {
   readonly inviteId: string;
   readonly roomId: string;
@@ -107,7 +107,7 @@ export interface InviteRow {
   readonly answeredAt: Date | undefined;
   /** When the person became a member of the room; none until then. */
   readonly joinedAt: Date | undefined;
-  /** The room's own topic; none for an invitation written before migration 0148. */
+  /** The room's own topic; none for an invitation written before migration 0149. */
   readonly topic: Topic | undefined;
 }
 

@@ -6,7 +6,7 @@ import { residentPresent } from './resident-presence.js';
 
 /**
  * Adds `ms` to the room's present-time of the UTC day of `now`, in one upsert. A row of an earlier day is replaced, so one row stays
- * for each room (migration 0145). A beat that falls across midnight counts wholly toward the day it landed in.
+ * for each room (migration 0146). A beat that falls across midnight counts wholly toward the day it landed in.
  */
 async function addPresentTime(
   trx: ReturnType<typeof sharedTransactionOf>,
