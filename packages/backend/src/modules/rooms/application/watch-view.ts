@@ -6,8 +6,8 @@ import {
   type WatchStartBlock,
 } from '@knowscroll/contracts';
 import type { PersonalScopeTx } from '../../identity/public.js';
-import { isModerator, roomAcceptsPosts } from '../domain/membership.js';
-import { dayStartOf, mayStop, phaseAt, startBlock, watchingShown } from '../domain/watch.js';
+import { roomAcceptsPosts } from '../domain/membership.js';
+import { dayStartOf, phaseAt, startBlock, watchingShown } from '../domain/watch.js';
 import type { EnteredRoom } from './gate.js';
 import type { RoomLock, RoomPorts } from './ports.js';
 import type { WatchSessionRow } from './watch-ports.js';
@@ -75,7 +75,7 @@ export async function sessionViewOf(
     reel: { assetId: row.assetId, assetRevision: row.assetRevision, title: row.title, durationMs: row.durationMs },
     youIn: joined.includes(owner.accountId),
     ...(person === undefined ? {} : { sharedBy: person }),
-    canStop: mayStop({ isStarter: sharer === owner.accountId, isModerator: isModerator(entered.member.role) }),
+    canStop: sharer === owner.accountId,
     ...(watching === undefined ? {} : { watching }),
   };
   return phase.kind === 'starting'
@@ -94,7 +94,7 @@ export async function startDecision(
   const [session, here, reels, startedToday] = await Promise.all([
     liveSession(p, lock, now),
     hereNow(p, lock, now),
-    p.readReels(scope, standing.room.topic, 1),
+    standing.room.topic === null ? Promise.resolve([]) : p.readReels(scope, standing.room.topic, 1),
     p.watches.startedSince(lock, dayStartOf(now)),
   ]);
   return startBlock({
@@ -119,9 +119,11 @@ export async function watchStrip(
   p: RoomPorts,
   scope: PersonalScopeTx,
   lock: RoomLock,
-  topic: { readonly kind: 'system' | 'planet'; readonly id: string },
+  topic: { readonly kind: 'system' | 'planet'; readonly id: string } | null,
   now: Date,
 ): Promise<RoomWatchStrip | undefined> {
+  // A room with no topic has no library to take a Reel from, so there is nothing to watch together.
+  if (topic === null) return undefined;
   if ((await liveSession(p, lock, now)) !== undefined) return { state: 'live' };
   return (await p.readReels(scope, topic, 1)).length > 0 ? { state: 'ready' } : undefined;
 }

@@ -1,4 +1,6 @@
-import { sql } from 'kysely';
+import { sql, type Transaction } from 'kysely';
+import { ROOM_KIT_VERSION } from '@knowscroll/contracts';
+import type { Database } from '../../../infrastructure/postgres/database.js';
 import { notifyRoomChanged } from '../../../infrastructure/notices/index.js';
 import {
   completeSharedReceipt,
@@ -12,7 +14,18 @@ import {
   transactionOf,
 } from '../../../infrastructure/postgres/personal-scope.js';
 import type { MemberRow, RoomLock, RoomRow, RoomStore, Standing } from '../application/ports.js';
-import { aiLevelOf, endedByOf, inhabitantOf, joinRuleOf, notifyOf, roleOf, statusOf, topicKindOf } from './columns.js';
+import { RULES } from '../domain/kinds.js';
+import {
+  aiLevelOf,
+  castMemberOf,
+  endedByOf,
+  kindOf,
+  notifyOf,
+  statusOf,
+  topicKindOf,
+  type CastColumns,
+} from './columns.js';
+import { ensureGeneral } from './general.js';
 import { uuidv7 } from '../../../infrastructure/ids/index.js';
 
 /** The root kind of a room in the lock hierarchy and in shared receipts. */
@@ -23,12 +36,14 @@ interface RoomColumns {
   name: string;
   description: string;
   guidelines: string | null;
-  topic_kind: string;
-  topic_id: string;
-  join_rule: string;
+  kind: string;
+  topic_kind: string | null;
+  topic_id: string | null;
+  maker_account_id: string | null;
+  invites_open: boolean;
   status: string;
   /** The room's cast as JSON, in the order it is shown (`CAST_JSON`). */
-  residents: { inhabitant: string; name: string }[];
+  residents: CastColumns[];
   /** The room's approved kit, null while none is approved (`FACE_JSON`). */
   face: { kit: unknown };
 }
@@ -38,43 +53,60 @@ const ROOM_COLUMNS = [
   'name',
   'description',
   'guidelines',
+  'kind',
   'topic_kind',
   'topic_id',
-  'join_rule',
+  'maker_account_id',
+  'invites_open',
   'status',
 ] as const;
 
+/**
+ * The room columns every list query selects, as one fragment, so the three lists read the same row. Rooms that were deleted are left
+ * out by each query's own `where`.
+ */
+const ROOM_FIELDS = sql`room.room_id, room.name, room.description, room.guidelines, room.kind, room.topic_kind, room.topic_id,
+  room.maker_account_id, room.invites_open, room.status`;
+
 /** The room's cast as one JSON value for the query's `room` row (migration 0071: `rooms.room_cast`). */
-const CAST_JSON = sql<RoomColumns['residents']>`(
-  select coalesce(json_agg(json_build_object('inhabitant', resident.inhabitant, 'name', resident.name)
-    order by resident.position), '[]'::json)
+export const CAST_JSON = sql<RoomColumns['residents']>`(
+  select coalesce(json_agg(json_build_object('resident_id', resident.resident_id, 'role', resident.role, 'name', resident.name,
+      'voice', resident.voice, 'interests', resident.interests, 'colour', resident.colour) order by resident.position), '[]'::json)
   from rooms.room_cast resident where resident.room_id = room.room_id)`;
 
 /**
  * The room's face as one JSON value (migration 0079): its kit, which is the highest revision stored (a kit is current from the moment it
  * is written), if any. A room with none shows its default.
  */
-const FACE_JSON = sql<RoomColumns['face']>`(
+export const FACE_JSON = sql<RoomColumns['face']>`(
   select json_build_object(
     'kit', (select identity.kit from rooms.room_identity identity
       where identity.room_id = room.room_id order by identity.revision desc limit 1)))`;
 
-/** A room row as the use cases read it; the row type stays inside this adapter. */
-export const roomOf = (row: RoomColumns): RoomRow => ({
-  roomId: row.room_id,
-  name: row.name,
-  description: row.description,
-  guidelines: row.guidelines,
-  topic: { kind: topicKindOf(row.topic_kind), id: row.topic_id },
-  joinRule: joinRuleOf(row.join_rule),
-  status: statusOf(row.status),
-  cast: row.residents.map((resident) => ({ inhabitant: inhabitantOf(resident.inhabitant), name: resident.name })),
-  face: { kit: row.face.kit },
-});
+/**
+ * A room row as the use cases read it; the row type stays inside this adapter. A kind without residents has no cast here, whatever
+ * rows say, so nothing downstream can offer a resident of such a room.
+ */
+export const roomOf = (row: RoomColumns): RoomRow => {
+  const kind = kindOf(row.kind);
+  return {
+    roomId: row.room_id,
+    name: row.name,
+    description: row.description,
+    guidelines: row.guidelines,
+    kind,
+    topic:
+      row.topic_kind === null || row.topic_id === null ? null : { kind: topicKindOf(row.topic_kind), id: row.topic_id },
+    makerAccountId: row.maker_account_id,
+    invitesOpen: row.invites_open,
+    status: statusOf(row.status),
+    cast: RULES[kind].residents ? row.residents.map(castMemberOf) : [],
+    face: { kit: row.face.kit },
+  };
+};
 
 interface MemberColumns {
   account_id: string;
-  role: string;
   ended_by: string | null;
   ai_level: string;
   keep_out: boolean;
@@ -85,7 +117,6 @@ interface MemberColumns {
 
 const MEMBER_COLUMNS = [
   'account_id',
-  'role',
   'ended_by',
   'ai_level',
   'keep_out',
@@ -96,7 +127,6 @@ const MEMBER_COLUMNS = [
 
 const memberOf = (row: MemberColumns): MemberRow => ({
   accountId: row.account_id,
-  role: roleOf(row.role),
   endedBy: row.ended_by === null ? null : endedByOf(row.ended_by),
   aiLevel: aiLevelOf(row.ai_level),
   keepOut: row.keep_out,
@@ -104,6 +134,17 @@ const memberOf = (row: MemberColumns): MemberRow => ({
   noticeSeenAt: row.notice_seen_at === null ? null : new Date(row.notice_seen_at),
   joinedAt: new Date(row.joined_at),
 });
+
+/**
+ * Stores a look as the room's next revision. Who chose it is not recorded: the kit is the maker's own pick from a closed vocabulary,
+ * checked before it gets here, so `model` and `role_version` only say that a person, not a model, wrote it.
+ */
+export async function insertKit(trx: Transaction<Database>, roomId: string, kit: object, now: Date): Promise<void> {
+  await sql`
+    insert into rooms.room_identity (room_id, revision, kit, kit_version, role_version, model, proposed_at)
+    select ${roomId}::uuid, coalesce(max(revision), 0) + 1, ${JSON.stringify(kit)}::jsonb, ${ROOM_KIT_VERSION}, 'maker.v1', 'person', ${now}
+    from rooms.room_identity where room_id = ${roomId}::uuid`.execute(trx);
+}
 
 /** The locked room's row with its cast. */
 async function readRoomRow(lock: RoomLock): Promise<RoomRow> {
@@ -124,7 +165,13 @@ export const roomStore: RoomStore = {
       kind: ROOM_ROOT_KIND,
       id: roomId,
       lock: async (trx) => {
-        const row = trx.selectFrom('rooms.rooms').select('room_id').where('room_id', '=', roomId);
+        // A deleted room is not there, and neither is an engine room still being formed (it has no members and nobody may see it
+        // before it opens): every command and read of either ends as for a room that never existed.
+        const row = trx
+          .selectFrom('rooms.rooms')
+          .select('room_id')
+          .where('room_id', '=', roomId)
+          .where('status', 'not in', ['deleted', 'forming']);
         const locked = await (mode === 'read' ? row.forShare() : row.forUpdate()).executeTakeFirst();
         return locked !== undefined;
       },
@@ -151,33 +198,11 @@ export const roomStore: RoomStore = {
           and inviter.account_id = invitation.inviter_account_id and inviter.ended_at is null
         where invitation.room_id = ${lock.roomId}::uuid and invitation.invitee_account_id = ${accountId}::uuid
       ) as invited`.execute(trx);
-    const moderator = await trx
-      .selectFrom('rooms.members')
-      .select('account_id')
-      .where('room_id', '=', lock.roomId)
-      .where('role', '=', 'moderator')
-      .where('ended_at', 'is', null)
-      .limit(1)
-      .executeTakeFirst();
     return {
       room,
       own: own === undefined ? undefined : memberOf(own),
       invited: invitation.rows[0]?.invited === true,
-      hasModerator: moderator !== undefined,
     };
-  },
-
-  async anyMember(lock, accountIds) {
-    if (accountIds.length === 0) return false;
-    const row = await sharedTransactionOf(lock.shared)
-      .selectFrom('rooms.members')
-      .select('account_id')
-      .where('room_id', '=', lock.roomId)
-      .where('account_id', 'in', [...accountIds])
-      .where('ended_at', 'is', null)
-      .limit(1)
-      .executeTakeFirst();
-    return row !== undefined;
   },
 
   async membersAmong(lock, accountIds) {
@@ -203,21 +228,19 @@ export const roomStore: RoomStore = {
   },
 
   async listFor(scope, accountId) {
-    const rows = await sql<RoomColumns & { standing: 'member' | 'moderator' | 'invited'; notify: string | null }>`
-      select room.room_id, room.name, room.description, room.guidelines, room.topic_kind, room.topic_id,
-        room.join_rule, room.status, ${CAST_JSON} as residents, ${FACE_JSON} as face,
-        case when member.role = 'moderator' then 'moderator' else 'member' end as standing, member.notify as notify,
+    const rows = await sql<RoomColumns & { standing: 'member' | 'invited'; notify: string | null }>`
+      select ${ROOM_FIELDS}, ${CAST_JSON} as residents, ${FACE_JSON} as face,
+        'member' as standing, member.notify as notify,
         member.joined_at as at
       from rooms.members member
       join rooms.rooms room on room.room_id = member.room_id
-      where member.account_id = ${accountId}::uuid and member.ended_at is null
+      where member.account_id = ${accountId}::uuid and member.ended_at is null and room.status <> 'deleted'
       union all
-      select room.room_id, room.name, room.description, room.guidelines, room.topic_kind, room.topic_id,
-        room.join_rule, room.status, ${CAST_JSON} as residents, ${FACE_JSON} as face, 'invited' as standing,
+      select ${ROOM_FIELDS}, ${CAST_JSON} as residents, ${FACE_JSON} as face, 'invited' as standing,
         null::text as notify, invitation.created_at as at
       from rooms.invitations invitation
       join rooms.rooms room on room.room_id = invitation.room_id
-      where invitation.invitee_account_id = ${accountId}::uuid
+      where invitation.invitee_account_id = ${accountId}::uuid and room.status <> 'deleted'
         and exists (
           select 1 from rooms.members inviter
           where inviter.room_id = invitation.room_id and inviter.account_id = invitation.inviter_account_id
@@ -296,61 +319,139 @@ export const roomStore: RoomStore = {
     if (topics.length === 0) return [];
     const wanted = new Set(topics.map((topic) => `${topic.kind}:${topic.id}`));
     const ids = [...new Set(topics.map((topic) => topic.id))];
-    const rows = await sql<RoomColumns & { standing: 'member' | 'moderator' | 'invited' | 'none' }>`
-      select room.room_id, room.name, room.description, room.guidelines, room.topic_kind, room.topic_id,
-        room.join_rule, room.status, ${CAST_JSON} as residents, ${FACE_JSON} as face,
-        case
-          when member.role = 'moderator' then 'moderator'
-          when member.account_id is not null then 'member'
-          when exists (
-            select 1 from rooms.invitations invitation
-            join rooms.members inviter on inviter.room_id = invitation.room_id
-              and inviter.account_id = invitation.inviter_account_id and inviter.ended_at is null
-            where invitation.room_id = room.room_id and invitation.invitee_account_id = ${accountId}::uuid
-          ) then 'invited'
-          else 'none'
-        end as standing
+    // A room shows on the map of its members only: a station is a doorway, and nobody else is told it is there.
+    const rows = await sql<RoomColumns>`
+      select ${ROOM_FIELDS}, ${CAST_JSON} as residents, ${FACE_JSON} as face
       from rooms.rooms room
-      left join rooms.members member on member.room_id = room.room_id
+      join rooms.members member on member.room_id = room.room_id
         and member.account_id = ${accountId}::uuid and member.ended_at is null
-      where room.status <> 'closed' and room.topic_id = any(${ids}::text[])
+      where room.status not in ('closed', 'deleted') and room.topic_id = any(${ids}::text[])
       order by room.name, room.room_id
       limit 100`.execute(transactionOf(scope));
     return rows.rows
-      .filter((row) => wanted.has(`${row.topic_kind}:${row.topic_id}`))
-      .map((row) => ({ room: roomOf(row), standing: row.standing }));
+      .filter((row) => wanted.has(`${String(row.topic_kind)}:${String(row.topic_id)}`))
+      .map((row) => roomOf(row));
+  },
+
+  async exists(scope, roomId) {
+    const row = await transactionOf(scope)
+      .selectFrom('rooms.rooms')
+      .select('room_id')
+      .where('room_id', '=', roomId)
+      .executeTakeFirst();
+    return row !== undefined;
+  },
+
+  async madeBy(scope, accountId) {
+    const row = await transactionOf(scope)
+      .selectFrom('rooms.rooms')
+      .select((builder) => builder.fn.countAll<string>().as('made'))
+      .where('maker_account_id', '=', accountId)
+      .where('status', '<>', 'deleted')
+      .executeTakeFirstOrThrow();
+    return Number(row.made);
+  },
+
+  async createPrivate(scope, room) {
+    const trx = transactionOf(scope);
+    await trx
+      .insertInto('rooms.rooms')
+      .values({
+        room_id: room.roomId,
+        slug: room.slug,
+        name: room.name,
+        description: room.description,
+        kind: 'private',
+        maker_account_id: room.makerAccountId,
+        created_at: room.now,
+      })
+      .execute();
+    await ensureGeneral(trx, room.roomId, room.now);
+    await insertKit(trx, room.roomId, room.kit, room.now);
+  },
+
+  async rename(lock, name) {
+    await sharedTransactionOf(lock.shared)
+      .updateTable('rooms.rooms')
+      .set({ name })
+      .where('room_id', '=', lock.roomId)
+      .execute();
+  },
+
+  async setLook(lock, kit, now) {
+    await insertKit(sharedTransactionOf(lock.shared), lock.roomId, kit, now);
+  },
+
+  async setInvitesOpen(lock, open) {
+    await sharedTransactionOf(lock.shared)
+      .updateTable('rooms.rooms')
+      .set({ invites_open: open })
+      .where('room_id', '=', lock.roomId)
+      .execute();
+  },
+
+  async setMaker(lock, accountId) {
+    await sharedTransactionOf(lock.shared)
+      .updateTable('rooms.rooms')
+      .set({ maker_account_id: accountId })
+      .where('room_id', '=', lock.roomId)
+      .execute();
+  },
+
+  async currentMembers(lock) {
+    const rows = await sharedTransactionOf(lock.shared)
+      .selectFrom('rooms.members')
+      .select(['account_id', 'joined_at'])
+      .where('room_id', '=', lock.roomId)
+      .where('ended_at', 'is', null)
+      .orderBy('joined_at')
+      .orderBy('account_id')
+      .execute();
+    return rows.map((row) => ({ accountId: row.account_id, joinedAt: new Date(row.joined_at) }));
+  },
+
+  async markDeleted(lock, now) {
+    await sharedTransactionOf(lock.shared)
+      .updateTable('rooms.rooms')
+      .set({ status: 'deleted', deleted_at: sql<Date>`coalesce(deleted_at, ${now})` })
+      .where('room_id', '=', lock.roomId)
+      .execute();
   },
 
   async join(lock, accountId, aiLevel, now) {
     const trx = sharedTransactionOf(lock.shared);
-    const joined = await trx
+    await trx
       .insertInto('rooms.members')
-      .values({ room_id: lock.roomId, account_id: accountId, role: 'member', joined_at: now, ai_level: aiLevel })
-      // A person who comes back is an ordinary member (a moderator's role is the operator's to give again) and keeps
-      // the AI level, keep-out choice, notification setting and notice mark they already made.
+      .values({ room_id: lock.roomId, account_id: accountId, joined_at: now, ai_level: aiLevel })
+      // A person who comes back keeps the AI level, keep-out choice, notification setting and notice mark they already made.
       .onConflict((conflict) =>
-        conflict
-          .columns(['room_id', 'account_id'])
-          .doUpdateSet({ ended_at: null, ended_by: null, joined_at: now, role: 'member' }),
+        conflict.columns(['room_id', 'account_id']).doUpdateSet({ ended_at: null, ended_by: null, joined_at: now }),
       )
-      .returning('role')
-      .executeTakeFirstOrThrow();
+      .execute();
     await trx
       .deleteFrom('rooms.invitations')
       .where('room_id', '=', lock.roomId)
       .where('invitee_account_id', '=', accountId)
       .execute();
-    return roleOf(joined.role);
   },
 
   async end(lock, accountId, by, now) {
     await sharedTransactionOf(lock.shared)
       .updateTable('rooms.members')
-      .set({ ended_at: now, ended_by: by, role: 'member' })
+      .set({ ended_at: now, ended_by: by })
       .where('room_id', '=', lock.roomId)
       .where('account_id', '=', accountId)
       .where('ended_at', 'is', null)
       .execute();
+  },
+
+  async madeFor(lock) {
+    const row = await sharedTransactionOf(lock.shared)
+      .selectFrom('rooms.rooms')
+      .select('made_for')
+      .where('room_id', '=', lock.roomId)
+      .executeTakeFirst();
+    return row?.made_for ?? undefined;
   },
 
   async memberTotal(lock) {
@@ -420,11 +521,12 @@ export const roomStore: RoomStore = {
       .execute();
   },
 
-  async setStatus(lock, status) {
+  async wake(lock) {
     await sharedTransactionOf(lock.shared)
       .updateTable('rooms.rooms')
-      .set({ status })
+      .set({ status: 'open', rested_at: null })
       .where('room_id', '=', lock.roomId)
+      .where('status', '=', 'resting')
       .execute();
   },
 

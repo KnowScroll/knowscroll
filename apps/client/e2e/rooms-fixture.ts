@@ -24,7 +24,7 @@ export const room = {
   name: 'Space room',
   description: 'Stars, planets, black holes and how we know any of it.',
   topic: { kind: 'system' as const, id: 'astronomy', label: 'Astronomy' },
-  joinRule: 'open' as const,
+  kind: 'engine' as const,
   status: 'open' as const,
 };
 export const generalId = id(501);
@@ -64,8 +64,22 @@ export const FACES = {
   },
 } as const satisfies Record<string, RoomIdentity>;
 const inhabitants = [
-  { inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked' },
-  { inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic', blurb: 'Pushes back on claims' },
+  {
+    residentId: 'r1',
+    role: 'explainer' as const,
+    colour: 'sun' as const,
+    name: 'Nova',
+    label: 'AI · Explainer',
+    blurb: 'Answers when asked',
+  },
+  {
+    residentId: 'r2',
+    role: 'skeptic' as const,
+    colour: 'lilac' as const,
+    name: 'Halley',
+    label: 'AI · Skeptic',
+    blurb: 'Pushes back on claims',
+  },
 ];
 const cursor = (n: number) => `krc1_${'A'.repeat(25)}${String(n)}`;
 const text = (sequence: number, author: typeof asha, value: string, minutesAgo: number) => ({
@@ -126,6 +140,11 @@ export interface RoomFixtureOptions {
   readonly questions?: () => Record<string, unknown> | undefined;
   /** Rooms v6 notices: the reader's own setting for the room at the start. Default: mentions only. */
   readonly notify?: RoomYou['notify'];
+  /**
+   * Rooms v6 residents: Nova and Halley held a scene after a quiet spell, three lines ending in a question that asks the reader in by
+   * name. Needs `lastMessageMinutesAgo` of 10 or more, so the scene is after the last person's message.
+   */
+  readonly scene?: boolean;
 }
 
 /** Every request the fixture answered, in order, so a test can see what the screen asked for. */
@@ -183,7 +202,14 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
               messageId: id(604),
               sequence: 4,
               status: 'available' as const,
-              author: { kind: 'ai' as const, inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer' },
+              author: {
+                kind: 'ai' as const,
+                residentId: 'r1',
+                role: 'explainer' as const,
+                colour: 'sun' as const,
+                name: 'Nova',
+                label: 'AI · Explainer',
+              },
               recordedAt: new Date(Date.now() - Math.max(options.lastMessageMinutesAgo - 4, 0) * 60_000).toISOString(),
               body: {
                 kind: 'text' as const,
@@ -201,7 +227,14 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
           messageId: id(605),
           sequence: 5,
           status: 'available' as const,
-          author: { kind: 'ai' as const, inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic' },
+          author: {
+            kind: 'ai' as const,
+            residentId: 'r2',
+            role: 'skeptic' as const,
+            colour: 'lilac' as const,
+            name: 'Halley',
+            label: 'AI · Skeptic',
+          },
           recordedAt: new Date(Date.now() - Math.max(options.lastMessageMinutesAgo - 5, 0) * 60_000).toISOString(),
           body: {
             kind: 'text' as const,
@@ -218,7 +251,14 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
           messageId: id(607),
           sequence: 5,
           status: 'available' as const,
-          author: { kind: 'ai' as const, inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic' },
+          author: {
+            kind: 'ai' as const,
+            residentId: 'r2',
+            role: 'skeptic' as const,
+            colour: 'lilac' as const,
+            name: 'Halley',
+            label: 'AI · Skeptic',
+          },
           recordedAt: new Date(Date.now() - Math.max(options.lastMessageMinutesAgo - 5, 0) * 60_000).toISOString(),
           body: { kind: 'text' as const, text: ROOM_NOT_COVERED_LINE },
           suggestion: 'explanation' as const,
@@ -245,7 +285,47 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
         },
       ]
     : [];
-  const messages = [...spoken, ...resident, ...asked, ...gap, ...topicCard];
+  const lastSpokenAt = spoken.at(-1)!.recordedAt;
+  // Rooms v6: a scene of three lines. The last asks the reader in, and the server has stored that mention and tinted the line.
+  const sceneLine = (sequence: number, who: (typeof inhabitants)[number], minutesAfter: number, words: string) => ({
+    messageId: id(620 + sequence),
+    sequence,
+    status: 'available' as const,
+    author: {
+      kind: 'ai' as const,
+      residentId: who.residentId,
+      role: who.role,
+      colour: who.colour,
+      name: who.name,
+      label: who.label,
+    },
+    recordedAt: new Date(Date.parse(lastSpokenAt) + minutesAfter * 60_000).toISOString(),
+    body: { kind: 'text' as const, text: words },
+    suggestion: 'conversation' as const,
+    trigger: 'scene' as const,
+  });
+  const scene = options.scene
+    ? [
+        sceneLine(
+          10,
+          inhabitants[0]!,
+          6,
+          'Found this in the library: lensing maps show the missing mass spread in a halo.',
+        ),
+        sceneLine(11, inhabitants[1]!, 7, 'A halo, yes. Whether it is made of anything we know is the open part.'),
+        {
+          ...sceneLine(
+            12,
+            inhabitants[1]!,
+            8,
+            '@ci.ravi you read How Stars Age. Does Part 2 say what dark matter does to a galaxy?',
+          ),
+          mentions: [{ kind: 'person' as const, person: ravi, start: 0, length: 8 }],
+          mentionsYou: true as const,
+        },
+      ]
+    : [];
+  const messages = [...spoken, ...resident, ...asked, ...gap, ...topicCard, ...scene];
   // The reader's own reactions, by message, as a read of the discussion carries them.
   const reactions = new Map<string, { kind: string; mine: boolean; people: (typeof ravi)[] }[]>();
   const lastAt = spoken.at(-1)!.recordedAt;
@@ -373,9 +453,7 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
           ...base,
           status: 'member',
           room: faced,
-          role: 'member',
           guidelines: 'Say where an idea came from. Be kind to newcomers.',
-          hasModerator: true,
           inhabitants,
           general: {
             discussionId: generalId,
@@ -407,14 +485,28 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
           ...(options.questions?.() === undefined ? {} : { questions: options.questions() }),
           limits: {
             asked: { perPersonPerHour: 10, perRoomPerDay: 80 },
-            unprompted: { humanMessagesPerTurn: 3, perHour: 8, perDay: 40, explainerPerHour: 4, skepticPerHour: 3 },
+            unprompted: {
+              humanMessagesPerTurn: 3,
+              perHour: 8,
+              turnsPerMessage: 0.34,
+              turnsPerPersonHour: 2,
+              explainerPerHour: 4,
+              skepticPerHour: 3,
+            },
             feed: { postsPerDay: 3, restHours: 6, memberPostsPerDay: 3 },
           },
           lastMessageAt: lastAt,
           ...(options.welcome && !options.noticeSeen
             ? {
                 welcome: {
-                  resident: { kind: 'ai', inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer' },
+                  resident: {
+                    kind: 'ai',
+                    residentId: 'r1',
+                    role: 'explainer',
+                    colour: 'sun',
+                    name: 'Nova',
+                    label: 'AI · Explainer',
+                  },
                   text: 'Welcome to Space room. Stars, planets, black holes and how we know any of it. Ask me anything here, or just say hello in General.',
                 },
               }
@@ -422,7 +514,14 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
           ...(state.away && options.away !== undefined
             ? {
                 away: {
-                  resident: { kind: 'ai', inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic' },
+                  resident: {
+                    kind: 'ai',
+                    residentId: 'r2',
+                    role: 'skeptic',
+                    colour: 'lilac',
+                    name: 'Halley',
+                    label: 'AI · Skeptic',
+                  },
                   since: new Date(Date.now() - 14 * 3_600_000).toISOString(),
                   state: options.away === 'preparing' ? 'preparing' : 'ready',
                   ...(options.away === 'preparing'
@@ -543,7 +642,6 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
           ...base,
           status: 'ready',
           room: faced,
-          role: 'member',
           you: ravi,
           discussion: { discussionId: generalId, kind: 'general', title: 'General', pinned: false },
           canPost: true,
@@ -680,7 +778,7 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
           operation: 'inhabitant.ask',
           roomId: theRoom.roomId,
           discussionId: body['discussionId'],
-          inhabitant: about === undefined ? body['inhabitant'] : about.kind === 'about' ? 'explainer' : 'skeptic',
+          residentId: about === undefined ? body['residentId'] : about.kind === 'about' ? 'r1' : 'r2',
           kind: about === undefined ? 'ask' : about.kind,
         },
       });

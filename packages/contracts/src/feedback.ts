@@ -10,8 +10,8 @@ import { AssetIdSchema, CommandIdSchema, UuidSchema } from './ids.js';
  *   tapped it: it is not offered again until it lapses (`expiresAt`) or the person taps Undo. It is
  *   not evidence, not consumption and not a claim about the person.
  * - **A report** is a message to the safety team. Nobody it is about is ever told, and no route
- *   returns a report to the person it concerns. Operators read reports on the Operator screen; a
- *   room's moderators read the reports about messages in their room (`rooms.reports`).
+ *   returns a report to the person it concerns. Operators read reports on the Operator screen; no
+ *   one else reads them.
  *
  * Every command carries a `commandId` minted once per intent and reused on retry: an identical
  * retry answers the first outcome with `replayed: true`, a different body under the same ID is

@@ -7,6 +7,7 @@ import {
   createNoticeBanner,
   markNoticesRead,
   noticeActorName,
+  noticeBannerView,
   noticesKey,
   notifyWords,
   readNotices,
@@ -40,7 +41,7 @@ function listItem(roomId: string, patch: Partial<RoomListItem> = {}): RoomListIt
       name: roomId === roomA ? 'Black Hole Hours' : 'Space room',
       description: 'Stars.',
       topic: { kind: 'system', id: 'astronomy', label: 'Astronomy' },
-      joinRule: 'open',
+      kind: 'engine',
       status: 'open',
     },
     standing: 'member',
@@ -187,6 +188,81 @@ describe('the banner', () => {
   });
 });
 
+const invite = (n: number, patch: Partial<Notice> = {}): Notice =>
+  notice(n, {
+    kind: 'match_invite',
+    discussionId: undefined,
+    messageSequence: undefined,
+    actor: undefined,
+    preview: undefined,
+    ...patch,
+  });
+
+describe('the banner for a match invitation', () => {
+  it('shows an invitation that arrives, and never what was already waiting or a notice of someone joining', () => {
+    const banner = createNoticeBanner();
+    expect(banner.observe([invite(1)], undefined)).toBeUndefined();
+    const joined = notice(3, { kind: 'member_joined', discussionId: undefined, messageSequence: undefined });
+    expect(banner.observe([joined, invite(2), invite(1)], undefined)?.noticeId).toBe(invite(2).noticeId);
+  });
+
+  it('shows one while the person is in another room, whatever happens in the room they are in', () => {
+    const banner = createNoticeBanner();
+    banner.observe([], roomB);
+    const items = [
+      invite(2, { room: { roomId: id(9), name: 'Moon Hours' } }),
+      notice(1, { room: { roomId: roomB, name: 'Space room' } }),
+    ];
+    // The mention is about the room the person is in, so it is not queued; the invitation is about a room they are not in yet.
+    expect(banner.observe(items, roomB)?.kind).toBe('match_invite');
+  });
+
+  it('shows only the kinds it is asked for: the device switch for mentions never hides an invitation, nor the other way round', () => {
+    const banner = createNoticeBanner();
+    banner.observe([], undefined);
+    const both = [invite(2), notice(1)];
+    expect(banner.observe(both, undefined, ['match_invite'])?.kind).toBe('match_invite');
+    banner.close(invite(2).noticeId);
+    // The mention was never queued, so it does not come back when the switch for it is turned on.
+    expect(banner.observe(both, undefined, ['mention', 'match_invite'])).toBeUndefined();
+    const other = createNoticeBanner();
+    other.observe([], undefined);
+    expect(other.observe(both, undefined, ['mention'])?.kind).toBe('mention');
+    expect(other.observe(both, undefined, [])).toBeUndefined();
+  });
+
+  it('says the invitation in its own words, and opens Talk where the invitation card is, never the forming room', () => {
+    expect(noticeBannerView(invite(1))).toEqual({
+      label: 'Matched by KnowScroll',
+      lead: 'You were matched into Black Hole Hours',
+      quote: undefined,
+      opens: 'talk',
+      action: 'Open Talk to answer the invitation to Black Hole Hours',
+    });
+    expect(noticeBannerView(notice(1))).toEqual({
+      label: 'Black Hole Hours · now',
+      lead: 'Omar mentioned you',
+      quote: '“@Mira did Part 2 say how big the ring would look?”',
+      opens: 'message',
+      action: 'Open Black Hole Hours at the message',
+    });
+  });
+
+  it('marks an invitation read in the cache when its banner is closed', async () => {
+    const markRead = vi.fn(() => Promise.resolve({ marked: 1 }));
+    const { scope, queryClient } = scopeOf({ markRead });
+    queryClient.setQueryData(noticesKey(scope), [invite(1), notice(2)]);
+    expect(await markNoticesRead(scope, { kind: 'notice', noticeId: invite(1).noticeId })).toBe(true);
+    const after = queryClient.getQueryData<Notice[]>(noticesKey(scope));
+    expect(after?.find((item) => item.kind === 'match_invite')?.readAt).toBeDefined();
+    expect(after?.find((item) => item.kind === 'mention')?.readAt).toBeUndefined();
+    expect(markRead).toHaveBeenCalledWith({
+      version: 'notices.v1',
+      target: { kind: 'notices', noticeIds: [invite(1).noticeId] },
+    });
+  });
+});
+
 describe('the banner, when a notice goes away', () => {
   it('drops a queued notice the server no longer lists (hidden message, room turned Off, blocked author)', () => {
     const banner = createNoticeBanner();
@@ -201,7 +277,7 @@ describe('the banner, when a notice goes away', () => {
 describe('words and badges', () => {
   it('says who mentioned the person', () => {
     expect(noticeActorName(notice(1))).toBe('Omar');
-    expect(noticeActorName(notice(1, { actor: { kind: 'resident', residentId: 'explainer' } }))).toBe('A resident');
+    expect(noticeActorName(notice(1, { actor: { kind: 'resident', residentId: 'r2', name: 'Rook' } }))).toBe('Rook');
     expect(noticeActorName(notice(1, { actor: undefined }))).toBe('Someone');
   });
 

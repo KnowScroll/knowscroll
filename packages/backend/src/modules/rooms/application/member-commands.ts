@@ -9,12 +9,13 @@ import {
 } from '@knowscroll/contracts';
 import type { z } from 'zod';
 import type { PersonalAuthority } from '../../identity/public.js';
-import { openWindowOnReturn } from './away.js';
+import { openWindowOnReturn } from './residents/away.js';
+import { scheduleSceneLook } from './residents/cast-schedule.js';
 import { receiptBase, runCommand } from './command.js';
 import { enterRoom } from './gate.js';
 import { ok, refuse, roomEnvelope, type Result, type RoomPorts } from './ports.js';
 import { settleWatch } from './watch.js';
-import { settleDue } from './sky.js';
+import { settleDue, skyTopicOf } from './sky.js';
 import { youOf } from './view.js';
 
 /**
@@ -70,7 +71,7 @@ export function makeMemberCommands(p: RoomPorts) {
                 ...receiptBase(scope, now, command.commandId),
                 operation: 'room.preferences',
                 roomId: command.roomId,
-                you: youOf(member),
+                you: youOf(member, entered.standing.room),
               });
             }),
           );
@@ -135,9 +136,11 @@ export function makeMemberCommands(p: RoomPorts) {
           if (changed) await p.rooms.announce(lock, now);
           // What time made due since anyone last looked (a debate's close, a constellation's name) settles with this beat (D-175).
           if (state === 'here') {
-            await settleDue(p, lock, entered.standing.room.topic.id, now);
+            await settleDue(p, lock, skyTopicOf(entered.standing.room), now);
             await settleWatch(p, lock, now);
           }
+          // A person is here: the residents may hold a scene or welcome the room (v6 5.4). Queued at most once for each slot of two minutes.
+          if (state === 'here') await scheduleSceneLook(p, scope, entered.standing.room, now);
           if (state === 'here' && changed && previous !== undefined)
             await openWindowOnReturn(
               p,

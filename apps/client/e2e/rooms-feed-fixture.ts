@@ -5,15 +5,29 @@ import { room } from './rooms-fixture';
 /**
  * The residents' feed (v3 R-8) over labelled HTTP fixtures: authored names, titles and notes, never product data and never a
  * model's words. `FeedWorld` is the room's feed as the server would read it for one person; a test changes it to say what
- * another read finds (a moderator replaces what the residents remember, the reader turns their AI level to Quieter or Off).
+ * another read finds (the reader turns their AI level to Quieter or Off).
  */
 export const findId = id(530);
 export const secondFindId = id(531);
 const reelId = id(532);
 const scrollId = id(533);
 
-const nova = { kind: 'ai' as const, inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer' };
-const halley = { kind: 'ai' as const, inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic' };
+const nova = {
+  kind: 'ai' as const,
+  residentId: 'r1',
+  role: 'explainer' as const,
+  colour: 'sun' as const,
+  name: 'Nova',
+  label: 'AI · Explainer',
+};
+const halley = {
+  kind: 'ai' as const,
+  residentId: 'r2',
+  role: 'skeptic' as const,
+  colour: 'lilac' as const,
+  name: 'Halley',
+  label: 'AI · Skeptic',
+};
 
 /** Members' posts (v3 R-8b): authored examples, never product data. */
 export const deviPostId = id(550);
@@ -232,12 +246,13 @@ function postsOf(world: FeedWorld) {
 /** Each resident's profile as the server would build it from the room's own rows (v3 R-8b). */
 function profilesOf(world: FeedWorld) {
   const profile = (
-    inhabitant: 'explainer' | 'skeptic',
+    resident: 'explainer' | 'skeptic',
     caresAbout: string[],
     last: number | undefined,
     recent: { discussionId: string; messageId: string; title: string; postedAt: string }[],
   ) => ({
-    inhabitant,
+    residentId: resident === 'explainer' ? 'r1' : 'r2',
+    role: resident,
     madeBy: 'KnowScroll' as const,
     caresAbout,
     roomSince: '2026-10-02T10:00:00.000Z',
@@ -375,8 +390,22 @@ export async function feedRoutes(page: Page, world: FeedWorld, scope: { accountI
           posts: postsOf(world),
           canPost: world.canPost,
           residents: [
-            { inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked' },
-            { inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic', blurb: 'Pushes back on claims' },
+            {
+              residentId: 'r1',
+              role: 'explainer',
+              colour: 'sun',
+              name: 'Nova',
+              label: 'AI · Explainer',
+              blurb: 'Answers when asked',
+            },
+            {
+              residentId: 'r2',
+              role: 'skeptic',
+              colour: 'lilac',
+              name: 'Halley',
+              label: 'AI · Skeptic',
+              blurb: 'Pushes back on claims',
+            },
           ],
           memory: world.memory,
           aiLevel: world.aiLevel,

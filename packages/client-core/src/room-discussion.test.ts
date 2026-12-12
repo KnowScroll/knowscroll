@@ -12,7 +12,7 @@ const room = {
   name: 'Machine learning room',
   description: 'How computers learn.',
   topic: { kind: 'system' as const, id: 'machine-learning', label: 'Machine learning' },
-  joinRule: 'open' as const,
+  kind: 'engine' as const,
   status: 'open' as const,
 };
 const asha = { kind: 'person' as const, personId: id(10), handle: 'ci.asha', displayName: 'Asha fixture' };
@@ -30,9 +30,12 @@ const removed = (sequence: number): RoomMessage => ({ messageId: id(100 + sequen
 const gone = (sequence: number): RoomMessage => ({ messageId: id(100 + sequence), sequence, status: 'unavailable' });
 
 const inhabitants = (ask: 'available' | 'preparing' | 'resting') =>
-  (['explainer', 'skeptic'] as const).map((inhabitant) => ({
-    inhabitant,
-    label: inhabitant === 'explainer' ? 'AI · Explainer' : 'AI · Skeptic',
+  (['explainer', 'skeptic'] as const).map((role, index) => ({
+    residentId: `r${String(index + 1)}`,
+    role,
+    name: role === 'explainer' ? 'Nova' : 'Halley',
+    colour: role === 'explainer' ? ('sun' as const) : ('lilac' as const),
+    label: role === 'explainer' ? 'AI · Explainer' : 'AI · Skeptic',
     blurb: 'x',
     ask,
   }));
@@ -41,7 +44,6 @@ function readyView(messages: RoomMessage[], extra: Record<string, unknown> = {})
   return {
     status: 'ready',
     room,
-    role: 'member',
     you: asha,
     discussion: { discussionId, title: 'Where should it run?', pinned: false },
     canPost: true,
@@ -78,7 +80,7 @@ let counter = 1000;
 const newId = () => id(counter++);
 
 describe('merging room messages', () => {
-  it('lets a moderator’s hide and restore reach the screen, but never brings back a deleted account’s words', () => {
+  it('lets an operator’s hide reach the screen, but never brings back a deleted account’s words', () => {
     const base = [text(1, 'one'), text(2, 'two')];
     expect(mergeRoomMessages(base, [removed(2)]).map((message) => message.status)).toEqual(['available', 'removed']);
     expect(mergeRoomMessages([text(1, 'one'), removed(2)], [text(2, 'two')]).map((message) => message.status)).toEqual([
@@ -154,7 +156,7 @@ describe('a room discussion on the client', () => {
         Promise.resolve(
           readyView(stored, {
             inhabitants: inhabitants(preparing ? 'preparing' : 'available'),
-            ...(declined ? { yourAsk: { inhabitant: 'explainer', outcome: 'could_not_answer' } } : {}),
+            ...(declined ? { yourAsk: { residentId: 'r1', outcome: 'could_not_answer' } } : {}),
           }),
         ),
       send: (input: { body: { text: string } }) => {
@@ -182,7 +184,7 @@ describe('a room discussion on the client', () => {
   });
 
   it.each(['send', 'preparing'] as const)(
-    'does not skip moderation of older loaded messages when refreshing %s feedback',
+    'does not skip changes to older loaded messages when refreshing %s feedback',
     async (kind) => {
       let reads = 0;
       const scope = scopeOf({
@@ -236,7 +238,7 @@ describe('a room discussion on the client', () => {
   });
 
   it('points an ask at a message, sends the kind and not the resident, and tells a rested resident from an unavailable one', async () => {
-    let answer: () => Promise<unknown> = () => Promise.resolve({ inhabitant: 'skeptic', kind: 'challenge' });
+    let answer: () => Promise<unknown> = () => Promise.resolve({ residentId: 'r2', kind: 'challenge' });
     const scope = scopeOf({
       readDiscussion: () => Promise.resolve(readyView([text(1, 'More traffic means a bigger bill')])),
       askInhabitant: () => answer(),
@@ -247,11 +249,135 @@ describe('a room discussion on the client', () => {
     expect(scope.calls.find((call) => call.name === 'askInhabitant')?.input).toMatchObject({
       about: { kind: 'challenge', messageId: id(101) },
     });
-    expect(scope.calls.find((call) => call.name === 'askInhabitant')?.input).not.toHaveProperty('inhabitant');
+    expect(scope.calls.find((call) => call.name === 'askInhabitant')?.input).not.toHaveProperty('residentId');
     answer = () => Promise.reject(rejected('TOO_MANY_REQUESTS'));
     expect(await controller.askAbout('other_side', id(101))).toBe('resting');
     answer = () => Promise.reject(rejected('SHARING_UNAVAILABLE'));
     expect(await controller.askAbout('about', id(101))).toBe('unavailable');
+  });
+
+  it('asks for a Reel of a Scroll card, reads the discussion again so the card shows how it stands, and says what the ask came to', async () => {
+    const queued = (replayed = false) => ({
+      version: 'rooms.v1',
+      operation: 'room.reel-request',
+      result: 'queued',
+      ahead: 1,
+      replayed,
+    });
+    let answer: () => Promise<unknown> = () => Promise.resolve(queued());
+    const scope = scopeOf({
+      readDiscussion: () => Promise.resolve(readyView([text(1, 'a Scroll')])),
+      changes: () =>
+        Promise.resolve({ status: 'ready', changes: [], continuation: { kind: 'caught_up', cursor: cursor(1) } }),
+      requestReel: () => answer(),
+    });
+    const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });
+    await controller.load();
+    const reads = scope.calls.filter((call) => call.name === 'readDiscussion').length;
+    expect(await controller.requestReel(id(101))).toEqual({ kind: 'queued', ahead: 1 });
+    expect(scope.calls.find((call) => call.name === 'requestReel')?.input).toMatchObject({
+      version: 'rooms.v1',
+      roomId,
+      discussionId,
+      messageId: id(101),
+    });
+    expect(scope.calls.filter((call) => call.name === 'readDiscussion')).toHaveLength(reads + 1);
+    expect(controller.getState().reelAsk).toEqual({ messageId: id(101), outcome: { kind: 'queued', ahead: 1 } });
+    answer = () => Promise.resolve({ ...queued(), result: 'posted' });
+    expect(await controller.requestReel(id(101))).toEqual({ kind: 'posted' });
+    answer = () => Promise.resolve({ ...queued(), result: 'already_there' });
+    expect(await controller.requestReel(id(101))).toEqual({ kind: 'already_there' });
+  });
+
+  it('hands back the limit a refused Reel ask met, and reads nothing again because nothing changed', async () => {
+    const scope = scopeOf({
+      readDiscussion: () => Promise.resolve(readyView([text(1, 'a Scroll')])),
+      requestReel: () =>
+        Promise.resolve({
+          version: 'rooms.v1',
+          operation: 'room.reel-request',
+          result: 'refused',
+          reason: 'room_limit',
+          limit: 3,
+        }),
+    });
+    const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });
+    await controller.load();
+    const reads = scope.calls.filter((call) => call.name === 'readDiscussion').length;
+    expect(await controller.requestReel(id(101))).toEqual({ kind: 'refused', reason: 'room_limit', limit: 3 });
+    expect(scope.calls.filter((call) => call.name === 'readDiscussion')).toHaveLength(reads);
+    expect(controller.getState().reelAsk).toEqual({
+      messageId: id(101),
+      outcome: { kind: 'refused', reason: 'room_limit', limit: 3 },
+    });
+  });
+
+  it('shows a Reel ask as in flight, keeps its command when the answer never came, and tells an unavailable Scroll from a failed try', async () => {
+    let release: (value: unknown) => void = () => undefined;
+    let answer: () => Promise<unknown> = () => new Promise((resolve) => (release = resolve));
+    const scope = scopeOf({
+      readDiscussion: () => Promise.resolve(readyView([text(1, 'a Scroll')])),
+      changes: () =>
+        Promise.resolve({ status: 'ready', changes: [], continuation: { kind: 'caught_up', cursor: cursor(1) } }),
+      requestReel: () => answer(),
+    });
+    const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });
+    await controller.load();
+    const pending = controller.requestReel(id(101));
+    expect(controller.getState().reelAsk).toEqual({ messageId: id(101), outcome: 'asking' });
+    release(Promise.reject(new TypeError('network')));
+    expect(await pending).toEqual({ kind: 'failed' });
+    answer = () => Promise.reject(new TypeError('network'));
+    await controller.requestReel(id(101));
+    const commands = scope.calls
+      .filter((call) => call.name === 'requestReel')
+      .map((call) => (call.input as { commandId: string }).commandId);
+    expect(new Set(commands).size).toBe(1);
+    answer = () => Promise.reject(rejected('SHARING_UNAVAILABLE'));
+    expect(await controller.requestReel(id(101))).toEqual({ kind: 'unavailable' });
+    answer = () => Promise.resolve({ version: 'rooms.v1', operation: 'room.reel-request', result: 'posted' });
+    await controller.requestReel(id(101));
+    const last = scope.calls.filter((call) => call.name === 'requestReel').at(-1)?.input as { commandId: string };
+    expect(last.commandId).not.toBe(commands[0]);
+  });
+
+  it('reads the discussion again while a Reel is queued or being made, since the card changes without a new message', async () => {
+    let stage: 'queued' | 'making' | 'can_ask' = 'queued';
+    const scrollCard = (): RoomMessage => ({
+      ...(text(1, 'x') as Extract<RoomMessage, { status: 'available' }>),
+      body: {
+        kind: 'content',
+        content: {
+          status: 'available',
+          target: { assetId: id(300), assetRevision: 1 },
+          metadata: { kind: 'scroll', title: 'A Scroll', summary: '', language: 'en' },
+        },
+      },
+      reel:
+        stage === 'queued'
+          ? { state: 'queued', ahead: 2 }
+          : stage === 'making'
+            ? { state: 'making' }
+            : { state: 'can_ask' },
+    });
+    const scope = scopeOf({
+      readDiscussion: () => Promise.resolve(readyView([scrollCard()])),
+      changes: () =>
+        Promise.resolve({ status: 'ready', changes: [], continuation: { kind: 'caught_up', cursor: cursor(1) } }),
+    });
+    const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });
+    await controller.load();
+    stage = 'making';
+    await controller.refresh();
+    const card = controller.getState().messages[0];
+    expect(card?.status === 'available' ? card.reel : undefined).toEqual({ state: 'making' });
+    // Nothing live is on screen any more: a refresh is only a catch-up again.
+    stage = 'can_ask';
+    await controller.refresh();
+    await controller.refresh();
+    const reads = scope.calls.filter((call) => call.name === 'readDiscussion').length;
+    await controller.refresh();
+    expect(scope.calls.filter((call) => call.name === 'readDiscussion')).toHaveLength(reads);
   });
 
   it('keeps the same command for a pointed ask whose outcome is unknown, so a retry never asks twice', async () => {
@@ -428,55 +554,6 @@ describe('a room discussion on the client', () => {
     const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });
     await controller.load();
     expect(controller.getState().phase).toBe('unavailable');
-  });
-
-  it('applies a moderator’s hide to the catch-up and returns whether it was accepted', async () => {
-    const stored = [text(1, 'fine'), text(2, 'not fine')];
-    const scope = scopeOf({
-      readDiscussion: () => Promise.resolve(readyView(stored)),
-      hideMessage: () => {
-        stored[1] = removed(2);
-        return Promise.resolve({ hidden: true });
-      },
-      changes: () =>
-        Promise.resolve({
-          status: 'ready',
-          changes: [{ changeSequence: 3, message: stored[1] }],
-          continuation: { kind: 'caught_up', cursor: cursor(3) },
-        }),
-    });
-    const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });
-    await controller.load();
-    expect(await controller.hide(stored[1]!.messageId, true)).toBe(true);
-    expect(controller.getState().messages.map((message) => message.status)).toEqual(['available', 'removed']);
-  });
-
-  it('reads the discussion again after a moderator’s hide and restore, so the header follows the message', async () => {
-    const stored = [text(1, 'a post about tides'), text(2, 'a reply')];
-    let title = 'Tides are only about the Moon';
-    const scope = scopeOf({
-      readDiscussion: () => Promise.resolve(readyView(stored, { discussion: { discussionId, title, pinned: false } })),
-      hideMessage: (input: { hidden: boolean }) => {
-        stored[0] = input.hidden ? removed(1) : text(1, 'a post about tides');
-        title = input.hidden ? 'A removed post' : 'Tides are only about the Moon';
-        return Promise.resolve({ hidden: input.hidden });
-      },
-      changes: () =>
-        Promise.resolve({
-          status: 'ready',
-          changes: [{ changeSequence: 3, message: stored[0] }],
-          continuation: { kind: 'caught_up', cursor: cursor(3) },
-        }),
-    });
-    const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });
-    await controller.load();
-    expect(controller.getState().view?.discussion.title).toBe('Tides are only about the Moon');
-    expect(await controller.hide(stored[0]!.messageId, true)).toBe(true);
-    expect(controller.getState().view?.discussion.title).toBe('A removed post');
-    expect(controller.getState().messages.map((message) => message.status)).toEqual(['removed', 'available']);
-    expect(await controller.hide(stored[0]!.messageId, false)).toBe(true);
-    expect(controller.getState().view?.discussion.title).toBe('Tides are only about the Moon');
-    expect(controller.getState().messages.map((message) => message.status)).toEqual(['available', 'available']);
   });
 
   it('takes a fresh snapshot after a block or unblock: it replaces what was loaded, older pages too', async () => {

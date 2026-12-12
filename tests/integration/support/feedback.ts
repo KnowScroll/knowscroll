@@ -3,13 +3,9 @@ import type { Kysely } from 'kysely';
 import { makeWithPersonalScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import { FIND_ASSET_FOR_ACTION } from '@knowscroll/backend/modules/content';
 import { contentProviders } from '@knowscroll/backend/modules/content/nest-providers';
-import { feedbackProviders, reportUseCases } from '@knowscroll/backend/modules/feedback/nest-providers';
+import { reportUseCases } from '@knowscroll/backend/modules/feedback/nest-providers';
 import { accountAccessUseCases } from '@knowscroll/backend/modules/identity/nest-providers';
-import {
-  READ_REPORTABLE_ROOM_MESSAGE,
-  READ_ROOM_REPORTS,
-  type ReadRoomReports,
-} from '@knowscroll/backend/modules/rooms';
+import { READ_REPORTABLE_ROOM_MESSAGE } from '@knowscroll/backend/modules/rooms';
 import { roomsProviders } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { READ_PUBLIC_PEOPLE, READ_REPORTABLE_MESSAGE } from '@knowscroll/backend/modules/social';
 import type { ReadQuickAnswerForReport } from '@knowscroll/backend/modules/supply';
@@ -39,6 +35,7 @@ export function reportCases(
     enqueueJob: Symbol('unused'),
     database: Symbol('unused'),
     apiConfig: Symbol('unused'),
+    logEvent: Symbol('unused'),
   });
   return reportUseCases({
     withScope: makeWithPersonalScope(db, { lockTimeoutMs: 10_000 }),
@@ -53,9 +50,3 @@ export function reportCases(
     now,
   });
 }
-
-/** The read the Rooms module shows a room's moderators, as the API's composition root binds it. */
-export const roomReportsReader = provided<ReadRoomReports>(
-  feedbackProviders({ withPersonalScope: Symbol('unused') }),
-  READ_ROOM_REPORTS,
-);

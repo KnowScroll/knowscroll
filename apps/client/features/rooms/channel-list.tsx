@@ -8,7 +8,6 @@ import { ChannelRow, RoomChannelRowView } from './channel-row';
 import { RoomBand } from './identity/room-band';
 import { RoomEmblem } from './identity/room-emblem';
 import { isCurrentRow, type CurrentChannel } from './room-links';
-import { RULE_WORDS } from './room-parts';
 
 type Member = Extract<RoomView, { status: 'member' }>;
 
@@ -131,7 +130,7 @@ export function ChannelList({
               )}
               <View style={styles.bandText}>
                 <Text variant="monoXs" color={tone.inkSoft}>
-                  {`A room · ${RULE_WORDS[view.room.joinRule]}`}
+                  {view.room.kind === 'private' ? 'A private room' : 'A room · Invite-only'}
                 </Text>
                 <Text variant="title" color={tone.ink} numberOfLines={2}>
                   {view.room.name}
@@ -148,9 +147,11 @@ export function ChannelList({
           </>
         )}
       </RoomBand>
-      <View style={styles.skyFrame}>
-        <SkyLine sky={view.sky} />
-      </View>
+      {view.room.kind === 'private' ? null : (
+        <View style={styles.skyFrame}>
+          <SkyLine sky={view.sky} />
+        </View>
+      )}
       {watch === undefined && watchStart === undefined ? null : (
         <View style={styles.watch} role="list" accessibilityLabel="Watch together">
           <View role="listitem">

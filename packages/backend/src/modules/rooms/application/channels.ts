@@ -14,7 +14,7 @@ import type { z } from 'zod';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
 import { channelIsNew, feedIsNew, markTarget } from '../domain/channels.js';
 import { orderTopics } from '../domain/topics.js';
-import { authorsOf } from './feed-authors.js';
+import { authorsOf } from './residents/feed-authors.js';
 import { enterRoom, type EnteredRoom } from './gate.js';
 import {
   ok,
@@ -175,7 +175,7 @@ async function listFor(p: RoomPorts, scope: PersonalScopeTx, entered: EnteredRoo
     topicRows.map((row) => ({ row, figures: figures.get(row.discussionId)! })),
     now,
   );
-  // General, the Feed and the pinned channels share the list's first part; a moderator who pins more than fit loses the oldest pins here.
+  // General, the Feed and the pinned channels share the list's first part; a maker who pins more than fit loses the oldest pins here.
   const pinned = plan.pinned.slice(0, DISCUSSIONS_LISTED_MAX - 2);
   const shown = [general, ...pinned, ...plan.threads];
   const [summaries, reads, closes, feed, watch] = await Promise.all([
@@ -220,7 +220,7 @@ export function makeChannels(p: RoomPorts) {
     /**
      * The list a member sees under the room's title: a live Watch together row, General, the Feed (once it holds a post the reader may
      * see) and pinned topics, then the first threads by the Hot order, each row with whether it holds something new for the reader.
-     * "New" is a message from someone else, that the reader can see, after what they last read; a message a moderator removed, or one
+     * "New" is a message from someone else, that the reader can see, after what they last read; a message the operator hid, or one
      * by a person the reader blocked, never counts. Reading creates nothing and tells nobody.
      */
     async channels(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomChannelsSchema>>> {
@@ -245,7 +245,7 @@ export function makeChannels(p: RoomPorts) {
      * The caller has looked at a discussion up to this message, so its dot goes. Private bookkeeping, not a command: no receipt, no
      * hint to anyone, and the mark never moves back, so a repeat or an older call arriving late changes nothing. A number past the
      * newest message counts as the newest. A person who is not a current member, and a discussion that is not in this room, get the
-     * one `unavailable`. A closed or paused room can still be read, so it can still be marked.
+     * one `unavailable`. A closed room can still be read, so it can still be marked.
      */
     async markRead(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomReadMarkSchema>>> {
       const parsed = MarkRoomReadSchema.safeParse(input);

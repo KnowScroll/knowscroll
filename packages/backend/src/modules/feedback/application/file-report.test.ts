@@ -190,7 +190,7 @@ describe('an abuse report', () => {
     expect(JSON.stringify(inserted[0])).not.toContain('text');
   });
 
-  it('keeps the room of a room message so its moderators can see it', async () => {
+  it('keeps the room of a room message so the operator knows where it was said', async () => {
     const { cases, inserted } = fixture();
     await cases.reportAbuse(authority, abuse({ kind: 'room_message', messageId: id(31) }));
     expect(inserted[0]).toMatchObject({ targetKind: 'room_message', roomId: id(40), reportedAccountId: otherPerson });

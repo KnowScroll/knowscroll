@@ -58,7 +58,7 @@ export const content = {
   onContinue: printed.onContinue,
   /** Ready / sent; ink on it. */
   fresh: printed.fresh,
-  /** Teal as text (moderator, "Stays"). Follows Appearance. */
+  /** Teal as text: a done or right mark, "Pinned by the maker", a friend line. Follows Appearance. */
   freshInk: adaptive('freshInk'),
   /** Success receipt ground (was unnamed `#E3F6EF`). Follows Appearance. */
   freshTint: adaptive('freshTint'),

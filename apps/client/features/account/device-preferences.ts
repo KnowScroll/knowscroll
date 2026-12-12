@@ -16,6 +16,8 @@ export interface DevicePreferences {
   readonly readyNotices: boolean;
   /** Show a banner when someone mentions the person in a room they are not in. The badge in Talk stays either way. */
   readonly mentionBanners: boolean;
+  /** Show a banner when KnowScroll matches the person into a new room. The invitation in Talk stays either way. A switch apart from mentions. */
+  readonly inviteBanners: boolean;
   /**
    * Light or Dark for the whole app: the shell, Settings, Talk, rooms, sheets and the reader's
    * controls (#666). Dark is the default. It replaces D-151's Talk-only `talkTheme`, which is read
@@ -34,6 +36,7 @@ export const defaultDevicePreferences: DevicePreferences = {
   reelSound: true,
   readyNotices: true,
   mentionBanners: true,
+  inviteBanners: true,
   appearance: defaultAppearance,
   universeTrial: false,
   universeFrameRate: false,
@@ -86,6 +89,7 @@ export function parseDevicePreferences(stored: string | null | undefined): Devic
     reelSound: typeof record.reelSound === 'boolean' ? record.reelSound : defaults.reelSound,
     readyNotices: typeof record.readyNotices === 'boolean' ? record.readyNotices : defaults.readyNotices,
     mentionBanners: typeof record.mentionBanners === 'boolean' ? record.mentionBanners : defaults.mentionBanners,
+    inviteBanners: typeof record.inviteBanners === 'boolean' ? record.inviteBanners : defaults.inviteBanners,
     appearance: readAppearance(record),
     universeTrial: typeof record.universeTrial === 'boolean' ? record.universeTrial : defaults.universeTrial,
     universeFrameRate:

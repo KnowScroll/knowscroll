@@ -13,7 +13,7 @@ import { RoomBand } from './identity/room-band';
 import { RoomEmblem } from './identity/room-emblem';
 import { MemberRoom } from './member-room';
 import { isRoomId, type CurrentChannel } from './room-links';
-import { Guidelines, RULE_WORDS, WhoIsHere } from './room-parts';
+import { Guidelines, WhoIsHere } from './room-parts';
 import { EnsureRoom } from './room-workspace';
 import { RoomWorkspaceContext } from './room-workspace-context';
 
@@ -24,11 +24,14 @@ type Preview = Extract<RoomView, { status: 'preview' }>;
  * kit's ink and whatever the caller stands on it. A room without a face keeps the dark space header.
  */
 function RoomHeader({
+  kicker,
   name,
   identity,
   onBack,
   children,
 }: {
+  /** The small line over the name: what kind of room it is. */
+  readonly kicker: string;
   readonly name: string;
   readonly identity?: RoomIdentity | undefined;
   readonly onBack: () => void;
@@ -43,7 +46,7 @@ function RoomHeader({
             {identity === undefined ? null : <RoomEmblem kit={identity.kit} size={44} testID="room-emblem" />}
             <View style={styles.titleText}>
               <Text variant="monoXs" color={tone.inkSoft}>
-                Cosmic room
+                {kicker}
               </Text>
               <Text variant="displayL" color={tone.ink} heading={1}>
                 {name}
@@ -64,20 +67,18 @@ const BLOCKS: Record<RoomJoinBlock, { tag?: string; title: string; body: string;
     body: 'If a friend is in it, they can send you an invite from the room.',
     action: 'talk',
   },
-  friend_of_member_needed: {
-    tag: 'Friends of members',
-    title: 'A friend of a member can join',
-    body: 'Someone you’re friends with needs to be in this room first, or a member can invite you.',
-    action: 'friends',
+  full: {
+    tag: 'Full',
+    title: 'This room is full',
+    body: 'It already has as many people as it takes. You can join if someone leaves.',
   },
   profile_needed: {
     title: 'Choose a name first',
     body: 'Rooms show people by name. Pick a handle and a display name in Friends, then come back.',
     action: 'friends',
   },
-  paused: { tag: 'Paused', title: 'Paused by the moderator', body: 'New people can join once the room is open again.' },
   closed: { tag: 'Closed', title: 'This room is closed', body: 'It isn’t taking new people.' },
-  removed: { title: 'You’re no longer a member', body: 'A moderator removed you from this room.' },
+  removed: { title: 'You’re no longer a member', body: 'You were removed from this room.' },
 };
 
 /** R01 "Access required · paused": the honest reason a person cannot join yet, with the way forward if there is one. */
@@ -116,7 +117,15 @@ export function PreviewBody({
     <>
       <View style={styles.padded}>
         <Text variant="body">{view.room.description}</Text>
-        <WhoIsHere hasModerator={view.hasModerator} inhabitants={view.inhabitants} />
+        {view.room.kind === 'private' ? (
+          <Text variant="bodyS" color={content.ink2} testID="private-preview-line">
+            {view.maker === undefined
+              ? 'Only people the maker invites can join, and nobody here is an AI.'
+              : `${view.maker.displayName} made this room. Only people they invite can join, and nobody here is an AI.`}
+          </Text>
+        ) : (
+          <WhoIsHere inhabitants={view.inhabitants} />
+        )}
         {view.pinned === undefined ? null : (
           <View style={styles.pinned}>
             <Text variant="monoXs" color={content.ink2}>
@@ -203,10 +212,14 @@ function RoomPage({ scope, channel }: { readonly scope: AccountScope; readonly c
     );
   return (
     <ScrollView contentContainerStyle={styles.scroll} testID="room-screen">
-      <RoomHeader name={view.room.name} identity={view.room.identity} onBack={back}>
+      <RoomHeader
+        kicker={view.room.kind === 'private' ? 'Private room' : 'Cosmic room'}
+        name={view.room.name}
+        identity={view.room.identity}
+        onBack={back}
+      >
         <View style={styles.tags}>
-          <BandTag label={RULE_WORDS[view.room.joinRule]} />
-          {view.hasModerator ? <BandTag label="Moderated" /> : null}
+          <BandTag label="Invite-only" />
           {view.invited ? <Tag variant="part" label="You’re invited" /> : null}
         </View>
       </RoomHeader>

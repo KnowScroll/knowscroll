@@ -1,6 +1,4 @@
 import {
-  AI_INHABITANT_BLURBS,
-  AI_INHABITANT_LABELS,
   DiscussionChangesPageSchema,
   DiscussionHistoryPageSchema,
   DiscussionViewSchema,
@@ -14,9 +12,9 @@ import {
 import type { z } from 'zod';
 import type { SnippetResolution, StoredSnippetAnchor } from '../../content/public.js';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
-import { askDecision, hourBefore, utcDayStart, type InhabitantId } from '../domain/contribution.js';
+import { askDecision, hourBefore, utcDayStart } from '../domain/residents/contribution.js';
 import { changesCursor, historyCursor } from '../domain/cursors.js';
-import { roomAcceptsPosts } from '../domain/membership.js';
+import { roomAcceptsPosts, roomTakesMessage } from '../domain/membership.js';
 import { hostOf, NEUTRAL_POST_TITLE, REMOVED_POST_TITLE } from '../domain/posts.js';
 import { debateViewOf } from './debates.js';
 import { titlesFor } from './discussion-titles.js';
@@ -32,15 +30,13 @@ import {
   type RoomLock,
   type RoomPorts,
 } from './ports.js';
-import { roomSummary } from './view.js';
+import { inhabitantsOf, roomSummary } from './view.js';
 
 /**
- * Who is reading: their account, whether they moderate (a moderator can still review a blocked author's words),
- * their AI level (Off hides what residents say on their own) and the room's cast.
+ * Who is reading: their account, their AI level (Off hides what residents say on their own) and the room's cast.
  */
 const viewerOf = (entered: EnteredRoom) => ({
   accountId: entered.owner.accountId,
-  moderator: entered.member?.role === 'moderator',
   aiLevel: entered.member?.aiLevel ?? 'lively',
   cast: entered.standing.room.cast,
 });
@@ -93,7 +89,7 @@ async function currentTitle(p: RoomPorts, scope: PersonalScopeTx, location: Cont
 type PostStanding = 'shown' | 'removed' | 'author_deleted';
 
 /**
- * A post of the Feed (a find, by a person or a resident) whose first message a moderator removed is a removed post: its page keeps
+ * A post of the Feed (a find, by a person or a resident) whose first message the operator hid is a removed post: its page keeps
  * the replies others wrote and nothing of the post, neither its headline, its source nor its asset. A person's post whose author's
  * account is gone keeps its asset and is called what erasure left (D-271). Any other discussion is shown as it is. Reads one row.
  */
@@ -120,7 +116,7 @@ async function inhabitantStatuses(
   now: Date,
 ): Promise<{
   inhabitants: InhabitantStatus[];
-  yourAsk: { inhabitant: InhabitantId; outcome: 'nothing_to_add' | 'could_not_answer' } | undefined;
+  yourAsk: { residentId: string; outcome: 'nothing_to_add' | 'could_not_answer' } | undefined;
 }> {
   const { lock, owner, standing } = entered;
   const [counts, open, last] = await Promise.all([
@@ -134,25 +130,20 @@ async function inhabitantStatuses(
     personRequestsLastHour: counts.personRequests,
     openAsk: open.length > 0,
   });
+  // A room that takes no posts (closed, or resting) has residents that stay quiet: they rest like one over its cap.
   const ask: InhabitantStatus['ask'] = !roomAcceptsPosts(standing.room.status)
-    ? 'paused'
+    ? 'resting'
     : decision === 'allowed'
       ? 'available'
       : decision === 'preparing'
         ? 'preparing'
         : 'resting';
   return {
-    inhabitants: standing.room.cast.map(({ inhabitant, name }) => ({
-      inhabitant,
-      name,
-      label: AI_INHABITANT_LABELS[inhabitant],
-      blurb: AI_INHABITANT_BLURBS[inhabitant],
-      ask,
-    })),
+    inhabitants: inhabitantsOf(standing.room.cast).map((resident) => ({ ...resident, ask })),
     yourAsk:
       last === undefined
         ? undefined
-        : { inhabitant: last.inhabitant, outcome: last.state === 'declined' ? 'nothing_to_add' : 'could_not_answer' },
+        : { residentId: last.residentId, outcome: last.state === 'declined' ? 'nothing_to_add' : 'could_not_answer' },
   };
 }
 
@@ -261,7 +252,6 @@ export function makeDiscussionReads(p: RoomPorts) {
             readId: query.readId,
             status: 'ready',
             room: roomSummary(room, catalogue),
-            role: entered.member!.role,
             you,
             discussion: {
               discussionId: discussion.discussionId,
@@ -286,7 +276,7 @@ export function makeDiscussionReads(p: RoomPorts) {
                     episodes: content.episodes,
                   },
                 }),
-            canPost: roomAcceptsPosts(room.status),
+            canPost: roomTakesMessage(room.kind, room.status),
             inhabitants: asks.inhabitants,
             ...(asks.yourAsk === undefined ? {} : { yourAsk: asks.yourAsk }),
             latestMessageSequence: discussion.lastSequence,
@@ -358,7 +348,7 @@ export function makeDiscussionReads(p: RoomPorts) {
       );
     },
 
-    /** Everything that changed after a cursor: new messages, and messages a moderator hid or restored. */
+    /** Everything that changed after a cursor: new messages, and messages the operator hid. */
     async changes(
       authority: PersonalAuthority,
       input: unknown,
@@ -418,10 +408,9 @@ export function makeDiscussionReads(p: RoomPorts) {
           const unavailable = () => RoomSnippetOpeningSchema.parse({ ...envelope, status: 'unavailable' });
           const message = await p.discussions.messageById(lock, discussion.discussionId, query.messageId);
           if (message === undefined || message.hidden) return unavailable();
-          // A blocked author's card is collapsed for the blocker, and so is what it opens (a moderator may still review it).
+          // A blocked author's card is collapsed for the blocker, and so is what it opens.
           if (
             message.authorAccountId !== null &&
-            !viewerOf(entered).moderator &&
             (await p.blocked(scope, entered.owner.accountId, [message.authorAccountId])).has(message.authorAccountId)
           )
             return unavailable();

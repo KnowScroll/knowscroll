@@ -421,6 +421,32 @@ test('a resident that answered on its own is named, labelled as AI and says why,
   expect(await seriousViolations(page)).toEqual([]);
 });
 
+test('a scene of three lines shows each resident by name and colour, asks the reader in, and then the residents wait', async ({
+  page,
+}) => {
+  await roomFixture(page, phone, { others: 1, lastMessageMinutesAgo: 20, noticeSeen: true, scene: true });
+  await page.goto(`/rooms/${room.roomId}`);
+  const lines = page.getByTestId('ai-message');
+  await expect(lines).toHaveCount(3);
+  await expect(page.getByText('Quiet for 6 minutes')).toBeVisible();
+  const names = page.getByTestId('resident-name');
+  await expect(names).toHaveText(['Nova', 'Halley', 'Halley']);
+  // Each line wears its resident's colour on its edge (sun for Nova, lilac for Halley), and each name keeps "resident, AI".
+  const edgeOf = (line: ReturnType<typeof page.getByTestId>) =>
+    line.evaluate((node) => getComputedStyle(node).borderLeftColor);
+  expect(await edgeOf(lines.nth(0))).toBe('rgb(255, 228, 77)');
+  expect(await edgeOf(lines.nth(1))).toBe('rgb(165, 139, 255)');
+  expect(await edgeOf(lines.nth(2))).toBe('rgb(165, 139, 255)');
+  await expect(page.getByRole('img', { name: 'resident, AI' })).toHaveCount(3);
+  // The last line names the reader: it is tinted "Mentions you" and says it asks a person in.
+  await expect(page.getByText('Mentions you')).toHaveCount(1);
+  const reasons = page.getByTestId('resident-why');
+  await expect(reasons.last()).toHaveText('Asks a person in');
+  await expect(reasons.first()).toHaveText('Talking it over while you are here');
+  await expect(page.getByTestId('residents-wait')).toHaveText('Residents wait for a person now');
+  await shoot(page, 'phone-scene');
+});
+
 test('for a Quieter reader a resident’s own message is one line with the words one tap away', async ({ page }) => {
   await roomFixture(page, phone, { others: 1, lastMessageMinutesAgo: 8, noticeSeen: true, resident: 'quieter' });
   await page.goto(`/rooms/${room.roomId}`);
@@ -488,7 +514,7 @@ test('from any message a member can ask a resident about it, challenge it, hear 
   expect(callsTo(calls, '/v1/rooms/inhabitants/ask')[0]?.body).toMatchObject({
     about: { kind: 'challenge', messageId: messageIds(3) },
   });
-  expect(callsTo(calls, '/v1/rooms/inhabitants/ask')[0]?.body).not.toHaveProperty('inhabitant');
+  expect(callsTo(calls, '/v1/rooms/inhabitants/ask')[0]?.body).not.toHaveProperty('residentId');
 
   // Useful: one tap marks it, and the message says so to the person who marked it.
   await openOptions(page, 3);
@@ -584,7 +610,7 @@ test('the topics list is a forum: tags, replies and who spoke last, sorted Hot, 
   await list.getByRole('link', { name: /^All \d+ threads$/u }).click();
   await expect(page).toHaveURL(new RegExp(`/rooms/${room.roomId}/threads$`, 'u'));
   const menu = page.getByTestId('topics-screen');
-  await expect(menu.getByTestId(`discussion-${topicIds(2)}`)).toContainText('Pinned by the moderator');
+  await expect(menu.getByTestId(`discussion-${topicIds(2)}`)).toContainText('Pinned by the maker');
   await expect(menu.getByTestId(`discussion-${topicIds(2)}`)).toContainText('8 replies · last: Halley');
   await expect(menu.getByTestId(`discussion-${topicIds(2)}`)).toContainText('9 useful');
   await expect(menu.getByTestId(`discussion-${topicIds(4)}`)).toContainText('No replies yet');
@@ -620,7 +646,9 @@ test('the room menu shows the limits to everyone, and says asked turns have thei
   await expect(page.getByTestId('limits-asked')).toContainText('80 a day for the room');
   await expect(page.getByTestId('limits-asked')).toContainText('never uses up what AI may say on its own');
   await expect(page.getByTestId('limits-unprompted')).toContainText('one turn for every 3 messages');
-  await expect(page.getByTestId('limits-unprompted')).toContainText('8 an hour and 40 a day');
+  await expect(page.getByTestId('limits-unprompted')).toContainText(
+    'at most 8 an hour and one reply for every 3 messages',
+  );
   await page.waitForTimeout(400);
   await shoot(page, 'phone-13-limits');
   expect(await seriousViolations(page, '[role="dialog"]')).toEqual([]);

@@ -53,7 +53,7 @@ describe('what a row of the channel list is', () => {
     expect(channelKindOf({ ...base, kind: 'general', pinned: true })).toBe('general');
   });
 
-  it('is a channel of its own once a moderator pinned it, even a question or a Scroll’s thread', () => {
+  it('is a channel of its own once the maker pinned it, even a question or a Scroll’s thread', () => {
     expect(channelKindOf({ ...base, pinned: true })).toBe('pinned');
     expect(channelKindOf({ ...base, pinned: true, tag: 'question', hasRoot: true })).toBe('pinned');
   });

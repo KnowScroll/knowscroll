@@ -6,7 +6,7 @@ import type { RoomDebate, RoomSky } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { DebateCard } from './debate-card';
 import { ChannelList } from './channel-list';
-import { channelsState, member, roomState } from './room-fixtures';
+import { channelsState, member, membersHandle, membersState, roomState } from './room-fixtures';
 import { RoomMenu } from './room-menu';
 import { StartTopicSheet } from './start-topic-sheet';
 
@@ -37,6 +37,7 @@ describe('the room’s sky', () => {
           view={member({ sky: value })}
           controller={{} as never}
           state={roomState()}
+          members={membersHandle(membersState())}
           visible={visible}
           onClose={() => setVisible(false)}
         />
@@ -282,7 +283,7 @@ describe('a debate', () => {
     expect(screen.queryByTestId('debate-refused')).not.toBeOnTheScreen();
   });
 
-  it('cannot be voted on in a room that is paused', async () => {
+  it('cannot be voted on in a room that is closed', async () => {
     await wrap(<DebateCard debate={debate()} canVote={false} onVote={jest.fn()} />);
     expect(screen.getByTestId('debate-side-a')).toBeDisabled();
   });

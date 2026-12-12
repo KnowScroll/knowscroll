@@ -11,7 +11,7 @@ joining. The module owns one table, the rule of who is told, and the person's ow
 2. `NOTICES.record` writes one row for each person told, in the same transaction as the message, and calls Social's `TELL_INBOXES` once
    for each recipient. After commit Ravi's own devices get a hint on his inbox scope (his universe and a revision, nothing else) and read
    `notices/read`.
-3. The list shows the room's name, Asha's profile, the first words of the message as they stand now, and when it came. If a moderator
+3. The list shows the room's name, Asha's profile, the first words of the message as they stand now, and when it came. If the operator
    hides the message, or its author's account is deleted, or Ravi leaves or turns the room Off, the notice is no longer shown and no longer
    counted: it never held the words, and Rooms says whether it may still be shown.
 4. Opening the room marks its mentions read (`notices/mark-read`); that bumps Ravi's own inbox head, so his other devices clear the badge.
@@ -24,7 +24,7 @@ joining. The module owns one table, the rule of who is told, and the person's ow
 | Read their own notices, newest first, a page at a time: kind, room, place, who, the first words, when, and whether read                                                      | Implemented (CI-verified); not yet seen on dev    |
 | Mark notices read: those named, or every mention of one room                                                                                                                | Implemented (CI-verified); not yet seen on dev    |
 | See a count of unread mentions for each room on Talk's room list (at most 99; Rooms asks `NOTICES.unreadMentions`)                                                           | Implemented (CI-verified); not yet seen on dev    |
-| A match invite or a member joining leaves a notice (`match_invite`, `member_joined`: the table and the routes accept them; the steps that record them come later)            | Planned                                           |
+| A match invite (Matchmaker, #965, D-498: unless the person turned "Tell me when I'm matched" off) or a member joining (Rooms, #963) leaves a notice (`match_invite`, `member_joined`) | Implemented (CI-verified); not yet seen on dev    |
 
 ## What the module owns
 
@@ -41,7 +41,7 @@ It owns no queue and no job. Its use cases are `NOTICE_USE_CASES` (`list`, `mark
 - **Who is told.** A person named by a message, who is a current member, is not the author, has not turned the room Off and has not blocked
   the author. The block is read from Social's server-only `READ_BLOCKERS_AMONG` and used only to leave the notice out: nothing the author
   sees changes, and the author never learns of the block. `member_joined` goes only to members whose setting is All messages and
-  `match_invite` ignores a room's setting (both come with their steps).
+  `match_invite` ignores a room's setting.
 - **No words.** A notice names where the message sits and who wrote it. The list asks Rooms (`READ_NOTICE_SUBJECTS`, bound at the
   composition root) which of a page's notices may still be shown and what the room and message say now. A message that is hidden or has no
   words, a room the person left or came back to, or a room turned Off is not shown and not counted, so nothing about it outlives the

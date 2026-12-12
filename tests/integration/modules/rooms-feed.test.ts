@@ -24,7 +24,6 @@ import {
 import {
   hideMessage,
   joined,
-  makeModerator,
   markUseful,
   memberView,
   PERSONAL_UNIVERSE_SCHEMAS,
@@ -35,6 +34,8 @@ import {
   seedRoom,
   setPreferences,
   setPresence,
+  stayHere,
+  earnPresence,
   unwrap,
   type RoomWorld,
 } from '../support/rooms.js';
@@ -70,6 +71,9 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
   const listening = async (members = 2) => {
     const { roomId, slug } = await seedRoom(world);
     const people = await joined(world, roomId, members);
+    // A find is news for a person who is in the room, and a room spends what it has earned: this one has a person here and plenty.
+    await stayHere(world, roomId, people[0]!);
+    await earnPresence(world, roomId, 100);
     return { roomId, slug, people };
   };
   const finds = (roomId: string) =>
@@ -109,10 +113,10 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       expect(model.calls).toHaveLength(0);
     });
 
-    it('makes no call for a paused or closed room', async () => {
-      await libraryScroll(world.db, 'A Scroll for a paused room');
+    it('makes no call for a closed room', async () => {
+      await libraryScroll(world.db, 'A Scroll for a closed room');
       const { roomId, slug } = await listening();
-      await database.db.updateTable('rooms.rooms').set({ status: 'paused' }).where('room_id', '=', roomId).execute();
+      await database.db.updateTable('rooms.rooms').set({ status: 'closed' }).where('room_id', '=', roomId).execute();
       const { look, model } = feedHeartbeat(world);
       expect((await look(slug)).find).toEqual({ kind: 'dropped', reason: 'room_closed' });
       expect(model.calls).toHaveLength(0);
@@ -149,7 +153,7 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       expect(messages[0]).toMatchObject({
         author_kind: 'ai',
         author_account_id: null,
-        inhabitant: 'explainer',
+        resident_id: 'r1',
         ai_kind: 'find',
         trigger: 'feed_find',
         body_text: FIND_NOTE,
@@ -176,7 +180,14 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       expect(feed.posts).toHaveLength(1);
       expect(feed.posts[0]).toMatchObject({
         discussionId: discussion!.discussion_id,
-        author: { kind: 'ai', inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer' },
+        author: {
+          kind: 'ai',
+          residentId: 'r1',
+          role: 'explainer',
+          name: 'Vega',
+          colour: 'mint',
+          label: 'AI · Explainer',
+        },
         note: FIND_NOTE,
         replies: 0,
       });
@@ -233,14 +244,14 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       await expect(stray({ asset: id, revision: 1 })).rejects.toThrow(/foreign key|discussions_root/i);
       // And a ledger row of a find without an asset that exists is refused for the same reason.
       await expect(
-        sql`insert into rooms.ai_turns (turn_id, room_id, inhabitant, trigger, state, decided_by, created_at, find_asset_id, find_asset_revision)
-          values (${randomUUID()}::uuid, ${roomId}::uuid, 'explainer', 'feed_find', 'queued', 'caps_clear', now(), ${id}::uuid, 1)`.execute(
+        sql`insert into rooms.ai_turns (turn_id, room_id, resident_id, trigger, state, decided_by, created_at, find_asset_id, find_asset_revision)
+          values (${randomUUID()}::uuid, ${roomId}::uuid, 'r1', 'feed_find', 'queued', 'caps_clear', now(), ${id}::uuid, 1)`.execute(
           world.db,
         ),
       ).rejects.toThrow(/ai_turns_find_asset_fkey/);
       await expect(
-        sql`insert into rooms.ai_turns (turn_id, room_id, inhabitant, trigger, state, decided_by, created_at)
-          values (${randomUUID()}::uuid, ${roomId}::uuid, 'explainer', 'feed_find', 'queued', 'caps_clear', now())`.execute(
+        sql`insert into rooms.ai_turns (turn_id, room_id, resident_id, trigger, state, decided_by, created_at)
+          values (${randomUUID()}::uuid, ${roomId}::uuid, 'r1', 'feed_find', 'queued', 'caps_clear', now())`.execute(
           world.db,
         ),
       ).rejects.toThrow(/ai_turns_decision_check/);
@@ -340,14 +351,14 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
   });
 
   describe('the heartbeat and each resident’s rest', () => {
-    it('looks once in each 8-hour slot: a second look in the same slot finds the first one’s turn and changes nothing', async () => {
+    it('settles one find in each one-hour slot: a second look in the same slot finds the first one’s turn and changes nothing', async () => {
       await libraryScroll(world.db, 'The first Scroll of the day', 30);
       await libraryScroll(world.db, 'The second Scroll of the day', 40);
       const { roomId, slug } = await listening();
       const { look, model } = feedHeartbeat(world);
       at('2026-11-01T09:07:00Z');
       expect((await look(slug)).find.kind).toBe('posted');
-      at('2026-11-01T11:30:00Z');
+      at('2026-11-01T09:40:00Z');
       expect((await look(slug)).find).toEqual({ kind: 'dropped', reason: 'already_looked' });
       expect(model.calls).toHaveLength(1);
       expect(await feedTurns(world.db, roomId)).toHaveLength(1);
@@ -361,14 +372,14 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       const { look } = feedHeartbeat(world);
       at('2026-11-01T07:59:00Z');
       expect((await look(slug)).find.kind).toBe('posted');
-      // A minute later is the next slot, and Nova is resting: Halley posts.
+      // A minute later is the next slot, and Vega is resting: Rook posts.
       at('2026-11-01T08:00:00Z');
       expect((await look(slug)).find.kind).toBe('posted');
-      // Eight hours on, both have rested; Nova posted longest ago.
+      // Eight hours on, both have rested; Vega posted longest ago.
       at('2026-11-01T16:00:00Z');
       expect((await look(slug)).find.kind).toBe('posted');
       const turns = await feedTurns(world.db, roomId);
-      expect(turns.map((turn) => turn.inhabitant)).toEqual(['explainer', 'skeptic', 'explainer']);
+      expect(turns.map((turn) => turn.resident_id)).toEqual(['r1', 'r2', 'r1']);
       expect(turns.every((turn) => turn.state === 'completed')).toBe(true);
     });
 
@@ -377,13 +388,13 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       await libraryScroll(world.db, 'Yet another Scroll about water', 20);
       const { roomId, slug } = await listening();
       const { look, model } = feedHeartbeat(world);
-      for (const [name, hoursAgo] of [
-        ['explainer', 2],
-        ['skeptic', 3],
+      for (const [residentId, name, hoursAgo] of [
+        ['r1', 'Vega', 2],
+        ['r2', 'Rook', 3],
       ] as const) {
-        const asset = await libraryScroll(world.db, `Already shown by the ${name}`, 500);
-        await sql`insert into rooms.ai_turns (turn_id, room_id, inhabitant, trigger, state, decided_by, created_at, settled_at, dispatched, find_asset_id, find_asset_revision, role_version, prompt_version, model)
-          values (${randomUUID()}::uuid, ${roomId}::uuid, ${name}, 'feed_find', 'declined', 'caps_clear', ${new Date(START.getTime() - hoursAgo * HOUR)}, ${START}, true, ${asset}::uuid, 1, 'find.1', 'p', 'm')`.execute(
+        const asset = await libraryScroll(world.db, `Already shown by ${name}`, 500);
+        await sql`insert into rooms.ai_turns (turn_id, room_id, resident_id, trigger, state, decided_by, created_at, settled_at, dispatched, find_asset_id, find_asset_revision, role_version, prompt_version, model)
+          values (${randomUUID()}::uuid, ${roomId}::uuid, ${residentId}, 'feed_find', 'declined', 'caps_clear', ${new Date(START.getTime() - hoursAgo * HOUR)}, ${START}, true, ${asset}::uuid, 1, 'find.1', 'p', 'm')`.execute(
           world.db,
         );
       }
@@ -483,8 +494,8 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       const { roomId, slug, people } = await listening();
       for (let n = 0; n < 3; n++) {
         const asset = await libraryScroll(world.db, `Earlier Scroll about ${['air', 'sea', 'ice'][n]!}`, 600 + n);
-        await sql`insert into rooms.ai_turns (turn_id, room_id, inhabitant, trigger, state, decided_by, created_at, settled_at, dispatched, find_asset_id, find_asset_revision, role_version, prompt_version, model)
-          values (${randomUUID()}::uuid, ${roomId}::uuid, 'skeptic', 'feed_find', 'declined', 'caps_clear', ${new Date(START.getTime() - 30 * HOUR + n)}, ${START}, true, ${asset}::uuid, 1, 'find.1', 'p', 'm')`.execute(
+        await sql`insert into rooms.ai_turns (turn_id, room_id, resident_id, trigger, state, decided_by, created_at, settled_at, dispatched, find_asset_id, find_asset_revision, role_version, prompt_version, model)
+          values (${randomUUID()}::uuid, ${roomId}::uuid, 'r2', 'feed_find', 'declined', 'caps_clear', ${new Date(START.getTime() - 30 * HOUR + n)}, ${START}, true, ${asset}::uuid, 1, 'find.1', 'p', 'm')`.execute(
           world.db,
         );
       }
@@ -510,6 +521,7 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       expect((await readFeed(world, people[0]!, roomId)).posts).toEqual([]);
       // The refused row holds nothing: the asset is offered again once the day turns.
       at('2026-11-02T08:00:00Z');
+      await earnPresence(world, roomId, 100);
       expect((await look(slug)).find.kind).toBe('posted');
     });
 
@@ -517,8 +529,8 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       await libraryScroll(world.db, 'Never offered Scroll today', 1);
       const { roomId, slug } = await listening();
       for (let n = 0; n < 8; n++)
-        await sql`insert into rooms.ai_turns (turn_id, room_id, inhabitant, trigger, state, decided_by, created_at, settled_at, dispatched, role_version, prompt_version, model)
-          values (${randomUUID()}::uuid, ${roomId}::uuid, 'explainer', 'memory_refresh', 'declined', 'caps_clear', ${new Date(START.getTime() - n * 60_000)}, ${START}, true, 'memory.1', 'p', 'm')`.execute(
+        await sql`insert into rooms.ai_turns (turn_id, room_id, resident_id, trigger, state, decided_by, created_at, settled_at, dispatched, role_version, prompt_version, model)
+          values (${randomUUID()}::uuid, ${roomId}::uuid, 'r1', 'memory_refresh', 'declined', 'caps_clear', ${new Date(START.getTime() - n * 60_000)}, ${START}, true, 'memory.1', 'p', 'm')`.execute(
           world.db,
         );
       const { look, model } = feedHeartbeat(world);
@@ -588,17 +600,15 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       expect(JSON.stringify(topics)).not.toContain(feed.posts[0]!.discussionId);
     });
 
-    it('counts replies after the note, and lists no find whose note a moderator removed', async () => {
-      const { roomId, slug, people } = await postedRoom();
-      const moderator = await seedFriend(world.db, world.friends);
-      await makeModerator(world, slug, moderator);
+    it('counts replies after the note, and lists no find whose note the operator hid', async () => {
+      const { roomId, people } = await postedRoom();
       const feed = await readFeed(world, people[0]!, roomId);
       const discussionId = feed.posts[0]!.discussionId;
       unwrap(await say(world, people[0]!, roomId, discussionId, 'A reply about the asset'));
       expect((await readFeed(world, people[1]!, roomId)).posts[0]!.replies).toBe(1);
       const view = await readDiscussion(world, people[0]!, roomId, discussionId);
       if (view.status !== 'ready') throw new Error('expected ready');
-      unwrap(await hideMessage(world, moderator, roomId, discussionId, view.messages[0]!.messageId));
+      expect(await hideMessage(world, roomId, view.messages[0]!.messageId)).toBe('hidden');
       expect((await readFeed(world, people[1]!, roomId)).posts).toEqual([]);
     });
 

@@ -76,9 +76,9 @@ describe('a room’s identity on the wire', () => {
     const summary = {
       roomId: '0192f0a0-0001-7000-8000-000000000001',
       name: 'Space room',
+      kind: 'engine',
       description: 'A room about space.',
       topic: { kind: 'system', id: 'earth-and-sky', label: 'Earth and sky' },
-      joinRule: 'open',
       status: 'open',
     };
     expect(RoomSummarySchema.safeParse(summary).success).toBe(true);

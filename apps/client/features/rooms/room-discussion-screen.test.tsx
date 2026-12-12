@@ -53,7 +53,7 @@ beforeEach(() => {
 });
 
 describe('an old address for one discussion (/rooms/<id>/t/<discussionId>)', () => {
-  it('opens a topic a moderator pinned as a channel under the room’s header', async () => {
+  it('opens a topic the maker pinned as a channel under the room’s header', async () => {
     await open(id(10));
     expect(screen.getByTestId('channel')).toHaveTextContent(`discussion:${id(10)}`);
     expect(screen.queryByTestId('thread')).toBeNull();

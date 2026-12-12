@@ -45,12 +45,26 @@ const room = {
   name: 'Machine learning room',
   description: 'How computers learn patterns from data.',
   topic: { kind: 'system' as const, id: 'machine-learning', label: 'Machine learning' },
-  joinRule: 'open' as const,
+  kind: 'engine' as const,
   status: 'open' as const,
 };
 const inhabitants = [
-  { inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked' },
-  { inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic', blurb: 'Pushes back on claims' },
+  {
+    residentId: 'r1',
+    role: 'explainer' as const,
+    colour: 'sun' as const,
+    name: 'Nova',
+    label: 'AI · Explainer',
+    blurb: 'Answers when asked',
+  },
+  {
+    residentId: 'r2',
+    role: 'skeptic' as const,
+    colour: 'lilac' as const,
+    name: 'Halley',
+    label: 'AI · Skeptic',
+    blurb: 'Pushes back on claims',
+  },
 ];
 type Preview = Extract<RoomView, { status: 'preview' }>;
 const preview = (patch: Partial<Preview> = {}): Preview => ({
@@ -59,7 +73,6 @@ const preview = (patch: Partial<Preview> = {}): Preview => ({
   scope: { accountId: id(2), privacyEpoch: 1 },
   status: 'preview',
   room,
-  hasModerator: false,
   inhabitants,
   invited: false,
   join: { allowed: true },
@@ -86,9 +99,8 @@ const wrap = (node: React.ReactNode) =>
 describe('a room preview (R01)', () => {
   it('shows who is here to help, labels the AI inhabitants, counts nobody, and joins on request', async () => {
     const c = controller();
-    await wrap(<PreviewBody view={preview({ hasModerator: true })} controller={c} state={roomState()} />);
+    await wrap(<PreviewBody view={preview()} controller={c} state={roomState()} />);
     expect(screen.getByText('How computers learn patterns from data.')).toBeOnTheScreen();
-    expect(screen.getAllByRole('text', { name: 'Moderator' }).length).toBeGreaterThan(0);
     expect(screen.getByRole('text', { name: 'AI, Explainer' })).toBeOnTheScreen();
     expect(screen.getByText('AI inhabitants are labelled and never pretend to be people.')).toBeOnTheScreen();
     expect(screen.getByText('Joining doesn’t change your universe.')).toBeOnTheScreen();
@@ -97,16 +109,25 @@ describe('a room preview (R01)', () => {
     expect(c.join).toHaveBeenCalledTimes(1);
   });
 
-  it('shows no moderator line when the room has none', async () => {
-    await wrap(<PreviewBody view={preview()} controller={controller()} state={roomState()} />);
-    expect(screen.queryAllByRole('text', { name: 'Moderator' })).toHaveLength(0);
+  it('tells a person invited to a private room whose it is, and has no helpers to list', async () => {
+    const view = preview({
+      room: { ...room, name: 'Sunday gang', kind: 'private' },
+      inhabitants: [],
+      invited: true,
+      maker: { kind: 'person', personId: id(30), handle: 'ci.mira', displayName: 'Mira' },
+    });
+    await wrap(<PreviewBody view={view} controller={controller()} state={roomState()} />);
+    expect(
+      screen.getByText('Mira made this room. Only people they invite can join, and nobody here is an AI.'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('Who’s here to help')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Join room' })).toBeOnTheScreen();
   });
 
   it.each([
     ['invite_only', 'This room is invite-only. Ask a member.'],
-    ['friend_of_member_needed', 'A friend of a member can join'],
+    ['full', 'This room is full'],
     ['profile_needed', 'Choose a name first'],
-    ['paused', 'Paused by the moderator'],
     ['closed', 'This room is closed'],
     ['removed', 'You’re no longer a member'],
   ] as const)('says plainly why a person cannot join (%s) and offers no Join button', async (reason, title) => {
@@ -140,8 +161,12 @@ describe('a room in Talk', () => {
     mockPush.mockClear();
     expect(roomRowSubtitle({ room, standing: 'member' })).toBe('How computers learn patterns from data.');
     expect(roomRowSubtitle({ room, standing: 'invited' })).toBe('You’re invited to this room');
-    expect(roomRowSubtitle({ room: { ...room, status: 'paused' }, standing: 'moderator' })).toBe(
-      'Paused · How computers learn patterns from data.',
+    expect(roomRowSubtitle({ room: { ...room, status: 'closed' }, standing: 'member' })).toBe(
+      'Closed · How computers learn patterns from data.',
+    );
+    // A resting engine room is quiet, not closed: nobody stopped it, and a member's message wakes it.
+    expect(roomRowSubtitle({ room: { ...room, kind: 'engine', status: 'resting' }, standing: 'member' })).toBe(
+      'Resting · How computers learn patterns from data.',
     );
     await wrap(<RoomRow item={{ room, standing: 'invited' }} />);
     expect(screen.getByText('Invited')).toBeOnTheScreen();

@@ -328,7 +328,7 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
 
   /** Session validity first, then scope access (a universe's owner, a room's member); cached per session, scope and epoch. */
   private async authorise(caller: Caller, scope: ScopeRef): Promise<Authorisation> {
-    // A room's membership is one indexed row and changes when a moderator removes someone, so it is read every time:
+    // A room's membership is one indexed row and changes when the maker or the operator removes someone, so it is read every time:
     // a removed member gets no further hint. A universe's access is cached, as before.
     const cacheable = scope.kind !== 'room';
     const key = cacheKey(caller, scope);

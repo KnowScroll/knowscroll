@@ -3,6 +3,8 @@ import type { Kysely } from 'kysely';
 import type { Database } from '../../../../infrastructure/postgres/database.js';
 import type { LogEvent } from '../../../../infrastructure/observability/index.js';
 import { makeCutroomV2Operator, type CutroomV2Operator } from '../../application/cutroom-v2/operator.js';
+import type { CutroomV2Ports } from '../../application/cutroom-v2/ports.js';
+import { makeReelOrders, type ReelOrders } from '../../application/cutroom-v2/reel-orders.js';
 import { cutroomV2Client, DISPATCH_MARGIN_MS, POST_TIMEOUT_MS } from './http-client.js';
 import { postgresCutroomV2Ledger } from './ledger.js';
 import { cutroomV2Media } from './media.js';
@@ -22,14 +24,13 @@ export interface CutroomV2Settings {
   readonly dispatchGraceMs?: number | undefined;
   /** Tests only: the POST's own timeout. */
   readonly postTimeoutMs?: number | undefined;
+  /** Tests only: the clock of the rule that a recipe whose job ended after the engine ran is not ordered again the same UTC day (`composeReelOrders`). */
+  readonly now?: (() => Date) | undefined;
 }
 
-/**
- * The worker operator's `cutroom2` commands over real adapters: this world's database, cutroom-v2's loopback HTTP API and the world's
- * media folder. The caller owns the database handle and closes it.
- */
-export function composeCutroomV2Operator(db: Kysely<Database>, settings: CutroomV2Settings): CutroomV2Operator {
-  return makeCutroomV2Operator({
+/** The ports of cutroom-v2 over real adapters: this world's database, the engine's loopback HTTP API and the world's media folder. */
+function cutroomV2PortsOf(db: Kysely<Database>, settings: CutroomV2Settings): CutroomV2Ports {
+  return {
     world: settings.world,
     ledger: postgresCutroomV2Ledger(db, randomUUID),
     client: cutroomV2Client({
@@ -52,5 +53,21 @@ export function composeCutroomV2Operator(db: Kysely<Database>, settings: Cutroom
           ? { reasonCode: 'cost_not_reported' }
           : { costMicros: Math.round(job.costUsd * 1_000_000) }),
       }),
-  });
+  };
+}
+
+/**
+ * The worker operator's `cutroom2` commands over real adapters: this world's database, cutroom-v2's loopback HTTP API and the world's
+ * media folder. The caller owns the database handle and closes it.
+ */
+export function composeCutroomV2Operator(db: Kysely<Database>, settings: CutroomV2Settings): CutroomV2Operator {
+  return makeCutroomV2Operator(cutroomV2PortsOf(db, settings));
+}
+
+/**
+ * The same order, follow, copy and publication as the operator's, as the closed port Rooms' Reel queue calls (#966): the worker binds
+ * it where cutroom-v2 is configured. It shares the ledger with the operator, so one job at a time holds across both.
+ */
+export function composeReelOrders(db: Kysely<Database>, settings: CutroomV2Settings): ReelOrders {
+  return makeReelOrders(cutroomV2PortsOf(db, settings), settings.now);
 }

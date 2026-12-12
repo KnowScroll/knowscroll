@@ -13,9 +13,14 @@ import {
   dayLabel,
   feedAuthorName,
   heldReactions,
+  RESIDENTS_WAIT_LINE,
+  residentsWaiting,
   roomQuoteView,
+  asksAPersonIn,
+  sceneQuietWords,
   type AvailableRoomMessage,
   type OutgoingRoomMessage,
+  type ReelAsk,
   type PointedAsk,
   type RoomDiscussionController,
   type RoomDiscussionState,
@@ -23,9 +28,9 @@ import {
 } from '@knowscroll/client-core';
 import type {
   ConversationContentProjection,
+  RoomReelState,
   MessageReactionKind,
   RoomDiscussionSummary,
-  RoomKit,
   RoomMessage,
   ThreadEpisode,
 } from '@knowscroll/contracts';
@@ -38,6 +43,7 @@ import { SnippetCard } from '../threads/snippet-card';
 import { residentColourOf } from './identity/room-emblem';
 import { useGroundColour, useGroundInk, useQuietButton } from './identity/room-ground';
 import { mentionedWords } from './mention-words';
+import { PostedReelCard, ReelRequest } from './reel-cards';
 import { FoldedResident, ResidentHeader } from './resident-message';
 import { StarCard } from './star-card';
 import { SwipeRow } from './swipe-row';
@@ -55,7 +61,8 @@ interface Group {
 function dividedByDay(messages: readonly RoomMessage[]): Group[] {
   const groups: Group[] = [];
   for (const message of messages) {
-    const at = message.status === 'available' ? new Date(message.recordedAt) : undefined;
+    const at =
+      message.status === 'available' || message.status === 'reel_card' ? new Date(message.recordedAt) : undefined;
     const last = groups.at(-1);
     if (at === undefined && last !== undefined) last.items.push(message);
     else if (last !== undefined && at !== undefined && last.key === dayKey(at)) last.items.push(message);
@@ -71,7 +78,7 @@ const titleOf = (card: ConversationContentProjection): string | undefined =>
       ? card.current.metadata.title
       : undefined;
 
-/** What the person can do with a message beyond reading it, found from the message and their role. */
+/** What the person can do with a message beyond reading it, found from the message. */
 export interface MessageActions {
   readonly canStartThread: boolean;
   /** A message with words, not a card or a topic's card, can begin a topic (D-167). */
@@ -80,7 +87,6 @@ export interface MessageActions {
   readonly canAsk: boolean;
   /** Anyone can mark a message Useful that is not their own; a resident's answer included. */
   readonly canUseful: boolean;
-  readonly canModerate: boolean;
   /** Anyone can report a message that is not their own, an AI inhabitant's included (P03). */
   readonly canReport: boolean;
 }
@@ -98,29 +104,23 @@ export function isGapLine(message: RoomMessage): boolean {
   );
 }
 
-export function actionsFor(
-  message: RoomMessage,
-  role: 'member' | 'moderator',
-  ownPersonId: string | undefined,
-): MessageActions {
+export function actionsFor(message: RoomMessage, ownPersonId: string | undefined): MessageActions {
   const isCard = message.status === 'available' && message.body.kind === 'content';
   const mine =
     message.status === 'available' && message.author.kind === 'person' && message.author.personId === ownPersonId;
-  const collapsed = message.status === 'available' && message.blockedByYou === true;
-  const available = message.status === 'available' && !collapsed;
+  const available = message.status === 'available';
   return {
     canStartThread: isCard,
     canStartTopic: available && message.body.kind === 'text',
     canAsk: available && message.body.kind !== 'topic' && message.suggestion !== 'conversation' && !isGapLine(message),
     canUseful: available && !mine && message.body.kind !== 'topic',
-    canModerate: role === 'moderator' && (message.status === 'removed' || message.status === 'available'),
     canReport: message.status === 'available' && !mine,
   };
 }
 
-/** A message that is shown, other than a topic's card, can be replied to and reacted to: a resident's too (never a collapsed one). */
+/** A message that is shown, other than a topic's card, can be replied to and reacted to: a resident's too. */
 export function canReplyOrReact(message: RoomMessage): boolean {
-  return message.status === 'available' && message.blockedByYou !== true && message.body.kind !== 'topic';
+  return message.status === 'available' && message.body.kind !== 'topic';
 }
 
 /** A card for current content shared into the discussion (not an anchored moment). */
@@ -129,11 +129,14 @@ function ContentCard({
   note,
   mine,
   onStartThread,
+  reel,
 }: {
   readonly card: ConversationContentProjection;
   readonly note: string | undefined;
   readonly mine: boolean;
   readonly onStartThread: (() => void) | undefined;
+  /** What the room can do about a Reel of this Scroll, and how an ask stands (v6 5.7); absent for a card no Reel can be made of. */
+  readonly reel: ReelOnCard | undefined;
 }) {
   const metadata =
     card.status === 'available' ? card.metadata : card.status === 'corrected' ? card.current.metadata : undefined;
@@ -158,8 +161,19 @@ function ContentCard({
       {onStartThread === undefined || metadata === undefined ? null : (
         <Button label="Start a thread" size="sm" onPress={onStartThread} testID="start-thread" />
       )}
+      {reel === undefined ? null : (
+        <ReelRequest reel={reel.state} ask={reel.ask} onAsk={reel.onAsk} onOpenReel={reel.onOpenReel} />
+      )}
     </View>
   );
+}
+
+/** The Reel part of a Scroll card as the card needs it: the server's state, the ask this screen made for it, and what pressing does. */
+interface ReelOnCard {
+  readonly state: RoomReelState;
+  readonly ask: ReelAsk | undefined;
+  readonly onAsk: (() => void) | undefined;
+  readonly onOpenReel: ((assetId: string) => void) | undefined;
 }
 
 function Bubble({
@@ -171,11 +185,11 @@ function Bubble({
   onOpenSnippet,
   onStartThread,
   onOpenTopic,
-  kit,
   ownPersonId,
   quote,
   onJump,
   onActions,
+  reel,
 }: {
   readonly message: Available;
   readonly mine: boolean;
@@ -185,13 +199,12 @@ function Bubble({
   readonly onOpenSnippet: (messageId: string) => void;
   readonly onStartThread: (messageId: string) => void;
   readonly onOpenTopic: (discussionId: string) => void;
-  /** The room's kit, for the colour of a resident's edge. */
-  readonly kit?: RoomKit | undefined;
   readonly ownPersonId: string | undefined;
   /** What this message answers, when it is a reply. */
   readonly quote: RoomQuoteView | undefined;
   readonly onJump: (sequence: number) => void;
   readonly onActions: () => void;
+  readonly reel: ReelOnCard | undefined;
 }) {
   const align = mine ? styles.mine : styles.theirs;
   const { body } = message;
@@ -206,7 +219,7 @@ function Bubble({
         onLongPress={onActions}
       />
     );
-  const words = (text: string) => mentionedWords(text, message.mentions, { onOwnBubble: mine, ownPersonId, kit });
+  const words = (text: string) => mentionedWords(text, message.mentions, { onOwnBubble: mine, ownPersonId });
   if (body.kind === 'topic')
     return (
       <View style={align}>
@@ -239,6 +252,7 @@ function Bubble({
         note={body.note}
         mine={mine}
         onStartThread={actions.canStartThread ? () => onStartThread(message.messageId) : undefined}
+        reel={reel}
       />
     );
   // An AI contribution is an ordinary message in the conversation (R3 C1): its resident's colour as a thick edge. It is
@@ -249,7 +263,9 @@ function Bubble({
         style={[
           styles.bubble,
           styles.aiBubble,
-          kit === undefined ? null : { borderLeftColor: residentColourOf(kit, message.author.inhabitant) },
+          // A line that asks the reader in is tinted like any message that names them; the edge stays the resident's own.
+          message.mentionsYou === true ? styles.toMeBubble : null,
+          { borderLeftColor: residentColourOf(message.author.colour) },
           align,
         ]}
         testID="ai-message"
@@ -385,7 +401,6 @@ function OutgoingBubble({
 export interface RoomMessagesProps {
   readonly state: RoomDiscussionState;
   readonly controller: RoomDiscussionController;
-  readonly role: 'member' | 'moderator';
   /** The caller's own public person ID: their messages sit on the right. */
   readonly ownPersonId: string | undefined;
   readonly episodes: readonly ThreadEpisode[];
@@ -394,7 +409,7 @@ export interface RoomMessagesProps {
   readonly onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   readonly onOpenSnippet: (messageId: string) => void;
   readonly onStartThread: (messageId: string) => void;
-  /** Opens the message's actions (moderator tools, starting a thread). */
+  /** Opens the message's actions (starting a thread, replying, reporting). */
   readonly onActions: (message: RoomMessage) => void;
   /** The room's own figures for its topics, read with the room: what a topic card says about its topic. */
   readonly topics?: ReadonlyMap<string, RoomDiscussionSummary>;
@@ -410,6 +425,12 @@ export interface RoomMessagesProps {
   readonly onReply?: ((message: Available) => void) | undefined;
   /** Puts the reader's reaction on a message, or takes it back (`present` is the wanted state). Absent when the room cannot be posted in. */
   readonly onReact?: ((message: Available, kind: MessageReactionKind, present: boolean) => void) | undefined;
+  /** Asks for a Reel of the Scroll a message shows. Absent when the room cannot be posted in: no button is drawn. */
+  readonly onRequestReel?: ((messageId: string) => void) | undefined;
+  /** The ask for a Reel this screen last made: in flight, or what it came to. */
+  readonly reelAsk?: ReelAsk | undefined;
+  /** Opens a made Reel in the Reel player. */
+  readonly onOpenReel?: ((assetId: string) => void) | undefined;
   /** What stands above the first message: where a topic began. */
   readonly header?: ReactNode;
   /** What stands after the newest message, where the conversation ends: the quiet room's offer (R3 F). */
@@ -427,7 +448,6 @@ const noop = () => undefined;
 export function RoomMessages({
   state,
   controller,
-  role,
   ownPersonId,
   episodes,
   series,
@@ -442,6 +462,9 @@ export function RoomMessages({
   onAskAbout = noop,
   onReply,
   onReact,
+  onRequestReel,
+  reelAsk,
+  onOpenReel,
   header,
   footer,
 }: RoomMessagesProps) {
@@ -471,8 +494,7 @@ export function RoomMessages({
   };
   const mineOf = (message: RoomMessage) =>
     message.status === 'available' && message.author.kind === 'person' && message.author.personId === ownPersonId;
-  // A moderator who blocked an author still has to moderate them: their words arrive collapsed, and stay so
-  // until the moderator asks to see them (on this screen only; nothing is remembered).
+  // The messages the reader asked to see in full, a Quieter reader's folded ones (on this screen only; nothing is remembered).
   const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set());
   const toggleShown = (messageId: string) =>
     setShown((current) => {
@@ -480,8 +502,6 @@ export function RoomMessages({
       if (!next.delete(messageId)) next.add(messageId);
       return next;
     });
-  const collapsedOf = (message: RoomMessage) =>
-    message.status === 'available' && message.blockedByYou === true && !shown.has(message.messageId);
   // A Quieter reader sees a resident's unprompted message as one line until they ask for the words.
   const foldedOf = (message: RoomMessage) =>
     message.status === 'available' && message.folded === true && !shown.has(message.messageId);
@@ -525,9 +545,10 @@ export function RoomMessages({
             {group.items.map((message) => {
               // A resident spoke on its own and this reader's AI level is Off: nothing is drawn, not even a marker.
               if (message.status === 'muted') return null;
-              const actions = actionsFor(message, role, ownPersonId);
+              const actions = actionsFor(message, ownPersonId);
               const mine = mineOf(message);
               const folded = foldedOf(message);
+              const quietWords = sceneQuietWords(state.messages, state.messages.indexOf(message));
               return (
                 <View
                   key={message.sequence}
@@ -542,22 +563,33 @@ export function RoomMessages({
                       : null,
                   ]}
                 >
+                  {quietWords === undefined ? null : (
+                    <Text
+                      variant="monoXs"
+                      color={ink}
+                      align="center"
+                      testID={`scene-quiet-${String(message.sequence)}`}
+                    >
+                      {quietWords}
+                    </Text>
+                  )}
                   {message.status === 'available' && folded && message.author.kind !== 'person' ? (
                     <FoldedResident
                       name={feedAuthorName(message.author)}
                       onShow={() => toggleShown(message.messageId)}
                     />
-                  ) : message.status === 'available' && !collapsedOf(message) ? (
+                  ) : message.status === 'available' ? (
                     message.author.kind !== 'person' ? (
                       <ResidentHeader
                         name={feedAuthorName(message.author)}
                         label={message.author.label}
                         suggestion={message.suggestion}
                         trigger={message.trigger}
+                        asksIn={asksAPersonIn(message)}
                         ask={message.ask}
                         ownPersonId={ownPersonId}
                         kit={state.view?.room.identity?.kit}
-                        inhabitant={message.author.inhabitant}
+                        resident={message.author}
                       />
                     ) : mine ? null : (
                       <View style={styles.nameLine}>
@@ -567,17 +599,11 @@ export function RoomMessages({
                       </View>
                     )
                   ) : null}
-                  {message.status === 'available' &&
-                  !folded &&
-                  !collapsedOf(message) &&
-                  message.mentionsYou === true ? (
+                  {message.status === 'available' && !folded && message.mentionsYou === true ? (
                     <Tag variant="part" label="Mentions you" />
                   ) : null}
                   {folded ? null : (
-                    <RowSwipe
-                      message={message}
-                      onReply={canReplyOrReact(message) && !collapsedOf(message) ? onReply : undefined}
-                    >
+                    <RowSwipe message={message} onReply={canReplyOrReact(message) ? onReply : undefined}>
                       <MessageLine
                         sequence={message.sequence}
                         hasActions={
@@ -585,24 +611,12 @@ export function RoomMessages({
                           actions.canStartTopic ||
                           actions.canAsk ||
                           actions.canUseful ||
-                          actions.canModerate ||
                           actions.canReport ||
                           canReplyOrReact(message)
                         }
                         onActions={() => onActions(message)}
                       >
-                        {message.status === 'available' && collapsedOf(message) ? (
-                          <View style={styles.collapsed} testID="blocked-collapsed">
-                            <Marker words="A message from someone you blocked" mine={false} />
-                            <Button
-                              label="Show for moderation"
-                              size="sm"
-                              variant={quiet}
-                              onPress={() => toggleShown(message.messageId)}
-                              testID={`show-blocked-${message.messageId}`}
-                            />
-                          </View>
-                        ) : message.status === 'available' ? (
+                        {message.status === 'available' ? (
                           <>
                             <Bubble
                               message={message}
@@ -613,7 +627,6 @@ export function RoomMessages({
                               onOpenSnippet={onOpenSnippet}
                               onStartThread={onStartThread}
                               onOpenTopic={onOpenTopic}
-                              kit={state.view?.room.identity?.kit}
                               ownPersonId={ownPersonId}
                               quote={
                                 message.replyTo === undefined
@@ -622,6 +635,19 @@ export function RoomMessages({
                               }
                               onJump={jumpTo}
                               onActions={() => onActions(message)}
+                              reel={
+                                message.reel === undefined
+                                  ? undefined
+                                  : {
+                                      state: message.reel,
+                                      ask: reelAsk?.messageId === message.messageId ? reelAsk : undefined,
+                                      onAsk:
+                                        onRequestReel === undefined
+                                          ? undefined
+                                          : () => onRequestReel(message.messageId),
+                                      onOpenReel,
+                                    }
+                              }
                             />
                             {message.reactions === undefined ? null : (
                               <View
@@ -657,22 +683,11 @@ export function RoomMessages({
                               </Text>
                             ) : null}
                             {message.star === undefined ? null : <StarCard star={message.star} />}
-                            {message.blockedByYou === true ? (
-                              <View style={styles.revealed}>
-                                <Text variant="metaS" color={ink}>
-                                  You blocked this person. Shown for moderation.
-                                </Text>
-                                <Button
-                                  label="Hide again"
-                                  size="sm"
-                                  variant={quiet}
-                                  onPress={() => toggleShown(message.messageId)}
-                                />
-                              </View>
-                            ) : null}
                           </>
+                        ) : message.status === 'reel_card' ? (
+                          <PostedReelCard card={message.card} askedBy={message.askedBy} onOpenReel={onOpenReel} />
                         ) : message.status === 'removed' ? (
-                          <Marker words="Message removed by the moderator" mine={false} />
+                          <Marker words="Message removed by the team" mine={false} />
                         ) : message.status === 'blocked' ? (
                           <Marker words="A message from someone you blocked" mine={false} />
                         ) : (
@@ -718,6 +733,11 @@ export function RoomMessages({
           </View>
         ))}
       </View>
+      {residentsWaiting(state.messages) && state.outgoing.length === 0 ? (
+        <Text variant="monoXs" color={ink} align="center" testID="residents-wait">
+          {RESIDENTS_WAIT_LINE}
+        </Text>
+      ) : null}
       {footer}
       <ReactorSheet
         kind={whoReaction === undefined ? undefined : who?.kind}
@@ -795,8 +815,6 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
   lineBody: { flex: 1 },
   hidden: { opacity: 0 },
-  collapsed: { gap: spacing[1], alignItems: 'flex-start' },
-  revealed: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing[2] },
   bubble: {
     maxWidth: '82%',
     gap: spacing[2],
@@ -821,7 +839,7 @@ const styles = StyleSheet.create({
   theirBubble: { backgroundColor: content.paper, borderWidth: borderWidth.regular, borderColor: content.ink },
   /** A message that names the reader: the highlight tint with a yellow ring (V6 P05's `.tome`). */
   toMeBubble: { backgroundColor: content.highlight, borderWidth: 2.5, borderColor: content.continue },
-  /** An AI inhabitant's words: a plain bubble with a thick left edge, in the resident's colour when the room has a kit. */
+  /** An AI inhabitant's words: a plain bubble with a thick left edge, in the colour of the resident's cast row. */
   aiBubble: {
     backgroundColor: content.paper,
     borderWidth: borderWidth.regular,

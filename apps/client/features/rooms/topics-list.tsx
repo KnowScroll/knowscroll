@@ -94,7 +94,7 @@ function DiscussionRow({
   return (
     <Pressable
       role="link"
-      accessibilityLabel={`${item.pinned ? 'Pinned by the moderator. ' : ''}${item.title}, ${subtitle}`}
+      accessibilityLabel={`${item.pinned ? 'Pinned by the maker. ' : ''}${item.title}, ${subtitle}`}
       onPress={() => (closeSheet === undefined ? router.push(href) : closeThen(closeSheet, () => router.push(href)))}
       style={[styles.row, item.pinned ? styles.rowPinned : null]}
       testID={`discussion-${item.discussionId}`}
@@ -103,7 +103,7 @@ function DiscussionRow({
         <View style={styles.pinnedLabel}>
           <Icon name="shield" size={12} color={content.freshInk} />
           <Text variant="metaS" color={content.freshInk}>
-            Pinned by the moderator
+            Pinned by the maker
           </Text>
         </View>
       ) : null}
@@ -168,6 +168,7 @@ export function TopicsList({
   const [tag, setTag] = useState<RoomTopicTag>();
   // The forum list (sorted, filtered, with figures) is read apart from the room; until it arrives the room's own list stands.
   const pinned = pinnedOnly === true;
+  const privateRoom = view.room.kind === 'private';
   const forum = useRoomTopics(scope, view.room.roomId, {
     sort,
     tag,
@@ -233,7 +234,9 @@ export function TopicsList({
           </Text>
           <Text variant="meta" color={content.ink2}>
             {pinned
-              ? 'A moderator can pin a discussion to the top of the room.'
+              ? privateRoom
+                ? 'The maker can pin a discussion to the top of the room.'
+                : 'No one pins discussions in this room.'
               : 'Start a topic from any message, or with New topic. People who join will find it here.'}
           </Text>
         </View>

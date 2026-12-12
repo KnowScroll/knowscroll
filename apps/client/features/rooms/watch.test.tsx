@@ -176,7 +176,7 @@ describe('the stage for someone who has not joined (R3 A2)', () => {
     expect(controller.join).not.toHaveBeenCalled();
   });
 
-  it('lets the member who shared it, or a moderator, end it for everyone, and nobody else', async () => {
+  it('lets the member who shared it end it for everyone, and nobody else', async () => {
     const controller = controllerOf();
     const first = await wrap(
       <WatchStage scope={scope} session={playing()} state={stateOf()} controller={controller} />,

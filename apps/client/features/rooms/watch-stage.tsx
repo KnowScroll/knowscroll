@@ -78,7 +78,7 @@ function Notices({ state }: { readonly state: RoomWatchState }) {
   );
 }
 
-/** The member who shared the session, or a moderator, ends it for everyone: a small button at the top right, out of the way of Leave stage. */
+/** The member who shared the session ends it for everyone: a small button at the top right, out of the way of Leave stage. */
 function EndForEveryone({
   session,
   state,

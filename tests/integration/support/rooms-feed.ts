@@ -105,7 +105,7 @@ export function feedHeartbeat(
   world: RoomWorld,
   script: (sequence: number, call: FixtureCall) => FixtureScenario | Promise<FixtureScenario> = (_sequence, call) =>
     isFindCall(call) ? find() : memory(),
-  options: { readonly readFinds?: ReadLibraryFinds } = {},
+  options: { readonly readFinds?: ReadLibraryFinds; readonly unstaged?: true } = {},
 ) {
   const model: FixtureModelPort = fixtureModel(script, { label: 'rooms-feed' });
   const { harness, withScope } = roomScope(world.db, model);
@@ -117,12 +117,48 @@ export function feedHeartbeat(
     readFinds: options.readFinds ?? makeReadLibraryFinds(world.db),
     model: model.model,
     generation: 1,
+    rates: { perMessage: 0.34, perPersonHour: 2 },
     now: () => world.clock.now,
   });
+  /**
+   * A find is news for a person who is in the room, and a room spends what it has earned. Unless a test says `unstaged`, every look
+   * finds its room with its oldest member in it (a lease that lasts) and a day's person-hours to spend: what a test about the feed's
+   * own rules is not about. The rules of presence and of the allowance are tested in rooms-residents-v6.test.ts.
+   */
+  const stage = async (roomId?: string) => {
+    if (options.unstaged === true) return;
+    const day = world.clock.now.toISOString().slice(0, 10);
+    await sql`
+      insert into rooms.room_presence (room_id, account_id, last_seen_at)
+      select distinct on (member.room_id) member.room_id, member.account_id, '2100-01-01T00:00:00Z'
+      from rooms.members member join rooms.rooms room on room.room_id = member.room_id
+      where member.ended_at is null and room.status = 'open' and (${roomId ?? null}::uuid is null or room.room_id = ${roomId ?? null}::uuid)
+      order by member.room_id, member.joined_at, member.account_id
+      on conflict (room_id, account_id) do update set last_seen_at = excluded.last_seen_at`.execute(world.db);
+    await sql`
+      insert into rooms.room_presence_time (room_id, day, present_ms)
+      select room.room_id, ${day}::date, 360000000 from rooms.rooms room
+      where room.status = 'open' and (${roomId ?? null}::uuid is null or room.room_id = ${roomId ?? null}::uuid)
+      on conflict (room_id) do update set
+        present_ms = case when rooms.room_presence_time.day = excluded.day
+          then greatest(rooms.room_presence_time.present_ms, excluded.present_ms) else excluded.present_ms end,
+        day = excluded.day`.execute(world.db);
+  };
+  const staged = {
+    ...heartbeat,
+    lookAt: async (room: Parameters<typeof heartbeat.lookAt>[0], signal: AbortSignal) => {
+      await stage(room.roomId);
+      return heartbeat.lookAt(room, signal);
+    },
+    lookAtAll: async (input: Parameters<typeof heartbeat.lookAtAll>[0]) => {
+      await stage();
+      return heartbeat.lookAtAll(input);
+    },
+  };
   return {
-    heartbeat,
+    heartbeat: staged,
     model,
-    look: async (slug: string) => heartbeat.lookAt((await heartbeat.roomBySlug(slug))!, never),
+    look: async (slug: string) => staged.lookAt((await heartbeat.roomBySlug(slug))!, never),
   };
 }
 

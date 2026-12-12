@@ -76,7 +76,14 @@ describe('a question left for people (D-242)', () => {
     };
     expect(RoomQuestionsSchema.safeParse({ waiting: 3, replies: [reply] }).success).toBe(true);
     expect(RoomQuestionsSchema.safeParse({ waiting: 0, replies: [] }).success).toBe(true);
-    const ai = { kind: 'ai', inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer' };
+    const ai = {
+      kind: 'ai',
+      residentId: 'r1',
+      role: 'explainer',
+      name: 'Nova',
+      colour: 'mint',
+      label: 'AI · Explainer',
+    };
     expect(RoomQuestionsSchema.safeParse({ waiting: 1, replies: [{ ...reply, by: ai }] }).success).toBe(false);
     expect(
       RoomQuestionsSchema.safeParse({

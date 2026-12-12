@@ -1,11 +1,14 @@
 import type { z } from 'zod';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
-import { isModerator } from '../domain/membership.js';
+import { mayLookAfter } from '../domain/private-rooms.js';
 import { enterRoom, type EnteredRoom } from './gate.js';
 import { ok, refuse, roomEnvelope, type MemberRow, type Result, type RoomPorts } from './ports.js';
 
-/** Who may run a command: anyone signed in, any current member, or only a moderator. */
-export type Requires = 'anyone' | 'member' | 'moderator';
+/**
+ * Who may run a command: anyone signed in, any current member, only the maker of a private room, or whoever the room's kind says
+ * looks after it (`care`: the maker of a private room; nobody in an engine room, which the operator looks after).
+ */
+export type Requires = 'anyone' | 'member' | 'maker' | 'care';
 
 export interface CommandContext {
   readonly scope: PersonalScopeTx;
@@ -65,28 +68,48 @@ export async function runCommand<A extends object>(
   const result = await p.withScope(authority, async (scope): Promise<Result<A>> => {
     const entered = await enterRoom(p, scope, spec.roomId, spec.mode);
     if (!entered) return refuse('unavailable');
-    const allowed =
-      spec.requires === 'anyone' ||
-      (entered.member !== undefined && (spec.requires === 'member' || isModerator(entered.member.role)));
-    if (!allowed) return refuse('unavailable');
-    const key = {
-      commandId: spec.commandId,
-      operation: spec.operation,
-      outcomeVersion: 1,
-      requestHash: p.hash(spec.operation, { ...spec.request, actorPrivacyEpoch: scope.authority.privacyEpoch }),
-    };
-    const receipt = await p.rooms.findReceipt(entered.lock, key);
-    if (receipt.kind === 'refused') return receipt;
-    if (receipt.kind === 'replay') return ok({ ...spec.acceptance.parse(receipt.outcome), replayed: true });
-    const context = { scope, entered, member: entered.member, now: p.now() };
-    const gated = await spec.gate?.(context);
-    if (gated !== undefined) return gated;
-    const decision = await spec.decide(context);
-    if (decision.kind === 'refused') return decision;
-    await p.rooms.beginReceipt(entered.lock, key);
-    const acceptance = await decision.value();
-    await p.rooms.completeReceipt(entered.lock, key, acceptance);
-    return ok(acceptance);
+    return runEntered(p, scope, entered, spec);
   });
   return result.kind === 'entered' ? result.value : refuse('unavailable');
+}
+
+/** Whether the caller may run a command that needs this much standing in the room they have entered. */
+function mayRun(entered: EnteredRoom, requires: Requires): boolean {
+  if (requires === 'anyone') return true;
+  if (entered.member === undefined) return false;
+  if (requires === 'member') return true;
+  const isMaker = entered.standing.room.makerAccountId === entered.owner.accountId;
+  if (requires === 'maker') return isMaker;
+  return mayLookAfter(entered.standing.room.kind, { isMaker });
+}
+
+/**
+ * The rest of a command once the room is entered: the access check, the replay check, the gate and the decision. Split from
+ * `runCommand` for the one command that makes the room it then runs in.
+ */
+export async function runEntered<A extends object>(
+  p: RoomPorts,
+  scope: PersonalScopeTx,
+  entered: EnteredRoom,
+  spec: CommandSpec<A>,
+): Promise<Result<A>> {
+  if (!mayRun(entered, spec.requires)) return refuse('unavailable');
+  const key = {
+    commandId: spec.commandId,
+    operation: spec.operation,
+    outcomeVersion: 1,
+    requestHash: p.hash(spec.operation, { ...spec.request, actorPrivacyEpoch: scope.authority.privacyEpoch }),
+  };
+  const receipt = await p.rooms.findReceipt(entered.lock, key);
+  if (receipt.kind === 'refused') return receipt;
+  if (receipt.kind === 'replay') return ok({ ...spec.acceptance.parse(receipt.outcome), replayed: true });
+  const context = { scope, entered, member: entered.member, now: p.now() };
+  const gated = await spec.gate?.(context);
+  if (gated !== undefined) return gated;
+  const decision = await spec.decide(context);
+  if (decision.kind === 'refused') return decision;
+  await p.rooms.beginReceipt(entered.lock, key);
+  const acceptance = await decision.value();
+  await p.rooms.completeReceipt(entered.lock, key, acceptance);
+  return ok(acceptance);
 }

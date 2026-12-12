@@ -1,7 +1,7 @@
 /**
  * Migration 0139 over rooms that still hold what Rooms v6 deleted (#959): a database that stops at the migration before it gets two rooms with
  * Today and introduction discussions, a scout's find, stars of Spot the flaw and Launch, a moderator's memory text, kits waiting for
- * review and a row in each of the eleven tables the migration drops, then takes every pending migration as `migrate` does on dev.
+ * review and a row in each of the eleven tables the migration drops, then takes every pending migration but the last, as `migrate` does on dev.
  * What belongs to a deleted feature goes, in an order no foreign key blocks. What does not (the room, its General, its other
  * discussions and messages, a resident's find, the stars of a Useful answer and a closed debate) stays and keeps working, and the
  * narrowed checks refuse the old values.
@@ -424,7 +424,14 @@ describe('migration 0139 over rooms that hold the deleted features (real Postgre
     expect(await exists('ops.room_faces')).toBe(true);
 
     // --- The migration.
-    const rest = await migrateToLatest(migrator.db, migrations);
+    // Every migration except 0153, which deletes the public rooms this test builds.
+    const rest = await migrateToLatest(
+      migrator.db,
+      migrations.slice(
+        0,
+        migrations.findIndex((migration) => migration.name.startsWith('0153_')),
+      ),
+    );
     expect(rest).toMatchObject({ kind: 'migrated' });
     expect(rest.kind === 'migrated' && rest.applied).toContain(MIGRATION);
 
@@ -536,9 +543,9 @@ describe('migration 0139 over rooms that hold the deleted features (real Postgre
     // A resident's find still holds its asset: a second find turn that reached the provider, for the same asset in the same room, is
     // refused by the index that the migration built again.
     await refusedBy(
-      sql`insert into rooms.ai_turns (turn_id, room_id, inhabitant, state, created_at, settled_at, dispatched, trigger, decided_by,
+      sql`insert into rooms.ai_turns (turn_id, room_id, resident_id, state, created_at, settled_at, dispatched, trigger, decided_by,
           find_asset_id, find_asset_revision)
-        values (${randomUUID()}::uuid, ${roomA}::uuid, 'skeptic', 'failed', ${minutes(500)}, ${minutes(500)}, true, 'feed_find',
+        values (${randomUUID()}::uuid, ${roomA}::uuid, 'r2', 'failed', ${minutes(500)}, ${minutes(500)}, true, 'feed_find',
           'caps_clear', ${residentAsset}::uuid, 1)`,
       /ai_turns_find_asset/,
     );
