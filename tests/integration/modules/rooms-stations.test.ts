@@ -24,7 +24,7 @@ describe('room stations on a personal map (real PostgreSQL)', () => {
     world = await roomWorld(database);
     await seedRooms(world.db, libraryRoomSeeds(), world.clock.now);
     const seeded = await world.db.selectFrom('rooms.rooms').select(['room_id', 'topic_id']).execute();
-    rooms = new Map(seeded.map((row) => [row.topic_id, row.room_id]));
+    rooms = new Map(seeded.flatMap((row) => (row.topic_id === null ? [] : [[row.topic_id, row.room_id] as const])));
   });
   afterAll(async () => {
     await world.close();
@@ -38,11 +38,11 @@ describe('room stations on a personal map (real PostgreSQL)', () => {
     const person = await seedFriend(world.db, world.friends);
     const seeded = await seedAuthoredGeography(world.db, person);
     const answer = await stationsOf(person);
-    expect(answer.stations.map((station) => station.room.topic.id).sort()).toEqual(['earth', 'space']);
+    expect(answer.stations.map((station) => station.room.topic!.id).sort()).toEqual(['earth', 'space']);
     for (const station of answer.stations) {
-      const system = seeded.systems.find((candidate) => candidate.conceptId === station.room.topic.id);
+      const system = seeded.systems.find((candidate) => candidate.conceptId === station.room.topic!.id);
       expect(station.placement).toEqual({ systemId: system?.id });
-      expect(station.room.roomId).toBe(rooms.get(station.room.topic.id));
+      expect(station.room.roomId).toBe(rooms.get(station.room.topic!.id));
       expect(station.standing).toBe('none');
     }
   });
@@ -61,15 +61,15 @@ describe('room stations on a personal map (real PostgreSQL)', () => {
     const secondWorld = await seedAuthoredGeography(world.db, second, [authoredWorld[0]!]);
     unwrap(await joinRoom(world, second, rooms.get('earth')!));
     await makeModerator(world, 'earth', first);
-    const a = (await stationsOf(first)).stations.find((station) => station.room.topic.id === 'earth');
-    const b = (await stationsOf(second)).stations.find((station) => station.room.topic.id === 'earth');
+    const a = (await stationsOf(first)).stations.find((station) => station.room.topic!.id === 'earth');
+    const b = (await stationsOf(second)).stations.find((station) => station.room.topic!.id === 'earth');
     expect(a?.room.roomId).toBe(b?.room.roomId);
     expect(a?.placement.systemId).toBe(firstWorld.systems.find((system) => system.conceptId === 'earth')?.id);
     expect(b?.placement.systemId).toBe(secondWorld.systems[0]?.id);
     expect(a?.placement.systemId).not.toBe(b?.placement.systemId);
     expect([a?.standing, b?.standing]).toEqual(['moderator', 'member']);
     // The second person's map holds no space system, so no space station.
-    expect((await stationsOf(second)).stations.map((station) => station.room.topic.id)).toEqual(['earth']);
+    expect((await stationsOf(second)).stations.map((station) => station.room.topic!.id)).toEqual(['earth']);
   });
 
   it('never places a room beside a hypothetical system, and hides a closed room', async () => {
@@ -78,7 +78,7 @@ describe('room stations on a personal map (real PostgreSQL)', () => {
       { conceptId: 'earth', label: 'Earth', hypothetical: true, planets: [] },
       { conceptId: 'space', label: 'Space', planets: [] },
     ]);
-    expect((await stationsOf(person)).stations.map((station) => station.room.topic.id)).toEqual(['space']);
+    expect((await stationsOf(person)).stations.map((station) => station.room.topic!.id)).toEqual(['space']);
     await world.db.updateTable('rooms.rooms').set({ status: 'closed' }).where('slug', '=', 'space').execute();
     try {
       expect((await stationsOf(person)).stations).toEqual([]);

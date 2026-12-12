@@ -332,8 +332,39 @@ export const diagnosticCatalogue = {
   'geography.quiet_settled': { severity: 'info', module: 'geography', fields: ['outcome', 'count'] },
   // The operator's backfill of groups for one universe (#871): how many stars it grouped. No person, no star, no group name.
   'geography.groups_backfilled': { severity: 'info', module: 'geography', fields: ['count'] },
+  // The matchmaker's sweep of due inputs (#965): how many universes it handed to a refresh. No person.
+  'matchmaker.inputs_swept': { severity: 'info', module: 'matchmaker', fields: ['count'] },
+  // One universe's refresh of what matching reads: what it did (a code). No person, no planet, no star.
+  'matchmaker.inputs_refreshed': { severity: 'info', module: 'matchmaker', fields: ['outcome'] },
+  // One nightly match: `eligible` people were in the pool, `refused` of them did not qualify when their own scope checked them, and
+  // `count` groups were proposed. Counts only: no person, no topic, no reason.
+  'matchmaker.match_ran': { severity: 'info', module: 'matchmaker', fields: ['count', 'eligible', 'refused'] },
+  // The nightly pass queued rooms to be written: how many, of the groups it proposed (`matchmaker.match_ran`). No person, no topic.
+  'matchmaker.rooms_queued': { severity: 'info', module: 'matchmaker', fields: ['count'] },
+  // One step of a settle changed this many engine rooms: `outcome` is opened, lapsed, topped_up, rested or deleted. No room, no person.
+  'matchmaker.rooms_settled': { severity: 'info', module: 'matchmaker', fields: ['outcome', 'count'] },
+  // One room written for one group: `outcome` is invited, too_few, dropped, not_covered or not_written. No room, no person, no topic.
+  'matchmaker.room_written': { severity: 'info', module: 'matchmaker', fields: ['outcome'] },
+  // An engine room's operator control or a matchmaker command: `outcome` is `<command>:<result>`, `reasonCode` who ran it (`cli:<name>`), `context` the room when there is one, `count` how many accounts a forced room names (never which). No person, no message.
+  'rooms.operator_action': { severity: 'info', module: 'rooms', fields: ['outcome', 'reasonCode', 'context', 'count'] },
+  // An operator's forced room: `outcome` is queued, no_group or not_writing, and `count` how many accounts it named (never which).
+  'matchmaker.room_forced': { severity: 'info', module: 'matchmaker', fields: ['outcome', 'count'] },
+  // A member asked for a Reel of a library Scroll (#966): `outcome` is posted (the library had it), already_there, queued, joined, or refused. No person, no room, no Scroll.
+  'rooms.reel_asked': { severity: 'info', module: 'rooms', fields: ['outcome'] },
+  // One step of the Reel queue's feed (#966): `outcome` is placed, in_progress, busy, engine_down, held, made, failed, refused, gave_up or waiting, `count` how many requests it settled or moved. No person, no room, no Scroll.
+  'rooms.reel_fed': { severity: 'info', module: 'rooms', fields: ['outcome', 'count'] },
+  // A request for a Reel is past the time the world expects a job to take (3 hours) and its attempt is still open, so it keeps waiting and is not given up on (#966): `outcome` is running or waiting. No person, no room, no Scroll. An operator looks at `cutroom2 status`.
+  'rooms.reel_attempt_slow': { severity: 'warn', module: 'rooms', fields: ['outcome'] },
+  // The feed placed (or joined) an order and no request was left to hold it, because its room or its asker's account was deleted in between (#966): `outcome` is placed or in_progress. The attempt is followed by the next turn all the same. No person, no room, no Scroll.
+  'rooms.reel_attempt_unowned': { severity: 'warn', module: 'rooms', fields: ['outcome'] },
   // A room's look by the residents' heartbeat failed for one room: its slug and the sanitised error. The other rooms are still looked at and the job retries.
   'rooms.feed_room_failed': { severity: 'warn', module: 'rooms', fields: ['context', 'error'] },
+  // A member joined by a link and the friend request that follows the join failed (a lock timeout, say). The join stands. No room, link or person.
+  'rooms.link_join_friend_request_failed': { severity: 'warn', module: 'rooms', fields: ['error'] },
+  // A deleted room's rows were removed (#963): how many. No room, no person, no word.
+  'rooms.room_purged': { severity: 'info', module: 'rooms', fields: ['count'] },
+  // The sweep found deleted rooms that still held rows and handed them to their purge: how many rooms.
+  'rooms.deleted_rooms_swept': { severity: 'info', module: 'rooms', fields: ['count'] },
   // The daily purge removed reports about deleted accounts whose 90 days were over (D-055).
   'feedback.reports_purged': { severity: 'info', module: 'feedback', fields: ['count'] },
   // The scheduled purge removed Quick answers whose day was over (D-253).

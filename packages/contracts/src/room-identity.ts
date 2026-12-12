@@ -54,6 +54,23 @@ export const ROOM_SWATCH_NAMES = [
   'sea',
 ] as const satisfies readonly RoomSwatch[];
 
+/**
+ * The colours a resident may wear (v6 5.4): the swatches that read as a bubble edge and a name on any room's ground. A resident's
+ * colour is one of these words, written with its face; a client turns the word into the swatch's value.
+ */
+export const RESIDENT_COLOURS = [
+  'sun',
+  'amber',
+  'mint',
+  'coral',
+  'cobalt',
+  'lilac',
+  'sea',
+  'rust',
+] as const satisfies readonly RoomSwatch[];
+export type ResidentColour = (typeof RESIDENT_COLOURS)[number];
+export const ResidentColourSchema = z.enum(RESIDENT_COLOURS);
+
 /** The shape an emblem sits in; R3 chooses it by the topic's family (science circle, sport shield, tech hexagon, history arch, food rounded square). */
 export const ROOM_EMBLEM_FRAMES = ['circle', 'shield', 'hexagon', 'arch', 'rounded-square', 'diamond'] as const;
 /**

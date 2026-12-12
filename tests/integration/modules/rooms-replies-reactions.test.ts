@@ -98,8 +98,8 @@ describe('replies, reactions and stored mentions (real PostgreSQL)', () => {
     );
     const { last_sequence: sequence, last_change_sequence: change } = counters.rows[0]!;
     const messageId = randomUUID();
-    await sql`insert into rooms.messages (discussion_id, sequence, change_sequence, message_id, author_kind, inhabitant, ai_kind, body_text, recorded_at)
-      values (${discussionId}::uuid, ${sequence}::bigint, ${change}::bigint, ${messageId}::uuid, 'ai', 'explainer', 'explanation', ${text}, now())`.execute(
+    await sql`insert into rooms.messages (discussion_id, sequence, change_sequence, message_id, author_kind, resident_id, ai_kind, body_text, recorded_at)
+      values (${discussionId}::uuid, ${sequence}::bigint, ${change}::bigint, ${messageId}::uuid, 'ai', 'r1', 'explanation', ${text}, now())`.execute(
       world.db,
     );
     return { messageId, sequence: Number(sequence) };
@@ -133,7 +133,7 @@ describe('replies, reactions and stored mentions (real PostgreSQL)', () => {
       const message = await availableOf(room.asha, room.roomId, room.general, reply.messageId);
       expect(message.replyTo).toMatchObject({
         messageId: spoken.messageId,
-        original: { status: 'available', author: { kind: 'ai', inhabitant: 'explainer', name: 'Nova' } },
+        original: { status: 'available', author: { kind: 'ai', residentId: 'r1', role: 'explainer', name: 'Nova' } },
       });
     });
 
@@ -359,14 +359,21 @@ describe('replies, reactions and stored mentions (real PostgreSQL)', () => {
           length: 5,
           target_kind: 'resident',
           account: null,
-          resident: 'explainer',
+          resident: 'r1',
         },
       ]);
       const chips = [
         { kind: 'person', person: room.kenji.person, start: 0, length },
         {
           kind: 'resident',
-          resident: { kind: 'ai', inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer' },
+          resident: {
+            kind: 'ai',
+            residentId: 'r1',
+            role: 'explainer',
+            name: 'Nova',
+            colour: 'sun',
+            label: 'AI · Explainer',
+          },
           start: length + 6,
           length: 5,
         },
@@ -393,11 +400,11 @@ describe('replies, reactions and stored mentions (real PostgreSQL)', () => {
       expect(world.queued).toHaveLength(queued + 1);
       const turns = await world.db
         .selectFrom('rooms.ai_turns')
-        .select(['ask_kind', 'inhabitant', 'cause_message_id', 'trigger'])
+        .select(['ask_kind', 'resident_id', 'cause_message_id', 'trigger'])
         .where('room_id', '=', room.roomId)
         .execute();
       expect(turns).toEqual([
-        { trigger: 'asked', ask_kind: 'mention', inhabitant: 'skeptic', cause_message_id: message.messageId },
+        { trigger: 'asked', ask_kind: 'mention', resident_id: 'r2', cause_message_id: message.messageId },
       ]);
       expect(await mentionRows(room.general)).toHaveLength(3);
     });

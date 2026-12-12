@@ -179,6 +179,14 @@ ks_v2_supply_quick_answer_person_daily_cap: {}
 ks_v2_supply_scenario_daily_cap: { dev: 6 }
 # The branches one thread may have ordered per UTC day (KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP, D-158). A world not listed gets 5.
 ks_v2_supply_scenario_thread_daily_cap: { dev: 5 }
+# "Make it a Reel" (Rooms v6 5.7, #966, D-500): the three limits of a UTC day on the Reels a room may ask cutroom-v2 for. They count the asks that
+# need the engine (queued, being made or made; never a failed one, never a Reel the library already held), and each Reel costs about $0.3 to $0.6
+# (D-464), so they are the owner's to change: edit a value and deploy. KS_ROOMS_REEL_PERSON_DAILY_CAP, KS_ROOMS_REEL_ROOM_DAILY_CAP and
+# KS_ROOMS_REEL_WORLD_DAILY_CAP are read by the API and the worker; a world not listed gets 2, 3 and 20, and 0 rests that limit. Whether the world has a
+# Reel maker at all is `ks_cutroom_v2_worlds` above (KS_ROOMS_REEL_ENABLED): a world not listed answers "Reels can't be made here yet".
+ks_v2_rooms_reel_person_daily_cap: { dev: 2 }
+ks_v2_rooms_reel_room_daily_cap: { dev: 3 }
+ks_v2_rooms_reel_world_daily_cap: { dev: 20 }
 # Per-process memory for the v2 units, inside the world's slice (MemoryMax 1536M above).
 ks_v2_services:
   api: { memory_high: 600M, memory_max: 800M }

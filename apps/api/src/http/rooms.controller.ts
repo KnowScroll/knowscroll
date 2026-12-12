@@ -20,6 +20,8 @@ function value<T>(result: RoomResult<T>): T {
       throw socialProblem('COMMAND_KEY_REUSED');
     case 'rate_limited':
       throw socialProblem('TOO_MANY_REQUESTS');
+    case 'limit_reached':
+      throw socialProblem('UNPROCESSABLE_REQUEST');
     case 'unavailable':
       throw socialProblem('SHARING_UNAVAILABLE');
   }
@@ -75,6 +77,86 @@ export class RoomsController {
   inviteRoute(@Req() request: Request) {
     return implement(apiContract.rooms.invite).handler(async ({ input }) =>
       value(await this.useCases.invite(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.createPrivate)
+  createPrivateRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.createPrivate).handler(async ({ input }) =>
+      value(await this.useCases.createPrivateRoom(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.rename)
+  renameRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.rename).handler(async ({ input }) =>
+      value(await this.useCases.renameRoom(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.setLook)
+  setLookRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.setLook).handler(async ({ input }) =>
+      value(await this.useCases.setRoomLook(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.setInvitesOpen)
+  setInvitesOpenRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.setInvitesOpen).handler(async ({ input }) =>
+      value(await this.useCases.setInvitesOpen(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.removeMember)
+  removeMemberRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.removeMember).handler(async ({ input }) =>
+      value(await this.useCases.removeMember(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.deleteRoom)
+  deleteRoomRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.deleteRoom).handler(async ({ input }) =>
+      value(await this.useCases.deleteRoom(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.createLink)
+  createLinkRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.createLink).handler(async ({ input }) =>
+      value(await this.useCases.createRoomLink(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.revokeLink)
+  revokeLinkRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.revokeLink).handler(async ({ input }) =>
+      value(await this.useCases.revokeRoomLink(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.resolveLink)
+  resolveLinkRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.resolveLink).handler(async ({ input }) =>
+      value(await this.useCases.resolveRoomLink(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.joinByLink)
+  joinByLinkRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.joinByLink).handler(async ({ input }) =>
+      value(await this.useCases.joinRoomByLink(this.authority(request), input)),
     );
   }
 
@@ -331,6 +413,14 @@ export class RoomsController {
   postFindRoute(@Req() request: Request) {
     return implement(apiContract.rooms.postFind).handler(async ({ input }) =>
       value(await this.useCases.postFind(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.requestReel)
+  requestReelRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.requestReel).handler(async ({ input }) =>
+      value(await this.useCases.requestReel(this.authority(request), input)),
     );
   }
 

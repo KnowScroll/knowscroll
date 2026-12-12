@@ -293,7 +293,7 @@ describe('a resident’s answer passes the support check (real PostgreSQL, CI fi
       const view = await readDiscussion(world, asha, roomId, discussionId);
       if (view.status !== 'ready') throw new Error('expected ready');
       expect(view.messages.at(-1)).toMatchObject({
-        author: { kind: 'ai', inhabitant: 'explainer', label: 'AI · Explainer' },
+        author: { kind: 'ai', residentId: 'r1', role: 'explainer', label: 'AI · Explainer' },
       });
       const turn = await turnOf(job.requestId);
       expect(turn).toMatchObject({ state: 'completed', dispatched: true });
@@ -339,7 +339,7 @@ describe('a resident’s answer passes the support check (real PostgreSQL, CI fi
       const view = await readDiscussion(world, asha, roomId, discussionId);
       if (view.status !== 'ready') throw new Error('expected ready');
       expect(view.messages.at(-1)).toMatchObject({
-        author: { kind: 'ai', inhabitant: 'skeptic', label: 'AI · Skeptic' },
+        author: { kind: 'ai', residentId: 'r2', role: 'skeptic', label: 'AI · Skeptic' },
         body: { kind: 'text', text: NOT_COVERED },
       });
     });

@@ -1,9 +1,10 @@
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { RoomDiscussionController, RoomDiscussionState } from '@knowscroll/client-core';
+import type { ReelAsk, RoomDiscussionController, RoomDiscussionState } from '@knowscroll/client-core';
 import { ROOM_NOT_COVERED_LINE, ROOM_SWATCHES, type RoomKit, type RoomMessage } from '@knowscroll/contracts';
+import { content } from '@knowscroll/design-tokens';
 import { DisplayProvider } from '@knowscroll/ui';
-import { actionsFor, RoomMessages } from './room-messages';
+import { actionsFor, RoomMessages, type RoomMessagesProps } from './room-messages';
 
 const asha = {
   kind: 'person' as const,
@@ -37,7 +38,7 @@ const skeptic: RoomMessage = {
   messageId: id(200),
   sequence: 3,
   status: 'available',
-  author: { kind: 'ai', inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic' },
+  author: { kind: 'ai', residentId: 'r2', role: 'skeptic', colour: 'lilac', name: 'Halley', label: 'AI · Skeptic' },
   recordedAt: at,
   body: { kind: 'text', text: 'Does that assume requests arrive in bursts?' },
   suggestion: 'assumption',
@@ -58,7 +59,11 @@ const card: RoomMessage = {
 
 /** The flattened style of a rendered view, for the two things the tests read from it. */
 const styleOf = (node: { props: Record<string, unknown> }) =>
-  StyleSheet.flatten(node.props['style'] as object) as { borderStyle?: string; borderLeftColor?: string };
+  StyleSheet.flatten(node.props['style'] as object) as {
+    borderStyle?: string;
+    borderLeftColor?: string;
+    backgroundColor?: string;
+  };
 
 const state = (messages: RoomMessage[], patch: Partial<RoomDiscussionState> = {}): RoomDiscussionState => ({
   phase: 'ready',
@@ -77,7 +82,11 @@ const controller = {
   dismiss: jest.fn(),
 } as unknown as RoomDiscussionController;
 
-async function show(messages: RoomMessage[], role: 'member' | 'moderator' = 'member') {
+async function show(
+  messages: RoomMessage[],
+  role: 'member' | 'moderator' = 'member',
+  more: Partial<RoomMessagesProps> = {},
+) {
   const onActions = jest.fn();
   const onStartThread = jest.fn();
   await render(
@@ -94,6 +103,7 @@ async function show(messages: RoomMessage[], role: 'member' | 'moderator' = 'mem
         onOpenSnippet={() => undefined}
         onStartThread={onStartThread}
         onActions={onActions}
+        {...more}
       />
     </DisplayProvider>,
   );
@@ -130,7 +140,7 @@ describe('room messages', () => {
     expect(actionsFor({ ...gap, author: asha }, 'member', undefined).canAsk).toBe(true);
   });
 
-  it('draws a resident’s edge in its colour in a room with a face, and the label stays whatever the colour', async () => {
+  it('draws a resident’s edge in the colour its cast row carries, not the room’s palette, and the label stays whatever the colour', async () => {
     const kit: RoomKit = {
       version: 'station-kit.v1',
       palette: { ground: 'paper', accent: 'rust', ink: 'soot' },
@@ -143,7 +153,7 @@ describe('room messages', () => {
       ...skeptic,
       messageId: id(201),
       sequence: 4,
-      author: { kind: 'ai', inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer' },
+      author: { kind: 'ai', residentId: 'r1', role: 'explainer', colour: 'sun', name: 'Nova', label: 'AI · Explainer' },
     };
     await render(
       <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
@@ -163,8 +173,8 @@ describe('room messages', () => {
       </DisplayProvider>,
     );
     const [halley, explainer] = screen.getAllByTestId('ai-message').map(styleOf);
-    expect(halley?.borderLeftColor).toBe(ROOM_SWATCHES.soot);
-    expect(explainer?.borderLeftColor).toBe(ROOM_SWATCHES.rust);
+    expect(halley?.borderLeftColor).toBe(ROOM_SWATCHES.lilac);
+    expect(explainer?.borderLeftColor).toBe(ROOM_SWATCHES.sun);
     expect(screen.getByRole('text', { name: 'AI, Skeptic' })).toBeOnTheScreen();
     expect(screen.getByRole('text', { name: 'AI, Explainer' })).toBeOnTheScreen();
   });
@@ -178,6 +188,97 @@ describe('room messages', () => {
     // A resident that answered an ask gives no reason: it was asked.
     await show([skeptic]);
     expect(screen.getAllByTestId('resident-header').length).toBeGreaterThan(0);
+  });
+
+  describe('a scene the residents held while a person was here', () => {
+    const mira = { ...asha, displayName: 'Mira', handle: 'ci.mira' };
+    const vega = {
+      kind: 'ai' as const,
+      residentId: 'r1',
+      role: 'explainer' as const,
+      colour: 'cobalt' as const,
+      name: 'Vega',
+      label: 'AI · Explainer',
+    };
+    const rook = {
+      kind: 'ai' as const,
+      residentId: 'r2',
+      role: 'skeptic' as const,
+      colour: 'lilac' as const,
+      name: 'Rook',
+      label: 'AI · Skeptic',
+    };
+    const at = (minutes: number) => new Date(Date.UTC(2026, 9, 24, 8, minutes)).toISOString();
+    type Available = Extract<RoomMessage, { status: 'available' }>;
+    const sceneLine = (
+      sequence: number,
+      author: typeof vega | typeof rook,
+      minutes: number,
+      words: string,
+    ): Available => ({
+      ...skeptic,
+      messageId: id(300 + sequence),
+      sequence,
+      author,
+      recordedAt: at(minutes),
+      body: { kind: 'text', text: words },
+      suggestion: 'conversation',
+      trigger: 'scene',
+    });
+    const scene = (): RoomMessage[] => [
+      { ...(text(1, mira, 'hi all') as Available), recordedAt: at(0) },
+      sceneLine(2, vega, 6, 'Found this in the library: a black hole pulls no harder than a star.'),
+      sceneLine(3, rook, 7, 'From far away, yes. Up close is where people get it wrong.'),
+      {
+        ...sceneLine(4, rook, 8, '@Mira you read How Stars Age. Does Part 2 say the Sun could become one?'),
+        mentions: [{ kind: 'person', person: mira, start: 0, length: 5 }],
+        mentionsYou: true,
+      },
+    ];
+
+    it('names each speaker in its own colour with the ring, and says how long the room was quiet above the first line', async () => {
+      await show(scene());
+      expect(screen.getByText('Quiet for 6 minutes')).toBeOnTheScreen();
+      expect(screen.getAllByText('Vega')).toHaveLength(1);
+      expect(screen.getAllByText('Rook')).toHaveLength(2);
+      expect(screen.getAllByRole('img', { name: 'resident, AI' })).toHaveLength(3);
+      const edges = screen.getAllByTestId('ai-message').map((node) => styleOf(node).borderLeftColor);
+      expect(edges).toEqual([ROOM_SWATCHES.cobalt, ROOM_SWATCHES.lilac, ROOM_SWATCHES.lilac]);
+      const inkOf = (node: { props: Record<string, unknown> }) =>
+        (StyleSheet.flatten(node.props['style'] as object) as { color?: string }).color;
+      // A swatch that reads on the page is the name's colour; one too pale for words (lilac on paper) leaves the name in ink.
+      expect(inkOf(screen.getByText('Vega'))).toBe(ROOM_SWATCHES.cobalt);
+      expect(inkOf(screen.getAllByText('Rook')[0]!)).toBe(content.ink);
+    });
+
+    it('tints the line that asks the reader in "Mentions you" and says that it asks a person in', async () => {
+      await show(scene());
+      expect(screen.getAllByText('Mentions you')).toHaveLength(1);
+      const reasons = screen.getAllByTestId('resident-why').map((node) => node.props.children as string);
+      expect(reasons).toEqual([
+        'Talking it over while you are here',
+        'Talking it over while you are here',
+        'Asks a person in',
+      ]);
+      const closingBubble = styleOf(screen.getAllByTestId('ai-message')[2]!);
+      expect(closingBubble.backgroundColor).toBe(content.highlight);
+      expect(closingBubble.borderLeftColor).toBe(ROOM_SWATCHES.lilac);
+      expect(styleOf(screen.getAllByTestId('ai-message')[1]!)).not.toHaveProperty('backgroundColor', content.highlight);
+    });
+
+    it('ends with "Residents wait for a person now", until a person speaks', async () => {
+      await show(scene());
+      expect(screen.getByTestId('residents-wait')).toHaveTextContent('Residents wait for a person now');
+      await show([...scene(), { ...(text(5, mira, 'yes it says so') as Available), recordedAt: at(10) }]);
+      expect(screen.queryByTestId('residents-wait')).not.toBeOnTheScreen();
+    });
+
+    it('says the room opened above a welcome', async () => {
+      await show([
+        { ...sceneLine(1, vega, 0, 'Welcome, all five of you. What would you see?'), trigger: 'room_opened' },
+      ]);
+      expect(screen.getByTestId('resident-why')).toHaveTextContent('The room opened');
+    });
   });
 
   it('folds a resident’s unprompted message into one line for a Quieter reader, with the words one tap away', async () => {
@@ -373,6 +474,143 @@ describe('room messages', () => {
       canStartTopic: false,
       canAsk: false,
       canUseful: false,
+    });
+  });
+});
+
+describe('Make it a Reel under a Scroll card (v6 5.7)', () => {
+  type Card = Extract<RoomMessage, { status: 'available' }>;
+  const scroll = { kind: 'scroll' as const, title: 'What Happens Inside a Black Hole', summary: '', language: 'en' };
+  const scrollCard = (reel: Card['reel'] | undefined): RoomMessage => ({
+    messageId: id(210),
+    sequence: 5,
+    status: 'available',
+    author: ravi,
+    recordedAt: at,
+    body: {
+      kind: 'content',
+      content: { status: 'available', target: { assetId: id(310), assetRevision: 1 }, metadata: scroll },
+    },
+    ...(reel === undefined ? {} : { reel }),
+  });
+  const madeReel = { assetId: id(320), assetRevision: 1 };
+
+  it('offers the button only when the card can be asked about, and asks for exactly that card', async () => {
+    const onRequestReel = jest.fn();
+    await show([scrollCard({ state: 'can_ask' })], 'member', { onRequestReel });
+    await fireEvent.press(screen.getByRole('button', { name: 'Make it a Reel' }));
+    expect(onRequestReel).toHaveBeenCalledWith(id(210));
+  });
+
+  it('draws no button for a card with no Reel answer, a card of a Reel, or a room nobody can post in', async () => {
+    const onRequestReel = jest.fn();
+    await show([scrollCard(undefined), card], 'member', { onRequestReel });
+    expect(screen.queryByRole('button', { name: 'Make it a Reel' })).not.toBeOnTheScreen();
+    await show([scrollCard({ state: 'can_ask' })], 'member', {});
+    expect(screen.queryByRole('button', { name: 'Make it a Reel' })).not.toBeOnTheScreen();
+  });
+
+  it('shows each state of a live request in its own words in place of the button', async () => {
+    const onRequestReel = jest.fn();
+    await show([scrollCard({ state: 'queued', ahead: 1 })], 'member', { onRequestReel });
+    expect(screen.getByText('In the queue, 1 ahead of yours')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Make it a Reel' })).not.toBeOnTheScreen();
+    await show([scrollCard({ state: 'making' })], 'member', { onRequestReel });
+    expect(screen.getByText('Being made, about 15 to 25 minutes')).toBeOnTheScreen();
+    await show([scrollCard({ state: 'unavailable_here' })], 'member', { onRequestReel });
+    expect(screen.getByText('Reels can’t be made here yet')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Make it a Reel' })).not.toBeOnTheScreen();
+  });
+
+  it('says a Reel could not be made today because it did not pass its check, and offers no button', async () => {
+    await show([scrollCard({ state: 'failed' })], 'member', { onRequestReel: jest.fn() });
+    expect(screen.getByText('Could not make this one')).toBeOnTheScreen();
+    expect(screen.getByText('It didn’t pass its check')).toBeOnTheScreen();
+    expect(screen.queryByText('Nothing was used up')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Make it a Reel' })).not.toBeOnTheScreen();
+  });
+
+  it('opens a Reel that is ready in the Reel player', async () => {
+    const onOpenReel = jest.fn();
+    await show([scrollCard({ state: 'ready', reel: madeReel })], 'member', { onOpenReel });
+    await fireEvent.press(screen.getByRole('button', { name: 'Open the Reel' }));
+    expect(onOpenReel).toHaveBeenCalledWith(madeReel.assetId);
+  });
+
+  it('puts the words of a refused ask under the card that was asked about, and only that card', async () => {
+    const ask: ReelAsk = { messageId: id(210), outcome: { kind: 'refused', reason: 'person_limit', limit: 2 } };
+    const other: RoomMessage = { ...(scrollCard({ state: 'can_ask' }) as Card), messageId: id(211), sequence: 6 };
+    await show([scrollCard({ state: 'can_ask' }), other], 'member', { onRequestReel: jest.fn(), reelAsk: ask });
+    expect(screen.getAllByText('You’ve asked for 2 Reels today')).toHaveLength(1);
+    // The ask can be made again later, so the button stays.
+    expect(screen.getAllByRole('button', { name: 'Make it a Reel' })).toHaveLength(2);
+  });
+
+  it('shows the ask as busy while it is in flight, so a second press cannot send it twice', async () => {
+    const onRequestReel = jest.fn();
+    const ask: ReelAsk = { messageId: id(210), outcome: 'asking' };
+    await show([scrollCard({ state: 'can_ask' })], 'member', { onRequestReel, reelAsk: ask });
+    await fireEvent.press(screen.getByRole('button', { name: /Make it a Reel/ }));
+    expect(onRequestReel).not.toHaveBeenCalled();
+  });
+
+  describe('the card the queue posts', () => {
+    const reelCard = (patch: Partial<Extract<RoomMessage, { status: 'reel_card' }>> = {}): RoomMessage => ({
+      messageId: id(220),
+      sequence: 7,
+      status: 'reel_card',
+      recordedAt: at,
+      card: {
+        state: 'ready',
+        reel: {
+          status: 'available',
+          target: madeReel,
+          metadata: { kind: 'reel', title: 'A Reel of the black hole', summary: '', language: 'en' },
+        },
+      },
+      ...patch,
+    });
+
+    it('shows the Reel, who asked for it, and opens it in the Reel player', async () => {
+      const onOpenReel = jest.fn();
+      await show([reelCard({ askedBy: ravi })], 'member', { onOpenReel });
+      expect(screen.getByText('A Reel of the black hole')).toBeOnTheScreen();
+      expect(screen.getByText('Ravi asked for the Reel')).toBeOnTheScreen();
+      await fireEvent.press(screen.getByRole('button', { name: 'Open' }));
+      expect(onOpenReel).toHaveBeenCalledWith(madeReel.assetId);
+    });
+
+    it('says nothing of who asked when the server named nobody', async () => {
+      await show([reelCard()], 'member', { onOpenReel: jest.fn() });
+      expect(screen.getByText('A Reel of the black hole')).toBeOnTheScreen();
+      expect(screen.queryByText(/asked for the Reel/)).not.toBeOnTheScreen();
+    });
+
+    const failedCard = (engineRan: boolean) =>
+      reelCard({
+        card: {
+          state: 'failed',
+          scroll: { status: 'available', target: { assetId: id(310), assetRevision: 1 }, metadata: scroll },
+          engineRan,
+        },
+      });
+
+    it('says a Reel could not be made before anything ran, names the Scroll, and that nothing was used up', async () => {
+      await show([failedCard(false)], 'member', { onOpenReel: jest.fn() });
+      expect(screen.getByText('Could not make this one')).toBeOnTheScreen();
+      expect(screen.getByText('What Happens Inside a Black Hole')).toBeOnTheScreen();
+      expect(screen.getByText('Nothing was used up')).toBeOnTheScreen();
+      expect(screen.queryByText('It didn’t pass its check')).not.toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: 'Open' })).not.toBeOnTheScreen();
+      expect(screen.queryByText('Message removed')).not.toBeOnTheScreen();
+    });
+
+    it('says a Reel did not pass its check when the engine had run, and does not claim nothing was used', async () => {
+      await show([failedCard(true)], 'member', { onOpenReel: jest.fn() });
+      expect(screen.getByText('Could not make this one')).toBeOnTheScreen();
+      expect(screen.getByText('What Happens Inside a Black Hole')).toBeOnTheScreen();
+      expect(screen.getByText('It didn’t pass its check')).toBeOnTheScreen();
+      expect(screen.queryByText('Nothing was used up')).not.toBeOnTheScreen();
     });
   });
 });

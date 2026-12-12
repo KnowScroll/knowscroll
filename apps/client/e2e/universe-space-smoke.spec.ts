@@ -48,6 +48,7 @@ const station = {
     name: 'CI room',
     description: 'A room about the first system.',
     topic: { kind: 'system', id: 'ci-topic', label: 'CI topic' },
+    kind: 'library',
     joinRule: 'open',
     status: 'open',
     // The room's face (D-170): its emblem is drawn on the station over the 3D map (the Simple views draw none).

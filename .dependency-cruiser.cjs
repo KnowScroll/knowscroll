@@ -63,6 +63,7 @@ const compositionRoots = [
   '^apps/worker/src/geography-operator\\.ts$',
   // The rooms operator seeds rooms and names moderators (D-051).
   '^apps/worker/src/rooms-operator\\.ts$',
+  '^apps/worker/src/matchmaker-operator\\.ts$',
   // The feed command composes the rooms scope's harness and the library's finds read for one look by a room's residents (R-8, D-248).
   '^apps/worker/src/rooms-feed-operator\\.ts$',
   // The scenes operator sends the look backfill jobs (U-1, D-102).
@@ -186,12 +187,12 @@ module.exports = {
     {
       name: 'thread-pick-wall-only-listed-modules-import-social',
       comment:
-        "The same wall around a pick on a thread's call (D-063, D-156), an allow-list. Social stores it (`social.thread_calls`) because it needs the thread's lock, its members, their places and the blocks between them, so the wall that `play` has cannot surround it. Which option a member picked is a play result: no module that ranks, plans, remembers or forms places may import Social, whatever it is called today or tomorrow, and a path through a module that is not on the list (planner imports supply, so planner to supply to social) would go unseen if the rule named the modules to fear. Only Social itself, the modules that already use its people, friends and thread reads (feedback, rooms, scenarios: none of those reads carries a pick, and the table is not named outside Social: see `social/wall.test.ts`), notices (which uses only Social's people and block reads and the port that bumps an inbox revision: no pick is in any of them) and the erasure registry may import it; a later module must be added here on purpose.",
+        "The same wall around a pick on a thread's call (D-063, D-156), an allow-list. Social stores it (`social.thread_calls`) because it needs the thread's lock, its members, their places and the blocks between them, so the wall that `play` has cannot surround it. Which option a member picked is a play result: no module that ranks, plans, remembers or forms places may import Social, whatever it is called today or tomorrow, and a path through a module that is not on the list (planner imports supply, so planner to supply to social) would go unseen if the rule named the modules to fear. Only Social itself, the modules that already use its people, friends and thread reads (feedback, rooms, scenarios: none of those reads carries a pick, and the table is not named outside Social: see `social/wall.test.ts`), notices (which uses only Social's people and block reads and the port that bumps an inbox revision: no pick is in any of them), matchmaker (which uses only Social's people, friend and block reads: no pick is in any of them) and the erasure registry may import it; a later module must be added here on purpose.",
       severity: 'error',
       from: {
         path: '^packages/',
         pathNot: [
-          '^packages/backend/src/modules/(?:social|feedback|rooms|scenarios|notices)/',
+          '^packages/backend/src/modules/(?:social|feedback|rooms|scenarios|notices|matchmaker)/',
           '^packages/backend/src/erasure-registry\\.ts$',
         ],
       },
@@ -200,12 +201,12 @@ module.exports = {
     {
       name: 'only-listed-modules-import-rooms',
       comment:
-        "The wall around every room play result (D-063, D-178, D-220), an allow-list. Rooms stores what a person did in a room's play, such as which answer they marked Useful or which name they voted for, because the room's lock, its members and the blocks between them decide who may do it, so the wall that `play` has cannot surround it. Those are play results: no module that ranks, plans, remembers or forms places may import Rooms, whatever it is called today or tomorrow, and a path through a module that is not on the list would go unseen if the rule named the modules to fear. Only Rooms itself, Feedback (which reads whether a person may report a room's message: no play result is in it), the job-queue declarations and the erasure registry may import it; a later module must be added here on purpose. See `rooms/play-wall.test.ts` for the matching check on the tables.",
+        "The wall around every room play result (D-063, D-178, D-220), an allow-list. Rooms stores what a person did in a room's play, such as which answer they marked Useful or which name they voted for, because the room's lock, its members and the blocks between them decide who may do it, so the wall that `play` has cannot surround it. Those are play results: no module that ranks, plans, remembers or forms places may import Rooms, whatever it is called today or tomorrow, and a path through a module that is not on the list would go unseen if the rule named the modules to fear. Only Rooms itself, Feedback (which reads whether a person may report a room's message: no play result is in it), Matchmaker (which reads only how many engine rooms a person is in and the topics of those rooms: no play result is in it), the job-queue declarations and the erasure registry may import it; a later module must be added here on purpose. See `rooms/play-wall.test.ts` for the matching check on the tables.",
       severity: 'error',
       from: {
         path: '^packages/',
         pathNot: [
-          '^packages/backend/src/modules/(?:rooms|feedback)/',
+          '^packages/backend/src/modules/(?:rooms|feedback|matchmaker)/',
           '^packages/backend/src/(?:erasure-registry|job-queues)\\.ts$',
         ],
       },

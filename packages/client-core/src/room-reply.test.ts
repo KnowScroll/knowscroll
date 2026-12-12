@@ -13,7 +13,14 @@ import {
 const id = (n: number) => `0199c000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const asha = { kind: 'person' as const, personId: id(10), handle: 'asha', displayName: 'Asha' };
 const lena = { kind: 'person' as const, personId: id(11), handle: 'lena', displayName: 'Lena' };
-const vega = { kind: 'ai' as const, inhabitant: 'explainer' as const, name: 'Vega', label: 'AI · Explainer' };
+const vega = {
+  kind: 'ai' as const,
+  residentId: 'r1',
+  role: 'explainer' as const,
+  colour: 'sun' as const,
+  name: 'Vega',
+  label: 'AI · Explainer',
+};
 const at = '2026-10-24T08:00:00.000Z';
 
 const message = (sequence: number, author: typeof asha | typeof vega, value: string): RoomMessage => ({

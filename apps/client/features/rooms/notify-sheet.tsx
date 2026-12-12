@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { NOTIFY_CHOICES } from '@knowscroll/client-core';
 import type { RoomNotify } from '@knowscroll/contracts';
@@ -49,7 +49,8 @@ function Choice({
 /**
  * A room's Notifications sheet (V6_P08): three choices as a radio group, for this room only. A choice is saved as soon as it is made,
  * and the one already set is not sent again. When the server refuses, the old choice comes back. Done only closes the sheet. The
- * switch for being told about a new match is not here: it is one setting for every room and has its own place.
+ * switch for being told about a new match is one setting for every room, so it is not a fourth choice: the room's menu passes it as
+ * `footer`, and it stands under the three choices.
  */
 export function NotifyChoices({
   roomName,
@@ -57,6 +58,7 @@ export function NotifyChoices({
   working = false,
   onChoose,
   onDone,
+  footer,
 }: {
   readonly roomName: string;
   /** What the room says is set now. */
@@ -66,6 +68,8 @@ export function NotifyChoices({
   /** Saves a choice; resolves to whether the server took it. */
   readonly onChoose: (notify: RoomNotify) => Promise<boolean | undefined>;
   readonly onDone: () => void;
+  /** What stands under the three choices and above Done: the setting that is for every room. */
+  readonly footer?: ReactNode;
 }) {
   const [chosen, setChosen] = useState(notify);
   const [said, setSaid] = useState(notify);
@@ -98,6 +102,7 @@ export function NotifyChoices({
           />
         ))}
       </View>
+      {footer}
       <Button label="Done" variant="primary" onPress={onDone} testID="notify-done" />
     </View>
   );

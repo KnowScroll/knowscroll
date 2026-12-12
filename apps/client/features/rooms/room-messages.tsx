@@ -13,9 +13,14 @@ import {
   dayLabel,
   feedAuthorName,
   heldReactions,
+  RESIDENTS_WAIT_LINE,
+  residentsWaiting,
   roomQuoteView,
+  asksAPersonIn,
+  sceneQuietWords,
   type AvailableRoomMessage,
   type OutgoingRoomMessage,
+  type ReelAsk,
   type PointedAsk,
   type RoomDiscussionController,
   type RoomDiscussionState,
@@ -23,9 +28,9 @@ import {
 } from '@knowscroll/client-core';
 import type {
   ConversationContentProjection,
+  RoomReelState,
   MessageReactionKind,
   RoomDiscussionSummary,
-  RoomKit,
   RoomMessage,
   ThreadEpisode,
 } from '@knowscroll/contracts';
@@ -38,6 +43,7 @@ import { SnippetCard } from '../threads/snippet-card';
 import { residentColourOf } from './identity/room-emblem';
 import { useGroundColour, useGroundInk, useQuietButton } from './identity/room-ground';
 import { mentionedWords } from './mention-words';
+import { PostedReelCard, ReelRequest } from './reel-cards';
 import { FoldedResident, ResidentHeader } from './resident-message';
 import { StarCard } from './star-card';
 import { SwipeRow } from './swipe-row';
@@ -55,7 +61,8 @@ interface Group {
 function dividedByDay(messages: readonly RoomMessage[]): Group[] {
   const groups: Group[] = [];
   for (const message of messages) {
-    const at = message.status === 'available' ? new Date(message.recordedAt) : undefined;
+    const at =
+      message.status === 'available' || message.status === 'reel_card' ? new Date(message.recordedAt) : undefined;
     const last = groups.at(-1);
     if (at === undefined && last !== undefined) last.items.push(message);
     else if (last !== undefined && at !== undefined && last.key === dayKey(at)) last.items.push(message);
@@ -129,11 +136,14 @@ function ContentCard({
   note,
   mine,
   onStartThread,
+  reel,
 }: {
   readonly card: ConversationContentProjection;
   readonly note: string | undefined;
   readonly mine: boolean;
   readonly onStartThread: (() => void) | undefined;
+  /** What the room can do about a Reel of this Scroll, and how an ask stands (v6 5.7); absent for a card no Reel can be made of. */
+  readonly reel: ReelOnCard | undefined;
 }) {
   const metadata =
     card.status === 'available' ? card.metadata : card.status === 'corrected' ? card.current.metadata : undefined;
@@ -158,8 +168,19 @@ function ContentCard({
       {onStartThread === undefined || metadata === undefined ? null : (
         <Button label="Start a thread" size="sm" onPress={onStartThread} testID="start-thread" />
       )}
+      {reel === undefined ? null : (
+        <ReelRequest reel={reel.state} ask={reel.ask} onAsk={reel.onAsk} onOpenReel={reel.onOpenReel} />
+      )}
     </View>
   );
+}
+
+/** The Reel part of a Scroll card as the card needs it: the server's state, the ask this screen made for it, and what pressing does. */
+interface ReelOnCard {
+  readonly state: RoomReelState;
+  readonly ask: ReelAsk | undefined;
+  readonly onAsk: (() => void) | undefined;
+  readonly onOpenReel: ((assetId: string) => void) | undefined;
 }
 
 function Bubble({
@@ -171,11 +192,11 @@ function Bubble({
   onOpenSnippet,
   onStartThread,
   onOpenTopic,
-  kit,
   ownPersonId,
   quote,
   onJump,
   onActions,
+  reel,
 }: {
   readonly message: Available;
   readonly mine: boolean;
@@ -185,13 +206,12 @@ function Bubble({
   readonly onOpenSnippet: (messageId: string) => void;
   readonly onStartThread: (messageId: string) => void;
   readonly onOpenTopic: (discussionId: string) => void;
-  /** The room's kit, for the colour of a resident's edge. */
-  readonly kit?: RoomKit | undefined;
   readonly ownPersonId: string | undefined;
   /** What this message answers, when it is a reply. */
   readonly quote: RoomQuoteView | undefined;
   readonly onJump: (sequence: number) => void;
   readonly onActions: () => void;
+  readonly reel: ReelOnCard | undefined;
 }) {
   const align = mine ? styles.mine : styles.theirs;
   const { body } = message;
@@ -206,7 +226,7 @@ function Bubble({
         onLongPress={onActions}
       />
     );
-  const words = (text: string) => mentionedWords(text, message.mentions, { onOwnBubble: mine, ownPersonId, kit });
+  const words = (text: string) => mentionedWords(text, message.mentions, { onOwnBubble: mine, ownPersonId });
   if (body.kind === 'topic')
     return (
       <View style={align}>
@@ -239,6 +259,7 @@ function Bubble({
         note={body.note}
         mine={mine}
         onStartThread={actions.canStartThread ? () => onStartThread(message.messageId) : undefined}
+        reel={reel}
       />
     );
   // An AI contribution is an ordinary message in the conversation (R3 C1): its resident's colour as a thick edge. It is
@@ -249,7 +270,9 @@ function Bubble({
         style={[
           styles.bubble,
           styles.aiBubble,
-          kit === undefined ? null : { borderLeftColor: residentColourOf(kit, message.author.inhabitant) },
+          // A line that asks the reader in is tinted like any message that names them; the edge stays the resident's own.
+          message.mentionsYou === true ? styles.toMeBubble : null,
+          { borderLeftColor: residentColourOf(message.author.colour) },
           align,
         ]}
         testID="ai-message"
@@ -410,6 +433,12 @@ export interface RoomMessagesProps {
   readonly onReply?: ((message: Available) => void) | undefined;
   /** Puts the reader's reaction on a message, or takes it back (`present` is the wanted state). Absent when the room cannot be posted in. */
   readonly onReact?: ((message: Available, kind: MessageReactionKind, present: boolean) => void) | undefined;
+  /** Asks for a Reel of the Scroll a message shows. Absent when the room cannot be posted in: no button is drawn. */
+  readonly onRequestReel?: ((messageId: string) => void) | undefined;
+  /** The ask for a Reel this screen last made: in flight, or what it came to. */
+  readonly reelAsk?: ReelAsk | undefined;
+  /** Opens a made Reel in the Reel player. */
+  readonly onOpenReel?: ((assetId: string) => void) | undefined;
   /** What stands above the first message: where a topic began. */
   readonly header?: ReactNode;
   /** What stands after the newest message, where the conversation ends: the quiet room's offer (R3 F). */
@@ -442,6 +471,9 @@ export function RoomMessages({
   onAskAbout = noop,
   onReply,
   onReact,
+  onRequestReel,
+  reelAsk,
+  onOpenReel,
   header,
   footer,
 }: RoomMessagesProps) {
@@ -528,6 +560,7 @@ export function RoomMessages({
               const actions = actionsFor(message, role, ownPersonId);
               const mine = mineOf(message);
               const folded = foldedOf(message);
+              const quietWords = sceneQuietWords(state.messages, state.messages.indexOf(message));
               return (
                 <View
                   key={message.sequence}
@@ -542,6 +575,16 @@ export function RoomMessages({
                       : null,
                   ]}
                 >
+                  {quietWords === undefined ? null : (
+                    <Text
+                      variant="monoXs"
+                      color={ink}
+                      align="center"
+                      testID={`scene-quiet-${String(message.sequence)}`}
+                    >
+                      {quietWords}
+                    </Text>
+                  )}
                   {message.status === 'available' && folded && message.author.kind !== 'person' ? (
                     <FoldedResident
                       name={feedAuthorName(message.author)}
@@ -554,10 +597,11 @@ export function RoomMessages({
                         label={message.author.label}
                         suggestion={message.suggestion}
                         trigger={message.trigger}
+                        asksIn={asksAPersonIn(message)}
                         ask={message.ask}
                         ownPersonId={ownPersonId}
                         kit={state.view?.room.identity?.kit}
-                        inhabitant={message.author.inhabitant}
+                        resident={message.author}
                       />
                     ) : mine ? null : (
                       <View style={styles.nameLine}>
@@ -613,7 +657,6 @@ export function RoomMessages({
                               onOpenSnippet={onOpenSnippet}
                               onStartThread={onStartThread}
                               onOpenTopic={onOpenTopic}
-                              kit={state.view?.room.identity?.kit}
                               ownPersonId={ownPersonId}
                               quote={
                                 message.replyTo === undefined
@@ -622,6 +665,19 @@ export function RoomMessages({
                               }
                               onJump={jumpTo}
                               onActions={() => onActions(message)}
+                              reel={
+                                message.reel === undefined
+                                  ? undefined
+                                  : {
+                                      state: message.reel,
+                                      ask: reelAsk?.messageId === message.messageId ? reelAsk : undefined,
+                                      onAsk:
+                                        onRequestReel === undefined
+                                          ? undefined
+                                          : () => onRequestReel(message.messageId),
+                                      onOpenReel,
+                                    }
+                              }
                             />
                             {message.reactions === undefined ? null : (
                               <View
@@ -671,6 +727,8 @@ export function RoomMessages({
                               </View>
                             ) : null}
                           </>
+                        ) : message.status === 'reel_card' ? (
+                          <PostedReelCard card={message.card} askedBy={message.askedBy} onOpenReel={onOpenReel} />
                         ) : message.status === 'removed' ? (
                           <Marker words="Message removed by the moderator" mine={false} />
                         ) : message.status === 'blocked' ? (
@@ -718,6 +776,11 @@ export function RoomMessages({
           </View>
         ))}
       </View>
+      {residentsWaiting(state.messages) && state.outgoing.length === 0 ? (
+        <Text variant="monoXs" color={ink} align="center" testID="residents-wait">
+          {RESIDENTS_WAIT_LINE}
+        </Text>
+      ) : null}
       {footer}
       <ReactorSheet
         kind={whoReaction === undefined ? undefined : who?.kind}
@@ -821,7 +884,7 @@ const styles = StyleSheet.create({
   theirBubble: { backgroundColor: content.paper, borderWidth: borderWidth.regular, borderColor: content.ink },
   /** A message that names the reader: the highlight tint with a yellow ring (V6 P05's `.tome`). */
   toMeBubble: { backgroundColor: content.highlight, borderWidth: 2.5, borderColor: content.continue },
-  /** An AI inhabitant's words: a plain bubble with a thick left edge, in the resident's colour when the room has a kit. */
+  /** An AI inhabitant's words: a plain bubble with a thick left edge, in the colour of the resident's cast row. */
   aiBubble: {
     backgroundColor: content.paper,
     borderWidth: borderWidth.regular,

@@ -53,7 +53,7 @@ import type {
   VisitorWorldSnapshotSchema,
   PublicPersonRef,
 } from '@knowscroll/contracts';
-import type { PersonalAuthority, PersonalScopeTx, ReadOn } from '../identity/public.js';
+import type { AccountAccess, PersonalAuthority, PersonalScopeTx, ReadOn } from '../identity/public.js';
 import type { Operation } from './domain/friends.js';
 import type { Result } from './application/ports.js';
 /** Friends ports; live presence and visitor publication remain separate. */
@@ -321,6 +321,20 @@ export type ReadBlockersAmong = (
   candidates: readonly string[],
 ) => Promise<ReadonlySet<string>>;
 export const READ_BLOCKERS_AMONG = Symbol('social.readBlockersAmong');
+
+/**
+ * Port: opens a friend request from the caller to the other person of a pair the caller has already fenced, when the rules allow it
+ * (not friends, no request standing either way, neither blocked, both with a claimed profile), and otherwise does nothing and says
+ * nothing about why. It never accepts a request. Run inside the caller's personal transaction, after `fencePair` (its answer is
+ * where `pair` comes from); it takes the friendship row and leaves no receipt of its own. Rooms uses it when a person joins a
+ * private room by a link, to send the person who made the link a request.
+ */
+export type RequestFriendshipIfAllowed = (
+  scope: PersonalScopeTx,
+  pair: { readonly owner: AccountAccess; readonly peer: AccountAccess },
+  now: Date,
+) => Promise<void>;
+export const REQUEST_FRIENDSHIP_IF_ALLOWED = Symbol('social.requestFriendshipIfAllowed');
 
 /**
  * Port: tells these accounts' inboxes that something new is waiting, in the caller's open transaction. It bumps each account's

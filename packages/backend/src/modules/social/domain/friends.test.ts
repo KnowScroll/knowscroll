@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apply, atTime, replayAllowed, REQUEST_WINDOW_MS, sideOf, type Pair } from './friends.js';
+import { apply, atTime, openRequestIfAllowed, replayAllowed, REQUEST_WINDOW_MS, sideOf, type Pair } from './friends.js';
 const pair = (): Pair => ({
   id: 'private',
   low: 'a',
@@ -100,5 +100,54 @@ describe('caller-public Friends views', () => {
     source.sides[0].revision = Number.MAX_SAFE_INTEGER;
     expect(() => act(source, 'a', 'request', Number.MAX_SAFE_INTEGER)).toThrow('SOCIAL_COUNTER_EXHAUSTED');
     expect(source.window).toBeNull();
+  });
+});
+
+describe('a friend request opened by the server for a person who came in by a link', () => {
+  const opened = (source: Pair, actor: string, now = 1) => openRequestIfAllowed(source, actor, now, 'request');
+
+  it('opens a request from the new member when nothing stands between the two', () => {
+    const pair_ = opened(pair(), 'a');
+    expect(pair_).toBeDefined();
+    expect(sideOf(pair_!, 'a').state).toBe('outgoing');
+    expect(sideOf(pair_!, 'b').state).toBe('incoming');
+    expect(pair_!.window).toMatchObject({ id: 'request', sender: 'a', recipient: 'b', disposition: 'pending' });
+  });
+
+  it('does nothing for people who are already friends', () => {
+    const friends = act(act(pair(), 'a', 'request', 0), 'b', 'accept', 1, 2, 'request');
+    expect(opened(friends, 'a', 3)).toBeUndefined();
+  });
+
+  it('does nothing while a request is pending in either direction, and never accepts the other side’s', () => {
+    const pending = act(pair(), 'a', 'request', 0);
+    expect(opened(pending, 'a', 2)).toBeUndefined();
+    expect(opened(pending, 'b', 2)).toBeUndefined();
+  });
+
+  it('does nothing in the cooldown after a decline, and opens a new request once the window is over', () => {
+    const declined = act(act(pair(), 'a', 'request', 0), 'b', 'decline', 1, 2, 'request');
+    expect(opened(declined, 'a', 3)).toBeUndefined();
+    expect(opened(declined, 'a', REQUEST_WINDOW_MS + 1)).toBeDefined();
+  });
+
+  it('does nothing when either has blocked the other', () => {
+    const blockedByPeer = act(pair(), 'b', 'block', 0);
+    const blockedByActor = act(pair(), 'a', 'block', 0);
+    expect(opened(blockedByPeer, 'a')).toBeUndefined();
+    expect(opened(blockedByActor, 'a')).toBeUndefined();
+  });
+
+  it('does nothing, and says nothing, when a counter ran out', () => {
+    const source = pair();
+    source.sides[0].revision = Number.MAX_SAFE_INTEGER;
+    expect(opened(source, 'a')).toBeUndefined();
+  });
+
+  it('leaves its input as it was', () => {
+    const source = pair();
+    opened(source, 'a');
+    expect(source.window).toBeNull();
+    expect(sideOf(source, 'a').state).toBe('none');
   });
 });

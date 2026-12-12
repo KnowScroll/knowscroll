@@ -182,15 +182,18 @@ export {
   type ThreadRowView,
 } from './thread-inbox';
 export {
+  BANNER_KINDS,
   NOTIFY_CHOICES,
   createNoticeBanner,
   markNoticesRead,
   noticeActorName,
+  noticeBannerView,
   noticesKey,
   notifyWords,
   readNotices,
   roomRowView,
   type NoticeBanner,
+  type NoticeBannerView,
   type NoticeTarget,
   type NotifyChoice,
   type RoomRowView,
@@ -222,6 +225,13 @@ export {
   type HereView,
 } from './room-presence';
 export {
+  RESIDENTS_RESTING_LINE,
+  RESIDENTS_WAIT_LINE,
+  asksAPersonIn,
+  residentsWaiting,
+  sceneQuietWords,
+} from './room-residents';
+export {
   channelLine,
   createRoomChannels,
   shortAgo,
@@ -232,6 +242,7 @@ export {
 } from './room-channels';
 export {
   createRoomMembers,
+  joinedWords,
   lastHereWords,
   peopleNotHere,
   type RoomMembersController,
@@ -239,6 +250,7 @@ export {
   type RoomMembersReady,
   type RoomMembersState,
 } from './room-members';
+export { readFriendOffer, sendFriendRequest, type FriendOffer, type FriendRequestOutcome } from './room-add-friend';
 export {
   CONSTELLATION_POINTS,
   createRoomSky,
@@ -310,6 +322,16 @@ export {
   type MentionSpan,
   type RoomQuoteView,
 } from './room-reply';
+export {
+  reelAskWords,
+  reelAskedWords,
+  reelFailureWords,
+  reelStateWords,
+  REEL_FAILED_WORDS,
+  REEL_MAKING_WORDS,
+  type ReelAsk,
+  type ReelAskOutcome,
+} from './room-reels';
 export {
   createRoomDiscussion,
   mergeRoomMessages,
@@ -572,3 +594,41 @@ export {
   type QuickAnswerSnapshot,
   type QuickAnswerUnavailable,
 } from './quick-answer-session';
+export { makeRoomLink, type MadeRoomLink } from './room-link-make';
+export {
+  createRoomLinkPage,
+  type RoomLinkCard,
+  type RoomLinkPage,
+  type RoomLinkPageOptions,
+  type RoomLinkPageState,
+  type RoomLinkRefusal,
+} from './room-links';
+export { readFriendChoices, type FriendChoices } from './friend-choices';
+export { PRIVATE_ROOM_LOOKS, lookOfKit, type PrivateRoomLook } from './private-room-looks';
+export {
+  NEW_PRIVATE_ROOM_FRIENDS_MAX,
+  createNewPrivateRoom,
+  type NewPrivateRoom,
+  type NewPrivateRoomOptions,
+  type NewPrivateRoomState,
+  type NewPrivateRoomStatus,
+} from './new-private-room';
+export {
+  answerMatchInvite,
+  INVITE_CLOSED_LINE,
+  INVITE_FULL_LINE,
+  INVITE_LIMIT_LINE,
+  inviteHeadline,
+  inviteLine,
+  inviteWhoIsIn,
+  matchInvitesKey,
+  matchmakerKey,
+  readMatchInvites,
+  readMatchmakerOptIn,
+  ROOM_RESTING_LINE,
+  roomOpenedLine,
+  setMatchmakerOptIn,
+  type AnswerMatchInvite,
+  type MatchmakerChange,
+  type SetMatchmakerOptIn,
+} from './matchmaker';
