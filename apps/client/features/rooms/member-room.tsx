@@ -75,6 +75,21 @@ function QuietLine({ view, onQuestions }: { readonly view: Member; readonly onQu
 }
 
 /**
+ * The first line of a private room's General (V6_P10): whose room it is, and that nobody can join without an invitation. It comes from
+ * the room itself, so it is there the first time and every time, and nobody writes it.
+ */
+function PrivateFirstLine({ maker }: { readonly maker: NonNullable<Member['maker']> }) {
+  const ink = useGroundInk(content.ink2);
+  return (
+    <View style={styles.firstLine} testID="private-first-line">
+      <Text variant="monoXs" color={ink} align="center">
+        {`${maker.displayName} made this room · invite only`}
+      </Text>
+    </View>
+  );
+}
+
+/**
  * # general: the room's place to talk. Above its messages stand what the room has to say first: a Watch together stage while a Reel is
  * on, the AI notice until it has been read, the "while you were away" card, and the answer to a question the person left. A quiet room
  * says so under them. Everything is optional and each part goes when it has nothing to say.
@@ -102,6 +117,8 @@ export function GeneralStage({
   // Watch together is read while the room says a Reel can be watched or one is on.
   const { controller: watchController, state: watchState } = useRoomWatch(scope, roomId, view.watch !== undefined);
   const watching = watchState.view?.session;
+  // A room with no AI (a private room: the view carries no limits) has no AI notice and no quiet-room prompts, which are for residents.
+  const hasAi = view.limits !== undefined;
   // A session that begins while the sheet is open is on the stage itself now: the sheet has nothing left to say, and does not come back
   // when the session is over. The sheet's state belongs to the room's layout, so it is closed in an effect, never while rendering.
   const onStage = watching !== undefined;
@@ -116,7 +133,7 @@ export function GeneralStage({
       {watching === undefined ? null : (
         <WatchStage scope={scope} session={watching} state={watchState} controller={watchController} />
       )}
-      {view.you.noticeSeenAt === undefined ? (
+      {hasAi && view.you.noticeSeenAt === undefined ? (
         <AiNoticeCard
           busy={state.working}
           welcome={view.welcome}
@@ -144,7 +161,8 @@ export function GeneralStage({
           onDismiss={() => void controller.setQuestionNotice(reply.discussionId, { noticed: true })}
         />
       ))}
-      <QuietLine view={view} onQuestions={() => quiet.questions.setOpen(true)} />
+      {hasAi ? <QuietLine view={view} onQuestions={() => quiet.questions.setOpen(true)} /> : null}
+      {view.room.kind === 'private' && view.maker !== undefined ? <PrivateFirstLine maker={view.maker} /> : null}
       <OpenDiscussion
         key={view.general.discussionId}
         scope={scope}
@@ -318,6 +336,7 @@ export function MemberRoom({
         view={view}
         controller={controller}
         state={state}
+        members={members}
         visible={menu}
         onClose={() => setMenu(false)}
       />
@@ -363,6 +382,7 @@ const styles = StyleSheet.create({
   stage: { flex: 1 },
   // A sheet that must fit the window gives way here, so the title and Close stay in view (`BottomSheet fit`).
   sheetScroll: { flexShrink: 1, minHeight: 0 },
+  firstLine: { paddingHorizontal: layout.gutter, paddingVertical: spacing[2], alignItems: 'center' },
   quiet: {
     flexDirection: 'row',
     flexWrap: 'wrap',

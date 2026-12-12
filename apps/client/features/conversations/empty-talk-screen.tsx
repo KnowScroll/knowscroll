@@ -29,9 +29,10 @@ function TwoBubbles() {
 /**
  * C01 "Empty · first visit to Talk": real conversations only, so there is nothing to list. A
  * conversation starts when a Reel or Scroll is shared, so "Share something" goes to Explore;
- * "Invite a friend" opens Friends.
+ * "Invite a friend" opens Friends. A signed-in person can also make a private room for friends, which is a place to talk that needs
+ * no shared Reel: `onNewRoom` opens that sheet.
  */
-export function EmptyTalk() {
+export function EmptyTalk({ onNewRoom }: { readonly onNewRoom?: () => void }) {
   const router = useRouter();
   const look = useTalkListLook();
   return (
@@ -56,6 +57,9 @@ export function EmptyTalk() {
           href: '/friends',
           onPress: () => router.push('/friends'),
         },
+        ...(onNewRoom === undefined
+          ? []
+          : [{ label: 'New private room', variant: 'default' as const, onPress: onNewRoom }]),
       ]}
     />
   );

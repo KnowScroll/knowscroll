@@ -52,6 +52,7 @@ export function RoomRow({ item }: { readonly item: RoomListItem }) {
               <Text variant="bodyS" color={look.text} numberOfLines={1} style={styles.grow}>
                 {item.room.name}
               </Text>
+              {item.room.kind === 'private' ? <Tag label="Private" /> : null}
               {item.standing === 'invited' ? <Tag variant="part" label="Invited" /> : null}
             </View>
             <Text variant="meta" color={look.quiet} numberOfLines={1}>

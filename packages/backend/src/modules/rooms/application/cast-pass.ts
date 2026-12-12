@@ -17,11 +17,13 @@ import { assembleMaterial } from './inhabitant-context.js';
 import type { ContributionMaterial } from './inhabitant-role.js';
 import {
   hasResident,
+  residentTopicOf,
   type AiTurnRow,
   type DiscussionRow,
   type RoomLock,
   type RoomPorts,
   type RoomRow,
+  type RoomTopic,
 } from './ports.js';
 import { RESIDENT_POLICY_VERSION, RESIDENT_ROLE_VERSION, residentRole } from './resident-role.js';
 import { unpostedOutcome } from './turn-outcome.js';
@@ -45,7 +47,7 @@ type Prepared =
       readonly kind: 'call';
       readonly turn: AiTurnRow;
       readonly material: ContributionMaterial;
-      readonly topic: RoomRow['topic'];
+      readonly topic: RoomTopic;
     }
   | { readonly kind: 'held'; readonly turn: AiTurnRow; readonly result: PipelineResult };
 
@@ -120,7 +122,7 @@ async function prepare(p: CastPassPorts, scope: PersonalScopeTx, job: CastPassJo
     await p.ai.settle(lock, turn.turnId, { state: 'failed', at: p.now(), dispatched: false });
     return undefined;
   }
-  return { kind: 'call', turn, material, topic: room.topic };
+  return { kind: 'call', turn, material, topic: residentTopicOf(room) };
 }
 
 /**

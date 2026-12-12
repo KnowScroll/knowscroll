@@ -28,7 +28,15 @@ export async function enterRoom(
   if (gate.kind !== 'active') return undefined;
   const lock = await p.rooms.lock(scope, roomId, mode);
   if (!lock) return undefined;
-  const standing = await p.rooms.standing(lock, gate.owner.accountId);
+  return enterLocked(p, lock, gate.owner);
+}
+
+/**
+ * The caller's place in a room that is already locked. A command that must write the room row before it can lock it (making a
+ * private room) enters through here after its own lock.
+ */
+export async function enterLocked(p: RoomPorts, lock: RoomLock, owner: AccountAccess): Promise<EnteredRoom> {
+  const standing = await p.rooms.standing(lock, owner.accountId);
   const member = standing.own?.endedBy === null ? standing.own : undefined;
-  return { lock, owner: gate.owner, standing, member };
+  return { lock, owner, standing, member };
 }

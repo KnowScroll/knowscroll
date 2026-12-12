@@ -8,7 +8,7 @@ import { castProblem } from '../domain/cast.js';
  * Gives a room its General discussion if it has none: the place a member lands, made with the room. It is an
  * empty discussion with no starter, so a seeded room still has no message and no person in it.
  */
-async function ensureGeneral(db: Kysely<Database>, roomId: string, now: Date): Promise<void> {
+export async function ensureGeneral(db: Kysely<Database>, roomId: string, now: Date): Promise<void> {
   await db
     .insertInto('rooms.discussions')
     .values({
@@ -64,7 +64,9 @@ export async function seedRooms(
         guidelines: seed.guidelines,
         topic_kind: seed.topic.kind,
         topic_id: seed.topic.id,
-        join_rule: seed.joinRule,
+        kind: 'library',
+        // The column is kept until 5b drops it; nothing reads it.
+        join_rule: 'open',
         created_at: now,
       })
       .onConflict((conflict) => conflict.column('slug').doNothing())

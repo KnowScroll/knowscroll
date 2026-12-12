@@ -43,6 +43,13 @@ export function PeoplePanel({
       </View>
     );
   const away = view.notHere;
+  const footer = [
+    away === undefined ? undefined : `${String(view.memberCount)} ${view.memberCount === 1 ? 'member' : 'members'}.`,
+    // The ring explains the residents, so a room that has none says nothing of it.
+    view.residents.length === 0 ? undefined : 'The ring by a name means resident, an AI made by KnowScroll.',
+  ]
+    .filter((part) => part !== undefined)
+    .join(' ');
   return (
     <View style={styles.panel} testID="people-panel">
       <Heading words={`Here now · ${String(view.here.length)}`} />
@@ -123,11 +130,11 @@ export function PeoplePanel({
           </View>
         </>
       )}
-      <Text variant="metaS" color={content.ink2} style={styles.footer} testID="people-footer">
-        {away === undefined
-          ? 'The ring by a name means resident, an AI made by KnowScroll.'
-          : `${String(view.memberCount)} ${view.memberCount === 1 ? 'member' : 'members'}. The ring by a name means resident, an AI made by KnowScroll.`}
-      </Text>
+      {footer === '' ? null : (
+        <Text variant="metaS" color={content.ink2} style={styles.footer} testID="people-footer">
+          {footer}
+        </Text>
+      )}
     </View>
   );
 }

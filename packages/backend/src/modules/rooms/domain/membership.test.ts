@@ -15,7 +15,7 @@ const facts = (overrides: Partial<JoinFacts> = {}): JoinFacts => ({
   earlier: 'never',
   hasProfile: true,
   invited: false,
-  friendOfMember: false,
+  full: false,
   ...overrides,
 });
 
@@ -37,24 +37,31 @@ describe('joinDecision', () => {
     expect(joinDecision(facts({ status: 'closed', invited: true }))).toEqual({ allowed: false, reason: 'closed' });
   });
 
-  it('asks an invite-only room for an invitation and a friends-of-members room for a friend or an invitation', () => {
-    expect(joinDecision(facts({ rule: 'invite_only', friendOfMember: true }))).toEqual({
-      allowed: false,
-      reason: 'invite_only',
-    });
-    expect(joinDecision(facts({ rule: 'invite_only', invited: true }))).toEqual({ allowed: true });
-    expect(joinDecision(facts({ rule: 'friends_of_members' }))).toEqual({
-      allowed: false,
-      reason: 'friend_of_member_needed',
-    });
-    expect(joinDecision(facts({ rule: 'friends_of_members', friendOfMember: true }))).toEqual({ allowed: true });
-    expect(joinDecision(facts({ rule: 'friends_of_members', invited: true }))).toEqual({ allowed: true });
+  it('asks an invite room for an invitation', () => {
+    expect(joinDecision(facts({ rule: 'invite' }))).toEqual({ allowed: false, reason: 'invite_only' });
+    expect(joinDecision(facts({ rule: 'invite', invited: true }))).toEqual({ allowed: true });
   });
 
-  it('names the way in before it names the missing profile', () => {
-    expect(joinDecision(facts({ hasProfile: false, rule: 'invite_only' }))).toEqual({
+  it('takes nobody into an engine room who asks, invited or not', () => {
+    expect(joinDecision(facts({ rule: 'engine' }))).toEqual({ allowed: false, reason: 'invite_only' });
+    expect(joinDecision(facts({ rule: 'engine', invited: true }))).toEqual({ allowed: false, reason: 'invite_only' });
+  });
+
+  it('takes no one more into a full room, even an invited person', () => {
+    expect(joinDecision(facts({ rule: 'invite', invited: true, full: true }))).toEqual({
+      allowed: false,
+      reason: 'full',
+    });
+  });
+
+  it('names the way in before it names a full room or a missing profile', () => {
+    expect(joinDecision(facts({ hasProfile: false, rule: 'invite', full: true }))).toEqual({
       allowed: false,
       reason: 'invite_only',
+    });
+    expect(joinDecision(facts({ hasProfile: false, rule: 'invite', invited: true }))).toEqual({
+      allowed: false,
+      reason: 'profile_needed',
     });
     expect(joinDecision(facts({ hasProfile: false }))).toEqual({ allowed: false, reason: 'profile_needed' });
   });
@@ -87,10 +94,10 @@ describe('canRemove', () => {
 });
 
 describe('the AI level a member starts at', () => {
-  it('is Lively in a room anyone can enter and Quieter in a room that is not', () => {
-    expect(defaultAiLevel('open')).toBe('lively');
-    expect(defaultAiLevel('friends_of_members')).toBe('quieter');
-    expect(defaultAiLevel('invite_only')).toBe('quieter');
+  it('is Lively in a room anyone can enter, Quieter in an engine room and Off where there is no AI', () => {
+    expect(defaultAiLevel('library')).toBe('lively');
+    expect(defaultAiLevel('engine')).toBe('quieter');
+    expect(defaultAiLevel('private')).toBe('off');
   });
 
   it('stands in for a kept-out message with words that name no one', () => {

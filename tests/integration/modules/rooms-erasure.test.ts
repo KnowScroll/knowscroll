@@ -20,6 +20,7 @@ import {
   joined,
   joinRoom,
   makeModerator,
+  makePrivateRoom,
   markUseful,
   memberView,
   readDiscussion,
@@ -33,7 +34,7 @@ import {
   unwrap,
   type RoomWorld,
 } from '../support/rooms.js';
-import { seedFriend, type Friend } from '../support/talk.js';
+import { befriend, seedFriend, type Friend } from '../support/talk.js';
 import { seedReel } from '../support/thread-fixtures.js';
 
 const version = 'rooms.v1' as const;
@@ -858,6 +859,73 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
       where name = 'rooms.summarise' and data ->> 'universeId' = ${universeId}`.execute(database.db);
     return Number(row.rows[0]?.n ?? 0);
   }
+
+  it('takes the rooms of two accounts deleted at once in one order, so neither waits on the other in a circle', async () => {
+    // B makes two private rooms and sits in both. A sits in the higher one and wrote in the lower one before leaving it. Taken in
+    // two statements (private rooms first, then the rooms written in), A held the higher room and waited for the lower, while B held
+    // the lower and waited for the higher: a deadlock. One pass in id order cannot cross.
+    const leaver = await namedPerson();
+    const maker = await namedPerson();
+    await befriend(world.friends, maker, leaver);
+    const [low, high] = [
+      await makePrivateRoom(world, maker, { name: 'Lower room', friends: [leaver] }),
+      await makePrivateRoom(world, maker, { name: 'Higher room', friends: [leaver] }),
+    ].sort() as [string, string];
+    unwrap(await joinRoom(world, leaver, low));
+    unwrap(await joinRoom(world, leaver, high));
+    const general = (await memberView(world, leaver, low)).general.discussionId;
+    unwrap(await say(world, leaver, low, general, 'words in a room the person then left'));
+    unwrap(await world.rooms.leave(leaver.authority, { version, commandId: randomUUID(), roomId: low }));
+
+    const deleting = deleteAccountFor(database.db, boss, {
+      eraseAccountData: eraseCurrentAccount,
+      lockTimeoutMs: 5_000,
+    });
+    const leaverReceipt = randomUUID();
+    const makerReceipt = randomUUID();
+    expect((await deleting.request(leaver.authority, { receiptId: leaverReceipt })).kind).toBe('accepted');
+    expect((await deleting.request(maker.authority, { receiptId: makerReceipt })).kind).toBe('accepted');
+
+    // Hold the lower room so both deletions queue for it, the maker's first: that is the order that crosses.
+    let release!: () => void;
+    let held!: () => void;
+    const holding = new Promise<void>((resolve) => (release = resolve));
+    const isHeld = new Promise<void>((resolve) => (held = resolve));
+    const blocker = world.db.transaction().execute(async (trx) => {
+      await sql`select 1 from rooms.rooms where room_id = ${low}::uuid for update`.execute(trx);
+      held();
+      await holding;
+    });
+    await isHeld;
+    const waiting = async (atLeast: number) => {
+      for (let attempt = 0; attempt < 200; attempt++) {
+        const row = await sql<{ n: string }>`select count(*)::text as n from pg_stat_activity
+          where datname = current_database() and wait_event_type = 'Lock' and pid <> pg_backend_pid()`.execute(
+          world.db,
+        );
+        if (Number(row.rows[0]?.n ?? 0) >= atLeast) return;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      throw new Error('the deletions never queued for the held room');
+    };
+    const makerDone = deleting.process({ v: 1, deletionId: makerReceipt });
+    await waiting(1);
+    const leaverDone = deleting.process({ v: 1, deletionId: leaverReceipt });
+    await waiting(2);
+    release();
+    await blocker;
+    expect(await Promise.all([makerDone, leaverDone])).toEqual(['completed', 'completed']);
+    // Nobody was left in either room, so both are deleted and name no one.
+    const rows = await world.db
+      .selectFrom('rooms.rooms')
+      .select(['status', 'maker_account_id'])
+      .where('room_id', 'in', [low, high])
+      .execute();
+    expect(rows).toEqual([
+      { status: 'deleted', maker_account_id: null },
+      { status: 'deleted', maker_account_id: null },
+    ]);
+  });
 
   async function castJobsOf(universeId: string): Promise<number> {
     const row = await sql<{ n: string }>`select count(*)::text as n from pgboss.job

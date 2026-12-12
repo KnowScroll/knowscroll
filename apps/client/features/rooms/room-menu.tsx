@@ -8,30 +8,53 @@ import { BottomSheet, Button, Icon, Text } from '@knowscroll/ui';
 import { closeThen } from '../../platform/close-then';
 import { AiHere } from './ai-here';
 import { NotifyChoices } from './notify-sheet';
+import { InvitePage, MembersPage, NameAndLookPage } from './private-room-pages';
 import { discussionHref } from './room-links';
 import { ModeratorTools, RULE_WORDS, WhoIsHere } from './room-parts';
+import type { RoomWorkspaceValue } from './room-workspace-context';
 import { SkyContent } from './sky-content';
 import { TopicsList } from './topics-list';
 
 type Member = Extract<RoomView, { status: 'member' }>;
-type Page = 'root' | 'about' | 'ai' | 'notify' | 'pins' | 'sky' | 'moderation';
+type Page =
+  | 'root'
+  | 'leave-last'
+  | 'about'
+  | 'ai'
+  | 'notify'
+  | 'pins'
+  | 'sky'
+  | 'moderation'
+  | 'invite'
+  | 'members'
+  | 'name-look';
 
 const LEVEL_WORDS: Record<RoomAiLevel, string> = { lively: 'Lively', quieter: 'Quieter', off: 'Off' };
 
 function MenuRow({
   label,
+  hint,
   value,
   onPress,
   testID,
 }: {
   readonly label: string;
+  /** A small line under the label that says what the row does. */
+  readonly hint?: string;
   readonly value?: string;
   readonly onPress?: () => void;
   readonly testID?: string;
 }) {
   const inner = (
     <>
-      <Text variant="ui">{label}</Text>
+      <View style={styles.rowWords}>
+        <Text variant="ui">{label}</Text>
+        {hint === undefined ? null : (
+          <Text variant="metaS" color={content.ink2}>
+            {hint}
+          </Text>
+        )}
+      </View>
       <View style={styles.rowEnd}>
         {value === undefined ? null : (
           <Text variant="meta" color={content.ink2}>
@@ -78,9 +101,23 @@ function PageFrame({
   );
 }
 
+/** "Private · 3 members · you made it", or "· made by Mira" for another member: the line a private room's menu opens with (V6_P12). */
+function privateLine(view: Member): string {
+  const members = `${String(view.memberTotal)} ${view.memberTotal === 1 ? 'member' : 'members'}`;
+  const whose =
+    view.you.isMaker === true
+      ? 'you made it'
+      : view.maker === undefined
+        ? undefined
+        : `made by ${view.maker.displayName}`;
+  return ['Private', members, whose].filter((part) => part !== undefined).join(' · ');
+}
+
 /**
  * The room menu (V5_P12): About and guidelines, AI here (only in a room that has residents), Pins, Room sky, Notifications, a moderator's
- * tools and Leave. It opens from the room's list, or from a desktop's channel head. It is where the AI notice lives for good after it was
+ * tools and Leave. A private room's menu is its own (V6_P12): the maker has Invite friends, Members, Name and look, Pins,
+ * Notifications and Leave; another member has Invite friends (while the maker allows it), Members, Pins, Notifications and Leave.
+ * A private room has no residents, no sky and no written guidelines, so none of those rows is there. It opens from the room's list, or from a desktop's channel head. It is where the AI notice lives for good after it was
  * shown once, and where the member's own AI level, keep-out choice and notification choice (V6_P08) are changed. Sharing into the room is
  * the "+" in the message box, so it is not here.
  */
@@ -89,6 +126,7 @@ export function RoomMenu({
   view,
   controller,
   state,
+  members,
   visible,
   onClose,
 }: {
@@ -96,6 +134,8 @@ export function RoomMenu({
   readonly view: Member;
   readonly controller: RoomController;
   readonly state: RoomState;
+  /** The room's people, read by the layout: the Members page lists them. */
+  readonly members: RoomWorkspaceValue['members'];
   readonly visible: boolean;
   readonly onClose: () => void;
 }) {
@@ -107,10 +147,71 @@ export function RoomMenu({
   };
   const pinned = view.discussions.filter((item) => item.pinned).length;
   const moderator = view.role === 'moderator';
+  const privateRoom = view.room.kind === 'private';
+  const maker = view.you.isMaker === true;
   return (
     // `fit` on the sky page: it scrolls under the room's name and Close, as the sky sheet does.
     <BottomSheet visible={visible} title={view.room.name} onClose={close} testID="room-menu" fit={page === 'sky'}>
-      {page === 'root' ? (
+      {page === 'root' && privateRoom ? (
+        <View style={styles.list}>
+          <Text variant="meta" color={content.ink2} testID="menu-private-line">
+            {privateLine(view)}
+          </Text>
+          {maker || view.invitesOpen === true ? (
+            <MenuRow
+              label="Invite friends"
+              hint="Pick friends"
+              onPress={() => setPage('invite')}
+              testID="menu-invite"
+            />
+          ) : null}
+          <MenuRow
+            label="Members"
+            hint={maker ? 'See everyone, remove someone' : 'See everyone'}
+            value={String(view.memberTotal)}
+            onPress={() => setPage('members')}
+            testID="menu-members"
+          />
+          {maker ? (
+            <MenuRow label="Name and look" onPress={() => setPage('name-look')} testID="menu-name-look" />
+          ) : null}
+          <MenuRow label="Pins" value={String(pinned)} onPress={() => setPage('pins')} testID="menu-pins" />
+          <MenuRow
+            label="Notifications"
+            value={notifyWords(view.you.notify)}
+            onPress={() => setPage('notify')}
+            testID="menu-notify"
+          />
+          <Button
+            label="Leave room"
+            variant="ghost"
+            size="sm"
+            busy={state.working}
+            onPress={() => {
+              // The last person to leave deletes the room, so they are asked first; anyone else leaves at once.
+              if (view.memberTotal <= 1) return setPage('leave-last');
+              close();
+              void controller.leave();
+            }}
+            testID="leave-room"
+          />
+        </View>
+      ) : page === 'leave-last' ? (
+        <PageFrame title="Leave room" onBack={() => setPage('root')}>
+          <Text variant="bodyS">You’re the last one here. Leaving deletes the room and its messages.</Text>
+          <Button
+            label="Delete the room"
+            variant="primary"
+            busy={state.working}
+            onPress={() => {
+              close();
+              void controller.leave();
+            }}
+            testID="leave-room-confirm"
+          />
+          <Button label="Stay" variant="ghost" onPress={() => setPage('root')} />
+        </PageFrame>
+      ) : page === 'root' ? (
         <View style={styles.list}>
           <Text variant="meta" color={content.ink2}>
             {RULE_WORDS[view.room.joinRule]}
@@ -152,6 +253,18 @@ export function RoomMenu({
             testID="leave-room"
           />
         </View>
+      ) : page === 'invite' ? (
+        <PageFrame title="Invite friends" onBack={() => setPage('root')}>
+          <InvitePage scope={scope} view={view} controller={controller} members={members} />
+        </PageFrame>
+      ) : page === 'members' ? (
+        <PageFrame title="Members" onBack={() => setPage('root')}>
+          <MembersPage view={view} controller={controller} members={members} />
+        </PageFrame>
+      ) : page === 'name-look' ? (
+        <PageFrame title="Name and look" onBack={() => setPage('root')}>
+          <NameAndLookPage view={view} controller={controller} state={state} onDone={() => setPage('root')} />
+        </PageFrame>
       ) : page === 'about' ? (
         <PageFrame title="About and guidelines" onBack={() => setPage('root')}>
           <Text variant="bodyS" color={content.ink2}>
@@ -217,5 +330,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: borderWidth.hairline,
     borderBottomColor: content.rule,
   },
+  rowWords: { flex: 1, minWidth: 0 },
   rowEnd: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
 });

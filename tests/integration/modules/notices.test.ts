@@ -21,6 +21,7 @@ import {
   joined,
   joinRoom,
   makeModerator,
+  makePrivateRoom,
   memberView,
   roomWorld,
   say,
@@ -411,11 +412,10 @@ describe('in-app notices for room mentions (real PostgreSQL)', () => {
     });
 
     it('carries neither figure and no setting for a room the person is only invited to', async () => {
-      const { roomId, slug } = await seedRoom(world, { joinRule: 'invite_only' });
       const founder = await seedFriend(world.db, world.friends);
-      await makeModerator(world, slug, founder);
       const friend = await seedFriend(world.db, world.friends);
       await befriend(world.friends, founder, friend);
+      const roomId = await makePrivateRoom(world, founder);
       unwrap(
         await world.rooms.invite(founder.authority, {
           version,

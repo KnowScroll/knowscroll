@@ -45,6 +45,7 @@ const room = {
   name: 'Machine learning room',
   description: 'How computers learn patterns from data.',
   topic: { kind: 'system' as const, id: 'machine-learning', label: 'Machine learning' },
+  kind: 'library' as const,
   joinRule: 'open' as const,
   status: 'open' as const,
 };
@@ -97,6 +98,21 @@ describe('a room preview (R01)', () => {
     expect(c.join).toHaveBeenCalledTimes(1);
   });
 
+  it('tells a person invited to a private room whose it is, and has no helpers to list', async () => {
+    const view = preview({
+      room: { ...room, name: 'Sunday gang', kind: 'private', joinRule: 'invite_only' },
+      inhabitants: [],
+      invited: true,
+      maker: { kind: 'person', personId: id(30), handle: 'ci.mira', displayName: 'Mira' },
+    });
+    await wrap(<PreviewBody view={view} controller={controller()} state={roomState()} />);
+    expect(
+      screen.getByText('Mira made this room. Only people they invite can join, and nobody here is an AI.'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('Who’s here to help')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Join room' })).toBeOnTheScreen();
+  });
+
   it('shows no moderator line when the room has none', async () => {
     await wrap(<PreviewBody view={preview()} controller={controller()} state={roomState()} />);
     expect(screen.queryAllByRole('text', { name: 'Moderator' })).toHaveLength(0);
@@ -104,7 +120,7 @@ describe('a room preview (R01)', () => {
 
   it.each([
     ['invite_only', 'This room is invite-only. Ask a member.'],
-    ['friend_of_member_needed', 'A friend of a member can join'],
+    ['full', 'This room is full'],
     ['profile_needed', 'Choose a name first'],
     ['paused', 'Paused by the moderator'],
     ['closed', 'This room is closed'],

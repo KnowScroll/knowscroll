@@ -69,8 +69,10 @@ import { makeInhabitantCommands } from '../application/inhabitant-commands.js';
 import { makeMemberCommands } from '../application/member-commands.js';
 import { makeMembersRead } from '../application/members-read.js';
 import type { RoomPorts } from '../application/ports.js';
+import { makePrivateRooms } from '../application/private-rooms.js';
 import { makeRoomCommands } from '../application/room-commands.js';
 import { makeRoomReads } from '../application/room-reads.js';
+import { PRIVATE_ROOM_DEFAULTS } from '../domain/kinds.js';
 import { makeSkyUseCases } from '../application/sky.js';
 import { makeStationReads } from '../application/stations.js';
 import { makeSummarise, type SummarisePorts } from '../application/summarise.js';
@@ -155,6 +157,11 @@ export interface RoomsDeps {
   readonly residentsEnabled?: boolean;
   /** The most stars a room earns on one UTC day (`KS_ROOMS_STARS_PER_DAY`, D-174): a process's configuration always names it, so none can fall back to another number. */
   readonly starsPerDay: number;
+  /**
+   * What a private room allows (`KS_ROOMS_PRIVATE_MAX_MEMBERS`, `KS_ROOMS_PRIVATE_PER_MAKER`). Only the API's commands read it; a
+   * process that leaves it out gets the design's defaults, which are what the settings default to.
+   */
+  readonly privateRooms?: { readonly maxMembers: number; readonly perMaker: number };
   readonly now?: () => Date;
   readonly newId?: () => string;
 }
@@ -213,9 +220,6 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
       },
     },
     friends: {
-      async accounts(scope, accountId, limit) {
-        return (await deps.readFriends(scope, accountId, { limit })).map((friend) => friend.accountId);
-      },
       async byPerson(scope, accountId, personId) {
         const [found] = await deps.readFriends(scope, accountId, { personId });
         return found?.accountId;
@@ -246,6 +250,7 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
     },
     residentsEnabled: deps.residentsEnabled ?? false,
     starsPerDay: deps.starsPerDay,
+    privateRooms: deps.privateRooms ?? PRIVATE_ROOM_DEFAULTS,
     enqueueCastDue: async (scope, job, startAfter) => {
       if (deps.enqueue === undefined) throw new Error('ROOMS_ENQUEUE_NOT_CONFIGURED');
       await deps.enqueue(scope, castDueQueue, job, {
@@ -282,6 +287,7 @@ export function roomUseCases(deps: RoomsDeps): RoomUseCases {
     ...makeChannels(ports),
     ...makeMembersRead(ports),
     ...makeRoomCommands(ports),
+    ...makePrivateRooms(ports),
     ...makeMemberCommands(ports),
     ...makeDiscussionCommands(ports),
     ...makeDiscussionReads(ports),
@@ -461,6 +467,7 @@ export function roomsProviders(tokens: {
           enqueue,
           residentsEnabled: config.roomResidentsEnabled,
           starsPerDay: config.roomStarsPerDay,
+          privateRooms: config.privateRooms,
         }),
     },
   ];

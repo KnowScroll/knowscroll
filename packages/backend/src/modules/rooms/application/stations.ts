@@ -48,7 +48,7 @@ export function makeStationReads(p: RoomPorts) {
         const catalogue = await p.catalogue.current();
         const stations = rows.flatMap((row) => {
           const place = placements.find(
-            (candidate) => candidate.topic.kind === row.room.topic.kind && candidate.topic.id === row.room.topic.id,
+            (candidate) => candidate.topic.kind === row.room.topic?.kind && candidate.topic.id === row.room.topic?.id,
           );
           if (place === undefined) return [];
           return [

@@ -78,7 +78,7 @@ function YourRoom({ item, current }: { readonly item: RoomListItem; readonly cur
   const focus = useFocusRing('onLight');
   const { identity } = item.room;
   const kind =
-    item.room.joinRule === 'invite_only'
+    item.room.kind === 'private'
       ? 'private'
       : item.room.joinRule === 'friends_of_members'
         ? 'friends’ room'
@@ -187,6 +187,7 @@ function Panes({
         view={view}
         controller={workspace.controller}
         state={workspace.state}
+        members={workspace.members}
         visible={menu}
         onClose={() => setMenu(false)}
       />

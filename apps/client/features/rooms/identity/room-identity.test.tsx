@@ -148,6 +148,7 @@ describe('a room in Talk', () => {
       name: 'History room',
       description: 'The past.',
       topic: { kind: 'system', id: 'history', label: 'History' },
+      kind: 'library',
       joinRule: 'open',
       status: 'open',
       ...(withFace ? { identity } : {}),

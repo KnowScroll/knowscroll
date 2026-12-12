@@ -18,7 +18,6 @@ export function libraryRoomSeeds(catalogue: CatalogueSnapshot): readonly RoomSee
     description: `${system.meaning} Bring questions, Reels and half-formed ideas.`,
     guidelines: GUIDELINES,
     topic: { kind: 'system', id: system.id },
-    joinRule: 'open',
     cast: DEFAULT_CAST,
   }));
 }

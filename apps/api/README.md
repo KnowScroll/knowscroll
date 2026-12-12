@@ -403,6 +403,10 @@ room's topics, sorted and tagged; a read), `POST /v1/rooms/discussions/useful` (
 `POST /v1/rooms/away/dismiss` (a command), and `POST /v1/rooms/inhabitants/ask` takes either a resident or an `about` message and a kind. Tests: `tests/integration/release/conversations-http.test.ts` runs the
 installed API, a typed client, a Socket.IO hint, recovery after a missed hint and the landing states.
 
+Private rooms (Rooms v6, #963) add five commands under `/v1/rooms/private/`: `create` (name, look, friends to invite), `rename`, `look`, `invites-open` and `members/remove`; the last four are the maker's alone. The
+sixth room a person tries to make is `limit_reached` in the use case and answers as the closed problem `UNPROCESSABLE_REQUEST`; every other refusal is the usual one. The use case reads `KS_ROOMS_PRIVATE_MAX_MEMBERS`,
+`KS_ROOMS_PRIVATE_PER_MAKER` and (from the next change) `KS_ROOMS_INVITE_LINK_DAYS` from `ApiConfig`.
+
 ### Content threads (#243, D-046)
 
 `ThreadsController` mounts private POSTs under `/v1/social/threads/`: `create`, `read`, `history`, `changes`, `send`,

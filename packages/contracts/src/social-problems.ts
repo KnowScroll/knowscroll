@@ -28,6 +28,8 @@ export const SocialProblemIssueSchema = z.strictObject({
         'thread',
         'root',
         'friendPersonIds',
+        'look',
+        'open',
         'name',
         'anchor',
         'startMs',

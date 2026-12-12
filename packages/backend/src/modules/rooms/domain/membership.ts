@@ -1,42 +1,50 @@
+import { RULES, type KindJoin, type RoomKind } from './kinds.js';
+
 /** Who may join a room, who may act in it, and what a moderator may do. No database, clock or crypto. */
 
-export type JoinRule = 'open' | 'friends_of_members' | 'invite_only';
+/**
+ * A room's status. `deleted` is not here on purpose: a deleted room is hidden from everyone and refuses every command, so no
+ * use case ever holds one. The adapters filter it out, and only the delete itself writes it.
+ */
 export type RoomStatus = 'open' | 'paused' | 'closed';
 export type RoomRole = 'member' | 'moderator';
 
-/** Why a person cannot join. `removed` and `closed` are final for the person; the others have a way forward. */
-export type JoinBlock = 'invite_only' | 'friend_of_member_needed' | 'profile_needed' | 'paused' | 'closed' | 'removed';
+/**
+ * Why a person cannot join. `removed` and `closed` are final for the person; the others have a way forward. `invite_only` is also
+ * what an engine room says: nobody asks to join one.
+ */
+export type JoinBlock = 'invite_only' | 'profile_needed' | 'paused' | 'closed' | 'removed' | 'full';
 
 /** What the caller's earlier place in the room was, if any. */
 export type EarlierPlace = 'never' | 'left' | 'removed';
 
 export interface JoinFacts {
-  readonly rule: JoinRule;
+  /** How the room's kind lets people in (`RULES[kind].join`). */
+  readonly rule: KindJoin;
   readonly status: RoomStatus;
   readonly earlier: EarlierPlace;
   /** The caller has a claimed sharing profile: members show by name, so a room needs one. */
   readonly hasProfile: boolean;
   /** A current member invited the caller and is still a member. */
   readonly invited: boolean;
-  /** The caller is a current friend of at least one current member. */
-  readonly friendOfMember: boolean;
+  /** The room already has the most members its kind allows. */
+  readonly full: boolean;
 }
 
 export type JoinDecision = { readonly allowed: true } | { readonly allowed: false; readonly reason: JoinBlock };
 
 /**
  * Whether a person who is not a member may join now. A removed person stays out, a closed or paused
- * room takes nobody, and an invitation opens the door of a room whose rule is not `open`. The profile
- * is asked last so the answer names the way in first.
+ * room takes nobody, and an invitation opens the door of an invite room. An engine room takes nobody who asks. A full room takes
+ * no one more. The profile is asked last so the answer names the way in first.
  */
 export function joinDecision(facts: JoinFacts): JoinDecision {
   if (facts.earlier === 'removed') return { allowed: false, reason: 'removed' };
   if (facts.status === 'closed') return { allowed: false, reason: 'closed' };
   if (facts.status === 'paused') return { allowed: false, reason: 'paused' };
-  const welcome =
-    facts.rule === 'open' || facts.invited || (facts.rule === 'friends_of_members' && facts.friendOfMember);
-  if (!welcome)
-    return { allowed: false, reason: facts.rule === 'invite_only' ? 'invite_only' : 'friend_of_member_needed' };
+  const welcome = facts.rule === 'open' || (facts.rule === 'invite' && facts.invited);
+  if (!welcome) return { allowed: false, reason: 'invite_only' };
+  if (facts.full) return { allowed: false, reason: 'full' };
   return facts.hasProfile ? { allowed: true } : { allowed: false, reason: 'profile_needed' };
 }
 
@@ -72,10 +80,11 @@ export type AiLevel = 'lively' | 'quieter' | 'off';
 export type NotifySetting = 'all' | 'mentions' | 'off';
 
 /**
- * The level a new member starts at: Lively in a room anyone can enter, Quieter in a room that is closed to
- * strangers. Their own choice replaces it and a person who comes back keeps what they chose.
+ * The level a new member starts at: Lively in a room anyone can enter, Quieter in an engine room (closed to strangers) and Off
+ * in a private room, which has no AI. Their own choice replaces it and a person who comes back keeps what they chose.
  */
-export const defaultAiLevel = (rule: JoinRule): AiLevel => (rule === 'open' ? 'lively' : 'quieter');
+export const defaultAiLevel = (kind: RoomKind): AiLevel =>
+  !RULES[kind].residents ? 'off' : RULES[kind].join === 'open' ? 'lively' : 'quieter';
 
 /** The words that stand in for a member's message when they keep their messages out of what AI reads. */
 export const KEPT_OUT_MESSAGE = "[a member's message]";

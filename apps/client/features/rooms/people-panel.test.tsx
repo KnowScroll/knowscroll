@@ -62,6 +62,13 @@ describe('the people panel (V5_P03, V6_D01)', () => {
     expect(inhabitants).toHaveLength(2);
   });
 
+  it('has no word of residents in a room that has none, not even in the footer', async () => {
+    const view = membersReady({ residents: [], memberCount: 3 });
+    await wrap(<PeoplePanel members={membersState({ view })} identity={undefined} />);
+    expect(screen.queryByRole('header', { name: 'Living here' })).toBeNull();
+    expect(screen.getByTestId('people-footer')).toHaveTextContent(/^3 members\.$/);
+  });
+
   it('waits and fails plainly', async () => {
     await wrap(<PeoplePanel members={{ phase: 'loading', view: undefined, offline: false }} identity={undefined} />);
     expect(screen.getByLabelText('Loading the people in this room')).toBeOnTheScreen();

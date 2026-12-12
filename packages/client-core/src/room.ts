@@ -2,6 +2,7 @@ import type {
   NewDebate,
   QuestionAsked,
   RoomAiLevel,
+  RoomKitDraft,
   RoomListItem,
   RoomNotify,
   RoomReports,
@@ -130,6 +131,17 @@ export interface RoomController {
   readonly startDiscussion: (start: StartDiscussion) => Promise<string | undefined>;
   /** A member invites a friend by their public person ID. */
   readonly invite: (friendPersonId: string) => Promise<boolean>;
+  /**
+   * The maker of a private room renames it. The room and Talk's list are read again, so the header and the row change. Returns
+   * whether the server accepted it.
+   */
+  readonly rename: (name: string) => Promise<boolean>;
+  /** The maker changes a private room's look; the room and Talk's list are read again. Returns whether it was accepted. */
+  readonly setLook: (look: RoomKitDraft) => Promise<boolean>;
+  /** The maker turns invitations by other members on or off; the view shows the new setting as soon as it is accepted. */
+  readonly setInvitesOpen: (open: boolean) => Promise<boolean>;
+  /** The maker removes a person from a private room; the room is read again. Returns whether it was accepted. */
+  readonly removeMember: (personId: string) => Promise<boolean>;
   /**
    * Changes the member's own AI level, keep-out choice, notifications or notice mark. The room's own settings in the view change
    * as soon as the server accepts it, and Talk's room list is read again. Returns whether it was accepted.
@@ -270,6 +282,39 @@ export function createRoom(options: RoomOptions): RoomController {
       const accepted = await command(`invite:${friendPersonId}`, (commandId) =>
         scope.api.rooms.invite({ version: VERSION, commandId, roomId, friendPersonId }),
       );
+      return accepted !== undefined;
+    },
+    async rename(name) {
+      const accepted = await command(`rename:${name}`, (commandId) =>
+        scope.api.rooms.rename({ version: VERSION, commandId, roomId, name }),
+      );
+      if (accepted === undefined) return false;
+      void scope.queryClient.invalidateQueries({ queryKey: roomListKey(scope) });
+      await load();
+      return true;
+    },
+    async setLook(look) {
+      const accepted = await command(`look:${JSON.stringify(look)}`, (commandId) =>
+        scope.api.rooms.setLook({ version: VERSION, commandId, roomId, look }),
+      );
+      if (accepted === undefined) return false;
+      void scope.queryClient.invalidateQueries({ queryKey: roomListKey(scope) });
+      await load();
+      return true;
+    },
+    async setInvitesOpen(open) {
+      const accepted = await command(`invites-open:${String(open)}`, (commandId) =>
+        scope.api.rooms.setInvitesOpen({ version: VERSION, commandId, roomId, open }),
+      );
+      if (accepted === undefined) return false;
+      if (state.view?.status === 'member') publish({ view: { ...state.view, invitesOpen: accepted.open } });
+      return true;
+    },
+    async removeMember(personId) {
+      const accepted = await command(`remove:${personId}`, (commandId) =>
+        scope.api.rooms.removeMember({ version: VERSION, commandId, roomId, personId }),
+      );
+      if (accepted !== undefined) await load();
       return accepted !== undefined;
     },
     async setPreferences(change) {

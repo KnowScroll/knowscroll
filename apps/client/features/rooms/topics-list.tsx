@@ -60,9 +60,12 @@ function Chip({
 function DiscussionRow({
   roomId,
   item,
+  pinnedBy,
   closeSheet,
 }: {
   readonly roomId: string;
+  /** Who pins in this room: "the moderator" of a library room, "the maker" of a private one. */
+  readonly pinnedBy: string;
   readonly item: RoomDiscussionSummary & Partial<Pick<RoomTopicItem, 'usefulCount'>>;
   /** The sheet this list sits in, closed before the discussion opens. */
   readonly closeSheet?: (() => void) | undefined;
@@ -94,7 +97,7 @@ function DiscussionRow({
   return (
     <Pressable
       role="link"
-      accessibilityLabel={`${item.pinned ? 'Pinned by the moderator. ' : ''}${item.title}, ${subtitle}`}
+      accessibilityLabel={`${item.pinned ? `Pinned by ${pinnedBy}. ` : ''}${item.title}, ${subtitle}`}
       onPress={() => (closeSheet === undefined ? router.push(href) : closeThen(closeSheet, () => router.push(href)))}
       style={[styles.row, item.pinned ? styles.rowPinned : null]}
       testID={`discussion-${item.discussionId}`}
@@ -103,7 +106,7 @@ function DiscussionRow({
         <View style={styles.pinnedLabel}>
           <Icon name="shield" size={12} color={content.freshInk} />
           <Text variant="metaS" color={content.freshInk}>
-            Pinned by the moderator
+            {`Pinned by ${pinnedBy}`}
           </Text>
         </View>
       ) : null}
@@ -168,6 +171,7 @@ export function TopicsList({
   const [tag, setTag] = useState<RoomTopicTag>();
   // The forum list (sorted, filtered, with figures) is read apart from the room; until it arrives the room's own list stands.
   const pinned = pinnedOnly === true;
+  const privateRoom = view.room.kind === 'private';
   const forum = useRoomTopics(scope, view.room.roomId, {
     sort,
     tag,
@@ -233,7 +237,7 @@ export function TopicsList({
           </Text>
           <Text variant="meta" color={content.ink2}>
             {pinned
-              ? 'A moderator can pin a discussion to the top of the room.'
+              ? `${privateRoom ? 'The maker' : 'A moderator'} can pin a discussion to the top of the room.`
               : 'Start a topic from any message, or with New topic. People who join will find it here.'}
           </Text>
         </View>
@@ -241,7 +245,12 @@ export function TopicsList({
         <View role="list" accessibilityLabel="Discussions in this room" style={styles.rows}>
           {items.map((item) => (
             <View key={item.discussionId} role="listitem">
-              <DiscussionRow roomId={view.room.roomId} item={item} closeSheet={closeSheet} />
+              <DiscussionRow
+                roomId={view.room.roomId}
+                item={item}
+                pinnedBy={privateRoom ? 'the maker' : 'the moderator'}
+                closeSheet={closeSheet}
+              />
             </View>
           ))}
         </View>

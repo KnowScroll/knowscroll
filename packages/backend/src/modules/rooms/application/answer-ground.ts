@@ -14,14 +14,14 @@ import {
 } from '../domain/answer-support.js';
 import { KEPT_OUT_MESSAGE, KEPT_OUT_TOPIC } from '../domain/membership.js';
 import type { ContributionMaterial } from './inhabitant-role.js';
-import type { RoomRow } from './ports.js';
+import type { RoomTopic } from './ports.js';
 
 /**
  * The library passages a resident may rest an answer on (D-301): read from admitted library Scrolls under the room's topic and
  * chosen by code for the words being answered. Reads shared public content outside every transaction; nothing here names a
  * person, a room or a message to the library.
  */
-export type ReadGround = (topic: RoomRow['topic'], about: string) => Promise<readonly GroundPassage[]>;
+export type ReadGround = (topic: RoomTopic, about: string) => Promise<readonly GroundPassage[]>;
 
 /** How many Scrolls of the topic one answer looks through. */
 const SCROLLS_READ = 100;

@@ -40,6 +40,7 @@ function listItem(roomId: string, patch: Partial<RoomListItem> = {}): RoomListIt
       name: roomId === roomA ? 'Black Hole Hours' : 'Space room',
       description: 'Stars.',
       topic: { kind: 'system', id: 'astronomy', label: 'Astronomy' },
+      kind: 'library',
       joinRule: 'open',
       status: 'open',
     },
