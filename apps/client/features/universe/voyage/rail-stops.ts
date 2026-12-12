@@ -6,7 +6,7 @@
 import { separateTargets, type TargetBox } from '../space/separate-targets';
 import type { UniverseView } from '../universe-layout';
 import type { UniverseMapSession } from '../universe-session';
-import type { Stop } from './ladder';
+import type { GalaxyAt, Stop } from './ladder';
 
 /** A stop the rail lists, outermost first. */
 export interface RailStop {
@@ -56,7 +56,10 @@ export interface RailReach {
   readonly web?: boolean;
   /** Your stars have groups (#871): the supercluster and the cluster stand where "First stars" was. */
   readonly groups?: boolean;
-  /** The star you are at or in is a galaxy (#928; only the developer gallery so far): listed once you are in it. */
+  /**
+   * You are in a galaxy of your own universe (#928): at it, at its black hole, at one of its stars or at a planet of one.
+   * "Galaxy" is listed only then (a universe with no galaxy never lists it), and a star of a galaxy has no ground.
+   */
   readonly galaxy?: boolean;
 }
 
@@ -109,6 +112,8 @@ export interface OuterSwitch {
    * your stars have no groups.
    */
   readonly enterGroup?: (level: 'supercluster' | 'cluster') => void;
+  /** Out of the black hole's stop to its galaxy; absent where there is no galaxy. */
+  readonly leaveHeart?: () => void;
 }
 
 /**
@@ -122,8 +127,11 @@ export function goToStop(
   at: Stop,
   stop: Stop,
   outer: OuterSwitch | null,
+  galaxy: GalaxyAt | null = null,
 ): boolean {
   if (stop === at) return false;
+  // A topic of a galaxy is one of its stars: the rail's "Star" is that topic, "Galaxy" is the system it is a star of.
+  const inGalaxy = view.kind === 'planet' && galaxy?.galaxies.has(view.planet.parentId) === true;
   switch (stop) {
     case 'outer': {
       if (outer === null) return false;
@@ -151,12 +159,19 @@ export function goToStop(
       }
       return climbToUniverse(session, view);
     case 'galaxy':
-      // No map has a galaxy yet (#928): the gallery that draws one goes to its own stops.
+      // From a topic or a facet of a galaxy up to the galaxy; from its heart out of the heart.
+      if (view.kind === 'planet' && inGalaxy) return session.focus(view.planet.parentId);
+      if (view.kind === 'system' && galaxy?.galaxies.has(view.system.objectId) === true && galaxy.heart) {
+        outer?.leaveHeart?.();
+        return outer?.leaveHeart !== undefined;
+      }
       return false;
     case 'star':
+      if (view.kind === 'planet' && inGalaxy) return session.focus(view.planet.objectId);
       return view.kind === 'planet' ? session.focus(view.planet.parentId) : false;
     case 'planet':
-      return view.kind === 'planet' ? session.focus(view.planet.objectId) : false;
+      // A facet is chosen by tapping it: the rail does not know which one.
+      return view.kind === 'planet' && !inGalaxy ? session.focus(view.planet.objectId) : false;
     case 'ground':
       return view.kind === 'planet' && !view.landed ? session.land() : false;
   }

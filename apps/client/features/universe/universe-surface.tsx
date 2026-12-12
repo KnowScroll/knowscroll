@@ -60,10 +60,13 @@ import {
   groupInView,
   nameOfGroup,
   outwardOfGroup,
+  ownGalaxies,
   superclusterOfGroup,
   systemOfPlace,
 } from './voyage/groups/group-view';
 import { usePlaceGroups } from './voyage/groups/use-place-groups';
+import { galaxyWords } from './voyage/galaxy/galaxy-words';
+import { climbOneStop } from './voyage/ladder';
 import { useOuterFriends } from './voyage/outer/use-outer-friends';
 import { NoteLine } from './voyage/note-line';
 import { PlanetMapScreen } from './voyage/maps/planet-map-screen';
@@ -303,6 +306,24 @@ export function UniverseSurface({
     hasWeb && groupsRead !== null && view.kind === 'system'
       ? nameOfGroup(groupsRead.groups, groupsRead.groups.starIn.get(view.system.objectId)?.cluster ?? '')
       : undefined;
+  // Inside a galaxy (#928; your own Universe, 3D drawn, the groups read naming one): the header says what the gallery's did.
+  const galaxies = hasWeb ? ownGalaxies(groupsRead?.groups ?? null, Boolean(visitor)) : null;
+  const galaxyHeaderOf = (shown: UniverseView) => {
+    if (galaxies === null || galaxies.size === 0 || outer === null) return undefined;
+    const system =
+      shown.kind === 'system' ? shown.system.objectId : shown.kind === 'planet' ? shown.planet.parentId : null;
+    const words = galaxyWords(shown, galaxies, outerState.heart, index, starBackName ?? OWN_UNIVERSE_NAME);
+    if (words === undefined || system === null) return undefined;
+    return {
+      title: words.title,
+      line: words.line,
+      backLabel: words.back,
+      onBack: () => {
+        if (outerState.heart) outer.store.leaveHeart();
+        else climbOneStop(session, shown, galaxies);
+      },
+    };
+  };
   const turnSimple = (on: boolean) => {
     if (!on) setUnavailable(null);
     session.setSimple(on);
@@ -580,6 +601,7 @@ export function UniverseSurface({
               }
             : {})}
           {...(starBackName !== undefined && shown.kind === 'system' ? { starBack: starBackName } : {})}
+          {...(galaxyHeaderOf(shown) === undefined ? {} : { galaxy: galaxyHeaderOf(shown)! })}
           {...(groupStop !== null && groupsRead !== null && outer !== null && shown.kind === 'universe'
             ? {
                 group: {

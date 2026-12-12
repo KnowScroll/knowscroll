@@ -9,6 +9,7 @@ import {
   indexGroups,
   nameOfGroup,
   outwardOfGroup,
+  ownGalaxies,
   sameGroups,
   specsOf,
   superclusterAt,
@@ -199,5 +200,33 @@ describe('the system a place is in', () => {
     expect(systemOfPlace(byId, undefined)).toBeNull();
     expect(systemOfPlace(byId, 'ghost')).toBeNull();
     expect(systemOfPlace(byId, 'orphan')).toBeNull();
+  });
+});
+
+describe('the galaxies of a groups read (#928)', () => {
+  const galaxy = (systemId: string) => ({ systemId, formedAt: '2026-12-01T10:00:00.000Z' });
+  const withGalaxies = (...ids: string[]): GroupsRead => ({ ...read, galaxies: ids.map(galaxy) });
+
+  it('holds the systems the read names as galaxies, and only those the read also holds as stars', () => {
+    expect(indexGroups(withGalaxies('s2', 's3'))!.galaxies).toEqual(new Set(['s2', 's3']));
+    expect(indexGroups(withGalaxies('ghost'))!.galaxies.size).toBe(0);
+    expect(groups.galaxies.size).toBe(0);
+  });
+
+  it('keeps a re-read that learned nothing the same, and sees a galaxy that joined as a change', () => {
+    expect(sameGroups(withGalaxies('s2'), withGalaxies('s2'))).toBe(true);
+    expect(sameGroups(withGalaxies('s2'), withGalaxies())).toBe(false);
+    expect(sameGroups(withGalaxies('s2'), withGalaxies('s3'))).toBe(false);
+    expect(
+      sameGroups(withGalaxies('s2'), { ...withGalaxies('s2'), galaxies: [{ ...galaxy('s2'), formedAt: 'later' }] }),
+    ).toBe(true);
+  });
+
+  it('is your own Universe’s only: a friend’s never has one, whatever the groups in hand hold', () => {
+    const own = indexGroups(withGalaxies('s2'))!;
+    expect(ownGalaxies(own, false)).toEqual(new Set(['s2']));
+    expect(ownGalaxies(own, true)).toBeNull();
+    expect(ownGalaxies(groups, false)).toBeNull();
+    expect(ownGalaxies(null, false)).toBeNull();
   });
 });

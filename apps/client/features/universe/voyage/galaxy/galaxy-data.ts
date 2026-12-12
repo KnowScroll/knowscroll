@@ -12,7 +12,8 @@
 import { seededRandom } from '../../space/paint';
 import type { HazeFamily, PlanetType } from '../../space/planet-genome';
 import type { SpacePlanetDefinition, SpaceSystemDefinition } from '../../space/space-definition';
-import type { UniverseIndex } from '../../universe-layout';
+import type { SpaceAnchor } from '../../space/space-surface';
+import type { VoyageTarget } from '../ladder';
 import type { Vec3 } from '../../space/camera-rig';
 import { GALAXY_TURN_RATE, galaxyShape, starSlot } from './galaxy-shape';
 import { leanFor, placeOnGalaxy, planetOnDisc, SCALE_A, type GalaxyScale } from './galaxy-stops';
@@ -155,4 +156,34 @@ export function galaxyKey(world: GalaxyWorldData): string {
         `${star.id}:${star.name}:${star.calm === true ? 1 : 0}:${star.planets.map((p) => `${p.id}.${p.name}`).join(',')}`,
     ),
   ].join('|');
+}
+
+/**
+ * Whether a place the galaxy layer drew is named (and a button) at `target`: at the galaxy the stars (its topics), at one of
+ * them the planets (its facets) of that star alone. Nothing else of a galaxy is named from another stop of it; the layer's
+ * anchors carry their star's id as `systemId` for a planet, and the galaxy's for a star.
+ */
+export function galaxyAnchorNamed(anchor: SpaceAnchor, target: Pick<VoyageTarget, 'stop' | 'systemId' | 'planetId'>): boolean {
+  if (target.stop === 'galaxy') return anchor.kind === 'system' && anchor.systemId === target.systemId;
+  if (target.stop === 'star' && target.planetId !== null)
+    return anchor.kind === 'planet' && anchor.systemId === target.planetId;
+  return false;
+}
+
+/**
+ * The real galaxies of a map, for the camera and the layer: `galaxyIds` are the systems the groups read names (in the order
+ * they formed, which turns and tips each disc), `systems` the map's definitions, and `facetsOf` each topic's regions. A galaxy
+ * whose system the map does not draw yet is left out. The key is the same for the same galaxies as drawn.
+ */
+export function galaxyWorldsOf(
+  galaxyIds: readonly string[],
+  systems: readonly SpaceSystemDefinition[],
+  facetsOf: ReadonlyMap<string, readonly { readonly objectId: string; readonly label: string }[]>,
+): { readonly key: string; readonly worlds: readonly GalaxyWorldData[] } {
+  const byId = new Map(systems.map((system) => [system.id, system] as const));
+  const worlds = galaxyIds.flatMap((id, among) => {
+    const system = byId.get(id);
+    return system === undefined ? [] : [galaxyWorldOf(system, facetsOf, among, system.position)];
+  });
+  return { key: worlds.map(galaxyKey).join('||'), worlds };
 }

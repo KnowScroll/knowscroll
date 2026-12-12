@@ -69,6 +69,7 @@ function backWithOuter(
   outer: OuterStop,
   groupsAt: GroupsAt,
   overStop: OverStop,
+  galaxies: ReadonlySet<string> | null,
 ): UniverseViewSession {
   // The step Back takes now. A group stop is the whole universe's: at a star or below Back is the session's own.
   const stepOf = (): BackStep => {
@@ -77,6 +78,11 @@ function backWithOuter(
   };
   // One stop at a time: the list, then the outer stop down to the web (where there is one), then the web down to your stars.
   const stepBack = (): boolean => {
+    // The heart of a galaxy (its black hole) is a stop of the galaxy: Back comes out of it to the galaxy first.
+    if (outer.getState().heart) {
+      outer.leaveHeart();
+      return true;
+    }
     // The web is reachable with the ship's sheet open over it, which the surface holds: it is put away before the stop is left.
     if (outer.getState().web && overStop.close()) return true;
     const step = stepOf();
@@ -102,9 +108,9 @@ function backWithOuter(
   };
   return {
     ...session,
-    canBack: () => hasBackStep(stepOf()) || session.canBack(),
+    canBack: () => outer.getState().heart || hasBackStep(stepOf()) || session.canBack(),
     back: () => stepBack() || session.back(),
-    escape: () => stepBack() || escapeOneStop(session),
+    escape: () => stepBack() || escapeOneStop(session, galaxies),
     subscribe: (listener) => {
       const stopSession = session.subscribe(listener);
       const stopOuter = outer.subscribe(listener);
@@ -200,7 +206,7 @@ export function SignedInUniverse({ scope }: { scope: AccountScope }) {
             groups: placeGroups.groups,
             inView: groupInView(placeGroups.groups, outerHere.getState().group, lastSystemId),
           };
-    return backWithOuter(session, outerHere, groupsAt, overStop);
+    return backWithOuter(session, outerHere, groupsAt, overStop, placeGroups?.groups.galaxies ?? null);
   }, [session, outerHere, placeGroups, lastSystemId, overStop]);
   useUniverseBack(backSession, foreground, trial.on);
   // Home from a friend's Universe by the film: the new look's stage falls into where you are, as theirs did on the way out.

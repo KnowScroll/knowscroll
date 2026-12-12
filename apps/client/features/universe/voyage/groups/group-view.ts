@@ -91,6 +91,14 @@ export function sameGroups(a: GroupsRead | null, b: GroupsRead | null): boolean 
   );
 }
 
+/**
+ * The galaxies of your own Universe (#928): none for a friend's, whatever the groups in hand hold (a visit's read has none, and
+ * the galaxy path is reached only for your own scope), and none for a universe with none. The one place the screen asks.
+ */
+export function ownGalaxies(groups: GroupIndex | null, visitor: boolean): ReadonlySet<string> | null {
+  return visitor || groups === null || groups.galaxies.size === 0 ? null : groups.galaxies;
+}
+
 /** A group's name; nothing for an id the read does not hold. */
 export const nameOfGroup = (groups: GroupIndex, id: string): string | undefined => groups.names.get(id);
 
