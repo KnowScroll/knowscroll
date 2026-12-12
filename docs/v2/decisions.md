@@ -6012,6 +6012,9 @@ this branch (D-480 is the last on `dev` at `966910a6`); the coordinator renumber
   (2) The height a program asked for (`kit.finish`) is measured and reported but not stored, so a figure is still laid out twice as in D-480. (3) One
   program a picture: a second `make` replaces the first. (4) Only Chromium has run a program; the reader's other browsers are D-480's open point.
 - **Reversible.** Remove the world from `ks_v2_live_picture_writer_worlds` (the command refuses) or `retire` a stored program. Nothing else changes for a reader.
+- **Amended 12 Dec 2026 (owner).** Dev's writer cap is 100 requests and 3,000,000 tokens a UTC day (was 36 and 1,200,000). Five runs on 12 Dec used 6 to 9
+  requests and about 22,000 tokens a request, so the old cap held four pictures a day and stopped the fourth of five. The production scope's and the world's
+  caps still bound it.
 
 ## D-481 · 2026-12-11 · Machine learning gains Recommender systems, Reinforcement learning and Model evaluation, with 12 recipes (#895)
 

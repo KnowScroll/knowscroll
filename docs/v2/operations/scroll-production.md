@@ -757,7 +757,7 @@ revision now), `document_unreadable`, `not_a_mechanism`, `no_such_picture`, `pic
 | Setting | Default | What it is |
 | --- | --- | --- |
 | `KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS`, `KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS` | 120000, 900000 | the idle limit and overall ceiling of the writer's streamed call (D-485), bounds 10 to 240 s and 60 s to 30 min |
-| `KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY`, `..._TOKENS_PER_DAY` | none (the command refuses) | the writer's own role cap, `content.live-picture-writer`; dev: 36 requests and 1,200,000 tokens a UTC day, about four pictures. The production scope's and the world's caps bound it too, and the judge has its own (`KS_REASONING_PICTURE_JUDGE_*`, 40 requests, 400,000 tokens) |
+| `KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY`, `..._TOKENS_PER_DAY` | none (the command refuses) | the writer's own role cap, `content.live-picture-writer`; dev: 100 requests and 3,000,000 tokens a UTC day, about eleven pictures. The production scope's and the world's caps bound it too, and the judge has its own (`KS_REASONING_PICTURE_JUDGE_*`, 40 requests, 400,000 tokens) |
 | `KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1`, `ANTHROPIC_API_KEY` | off | the Sonnet judge, as for the Sonnet Scroll writer (D-477): the key comes from the shell's environment as for `produce-scroll --writer anthropic` |
 | `KS_LIVE_PICTURES_ENABLED=1` | off | already on for dev; the command is refused where it is not |
 | `KS_LIVE_PICTURE_CHROME_PATH` | `/usr/bin/google-chrome` | the Chrome to drive: the one the `cutroom_v2` role installs, with its AppArmor profile |
