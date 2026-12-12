@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { createShipLayer, parseSvgPath, SHIP_PATHS } from './ship-layer';
+import { SHIP_PATHS } from './ship-art';
+import { createShipLayer, parseSvgPath } from './ship-layer';
 import type { DrawnShip } from './ship-motion';
 
 const SHIP: DrawnShip = { x: 100, y: 200, size: 32, heading: 0.3, flame: 0.5, alpha: 1 };
