@@ -5,13 +5,11 @@ import {
   createMomentState,
   momentAt,
   momentSeconds,
-  MOMENT_VERSIONS,
   planMoment,
   REACH_END,
   REDUCED_HOLD,
   type MomentInput,
   type MomentPlan,
-  type MomentVersion,
 } from './galaxy-moment';
 import { galaxyShape, starSlot } from './galaxy-shape';
 import { galaxyDistances, SCALE_A } from './galaxy-stops';
@@ -20,10 +18,9 @@ const SHAPE = galaxyShape('Machine learning', 0);
 const SCENE_START = 4;
 
 /** The star the sample galaxy was: planets on the first three bands of orbit, as the layout puts them. */
-function inputOf(version: MomentVersion, count: number, reducedMotion = false): MomentInput {
+function inputOf(count: number, reducedMotion = false): MomentInput {
   const orbits = [1.5, 2.15, 2.8];
   return {
-    version,
     planets: Array.from({ length: count }, (_, ordinal) => ({
       radius: orbits[ordinal % 3]! + Math.floor(ordinal / 3) * 0.3,
       startAngle: 1.7 + ordinal * 2.1,
@@ -35,8 +32,7 @@ function inputOf(version: MomentVersion, count: number, reducedMotion = false): 
   };
 }
 
-const planOf = (version: MomentVersion, count = 4, reducedMotion = false): MomentPlan =>
-  planMoment(inputOf(version, count, reducedMotion));
+const planOf = (count = 4, reducedMotion = false): MomentPlan => planMoment(inputOf(count, reducedMotion));
 
 /** The state `seconds` into the moment, the scene being `SCENE_START` when it began. */
 function at(plan: MomentPlan, seconds: number, scene = SCENE_START + seconds) {
@@ -53,15 +49,15 @@ const rounded = (state: unknown): unknown =>
     ),
   );
 
-describe.each(MOMENT_VERSIONS)('version %s of the moment a star becomes a galaxy', (version) => {
-  it.each([3, 4, 6])('takes between 5 and 8 seconds with %i stars', (count) => {
-    const { seconds } = planOf(version, count);
-    expect(seconds).toBeGreaterThanOrEqual(5);
+describe('the moment a star becomes a galaxy', () => {
+  it.each([3, 4, 6])('takes between 6 and 8 seconds with %i stars', (count) => {
+    const { seconds } = planOf(count);
+    expect(seconds).toBeGreaterThanOrEqual(6);
     expect(seconds).toBeLessThanOrEqual(8);
   });
 
   it('starts at the star: its sun whole, its planets on their orbits, nothing of the galaxy shown, the camera at the star stop', () => {
-    const plan = planOf(version);
+    const plan = planOf();
     const start = at(plan, 0);
     expect(start.stage).toBe('before');
     expect(start.done).toBe(false);
@@ -83,7 +79,7 @@ describe.each(MOMENT_VERSIONS)('version %s of the moment a star becomes a galaxy
   });
 
   it('ends at the finished galaxy: every layer whole, every star on its arm, the sun and the planets gone', () => {
-    const plan = planOf(version);
+    const plan = planOf();
     const end = at(plan, plan.seconds);
     expect(end.stage).toBe('after');
     expect(end.done).toBe(true);
@@ -110,7 +106,7 @@ describe.each(MOMENT_VERSIONS)('version %s of the moment a star becomes a galaxy
   });
 
   it('leaves the galaxy exactly as the plain galaxy page draws it at its stop, so nothing pops when it ends', () => {
-    const plan = planOf(version);
+    const plan = planOf();
     const distances = galaxyDistances(SCALE_A, { width: 390, height: 844 });
     const input = { distance: distances.galaxy, galaxyPx: 170, holePx: 6.5, distances };
     expect(galaxyLook({ ...input, shares: at(plan, plan.seconds).look })).toEqual(galaxyLook(input));
@@ -119,7 +115,7 @@ describe.each(MOMENT_VERSIONS)('version %s of the moment a star becomes a galaxy
   it('holds back what the moment has not shown yet, and the cluster’s other stars stay whole until it steps them back', () => {
     const distances = galaxyDistances(SCALE_A, { width: 390, height: 844 });
     const input = { distance: distances.galaxy, galaxyPx: 170, holePx: 6.5, distances };
-    const start = galaxyLook({ ...input, shares: at(planOf(version), 0).look });
+    const start = galaxyLook({ ...input, shares: at(planOf(), 0).look });
     expect(start).toMatchObject({ haze: 0, points: 0, hole: 0, starNames: 0, heartName: 0, neighbours: 1 });
     const half = galaxyLook({ ...input, shares: { haze: 0.5, points: 0.5, hole: 0.5, names: 0.5, dim: 0.5 } });
     const whole = galaxyLook(input);
@@ -129,11 +125,8 @@ describe.each(MOMENT_VERSIONS)('version %s of the moment a star becomes a galaxy
   });
 
   it('goes through the named stages in order, and never back', () => {
-    const plan = planOf(version);
-    const order =
-      version === 'a'
-        ? ['before', 'ignite', 'collapse', 'form', 'settle', 'after']
-        : ['before', 'collapse', 'ignite', 'form', 'settle', 'after'];
+    const plan = planOf();
+    const order = ['before', 'ignite', 'collapse', 'form', 'settle', 'after'];
     let last = 0;
     const seen = new Set<string>();
     for (let step = 0; step <= 600; step += 1) {
@@ -147,7 +140,7 @@ describe.each(MOMENT_VERSIONS)('version %s of the moment a star becomes a galaxy
   });
 
   it('is done only when the galaxy is there, and a state past the end is the end', () => {
-    const plan = planOf(version);
+    const plan = planOf();
     expect(at(plan, plan.seconds - 0.05).done).toBe(false);
     expect(at(plan, plan.seconds).done).toBe(true);
     const later = at(plan, plan.seconds + 5);
@@ -156,7 +149,7 @@ describe.each(MOMENT_VERSIONS)('version %s of the moment a star becomes a galaxy
   });
 
   it('never moves a star or a layer in a jump: a thirtieth of a second changes nothing by more than a little', () => {
-    const plan = planOf(version, 6);
+    const plan = planOf(6);
     let previous = at(plan, 0);
     for (let frame = 1; frame <= plan.seconds * 30; frame += 1) {
       const now = at(plan, frame / 30);
@@ -175,7 +168,7 @@ describe.each(MOMENT_VERSIONS)('version %s of the moment a star becomes a galaxy
   });
 
   it('says one sentence at a time: the star has outgrown one star, then it is a galaxy, and the second is kept after the end', () => {
-    const plan = planOf(version);
+    const plan = planOf();
     let sawFirst = false;
     let sawSecond = false;
     let order = 0;
@@ -200,7 +193,7 @@ describe.each(MOMENT_VERSIONS)('version %s of the moment a star becomes a galaxy
   });
 
   it('fills the same state again and again and never makes another', () => {
-    const plan = planOf(version);
+    const plan = planOf();
     const out = createMomentState(plan.count);
     const stars = out.stars;
     const first = out.stars[0];
@@ -210,7 +203,7 @@ describe.each(MOMENT_VERSIONS)('version %s of the moment a star becomes a galaxy
   });
 
   it('is the same state however it is reached: a seek, a replay and a skip all call the same function', () => {
-    const plan = planOf(version);
+    const plan = planOf();
     const direct = at(plan, plan.seconds * 0.6);
     const replayed = createMomentState(plan.count);
     momentAt(plan, 1, SCENE_START + 1, replayed);
@@ -219,7 +212,7 @@ describe.each(MOMENT_VERSIONS)('version %s of the moment a star becomes a galaxy
   });
 
   it('shows two stills under reduced motion, the star and then the galaxy, with nothing between them', () => {
-    const plan = planOf(version, 4, true);
+    const plan = planOf(4, true);
     expect(plan.seconds).toBe(REDUCED_HOLD);
     const before = at(plan, 0, SCENE_START);
     const during = at(plan, REDUCED_HOLD - 0.01, SCENE_START);
@@ -239,75 +232,46 @@ describe.each(MOMENT_VERSIONS)('version %s of the moment a star becomes a galaxy
   });
 });
 
-describe('the three versions are different moments', () => {
-  const first = (version: MomentVersion, stage: string, count = 4): number => {
-    const plan = planOf(version, count);
+describe('the order of the moment', () => {
+  const first = (stage: string, count = 4): number => {
+    const plan = planOf(count);
     for (let step = 0; step <= plan.seconds * 100; step += 1)
       if (at(plan, step / 100).stage === stage) return step / 100;
     return Infinity;
   };
 
-  it('ignites the planets before the sun falls in version a, and the sun first in version b', () => {
-    expect(first('a', 'ignite')).toBeLessThan(first('a', 'collapse'));
-    expect(first('b', 'collapse')).toBeLessThan(first('b', 'ignite'));
+  it('ignites the planets before the sun falls in', () => {
+    expect(first('ignite')).toBeLessThan(first('collapse'));
   });
 
-  it('ignites the planets in the order they formed in version a, and from the middle outward in version c', () => {
-    // Six planets on three orbits twice: the third (2.8) is a later planet than the fourth (1.8).
-    const swap = (version: MomentVersion, ordinal: number): number => {
-      const plan = planOf(version, 6);
+  it('ignites the planets in the order they formed', () => {
+    const plan = planOf(6);
+    const born = (ordinal: number): number => {
       for (let step = 0; step <= plan.seconds * 200; step += 1)
         if (at(plan, step / 200).stars[ordinal]!.star > 0.5) return step / 200;
       return Infinity;
     };
-    for (let ordinal = 1; ordinal < 6; ordinal += 1) expect(swap('a', ordinal)).toBeGreaterThan(swap('a', ordinal - 1));
-    expect(swap('c', 3)).toBeLessThan(swap('c', 2));
-    expect(swap('c', 0)).toBeLessThan(swap('c', 1));
+    for (let ordinal = 1; ordinal < 6; ordinal += 1) expect(born(ordinal)).toBeGreaterThan(born(ordinal - 1));
   });
 
-  it('winds the planets out as planets in version b, which ignite only as they land', () => {
-    const plan = planOf('b');
-    const mid = at(plan, 3.6);
-    mid.stars.forEach((star) => {
-      expect(star.planet).toBe(1);
-      expect(star.star).toBe(0);
-    });
-    const slot = plan.slotPolar[0]!;
-    const moved = Math.hypot(mid.stars[0]!.x, mid.stars[0]!.z);
-    expect(Math.abs(moved - slot.radius)).toBeLessThan(Math.abs(plan.planets[0]!.radius - slot.radius) + 0.01);
-  });
-
-  it('gathers and flashes once before anything else shows in version c', () => {
-    const plan = planOf('c');
-    expect(at(plan, 1.0).sun.body).toBeLessThan(0.7);
-    expect(at(plan, 1.25).sun.bloom).toBeGreaterThan(3);
-    expect(at(plan, 1.0).look.points).toBe(0);
-    expect(at(plan, 1.0).stars.every((star) => star.star === 0)).toBe(true);
-  });
-
-  it('draws the camera in before it pulls back in versions b and c, and only back in version a', () => {
-    for (const version of ['b', 'c'] as const) {
-      const plan = planOf(version);
-      const shares = Array.from({ length: 300 }, (_, step) => at(plan, (step / 300) * plan.seconds).camera);
-      expect(Math.min(...shares)).toBeLessThan(-0.5);
-    }
-    const plan = planOf('a');
+  it('keeps the camera at the star while the planets ignite and the sun falls, then draws it back, never past the galaxy stop', () => {
+    const plan = planOf();
     const shares = Array.from({ length: 300 }, (_, step) => at(plan, (step / 300) * plan.seconds).camera);
     expect(Math.min(...shares)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...shares)).toBeLessThanOrEqual(1 + 1e-9);
+    expect(at(plan, first('collapse') - 0.4).camera).toBe(0);
   });
 
   it('keeps every star inside the galaxy’s reach all the way', () => {
-    for (const version of MOMENT_VERSIONS) {
-      const plan = planOf(version, 6);
-      for (let step = 0; step <= 300; step += 1)
-        for (const star of at(plan, (step / 300) * plan.seconds).stars)
-          expect(Math.hypot(star.x, star.z)).toBeLessThan(STAR_REACH);
-    }
+    const plan = planOf(6);
+    for (let step = 0; step <= 300; step += 1)
+      for (const star of at(plan, (step / 300) * plan.seconds).stars)
+        expect(Math.hypot(star.x, star.z)).toBeLessThan(STAR_REACH);
   });
 });
 
 describe('skipping', () => {
-  const plan = planOf('a');
+  const plan = planOf();
 
   it('runs from when it began, never before', () => {
     expect(momentSeconds(plan, 4.5, 4, null)).toBe(0);
@@ -322,7 +286,7 @@ describe('skipping', () => {
   });
 
   it('is the end under reduced motion too: the second still', () => {
-    const reduced = planOf('a', 4, true);
+    const reduced = planOf(4, true);
     expect(at(reduced, momentSeconds(reduced, 4, 5, 5)).done).toBe(true);
     expect(at(reduced, momentSeconds(reduced, 4, 5, 5)).caption).toEqual({ line: 2, opacity: 1 });
   });

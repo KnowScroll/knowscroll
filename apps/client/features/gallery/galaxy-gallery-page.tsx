@@ -11,6 +11,8 @@ import { flightAt, planFlight, type FlightPlan } from '../universe/voyage/flight
 import { lightNameShare, planetNameShare, thrustStep } from '../universe/voyage/galaxy/galaxy-look';
 import type { GalaxyAnchor, GalaxyFrame, GalaxyWorld } from '../universe/voyage/galaxy/galaxy-renderer';
 import { MOMENT_TAIL } from '../universe/voyage/galaxy/galaxy-moment';
+import { MOMENT_LEAD, useGalaxyMoment } from '../universe/voyage/galaxy/galaxy-moment-play';
+import { MomentCaption, MomentSkip } from '../universe/voyage/galaxy/galaxy-moment-parts';
 import { GALAXY_TURN_PER_POINT, GALAXY_TURN_RATE, starSlot } from '../universe/voyage/galaxy/galaxy-shape';
 import { GalaxyStage, type GalaxyStageDraw } from '../universe/voyage/galaxy/galaxy-stage';
 import {
@@ -39,8 +41,7 @@ import { scopeOf } from '../universe/voyage/stage-keys';
 import { useStageKeys } from '../universe/voyage/use-stage-keys';
 import { sampleGalaxy, type GalaxyFixture } from './galaxy-gallery-fixtures';
 import { readGalaxyParams, type NamedStop } from './galaxy-gallery-params';
-import { MomentCaption, MomentReplay, MomentSkip, momentWords } from './galaxy-moment-parts';
-import { MOMENT_LEAD, useGalaxyMoment } from './galaxy-moment-play';
+import { MomentReplay, momentWords } from './galaxy-moment-review';
 import { readMomentParams } from './galaxy-moment-params';
 import {
   HoleCard,
@@ -212,14 +213,14 @@ declare global {
  * `card=1`, `gl=0` (the plain list), `readout=1` (the frame numbers), `from` with `q` (a still part way through a flight)
  * or `film=1` (stepped through time from the browser, for clips).
  *
- * `moment=a|b|c` plays the moment a star becomes a galaxy as the page opens (#984; `galaxy-moment-params.ts`,
- * `galaxy-moment-play.ts`): a tap, Escape or the Skip chip goes to its end, and under reduced motion it is two stills.
+ * `moment=1` plays the moment a star becomes a galaxy as the page opens (#984; `galaxy-moment-params.ts`,
+ * `voyage/galaxy/galaxy-moment-play.ts`): a tap, Escape or the Skip chip goes to its end, and under reduced motion it is two stills.
  * `stars=3|4|6` sets how many stars the galaxy has.
  */
 export function GalaxyGalleryPage() {
   const raw = useLocalSearchParams<Record<string, string>>();
   const params = readGalaxyParams(raw);
-  const { moment: version, stars: starCount, skip: skipAfter } = readMomentParams(raw);
+  const { moment: momentWanted, stars: starCount, skip: skipAfter } = readMomentParams(raw);
   const fixture = useMemo(() => sampleGalaxy(starCount), [starCount]);
   useDocumentTitle(`${fixture.name} · KnowScroll`);
   const { reducedMotion } = useDisplay();
@@ -228,8 +229,8 @@ export function GalaxyGalleryPage() {
   // The star it was is built only where the moment is played.
   const world: GalaxyWorld = useMemo(() => {
     const { before, ...galaxy } = fixture;
-    return { ...galaxy, scale, ...(version === null ? {} : { before }) };
-  }, [fixture, scale, version]);
+    return { ...galaxy, scale, ...(momentWanted ? { before } : {}) };
+  }, [fixture, scale, momentWanted]);
 
   const [size, setSize] = useState({ width: 390, height: 844 });
   const onLayout = (event: LayoutChangeEvent): void => {
@@ -267,7 +268,15 @@ export function GalaxyGalleryPage() {
   const playing = motion && params.t === null && !fixedFlightWanted && !params.film && params.gl;
   const stillT = params.film ? FILM_START + filmT : (params.t ?? FILM_START);
   /** The moment a star becomes a galaxy (#984), where the address asks for one; null otherwise. */
-  const play = useGalaxyMoment({ version, fixture, scale, reducedMotion, openedAt: FILM_START, skipAfter });
+  const play = useGalaxyMoment({
+    play: momentWanted,
+    before: fixture.before,
+    shape: fixture.shape,
+    scale,
+    reducedMotion,
+    openedAt: FILM_START,
+    skipAfter,
+  });
   const momentShown = play?.last();
   const momentOn = momentShown !== undefined && !momentShown.done;
 

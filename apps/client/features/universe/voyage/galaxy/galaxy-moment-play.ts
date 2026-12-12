@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { orbitSpeedOf } from '../universe/space/space-definition';
+import { orbitSpeedOf, type SpaceSystemDefinition } from '../../space/space-definition';
 import {
   CAPTION_HOLD,
   createMomentState,
@@ -10,18 +10,19 @@ import {
   REDUCED_HOLD,
   type MomentPlan,
   type MomentState,
-  type MomentVersion,
-} from '../universe/voyage/galaxy/galaxy-moment';
-import { starSlot } from '../universe/voyage/galaxy/galaxy-shape';
-import type { GalaxyScale } from '../universe/voyage/galaxy/galaxy-stops';
-import type { GalaxyFixture } from './galaxy-gallery-fixtures';
+} from './galaxy-moment';
+import { starSlot, type GalaxyShape } from './galaxy-shape';
+import type { GalaxyScale } from './galaxy-stops';
 
 /** The moment begins this long after the page opens, so the star is seen first. */
 export const MOMENT_LEAD = 0.5;
 /** A replay begins this long after it is asked for. */
 const REPLAY_LEAD = 0.3;
 
-/** The moment of promotion, played on the gallery page: when it began, whether it was skipped, and its state this frame. */
+/** How a played moment ended, as the person's "shown" mark says it (`galaxy-moment.v1`): to its end, or cut short by a skip. */
+export type MomentEnding = 'shown' | 'skipped';
+
+/** The moment of promotion, played on a galaxy page: when it began, whether it was skipped, and its state this frame. */
 export interface GalaxyMoment {
   readonly plan: MomentPlan;
   /**
@@ -45,46 +46,51 @@ export interface GalaxyMoment {
 }
 
 /**
- * Plays the moment `version` on a galaxy page whose clock opened at `openedAt`. It owns when the moment began and when it
- * was skipped; the page asks it for each frame's state and draws that. Under reduced motion there is no clock: one still
+ * Plays the moment on a galaxy page whose clock opened at `openedAt`. It owns when the moment began and when it was
+ * skipped; the page asks it for each frame's state and draws that. Under reduced motion there is no clock: one still
  * of the star with its caption, then (after the star's "shown" time, or at once on a skip) one of the galaxy.
- * `skipAfter`: a tap that is made this many seconds in, for clips.
+ * `skipAfter`: a tap that is made this many seconds in, for clips. `onEnd`: told once, the first frame the galaxy is
+ * there, how the moment ended; a replay may tell it again.
  *
- * Null when `version` is null.
+ * `before` is the star the galaxy was: its planets are the galaxy's stars, one for one, in the order they formed.
+ * Null when `play` is false.
  */
 export function useGalaxyMoment({
-  version,
-  fixture,
+  play,
+  before,
+  shape,
   scale,
   reducedMotion,
   openedAt,
-  skipAfter,
+  skipAfter = null,
+  onEnd,
 }: {
-  readonly version: MomentVersion | null;
-  readonly fixture: GalaxyFixture;
+  readonly play: boolean;
+  readonly before: SpaceSystemDefinition;
+  readonly shape: GalaxyShape;
   readonly scale: GalaxyScale;
   readonly reducedMotion: boolean;
   readonly openedAt: number;
-  readonly skipAfter: number | null;
+  readonly skipAfter?: number | null;
+  readonly onEnd?: (ending: MomentEnding) => void;
 }): GalaxyMoment | null {
   const plan = useMemo(
     () =>
-      version === null
-        ? null
-        : planMoment({
-            version,
+      play
+        ? planMoment({
             reducedMotion,
             radius: scale.radius,
-            planets: fixture.before.planets.map((planet) => ({
+            planets: before.planets.map((planet) => ({
               radius: planet.orbitRadius,
               startAngle: planet.startAngle,
-              speed: orbitSpeedOf(fixture.before, planet.orbitRadius),
+              speed: orbitSpeedOf(before, planet.orbitRadius),
             })),
-            slots: fixture.stars.map((_, ordinal) => starSlot(ordinal, fixture.shape)),
-          }),
-    [version, reducedMotion, scale, fixture],
+            slots: before.planets.map((_, ordinal) => starSlot(ordinal, shape)),
+          })
+        : null,
+    [play, reducedMotion, scale, before, shape],
   );
-  const state = useMemo(() => createMomentState(fixture.stars.length), [fixture]);
+  const state = useMemo(() => createMomentState(before.planets.length), [before]);
   const startedAt = useRef(openedAt + MOMENT_LEAD);
   const skippedAt = useRef<number | null>(skipAfter === null ? null : openedAt + MOMENT_LEAD + skipAfter);
   const sceneNow = useRef(openedAt);
@@ -96,6 +102,13 @@ export function useGalaxyMoment({
   /** A skip or a replay has been asked for and the next frame is its cut. */
   const cutNext = useRef(false);
   const cutNow = useRef(false);
+  /** `onEnd` has been told for this run; and under reduced motion, whether the person moved on from the star's still. */
+  const told = useRef(false);
+  const movedOn = useRef(false);
+  const ending = useRef(onEnd);
+  useEffect(() => {
+    ending.current = onEnd;
+  });
 
   const at = useCallback(
     (t: number): MomentState | undefined => {
@@ -113,6 +126,14 @@ export function useGalaxyMoment({
         ? [0, plan.seconds, plan.seconds + MOMENT_TAIL][still]!
         : momentSeconds(plan, startedAt.current, t, skippedAt.current);
       live.current = seconds > plan.seconds + MOMENT_TAIL ? undefined : momentAt(plan, seconds, t, state);
+      if (live.current?.done === true && !told.current) {
+        told.current = true;
+        // Skipped when a skip came before the end: by hand, or by the address's own tap.
+        const skipped = plan.reducedMotion
+          ? movedOn.current
+          : skippedAt.current !== null && skippedAt.current - startedAt.current < plan.seconds;
+        ending.current?.(skipped ? 'skipped' : 'shown');
+      }
       return live.current;
     },
     [plan, state, still],
@@ -122,12 +143,16 @@ export function useGalaxyMoment({
 
   const skip = useCallback(() => {
     if (live.current?.done !== false) return;
-    if (plan?.reducedMotion === true) setStill(1);
-    else skippedAt.current = sceneNow.current;
+    if (plan?.reducedMotion === true) {
+      movedOn.current = true;
+      setStill(1);
+    } else skippedAt.current = sceneNow.current;
     cutNext.current = true;
   }, [plan]);
   const replay = useCallback(() => {
     skippedAt.current = null;
+    told.current = false;
+    movedOn.current = false;
     startedAt.current = sceneNow.current + REPLAY_LEAD;
     cutNext.current = true;
     setStill(0);

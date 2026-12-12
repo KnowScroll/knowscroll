@@ -1,25 +1,54 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { CAPTION_HOLD, MOMENT_TAIL, REDUCED_HOLD } from '../universe/voyage/galaxy/galaxy-moment';
-import { SCALE_A } from '../universe/voyage/galaxy/galaxy-stops';
-import { sampleGalaxy } from './galaxy-gallery-fixtures';
-import { MOMENT_LEAD, useGalaxyMoment } from './galaxy-moment-play';
+import type { SpaceSystemDefinition } from '../../space/space-definition';
+import { CAPTION_HOLD, MOMENT_TAIL, REDUCED_HOLD } from './galaxy-moment';
+import { MOMENT_LEAD, useGalaxyMoment, type MomentEnding } from './galaxy-moment-play';
+import { galaxyShape } from './galaxy-shape';
+import { SCALE_A } from './galaxy-stops';
 
-const fixture = sampleGalaxy(4);
+/** The star the galaxy was: four planets, which become its four stars. */
+const before: SpaceSystemDefinition = {
+  id: 'before',
+  name: 'Machine learning',
+  family: 'violet',
+  position: { x: 0, z: 0 },
+  sunRadius: 0.78,
+  planetRadius: 0.3,
+  speed: 0.1,
+  orbitFalloff: 0.8,
+  planets: [0, 1, 2, 3].map((index) => ({
+    id: `before-p${index}`,
+    name: `Planet ${index}`,
+    type: 'lush' as const,
+    orbitRadius: 1.5 + index * 0.55,
+    startAngle: 0.7 + index * 2.4,
+  })),
+};
+const shape = galaxyShape('Machine learning', 0);
 /** The scene's clock when the page opened (the gallery page's film start). */
 const OPENED = 4;
 const BEGAN = OPENED + MOMENT_LEAD;
 
-const play = (reducedMotion: boolean, skipAfter: number | null = null) =>
+const play = (reducedMotion: boolean, skipAfter: number | null = null, onEnd?: (ending: MomentEnding) => void) =>
   renderHook(() =>
-    useGalaxyMoment({ version: 'a', fixture, scale: SCALE_A, reducedMotion, openedAt: OPENED, skipAfter }),
+    useGalaxyMoment({
+      play: true,
+      before,
+      shape,
+      scale: SCALE_A,
+      reducedMotion,
+      openedAt: OPENED,
+      skipAfter,
+      ...(onEnd ? { onEnd } : {}),
+    }),
   );
 
-describe('the moment a star becomes a galaxy, played on the gallery page', () => {
-  it('plays nothing where no version is asked for', async () => {
+describe('the moment a star becomes a galaxy, played on a galaxy page', () => {
+  it('plays nothing where it is not asked for', async () => {
     const view = await renderHook(() =>
       useGalaxyMoment({
-        version: null,
-        fixture,
+        play: false,
+        before,
+        shape,
         scale: SCALE_A,
         reducedMotion: false,
         openedAt: OPENED,
@@ -105,6 +134,56 @@ describe('the moment a star becomes a galaxy, played on the gallery page', () =>
   });
 });
 
+describe('telling how it ended', () => {
+  it('says shown once, the first frame the galaxy is there', async () => {
+    const ends: MomentEnding[] = [];
+    const view = await play(false, null, (ending) => ends.push(ending));
+    const moment = view.result.current!;
+    moment.at(BEGAN + 1);
+    expect(ends).toEqual([]);
+    moment.at(BEGAN + moment.plan.seconds);
+    moment.at(BEGAN + moment.plan.seconds + 0.1);
+    expect(ends).toEqual(['shown']);
+  });
+
+  it('says skipped when a skip came first, by hand or by the address', async () => {
+    const ends: MomentEnding[] = [];
+    const view = await play(false, null, (ending) => ends.push(ending));
+    const moment = view.result.current!;
+    moment.at(BEGAN + 1);
+    moment.skip();
+    moment.at(BEGAN + 1.1);
+    moment.at(BEGAN + 1.2);
+    expect(ends).toEqual(['skipped']);
+    const clip: MomentEnding[] = [];
+    const timed = (await play(false, 2.6, (ending) => clip.push(ending))).result.current!;
+    timed.at(BEGAN + 2.5);
+    timed.at(BEGAN + 2.6);
+    expect(clip).toEqual(['skipped']);
+  });
+
+  it('says shown when the end came before the address’s own tap', async () => {
+    const ends: MomentEnding[] = [];
+    const moment = (await play(false, 60, (ending) => ends.push(ending))).result.current!;
+    moment.at(BEGAN + moment.plan.seconds + 0.1);
+    expect(ends).toEqual(['shown']);
+  });
+
+  it('tells again after a replay', async () => {
+    const ends: MomentEnding[] = [];
+    const view = await play(false, null, (ending) => ends.push(ending));
+    const first = view.result.current!;
+    first.at(BEGAN + first.plan.seconds);
+    await act(() => {
+      first.replay();
+    });
+    const again = view.result.current!;
+    again.at(BEGAN + first.plan.seconds + 0.5);
+    again.at(BEGAN + first.plan.seconds + 0.3 + again.plan.seconds + 0.1);
+    expect(ends).toEqual(['shown', 'shown']);
+  });
+});
+
 describe('under reduced motion', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
@@ -151,5 +230,29 @@ describe('under reduced motion', () => {
     });
     expect(view.result.current!.still).toBe(1);
     expect(view.result.current!.at(OPENED)?.stage).toBe('after');
+  });
+
+  it('says shown when the galaxy’s still came by itself, and skipped when the person moved on', async () => {
+    const ends: MomentEnding[] = [];
+    const view = await play(true, null, (ending) => ends.push(ending));
+    await act(() => {
+      view.result.current!.at(OPENED);
+    });
+    await act(() => {
+      jest.advanceTimersByTime(REDUCED_HOLD * 1000);
+    });
+    view.result.current!.at(OPENED);
+    expect(ends).toEqual(['shown']);
+
+    const moved: MomentEnding[] = [];
+    const other = await play(true, null, (ending) => moved.push(ending));
+    await act(() => {
+      other.result.current!.at(OPENED);
+    });
+    await act(() => {
+      other.result.current!.skip();
+    });
+    other.result.current!.at(OPENED);
+    expect(moved).toEqual(['skipped']);
   });
 });

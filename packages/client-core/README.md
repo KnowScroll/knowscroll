@@ -316,7 +316,7 @@ Status: implemented, CI-verified.
 parsed answer or a typed `unavailable` reason (`network`, `authority`, `invalid`, `temporarily_unavailable`, and `conflict` for a
 finish by a device that no longer holds the moment). The answer must name this universe and epoch. Only `outcome: 'claimed'` is
 permission to play the moment, once; a device keeps one token of its own for every claim and finish. Nothing is cached, retried,
-played or drawn here. *Implemented; unit-tested (`galaxy-moment.test.ts`); no UI yet.*
+played or drawn here. The device side is `useGalaxyMomentClaim` (`apps/client/features/universe/voyage/galaxy/`), not mounted in the Universe yet. *Implemented; unit-tested (`galaxy-moment.test.ts`).*
 
 ## The groups read (#871)
 

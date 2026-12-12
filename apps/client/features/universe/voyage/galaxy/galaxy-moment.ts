@@ -1,24 +1,20 @@
 /**
- * The moment a star becomes a galaxy (#984, the developer gallery first): a pure function of the seconds since it began.
- * Nothing here draws or keeps a clock. The screen that plays it asks `momentAt` for the state at a time, draws that
- * with the galaxy's own renderer, and hands the state back each frame, so a skip, a seek and a still are all the same
- * call.
+ * The moment a star becomes a galaxy (#984, "ignition": the owner's choice of 12 December): a pure function of the seconds
+ * since it began. Nothing here draws or keeps a clock. The screen that plays it asks `momentAt` for the state at a time,
+ * draws that with the galaxy's own renderer, and hands the state back each frame, so a skip, a seek and a still are all the
+ * same call.
  *
  * What the person sees is the prototype's one sentence (map section 4): "its planets ignite into stars of their own and
  * its first sun falls in to become the black hole they all turn round". It starts at the star, its sun and planets in
- * their orbits at the star's stop, and ends at the galaxy stop with the finished galaxy. Between, in this order or
- * another by version:
+ * their orbits at the star's stop, and ends at the galaxy stop with the finished galaxy. Between, in this order:
  *
- * - each planet flares and becomes a star, then slides out onto its arm slot (`starSlot`: the order they formed);
+ * - each planet flares and becomes a star, one by one in the order they formed (`starSlot`), then slides out onto its
+ *   arm slot;
  * - the sun falls in: it draws in, flashes, and leaves the black hole and its hot disc;
  * - the disc of gas forms and starts turning: the galaxy's own points come out from the middle, the arms winding up
  *   from straight spokes, with a bright front at the edge of what has formed;
  * - the camera moves from the star stop to the galaxy stop, the disc settles into its tilt and the cluster's other stars
  *   step back.
- *
- * The versions are three tables of times read by one evaluator, so they differ in order and feel, not in what is drawn:
- * `a` ignites the planets one by one and then the sun falls; `b` collapses the sun first and its pull winds the planets
- * out; `c` gathers, flashes once and a wave carries everything out at once, as the star's own birth flashes.
  *
  * Reduced motion has two stills: the star, with its caption, and the galaxy, with the other.
  */
@@ -26,10 +22,7 @@ import { clamp, lerp, smooth, TAU } from '../../space/paint';
 import type { LookShares } from './galaxy-look';
 import type { DiscPoint } from './galaxy-shape';
 
-export const MOMENT_VERSIONS = ['a', 'b', 'c'] as const;
-export type MomentVersion = (typeof MOMENT_VERSIONS)[number];
-
-/** The leading beat: before anything moves, the planets igniting, the sun falling, the disc forming, settling, after. */
+/** The beats, in order: before anything moves, the planets igniting, the sun falling, the disc forming, settling, after. */
 export type MomentStage = 'before' | 'ignite' | 'collapse' | 'form' | 'settle' | 'after';
 
 /** The second sentence stays up this long after the moment ends, then fades over {@link CAPTION_FADE}. */
@@ -41,6 +34,8 @@ export const MOMENT_TAIL = CAPTION_HOLD + CAPTION_FADE;
 export const REDUCED_HOLD = 2.4;
 /** The points of a galaxy are all out when the front has passed the rim by its soft edge. */
 export const REACH_END = 1.3;
+/** How much brighter a new star's glow is at the moment it is born, as a multiple of its resting glow. */
+const BIRTH_FLARE = 4.5;
 /** The soft edge of the front, in galaxy radii. */
 export const FRONT_EDGE = 0.3;
 
@@ -55,7 +50,6 @@ export interface MomentPlanet {
 
 /** What a moment needs to know: the star it was, and where each new star stands. */
 export interface MomentInput {
-  readonly version: MomentVersion;
   /** In the order they formed. At least one. */
   readonly planets: readonly MomentPlanet[];
   /** Where each star stands on the unit disc (`starSlot`), the same count as `planets`. */
@@ -76,7 +70,7 @@ interface StarTiming {
   readonly slideTo: number;
 }
 
-/** Everything a version decides, in seconds since the moment began. */
+/** Everything the moment decides, in seconds since it began. */
 interface Timing {
   readonly seconds: number;
   readonly beats: readonly { readonly stage: MomentStage; readonly from: number }[];
@@ -105,15 +99,10 @@ interface Timing {
     readonly front: Span;
   };
   readonly stars: readonly StarTiming[];
-  /** How a star gets from its orbit to its slot: by the shorter way round, or always forward (the way it orbits), winding out. */
-  readonly path: { readonly winding: 'near' | 'forward'; readonly ease: 'out' | 'smooth' };
-  /** How much brighter a new star's glow is at the moment it is born, as a multiple of its resting glow. */
-  readonly flare: number;
   readonly caption: { readonly first: readonly [number, number, number, number]; readonly second: number };
 }
 
 export interface MomentPlan {
-  readonly version: MomentVersion;
   readonly reducedMotion: boolean;
   /** Seconds until the person can act: the full moment, or under reduced motion the star still's hold. */
   readonly seconds: number;
@@ -130,11 +119,8 @@ export interface MomentPlan {
 const win = (span: Span, seconds: number): number => smooth(span[0], span[1], seconds);
 const outCubic = (x: number): number => 1 - Math.pow(1 - clamp(x), 3);
 
-/** The `u` in 0..1 where `smooth(0, 1, u)` is `value`: the inverse of the curve the wave's front follows. */
-const inverseSmooth = (value: number): number => 0.5 - Math.sin(Math.asin(1 - 2 * clamp(value)) / 3);
-
-/** Version `a`, "ignition": the planets flare one by one in the order they formed and slide out; then the sun falls in. */
-function ignition(planets: readonly MomentPlanet[]): Timing {
+/** The times: the planets flare one by one in the order they formed and slide out; then the sun falls in. */
+function timingOf(planets: readonly MomentPlanet[]): Timing {
   const count = planets.length;
   const stagger = clamp(2.2 / count, 0.34, 0.6);
   const swaps = planets.map((_, ordinal) => 1.15 + ordinal * stagger);
@@ -175,123 +161,14 @@ function ignition(planets: readonly MomentPlanet[]): Timing {
       front: [fall1 + 1.2, fall1 + 2.2],
     },
     stars: swaps.map((swap) => ({ glowFrom: swap - 0.45, swap, slideFrom: swap, slideTo: swap + 1.1 })),
-    path: { winding: 'near', ease: 'out' },
-    flare: 4.5,
     caption: { first: [0.35, 0.85, fall0 - 0.1, fall0 + 0.4], second: fall1 + 0.9 },
-  };
-}
-
-/** Version `b`, "collapse first": the sun collapses and its pull winds the planets out into arms; they ignite as they land. */
-function collapseFirst(planets: readonly MomentPlanet[]): Timing {
-  const count = planets.length;
-  const slideFrom = planets.map((_, ordinal) => 2.25 + ordinal * 0.14);
-  const slideTo = slideFrom.map((from) => from + 2.1);
-  const last = slideTo[count - 1]!;
-  const seconds = last + 1.2;
-  return {
-    seconds,
-    beats: [
-      { stage: 'before', from: 0 },
-      { stage: 'collapse', from: 0.6 },
-      { stage: 'ignite', from: 2.25 },
-      { stage: 'form', from: last - 0.9 },
-      { stage: 'settle', from: seconds - 1 },
-    ],
-    camera: [
-      [0, 0],
-      [0.5, 0],
-      [1.9, -2],
-      [2.5, -2],
-      [seconds - 0.3, 1],
-    ],
-    lean: [3, 5.4],
-    dim: [3.4, 5.4],
-    names: [seconds - 0.9, seconds - 0.1],
-    sun: { fall: [1.45, 2.2], swell: 0.45, flash: { at: 2.2, peak: 1.7, fade: 0.7 }, bodyEnd: 0.06, halo: [2.2, 2.9] },
-    hole: { alpha: [2.1, 2.7], peakAt: 3, peak: 2.6, settleBy: seconds - 0.2 },
-    gas: {
-      haze: [2.9, 4.6],
-      hazeReach: [2.4, 4.8],
-      points: [2.3, 2.8],
-      reach: [2.3, 4.9],
-      unwind: [2.3, seconds - 0.2],
-      front: [4.2, 5.2],
-    },
-    stars: slideFrom.map((from, ordinal) => ({
-      glowFrom: slideTo[ordinal]! - 0.7,
-      swap: slideTo[ordinal]! - 0.05,
-      slideFrom: from,
-      slideTo: slideTo[ordinal]!,
-    })),
-    path: { winding: 'forward', ease: 'smooth' },
-    flare: 5,
-    caption: { first: [0.35, 0.8, 1.9, 2.4], second: last - 0.9 },
-  };
-}
-
-/**
- * Version `c`, "one breath": the sun gathers, flashes once, and a wave of the galaxy's own points runs out from it. A
- * planet ignites as the front passes its orbit (the inner ones first, not in the order they formed) and is carried out
- * onto its arm.
- */
-function shockwave(planets: readonly MomentPlanet[], radius: number): Timing {
-  const wave: Span = [1.2, 3.8];
-  const seconds = 5.9;
-  const swaps = planets.map(
-    (planet) => wave[0] + (wave[1] - wave[0]) * inverseSmooth(planet.radius / (REACH_END * radius)),
-  );
-  return {
-    seconds,
-    beats: [
-      { stage: 'before', from: 0 },
-      { stage: 'collapse', from: 0.3 },
-      { stage: 'ignite', from: wave[0] },
-      { stage: 'form', from: 2.6 },
-      { stage: 'settle', from: 4.6 },
-    ],
-    camera: [
-      [0, 0],
-      [0.15, 0],
-      [1.2, -1.4],
-      [1.35, -1.4],
-      [4.6, 1],
-    ],
-    lean: [2, 4.6],
-    dim: [2.4, 4.6],
-    names: [seconds - 0.9, seconds - 0.1],
-    sun: {
-      fall: [0.2, 1.25],
-      swell: 0.35,
-      flash: { at: 1.25, peak: 2.2, fade: 0.9 },
-      bodyEnd: 0.05,
-      halo: [1.25, 1.9],
-    },
-    hole: { alpha: [1.2, 1.7], peakAt: 1.9, peak: 2.2, settleBy: seconds - 0.2 },
-    gas: {
-      haze: [1.8, 3.6],
-      hazeReach: wave,
-      points: [1.2, 1.6],
-      reach: wave,
-      unwind: [1.2, 4.6],
-      front: [3.6, 4.4],
-    },
-    stars: swaps.map((swap) => ({ glowFrom: 0.45, swap, slideFrom: swap, slideTo: swap + 1 })),
-    path: { winding: 'near', ease: 'out' },
-    flare: 5,
-    caption: { first: [0.3, 0.8, 0.95, 1.2], second: 3.9 },
   };
 }
 
 /** Plans a moment. */
 export function planMoment(input: MomentInput): MomentPlan {
-  const timing =
-    input.version === 'a'
-      ? ignition(input.planets)
-      : input.version === 'b'
-        ? collapseFirst(input.planets)
-        : shockwave(input.planets, input.radius);
+  const timing = timingOf(input.planets);
   return {
-    version: input.version,
     reducedMotion: input.reducedMotion,
     seconds: input.reducedMotion ? REDUCED_HOLD : timing.seconds,
     count: input.planets.length,
@@ -329,8 +206,8 @@ export interface MomentState {
   /** The person may act: the galaxy is there. */
   readonly done: boolean;
   /**
-   * The camera's share of the way from the star stop (0) to the galaxy stop (1), in the logarithm of the distance. A
-   * version may push in (below 0) or pass the stop (above 1) on the way.
+   * The camera's share of the way from the star stop (0) to the galaxy stop (1), in the logarithm of the distance. It
+   * stays at the star while the planets ignite and the sun falls, then draws back.
    */
   readonly camera: number;
   /** How much of the galaxy's own tilt the disc has leant into (the old star lies flat). */
@@ -434,9 +311,9 @@ function placeStar(
   const from = planet.startAngle + (sceneSeconds - seconds + timing.slideFrom) * planet.speed;
   const to = plan.slotPolar[ordinal]!;
   const apart = (((to.angle - from) % TAU) + TAU) % TAU;
-  const turn = plan.timing.path.winding === 'forward' || apart <= Math.PI ? apart : apart - TAU;
+  const turn = apart <= Math.PI ? apart : apart - TAU;
   const progress = clamp((seconds - timing.slideFrom) / (timing.slideTo - timing.slideFrom));
-  const share = plan.timing.path.ease === 'out' ? outCubic(progress) : smooth(0, 1, progress);
+  const share = outCubic(progress);
   const radius = lerp(planet.radius, to.radius, share);
   out.x = radius * Math.cos(from + turn * share);
   out.z = radius * Math.sin(from + turn * share);
@@ -461,7 +338,7 @@ function fillStar(
   // The flare is there as the star is: it blazes at once and settles over a second.
   out.flare =
     1 +
-    (plan.timing.flare - 1) *
+    (BIRTH_FLARE - 1) *
       smooth(timing.swap - 0.02, timing.swap + 0.06, seconds) *
       (1 - smooth(timing.swap + 0.08, timing.swap + 1.1, seconds));
 }
