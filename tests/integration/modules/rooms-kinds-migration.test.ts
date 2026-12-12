@@ -1,10 +1,10 @@
 /**
- * Migration 0142 over rooms that already exist (#963): a database that stops at schema 0141 gets the public rooms people joined, one
+ * Migration 0143 over rooms that already exist (#963): a database that stops at schema 0142 gets the public rooms people joined, one
  * with a moderator, then takes every pending migration as `migrate` does on dev. Every old room becomes a `library` room with the rules it
  * had (no maker, invitations on, its topic), and the new checks hold the kinds to their shape: a private room has a maker and no topic, a
  * room of any other kind has a topic and no maker, and a deleted room may have lost its maker with the account.
  *
- * The rooms are written in SQL: the generated database types describe the schema after 0142.
+ * The rooms are written in SQL: the generated database types describe the schema after 0143.
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
@@ -13,13 +13,13 @@ import { createDatabase, migrateToLatest, type Database } from '@knowscroll/back
 import { loadMigrations } from '@knowscroll/migrations';
 import { createEmptyDatabase } from '../support/empty-database.js';
 
-describe('migration 0142 over existing rooms (real PostgreSQL)', () => {
+describe('migration 0143 over existing rooms (real PostgreSQL)', () => {
   let empty: Awaited<ReturnType<typeof createEmptyDatabase>>;
   let handle: ReturnType<typeof createDatabase<Database>>;
   let migrator: ReturnType<typeof createDatabase<unknown>>;
 
   beforeAll(async () => {
-    empty = await createEmptyDatabase('migration_0142');
+    empty = await createEmptyDatabase('migration_0143');
     const settings = {
       url: empty.url,
       applicationName: 'knowscroll-it-migration-0137',
@@ -39,7 +39,7 @@ describe('migration 0142 over existing rooms (real PostgreSQL)', () => {
     const migrations = loadMigrations();
     const before = migrations.slice(
       0,
-      migrations.findIndex((migration) => migration.name.startsWith('0142_')),
+      migrations.findIndex((migration) => migration.name.startsWith('0143_')),
     );
     expect(await migrateToLatest(migrator.db, before)).toMatchObject({ kind: 'migrated' });
 
@@ -59,7 +59,7 @@ describe('migration 0142 over existing rooms (real PostgreSQL)', () => {
 
     const rest = await migrateToLatest(migrator.db, migrations);
     expect(rest).toMatchObject({ kind: 'migrated' });
-    expect(rest.kind === 'migrated' && rest.applied).toContain('0142_room_kinds_private');
+    expect(rest.kind === 'migrated' && rest.applied).toContain('0143_room_kinds_private');
 
     const after = await handle.db
       .selectFrom('rooms.rooms')
