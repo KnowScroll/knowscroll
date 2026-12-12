@@ -59,7 +59,7 @@ import {
 } from './groups/group-view';
 import { usePlaceGroups } from './groups/use-place-groups';
 import { galaxyAnchorNamed, galaxyWorldsOf } from './galaxy/galaxy-data';
-import { HeartMark, HoleCard } from './galaxy/galaxy-heart';
+import { HeartMark } from './galaxy/galaxy-heart';
 import { STOPS, targetOf, type GalaxyAt, type GroupStop, type Stop, type VoyageTarget } from './ladder';
 import { goToStop, placeTargets, railOf, type Box, type OuterSwitch } from './rail-stops';
 import { LevelRail, railBoxes, railTargets } from './level-rail';
@@ -352,11 +352,7 @@ export function VoyageStage({
   // The black hole of the galaxy the camera is at: its button stands where the last frame drew it, and a tap on it opens its card
   // and goes to the heart (the camera flies close).
   const heartAt = useSyncExternalStore(controller.subscribe, controller.heart);
-  const [cardOpen, setCardOpen] = useState(false);
-  const openHeart = () => {
-    outer?.enterHeart();
-    setCardOpen(true);
-  };
+  const openHeart = () => outer?.enterHeart();
 
   const systemId = inputs.target.systemId;
   const stop = inputs.target.stop;
@@ -609,12 +605,9 @@ export function VoyageStage({
           }}
         />
       ) : null}
-      {/* A galaxy's black hole: its button at the galaxy and the heart, and its card at the heart. Nothing is raycast. */}
+      {/* A galaxy's black hole: its button at the galaxy and the heart (its card is the surface's, at the heart). Nothing is raycast. */}
       {outer !== null && galaxyAt !== null && stop === 'galaxy' && heartAt !== null && heartAt.visible && !flying ? (
         <HeartMark heart={heartAt} onOpen={openHeart} />
-      ) : null}
-      {heartOn && cardOpen && view.kind === 'system' ? (
-        <HoleCard name={view.system.label} question={null} onClose={() => setCardOpen(false)} />
       ) : null}
       {/* Over the sky and the ship, under the rail and the flight line: the edges closing in, the veil over a cut. */}
       <StageEffects effects={effects} size={size} desktop={desktop} reducedMotion={state.reducedMotion} />

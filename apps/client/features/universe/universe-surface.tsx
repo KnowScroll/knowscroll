@@ -65,6 +65,7 @@ import {
   systemOfPlace,
 } from './voyage/groups/group-view';
 import { usePlaceGroups } from './voyage/groups/use-place-groups';
+import { HoleCard } from './voyage/galaxy/galaxy-heart';
 import { galaxyWords } from './voyage/galaxy/galaxy-words';
 import { climbOneStop } from './voyage/ladder';
 import { useOuterFriends } from './voyage/outer/use-outer-friends';
@@ -660,8 +661,11 @@ export function UniverseSurface({
         : null,
     [voyage, topHeight, stageSize.height, bottomStackHeight, globeBottom],
   );
+  // A topic of a galaxy is one of its stars, with no globe to name and no ground to land on: the header says where you are.
+  const inGalaxyStar = (shown: UniverseView): boolean =>
+    shown.kind === 'planet' && galaxies !== null && galaxies.has(shown.planet.parentId);
   const captionOf = (shown: UniverseView): ReactNode =>
-    shown.kind === 'planet' && !shown.landed && !simple ? (
+    shown.kind === 'planet' && !shown.landed && !simple && !inGalaxyStar(shown) ? (
       <View
         style={[
           styles.caption,
@@ -796,6 +800,19 @@ export function UniverseSurface({
     });
     return () => overStop.set(null);
   });
+  // The black hole's card (#928): it is the heart of a galaxy, so it is open exactly while the person is there, in the stack of
+  // sheets above the chips, and closing it goes back out to the galaxy.
+  const heartCard =
+    outer !== null &&
+    galaxies !== null &&
+    outerState.heart &&
+    view.kind === 'system' &&
+    galaxies.has(view.system.objectId) &&
+    !card &&
+    !sheet &&
+    !searching ? (
+      <HoleCard name={view.system.label} question={null} inStack onClose={outer.store.leaveHeart} />
+    ) : null;
   const chipsOf = (shown: UniverseView): ReactNode =>
     // Past the rim there is one chip, the way to every friend: nothing of your own universe is a place to go from here.
     atOuter && shown.kind === 'universe' ? (
@@ -810,7 +827,7 @@ export function UniverseSurface({
           />
         </View>
       )
-    ) : !card && !sheet && !searching && !shipSheet && awayCard === null ? (
+    ) : !card && !sheet && !searching && !shipSheet && !heartCard && awayCard === null ? (
       <View style={styles.chips}>
         {voyage && shown.kind === 'universe' ? commonOf?.chip : null}
         {mapOffered && shown.kind === 'planet' && shown.landed ? (
@@ -1041,6 +1058,7 @@ export function UniverseSurface({
               )}
               {visitor?.footer}
               {shipSheet}
+              {heartCard}
               {friendSheet}
               {awayCard}
               <ChromeSlot

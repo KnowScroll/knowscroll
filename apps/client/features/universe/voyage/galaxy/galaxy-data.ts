@@ -167,7 +167,9 @@ export function galaxyAnchorNamed(
   anchor: SpaceAnchor,
   target: Pick<VoyageTarget, 'stop' | 'systemId' | 'planetId'>,
 ): boolean {
-  if (target.stop === 'galaxy') return anchor.kind === 'system' && anchor.systemId === target.systemId;
+  // The scene's own anchor of the galaxy's system (the galaxy is drawn by the layer, and its button is the black hole's) is not one.
+  if (target.stop === 'galaxy')
+    return anchor.kind === 'system' && anchor.systemId === target.systemId && anchor.id !== target.systemId;
   if (target.stop === 'star' && target.planetId !== null)
     return anchor.kind === 'planet' && anchor.systemId === target.planetId;
   return false;

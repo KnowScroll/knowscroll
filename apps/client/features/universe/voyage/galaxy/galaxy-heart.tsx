@@ -71,13 +71,22 @@ export function HoleCard({
   name,
   question,
   onClose,
+  inStack = false,
 }: {
   readonly name: string;
   readonly question: string | null;
   readonly onClose: () => void;
+  /** The card stands in the screen's own stack of sheets, above its chips (the Universe), not over the page (the gallery). */
+  readonly inStack?: boolean;
 }) {
   return (
-    <View style={styles.card} role="dialog" aria-modal accessibilityViewIsModal testID="galaxy-hole-card">
+    <View
+      style={[styles.card, inStack ? styles.inStack : null]}
+      role="dialog"
+      aria-modal
+      accessibilityViewIsModal
+      testID="galaxy-hole-card"
+    >
       <View style={styles.cardTop}>
         <Text variant="label" color={universe.ink2} style={styles.kicker}>
           {`The black hole at the heart of ${name}`}
@@ -132,6 +141,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     backgroundColor: universe.paper,
   },
+  inStack: { position: 'relative', left: 0, right: 0, bottom: 0, alignSelf: 'stretch', maxWidth: undefined },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   kicker: { flex: 1 },
   close: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },

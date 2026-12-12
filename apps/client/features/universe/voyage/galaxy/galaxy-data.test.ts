@@ -149,6 +149,10 @@ describe('what a galaxy names', () => {
   });
   it('is its stars at the galaxy and the planets of one star at that star', () => {
     expect(galaxyAnchorNamed(anchor('system', 'g'), { stop: 'galaxy', systemId: 'g', planetId: null })).toBe(true);
+    // The scene's own anchor of the galaxy's system is the system itself, which the galaxy layer draws instead.
+    expect(
+      galaxyAnchorNamed({ ...anchor('system', 'g'), id: 'g' }, { stop: 'galaxy', systemId: 'g', planetId: null }),
+    ).toBe(false);
     expect(galaxyAnchorNamed(anchor('planet', 't'), { stop: 'galaxy', systemId: 'g', planetId: null })).toBe(false);
     expect(galaxyAnchorNamed(anchor('planet', 't'), { stop: 'star', systemId: 'g', planetId: 't' })).toBe(true);
     // The planets of another star, and the stars, are not named from inside one.

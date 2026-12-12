@@ -333,6 +333,7 @@ for (const [label, size] of [
       // The black hole opens its card, and Back comes out of it to the galaxy.
       await hole.click();
       await expect(page.getByTestId('galaxy-hole-card')).toBeVisible();
+      await expect(page.getByTestId('galaxy-hole-card')).toBeInViewport();
       await expect(heading(page, 'The heart of CI system 0')).toBeVisible();
       await at(page, 'Galaxy');
       await shot(page, `galaxy-2-heart-${label.replace(/\W+/g, '-')}`);
@@ -349,10 +350,9 @@ for (const [label, size] of [
       const facet = page.getByRole('button', { name: 'CI region 4, a planet', exact: true });
       await expect(facet).toBeVisible();
       await shot(page, `galaxy-3-star-${label.replace(/\W+/g, '-')}`);
+      // A planet of a star is a region of its topic: the region's own card opens, and Back comes down the way it went.
       await facet.click();
-      await at(page, 'Planet');
-      await expect(page.getByTestId('universe-galaxy-line')).toHaveText('A planet of CI planet 2');
-      // Back comes down the way it went: planet, star, galaxy, cluster.
+      await expect(page.getByRole('dialog', { name: 'CI region 4, a region of CI planet 2' })).toBeVisible();
       await backTo(page, 'CI planet 2').click();
       await at(page, 'Star');
       await backTo(page, 'CI system 0').click();
