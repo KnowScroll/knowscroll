@@ -462,12 +462,15 @@ test('with the switch off coming home says nothing', async ({ page }) => {
 /**
  * What the visit paints, in page order, from the element that carries the screen's appearance: the colour of each
  * visible piece of text, each background that is not transparent, each border that has a width, and each SVG shape's
- * fill and stroke. The words of the frame-rate readout change with time, so it is left out.
+ * fill and stroke. The words of the frame-rate readout change with time, so it is left out. A gradient's id carries
+ * React's generated part (`voyage-scene-r5-tint`), which shifts when anything else on the page mounts a moment earlier
+ * in one load than in the other, so that part is dropped: the comparison is about colours, not ids (#1006).
  */
 const paintedColours = (page: Page): Promise<string[]> =>
   page.getByTestId('voyage-stage').evaluate((stage) => {
     const screen = stage.closest('[data-ks-appearance]') ?? stage;
     const painted: string[] = [];
+    const withoutGeneratedIds = (paint: string) => paint.replace(/(url\("#[^"]*?)-r\d+-/g, '$1-r-');
     for (const element of screen.querySelectorAll<HTMLElement | SVGElement>('*')) {
       if (element.closest('[data-testid="universe-frame-rate"]')) continue;
       if (!element.checkVisibility() || element.getBoundingClientRect().width === 0) continue;
@@ -478,7 +481,7 @@ const paintedColours = (page: Page): Promise<string[]> =>
       if (style.backgroundColor !== 'rgba(0, 0, 0, 0)') painted.push(`${name} background ${style.backgroundColor}`);
       if (parseFloat(style.borderTopWidth) > 0) painted.push(`${name} border ${style.borderTopColor}`);
       if (element instanceof SVGElement && name !== 'svg')
-        painted.push(`${name} fill ${style.fill} stroke ${style.stroke}`);
+        painted.push(withoutGeneratedIds(`${name} fill ${style.fill} stroke ${style.stroke}`));
     }
     return painted;
   });
