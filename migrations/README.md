@@ -398,7 +398,7 @@ erased with the universe and on Clear, before the places it names. Written once 
 refuses every update); only erasure deletes it. It also adds the nullable `galaxy_planets` (0 to 12) to `content.concept_node_revisions`, a system's override
 of the planets a person must form for a galaxy, with a trigger that refuses it on a topic or a facet. Additive for older processes, which neither read nor
 write either; a person who qualified under an older process is promoted by their next structural delta of this release (a delta that only sets activity never writes a galaxy). While a galaxy row exists, the foreign key to `geography.objects` blocks an older process's erasure or Clear of the places: it fails closed and the job retries, as with 0128, until this release's erasure (which deletes galaxies first) runs.
-0138 deletes the room features Rooms v6 removed (#959, D-488). It deletes their rows first (the `today` and `intro` discussions and everything on them,
+0139 deletes the room features Rooms v6 removed (#959, D-488). It deletes their rows first (the `today` and `intro` discussions and everything on them,
 the finds a scout posted, the scout, Spot the flaw and Launch stars with the constellations they no longer fill, a moderator's memory text, and every
 kit that was not the approved one), erases the summaries and the room memory that read a deleted message, then drops `ops.room_faces` and eleven tables
 (`activities`, `poll_votes`, `rituals`, `ritual_solves`, `launches`, `launch_players`, `launch_answers`, `scouts`, `backdrop_attempts`, `room_backdrops`,

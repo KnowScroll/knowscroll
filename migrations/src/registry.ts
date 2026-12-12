@@ -184,5 +184,5 @@ export const migrationRegistry: readonly { readonly name: string; readonly sha25
   { name: '0132_live_pictures', sha256: 'c9df292a59f317621e371a8f0c5918e90ae8089b1890217a8066eff0c4ba7d95' },
   { name: '0136_catalogue_questions', sha256: '30dfd0e1431d4ad9fb5f1d8aa42523368f3acfb290304eac520b160efe905553' },
   { name: '0137_geography_galaxies', sha256: '1ab091df0fb5d0cf70e4da33d8242d279b02c473ee16dfc730449dd898da8ec3' },
-  { name: '0138_rooms_v6_delete_extras', sha256: 'b8f302641cafad0ce1996ffba5c2b5666873a2b07cff5b15ff728bbef660e6f7' },
+  { name: '0139_rooms_v6_delete_extras', sha256: 'b8f302641cafad0ce1996ffba5c2b5666873a2b07cff5b15ff728bbef660e6f7' },
 ];
