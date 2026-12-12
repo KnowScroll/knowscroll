@@ -14,4 +14,4 @@
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 
-alter table rooms.rooms add column made_for smallint check (made_for between 1 and 20);
+alter table rooms.rooms add column made_for integer check (made_for between 1 and 20);

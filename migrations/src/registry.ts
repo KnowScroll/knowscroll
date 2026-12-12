@@ -195,11 +195,11 @@ export const migrationRegistry: readonly { readonly name: string; readonly sha25
   { name: '0143_room_kinds_private', sha256: 'e94aa7ba64d8c1f4828820666078912fb0a18156edf0d70377272001a1c340a9' },
   { name: '0144_room_invite_links', sha256: 'd11825e8f15d361ac6e23b96f9c4747f68c2bf70265338050fcef1c88abf4ae5' },
   { name: '0145_room_written_casts', sha256: 'fab448c45207e06d73314a6355daddcaa228c88a8c04096d7afefe954cd046f2' },
-  { name: '0146_room_residents_presence', sha256: '3c0866e05dbdcf02a972ee3293ba10cb9bfa4a212f0cacbba04d759738dc9f0d' },
+  { name: '0146_room_residents_presence', sha256: '6898f9c6936d4d4199057ea8d14e1c7350559950aca9681421f7627ac1bcd268' },
   { name: '0147_room_scene_reserved', sha256: 'a49386d49f12637f20beb689f927faafe6e1899d1da057c036c2d817d86a765c' },
   { name: '0148_matchmaker', sha256: '0742b1d0a9de0e757f82930797521e128ec13c74783b635c655f29ae2dbaa1f2' },
   { name: '0149_engine_room_lifecycle', sha256: '0278998671583aa87551c528c376b2176ea70c3c055edd5bde32fa39961c573b' },
-  { name: '0150_engine_room_made_for', sha256: 'dbc99ee06b4b00b6ff4dffa39d03daf25bb0f669d5d5f7ec9dac6a3d7c9c41d8' },
+  { name: '0150_engine_room_made_for', sha256: '8c8de2bff893714c80fcce15fddae9efc372c1ceda09e833ede8a796eade950c' },
   { name: '0151_matchmaker_memory', sha256: '46189062b5b4537a84f2b65515483ab079a53a8a8b4b47b80c565d93d9e3efe9' },
   { name: '0152_room_reel_requests', sha256: '80996941defe81db300d475e3fdaf741d5bc5bcb08e10adb476cabeebb707822' },
 ];

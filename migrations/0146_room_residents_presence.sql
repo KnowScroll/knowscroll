@@ -43,7 +43,7 @@ set local statement_timeout = '60s';
 
 alter table rooms.ai_turns
   add column scene_id uuid,
-  add column scene_line smallint,
+  add column scene_line integer,
   add column scene_plan jsonb,
   add column dropped text;
 
