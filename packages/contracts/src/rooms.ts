@@ -704,6 +704,8 @@ export const RoomViewSchema = z.discriminatedUnion('status', [
     here: RoomHereSchema,
     /** How many current members the room has, for the room menu. */
     memberTotal: Counter,
+    /** For an engine room: how many readers it was made for ("Room opened · made for 5 readers"). Absent in any other room. */
+    madeFor: z.number().int().min(1).max(20).optional(),
     /** When the newest visible message **a person** wrote was sent, anywhere in the room; absent while no person has written (D-243). */
     lastMessageAt: z.iso.datetime().optional(),
     /** The bounds on what the room's AI may do, for the room menu. Absent in a room that has no AI (a private room). */
@@ -1618,6 +1620,11 @@ export type RoomLastHere = z.infer<typeof RoomLastHereSchema>;
 
 export const ReadRoomMembersSchema = z.strictObject({ ...Read, roomId: UuidSchema });
 /**
+ * When a member joined an engine room ("joined Tuesday", Rooms v6 V6_P07), so strangers who were put together can tell who came when.
+ * The people panel of an engine room carries it; no other kind of room does. A client says it coarsely (a weekday, or a date).
+ */
+const RoomJoinedAt = z.iso.datetime().optional();
+/**
  * Who is in the room, for the people panel: who has it open now (the reader first), the other current members with how long ago they were
  * last here (only in a room of at most `ROOM_MEMBERS_LISTED_MAX` members), and the residents with their one-line role. A person the
  * reader blocked, a person with no public profile, and anyone who left or was removed are in none of the lists.
@@ -1628,10 +1635,16 @@ export const RoomMembersSchema = z.discriminatedUnion('status', [
     ...ScopedRead,
     status: z.literal('ready'),
     roomId: UuidSchema,
-    here: z.array(RoomFaceSchema).max(ROOM_MEMBERS_LISTED_MAX),
+    here: z.array(RoomFaceSchema.extend({ joinedAt: RoomJoinedAt })).max(ROOM_MEMBERS_LISTED_MAX),
     /** Absent in a room of more than `ROOM_MEMBERS_LISTED_MAX` members. `lastHere` is absent for a member who never opened the room. */
     notHere: z
-      .array(z.strictObject({ person: PublicPersonRefSchema, lastHere: RoomLastHereSchema.optional() }))
+      .array(
+        z.strictObject({
+          person: PublicPersonRefSchema,
+          lastHere: RoomLastHereSchema.optional(),
+          joinedAt: RoomJoinedAt,
+        }),
+      )
       .max(ROOM_MEMBERS_LISTED_MAX)
       .optional(),
     residents: z.array(RoomInhabitantSchema).max(4),

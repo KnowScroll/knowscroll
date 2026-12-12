@@ -301,6 +301,23 @@ describe('an engine room from the nightly pass to its rest (real PostgreSQL, CI 
       expect((await invitesOf(roomId)).filter((invite) => invite.joined_at !== null)).toHaveLength(2);
     });
 
+    it('says how many readers the room was made for, as its own first line, and when each member joined', async () => {
+      const { people, roomId } = await formedRoom();
+      await answer(people[0]!, await inviteOf(people[0]!, roomId), 'yes');
+      await answer(people[1]!, await inviteOf(people[1]!, roomId), 'yes');
+      // The figure is the number asked in, kept by the room: it does not move when people join or leave.
+      expect((await roomsOf('open'))[0]).toMatchObject({ made_for: 4 });
+      expect((await memberView(world, people[0]!, roomId)).madeFor).toBe(4);
+      // An engine room's people carry when each joined, and say nothing of why anyone is there.
+      const read = unwrap(
+        await world.rooms.members(people[0]!.authority, { version: 'rooms.v1', readId: randomUUID(), roomId }),
+      );
+      if (read.status !== 'ready') throw new Error('the room is not readable');
+      const joined = [...read.here, ...(read.notHere ?? [])].map((entry) => entry.joinedAt);
+      expect(joined).toHaveLength(2);
+      expect(joined.every((at) => at !== undefined && !Number.isNaN(Date.parse(at)))).toBe(true);
+    });
+
     it('is idempotent: the same answer again changes nothing, and a yes is never taken back', async () => {
       const { people, roomId } = await formedRoom();
       const inviteId = await inviteOf(people[0]!, roomId);

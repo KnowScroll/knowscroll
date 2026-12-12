@@ -84,6 +84,7 @@ export function makeWriteRoom(p: WriteRoomPorts, inviteOne: InviteOne): WriteRoo
       description: written.room.description,
       kit: written.room.kit,
       cast: written.room.cast,
+      madeFor: stayers.length,
       now,
     });
 

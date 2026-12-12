@@ -7,6 +7,7 @@ import { borderWidth, content, spacing, status } from '@knowscroll/design-tokens
 import { Banner, BottomSheet, Button, Icon, Text } from '@knowscroll/ui';
 import { closeThen } from '../../platform/close-then';
 import { AiHere } from './ai-here';
+import { MatchNotifySwitch } from './match-notify-switch';
 import { NotifyChoices } from './notify-sheet';
 import { InvitePage, MembersPage, NameAndLookPage } from './private-room-pages';
 import { discussionHref } from './room-links';
@@ -364,6 +365,7 @@ export function RoomMenu({
             working={state.working}
             onChoose={(notify) => controller.setPreferences({ notify })}
             onDone={() => setPage('root')}
+            footer={<MatchNotifySwitch scope={scope} />}
           />
         </PageFrame>
       ) : page === 'pins' ? (

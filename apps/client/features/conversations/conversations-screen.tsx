@@ -17,9 +17,12 @@ import { useTalkInbox } from './use-talk-inbox';
 import { InvitationCard } from '../threads/invitation-card';
 import { ThreadRow } from '../threads/thread-row';
 import { useThreadInbox } from '../threads/use-thread-inbox';
+import { MatchInviteCard } from '../rooms/match-invite-card';
+import { MatchingSheet } from '../rooms/matching-sheet';
 import { NewPrivateRoomSheet } from '../rooms/new-private-room-sheet';
 import { roomHref } from '../rooms/room-links';
 import { RoomRow } from '../rooms/room-row';
+import { useMatchInvites, useMatchingOptIn } from '../rooms/use-matching';
 import { useRoomList } from '../rooms/use-room';
 
 function InboxRow({ item, current }: { readonly item: DirectConversationSummary; readonly current: boolean }) {
@@ -84,22 +87,41 @@ export function TalkList({ scope, currentId }: { readonly scope: AccountScope; r
   const inbox = useTalkInbox(scope);
   const threads = useThreadInbox(scope);
   const rooms = useRoomList(scope);
+  const matching = useMatchingOptIn(scope);
+  const matched = useMatchInvites(scope);
   const look = useTalkListLook();
   const [making, setMaking] = useState(false);
+  const [meeting, setMeeting] = useState(false);
+  // Matching is offered to a person who has not said yes and is in no engine room yet (V6_P01). Until the server has said whether
+  // they have, nothing is offered: the opt-in is never guessed.
+  const inEngineRoom = rooms.items.some((item) => item.room.kind === 'engine' && item.standing !== 'invited');
+  const offerMatching = matching.optIn !== undefined && !matching.optIn.enabled && !inEngineRoom;
   // "New private room" is Talk's one way to make a room (V6_03 Q9); the sheet closes and the person lands in the room's # general.
   const sheet = (
-    <NewPrivateRoomSheet
-      scope={scope}
-      visible={making}
-      onClose={() => setMaking(false)}
-      onMade={(roomId) =>
-        closeThen(
-          () => setMaking(false),
-          () => router.push(roomHref(roomId)),
-        )
-      }
-    />
+    <>
+      <MatchingSheet scope={scope} visible={meeting} onClose={() => setMeeting(false)} />
+      <NewPrivateRoomSheet
+        scope={scope}
+        visible={making}
+        onClose={() => setMaking(false)}
+        onMade={(roomId) =>
+          closeThen(
+            () => setMaking(false),
+            () => router.push(roomHref(roomId)),
+          )
+        }
+      />
+    </>
   );
+  const meet = offerMatching ? (
+    <Button
+      label="Meet people who read what you read"
+      size="sm"
+      surface={look.dark ? 'dark' : 'light'}
+      onPress={() => setMeeting(true)}
+      testID="talk-matching"
+    />
+  ) : undefined;
   const newRoom = (
     <Button
       label="New private room"
@@ -119,10 +141,10 @@ export function TalkList({ scope, currentId }: { readonly scope: AccountScope; r
         actions={[{ label: 'Try again', onPress: inbox.retry }]}
       />
     );
-  if (inbox.items.length === 0 && threads.items.length === 0 && rooms.items.length === 0)
+  if (inbox.items.length === 0 && threads.items.length === 0 && rooms.items.length === 0 && matched.items.length === 0)
     return (
       <>
-        <EmptyTalk onNewRoom={() => setMaking(true)} />
+        <EmptyTalk onNewRoom={() => setMaking(true)} onMeet={offerMatching ? () => setMeeting(true) : undefined} />
         {sheet}
       </>
     );
@@ -144,6 +166,9 @@ export function TalkList({ scope, currentId }: { readonly scope: AccountScope; r
       ) : null}
       {invitations.map((item) => (
         <InvitationCard key={item.thread.threadId} scope={scope} item={item} />
+      ))}
+      {matched.items.map((invite) => (
+        <MatchInviteCard key={invite.inviteId} scope={scope} invite={invite} />
       ))}
       {threadRows.length === 0 ? null : (
         <View style={styles.section}>
@@ -170,13 +195,17 @@ export function TalkList({ scope, currentId }: { readonly scope: AccountScope; r
         </View>
       )}
       {rooms.items.length === 0 ? (
-        <View style={styles.newRoom}>{newRoom}</View>
+        <View style={styles.newRoom}>
+          {newRoom}
+          {meet}
+        </View>
       ) : (
         <View style={styles.section}>
           <View style={styles.sectionHead}>
             <SectionLabel label="ROOMS" />
             {newRoom}
           </View>
+          {meet === undefined ? null : <View style={styles.meet}>{meet}</View>}
           <View role="list" accessibilityLabel="Rooms">
             {rooms.items.map((item) => (
               <View key={item.room.roomId} role="listitem">
@@ -296,6 +325,7 @@ const styles = StyleSheet.create({
   section: { gap: spacing[1], paddingTop: spacing[3] },
   sectionLabel: { paddingBottom: spacing[1] },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing[3] },
-  newRoom: { paddingTop: spacing[3], alignItems: 'flex-start' },
+  newRoom: { paddingTop: spacing[3], alignItems: 'flex-start', gap: spacing[2] },
+  meet: { paddingBottom: spacing[1], alignItems: 'flex-start' },
   more: { paddingVertical: spacing[4] },
 });

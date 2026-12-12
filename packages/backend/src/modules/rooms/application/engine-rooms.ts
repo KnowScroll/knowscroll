@@ -57,6 +57,8 @@ export interface FormingRoom {
   readonly description: string;
   readonly kit: RoomKit;
   readonly cast: readonly CastMember[];
+  /** How many readers the room is made for: the people asked in. The room keeps it for its first line. */
+  readonly madeFor: number;
   readonly now: Date;
 }
 

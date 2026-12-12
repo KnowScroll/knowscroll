@@ -300,6 +300,8 @@ export interface RoomStore {
   end(lock: RoomLock, accountId: string, by: 'left' | 'removed', now: Date): Promise<void>;
   /** How many current members the room has. */
   memberTotal(lock: RoomLock): Promise<number>;
+  /** How many readers an engine room was made for (`made_for`); none for any room the matchmaker did not write. */
+  madeFor(lock: RoomLock): Promise<number | undefined>;
   /** Changes the member's own settings and returns the row as it stands. */
   setPreferences(lock: RoomLock, accountId: string, patch: MemberPreferences, now: Date): Promise<MemberRow>;
   /** Which of these accounts keep their messages out of what AI reads, whether or not they are still members. */

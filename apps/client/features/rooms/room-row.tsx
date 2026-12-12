@@ -10,11 +10,12 @@ import { useTalkListLook } from '../conversations/talk-list-look';
 
 /**
  * The words under a room's name in Talk: the room's own line, the one its page opens with, or that the person was invited. A paused
- * room says so first. No counts, no activity.
+ * room says so first, and so does an engine room that is resting. No counts, no activity.
  */
 export function roomRowSubtitle(item: RoomListItem): string {
   if (item.standing === 'invited') return 'You’re invited to this room';
-  return item.room.status === 'open' ? item.room.description : `Paused · ${item.room.description}`;
+  if (item.room.status === 'open') return item.room.description;
+  return `${item.room.status === 'resting' ? 'Resting' : 'Paused'} · ${item.room.description}`;
 }
 
 /**

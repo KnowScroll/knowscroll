@@ -31,6 +31,11 @@ jest.mock('../threads/use-thread-inbox', () => ({
 jest.mock('../rooms/use-room', () => ({
   useRoomList: () => ({ items: mockRooms, loading: false, failed: false, retry: jest.fn() }),
 }));
+// Matching has its own tests (talk-matching.test.tsx); here the person has said nothing and none is offered.
+jest.mock('../rooms/use-matching', () => ({
+  useMatchingOptIn: () => ({ optIn: undefined, loading: false, failed: true }),
+  useMatchInvites: () => ({ items: [], failed: false }),
+}));
 // The sheet has its own tests; here it only has to open, and to say a room was made.
 jest.mock('../rooms/new-private-room-sheet', () => {
   const { Pressable } = jest.requireActual<typeof ReactNative>('react-native');

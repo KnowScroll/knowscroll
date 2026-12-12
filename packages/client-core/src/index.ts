@@ -239,6 +239,7 @@ export {
 } from './room-channels';
 export {
   createRoomMembers,
+  joinedWords,
   lastHereWords,
   peopleNotHere,
   type RoomMembersController,
@@ -246,6 +247,7 @@ export {
   type RoomMembersReady,
   type RoomMembersState,
 } from './room-members';
+export { readFriendOffer, sendFriendRequest, type FriendOffer, type FriendRequestOutcome } from './room-add-friend';
 export {
   CONSTELLATION_POINTS,
   createRoomSky,
@@ -596,3 +598,18 @@ export {
   type NewPrivateRoomState,
   type NewPrivateRoomStatus,
 } from './new-private-room';
+export {
+  answerMatchInvite,
+  inviteHeadline,
+  inviteWhoIsIn,
+  matchInvitesKey,
+  matchmakerKey,
+  readMatchInvites,
+  readMatchmakerOptIn,
+  ROOM_RESTING_LINE,
+  roomOpenedLine,
+  setMatchmakerOptIn,
+  type AnswerMatchInvite,
+  type MatchmakerChange,
+  type SetMatchmakerOptIn,
+} from './matchmaker';

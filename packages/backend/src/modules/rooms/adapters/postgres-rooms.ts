@@ -475,6 +475,15 @@ export const roomStore: RoomStore = {
       .execute();
   },
 
+  async madeFor(lock) {
+    const row = await sharedTransactionOf(lock.shared)
+      .selectFrom('rooms.rooms')
+      .select('made_for')
+      .where('room_id', '=', lock.roomId)
+      .executeTakeFirst();
+    return row?.made_for ?? undefined;
+  },
+
   async memberTotal(lock) {
     const row = await sharedTransactionOf(lock.shared)
       .selectFrom('rooms.members')

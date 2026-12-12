@@ -43,6 +43,7 @@ describe('route map', () => {
         '/account',
         '/account/accessibility',
         '/account/appearance',
+        '/account/matching',
         '/account/notifications',
         '/account/privacy',
         '/account/privacy/clear',

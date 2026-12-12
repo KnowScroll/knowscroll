@@ -281,3 +281,22 @@ export const membersHandle = (state: RoomMembersState) => ({
   controller: { load: jest.fn() } as unknown as RoomMembersController & { load: jest.Mock },
   state,
 });
+
+/** An engine room as a member reads it (V6_P03): made by the matchmaker for five readers, with its residents. */
+export const engineRoom = {
+  roomId: id(4),
+  name: 'Black Hole Hours',
+  kind: 'engine' as const,
+  description: 'For five people who keep reading about black holes and how stars die.',
+  topic: { kind: 'planet' as const, id: 'black-holes', label: 'Black holes' },
+  joinRule: 'invite_only' as const,
+  status: 'open' as const,
+  identity: { kit: privateKit },
+};
+export const engineMember = (patch: Partial<Member> = {}): Member => ({
+  ...member(),
+  room: engineRoom,
+  madeFor: 5,
+  memberTotal: 3,
+  ...patch,
+});

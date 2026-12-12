@@ -2214,6 +2214,7 @@ export interface RoomsRooms {
   invites_open: Generated<boolean>;
   join_rule: string | null;
   kind: string;
+  made_for: number | null;
   maker_account_id: string | null;
   name: string;
   opened_at: Timestamp | null;

@@ -52,6 +52,7 @@ export function engineLifecycle(deps: {
             topic_id: room.topic.id,
             maker_account_id: null,
             status: 'forming',
+            made_for: room.madeFor,
             created_at: room.now,
           })
           .onConflict((conflict) => conflict.column('room_id').doNothing())

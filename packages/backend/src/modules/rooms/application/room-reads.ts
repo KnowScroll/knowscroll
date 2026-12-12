@@ -204,7 +204,7 @@ async function memberView(p: RoomPorts, scope: PersonalScopeTx, entered: Entered
   const { room } = entered.standing;
   const residents = RULES[room.kind].residents;
   const catalogue = await p.catalogue.current();
-  const [rows, general, here, memberTotal, lastMessageAt, maker, links] = await Promise.all([
+  const [rows, general, here, memberTotal, lastMessageAt, maker, links, madeFor] = await Promise.all([
     p.discussions.list(lock, DISCUSSIONS_PER_ROOM_VIEW),
     p.discussions.general(lock),
     hereFor(p, scope, entered),
@@ -212,6 +212,7 @@ async function memberView(p: RoomPorts, scope: PersonalScopeTx, entered: Entered
     p.discussions.lastMessageAt(lock),
     makerOf(p, scope, room),
     workingLinksOf(p, lock, room),
+    room.kind === 'engine' ? p.rooms.madeFor(lock) : Promise.resolve(undefined),
   ]);
   if (general === undefined) throw new Error('ROOMS_GENERAL_MISSING');
   const shown = [general, ...rows];
@@ -234,6 +235,8 @@ async function memberView(p: RoomPorts, scope: PersonalScopeTx, entered: Entered
     you: { ...youOf(entered.member, room), ...linkOf(links, entered.member.accountId) },
     here,
     memberTotal,
+    // An engine room says how many readers it was made for: its first line, "Room opened · made for 5 readers".
+    ...(madeFor === undefined ? {} : { madeFor }),
     ...(lastMessageAt === undefined ? {} : { lastMessageAt: lastMessageAt.toISOString() }),
     // What the room's AI may do, its welcome and its "while you were away" are residents' words and rules: a room with no
     // residents has none of them, so nothing for an AI menu to show.

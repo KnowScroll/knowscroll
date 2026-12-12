@@ -180,7 +180,11 @@ function Panes({
         role="complementary"
         accessibilityLabel="People"
       >
-        <PeoplePanel members={workspace.members.state} identity={view.room.identity} />
+        <PeoplePanel
+          members={workspace.members.state}
+          identity={view.room.identity}
+          addFriendScope={view.room.kind === 'engine' ? scope : undefined}
+        />
       </ScrollView>
       <RoomMenu
         scope={scope}

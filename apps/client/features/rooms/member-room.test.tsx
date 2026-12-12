@@ -8,6 +8,8 @@ import { MemberRoom } from './member-room';
 import {
   channelsReady,
   channelsState,
+  engineMember,
+  engineRoom,
   face,
   id,
   member,
@@ -551,5 +553,36 @@ describe('a private room (V6_P10)', () => {
     await fireEvent.press(screen.getByTestId('room-menu-open'));
     expect(screen.getByTestId('menu-name-look')).toBeOnTheScreen();
     expect(screen.queryByTestId('menu-ai')).toBeNull();
+  });
+});
+
+describe('an engine room (V6_P03)', () => {
+  it('says how many readers it was made for, above the messages, every time', async () => {
+    await room(workspaceValue({ view: engineMember() }));
+    expect(screen.getByTestId('engine-first-line')).toHaveTextContent('Room opened · made for 5 readers');
+    expect(screen.getByTestId('channel-name')).toHaveTextContent('# general');
+  });
+
+  it('says nothing of it in a room the matchmaker did not make, or one that does not say', async () => {
+    await room(workspaceValue());
+    expect(screen.queryByTestId('engine-first-line')).toBeNull();
+    await screen.unmount();
+    const { madeFor: _unsaid, ...older } = engineMember();
+    await room(workspaceValue({ view: older }));
+    expect(screen.queryByTestId('engine-first-line')).toBeNull();
+  });
+
+  it('says a resting room is resting and that writing wakes it, and keeps the composer', async () => {
+    await room(workspaceValue({ view: engineMember({ room: { ...engineRoom, status: 'resting' } }) }));
+    expect(screen.getByTestId('resting-line')).toHaveTextContent('This room is resting. Write to wake it.');
+    // The composer is the discussion's own: it stays, with the "+" a member who may write has.
+    expect(screen.getByRole('button', { name: 'Share, new thread' })).toBeOnTheScreen();
+    // A resting room has nothing to say of an unanswered quiet, and no question prompt.
+    expect(screen.queryByTestId('quiet-line')).toBeNull();
+  });
+
+  it('says nothing of resting in a room that is open', async () => {
+    await room(workspaceValue({ view: engineMember() }));
+    expect(screen.queryByTestId('resting-line')).toBeNull();
   });
 });
