@@ -261,7 +261,7 @@ describe('the allow-list of counts and activity (D-069)', () => {
   });
 });
 
-describe('the values stored rows may no longer hold (migration 0138)', () => {
+describe('the values stored rows may no longer hold (migration 0139)', () => {
   it('has no Today or introduction discussion', () => {
     expect(RoomDiscussionKindSchema.options).toEqual(['general', 'topic', 'find']);
   });
