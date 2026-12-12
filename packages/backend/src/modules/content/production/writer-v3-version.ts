@@ -11,14 +11,16 @@
  * instructions say a repair changes only the parts its notes name and returns every other item and picture exactly as it was.
  * v6 (D-484): the instructions gain a SUPPORT rule (write only what a cited passage says; a connecting sentence adds no fact; no definition, frequency or
  * advice a passage does not give), and the writer stage checks the draft against its passages and sends the unsupported sentences back once.
- * The role's own version (`scroll-writer-v3a.v5`, since D-484) is different on purpose: it names the arm in the attempt ledger and the
+ * v7 (D-484, amended): the SUPPORT rule asks for what a cited passage means, in the writer's own words and sentence shape, and says that nine or more words
+ * in a row that match a passage are refused; its first form ("write only what a cited passage says") made the Sonnet writer copy the research.
+ * The role's own version (`scroll-writer-v3a.v6`, since the amendment of D-484) is different on purpose: it names the arm in the attempt ledger and the
  * contract of its instructions, hints and schema (it moved with this version, because those changed); the attempts of a take are told
  * apart by the run's policy version.
  * `versions.test.ts` pairs this string with `SCROLL_PRODUCTION_V3_VERSION`, so a new writer cannot reuse the old writer's takes. A production
  * version may also move without a new writer, when the plan changes (D-450, D-452: `.v6` and `.v7` run this same `.v5` writer).
  * Kept in a module of its own so the production versions and the lineage can name it without loading the writer.
  */
-export const WRITER_V3_PROMPT_VERSION = 'scroll-writer-v3.v6';
+export const WRITER_V3_PROMPT_VERSION = 'scroll-writer-v3.v7';
 
 /** The prompt version of the writer that ran under `scroll-production-v3.v1`: the revisions it wrote (the first five on dev) still name it. */
 export const WRITER_V3_PROMPT_VERSION_V1 = 'scroll-writer-v3.v1';
@@ -34,6 +36,12 @@ export const WRITER_V3_PROMPT_VERSION_V4 = 'scroll-writer-v3.v4';
 
 /**
  * The prompt version of the writer that ran under `scroll-production-v3.v5` (D-445), `.v6` (D-450) and `.v7` (D-452; `.v6` and `.v7` are plan
- * changes, not writer changes), and under `.v7.sonnet`: the revisions it wrote still name it. The current writer is the next one (D-484).
+ * changes, not writer changes), and under `.v7.sonnet`: the revisions it wrote still name it. The writer after it is {@link WRITER_V3_PROMPT_VERSION_V6} (D-484).
  */
 export const WRITER_V3_PROMPT_VERSION_V5 = 'scroll-writer-v3.v5';
+
+/**
+ * The prompt version of the writer that ran under `scroll-production-v3.v8` and `.v8.sonnet` (D-484): the revisions it wrote still name it. The current
+ * writer is the next one (D-484, amended).
+ */
+export const WRITER_V3_PROMPT_VERSION_V6 = 'scroll-writer-v3.v6';
