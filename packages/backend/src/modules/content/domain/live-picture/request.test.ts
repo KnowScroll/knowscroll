@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   essayText,
   exampleText,
+  judgeFixText,
   labelsOfPicture,
   nearestExamples,
   repairText,
@@ -128,6 +129,33 @@ describe('the repair request', () => {
   });
 });
 
+describe('the judge-fix request', () => {
+  const scores = { mechanism: 1, labels: 0, follows: 2, readable: 1, plate: 1 };
+  it('gives the scores per criterion, the gate and the fixes in order, and asks for the whole program back with nothing else redesigned', () => {
+    const text = judgeFixText(scores, 5, ['Put the label inside the box.', 'Draw the valve larger.']);
+    expect(text).toContain('gave it 5 of 10');
+    expect(text).toContain('only at 6 or more');
+    for (const line of [
+      '- mechanism 1 of 2',
+      '- labels 0 of 2',
+      '- follows 2 of 2',
+      '- readable 1 of 2',
+      '- plate 1 of 2',
+    ])
+      expect(text).toContain(line);
+    expect(text).toContain(
+      'named these fixes, the most important first:\n1. Put the label inside the box.\n2. Draw the valve larger.',
+    );
+    expect(text).toContain('program given as judged_answer and change nothing else');
+    expect(text).toContain('Do not redesign the picture');
+    expect(text).toContain('Keep the data, the states, the order of the paragraphs and the labels the essay gives');
+    expect(text.endsWith('Answer with the full JSON object again (same keys), the whole program, nothing else.')).toBe(
+      true,
+    );
+    expect(judgeFixText(scores, 5, [])).toContain('- none');
+  });
+});
+
 describe('the writer’s instructions', () => {
   it('fit the harness (32,768 characters), keep the prototype’s rules and name the context items they rely on', () => {
     expect(LIVE_PICTURE_WRITER_INSTRUCTIONS.length).toBeLessThan(32_768);
@@ -140,6 +168,7 @@ describe('the writer’s instructions', () => {
       'A complete example',
       'ONE JSON object',
       'previous_answer and checker_faults',
+      'judged_answer and judge_fixes',
       '&amp; &lt; &gt;',
     ])
       expect(LIVE_PICTURE_WRITER_INSTRUCTIONS).toContain(word);

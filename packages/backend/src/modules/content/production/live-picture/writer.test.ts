@@ -7,6 +7,8 @@ import type {
 import { LIVE_PICTURE_WRITER_INSTRUCTIONS } from '../../domain/live-picture/writer-instructions.js';
 import type { WriteSample } from '../../domain/live-picture/request.js';
 import {
+  LIVE_PICTURE_JUDGE_FIX_PURPOSE,
+  LIVE_PICTURE_WRITE_PURPOSE,
   LIVE_PICTURE_WRITER_MAX_OUTPUT_TOKENS,
   LIVE_PICTURE_WRITER_ROLE_ID,
   liveWriterRole,
@@ -46,6 +48,17 @@ const repair: WriteRequest = {
   ...first,
   round: 1,
   repair: { previous: { code: 'old();', title: 'T' }, faultLines: '- outside: "x" (paragraph 1)' },
+};
+
+const judged = { code: 'judged();', title: 'Judged' };
+const judgeFix: WriteRequest = {
+  ...first,
+  judgeFix: {
+    judged,
+    scores: { mechanism: 1, labels: 1, follows: 1, readable: 1, plate: 1 },
+    total: 5,
+    fixes: ['Put the label inside the box.'],
+  },
 };
 
 interface Proposed {
@@ -127,6 +140,55 @@ describe('the live code writer’s request', () => {
     expect(items[4]?.text).toContain('- outside: "x" (paragraph 1)');
     // Every item name is one the harness accepts (lowercase, digits, underscore).
     for (const item of items) expect(item.kind).toMatch(/^[a-z][a-z0-9_]{0,31}$/u);
+  });
+
+  it('puts the judged program and the judge’s scores and fixes in the context of the judge-fix request, as items of their own', () => {
+    const items = writerContext(judgeFix);
+    expect(items.map((item) => item.kind)).toEqual(['essay', 'example', 'example', 'judged_answer', 'judge_fixes']);
+    expect(items[3]?.text).toBe('{"code":"judged();","title":"Judged"}');
+    expect(items[4]?.text).toContain('gave it 5 of 10');
+    expect(items[4]?.text).toContain('1. Put the label inside the box.');
+    for (const item of items) expect(item.kind).toMatch(/^[a-z][a-z0-9_]{0,31}$/u);
+    // A repair of the round's answer: the answer to repair and its faults, and the judge's fixes still asked; the judged program is not sent again.
+    const repaired = writerContext({
+      ...judgeFix,
+      round: 1,
+      repair: { previous: { code: 'fixed();' }, faultLines: '- outside: "x" (paragraph 1)' },
+    });
+    expect(repaired.map((item) => item.kind)).toEqual([
+      'essay',
+      'example',
+      'example',
+      'previous_answer',
+      'checker_faults',
+      'judge_fixes',
+    ]);
+    expect(repaired[3]?.text).toBe('{"code":"fixed();"}');
+    // No other request carries a judge item.
+    expect(writerContext(first).map((item) => item.kind)).not.toContain('judge_fixes');
+    expect(writerContext(repair).map((item) => item.kind)).not.toContain('judge_fixes');
+  });
+
+  it('sends the judge-fix request through the same role, cap and tokens, recorded under its own purpose', async () => {
+    const proposed = {
+      kind: 'proposed',
+      output: { code: 'draw();' },
+      attemptId: 'a1',
+      usage: { inputTokens: 1, outputTokens: 1, reasoningTokens: null, cachedTokens: null },
+      repaired: false,
+      reconciled: false,
+    };
+    const ordinary = fixture(proposed);
+    await ordinary.write(first, signal);
+    const fix = fixture(proposed);
+    await fix.write(judgeFix, signal);
+    const [[a]] = ordinary.propose.mock.calls as unknown as [[Proposed & { run: { purpose: string } }]];
+    const [[b]] = fix.propose.mock.calls as unknown as [[Proposed & { run: { purpose: string } }]];
+    expect(a.run.purpose).toBe(LIVE_PICTURE_WRITE_PURPOSE);
+    expect(b.run.purpose).toBe(LIVE_PICTURE_JUDGE_FIX_PURPOSE);
+    expect(b.role).toEqual(a.role);
+    expect(b.role.maxOutputTokens).toBe(32_000);
+    expect(b.limits).toEqual({ allowRepair: false });
   });
 
   it('accepts the prototype’s answer, ignores keys it does not keep, and refuses an answer with no program', () => {
