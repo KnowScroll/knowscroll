@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
+import { ROOM_KIT_VERSION } from './room-identity.js';
 import {
+  CreatePrivateRoomSchema,
+  CreateRoomLinkResultSchema,
+  CreateRoomLinkSchema,
+  DeleteRoomSchema,
+  JoinRoomByLinkResultSchema,
+  JoinRoomByLinkSchema,
+  RevokeRoomLinkSchema,
+  ResolveRoomLinkSchema,
+  RoomLinkPreviewSchema,
+  RoomLinkTokenSchema,
   MarkRoomReadSchema,
+  RenameRoomSchema,
+  RoomKindSchema,
+  RoomSummarySchema,
   ROOM_COUNT_AND_ACTIVITY_FIELDS,
   ROOM_HERE_COUNT_FROM,
   ROOM_MEMBERS_LISTED_MAX,
@@ -22,6 +36,7 @@ import {
   RoomSpeechTriggerSchema,
   SendRoomMessageSchema,
   RoomViewSchema,
+  RoomYouSchema,
   SetRoomPreferencesSchema,
   SetRoomPresenceSchema,
   roomsContract,
@@ -72,6 +87,7 @@ describe('who is here (D-069)', () => {
       room: {
         roomId: id(3),
         name: 'Room',
+        kind: 'library',
         description: 'A room',
         topic: { kind: 'system', id: 'machine-learning', label: 'Machine learning' },
         joinRule: 'open',
@@ -92,6 +108,7 @@ describe('the room list badges', () => {
   const room = {
     roomId: id(3),
     name: 'Black Hole Hours',
+    kind: 'library' as const,
     description: 'A room',
     topic: { kind: 'system' as const, id: 'physics', label: 'Physics' },
     joinRule: 'open' as const,
@@ -485,5 +502,222 @@ describe('the channel list, the people panel and the read mark', () => {
       { ...mark, commandId: id(5) },
     ])
       expect(MarkRoomReadSchema.safeParse(bad).success).toBe(false);
+  });
+});
+
+describe('private rooms', () => {
+  const kit = {
+    palette: { ground: 'midnight', accent: 'sun', ink: 'cream' },
+    emblem: { frame: 'circle', glyph: 'ringed-planet' },
+    motif: 'constellation',
+    motion: 'twinkle',
+    cast: { explainer: 'star', skeptic: 'hourglass' },
+  };
+  const make = {
+    version: 'rooms.v1',
+    commandId: id(1),
+    name: 'Sunday gang',
+    look: kit,
+    friendPersonIds: [id(2), id(3)],
+  };
+
+  it('names three kinds of room', () => {
+    expect(RoomKindSchema.options).toEqual(['engine', 'private', 'library']);
+  });
+
+  it('lets a room summary of a private room have no topic, and a library room keep one', () => {
+    const summary = {
+      roomId: id(3),
+      name: 'Sunday gang',
+      kind: 'private',
+      description: 'A private room for friends.',
+      joinRule: 'invite_only',
+      status: 'open',
+    };
+    expect(RoomSummarySchema.safeParse(summary).success).toBe(true);
+    expect(RoomSummarySchema.safeParse({ ...summary, kind: undefined }).success).toBe(false);
+    expect(RoomSummarySchema.safeParse({ ...summary, kind: 'public' }).success).toBe(false);
+  });
+
+  it('asks for a name, a look and friends, and nothing else', () => {
+    expect(CreatePrivateRoomSchema.safeParse(make).success).toBe(true);
+    expect(CreatePrivateRoomSchema.safeParse({ ...make, friendPersonIds: [] }).success).toBe(true);
+    for (const bad of [
+      { ...make, name: '   ' },
+      { ...make, name: 'x'.repeat(81) },
+      { ...make, name: 'tab\there' },
+      { ...make, look: { ...kit, motion: 'spin' } },
+      { ...make, friendPersonIds: [id(2), id(2)] },
+      { ...make, friendPersonIds: ['not-a-person'] },
+      { ...make, topic: { kind: 'system', id: 'physics' } },
+    ])
+      expect(CreatePrivateRoomSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it('trims a name and keeps any words in it', () => {
+    expect(CreatePrivateRoomSchema.parse({ ...make, name: '  Quiz night 🎲  ' }).name).toBe('Quiz night 🎲');
+    expect(RenameRoomSchema.parse({ version: 'rooms.v1', commandId: id(1), roomId: id(4), name: ' New ' }).name).toBe(
+      'New',
+    );
+  });
+});
+
+describe('private room links', () => {
+  const token = `ksri_${'A'.repeat(43)}`;
+  const base = { version: 'rooms.v1' as const };
+  const scope = { accountId: id(20), privacyEpoch: 1 };
+  const maker = { kind: 'person' as const, personId: id(21), handle: 'ci.maker', displayName: 'Maker' };
+  const kit = {
+    palette: { ground: 'midnight', accent: 'sun', ink: 'cream' },
+    emblem: { frame: 'circle', glyph: 'ringed-planet' },
+    motif: 'constellation',
+    motion: 'twinkle',
+    cast: { explainer: 'star', skeptic: 'hourglass' },
+  };
+
+  it('takes only a ksri_ secret of 43 URL-safe characters, and no other kind of secret', () => {
+    expect(RoomLinkTokenSchema.safeParse(token).success).toBe(true);
+    expect(RoomLinkTokenSchema.safeParse(`ksri_${'a-_9'.repeat(10)}abc`).success).toBe(true);
+    for (const bad of [
+      `ksfi_${'A'.repeat(43)}`,
+      `kssh_${'A'.repeat(43)}`,
+      `ksri_${'A'.repeat(42)}`,
+      `ksri_${'A'.repeat(44)}`,
+      `ksri_${'A'.repeat(42)}+`,
+      `KSRI_${'A'.repeat(43)}`,
+      '',
+    ])
+      expect(RoomLinkTokenSchema.safeParse(bad).success, bad).toBe(false);
+  });
+
+  it('asks for a room and nothing else to make, take back or delete', () => {
+    const command = { ...base, commandId: id(1), roomId: id(2) };
+    for (const schema of [CreateRoomLinkSchema, RevokeRoomLinkSchema, DeleteRoomSchema]) {
+      expect(schema.safeParse(command).success).toBe(true);
+      expect(schema.safeParse({ ...command, token }).success).toBe(false);
+      expect(schema.safeParse({ ...command, roomId: 'not-a-room' }).success).toBe(false);
+    }
+  });
+
+  it('shows the secret once: with the first answer to making a link, and never with a replay', () => {
+    const acceptance = {
+      ...base,
+      scope,
+      commandId: id(1),
+      recordedAt: '2026-12-12T10:00:00.000Z',
+      replayed: false,
+      outcome: 'accepted' as const,
+      operation: 'room.link-create' as const,
+      roomId: id(2),
+      linkId: id(3),
+      expiresAt: '2026-12-19T10:00:00.000Z',
+    };
+    expect(CreateRoomLinkResultSchema.safeParse({ acceptance, delivery: { status: 'available', token } }).success).toBe(
+      true,
+    );
+    expect(
+      CreateRoomLinkResultSchema.safeParse({
+        acceptance: { ...acceptance, replayed: true },
+        delivery: { status: 'unavailable' },
+      }).success,
+    ).toBe(true);
+    expect(
+      CreateRoomLinkResultSchema.safeParse({
+        acceptance: { ...acceptance, replayed: true },
+        delivery: { status: 'available', token },
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateRoomLinkResultSchema.safeParse({ acceptance, delivery: { status: 'available', token: 'ksri_short' } })
+        .success,
+    ).toBe(false);
+  });
+
+  it('resolves a secret and joins by one; the preview and the join name no room until the holder joins', () => {
+    expect(ResolveRoomLinkSchema.safeParse({ ...base, readId: id(1), token }).success).toBe(true);
+    expect(ResolveRoomLinkSchema.safeParse({ ...base, readId: id(1), token, roomId: id(2) }).success).toBe(false);
+    expect(JoinRoomByLinkSchema.safeParse({ ...base, commandId: id(1), token }).success).toBe(true);
+    expect(JoinRoomByLinkSchema.safeParse({ ...base, commandId: id(1), token, roomId: id(2) }).success).toBe(false);
+    expect(JoinRoomByLinkSchema.safeParse({ ...base, commandId: id(1) }).success).toBe(false);
+  });
+
+  it('says the same thing for every link that cannot be used, and a name, a look, a maker, up to three faces and a count for one that can', () => {
+    const read = { ...base, readId: id(1), scope };
+    expect(RoomLinkPreviewSchema.safeParse({ ...read, status: 'unavailable' }).success).toBe(true);
+    expect(RoomLinkPreviewSchema.safeParse({ ...read, status: 'unavailable', name: 'Sunday gang' }).success).toBe(
+      false,
+    );
+    const available = {
+      ...read,
+      status: 'available' as const,
+      name: 'Sunday gang',
+      identity: { kit: { ...kit, version: ROOM_KIT_VERSION } },
+      maker,
+      faces: [maker],
+      memberCount: 4,
+    };
+    expect(RoomLinkPreviewSchema.safeParse(available).success).toBe(true);
+    expect(RoomLinkPreviewSchema.safeParse({ ...available, faces: [maker, maker, maker] }).success).toBe(true);
+    expect(RoomLinkPreviewSchema.safeParse({ ...available, faces: [maker, maker, maker, maker] }).success).toBe(false);
+    expect(RoomLinkPreviewSchema.safeParse({ ...available, roomId: id(2) }).success).toBe(false);
+  });
+
+  it('answers a join with the room it joined, or with exactly why a real link did not let the holder in', () => {
+    const accepted = {
+      ...base,
+      scope,
+      commandId: id(1),
+      recordedAt: '2026-12-12T10:00:00.000Z',
+      replayed: false,
+      outcome: 'accepted' as const,
+      operation: 'room.link-join' as const,
+      roomId: id(2),
+      joined: true,
+    };
+    expect(JoinRoomByLinkResultSchema.safeParse(accepted).success).toBe(true);
+    expect(JoinRoomByLinkResultSchema.safeParse({ ...accepted, joined: false }).success).toBe(true);
+    for (const reason of ['link_expired', 'link_revoked', 'room_full'])
+      expect(
+        JoinRoomByLinkResultSchema.safeParse({ ...base, scope, commandId: id(1), outcome: 'refused', reason }).success,
+        reason,
+      ).toBe(true);
+    for (const reason of ['unavailable', 'blocked', 'removed'])
+      expect(
+        JoinRoomByLinkResultSchema.safeParse({ ...base, scope, commandId: id(1), outcome: 'refused', reason }).success,
+        reason,
+      ).toBe(false);
+    // A refusal names no room.
+    expect(
+      JoinRoomByLinkResultSchema.safeParse({
+        ...base,
+        scope,
+        commandId: id(1),
+        outcome: 'refused',
+        reason: 'room_full',
+        roomId: id(2),
+      }).success,
+    ).toBe(false);
+  });
+
+  it('lists its routes among the maker’s and the member’s', () => {
+    expect(Object.keys(roomsContract)).toEqual(
+      expect.arrayContaining(['createLink', 'revokeLink', 'resolveLink', 'joinByLink', 'deleteRoom']),
+    );
+  });
+});
+
+describe('a member’s own invite link on the room view', () => {
+  const you = { aiLevel: 'off' as const, notify: 'all' as const, keepOut: false };
+
+  it('says only when the link ends, and no secret or other field', () => {
+    expect(RoomYouSchema.safeParse(you).success).toBe(true);
+    expect(RoomYouSchema.safeParse({ ...you, link: { expiresAt: '2026-12-19T10:00:00.000Z' } }).success).toBe(true);
+    expect(RoomYouSchema.safeParse({ ...you, link: {} }).success).toBe(false);
+    expect(
+      RoomYouSchema.safeParse({
+        ...you,
+        link: { expiresAt: '2026-12-19T10:00:00.000Z', token: `ksri_${'a'.repeat(43)}` },
+      }).success,
+    ).toBe(false);
   });
 });

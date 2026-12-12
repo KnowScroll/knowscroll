@@ -40,6 +40,7 @@ import { topicTitleFrom } from './ask-words';
 import { RoomWorkspaceContext } from './room-workspace-context';
 import { roomMentionOptions } from './room-mentions';
 import { PostBar } from './post-bar';
+import { mayPinHere } from './pin-rights';
 import { FeedbackSheet } from '../feedback/feedback-sheet';
 import { MessageOptionsSheet } from './message-options-sheet';
 import { discussionHref, roomHref } from './room-links';
@@ -123,17 +124,19 @@ function askWords(state: RoomDiscussionState, lastAsk: Exclude<AskOutcome, 'aske
 
 function ModeratorSheet({
   visible,
+  title,
   pinned,
   onPin,
   onClose,
 }: {
   readonly visible: boolean;
+  readonly title: string;
   readonly pinned: boolean;
   readonly onPin: () => void;
   readonly onClose: () => void;
 }) {
   return (
-    <BottomSheet visible={visible} title="Moderator actions for this discussion" onClose={onClose}>
+    <BottomSheet visible={visible} title={title} onClose={onClose}>
       <View style={styles.sheet}>
         <Button label={pinned ? 'Unpin from the room' : 'Pin to the room'} variant="primary" onPress={onPin} />
         <Text variant="meta" color={content.ink2}>
@@ -288,8 +291,13 @@ function ReadyDiscussion({
     rootContent?.root.status === 'available' && rootContent.root.target.assetId === current?.assetId
       ? rootContent.root.metadata.summary
       : undefined;
-  // A moderator pins a topic; General is where everyone lands and is never pinned.
-  const moderator = view.role === 'moderator' && view.discussion.kind !== 'general';
+  // Whoever looks after the room pins a topic (a moderator, or the maker of a private room); General is where everyone lands and is never pinned.
+  const mayPin = mayPinHere({
+    discussionKind: view.discussion.kind,
+    roomKind: view.room.kind,
+    role: view.role,
+    isMaker: member?.you.isMaker === true,
+  });
 
   const askAbout = (kind: PointedAsk, messageId: string) => {
     setLastAsk(undefined);
@@ -330,7 +338,7 @@ function ReadyDiscussion({
           title={view.discussion.title}
           people={`in ${view.room.name}`}
           onBack={onBack}
-          onMenu={moderator ? () => setModerating(true) : undefined}
+          onMenu={mayPin ? () => setModerating(true) : undefined}
         />
       )}
       {state.offline ? (
@@ -393,10 +401,10 @@ function ReadyDiscussion({
           view.debate === undefined &&
           view.origin === undefined &&
           view.discussion.post === undefined &&
-          !(header !== undefined && moderator) ? undefined : (
+          !(header !== undefined && mayPin) ? undefined : (
             <>
-              {/* A channel has no thread header, so the moderator's pin is here, above its messages. */}
-              {header !== undefined && moderator ? (
+              {/* A channel has no thread header, so the pin is here, above its messages. */}
+              {header !== undefined && mayPin ? (
                 <View style={styles.pin}>
                   <Button
                     label={view.discussion.pinned ? 'Unpin from the room' : 'Pin to the room'}
@@ -480,6 +488,7 @@ function ReadyDiscussion({
       )}
       <ModeratorSheet
         visible={moderating}
+        title={view.room.kind === 'private' ? 'Actions for this discussion' : 'Moderator actions for this discussion'}
         pinned={view.discussion.pinned}
         onPin={() => {
           setModerating(false);

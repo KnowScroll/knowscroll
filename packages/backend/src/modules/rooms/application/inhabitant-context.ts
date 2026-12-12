@@ -14,6 +14,7 @@ import type {
   RoomPorts,
   RoomRow,
 } from './ports.js';
+import { residentTopicOf } from './ports.js';
 
 const keyOf = (ref: ContentRef) => `${ref.assetId}:${String(ref.assetRevision)}`;
 
@@ -179,7 +180,7 @@ export async function assembleMaterial(
     refs: discussion.root === null ? [] : [discussion.root],
   });
   const root = discussion.root === null ? undefined : titleOf(reduced.cardOf.get(keyOf(discussion.root)));
-  const topic = (await p.catalogue.current()).concept(room.topic.id);
+  const topic = (await p.catalogue.current()).concept(residentTopicOf(room).id);
   const focusAt =
     parts.focus === undefined ? -1 : reduced.messages.findIndex((entry) => entry.row.messageId === parts.focus);
   const focusable = focusAt >= 0 && !reduced.messages[focusAt]!.keptOut;

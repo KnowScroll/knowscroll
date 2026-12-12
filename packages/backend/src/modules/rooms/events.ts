@@ -173,3 +173,58 @@ export const feedHeartbeatQueue = defineQueue({
   consumer: { localConcurrency: 1, pollingIntervalSeconds: 30 },
   schedule: { cron: '7 0,8,16 * * *', payload: { v: 1 } },
 });
+
+/**
+ * The deletion of a deleted room's rows. The room is hidden the moment it is deleted (status `deleted`, which every read and command
+ * treats as a room that is not there); this job then removes what it held. The payload is the room's ID and nothing else: the room is
+ * the data of its members, no person's own, so the job names no universe and no account and acts as a system actor without a personal
+ * scope. It does nothing for a room that is not deleted. Safe to run twice, late or at the same time as another: it deletes in small
+ * batches, children before parents, and skips rows another transaction holds.
+ */
+export const PurgeRoomJobSchema = z.strictObject({ v: z.literal(1), roomId: z.uuid() });
+export type PurgeRoomJob = z.infer<typeof PurgeRoomJobSchema>;
+
+export const purgeRoomQueue = defineQueue({
+  name: 'rooms.purge-room',
+  purpose:
+    'Delete the rows of a private room that was deleted, in small batches, once it has been hidden from its members.',
+  payload: PurgeRoomJobSchema,
+  policy: {
+    // A room of twenty people and a few years of talk is some tens of thousands of rows, a few hundred at a time.
+    expireInSeconds: 900,
+    retryLimit: 5,
+    retryDelaySeconds: 60,
+    retryBackoff: true,
+    retentionSeconds: 3 * 86400,
+    deleteAfterSeconds: 86400,
+    deadLetter: true,
+  },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 5 },
+});
+
+/** No payload but its version: the deleted rooms are read when it runs. */
+export const SweepDeletedRoomsJobSchema = z.strictObject({ v: z.literal(1) });
+export type SweepDeletedRoomsJob = z.infer<typeof SweepDeletedRoomsJobSchema>;
+
+/**
+ * A sweep that hands every deleted room that still holds rows to its purge. A room deleted by a person's own command is queued at
+ * the moment it is deleted; one deleted when an account is deleted (the last other member's account, or the maker's) is not, and a
+ * job that was lost is not either. Every ten minutes it sends one purge job for each such room, so none waits for a person to
+ * notice. A room that is already queued may be sent again: the purge is safe to run twice. Names no person.
+ */
+export const sweepDeletedRoomsQueue = defineQueue({
+  name: 'rooms.sweep-deleted-rooms',
+  purpose: 'Hand every deleted private room that still holds rows to its purge job.',
+  payload: SweepDeletedRoomsJobSchema,
+  policy: {
+    expireInSeconds: 120,
+    retryLimit: 2,
+    retryDelaySeconds: 120,
+    retryBackoff: false,
+    retentionSeconds: 60 * 60,
+    deleteAfterSeconds: 24 * 60 * 60,
+    deadLetter: false,
+  },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30 },
+  schedule: { cron: '*/10 * * * *', payload: { v: 1 } },
+});

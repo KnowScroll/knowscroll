@@ -29,6 +29,7 @@ import { visitCases } from '../support/visit-world.js';
 import {
   joinRoom,
   makeModerator,
+  makePrivateRoom,
   markUseful,
   roomWorld,
   say,
@@ -68,6 +69,12 @@ const NOT_SEEDED = new Set([
   'rooms.debates',
   // Keyed by the room, which names no person since the moderator link went: the room keeps it, and `rooms-memory.test.ts` proves a derived text that read the person's words is erased.
   'rooms.room_memory',
+  // The same, for what else hangs off a room (a room points at an account now, so these are declared too): they hold the room's cast, look, sky and summaries and no person.
+  'rooms.room_cast',
+  'rooms.room_identity',
+  'rooms.stars',
+  'rooms.constellations',
+  'rooms.summaries',
   // Keyed by the thread, which names no person: it is kept with the thread, and the test below proves it stays.
   'social.thread_call_reveals',
 ]);
@@ -231,6 +238,10 @@ describe('account deletion (real database)', () => {
   }
 
   let scenarioThreadId = '';
+  // Private rooms the deleted person made, and the member who stays in one: what happens to the maker's role.
+  let keptRoom = '';
+  let lonelyRoom = '';
+  let stayerAccountId = '';
   /** Authored erasure-only rows: a member's unanswered draft, and a branch they started with their own words. */
   async function seedScenarioRows(person: FixturePerson, threadId: string) {
     const now = new Date();
@@ -433,18 +444,33 @@ describe('account deletion (real database)', () => {
         unwrap(await setPresence(rooms, erasedAsFriend, room.roomId));
         const discussionId = await startTopic(rooms, erasedAsFriend, room.roomId, 'A discussion the person started');
         unwrap(await say(rooms, erasedAsFriend, room.roomId, discussionId, 'words in a room by the deleted person'));
-        unwrap(
-          await rooms.rooms.invite(erased.authority, {
-            version: 'rooms.v1',
-            commandId: randomUUID(),
-            roomId: room.roomId,
-            friendPersonId: buddy.person.personId,
-          }),
-        );
+        // A library room takes no invitations: the person made a private room and invited their friend to it. They also made one
+        // they sit in alone (which is deleted with them), and a third that a member will stay in (whose maker's role passes on).
+        keptRoom = await makePrivateRoom(rooms, erasedAsFriend, { name: 'A room the person made', friends: [buddy] });
+        lonelyRoom = await makePrivateRoom(rooms, erasedAsFriend, { name: 'A room only the person was in' });
         unwrap(await ask(rooms, erasedAsFriend, room.roomId, discussionId));
         // They found someone else's words useful, and someone found theirs useful.
         const stayer = await seedFriend(rooms.db, rooms.friends);
         unwrap(await joinRoom(rooms, stayer, room.roomId));
+        await befriend(rooms.friends, erasedAsFriend, stayer);
+        unwrap(
+          await rooms.rooms.invite(erased.authority, {
+            version: 'rooms.v1',
+            commandId: randomUUID(),
+            roomId: keptRoom,
+            friendPersonId: stayer.person.personId,
+          }),
+        );
+        unwrap(await joinRoom(rooms, stayer, keptRoom));
+        // They made the room's invite link, which goes with them.
+        unwrap(
+          await rooms.rooms.createRoomLink(erased.authority, {
+            version: 'rooms.v1',
+            commandId: randomUUID(),
+            roomId: keptRoom,
+          }),
+        );
+        stayerAccountId = stayer.accountId;
         const others = unwrap(await say(rooms, stayer, room.roomId, discussionId, 'words by someone who stays'));
         unwrap(await markUseful(rooms, erasedAsFriend, room.roomId, discussionId, others.messageId));
         // They have read the discussion up to that message.
@@ -711,6 +737,27 @@ describe('account deletion (real database)', () => {
       expect(fresh.outcome.accountCreated).toBe(true);
       expect(fresh.outcome.accountId).not.toBe(erased.accountId);
       expect(fresh.outcome.universeId).not.toBe(erased.universeId);
+
+      // The private room another member stays in goes on with that member as its maker; the one the person sat in alone is deleted,
+      // and neither names the deleted account.
+      expect(
+        await database.db
+          .selectFrom('rooms.rooms')
+          .select(['status', 'maker_account_id'])
+          .where('room_id', '=', keptRoom)
+          .executeTakeFirstOrThrow(),
+      ).toEqual({ status: 'open', maker_account_id: stayerAccountId });
+      expect(
+        await database.db
+          .selectFrom('rooms.rooms')
+          .select(['status', 'maker_account_id'])
+          .where('room_id', '=', lonelyRoom)
+          .executeTakeFirstOrThrow(),
+      ).toEqual({ status: 'deleted', maker_account_id: null });
+      expect(await countWhere('rooms.rooms', 'maker_account_id', erased.accountId)).toBe(0);
+      // The link they made is gone, and the room it opened goes on.
+      expect(await countWhere('rooms.invite_links', 'created_by_account_id', erased.accountId)).toBe(0);
+      expect(await countWhere('rooms.invite_links', 'room_id', keptRoom)).toBe(0);
 
       // Other people are untouched.
       expect(await countWhere('social.roster_entries', 'owner_account_id', friend.accountId)).toBe(0);

@@ -25,17 +25,21 @@ import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.j
 import type { CatalogueSnapshot } from '../../content/public.js';
 import { CARD_LIFE_MS, welcomeText } from '../domain/away.js';
 import { nameOf } from '../domain/cast.js';
-import { isModerator, joinDecision, roomAcceptsPosts, type NotifySetting } from '../domain/membership.js';
+import { RULES } from '../domain/kinds.js';
+import { isModerator, roomAcceptsPosts, type NotifySetting } from '../domain/membership.js';
+import { linkWorks } from '../domain/room-links.js';
+import { strangerMayPreview } from '../domain/private-rooms.js';
 import { COUNT_FROM, hereOf } from '../domain/presence.js';
 import { reportedOnDay } from '../domain/reports.js';
 import { orderTopics } from '../domain/topics.js';
 import { titlesFor } from './discussion-titles.js';
 import { enterRoom, type EnteredRoom } from './gate.js';
+import { joinOutcome } from './joining.js';
+import type { LinkRow } from './link-ports.js';
 import { watchStrip } from './watch-view.js';
 import { questionsView } from './questions.js';
 import { skyOfRoom } from './sky.js';
 import {
-  earlierPlaceOf,
   ok,
   refuse,
   roomEnvelope,
@@ -45,13 +49,13 @@ import {
   type MemberRow,
   type Result,
   type RoomListRow,
+  type RoomLock,
   type RoomPorts,
   type RoomRow,
+  residentTopicOf,
 } from './ports.js';
 import { inhabitantsOf, limitsOf, roomSummary, youOf } from './view.js';
 
-/** The most friends of the caller read to learn whether a room's rule lets them in. */
-const FRIEND_LOOKUP_LIMIT = 1000;
 /** The most discussions a room view lists. */
 export const DISCUSSIONS_PER_ROOM_VIEW = DISCUSSIONS_LISTED_MAX;
 /** The most topics one list read ranks before it keeps the first `DISCUSSIONS_LISTED_MAX` of them. */
@@ -165,7 +169,7 @@ const residentAuthor = (room: RoomRow, inhabitant: 'explainer' | 'skeptic'): AiA
  * room's name and the meaning of its topic. No model is asked, so it costs no call (D-168).
  */
 function welcomeFor(room: RoomRow, catalogue: CatalogueSnapshot): RoomWelcome {
-  const meaning = catalogue.concept(room.topic.id)?.meaning;
+  const meaning = catalogue.concept(residentTopicOf(room).id)?.meaning;
   return {
     resident: residentAuthor(room, 'explainer'),
     text: welcomeText({ name: room.name, topicMeaning: meaning }),
@@ -207,13 +211,16 @@ const questionsFor = (questions: RoomQuestions | undefined) => (questions === un
 async function memberView(p: RoomPorts, scope: PersonalScopeTx, entered: EnteredRoom & { member: MemberRow }) {
   const { lock } = entered;
   const { room } = entered.standing;
+  const residents = RULES[room.kind].residents;
   const catalogue = await p.catalogue.current();
-  const [rows, general, here, memberTotal, lastMessageAt] = await Promise.all([
+  const [rows, general, here, memberTotal, lastMessageAt, maker, links] = await Promise.all([
     p.discussions.list(lock, DISCUSSIONS_PER_ROOM_VIEW),
     p.discussions.general(lock),
     hereFor(p, scope, entered),
     p.rooms.memberTotal(lock),
     p.discussions.lastMessageAt(lock),
+    makerOf(p, scope, room),
+    workingLinksOf(p, lock, room),
   ]);
   if (general === undefined) throw new Error('ROOMS_GENERAL_MISSING');
   const shown = [general, ...rows];
@@ -232,17 +239,41 @@ async function memberView(p: RoomPorts, scope: PersonalScopeTx, entered: Entered
     general: generalSummary!,
     discussions: summaries,
     canPost: roomAcceptsPosts(room.status),
-    you: youOf(entered.member),
+    you: { ...youOf(entered.member, room), ...linkOf(links, entered.member.accountId) },
     here,
     memberTotal,
     ...(lastMessageAt === undefined ? {} : { lastMessageAt: lastMessageAt.toISOString() }),
-    limits: limitsOf(),
-    ...(entered.member.noticeSeenAt === null ? { welcome: welcomeFor(room, catalogue) } : {}),
-    ...awayFor(await awayOf(p, entered, entered.member)),
+    // What the room's AI may do, its welcome and its "while you were away" are residents' words and rules: a room with no
+    // residents has none of them, so nothing for an AI menu to show.
+    ...(residents ? { limits: limitsOf() } : {}),
+    ...(room.kind === 'private' ? { ...(maker === undefined ? {} : { maker }), invitesOpen: room.invitesOpen } : {}),
+    // Only the maker is told how many links there are: a member sees their own and nothing of anyone else's.
+    ...(room.makerAccountId === entered.member.accountId ? { activeLinks: links.length } : {}),
+    ...(residents && entered.member.noticeSeenAt === null ? { welcome: welcomeFor(room, catalogue) } : {}),
+    ...(residents ? awayFor(await awayOf(p, entered, entered.member)) : {}),
     sky: await skyOfRoom(p, lock),
     ...watchFor(await watchStrip(p, scope, lock, room.topic, p.now())),
     ...questionsFor(await questionsView(p, scope, entered)),
   };
+}
+
+/** The invite links of a private room that let people in now, whoever made them; none for any other kind of room. */
+async function workingLinksOf(p: RoomPorts, lock: RoomLock, room: RoomRow): Promise<readonly LinkRow[]> {
+  if (room.kind !== 'private') return [];
+  const now = p.now();
+  return (await p.links.active(lock)).filter((link) => linkWorks(link, room, now));
+}
+
+/** The caller's own working link as the view shows it: when it ends, never the secret (only its hash is stored). */
+const linkOf = (links: readonly LinkRow[], accountId: string) => {
+  const own = links.find((link) => link.createdByAccountId === accountId);
+  return own === undefined ? {} : { link: { expiresAt: own.expiresAt.toISOString() } };
+};
+
+/** The public profile of the person who looks after a private room; none for any other kind, or when they have no public profile. */
+async function makerOf(p: RoomPorts, scope: PersonalScopeTx, room: RoomRow): Promise<PublicPersonRef | undefined> {
+  if (room.kind !== 'private' || room.makerAccountId === null) return undefined;
+  return (await p.people.byAccounts(scope, [room.makerAccountId])).get(room.makerAccountId);
 }
 
 /** What an outsider sees of a room, and whether the rule lets them in. */
@@ -250,16 +281,8 @@ async function previewOf(p: RoomPorts, scope: PersonalScopeTx, entered: EnteredR
   const { lock, owner, standing } = entered;
   const { room } = standing;
   const catalogue = await p.catalogue.current();
-  const needsFriends = room.joinRule === 'friends_of_members' && !standing.invited;
-  const friends = needsFriends ? await p.friends.accounts(scope, owner.accountId, FRIEND_LOOKUP_LIMIT) : [];
-  const decision = joinDecision({
-    rule: room.joinRule,
-    status: room.status,
-    earlier: earlierPlaceOf(standing.own),
-    hasProfile: await p.people.hasProfile(scope, owner.accountId),
-    invited: standing.invited,
-    friendOfMember: friends.length > 0 && (await p.rooms.anyMember(lock, friends)),
-  });
+  const decision = await joinOutcome(p, scope, entered);
+  const maker = await makerOf(p, scope, room);
   const pinnedRow = await p.discussions.pinned(lock);
   const pinned =
     pinnedRow === undefined
@@ -274,6 +297,7 @@ async function previewOf(p: RoomPorts, scope: PersonalScopeTx, entered: EnteredR
     hasModerator: standing.hasModerator,
     inhabitants: inhabitantsOf(room.cast),
     ...(pinned === undefined ? {} : { pinned }),
+    ...(maker === undefined ? {} : { maker }),
     invited: standing.invited,
     join: decision.allowed ? { allowed: true } : { allowed: false, reason: decision.reason },
   });
@@ -409,7 +433,13 @@ export function makeRoomReads(p: RoomPorts) {
         const envelope = { ...roomEnvelope(scope), readId: query.readId };
         const entered = await enterRoom(p, scope, query.roomId, 'read');
         if (!entered) return ok(RoomViewSchema.parse({ ...envelope, status: 'unavailable' }));
-        if (entered.member === undefined) return ok(await previewOf(p, scope, entered, query.readId));
+        if (entered.member === undefined) {
+          const { room, invited, own } = entered.standing;
+          const removed = own?.endedBy === 'removed';
+          if (!strangerMayPreview(room.kind, { invited, removed }))
+            return ok(RoomViewSchema.parse({ ...envelope, status: 'unavailable' }));
+          return ok(await previewOf(p, scope, entered, query.readId));
+        }
         return ok(
           RoomViewSchema.parse({
             ...envelope,

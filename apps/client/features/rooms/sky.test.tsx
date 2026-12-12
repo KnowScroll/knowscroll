@@ -6,7 +6,7 @@ import type { RoomDebate, RoomSky } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { DebateCard } from './debate-card';
 import { ChannelList } from './channel-list';
-import { channelsState, member, roomState } from './room-fixtures';
+import { channelsState, member, membersHandle, membersState, roomState } from './room-fixtures';
 import { RoomMenu } from './room-menu';
 import { StartTopicSheet } from './start-topic-sheet';
 
@@ -37,6 +37,7 @@ describe('the room’s sky', () => {
           view={member({ sky: value })}
           controller={{} as never}
           state={roomState()}
+          members={membersHandle(membersState())}
           visible={visible}
           onClose={() => setVisible(false)}
         />

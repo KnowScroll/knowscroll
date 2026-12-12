@@ -21,6 +21,7 @@ import {
   type Result,
   type RoomLock,
   type RoomPorts,
+  type RoomRow,
 } from './ports.js';
 import type { StarActName } from './ports.js';
 import { resultOf } from '../domain/debate.js';
@@ -39,6 +40,12 @@ import {
 
 /** How many stars a member may tap to read: the newest four constellations' worth. */
 const STARS_SHOWN = 28;
+
+/**
+ * The topic a room's constellation names come from: its library topic's list, and a general list for a room that has no topic (a
+ * private room), which `constellationNamesOf` falls back to for any word it does not know.
+ */
+export const skyTopicOf = (room: RoomRow): string => room.topic?.id ?? 'private';
 
 export type AwardOutcome = 'awarded' | 'duplicate' | 'day_full';
 

@@ -20,6 +20,7 @@ import {
   joined,
   libraryRoomSeeds,
   makeModerator,
+  makePrivateRoom,
   memberView,
   roomWorld,
   say,
@@ -462,14 +463,17 @@ describe('the room as a place (real PostgreSQL)', () => {
       expect(refusal(await setPreferences(world, asha!, roomId, { keepOut: true }))).toBe('unavailable');
     });
 
-    it('start at Quieter in a room that is not open to everyone', async () => {
-      const { roomId, slug } = await seedRoom(world, { joinRule: 'friends_of_members' });
-      const moderator = await seedFriend(world.db, world.friends);
-      await makeModerator(world, slug, moderator);
+    it('start Off in a private room, which has no AI, and are told nothing of one', async () => {
+      const founder = await seedFriend(world.db, world.friends);
       const friend = await seedFriend(world.db, world.friends);
-      await befriend(world.friends, moderator, friend);
+      await befriend(world.friends, founder, friend);
+      const roomId = await makePrivateRoom(world, founder, { friends: [friend] });
       unwrap(await joinRoom(world, friend, roomId));
-      expect((await memberView(world, friend, roomId)).you.aiLevel).toBe('quieter');
+      const view = await memberView(world, friend, roomId);
+      expect(view.you.aiLevel).toBe('off');
+      expect(view.inhabitants).toEqual([]);
+      expect(view.limits).toBeUndefined();
+      expect(view.welcome).toBeUndefined();
     });
   });
 

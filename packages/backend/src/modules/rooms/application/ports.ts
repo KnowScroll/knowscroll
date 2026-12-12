@@ -11,6 +11,7 @@ import type {
 import type { ReadVisitedAssets } from '../../experience/public.js';
 import type { ReadGeographySceneInput } from '../../geography/public.js';
 import type {
+  FenceAccountPair,
   FenceOwnAccount,
   FencePersonalRecording,
   PersonalScopeTx,
@@ -21,20 +22,25 @@ import type { MessageRef, ReactionKey, ResolvedMention } from '../../messages/pu
 import type { Notices } from '../../notices/public.js';
 import type { WatchSessionRow } from './watch-ports.js';
 import type { UnnoticedQuestion } from './question-ports.js';
+import type { LinkRow, NewLink } from './link-ports.js';
 import type { StarSources } from './sky-ports.js';
 import type { AnswerSupportRecord } from '../domain/answer-support.js';
 import type { AskKind } from '../domain/asks.js';
 import type { CastMember } from '../domain/cast.js';
 import type { ContributionKind, InhabitantId } from '../domain/contribution.js';
-import type { AiLevel, EarlierPlace, JoinRule, NotifySetting, RoomRole, RoomStatus } from '../domain/membership.js';
+import { RULES, type RoomKind } from '../domain/kinds.js';
+import type { AiLevel, EarlierPlace, NotifySetting, RoomRole, RoomStatus } from '../domain/membership.js';
 import type { CapCounts, RefusalCap } from '../domain/router.js';
 import type { StarAct } from '../domain/sky.js';
 import type { MessageTrigger, SpeechTrigger } from '../domain/triggers.js';
-import type { CastDueJob, CastPassJob, SummariseJob } from '../events.js';
+import type { RequestFriendshipIfAllowed } from '../../social/public.js';
+import type { LogEvent } from '../../../infrastructure/observability/index.js';
+import type { CastDueJob, CastPassJob, PurgeRoomJob, SummariseJob } from '../events.js';
 import type { ChannelReadFacts, FeedReadFacts } from '../domain/channels.js';
 import type { FindQuery, FindRow, MemoryStaleCause, MemoryView, PostAuthor, ResidentFacts } from './feed-ports.js';
 
-export type RoomRefusal = 'invalid_input' | 'unavailable' | 'command_key_reused' | 'rate_limited';
+/** `limit_reached`: the person already has the most private rooms they may make. It is the only refusal that tells the person why. */
+export type RoomRefusal = 'invalid_input' | 'unavailable' | 'command_key_reused' | 'rate_limited' | 'limit_reached';
 export type Result<T> =
   { readonly kind: 'ok'; readonly value: T } | { readonly kind: 'refused'; readonly code: RoomRefusal };
 export const refuse = (code: RoomRefusal): Result<never> => ({ kind: 'refused', code });
@@ -57,23 +63,47 @@ export const roomEnvelope = (scope: PersonalScopeTx) => {
 
 // --- Rooms and members --------------------------------------------------------------------
 
+/** The library topic a room is about. */
+export interface RoomTopic {
+  readonly kind: 'system' | 'planet';
+  readonly id: string;
+}
+
 export interface RoomRow {
   readonly roomId: string;
   readonly name: string;
   readonly description: string;
   readonly guidelines: string | null;
-  readonly topic: { readonly kind: 'system' | 'planet'; readonly id: string };
-  readonly joinRule: JoinRule;
+  /** What the room is; `RULES[kind]` decides its rules. */
+  readonly kind: RoomKind;
+  /** The library topic of a library or engine room; none for a private room. */
+  readonly topic: RoomTopic | null;
+  /** The person who looks after a private room; none for any other kind. */
+  readonly makerAccountId: string | null;
+  /** Whether any member may invite a friend; the maker always may. Read only for a private room. */
+  readonly invitesOpen: boolean;
   readonly status: RoomStatus;
-  /** The residents that live here, in the order they are shown (D-163). */
+  /** The residents that live here, in the order they are shown (D-163). Always empty when `RULES[kind].residents` is false. */
   readonly cast: readonly CastMember[];
   /** The approved kit as stored; none until one is (D-170). Checked when shown. */
   readonly face: { readonly kit: unknown };
 }
 
-/** Whether the room has this resident. */
+/**
+ * Whether the room has this resident. A kind without residents has none, whatever its cast rows say: this is the one question
+ * every place a resident might speak, be asked or be named puts to the room.
+ */
 export const hasResident = (room: RoomRow, inhabitant: InhabitantId): boolean =>
-  room.cast.some((member) => member.inhabitant === inhabitant);
+  RULES[room.kind].residents && room.cast.some((member) => member.inhabitant === inhabitant);
+
+/**
+ * The library topic of a room where residents work. Only such a room has residents, and its kind always has a topic, so a
+ * private room reaching this is a bug, not a case: it fails loudly instead of reading a topic that is not there.
+ */
+export function residentTopicOf(room: RoomRow): RoomTopic {
+  if (room.topic === null || !RULES[room.kind].residents) throw new Error('ROOMS_NO_RESIDENT_TOPIC');
+  return room.topic;
+}
 
 export interface MemberRow {
   readonly accountId: string;
@@ -130,6 +160,40 @@ export interface RoomStationRow {
   readonly standing: 'member' | 'moderator' | 'invited' | 'none';
 }
 
+/** A private room as it is first written. */
+export interface NewPrivateRoom {
+  readonly roomId: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly description: string;
+  readonly makerAccountId: string;
+  /** The look the maker chose, already checked against the vocabulary and the contrast rule. */
+  readonly kit: object;
+  readonly now: Date;
+}
+
+/**
+ * Invite link rows. Writes and locked reads take a `RoomLock`, obtained after the caller's gates; the one unlocked read says which
+ * room a secret belongs to, so the caller knows which room to lock.
+ */
+export interface LinkStore {
+  /** The link a secret's hash names, and the room it is for, whether or not it still works. An unlocked read; nothing is decided by it. */
+  byHash(scope: PersonalScopeTx, tokenHash: string): Promise<LinkRow | undefined>;
+  /** The same read under the room's lock, to decide on. A link of another room is absent. */
+  byHashIn(lock: RoomLock, tokenHash: string): Promise<LinkRow | undefined>;
+  /** Every link of the room that has not been replaced or taken back, whoever made it (some may have run out). */
+  active(lock: RoomLock): Promise<readonly LinkRow[]>;
+  /**
+   * Makes a link the live link of the member who made it: whichever link that member had not taken back is taken back first (run out
+   * or not), other members' links are left alone, and the links that ended more than the retention ago are deleted.
+   */
+  replace(lock: RoomLock, link: NewLink): Promise<void>;
+  /** Takes back every link of the room that has not been taken back, whoever made it. Returns whether there was one. */
+  revokeAll(lock: RoomLock, now: Date): Promise<boolean>;
+  /** Takes back every link this member made in this room, when they take it back, leave or are removed. Returns whether there was one. */
+  revokeMadeBy(lock: RoomLock, accountId: string, now: Date): Promise<boolean>;
+}
+
 export interface ReceiptKey {
   readonly commandId: string;
   readonly operation: string;
@@ -151,8 +215,6 @@ export interface RoomStore {
   standing(lock: RoomLock, accountId: string): Promise<Standing>;
   /** The locked room's own row, for work that has no caller (a resident's check). */
   roomRow(lock: RoomLock): Promise<RoomRow>;
-  /** Whether any of these accounts is a current member. */
-  anyMember(lock: RoomLock, accountIds: readonly string[]): Promise<boolean>;
   /** Which of these accounts are current members: not left and not removed. */
   membersAmong(lock: RoomLock, accountIds: readonly string[]): Promise<ReadonlySet<string>>;
   memberOf(lock: RoomLock, accountId: string): Promise<MemberRow | undefined>;
@@ -187,6 +249,34 @@ export interface RoomStore {
     accountId: string,
     topics: readonly { readonly kind: 'system' | 'planet'; readonly id: string }[],
   ): Promise<readonly RoomStationRow[]>;
+  /**
+   * How many private rooms this person made and has not deleted: what counts against their limit. One unlocked read of rows keyed by
+   * the caller's own account.
+   */
+  madeBy(scope: PersonalScopeTx, accountId: string): Promise<number>;
+  /** Whether a room row with this ID exists, deleted or not. An unlocked read that tells making a room from entering one. */
+  exists(scope: PersonalScopeTx, roomId: string): Promise<boolean>;
+  /**
+   * Writes a new private room: its row, its General and its look, in the caller's transaction, before the room is locked. The
+   * room has no member, topic or cast; the caller locks it next and joins its maker.
+   */
+  createPrivate(scope: PersonalScopeTx, room: NewPrivateRoom): Promise<void>;
+  /** Changes the room's name. */
+  rename(lock: RoomLock, name: string): Promise<void>;
+  /** Gives the room a new look: a kit of the closed vocabulary, stored as the room's next revision. */
+  setLook(lock: RoomLock, kit: object, now: Date): Promise<void>;
+  /** Turns invitations by members other than the maker on or off. */
+  setInvitesOpen(lock: RoomLock, open: boolean): Promise<void>;
+  /** Gives the maker's role to a current member. */
+  setMaker(lock: RoomLock, accountId: string): Promise<void>;
+  /** The current members, with when each joined, oldest first: who the maker's role may pass to. */
+  currentMembers(lock: RoomLock): Promise<readonly { readonly accountId: string; readonly joinedAt: Date }[]>;
+  /**
+   * Hides the room from everyone and refuses every command from now on (status `deleted`). The room lock is gone for good: no
+   * later read finds the room. Idempotent: a second call keeps the first time. `now` is when it was deleted, which orders the sweep of
+   * deleted rooms. A job removes the rows later.
+   */
+  markDeleted(lock: RoomLock, now: Date): Promise<void>;
   /** Joins (or rejoins) as an ordinary member. A new member starts at `aiLevel`; a person who comes back keeps their own settings. */
   join(lock: RoomLock, accountId: string, aiLevel: AiLevel, now: Date): Promise<RoomRole>;
   end(lock: RoomLock, accountId: string, by: 'left' | 'removed', now: Date): Promise<void>;
@@ -1000,8 +1090,6 @@ export type BlockedLookup = (
 export type BlockersLookup = BlockedLookup;
 
 export interface FriendLookup {
-  /** The caller's current friends' account IDs, at most `limit`. */
-  accounts(scope: PersonalScopeTx, accountId: string, limit: number): Promise<readonly string[]>;
   /** The friend with this public person ID, if the caller and that person are current friends. */
   byPerson(scope: PersonalScopeTx, accountId: string, personId: string): Promise<string | undefined>;
 }
@@ -1081,9 +1169,16 @@ export interface RoomPorts {
   readonly catalogue: Catalogue;
   readonly withScope: WithPersonalScope;
   readonly fenceOwn: FenceOwnAccount;
+  /**
+   * The caller's own account and one other's, both held in share mode, for the friend request that follows joining by a link (to the
+   * person who made it). It opens a transaction of its own: a transaction holds one shared row, and the room is the one the join holds.
+   */
+  readonly fencePair: FenceAccountPair;
   /** Whether the person's recording is on, for the commands whose result the server stores as a play result (D-083). */
   readonly fenceRecording: FencePersonalRecording;
   readonly rooms: RoomStore;
+  /** The invite links of private rooms (migration 0144). */
+  readonly links: LinkStore;
   readonly discussions: DiscussionStore;
   readonly presence: PresenceStore;
   readonly ai: AiStore;
@@ -1133,6 +1228,23 @@ export interface RoomPorts {
   readonly residentsEnabled: boolean;
   /** The most stars a room earns on one UTC day (D-174); the same in every process of a world. */
   readonly starsPerDay: number;
+  /** What a private room allows in this world: most members and most rooms one person makes (`KS_ROOMS_PRIVATE_*`). */
+  readonly privateRooms: { readonly maxMembers: number; readonly perMaker: number };
+  /** How many days a link works from the day it is made (`KS_ROOMS_INVITE_LINK_DAYS`). */
+  readonly inviteLinkDays: number;
+  /** The secret of an invite link and its hash: made by code, shown once, and only the hash is kept. */
+  readonly linkSecrets: {
+    /** A new secret: `ksri_` and 32 random bytes in base64url. */
+    mint(): string;
+    /** The SHA-256 of a secret, in hex. */
+    digest(secret: string): string;
+  };
+  /** Opens a friend request from the caller to the person behind a fenced pair, when Social's rules allow it, and says nothing otherwise. */
+  readonly requestFriendship: RequestFriendshipIfAllowed;
+  /** Where a use case records what went wrong after its own work had committed. It carries no person, room or word. */
+  readonly logEvent: LogEvent;
+  /** Queues the job that deletes a deleted room's rows, in the caller's open transaction. One job for one room. */
+  enqueuePurgeRoom(scope: PersonalScopeTx, job: PurgeRoomJob): Promise<void>;
   /** Queues the check that decides whether a resident answers a message, to run at `startAfter`. */
   enqueueCastDue(scope: PersonalScopeTx, job: CastDueJob, startAfter: Date): Promise<void>;
   /** Queues the model call of an allowed unprompted turn, now or at `startAfter`. */

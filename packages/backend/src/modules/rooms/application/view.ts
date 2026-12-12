@@ -11,6 +11,7 @@ import type { CatalogueSnapshot } from '../../content/public.js';
 import type { CastMember } from '../domain/cast.js';
 import { PERSON_ASKS_PER_HOUR, ROOM_ASKS_PER_DAY } from '../domain/contribution.js';
 import { FEED_RULES } from '../domain/feed.js';
+import { RULES } from '../domain/kinds.js';
 import { POST_RULES } from '../domain/posts.js';
 import { UNPROMPTED_CAPS } from '../domain/router.js';
 import { kitToShow } from './kit.js';
@@ -29,9 +30,12 @@ export function roomSummary(room: RoomRow, catalogue: CatalogueSnapshot): RoomSu
   return {
     roomId: room.roomId,
     name: room.name,
+    kind: room.kind,
     description: room.description,
-    topic: { kind: room.topic.kind, id: room.topic.id, label: catalogue.label(room.topic.id) },
-    joinRule: room.joinRule,
+    ...(room.topic === null
+      ? {}
+      : { topic: { kind: room.topic.kind, id: room.topic.id, label: catalogue.label(room.topic.id) } }),
+    joinRule: RULES[room.kind].join === 'open' ? 'open' : 'invite_only',
     status: room.status,
     identity: identityOf(room),
   };
@@ -48,11 +52,12 @@ export function inhabitantsOf(cast: readonly CastMember[]): RoomInhabitant[] {
 }
 
 /** The caller's own settings in a room as the contract names them. */
-export const youOf = (member: MemberRow): RoomYou => ({
+export const youOf = (member: MemberRow, room: RoomRow): RoomYou => ({
   aiLevel: member.aiLevel,
   keepOut: member.keepOut,
   notify: member.notify,
   ...(member.noticeSeenAt === null ? {} : { noticeSeenAt: member.noticeSeenAt.toISOString() }),
+  ...(room.makerAccountId === member.accountId ? { isMaker: true as const } : {}),
 });
 
 /**

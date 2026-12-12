@@ -22,7 +22,7 @@ import {
   inhabitantRole,
   type ContributionMaterial,
 } from './inhabitant-role.js';
-import { hasResident, type AiTurnRow, type RoomPorts, type RoomRow } from './ports.js';
+import { hasResident, residentTopicOf, type AiTurnRow, type RoomPorts, type RoomTopic } from './ports.js';
 import { unpostedOutcome } from './turn-outcome.js';
 
 /** The worker's consumer of `rooms.contribute`. */
@@ -59,7 +59,7 @@ async function standingAsk(p: ContributePorts, scope: PersonalScopeTx, requestId
 interface Prepared {
   readonly request: AiTurnRow;
   readonly material: ContributionMaterial;
-  readonly topic: RoomRow['topic'];
+  readonly topic: RoomTopic;
   readonly owner: RunOwner | undefined;
 }
 
@@ -96,7 +96,7 @@ async function prepare(
   // The asker is the ask's own account (the job names their universe), so only the generation is read.
   const askerId = found.request.requestedByAccountId;
   const owner = askerId === null ? undefined : await runOwnerOf(harness, scope, found.request.turnId, askerId);
-  return { request: found.request, material, topic: found.standing.room.topic, owner };
+  return { request: found.request, material, topic: residentTopicOf(found.standing.room), owner };
 }
 
 /** One call on the recording-aware harness, stamped with the generation the asker's recording was at (D-270). */

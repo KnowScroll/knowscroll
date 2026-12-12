@@ -131,7 +131,7 @@ export function ChannelList({
               )}
               <View style={styles.bandText}>
                 <Text variant="monoXs" color={tone.inkSoft}>
-                  {`A room · ${RULE_WORDS[view.room.joinRule]}`}
+                  {view.room.kind === 'private' ? 'A private room' : `A room · ${RULE_WORDS[view.room.joinRule]}`}
                 </Text>
                 <Text variant="title" color={tone.ink} numberOfLines={2}>
                   {view.room.name}
@@ -148,9 +148,11 @@ export function ChannelList({
           </>
         )}
       </RoomBand>
-      <View style={styles.skyFrame}>
-        <SkyLine sky={view.sky} />
-      </View>
+      {view.room.kind === 'private' ? null : (
+        <View style={styles.skyFrame}>
+          <SkyLine sky={view.sky} />
+        </View>
+      )}
       {watch === undefined && watchStart === undefined ? null : (
         <View style={styles.watch} role="list" accessibilityLabel="Watch together">
           <View role="listitem">
