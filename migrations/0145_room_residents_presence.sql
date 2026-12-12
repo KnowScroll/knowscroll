@@ -72,7 +72,7 @@ alter table rooms.ai_turns
 -- squawk-ignore constraint-missing-not-valid
 alter table rooms.ai_turns validate constraint ai_turns_dropped_check;
 
--- The decision check of 0137, with a scene line and a greeting added: neither names a message, both name a discussion, both are decided by
+-- The decision check of 0138, with a scene line and a greeting added: neither names a message, both name a discussion, both are decided by
 -- caps (or refused by one), and a scene's plan sits on its first line only.
 -- squawk-ignore ban-drop-constraint
 alter table rooms.ai_turns drop constraint ai_turns_decision_check;
