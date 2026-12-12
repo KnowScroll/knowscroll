@@ -5,7 +5,7 @@ import type { ChannelStore, FeedFacts } from '../application/ports.js';
 import { inhabitantOf } from './columns.js';
 
 /**
- * Read marks and what they say about a list row (migration 0140). Every method is one explicit query inside the room's lock; none
+ * Read marks and what they say about a list row (migration 0141). Every method is one explicit query inside the room's lock; none
  * decides access, and no query reads another member's mark.
  *
  * "Something the reader could be told is new" is the same test everywhere here: a message that is shown (not removed by a moderator,
