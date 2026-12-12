@@ -34,6 +34,8 @@ export const WHY_WORDS = {
   overstated_claim: 'Asking about something said very strongly',
   answer_overstated: 'Replying to something said very strongly above',
   feed_find: 'Found something in the library that this room has not seen',
+  scene: 'Talking it over while you are here',
+  room_opened: 'Welcoming you to a new room',
 } as const satisfies Record<RoomSpeechTrigger, string>;
 
 /**

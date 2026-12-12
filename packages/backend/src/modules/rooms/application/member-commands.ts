@@ -10,6 +10,7 @@ import {
 import type { z } from 'zod';
 import type { PersonalAuthority } from '../../identity/public.js';
 import { openWindowOnReturn } from './residents/away.js';
+import { scheduleSceneLook } from './residents/cast-schedule.js';
 import { receiptBase, runCommand } from './command.js';
 import { enterRoom } from './gate.js';
 import { ok, refuse, roomEnvelope, type Result, type RoomPorts } from './ports.js';
@@ -138,6 +139,8 @@ export function makeMemberCommands(p: RoomPorts) {
             await settleDue(p, lock, skyTopicOf(entered.standing.room), now);
             await settleWatch(p, lock, now);
           }
+          // A person is here: the residents may hold a scene or welcome the room (v6 5.4). Queued at most once for each slot of two minutes.
+          if (state === 'here') await scheduleSceneLook(p, scope, entered.standing.room, now);
           if (state === 'here' && changed && previous !== undefined)
             await openWindowOnReturn(
               p,

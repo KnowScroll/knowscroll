@@ -16,6 +16,7 @@ import { fixtureRecordingHarness } from '../support/recording-harness.js';
 import type { FixtureScenario } from '../support/fixture-model-port.js';
 import {
   ask,
+  earnPresence,
   joined,
   memberView,
   readDiscussion,
@@ -64,11 +65,19 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
     world.clock.now = new Date(START.getTime() + minutes * MINUTE);
   };
 
+  /** The people of each room, so that every check finds them here at the moment it runs (a resident wakes only while a person is). */
+  const crowd = new Map<string, Friend[]>();
+
   /** A room of three people who have each spoken once (so nobody is a newcomer) and all have it open. */
   async function gathering() {
     at(0);
     const { roomId } = await seedRoom(world);
     const [asha, ravi, kenji] = (await joined(world, roomId, 3)) as [Friend, Friend, Friend];
+    crowd.set(roomId, [asha, ravi, kenji]);
+    // A room that has had people in it all day has earned plenty to spend; the tests of the allowance set their own. The day's rest of
+    // the room scope is the world's, shared by every room of the database, so one test that spends the scope does not rest the next.
+    await earnPresence(world, roomId, 100);
+    await sql`delete from rooms.residents_rest`.execute(world.db);
     const general = (await memberView(world, asha, roomId)).general.discussionId;
     for (const person of [asha, ravi, kenji]) {
       unwrap(await setPresence(world, person, roomId));
@@ -96,7 +105,19 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
 
   /** The check queued by the newest message that set one off. */
   const lastCheck = () => world.castChecks.at(-1)!;
-  const decide = (job: Parameters<ReturnType<RoomWorld['decide']>>[0]) => world.decide()(job);
+  const decide = async (job: Parameters<ReturnType<RoomWorld['decide']>>[0]) => {
+    // The person whose message set the check going is still here when it runs (a resident wakes only while someone is), unless the
+    // test says they left. A check for a resident's own message looks to the first person of the room.
+    const cause = await world.db
+      .selectFrom('rooms.messages')
+      .select('author_account_id')
+      .where('message_id', '=', job.causeMessageId)
+      .executeTakeFirst();
+    const people = crowd.get(job.roomId) ?? [];
+    const here = people.find((person) => person.accountId === cause?.author_account_id) ?? people[0];
+    if (here !== undefined) unwrap(await setPresence(world, here, job.roomId));
+    await world.decide({ unstaged: true })(job);
+  };
 
   const turnsOf = (roomId: string) =>
     world.db.selectFrom('rooms.ai_turns').selectAll().where('room_id', '=', roomId).orderBy('created_at').execute();
@@ -186,7 +207,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
         dispatched: true,
         role_version: 'resident.3',
       });
-      expect(turn!.caps).toMatchObject({ roomLastHour: 0, roomToday: 0, residentLastHour: 0, personLastHour: 0 });
+      expect(turn!.caps).toMatchObject({ roomLastHour: 0, spentToday: 0, residentLastHour: 0, personLastHour: 0 });
       expect(turn!.attempt_id).not.toBeNull();
 
       const read = await view(room.asha, room);
@@ -542,10 +563,10 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       expect((await turnsOf(skeptics.roomId)).at(-1)).toMatchObject({ state: 'refused', decided_by: 'person_hour' });
     });
 
-    it('holds a room to forty unprompted turns a UTC day', async () => {
+    it('has no ceiling of forty a day any more: a room is held to what it earned', async () => {
       const room = await gathering();
       at(1);
-      // Forty turns already spent earlier today, in another discussion, as a busy room would have.
+      // Forty turns already spent earlier today, in another discussion, as a busy room would have, in a room that has earned a few more.
       await sql`
         with earlier as (
           insert into rooms.discussions (discussion_id, room_id, title, last_activity_at, created_at)
@@ -564,9 +585,22 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
           ${START}::timestamptz - interval '3 hours', ${START}::timestamptz - interval '3 hours', true,
           'unanswered_question', message_id, 'caps_clear'
         from causes`.execute(world.db);
+      // Forty-one turns spent against fifty hours earned (a hundred turns): the forty-first is allowed, though it would have broken the old cap.
+      await earnPresence(world, room.roomId, 50);
       unwrap(await say(world, room.ravi, room.roomId, room.general, 'Why do we have seasons at all?'));
       await runTurn(room, explains());
-      expect((await turnsOf(room.roomId)).at(-1)).toMatchObject({ state: 'refused', decided_by: 'room_day' });
+      const [spoke] = (await turnsOf(room.roomId)).filter(
+        (turn) => turn.trigger === 'unanswered_question' && turn.state !== 'declined',
+      );
+      expect(spoke).toMatchObject({ state: 'completed', decided_by: 'caps_clear' });
+      expect(spoke!.caps).toMatchObject({ spentToday: 40, humanMessagesToday: 44 });
+      // Take away what it earned and the same room is refused by its allowance, never by a number of turns.
+      await earnPresence(world, room.roomId, 0);
+      await chatter(room);
+      at(30);
+      unwrap(await say(world, room.kenji, room.roomId, room.general, 'What causes the tides in the sea?'));
+      await runTurn(room, explains());
+      expect((await turnsOf(room.roomId)).at(-1)).toMatchObject({ state: 'refused', decided_by: 'allowance' });
     });
   });
 
@@ -629,7 +663,7 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       await decide(lastCheck().job);
       const next = (await turnsOf(room.roomId)).at(-1)!;
       expect(next).toMatchObject({ state: 'queued', trigger: 'unanswered_question' });
-      expect(next.caps).toMatchObject({ roomLastHour: 1, roomToday: 1, residentLastHour: 1 });
+      expect(next.caps).toMatchObject({ roomLastHour: 1, spentToday: 1, residentLastHour: 1 });
     });
 
     it('posts the held words as they are when only the author follows up, without building the context again', async () => {

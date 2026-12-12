@@ -29,6 +29,7 @@ import {
   seedRoom,
   setPreferences,
   setPresence,
+  earnPresence,
   startTopic,
   startTopicFrom,
   unwrap,
@@ -323,6 +324,9 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     unwrap(await say(residents, person, roomId, general, 'Why do we have seasons at all?'));
     const check = residents.castChecks.at(-1)!;
     residents.clock.now = check.startAfter!;
+    // The person is in the room when the check runs (a resident wakes only while someone is), and the room has earned what it spends.
+    unwrap(await setPresence(residents, person, roomId));
+    await earnPresence(residents, roomId, 100);
     await residents.decide()(check.job);
     const turn = () =>
       residents.db

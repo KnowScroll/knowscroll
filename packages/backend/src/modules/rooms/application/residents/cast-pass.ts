@@ -1,3 +1,4 @@
+import { ROOM_PRESENCE_LEASE_MS } from '@knowscroll/contracts';
 import { HARNESS_PROMPT_VERSION } from '../../../../reasoning/public.js';
 import type {
   ProductionAuthority,
@@ -62,6 +63,8 @@ interface Standing {
   readonly room: RoomRow;
   readonly discussion: DiscussionRow;
   readonly wanted: boolean;
+  /** A person has the room open now (a fresh lease): a resident that speaks on its own speaks to someone who is here. */
+  readonly present: boolean;
 }
 
 const isUnprompted = (turn: AiTurnRow): turn is Standing['turn'] =>
@@ -102,7 +105,14 @@ async function standingTurn(p: RoomPorts, lock: RoomLock, turnId: string): Promi
           turn.trigger === 'conversation_starter' ? null : author,
         )
       : undefined;
-  return { turn, room, discussion, wanted: after !== undefined && after.byOthers === 0 && after.byAi === 0 };
+  const present = (await p.presence.fresh(lock, new Date(p.now().getTime() - ROOM_PRESENCE_LEASE_MS), 1)).length > 0;
+  return {
+    turn,
+    room,
+    discussion,
+    wanted: after !== undefined && after.byOthers === 0 && after.byAi === 0,
+    present,
+  };
 }
 
 /**
@@ -119,6 +129,11 @@ async function prepare(p: CastPassPorts, scope: PersonalScopeTx, job: CastPassJo
   if (found === undefined) return undefined;
   const { turn, room, discussion } = found;
   if (turn.held !== null) return { kind: 'held', turn, result: heldResult(turn, turn.held) };
+  if (found.wanted && !found.present) {
+    // Everyone left between the router's yes and now: no call is made, so the turn is handed back and does not count.
+    await p.ai.settle(lock, turn.turnId, { state: 'failed', at: p.now(), dispatched: false });
+    return undefined;
+  }
   const material = found.wanted
     ? await assembleMaterial(p, scope, lock, { turn, room, discussion, focus: turn.causeMessageId })
     : undefined;
@@ -159,8 +174,8 @@ function heldResult(turn: AiTurnRow, held: NonNullable<AiTurnRow['held']>): Pipe
   };
 }
 
-/** One call on the room scope's harness, paid by the room and counted `ambient` (D-162). */
-function roomModel(harness: ProductionReasoningHarness, authority: ProductionAuthority): AnswerModel {
+/** One call on the room scope's harness, paid by the room and counted `ambient` (D-162). Shared by every resident that speaks on its own. */
+export function roomModel(harness: ProductionReasoningHarness, authority: ProductionAuthority): AnswerModel {
   return async (call, signal) => {
     const outcome = await harness.proposeProduction(
       {
@@ -243,7 +258,14 @@ async function apply(
   const at = p.now();
   if (verdict.kind !== 'post' || !found.wanted) {
     // A resident that spoke on its own and has nothing the library supports stays quiet: the turn is declined, and counted.
+    if (verdict.kind === 'failed' && verdict.scopeSpent === true) await p.cast.noteScopeSpent(lock, at);
     await p.ai.settle(lock, turn.turnId, unpostedOutcome(result, found.wanted, at));
+    return 'settled';
+  }
+  if (!found.present) {
+    // The last person left while the model worked. The words were paid for and are dropped before anything is written; the turn stays counted.
+    await p.ai.settle(lock, turn.turnId, { state: 'failed', at, dispatched: true });
+    await p.ai.markDropped(lock, turn.turnId, 'nobody_here_at_post');
     return 'settled';
   }
   const typing = await p.cast.typingUntil(lock, discussion.discussionId, at);
@@ -303,7 +325,7 @@ async function apply(
 }
 
 /** Closes the runs that are not the writer's: finished steps that the result no longer needs open (a room-scope run has no owner check). */
-async function closeSteps(
+export async function closeSteps(
   harness: ProductionReasoningHarness,
   withRoomScope: WithProductionScope,
   authority: ProductionAuthority,

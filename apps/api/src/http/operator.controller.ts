@@ -99,7 +99,6 @@ function wirePanels(panels: OperatorPanels): OperatorPanelsResponse {
         limits: {
           humanMessagesPerTurn: UNPROMPTED_CAPS.humanMessagesPerTurn,
           roomPerHour: UNPROMPTED_CAPS.roomPerHour,
-          roomPerDay: UNPROMPTED_CAPS.roomPerDay,
           explainerPerHour: UNPROMPTED_CAPS.residentPerHour.explainer,
           skepticPerHour: UNPROMPTED_CAPS.residentPerHour.skeptic,
           skepticPerPersonPerHour: UNPROMPTED_CAPS.skepticPerPersonPerHour,

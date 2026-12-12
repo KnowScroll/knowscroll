@@ -162,7 +162,7 @@ export function makeFeed(p: RoomPorts) {
               ? memoryShown(await p.feed.memory(lock))
               : { state: 'none' },
             aiLevel: member.aiLevel,
-            limits: limitsOf().feed,
+            limits: limitsOf(p.residentSettings.allowance).feed,
           }),
         );
       });

@@ -57,7 +57,10 @@ describe('deleting a private room and purging its rows (real PostgreSQL)', () =>
   /** The tables of the `rooms` schema and how many rows each holds. */
   const counts = async (): Promise<Record<string, number>> => {
     const tables = await sql<{ table_name: string }>`
-      select table_name from information_schema.tables where table_schema = 'rooms' order by 1`.execute(world.db);
+      -- The days on which the room scope ran out of budget are the world's: no room owns them, so no room purge removes them.
+      select table_name from information_schema.tables where table_schema = 'rooms' and table_name <> 'residents_rest' order by 1`.execute(
+      world.db,
+    );
     const found: Record<string, number> = {};
     for (const { table_name: table } of tables.rows) {
       const row = await sql<{ n: string }>`select count(*)::text as n from ${sql.table(`rooms.${table}`)}`.execute(
@@ -98,6 +101,9 @@ describe('deleting a private room and purging its rows (real PostgreSQL)', () =>
         throughSequence: reply.messageSequence,
       }),
     );
+    unwrap(await setPresence(world, maker, roomId, 'here'));
+    // A second beat a few seconds on: the time between them is time the room was open, and the room adds it up.
+    world.clock.now = new Date(world.clock.now.getTime() + 10_000);
     unwrap(await setPresence(world, maker, roomId, 'here'));
     unwrap(await world.rooms.createRoomLink(maker.authority, { version, commandId: randomUUID(), roomId }));
     // A second link ended long ago and one revoked: both are rows of the room.

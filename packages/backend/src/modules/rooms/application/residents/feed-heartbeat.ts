@@ -30,10 +30,11 @@ export interface FeedHeartbeat {
 }
 
 /**
- * Residents check in on a rhythm, not when someone pokes them (T3 "Heartbeat"): three times a day, a resident looks at each room
- * that has someone listening. A look first writes the room's memory again when it is due, then posts a find when the library has
- * something new for the room, a resident's rest is over and the caps allow it. A room nobody listens to, with nothing new and
- * nothing due, costs no call.
+ * Residents look in on a room while a person is in it (T3 "Heartbeat", v6 5.5): every ten minutes, a resident looks at each room that
+ * has someone listening and a person who has it open right now. A look first writes the room's memory again when it is due, then
+ * posts a find when the library has something new for the room, a resident's rest is over, the caps and the room's allowance allow
+ * it and a person is still here when it is posted. A room nobody has open is not looked at, and one with nothing new and nothing due
+ * costs no call.
  */
 export function makeFeedHeartbeat(
   p: FeedPassPorts,
@@ -55,7 +56,7 @@ export function makeFeedHeartbeat(
     async lookAtAll({ signal, onRoomFailed }) {
       const looks: RoomLook[] = [];
       let failed = 0;
-      for (const room of await p.store.roomsToLook(ROOMS_PER_HEARTBEAT)) {
+      for (const room of await p.store.roomsToLook(ROOMS_PER_HEARTBEAT, p.now())) {
         try {
           looks.push(await lookAt(room, signal));
         } catch (error) {

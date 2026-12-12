@@ -3,6 +3,7 @@
  * note may say. Pure: facts in, a decision out, with no database, clock, model or network. Code chooses the asset and decides
  * whether anyone posts; the model only writes a short note, which code checks again before it is stored.
  */
+import { turnsAvailable, type AllowanceRates } from './allowance.js';
 import { textProblem, type ContributionProblem } from './contribution.js';
 import type { ResidentId } from './roles.js';
 
@@ -15,8 +16,11 @@ export const FEED_RULES = {
   postsPerDay: 3,
   /** The rest between two finds of the same resident in the same room. */
   residentRestMs: 6 * HOUR,
-  /** The heartbeat: residents look at a room three times a day, one look per slot. */
-  slotMs: 8 * HOUR,
+  /**
+   * How often residents look at a room that has someone in it: every ten minutes (the heartbeat's schedule), and a look settles at
+   * most one find a slot, so a released asset waits at most a slot to be seen and a room is never offered finds faster than that.
+   */
+  slotMs: HOUR,
   /** The longest note, in characters: one or two sentences. */
   noteMaxChars: 280,
   /** A discussion's title is at most this long. */
@@ -45,7 +49,7 @@ export function pickFind(candidates: readonly FindCandidate[], seen: ReadonlySet
   return candidates.find((candidate) => !seen.has(candidate.assetId));
 }
 
-/** The start of the 8-hour UTC slot containing `now`, as an ISO time: the heartbeat that is looking. */
+/** The start of the hour containing `now`, as an ISO time: the slot a look's find is decided in. */
 export function slotOf(now: Date): string {
   const start = Math.floor(now.getTime() / FEED_RULES.slotMs) * FEED_RULES.slotMs;
   return new Date(start).toISOString();
@@ -58,7 +62,10 @@ export const dayStartOf = (now: Date): Date =>
 /** What counted turns the room has taken lately, over every kind of unprompted turn and over finds alone. */
 export interface FeedCounts {
   readonly roomLastHour: number;
-  readonly roomToday: number;
+  /** What the room has earned and spent in the allowance window, the UTC day (`allowance.ts`). */
+  readonly humanMessagesToday: number;
+  readonly presentPersonMsToday: number;
+  readonly spentToday: number;
   /** Finds the room has had since the UTC day began. */
   readonly feedToday: number;
 }
@@ -72,6 +79,13 @@ export interface FeedFacts {
     /** Current members whose AI level is not Off. */
     readonly listeners: number;
   };
+  /** People whose 60-second lease is fresh now: a find is posted only while someone is here. */
+  readonly presentPeople: number;
+  /** The room scope has spent its day. */
+  readonly scopeSpent: boolean;
+  /** The newest message of the room is the last line of a scene and no person has written since: residents wait for a person. */
+  readonly afterScene: boolean;
+  readonly rates: AllowanceRates;
   /** The asset code picked, or none when the room has seen everything the library holds for its topic. */
   readonly candidate: FindCandidate | undefined;
   /** When each resident last had a find counted in this room. */
@@ -80,10 +94,18 @@ export interface FeedFacts {
 }
 
 /** The cap that refused a find. */
-export type FeedCap = 'room_hour' | 'room_day' | 'feed_day';
+export type FeedCap = 'room_hour' | 'allowance' | 'feed_day';
 
 /** Why a look ended with nothing to record: there was nothing to decide, or nobody may post now. */
-export type FeedDrop = 'room_closed' | 'no_resident' | 'nobody_listening' | 'nothing_new' | 'resting';
+export type FeedDrop =
+  | 'room_closed'
+  | 'no_resident'
+  | 'nobody_here'
+  | 'scope_spent'
+  | 'nobody_listening'
+  | 'after_scene'
+  | 'nothing_new'
+  | 'resting';
 
 export type FeedDecision =
   | { readonly kind: 'drop'; readonly reason: FeedDrop }
@@ -113,31 +135,40 @@ export function residentToPost(
 }
 
 /** The first cap a find would break, if any. A find is not a reply, so the ratio to people's messages does not apply. */
-function capBroken(counts: FeedCounts, perHour: number, perDay: number): FeedCap | undefined {
+function capBroken(counts: FeedCounts, perHour: number, rates: AllowanceRates): FeedCap | undefined {
   if (counts.feedToday >= FEED_RULES.postsPerDay) return 'feed_day';
   if (counts.roomLastHour >= perHour) return 'room_hour';
-  if (counts.roomToday >= perDay) return 'room_day';
-  return undefined;
+  const left = turnsAvailable(
+    {
+      humanMessages: counts.humanMessagesToday,
+      presentPersonMs: counts.presentPersonMsToday,
+      spent: counts.spentToday,
+    },
+    rates,
+  );
+  return left === 0 ? 'allowance' : undefined;
 }
 
 /**
- * Decides one look at one room. The order is the policy: a room that is closed, has no resident or has nobody listening is let
- * go first; then no new asset (the library is finite, so a feed runs dry honestly instead of repeating itself); then every
- * resident resting; only then the caps, which are the room's own unprompted caps (`roomPerHour`, `roomPerDay`, shared with the
- * router) and the feed's three a day. A refusal is recorded and quiet. Zero model calls come from every branch but `post`.
+ * Decides one look at one room. The order is the policy: a room that is closed, has no resident, has nobody here (a find is news
+ * for a person who is in the room), whose scope has spent its day, that has nobody listening, or that has just heard a scene and
+ * waits for a person, is let go first; then no new asset (the library is finite, so a feed runs dry honestly instead of
+ * repeating itself); then every resident resting; only then the caps, which are the room's own unprompted ceiling (`roomPerHour`,
+ * shared with the router), its allowance for the day (`allowance.ts`) and the feed's three a day. A refusal is recorded and quiet.
+ * Zero model calls come from every branch but `post`.
  */
-export function routeFeed(
-  facts: FeedFacts,
-  caps: { readonly roomPerHour: number; readonly roomPerDay: number },
-): FeedDecision {
+export function routeFeed(facts: FeedFacts, caps: { readonly roomPerHour: number }): FeedDecision {
   const { room, counts } = facts;
   if (!room.open) return { kind: 'drop', reason: 'room_closed' };
   if (room.cast.length === 0) return { kind: 'drop', reason: 'no_resident' };
+  if (facts.presentPeople === 0) return { kind: 'drop', reason: 'nobody_here' };
+  if (facts.scopeSpent) return { kind: 'drop', reason: 'scope_spent' };
   if (room.listeners === 0) return { kind: 'drop', reason: 'nobody_listening' };
+  if (facts.afterScene) return { kind: 'drop', reason: 'after_scene' };
   if (facts.candidate === undefined) return { kind: 'drop', reason: 'nothing_new' };
   const residentId = residentToPost(room.cast, facts.lastFindAt, facts.now);
   if (residentId === undefined) return { kind: 'drop', reason: 'resting' };
-  const cap = capBroken(counts, caps.roomPerHour, caps.roomPerDay);
+  const cap = capBroken(counts, caps.roomPerHour, facts.rates);
   return cap === undefined ? { kind: 'post', residentId, counts } : { kind: 'refuse', cap, residentId, counts };
 }
 

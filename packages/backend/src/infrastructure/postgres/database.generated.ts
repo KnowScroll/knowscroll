@@ -1447,6 +1447,7 @@ export interface OpsRoomTurns {
   decided_by: string | null;
   discussion_id: string | null;
   dispatched: boolean | null;
+  dropped: string | null;
   resident_id: string | null;
   room_id: string | null;
   state: string | null;
@@ -1914,6 +1915,7 @@ export interface RoomsAiTurns {
   decided_by: Generated<string>;
   discussion_id: string | null;
   dispatched: Generated<boolean>;
+  dropped: string | null;
   find_asset_id: string | null;
   find_asset_revision: number | null;
   held_kind: string | null;
@@ -1925,6 +1927,9 @@ export interface RoomsAiTurns {
   resident_id: string | null;
   role_version: string | null;
   room_id: string;
+  scene_id: string | null;
+  scene_line: number | null;
+  scene_plan: Json | null;
   settled_at: Timestamp | null;
   state: string;
   trigger: Generated<string>;
@@ -2102,6 +2107,11 @@ export interface RoomsReadPositions {
   room_id: string;
 }
 
+export interface RoomsResidentsRest {
+  day: Timestamp;
+  noted_at: Timestamp;
+}
+
 export interface RoomsRoomCast {
   colour: string;
   interests: string[];
@@ -2141,6 +2151,12 @@ export interface RoomsRoomMemory {
 export interface RoomsRoomPresence {
   account_id: string;
   last_seen_at: Timestamp;
+  room_id: string;
+}
+
+export interface RoomsRoomPresenceTime {
+  day: Timestamp;
+  present_ms: Int8;
   room_id: string;
 }
 
@@ -2855,7 +2871,9 @@ export interface DB {
   "rooms.room_cast": RoomsRoomCast;
   "rooms.room_identity": RoomsRoomIdentity;
   "rooms.room_memory": RoomsRoomMemory;
+  "rooms.residents_rest": RoomsResidentsRest;
   "rooms.room_presence": RoomsRoomPresence;
+  "rooms.room_presence_time": RoomsRoomPresenceTime;
   "rooms.rooms": RoomsRooms;
   "rooms.stars": RoomsStars;
   "rooms.summaries": RoomsSummaries;

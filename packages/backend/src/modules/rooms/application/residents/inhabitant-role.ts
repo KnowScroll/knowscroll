@@ -277,6 +277,11 @@ export interface FailedVerdict {
   readonly dispatched: boolean;
   /** Absent: the attempt may have reached the provider, so the run stays open for reconciliation. */
   readonly end?: 'failed' | 'cancelled';
+  /**
+   * The harness refused because a daily budget was spent (the world's caps or the ambient share). A resident speaking on its own
+   * then rests for the day: the room says so and no resident speaks unprompted anywhere until it is over (v6 5.5).
+   */
+  readonly scopeSpent?: true;
 }
 
 /**
@@ -292,8 +297,17 @@ export function unproposedVerdict(
     case 'failed':
       return { kind: 'failed', dispatched: true, end: 'failed' };
     case 'budget_exhausted':
+      // Refused before any model call, so the ask is not counted. The world's day, the room scope's day and the ambient share are what
+      // makes residents rest; one role's own cap is not (the room still has its other residents).
+      return {
+        kind: 'failed',
+        dispatched: false,
+        end: 'cancelled',
+        ...(outcome.dimension === 'global' || outcome.dimension === 'scope' || outcome.dimension === 'ambient_global'
+          ? { scopeSpent: true as const }
+          : {}),
+      };
     case 'quota_unavailable':
-      // Refused before any model call, so the ask is not counted.
       return { kind: 'failed', dispatched: false, end: 'cancelled' };
     case 'unknown':
       return { kind: 'failed', dispatched: true };

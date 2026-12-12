@@ -76,7 +76,14 @@ export const member = (patch: Partial<Member> = {}): Member => ({
   sky: { lit: 3, of: 7 as const, state: 'forming' as const, finished: 0 },
   limits: {
     asked: { perPersonPerHour: 10, perRoomPerDay: 80 },
-    unprompted: { humanMessagesPerTurn: 3, perHour: 8, perDay: 40, explainerPerHour: 4, skepticPerHour: 3 },
+    unprompted: {
+      humanMessagesPerTurn: 3,
+      perHour: 8,
+      turnsPerMessage: 0.34,
+      turnsPerPersonHour: 2,
+      explainerPerHour: 4,
+      skepticPerHour: 3,
+    },
     feed: { postsPerDay: 3, restHours: 6, memberPostsPerDay: 3 },
   },
   lastMessageAt: new Date().toISOString(),

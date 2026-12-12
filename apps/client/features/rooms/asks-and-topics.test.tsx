@@ -402,7 +402,14 @@ describe('the limits in the room menu', () => {
         working={false}
         limits={{
           asked: { perPersonPerHour: 10, perRoomPerDay: 80 },
-          unprompted: { humanMessagesPerTurn: 3, perHour: 8, perDay: 40, explainerPerHour: 4, skepticPerHour: 3 },
+          unprompted: {
+            humanMessagesPerTurn: 3,
+            perHour: 8,
+            turnsPerMessage: 0.34,
+            turnsPerPersonHour: 2,
+            explainerPerHour: 4,
+            skepticPerHour: 3,
+          },
           feed: { postsPerDay: 3, restHours: 6, memberPostsPerDay: 3 },
         }}
         onChange={jest.fn()}
@@ -410,7 +417,9 @@ describe('the limits in the room menu', () => {
     );
     expect(screen.getByTestId('limits-asked')).toHaveTextContent(/10 asks an hour each, and 80 a day for the room/);
     expect(screen.getByTestId('limits-asked')).toHaveTextContent(/never uses up what AI may say on its own/);
-    expect(screen.getByTestId('limits-unprompted')).toHaveTextContent(/one turn for every 3 messages/);
-    expect(screen.getByTestId('limits-unprompted')).toHaveTextContent(/8 an hour and 40 a day/);
+    expect(screen.getByTestId('limits-unprompted')).toHaveTextContent(/only while someone is here/);
+    expect(screen.getByTestId('limits-unprompted')).toHaveTextContent(
+      /at most 8 an hour and one reply for every 3 messages/,
+    );
   });
 });

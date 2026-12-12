@@ -167,6 +167,10 @@ export const RoomSpeechTriggerSchema = z.enum([
   'overstated_claim',
   'answer_overstated',
   'feed_find',
+  /** One line of a short scene the residents hold while a person is in the room (v6 5.4). */
+  'scene',
+  /** The welcome of an engine room, with one opening question. */
+  'room_opened',
 ]);
 export type RoomSpeechTrigger = z.infer<typeof RoomSpeechTriggerSchema>;
 
@@ -444,10 +448,13 @@ export const RoomLimitsSchema = z.strictObject({
     perRoomPerDay: z.number().int().positive(),
   }),
   unprompted: z.strictObject({
-    /** One unprompted turn per this many human messages. */
+    /** At most one reply per this many human messages. */
     humanMessagesPerTurn: z.number().int().positive(),
     perHour: z.number().int().positive(),
-    perDay: z.number().int().positive(),
+    /** What a room earns for its residents to spend unprompted (v6 5.5): this many turns for each human message... */
+    turnsPerMessage: z.number().min(0).max(24),
+    /** ...and this many for each hour that one person has the room open. A day of the room is bounded by what it earned, not by a number. */
+    turnsPerPersonHour: z.number().min(0).max(24),
     explainerPerHour: z.number().int().positive(),
     skepticPerHour: z.number().int().positive(),
   }),
@@ -700,6 +707,8 @@ export const RoomViewSchema = z.discriminatedUnion('status', [
     lastMessageAt: z.iso.datetime().optional(),
     /** The bounds on what the room's AI may do, for the room menu. Absent in a room that has no AI (a private room). */
     limits: RoomLimitsSchema.optional(),
+    /** The room's residents have spent the day's budget and speak unprompted nowhere until it is over: "Residents are resting today". Absent otherwise. */
+    residentsResting: z.literal(true).optional(),
     /** Who looks after a private room (its maker, or the member the role passed to); absent in any other kind of room. */
     maker: PublicPersonRefSchema.optional(),
     /** For a private room: whether any member may invite (the maker always may). Absent in any other room. */

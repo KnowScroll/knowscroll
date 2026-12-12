@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ALLOWANCE_DEFAULTS } from './allowance.js';
 import {
   STALE_AFTER_MS,
   UNPROMPTED_CAPS,
@@ -17,7 +18,16 @@ const BOTH = [
   { residentId: 'r1', role: 'explainer' },
   { residentId: 'r2', role: 'skeptic' },
 ] as const;
-const quietCounts: CapCounts = { roomLastHour: 0, roomToday: 0, residentLastHour: 0, personLastHour: 0 };
+const HOUR = 60 * MINUTE;
+/** A room that has earned plenty today (ten person-hours) and spent nothing: only the ceilings can refuse. */
+const quietCounts: CapCounts = {
+  roomLastHour: 0,
+  humanMessagesToday: 0,
+  presentPersonMsToday: 10 * HOUR,
+  spentToday: 0,
+  residentLastHour: 0,
+  personLastHour: 0,
+};
 
 /** A question asked at noon in an open room with both residents, someone else listening, and nothing said since. */
 const question = (overrides: Partial<RouteFacts> = {}): RouteFacts => ({
@@ -30,6 +40,9 @@ const question = (overrides: Partial<RouteFacts> = {}): RouteFacts => ({
     decidedBefore: false,
   },
   room: { open: true, residents: BOTH, listeners: 2 },
+  presentPeople: 2,
+  scopeSpent: false,
+  rates: ALLOWANCE_DEFAULTS,
   onlyAuthorHere: false,
   after: { byOthers: 0, byAi: 0 },
   typingUntil: undefined,
@@ -109,6 +122,25 @@ describe('a human answer inside the wait', () => {
   });
 });
 
+describe('a resident wakes only while a person is here', () => {
+  it('drops every kind of trigger as nobody_here before it looks at anything else a model would cost', () => {
+    for (const make of [question, claim, reply])
+      expect(route(make({ presentPeople: 0 }))).toEqual({ kind: 'drop', reason: 'nobody_here' });
+    const starter = question({ trigger: { ...question().trigger, kind: 'conversation_starter' }, presentPeople: 0 });
+    expect(route(starter)).toEqual({ kind: 'drop', reason: 'nobody_here' });
+    expect(route(question({ presentPeople: 1 })).kind).toBe('speak');
+  });
+
+  it('drops with nobody here even when the wait is not over, so no look is queued for an empty room', () => {
+    expect(route(question({ presentPeople: 0, now: later(MINUTE) }))).toEqual({ kind: 'drop', reason: 'nobody_here' });
+  });
+
+  it('lets nobody speak unprompted while the room scope is resting for the day', () => {
+    expect(route(question({ scopeSpent: true }))).toEqual({ kind: 'drop', reason: 'scope_spent' });
+    expect(route(question({ scopeSpent: false })).kind).toBe('speak');
+  });
+});
+
 describe('who is never answered', () => {
   it('does not answer a newcomer first message with a challenge, but may answer their first question', () => {
     const first = { ...claim().trigger, authorFirstMessage: true };
@@ -157,13 +189,21 @@ describe('the caps', () => {
     expect(route(question({ counts: { ...quietCounts, humanSinceLastTurn: 3 } })).kind).toBe('speak');
   });
 
-  it('refuses the ninth turn of an hour and the forty-first of a day', () => {
+  it('refuses the ninth turn of an hour, and has no ceiling per day any more', () => {
     expect(UNPROMPTED_CAPS.roomPerHour).toBe(8);
-    expect(UNPROMPTED_CAPS.roomPerDay).toBe(40);
+    expect('roomPerDay' in UNPROMPTED_CAPS).toBe(false);
     expect(route(question({ counts: { ...quietCounts, roomLastHour: 7 } })).kind).toBe('speak');
     expect(route(question({ counts: { ...quietCounts, roomLastHour: 8 } }))).toMatchObject({ cap: 'room_hour' });
-    expect(route(question({ counts: { ...quietCounts, roomToday: 39 } })).kind).toBe('speak');
-    expect(route(question({ counts: { ...quietCounts, roomToday: 40 } }))).toMatchObject({ cap: 'room_day' });
+    // Fifty turns spent in a day is no reason to refuse a room that earned more.
+    expect(route(question({ counts: { ...quietCounts, spentToday: 50, presentPersonMsToday: 40 * HOUR } })).kind).toBe(
+      'speak',
+    );
+  });
+
+  it('keeps the hourly ceiling over the allowance: a room that earned forty turns still gets eight an hour', () => {
+    const rich = { ...quietCounts, presentPersonMsToday: 20 * HOUR, spentToday: 10, roomLastHour: 8 };
+    expect(route(question({ counts: rich }))).toMatchObject({ kind: 'refuse', cap: 'room_hour' });
+    expect(route(question({ counts: { ...rich, roomLastHour: 7 } })).kind).toBe('speak');
   });
 
   it('gives the Explainer four turns an hour and the Skeptic three, and the Skeptic one per person', () => {
@@ -182,6 +222,26 @@ describe('the caps', () => {
     const counts = { ...quietCounts, humanSinceLastTurn: 0 };
     expect(route(reply({ counts })).kind).toBe('speak');
     expect(route(reply({ counts: { ...counts, roomLastHour: 8 } }))).toMatchObject({ cap: 'room_hour' });
+  });
+
+  it('allows floor(3 x 0.34 + 2 x 2) = 5 unprompted turns for two people present an hour and three messages', () => {
+    const earned = { ...quietCounts, humanMessagesToday: 3, presentPersonMsToday: 2 * HOUR, humanSinceLastTurn: 3 };
+    for (const spentToday of [0, 1, 2, 3, 4])
+      expect(route(question({ counts: { ...earned, spentToday } })).kind).toBe('speak');
+    expect(route(question({ counts: { ...earned, spentToday: 5 } }))).toMatchObject({
+      kind: 'refuse',
+      cap: 'allowance',
+    });
+    expect(route(question({ counts: { ...earned, spentToday: 9 } }))).toMatchObject({ cap: 'allowance' });
+  });
+
+  it('allows nothing to a room that has earned nothing, and more as people stay', () => {
+    const empty = { ...quietCounts, presentPersonMsToday: 0 };
+    expect(route(question({ counts: empty }))).toMatchObject({ kind: 'refuse', cap: 'allowance' });
+    expect(route(question({ counts: { ...empty, presentPersonMsToday: HOUR / 2 } })).kind).toBe('speak');
+    expect(route(question({ counts: { ...empty, presentPersonMsToday: HOUR / 2, spentToday: 1 } }))).toMatchObject({
+      cap: 'allowance',
+    });
   });
 
   it('records the counts it compared with a refusal and with a go-ahead', () => {

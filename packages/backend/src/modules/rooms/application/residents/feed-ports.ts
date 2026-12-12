@@ -27,6 +27,8 @@ export interface FeedRoom extends FeedRoomRef {
   readonly cast: readonly CastMember[];
   /** Current members whose AI level is not Off. */
   readonly listeners: number;
+  /** People whose 60-second lease is fresh at the time the room was locked: who has the room open. */
+  readonly present: number;
 }
 
 /** Who writes a find and signs it: one of the room's residents. */
@@ -64,7 +66,13 @@ export interface NewFeedTurn {
 
 /** How a queued turn ended. A turn that reached the provider stays counted: `dispatched` is only ever raised. */
 export type FeedTurnOutcome =
-  | { readonly state: 'declined' | 'failed'; readonly at: Date; readonly dispatched: boolean }
+  | {
+      readonly state: 'declined' | 'failed';
+      readonly at: Date;
+      readonly dispatched: boolean;
+      /** Why a turn that was paid for was not posted (`nobody_here_at_post`); kept on the turn. */
+      readonly dropped?: 'nobody_here_at_post';
+    }
   | { readonly state: 'completed'; readonly at: Date; readonly provenance: FeedProvenance };
 
 /** The find to post: a discussion rooted at the asset, with the resident's note as its first message. */
@@ -109,8 +117,11 @@ export interface NewMemory {
 export interface FeedStore {
   // --- Reads on the pool: the cheap look before any transaction ---------------------------------
 
-  /** Open rooms with a resident and at least one member whose AI level is not Off, in a stable order. */
-  roomsToLook(limit: number): Promise<readonly FeedRoomRef[]>;
+  /**
+   * Open rooms with a resident, at least one member whose AI level is not Off and at least one person who has the room open at `now`
+   * (a fresh 60-second lease), in a stable order. A room nobody has open is never looked at.
+   */
+  roomsToLook(limit: number, now: Date): Promise<readonly FeedRoomRef[]>;
   /** A room by its slug, for an operator who names it. */
   roomBySlug(slug: string): Promise<FeedRoomRef | undefined>;
   /**
@@ -122,17 +133,25 @@ export interface FeedStore {
 
   // --- In the room scope's transaction ------------------------------------------------------------
 
-  /** Locks the room's row FOR UPDATE, so every count below is exact, and reads it with its cast and its listeners. */
-  lockRoom(scope: ProductionScopeTx, roomId: string): Promise<FeedRoom | undefined>;
+  /** Locks the room's row FOR UPDATE, so every count below is exact, and reads it with its cast, its listeners and who has it open at `now`. */
+  lockRoom(scope: ProductionScopeTx, roomId: string, now: Date): Promise<FeedRoom | undefined>;
   /** Ends the room's queued finds and refreshes created before `before`: their job is gone. They stay counted. */
   lapseLost(scope: ProductionScopeTx, roomId: string, before: Date, at: Date): Promise<void>;
   turn(scope: ProductionScopeTx, turnId: string): Promise<FeedTurn | undefined>;
-  /** When each resident last had a find counted in the room, and the counts the caps compare, at `now`. */
+  /**
+   * When each resident last had a find counted in the room, the counts the caps compare, whether residents wait for a person after a
+   * scene, and whether the room scope has spent its day, at `now`.
+   */
   feedFacts(
     scope: ProductionScopeTx,
     roomId: string,
     now: Date,
-  ): Promise<{ readonly lastFindAt: Readonly<Partial<Record<ResidentId, Date>>>; readonly counts: FeedCounts }>;
+  ): Promise<{
+    readonly lastFindAt: Readonly<Partial<Record<ResidentId, Date>>>;
+    readonly counts: FeedCounts;
+    readonly afterScene: boolean;
+    readonly scopeSpent: boolean;
+  }>;
   /** Whether the room has seen this asset, read under the lock. */
   seen(scope: ProductionScopeTx, roomId: string, assetId: string): Promise<boolean>;
   /** Writes the turn's ledger row; false when the turn already exists (the same look ran before). */
@@ -140,6 +159,9 @@ export interface FeedStore {
   settleTurn(scope: ProductionScopeTx, turnId: string, outcome: FeedTurnOutcome): Promise<void>;
   /** Makes the find's discussion and note, settles its turn as completed and announces the room, in this transaction. */
   postFind(scope: ProductionScopeTx, find: NewFind): Promise<void>;
+
+  /** Notes that the room reasoning scope ran out of budget today (idempotent): residents rest until the day is over. */
+  noteScopeSpent(scope: ProductionScopeTx, now: Date): Promise<void>;
 
   /** The room's memory row, if it has one. */
   memory(scope: ProductionScopeTx, roomId: string): Promise<MemoryRow | undefined>;

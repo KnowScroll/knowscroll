@@ -7,14 +7,28 @@ import { transactionOf } from '../../../infrastructure/postgres/personal-scope.j
 import { clearCoreTransactionOf } from '../../../infrastructure/postgres/privacy-scope.js';
 import { NEUTRAL_POST_TITLE } from '../domain/posts.js';
 import { NEUTRAL_TOPIC_TITLE } from '../domain/titles.js';
-import { castDueQueue, castPassQueue, contributeQueue, summariseQueue } from '../events.js';
+import {
+  castDueQueue,
+  castPassQueue,
+  contributeQueue,
+  sceneDueQueue,
+  scenePassQueue,
+  summariseQueue,
+} from '../events.js';
 import { staleMemoryOf } from './postgres-feed.js';
 
 /**
- * The queues whose payloads name a universe: the ask, the check whether a resident answers, the call it may lead to, the
- * call that writes a window's "while you were away".
+ * The queues whose payloads name a universe: the ask, the check whether a resident answers, the call it may lead to, the look at
+ * whether a scene begins and the planning call and lines of one, the call that writes a window's "while you were away".
  */
-const QUEUES = [contributeQueue.name, castDueQueue.name, castPassQueue.name, summariseQueue.name];
+const QUEUES = [
+  contributeQueue.name,
+  castDueQueue.name,
+  castPassQueue.name,
+  sceneDueQueue.name,
+  scenePassQueue.name,
+  summariseQueue.name,
+];
 
 /**
  * Every Rooms store is keyed by account, not universe: a room, its members and its discussions are
@@ -29,8 +43,8 @@ const QUEUES = [contributeQueue.name, castDueQueue.name, castPassQueue.name, sum
  * deletes their snippet rows, and clears the starter link of discussions they began and the asker
  * of AI requests. The room goes on for the others, and "Deleted account" stands where the person was.
  * An AI contribution a deleted person asked for stays: it belongs to the room. An unprompted turn never had an asker,
- * and its message belongs to the room. `room_cast` (a room's residents) and `typing_holds` (a discussion and a few
- * seconds) hold no account, so they have no owner to erase for. Account deletion also deletes the person's marks of
+ * and its message belongs to the room. `room_cast` (a room's residents), `typing_holds` (a discussion and a few
+ * seconds) and `residents_rest` (a UTC day on which the room reasoning scope ran out of budget: no room, no person) hold no account, so they have no owner to erase for. Account deletion also deletes the person's marks of
  * Useful and the marks on the messages that become tombstones, deletes the place where they left off and how far they have read in each discussion, and erases the
  * words of every "while you were away" that covered a message they wrote (D-167, D-169). `summaries` hold a window's
  * words and no account; a queued one whose job is erased with a universe ends as failed, like a queued turn.
@@ -41,6 +55,8 @@ const LIFECYCLE = {
   // A room now points at an account (its maker), so the tables that hang off a room reach a personal root through it. None holds an
   // account of its own, so each is declared by the room that owns it and account deletion has nothing to remove from it.
   'rooms.room_cast': 'keyed by the room; holds the names of its residents and no account',
+  'rooms.room_presence_time':
+    'keyed by the room; adds up how long people have had it open on one UTC day and names no account, so a Clear and an account deletion leave it with the room',
   'rooms.room_identity': 'keyed by the room; holds its look and no account',
   'rooms.stars': 'keyed by the room; a star names no person',
   'rooms.constellations': 'keyed by the room; holds a name and when its vote closes, no account',
@@ -92,10 +108,23 @@ async function failQueuedTurns(trx: ReturnType<typeof transactionOf>, universeId
     where state = 'queued' and requested_by_account_id = (select account_id from identity.universes where id = ${universeId}::uuid)`.execute(
     trx,
   );
-  const names = [castPassQueue.name, deadLetterQueueName(castPassQueue.name)];
+  const names = [
+    castPassQueue.name,
+    deadLetterQueueName(castPassQueue.name),
+    scenePassQueue.name,
+    deadLetterQueueName(scenePassQueue.name),
+  ];
   const residents = await sql`
-    update rooms.ai_turns set state = 'failed', settled_at = now(), dispatched = true, held_kind = null, held_text = null
+    update rooms.ai_turns set state = 'failed', settled_at = now(), dispatched = true, held_kind = null, held_text = null,
+      scene_plan = null
     where state = 'queued' and trigger <> 'asked' and turn_id in (
+      select (job.data ->> 'turnId')::uuid from ${sql.table(`${JOB_SCHEMA}.job`)} as job
+      where job.name = any(${names}::text[]) and job.data ->> 'universeId' = ${universeId})`.execute(trx);
+  // A scene that has said its first line is no longer queued, and the lines it still had to say are erased with their jobs: its plan goes
+  // too, so no unsaid line is kept for a scene that will not go on.
+  await sql`
+    update rooms.ai_turns set scene_plan = null
+    where scene_plan is not null and turn_id in (
       select (job.data ->> 'turnId')::uuid from ${sql.table(`${JOB_SCHEMA}.job`)} as job
       where job.name = any(${names}::text[]) and job.data ->> 'universeId' = ${universeId})`.execute(trx);
   const summaryNames = [summariseQueue.name, deadLetterQueueName(summariseQueue.name)];
@@ -271,6 +300,16 @@ export const roomsErasure: ModuleErasure = declareErasure({
       description: 'Queued, active, retained and dead-lettered model calls of residents speaking on their own (IDs).',
     },
     {
+      name: `pgboss/${sceneDueQueue.name}`,
+      description:
+        'Queued, active, retained and dead-lettered looks at whether a scene or a welcome begins in a room (IDs).',
+    },
+    {
+      name: `pgboss/${scenePassQueue.name}`,
+      description:
+        "Queued, active, retained and dead-lettered planning calls and lines of the residents' scenes (IDs).",
+    },
+    {
       name: `pgboss/${summariseQueue.name}`,
       description: "Queued, active, retained and dead-lettered model calls that write a window's summary (IDs).",
     },
@@ -293,6 +332,7 @@ export const roomsErasure: ModuleErasure = declareErasure({
     { schema: 'rooms', table: 'debates', ownerColumn: 'discussion_id' },
     { schema: 'rooms', table: 'room_memory', ownerColumn: 'room_id' },
     { schema: 'rooms', table: 'room_cast', ownerColumn: 'room_id' },
+    { schema: 'rooms', table: 'room_presence_time', ownerColumn: 'room_id' },
     { schema: 'rooms', table: 'room_identity', ownerColumn: 'room_id' },
     { schema: 'rooms', table: 'stars', ownerColumn: 'room_id' },
     { schema: 'rooms', table: 'constellations', ownerColumn: 'room_id' },

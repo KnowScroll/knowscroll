@@ -107,3 +107,37 @@ export async function recordMentionNotices(
   }));
   if (notices.length > 0) await reads.record(notices, input.now);
 }
+
+/**
+ * Leaves a notice for the person a resident's line named, in the transaction that stores the line (v6 5.4). The notice's actor is the
+ * resident, so the person is told who asked them in by the name the resident has in this room. Nobody is blocked here: a resident is
+ * no person, and it never learns of a block. A person who turned the room's notifications off is told nothing, as for a person's
+ * mention; the mention itself is stored whatever they chose.
+ */
+export async function recordResidentMentionNotice(
+  reads: Pick<MentionNoticeReads, 'notifyAmong' | 'record'>,
+  input: {
+    readonly accountId: string;
+    readonly residentId: ResidentId;
+    readonly roomId: string;
+    readonly discussionId: string;
+    readonly messageSequence: number;
+    readonly now: Date;
+  },
+): Promise<void> {
+  const setting = (await reads.notifyAmong([input.accountId])).get(input.accountId);
+  if (setting === undefined || setting === 'off') return;
+  await reads.record(
+    [
+      {
+        accountId: input.accountId,
+        kind: 'mention',
+        roomId: input.roomId,
+        discussionId: input.discussionId,
+        messageSequence: input.messageSequence,
+        actor: { kind: 'resident', residentId: input.residentId },
+      },
+    ],
+    input.now,
+  );
+}

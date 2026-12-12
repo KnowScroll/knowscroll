@@ -49,9 +49,9 @@ describe('the worker ranks buffers under the policy its own configuration sets (
 });
 
 describe('the residents’ heartbeat (rooms.feed-heartbeat, v3 R-8, D-248)', () => {
-  it('is a declared release queue that looks three times a day, at the start of each 8-hour slot, with a payload of its version only', () => {
+  it('is a declared release queue that looks every ten minutes, at rooms that have someone in them, with a payload of its version only', () => {
     const declared = releaseQueues.find((queue) => queue.name === feedHeartbeatQueue.name);
-    expect(declared?.schedule).toEqual({ cron: '7 0,8,16 * * *', payload: { v: 1 } });
+    expect(declared?.schedule).toEqual({ cron: '*/10 * * * *', payload: { v: 1 } });
     expect(feedHeartbeatQueue.payload.safeParse({ v: 1 }).success).toBe(true);
     // It names no person and no universe: its work is the room's own.
     expect(feedHeartbeatQueue.payload.safeParse({ v: 1, universeId: 'x' }).success).toBe(false);

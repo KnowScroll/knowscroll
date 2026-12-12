@@ -76,6 +76,7 @@ const SHOWN_COLUMNS: Readonly<Record<string, readonly string[]>> = {
     'dispatched',
     'created_at',
     'ask_kind',
+    'dropped',
   ],
   jobs: [
     'job_id',

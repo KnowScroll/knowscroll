@@ -11,6 +11,7 @@ import {
   type RoomYou,
 } from '@knowscroll/contracts';
 import type { CatalogueSnapshot } from '../../content/public.js';
+import type { AllowanceRates } from '../domain/residents/allowance.js';
 import { memberOf, type CastMember } from '../domain/residents/cast.js';
 import type { ResidentId } from '../domain/residents/roles.js';
 import { PERSON_ASKS_PER_HOUR, ROOM_ASKS_PER_DAY } from '../domain/residents/contribution.js';
@@ -94,13 +95,14 @@ export const youOf = (member: MemberRow, room: RoomRow): RoomYou => ({
  * What the room's AI may do, from the same constants the bounds and the router use, so the room menu can never say
  * one thing while the rules do another (D-068, D-167).
  */
-export function limitsOf(): RoomLimits {
+export function limitsOf(rates: AllowanceRates): RoomLimits {
   return {
     asked: { perPersonPerHour: PERSON_ASKS_PER_HOUR, perRoomPerDay: ROOM_ASKS_PER_DAY },
     unprompted: {
       humanMessagesPerTurn: UNPROMPTED_CAPS.humanMessagesPerTurn,
       perHour: UNPROMPTED_CAPS.roomPerHour,
-      perDay: UNPROMPTED_CAPS.roomPerDay,
+      turnsPerMessage: rates.perMessage,
+      turnsPerPersonHour: rates.perPersonHour,
       explainerPerHour: UNPROMPTED_CAPS.residentPerHour.explainer,
       skepticPerHour: UNPROMPTED_CAPS.residentPerHour.skeptic,
     },

@@ -9,9 +9,16 @@
 export type SpeechTrigger = 'unanswered_question' | 'overstated_claim' | 'answer_overstated' | 'conversation_starter';
 
 /**
- * Why a message exists when nobody asked for it: a reply the router allowed, or a find the residents' heartbeat posted (v3 R-8).
+ * What set a scene going (v6 5.4): `scene` is one line of a short exchange between residents while a person is here; `room_opened`
+ * is the welcome of an engine room, with one opening question. Neither answers a message, so neither is routed by `router.ts`.
  */
-export type MessageTrigger = SpeechTrigger | 'feed_find';
+export type SceneTrigger = 'scene' | 'room_opened';
+
+/**
+ * Why a message exists when nobody asked for it: a reply the router allowed, a scene line or a welcome, or a find the residents'
+ * look posted (v3 R-8).
+ */
+export type MessageTrigger = SpeechTrigger | SceneTrigger | 'feed_find';
 
 const wordCount = (text: string): number => text.split(/\s+/u).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 

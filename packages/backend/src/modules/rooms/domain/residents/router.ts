@@ -4,15 +4,18 @@
  * who speaks. The speaking resident's own `nothing_to_add` is the only semantic judgement left, and it costs a
  * call only after this function said yes.
  */
+import { turnsAvailable, type AllowanceRates } from './allowance.js';
 import { ROLE_RULES, roleOfTrigger, type ResidentId, type ResidentRole } from './roles.js';
 import type { SpeechTrigger } from './triggers.js';
 
-/** Unprompted caps of one room (R3 question 3, D-068). Asked turns have their own bounds in `contribution.ts`. */
+/**
+ * Unprompted ceilings of one room (R3 question 3, D-068). Asked turns have their own bounds in `contribution.ts`. There is no
+ * ceiling per day any more: a room's day is bounded by what it earns (`allowance.ts`), and these stay as ceilings on top of it.
+ */
 export const UNPROMPTED_CAPS = {
-  /** One unprompted turn per this many human messages in the room since the last one. */
+  /** One reply per this many human messages in the room since the last unprompted turn. A scene or a find is not a reply to a message. */
   humanMessagesPerTurn: 3,
   roomPerHour: 8,
-  roomPerDay: 40,
   /** Per resident per hour, by the role it plays (`roles.ts`). */
   residentPerHour: {
     explainer: ROLE_RULES.explainer.perHour,
@@ -25,7 +28,6 @@ export const UNPROMPTED_CAPS = {
 } as const satisfies {
   humanMessagesPerTurn: number;
   roomPerHour: number;
-  roomPerDay: number;
   residentPerHour: Record<ResidentRole, number>;
   skepticPerPersonPerHour: number;
 };
@@ -61,7 +63,7 @@ export function waitFor(trigger: SpeechTrigger, onlyAuthorHere: boolean): number
 }
 
 /** The cap that refused a turn. */
-export type RefusalCap = 'ratio' | 'room_hour' | 'room_day' | 'resident_hour' | 'person_hour';
+export type RefusalCap = 'ratio' | 'room_hour' | 'room_day' | 'allowance' | 'resident_hour' | 'person_hour';
 
 /** Why a trigger was let go without a record: there was nothing to decide, or it no longer applies. */
 export type DropReason =
@@ -70,6 +72,10 @@ export type DropReason =
   | 'no_resident'
   | 'stale'
   | 'nobody_listening'
+  /** Nobody has the room open: a resident wakes only while a person is here, decided before any model call (v6 5.5). */
+  | 'nobody_here'
+  /** The room scope's day is spent: no resident speaks unprompted anywhere until it is over. */
+  | 'scope_spent'
   | 'kept_out'
   | 'answered'
   | 'chain'
@@ -81,7 +87,10 @@ export interface CapCounts {
   readonly startersLastDay?: number;
   readonly humanSinceLastTurn?: number;
   readonly roomLastHour: number;
-  readonly roomToday: number;
+  /** What the room has earned and spent in the allowance window, the UTC day (`allowance.ts`). */
+  readonly humanMessagesToday: number;
+  readonly presentPersonMsToday: number;
+  readonly spentToday: number;
   readonly residentLastHour: number;
   readonly personLastHour: number;
 }
@@ -106,6 +115,12 @@ export interface RouteFacts {
     /** Current members whose AI level is not Off. */
     readonly listeners: number;
   };
+  /** People whose 60-second lease is fresh now: who has the room open. */
+  readonly presentPeople: number;
+  /** The room scope has spent its day: the world's own caps (`KS_REASONING_ROOM_*_PER_DAY`, the ambient share) said no. */
+  readonly scopeSpent: boolean;
+  /** What a human message and a person-hour earn (`KS_ROOMS_RESIDENT_TURNS_PER_MESSAGE`, `KS_ROOMS_RESIDENT_TURNS_PER_PERSON_HOUR`). */
+  readonly rates: AllowanceRates;
   /** Nobody but the author has the room open. */
   readonly onlyAuthorHere: boolean;
   /** Messages of the discussion after the one that set it going. */
@@ -130,7 +145,12 @@ export type RouteDecision =
     };
 
 /** The first cap this turn would break, if any. The one reply of the Skeptic to the Explainer is not counted against the ratio. */
-function capBroken(kind: SpeechTrigger, counts: CapCounts, role: ResidentRole): RefusalCap | undefined {
+function capBroken(
+  kind: SpeechTrigger,
+  counts: CapCounts,
+  role: ResidentRole,
+  rates: AllowanceRates,
+): RefusalCap | undefined {
   if (kind === 'conversation_starter' && (counts.startersLastDay ?? 0) > 0) return 'room_day';
   const { humanSinceLastTurn } = counts;
   if (
@@ -140,7 +160,17 @@ function capBroken(kind: SpeechTrigger, counts: CapCounts, role: ResidentRole): 
   )
     return 'ratio';
   if (counts.roomLastHour >= UNPROMPTED_CAPS.roomPerHour) return 'room_hour';
-  if (counts.roomToday >= UNPROMPTED_CAPS.roomPerDay) return 'room_day';
+  if (
+    turnsAvailable(
+      {
+        humanMessages: counts.humanMessagesToday,
+        presentPersonMs: counts.presentPersonMsToday,
+        spent: counts.spentToday,
+      },
+      rates,
+    ) === 0
+  )
+    return 'allowance';
   if (counts.residentLastHour >= UNPROMPTED_CAPS.residentPerHour[role]) return 'resident_hour';
   if (role === 'skeptic' && counts.personLastHour >= UNPROMPTED_CAPS.skepticPerPersonPerHour) return 'person_hour';
   return undefined;
@@ -150,13 +180,17 @@ function capBroken(kind: SpeechTrigger, counts: CapCounts, role: ResidentRole): 
  * Decides one trigger at one moment. Order matters and is the policy: a trigger that no longer applies is let go
  * first (nothing recorded); then the wait people are owed and a typing hold (look again later); then the caps
  * (recorded as a quiet refusal); only then does a resident speak. Rules, in order:
- * - nothing to do when the room is closed, has no such resident, nobody listens, the author keeps messages out,
- *   or a turn was already decided for this message;
+ * - nothing to do when the room is closed, has no such resident, nobody has it open (`nobody_here`), nobody listens,
+ *   the room scope is spent for the day (`scope_spent`), the author keeps messages out, or a turn was already decided for
+ *   this message;
  * - a person (other than the author) or an AI already answered after the message: people are on it. For the one
  *   reply to an overstated Explainer, anything after it means the chain is over;
  * - the Skeptic never answers a newcomer's first message;
  * - people get `waitFor` first; a typing hold waits until it lapses;
- * - the caps of `UNPROMPTED_CAPS`.
+ * - the ceilings of `UNPROMPTED_CAPS` and the room's allowance for the day.
+ *
+ * Only a person's message can wake a reply, and only while a person is here: a resident never continues another resident here
+ * (`chain`). A scene is the one place residents answer each other (`scene.ts`), and it is not routed through this function.
  */
 export function route(facts: RouteFacts): RouteDecision {
   const { trigger, room, after, counts } = facts;
@@ -166,6 +200,8 @@ export function route(facts: RouteFacts): RouteDecision {
   const resident = room.residents.find((candidate) => candidate.role === role);
   if (resident === undefined) return { kind: 'drop', reason: 'no_resident' };
   if (facts.now.getTime() - trigger.at.getTime() > STALE_AFTER_MS) return { kind: 'drop', reason: 'stale' };
+  if (facts.presentPeople === 0) return { kind: 'drop', reason: 'nobody_here' };
+  if (facts.scopeSpent) return { kind: 'drop', reason: 'scope_spent' };
   if (room.listeners === 0) return { kind: 'drop', reason: 'nobody_listening' };
   if (trigger.authorKeptOut) return { kind: 'drop', reason: 'kept_out' };
   if (after.byOthers > 0 || after.byAi > 0)
@@ -177,7 +213,7 @@ export function route(facts: RouteFacts): RouteDecision {
   if (facts.typingUntil !== undefined && facts.typingUntil > facts.now)
     return { kind: 'wait', until: facts.typingUntil, reason: 'typing' };
 
-  const cap = capBroken(trigger.kind, counts, role);
+  const cap = capBroken(trigger.kind, counts, role, facts.rates);
   return cap === undefined
     ? { kind: 'speak', residentId: resident.residentId, role, counts }
     : { kind: 'refuse', cap, counts };

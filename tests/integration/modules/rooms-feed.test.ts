@@ -35,6 +35,8 @@ import {
   seedRoom,
   setPreferences,
   setPresence,
+  stayHere,
+  earnPresence,
   unwrap,
   type RoomWorld,
 } from '../support/rooms.js';
@@ -70,6 +72,9 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
   const listening = async (members = 2) => {
     const { roomId, slug } = await seedRoom(world);
     const people = await joined(world, roomId, members);
+    // A find is news for a person who is in the room, and a room spends what it has earned: this one has a person here and plenty.
+    await stayHere(world, roomId, people[0]!);
+    await earnPresence(world, roomId, 100);
     return { roomId, slug, people };
   };
   const finds = (roomId: string) =>
@@ -347,14 +352,14 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
   });
 
   describe('the heartbeat and each resident’s rest', () => {
-    it('looks once in each 8-hour slot: a second look in the same slot finds the first one’s turn and changes nothing', async () => {
+    it('settles one find in each one-hour slot: a second look in the same slot finds the first one’s turn and changes nothing', async () => {
       await libraryScroll(world.db, 'The first Scroll of the day', 30);
       await libraryScroll(world.db, 'The second Scroll of the day', 40);
       const { roomId, slug } = await listening();
       const { look, model } = feedHeartbeat(world);
       at('2026-11-01T09:07:00Z');
       expect((await look(slug)).find.kind).toBe('posted');
-      at('2026-11-01T11:30:00Z');
+      at('2026-11-01T09:40:00Z');
       expect((await look(slug)).find).toEqual({ kind: 'dropped', reason: 'already_looked' });
       expect(model.calls).toHaveLength(1);
       expect(await feedTurns(world.db, roomId)).toHaveLength(1);
@@ -517,6 +522,7 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       expect((await readFeed(world, people[0]!, roomId)).posts).toEqual([]);
       // The refused row holds nothing: the asset is offered again once the day turns.
       at('2026-11-02T08:00:00Z');
+      await earnPresence(world, roomId, 100);
       expect((await look(slug)).find.kind).toBe('posted');
     });
 

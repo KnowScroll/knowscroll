@@ -3,7 +3,10 @@ import { sharedTransactionOf, transactionOf } from '../../../infrastructure/post
 import { AnswerSupportRecordSchema, type AnswerSupportRecord } from '../domain/residents/answer-support.js';
 import { QUEUED_ASK_LAPSES_MS } from '../domain/residents/contribution.js';
 import { STARTER_COOLDOWN_MS, type CapCounts } from '../domain/residents/router.js';
-import type { AiStore, AiTurnRow } from '../application/ports.js';
+import { z } from 'zod';
+import type { AiStore, AiTurnRow, DroppedReason, ScenePlan, SceneRow } from '../application/ports.js';
+import type { SceneTrigger } from '../domain/residents/triggers.js';
+import { allowanceCounts } from './allowance-counts.js';
 import { askKindOf, contributionKindOf, residentIdOf, turnStateOf, turnTriggerOf } from './columns.js';
 
 interface TurnColumns {
@@ -57,6 +60,27 @@ const supportField = (value: unknown): { readonly support?: AnswerSupportRecord 
 /** What is written for a record: the JSON value of the column, or null. */
 const supportValue = (support: AnswerSupportRecord | undefined) =>
   support === undefined ? null : JSON.stringify(support);
+
+const PlannedLineSchema = z.strictObject({
+  speaker: z.string().max(8),
+  text: z.string().max(1200),
+  cites: z.array(z.string().max(16)).max(8),
+});
+
+/** The plan of a scene as it is stored: the lines that passed, the attempt that planned them and how they came out of the check. */
+const ScenePlanSchema: z.ZodType<ScenePlan> = z.strictObject({
+  lines: z.array(PlannedLineSchema).min(1).max(4),
+  attemptId: z.string().max(64),
+  support: AnswerSupportRecordSchema.optional(),
+});
+
+const DROPPED: readonly DroppedReason[] = ['nobody_here_at_post', 'human_spoke', 'typing_hold'];
+const droppedOf = (value: string | null): DroppedReason | undefined => DROPPED.find((reason) => reason === value);
+
+const sceneTriggerOf = (value: string): SceneTrigger => {
+  if (value === 'scene' || value === 'room_opened') return value;
+  throw new Error('ROOMS_COLUMN_OUT_OF_RANGE: trigger');
+};
 
 /** The discussion of a turn an ask or the router made: every such turn has one. Finds and refreshes are never read here. */
 function discussionOf(row: TurnColumns): string {
@@ -294,7 +318,6 @@ export const aiStore: AiStore = {
   async capCounts(lock, query): Promise<CapCounts> {
     const trx = sharedTransactionOf(lock.shared);
     const hourStart = new Date(query.now.getTime() - HOUR_MS);
-    const dayStart = new Date(Date.UTC(query.now.getUTCFullYear(), query.now.getUTCMonth(), query.now.getUTCDate()));
     // Count every starter decision: an empty library or an unavailable budget must not invite repeated retries.
     const starters = await trx
       .selectFrom('rooms.ai_turns')
@@ -305,24 +328,23 @@ export const aiStore: AiStore = {
       .executeTakeFirstOrThrow();
     // An unprompted turn counts toward the caps when it was allowed and cost a call: one that failed before it
     // reached the provider is handed back, and a refusal is not a turn. A turn that declined (nothing to add) counts.
-    // The ratio looks at the newest turn that was posted or is still being prepared, not at one that declined.
+    // The ratio looks at the newest reply that was posted or is still being prepared, not at one that declined, and not at a find, a
+    // scene line or a welcome: those are not replies to what people wrote, so they never make a person's next question wait.
     const counts = await sql<{
       room_hour: string;
-      room_day: string;
       resident_hour: string;
       person_hour: string;
       last_at: Date | string | null;
     }>`
       select
         count(*) filter (where turn.created_at >= ${hourStart}) as room_hour,
-        count(*) filter (where turn.created_at >= ${dayStart}) as room_day,
         count(*) filter (where turn.created_at >= ${hourStart} and turn.resident_id = ${query.residentId}) as resident_hour,
         count(*) filter (where turn.created_at >= ${hourStart}
           and turn.resident_id = (select skeptic.resident_id from rooms.room_cast skeptic
             where skeptic.room_id = ${lock.roomId}::uuid and skeptic.role = 'skeptic')
           and cause.author_account_id = ${query.authorAccountId}::uuid) as person_hour,
         max(turn.created_at) filter (where turn.state in ('queued', 'completed')
-          and turn.trigger not in ('feed_find', 'memory_refresh')) as last_at
+          and turn.trigger not in ('feed_find', 'memory_refresh', 'scene', 'room_opened')) as last_at
       from rooms.ai_turns turn
       left join rooms.messages cause on cause.message_id = turn.cause_message_id
       where turn.room_id = ${lock.roomId}::uuid and turn.trigger <> 'asked' and turn.state <> 'refused'
@@ -345,7 +367,7 @@ export const aiStore: AiStore = {
       ...(humans === undefined ? {} : { humanSinceLastTurn: Number(humans.rows[0]?.humans ?? 0) }),
       roomLastHour: Number(row?.room_hour ?? 0),
       ...(Number(starters.total) > 0 ? { startersLastDay: Number(starters.total) } : {}),
-      roomToday: Number(row?.room_day ?? 0),
+      ...(await allowanceCounts(trx, lock.roomId, query.now)),
       residentLastHour: Number(row?.resident_hour ?? 0),
       personLastHour: Number(row?.person_hour ?? 0),
     };
@@ -368,6 +390,150 @@ export const aiStore: AiStore = {
         created_at: decision.now,
         ...(refused ? { settled_at: decision.now } : {}),
       })
+      .execute();
+  },
+  async insertScene(lock, scene) {
+    const refused = scene.decision.kind === 'refused';
+    const inserted = await sharedTransactionOf(lock.shared)
+      .insertInto('rooms.ai_turns')
+      .values({
+        turn_id: scene.turnId,
+        room_id: lock.roomId,
+        discussion_id: scene.discussionId,
+        resident_id: scene.residentId,
+        trigger: scene.trigger,
+        scene_id: scene.turnId,
+        scene_line: 1,
+        state: refused ? 'refused' : 'queued',
+        decided_by: scene.decision.kind === 'refused' ? scene.decision.cap : 'caps_clear',
+        caps: JSON.stringify(scene.counts),
+        created_at: scene.now,
+        ...(refused ? { settled_at: scene.now } : {}),
+      })
+      .onConflict((conflict) => conflict.column('turn_id').doNothing())
+      .executeTakeFirst();
+    return inserted.numInsertedOrUpdatedRows !== undefined && inserted.numInsertedOrUpdatedRows > 0n;
+  },
+
+  async readScene(lock, turnId): Promise<SceneRow | undefined> {
+    const trx = sharedTransactionOf(lock.shared);
+    const row = await trx
+      .selectFrom('rooms.ai_turns')
+      .select([
+        'turn_id',
+        'room_id',
+        'discussion_id',
+        'trigger',
+        'state',
+        'resident_id',
+        'created_at',
+        'scene_plan',
+        'dropped',
+      ])
+      .where('turn_id', '=', turnId)
+      .where('room_id', '=', lock.roomId)
+      .where('scene_line', '=', 1)
+      .executeTakeFirst();
+    if (row === undefined || row.discussion_id === null) return undefined;
+    const posted = await trx
+      .selectFrom('rooms.ai_turns')
+      .select((builder) => builder.fn.countAll<string>().as('total'))
+      .where('scene_id', '=', turnId)
+      .where('state', '=', 'completed')
+      .executeTakeFirstOrThrow();
+    const plan = ScenePlanSchema.safeParse(row.scene_plan);
+    return {
+      turnId: row.turn_id,
+      roomId: row.room_id,
+      discussionId: row.discussion_id,
+      trigger: sceneTriggerOf(row.trigger),
+      state: turnStateOf(row.state),
+      residentId: residentIdOf(row.resident_id),
+      createdAt: new Date(row.created_at),
+      plan: plan.success ? plan.data : undefined,
+      posted: Number(posted.total),
+      dropped: droppedOf(row.dropped),
+    };
+  },
+
+  async keepPlan(lock, turnId, plan) {
+    await sharedTransactionOf(lock.shared)
+      .updateTable('rooms.ai_turns')
+      .set({
+        scene_plan: JSON.stringify(plan),
+        attempt_id: plan.attemptId,
+        dispatched: true,
+        answer_support: supportValue(plan.support),
+      })
+      .where('turn_id', '=', turnId)
+      .where('room_id', '=', lock.roomId)
+      .where('scene_line', '=', 1)
+      .where('state', 'in', ['queued', 'completed'])
+      .execute();
+  },
+
+  async insertLine(lock, line) {
+    await sharedTransactionOf(lock.shared)
+      .insertInto('rooms.ai_turns')
+      .values({
+        turn_id: line.turnId,
+        room_id: lock.roomId,
+        discussion_id: line.discussionId,
+        resident_id: line.residentId,
+        trigger: line.trigger,
+        scene_id: line.sceneId,
+        scene_line: line.line,
+        state: 'completed',
+        decided_by: 'caps_clear',
+        caps: JSON.stringify(line.counts),
+        created_at: line.now,
+        settled_at: line.now,
+        message_id: line.messageId,
+        role_version: line.provenance.roleVersion,
+        prompt_version: line.provenance.promptVersion,
+        model: line.provenance.model,
+        attempt_id: line.provenance.attemptId ?? null,
+        dispatched: true,
+        answer_support: supportValue(line.support),
+      })
+      .execute();
+  },
+
+  async endScene(lock, turnId, dropped) {
+    await sharedTransactionOf(lock.shared)
+      .updateTable('rooms.ai_turns')
+      .set({ scene_plan: null, ...(dropped === undefined ? {} : { dropped }) })
+      .where('turn_id', '=', turnId)
+      .where('room_id', '=', lock.roomId)
+      .where('scene_line', '=', 1)
+      .execute();
+  },
+
+  async lapseScenes(lock, before, at) {
+    const trx = sharedTransactionOf(lock.shared);
+    await trx
+      .updateTable('rooms.ai_turns')
+      .set({ state: 'failed', settled_at: at, dispatched: true, scene_plan: null })
+      .where('room_id', '=', lock.roomId)
+      .where('scene_line', '=', 1)
+      .where('state', '=', 'queued')
+      .where('created_at', '<', before)
+      .execute();
+    await trx
+      .updateTable('rooms.ai_turns')
+      .set({ scene_plan: null })
+      .where('room_id', '=', lock.roomId)
+      .where('scene_plan', 'is not', null)
+      .where('created_at', '<', before)
+      .execute();
+  },
+
+  async markDropped(lock, turnId, reason) {
+    await sharedTransactionOf(lock.shared)
+      .updateTable('rooms.ai_turns')
+      .set({ dropped: reason })
+      .where('turn_id', '=', turnId)
+      .where('room_id', '=', lock.roomId)
       .execute();
   },
 };

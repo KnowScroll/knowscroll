@@ -51,6 +51,8 @@ export interface NoticeSubject {
   readonly roomName: string;
   /** The message's words, for a mention; none for a notice that points at no message. */
   readonly text: string | undefined;
+  /** The name the notice's resident has in this room now, when the notice is about a resident that is still in its cast. */
+  readonly residentName?: string | undefined;
 }
 
 /** What a notice points at, for asking whether it may still be shown. */
@@ -60,6 +62,8 @@ export interface NoticeRef {
   readonly roomId: string;
   readonly discussionId: string | null;
   readonly messageSequence: number | null;
+  /** The resident the notice is about, by its ID in the room; none for a notice about a person. */
+  readonly actorResident: string | null;
   readonly createdAt: Date;
 }
 

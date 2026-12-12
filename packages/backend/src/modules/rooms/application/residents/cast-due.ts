@@ -17,7 +17,7 @@ export interface CastDuePorts extends RoomPorts {
 /** A moment after the time a check was asked to look again at, so a job never wakes a hair before it is due. */
 const LOOK_AGAIN_SLACK_MS = 1_000;
 
-/** Reads what the router needs about one message and its room, under the room lock, at `now`. */
+/** Reads what the router needs about one message and its room, under the room lock, at `now`. Who is here is read from fresh leases. */
 async function factsOf(
   p: RoomPorts,
   lock: RoomLock,
@@ -30,7 +30,7 @@ async function factsOf(
   // The room's resident of the role the trigger asks for: the one whose hourly count the caps compare.
   const speaker = residentOfRoleIn(room, residentFor(job.trigger));
   const fresh = await p.presence.fresh(lock, new Date(now.getTime() - ROOM_PRESENCE_LEASE_MS), 2);
-  const [authorMember, keptOut, authorMessages, listeners, after, typingUntil, decidedBefore, counts] =
+  const [authorMember, keptOut, authorMessages, listeners, after, typingUntil, decidedBefore, counts, scopeSpent] =
     await Promise.all([
       author === null ? undefined : p.rooms.memberOf(lock, author),
       author === null ? new Set<string>() : p.rooms.keepOutAmong(lock, [author]),
@@ -45,6 +45,7 @@ async function factsOf(
       p.cast.typingUntil(lock, job.discussionId, now),
       p.ai.decidedFor(lock, job.causeMessageId, job.trigger),
       p.ai.capCounts(lock, { now, residentId: speaker?.residentId, authorAccountId: author }),
+      p.cast.scopeSpent(lock, now),
     ]);
   return {
     now,
@@ -61,6 +62,9 @@ async function factsOf(
       residents: room.cast.map((member) => ({ residentId: member.residentId, role: member.role })),
       listeners,
     },
+    presentPeople: fresh.length,
+    scopeSpent,
+    rates: p.residentSettings.allowance,
     onlyAuthorHere: fresh.every((account) => account === author),
     after,
     typingUntil,

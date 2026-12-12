@@ -6,8 +6,10 @@ import { sharedTransactionOf } from '../../../infrastructure/postgres/personal-s
 import { productionTransactionOf } from '../../../infrastructure/postgres/production-scope.js';
 import type { FeedStore, FeedTurn, MemoryMessage, PostAuthor } from '../application/residents/feed-ports.js';
 import type { FeedReadStore } from '../application/ports.js';
+import { ROOM_PRESENCE_LEASE_MS } from '@knowscroll/contracts';
 import { dayStartOf } from '../domain/residents/feed.js';
 import { kindsWithResidents } from '../domain/kinds.js';
+import { afterSceneOf, allowanceCounts, noteScopeSpentOn, scopeSpentOn } from './allowance-counts.js';
 import { castMemberOf, requiredTopicOf, residentIdOf, statusOf } from './columns.js';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -19,6 +21,13 @@ const COUNTED = sql`turn.state <> 'refused' and (turn.state <> 'failed' or turn.
 const listenersOf = (room: RawBuilder<unknown>) =>
   sql`(select count(*) from rooms.members member
         where member.room_id = ${room} and member.ended_at is null and member.ai_level <> 'off')`;
+
+/** Current members of the room with a fresh lease at `now`: the people who have it open. */
+const presentOf = (room: RawBuilder<unknown>, now: Date) =>
+  sql`(select count(*) from rooms.room_presence presence
+        join rooms.members member on member.room_id = presence.room_id and member.account_id = presence.account_id
+        where presence.room_id = ${room} and member.ended_at is null
+          and presence.last_seen_at > ${new Date(now.getTime() - ROOM_PRESENCE_LEASE_MS)})`;
 
 /**
  * Which of `assetIds` this room has seen: a find about it, a find turn that was made or is being made, or a card of it that
@@ -76,12 +85,13 @@ const turnStateOf = (value: string): FeedTurn['state'] => {
  */
 export function feedStore(db: Kysely<Database>): FeedStore {
   return {
-    async roomsToLook(limit) {
+    async roomsToLook(limit, now) {
       const rows = await sql<{ room_id: string; slug: string; topic_kind: string | null; topic_id: string | null }>`
         select room.room_id, room.slug, room.topic_kind, room.topic_id from rooms.rooms room
         where room.status = 'open' and room.kind = any(${[...kindsWithResidents()]}::text[])
           and exists (select 1 from rooms.room_cast resident where resident.room_id = room.room_id)
           and ${listenersOf(sql.ref('room.room_id'))} > 0
+          and ${presentOf(sql.ref('room.room_id'), now)} > 0
         order by room.room_id limit ${limit}`.execute(db);
       return rows.rows.map((row) => ({
         roomId: row.room_id,
@@ -106,7 +116,7 @@ export function feedStore(db: Kysely<Database>): FeedStore {
 
     seenAmong: (roomId, assetIds) => seenIn(db, roomId, assetIds),
 
-    async lockRoom(scope, roomId) {
+    async lockRoom(scope, roomId, now) {
       const trx = productionTransactionOf(scope);
       const room = await trx
         .selectFrom('rooms.rooms')
@@ -123,7 +133,10 @@ export function feedStore(db: Kysely<Database>): FeedStore {
         .where('room_id', '=', roomId)
         .orderBy('position')
         .execute();
-      const listeners = await sql<{ n: string }>`select ${listenersOf(sql`${roomId}::uuid`)} as n`.execute(trx);
+      const listeners = await sql<{ n: string; present: string }>`
+        select ${listenersOf(sql`${roomId}::uuid`)} as n, ${presentOf(sql`${roomId}::uuid`, now)} as present`.execute(
+        trx,
+      );
       return {
         roomId: room.room_id,
         slug: room.slug,
@@ -132,6 +145,7 @@ export function feedStore(db: Kysely<Database>): FeedStore {
         status: statusOf(room.status),
         cast: cast.map(castMemberOf),
         listeners: Number(listeners.rows[0]?.n ?? 0),
+        present: Number(listeners.rows[0]?.present ?? 0),
       };
     },
 
@@ -175,9 +189,8 @@ export function feedStore(db: Kysely<Database>): FeedStore {
       const trx = productionTransactionOf(scope);
       const hourStart = new Date(now.getTime() - HOUR_MS);
       const dayStart = dayStartOf(now);
-      const counts = await sql<{ room_hour: string; room_day: string; feed_day: string }>`
+      const counts = await sql<{ room_hour: string; feed_day: string }>`
         select count(*) filter (where turn.created_at >= ${hourStart}) as room_hour,
-          count(*) filter (where turn.created_at >= ${dayStart}) as room_day,
           count(*) filter (where turn.created_at >= ${dayStart} and turn.trigger = 'feed_find') as feed_day
         from rooms.ai_turns turn
         where turn.room_id = ${roomId}::uuid and turn.trigger <> 'asked' and ${COUNTED}
@@ -191,9 +204,11 @@ export function feedStore(db: Kysely<Database>): FeedStore {
         lastFindAt: Object.fromEntries(last.rows.map((entry) => [residentIdOf(entry.resident_id), new Date(entry.at)])),
         counts: {
           roomLastHour: Number(row?.room_hour ?? 0),
-          roomToday: Number(row?.room_day ?? 0),
+          ...(await allowanceCounts(trx, roomId, now)),
           feedToday: Number(row?.feed_day ?? 0),
         },
+        afterScene: await afterSceneOf(trx, roomId),
+        scopeSpent: await scopeSpentOn(trx, now),
       };
     },
 
@@ -248,6 +263,7 @@ export function feedStore(db: Kysely<Database>): FeedStore {
           state: outcome.state,
           settled_at: outcome.at,
           dispatched: sql<boolean>`dispatched or ${outcome.dispatched}`,
+          ...(outcome.dropped === undefined ? {} : { dropped: outcome.dropped }),
         })
         .execute();
     },
@@ -304,6 +320,10 @@ export function feedStore(db: Kysely<Database>): FeedStore {
         .execute();
       // Members read the room again within seconds; the hint is disposable and names only the room.
       await notifyRoomChanged(trx, { roomId: find.roomId, revision: find.at.getTime(), eventId: uuidv7() });
+    },
+
+    async noteScopeSpent(scope, now) {
+      await noteScopeSpentOn(productionTransactionOf(scope), now);
     },
 
     async memory(scope, roomId) {

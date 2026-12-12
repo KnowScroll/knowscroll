@@ -28,7 +28,7 @@ const UNWRITTEN_REST_MS = 24 * 60 * 60_000;
 /** What one look at a room's memory came to. */
 export type MemoryLook =
   | { readonly kind: 'dropped'; readonly reason: string }
-  | { readonly kind: 'refused'; readonly cap: 'room_hour' | 'room_day' }
+  | { readonly kind: 'refused'; readonly cap: 'room_hour' }
   | { readonly kind: 'written' }
   /** The resident found nothing worth keeping, or what it read was removed while it worked: nothing was stored. */
   | { readonly kind: 'not_written'; readonly reason: string };
@@ -43,7 +43,7 @@ interface Call {
 
 type Claim =
   | { readonly kind: 'dropped'; readonly reason: string }
-  | { readonly kind: 'refused'; readonly cap: 'room_hour' | 'room_day' }
+  | { readonly kind: 'refused'; readonly cap: 'room_hour' }
   | { readonly kind: 'call'; readonly call: Call };
 
 /**
@@ -91,7 +91,7 @@ export function makeMemoryRefresh(
   const store: FeedStore = p.store;
 
   async function claim(scope: ProductionScopeTx, room: FeedRoomRef, turnId: string, now: Date): Promise<Claim> {
-    const locked = await store.lockRoom(scope, room.roomId);
+    const locked = await store.lockRoom(scope, room.roomId, now);
     if (locked === undefined) return { kind: 'dropped', reason: 'room_closed' };
     await store.lapseLost(scope, room.roomId, new Date(now.getTime() - FEED_RULES.lapsesAfterMs), now);
     const window = await store.memoryWindow(scope, room.roomId, MEMORY_RULES.windowMessages);
@@ -121,12 +121,8 @@ export function makeMemoryRefresh(
     )
       return { kind: 'dropped', reason: 'resting' };
     const { counts } = await store.feedFacts(scope, room.roomId, now);
-    const cap =
-      counts.roomLastHour >= UNPROMPTED_CAPS.roomPerHour
-        ? 'room_hour'
-        : counts.roomToday >= UNPROMPTED_CAPS.roomPerDay
-          ? 'room_day'
-          : undefined;
+    // A memory is housekeeping, not a turn: it spends none of the room's allowance, and only the hourly ceiling can refuse it.
+    const cap = counts.roomLastHour >= UNPROMPTED_CAPS.roomPerHour ? 'room_hour' : undefined;
     const residentId = locked.cast[0]?.residentId ?? 'r1';
     await store.insertTurn(scope, {
       turnId,
@@ -159,7 +155,7 @@ export function makeMemoryRefresh(
     const { turn, window } = call;
     const stored = await withRoomScope(authority, async (scope) => {
       const at = p.now();
-      const locked = await store.lockRoom(scope, call.room.roomId);
+      const locked = await store.lockRoom(scope, call.room.roomId, at);
       const retained =
         locked === undefined
           ? 0

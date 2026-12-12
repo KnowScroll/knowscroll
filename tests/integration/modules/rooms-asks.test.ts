@@ -369,7 +369,7 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
       expect(world.castPasses).toHaveLength(before + 1);
       const unprompted = (await ledger(room.roomId)).find((turn) => turn.trigger !== 'asked')!;
       expect(unprompted).toMatchObject({ decided_by: 'caps_clear', ask_kind: null });
-      expect(unprompted.caps).toMatchObject({ roomLastHour: 0, roomToday: 0, residentLastHour: 0, personLastHour: 0 });
+      expect(unprompted.caps).toMatchObject({ roomLastHour: 0, spentToday: 0, residentLastHour: 0, personLastHour: 0 });
       expect(unprompted.caps).not.toHaveProperty('humanSinceLastTurn');
     });
 
@@ -378,7 +378,14 @@ describe('asked turns, topics and Useful (real PostgreSQL, CI fixture model)', (
       const menu = await memberView(world, room.asha, room.roomId);
       expect(menu.limits).toEqual({
         asked: { perPersonPerHour: 10, perRoomPerDay: 80 },
-        unprompted: { humanMessagesPerTurn: 3, perHour: 8, perDay: 40, explainerPerHour: 4, skepticPerHour: 3 },
+        unprompted: {
+          humanMessagesPerTurn: 3,
+          perHour: 8,
+          turnsPerMessage: 0.34,
+          turnsPerPersonHour: 2,
+          explainerPerHour: 4,
+          skepticPerHour: 3,
+        },
         feed: { postsPerDay: 3, restHours: 6, memberPostsPerDay: 3 },
       });
       // Ten asks of one person in an hour are allowed; the eleventh is resting, and the ledger says why in its count.

@@ -52,7 +52,7 @@ import type {
   JoinRoomByLinkResult,
 } from '@knowscroll/contracts';
 import type { PersonalAuthority, PersonalScopeTx } from '../identity/public.js';
-import type { CastDueJob, CastPassJob, ContributeJob, SummariseJob } from './events.js';
+import type { CastDueJob, CastPassJob, ContributeJob, SceneDueJob, ScenePassJob, SummariseJob } from './events.js';
 import type { Result } from './application/ports.js';
 
 export type { Result as RoomResult, RoomRefusal, ReadRoomReports, RoomReportRow } from './application/ports.js';
@@ -60,6 +60,8 @@ export {
   CastDueJobSchema,
   CastPassJobSchema,
   ContributeJobSchema,
+  SceneDueJobSchema,
+  ScenePassJobSchema,
   SummariseJobSchema,
   FeedHeartbeatJobSchema,
   PurgeRoomJobSchema,
@@ -67,6 +69,8 @@ export {
   castDueQueue,
   castPassQueue,
   contributeQueue,
+  sceneDueQueue,
+  scenePassQueue,
   summariseQueue,
   feedHeartbeatQueue,
   purgeRoomQueue,
@@ -74,6 +78,8 @@ export {
   type CastDueJob,
   type CastPassJob,
   type ContributeJob,
+  type SceneDueJob,
+  type ScenePassJob,
   type SummariseJob,
   type FeedHeartbeatJob,
   type PurgeRoomJob,
@@ -316,6 +322,17 @@ export type RunCastPass = (job: CastPassJob, signal: AbortSignal) => Promise<voi
 export const RUN_CAST_PASS = Symbol('rooms.runCastPass');
 
 /**
+ * The worker's consumers of `rooms.scene-due` and `rooms.scene-pass` (v6 5.4): whether a scene or a greeting begins in a room where
+ * a person is, and the planning call and the lines of one. Registered with the cast jobs, only where the worker holds the rooms grant.
+ * Each acts as a system actor for the universe of the member whose presence beat queued it, only to take the room lock in order and
+ * to stop when that person is gone; nothing is posted unless a person is still here when it is.
+ */
+export type DecideScene = (job: SceneDueJob) => Promise<void>;
+export const DECIDE_SCENE = Symbol('rooms.decideScene');
+export type RunScenePass = (job: ScenePassJob, signal: AbortSignal) => Promise<void>;
+export const RUN_SCENE_PASS = Symbol('rooms.runScenePass');
+
+/**
  * The worker's consumer of `rooms.summarise` (D-169): the model call that writes one window's "while you were away", under
  * the room scope, as a resident's habit. Registered with the cast jobs, only where the worker holds the rooms grant.
  */
@@ -342,7 +359,7 @@ export type HoldCast = (hint: {
 export const HOLD_CAST = Symbol('rooms.holdCast');
 
 /**
- * The worker's consumer of `rooms.feed-heartbeat` (v3 R-8, D-248): three times a day each open room with someone listening gets
+ * The worker's consumer of `rooms.feed-heartbeat` (v3 R-8, D-248): every ten minutes each open room with someone listening and a person present gets
  * a look from its residents. A look writes the room's memory again when due (one call, as an `ambient` role) and posts a find about
  * a library asset the room has not seen (one call, the model writing only the note; code chose the asset). Both run under the
  * nonpersonal `rooms` scope and make no call when there is nothing to do. Registered only where the worker holds the rooms grant

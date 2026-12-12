@@ -9,6 +9,7 @@ import {
   type WithProductionScope,
 } from '../../../reasoning/public.js';
 import { CATALOGUE, READ_LIBRARY_FINDS, type Catalogue, type ReadLibraryFinds } from '../../content/public.js';
+import type { AllowanceRates } from '../domain/residents/allowance.js';
 import { makeFeedHeartbeat, type FeedHeartbeat } from '../application/residents/feed-heartbeat.js';
 import type { FeedPassPorts } from '../application/residents/feed-pass.js';
 import { RUN_FEED_HEARTBEAT, type RunFeedHeartbeat } from '../public.js';
@@ -22,6 +23,8 @@ interface HeartbeatDeps {
   readonly readFinds: ReadLibraryFinds;
   readonly model: string;
   readonly generation: number;
+  /** What a human message and a person-hour earn the room's residents; the same settings as every other process. */
+  readonly rates: AllowanceRates;
   readonly now?: () => Date;
 }
 
@@ -33,6 +36,7 @@ function passPorts(deps: HeartbeatDeps): FeedPassPorts {
     readFinds: deps.readFinds,
     model: deps.model,
     generation: deps.generation,
+    rates: deps.rates,
     turnIdFor: (roomId, kind, slot) => stableUuid(`rooms-${kind}:${roomId}:${slot}`),
     newId: uuidv7,
     now: deps.now ?? (() => new Date()),
@@ -82,6 +86,7 @@ export function roomsFeedProviders(tokens: { readonly database: symbol; readonly
           readFinds,
           model: config.reasoning.minimax?.model ?? 'unconfigured',
           generation: config.reasoning.roomGeneration,
+          rates: config.roomResidentAllowance,
         });
         return async (signal, onRoomFailed) => {
           await heartbeat.lookAtAll({ signal, onRoomFailed });

@@ -236,7 +236,9 @@ async function memberView(p: RoomPorts, scope: PersonalScopeTx, entered: Entered
     ...(lastMessageAt === undefined ? {} : { lastMessageAt: lastMessageAt.toISOString() }),
     // What the room's AI may do, its welcome and its "while you were away" are residents' words and rules: a room with no
     // residents has none of them, so nothing for an AI menu to show.
-    ...(residents ? { limits: limitsOf() } : {}),
+    ...(residents ? { limits: limitsOf(p.residentSettings.allowance) } : {}),
+    // The room scope has spent its day: no resident speaks unprompted anywhere until it is over, and the room says so.
+    ...(residents && (await p.cast.scopeSpent(lock, p.now())) ? { residentsResting: true as const } : {}),
     ...(room.kind === 'private' ? { ...(maker === undefined ? {} : { maker }), invitesOpen: room.invitesOpen } : {}),
     // Only the maker is told how many links there are: a member sees their own and nothing of anyone else's.
     ...(room.makerAccountId === entered.member.accountId ? { activeLinks: links.length } : {}),

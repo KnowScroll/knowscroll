@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ALLOWANCE_DEFAULTS } from './allowance.js';
 import {
   FEED_RULES,
   findTitle,
@@ -23,14 +24,20 @@ const find = (n: number): FindCandidate => ({
   title: `Find ${String(n)}`,
   summary: 'A summary.',
 });
-const CAPS = { roomPerHour: 8, roomPerDay: 40 };
+const CAPS = { roomPerHour: 8 };
+/** A room that has earned plenty today (ten person-hours) and spent nothing: only the ceilings can refuse a find. */
+const EARNED = { humanMessagesToday: 0, presentPersonMsToday: 10 * HOUR, spentToday: 0 };
 
 const facts = (over: Partial<FeedFacts> = {}): FeedFacts => ({
   now: NOW,
   room: { open: true, cast: ['r1', 'r2'], listeners: 2 },
+  presentPeople: 1,
+  scopeSpent: false,
+  afterScene: false,
+  rates: ALLOWANCE_DEFAULTS,
   candidate: find(1),
   lastFindAt: {},
-  counts: { roomLastHour: 0, roomToday: 0, feedToday: 0 },
+  counts: { roomLastHour: 0, ...EARNED, feedToday: 0 },
   ...over,
 });
 
@@ -96,36 +103,55 @@ describe('a look at a room (D-248): zero calls unless a find is posted', () => {
   });
 
   it('refuses quietly, naming the cap, once the room has had three finds today', () => {
-    const decision = routeFeed(facts({ counts: { roomLastHour: 0, roomToday: 3, feedToday: 3 } }), CAPS);
+    const decision = routeFeed(facts({ counts: { roomLastHour: 0, ...EARNED, feedToday: 3 } }), CAPS);
     expect(decision).toMatchObject({ kind: 'refuse', cap: 'feed_day' });
-    expect(routeFeed(facts({ counts: { roomLastHour: 0, roomToday: 2, feedToday: 2 } }), CAPS).kind).toBe('post');
+    expect(routeFeed(facts({ counts: { roomLastHour: 0, ...EARNED, feedToday: 2 } }), CAPS).kind).toBe('post');
   });
 
-  it('counts a find against the room’s own unprompted caps too', () => {
-    expect(routeFeed(facts({ counts: { roomLastHour: 8, roomToday: 8, feedToday: 0 } }), CAPS)).toMatchObject({
+  it('counts a find against the room’s own hourly ceiling and its allowance too', () => {
+    expect(routeFeed(facts({ counts: { roomLastHour: 8, ...EARNED, feedToday: 0 } }), CAPS)).toMatchObject({
       kind: 'refuse',
       cap: 'room_hour',
     });
-    expect(routeFeed(facts({ counts: { roomLastHour: 0, roomToday: 40, feedToday: 0 } }), CAPS)).toMatchObject({
+    const spent = { ...EARNED, presentPersonMsToday: HOUR, spentToday: 2 };
+    expect(routeFeed(facts({ counts: { roomLastHour: 0, ...spent, feedToday: 0 } }), CAPS)).toMatchObject({
       kind: 'refuse',
-      cap: 'room_day',
+      cap: 'allowance',
     });
+    expect(routeFeed(facts({ counts: { roomLastHour: 0, ...spent, spentToday: 1, feedToday: 0 } }), CAPS).kind).toBe(
+      'post',
+    );
   });
 
   it('is decided by the cap the feed names first when several are broken', () => {
-    expect(routeFeed(facts({ counts: { roomLastHour: 9, roomToday: 41, feedToday: 3 } }), CAPS)).toMatchObject({
-      cap: 'feed_day',
-    });
+    const counts = { roomLastHour: 9, humanMessagesToday: 0, presentPersonMsToday: 0, spentToday: 41, feedToday: 3 };
+    expect(routeFeed(facts({ counts }), CAPS)).toMatchObject({ cap: 'feed_day' });
   });
 });
 
-describe('the heartbeat', () => {
-  it('looks once in each 8-hour UTC slot, three times a day', () => {
+describe('a find is news for a person who is here', () => {
+  it('lets go with nobody here, before it looks for anything new, and a find is never posted into an empty room', () => {
+    expect(routeFeed(facts({ presentPeople: 0 }), CAPS)).toEqual({ kind: 'drop', reason: 'nobody_here' });
+    expect(routeFeed(facts({ presentPeople: 0, candidate: undefined }), CAPS)).toEqual({
+      kind: 'drop',
+      reason: 'nobody_here',
+    });
+    expect(routeFeed(facts({ presentPeople: 1 }), CAPS).kind).toBe('post');
+  });
+
+  it('lets go when the room scope has spent its day, and after a scene until a person has written', () => {
+    expect(routeFeed(facts({ scopeSpent: true }), CAPS)).toEqual({ kind: 'drop', reason: 'scope_spent' });
+    expect(routeFeed(facts({ afterScene: true }), CAPS)).toEqual({ kind: 'drop', reason: 'after_scene' });
+  });
+});
+
+describe('the look', () => {
+  it('decides finds in one-hour UTC slots: a room that has someone in it is looked at every ten minutes, and a slot settles one find', () => {
     expect(slotOf(new Date('2026-11-01T00:00:00.000Z'))).toBe('2026-11-01T00:00:00.000Z');
-    expect(slotOf(new Date('2026-11-01T07:59:59.999Z'))).toBe('2026-11-01T00:00:00.000Z');
-    expect(slotOf(new Date('2026-11-01T08:00:00.000Z'))).toBe('2026-11-01T08:00:00.000Z');
-    expect(slotOf(new Date('2026-11-01T17:07:00.000Z'))).toBe('2026-11-01T16:00:00.000Z');
-    expect(FEED_RULES.postsPerDay).toBe((24 * HOUR) / FEED_RULES.slotMs);
+    expect(slotOf(new Date('2026-11-01T00:59:59.999Z'))).toBe('2026-11-01T00:00:00.000Z');
+    expect(slotOf(new Date('2026-11-01T01:00:00.000Z'))).toBe('2026-11-01T01:00:00.000Z');
+    expect(slotOf(new Date('2026-11-01T17:07:00.000Z'))).toBe('2026-11-01T17:00:00.000Z');
+    expect(FEED_RULES.postsPerDay).toBe(3);
   });
 });
 

@@ -138,6 +138,12 @@ export interface ApiConfig extends ReleaseIdentity {
   readonly privateRooms: { readonly maxMembers: number; readonly perMaker: number };
   /** `KS_ROOMS_INVITE_LINK_DAYS`: how long a private room's invite link works (7). */
   readonly roomInviteLinkDays: number;
+  /**
+   * What the residents of a room may spend unprompted (v6 5.5): `KS_ROOMS_RESIDENT_TURNS_PER_MESSAGE` (0.34, about one turn for
+   * three human messages) and `KS_ROOMS_RESIDENT_TURNS_PER_PERSON_HOUR` (2, for each hour one person has the room open). The API
+   * publishes them in the room's limits; the worker spends by them.
+   */
+  readonly roomResidentAllowance: { readonly perMessage: number; readonly perPersonHour: number };
   /** `KS_COMPOSER_POLICY`: the policy navigation ranks new decisions under (D-190). */
   readonly composerPolicy: 'v0' | 'v1' | 'v2' | 'v3';
 }
@@ -213,6 +219,13 @@ export interface WorkerConfig extends ReleaseIdentity {
   readonly contentAutoRelease: ContentAutoReleaseSettings;
   /** `KS_ROOMS_STARS_PER_DAY`, as the API reads it: the worker's jobs that can light a star act under the same cap (D-174). */
   readonly roomStarsPerDay: number;
+  /** `KS_ROOMS_RESIDENT_TURNS_PER_MESSAGE` and `KS_ROOMS_RESIDENT_TURNS_PER_PERSON_HOUR`, as the API reads them: the worker spends by them. */
+  readonly roomResidentAllowance: { readonly perMessage: number; readonly perPersonHour: number };
+  /**
+   * A scene of the residents of a room (v6 5.4): it starts only after `KS_ROOMS_SCENE_QUIET_MINUTES` (5) without a human message,
+   * and at most one begins in `KS_ROOMS_SCENE_EVERY_MINUTES` (15).
+   */
+  readonly roomScene: { readonly quietMinutes: number; readonly everyMinutes: number };
   readonly database: DatabaseSettings;
   readonly shutdownGraceMs: number;
   /** Personal-scope lock wait; always shorter than the statement timeout. */
@@ -519,6 +532,23 @@ function crossChecks(rules: readonly (readonly [boolean, string])[]): void {
 }
 
 /**
+ * The two rates a room's residents earn unprompted turns by (v6 5.5): a number of turns for each human message and for each hour a
+ * person has the room open. A rate may be zero (that source of turns is off), is at most 24 and has at most two decimals, so
+ * `0.34` is a rate and `0.3333` is a typing mistake.
+ */
+const allowanceRate = (fallback: number) =>
+  z.coerce
+    .number()
+    .min(0)
+    .max(24)
+    .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-9)
+    .default(fallback);
+const roomResidentAllowanceVariables = {
+  KS_ROOMS_RESIDENT_TURNS_PER_MESSAGE: allowanceRate(0.34),
+  KS_ROOMS_RESIDENT_TURNS_PER_PERSON_HOUR: allowanceRate(2),
+};
+
+/**
  * API process configuration. Variables: `DATABASE_URL`, `PORT`, `KS_LISTEN_HOST` (default
  * `127.0.0.1`), `KS_DB_POOL_MAX` (default 10), `KS_DB_STATEMENT_TIMEOUT_MS` (default 15000),
  * `KS_BODY_LIMIT_BYTES` (default 65536), `KS_SHUTDOWN_GRACE_SECONDS` (default 20),
@@ -558,6 +588,7 @@ export function readApiConfig(env: Environment): ApiConfig {
       KS_ROOMS_PRIVATE_MAX_MEMBERS: positiveInteger(ROOM_PRIVATE_MEMBERS_DEFAULT, ROOM_PRIVATE_MEMBERS_MAX),
       KS_ROOMS_PRIVATE_PER_MAKER: positiveInteger(ROOM_PRIVATE_PER_MAKER_DEFAULT, ROOM_PRIVATE_PER_MAKER_MAX),
       KS_ROOMS_INVITE_LINK_DAYS: positiveInteger(7, 90),
+      ...roomResidentAllowanceVariables,
       KS_COMPOSER_POLICY: composerPolicyVariable,
     }),
     pick(env, [
@@ -589,6 +620,7 @@ export function readApiConfig(env: Environment): ApiConfig {
       'KS_ROOMS_PRIVATE_MAX_MEMBERS',
       'KS_ROOMS_PRIVATE_PER_MAKER',
       'KS_ROOMS_INVITE_LINK_DAYS',
+      ...Object.keys(roomResidentAllowanceVariables),
       'KS_COMPOSER_POLICY',
     ]),
   );
@@ -644,6 +676,10 @@ export function readApiConfig(env: Environment): ApiConfig {
     roomStarsPerDay: parsed.KS_ROOMS_STARS_PER_DAY,
     privateRooms: { maxMembers: parsed.KS_ROOMS_PRIVATE_MAX_MEMBERS, perMaker: parsed.KS_ROOMS_PRIVATE_PER_MAKER },
     roomInviteLinkDays: parsed.KS_ROOMS_INVITE_LINK_DAYS,
+    roomResidentAllowance: {
+      perMessage: parsed.KS_ROOMS_RESIDENT_TURNS_PER_MESSAGE,
+      perPersonHour: parsed.KS_ROOMS_RESIDENT_TURNS_PER_PERSON_HOUR,
+    },
     composerPolicy: parsed.KS_COMPOSER_POLICY,
     ...(parsed.KS_MEDIA_ROOT === undefined ? {} : { mediaRoot: parsed.KS_MEDIA_ROOT }),
   };
@@ -1144,6 +1180,9 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
         KS_SCROLL_PRODUCTION_GENERATION: positiveInteger(1, 2_147_483_647),
         ...contentAutoReleaseVariables,
         KS_ROOMS_STARS_PER_DAY: positiveInteger(ROOM_STARS_PER_DAY_DEFAULT, ROOM_STARS_PER_DAY_MAX),
+        ...roomResidentAllowanceVariables,
+        KS_ROOMS_SCENE_QUIET_MINUTES: positiveInteger(5, 1_440),
+        KS_ROOMS_SCENE_EVERY_MINUTES: positiveInteger(15, 1_440),
         KS_DB_POOL_MAX: positiveInteger(5, 100),
         KS_SHUTDOWN_GRACE_SECONDS: positiveInteger(20, 300),
         KS_SCOPE_LOCK_TIMEOUT_MS: positiveInteger(5_000, 60_000),
@@ -1170,6 +1209,9 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
         'KS_CONTENT_AUTO_RELEASE_ENABLED',
         'KS_CONTENT_AUTO_RELEASE_DAILY_CAP',
         'KS_ROOMS_STARS_PER_DAY',
+        ...Object.keys(roomResidentAllowanceVariables),
+        'KS_ROOMS_SCENE_QUIET_MINUTES',
+        'KS_ROOMS_SCENE_EVERY_MINUTES',
         'DATABASE_URL',
         'KS_DB_STATEMENT_TIMEOUT_MS',
         'KS_DB_POOL_MAX',
@@ -1211,6 +1253,11 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
       dailyCap: parsed.KS_CONTENT_AUTO_RELEASE_DAILY_CAP,
     },
     roomStarsPerDay: parsed.KS_ROOMS_STARS_PER_DAY,
+    roomResidentAllowance: {
+      perMessage: parsed.KS_ROOMS_RESIDENT_TURNS_PER_MESSAGE,
+      perPersonHour: parsed.KS_ROOMS_RESIDENT_TURNS_PER_PERSON_HOUR,
+    },
+    roomScene: { quietMinutes: parsed.KS_ROOMS_SCENE_QUIET_MINUTES, everyMinutes: parsed.KS_ROOMS_SCENE_EVERY_MINUTES },
     database: databaseSettings(parsed, `knowscroll-worker-${release.world}`, parsed.KS_DB_POOL_MAX),
     shutdownGraceMs: parsed.KS_SHUTDOWN_GRACE_SECONDS * 1000,
     scopeLockTimeoutMs: parsed.KS_SCOPE_LOCK_TIMEOUT_MS,
@@ -1354,6 +1401,8 @@ export function readMediaImportConfig(env: Environment) {
 export interface RoomOperatorConfig extends ContentOperatorConfig {
   readonly scopeLockTimeoutMs: number;
   readonly reasoning: ReasoningSettings;
+  /** What the room's residents may spend, read as the worker reads it: a look that posts a find is bound by the same allowance. */
+  readonly roomResidentAllowance: { readonly perMessage: number; readonly perPersonHour: number };
 }
 
 /** Refuses worlds outside the content operator allowlist before composing a provider or database. */
@@ -1363,8 +1412,9 @@ export function readRoomOperatorConfig(env: Environment): RoomOperatorConfig {
     checkEnvironment(
       z.object({
         KS_SCOPE_LOCK_TIMEOUT_MS: positiveInteger(5_000, 60_000),
+        ...roomResidentAllowanceVariables,
       }),
-      pick(env, ['KS_SCOPE_LOCK_TIMEOUT_MS']),
+      pick(env, ['KS_SCOPE_LOCK_TIMEOUT_MS', ...Object.keys(roomResidentAllowanceVariables)]),
     ),
     checkEnvironment(reasoningVariables, pick(env, Object.keys(reasoningVariables.shape))),
   );
@@ -1378,6 +1428,10 @@ export function readRoomOperatorConfig(env: Environment): RoomOperatorConfig {
     ...content,
     scopeLockTimeoutMs: scope.KS_SCOPE_LOCK_TIMEOUT_MS,
     reasoning: reasoningSettings(reasoning),
+    roomResidentAllowance: {
+      perMessage: scope.KS_ROOMS_RESIDENT_TURNS_PER_MESSAGE,
+      perPersonHour: scope.KS_ROOMS_RESIDENT_TURNS_PER_PERSON_HOUR,
+    },
   };
 }
 

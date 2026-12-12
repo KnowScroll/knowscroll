@@ -18,6 +18,7 @@ import {
   type FindCandidate,
 } from '../../domain/residents/feed.js';
 import { roomAcceptsPosts } from '../../domain/membership.js';
+import type { AllowanceRates } from '../../domain/residents/allowance.js';
 import { roleOf } from '../../domain/residents/cast.js';
 import { UNPROMPTED_CAPS } from '../../domain/residents/router.js';
 import type { FeedRoom, FeedRoomRef, FeedStore, FeedTurn, FindAuthor } from './feed-ports.js';
@@ -40,6 +41,8 @@ export interface FeedPassPorts {
   readonly model: string;
   /** The generation of the `rooms` root this process works under. */
   readonly generation: number;
+  /** What a human message and a person-hour earn the room's residents (`KS_ROOMS_RESIDENT_TURNS_*`). */
+  readonly rates: AllowanceRates;
   /** One ID for the same room, kind and heartbeat slot: a repeated look finds its turn and never pays twice. */
   readonly turnIdFor: (roomId: string, kind: 'feed_find' | 'memory_refresh', slot: string) => string;
   readonly newId: () => string;
@@ -98,7 +101,7 @@ export function makeFeedPass(
   withRoomScope: WithProductionScope,
 ) {
   const authority: ProductionAuthority = { scopeId: 'rooms', generation: p.generation };
-  const caps = { roomPerHour: UNPROMPTED_CAPS.roomPerHour, roomPerDay: UNPROMPTED_CAPS.roomPerDay };
+  const caps = { roomPerHour: UNPROMPTED_CAPS.roomPerHour };
 
   /** Who may post and whether they do, read under the room's lock. */
   async function decide(
@@ -107,7 +110,7 @@ export function makeFeedPass(
     candidate: FindCandidate | undefined,
     now: Date,
   ): Promise<Verdict> {
-    const { lastFindAt, counts } = await p.store.feedFacts(scope, locked.roomId, now);
+    const { lastFindAt, counts, afterScene, scopeSpent } = await p.store.feedFacts(scope, locked.roomId, now);
     const decision = routeFeed(
       {
         now,
@@ -116,6 +119,10 @@ export function makeFeedPass(
           cast: locked.cast.map((member) => member.residentId),
           listeners: locked.listeners,
         },
+        presentPeople: locked.present,
+        scopeSpent,
+        afterScene,
+        rates: p.rates,
         candidate,
         lastFindAt,
         counts,
@@ -137,7 +144,7 @@ export function makeFeedPass(
     turnId: string,
     now: Date,
   ): Promise<Claim> {
-    const locked = await p.store.lockRoom(scope, room.roomId);
+    const locked = await p.store.lockRoom(scope, room.roomId, now);
     if (locked === undefined) return { kind: 'dropped', reason: 'room_closed' };
     await p.store.lapseLost(scope, room.roomId, new Date(now.getTime() - FEED_RULES.lapsesAfterMs), now);
     // What the room remembers helps a resident write.
@@ -179,7 +186,7 @@ export function makeFeedPass(
 
   const settle = makeSettle(p.store, harness, withRoomScope, authority, p.now);
 
-  /** Whether the author may still post, read under the room's lock just before the post. */
+  /** Whether the author may still post, read under the room's lock just before the post. Who is here is part of it: see `post`. */
   function stillStands(locked: FeedRoom | undefined, author: FindAuthor): boolean {
     if (locked === undefined || !roomAcceptsPosts(locked.status)) return false;
     return locked.cast.some((member) => member.residentId === author.residentId);
@@ -204,13 +211,25 @@ export function makeFeedPass(
     }
     const discussionId = p.newId();
     const result = await withRoomScope(authority, async (scope) => {
-      const locked = await p.store.lockRoom(scope, call.room.roomId);
+      const at = p.now();
+      const locked = await p.store.lockRoom(scope, call.room.roomId, at);
       // The turn may have ended while the model was called (a Clear fails the queued turns of its owner's universe).
       const current = await p.store.turn(scope, turn.turnId);
       if (current?.state !== 'queued' || !stillStands(locked, turn.author)) {
-        await p.store.settleTurn(scope, turn.turnId, { state: 'failed', at: p.now(), dispatched: true });
+        await p.store.settleTurn(scope, turn.turnId, { state: 'failed', at, dispatched: true });
         await harness.closeProductionRun(scope, { runId: turn.turnId, state: 'completed' });
-        return false;
+        return 'gone';
+      }
+      // The last person left while the model worked: the note was paid for and is dropped before anything is written.
+      if (locked!.present === 0) {
+        await p.store.settleTurn(scope, turn.turnId, {
+          state: 'failed',
+          at,
+          dispatched: true,
+          dropped: 'nobody_here_at_post',
+        });
+        await harness.closeProductionRun(scope, { runId: turn.turnId, state: 'completed' });
+        return 'nobody_here';
       }
       await p.store.postFind(scope, {
         turnId: turn.turnId,
@@ -221,7 +240,7 @@ export function makeFeedPass(
         asset: { assetId: still.assetId, assetRevision: still.assetRevision },
         title: findTitle(still.title),
         note: text,
-        at: p.now(),
+        at,
         provenance: {
           roleVersion: FIND_ROLE_VERSION,
           promptVersion: HARNESS_PROMPT_VERSION,
@@ -230,9 +249,11 @@ export function makeFeedPass(
         },
       });
       await harness.closeProductionRun(scope, { runId: turn.turnId, state: 'completed' });
-      return true;
+      return 'posted';
     });
-    if (result.kind !== 'entered' || !result.value) return { kind: 'not_made', reason: 'room_changed' };
+    if (result.kind !== 'entered') return { kind: 'not_made', reason: 'room_changed' };
+    if (result.value === 'nobody_here') return { kind: 'dropped', reason: 'nobody_here_at_post' };
+    if (result.value === 'gone') return { kind: 'not_made', reason: 'room_changed' };
     return { kind: 'posted', discussionId };
   }
 
@@ -243,6 +264,8 @@ export function makeFeedPass(
       await settle(call.turn.turnId, { state: 'declined', dispatched: true }, 'completed');
       return { kind: 'declined' };
     }
+    // The world's day, the room scope's day or the ambient share is spent: residents rest until it is over.
+    if (verdict.scopeSpent === true) await withRoomScope(authority, (scope) => p.store.noteScopeSpent(scope, p.now()));
     await settle(call.turn.turnId, { state: 'failed', dispatched: verdict.dispatched }, verdict.end);
     return { kind: 'not_made', reason: 'call_failed' };
   }

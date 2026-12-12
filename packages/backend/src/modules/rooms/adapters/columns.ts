@@ -76,6 +76,8 @@ export const messageTriggerOf = closed<MessageTrigger>('trigger', [
   'overstated_claim',
   'answer_overstated',
   'feed_find',
+  'scene',
+  'room_opened',
 ]);
 export const turnTriggerOf = closed<TurnTrigger>('trigger', [
   'conversation_starter',
@@ -83,6 +85,8 @@ export const turnTriggerOf = closed<TurnTrigger>('trigger', [
   'unanswered_question',
   'overstated_claim',
   'answer_overstated',
+  'scene',
+  'room_opened',
 ]);
 
 export const askKindOf = closed<AskKind>('ask_kind', ['ask', 'challenge', 'other_side', 'about', 'mention']);

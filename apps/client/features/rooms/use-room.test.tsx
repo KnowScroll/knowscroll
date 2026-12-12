@@ -124,7 +124,14 @@ describe('an open room and who is here', () => {
           memberTotal: 1,
           limits: {
             asked: { perPersonPerHour: 10, perRoomPerDay: 80 },
-            unprompted: { humanMessagesPerTurn: 3, perHour: 8, perDay: 40, explainerPerHour: 4, skepticPerHour: 3 },
+            unprompted: {
+              humanMessagesPerTurn: 3,
+              perHour: 8,
+              turnsPerMessage: 0.34,
+              turnsPerPersonHour: 2,
+              explainerPerHour: 4,
+              skepticPerHour: 3,
+            },
             feed: { postsPerDay: 3, restHours: 6, memberPostsPerDay: 3 },
           },
         }

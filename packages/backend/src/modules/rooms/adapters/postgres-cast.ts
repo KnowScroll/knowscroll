@@ -1,6 +1,10 @@
 import { sql } from 'kysely';
 import { sharedTransactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import type { CastStore } from '../application/ports.js';
+import { afterSceneOf, noteScopeSpentOn, scopeSpentOn } from './allowance-counts.js';
+import { residentIdOf } from './columns.js';
+
+const HOUR_MS = 60 * 60 * 1000;
 
 /**
  * What the router reads about a room that no other store holds (migrations 0062, 0069 and 0071). Every method is
@@ -50,5 +54,47 @@ export const castStore: CastStore = {
       .where('held_until', '>', now)
       .executeTakeFirst();
     return row === undefined ? undefined : new Date(row.held_until);
+  },
+
+  async sceneFacts(lock, now) {
+    const trx = sharedTransactionOf(lock.shared);
+    // The newest scene that was paid for or is being: a refused one and one handed back before any call do not use up the quarter hour.
+    const scene = await sql<{ at: Date | string | null }>`
+      select max(created_at) as at from rooms.ai_turns
+      where room_id = ${lock.roomId}::uuid and scene_line = 1 and trigger = 'scene'
+        and state <> 'refused' and (state <> 'failed' or dispatched)`.execute(trx);
+    const hour = await sql<{ resident_id: string; total: string }>`
+      select resident_id, count(*) as total from rooms.ai_turns
+      where room_id = ${lock.roomId}::uuid and trigger not in ('asked', 'memory_refresh') and resident_id is not null
+        and state <> 'refused' and (state <> 'failed' or dispatched)
+        and created_at >= ${new Date(now.getTime() - HOUR_MS)}
+      group by resident_id`.execute(trx);
+    const lastAt = scene.rows[0]?.at;
+    return {
+      lastSceneAt: lastAt === undefined || lastAt === null ? undefined : new Date(lastAt),
+      afterScene: await afterSceneOf(trx, lock.roomId),
+      residentLastHour: Object.fromEntries(hour.rows.map((row) => [residentIdOf(row.resident_id), Number(row.total)])),
+    };
+  },
+
+  scopeSpent: (lock, now) => scopeSpentOn(sharedTransactionOf(lock.shared), now),
+
+  noteScopeSpent: (lock, now) => noteScopeSpentOn(sharedTransactionOf(lock.shared), now),
+
+  async askInCandidates(lock, since, limit) {
+    const rows = await sql<{ account_id: string }>`
+      select presence.account_id
+      from rooms.room_presence presence
+      join rooms.members member on member.room_id = presence.room_id and member.account_id = presence.account_id
+      where presence.room_id = ${lock.roomId}::uuid and presence.last_seen_at > ${since}
+        and member.ended_at is null and member.ai_level <> 'off'
+      order by (
+          select max(message.recorded_at) from rooms.messages message
+            join rooms.discussions discussion on discussion.discussion_id = message.discussion_id
+            where discussion.room_id = ${lock.roomId}::uuid and message.author_account_id = presence.account_id
+              and message.hidden_at is null) asc nulls first,
+        presence.account_id
+      limit ${limit}`.execute(sharedTransactionOf(lock.shared));
+    return rows.rows.map((row) => row.account_id);
   },
 };
