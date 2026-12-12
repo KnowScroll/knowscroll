@@ -163,7 +163,7 @@ const staysAccount = (accountId: RawBuilder<string>) =>
 async function settlePrivateRooms(trx: ReturnType<typeof transactionOf>, account: string): Promise<number> {
   const count = (result: { numAffectedRows?: bigint | undefined }) => Number(result.numAffectedRows ?? 0);
   let changed = count(
-    await sql`update rooms.rooms set status = 'deleted', maker_account_id = null
+    await sql`update rooms.rooms set status = 'deleted', deleted_at = now(), maker_account_id = null
       where kind = 'private' and status <> 'deleted'
         and (maker_account_id = ${account}::uuid
           or room_id in (select room_id from rooms.members where account_id = ${account}::uuid and ended_at is null))

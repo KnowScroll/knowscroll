@@ -116,22 +116,48 @@ export const purgeRoomStore = (db: Kysely<Database>): PurgeRoomStore => ({
   },
 });
 
-/** Finds the deleted rooms that still have a row, and queues a purge for each in the same transaction. */
+/** A deleted room as the sweep reads it: its ID and when it was deleted, which is its creation for a room deleted before 0142 recorded it. */
+interface DeletedRoomRow {
+  readonly room_id: string;
+  readonly deleted_at: string;
+}
+
+/**
+ * Finds the deleted rooms that still have a row, the longest-deleted first, and queues a purge for each in the same transaction. It
+ * starts after the room the last run ended with and goes round to the start when it runs out, so the rooms that cannot be purged do not
+ * keep the ones behind them from being reached. The index `rooms_deleted_by_age` serves both reads.
+ */
 export const sweepDeletedRoomsStore = (deps: {
   readonly db: Kysely<Database>;
   readonly enqueueInTransaction: EnqueueInTransaction;
 }): SweepDeletedRoomsStore => ({
-  handOver: (limit) =>
+  handOver: (limit, after) =>
     withTransaction(deps.db, 'rooms.sweep-deleted-rooms', async (trx) => {
       await sql`select set_config('statement_timeout', '5000ms', true), set_config('lock_timeout', '250ms', true)`.execute(
         trx,
       );
-      const rooms = await sql<{ room_id: string }>`
-        select room_id from rooms.rooms where status = 'deleted' order by room_id limit ${limit} for update skip locked`.execute(
-        trx,
-      );
-      for (const { room_id: roomId } of rooms.rows)
-        await deps.enqueueInTransaction(trx, purgeRoomQueue, { v: 1, roomId });
-      return rooms.rows.length;
+      const age = sql`coalesce(deleted_at, created_at)`;
+      const mark = after === undefined ? undefined : sql`(${after.deletedAt}::timestamptz, ${after.roomId}::uuid)`;
+      const rooms: DeletedRoomRow[] = [];
+      if (mark !== undefined) {
+        const later = await sql<DeletedRoomRow>`
+          select room_id, ${age}::text as deleted_at from rooms.rooms
+          where status = 'deleted' and (${age}, room_id) > ${mark}
+          order by ${age}, room_id limit ${limit} for update skip locked`.execute(trx);
+        rooms.push(...later.rows);
+      }
+      if (rooms.length < limit) {
+        const rest = await sql<DeletedRoomRow>`
+          select room_id, ${age}::text as deleted_at from rooms.rooms
+          where status = 'deleted' ${mark === undefined ? sql`` : sql`and (${age}, room_id) <= ${mark}`}
+          order by ${age}, room_id limit ${limit - rooms.length} for update skip locked`.execute(trx);
+        rooms.push(...rest.rows);
+      }
+      for (const { room_id: roomId } of rooms) await deps.enqueueInTransaction(trx, purgeRoomQueue, { v: 1, roomId });
+      const last = rooms.at(-1);
+      return {
+        count: rooms.length,
+        last: last === undefined ? undefined : { deletedAt: last.deleted_at, roomId: last.room_id },
+      };
     }),
 });

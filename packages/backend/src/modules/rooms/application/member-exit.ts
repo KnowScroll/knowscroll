@@ -31,7 +31,7 @@ export async function sendOut(
  * that fails leaves neither. The only way a room ends, whether its maker deletes it or its last member leaves.
  */
 export async function deleteRoomNow(p: RoomPorts, scope: PersonalScopeTx, lock: RoomLock): Promise<void> {
-  await p.rooms.markDeleted(lock);
+  await p.rooms.markDeleted(lock, p.now());
   await p.enqueuePurgeRoom(scope, { v: 1, roomId: lock.roomId });
 }
 

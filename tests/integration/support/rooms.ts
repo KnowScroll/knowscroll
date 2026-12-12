@@ -7,6 +7,7 @@ import { expect } from 'vitest';
 import { planSnapshot } from '@knowscroll/backend/modules/content';
 import { catalogueOf } from './catalogue.js';
 import { createBoss, makeEnqueueJob, type EnqueueJob } from '@knowscroll/backend/infrastructure/jobs';
+import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import {
   fencePersonalRecording,
   makeWithPersonalScope,
@@ -219,6 +220,10 @@ export interface RoomWorldOptions {
   readonly privateRooms?: { readonly maxMembers: number; readonly perMaker: number };
   /** How many days a private room's invite link works (`KS_ROOMS_INVITE_LINK_DAYS`); the default is seven. */
   readonly inviteLinkDays?: number;
+  /** Social's friend request, for a test of what a join does when it fails. Default: the real one. */
+  readonly requestFriendship?: typeof requestFriendshipIfAllowed;
+  /** Where the use cases log events, for a test that reads them. Default: nowhere. */
+  readonly logEvent?: LogEvent;
 }
 
 export async function roomWorld(
@@ -270,7 +275,8 @@ export async function roomWorld(
     withScope,
     fenceOwn: access.fenceOwnAccount,
     fencePair: access.fenceAccountPair,
-    requestFriendship: requestFriendshipIfAllowed,
+    requestFriendship: options.requestFriendship ?? requestFriendshipIfAllowed,
+    logEvent: options.logEvent ?? silent,
     fenceRecording: fencePersonalRecording,
     readPeople: readPublicPeople,
     readFriends: readFriendAccounts,
@@ -311,9 +317,8 @@ export async function roomWorld(
     purge(purgeOptions = {}) {
       return roomPurger({ db: database.db, ...purgeOptions });
     },
-    async sweepDeleted() {
-      return deletedRoomsSweeper({ db: database.db, boss })();
-    },
+    // One sweeper for the world, as the worker has one: it goes on from where its last run stopped.
+    sweepDeleted: deletedRoomsSweeper({ db: database.db, boss }),
     decide() {
       const decision = decideCast({ ...deps, enqueue, ownerActive, residentsEnabled: true });
       return (job) => decision(job);

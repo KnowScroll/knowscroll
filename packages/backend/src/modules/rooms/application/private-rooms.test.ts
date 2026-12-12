@@ -107,11 +107,13 @@ describe('what a private room does when a person has gone', () => {
   function ports(staying: readonly { accountId: string; joinedAt: Date }[]) {
     const calls: string[] = [];
     const lock = { roomId: 'room' } as unknown as RoomLock;
+    const deletedAt = new Date('2026-12-12T08:00:00Z');
     const p = {
+      now: () => deletedAt,
       rooms: {
         currentMembers: () => Promise.resolve(staying),
-        markDeleted: () => {
-          calls.push('deleted');
+        markDeleted: (_lock: RoomLock, now: Date) => {
+          calls.push(now === deletedAt ? 'deleted' : 'deleted at the wrong time');
           return Promise.resolve();
         },
         setMaker: (_lock: RoomLock, accountId: string) => {

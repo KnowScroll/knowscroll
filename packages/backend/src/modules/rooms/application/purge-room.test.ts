@@ -8,6 +8,8 @@ import {
   type PurgeRoomStore,
   type PurgeState,
   type PurgeStep,
+  type SweepDeletedRoomsStore,
+  type SweepMark,
 } from './purge-room.js';
 
 const roomId = '0192f0a0-0001-7000-8000-000000000001';
@@ -86,15 +88,37 @@ describe('purging a deleted room', () => {
 });
 
 describe('the sweep of deleted rooms', () => {
+  const mark = (roomId: string): SweepMark => ({ deletedAt: '2026-12-01 08:00:00+00', roomId });
+
   it('hands over at most a run’s worth, and says nothing when there is nothing', async () => {
-    const handOver = vi.fn<(limit: number) => Promise<number>>().mockResolvedValueOnce(3).mockResolvedValueOnce(0);
+    const handOver = vi
+      .fn<SweepDeletedRoomsStore['handOver']>()
+      .mockResolvedValueOnce({ count: 3, last: mark('c') })
+      .mockResolvedValueOnce({ count: 0, last: undefined });
     const logEvent = vi.fn();
     const sweep = makeSweepDeletedRooms({ store: { handOver }, logEvent });
     expect(await sweep()).toEqual({ handedOver: 3 });
-    expect(handOver).toHaveBeenCalledWith(SWEEP_ROOMS_PER_RUN);
+    expect(handOver).toHaveBeenCalledWith(SWEEP_ROOMS_PER_RUN, undefined);
     expect(logEvent).toHaveBeenCalledWith('rooms.deleted_rooms_swept', { count: 3 });
     logEvent.mockClear();
     expect(await sweep()).toEqual({ handedOver: 0 });
     expect(logEvent).not.toHaveBeenCalled();
+  });
+
+  it('goes on from where the last run stopped, so a room that cannot finish never holds the later ones back, and starts again when the store has nothing more', async () => {
+    const handOver = vi
+      .fn<SweepDeletedRoomsStore['handOver']>()
+      .mockResolvedValueOnce({ count: SWEEP_ROOMS_PER_RUN, last: mark('hundredth') })
+      .mockResolvedValueOnce({ count: 1, last: mark('hundred-and-first') })
+      .mockResolvedValueOnce({ count: 0, last: undefined })
+      .mockResolvedValueOnce({ count: 2, last: mark('second') });
+    const sweep = makeSweepDeletedRooms({ store: { handOver }, logEvent: vi.fn() });
+    for (let run = 0; run < 4; run += 1) await sweep();
+    expect(handOver.mock.calls.map(([, after]) => after?.roomId)).toEqual([
+      undefined,
+      'hundredth',
+      'hundred-and-first',
+      undefined,
+    ]);
   });
 });

@@ -4,7 +4,7 @@
  * had (no maker, invitations on, its topic), and the new checks hold the kinds to their shape: a private room has a maker and no topic, a
  * room of any other kind has a topic and no maker, and a deleted room may have lost its maker with the account.
  *
- * The rooms are written in SQL: the generated database types describe the schema after 0142, which drops `join_rule`, so this test stops at 0141.
+ * The rooms are written in SQL: the generated database types describe the schema after 0142, where `join_rule` is nullable and unused, so this test reads it in SQL and stops at 0141.
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
@@ -57,7 +57,7 @@ describe('migration 0141 over existing rooms (real PostgreSQL)', () => {
     await sql`insert into rooms.members (room_id, account_id, role, joined_at)
       values (${rooms[0].roomId}::uuid, ${accountId}::uuid, 'moderator', ${created})`.execute(handle.db);
 
-    // Through 0141 only: the next migration drops `join_rule`, which this test still reads and writes.
+    // Through 0141 only: the next migration lets `join_rule` be null (and PR 9 drops it), and this test reads and writes it as 0141 left it.
     const through = migrations.slice(
       0,
       migrations.findIndex((migration) => migration.name.startsWith('0142_')),
@@ -66,7 +66,7 @@ describe('migration 0141 over existing rooms (real PostgreSQL)', () => {
     expect(rest).toMatchObject({ kind: 'migrated' });
     expect(rest.kind === 'migrated' && rest.applied).toContain('0141_room_kinds_private');
 
-    // Raw SQL: the generated types describe the schema after 0142, which has no `join_rule`.
+    // Raw SQL: the generated types describe the schema after 0142, which has more columns than these.
     const after = (
       await sql<
         Record<string, unknown>
@@ -92,7 +92,7 @@ describe('migration 0141 over existing rooms (real PostgreSQL)', () => {
         topic_kind: 'system',
         topic_id: 'machine-learning',
         status: 'paused',
-        // Kept, and read by nothing: migration 0142 drops it.
+        // Kept, and read by nothing: migration 0142 lets it be null and PR 9 drops it.
         join_rule: 'invite_only',
       },
     ]);

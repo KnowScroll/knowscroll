@@ -334,6 +334,8 @@ export const diagnosticCatalogue = {
   'geography.groups_backfilled': { severity: 'info', module: 'geography', fields: ['count'] },
   // A room's look by the residents' heartbeat failed for one room: its slug and the sanitised error. The other rooms are still looked at and the job retries.
   'rooms.feed_room_failed': { severity: 'warn', module: 'rooms', fields: ['context', 'error'] },
+  // A member joined by a link and the friend request that follows the join failed (a lock timeout, say). The join stands. No room, link or person.
+  'rooms.link_join_friend_request_failed': { severity: 'warn', module: 'rooms', fields: ['error'] },
   // A deleted room's rows were removed (#963): how many. No room, no person, no word.
   'rooms.room_purged': { severity: 'info', module: 'rooms', fields: ['count'] },
   // The sweep found deleted rooms that still held rows and handed them to their purge: how many rooms.

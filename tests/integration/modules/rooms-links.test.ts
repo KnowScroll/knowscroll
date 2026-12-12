@@ -468,6 +468,35 @@ describe('private room invite links (real PostgreSQL)', () => {
       expect(await pairState(maker, guest)).toBe('incoming');
     });
 
+    it('keeps a join that has committed when the friend request then fails, and logs the failure without a name', async () => {
+      const events: { readonly event: string; readonly fields: unknown }[] = [];
+      const failing = await roomWorld(database, world.clock, {
+        privateRooms: { maxMembers: 4, perMaker: 5 },
+        requestFriendship: () => Promise.reject(new Error('canceling statement due to lock timeout')),
+        logEvent: (event, fields) => {
+          events.push({ event, fields });
+        },
+      });
+      try {
+        const maker = await person();
+        const guest = await person();
+        const roomId = await makePrivateRoom(world, maker);
+        const token = await linkFor(maker, roomId);
+        const result = unwrap(
+          await failing.rooms.joinRoomByLink(guest.authority, { version, commandId: randomUUID(), token }),
+        );
+        expect(result).toMatchObject({ outcome: 'accepted', operation: 'room.link-join', roomId, joined: true });
+        expect(await isMember(guest, roomId)).toBe(true);
+        expect(await pairState(guest, maker)).toBe('none');
+        expect(events).toHaveLength(1);
+        expect(events[0]?.event).toBe('rooms.link_join_friend_request_failed');
+        // Only the error: no room, no account, no link.
+        expect(Object.keys(events[0]?.fields as object)).toEqual(['error']);
+      } finally {
+        await failing.close();
+      }
+    });
+
     it('leaves a standing invitation used up, and the holder is a member only once', async () => {
       const maker = await person();
       const guest = await person();

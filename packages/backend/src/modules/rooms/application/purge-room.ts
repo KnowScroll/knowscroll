@@ -92,10 +92,26 @@ export function makePurgeRoom(ports: PurgeRoomPorts): PurgeRoom {
   };
 }
 
+/**
+ * A place in the order the sweep walks the deleted rooms (the longest-deleted first): when a room was deleted, as the store wrote it
+ * (it keeps the database's own precision), and the room's ID to tell rooms deleted at the same moment apart.
+ */
+export interface SweepMark {
+  readonly deletedAt: string;
+  readonly roomId: string;
+}
+
 /** Hands every deleted room that still holds rows to its purge. */
 export interface SweepDeletedRoomsStore {
-  /** Sends one purge job for each of at most `limit` deleted rooms, in the same transaction. Returns how many. */
-  handOver(limit: number): Promise<number>;
+  /**
+   * Sends one purge job for each of at most `limit` deleted rooms, in the same transaction, in the order the longest-deleted first,
+   * starting after `after` and going round to the start when it runs out. Returns how many, and the last one it sent (`undefined`
+   * when there was none).
+   */
+  handOver(
+    limit: number,
+    after: SweepMark | undefined,
+  ): Promise<{ readonly count: number; readonly last: SweepMark | undefined }>;
 }
 
 /** What one sweep handed over. */
@@ -108,14 +124,21 @@ export const SWEEP_ROOMS_PER_RUN = 100;
  * `rooms.sweep-deleted-rooms` (scheduled, worker): every deleted room still in the table gets a purge job, so a room whose job was
  * never queued (an account deletion deletes a room without one) or was lost does not wait for a person to notice. Reads and queues
  * only, and names no person.
+ *
+ * Each run goes on from where the last one stopped. A room that keeps failing its purge stays in the table, so a sweep that always
+ * began at the start would hand over the same failing rooms for ever once there were as many as a run holds, and never reach the ones
+ * deleted after them. A failing room is still tried again, when the walk comes round to it. The place is kept in this process only: a
+ * restart begins again at the start, which is what the first run after a deploy would do anyway.
  */
 export function makeSweepDeletedRooms(ports: {
   readonly store: SweepDeletedRoomsStore;
   readonly logEvent: LogEvent;
 }): SweepDeletedRooms {
+  let after: SweepMark | undefined;
   return async () => {
-    const handedOver = await ports.store.handOver(SWEEP_ROOMS_PER_RUN);
-    if (handedOver > 0) ports.logEvent('rooms.deleted_rooms_swept', { count: handedOver });
-    return { handedOver };
+    const { count, last } = await ports.store.handOver(SWEEP_ROOMS_PER_RUN, after);
+    after = last;
+    if (count > 0) ports.logEvent('rooms.deleted_rooms_swept', { count });
+    return { handedOver: count };
   };
 }

@@ -1,9 +1,11 @@
 /**
  * Migration 0142 over rooms that already exist (#963, 5b): a database that stops at schema 0141 gets a public room and a private
- * room, then takes every pending migration as `migrate` does on dev. The rooms keep everything but the stored join rule, which is
- * gone, and the new table holds a room to one live invite link and a secret of exactly 32 bytes.
+ * room, then takes every pending migration as `migrate` does on dev. The rooms keep every column, the stored join rule included: it is
+ * still there for a previous binary that inserts it during a deploy, but it may be null now (PR 9 drops it). A room records when it was
+ * deleted, the sweep of deleted rooms has its index, and the new table holds a room to one live invite link and a secret of exactly 32
+ * bytes.
  *
- * The rooms are written in SQL: the generated database types describe the schema after 0142.
+ * The rooms are written in SQL: the old ones were made when the stored rule was required.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
@@ -34,7 +36,7 @@ describe('migration 0142 over existing rooms (real PostgreSQL)', () => {
     await empty.drop();
   });
 
-  it('drops the stored join rule, keeps every room and holds a member to one live link in a room', async () => {
+  it('lets the stored join rule be null, keeps every room, records deletions and holds a member to one live link in a room', async () => {
     const migrations = loadMigrations();
     const before = migrations.slice(
       0,
@@ -60,22 +62,55 @@ describe('migration 0142 over existing rooms (real PostgreSQL)', () => {
     expect(rest).toMatchObject({ kind: 'migrated' });
     expect(rest.kind === 'migrated' && rest.applied).toContain('0142_room_invite_links');
 
-    // The stored rule is gone; every other column of both rooms is as it was.
-    const columns = await sql<{ column_name: string }>`
-      select column_name from information_schema.columns where table_schema = 'rooms' and table_name = 'rooms'`.execute(
-      handle.db,
-    );
-    expect(columns.rows.map((row) => row.column_name)).not.toContain('join_rule');
+    // The stored rule is still there with its values, and a room may now be made without one; the room's deletion time is new and empty.
+    const columns = await sql<{ column_name: string; is_nullable: string }>`
+      select column_name, is_nullable from information_schema.columns
+      where table_schema = 'rooms' and table_name = 'rooms' and column_name in ('join_rule', 'deleted_at')
+      order by column_name`.execute(handle.db);
+    expect(columns.rows).toEqual([
+      { column_name: 'deleted_at', is_nullable: 'YES' },
+      { column_name: 'join_rule', is_nullable: 'YES' },
+    ]);
     expect(
       await handle.db
         .selectFrom('rooms.rooms')
-        .select(['slug', 'kind', 'maker_account_id', 'topic_id'])
+        .select(['slug', 'kind', 'maker_account_id', 'topic_id', 'join_rule', 'deleted_at'])
         .orderBy('slug')
         .execute(),
     ).toEqual([
-      { slug: 'old-library-room', kind: 'library', maker_account_id: null, topic_id: 'machine-learning' },
-      { slug: 'old-private-room', kind: 'private', maker_account_id: accountId, topic_id: null },
+      {
+        slug: 'old-library-room',
+        kind: 'library',
+        maker_account_id: null,
+        topic_id: 'machine-learning',
+        join_rule: 'open',
+        deleted_at: null,
+      },
+      {
+        slug: 'old-private-room',
+        kind: 'private',
+        maker_account_id: accountId,
+        topic_id: null,
+        join_rule: 'invite_only',
+        deleted_at: null,
+      },
     ]);
+    // The new binary writes no rule, and the previous one still can.
+    await sql`insert into rooms.rooms (room_id, slug, name, description, kind, maker_account_id, created_at)
+      values (${randomUUID()}::uuid, 'new-private-room', 'Private', 'A room', 'private', ${accountId}::uuid, ${created})`.execute(
+      handle.db,
+    );
+    await sql`insert into rooms.rooms (room_id, slug, name, description, kind, maker_account_id, join_rule, created_at)
+      values (${randomUUID()}::uuid, 'previous-binary-room', 'Private', 'A room', 'private', ${accountId}::uuid, 'invite_only', ${created})`.execute(
+      handle.db,
+    );
+    // The sweep reads deleted rooms oldest first, through a partial index that holds no live room.
+    const index = await sql<{ indexdef: string }>`
+      select indexdef from pg_indexes where schemaname = 'rooms' and indexname = 'rooms_deleted_by_age'`.execute(
+      handle.db,
+    );
+    expect(index.rows).toHaveLength(1);
+    expect(index.rows[0]?.indexdef).toMatch(/coalesce\(deleted_at, created_at\).*room_id.*WHERE.*status.*'deleted'/is);
 
     const otherAccountId = randomUUID();
     await sql`insert into identity.accounts (id) values (${otherAccountId}::uuid)`.execute(handle.db);

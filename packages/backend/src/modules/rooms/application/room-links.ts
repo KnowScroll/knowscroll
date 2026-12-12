@@ -327,9 +327,16 @@ export function makeRoomLinks(p: RoomPorts) {
       if (result.kind !== 'entered') return refuse('unavailable');
       if (result.value.kind === 'ok') {
         // The friend request is a second step in a second transaction: it takes the friendship row, and a transaction may hold one
-        // shared row at a time, the room's. Joining has committed by now; a request that is not allowed, or not possible, changes nothing.
+        // shared row at a time, the room's. Joining has committed by now; a request that is not allowed, or not possible, changes nothing,
+        // and one that fails (a lock timeout, say) is recorded and never undoes the join the person was just accepted into.
         const { joined, replayed } = result.value.value;
-        if (joined && !replayed && told.maker !== undefined) await requestFriendshipFrom(authority, told.maker);
+        if (joined && !replayed && told.maker !== undefined) {
+          try {
+            await requestFriendshipFrom(authority, told.maker);
+          } catch (error) {
+            p.logEvent('rooms.link_join_friend_request_failed', { error });
+          }
+        }
         return ok(result.value.value);
       }
       if (told.refusal !== undefined)

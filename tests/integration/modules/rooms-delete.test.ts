@@ -341,5 +341,34 @@ describe('deleting a private room and purging its rows (real PostgreSQL)', () =>
       expect(await jobs(lost)).toHaveLength(1);
       expect(await jobs(live)).toEqual([]);
     });
+
+    it('goes on from where the last run stopped: a room that cannot be purged never keeps the 101st from being reached', async () => {
+      const inserted: string[] = [];
+      // 101 deleted rooms, older than any other here, deleted one second after another. Nothing purges them in this test, as if the
+      // first could not be purged and kept being handed over.
+      for (let i = 0; i < 101; i += 1) {
+        const roomId = randomUUID();
+        inserted.push(roomId);
+        await sql`insert into rooms.rooms (room_id, slug, name, description, kind, status, deleted_at, created_at)
+          values (${roomId}::uuid, ${`swept-${i}-${roomId}`}, 'Gone', 'A room', 'private', 'deleted',
+            ${new Date(Date.UTC(2000, 0, 1, 0, 0, i))}, ${new Date(Date.UTC(1999, 0, 1))})`.execute(world.db);
+      }
+      const jobCount = async (roomId: string) =>
+        (
+          await sql<{
+            n: string;
+          }>`select count(*)::text as n from pgboss.job where name = 'rooms.purge-room' and data ->> 'roomId' = ${roomId}`.execute(
+            world.db,
+          )
+        ).rows[0]?.n;
+      const first = await world.sweepDeleted();
+      expect(first.handedOver).toBe(100);
+      expect(await jobCount(inserted[0]!)).toBe('1');
+      expect(await jobCount(inserted[100]!)).toBe('0');
+      // The next run goes on from the hundredth, so the 101st is reached, and the walk comes round to the first again.
+      const second = await world.sweepDeleted();
+      expect(second.handedOver).toBeGreaterThanOrEqual(1);
+      expect(await jobCount(inserted[100]!)).toBe('1');
+    });
   });
 });

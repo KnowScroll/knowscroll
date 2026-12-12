@@ -2140,9 +2140,11 @@ export interface RoomsRoomPresence {
 
 export interface RoomsRooms {
   created_at: Timestamp;
+  deleted_at: Timestamp | null;
   description: string;
   guidelines: string | null;
   invites_open: Generated<boolean>;
+  join_rule: string | null;
   kind: string;
   maker_account_id: string | null;
   name: string;

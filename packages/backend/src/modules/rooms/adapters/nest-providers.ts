@@ -144,6 +144,8 @@ export interface RoomsDeps {
   readonly fencePair?: FenceAccountPair;
   /** Only the API's join by a link asks for it: Social's "request friendship if allowed". */
   readonly requestFriendship?: RequestFriendshipIfAllowed;
+  /** Where a join by a link records a friend request that failed after the join; the default records nowhere. */
+  readonly logEvent?: LogEvent;
   /** Only the API's recording-aware commands ask; the worker's jobs never do. */
   readonly fenceRecording?: FencePersonalRecording;
   readonly readPeople: ReadPublicPeople;
@@ -282,6 +284,7 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
       mint: () => `ksri_${randomBytes(32).toString('base64url')}`,
       digest: (secret) => createHash('sha256').update(secret).digest('hex'),
     },
+    logEvent: deps.logEvent ?? (() => undefined),
     requestFriendship: (scope, pair, now) => {
       if (deps.requestFriendship === undefined) throw new Error('ROOMS_FRIENDSHIP_NOT_CONFIGURED');
       return deps.requestFriendship(scope, pair, now);
@@ -480,6 +483,7 @@ export function roomsProviders(tokens: {
   readonly database: symbol;
   /** The API's configuration, for `roomResidentsEnabled`. */
   readonly apiConfig: symbol;
+  readonly logEvent: symbol;
 }) {
   return [
     { provide: READ_REPORTABLE_ROOM_MESSAGE, useValue: readReportableRoomMessage },
@@ -520,6 +524,7 @@ export function roomsProviders(tokens: {
         NOTICES,
         FENCE_ACCOUNT_PAIR,
         REQUEST_FRIENDSHIP_IF_ALLOWED,
+        tokens.logEvent,
       ],
       useFactory: (
         withScope: WithPersonalScope,
@@ -544,6 +549,7 @@ export function roomsProviders(tokens: {
         notices: Notices,
         fencePair: FenceAccountPair,
         requestFriendship: RequestFriendshipIfAllowed,
+        logEvent: LogEvent,
       ) =>
         roomUseCases({
           catalogue,
@@ -551,6 +557,7 @@ export function roomsProviders(tokens: {
           fenceOwn,
           fencePair,
           requestFriendship,
+          logEvent,
           fenceRecording,
           readPeople,
           readFriends,

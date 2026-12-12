@@ -27,8 +27,8 @@ const WELCOME_BACK = '/conversations';
 /**
  * The page a room link opens (V6_P11). Opening a link joins nobody and sends nothing: it shows who invited the person and what the
  * room is, and the person chooses. The secret is in the link's fragment only: it is taken and removed from the address at once (even
- * when it is wrong), is never put in router state, and a signed-out visit discards it and asks the person to paste the link again once
- * they are in. On a phone the app opens at this page without the secret (the launch link is dropped, as for friend invitations), so
+ * when it is wrong), is never put in router state, and a visit that is not signed in (signed out, or the account cannot be reached) discards it and asks the
+ * person to paste the link again once they are in. On a phone the app opens at this page without the secret (the launch link is dropped, as for friend invitations), so
  * the person pastes it.
  */
 export function RoomLinkScreen() {
@@ -65,7 +65,7 @@ export function RoomLinkScreen() {
         ) : state.status === 'unavailable' ? (
           <StateBlock
             title="Can’t reach your account"
-            body="Reconnect to open this link."
+            body="Reconnect, then paste the link again. Opening a link joins nothing."
             actions={[{ label: 'Reconnect', onPress: () => void manager.refresh() }]}
           />
         ) : (

@@ -251,6 +251,16 @@ describe('the page a room link opens (V6_P11), in a browser', () => {
     expect(browser.location.hash).toBe('');
     expect(browser.replaceState).toHaveBeenCalledWith(null, '', '/rooms/join');
   });
+
+  it('when the account cannot be reached, discards the secret too and asks the person to paste the link again after reconnecting', async () => {
+    browser = inBrowser(`#invite=${token}`);
+    mockAccountState = { status: 'unavailable' };
+    await wrap(<RoomLinkScreen />);
+    expect(screen.getByText('Can’t reach your account')).toBeOnTheScreen();
+    expect(screen.getByText('Reconnect, then paste the link again. Opening a link joins nothing.')).toBeOnTheScreen();
+    expect(browser.location.hash).toBe('');
+    expect(browser.replaceState).toHaveBeenCalledWith(null, '', '/rooms/join');
+  });
 });
 
 describe('the page a room link opens, in the app', () => {

@@ -34,6 +34,7 @@ import type { CapCounts, RefusalCap } from '../domain/router.js';
 import type { StarAct } from '../domain/sky.js';
 import type { MessageTrigger, SpeechTrigger } from '../domain/triggers.js';
 import type { RequestFriendshipIfAllowed } from '../../social/public.js';
+import type { LogEvent } from '../../../infrastructure/observability/index.js';
 import type { CastDueJob, CastPassJob, PurgeRoomJob, SummariseJob } from '../events.js';
 import type { ChannelReadFacts, FeedReadFacts } from '../domain/channels.js';
 import type { FindQuery, FindRow, MemoryStaleCause, MemoryView, PostAuthor, ResidentFacts } from './feed-ports.js';
@@ -272,9 +273,10 @@ export interface RoomStore {
   currentMembers(lock: RoomLock): Promise<readonly { readonly accountId: string; readonly joinedAt: Date }[]>;
   /**
    * Hides the room from everyone and refuses every command from now on (status `deleted`). The room lock is gone for good: no
-   * later read finds the room. Idempotent. A job removes the rows later.
+   * later read finds the room. Idempotent: a second call keeps the first time. `now` is when it was deleted, which orders the sweep of
+   * deleted rooms. A job removes the rows later.
    */
-  markDeleted(lock: RoomLock): Promise<void>;
+  markDeleted(lock: RoomLock, now: Date): Promise<void>;
   /** Joins (or rejoins) as an ordinary member. A new member starts at `aiLevel`; a person who comes back keeps their own settings. */
   join(lock: RoomLock, accountId: string, aiLevel: AiLevel, now: Date): Promise<RoomRole>;
   end(lock: RoomLock, accountId: string, by: 'left' | 'removed', now: Date): Promise<void>;
@@ -1239,6 +1241,8 @@ export interface RoomPorts {
   };
   /** Opens a friend request from the caller to the person behind a fenced pair, when Social's rules allow it, and says nothing otherwise. */
   readonly requestFriendship: RequestFriendshipIfAllowed;
+  /** Where a use case records what went wrong after its own work had committed. It carries no person, room or word. */
+  readonly logEvent: LogEvent;
   /** Queues the job that deletes a deleted room's rows, in the caller's open transaction. One job for one room. */
   enqueuePurgeRoom(scope: PersonalScopeTx, job: PurgeRoomJob): Promise<void>;
   /** Queues the check that decides whether a resident answers a message, to run at `startAfter`. */

@@ -426,10 +426,10 @@ export const roomStore: RoomStore = {
     return rows.map((row) => ({ accountId: row.account_id, joinedAt: new Date(row.joined_at) }));
   },
 
-  async markDeleted(lock) {
+  async markDeleted(lock, now) {
     await sharedTransactionOf(lock.shared)
       .updateTable('rooms.rooms')
-      .set({ status: 'deleted' })
+      .set({ status: 'deleted', deleted_at: sql<Date>`coalesce(deleted_at, ${now})` })
       .where('room_id', '=', lock.roomId)
       .execute();
   },
