@@ -31,11 +31,25 @@ export interface WriterAnswer {
   readonly code: string;
 }
 
-/** One request to the writer: the picture, the examples, and on a repair the answer to fix and the faults found in it. */
+/** What the strict judge said of a program: the scores and the fixes it named (the verdict, without the total's derivation). */
+export interface JudgedFixes {
+  /** The program the judge scored, whole: the judge-fix request asks for this program back with the fixes made. */
+  readonly judged: WriterAnswer;
+  readonly scores: Verdict['scores'];
+  readonly total: number;
+  readonly fixes: readonly string[];
+}
+
+/**
+ * One request to the writer: the picture, the examples, and on a repair the answer to fix and the faults found in it. The judge-fix round
+ * (#895, Q44 A) is a request with `judgeFix`: the judged program, its scores and the judge's fixes. When that round's answer has faults, the
+ * repair request that follows carries both `judgeFix` (the fixes are still asked) and `repair` (the answer to repair and its faults).
+ */
 export interface WriteRequest {
   readonly sample: WriteSample;
   readonly examples: readonly LibraryExample[];
   readonly repair?: { readonly previous: WriterAnswer; readonly faultLines: string } | undefined;
+  readonly judgeFix?: JudgedFixes | undefined;
   /** Which attempt and round this is: names the run, so a log can say which. */
   readonly attempt: number;
   readonly round: number;

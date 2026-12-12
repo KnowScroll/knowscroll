@@ -1,3 +1,5 @@
+import { JUDGE_SCORES, LIVE_PICTURE_GATE, type JudgeScore } from './judge.js';
+
 /**
  * What the live code writer is asked and how its examples are chosen (#895, D-480). Pure. Ported from the round-6 prototype
  * (`tmp/step7/looks6/codegen/spec4.mjs` `userFor` and `repairFor`, `gen3.mjs` `nearest`), moved to the harness's shape: the request is a
@@ -8,7 +10,7 @@
 /** A piece of context as the harness takes it: `ref` and `kind` are its names, `text` is data. */
 export interface WriterContextItem {
   readonly ref: string;
-  readonly kind: 'essay' | 'example' | 'previous_answer' | 'checker_faults';
+  readonly kind: 'essay' | 'example' | 'previous_answer' | 'checker_faults' | 'judged_answer' | 'judge_fixes';
   readonly text: string;
 }
 
@@ -143,4 +145,40 @@ Fix every fault and keep the drawing and the interaction. How:
 - static: onState must change the drawing from paragraph to paragraph.
 - timeout: the program must build in under 2 seconds and take each state in under a quarter of a second: no loop that waits, no work in onState but setting attributes.
 Answer with the full JSON object again (same keys), nothing else.`;
+}
+
+/** What each of the judge's five scores asks, in the words the writer is told (the judge's rubric, shortened). */
+const CRITERION_MEANING: Readonly<Record<JudgeScore, string>> = {
+  mechanism: 'it draws the thing the paragraphs describe, recognisably, not blobs or a list of words',
+  labels: 'every label sits on or right beside the thing it names, none cut off',
+  follows: 'each paragraph visibly changes the piece it talks about, and the one highlight colour marks that piece',
+  readable: 'every word easy to read, nothing overlapping or cramped',
+  plate: 'the space well used: not mostly empty, not cluttered, the drawing large on a phone',
+};
+
+/**
+ * The text the strict judge's fixes go back to the writer in, for the context item `judge_fixes`: one request, one round (#895, Q44 A). The
+ * judge saw screenshots of the program named in `judged_answer`; the writer is asked for that program back with these fixes made and nothing
+ * else redesigned. Sibling of {@link repairText}, which does the same for the checker's faults.
+ */
+export function judgeFixText(
+  scores: Readonly<Record<JudgeScore, number>>,
+  total: number,
+  fixes: readonly string[],
+): string {
+  const scored = JUDGE_SCORES.map((key) => `- ${key} ${String(scores[key])} of 2 (${CRITERION_MEANING[key]})`).join(
+    '\n',
+  );
+  const list = fixes.map((fix, index) => `${String(index + 1)}. ${fix}`).join('\n');
+  return `A strict judge looked at screenshots of the picture your program drew, one for each paragraph, and gave it ${String(total)} of 10. A picture is kept only at ${String(LIVE_PICTURE_GATE)} or more. Its scores:
+${scored}
+
+It named these fixes, the most important first:
+${list === '' ? '- none' : list}
+
+Make these fixes in the program given as judged_answer and change nothing else:
+- Keep the data, the states, the order of the paragraphs and the labels the essay gives, the pieces that already work, the one highlight colour and the interaction. Do not redesign the picture or start again.
+- "Picture N" in a fix is the Nth screenshot the judge saw (the paragraphs in order); a paragraph number is the paragraph of the essay. Trust a paragraph number over a picture number.
+- Every fix is a change to what the program draws or where it places it. The checker will run the result as before (no text on a line or shape, no text over text, nothing outside the plate, text size 13 or more, onState changes the drawing, built in under 2 seconds), so a fix that would break one of those is made another way.
+Answer with the full JSON object again (same keys), the whole program, nothing else.`;
 }
