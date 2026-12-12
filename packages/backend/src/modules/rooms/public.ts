@@ -16,6 +16,7 @@ import type {
   RoomPostVoteAcceptanceSchema,
   QuestionLeftAcceptanceSchema,
   RoomReactionAcceptanceSchema,
+  RoomReelAcceptanceSchema,
   QuestionNoticeAcceptanceSchema,
   PrivateRoomCreationSchema,
   RoomDeletionAcceptanceSchema,
@@ -65,6 +66,7 @@ export {
   SummariseJobSchema,
   FeedHeartbeatJobSchema,
   PurgeRoomJobSchema,
+  ReelFeedJobSchema,
   SweepDeletedRoomsJobSchema,
   castDueQueue,
   castPassQueue,
@@ -74,6 +76,7 @@ export {
   summariseQueue,
   feedHeartbeatQueue,
   purgeRoomQueue,
+  reelFeedQueue,
   sweepDeletedRoomsQueue,
   type CastDueJob,
   type CastPassJob,
@@ -83,6 +86,7 @@ export {
   type SummariseJob,
   type FeedHeartbeatJob,
   type PurgeRoomJob,
+  type ReelFeedJob,
   type SweepDeletedRoomsJob,
 } from './events.js';
 export { LIBRARY_CAST, libraryRoomSeeds } from './application/library-rooms.js';
@@ -101,6 +105,15 @@ export type { PurgeRoom, SweepDeletedRooms } from './application/purge-room.js';
  * of a room names who is here (a number only from three), the member total and the last message (D-069).
  */
 export interface RoomUseCases {
+  /**
+   * A member asks for a Reel of the library Scroll that a message of a discussion shows ("Make it a Reel", v6 5.7, D-500). A Reel the
+   * library already holds is posted at once and counts for nothing; otherwise the ask joins the world's one queue in front of cutroom-v2
+   * (one live request for each recipe, and a second ask for it joins it) within three limits of a UTC day, and the Reel, or "could not
+   * make this one", is posted by the worker when the engine is done. A world with no Reel maker answers `unavailable_here`; a limit
+   * answers which one. A message that is not a Scroll card of the library, or a Scroll no Reel can be made of, is `unavailable`.
+   * The same command again is answered the same way.
+   */
+  requestReel(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomReelAcceptanceSchema>>>;
   /**
    * The room's Feed for a member (v3 R-8, R-8b, D-248, D-274): residents' finds and members' own posts side by side, in
    * the order they ask for (Hot, New or Top), each with its votes as a number, and what the residents remember. Off lists no find;
@@ -371,6 +384,14 @@ export type RunFeedHeartbeat = (
   onRoomFailed: (slug: string, error: unknown) => void,
 ) => Promise<void>;
 export const RUN_FEED_HEARTBEAT = Symbol('rooms.runFeedHeartbeat');
+
+/**
+ * The worker's consumer of `rooms.reel-feed` (v6 5.7, D-500): follows what cutroom-v2 holds, posts the Reels made and the failures to the
+ * rooms that asked, and orders the oldest queued recipe when the engine holds nothing. No model is called. Bound by the worker, and `null`
+ * where the world has no cutroom-v2 settings, so the job is not served there.
+ */
+export type RunReelFeed = () => Promise<void>;
+export const RUN_REEL_FEED = Symbol('rooms.runReelFeed');
 
 /**
  * What the matchmaker may know of one person's engine rooms (v6 5.3): how many they are in now, and the topics of the engine rooms

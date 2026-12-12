@@ -417,6 +417,14 @@ export class RoomsController {
   }
 
   @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.rooms.requestReel)
+  requestReelRoute(@Req() request: Request) {
+    return implement(apiContract.rooms.requestReel).handler(async ({ input }) =>
+      value(await this.useCases.requestReel(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
   @Implement(apiContract.rooms.votePost)
   votePostRoute(@Req() request: Request) {
     return implement(apiContract.rooms.votePost).handler(async ({ input }) =>

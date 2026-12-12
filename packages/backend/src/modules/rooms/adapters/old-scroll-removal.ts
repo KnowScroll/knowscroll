@@ -75,6 +75,7 @@ const tombstoneStatement = (where: RawBuilder<unknown>) => sql`
   update rooms.messages m set author_kind = 'person', author_account_id = null,
     ai_kind = null, trigger = null, command_id = null, body_text = null, reply_to_sequence = null,
     asset_id = null, asset_revision = null, note = null, topic_discussion_id = null,
+    reel_card = null, reel_asked_by = null,
     change_sequence = bumped.top - bumped.total + mine.position
   from mine join bumped on bumped.discussion_id = mine.discussion_id
   where m.discussion_id = mine.discussion_id and m.sequence = mine.sequence`;

@@ -309,3 +309,35 @@ export const sweepDeletedRoomsQueue = defineQueue({
   consumer: { localConcurrency: 1, pollingIntervalSeconds: 30 },
   schedule: { cron: '*/10 * * * *', payload: { v: 1 } },
 });
+
+/** No payload but its version: the queue is read when it runs. */
+export const ReelFeedJobSchema = z.strictObject({ v: z.literal(1) });
+export type ReelFeedJob = z.infer<typeof ReelFeedJobSchema>;
+
+/**
+ * The feed of the Reel queue (v6 5.7, D-500): every minute, and when a member's ask is queued, the worker looks at the requests for a Reel
+ * that wait for cutroom-v2 or are being made. It follows what the engine holds (copying and publishing a finished, approved cut), posts a
+ * card to every room that asked for a Reel that was made or a failure card for one that could not be, and, when the engine holds nothing,
+ * orders the oldest queued recipe: one order, never two. `engine_busy` leaves a request queued and it is looked at again a minute later. No
+ * model is called, and the job names no person, room or Scroll: the rows are read when it runs. It is registered only where the worker holds
+ * cutroom-v2's address and token. Redelivery is safe twice over: every change to a request starts from the state it expects, and
+ * cutroom-v2's ledger refuses a second order while one is live. A second turn that overlaps a first waits behind it (one consumer).
+ */
+export const reelFeedQueue = defineQueue({
+  name: 'rooms.reel-feed',
+  purpose:
+    'Order the oldest queued Reel from cutroom-v2, follow the job, and post the Reel or a failure card to the rooms that asked.',
+  payload: ReelFeedJobSchema,
+  policy: {
+    // A turn may copy one file (a few megabytes) and call the engine a few times; ten minutes is far more than that needs.
+    expireInSeconds: 600,
+    retryLimit: 2,
+    retryDelaySeconds: 30,
+    retryBackoff: true,
+    retentionSeconds: 3600,
+    deleteAfterSeconds: 24 * 60 * 60,
+    deadLetter: false,
+  },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 10 },
+  schedule: { cron: '* * * * *', payload: { v: 1 } },
+});

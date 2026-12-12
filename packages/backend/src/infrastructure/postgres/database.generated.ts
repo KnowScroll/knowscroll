@@ -2118,6 +2118,8 @@ export interface RoomsMessages {
   message_id: string;
   note: string | null;
   recorded_at: Timestamp;
+  reel_asked_by: string | null;
+  reel_card: string | null;
   reply_to_sequence: Int8 | null;
   resident_id: string | null;
   sequence: Int8;
@@ -2160,6 +2162,26 @@ export interface RoomsReadPositions {
   away_window: Int8 | null;
   here_until: Timestamp;
   room_id: string;
+}
+
+export interface RoomsReelRequests {
+  account_id: string | null;
+  attempt_id: string | null;
+  created_at: Timestamp;
+  day: Timestamp;
+  discussion_id: string;
+  failure_code: string | null;
+  joined: Generated<boolean>;
+  message_id: string;
+  recipe_key: string;
+  reel_asset_id: string | null;
+  reel_asset_revision: number | null;
+  request_id: string;
+  room_id: string;
+  scroll_asset_id: string;
+  scroll_revision: number;
+  state: string;
+  updated_at: Timestamp;
 }
 
 export interface RoomsResidentsRest {
@@ -2943,10 +2965,11 @@ export interface DB {
   "rooms.messages": RoomsMessages;
   "rooms.post_votes": RoomsPostVotes;
   "rooms.read_positions": RoomsReadPositions;
+  "rooms.reel_requests": RoomsReelRequests;
+  "rooms.residents_rest": RoomsResidentsRest;
   "rooms.room_cast": RoomsRoomCast;
   "rooms.room_identity": RoomsRoomIdentity;
   "rooms.room_memory": RoomsRoomMemory;
-  "rooms.residents_rest": RoomsResidentsRest;
   "rooms.room_presence": RoomsRoomPresence;
   "rooms.room_presence_time": RoomsRoomPresenceTime;
   "rooms.rooms": RoomsRooms;

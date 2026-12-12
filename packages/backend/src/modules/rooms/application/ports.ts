@@ -4,6 +4,7 @@ import type {
   Catalogue,
   ReadContentSequence,
   ReadLibraryReels,
+  ReadReelForScroll,
   ResolveSnippetAnchor,
   StoredSnippetAnchor,
   ValidateSnippetAnchor,
@@ -38,6 +39,8 @@ import type { StarAct } from '../domain/sky.js';
 import type { MessageTrigger, SceneTrigger, SpeechTrigger } from '../domain/residents/triggers.js';
 import type { RequestFriendshipIfAllowed } from '../../social/public.js';
 import type { LogEvent } from '../../../infrastructure/observability/index.js';
+import type { ReelCaps, ReelCounts } from '../domain/reels.js';
+import type { NewReelCard, NewReelRequest, ReelRequestView } from './reel-ports.js';
 import type { CastDueJob, CastPassJob, PurgeRoomJob, SceneDueJob, ScenePassJob, SummariseJob } from '../events.js';
 import type { ChannelReadFacts, FeedReadFacts } from '../domain/channels.js';
 import type {
@@ -395,6 +398,13 @@ export interface MessageRow {
   readonly topicDiscussionId: string | null;
   /** The sequence of the message of this discussion it answers; set only on a person's reply. */
   readonly replyToSequence: number | null;
+  /**
+   * What a card the Reel queue posted is: the Reel somebody asked for (`content` is the Reel) or "could not make this one" (`content` is the
+   * Scroll). None for every other message. Such a message has no author (migration 0152).
+   */
+  readonly reelCard: 'ready' | 'failed' | null;
+  /** The account that asked for the Reel the card is about; none once that account is deleted, and for every other message. */
+  readonly reelAskedBy: string | null;
 }
 
 /**
@@ -1216,6 +1226,36 @@ export interface QuestionStore {
 
 // --- What the application needs from outside ----------------------------------------------
 
+/**
+ * The rows of the Reel queue, read and written by a member's own use cases inside the personal scope and the room's lock. Every method is
+ * one statement; none decides access or counts anything but what it is asked.
+ */
+export interface ReelStore {
+  /**
+   * Takes the world's one lock for counting and joining (a transaction advisory lock, held to the end of the transaction), so two asks
+   * that reach the same limit or the same recipe cannot both pass. Taken after the room, before any request is read.
+   */
+  holdQueue(lock: RoomLock): Promise<void>;
+  /** The live request of a recipe anywhere in the world: oldest first, whether the room is this one or another. */
+  liveOfRecipe(
+    lock: RoomLock,
+    recipeKey: string,
+  ): Promise<
+    { readonly state: 'queued' | 'making'; readonly attemptId: string | null; readonly inThisRoom: boolean } | undefined
+  >;
+  /** What the UTC day has counted for this person, this room and the world (see `countsAgainstLimits`; joined asks are not the world's). */
+  counts(lock: RoomLock, ask: { readonly day: string; readonly accountId: string }): Promise<ReelCounts>;
+  insert(lock: RoomLock, request: NewReelRequest): Promise<void>;
+  /** How many other recipes are live in the world and were asked for before this one. */
+  ahead(lock: RoomLock, recipeKey: string): Promise<number>;
+  /** The newest request for each of these messages of the room, with where it stands. */
+  viewOf(lock: RoomLock, messageIds: readonly string[]): Promise<ReadonlyMap<string, ReelRequestView>>;
+  /** Whether the discussion already holds a Reel card for this Reel asset. */
+  hasCard(lock: RoomLock, discussionId: string, assetId: string): Promise<boolean>;
+  /** Appends a card to the discussion (the next sequence and change number) and returns its message ID. */
+  postCard(lock: RoomLock, discussionId: string, card: NewReelCard, now: Date): Promise<string>;
+}
+
 /** A person the caller can name: a public profile, by account. */
 export interface PersonLookup {
   byAccounts(scope: PersonalScopeTx, accountIds: readonly string[]): Promise<ReadonlyMap<string, PublicPersonRef>>;
@@ -1356,6 +1396,8 @@ export interface RoomPorts {
   readonly posts: PostStore;
   /** The notice state of the questions left for people (migration 0089). */
   readonly questions: QuestionStore;
+  /** The requests for a Reel and the cards the queue posts (migration 0152). */
+  readonly reels: ReelStore;
   readonly people: PersonLookup;
   readonly friends: FriendLookup;
   readonly blocked: BlockedLookup;
@@ -1366,6 +1408,13 @@ export interface RoomPorts {
   readonly readContent: ReadContent;
   /** The library Reels under a topic, for Watch together (v3 R-10). */
   readonly readReels: ReadLibraryReels;
+  /** Whether a Reel can be made of a library Scroll, and the Reel the library already holds of it ("Make it a Reel", #966). */
+  readonly readReelForScroll: ReadReelForScroll;
+  /**
+   * What "Make it a Reel" allows in this world: whether cutroom-v2 stands behind the queue (`enabled`) and the three limits of a UTC day.
+   * A world that is not enabled can still post a Reel the library already holds.
+   */
+  readonly reelSettings: { readonly enabled: boolean } & ReelCaps;
   readonly readSequence: ReadContentSequence;
   readonly readVisited: ReadVisitedAssets;
   /** Reports on the room's messages, for its moderators (D-055). */
@@ -1417,4 +1466,6 @@ export interface RoomPorts {
   enqueueScenePass(scope: PersonalScopeTx, job: ScenePassJob, startAfter?: Date): Promise<void>;
   /** Queues the model call that writes one window's "while you were away", in the caller's open transaction. */
   enqueueSummary(scope: PersonalScopeTx, job: SummariseJob): Promise<void>;
+  /** Queues a turn of the Reel queue's feed in the caller's open transaction, once for each minute, so a new ask is looked at at once. */
+  enqueueReelFeed(scope: PersonalScopeTx, now: Date): Promise<void>;
 }

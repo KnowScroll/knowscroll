@@ -3,6 +3,7 @@ import {
   type PublicPersonRef,
   type RoomMention,
   type RoomMessage,
+  type RoomReelState,
   type ThreadEpisode,
 } from '@knowscroll/contracts';
 import type { SequenceUnit, StoredSnippetAnchor } from '../../content/public.js';
@@ -13,6 +14,7 @@ import { residentAuthorOf } from './view.js';
 import type { AiLevel } from '../domain/membership.js';
 import { extrasOf } from '../../messages/public.js';
 import { titlesFor } from './discussion-titles.js';
+import { readReelStates } from './reel-view.js';
 import { readRoomExtras, type RoomExtras } from './room-extras.js';
 import type {
   AskedFor,
@@ -67,6 +69,10 @@ export interface ViewLookups {
   readonly extras: RoomExtras;
   /** The mentions stored on the page's messages, by sequence, in text order. */
   readonly mentions: ReadonlyMap<number, readonly StoredMention[]>;
+  /** What each Scroll card of the page says about making a Reel of it, by message ID (v6 5.7). */
+  readonly reels: ReadonlyMap<string, RoomReelState>;
+  /** Of the accounts that asked for the Reels the page's cards hold, those still in the room: the others are not named. */
+  readonly reelAskersHere: ReadonlySet<string>;
 }
 
 /**
@@ -105,6 +111,23 @@ export function viewRoomMessage(row: MessageRow, lookups: ViewLookups, reader: R
   const identity = { messageId: row.messageId, sequence: row.sequence };
   if (row.hidden) return { ...identity, status: 'removed' };
   if (isTombstone(row)) return { ...identity, status: 'unavailable' };
+  if (row.reelCard !== null && row.content !== null) {
+    // A card the Reel queue posted: no author and no words. Who asked is named only while that person has a profile, is still in the room
+    // and is not blocked by the reader.
+    const content = cards.get(keyOf(row.content)) ?? { status: 'unavailable' as const, target: row.content };
+    const askerId = row.reelAskedBy;
+    const asker =
+      askerId === null || !lookups.reelAskersHere.has(askerId) || blocked.has(askerId)
+        ? undefined
+        : authors.get(askerId);
+    return {
+      ...identity,
+      status: 'reel_card',
+      recordedAt: row.recordedAt.toISOString(),
+      card: row.reelCard === 'ready' ? { state: 'ready', reel: content } : { state: 'failed', scroll: content },
+      ...(asker === undefined ? {} : { askedBy: asker }),
+    };
+  }
   // A person the reader has blocked: their words are collapsed for this reader and for no one else. A
   // moderator still has to be able to moderate them, so they get the words, flagged for the client to keep collapsed.
   const signer = row.authorAccountId;
@@ -136,6 +159,7 @@ export function viewRoomMessage(row: MessageRow, lookups: ViewLookups, reader: R
     ...(replyTo === undefined ? {} : { replyTo }),
     ...(mentions.length === 0 ? {} : { mentions }),
     ...(mentionsYou ? { mentionsYou: true as const } : {}),
+    ...(lookups.reels.has(row.messageId) ? { reel: lookups.reels.get(row.messageId)! } : {}),
   };
   if (row.residentId !== null && row.aiKind !== null && row.text !== null) {
     if (row.trigger !== null && reader.aiLevel === 'off') return { ...identity, status: 'muted' };
@@ -213,12 +237,16 @@ export async function viewRoomMessages(
     lock,
     shown.filter((row) => row.residentId !== null && row.trigger === null).map((row) => row.messageId),
   );
+  // The people who asked for a Reel are named on its card only while they are in the room (`membersAmong`).
+  const askerIds = [...new Set(shown.flatMap((row) => (row.reelAskedBy === null ? [] : [row.reelAskedBy])))];
+  const reelAskersHere = askerIds.length === 0 ? new Set<string>() : await p.rooms.membersAmong(lock, askerIds);
   const authorIds = [
     ...new Set([
       ...shown.flatMap((row) => {
         const signer = row.authorAccountId;
         return signer === null ? [] : [signer];
       }),
+      ...askerIds.filter((accountId) => reelAskersHere.has(accountId)),
       ...[...asks.values()].flatMap((asked) => (asked.byAccountId === null ? [] : [asked.byAccountId])),
       ...mentionRows.flatMap((mention) => (mention.kind === 'person' ? [mention.accountId] : [])),
     ]),
@@ -255,10 +283,12 @@ export async function viewRoomMessages(
   const mentions = new Map<number, StoredMention[]>();
   for (const mention of mentionRows)
     mentions.set(mention.sequence, [...(mentions.get(mention.sequence) ?? []), mention]);
+  const cardsByKey = new Map(cards.map((card) => [keyOf(card.target), card]));
+  const reels = await readReelStates(p, scope, lock, shown, cardsByKey);
   const lookups: ViewLookups = {
     authors,
     snippets,
-    cards: new Map(cards.map((card) => [keyOf(card.target), card])),
+    cards: cardsByKey,
     blocked,
     asks,
     topics,
@@ -266,6 +296,8 @@ export async function viewRoomMessages(
     starPlaces,
     extras,
     mentions,
+    reels,
+    reelAskersHere,
   };
   return rows.map((row) => viewRoomMessage(row, lookups, viewer));
 }

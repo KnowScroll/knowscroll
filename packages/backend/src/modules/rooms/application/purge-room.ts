@@ -22,6 +22,8 @@ export const PURGE_STEPS = [
   // The memory points at a turn, a turn at the message that caused it and the discussion it was in.
   'memory',
   'turns',
+  // A request for a Reel points at the message it was asked about (and the Reel it made at the library, which is not the room's).
+  'reel_requests',
   // A discussion started from a message points at it, and the message at the discussion it is in: that pointer is let go first.
   'origins',
   // A reply points at an earlier message of its discussion, so messages go newest first.

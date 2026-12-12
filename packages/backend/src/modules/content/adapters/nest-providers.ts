@@ -4,6 +4,8 @@ import { lockCurrentEncounters } from './current-encounters.js';
 import { LOCK_CURRENT_ENCOUNTERS } from '../public.js';
 import type { Kysely } from 'kysely';
 import type { PgBoss } from 'pg-boss';
+import type { WorkerConfig } from '../../../infrastructure/config/index.js';
+import type { LogEvent } from '../../../infrastructure/observability/index.js';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { withSessionLock } from '../../../infrastructure/postgres/session-lock.js';
 import type { TopicGrowthLock } from '../production/grow-topics.js';
@@ -53,12 +55,15 @@ import {
   READ_PLAY_LEVEL,
   READ_LIBRARY_PASSAGES,
   READ_LIBRARY_REELS,
+  READ_REEL_FOR_SCROLL,
+  ORDER_REEL_FOR_RECIPE,
   READ_RELEASED_FACET_SCROLLS,
   READ_LIBRARY_FINDS,
   CATALOGUE,
   type Catalogue,
   type CheckAssetAudience,
   type EnqueueScrollProduction,
+  type ReelOrders,
   type ReadMadeToOrderProduction,
   type ReadOrderAudience,
   type RenderScroll,
@@ -103,8 +108,32 @@ import { readRegionEncounterCandidates, lockRegionEncounterCandidates } from './
 import { makeCatalogue } from './catalogue-store.js';
 import { makeReadLibraryPassages } from './library-passages.js';
 import { readLibraryReels } from './library-reels.js';
+import { readReelForScroll } from './reel-for-scroll.js';
+import { composeReelOrders } from './cutroom-v2/compose.js';
 import { readReleasedFacetScrolls } from './facet-scrolls.js';
 import { makeReadLibraryFinds } from './library-finds.js';
+
+/**
+ * The Reel queue's order and follow (#966), bound by the worker alone. Where the worker holds no cutroom-v2 settings
+ * (`KS_CUTROOM_V2_URL` and `KS_CUTROOM_V2_TOKEN` unset) the port is `null`, so a world without the engine orders nothing and the token
+ * is never read by any other process.
+ */
+export function reelOrderProviders(tokens: {
+  readonly database: symbol;
+  readonly workerConfig: symbol;
+  readonly logEvent: symbol;
+}) {
+  return [
+    {
+      provide: ORDER_REEL_FOR_RECIPE,
+      inject: [tokens.database, tokens.workerConfig, tokens.logEvent],
+      useFactory: (db: Kysely<Database>, config: WorkerConfig, logEvent: LogEvent): ReelOrders | null =>
+        config.cutroomV2 === undefined
+          ? null
+          : composeReelOrders(db, { world: config.world, ...config.cutroomV2, logEvent }),
+    },
+  ];
+}
 
 /**
  * Reusable outer wiring (blueprint §22): content's scope-bound read ports, used inside a personal
@@ -127,6 +156,7 @@ export function contentProviders() {
     { provide: READ_SAVED_PAGE_METADATA, useValue: readSavedPageMetadata },
     { provide: READ_SHAREABLE_CONTENT, useValue: readShareableContent },
     { provide: READ_LIBRARY_REELS, useValue: readLibraryReels },
+    { provide: READ_REEL_FOR_SCROLL, useValue: readReelForScroll },
     { provide: READ_RELEASED_FACET_SCROLLS, useValue: readReleasedFacetScrolls },
     { provide: READ_CONTENT_SEQUENCE, useValue: readContentSequence },
     { provide: VALIDATE_SNIPPET_ANCHOR, useValue: validateSnippetAnchor },
@@ -505,7 +535,8 @@ export { resolveSnippetAnchor, validateSnippetAnchor } from './snippet-anchors.j
 /** The operator's Reel commands over real adapters (#240, D-041). */
 export { checkShippedReelScript, composeReelOperator, type ReelSettings } from './reel/compose.js';
 export { contentReelStores } from './reel/stores.js';
-export { composeCutroomV2Operator, type CutroomV2Settings } from './cutroom-v2/compose.js';
+export { composeCutroomV2Operator, composeReelOrders, type CutroomV2Settings } from './cutroom-v2/compose.js';
+export { readReelForScroll } from './reel-for-scroll.js';
 export { postgresCutroomV2Ledger } from './cutroom-v2/ledger.js';
 export { cutroomV2Client } from './cutroom-v2/http-client.js';
 export { contentCutroomV2Stores } from './cutroom-v2/stores.js';

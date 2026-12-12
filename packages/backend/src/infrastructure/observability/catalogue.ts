@@ -349,6 +349,10 @@ export const diagnosticCatalogue = {
   'rooms.operator_action': { severity: 'info', module: 'rooms', fields: ['outcome', 'reasonCode', 'context', 'count'] },
   // An operator's forced room: `outcome` is queued, no_group or not_writing, and `count` how many accounts it named (never which).
   'matchmaker.room_forced': { severity: 'info', module: 'matchmaker', fields: ['outcome', 'count'] },
+  // A member asked for a Reel of a library Scroll (#966): `outcome` is posted (the library had it), already_there, queued, joined, or refused. No person, no room, no Scroll.
+  'rooms.reel_asked': { severity: 'info', module: 'rooms', fields: ['outcome'] },
+  // One step of the Reel queue's feed (#966): `outcome` is placed, in_progress, busy, engine_down, held, made, failed, refused, gave_up or waiting, `count` how many requests it settled or moved. No person, no room, no Scroll.
+  'rooms.reel_fed': { severity: 'info', module: 'rooms', fields: ['outcome', 'count'] },
   // A room's look by the residents' heartbeat failed for one room: its slug and the sanitised error. The other rooms are still looked at and the job retries.
   'rooms.feed_room_failed': { severity: 'warn', module: 'rooms', fields: ['context', 'error'] },
   // A member joined by a link and the friend request that follows the join failed (a lock timeout, say). The join stands. No room, link or person.

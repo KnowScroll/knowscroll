@@ -7,6 +7,7 @@ import { expect } from 'vitest';
 import { planSnapshot } from '@knowscroll/backend/modules/content';
 import { catalogueOf } from './catalogue.js';
 import { createBoss, makeEnqueueJob, type EnqueueJob } from '@knowscroll/backend/infrastructure/jobs';
+import type { RoomReelSettings } from '@knowscroll/backend/infrastructure/config';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import {
   fencePersonalRecording,
@@ -17,6 +18,7 @@ import {
 import {
   readContentSequence,
   readLibraryReels,
+  readReelForScroll,
   readShareableContent,
   resolveSnippetAnchor,
   validateSnippetAnchor,
@@ -35,6 +37,7 @@ import {
   contributeQueue,
   libraryRoomSeeds as seedsOfCatalogue,
   purgeRoomQueue,
+  reelFeedQueue,
   sceneDueQueue,
   scenePassQueue,
   summariseQueue,
@@ -42,12 +45,14 @@ import {
   type CastPassJob,
   type ContributeJob,
   type PurgeRoomJob,
+  type ReelFeedJob,
   type RoomSeed,
   type SceneDueJob,
   type ScenePassJob,
   type SummariseJob,
 } from '@knowscroll/backend/modules/rooms';
 import {
+  composeReelFeed,
   contributeAsInhabitant,
   decideCast,
   engineLifecycle,
@@ -128,6 +133,10 @@ export interface RoomWorld {
   readonly summaries: SummariseJob[];
   /** The jobs that delete a deleted room's rows, as queued, in order. */
   readonly purges: PurgeRoomJob[];
+  /** The turns of the Reel queue's feed that asks queued, in order. */
+  readonly reelFeeds: ReelFeedJob[];
+  /** The worker's feed of the Reel queue over a cutroom-v2 (a fake one in tests), at the world's clock. */
+  reelFeed(engine: Parameters<typeof composeReelFeed>[0]['engine'], logEvent?: LogEvent): () => Promise<void>;
   readonly boss: PgBoss;
   /** The worker's consumer over the recording-aware harness (a fixture model in tests). */
   contribute(harness: RecordingReasoningHarness): (job: ContributeJob, signal?: AbortSignal) => Promise<void>;
@@ -263,6 +272,8 @@ export interface RoomWorldOptions {
   readonly requestFriendship?: typeof requestFriendshipIfAllowed;
   /** Where the use cases log events, for a test that reads them. Default: nowhere. */
   readonly logEvent?: LogEvent;
+  /** What "Make it a Reel" allows (`KS_ROOMS_REEL_*`). Default: the Reel maker off, the design's limits. */
+  readonly reel?: RoomReelSettings;
 }
 
 export async function roomWorld(
@@ -280,6 +291,7 @@ export async function roomWorld(
   const scenePasses: RoomWorld['scenePasses'] = [];
   const summaries: SummariseJob[] = [];
   const purges: PurgeRoomJob[] = [];
+  const reelFeeds: ReelFeedJob[] = [];
   const enqueue: EnqueueJob = async (scope, queue, payload, enqueueOptions) => {
     if (queue.name === contributeQueue.name) queued.push(payload as ContributeJob);
     if (queue.name === castDueQueue.name)
@@ -292,6 +304,7 @@ export async function roomWorld(
       scenePasses.push({ job: payload as ScenePassJob, startAfter: enqueueOptions?.startAfter });
     if (queue.name === summariseQueue.name) summaries.push(payload as SummariseJob);
     if (queue.name === purgeRoomQueue.name) purges.push(payload as PurgeRoomJob);
+    if (queue.name === reelFeedQueue.name) reelFeeds.push(payload as ReelFeedJob);
     // The queue refuses a start more than a day ahead of now: the same rule is held against the test clock, so a job queued too far
     // ahead still fails here. The test clock itself runs ahead of the real one and nothing consumes these jobs, so a start that is
     // valid by the test clock is forwarded as "now" to pass the real queue's check against the real time.
@@ -330,6 +343,8 @@ export async function roomWorld(
     notices: noticeRecorder(noticeDeps),
     readContent: readShareableContent,
     readReels: readLibraryReels,
+    readReelForScroll,
+    ...(options.reel === undefined ? {} : { reel: options.reel }),
     readSequence: readContentSequence,
     readVisited: readVisitedAssets,
     readReports: roomReportsReader,
@@ -369,6 +384,14 @@ export async function roomWorld(
     scenePasses,
     summaries,
     purges,
+    reelFeeds,
+    reelFeed: (engine, logEvent) =>
+      composeReelFeed({
+        db: database.db,
+        engine,
+        now: () => clock.now,
+        ...(logEvent === undefined ? {} : { logEvent }),
+      }),
     boss,
     purge(purgeOptions = {}) {
       return roomPurger({ db: database.db, ...purgeOptions });

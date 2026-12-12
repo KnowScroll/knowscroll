@@ -45,6 +45,12 @@ import {
   VoteRoomPostSchema,
 } from './room-posts.js';
 import {
+  RequestRoomReelSchema,
+  RoomReelAcceptanceSchema,
+  RoomReelCardSchema,
+  RoomReelStateSchema,
+} from './room-reels.js';
+import {
   NewDebateSchema,
   RoomDebateSchema,
   RoomMessageStarSchema,
@@ -1124,8 +1130,22 @@ export const RoomMessageSchema = z.discriminatedUnion('status', [
     replyTo: RoomMessageQuoteSchema.optional(),
     /** The people and residents its text names, as the server checked them, in text order; absent when it names none. */
     mentions: z.array(RoomMentionSchema).min(1).max(ROOM_MENTIONS_MAX).optional(),
+    /** On a card of a library Scroll that a Reel may be made of: what the room can do about it, or how the ask stands (v6 5.7). */
+    reel: RoomReelStateSchema.optional(),
     /** The text names the reader (another person's message, whose author the reader has not blocked): the screen tints it "Mentions you". */
     mentionsYou: z.literal(true).optional(),
+  }),
+  /**
+   * A card the Reel queue posted (v6 5.7): the Reel somebody asked for, or "could not make this one". It has no author and no words,
+   * and nobody can reply to it or react to it. `askedBy` is present only while the asker has an account, is in the room and is not
+   * blocked by the reader.
+   */
+  z.strictObject({
+    ...MessageIdentity,
+    status: z.literal('reel_card'),
+    recordedAt: z.iso.datetime(),
+    card: RoomReelCardSchema,
+    askedBy: PublicPersonRefSchema.optional(),
   }),
   /** A moderator removed it. It keeps its place; a moderator can restore it. */
   z.strictObject({ ...MessageIdentity, status: z.literal('removed') }),
@@ -1781,6 +1801,8 @@ export const roomsDiscussionContract = {
   markUseful: roomsPost('/v1/rooms/discussions/useful', MarkUsefulSchema, UsefulAcceptanceSchema),
   react: roomsPost('/v1/rooms/discussions/react', ReactToRoomMessageSchema, RoomReactionAcceptanceSchema),
   askInhabitant: roomsPost('/v1/rooms/inhabitants/ask', AskInhabitantSchema, InhabitantAskAcceptanceSchema),
+  /** A member asks for a Reel of the library Scroll a message shows (v6 5.7). */
+  requestReel: roomsPost('/v1/rooms/discussions/reel', RequestRoomReelSchema, RoomReelAcceptanceSchema),
 };
 
 /** The room's sky and a debate's vote (v3 R-5). */

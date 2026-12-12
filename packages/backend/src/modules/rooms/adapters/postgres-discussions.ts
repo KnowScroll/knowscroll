@@ -14,7 +14,14 @@ import type {
   StoredMention,
   WindowMessage,
 } from '../application/ports.js';
-import { contributionKindOf, discussionKindOf, messageTriggerOf, residentIdOf, topicTagOf } from './columns.js';
+import {
+  contributionKindOf,
+  discussionKindOf,
+  messageTriggerOf,
+  reelCardOf,
+  residentIdOf,
+  topicTagOf,
+} from './columns.js';
 
 interface DiscussionColumns {
   discussion_id: string;
@@ -95,6 +102,8 @@ interface MessageColumns {
   trigger: string | null;
   topic_discussion_id: string | null;
   reply_to_sequence: string | null;
+  reel_card: string | null;
+  reel_asked_by: string | null;
 }
 
 const MESSAGE_COLUMNS = [
@@ -114,6 +123,8 @@ const MESSAGE_COLUMNS = [
   'trigger',
   'topic_discussion_id',
   'reply_to_sequence',
+  'reel_card',
+  'reel_asked_by',
 ] as const;
 
 const messageOf = (row: MessageColumns): MessageRow => ({
@@ -135,6 +146,8 @@ const messageOf = (row: MessageColumns): MessageRow => ({
   trigger: row.trigger === null ? null : messageTriggerOf(row.trigger),
   topicDiscussionId: row.topic_discussion_id,
   replyToSequence: row.reply_to_sequence === null ? null : Number(row.reply_to_sequence),
+  reelCard: row.reel_card === null ? null : reelCardOf(row.reel_card),
+  reelAskedBy: row.reel_asked_by,
 });
 
 const trxOf = (lock: RoomLock): Transaction<Database> => sharedTransactionOf(lock.shared);
@@ -319,9 +332,13 @@ export const discussionStore: DiscussionStore = {
         'message.trigger',
         'message.topic_discussion_id',
         'message.reply_to_sequence',
+        'message.reel_card',
+        'message.reel_asked_by',
       ])
       .where('discussion.room_id', '=', lock.roomId)
       .where('message.hidden_at', 'is', null)
+      // A card the Reel queue posted is nobody's words: a window of what was said leaves it out.
+      .where('message.author_kind', '!=', 'system')
       .where('message.recorded_at', '>', query.after)
       .where('message.recorded_at', '<=', query.through)
       .where((eb) => eb.or([eb('message.body_text', 'is not', null), eb('message.asset_id', 'is not', null)]))
@@ -576,9 +593,10 @@ export const discussionStore: DiscussionStore = {
     if (row === undefined) return undefined;
     // A resident's message has no account and is not a tombstone; a person's message with no account is one (D-051's erasure).
     const tombstone = row.author_kind === 'person' && row.author_account_id === null;
+    // A card the Reel queue posted has no words and no author to answer, as a topic card has none.
     return {
       sequence: Number(row.sequence),
-      removed: row.hidden_at !== null || tombstone || row.topic_discussion_id !== null,
+      removed: row.hidden_at !== null || tombstone || row.topic_discussion_id !== null || row.author_kind === 'system',
       authorAccountId: row.author_account_id,
     };
   },
@@ -740,6 +758,8 @@ export const discussionStore: DiscussionStore = {
         'message.trigger',
         'message.topic_discussion_id',
         'message.reply_to_sequence',
+        'message.reel_card',
+        'message.reel_asked_by',
       ])
       .where('discussion.room_id', '=', lock.roomId)
       .where('message.message_id', '=', messageId)

@@ -34,6 +34,7 @@ const rowsOf = (roomId: string): Readonly<Record<Exclude<PurgeStep, 'origins' | 
   typing_holds: { table: 'rooms.typing_holds', where: sql`discussion_id in ${discussionsOf(roomId)}` },
   memory: { table: 'rooms.room_memory', where: sql`room_id = ${roomId}::uuid` },
   turns: { table: 'rooms.ai_turns', where: sql`room_id = ${roomId}::uuid` },
+  reel_requests: { table: 'rooms.reel_requests', where: sql`room_id = ${roomId}::uuid` },
   discussions: { table: 'rooms.discussions', where: sql`room_id = ${roomId}::uuid` },
   constellation_votes: { table: 'rooms.constellation_votes', where: sql`room_id = ${roomId}::uuid` },
   constellations: { table: 'rooms.constellations', where: sql`room_id = ${roomId}::uuid` },

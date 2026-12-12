@@ -445,6 +445,31 @@ export const OPERATOR_REVIEW = Symbol('content.operatorReview');
  */
 export type { OperatorReelOrders } from './application/cutroom-v2/operator-orders.js';
 export const OPERATOR_REEL_ORDERS = Symbol('content.operatorReelOrders');
+
+/**
+ * Whether a Reel can be made of one library Scroll, and the Reel the library already holds of it (Rooms' "Make it a Reel", #966).
+ * `recipeKey` is the library recipe that wrote the Scroll, present only when a Reel can be ordered from it: the Scroll is admitted
+ * and served, and its twin has the facts an order needs. `releasedReel` is the admitted, served Reel of the same explanation unit, if
+ * the library has one: asking for it then costs nothing. A Scroll that no Reel can be made of has `recipeKey: null` and says why in
+ * `reason`, a closed word that is for logs and tests and never shown to a person. Shared, immutable content read in the caller's
+ * transaction: no person, no evidence, nothing recorded.
+ */
+export interface ReelForScroll {
+  readonly recipeKey: string | null;
+  readonly releasedReel: { readonly assetId: string; readonly revision: number } | null;
+  readonly reason?: 'not_a_scroll' | 'not_served' | 'no_recipe' | 'twin_missing' | 'too_few_facts';
+}
+export type ReadReelForScroll = (scope: PersonalScopeTx, assetId: string, revision: number) => Promise<ReelForScroll>;
+export const READ_REEL_FOR_SCROLL = Symbol('content.readReelForScroll');
+
+/**
+ * The order and the follow of a Reel from cutroom-v2 as one closed port (Rooms' Reel queue, #966): exactly the operator's `cutroom2 order`
+ * and `follow` (one job at a time in the world, `engine_busy`, `already_published`, `too_few_facts`, `twin_missing`, `recipe_unknown`,
+ * `engine_down`; the copy, the checks and the publication), sharing the operator's ledger. Bound only by the worker, and only where
+ * cutroom-v2 is configured: its token never reaches the API. A worker without cutroom-v2 binds `null`.
+ */
+export type { ReelFollowOutcome, ReelOrderOutcome, ReelOrders } from './application/cutroom-v2/reel-orders.js';
+export const ORDER_REEL_FOR_RECIPE = Symbol('content.orderReelForRecipe');
 export { libraryRecipes, planLibraryProduction, planRegeneration } from './domain/library/serving.js';
 /**
  * The picture judge (#895, D-477): one strict reading of pictures and text by Claude Sonnet through the shared engine and ledger, under its own

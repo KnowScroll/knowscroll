@@ -50,6 +50,7 @@ import {
   roomsFeedProviders,
   roomsPurgeProviders,
   roomsRecordingOwnerProviders,
+  roomsReelFeedProviders,
   roomsWorkerProviders,
 } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { noticesProviders } from '@knowscroll/backend/modules/notices/nest-providers';
@@ -85,6 +86,7 @@ import {
   PURGE_ROOM,
   RUN_CAST_PASS,
   RUN_FEED_HEARTBEAT,
+  RUN_REEL_FEED,
   RUN_SCENE_PASS,
   SUMMARISE,
   SWEEP_DELETED_ROOMS,
@@ -92,6 +94,7 @@ import {
   castPassQueue,
   feedHeartbeatQueue,
   purgeRoomQueue,
+  reelFeedQueue,
   sceneDueQueue,
   scenePassQueue,
   summariseQueue,
@@ -103,6 +106,7 @@ import {
   type PurgeRoom,
   type RunCastPass,
   type RunFeedHeartbeat,
+  type RunReelFeed,
   type RunScenePass,
   type Summarise,
   type SweepDeletedRooms,
@@ -184,6 +188,7 @@ import {
   contentProviders,
   libraryPassageProviders,
   madeToOrderProviders,
+  reelOrderProviders,
   scrollProductionSenderProviders,
 } from '@knowscroll/backend/modules/content/nest-providers';
 import {
@@ -294,6 +299,10 @@ export const jobWiring: Provider[] = [
   ...roomsFeedProviders({ database: DATABASE, workerConfig: WORKER_CONFIG }),
   // A deleted private room's rows, and the sweep that finds a deleted room nobody queued (#963). Database only: no model, no person.
   ...roomsPurgeProviders({ database: DATABASE, boss: PG_BOSS, logEvent: LOG_EVENT }),
+  // The Reel queue (#966): cutroom-v2's order port, bound only where the worker holds the engine's address and token (it is `null` elsewhere),
+  // and the feed over it. The token is read here and in no other process.
+  ...reelOrderProviders({ database: DATABASE, workerConfig: WORKER_CONFIG, logEvent: LOG_EVENT }),
+  ...roomsReelFeedProviders({ database: DATABASE, logEvent: LOG_EVENT }),
   // Matching (v6 5.3): each opted-in person's inputs are refreshed inside their own scope, and a nightly pass groups them. The pass asks
   // Rooms how many engine rooms a person is in, in that person's own scope, so it binds Rooms' standing read.
   ...engineStandingProviders(),
@@ -443,6 +452,7 @@ export const jobWiring: Provider[] = [
       PURGE_REPORTS,
       RUN_WATCHDOG,
       RUN_FEED_HEARTBEAT,
+      RUN_REEL_FEED,
       PRODUCTION_REASONING_HARNESS,
       ANTHROPIC_PRODUCTION_REASONING_HARNESS,
       WITH_PRODUCTION_SCOPE,
@@ -495,6 +505,7 @@ export const jobWiring: Provider[] = [
       purgeReports: PurgeReports,
       runWatchdog: RunWatchdog,
       runFeedHeartbeat: RunFeedHeartbeat,
+      runReelFeed: RunReelFeed | null,
       productionHarness: ProductionReasoningHarness,
       anthropicHarness: ProductionReasoningHarness | null,
       withProductionScope: WithProductionScope,
@@ -663,6 +674,15 @@ export const jobWiring: Provider[] = [
               await runFeedHeartbeat(delivery.signal, (slug, error) =>
                 logEvent('rooms.feed_room_failed', { context: slug, error }),
               );
+            }),
+          ]
+        : []),
+      // The Reel queue (#966, v6 5.7): every minute, follow what cutroom-v2 holds, post the Reels made and the failures, and order the oldest
+      // queued recipe when the engine holds nothing. Served only where the worker holds the engine's settings and the world's switch is on.
+      ...(runReelFeed !== null && config.roomReel.enabled
+        ? [
+            jobConsumer(reelFeedQueue, async () => {
+              await runReelFeed();
             }),
           ]
         : []),
