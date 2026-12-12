@@ -454,7 +454,7 @@ and `tests/integration/modules/notices.test.ts`. *Implemented. Not yet run on de
 
 `MatchmakerController` mounts two private POSTs under `/v1/matchmaker/`: `opt-in/read` (whether the caller wants to be matched into engine rooms, whether
 they are told when they are, and whether they have a claimed profile, which turning matching on needs) and `opt-in` (turn either switch on or off: the state
-wanted, so asking for the state a switch has changes nothing). Both answer `Cache-Control: private, no-store`. A refusal is one of Social's closed problems
+wanted, so asking for the state a switch has changes nothing). Both answer `Cache-Control: private, no-store`. Two more POSTs carry the invitations a written room sends: `invites/read` (the caller's waiting invitations, each as its card shows it) and `invites/answer` (yes or no). A yes counts the room's yeses in the same transaction and opens the room at `KS_MATCHMAKER_OPEN_AT`: the people who said yes become members and the residents' welcome is looked at; a later yes joins an open room while the invitation lasts. A refusal is one of Social's closed problems
 (`INVALID_REQUEST`, `SHARING_UNAVAILABLE`); only a missing profile is told apart, as `UNPROCESSABLE_REQUEST`. No answer says how anyone is matched. The refresh
 of a person's inputs and the nightly match run in the worker. Tests: `src/http/matchmaker.controller.test.ts` and `tests/integration/modules/matchmaker.test.ts`.
 *Implemented. Not yet run on dev.*

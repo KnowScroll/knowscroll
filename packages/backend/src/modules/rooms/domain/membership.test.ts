@@ -4,7 +4,9 @@ import {
   defaultAiLevel,
   joinDecision,
   KEPT_OUT_MESSAGE,
+  mayWake,
   roomAcceptsPosts,
+  roomTakesMessage,
   statusAfter,
   type JoinFacts,
 } from './membership.js';
@@ -72,6 +74,19 @@ describe('room status', () => {
     expect(roomAcceptsPosts('open')).toBe(true);
     expect(roomAcceptsPosts('paused')).toBe(false);
     expect(roomAcceptsPosts('closed')).toBe(false);
+    expect(roomAcceptsPosts('resting')).toBe(false);
+  });
+
+  it('lets a member’s message wake a resting engine room, and only while the engine rule says so', () => {
+    expect(mayWake('engine', 'resting')).toBe(true);
+    expect(mayWake('engine', 'open')).toBe(false);
+    expect(mayWake('engine', 'paused')).toBe(false);
+    // A kind that never rests has nothing to wake.
+    expect(mayWake('private', 'resting')).toBe(false);
+    expect(roomTakesMessage('engine', 'open')).toBe(true);
+    expect(roomTakesMessage('engine', 'resting')).toBe(true);
+    expect(roomTakesMessage('engine', 'closed')).toBe(false);
+    expect(roomTakesMessage('private', 'resting')).toBe(false);
   });
 
   it('moves between open and paused and never reopens a closed room', () => {

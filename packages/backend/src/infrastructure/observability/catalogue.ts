@@ -339,6 +339,16 @@ export const diagnosticCatalogue = {
   // One nightly match: `eligible` people were in the pool, `refused` of them did not qualify when their own scope checked them, and
   // `count` groups were proposed. Counts only: no person, no topic, no reason.
   'matchmaker.match_ran': { severity: 'info', module: 'matchmaker', fields: ['count', 'eligible', 'refused'] },
+  // The nightly pass queued rooms to be written: how many, of the groups it proposed (`matchmaker.match_ran`). No person, no topic.
+  'matchmaker.rooms_queued': { severity: 'info', module: 'matchmaker', fields: ['count'] },
+  // One step of a settle changed this many engine rooms: `outcome` is opened, lapsed, topped_up, rested or deleted. No room, no person.
+  'matchmaker.rooms_settled': { severity: 'info', module: 'matchmaker', fields: ['outcome', 'count'] },
+  // One room written for one group: `outcome` is invited, too_few, dropped, not_covered or not_written. No room, no person, no topic.
+  'matchmaker.room_written': { severity: 'info', module: 'matchmaker', fields: ['outcome'] },
+  // An engine room's operator control or a matchmaker command: `outcome` is `<command>:<result>`, `reasonCode` who ran it (`cli:<name>`), `context` the room when there is one. No person, no message.
+  'rooms.operator_action': { severity: 'info', module: 'rooms', fields: ['outcome', 'reasonCode', 'context'] },
+  // An operator's forced room: `outcome` is queued, no_group or not_writing.
+  'matchmaker.room_forced': { severity: 'info', module: 'matchmaker', fields: ['outcome'] },
   // A room's look by the residents' heartbeat failed for one room: its slug and the sanitised error. The other rooms are still looked at and the job retries.
   'rooms.feed_room_failed': { severity: 'warn', module: 'rooms', fields: ['context', 'error'] },
   // A member joined by a link and the friend request that follows the join failed (a lock timeout, say). The join stands. No room, link or person.

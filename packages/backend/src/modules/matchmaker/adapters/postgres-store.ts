@@ -2,6 +2,7 @@ import { sql, type Kysely } from 'kysely';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import type { MatchmakerStore, OptInRow, PoolRow, PoolStore } from '../application/ports.js';
+import { inviteOf } from './invite-row.js';
 
 const optInOf = (row: {
   enabled: boolean;
@@ -86,15 +87,27 @@ export const matchmakerStore: MatchmakerStore = {
       .execute();
   },
 
-  async waitingInvites(scope, accountId, now) {
+  async readInputs(scope) {
     const row = await transactionOf(scope)
+      .selectFrom('matchmaker.inputs')
+      .select(['planet_keys', 'system_keys'])
+      .where('universe_id', '=', scope.authority.universeId)
+      .executeTakeFirst();
+    return row === undefined ? undefined : { planetKeys: row.planet_keys, systemKeys: row.system_keys };
+  },
+
+  async waitingInvites(scope, accountId, now) {
+    const rows = await transactionOf(scope)
       .selectFrom('matchmaker.invites')
-      .select(({ fn }) => fn.countAll<string>().as('waiting'))
+      .selectAll()
       .where('account_id', '=', accountId)
-      .where('answer', 'is', null)
       .where('expires_at', '>', now)
-      .executeTakeFirstOrThrow();
-    return Number(row.waiting);
+      .where((builder) => builder.or([builder('answer', 'is', null), builder('answer', '=', 'yes')]))
+      .where('joined_at', 'is', null)
+      .orderBy('sent_at')
+      .orderBy('invite_id')
+      .execute();
+    return rows.map(inviteOf);
   },
 };
 

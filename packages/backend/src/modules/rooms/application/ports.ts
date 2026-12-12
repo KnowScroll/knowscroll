@@ -308,6 +308,8 @@ export interface RoomStore {
   announce(lock: RoomLock, now: Date): Promise<void>;
   invite(lock: RoomLock, input: { inviteeAccountId: string; inviterAccountId: string; now: Date }): Promise<void>;
   setStatus(lock: RoomLock, status: RoomStatus): Promise<void>;
+  /** A member's message wakes a resting room: it is open again and its rest is over. Under the write lock; a room that is not resting is left alone. */
+  wake(lock: RoomLock): Promise<void>;
   findReceipt(lock: RoomLock, key: ReceiptKey): Promise<ReceiptLookup>;
   beginReceipt(lock: RoomLock, key: ReceiptKey): Promise<void>;
   completeReceipt(lock: RoomLock, key: ReceiptKey, outcome: object): Promise<void>;

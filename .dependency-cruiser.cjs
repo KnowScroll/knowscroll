@@ -63,6 +63,7 @@ const compositionRoots = [
   '^apps/worker/src/geography-operator\\.ts$',
   // The rooms operator seeds rooms and names moderators (D-051).
   '^apps/worker/src/rooms-operator\\.ts$',
+  '^apps/worker/src/matchmaker-operator\\.ts$',
   // The feed command composes the rooms scope's harness and the library's finds read for one look by a room's residents (R-8, D-248).
   '^apps/worker/src/rooms-feed-operator\\.ts$',
   // The scenes operator sends the look backfill jobs (U-1, D-102).

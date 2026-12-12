@@ -3,7 +3,11 @@ import { call } from '@orpc/server';
 import type { Request, Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 import { problemDetails } from '@knowscroll/contracts';
-import type { MatchmakerOptInUseCases, MatchmakerRefusal } from '@knowscroll/backend/modules/matchmaker';
+import type {
+  MatchmakerInviteUseCases,
+  MatchmakerOptInUseCases,
+  MatchmakerRefusal,
+} from '@knowscroll/backend/modules/matchmaker';
 import { MatchmakerController } from './matchmaker.controller.js';
 import { scopeGuard } from './scope-guard.js';
 
@@ -32,6 +36,10 @@ async function admitted() {
 }
 
 const refused = (code: MatchmakerRefusal) => Promise.resolve({ kind: 'refused' as const, code });
+const noInvites: MatchmakerInviteUseCases = {
+  read: () => refused('unavailable'),
+  answer: () => refused('unavailable'),
+};
 
 describe('MatchmakerController', () => {
   it('hands each route the caller’s authority and the unparsed body, and returns the use case’s answer', async () => {
@@ -39,7 +47,7 @@ describe('MatchmakerController', () => {
     const set = vi.fn<MatchmakerOptInUseCases['set']>(() =>
       Promise.resolve({ kind: 'ok', value: { ...view, enabled: true } }),
     );
-    const controller = new MatchmakerController({ read, set });
+    const controller = new MatchmakerController({ read, set }, noInvites);
     const request = await admitted();
     const readBody = { version: 'matchmaker.v1' as const };
     expect(await call(controller.readOptInRoute(request), readBody)).toMatchObject({ enabled: false });
@@ -52,12 +60,40 @@ describe('MatchmakerController', () => {
   it('answers a refusal as one of Social’s closed problems; only a missing profile is told apart', async () => {
     const request = await admitted();
     const answer = async (code: MatchmakerRefusal) =>
-      call(new MatchmakerController({ read: () => refused(code), set: () => refused(code) }).setOptInRoute(request), {
-        version: 'matchmaker.v1',
-        enabled: true,
-      }).catch((error: unknown) => error);
+      call(
+        new MatchmakerController({ read: () => refused(code), set: () => refused(code) }, noInvites).setOptInRoute(
+          request,
+        ),
+        {
+          version: 'matchmaker.v1',
+          enabled: true,
+        },
+      ).catch((error: unknown) => error);
     expect(await answer('invalid_input')).toMatchObject({ status: problemDetails('INVALID_REQUEST').status });
     expect(await answer('unavailable')).toMatchObject({ status: problemDetails('SHARING_UNAVAILABLE').status });
     expect(await answer('profile_required')).toMatchObject({ status: problemDetails('UNPROCESSABLE_REQUEST').status });
+  });
+
+  it('hands the invitation routes the caller’s authority and the unparsed body', async () => {
+    const read = vi.fn<MatchmakerInviteUseCases['read']>(() =>
+      Promise.resolve({ kind: 'ok', value: { version: 'matchmaker.v1', scope, invites: [] } }),
+    );
+    const answer = vi.fn<MatchmakerInviteUseCases['answer']>(() =>
+      Promise.resolve({
+        kind: 'ok',
+        value: { version: 'matchmaker.v1', scope, inviteId: id(7), answer: 'yes', joined: false },
+      }),
+    );
+    const controller = new MatchmakerController(
+      { read: () => refused('unavailable'), set: () => refused('unavailable') },
+      { read, answer },
+    );
+    const request = await admitted();
+    const readBody = { version: 'matchmaker.v1' as const };
+    expect(await call(controller.readInvitesRoute(request), readBody)).toMatchObject({ invites: [] });
+    expect(read).toHaveBeenCalledExactlyOnceWith(authority, readBody);
+    const answerBody = { version: 'matchmaker.v1' as const, inviteId: id(7), answer: 'yes' as const };
+    expect(await call(controller.answerInviteRoute(request), answerBody)).toMatchObject({ joined: false });
+    expect(answer).toHaveBeenCalledExactlyOnceWith(authority, answerBody);
   });
 });

@@ -1293,6 +1293,39 @@ describe('durable selective Clear', () => {
             label: 'Authored erasure-only shared planet',
           })
           .execute();
+        // Authored erasure-only matching rows: an opt-in, the copy of what matching reads, and an invitation that has not been answered.
+        await tx
+          .insertInto('matchmaker.opt_ins')
+          .values({
+            universe_id: person.universeId,
+            account_id: person.accountId,
+            enabled: true,
+            changed_at: new Date(),
+            next_check_at: new Date(),
+          })
+          .execute();
+        await tx
+          .insertInto('matchmaker.inputs')
+          .values({
+            universe_id: person.universeId,
+            planet_keys: ['earth.seasons'],
+            system_keys: ['earth'],
+            refreshed_at: new Date(),
+          })
+          .execute();
+        await tx
+          .insertInto('matchmaker.invites')
+          .values({
+            invite_id: randomUUID(),
+            room_id: randomUUID(),
+            account_id: person.accountId,
+            universe_id: person.universeId,
+            sent_at: new Date(),
+            expires_at: new Date(Date.now() + 3 * 86_400_000),
+            topic_kind: 'planet',
+            topic_id: 'earth.seasons',
+          })
+          .execute();
         // Authored erasure-only play record: a locked call and its tally, not a claim that anyone played a Scroll.
         await tx
           .insertInto('play.calls')

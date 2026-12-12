@@ -134,12 +134,21 @@ export type EnqueueInTransaction = <Payload>(
   trx: Transaction<Database>,
   queue: QueueDefinition<Payload>,
   payload: Payload,
+  /** A stable lowercase UUID: with it, a job that already exists is left as it is and nothing is queued twice. */
+  options?: { readonly jobId?: string },
 ) => Promise<void>;
 
 export function makeEnqueueInTransaction(boss: PgBoss): EnqueueInTransaction {
-  return async (trx, queue, payload) => {
+  return async (trx, queue, payload, options) => {
     const data = queue.payload.parse(payload) as object;
-    const id = await boss.send(queue.name, data, { db: fromKysely(trx) });
+    const jobId = options?.jobId;
+    if (jobId !== undefined && (!z.uuid().safeParse(jobId).success || jobId !== jobId.toLowerCase()))
+      throw new Error('JOB_ID_INVALID');
+    const id = await boss.send(queue.name, data, {
+      db: fromKysely(trx),
+      ...(jobId === undefined ? {} : { id: jobId }),
+    });
+    if (id === null && jobId !== undefined) return;
     if (id === null) throw new Error(`pg-boss did not create a job on ${queue.name}`);
   };
 }

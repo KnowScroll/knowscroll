@@ -1,7 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { MatchmakerOptInSchema, SetMatchmakerOptInSchema, matchmakerContract } from './matchmaker.js';
+import {
+  AnswerMatchInviteSchema,
+  MatchInviteSchema,
+  MatchmakerOptInSchema,
+  SetMatchmakerOptInSchema,
+  matchmakerContract,
+} from './matchmaker.js';
 
 const id = (n: number) => `0199b000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const scope = { accountId: id(1), privacyEpoch: 1 };
@@ -30,6 +36,53 @@ describe('opt-in matching', () => {
       path: '/v1/matchmaker/opt-in/read',
     });
     expect(matchmakerContract.setOptIn['~orpc'].route).toMatchObject({ method: 'POST', path: '/v1/matchmaker/opt-in' });
+  });
+});
+
+describe('an invitation', () => {
+  const invite = {
+    inviteId: id(7),
+    roomId: id(8),
+    sentAt: '2026-12-12T21:30:00.000Z',
+    expiresAt: '2026-12-15T21:30:00.000Z',
+    room: {
+      name: 'Black Hole Hours',
+      description: 'A quiet room for people who keep coming back to black holes.',
+      look: {
+        version: 'station-kit.v1',
+        palette: { ground: 'midnight', accent: 'sun', ink: 'cream' },
+        emblem: { frame: 'circle', glyph: 'ringed-planet' },
+        motif: 'star-field',
+        motion: 'twinkle',
+        cast: { explainer: 'star', skeptic: 'hourglass' },
+      },
+      topic: { kind: 'planet', id: 'space.black-holes', title: 'Black holes' },
+      open: false,
+      readers: 5,
+      yes: 0,
+      yesPeople: [],
+      residents: [],
+    },
+  };
+
+  it('carries the room, how many were invited, how many said yes and who, and no more', () => {
+    expect(MatchInviteSchema.safeParse(invite).success).toBe(true);
+    // Nothing can be added to the room's words: not a reading, a score, a friend or a reason.
+    for (const extra of [{ reason: 'same planet' }, { friends: [] }, { score: 0.9 }, { planets: [] }])
+      expect(MatchInviteSchema.safeParse({ ...invite, room: { ...invite.room, ...extra } }).success).toBe(false);
+    expect(MatchInviteSchema.safeParse({ ...invite, reason: 'same planet' }).success).toBe(false);
+  });
+
+  it('is answered yes or no, nothing else', () => {
+    const body = { version: 'matchmaker.v1', inviteId: id(7) };
+    expect(AnswerMatchInviteSchema.safeParse({ ...body, answer: 'yes' }).success).toBe(true);
+    expect(AnswerMatchInviteSchema.safeParse({ ...body, answer: 'no' }).success).toBe(true);
+    expect(AnswerMatchInviteSchema.safeParse({ ...body, answer: 'maybe' }).success).toBe(false);
+    expect(AnswerMatchInviteSchema.safeParse(body).success).toBe(false);
+    expect(matchmakerContract.answerInvite['~orpc'].route).toMatchObject({
+      method: 'POST',
+      path: '/v1/matchmaker/invites/answer',
+    });
   });
 });
 

@@ -426,6 +426,38 @@ The numbers are settings with these defaults, not constants in the code. Engine 
 - **Deleted** is `rooms.status = 'deleted'`. `RoomStore.lock` and every list and notice read leave a deleted room out, so every command and read of it ends as for a room that never existed. A room is deleted in three ways: its maker deletes it (`deleteRoom`), its last member leaves, or the account deletion of its last other member (or of the maker, with nobody else) deletes it. The first two queue the purge job in the same transaction; the third has no queue to reach, and the sweep finds it ("Invite links, delete and purge" below).
 - **A person comes in.** Accepting an invitation to a private room leaves a `member_joined` notice (`NOTICES.record`) for each current member whose setting is `all`, except one who blocked the newcomer (`joined-notice.ts`).
 
+## Engine rooms: forming, open, resting, deleted (Rooms v6, #965, design 5.3)
+
+An engine room is made by the matchmaker and has a life the matchmaker drives (see the matchmaker's README). What Rooms keeps of it:
+
+- **`forming`.** The room was written and its people invited and fewer than two have said yes. It has a General, a look and a cast, and no member. `RoomStore.lock`
+  does not find it and no read, list or station shows it, so nobody can see an empty room. `ENGINE_LIFECYCLE.createForming` stores it; `deleteForming` deletes it
+  (status `deleted`, and a purge job in the same transaction when the process has pg-boss, else the sweep finds it) only while it is still `forming`.
+- **Opening.** `ENGINE_ROOMS.admit` (`adapters/engine-admit.ts`) runs inside the caller's own scope under the room's write lock: with `open` a forming room becomes
+  `open` (`opened_at` is stamped), the people named become members at the kind's starting AI level (Quieter), at most `RULES.engine.maxMembers` (8); a person who is in
+  already, left or was removed is left out; members who asked to hear of everything get a `member_joined` notice when someone joins an open room; open devices are
+  hinted; and the residents' welcome is looked at at once (`scheduleSceneLook`), so the first person who arrives is welcomed without waiting for a beat.
+- **The card.** `ENGINE_ROOMS.cards` reads the name, description, look, topic and residents (as a room view shows them) of rooms that are `forming` or `open`, for an
+  invitation card. It takes no lock and says nothing of members.
+- **The writer.** `WRITE_ENGINE_ROOM` (`application/room-writer.ts`, role `rooms.room-writer`, `ambient` budget class, nonpersonal `rooms` scope, purpose `room-writer`) is one model
+  call with the topic's title and description only. `checkRoomDraft` (`room-writer-check.ts`) judges every word: a name of 1 to 40 characters and one sentence of at
+  most 140, with no link, `@`, address, number or line break and no word that names one of the people invited (their handles and display names, which stay in code); a
+  look whose palette reads (`kitProblem`); a cast `checkCast` accepts, whose IDs are code's. Each refusal has a fixed hint for the harness's one repair; nothing a model
+  wrote is ever echoed.
+- **`resting`.** `ENGINE_LIFECYCLE.restQuiet` rests an open engine room with no message by a person for `RULES.engine.restAfterDays` (21) days, counted from the later
+  of `opened_at` and its last message (`domain/engine-lifecycle.ts`). A resting room is read-only: `roomAcceptsPosts` is false, so no reaction, Useful mark, find or
+  thread is accepted, no resident speaks (the router and the scene look need an open room), nobody is invited to it and none is added. The view says `status:
+  resting`. The one exception is a member's text message: `RULES.engine.wakeOnMessage` (true for an engine room, false for every other kind) makes `send` take it and
+  open the room again in the same transaction under the room's write lock (`RoomStore.wake`); `canPost` is true while the rule holds. The owner can turn the rule
+  off in `kinds.ts`.
+- **Deleted.** `ENGINE_LIFECYCLE.deleteRested` deletes a room that has rested `KS_ROOMS_RESTING_DELETE_DAYS` (60) days, and `deleteStaleForming` one that never opened
+  and whose invitations are long over. Both mark the room `deleted` and the purge removes its rows.
+- **Operator.** `engineOperator` (`adapters/engine-operator.ts`) hides one message, removes one person (their lease, place, marks and votes go, and they cannot come
+  back) and closes a room (`closed`: readable, no new message, join or top-up, and no longer one of anybody's three engine rooms). Each acts on an engine room only and
+  answers a word. Engine rooms have no moderator, so reports reach the operator.
+- **What counts for a person.** `READ_ENGINE_STANDING` counts the rooms a person is a member of that are not deleted or closed (resting counts); topics of rooms they
+  left or were removed from are kept so they are never matched on that topic again.
+
 ## Invite links, delete and purge (Rooms v6, #963, 5b, D-495)
 
 **Invite links** (`application/room-links.ts`, `domain/room-links.ts`, `adapters/postgres-links.ts`). They copy Social's friend invite links: the secret is `ksri_` and 32 random bytes in base64url (43 characters), only its SHA-256 is stored (`invite_links.token_hash`), the first answer to making one carries it (`delivery: available`) and the same command again, or any later read, never does, and the receipt holds no secret. Every miss on the preview read is the same `unavailable`.

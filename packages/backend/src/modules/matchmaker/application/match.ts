@@ -1,14 +1,7 @@
-import {
-  groupReaders,
-  topicKey,
-  type ProposedGroup,
-  type Reader,
-  type Relations,
-  type Topic,
-} from '../domain/grouping.js';
-import { qualify } from '../domain/qualify.js';
+import { groupReaders, type ProposedGroup, type Reader, type Relations, type Topic } from '../domain/grouping.js';
 import { INPUTS_STALE_MS, POOL_LIMIT } from '../domain/schedule.js';
-import type { MatchPorts, PoolRow } from './ports.js';
+import type { MatchPorts, PersonRef, PoolRow } from './ports.js';
+import { makeVisit } from './visit.js';
 
 /** What one nightly pass made. Counts for logs; no person, no topic and no reason. */
 export interface MatchResult {
@@ -18,35 +11,27 @@ export interface MatchResult {
   readonly visits: number;
   /** People who did not qualify when their own scope checked them. */
   readonly dropped: number;
-  /** The groups proposed, checked against every member's own scope. Rooms are written for them by the next step. */
+  /** The groups proposed, checked against every member's own scope. A room is written for each by `matchmaker.write-room`. */
   readonly groups: readonly ProposedGroup[];
+  /** Whom the members of those groups are, as a job names them: their universe, epoch and recording generation. IDs only. */
+  readonly people: ReadonlyMap<string, PersonRef>;
 }
 
 /** Worker consumer of the scheduled `matchmaker.match`. */
-export type Match = () => Promise<MatchResult>;
+export type Match = (options?: MatchOptions) => Promise<MatchResult>;
 
 /**
- * Friends one person's check reads. A person with more friends than this has friends among a group's strangers that the check
- * does not see; the group is then judged as if they were strangers, which can only let a group of mostly friends through.
+ * The operator's `force` narrows the pool to the accounts named and ranks nothing by closeness. Every other rule stays: opt-in, a
+ * claimed profile, recording, room for another engine room, blocks and the friends rule.
  */
-const FRIENDS_READ_LIMIT = 1000;
+export interface MatchOptions {
+  readonly only?: readonly string[];
+}
+
 /** Times the pass groups again after learning something about the people it grouped. Each round either learns or finishes. */
 const ROUNDS_MAX = 6;
 
-/** What one person's own scope said. */
-type Visit =
-  | { readonly kind: 'out' }
-  | {
-      readonly kind: 'in';
-      readonly avoided: ReadonlySet<string>;
-      readonly relations: readonly { readonly other: string; readonly friends: boolean; readonly blocked: boolean }[];
-    };
-
 const pairKey = (a: string, b: string): string => (a < b ? `${a}|${b}` : `${b}|${a}`);
-
-/** Whether an error is the personal root being held too long: the person is left for tonight and the pass goes on. */
-const isBusy = (error: unknown): boolean =>
-  typeof error === 'object' && error !== null && 'code' in error && error.code === 'SCOPE_BUSY';
 
 /**
  * The nightly pass (v6 5.3): it groups opted-in people who formed the same planet or star, and proposes the groups. It writes
@@ -67,7 +52,7 @@ const isBusy = (error: unknown): boolean =>
  * Nothing it returns says why anyone was matched: a group names its people and its topic.
  */
 export function makeMatch(p: MatchPorts): Match {
-  return async () => {
+  return async (options = {}) => {
     const now = p.now();
     const rules = p.rules();
     const catalogue = await p.catalogue.current();
@@ -80,7 +65,12 @@ export function makeMatch(p: MatchPorts): Match {
         concept.kind === (topic.kind === 'planet' ? 'topic' : 'system')
       );
     };
-    const pool = await p.pool.readPool({ freshSince: new Date(now.getTime() - INPUTS_STALE_MS), limit: POOL_LIMIT });
+    const only = options.only === undefined ? undefined : new Set(options.only);
+    const everyone = await p.pool.readPool({
+      freshSince: new Date(now.getTime() - INPUTS_STALE_MS),
+      limit: POOL_LIMIT,
+    });
+    const pool = only === undefined ? everyone : everyone.filter((row) => only.has(row.accountId));
     const rows = new Map<string, PoolRow>(pool.map((row) => [row.accountId, row]));
     const avoided = new Map<string, ReadonlySet<string>>();
     const visited = new Set<string>();
@@ -96,60 +86,24 @@ export function makeMatch(p: MatchPorts): Match {
       maxGroup: rules.maxGroup,
       seed,
       covered,
-      closeness: (a: string, b: string) => catalogue.closeness(a, b),
+      // A forced room is not ranked by how near its systems are.
+      closeness: (a: string, b: string) => (only === undefined ? catalogue.closeness(a, b) : undefined),
     };
 
+    const visitOf = makeVisit(p, 'matchmaker.match');
     /** One person's own scope: qualify them again and read their side of the pairs that are named. */
-    async function visit(row: PoolRow, others: readonly string[]): Promise<Visit> {
-      try {
-        const entered = await p.withScope(
-          {
-            universeId: row.universeId,
-            privacyEpoch: row.privacyEpoch,
-            actor: { kind: 'system', purpose: 'matchmaker.match' },
-          },
-          async (scope): Promise<Visit> => {
-            if ((await p.fenceOwn(scope)).kind !== 'active') return { kind: 'out' };
-            const gate = await p.fenceRecording(scope, row.recordingGeneration);
-            const optIn = await p.store.readOptIn(scope);
-            const standing = await p.readEngineStanding(scope, row.accountId);
-            const waiting = await p.store.waitingInvites(scope, row.accountId, now);
-            const verdict = qualify(
-              {
-                optedIn: optIn?.enabled === true,
-                recordingOn: gate.kind === 'recording',
-                profileClaimed: (await p.readPeople(scope, { accountIds: [row.accountId] })).length > 0,
-                formedPlanets: row.planetKeys.length,
-                // An invitation not yet answered is a room the person may be about to join: it holds a place.
-                engineRooms: standing.engineRooms + waiting,
-              },
-              rules,
-            );
-            if (verdict.kind !== 'qualified') return { kind: 'out' };
-            const friends =
-              others.length === 0
-                ? []
-                : (await p.readFriends(scope, row.accountId, { limit: FRIENDS_READ_LIMIT })).map((f) => f.accountId);
-            const blockedByMe = await p.readBlocked(scope, row.accountId, others);
-            // Server-only: it can only leave a pair out of a group.
-            const blockedMe = await p.readBlockers(scope, row.accountId, others);
-            return {
-              kind: 'in',
-              avoided: new Set(standing.topics.map(topicKey)),
-              relations: others.map((other) => ({
-                other,
-                friends: friends.includes(other),
-                blocked: blockedByMe.has(other) || blockedMe.has(other),
-              })),
-            };
-          },
-        );
-        return entered.kind === 'entered' ? entered.value : { kind: 'out' };
-      } catch (error) {
-        if (isBusy(error)) return { kind: 'out' };
-        throw error;
-      }
-    }
+    const visit = (row: PoolRow, others: readonly string[]) =>
+      visitOf(
+        {
+          universeId: row.universeId,
+          privacyEpoch: row.privacyEpoch,
+          accountId: row.accountId,
+          recordingGeneration: row.recordingGeneration,
+        },
+        others,
+        now,
+        rules,
+      );
 
     const readersNow = (): Reader[] =>
       pool
@@ -213,6 +167,17 @@ export function makeMatch(p: MatchPorts): Match {
       visits,
       dropped: dropped.size,
       groups: groups.filter(stands),
+      people: new Map(
+        pool.map((row): [string, PersonRef] => [
+          row.accountId,
+          {
+            universeId: row.universeId,
+            privacyEpoch: row.privacyEpoch,
+            accountId: row.accountId,
+            recordingGeneration: row.recordingGeneration,
+          },
+        ]),
+      ),
     };
   };
 }

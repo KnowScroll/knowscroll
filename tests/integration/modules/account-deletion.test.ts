@@ -645,38 +645,6 @@ describe('account deletion (real database)', () => {
       expect(await countWhere('ops.operator_sign_ins', 'account_id', erased.accountId)).toBe(1);
       expect(await countWhere('social.roster_entries', 'owner_account_id', friend.accountId)).toBe(1);
 
-      // Matching keeps the person's opt-in, a copy of what it reads of their map, and an invitation that waits (Rooms v6, #965).
-      await database.db
-        .insertInto('matchmaker.opt_ins')
-        .values({
-          universe_id: erased.universeId,
-          account_id: erased.accountId,
-          enabled: true,
-          notify_match: true,
-          changed_at: new Date(),
-          next_check_at: new Date(),
-        })
-        .execute();
-      await database.db
-        .insertInto('matchmaker.inputs')
-        .values({
-          universe_id: erased.universeId,
-          planet_keys: ['space.black-holes'],
-          system_keys: ['space'],
-          refreshed_at: new Date(),
-        })
-        .execute();
-      await database.db
-        .insertInto('matchmaker.invites')
-        .values({
-          invite_id: randomUUID(),
-          room_id: keptRoom,
-          account_id: erased.accountId,
-          universe_id: erased.universeId,
-          sent_at: new Date(),
-          expires_at: new Date(Date.now() + 3 * 86_400_000),
-        })
-        .execute();
       const before = await footprint(erased, address, erasedPerson.personId);
       const clearedBefore = await footprint(cleared, clearedAddress);
       // The test must have put something in every store it later finds empty.

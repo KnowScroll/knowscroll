@@ -3,10 +3,12 @@ import { RULES, type KindJoin, type RoomKind } from './kinds.js';
 /** Who may join a room, who may act in it, and what a moderator may do. No database, clock or crypto. */
 
 /**
- * A room's status. `deleted` is not here on purpose: a deleted room is hidden from everyone and refuses every command, so no
- * use case ever holds one. The adapters filter it out, and only the delete itself writes it.
+ * A room's status. `deleted` and `forming` are not here on purpose: a deleted room is hidden from everyone and refuses every command,
+ * and so is an engine room that is still being formed (written and invited, but not yet opened by two yeses), so no use case ever
+ * holds one. The adapters filter them out, and only the delete and the opening write them. `resting` is an engine room nobody has
+ * written in for a long time: it can be read, it takes no resident and no new person, and a member's message wakes it.
  */
-export type RoomStatus = 'open' | 'paused' | 'closed';
+export type RoomStatus = 'open' | 'paused' | 'closed' | 'resting';
 export type RoomRole = 'member' | 'moderator';
 
 /**
@@ -50,6 +52,15 @@ export function joinDecision(facts: JoinFacts): JoinDecision {
 
 /** Messages and new discussions: only while the room is open. A paused or closed room can still be read. */
 export const roomAcceptsPosts = (status: RoomStatus): boolean => status === 'open';
+
+/**
+ * Whether a message of a member may reach a room in this status: an open room takes it, and a resting room does when its kind says a
+ * message wakes it (`RULES.engine.wakeOnMessage`). Everything else about a resting room stays read-only.
+ */
+export const mayWake = (kind: RoomKind, status: RoomStatus): boolean =>
+  status === 'resting' && RULES[kind].wakeOnMessage;
+export const roomTakesMessage = (kind: RoomKind, status: RoomStatus): boolean =>
+  roomAcceptsPosts(status) || mayWake(kind, status);
 
 export const isModerator = (role: RoomRole): boolean => role === 'moderator';
 

@@ -4,11 +4,11 @@ import type { EngineStanding, ReadEngineStanding } from '../public.js';
 
 /**
  * The person's standing among the engine rooms: one query over their own membership rows. A room that was deleted counts for
- * nothing. The matchmaker asks it inside each person's own scope and never reads another person's membership.
+ * nothing, and a room the operator closed is no longer one of the person's rooms (it is read-only, and nobody is added to it). The matchmaker asks it inside each person's own scope and never reads another person's membership.
  */
 export const readEngineStanding: ReadEngineStanding = async (scope, accountId): Promise<EngineStanding> => {
   const rows = await sql<{ topic_kind: string; topic_id: string; current: boolean }>`
-    select room.topic_kind, room.topic_id, member.ended_at is null as current
+    select room.topic_kind, room.topic_id, (member.ended_at is null and room.status <> 'closed') as current
     from rooms.members member
     join rooms.rooms room on room.room_id = member.room_id
     where member.account_id = ${accountId}::uuid and room.kind = 'engine' and room.status <> 'deleted'

@@ -24,7 +24,7 @@ import type { CatalogueSnapshot } from '../../content/public.js';
 import { CARD_LIFE_MS, welcomeText } from '../domain/residents/away.js';
 import { nameOf, welcomingResident } from '../domain/residents/cast.js';
 import { RULES } from '../domain/kinds.js';
-import { isModerator, roomAcceptsPosts, type NotifySetting } from '../domain/membership.js';
+import { isModerator, roomTakesMessage, type NotifySetting } from '../domain/membership.js';
 import { linkWorks } from '../domain/room-links.js';
 import { strangerMayPreview } from '../domain/private-rooms.js';
 import { COUNT_FROM, hereOf } from '../domain/presence.js';
@@ -229,7 +229,8 @@ async function memberView(p: RoomPorts, scope: PersonalScopeTx, entered: Entered
     inhabitants: inhabitantsOf(room.cast),
     general: generalSummary!,
     discussions: summaries,
-    canPost: roomAcceptsPosts(room.status),
+    // A resting engine room says so (its status) and still takes a member's message, which wakes it.
+    canPost: roomTakesMessage(room.kind, room.status),
     you: { ...youOf(entered.member, room), ...linkOf(links, entered.member.accountId) },
     here,
     memberTotal,
@@ -493,7 +494,7 @@ export function makeRoomReads(p: RoomPorts) {
             status: 'ready',
             roomId: query.roomId,
             sort: query.sort,
-            canPost: roomAcceptsPosts(entered.standing.room.status),
+            canPost: roomTakesMessage(entered.standing.room.kind, entered.standing.room.status),
             topics: summaries.map((summary, index) => ({
               ...summary,
               usefulCount: ranked[index]!.usefulCount,

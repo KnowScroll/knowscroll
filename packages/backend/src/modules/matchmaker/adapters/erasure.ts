@@ -1,10 +1,12 @@
-import { sql } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import { declareErasure } from '../../../infrastructure/erasure/declaration.js';
 import { exportReading } from '../../../infrastructure/erasure/registry.js';
 import { deleteClearJobPayloads, deleteJobPayloads } from '../../../infrastructure/jobs/erasure.js';
+import { JOB_SCHEMA, deadLetterQueueName } from '../../../infrastructure/jobs/queues.js';
+import type { Database } from '../../../infrastructure/postgres/database.js';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import { clearCoreTransactionOf } from '../../../infrastructure/postgres/privacy-scope.js';
-import { refreshInputsQueue } from '../events.js';
+import { refreshInputsQueue, writeRoomQueue } from '../events.js';
 
 /**
  * Invitations first, then the opt-in and the inputs: none refers to another, but the order is the order they were made in.
@@ -22,6 +24,19 @@ const tables = ['invites', 'inputs', 'opt_ins'] as const;
  * The export holds whether matching is on and whether the person is told. The copy of their planets is a copy of their own map,
  * which the Geography export lists in words; an invitation points at a room, which belongs to the people in it.
  */
+/**
+ * The jobs that write a room name several people, each by universe, so the universe-keyed erasure of job payloads (which reads one
+ * `universeId`) does not find them. A Clear and an account deletion remove every such job, queued or kept, that names the universe.
+ */
+async function deleteGroupJobs(trx: Transaction<Database>, universeId: string): Promise<number> {
+  const names = [writeRoomQueue.name, deadLetterQueueName(writeRoomQueue.name)];
+  const result = await sql`delete from ${sql.table(`${JOB_SCHEMA}.job`)}
+    where name = any(${names}::text[]) and data -> 'members' @> ${JSON.stringify([{ universeId }])}::jsonb`.execute(
+    trx,
+  );
+  return Number(result.numAffectedRows ?? 0n);
+}
+
 export const matchmakerErasure = declareErasure({
   module: 'matchmaker',
   tables: tables.map((table) => ({ schema: 'matchmaker', table, ownerColumn: 'universe_id' })),
@@ -33,6 +48,11 @@ export const matchmakerErasure = declareErasure({
     {
       name: `pgboss/${refreshInputsQueue.name}`,
       description: 'Queued, active, settled and dead-lettered refreshes of one universe, by universe ID.',
+    },
+    {
+      name: `pgboss/${writeRoomQueue.name}`,
+      description:
+        'Queued, active, settled and dead-lettered jobs that write a room for a proposed group, by the universe IDs of its members.',
     },
   ],
 
@@ -46,6 +66,7 @@ export const matchmakerErasure = declareErasure({
       removed += Number(result.numAffectedRows ?? 0);
     }
     removed += await deleteJobPayloads(scope, [refreshInputsQueue.name]);
+    removed += await deleteGroupJobs(transactionOf(scope), scope.authority.universeId);
     return { module: 'matchmaker', status: 'completed', removed };
   },
 
@@ -61,6 +82,7 @@ export const matchmakerErasure = declareErasure({
         removed += Number(result.numAffectedRows ?? 0);
       }
       removed += await deleteClearJobPayloads(scope, [refreshInputsQueue.name]);
+      removed += await deleteGroupJobs(clearCoreTransactionOf(scope), scope.binding.universeId);
       return { module: 'matchmaker', status: 'completed', removed };
     },
   },

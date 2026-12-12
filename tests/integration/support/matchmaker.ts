@@ -1,6 +1,6 @@
 /** Matching over the test database: real use cases, real stores, the real Geography, Social and Rooms reads. No model, no queue consumer. */
 import { randomUUID } from 'node:crypto';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 import { expect } from 'vitest';
 import {
   fencePersonalRecording,
@@ -9,27 +9,46 @@ import {
 } from '@knowscroll/backend/infrastructure/postgres';
 import { accountAccessUseCases } from '@knowscroll/backend/modules/identity/nest-providers';
 import {
+  forceRoom,
+  inviteUseCases,
+  nightly,
   nightlyMatch,
   optInUseCases,
   refreshInputs,
+  settle,
   sweepInputs,
+  writeRoom,
 } from '@knowscroll/backend/modules/matchmaker/nest-providers';
-import type { MatchRules } from '@knowscroll/backend/modules/matchmaker';
-import { readEngineStanding } from '@knowscroll/backend/modules/rooms/nest-providers';
+import type { LifecycleRules, MatchRules, WriteRoomJob } from '@knowscroll/backend/modules/matchmaker';
+import { noticeRecorder } from '@knowscroll/backend/modules/notices/nest-providers';
+import { makeWriteEngineRoom } from '@knowscroll/backend/modules/rooms/nest-providers';
+import { readEngineStanding, readNoticeSubjects } from '@knowscroll/backend/modules/rooms/nest-providers';
 import {
   readBlockedAmong,
   readBlockersAmong,
   readFriendAccounts,
   readPublicPeople,
+  tellInboxes,
 } from '@knowscroll/backend/modules/social/nest-providers';
 import type { PgBoss } from 'pg-boss';
 import { catalogueOf } from './catalogue.js';
+import { fixtureModel } from './fixture-model.js';
+import type { FixtureScenario } from './fixture-model-port.js';
+import { roomScope, type RoomWorld } from './rooms.js';
 import { recordingPerson } from './recording-person.js';
 import { seedFriend, type Friend, type Friends } from './talk.js';
 import type { TestDatabase } from './database.js';
 import { geographyReader, seedAuthoredGeography, type AuthoredSystem } from './visit-world.js';
 
 export const MATCH_RULES: MatchRules = { minGroup: 4, maxGroup: 8, maxEngineRooms: 3 };
+/** The design's numbers: open at two yeses, an invitation lasts three days, five rooms a night, a rested room is kept 60 days. */
+export const LIFECYCLE_RULES: LifecycleRules = {
+  ...MATCH_RULES,
+  openAt: 2,
+  inviteDays: 3,
+  roomsPerNight: 5,
+  restingDeleteDays: 60,
+};
 export const version = 'matchmaker.v1' as const;
 
 /** Systems and planets in the shape the authored geography takes: `earth.seasons` is a planet of the `earth` system. */
@@ -162,6 +181,145 @@ export function matchmakerWorld(
           ...(options.answer === undefined ? {} : { answer: options.answer, answered_at: clock.now }),
         })
         .execute();
+    },
+  };
+}
+
+/** A room the model wrote: every word passes `checkRoomDraft` for the people the tests make. */
+export const roomDraft = (changes: Record<string, unknown> = {}) => ({
+  name: 'Black Hole Hours',
+  description: 'A quiet room for people who keep coming back to this idea.',
+  look: {
+    palette: { ground: 'midnight', accent: 'sun', ink: 'cream' },
+    emblem: { frame: 'circle', glyph: 'ringed-planet' },
+    motif: 'star-field',
+    motion: 'twinkle',
+    cast: { explainer: 'star', skeptic: 'hourglass' },
+  },
+  residents: [
+    {
+      role: 'explainer',
+      name: 'Vega',
+      voice: 'Explains plainly, one clear example at a time.',
+      interests: ['Plain explanations', 'Where an idea comes from'],
+      colour: 'mint',
+    },
+    {
+      role: 'skeptic',
+      name: 'Rook',
+      voice: 'Pushes back politely when a claim goes too far.',
+      interests: ['Strong claims'],
+      colour: 'coral',
+    },
+  ],
+  ...changes,
+});
+export const writer = (draft: unknown = roomDraft()): FixtureScenario => ({
+  kind: 'success',
+  text: JSON.stringify(draft),
+});
+
+/** The matchmaker's whole life of an engine room over the test database: the nightly pass, the writer, the invitations, the settle. */
+export function matchmakerRoomsWorld(
+  database: TestDatabase<Database>,
+  world: RoomWorld,
+  matching: ReturnType<typeof matchmakerWorld>,
+  options: { readonly rules?: Partial<LifecycleRules> } = {},
+) {
+  const db: Kysely<Database> = database.db;
+  const clock = world.clock;
+  const access = accountAccessUseCases({ db, lockTimeoutMs: 10_000 });
+  const withScope = makeWithPersonalScope(db, { lockTimeoutMs: 10_000 });
+  const now = () => clock.now;
+  const rules: LifecycleRules = { ...LIFECYCLE_RULES, ...options.rules };
+  const notices = noticeRecorder({
+    withScope,
+    fenceOwn: access.fenceOwnAccount,
+    readSubjects: readNoticeSubjects,
+    readPeople: readPublicPeople,
+    readBlocked: readBlockedAmong,
+    tellInboxes,
+    now,
+  });
+  const deps = {
+    db,
+    withScope,
+    fenceOwn: access.fenceOwnAccount,
+    fenceRecording: fencePersonalRecording,
+    readPeople: readPublicPeople,
+    readFriends: readFriendAccounts,
+    readBlocked: readBlockedAmong,
+    readBlockers: readBlockersAmong,
+    readEngineStanding,
+    notices,
+    lifecycle: world.lifecycle,
+    rules: () => rules,
+    now,
+  };
+  const catalogue = catalogueOf(db);
+  const invites = inviteUseCases({
+    db,
+    withScope,
+    fenceOwn: access.fenceOwnAccount,
+    readPeople: readPublicPeople,
+    rooms: world.engine,
+    catalogue,
+    // The test world's own queue, which also records what the use cases queue.
+    enqueue: (scope, queue, payload, enqueueOptions) => world.enqueue(scope, queue, payload, enqueueOptions),
+    openAt: rules.openAt,
+    now,
+  });
+  const boss = world.boss;
+  /** The scripted writer's calls, so a test can say how many were paid for. */
+  const calls: string[] = [];
+  /** What the writer's requests said, system and user: for a test of what the model is told. */
+  const prompts: string[] = [];
+  const written = (script: () => FixtureScenario = () => writer()) => {
+    const model = fixtureModel(
+      (_sequence, call) => {
+        calls.push('write');
+        prompts.push(`${call.request.system}\n${call.request.user}`);
+        return script();
+      },
+      { label: 'room-writer' },
+    );
+    const { harness, withScope: withRoomScope } = roomScope(db, model);
+    return writeRoom({
+      ...deps,
+      catalogue,
+      writeRoom: makeWriteEngineRoom({ harness, withRoomScope, generation: 1 }),
+    });
+  };
+  const matchOf = nightlyMatch({
+    db,
+    withScope,
+    fenceOwn: access.fenceOwnAccount,
+    fenceRecording: fencePersonalRecording,
+    readPeople: readPublicPeople,
+    readFriends: readFriendAccounts,
+    readBlocked: readBlockedAmong,
+    readBlockers: readBlockersAmong,
+    readEngineStanding,
+    catalogue,
+    rules: () => rules,
+    now,
+  });
+  const nightlyPass = (writing = true) => nightly({ db, boss, match: matchOf, writing, rules: () => rules, now })();
+  return {
+    rules,
+    invites,
+    calls,
+    prompts,
+    nightly: nightlyPass,
+    match: matchOf,
+    written,
+    settle: () => settle({ ...deps, rooms: world.engine })(),
+    force: (writing = true) => forceRoom({ db, boss, writing, match: matchOf }),
+    /** The jobs the nightly pass queued, oldest first. */
+    async queued(): Promise<WriteRoomJob[]> {
+      const rows = await sql<{ data: WriteRoomJob }>`
+        select data from pgboss.job where name = 'matchmaker.write-room' order by created_on, id`.execute(db);
+      return rows.rows.map((row) => row.data);
     },
   };
 }

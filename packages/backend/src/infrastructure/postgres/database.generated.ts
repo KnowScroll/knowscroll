@@ -1240,8 +1240,11 @@ export interface MatchmakerInvites {
   answered_at: Timestamp | null;
   expires_at: Timestamp;
   invite_id: string;
+  joined_at: Timestamp | null;
   room_id: string;
   sent_at: Timestamp;
+  topic_id: string | null;
+  topic_kind: string | null;
   universe_id: string;
 }
 
@@ -2213,6 +2216,8 @@ export interface RoomsRooms {
   kind: string;
   maker_account_id: string | null;
   name: string;
+  opened_at: Timestamp | null;
+  rested_at: Timestamp | null;
   room_id: string;
   slug: string;
   status: Generated<string>;

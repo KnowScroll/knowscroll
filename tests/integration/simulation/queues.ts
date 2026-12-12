@@ -59,6 +59,10 @@ export const NOT_DRAINED: Readonly<Record<string, string>> = {
   'matchmaker.sweep-inputs': 'scheduled: opted-in people are matched into rooms, which is not reading activity',
   'matchmaker.refresh-inputs': 'scheduled: opted-in people are matched into rooms, which is not reading activity',
   'matchmaker.match': 'scheduled nightly: strangers are grouped into rooms, which is not reading activity',
+  'matchmaker.write-room': 'writing an engine room for a proposed group is room housekeeping, not reading',
+  'matchmaker.force-room': 'an operator makes one engine room now for named test accounts, which is not reading',
+  'matchmaker.settle':
+    'scheduled: engine rooms are opened, topped up, rested and deleted, which is not reading activity',
   'composer.prune-decisions': 'maintenance sweep on a timer (every 30 minutes): stored decisions past their expiry',
   'experience.prune-cover-outcomes':
     'maintenance sweep on a timer (every 30 minutes): cover outcomes past their 30-day life',

@@ -3,7 +3,9 @@ import { Implement, implement } from '@orpc/nest';
 import type { Request } from 'express';
 import { apiContract } from '@knowscroll/contracts';
 import {
+  MATCHMAKER_INVITES,
   MATCHMAKER_OPT_IN,
+  type MatchmakerInviteUseCases,
   type MatchmakerOptInUseCases,
   type MatchmakerResult,
 } from '@knowscroll/backend/modules/matchmaker';
@@ -28,13 +30,16 @@ function value<T>(result: MatchmakerResult<T>): T {
 }
 
 /**
- * `/v1/matchmaker/*`: the person's own opt-in to being matched into engine rooms, and the "Tell me when I'm matched" switch (Rooms v6,
- * #965). Handlers only authenticate (the scope guard already admitted the caller) and map the use cases' outcomes; authority is
+ * `/v1/matchmaker/*`: the person's own opt-in to being matched into engine rooms, the "Tell me when I'm matched" switch, and the
+ * invitations a written room sends and their answers (Rooms v6, #965). Handlers only authenticate (the scope guard already admitted the caller) and map the use cases' outcomes; authority is
  * rechecked inside each use case. Every answer is private and never cached, and none says how anyone is matched.
  */
 @Controller()
 export class MatchmakerController {
-  constructor(@Inject(MATCHMAKER_OPT_IN) private readonly useCases: MatchmakerOptInUseCases) {}
+  constructor(
+    @Inject(MATCHMAKER_OPT_IN) private readonly useCases: MatchmakerOptInUseCases,
+    @Inject(MATCHMAKER_INVITES) private readonly invites: MatchmakerInviteUseCases,
+  ) {}
 
   @Header('Cache-Control', 'private, no-store')
   @Implement(apiContract.matchmaker.readOptIn)
@@ -49,6 +54,22 @@ export class MatchmakerController {
   setOptInRoute(@Req() request: Request) {
     return implement(apiContract.matchmaker.setOptIn).handler(async ({ input }) =>
       value(await this.useCases.set(authorityOf(admittedCaller(request)), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.matchmaker.readInvites)
+  readInvitesRoute(@Req() request: Request) {
+    return implement(apiContract.matchmaker.readInvites).handler(async ({ input }) =>
+      value(await this.invites.read(authorityOf(admittedCaller(request)), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.matchmaker.answerInvite)
+  answerInviteRoute(@Req() request: Request) {
+    return implement(apiContract.matchmaker.answerInvite).handler(async ({ input }) =>
+      value(await this.invites.answer(authorityOf(admittedCaller(request)), input)),
     );
   }
 }

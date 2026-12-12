@@ -424,11 +424,19 @@ describe('process configuration', () => {
     const worker = (extra: Record<string, string>) =>
       readWorkerConfig({ DATABASE_URL: secretUrl, KS_WORLD: 'local', ...extra });
     // The starting values equal the matchmaker's own defaults (4 to 8 readers, three engine rooms a person).
-    expect(worker({}).matchmaker).toEqual({ minGroup: 4, maxGroup: 8, maxEngineRooms: 3 });
+    expect(worker({}).matchmaker).toEqual({
+      minGroup: 4,
+      maxGroup: 8,
+      maxEngineRooms: 3,
+      openAt: 2,
+      inviteDays: 3,
+      roomsPerNight: 5,
+    });
+    expect(worker({}).roomRestingDeleteDays).toBe(60);
     expect(
       worker({ KS_MATCHMAKER_MIN_GROUP: '3', KS_MATCHMAKER_MAX_GROUP: '6', KS_MATCHMAKER_MAX_ENGINE_ROOMS: '2' })
         .matchmaker,
-    ).toEqual({ minGroup: 3, maxGroup: 6, maxEngineRooms: 2 });
+    ).toEqual({ minGroup: 3, maxGroup: 6, maxEngineRooms: 2, openAt: 2, inviteDays: 3, roomsPerNight: 5 });
     for (const name of ['KS_MATCHMAKER_MIN_GROUP', 'KS_MATCHMAKER_MAX_GROUP', 'KS_MATCHMAKER_MAX_ENGINE_ROOMS'])
       for (const bad of ['0', '-1', '2.5', 'many', '21'])
         expect(configurationError(() => worker({ [name]: bad })).problems, `${name}=${bad}`).toHaveLength(1);
@@ -440,6 +448,38 @@ describe('process configuration', () => {
     expect(configurationError(() => worker({ KS_MATCHMAKER_MIN_GROUP: '1' })).problems).toEqual([
       'KS_MATCHMAKER_MIN_GROUP: must_be_at_least_two',
     ]);
+  });
+
+  it('reads when an engine room opens, how long an invitation and a rested room last, and how many rooms a night writes', () => {
+    const worker = (extra: Record<string, string>) =>
+      readWorkerConfig({ DATABASE_URL: secretUrl, KS_WORLD: 'local', ...extra });
+    expect(
+      worker({
+        KS_MATCHMAKER_OPEN_AT: '3',
+        KS_MATCHMAKER_INVITE_DAYS: '5',
+        KS_MATCHMAKER_ROOMS_PER_NIGHT: '2',
+        KS_ROOMS_RESTING_DELETE_DAYS: '30',
+      }),
+    ).toMatchObject({
+      matchmaker: { openAt: 3, inviteDays: 5, roomsPerNight: 2 },
+      roomRestingDeleteDays: 30,
+    });
+    for (const name of [
+      'KS_MATCHMAKER_OPEN_AT',
+      'KS_MATCHMAKER_INVITE_DAYS',
+      'KS_MATCHMAKER_ROOMS_PER_NIGHT',
+      'KS_ROOMS_RESTING_DELETE_DAYS',
+    ])
+      for (const bad of ['0', '-1', '2.5', 'many'])
+        expect(configurationError(() => worker({ [name]: bad })).problems, `${name}=${bad}`).toHaveLength(1);
+    // A room cannot need more yeses than it holds people.
+    expect(configurationError(() => worker({ KS_MATCHMAKER_OPEN_AT: '5' })).problems).toEqual([
+      'KS_MATCHMAKER_OPEN_AT: must_not_exceed_min_group',
+    ]);
+    const api = (extra: Record<string, string>) =>
+      readApiConfig({ ...production, DATABASE_URL: secretUrl, PORT: '4330', ...release, ...extra });
+    expect(api({}).matchmakerOpenAt).toBe(2);
+    expect(api({ KS_MATCHMAKER_OPEN_AT: '3' }).matchmakerOpenAt).toBe(3);
   });
 
   it('keeps half of every daily cap for roles a person asks for, and reads the share as whole percent', () => {

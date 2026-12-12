@@ -24,6 +24,11 @@ export interface KindRules {
   readonly maxMembers: number | null;
   /** Quiet days after which the room rests; none for a room that never does. */
   readonly restAfterDays: number | null;
+  /**
+   * Whether a member's message wakes a resting room (the design draws a resting room "read-only", the board says members "can still read
+   * it and wake it"; the owner decides, so it is one rule here that can flip). Only a kind that rests has a use for it.
+   */
+  readonly wakeOnMessage: boolean;
   /** The most engine rooms one person is in at once. */
   readonly perPerson?: number;
   /** The most private rooms one person may make. A setting (`KS_ROOMS_PRIVATE_PER_MAKER`). */
@@ -46,6 +51,7 @@ export const RULES: Readonly<Record<RoomKind, KindRules>> = {
     care: 'operator',
     maxMembers: 8,
     restAfterDays: 21,
+    wakeOnMessage: true,
     perPerson: 3,
   },
   private: {
@@ -55,6 +61,7 @@ export const RULES: Readonly<Record<RoomKind, KindRules>> = {
     care: 'maker',
     maxMembers: PRIVATE_ROOM_DEFAULTS.maxMembers,
     restAfterDays: null,
+    wakeOnMessage: false,
     perMaker: PRIVATE_ROOM_DEFAULTS.perMaker,
   },
   library: {
@@ -64,6 +71,7 @@ export const RULES: Readonly<Record<RoomKind, KindRules>> = {
     care: 'moderator',
     maxMembers: null,
     restAfterDays: null,
+    wakeOnMessage: false,
   },
 };
 

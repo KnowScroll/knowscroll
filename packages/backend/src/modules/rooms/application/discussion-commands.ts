@@ -21,7 +21,7 @@ import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.j
 import { planReaction, resolveReplyTarget, type ReactionStore } from '../../messages/public.js';
 import { NOT_COVERED_LINE } from '../domain/residents/answer-support.js';
 import { closesAtOf, debateStartProblem } from '../domain/debate.js';
-import { roomAcceptsPosts } from '../domain/membership.js';
+import { mayWake, roomAcceptsPosts } from '../domain/membership.js';
 import { titleFrom } from '../domain/titles.js';
 import { usefulRefusal } from '../domain/useful.js';
 import { usefulEarnsStar } from '../domain/sky.js';
@@ -288,7 +288,10 @@ export function makeDiscussionCommands(p: RoomPorts) {
         mode: command.body.kind === 'text' ? 'write' : 'read',
         async decide({ scope, entered, now }) {
           const { lock, owner, standing } = entered;
-          if (!roomAcceptsPosts(standing.room.status)) return refuse('unavailable');
+          // A resting engine room takes a member's words and wakes (`RULES.engine.wakeOnMessage`); nothing else wakes it.
+          const waking = mayWake(standing.room.kind, standing.room.status);
+          if (waking ? command.body.kind !== 'text' : !roomAcceptsPosts(standing.room.status))
+            return refuse('unavailable');
           const found = await discussionOf(lock, command.discussionId);
           if (found.kind === 'refused') return found;
           const body = command.body;
@@ -309,6 +312,8 @@ export function makeDiscussionCommands(p: RoomPorts) {
           );
           if (target.kind === 'unavailable') return refuse('unavailable');
           return ok(async () => {
+            // The room is open again before the message is stored, in the same transaction and under the same write lock.
+            if (waking) await p.rooms.wake(lock);
             const messageId = p.newId();
             const starterGreeting = body.kind === 'text' && found.value.kind === 'general' && isGreetingOnly(body.text);
             const previousHumanAt = starterGreeting ? await p.discussions.lastMessageAt(lock) : undefined;

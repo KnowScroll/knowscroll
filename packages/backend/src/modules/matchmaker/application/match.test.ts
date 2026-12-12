@@ -123,7 +123,11 @@ function world(
       Promise.resolve({ engineRooms: owner(scope).engineRooms, topics: owner(scope).rooms }),
     store: {
       readOptIn: (scope: PersonalScopeTx) => Promise.resolve(owner(scope).optedIn ? optedIn : undefined),
-      waitingInvites: (scope: PersonalScopeTx) => Promise.resolve(owner(scope).waiting),
+      readInputs: (scope: PersonalScopeTx) =>
+        Promise.resolve({ planetKeys: owner(scope).planets, systemKeys: owner(scope).systems }),
+      // Each unanswered invitation holds a place: only how many matters to the match, so each is a bare row.
+      waitingInvites: (scope: PersonalScopeTx) =>
+        Promise.resolve(Array.from({ length: owner(scope).waiting }, () => ({}) as never)),
     } as unknown as MatchPorts['store'],
     pool: {
       readPool: (query) => {
@@ -336,7 +340,13 @@ describe('the nightly match (v6 5.3)', () => {
   });
 
   it('proposes nothing from an empty pool', async () => {
-    expect(await makeMatch(world([]).ports)()).toEqual({ considered: 0, visits: 0, dropped: 0, groups: [] });
+    expect(await makeMatch(world([]).ports)()).toEqual({
+      considered: 0,
+      visits: 0,
+      dropped: 0,
+      groups: [],
+      people: new Map(),
+    });
   });
 
   it('says nothing of why anyone was matched: a group names its people and its topic only', async () => {

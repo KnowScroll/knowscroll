@@ -97,7 +97,12 @@ export const SCENE_LOOK_SLOT_MS = 2 * 60_000;
  * Called in the transaction of the beat, so the job and the lease commit together or not at all. The code that makes an engine room
  * (v6 PR 7) calls it too, right after the room and its cast exist, so the first person who arrives is welcomed without waiting a beat.
  */
-export async function scheduleSceneLook(p: RoomPorts, scope: PersonalScopeTx, room: RoomRow, now: Date): Promise<void> {
+export async function scheduleSceneLook(
+  p: Pick<RoomPorts, 'residentsEnabled' | 'enqueueSceneDue'>,
+  scope: PersonalScopeTx,
+  room: Pick<RoomRow, 'roomId' | 'kind' | 'status'> & { readonly cast: readonly unknown[] },
+  now: Date,
+): Promise<void> {
   if (!p.residentsEnabled || !RULES[room.kind].residents || room.cast.length === 0) return;
   if (!roomAcceptsPosts(room.status)) return;
   await p.enqueueSceneDue(scope, {

@@ -138,6 +138,8 @@ export interface ApiConfig extends ReleaseIdentity {
   readonly privateRooms: { readonly maxMembers: number; readonly perMaker: number };
   /** `KS_ROOMS_INVITE_LINK_DAYS`: how long a private room's invite link works (7). */
   readonly roomInviteLinkDays: number;
+  /** `KS_MATCHMAKER_OPEN_AT`: how many yeses open an engine room (2). The API opens a room when a person's yes makes this many. */
+  readonly matchmakerOpenAt: number;
   /**
    * What the residents of a room may spend unprompted (v6 5.5): `KS_ROOMS_RESIDENT_TURNS_PER_MESSAGE` (0.34, about one turn for
    * three human messages) and `KS_ROOMS_RESIDENT_TURNS_PER_PERSON_HOUR` (2, for each hour one person has the room open). The API
@@ -234,7 +236,15 @@ export interface WorkerConfig extends ReleaseIdentity {
     readonly minGroup: number;
     readonly maxGroup: number;
     readonly maxEngineRooms: number;
+    /** `KS_MATCHMAKER_OPEN_AT` (2): how many yeses open a room, for the settle that opens a room two people answered at once. */
+    readonly openAt: number;
+    /** `KS_MATCHMAKER_INVITE_DAYS` (3): how long an invitation lasts. */
+    readonly inviteDays: number;
+    /** `KS_MATCHMAKER_ROOMS_PER_NIGHT` (5): the most rooms the nightly pass writes, since a room nobody joins still cost a model call. */
+    readonly roomsPerNight: number;
   };
+  /** `KS_ROOMS_RESTING_DELETE_DAYS` (60): how long a resting engine room is kept before it is deleted. */
+  readonly roomRestingDeleteDays: number;
   readonly database: DatabaseSettings;
   readonly shutdownGraceMs: number;
   /** Personal-scope lock wait; always shorter than the statement timeout. */
@@ -597,6 +607,7 @@ export function readApiConfig(env: Environment): ApiConfig {
       KS_ROOMS_PRIVATE_MAX_MEMBERS: positiveInteger(ROOM_PRIVATE_MEMBERS_DEFAULT, ROOM_PRIVATE_MEMBERS_MAX),
       KS_ROOMS_PRIVATE_PER_MAKER: positiveInteger(ROOM_PRIVATE_PER_MAKER_DEFAULT, ROOM_PRIVATE_PER_MAKER_MAX),
       KS_ROOMS_INVITE_LINK_DAYS: positiveInteger(7, 90),
+      KS_MATCHMAKER_OPEN_AT: positiveInteger(2, 8),
       ...roomResidentAllowanceVariables,
       KS_COMPOSER_POLICY: composerPolicyVariable,
     }),
@@ -629,6 +640,7 @@ export function readApiConfig(env: Environment): ApiConfig {
       'KS_ROOMS_PRIVATE_MAX_MEMBERS',
       'KS_ROOMS_PRIVATE_PER_MAKER',
       'KS_ROOMS_INVITE_LINK_DAYS',
+      'KS_MATCHMAKER_OPEN_AT',
       ...Object.keys(roomResidentAllowanceVariables),
       'KS_COMPOSER_POLICY',
     ]),
@@ -685,6 +697,7 @@ export function readApiConfig(env: Environment): ApiConfig {
     roomStarsPerDay: parsed.KS_ROOMS_STARS_PER_DAY,
     privateRooms: { maxMembers: parsed.KS_ROOMS_PRIVATE_MAX_MEMBERS, perMaker: parsed.KS_ROOMS_PRIVATE_PER_MAKER },
     roomInviteLinkDays: parsed.KS_ROOMS_INVITE_LINK_DAYS,
+    matchmakerOpenAt: parsed.KS_MATCHMAKER_OPEN_AT,
     roomResidentAllowance: {
       perMessage: parsed.KS_ROOMS_RESIDENT_TURNS_PER_MESSAGE,
       perPersonHour: parsed.KS_ROOMS_RESIDENT_TURNS_PER_PERSON_HOUR,
@@ -1195,6 +1208,10 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
         KS_MATCHMAKER_MIN_GROUP: positiveInteger(4, 20),
         KS_MATCHMAKER_MAX_GROUP: positiveInteger(8, 20),
         KS_MATCHMAKER_MAX_ENGINE_ROOMS: positiveInteger(3, 20),
+        KS_MATCHMAKER_OPEN_AT: positiveInteger(2, 8),
+        KS_MATCHMAKER_INVITE_DAYS: positiveInteger(3, 30),
+        KS_MATCHMAKER_ROOMS_PER_NIGHT: positiveInteger(5, 100),
+        KS_ROOMS_RESTING_DELETE_DAYS: positiveInteger(60, 3650),
         KS_DB_POOL_MAX: positiveInteger(5, 100),
         KS_SHUTDOWN_GRACE_SECONDS: positiveInteger(20, 300),
         KS_SCOPE_LOCK_TIMEOUT_MS: positiveInteger(5_000, 60_000),
@@ -1227,6 +1244,10 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
         'KS_MATCHMAKER_MIN_GROUP',
         'KS_MATCHMAKER_MAX_GROUP',
         'KS_MATCHMAKER_MAX_ENGINE_ROOMS',
+        'KS_MATCHMAKER_OPEN_AT',
+        'KS_MATCHMAKER_INVITE_DAYS',
+        'KS_MATCHMAKER_ROOMS_PER_NIGHT',
+        'KS_ROOMS_RESTING_DELETE_DAYS',
         'DATABASE_URL',
         'KS_DB_STATEMENT_TIMEOUT_MS',
         'KS_DB_POOL_MAX',
@@ -1246,6 +1267,11 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
     [
       parsed.KS_MATCHMAKER_MIN_GROUP > parsed.KS_MATCHMAKER_MAX_GROUP,
       'KS_MATCHMAKER_MIN_GROUP: must_not_exceed_max_group',
+    ],
+    [
+      // Reported once: a group below two is already refused above.
+      parsed.KS_MATCHMAKER_MIN_GROUP >= 2 && parsed.KS_MATCHMAKER_OPEN_AT > parsed.KS_MATCHMAKER_MIN_GROUP,
+      'KS_MATCHMAKER_OPEN_AT: must_not_exceed_min_group',
     ],
   ]);
   return {
@@ -1282,7 +1308,11 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
       minGroup: parsed.KS_MATCHMAKER_MIN_GROUP,
       maxGroup: parsed.KS_MATCHMAKER_MAX_GROUP,
       maxEngineRooms: parsed.KS_MATCHMAKER_MAX_ENGINE_ROOMS,
+      openAt: parsed.KS_MATCHMAKER_OPEN_AT,
+      inviteDays: parsed.KS_MATCHMAKER_INVITE_DAYS,
+      roomsPerNight: parsed.KS_MATCHMAKER_ROOMS_PER_NIGHT,
     },
+    roomRestingDeleteDays: parsed.KS_ROOMS_RESTING_DELETE_DAYS,
     database: databaseSettings(parsed, `knowscroll-worker-${release.world}`, parsed.KS_DB_POOL_MAX),
     shutdownGraceMs: parsed.KS_SHUTDOWN_GRACE_SECONDS * 1000,
     scopeLockTimeoutMs: parsed.KS_SCOPE_LOCK_TIMEOUT_MS,

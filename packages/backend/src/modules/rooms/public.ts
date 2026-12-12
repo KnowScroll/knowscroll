@@ -393,3 +393,27 @@ export interface EngineStanding {
  */
 export type ReadEngineStanding = (scope: PersonalScopeTx, accountId: string) => Promise<EngineStanding>;
 export const READ_ENGINE_STANDING = Symbol('rooms.readEngineStanding');
+
+/**
+ * What the matchmaker may do to an engine room inside a person's own scope (v6 5.3): read the card of a room that is being formed or
+ * is open, and let people in, opening a forming room. Bound by the API, where a person answers an invitation.
+ */
+export type { AdmitOutcome, EngineRoomCard, EngineRooms } from './application/engine-rooms.js';
+export const ENGINE_ROOMS = Symbol('rooms.engineRooms');
+
+/**
+ * What the matchmaker and the operator may do to an engine room's life, with no personal scope (v6 5.3): store a room that is being
+ * formed, delete it when it never opens, rest a quiet room, delete a rested one and list the open rooms that need someone. Bound by
+ * the worker.
+ */
+export type { EngineLifecycle, FormingRoom, OpenEngineRoom } from './application/engine-rooms.js';
+export const ENGINE_LIFECYCLE = Symbol('rooms.engineLifecycle');
+
+/**
+ * The room writer (v6 5.3): one model call that writes an engine room's name, description, look and residents from the topic's title and
+ * description alone, with every word checked by code. Registered only where the worker holds the rooms grant
+ * (`KS_REASONING_ROOM_ENABLED`). Never called inside a transaction.
+ */
+export type { CheckedRoom, RoomDraftFacts } from './application/room-writer-check.js';
+export type { RoomTopicText, WriteEngineRoom, WriteRoomOutcome } from './application/room-writer.js';
+export const WRITE_ENGINE_ROOM = Symbol('rooms.writeEngineRoom');

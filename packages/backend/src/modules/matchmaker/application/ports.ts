@@ -6,9 +6,11 @@ import type {
 } from '../../identity/public.js';
 import type { ReadGeographySceneInput } from '../../geography/public.js';
 import type { Catalogue } from '../../content/public.js';
-import type { ReadEngineStanding } from '../../rooms/public.js';
+import type { EngineLifecycle, EngineRooms, ReadEngineStanding, WriteEngineRoom } from '../../rooms/public.js';
+import type { Notices } from '../../notices/public.js';
 import type { ReadBlockedAmong, ReadBlockersAmong, ReadFriendAccounts, ReadPublicPeople } from '../../social/public.js';
 import type { MatchInputs } from '../domain/inputs.js';
+import type { Topic } from '../domain/grouping.js';
 
 /**
  * `profile_required`: matching needs a claimed sharing profile and the person has none. It is the one refusal that tells the person
@@ -52,8 +54,90 @@ export interface MatchmakerStore {
   deleteInputs(scope: PersonalScopeTx): Promise<void>;
   /** Moves the next refresh of an opted-in universe; changes nothing else. */
   scheduleCheck(scope: PersonalScopeTx, at: Date): Promise<void>;
-  /** Invitations the person has not answered and that have not lapsed. */
-  waitingInvites(scope: PersonalScopeTx, accountId: string, now: Date): Promise<number>;
+  /** The person's copy of what matching reads; none while they are off or before the first refresh. */
+  readInputs(scope: PersonalScopeTx): Promise<MatchInputs | undefined>;
+  /**
+   * Invitations that hold one of the person's places among their engine rooms: not lapsed, and either unanswered or answered yes
+   * with the room not yet open (`holdsPlace`). They count with the rooms the person is in, so a person cannot be matched past the
+   * limit while their invitations wait.
+   */
+  waitingInvites(scope: PersonalScopeTx, accountId: string, now: Date): Promise<readonly InviteRow[]>;
+}
+
+/** The person that a job names: the universe and its epoch, the account and the recording generation the pass saw. IDs only. */
+export interface PersonRef {
+  readonly universeId: string;
+  readonly privacyEpoch: number;
+  readonly accountId: string;
+  readonly recordingGeneration: number;
+}
+
+/** How long invitations last, when a room opens, how many rooms a night writes and how long a rested room is kept (settings, `KS_MATCHMAKER_*`, `KS_ROOMS_RESTING_DELETE_DAYS`). */
+export interface LifecycleRules extends MatchRules {
+  readonly openAt: number;
+  readonly inviteDays: number;
+  readonly roomsPerNight: number;
+  readonly restingDeleteDays: number;
+}
+
+/** One invitation as the matchmaker stores it (migrations 0147 and 0148). */
+export interface InviteRow {
+  readonly inviteId: string;
+  readonly roomId: string;
+  readonly accountId: string;
+  readonly universeId: string;
+  readonly sentAt: Date;
+  readonly expiresAt: Date;
+  readonly answer: 'yes' | 'no' | undefined;
+  readonly answeredAt: Date | undefined;
+  /** When the person became a member of the room; none until then. */
+  readonly joinedAt: Date | undefined;
+  /** The room's own topic; none for an invitation written before migration 0148. */
+  readonly topic: Topic | undefined;
+}
+
+export type NewInvite = Pick<InviteRow, 'inviteId' | 'roomId' | 'sentAt' | 'expiresAt'> & { readonly topic: Topic };
+
+/** What asking one person into a room came to. `exists`: they had been asked already, so nothing was written twice. */
+export type InviteOutcome = 'invited' | 'exists' | 'out';
+
+/** A yes-sayer to enter the scope of, to open a room two people said yes to at once. */
+export interface ReadyRoom {
+  readonly roomId: string;
+  readonly person: Pick<PersonRef, 'universeId' | 'privacyEpoch' | 'accountId'>;
+}
+
+/**
+ * Matchmaker's invitations. The scope methods run inside the caller's open personal scope; the rest read and delete Matchmaker's own
+ * rows by room, with no scope, for the settle that works on rooms and not on a person.
+ */
+export interface InviteStore {
+  /** Stores an invitation for the scope's universe; one for a person and room only. */
+  insert(scope: PersonalScopeTx, accountId: string, invite: NewInvite): Promise<'inserted' | 'exists'>;
+  /** The caller's invitations that wait: not lapsed, unanswered or answered yes, and not yet joined, oldest first. */
+  waiting(scope: PersonalScopeTx, accountId: string, now: Date): Promise<readonly InviteRow[]>;
+  /** The caller's invitation by ID; none for another person's or an unknown one. */
+  byId(scope: PersonalScopeTx, accountId: string, inviteId: string): Promise<InviteRow | undefined>;
+  /** Records the answer and when it was given. */
+  setAnswer(scope: PersonalScopeTx, inviteId: string, answer: 'yes' | 'no', now: Date): Promise<void>;
+  /** Every invitation of one room, whoever it went to, in the scope's own transaction. */
+  ofRoom(scope: PersonalScopeTx, roomId: string): Promise<readonly InviteRow[]>;
+  /** Marks these people's invitations to the room as joined. */
+  markJoined(scope: PersonalScopeTx, roomId: string, accountIds: readonly string[], now: Date): Promise<void>;
+  /** Rooms whose invitations have all lapsed with nobody joined, at most `limit`. */
+  lapsedRooms(now: Date, limit: number): Promise<readonly string[]>;
+  /** Rooms with enough yeses and a yes-sayer not yet in, each with one yes-sayer whose scope can open it. */
+  readyRooms(input: {
+    readonly now: Date;
+    readonly openAt: number;
+    readonly limit: number;
+  }): Promise<readonly ReadyRoom[]>;
+  /** How many invitations of each of these rooms still hold a place (unanswered, or yes and not yet in), not lapsed. */
+  waitingByRoom(roomIds: readonly string[], now: Date): Promise<ReadonlyMap<string, number>>;
+  /** Every account that was ever invited to the room. */
+  invitedTo(roomId: string): Promise<ReadonlySet<string>>;
+  /** Deletes every invitation of these rooms: the rooms are deleted, and nothing is left of them. */
+  deleteForRooms(roomIds: readonly string[]): Promise<number>;
 }
 
 /** The nightly pool. It reads Matchmaker's own two tables, no Geography, and holds no personal scope. */
@@ -128,5 +212,72 @@ export interface MatchPorts {
   readonly pool: PoolStore;
   readonly catalogue: Catalogue;
   readonly rules: () => MatchRules;
+  now(): Date;
+}
+
+/** What one visit to a person's own scope needs: the same reads the nightly match makes. */
+export type VisitPorts = Pick<
+  MatchPorts,
+  | 'withScope'
+  | 'fenceOwn'
+  | 'fenceRecording'
+  | 'readPeople'
+  | 'readFriends'
+  | 'readBlocked'
+  | 'readBlockers'
+  | 'readEngineStanding'
+  | 'store'
+>;
+
+/** What writing an invitation needs, inside one person's own scope. */
+export interface InvitePorts extends Pick<
+  VisitPorts,
+  'withScope' | 'fenceOwn' | 'fenceRecording' | 'readPeople' | 'readEngineStanding' | 'store'
+> {
+  readonly invites: InviteStore;
+  readonly notices: Notices;
+  readonly rules: () => LifecycleRules;
+  /** A stable ID from a name: the same invitation is the same ID. */
+  idFor(name: string): string;
+  now(): Date;
+}
+
+/** What writing one room needs. */
+export interface WriteRoomPorts extends VisitPorts {
+  readonly catalogue: Catalogue;
+  readonly invites: InviteStore;
+  readonly notices: Notices;
+  readonly lifecycle: EngineLifecycle;
+  readonly writeRoom: WriteEngineRoom;
+  readonly rules: () => LifecycleRules;
+  idFor(name: string): string;
+  now(): Date;
+}
+
+/** What the invitation use cases (the API) need. */
+export interface AnswerPorts {
+  readonly withScope: WithPersonalScope;
+  readonly fenceOwn: FenceOwnAccount;
+  readonly readPeople: ReadPublicPeople;
+  readonly invites: InviteStore;
+  readonly rooms: EngineRooms;
+  readonly catalogue: Catalogue;
+  readonly openAt: () => number;
+  /** Queues a settle soon after a yes, in the same transaction, so two yeses given at the same moment still open the room. */
+  settleSoon(scope: PersonalScopeTx, roomId: string, now: Date): Promise<void>;
+  now(): Date;
+}
+
+/** What the settle needs. */
+export interface SettlePorts extends VisitPorts {
+  readonly pool: PoolStore;
+  readonly invites: InviteStore;
+  readonly rooms: EngineRooms;
+  readonly lifecycle: EngineLifecycle;
+  readonly inviter: (
+    person: PersonRef,
+    room: { readonly roomId: string; readonly topic: Topic },
+  ) => Promise<InviteOutcome>;
+  readonly rules: () => LifecycleRules;
   now(): Date;
 }

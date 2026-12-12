@@ -50,6 +50,8 @@ import {
 import {
   contributeAsInhabitant,
   decideCast,
+  engineLifecycle,
+  engineRooms,
   decideScene,
   deletedRoomsSweeper,
   roomPurger,
@@ -89,6 +91,8 @@ import { befriend, seedFriend, talkCases, type Friend } from './talk.js';
 import { geographyReader } from './visit-world.js';
 
 export type Rooms = ReturnType<typeof roomUseCases>;
+export type EngineRoomsOfWorld = ReturnType<typeof engineRooms>;
+export type EngineLifecycleOfWorld = ReturnType<typeof engineLifecycle>;
 
 export { LIBRARY_CAST };
 
@@ -100,6 +104,12 @@ export interface RoomWorld {
   readonly db: Kysely<Database>;
   readonly clock: { now: Date };
   readonly rooms: Rooms;
+  /** The job port the use cases queue through, which also records what they queue: for the matchmaker's use cases over the same world. */
+  readonly enqueue: EnqueueJob;
+  /** What the matchmaker does to an engine room inside a person's own scope: its card, and letting people in. */
+  readonly engine: EngineRoomsOfWorld;
+  /** What the matchmaker and the operator do to an engine room's life, with no scope (no purge job is queued: the sweep finds a deleted room). */
+  readonly lifecycle: EngineLifecycleOfWorld;
   /** The person's own in-app notices, as the API serves them. */
   readonly notices: ReturnType<typeof noticeUseCases>;
   readonly friends: ReturnType<typeof talkCases>['friends'];
@@ -341,6 +351,14 @@ export async function roomWorld(
     db: database.db,
     clock,
     rooms: roomUseCases({ ...deps, enqueue }),
+    enqueue,
+    engine: engineRooms({
+      enqueue,
+      residentsEnabled: options.residentsEnabled ?? false,
+      notices: deps.notices,
+      readBlockers: readBlockersAmong,
+    }),
+    lifecycle: engineLifecycle({ db: database.db }),
     notices: noticeUseCases(noticeDeps),
     friends: cases.friends,
     threads: cases.threads,

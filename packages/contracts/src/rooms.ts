@@ -114,7 +114,8 @@ export type RoomJoinRule = z.infer<typeof RoomJoinRuleSchema>;
  */
 export const RoomKindSchema = z.enum(['engine', 'private', 'library']);
 export type RoomKind = z.infer<typeof RoomKindSchema>;
-export const RoomStatusSchema = z.enum(['open', 'paused', 'closed']);
+/** `resting`: an engine room nobody has written in for a long time. It can be read; a member's message wakes it. */
+export const RoomStatusSchema = z.enum(['open', 'paused', 'closed', 'resting']);
 export type RoomStatus = z.infer<typeof RoomStatusSchema>;
 export const RoomRoleSchema = z.enum(['member', 'moderator']);
 export type RoomRole = z.infer<typeof RoomRoleSchema>;

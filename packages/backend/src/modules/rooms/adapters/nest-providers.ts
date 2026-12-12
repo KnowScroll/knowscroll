@@ -100,7 +100,6 @@ import {
   castPassQueue,
   contributeQueue,
   purgeRoomQueue,
-  sceneDueQueue,
   scenePassQueue,
   summariseQueue,
 } from '../events.js';
@@ -108,6 +107,8 @@ import {
   CONTRIBUTE_AS_INHABITANT,
   DECIDE_CAST,
   DECIDE_SCENE,
+  ENGINE_LIFECYCLE,
+  ENGINE_ROOMS,
   HOLD_CAST,
   PURGE_ROOM,
   READ_ENGINE_STANDING,
@@ -119,6 +120,7 @@ import {
   RUN_SCENE_PASS,
   SUMMARISE,
   SWEEP_DELETED_ROOMS,
+  WRITE_ENGINE_ROOM,
   type ContributeAsInhabitant,
   type DecideCast,
   type DecideScene,
@@ -129,7 +131,12 @@ import {
   type RunScenePass,
   type Summarise,
 } from '../public.js';
+import { makeWriteEngineRoom, type WriteEngineRoom } from '../application/room-writer.js';
+import { engineRooms } from './engine-admit.js';
+import type { EngineLifecycle } from '../application/engine-rooms.js';
+import { engineLifecycle } from './engine-lifecycle.js';
 import { aiStore } from './postgres-ai.js';
+import { enqueueSceneDue } from './scene-due-enqueue.js';
 import { castStore } from './postgres-cast.js';
 import { channelStore } from './postgres-channels.js';
 import { holdCast } from './typing-holds.js';
@@ -351,14 +358,7 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
         startAfter,
       });
     },
-    enqueueSceneDue: async (scope, job) => {
-      if (deps.enqueue === undefined) throw new Error('ROOMS_ENQUEUE_NOT_CONFIGURED');
-      await deps.enqueue(scope, sceneDueQueue, job, {
-        // One look for each room and slot of two minutes: every beat of every member in that slot asks for the same job.
-        jobId: stableUuid(`rooms-scene-due:${job.roomId}:${String(job.slot)}`),
-        duplicate: 'ignore',
-      });
-    },
+    enqueueSceneDue: (scope, job) => enqueueSceneDue(deps.enqueue, scope, job),
     enqueueScenePass: async (scope, job, startAfter) => {
       if (deps.enqueue === undefined) throw new Error('ROOMS_ENQUEUE_NOT_CONFIGURED');
       await deps.enqueue(scope, scenePassQueue, job, {
@@ -560,6 +560,10 @@ export function roomsPurgeProviders(tokens: {
 }
 
 export { seedRooms, setRoomModerator, type ModeratorOutcome } from './seed.js';
+export { engineRooms } from './engine-admit.js';
+export { engineLifecycle } from './engine-lifecycle.js';
+export { engineOperator, type EngineOperatorOutcome } from './engine-operator.js';
+export { makeWriteEngineRoom } from '../application/room-writer.js';
 export { writeRoomCast, type WriteCastOutcome } from './write-cast.js';
 export { makeReadGround, type ReadGround } from '../application/residents/answer-ground.js';
 export { holdCast } from './typing-holds.js';
@@ -573,6 +577,44 @@ export { composeFeedHeartbeat, roomsFeedProviders } from './feed-providers.js';
  */
 export function engineStandingProviders() {
   return [{ provide: READ_ENGINE_STANDING, useValue: readEngineStanding }];
+}
+
+/**
+ * What the worker may do to an engine room's life and to its writing (v6 5.3): store a room that is being formed, delete it, rest it,
+ * and the room writer, a model call under the nonpersonal `rooms` scope. The writer is bound only where the worker holds the rooms
+ * grant, so a world that leaves residents off never writes a room.
+ */
+export function engineLifecycleProviders(tokens: {
+  readonly database: symbol;
+  readonly boss: symbol;
+  readonly workerConfig: symbol;
+  readonly enqueueJob: symbol;
+}) {
+  return [
+    {
+      // The settle opens a room two people answered at once, inside one of their own scopes.
+      provide: ENGINE_ROOMS,
+      inject: [tokens.enqueueJob, tokens.workerConfig, NOTICES, READ_BLOCKERS_AMONG],
+      useFactory: (enqueue: EnqueueJob, config: WorkerConfig, notices: Notices, readBlockers: ReadBlockersAmong) =>
+        engineRooms({ enqueue, residentsEnabled: config.reasoning.roomEnabled, notices, readBlockers }),
+    },
+    {
+      provide: ENGINE_LIFECYCLE,
+      inject: [tokens.database, tokens.boss],
+      useFactory: (db: Kysely<Database>, boss: Parameters<typeof makeEnqueueInTransaction>[0]): EngineLifecycle =>
+        engineLifecycle({ db, enqueueInTransaction: makeEnqueueInTransaction(boss) }),
+    },
+    {
+      provide: WRITE_ENGINE_ROOM,
+      inject: [ROOM_REASONING_HARNESS, WITH_ROOM_SCOPE, tokens.workerConfig],
+      useFactory: (
+        harness: ProductionReasoningHarness,
+        withRoomScope: WithProductionScope,
+        config: WorkerConfig,
+      ): WriteEngineRoom =>
+        makeWriteEngineRoom({ harness, withRoomScope, generation: config.reasoning.roomGeneration }),
+    },
+  ];
 }
 
 /** The API's room use cases, and the room read the report use cases ask for. */
@@ -679,6 +721,13 @@ export function roomsProviders(tokens: {
           privateRooms: config.privateRooms,
           inviteLinkDays: config.roomInviteLinkDays,
         }),
+    },
+    {
+      // What the matchmaker does to an engine room when a person answers an invitation, inside that person's own scope.
+      provide: ENGINE_ROOMS,
+      inject: [tokens.enqueueJob, tokens.apiConfig, NOTICES, READ_BLOCKERS_AMONG],
+      useFactory: (enqueue: EnqueueJob, config: ApiConfig, notices: Notices, readBlockers: ReadBlockersAmong) =>
+        engineRooms({ enqueue, residentsEnabled: config.roomResidentsEnabled, notices, readBlockers }),
     },
   ];
 }

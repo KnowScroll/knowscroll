@@ -70,7 +70,7 @@ const ROOM_FIELDS = sql`room.room_id, room.name, room.description, room.guidelin
   room.maker_account_id, room.invites_open, room.status`;
 
 /** The room's cast as one JSON value for the query's `room` row (migration 0071: `rooms.room_cast`). */
-const CAST_JSON = sql<RoomColumns['residents']>`(
+export const CAST_JSON = sql<RoomColumns['residents']>`(
   select coalesce(json_agg(json_build_object('resident_id', resident.resident_id, 'role', resident.role, 'name', resident.name,
       'voice', resident.voice, 'interests', resident.interests, 'colour', resident.colour) order by resident.position), '[]'::json)
   from rooms.room_cast resident where resident.room_id = room.room_id)`;
@@ -79,7 +79,7 @@ const CAST_JSON = sql<RoomColumns['residents']>`(
  * The room's face as one JSON value (migration 0079): its kit, which is the highest revision stored (a kit is current from the moment it
  * is written), if any. A room with none shows its default.
  */
-const FACE_JSON = sql<RoomColumns['face']>`(
+export const FACE_JSON = sql<RoomColumns['face']>`(
   select json_build_object(
     'kit', (select identity.kit from rooms.room_identity identity
       where identity.room_id = room.room_id order by identity.revision desc limit 1)))`;
@@ -143,7 +143,7 @@ const memberOf = (row: MemberColumns): MemberRow => ({
  * Stores a look as the room's next revision. Who chose it is not recorded: the kit is the maker's own pick from a closed vocabulary,
  * checked before it gets here, so `model` and `role_version` only say that a person, not a model, wrote it.
  */
-async function insertKit(trx: Transaction<Database>, roomId: string, kit: object, now: Date): Promise<void> {
+export async function insertKit(trx: Transaction<Database>, roomId: string, kit: object, now: Date): Promise<void> {
   await sql`
     insert into rooms.room_identity (room_id, revision, kit, kit_version, role_version, model, proposed_at)
     select ${roomId}::uuid, coalesce(max(revision), 0) + 1, ${JSON.stringify(kit)}::jsonb, ${ROOM_KIT_VERSION}, 'maker.v1', 'person', ${now}
@@ -169,12 +169,13 @@ export const roomStore: RoomStore = {
       kind: ROOM_ROOT_KIND,
       id: roomId,
       lock: async (trx) => {
-        // A deleted room is not there: every command and read of it ends as for a room that never existed.
+        // A deleted room is not there, and neither is an engine room still being formed (it has no members and nobody may see it
+        // before it opens): every command and read of either ends as for a room that never existed.
         const row = trx
           .selectFrom('rooms.rooms')
           .select('room_id')
           .where('room_id', '=', roomId)
-          .where('status', '<>', 'deleted');
+          .where('status', 'not in', ['deleted', 'forming']);
         const locked = await (mode === 'read' ? row.forShare() : row.forUpdate()).executeTakeFirst();
         return locked !== undefined;
       },
@@ -546,6 +547,15 @@ export const roomStore: RoomStore = {
       .updateTable('rooms.rooms')
       .set({ status })
       .where('room_id', '=', lock.roomId)
+      .execute();
+  },
+
+  async wake(lock) {
+    await sharedTransactionOf(lock.shared)
+      .updateTable('rooms.rooms')
+      .set({ status: 'open', rested_at: null })
+      .where('room_id', '=', lock.roomId)
+      .where('status', '=', 'resting')
       .execute();
   },
 
