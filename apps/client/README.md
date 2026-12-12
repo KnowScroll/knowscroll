@@ -523,7 +523,7 @@ float over it.
     can reach from where you are, the current one yellow and named, each a button "Go to …" that flies there. For your own
     Universe whose stars have groups (#871, `voyage/groups/`) the ladder reads Other universes, Universe, Supercluster,
     Cluster, Star, Planet, Ground and opens at your supercluster; see `features/universe/README.md`. On the web the stage takes every touch (`touch-action: none`), so a pinch never zooms the page.
-    While the camera flies one line says where it is going ("Going to X · tap to skip", read out once), and a tap
+    While the camera flies one line says where it is going ("Going to X · tap to skip", read out once; it fades as the ship arrives), and a tap
     anywhere skips to the end of the flight. The skip's tap target stays mounted between flights, letting touches
     through and hidden from assistive technology: a browser sends the rest of a touch to the element it began on, so a
     target removed on landing would cut off every touch that began mid-flight. Reduced motion cuts instead of flying.

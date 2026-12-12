@@ -79,6 +79,8 @@ function lookOf(place: Place): SceneLook[] {
   const base = { schemaVersion: 'scene-look.v1', generatorVersion: 'worldmap.v1', objectId: id(place.n) } as const;
   const planet = PLANET_TYPES[place.n];
   if (place.kind === 'system') return [{ ...base, kind: 'system', haze: HAZES[place.n as keyof typeof HAZES] }];
+  // The sample's regions stand on sites of their planet's world, spread round it.
+  if (place.kind === 'region') return [{ ...base, kind: 'region', site: (place.n - 40) * 2 + 1 }];
   if (place.kind === 'planet' && planet !== undefined)
     return [{ ...base, kind: 'planet', ...planet, hueShift: 0, variant: 0, siteCount: 7 }];
   return [];
