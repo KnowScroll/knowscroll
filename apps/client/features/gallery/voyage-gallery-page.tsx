@@ -13,7 +13,7 @@ import { VoyageStage } from '../universe/voyage/voyage-stage';
 import { placeGroups } from '../universe/voyage/groups/group-layout';
 import { indexGroups, type GroupsRead } from '../universe/voyage/groups/group-view';
 import { PlaceGroupsContext, type PlaceGroupsState } from '../universe/voyage/groups/use-place-groups';
-import { createOuterStop, type OuterStop } from '../universe/voyage/outer/outer-stop';
+import { createOuterStop, OuterStopContext, type OuterStop } from '../universe/voyage/outer/outer-stop';
 import { createVisitMapSession, type VisitMapSession } from '../visit/visit-map-session';
 import { createSkyBirth, SkyBirthContext } from '../universe/voyage/birth/sky-birth';
 import { createBirthRehearsal, EMPTY_SAMPLE, rehearsedGeography, type RehearsalPhase } from './birth-rehearsal';
@@ -99,16 +99,18 @@ export function VoyageGalleryPage({ birth = false }: { readonly birth?: boolean 
       {/* The readout is always on here: the emulator's screenshots carry the frame rate. */}
       <FrameRateReadout on>
         <SkyBirthContext value={skyBirth}>
-          <PlaceGroupsContext value={grouped}>
-            <VoyageGalleryStage
-              session={session}
-              scene={scene}
-              rehearsing={rehearsal !== null}
-              outer={outer}
-              surface={params.surface === '1'}
-              onUnavailable={setFailure}
-            />
-          </PlaceGroupsContext>
+          <OuterStopContext value={outer}>
+            <PlaceGroupsContext value={grouped}>
+              <VoyageGalleryStage
+                session={session}
+                scene={scene}
+                rehearsing={rehearsal !== null}
+                outer={outer}
+                surface={params.surface === '1'}
+                onUnavailable={setFailure}
+              />
+            </PlaceGroupsContext>
+          </OuterStopContext>
         </SkyBirthContext>
       </FrameRateReadout>
       {params.surface === '1' ? null : (
@@ -175,7 +177,7 @@ function VoyageGalleryStage({
     return (
       <View
         testID="voyage-gallery-stage"
-        style={[styles.stage, breakpoint === 'phone' ? null : { marginLeft: insets.left }]}
+        style={[styles.stage, breakpoint === 'tablet' || breakpoint === 'desktop' ? { marginLeft: insets.left } : null]}
       >
         <UniverseSurface
           session={session}
@@ -184,6 +186,7 @@ function VoyageGalleryStage({
           status={undefined}
           voyage
           stations={scene.stations}
+          onFriend={noop}
         />
       </View>
     );

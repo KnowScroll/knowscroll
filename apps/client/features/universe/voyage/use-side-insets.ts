@@ -11,5 +11,7 @@ import type { SafeInsets } from './stage-room';
 export function useSideInsets(): SafeInsets {
   const insets = useSafeAreaInsets();
   const { breakpoint } = useDisplay();
-  return { left: breakpoint === 'phone' ? insets.left : 0, right: insets.right };
+  // The shell's rail stands from a tablet's width up (`usesRail` in `features/shell/app-navigation.tsx`).
+  const railed = breakpoint === 'tablet' || breakpoint === 'desktop';
+  return { left: railed ? 0 : insets.left, right: insets.right };
 }
