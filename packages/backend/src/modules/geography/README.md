@@ -284,6 +284,46 @@ PostgreSQL (`place-groups.test.ts`); planned for runtime verification on dev._
   superclusters, the clusters with their supercluster, and each grouped star's system id with its cluster, each list in the
   order it formed. Read-only. A friend's universe has none: the visit carries no groups.
 
+## Galaxies (#975, D-492)
+
+A subject (a system) becomes a **galaxy** for one person once their planets under it reach a number. Plain code decides it, from the
+catalogue release the run pinned and the person's own planets; no model is asked and none can propose it.
+
+- **The rule** (`domain/galaxy.ts`, pure, version `galaxy-rule.v1`). A subject's servable topics are those the catalogue marks
+  `servable` (Content README, D-419); a retired topic never counts, and neither does a topic still waiting for released supply. N,
+  the planets the person must have formed under the subject, is the servable topics less one, clamped to 3 to 6; a subject with
+  fewer than 4 servable topics never becomes a galaxy by the rule. So 4 servable topics give 3, 5 give 4, 7 or more give 6.
+- **The catalogue's policy** may override it: `galaxy_planets` on the system's revision (`Catalogue.galaxyBasis`, Content README). Null
+  leaves it to the rule, 0 is never, 1 to 12 is that fixed N, which skips the four-topic minimum. It is not part of the `policy` a
+  run freezes, so setting it changes no context.
+- **Where it is written** (`application/galaxies.ts`, called by `applyProposal`). In the apply transaction, after the delta's places,
+  for each of the person's systems: the stored planets under it are counted over the whole universe (`store.systemPlanets`, one
+  query, not the subset the evaluation read, which can be partial), N is worked out from the pinned release, and a galaxy row is
+  inserted when the count has reached N and none exists (`store.galaxies`, one query; `store.saveGalaxies`). The planets of a topic a
+  release has since retired still count: places are never removed. Nothing else is written: no place row, id, group or payload.
+- **Every structural delta, not only one that forms a planet.** It runs when an applied delta changes structure (its
+  `structureRevision` moves), not when a delta only sets activity: inactivity changes activity only (AGENTS.md), so an
+  activity-only delta never writes a galaxy. So a lowered N, or one set for the first time, takes effect at the person's next
+  structural delta, not at once; a raised N promotes no one new and takes no one's galaxy away.
+- **The client must re-read groups when a planet forms**, not only when a system forms: a galaxy is written with a planet (the
+  delta that brings the count to N), and a read made before it does not list it. The client does not do this yet (`readWanted`
+  reads when the set of systems changes); that is left for the slice that draws galaxies.
+- **The fact** (`geography.galaxies`, migration 0137). One row per person per subject: the subject's system, `formed_at`, the
+  Geography `revision` it was written in, `rule_version`, `planets_required` (the N in force) and `planets_at_formation`. A trigger
+  refuses every update, so the row is written once and never undone; nothing but erasure deletes it. A later N, a retired topic or a
+  person who stops reading does not touch it.
+- **The read.** `universe-place-groups.v2` (a read that asks for it) adds `galaxies: [{ systemId, formedAt }]`, in the order they
+  formed (`application/place-groups.ts`). A read that names no version still gets v1, unchanged.
+- **Read by Scenes** (`READ_OWN_GALAXIES`, `application/galaxies.ts`, #982, D-493). A module that already holds the personal scope
+  can list the person's own galaxies (`systemId`, `formedAt`) without the groups read: Scenes uses it so that a claim of "the moment" is
+  valid only for a galaxy the person has. An inactive owner is `refused`. It writes nothing.
+- **A friend never sees one.** The visit contract (`VisitorSystem`) is unchanged and Social draws the visit copy from the owner's
+  places only.
+- **Erasure and export.** Erased with the universe and on Clear, before the places it names. The export lists the subject's name
+  and when it formed.
+- _Implemented; unit tests in `domain/galaxy.test.ts`, `application/galaxies.test.ts` and `application/catalogue.test.ts`, real
+  PostgreSQL in `galaxies.test.ts` (integration), and the simulation lab's I7 with the `galaxy-reader` persona. Not drawn yet._
+
 ## A system's topic (#697, D-403)
 
 `ReadOwnSystemTopic` (`READ_OWN_SYSTEM_TOPIC`) names the catalogue topic of one of the caller's own established factual
@@ -291,6 +331,38 @@ systems, read by id under the existing personal root, so Experience can list tha
 a planet. A foreign, unknown, hypothetical or non-system id answers `not_on_map` alike. A stored row that no longer matches
 the catalogue or the map answers `temporarily_unavailable`, never a guessed topic. It writes nothing. _Implemented; unit
 tests in `application/system-topic.test.ts`._
+
+## The Scrolls read under a facet (#977, D-491)
+
+`ReadOwnFacetScrolls` (`READ_OWN_FACET_SCROLLS`, `POST /v1/universe/region/scrolls/read`, contract `universe-facet-scrolls.v1`) is
+the one read a galaxy needs that nothing stored: when a subject becomes a galaxy for a person, each facet is a planet and each Scroll
+they read under it is a region, so the client asks, for one of the person's own regions, which Scrolls they read under its facet.
+
+- **Authority.** The caller's current personal scope and an active owner, own Universe only. The region is found by id among this
+  person's own places (`placesById`, universe and epoch on every predicate), and its planet by the key it names. Another person's
+  id, a place that is not a region, a hypothetical region, an id nothing holds, and a region whose planet or facet the catalogue no
+  longer holds all answer `region_not_found` (`NOT_FOUND`): nothing says whether another person's place exists. A friend's visit
+  never has it; `sharing.ts` carries nothing of it.
+- **What it reads, in one personal transaction.** (1) The region and its planet, which give the topic and the facet. (2) From
+  Personal Context, the units read under the facet in the order they were first read (`READ_FACET_FIRST_READS`, an index of
+  candidates). (3) The same trusted read formation uses (`READ_TRUSTED_COVERAGE`), which checks Evidence and Content under the
+  root: only a unit it proves, under a meaning the catalogue still accepts, is read (`domain/facet-scrolls.ts`). (4) From Content, the
+  released Scrolls of that facet (`READ_RELEASED_FACET_SCROLLS`), handed only the proved units.
+- **What it answers.** The first 24 Scrolls the person read, in the order they first read them (a re-read never moves one), each as
+  the Scroll route's `assetId` and a title; and `more`, true when the library has at least one released Scroll of the facet the person
+  has not read. A released Scroll is an admitted asset whose current revision has active coverage binding the facet: one held for an
+  operator's read or withdrawn is never listed and never makes `more`. A unit read as a Reel counts as read, as it does for formation,
+  and is shown by its released Scroll. When more than 24 were read, the earliest 24 are listed and `more` is not raised for the rest:
+  it speaks of Scrolls not read.
+- **Unread land stays hidden (D-078, the owner's Q10).** Content is given the units read, so the unread Scrolls never leave it: it
+  returns the read ones and a yes or no. Nothing in the answer names or counts an unread Scroll, and the schema is strict, so
+  none can be added without a contract change.
+- **A gap is not an empty facet.** If the proof cannot be made (Content or Evidence moved while it was read, or the proof is too
+  wide), the answer is `status: 'unavailable'`; a read that observed nothing is an empty list. Retry is safe.
+- **Effects.** None. No run wakes, no exposure, evidence, demand or model call is made, and no revision moves.
+
+_Implemented; unit tests in `domain/facet-scrolls.test.ts` and `application/facet-scrolls.test.ts`; on PostgreSQL in
+`facet-scrolls.test.ts` (integration)._
 
 ## Public entry points and dependencies
 
@@ -303,7 +375,8 @@ tests in `application/system-topic.test.ts`._
 | `RUN_CARTOGRAPHER`, `PUBLISH_GEOGRAPHY_DELTA`     | Worker consumers                                                                                                                                                                                          |
 | `READ_OWN_GEOGRAPHY`, `READ_OWN_DELTAS`           | Snapshot and catch-up reads                                                                                                                                                                               |
 | `READ_OWN_EMERGING`                               | Dust cues                                                                                                                                                                                                 |
-| `READ_OWN_PLACE_GROUPS`                           | The person's superclusters and clusters (#871)                                                                                                                                                            |
+| `READ_OWN_PLACE_GROUPS`                           | The person's superclusters and clusters (#871), and with version 2 their galaxies (#975)                                                                                                                                                            |
+| `READ_OWN_FACET_SCROLLS`                          | The Scrolls the person read under one of their regions' facet, and whether more are released (#977)                                                                                                       |
 | `READ_GEOGRAPHY_SCENE_INPUT`, `GEOGRAPHY_APPLIED` | Scenes' input and the same-transaction hook; Social reads the same input to draw the list a friend may visit (D-047), and Rooms to place a room's station beside a system of the caller's own map (D-051) |
 | `READ_GEOGRAPHY_CHANGED_SYSTEMS`                  | The systems with a place or route stamped after a revision: what a Scenes projection looks at again (D-417)                                                                                              |
 | `READ_OWN_REGION_CONSTRAINT`                      | Exact region authority for region encounters (U04)                                                                                                                                                        |
@@ -312,7 +385,7 @@ tests in `application/system-topic.test.ts`._
 
 Dependencies point inward: `adapters/` (Postgres, Nest wiring) use `application/` (run, apply,
 context, reads), which uses `domain/` (policy, formation, emerging). Geography reads Personal
-Context, Content's concept catalogue and Identity through their `public.ts`.
+Context, Content's concept catalogue and released Scrolls, and Identity through their `public.ts`.
 
 ## Configuration
 
@@ -339,6 +412,7 @@ stranded: reading after the switch is on starts a new run. A run that older code
 | `geography.deltas` | Immutable applied changes with their input hash and the run that made them (none for a quiet settle) |
 | `geography.place_groups` | A person's superclusters and clusters: key, level, a cluster's supercluster, the order formed, name and where the name came from (#871). Only the name may change |
 | `geography.group_members` | Each grouped star's cluster and the order it joined, set once (#871) |
+| `geography.galaxies` | A subject that became a galaxy for the person: the rule version, the number in force and the planets held, written once and never updated (#975) |
 
 Jobs: `geography.cartograph` (20 minute expiry, three retries with 30 s backoff, concurrency 1) and
 `geography.publish-delta` (3 minute expiry, three retries with 10 s backoff). Both keep 7 days queued
@@ -564,5 +638,5 @@ two regions formed (D-052).
 
 ## Related
 
-Blueprint §8, §12, §13, §16. Decisions: D-409, D-416. Contracts: `packages/contracts/src/geography.ts`. Library plan:
+Blueprint §8, §12, §13, §16. Decisions: D-409, D-416, D-491. Contracts: `packages/contracts/src/geography.ts`. Library plan:
 `modules/content/domain/library/`. Scenes: `modules/scenes/README.md`.

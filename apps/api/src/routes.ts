@@ -12,6 +12,7 @@ import { ScenariosController } from './http/scenarios.controller.js';
 import { ShareLandingController } from './http/share-landing.controller.js';
 import { RecordingController } from './http/recording.controller.js';
 import { FormationController } from './http/formation.controller.js';
+import { GalaxyMomentController } from './http/galaxy-moment.controller.js';
 import { KeepRemoveController } from './http/keep-remove.controller.js';
 import { RegionEncounterController } from './http/region-encounter.controller.js';
 import { KeepController } from './http/keep.controller.js';
@@ -21,7 +22,6 @@ import { QuickAnswersController } from './http/quick-answers.controller.js';
 import { SupplyController } from './http/supply.controller.js';
 import { GeographyController } from './http/geography.controller.js';
 import { MediaController } from './http/media.controller.js';
-import { RoomBackdropController } from './http/room-backdrop.controller.js';
 import { AuthController } from './http/auth.controller.js';
 import { ExperienceController } from './http/experience.controller.js';
 import { HealthController } from './http/health.controller.js';
@@ -42,7 +42,6 @@ export const apiControllers = [
   ObservationsController,
   RecordingController,
   MediaController,
-  RoomBackdropController,
   SupplyController,
   QuickAnswersController,
   GeographyController,
@@ -61,4 +60,5 @@ export const apiControllers = [
   ShareLandingController,
   RegionEncounterController,
   FormationController,
+  GalaxyMomentController,
 ];

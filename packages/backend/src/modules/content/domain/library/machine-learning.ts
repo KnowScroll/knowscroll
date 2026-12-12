@@ -4,12 +4,14 @@ import type { LibrarySystem, SystemRecipes } from './plan.js';
 export const machineLearningSystem = {
   id: 'machine-learning',
   meaning: 'How computers learn patterns from data, and how modern language models work.',
+  question: 'Can a machine come to understand?',
   sceneFamily: 'ridged.v1',
   haze: 'teal',
   topics: [
     {
       id: 'machine-learning.attention',
       meaning: 'Attention lets a model weigh which parts of its input matter for each part of its output.',
+      question: 'How does a model decide what to look at?',
       sceneFamily: 'terraced.v1',
       facets: [
         {
@@ -29,6 +31,7 @@ export const machineLearningSystem = {
     {
       id: 'machine-learning.transformers',
       meaning: 'The transformer is the network design behind most modern language models.',
+      question: 'Why did one design take over almost every language model?',
       facets: [
         {
           id: 'machine-learning.transformers.architecture',
@@ -47,6 +50,7 @@ export const machineLearningSystem = {
     {
       id: 'machine-learning.training',
       meaning: 'Training adjusts a network’s numbers from data so that its predictions improve.',
+      question: 'How does a model learn from its mistakes?',
       sceneFamily: 'archipelago.v1',
       facets: [
         {
@@ -66,6 +70,7 @@ export const machineLearningSystem = {
     {
       id: 'machine-learning.efficiency',
       meaning: 'Designs and encodings that keep large models affordable to train and run.',
+      question: 'How do you make a huge model cheap enough to use?',
       sceneFamily: 'terraced.v1',
       facets: [
         {
@@ -86,6 +91,7 @@ export const machineLearningSystem = {
       id: 'machine-learning.recommender-systems',
       meaning:
         'A recommender system suggests items a person is likely to want, from what it knows of that person, of other people and of the items.',
+      question: 'How does an app guess what you will want next?',
       facets: [
         {
           id: 'machine-learning.recommender-systems.approaches',
@@ -105,6 +111,7 @@ export const machineLearningSystem = {
     {
       id: 'machine-learning.reinforcement-learning',
       meaning: 'Reinforcement learning trains an agent to choose actions by the rewards its choices bring.',
+      question: 'How can a machine learn from reward alone?',
       facets: [
         {
           id: 'machine-learning.reinforcement-learning.loop',
@@ -124,6 +131,7 @@ export const machineLearningSystem = {
     {
       id: 'machine-learning.model-evaluation',
       meaning: 'Evaluation measures how well a model’s predictions match reality, and which kinds of mistake it makes.',
+      question: 'How do we know a model really works?',
       facets: [
         {
           id: 'machine-learning.model-evaluation.errors',

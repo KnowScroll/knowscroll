@@ -13,8 +13,12 @@ import type {
   PlaceConcepts,
   ReadPlaceConcepts,
   PlaceGroups,
+  PlaceGroupsV2,
   ReadPlaceGroups,
+  FacetScrolls,
+  ReadFacetScrolls,
 } from '@knowscroll/contracts';
+import type { SystemPlanets } from '../domain/galaxy.js';
 import type { GroupNaming } from '../domain/groups.js';
 import type {
   WithPersonalScope,
@@ -31,12 +35,13 @@ import type {
   ReadCoverageDirty,
   ReadCoverageInputs,
   ReadExplorationSnapshot,
+  ReadFacetFirstReads,
   ReadTrustedCoverage,
   TrustedCoverageQuery,
   TrustedCoverageRead,
 } from '../../personal-context/public.js';
 import type { RecordingReasoningHarness } from '../../../reasoning/public.js';
-import type { Catalogue as CatalogueSource } from '../../content/public.js';
+import type { Catalogue as CatalogueSource, ReadReleasedFacetScrolls } from '../../content/public.js';
 import type { Mac } from '../domain/ids.js';
 import type { PlaceSchedule } from '../domain/quiet.js';
 import type { GeographyProposal, FormationFacts, Place, Route } from '../domain/policy.js';
@@ -75,6 +80,15 @@ export type ReadOwnSystemTopic = (
   | { readonly kind: 'unavailable'; readonly reason: 'not_on_map' | 'temporarily_unavailable' }
   | { readonly kind: 'refused' }
 >;
+/** One of the caller's own galaxies (#975, D-492): the subject's system on the map and when it became a galaxy. */
+export interface OwnGalaxy {
+  readonly systemId: string;
+  readonly formedAt: string;
+}
+/** The caller's own galaxies in the order they formed, read inside the scope the caller already holds (#982, D-493). */
+export type ReadOwnGalaxies = (
+  scope: PersonalScopeTx,
+) => Promise<{ readonly kind: 'read'; readonly galaxies: readonly OwnGalaxy[] } | { readonly kind: 'refused' }>;
 export interface RegionConstraintPorts {
   readonly catalogue: CatalogueSource;
   readonly ownerActive: CheckPersonalOwnerActive;
@@ -225,6 +239,17 @@ export interface StoredGrouping {
   readonly groups: readonly StoredGroup[];
   readonly members: readonly StoredMember[];
 }
+/** A galaxy as stored (#975, D-492): a subject that became a galaxy for this person. Written once, never changed. */
+export interface StoredGalaxy {
+  /** The subject's system on the map. */
+  readonly systemObjectId: string;
+  readonly formedAt: string;
+  /** The Geography revision of the delta whose apply wrote it. */
+  readonly revision: number;
+  readonly ruleVersion: string;
+  readonly planetsRequired: number;
+  readonly planetsAtFormation: number;
+}
 export interface GeographyRunHeader {
   readonly recording?: { readonly accountId: string; readonly source: GeographySource };
   readonly contextSha256?: string;
@@ -313,6 +338,15 @@ export interface GeographyStore {
       readonly members: readonly StoredMember[];
     },
   ): Promise<void>;
+  /**
+   * The universe's factual systems with the planets stored under each (#975, D-492): the whole universe, whatever the planets' topics
+   * became, in semantic-key order. One query, bounded by the 1,000-place limit.
+   */
+  systemPlanets(scope: PersonalScopeTx): Promise<readonly SystemPlanets[]>;
+  /** The universe's galaxies in the order they formed (then by system id). One query. */
+  galaxies(scope: PersonalScopeTx): Promise<readonly StoredGalaxy[]>;
+  /** Inserts galaxies. A galaxy is written once and a second write for a system is a conflict, so callers write only systems that have none. */
+  saveGalaxies(scope: PersonalScopeTx, galaxies: readonly StoredGalaxy[]): Promise<void>;
   /** Writes when each place was last supported and when it next needs a look, by semantic key. */
   saveSchedule(scope: PersonalScopeTx, schedules: readonly PlaceSchedule[]): Promise<void>;
   /** Moves the next look of these places (by id) to `at`, for places a settle could not decide. */
@@ -473,14 +507,39 @@ export type ReadOwnPlaceConcepts = (
   | { readonly kind: 'read'; readonly concepts: PlaceConcepts }
   | { readonly kind: 'refused'; readonly reason: 'scope_refused' }
 >;
-/** Own superclusters and clusters (#871, D-446). Read-only: it never wakes a run, calls a model or writes. */
+/**
+ * Own superclusters and clusters (#871, D-446), and with `version: 'universe-place-groups.v2'` the person's galaxies (#975, D-492):
+ * the answer is the version asked for. Read-only: it never wakes a run, calls a model or writes.
+ */
 export type ReadOwnPlaceGroups = (
   authority: PersonalAuthority,
   query: ReadPlaceGroups,
 ) => Promise<
-  | { readonly kind: 'read'; readonly groups: PlaceGroups }
+  | { readonly kind: 'read'; readonly groups: PlaceGroups | PlaceGroupsV2 }
   | { readonly kind: 'refused'; readonly reason: 'scope_refused' }
 >;
+/**
+ * The Scrolls the person read under one of their own regions' facet (#977, D-491). Read-only: it never wakes a run, calls a model or
+ * writes. A region id that is not the caller's own factual region, or whose planet or facet the catalogue no longer holds, is
+ * `region_not_found`, whether it is another person's, a place of another kind, or unknown.
+ */
+export type ReadOwnFacetScrolls = (
+  authority: PersonalAuthority,
+  query: ReadFacetScrolls,
+) => Promise<
+  | { readonly kind: 'read'; readonly facetScrolls: FacetScrolls }
+  | { readonly kind: 'refused'; readonly reason: 'scope_refused' | 'region_not_found' }
+>;
+/** What the facet read uses: the person's own geography, the trusted reading proof, and the released library. */
+export interface FacetScrollsPorts extends Pick<
+  GeographyPorts,
+  'catalogue' | 'withScope' | 'ownerActive' | 'store' | 'readTrusted'
+> {
+  /** The units read under one facet, in the order first read. */
+  readonly readFirstReads: ReadFacetFirstReads;
+  /** The released Scrolls of a facet, split by the units read. */
+  readonly readFacetScrolls: ReadReleasedFacetScrolls;
+}
 export type ReadOwnEmerging = (
   authority: PersonalAuthority,
   query: ReadEmergingUniverse,

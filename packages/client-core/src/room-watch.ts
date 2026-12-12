@@ -7,7 +7,7 @@ import type {
   WatchStartBlock,
 } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
-import { intentRunner } from './room-activity';
+import { intentRunner } from './intent-runner';
 import { talkFailure } from './talk-failure';
 
 const VERSION = 'rooms.v1' as const;
@@ -96,13 +96,12 @@ export function watchChip(
 }
 
 /**
- * "Last on stage: the Launch, yesterday at 21:30" or, for a Reel, "Last on stage: the Reel “Tilt, not distance”, today at 21:05" (R3 A2
- * "Nothing live"). The day is read against `now` in `timeZone` (the device's
+ * "Last on stage: the Reel “Tilt, not distance”, today at 21:05" (R3 A2 "Nothing live"). The day is read against `now` in `timeZone` (the device's
  * own by default) so it says "today" or "yesterday" when it can.
  */
 export function lastOnStageWords(last: WatchLastOnStage | undefined, now: Date, timeZone?: string): string | undefined {
   if (last === undefined) return undefined;
-  const what = last.kind === 'launch' ? 'the Launch' : `the Reel “${last.title}”`;
+  const what = `the Reel “${last.title}”`;
   const at = new Date(last.at);
   const zone = timeZone === undefined ? {} : { timeZone };
   const dayKey = (date: Date) => date.toLocaleDateString('en-CA', zone);

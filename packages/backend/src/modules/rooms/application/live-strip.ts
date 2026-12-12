@@ -14,7 +14,7 @@ const LIVE_LOOKS = 20;
  * The live strip above General (T3 "General + live activity", v3 R-8b, D-276): who posted in the Feed and who replied under a post,
  * newest first, at most three. Every event is a row the room already holds (a post, a reply), so nothing is made up and nothing is
  * counted: no number of people, no one's presence, no word about what anyone read. A reader whose AI level is Off is told nothing of
- * what a resident or a scout posted, because none of it reaches them; a person the reader blocked, and a post a moderator removed,
+ * what a resident posted, because none of it reaches them; a person the reader blocked, and a post a moderator removed,
  * are left out. One event stands for one post and one kind of thing, so a busy thread does not fill the strip.
  */
 export async function liveStrip(

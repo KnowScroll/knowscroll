@@ -63,10 +63,6 @@ const compositionRoots = [
   '^apps/worker/src/geography-operator\\.ts$',
   // The rooms operator seeds rooms and names moderators (D-051).
   '^apps/worker/src/rooms-operator\\.ts$',
-  // The face commands compose the rooms scope's harness, an image port and the media store (R-4, D-166, D-170).
-  '^apps/worker/src/rooms-face-operator\\.ts$',
-  // The ritual commands compose the rooms scope's harness and the library's prose reads (R-5, D-176).
-  '^apps/worker/src/rooms-ritual-operator\\.ts$',
   // The feed command composes the rooms scope's harness and the library's finds read for one look by a room's residents (R-8, D-248).
   '^apps/worker/src/rooms-feed-operator\\.ts$',
   // The scenes operator sends the look backfill jobs (U-1, D-102).
@@ -202,9 +198,9 @@ module.exports = {
       to: { path: '^packages/backend/src/modules/social/' },
     },
     {
-      name: 'launch-wall-only-listed-modules-import-rooms',
+      name: 'only-listed-modules-import-rooms',
       comment:
-        "The wall around a Launch answer (D-063, D-178, D-220), an allow-list. Rooms stores which option a person picked and whether it was right (`rooms.launch_answers`) because the Launch needs the room's lock, its members and the blocks between them, so the wall that `play` has cannot surround it. That is a play result: no module that ranks, plans, remembers or forms places may import Rooms, whatever it is called today or tomorrow, and a path through a module that is not on the list would go unseen if the rule named the modules to fear. Only Rooms itself, Feedback (which reads whether a person may report a room's message: no answer is in it), the job-queue declarations and the erasure registry may import it; a later module must be added here on purpose. The tables are not named outside Rooms: see `rooms/launch-wall.test.ts`.",
+        "The wall around every room play result (D-063, D-178, D-220), an allow-list. Rooms stores what a person did in a room's play, such as which answer they marked Useful or which name they voted for, because the room's lock, its members and the blocks between them decide who may do it, so the wall that `play` has cannot surround it. Those are play results: no module that ranks, plans, remembers or forms places may import Rooms, whatever it is called today or tomorrow, and a path through a module that is not on the list would go unseen if the rule named the modules to fear. Only Rooms itself, Feedback (which reads whether a person may report a room's message: no play result is in it), the job-queue declarations and the erasure registry may import it; a later module must be added here on purpose. See `rooms/play-wall.test.ts` for the matching check on the tables.",
       severity: 'error',
       from: {
         path: '^packages/',

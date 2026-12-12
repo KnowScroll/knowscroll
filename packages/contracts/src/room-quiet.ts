@@ -1,32 +1,19 @@
 import { z } from 'zod';
 import { ConversationScopeSchema, ConversationTextSchema } from './conversations.js';
 import { CommandIdSchema, UuidSchema } from './ids.js';
-import {
-  LAUNCH_ANSWER_SECONDS,
-  LAUNCH_FACES_MAX,
-  LAUNCH_QUESTIONS,
-  LaunchFaceSchema,
-  LaunchHostSchema,
-} from './room-launch.js';
 import { PublicPersonRefSchema, isPublicLabel } from './sharing.js';
 
 /**
- * The quiet room (v3 R-7, R3 F, D-241 to D-243): what a room offers a person who is there alone, made only of things that really
- * happened. Two parts. The **replay** plays the newest finished Launch again against the answers the people who played it gave,
- * for as long as the server still keeps them (D-220), labelled as a replay on every screen and costing no model call. The
- * **question** is one a member leaves for the next person: a topic that stays open until a person answers, that a resident may
+ * The quiet room (v3 R-7, D-242, D-243): what a room offers a person who is there alone, made only of things that really happened.
+ * One part: a **question** a member leaves for the next person, a topic that stays open until a person answers, that a resident may
  * answer at once when the member asks, and that tells its asker when a person does.
  *
- * Members only. Nothing here is evidence for anyone (D-063), and no AI is ever counted as a person, a player or an answerer.
+ * Members only. Nothing here is evidence for anyone (D-063), and no AI is ever counted as a person or an answerer.
  */
 
 const Version = z.literal('rooms.v1');
 const Counter = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
-const Round = z.number().int().min(1).max(LAUNCH_QUESTIONS);
-const Choice = z.number().int().min(0).max(2);
 const Text = (max: number) => z.string().min(1).max(max).refine(isPublicLabel);
-const Read = { version: Version, readId: UuidSchema };
-const ScopedRead = { ...Read, scope: ConversationScopeSchema };
 const Command = { version: Version, commandId: CommandIdSchema };
 const Receipt = {
   version: Version,
@@ -36,83 +23,6 @@ const Receipt = {
   replayed: z.boolean(),
   outcome: z.literal('accepted'),
 };
-
-// --- The replay --------------------------------------------------------------------------------
-
-/**
- * What a member's own view of a room says of a replay: there is a finished Launch they did not play whose answers are still kept,
- * and the day it was played (UTC). It names no person and no number: the replay read has those.
- */
-export const RoomReplayStripSchema = z.strictObject({ day: z.iso.date() });
-export type RoomReplayStrip = z.infer<typeof RoomReplayStripSchema>;
-
-const ReplayQuestion = z.strictObject({
-  round: Round,
-  prompt: Text(200),
-  options: z.array(Text(120)).min(2).max(3),
-});
-
-export const ReadRoomReplaySchema = z.strictObject({ ...Read, roomId: UuidSchema });
-export const RoomReplaySchema = z.discriminatedUnion('status', [
-  z.strictObject({ ...ScopedRead, status: z.literal('unavailable') }),
-  z.strictObject({
-    ...ScopedRead,
-    status: z.literal('ready'),
-    /** The host of the Launch, who says the same template lines on a replay. Always labelled AI. */
-    host: LaunchHostSchema,
-    /** Absent when there is nothing to replay for this reader: no finished Launch within its seven days, or one they played. */
-    replay: z
-      .strictObject({
-        launchId: UuidSchema,
-        /** The day it was played (UTC). A replay always says which night it is. */
-        day: z.iso.date(),
-        /** How many people answered at least one question, as this reader sees it (a person they blocked is not counted). */
-        played: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-        /** The five questions with their options and **no key**: the right option comes with each answer. */
-        questions: z.array(ReplayQuestion).length(LAUNCH_QUESTIONS),
-        /** How long a question is open, for the ring the device counts by its own steady clock. */
-        answerSeconds: z.literal(LAUNCH_ANSWER_SECONDS),
-      })
-      .optional(),
-  }),
-]);
-export type RoomReplay = z.infer<typeof RoomReplaySchema>;
-
-/**
- * One question of the replay, answered. The server holds the key and keeps nothing: this reads the answers of the people who played
- * and stores nothing about the person asking. What the person tapped, and how long they took, stay on their device: the answer is the
- * same whatever was tapped, so a read carries neither. A read that took a time would let anyone sweep it from 0 to 8 seconds and learn
- * when each recorded answer came in (D-241).
- */
-export const ReadReplayRoundSchema = z.strictObject({
-  ...Read,
-  roomId: UuidSchema,
-  launchId: UuidSchema,
-  round: Round,
-});
-export const ReplayRoundSchema = z.discriminatedUnion('status', [
-  z.strictObject({ ...ScopedRead, status: z.literal('unavailable') }),
-  z
-    .strictObject({
-      ...ScopedRead,
-      status: z.literal('ready'),
-      launchId: UuidSchema,
-      round: Round,
-      /** The right option and why, in the Scroll's own words. */
-      correct: Choice,
-      explain: Text(280),
-      /** How many people answered this question, and how many of them got it right (a person the reader blocked is left out). */
-      locked: Counter,
-      right: Counter,
-      /**
-       * The people who got it right, in an order that says nothing about who was quicker (by person ID, and the cut at twelve is taken
-       * in that order). Nobody is named as wrong.
-       */
-      calledIt: z.array(LaunchFaceSchema).max(LAUNCH_FACES_MAX),
-    })
-    .refine((view) => view.right <= view.locked && view.calledIt.length <= view.right),
-]);
-export type ReplayRound = z.infer<typeof ReplayRoundSchema>;
 
 // --- A question left for people ------------------------------------------------------------------
 

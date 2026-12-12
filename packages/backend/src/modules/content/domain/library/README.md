@@ -20,7 +20,9 @@ It lives in `domain/` because the catalogue's import and its seed are pure funct
   coral, amber, pink, violet; a different one for each of the first six systems). Scenes gives both to a system once and never
   changes them, so edit them for new systems only (D-102); a new system that names none gets them assigned from its id, and may repeat
   one (D-419). A system, planet or facet may also carry `sameMeaningAs`: the earlier wordings that its new wording only rephrases, which
-  keeps the certificates decided against them valid (see "Rules for editing the plan").
+  keeps the certificates decided against them valid (see "Rules for editing the plan"). A system or planet may carry a `question` (#976, D-490):
+  one sentence ending in "?", the owner's approved text, which a galaxy's black hole shows; `content catalogue sync` stores it, and a node that
+  names none keeps the question the catalogue holds. Today the Machine learning and Computing nodes of the plan carry theirs; the other systems have none yet.
 - `earth.ts`, `space.ts`, `machine-learning.ts`, `human-body.ts`, `computing.ts`, `history.ts`: one
   system each, with its planets, facets and recipes. The record key of a recipe is the operator key
   (`content produce-scroll --topic <key>`).

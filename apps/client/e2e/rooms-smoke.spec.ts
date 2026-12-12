@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { ROOM_NOT_COVERED_LINE } from '@knowscroll/contracts';
 import { id } from './encounter-fixture';
-import { BACKDROP_PATH, generalId, room, roomFixture, type RoomCall } from './rooms-fixture';
+import { generalId, room, roomFixture, type RoomCall } from './rooms-fixture';
 
 /**
  * The room as a place (v3 R-1) in the production export over labelled HTTP fixtures: General under the room's band, the
@@ -144,23 +144,13 @@ test('on a phone a member lands in General under the room’s band, sees the not
   await expect(page.getByTestId('ai-notice')).toHaveCount(0);
   expect(callsTo(calls, '/v1/rooms/preferences')[0]?.body).toMatchObject({ noticeSeen: true });
   await shoot(page, 'phone-2-campfire');
-  // The AI residents are one line, not a panel: the messages keep at least 60 % of the screen (T-A).
+  // There is no Ask bar: residents are asked by @mention or from a message's menu, and the messages keep at least 60 % of the screen.
   await page.getByTestId('room-messages').waitFor();
-  const residents = page.getByTestId('inhabitants-toggle');
-  await expect(residents).toBeVisible();
+  await expect(page.getByTestId('inhabitants-toggle')).toHaveCount(0);
   await expect(page.getByTestId('ask-explainer')).toHaveCount(0);
   const messages = await page.getByTestId('room-messages').boundingBox();
   expect(messages?.height ?? 0).toBeGreaterThanOrEqual(phone.height * 0.6);
-  await residents.click();
-  await expect(page.getByTestId('ask-explainer')).toBeVisible();
-  await residents.click();
 });
-
-/** A labelled one-pixel PNG, the fixture's `painted backdrop`; never provider output. */
-const ONE_PIXEL_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-  'base64',
-);
 
 test('every room has a face: its emblem and band in its own colours on a phone and a desktop, and its residents wear marks', async ({
   page,
@@ -255,27 +245,7 @@ test('the band moves under no preference, and is a still frame when reduced moti
   expect(await transform()).toBe('none');
 });
 
-test('an approved painted backdrop is drawn under the band, and only then', async ({ page }) => {
-  const asked: string[] = [];
-  await page.route('**/media/room/**', (route) => {
-    asked.push(new URL(route.request().url()).pathname);
-    return route.fulfill({ status: 200, contentType: 'image/png', body: ONE_PIXEL_PNG });
-  });
-  const { address } = await roomFixture(page, phone, {
-    others: 1,
-    lastMessageMinutesAgo: 2,
-    noticeSeen: true,
-    backdrop: true,
-  });
-  await page.goto(address);
-  await expect(page.getByTestId('room-backdrop')).toBeAttached();
-  await expect.poll(() => asked).toContain(BACKDROP_PATH);
-  await expect(page.getByRole('button', { name: 'Space room, room menu' })).toBeVisible();
-  await shoot(page, 'phone-face-backdrop');
-  expect(await seriousViolations(page)).toEqual([]);
-});
-
-test('a room without an approved backdrop asks for no picture', async ({ page }) => {
+test('a room draws its kit and asks for no picture', async ({ page }) => {
   const asked: string[] = [];
   await page.route('**/media/room/**', (route) => {
     asked.push(route.request().url());
@@ -284,7 +254,6 @@ test('a room without an approved backdrop asks for no picture', async ({ page })
   const { address } = await roomFixture(page, phone, { others: 1, lastMessageMinutesAgo: 2, noticeSeen: true });
   await page.goto(address);
   await expect(page.getByTestId('room-motif')).toBeAttached();
-  await expect(page.getByTestId('room-backdrop')).toHaveCount(0);
   expect(asked).toEqual([]);
 });
 

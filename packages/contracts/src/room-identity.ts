@@ -127,15 +127,9 @@ export const RoomKitSchema = RoomKitShape.extend({ version: z.literal(ROOM_KIT_V
 );
 export type RoomKit = z.infer<typeof RoomKitSchema>;
 
-/** Where an approved painted backdrop is served. It is read with the session, like other media. */
-export const ROOM_BACKDROP_PATH = /^\/media\/room\/[0-9a-f]{64}$/;
-
 /**
  * A room's face as lists, previews and the room itself carry it. The kit is always there: a room whose kit nobody
- * approved wears the one its ID gives it. `backdrop` is present only when an operator approved a painted image.
+ * approved wears the one its ID gives it.
  */
-export const RoomIdentitySchema = z.strictObject({
-  kit: RoomKitSchema,
-  backdrop: z.strictObject({ path: z.string().regex(ROOM_BACKDROP_PATH) }).optional(),
-});
+export const RoomIdentitySchema = z.strictObject({ kit: RoomKitSchema });
 export type RoomIdentity = z.infer<typeof RoomIdentitySchema>;

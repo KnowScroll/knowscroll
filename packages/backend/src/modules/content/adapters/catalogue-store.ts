@@ -67,8 +67,8 @@ async function readRows(db: Queryable, releaseId: number, digest: string): Promi
     retiredIn: row.retired_in,
     mergedInto: row.merged_into,
   }));
-  const columns = sql`node_id, revision, introduced_in, label, meaning, meaning_sha256, compatible_with,
-    system_units, planet_units, planet_facets, scene_family, haze`;
+  const columns = sql`node_id, revision, introduced_in, label, meaning, meaning_sha256, question, compatible_with,
+    system_units, planet_units, planet_facets, galaxy_planets, scene_family, haze`;
   type Stored = {
     node_id: string;
     revision: number;
@@ -76,10 +76,12 @@ async function readRows(db: Queryable, releaseId: number, digest: string): Promi
     label: string;
     meaning: string;
     meaning_sha256: string;
+    question: string | null;
     compatible_with: string[];
     system_units: number | null;
     planet_units: number | null;
     planet_facets: number | null;
+    galaxy_planets: number | null;
     scene_family: string | null;
     haze: string | null;
   };
@@ -101,10 +103,12 @@ async function readRows(db: Queryable, releaseId: number, digest: string): Promi
     label: row.label,
     meaning: row.meaning,
     meaningSha256: row.meaning_sha256,
+    question: row.question,
     compatibleWith: row.compatible_with,
     systemUnits: row.system_units,
     planetUnits: row.planet_units,
     planetFacets: row.planet_facets,
+    galaxyPlanets: row.galaxy_planets,
     sceneFamily: row.scene_family as SceneFamilyName | null,
     haze: row.haze as HazeFamilyName | null,
   });
@@ -324,10 +328,12 @@ export async function appendReleaseIn(
           label: revision.label,
           meaning: revision.meaning,
           meaning_sha256: revision.meaningSha256,
+          question: revision.question,
           compatible_with: [...revision.compatibleWith],
           system_units: revision.systemUnits,
           planet_units: revision.planetUnits,
           planet_facets: revision.planetFacets,
+          galaxy_planets: revision.galaxyPlanets,
           scene_family: revision.sceneFamily,
           haze: revision.haze,
         })),

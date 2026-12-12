@@ -21,7 +21,7 @@ tests, scripts and operations. Read changes by commit; focused checks belong bes
 | Tracked area | Files | README(s) | Review result |
 | --- | ---: | --- | --- |
 | `.claude` | 3 | — | Already clear: main-update hook preserves owner-only main writes; refusal/allowance fixtures passed. |
-| `.dependency-cruiser.cjs` | 1 | Changed: clarified current client roots; reviewed composition, pure-layer, public-port, play and Launch walls. Rules unchanged; probes cover forbidden imports. |
+| `.dependency-cruiser.cjs` | 1 | Changed: clarified current client roots; reviewed composition, pure-layer, public-port and play walls (the Launch wall went with the Launch, #959). Rules unchanged; probes cover forbidden imports. |
 | `.gitattributes` | 1 | — | Already clear: design CRLF bytes are protected against checkout conversion; unchanged. |
 | `.github` | 6 | Already clear: checked six hosted jobs, push-only deployment and optional label/dispatch native lane with disposable API; no runner, trigger or deploy authority changed. |
 | `.gitignore` | 1 | — | Already clear: credentials, build output, caches and local generated state are excluded; unchanged. |
@@ -47,7 +47,7 @@ tests, scripts and operations. Read changes by commit; focused checks belong bes
 | `apps/client/features/privacy` | 10 | Changed: completed recording, Clear, export and deletion review; unknown sends keep original commands, current reads grant policy, and live completion remains separate from backup/provider copies. |
 | `apps/client/features/reel` | 5 | Already clear: exact exposure, scoped media grants, foreground playback and disposal; grant renewal does not create another encounter and credentials are not persisted. |
 | `apps/client/features/requests` | 23 | Already clear: private draft/current waiter, stable command IDs, bounded fast/slow reads and cancellation; readiness comes from a current read, never a replayed acceptance. |
-| `apps/client/features/rooms` | 104 | Already clear: workspace, discussion/feed/Today/activities routes use member controllers; foreground presence timers and socket watches clean up. Launch/watch/ritual state stays outside ranking evidence. |
+| `apps/client/features/rooms` | 104 | Already clear: workspace, discussion and feed routes use member controllers; foreground presence timers and socket watches clean up. Watch state stays outside ranking evidence. |
 | `apps/client/features/saved` | 17 | Already clear: bounded pages and cursor history, exact membership/CAS places, removal and Undo use current scoped reads; a previous removal cannot delete a later Save. |
 | `apps/client/features/scenarios` | 35 | Already clear: draft proposals, explicit choice, branch map and member-only reader remain separate; each person opens an ordinary encounter at their own pace. |
 | `apps/client/features/scroll` | 23 | Already clear: direct-open lineage, v1/v2 parser and declared renderer capabilities, recorder lifetime and stop/block positions match the mounted surface; no admission compiler on device. |

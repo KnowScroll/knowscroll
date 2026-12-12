@@ -11,16 +11,21 @@ import { PublicPersonRefSchema, isPublicLabel } from './sharing.js';
 
 /** Seven stars make a constellation. */
 export const ROOM_STARS_PER_CONSTELLATION = 7;
+
+/** Where a star sits among the seven of its constellation. A message that earned the room a star carries it (R3 F4). */
+export const RoomMessageStarSchema = z.strictObject({
+  place: z.number().int().min(1).max(ROOM_STARS_PER_CONSTELLATION),
+});
+export type RoomMessageStar = z.infer<typeof RoomMessageStarSchema>;
 /** How long the room has to choose a constellation's name after its seventh star. */
 export const ROOM_NAMING_HOURS = 24;
 /** The longest a debate may run, in hours. */
 export const ROOM_DEBATE_MAX_HOURS = 168;
 
 /**
- * What earns a star (R3 E): a human answer marked Useful by someone else, a debate closed by vote, the day's Spot the
- * flaw found, and a Launch finished by at least two people (v3 R-6). An AI never earns one.
+ * What earns a star (R3 E): a human answer marked Useful by someone else, and a debate closed by vote. An AI never earns one.
  */
-export const RoomStarActSchema = z.enum(['answer_useful', 'debate_closed', 'daily_solved', 'launch_finished']);
+export const RoomStarActSchema = z.enum(['answer_useful', 'debate_closed']);
 export type RoomStarAct = z.infer<typeof RoomStarActSchema>;
 
 const Counter = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
@@ -56,7 +61,6 @@ export type RoomSky = z.infer<typeof RoomSkySchema>;
  * - `by`: the person whose answer was marked useful (R3 names them). Absent when that person is blocked by the reader, the
  *   answer was removed or its author's account is gone. Who marked it is never said (D-168).
  * - `title`: the debate that closed, by the title rules of a topic (D-168).
- * - `played`: how many people answered the Launch. The podium is gone after the night (D-221), so no one is named.
  * - `opens`: the discussion a tap opens, present only when this reader may read it.
  */
 export const RoomStarSchema = z
@@ -66,14 +70,12 @@ export const RoomStarSchema = z
     constellation: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
     by: PublicPersonRefSchema.optional(),
     title: z.string().min(1).max(80).refine(isPublicLabel).optional(),
-    played: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional(),
     opens: z.strictObject({ discussionId: UuidSchema }).optional(),
   })
   .refine(
     (star) =>
       (star.by === undefined || star.act === 'answer_useful') &&
       (star.title === undefined || star.act === 'debate_closed') &&
-      (star.played === undefined || star.act === 'launch_finished') &&
       (star.opens === undefined || star.act === 'answer_useful' || star.act === 'debate_closed'),
   );
 export type RoomStar = z.infer<typeof RoomStarSchema>;

@@ -51,7 +51,7 @@ account and queues work, and the worker calls the registry's erasers. Follow the
 | Scenes | Deterministic appearance and formation delivery | [README](src/modules/scenes/README.md) |
 | Social | Friends, conversations, threads, sharing and visits | [README](src/modules/social/README.md) |
 | Scenarios | What-if branches and alternative perspectives | [README](src/modules/scenarios/README.md) |
-| Rooms | Membership, discussions, AI residents and room activities | [README](src/modules/rooms/README.md) |
+| Rooms | Membership, discussions, AI residents and the feed | [README](src/modules/rooms/README.md) |
 | Play | Private call results, sparks and landmarks | [README](src/modules/play/README.md) |
 | Feedback | Abuse reports and content-error reports | [README](src/modules/feedback/README.md) |
 | Operator | Allowlisted diagnostic reads | [README](src/modules/operator/README.md) |

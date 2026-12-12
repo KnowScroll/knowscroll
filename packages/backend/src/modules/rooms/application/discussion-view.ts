@@ -1,8 +1,6 @@
 import {
   AI_INHABITANT_LABELS,
-  SCOUT_LABEL,
   type PublicPersonRef,
-  type RoomFlairKind,
   type RoomMessage,
   type ThreadEpisode,
 } from '@knowscroll/contracts';
@@ -12,7 +10,6 @@ import { snippetCard } from '../../social/public.js';
 import { nameOf, type CastMember } from '../domain/cast.js';
 import type { AiLevel } from '../domain/membership.js';
 import { titlesFor } from './discussion-titles.js';
-import { flairShownTo } from './flair.js';
 import type {
   AskedFor,
   ContentCard,
@@ -29,7 +26,6 @@ const keyOf = (ref: ContentRef) => `${ref.assetId}:${String(ref.assetRevision)}`
 /** A message nobody can read any more: a deleted account's, kept so the numbering stays whole. */
 const isTombstone = (row: MessageRow): boolean =>
   row.authorAccountId === null &&
-  row.agentOwnerAccountId === null &&
   row.inhabitant === null &&
   row.text === null &&
   row.content === null &&
@@ -58,8 +54,6 @@ export interface ViewLookups {
   readonly topics: ReadonlyMap<string, { readonly title: string; readonly tag: TopicTag | null }>;
   /** The messages of the page the reader marked Useful. */
   readonly useful: ReadonlySet<string>;
-  /** The flair each person author of the page shows to this reader (D-342): absent for anyone whose flair is hidden, masked or unearned. */
-  readonly flair: ReadonlyMap<string, RoomFlairKind>;
   /** Where the answers of the page that earned the room a star stand among their constellation's seven (D-346). */
   readonly starPlaces: ReadonlyMap<string, number>;
 }
@@ -82,11 +76,10 @@ export function viewRoomMessage(row: MessageRow, lookups: ViewLookups, reader: R
   if (isTombstone(row)) return { ...identity, status: 'unavailable' };
   // A person the reader has blocked: their words are collapsed for this reader and for no one else. A
   // moderator still has to be able to moderate them, so they get the words, flagged for the client to keep collapsed.
-  const signer = row.authorAccountId ?? row.agentOwnerAccountId;
+  const signer = row.authorAccountId;
   const blockedAuthor = signer !== null && blocked.has(signer);
   if (blockedAuthor && !reader.moderator) return { ...identity, status: 'blocked' };
-  // Only a person's own account has flair or earns a star: a resident and a scout's note have none to look up.
-  const flair = row.authorAccountId === null ? undefined : lookups.flair.get(row.authorAccountId);
+  // Only a person's own account earns a star: a resident has none to look up.
   const place = row.authorAccountId === null ? undefined : lookups.starPlaces.get(row.messageId);
   const base = {
     ...identity,
@@ -94,7 +87,6 @@ export function viewRoomMessage(row: MessageRow, lookups: ViewLookups, reader: R
     recordedAt: row.recordedAt.toISOString(),
     ...(blockedAuthor ? { blockedByYou: true as const } : {}),
     ...(lookups.useful.has(row.messageId) ? { usefulByYou: true as const } : {}),
-    ...(flair === undefined ? {} : { flair }),
     ...(place === undefined ? {} : { star: { place } }),
   };
   if (row.inhabitant !== null && row.aiKind !== null && row.text !== null) {
@@ -126,7 +118,6 @@ export function viewRoomMessage(row: MessageRow, lookups: ViewLookups, reader: R
       ...(row.trigger !== null && reader.aiLevel === 'quieter' ? { folded: true as const } : {}),
     };
   }
-  if (row.agentOwnerAccountId !== null) return viewScoutNote(row, base, identity, lookups, reader);
   const author = row.authorAccountId === null ? undefined : authors.get(row.authorAccountId);
   if (author === undefined) return { ...identity, status: 'unavailable' };
   if (row.text !== null) return { ...base, author, body: { kind: 'text', text: row.text } };
@@ -156,34 +147,6 @@ export function viewRoomMessage(row: MessageRow, lookups: ViewLookups, reader: R
     : { ...base, author, body: { kind: 'snippet', snippet: snippetCard(anchor, content), ...note } };
 }
 
-/**
- * A scout's note (v3 R-9, D-259): AI-written words signed by the member who sent it. A reader whose AI level is Off is told
- * nothing, as for a resident that spoke on its own, and a Quieter reader gets the line folded. The reader who blocked the owner
- * never reaches here (a block collapses the note before), and a note whose owner cannot be named reads as unavailable.
- */
-function viewScoutNote(
-  row: MessageRow,
-  base: object,
-  identity: { readonly messageId: string; readonly sequence: number },
-  lookups: ViewLookups,
-  reader: Reader,
-): RoomMessage {
-  const owner = row.agentOwnerAccountId === null ? undefined : lookups.authors.get(row.agentOwnerAccountId);
-  if (owner === undefined || row.text === null || row.aiKind === null) return { ...identity, status: 'unavailable' };
-  if (reader.aiLevel === 'off') return { ...identity, status: 'muted' };
-  return {
-    ...identity,
-    ...base,
-    status: 'available',
-    recordedAt: row.recordedAt.toISOString(),
-    author: { kind: 'agent', sentBy: owner, label: SCOUT_LABEL },
-    body: { kind: 'text', text: row.text },
-    suggestion: row.aiKind,
-    trigger: 'scout_find',
-    ...(reader.aiLevel === 'quieter' ? { folded: true as const } : {}),
-  };
-}
-
 /** Views a page of messages, reading every distinct author, card, snippet anchor, ask and topic once. */
 export async function viewRoomMessages(
   p: RoomPorts,
@@ -207,7 +170,7 @@ export async function viewRoomMessages(
   const authorIds = [
     ...new Set([
       ...shown.flatMap((row) => {
-        const signer = row.authorAccountId ?? row.agentOwnerAccountId;
+        const signer = row.authorAccountId;
         return signer === null ? [] : [signer];
       }),
       ...[...asks.values()].flatMap((asked) => (asked.byAccountId === null ? [] : [asked.byAccountId])),
@@ -230,10 +193,6 @@ export async function viewRoomMessages(
     viewer.accountId,
     shown.map((row) => row.messageId),
   );
-  const personAuthors = [
-    ...new Set(shown.flatMap((row) => (row.authorAccountId === null ? [] : [row.authorAccountId]))),
-  ];
-  const flair = await flairShownTo(p, scope, lock, viewer.accountId, personAuthors);
   const starPlaces = await p.sky.placesOf(
     lock,
     shown.filter((row) => row.authorAccountId !== null && row.text !== null).map((row) => row.messageId),
@@ -246,7 +205,6 @@ export async function viewRoomMessages(
     asks,
     topics,
     useful,
-    flair,
     starPlaces,
   };
   return rows.map((row) => viewRoomMessage(row, lookups, viewer));

@@ -14,7 +14,7 @@ import { NEUTRAL_TOPIC_TITLE } from '../domain/titles.js';
 /**
  * What Rooms does when the Scrolls of the retired document formats leave the database (`content cleanup-old-scrolls`, #791, D-437).
  * Content has written the old revisions to its temporary table first; Rooms reads it. Every Rooms store is keyed by account or room,
- * so selective Clear, which the cleanup runs first, keeps them all except a person's play results (launch answers, flaw taps).
+ * so selective Clear, which the cleanup runs first, keeps them all.
  *
  * - A discussion rooted at an old revision (a resident's find, a daily item, a Scroll's own talk) has no revision to be about and
  *   no later one to point at, so it goes whole: its messages, snippets, Useful marks, debate and votes, the turns that wrote into
@@ -23,9 +23,8 @@ import { NEUTRAL_TOPIC_TITLE } from '../domain/titles.js';
  *   author, words, card or note, the same place and number, a fresh change number.
  * - What a derived summary or the room's memory read from a message that leaves is erased and written again later from what is left
  *   (D-247); a memory's pointer to a deleted turn is let go.
- * - A daily question, a Spot the flaw and a Launch name their source Scroll inside a JSON payload with no foreign key; those that
- *   name an asset that goes whole are deleted, the Launch before the ritual it plays. An answer's recorded support that cites such
- *   an asset is cleared: the cited Scroll is gone, and the answer's words stay.
+ * - An answer's recorded support that cites an asset that goes whole is cleared: the cited Scroll is gone, and the answer's words
+ *   stay.
  */
 const OLD_ASSET = sql.table(OLD_SCROLL_REVISIONS);
 
@@ -73,7 +72,7 @@ const tombstoneStatement = (where: RawBuilder<unknown>) => sql`
     where d.discussion_id = counted.discussion_id
     returning d.discussion_id, d.last_change_sequence as top, counted.total
   )
-  update rooms.messages m set author_kind = 'person', author_account_id = null, agent_owner_account_id = null,
+  update rooms.messages m set author_kind = 'person', author_account_id = null,
     ai_kind = null, trigger = null, command_id = null, body_text = null,
     asset_id = null, asset_revision = null, note = null, topic_discussion_id = null,
     change_sequence = bumped.top - bumped.total + mine.position
@@ -87,9 +86,6 @@ function roomSteps(): readonly RemovalStep[] {
   const memoryTurnLeaves = sql<boolean>`t.turn_id in (select turn.turn_id from rooms.ai_turns turn where ${turnLeaves('turn')})`;
   const supportCites = sql<boolean>`t.answer_support is not null and ${mentionsRemovedAsset(sql`t.answer_support::text`)}
     and not ${turnLeaves('t')}`;
-  const launchNames = sql<boolean>`${mentionsRemovedAsset(sql`t.questions::text`)}
-    or t.deck_ritual_id in (select ritual.ritual_id from rooms.rituals ritual where ${mentionsRemovedAsset(sql`ritual.payload::text`)})`;
-  const ritualNames = mentionsRemovedAsset(sql`t.payload::text`);
   const originLeaves = sql<boolean>`t.origin_message_id is not null and not ${inRemovedDiscussion('t.discussion_id')}
     and t.origin_message_id in (select m.message_id from rooms.messages m where ${inRemovedDiscussion('m.discussion_id')})`;
   const rootedAtOld = sql<boolean>`t.root_asset_id is not null and ${namesOldRevision('t', 'root_asset_id', 'root_asset_revision')}`;
@@ -97,8 +93,6 @@ function roomSteps(): readonly RemovalStep[] {
   const onMessageThatLeaves = (alias: string) =>
     sql<boolean>`exists (select 1 from rooms.messages m where m.message_id = ${sql.ref(`${alias}.message_id`)} and ${messageLeaves('m')})`;
   return [
-    { table: 'rooms.launches', action: 'delete', where: launchNames },
-    { table: 'rooms.rituals', action: 'delete', where: ritualNames },
     {
       table: 'rooms.summaries',
       action: 'update',
@@ -164,7 +158,7 @@ function roomSteps(): readonly RemovalStep[] {
   ];
 }
 
-/** The discussions that go, by kind, and the rituals and Launches that go: counts only. */
+/** The discussions that go, by kind: counts only. */
 async function describe(trx: Transaction<Database>): Promise<Readonly<Record<string, unknown>>> {
   const rows = await sql<{ kind: string; n: string }>`
     select t.kind, count(*)::text as n from rooms.discussions t

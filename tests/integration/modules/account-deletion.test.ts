@@ -18,7 +18,7 @@ import {
 import { makeAttemptLedger } from '@knowscroll/backend/reasoning/nest-providers';
 import { heartbeatRecorder, socialUseCases } from '@knowscroll/backend/modules/social/nest-providers';
 import { openToEveryone } from '../support/audience.js';
-import { PLANETS, postFind, setScout, sourceLink, votePost } from '../support/rooms-feed.js';
+import { postFind, sourceLink, votePost } from '../support/rooms-feed.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { reportCases } from '../support/feedback.js';
 import { everyStoreSeeder } from '../support/every-store.js';
@@ -34,10 +34,8 @@ import {
   say,
   seedRoom,
   setPresence,
-  startPoll,
   startTopic,
   unwrap,
-  votePoll,
   ask,
 } from '../support/rooms.js';
 
@@ -68,6 +66,8 @@ const NOT_SEEDED = new Set([
   'rooms.message_snippets',
   // Reached only through its discussion, which has a starter column of its own: `rooms-sky.test.ts` proves it stays.
   'rooms.debates',
+  // Keyed by the room, which names no person since the moderator link went: the room keeps it, and `rooms-memory.test.ts` proves a derived text that read the person's words is erased.
+  'rooms.room_memory',
   // Keyed by the thread, which names no person: it is kept with the thread, and the test below proves it stays.
   'social.thread_call_reveals',
 ]);
@@ -425,11 +425,7 @@ describe('account deletion (real database)', () => {
         .execute();
       await seedScenarioRows(erased, scenarioThreadId);
       // A room: the person joined, started a discussion, wrote in it, invited their friend and asked an inhabitant.
-      const rooms = await roomWorld(
-        database,
-        { now: new Date('2026-10-24T08:00:00Z') },
-        { starsPerDay: 20, scoutsEnabled: true },
-      );
+      const rooms = await roomWorld(database, { now: new Date('2026-10-24T08:00:00Z') }, { starsPerDay: 20 });
       try {
         const room = await seedRoom(rooms);
         unwrap(await joinRoom(rooms, erasedAsFriend, room.roomId));
@@ -451,12 +447,10 @@ describe('account deletion (real database)', () => {
         unwrap(await joinRoom(rooms, stayer, room.roomId));
         const others = unwrap(await say(rooms, stayer, room.roomId, discussionId, 'words by someone who stays'));
         unwrap(await markUseful(rooms, erasedAsFriend, room.roomId, discussionId, others.messageId));
-        // A poll the person started as the room's moderator, and their own vote in it.
+        // The person is the room's moderator, so deleting them also covers a moderator's standing.
         await makeModerator(rooms, room.slug, erasedAsFriend);
-        const poll = unwrap(await startPoll(rooms, erasedAsFriend, room.roomId));
-        unwrap(await votePoll(rooms, erasedAsFriend, room.roomId, poll.activityId, 'o1'));
-        // The sky: a debate they started and voted on, a tap on a Spot the flaw (a labelled fixture item), seven stars from
-        // answers the person who stays wrote and they found useful, and their vote on the constellation's name.
+        // The sky: a debate they started and voted on, seven stars from answers the person who stays wrote and they found useful, and
+        // their vote on the constellation's name.
         const debate = unwrap(
           await rooms.rooms.create(erasedAsFriend.authority, {
             version: 'rooms.v1',
@@ -479,56 +473,18 @@ describe('account deletion (real database)', () => {
             side: 'a',
           }),
         );
-        const ritualId = randomUUID();
-        await rooms.db
-          .insertInto('rooms.rituals')
-          .values({
-            ritual_id: ritualId,
-            room_id: room.roomId,
-            day: '2026-10-24',
-            kind: 'flaw',
-            payload: JSON.stringify({
-              sentences: ['One sentence.', 'Another sentence that was altered.', 'A third sentence.'],
-              flawIndex: 1,
-              original: 'Another sentence that was not altered.',
-              source: {
-                assetId: randomUUID(),
-                assetRevision: 1,
-                blockId: 'b1',
-                start: 0,
-                end: 80,
-                quoteHash: 'a'.repeat(64),
-              },
-            }),
-            payload_version: 'ritual.v1',
-            state: 'approved',
-            made_by: 'template',
-            created_at: new Date('2026-10-24T07:00:00Z'),
-            decided_at: new Date('2026-10-24T07:30:00Z'),
-            decided_by: 'cli:ci',
-          })
-          .execute();
-        unwrap(
-          await rooms.rooms.solveFlaw(erasedAsFriend.authority, {
+        // Seven answers by the person who stays, in a question the person asked and found each answer useful: seven stars.
+        const question = unwrap(
+          await rooms.rooms.create(erasedAsFriend.authority, {
             version: 'rooms.v1',
             commandId: randomUUID(),
             roomId: room.roomId,
-            ritualId,
-            sentence: 1,
-            recordingGeneration: 1,
+            start: { kind: 'topic', title: 'Why is the sky dark at night?', tag: 'question' },
           }),
-        );
-        const todayChannel = await rooms.db
-          .selectFrom('rooms.discussions')
-          .select('discussion_id')
-          .where('room_id', '=', room.roomId)
-          .where('kind', '=', 'today')
-          .executeTakeFirstOrThrow();
+        ).discussionId;
         for (let index = 0; index < 7; index++) {
-          const answer = unwrap(
-            await say(rooms, stayer, room.roomId, todayChannel.discussion_id, `An answer ${String(index)}`),
-          );
-          unwrap(await markUseful(rooms, erasedAsFriend, room.roomId, todayChannel.discussion_id, answer.messageId));
+          const answer = unwrap(await say(rooms, stayer, room.roomId, question, `An answer ${String(index)}`));
+          unwrap(await markUseful(rooms, erasedAsFriend, room.roomId, question, answer.messageId));
         }
         unwrap(
           await rooms.rooms.nameConstellation(erasedAsFriend.authority, {
@@ -539,54 +495,8 @@ describe('account deletion (real database)', () => {
             candidate: 1,
           }),
         );
-        // A Launch they started with the person who stays, and the first question they answered: a place and an answer.
-        await rooms.db
-          .insertInto('rooms.rituals')
-          .values({
-            ritual_id: randomUUID(),
-            room_id: room.roomId,
-            day: '2026-10-24',
-            kind: 'launch',
-            payload: JSON.stringify({
-              questions: Array.from({ length: 5 }, (_, index) => ({
-                prompt: `Fixture question ${String(index + 1)}?`,
-                options: ['First option', 'Second option'],
-                answer: 0,
-                explain: 'Because the fixture says so.',
-                source: { assetId: talkContent.assetId, assetRevision: 1, stopId: `s${String(index + 1)}` },
-              })),
-            }),
-            payload_version: 'ritual.v1',
-            state: 'approved',
-            made_by: 'template',
-            created_at: new Date('2026-10-24T07:00:00Z'),
-            decided_at: new Date('2026-10-24T07:30:00Z'),
-            decided_by: 'cli:ci',
-          })
-          .execute();
         unwrap(await setPresence(rooms, stayer, room.roomId));
         unwrap(await setPresence(rooms, erasedAsFriend, room.roomId));
-        const launch = unwrap(
-          await rooms.rooms.startLaunch(erasedAsFriend.authority, {
-            version: 'rooms.v1',
-            commandId: randomUUID(),
-            roomId: room.roomId,
-            recordingGeneration: 1,
-          }),
-        );
-        if (launch.outcome !== 'accepted') throw new Error('the Launch did not start');
-        rooms.clock.now = new Date(rooms.clock.now.getTime() + launch.startsInMs + 500);
-        unwrap(
-          await rooms.rooms.answerLaunch(erasedAsFriend.authority, {
-            version: 'rooms.v1',
-            commandId: randomUUID(),
-            roomId: room.roomId,
-            launchId: launch.launchId,
-            round: 1,
-            choice: 0,
-            recordingGeneration: 1,
-          }),
-        );
         // A Reel they shared to watch together and joined: the link that says they shared it, and their place among the viewers
         // (a labelled fixture row: the use cases are proved in rooms-watch.test.ts).
         const watched = randomUUID();
@@ -611,22 +521,6 @@ describe('account deletion (real database)', () => {
             account_id: erasedAsFriend.accountId,
           })
           .execute();
-        // What the room remembers, in words the person chose as its moderator, and the audit of that edit (D-247): labelled
-        // fixture rows; `rooms-memory.test.ts` proves the real path and that the edit stays when the account goes.
-        await rooms.db
-          .insertInto('rooms.room_memory')
-          .values({
-            room_id: room.roomId,
-            state: 'ready',
-            source: 'moderator',
-            body: 'A fixture memory a moderator wrote.',
-            edited_by_account_id: erased.accountId,
-            edited_at: rooms.clock.now,
-            updated_at: rooms.clock.now,
-          })
-          .execute();
-        // A scout the person sent into the room, by their own choice of the room's topics (D-259, D-260).
-        unwrap(await setScout(rooms, erasedAsFriend, room.roomId, { interests: [PLANETS[0]!] }));
         // A post to the Feed with a source of their own, a post of someone who stays that they voted on, and a vote on theirs
         // (D-271 to D-273): the post's words, its source and the votes are theirs to erase.
         unwrap(
@@ -642,17 +536,6 @@ describe('account deletion (real database)', () => {
           }),
         );
         unwrap(await votePost(rooms, erasedAsFriend, room.roomId, stayersPost.discussionId));
-        await rooms.db
-          .insertInto('rooms.memory_edits')
-          .values({
-            edit_id: randomUUID(),
-            room_id: room.roomId,
-            by_account_id: erased.accountId,
-            action: 'replace',
-            body_sha256: 'a'.repeat(64),
-            at: rooms.clock.now,
-          })
-          .execute();
       } finally {
         await rooms.close();
       }

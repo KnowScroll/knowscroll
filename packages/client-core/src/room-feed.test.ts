@@ -52,7 +52,6 @@ const ready = (over: object = {}) => ({
   posts: [],
   residents: [],
   memory: { state: 'none' },
-  canEditMemory: true,
   aiLevel: 'lively',
   roomName: 'Space room',
   profiles: [],
@@ -124,9 +123,7 @@ describe('the words of the feed', () => {
 
   it('shows the memory when there is one and nothing when there is not', () => {
     expect(memoryWords({ state: 'none' })).toBeUndefined();
-    expect(memoryWords({ state: 'ready', text: 'People compared tides.', by: 'residents' })).toBe(
-      'People compared tides.',
-    );
+    expect(memoryWords({ state: 'ready', text: 'People compared tides.' })).toBe('People compared tides.');
   });
 });
 
@@ -178,49 +175,49 @@ describe('one room’s feed', () => {
     expect(feed.getState()).toMatchObject({ phase: 'ready', offline: true });
   });
 
-  it('replaces what the residents remember, then reads again', async () => {
-    let memory: unknown = { state: 'none' };
+  it('mutes the residents with the member’s own AI level, then reads again', async () => {
+    let aiLevel = 'lively';
     const scope = scopeOf({
-      feed: () => Promise.resolve(ready({ memory })),
-      replaceMemory: (input) => {
-        memory = { state: 'ready', text: (input as { text: string }).text, by: 'moderator' };
+      feed: () => Promise.resolve(ready({ aiLevel })),
+      preferences: (input) => {
+        aiLevel = (input as { aiLevel: string }).aiLevel;
         return Promise.resolve({});
       },
     });
     const feed = createRoomFeed({ scope, roomId, newId });
     await feed.load();
-    expect(await feed.replaceMemory('Beginners are welcome.')).toBe(true);
-    expect(feed.getState().view?.memory).toEqual({ state: 'ready', text: 'Beginners are welcome.', by: 'moderator' });
-    expect(scope.calls.map((call) => call.name)).toEqual(['feed', 'replaceMemory', 'feed']);
+    expect(await feed.setMuted(true)).toBe(true);
+    expect(feed.getState().view?.aiLevel).toBe('off');
+    expect(scope.calls.map((call) => call.name)).toEqual(['feed', 'preferences', 'feed']);
   });
 
-  it('clears the memory with null, and says plainly when the server refused', async () => {
+  it('says plainly when the server refused a change, and reads again', async () => {
     const scope = scopeOf({
       feed: () => Promise.resolve(ready()),
-      replaceMemory: () => Promise.reject(refused()),
+      preferences: () => Promise.reject(refused()),
     });
     const feed = createRoomFeed({ scope, roomId, newId });
     await feed.load();
-    expect(await feed.replaceMemory(null)).toBe(false);
-    expect(scope.calls.find((call) => call.name === 'replaceMemory')?.input).toMatchObject({ text: null });
+    expect(await feed.setMuted(true)).toBe(false);
+    expect(scope.calls.find((call) => call.name === 'preferences')?.input).toMatchObject({ aiLevel: 'off' });
     expect(feed.getState().refused).toBe(true);
     // The feed is read again, so the screen shows how it stands now.
     expect(scope.calls.at(-1)?.name).toBe('feed');
   });
 
-  it('sends the same command again after an unknown outcome, so a retry never makes a second edit', async () => {
+  it('sends the same command again after an unknown outcome, so a retry never makes a second change', async () => {
     let attempt = 0;
     const scope = scopeOf({
       feed: () => Promise.resolve(ready()),
-      replaceMemory: () => (attempt++ === 0 ? Promise.reject(new Error('network')) : Promise.resolve({})),
+      preferences: () => (attempt++ === 0 ? Promise.reject(new Error('network')) : Promise.resolve({})),
     });
     const feed = createRoomFeed({ scope, roomId, newId });
     await feed.load();
-    expect(await feed.replaceMemory('Same words.')).toBe(false);
+    expect(await feed.setMuted(true)).toBe(false);
     expect(feed.getState().offline).toBe(true);
-    expect(await feed.replaceMemory('Same words.')).toBe(true);
+    expect(await feed.setMuted(true)).toBe(true);
     const sent = scope.calls
-      .filter((call) => call.name === 'replaceMemory')
+      .filter((call) => call.name === 'preferences')
       .map((call) => (call.input as { commandId: string }).commandId);
     expect(new Set(sent).size).toBe(1);
   });

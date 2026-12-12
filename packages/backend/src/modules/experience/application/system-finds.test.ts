@@ -30,7 +30,7 @@ function fixture(over: Partial<SystemFindsPorts> & { topics?: Topic[] } = {}) {
     Promise.resolve(topics.shift() ?? { kind: 'read', systemId, topicId: 'machine-learning' }),
   );
   const library = [find(1, 'scroll'), find(2, 'reel'), find(3, 'scroll')];
-  const readFinds = vi.fn<SystemFindsPorts['readFinds']>((_topic, _limit, _only, _within, format) =>
+  const readFinds = vi.fn<SystemFindsPorts['readFinds']>((_topic, _limit, _only, format) =>
     Promise.resolve(library.filter((x) => x.kind === format)),
   );
   const readWithheld = vi.fn(() => Promise.resolve([] as string[]));
@@ -67,8 +67,8 @@ describe('a system’s Reels and Scrolls (#697)', () => {
     });
     // Each format is read on its own, so a run of new Scrolls can never hide the Reels.
     const of = { kind: 'system', id: 'machine-learning' };
-    expect(f.readFinds).toHaveBeenCalledWith(of, 24, undefined, undefined, 'reel');
-    expect(f.readFinds).toHaveBeenCalledWith(of, 24, undefined, undefined, 'scroll');
+    expect(f.readFinds).toHaveBeenCalledWith(of, 24, undefined, 'reel');
+    expect(f.readFinds).toHaveBeenCalledWith(of, 24, undefined, 'scroll');
     // Checked once before the library is read and again after, so a map that changed meanwhile is never answered from.
     expect(f.readSystemTopic).toHaveBeenCalledTimes(2);
   });

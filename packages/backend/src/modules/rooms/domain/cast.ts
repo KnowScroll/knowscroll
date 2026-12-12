@@ -9,7 +9,7 @@ export interface CastMember {
 
 /**
  * Who lives in every room until a room has a face of its own (R-4): the Explainer Nova and the Skeptic Halley, the
- * names the T3 design gives its residents. The Quizmaster (Pixel) arrives with the Launch.
+ * names the T3 design gives its residents.
  */
 export const DEFAULT_CAST: readonly CastMember[] = [
   { inhabitant: 'explainer', name: 'Nova' },

@@ -88,3 +88,17 @@ export type ReadCoverageInputs = (
   readonly topics: readonly string[];
   readonly probes: readonly CoverageProbe[];
 }>;
+
+/**
+ * The explanation units the person has read under one facet, in the order they first read them (#977): the earliest recorded
+ * activation of each unit's support key (legacy and recording references alike) first, a unit with no dated reference last, a tie by
+ * unit id. At most `limit` (1 to 100, the width of one trusted read). A unit is returned once however many meaning or truth keys it
+ * holds, and however often it was read, so re-reading never moves it.
+ *
+ * Candidate discovery only, as {@link ReadCoverageInputs}: these index keys are not trusted supports, and a consumer that names a Scroll
+ * from one must call the current trusted read under the same root. `firstActivatedAt` is an ISO time, or null when no reference can be dated.
+ */
+export type ReadFacetFirstReads = (
+  scope: PersonalScopeTx,
+  query: { readonly topicId: string; readonly facetId: string; readonly limit: number },
+) => Promise<readonly { readonly explanationUnitId: string; readonly firstActivatedAt: string | null }[]>;

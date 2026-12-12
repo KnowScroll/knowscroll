@@ -8,11 +8,13 @@ import {
   READ_OWN_EMERGING,
   READ_OWN_PLACE_CONCEPTS,
   READ_OWN_PLACE_GROUPS,
+  READ_OWN_FACET_SCROLLS,
   type ReadOwnGeography,
   type ReadOwnDeltas,
   type ReadOwnEmerging,
   type ReadOwnPlaceConcepts,
   type ReadOwnPlaceGroups,
+  type ReadOwnFacetScrolls,
 } from '@knowscroll/backend/modules/geography';
 import { READ_SYSTEM_FINDS, type SystemFindsResult } from '@knowscroll/backend/modules/experience';
 import { authorityOf } from './callers.js';
@@ -24,6 +26,12 @@ const refusalProblems: Record<ReadRefusal, ProblemCode> = {
   scope_refused: 'UNIVERSE_UNAVAILABLE',
   // A foreign system and an unknown system are indistinguishable.
   selection_not_found: 'NOT_FOUND',
+};
+type FacetScrollsRefusal = Extract<Awaited<ReturnType<ReadOwnFacetScrolls>>, { kind: 'refused' }>['reason'];
+const facetScrollsProblems: Record<FacetScrollsRefusal, ProblemCode> = {
+  scope_refused: 'UNIVERSE_UNAVAILABLE',
+  // Another person's region, a place that is not a region and an unknown id are indistinguishable.
+  region_not_found: 'NOT_FOUND',
 };
 
 /** Current own-world reads. No route requests cartography or acknowledges a transition. */
@@ -40,6 +48,7 @@ export class GeographyController {
       authority: ReturnType<typeof authorityOf>,
       input: unknown,
     ) => Promise<SystemFindsResult>,
+    @Inject(READ_OWN_FACET_SCROLLS) private readonly readFacetScrolls: ReadOwnFacetScrolls,
   ) {}
 
   @Implement(apiContract.geography.read)
@@ -95,6 +104,16 @@ export class GeographyController {
       const result = await this.readSystemFinds(authorityOf(admittedCaller(request)), input);
       if (result.kind === 'refused') throw problem(result.code);
       return result.finds;
+    });
+  }
+
+  /** The Scrolls the person read under one of their own regions' facet (#977): a read, never a command; a friend's visit has none. */
+  @Implement(apiContract.geography.facetScrolls)
+  facetScrollsRoute(@Req() request: Request) {
+    return implement(apiContract.geography.facetScrolls).handler(async ({ input }) => {
+      const result = await this.readFacetScrolls(authorityOf(admittedCaller(request)), input);
+      if (result.kind === 'refused') throw problem(facetScrollsProblems[result.reason]);
+      return result.facetScrolls;
     });
   }
 }

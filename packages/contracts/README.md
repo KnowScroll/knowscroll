@@ -61,7 +61,7 @@ side, and nothing here transforms data: parse first, then convert in the receivi
 | `src/region-encounter.ts` | U04 side-effect-free preview, exact displayed-target Open expectation, scoped Composer outcome and closed problems |
 | `src/formation-presentation.ts` | U05 read, cross-device claim/current eligibility and shown/skipped terminal acknowledgement |
 | `src/supply.ts` | topic/format-variant requests, immutable acceptance/cancel receipts and current private request status; topic/variant HTTP declarations in `apiContract.supply` (HTTP adapters are registered in `apps/api/src/routes.ts`) |
-| `src/geography.ts` | Established geography pages, retained routes/aliases, typed applied universe deltas and the unlabelled dust cues (`geography.read`, `.deltas`, `.emerging`), the planets' topics (`.placeConcepts`) and the person's own superclusters and clusters (`.placeGroups`, #871) |
+| `src/geography.ts` | Established geography pages, retained routes/aliases, typed applied universe deltas and the unlabelled dust cues (`geography.read`, `.deltas`, `.emerging`), the planets' topics (`.placeConcepts`), the person's own superclusters and clusters (`.placeGroups`, #871; asked with `version: 'universe-place-groups.v2'` it also lists the subjects that became their galaxies, `galaxies: [{ systemId, formedAt }]`, #975, and a read that names no version still gets the v1 answer, because a client built before galaxies parses it strictly) and the Scrolls they read under one of their regions' facet, at most 24 in the order first read, with a yes or no for more and no count or name of an unread Scroll (`.facetScrolls`, `universe-facet-scrolls.v1`, #977, D-491) |
 | `src/interactions.ts` | `interaction.v1`: the observation envelope, three `scroll.*` payloads and bounded paired `reel.playback` intervals; `observation-limits.v1` (shared with the recorder), `POST /v1/observations/batch` and the dev-only `GET /v1/diagnostics/exposures/{id}/evidence` |
 | `src/play.ts` | `play.v1` (D-180): `POST /v1/play/calls/lock` (`call.lock`: commandId, asset, revision, stop, option 0 to 2, recording generation; answers the stored lock with `correct`, `newlyLocked` and the Scroll's results, or `recorded: false` with a reason and nothing about the call) and `POST /v1/play/results/read` (the caller's calls in the order locked, sparks, combo and the landmark the Final call awarded, for one revision), and `POST /v1/play/landmarks/read` (the caller's own landmarks, newest first). The Final call is locked like any call; the landmark is `{key, name, tier: gold | plain}` (D-187, D-188). Correctness is never in a request; sparks (at most five) belong to one Scroll and there is no total, level or rank in any schema (D-064) |
 | `src/media.ts` | `reel-document.v1` and `POST /v1/media/grants`: a session-scoped short-lived playback grant for an existing exposure |
@@ -967,6 +967,12 @@ actual canonical region constraint; foreground activation independently rechecks
 Camera, focus, map return and genuine player/block offsets remain private AccountScope
 state, absent from this wire and browser history. Close/Back/selection alone are reads
 or local actions, never implicit Open. Offline/unavailable states retain the map.
+
+`apiContract.galaxyMoment` declares three own-scope POSTs under `galaxy-moment.v1` (#982, D-493): `/v1/universe/galaxy-moments/read`
+(the galaxies whose moment still awaits, never including one that was finished on any device), `/claim` (by system id and the
+device's own token; `claimed` for 30 seconds, or `not_claimed` with `already_claimed`, `finished` or `unavailable`) and `/finish`
+(by claim id, device token and `shown` or `skipped`). The moment waits with no time limit, unlike a birth's presentation. The
+declarations install nothing; Scenes owns the mark, the controller mounts the routes, and a visitor's contract carries none of them.
 
 `apiContract.formation` declares three private POSTs:
 `/v1/universe/formation/read`, `/claim`, and `/acknowledge` under

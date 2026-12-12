@@ -25,7 +25,6 @@ interface DiscussionColumns {
   root_asset_revision: number | null;
   source_url: string | null;
   person_post: boolean;
-  intro_inhabitant: string | null;
   origin_message_id: string | null;
   started_by_account_id: string | null;
   pinned_at: Date | null;
@@ -46,7 +45,6 @@ const DISCUSSION_COLUMNS = [
   'root_asset_revision',
   'source_url',
   'person_post',
-  'intro_inhabitant',
   'origin_message_id',
   'started_by_account_id',
   'pinned_at',
@@ -69,7 +67,6 @@ const discussionOf = (row: DiscussionColumns): DiscussionRow => ({
       : { assetId: row.root_asset_id, assetRevision: row.root_asset_revision },
   source: row.source_url,
   personPost: row.person_post,
-  introInhabitant: row.intro_inhabitant === null ? null : inhabitantOf(row.intro_inhabitant),
   originMessageId: row.origin_message_id,
   startedByAccountId: row.started_by_account_id,
   pinned: row.pinned_at !== null,
@@ -87,7 +84,6 @@ interface MessageColumns {
   recorded_at: Date | string;
   hidden_at: Date | null;
   author_account_id: string | null;
-  agent_owner_account_id: string | null;
   inhabitant: string | null;
   ai_kind: string | null;
   body_text: string | null;
@@ -106,7 +102,6 @@ const MESSAGE_COLUMNS = [
   'recorded_at',
   'hidden_at',
   'author_account_id',
-  'agent_owner_account_id',
   'inhabitant',
   'ai_kind',
   'body_text',
@@ -125,7 +120,6 @@ const messageOf = (row: MessageColumns): MessageRow => ({
   recordedAt: new Date(row.recorded_at),
   hidden: row.hidden_at !== null,
   authorAccountId: row.author_account_id,
-  agentOwnerAccountId: row.agent_owner_account_id,
   inhabitant: row.inhabitant === null ? null : inhabitantOf(row.inhabitant),
   aiKind: row.ai_kind === null ? null : contributionKindOf(row.ai_kind),
   text: row.body_text,
@@ -218,7 +212,7 @@ export const discussionStore: DiscussionStore = {
       .selectFrom('rooms.discussions')
       .select(DISCUSSION_COLUMNS)
       .where('room_id', '=', lock.roomId)
-      .where('kind', 'not in', ['general', 'today', 'find', 'intro'])
+      .where('kind', 'not in', ['general', 'find'])
       .orderBy(sql`pinned_at desc nulls last`)
       .orderBy('last_activity_at', 'desc')
       .orderBy('discussion_id')
@@ -311,7 +305,6 @@ export const discussionStore: DiscussionStore = {
         'message.recorded_at',
         'message.hidden_at',
         'message.author_account_id',
-        'message.agent_owner_account_id',
         'message.inhabitant',
         'message.ai_kind',
         'message.body_text',
@@ -387,16 +380,6 @@ export const discussionStore: DiscussionStore = {
     return row === undefined ? undefined : discussionOf(row);
   },
 
-  async today(lock) {
-    const row = await trxOf(lock)
-      .selectFrom('rooms.discussions')
-      .select(DISCUSSION_COLUMNS)
-      .where('room_id', '=', lock.roomId)
-      .where('kind', '=', 'today')
-      .executeTakeFirst();
-    return row === undefined ? undefined : discussionOf(row);
-  },
-
   async lastMessageAt(lock) {
     // One probe of `messages_latest_visible` per discussion, newest first, so a read never scans a room's messages.
     const result = await sql<{ latest: Date | string | null }>`
@@ -456,7 +439,6 @@ export const discussionStore: DiscussionStore = {
         ...(discussion.post === undefined
           ? {}
           : { kind: 'find', person_post: true, source_url: discussion.post.sourceUrl ?? null }),
-        ...(discussion.intro === undefined ? {} : { kind: 'intro', intro_inhabitant: discussion.intro.inhabitant }),
         tag: discussion.tag ?? null,
         root_asset_id: discussion.root?.assetId ?? null,
         root_asset_revision: discussion.root?.assetRevision ?? null,
@@ -610,7 +592,6 @@ export const discussionStore: DiscussionStore = {
         'message.recorded_at',
         'message.hidden_at',
         'message.author_account_id',
-        'message.agent_owner_account_id',
         'message.inhabitant',
         'message.ai_kind',
         'message.body_text',

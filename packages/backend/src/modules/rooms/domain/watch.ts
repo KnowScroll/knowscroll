@@ -50,7 +50,7 @@ export type StartBlock = 'room_paused' | 'stage_busy' | 'no_reels' | 'few_here' 
 
 export interface StartFacts {
   readonly roomOpen: boolean;
-  /** A session is live, or a Launch is in its lobby or running: the stage is taken. */
+  /** A session is live: the stage is taken. */
   readonly stageTaken: boolean;
   /** The room's topic has at least one library Reel. */
   readonly hasReels: boolean;

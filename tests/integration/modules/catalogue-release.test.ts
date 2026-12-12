@@ -14,6 +14,7 @@ import {
   readReleasedCoverage,
   readmitCoverageUseCase,
   makeReviewGate,
+  setCatalogueQuestion,
   showServableTopics,
   syncCatalogue,
 } from '@knowscroll/backend/modules/content/nest-providers';
@@ -46,6 +47,7 @@ const draft = (id: string, kind: 'topic' | 'facet', parentId: string, label: str
   meaning,
   sceneFamily: null,
   haze: null,
+  question: null,
   sameMeaningAs: [],
 });
 
@@ -557,6 +559,184 @@ describe('The topic catalogue as data (labelled CI fixtures, real PostgreSQL)', 
       expect(await catalogue.release(2)).toBe(second);
       expect(seen.queries).toBe(afterFirstRead);
       expect(await catalogue.release(9999)).toBeUndefined();
+    });
+  });
+
+  describe('a node’s question (#976, D-490)', () => {
+    const GLACIERS = [
+      draft('earth.glaciers', 'topic', 'earth', 'Glaciers', 'How rivers of ice form, move and shape the land.'),
+      draft(
+        'earth.glaciers.flow',
+        'facet',
+        'earth.glaciers',
+        'Flow',
+        'Ice flows slowly downhill under its own weight.',
+      ),
+      draft('earth.glaciers.melt', 'facet', 'earth.glaciers', 'Melt', 'Warming melts glaciers and raises the sea.'),
+    ] as const;
+    const QUESTION = 'Why do rivers of ice move?';
+    const releaseSource = async (releaseId: number) =>
+      (
+        await db()
+          .selectFrom('content.concept_releases')
+          .select('source')
+          .where('release_id', '=', releaseId)
+          .executeTakeFirstOrThrow()
+      ).source;
+
+    it('is empty on every revision the migration seeded, and the table holds the shape of a question', async () => {
+      const seeded = await sql<{ n: string }>`
+        select count(*) as n from content.concept_node_revisions where introduced_in = 1 and question is not null`.execute(
+        db(),
+      );
+      expect(Number(seeded.rows[0]!.n)).toBe(0);
+      const next = (await live().current()).releaseId + 1;
+      for (const bad of ['no mark at the end', 'Too short', `${'a'.repeat(120)}?`]) {
+        await expect(
+          db()
+            .transaction()
+            .execute(async (trx) => {
+              await sql`insert into content.concept_releases (release_id, digest, source) values (${next}, ${'1'.repeat(64)}, 'operator')`.execute(
+                trx,
+              );
+              await sql`insert into content.concept_node_revisions (node_id, revision, introduced_in, label, meaning, meaning_sha256, question)
+                values ('earth.seasons', 90, ${next}, 'Seasons', 'Seasonal changes caused by axial tilt.', ${'2'.repeat(64)}, ${bad})`.execute(
+                trx,
+              );
+            }),
+        ).rejects.toMatchObject({
+          message: expect.stringContaining('concept_node_revisions_question_check') as string,
+        });
+      }
+    });
+
+    it('is stored with a new topic and read back; a facet cannot carry one', async () => {
+      const [topic, ...facets] = GLACIERS;
+      expect(
+        await appendRelease(db(), [{ kind: 'add', draft: { ...facets[0], question: QUESTION } }], 'operator'),
+      ).toMatchObject({ kind: 'refused' });
+      const added = await appendRelease(
+        db(),
+        [topic, ...facets].map((node, at) => ({
+          kind: 'add' as const,
+          draft: at === 0 ? { ...node, question: QUESTION } : node,
+        })),
+        'operator',
+      );
+      expect(added).toMatchObject({ kind: 'appended' });
+      const read = await live().current();
+      expect(read.concept('earth.glaciers')?.question).toBe(QUESTION);
+      expect(read.concept('earth.seasons')?.question).toBeNull();
+      expect(await live().release(1)).toMatchObject({ digest: RELEASE_1_DIGEST });
+    });
+
+    it('is set by `content catalogue set-question`: a dry run writes nothing, a run makes one operator release that leaves the digest alone', async () => {
+      const before = await live().current();
+      const dry = await setCatalogueQuestion(db(), {
+        nodeId: 'earth.seasons',
+        question: 'Why does the year have seasons?',
+        dryRun: true,
+      });
+      expect(dry).toEqual({
+        dryRun: true,
+        nodeId: 'earth.seasons',
+        result: 'would_append',
+        releaseBefore: before.releaseId,
+        releaseId: before.releaseId + 1,
+      });
+      expect((await live().current()).releaseId).toBe(before.releaseId);
+
+      const done = await setCatalogueQuestion(db(), {
+        nodeId: 'earth.seasons',
+        question: 'Why does the year have seasons?',
+        dryRun: false,
+      });
+      expect(done).toMatchObject({
+        result: 'appended',
+        releaseBefore: before.releaseId,
+        releaseId: before.releaseId + 1,
+      });
+      expect(await releaseSource(before.releaseId + 1)).toBe('operator');
+      const after = await live().current();
+      expect(after.concept('earth.seasons')).toMatchObject({
+        question: 'Why does the year have seasons?',
+        label: before.concept('earth.seasons')!.label,
+        meaning: before.concept('earth.seasons')!.meaning,
+      });
+      expect(after.concept('earth.seasons')!.facets).toEqual(before.concept('earth.seasons')!.facets);
+      // The release's own digest is the one before it: a question is outside it.
+      expect(after.digest).toBe(before.digest);
+      const facet = before.concept('earth.seasons')!.facets[0]!.id;
+      expect(after.acceptsMeaning('earth.seasons', facet, before.meaningSha256('earth.seasons', facet)!)).toBe(true);
+
+      // The same question again makes no release; a different one is a new revision.
+      expect(
+        await setCatalogueQuestion(db(), {
+          nodeId: 'earth.seasons',
+          question: 'Why does the year have seasons?',
+          dryRun: false,
+        }),
+      ).toMatchObject({ result: 'unchanged' });
+      expect((await live().current()).releaseId).toBe(after.releaseId);
+      expect(
+        await setCatalogueQuestion(db(), { nodeId: 'earth.seasons', question: 'What tilts the Earth?', dryRun: false }),
+      ).toMatchObject({ result: 'appended', releaseId: after.releaseId + 1 });
+      const revisions = await db()
+        .selectFrom('content.concept_node_revisions')
+        .select(['revision', 'question'])
+        .where('node_id', '=', 'earth.seasons')
+        .orderBy('revision')
+        .execute();
+      expect(revisions.map((row) => row.question)).toEqual([
+        null,
+        'Why does the year have seasons?',
+        'What tilts the Earth?',
+      ]);
+    });
+
+    it('is refused for a facet, an unknown id, a retired node and text that is not one short question, writing nothing', async () => {
+      const before = (await live().current()).releaseId;
+      const set = (nodeId: string, question: string) => setCatalogueQuestion(db(), { nodeId, question, dryRun: false });
+      expect(await set('earth.seasons.axial-tilt', QUESTION)).toMatchObject({
+        result: 'refused',
+        refusal: 'question_on_facet',
+      });
+      expect(await set('earth.nowhere', QUESTION)).toMatchObject({ result: 'refused', refusal: 'node_missing' });
+      expect(await set('earth.seasons', 'Seasons are caused by the tilt.')).toMatchObject({
+        result: 'refused',
+        refusal: 'question_shape',
+      });
+      expect(await appendRelease(db(), [{ kind: 'retire', nodeId: 'earth.glaciers' }], 'operator')).toMatchObject({
+        kind: 'appended',
+      });
+      expect(await set('earth.glaciers', 'Where did the glaciers go?')).toMatchObject({
+        result: 'refused',
+        refusal: 'node_retired',
+      });
+      expect((await live().current()).releaseId).toBe(before + 1);
+    });
+
+    it('is brought by `content catalogue sync` from a plan that names one, kept when a plan names none, and never taken away by it', async () => {
+      const named = RELEASE_1_PLAN.map((system) => ({
+        ...system,
+        topics: system.topics.map((topic) =>
+          topic.id === 'earth.tides' ? { ...topic, question: 'What pulls the sea twice a day?' } : topic,
+        ),
+      }));
+      const dry = await syncCatalogue(db(), { dryRun: true }, named);
+      expect(dry).toMatchObject({ plan: 'would_append', planSummary: { revised: 1 } });
+      expect(await syncCatalogue(db(), { dryRun: false }, named)).toMatchObject({
+        plan: 'appended',
+        planSummary: { revised: 1, rewordedOnly: 0 },
+      });
+      expect((await live().current()).concept('earth.tides')?.question).toBe('What pulls the sea twice a day?');
+      expect(await releaseSource((await live().current()).releaseId)).toBe('plan');
+      expect(await syncCatalogue(db(), { dryRun: false }, named)).toMatchObject({ plan: 'unchanged' });
+      // The plan of release 1 names no question for the tides, and the topic keeps the one it has.
+      expect(await syncCatalogue(db(), { dryRun: false }, RELEASE_1_PLAN)).toMatchObject({ plan: 'unchanged' });
+      expect((await live().current()).concept('earth.tides')?.question).toBe('What pulls the sea twice a day?');
+      // The questions set by hand survive too.
+      expect((await live().current()).concept('earth.seasons')?.question).toBe('What tilts the Earth?');
     });
   });
 

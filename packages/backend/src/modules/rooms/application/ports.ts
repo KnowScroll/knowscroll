@@ -17,12 +17,9 @@ import type {
   SharedScopeTx,
   WithPersonalScope,
 } from '../../identity/public.js';
-import type { ActivityKind, ActivityState, StoredDefinition } from '../domain/activities.js';
-import type { LaunchRow, ReadyDeck, StoredAnswer } from './launch-ports.js';
 import type { WatchSessionRow } from './watch-ports.js';
 import type { UnnoticedQuestion } from './question-ports.js';
-import type { FlairMember, StarSources } from './flair-ports.js';
-import type { FlairChoice } from '../domain/flair.js';
+import type { StarSources } from './sky-ports.js';
 import type { AnswerSupportRecord } from '../domain/answer-support.js';
 import type { AskKind } from '../domain/asks.js';
 import type { CastMember } from '../domain/cast.js';
@@ -31,9 +28,8 @@ import type { AiLevel, EarlierPlace, JoinRule, RoomRole, RoomStatus } from '../d
 import type { CapCounts, RefusalCap } from '../domain/router.js';
 import type { StarAct } from '../domain/sky.js';
 import type { MessageTrigger, SpeechTrigger } from '../domain/triggers.js';
-import type { CastDueJob, CastPassJob, LaunchSettleJob, SummariseJob } from '../events.js';
+import type { CastDueJob, CastPassJob, SummariseJob } from '../events.js';
 import type { FindQuery, FindRow, LiveEventRow, MemoryStaleCause, MemoryView, ResidentFacts } from './feed-ports.js';
-import type { ScoutCadence } from '../domain/scout.js';
 
 export type RoomRefusal = 'invalid_input' | 'unavailable' | 'command_key_reused' | 'rate_limited';
 export type Result<T> =
@@ -68,8 +64,8 @@ export interface RoomRow {
   readonly status: RoomStatus;
   /** The residents that live here, in the order they are shown (D-163). */
   readonly cast: readonly CastMember[];
-  /** The kit and backdrop an operator approved, as stored; none until one is (D-170). Checked when shown. */
-  readonly face: { readonly kit: unknown; readonly backdropSha256: string | null };
+  /** The approved kit as stored; none until one is (D-170). Checked when shown. */
+  readonly face: { readonly kit: unknown };
 }
 
 /** Whether the room has this resident. */
@@ -186,8 +182,10 @@ export const earlierPlaceOf = (own: MemberRow | undefined): EarlierPlace =>
 export interface DiscussionRow {
   readonly discussionId: string;
   readonly roomId: string;
-  /** `general` is the room's own place to talk (one per room); `topic` is any other. */
-  readonly kind: 'general' | 'topic' | 'today' | 'find' | 'intro';
+  /**
+   * `general` is the room's own place to talk (one per room); `topic` is any other; `find` is a post of the Feed.
+   */
+  readonly kind: 'general' | 'topic' | 'find';
   readonly title: string;
   /**
    * The title is the first words of the message the topic began from, not what the starter typed. It is then another
@@ -199,10 +197,8 @@ export interface DiscussionRow {
   readonly root: ContentRef | null;
   /** The address a person's post cites instead of a library asset (v3 R-8b); erased with the account that wrote it. */
   readonly source: string | null;
-  /** A person wrote this find (a post, not a resident's or a scout's find). It stays true when the account is gone. */
+  /** A person wrote this find (a post, not a resident's find). It stays true when the account is gone. */
   readonly personPost: boolean;
-  /** The resident this discussion introduces (kind `intro`, v3 R-8b); none for every other discussion. */
-  readonly introInhabitant: InhabitantId | null;
   readonly originMessageId: string | null;
   /** Null once the starter's account was deleted. */
   readonly startedByAccountId: string | null;
@@ -229,8 +225,6 @@ export interface NewDiscussion {
    * Makes this a member's post to the Feed (v3 R-8b): a find started by a person, rooted at `root` or citing `sourceUrl`, never both.
    */
   readonly post?: { readonly sourceUrl: string | undefined };
-  /** Makes this a resident's introduction (v3 R-8b): a discussion of kind `intro`, started by the moderator who set it up. */
-  readonly intro?: { readonly inhabitant: InhabitantId };
   readonly now: Date;
 }
 
@@ -245,8 +239,6 @@ export interface MessageRow {
   readonly hidden: boolean;
   /** The author's account, null for an AI inhabitant and for a tombstone. */
   readonly authorAccountId: string | null;
-  /** The member whose scout wrote it (v3 R-9); the note's words are the scout's and it is signed with this member's name. */
-  readonly agentOwnerAccountId: string | null;
   readonly inhabitant: InhabitantId | null;
   readonly aiKind: ContributionKind | null;
   readonly text: string | null;
@@ -302,7 +294,7 @@ export interface DiscussionFigures {
 /** A shown message of the room's recent window, and the kind of discussion it sits in (never that discussion's title). */
 export interface WindowMessage {
   readonly message: MessageRow;
-  readonly discussionKind: 'general' | 'topic' | 'today' | 'find' | 'intro';
+  readonly discussionKind: 'general' | 'topic' | 'find';
 }
 
 /**
@@ -315,7 +307,7 @@ export interface DiscussionStore {
   load(lock: RoomLock, discussionId: string): Promise<DiscussionRow | undefined>;
   /** The room's discussions other than General, pinned first and then newest activity. */
   list(lock: RoomLock, limit: number): Promise<readonly DiscussionRow[]>;
-  /** The room's topics (not General, not Today), with one tag when asked, the most recently active first, at most `limit`. */
+  /** The room's topics (not General), with one tag when asked, the most recently active first, at most `limit`. */
   listTopics(
     lock: RoomLock,
     query: { readonly tag?: TopicTag; readonly limit: number },
@@ -338,8 +330,6 @@ export interface DiscussionStore {
   usefulAmong(lock: RoomLock, accountId: string, messageIds: readonly string[]): Promise<ReadonlySet<string>>;
   /** The room's General discussion; every room has one. */
   general(lock: RoomLock): Promise<DiscussionRow | undefined>;
-  /** The room's Today discussion: one per room, made with it (migration 0085). */
-  today(lock: RoomLock): Promise<DiscussionRow | undefined>;
   /**
    * When the newest message **a person** wrote that a member can see was sent, anywhere in the room; none while no person has written.
    * A resident's words are not counted: the quiet pill must not make a room look busy because an AI answered (D-243).
@@ -652,67 +642,14 @@ export interface SummaryStore {
   markStale(lock: RoomLock, cause: { readonly coveringAt: Date } | { readonly byAccount: string }): Promise<void>;
 }
 
-// --- Optional room activity (R03) ---------------------------------------------------------
+// --- The sky and debates (migration 0085) ------------------------------------------
 
-export interface ActivityRow {
-  readonly activityId: string;
-  readonly roomId: string;
-  readonly kind: ActivityKind;
-  readonly title: string;
-  /** The stored definition as written; the use case checks its shape before serving it. */
-  readonly definition: StoredDefinition;
-  readonly state: ActivityState;
-  readonly createdAt: Date;
-}
-
-export interface NewActivityRow {
-  readonly activityId: string;
-  readonly kind: ActivityKind;
-  readonly title: string;
-  readonly definition: StoredDefinition;
-  readonly createdByAccountId: string;
-  readonly now: Date;
-}
-
-/** One option's votes: the exact count and the first voters, by account. */
-export interface OptionTally {
-  readonly optionId: string;
-  readonly votes: number;
-  readonly voterAccountIds: readonly string[];
-}
-
-/**
- * Polls and quizzes of a room. Every method is one explicit query or write inside the room's lock; none
- * decides access. A quiz stores nothing about anyone who reads it.
- */
-export interface ActivityStore {
-  /** Activities in any state but `removed`, open first and then newest first, with whether the caller voted. */
-  list(
-    lock: RoomLock,
-    accountId: string,
-    limit: number,
-  ): Promise<readonly { readonly row: ActivityRow; readonly voted: boolean }[]>;
-  /** One activity by ID in this room, in any state (a removed one is still found so a moderator's retry is exact). */
-  load(lock: RoomLock, activityId: string, rowLock: 'none' | 'share' | 'update'): Promise<ActivityRow | undefined>;
-  create(lock: RoomLock, activity: NewActivityRow): Promise<void>;
-  setState(lock: RoomLock, activityId: string, state: 'closed' | 'removed', now: Date): Promise<void>;
-  /** Activities of this room that are open now. */
-  openCount(lock: RoomLock): Promise<number>;
-  /** Activities started in this room since `since`, in any state. */
-  startedSince(lock: RoomLock, since: Date): Promise<number>;
-  /** Records or replaces the person's vote. */
-  vote(lock: RoomLock, activityId: string, accountId: string, optionId: string, now: Date): Promise<void>;
-  yourVote(lock: RoomLock, activityId: string, accountId: string): Promise<string | undefined>;
-  tally(lock: RoomLock, activityId: string, votersPerOption: number): Promise<readonly OptionTally[]>;
-}
-
-// --- The sky, debates and Today (migration 0085) ------------------------------------------
-
+/** The act of a stored star: a Useful answer or a closed debate. */
 export type StarActName = StarAct;
 
 export interface StarRecord {
   readonly starId: string;
-  readonly act: StarActName;
+  readonly act: StarAct;
   readonly sourceKey: string;
   readonly at: Date;
   readonly day: string;
@@ -750,13 +687,10 @@ export interface SkyStore {
     limit: number,
   ): Promise<readonly { act: StarActName; sourceKey: string; day: string; constellation: number }[]>;
   /**
-   * The rows that stars of these acts point at: the marked answers and the Launches' player counts. Read only for a sky read, which
-   * has no star's account to give: a star holds none, so who wrote an answer is found from the message itself (D-341).
+   * The rows that stars of these acts point at: the marked answers. Read only for a sky read, which has no star's account to give:
+   * a star holds none, so who wrote an answer is found from the message itself (D-341).
    */
-  sources(
-    lock: RoomLock,
-    keys: { readonly answers: readonly string[]; readonly launches: readonly string[] },
-  ): Promise<StarSources>;
+  sources(lock: RoomLock, keys: { readonly answers: readonly string[] }): Promise<StarSources>;
   /**
    * Where each of these messages stands among the stars of its constellation, for the answers that earned one (D-346): the
    * first star of a constellation is place 1. A message that earned none is absent.
@@ -771,7 +705,7 @@ export interface SkyStore {
   setVote(lock: RoomLock, no: number, accountId: string, candidate: 0 | 1 | 2, now: Date): Promise<void>;
   /**
    * Deletes what a member contributed here that is theirs to take back when they leave or are removed: their votes on
-   * constellation names and debates and their taps on Spot the flaw. A star they earned has no account and stays.
+   * constellation names and debates. A star they earned has no account and stays.
    */
   forgetMember(lock: RoomLock, accountId: string): Promise<void>;
   /** The sky of each of these rooms, for the stations of a map. */
@@ -804,93 +738,6 @@ export interface DebateStore {
     now: Date,
     decide: (tally: { readonly a: number; readonly b: number }) => { readonly winner: 'a' | 'b' | undefined },
   ): Promise<readonly { readonly discussionId: string; readonly voters: number }[]>;
-}
-
-export interface RitualRow {
-  readonly ritualId: string;
-  readonly day: string;
-  readonly kind: 'question' | 'flaw';
-  /** The stored shape as written (`ritual.v1`); the use case parses it before serving. */
-  readonly payload: unknown;
-}
-
-export interface TodayStore {
-  /** The room's approved items for a day. */
-  approvedOn(lock: RoomLock, day: string): Promise<readonly RitualRow[]>;
-  /** One approved item of this room, any day. */
-  approved(lock: RoomLock, ritualId: string): Promise<RitualRow | undefined>;
-  /** The approved questions of the days before `day`, newest first. */
-  pastQuestions(lock: RoomLock, day: string, limit: number): Promise<readonly RitualRow[]>;
-  solveOf(
-    lock: RoomLock,
-    ritualId: string,
-    accountId: string,
-  ): Promise<{ readonly picked: number; readonly correct: boolean } | undefined>;
-  /** Records the person's one tap; false when they already tapped (the first stands). */
-  insertSolve(
-    lock: RoomLock,
-    solve: { ritualId: string; accountId: string; picked: number; correct: boolean; now: Date },
-  ): Promise<boolean>;
-  found(lock: RoomLock, ritualId: string): Promise<number>;
-  /** How many messages by people, shown and with words, Today has had since `since`. */
-  messagesSince(lock: RoomLock, discussionId: string, since: Date): Promise<number>;
-}
-
-// --- The Launch (migration 0088) ----------------------------------------------------------
-
-/**
- * The Launch's rows. Every method is one explicit query inside the room's lock; none decides access or a result. The use case takes the
- * room root first, then a Launch row (`share` to answer or join, `update` to settle), and the sky lock last.
- */
-export interface LaunchStore {
-  /** The room's unfinished Launch, if any. `share` and `update` hold its row: an answer waits for a settlement and the other way round. */
-  unfinished(lock: RoomLock, rowLock: 'none' | 'share' | 'update'): Promise<LaunchRow | undefined>;
-  /** The room's newest Launch, finished or not. */
-  latest(lock: RoomLock): Promise<LaunchRow | undefined>;
-  /**
-   * The room's newest Launch whose play time has ended and whose answers are still kept: it started between the two times given, both
-   * included (`replayWindow`). Whether it is `finished` yet does not matter: its answers are complete once its play time is over.
-   */
-  replayable(
-    lock: RoomLock,
-    window: { readonly startedBefore: Date; readonly startedAfter: Date },
-  ): Promise<LaunchRow | undefined>;
-  /** The newest approved deck dated from `fromDay` to `toDay` (UTC days, both included) that no Launch has used. */
-  readyDeck(lock: RoomLock, fromDay: string, toDay: string): Promise<ReadyDeck | undefined>;
-  insert(
-    lock: RoomLock,
-    launch: {
-      readonly launchId: string;
-      readonly deckRitualId: string;
-      readonly questions: unknown;
-      readonly startsAt: Date;
-      readonly now: Date;
-    },
-  ): Promise<void>;
-  /** Puts a person in the Launch; false when they already were. */
-  addPlayer(lock: RoomLock, launchId: string, accountId: string, now: Date): Promise<boolean>;
-  players(
-    lock: RoomLock,
-    launchId: string,
-  ): Promise<readonly { readonly accountId: string; readonly joinedAt: Date }[]>;
-  isPlayer(lock: RoomLock, launchId: string, accountId: string): Promise<boolean>;
-  answers(lock: RoomLock, launchId: string): Promise<readonly StoredAnswer[]>;
-  /** One person's answer to one round, for the question that is still open: nobody else's row is read while it is. */
-  ownAnswer(lock: RoomLock, launchId: string, round: number, accountId: string): Promise<StoredAnswer | undefined>;
-  /** Stores an answer; false when the person already answered this round (the first stands). */
-  addAnswer(lock: RoomLock, answer: StoredAnswer & { readonly launchId: string; readonly now: Date }): Promise<boolean>;
-  /** Marks an unfinished Launch finished, once, at the moment its play time ended. False when another command finished it first. */
-  finish(
-    lock: RoomLock,
-    launchId: string,
-    result: { readonly at: Date; readonly played: number; readonly star: boolean },
-  ): Promise<boolean>;
-  /** Deletes the players and answers of this room's Launches that finished before `before`. */
-  purgeResults(lock: RoomLock, before: Date): Promise<void>;
-  /** Deletes what this person did in the room's Launches: they are not a member any more (leaving, removal). */
-  forgetMember(lock: RoomLock, accountId: string): Promise<void>;
-  /** Which of these rooms have an unfinished Launch whose play time has not passed at `now`, for a station on a map. */
-  liveRooms(scope: PersonalScopeTx, roomIds: readonly string[], now: Date): Promise<ReadonlySet<string>>;
 }
 
 // --- Watch together (migration 0094) ---------------------------------------------------------
@@ -977,25 +824,6 @@ export interface QuestionStore {
   ): Promise<{ readonly notify: boolean } | undefined>;
 }
 
-/**
- * A member's flair: the acts that earn it, counted from rows that exist, and their own choice (migration 0102). Every method is one
- * explicit query inside the room's lock; none decides access or what is shown.
- */
-export interface FlairStore {
-  /**
-   * The acts and the choice of these accounts, for the ones that are current members of the room; anyone else is absent.
-   * `shownOnly` leaves out a member who chose to hide their flair, so a page of messages never counts what it will not show.
-   * Each count stops at what its mark needs.
-   */
-  membersOf(
-    lock: RoomLock,
-    accountIds: readonly string[],
-    options: { readonly shownOnly: boolean },
-  ): Promise<readonly FlairMember[]>;
-  /** Saves the member's own choice. */
-  choose(lock: RoomLock, accountId: string, choice: FlairChoice): Promise<void>;
-}
-
 // --- What the application needs from outside ----------------------------------------------
 
 /** A person the caller can name: a public profile, by account. */
@@ -1041,35 +869,8 @@ export interface FeedReadStore {
   /** The posts and the replies under them made since `since`, newest first, at most `limit`: what the live strip chooses among. */
   liveEvents(lock: RoomLock, since: Date, limit: number): Promise<readonly LiveEventRow[]>;
   memory(lock: RoomLock): Promise<MemoryView | undefined>;
-  /** A moderator's own words become the memory, and the replacement is audited. */
-  replaceMemory(
-    lock: RoomLock,
-    input: {
-      readonly byAccountId: string;
-      readonly text: string;
-      readonly now: Date;
-      readonly editId: string;
-      readonly sha256: string;
-    },
-  ): Promise<void>;
-  /** A moderator clears the memory: it is written again from what members said, and the clearing is audited. */
-  clearMemory(
-    lock: RoomLock,
-    input: { readonly byAccountId: string; readonly now: Date; readonly editId: string },
-  ): Promise<void>;
-  /** Erases the words of a derived memory that read what was just removed, kept out or deleted. A moderator's text is not touched. */
+  /** Erases the words of a derived memory that read what was just removed, kept out or deleted. */
   markMemoryStale(lock: RoomLock, cause: MemoryStaleCause): Promise<void>;
-}
-
-// --- A member's own scout, inside the personal scope and the room's lock ---------------------------
-
-/** A member's scout in one room, as they set it and as a moderator may have stopped it. */
-export interface ScoutRow {
-  readonly scoutId: string;
-  readonly interests: readonly string[];
-  readonly cadence: ScoutCadence;
-  readonly paused: boolean;
-  readonly stopped: boolean;
 }
 
 /** A person's posts to the Feed and the votes on every post (migration 0098), inside the personal scope and the room's lock. */
@@ -1082,8 +883,8 @@ export interface PostStore {
     link: { readonly kind: 'content'; readonly assetId: string } | { readonly kind: 'source'; readonly url: string },
   ): Promise<string | undefined>;
   /**
-   * A post that people may vote on: a find of this room whose first message is shown (a resident's introduction takes no votes, D-300). Its author is the member who wrote it, or
-   * none for a resident's or a scout's find.
+   * A post that people may vote on: a find of this room whose first message is shown Its author is the member who wrote it, or
+   * none for a resident's find.
    */
   votable(lock: RoomLock, discussionId: string): Promise<{ readonly authorAccountId: string | null } | undefined>;
   /** Records or takes back this member's vote on a post. One per member per post; the same value again changes nothing. */
@@ -1096,46 +897,8 @@ export interface PostStore {
     discussionId: string,
     accountId: string,
   ): Promise<{ readonly votes: number; readonly voted: boolean }>;
-  /** The introduction a resident has in this room, if it has one. */
-  introductionOf(lock: RoomLock, inhabitant: InhabitantId): Promise<string | undefined>;
   /** Deletes the member's votes in this room (leaving, removal). What they posted stays. */
   forgetMember(lock: RoomLock, accountId: string): Promise<void>;
-}
-
-export interface ScoutReadStore {
-  /** The member's own scout in the room, if they sent one. */
-  scoutOf(lock: RoomLock, accountId: string): Promise<ScoutRow | undefined>;
-  /** Whether the member's own recording is on: a scout posts nothing while it is paused (D-259). */
-  recordingOn(lock: RoomLock, accountId: string): Promise<boolean>;
-  /** When the member's scout last had a find counted in this room; none when it has not posted. */
-  lastPostOf(lock: RoomLock, accountId: string): Promise<Date | undefined>;
-  /** Sends a scout, or changes the one that stands; a moderator's stop is kept. */
-  save(
-    lock: RoomLock,
-    input: {
-      readonly scoutId: string;
-      readonly accountId: string;
-      readonly interests: readonly string[];
-      readonly cadence: ScoutCadence;
-      readonly paused: boolean;
-      readonly now: Date;
-    },
-  ): Promise<void>;
-  /**
-   * Ends the member's scout with their membership (leaving, removal): the row goes, a moderator's stop with it. It posts nothing
-   * more; what it posted stays.
-   */
-  forgetMember(lock: RoomLock, accountId: string): Promise<void>;
-  /**
-   * The member takes their scout back. It posts nothing more; what it posted stays. A scout a moderator stopped is not deleted but
-   * paused, with the stop kept, so sending it again cannot undo a moderator's stop (D-261).
-   */
-  takeBack(lock: RoomLock, accountId: string, now: Date): Promise<void>;
-  /** A moderator stops a member's scout, or lets it post again. False when the member has none. */
-  setStopped(
-    lock: RoomLock,
-    input: { readonly accountId: string; readonly stopped: boolean; readonly byAccountId: string; readonly now: Date },
-  ): Promise<boolean>;
 }
 
 /** Everything the room use cases need. Built once by the composition root; nothing here is global. */
@@ -1172,24 +935,16 @@ export interface RoomPorts {
   readonly cast: CastStore;
   readonly positions: PositionStore;
   readonly summaries: SummaryStore;
-  readonly activities: ActivityStore;
   readonly sky: SkyStore;
   readonly debates: DebateStore;
-  readonly today: TodayStore;
-  /** The Launch's rows (migration 0088). */
-  readonly launches: LaunchStore;
   /** The rows of Watch together (migration 0094). */
   readonly watches: WatchStore;
   /** The residents' feed and the room's memory, as a member reads and a moderator changes them (migration 0091). */
   readonly feed: FeedReadStore;
-  /** A member's own scout in a room (migration 0095). */
-  readonly scouts: ScoutReadStore;
   /** A member's posts to the Feed and the votes on posts (migration 0098). */
   readonly posts: PostStore;
   /** The notice state of the questions left for people (migration 0089). */
   readonly questions: QuestionStore;
-  /** A member's flair and their choice of what shows (migration 0102). */
-  readonly flair: FlairStore;
   readonly people: PersonLookup;
   readonly friends: FriendLookup;
   readonly blocked: BlockedLookup;
@@ -1216,16 +971,10 @@ export interface RoomPorts {
    * leaves residents off queues no job.
    */
   readonly residentsEnabled: boolean;
-  /** Whether members may send scouts in this world (`KS_ROOMS_SCOUTS_ENABLED`, D-259). Off, a scout cannot be set and none is shown. */
-  readonly scoutsEnabled: boolean;
   /** The most stars a room earns on one UTC day (D-174); the same in every process of a world. */
   readonly starsPerDay: number;
-  /** The rest between the start of one Launch and the next, in milliseconds (`KS_ROOMS_LAUNCH_GAP_MINUTES`, D-178). */
-  readonly launchGapMs: number;
   /** Queues the check that decides whether a resident answers a message, to run at `startAfter`. */
   enqueueCastDue(scope: PersonalScopeTx, job: CastDueJob, startAfter: Date): Promise<void>;
-  /** Queues the settlement of a Launch to run at `startAfter`, its end, in the caller's open transaction. */
-  enqueueLaunchSettle(scope: PersonalScopeTx, job: LaunchSettleJob, startAfter: Date): Promise<void>;
   /** Queues the model call of an allowed unprompted turn, now or at `startAfter`. */
   enqueueCastPass(scope: PersonalScopeTx, job: CastPassJob, startAfter?: Date): Promise<void>;
   /** Queues the model call that writes one window's "while you were away", in the caller's open transaction. */

@@ -122,13 +122,6 @@ export interface ApiConfig extends ReleaseIdentity {
    * is on, so a world that leaves it off queues nothing. The worker reads the same variable.
    */
   readonly roomResidentsEnabled: boolean;
-  /**
-   * `KS_ROOMS_SCOUTS_ENABLED`: members may send a scout into a room, which posts at most one find a day, signed by its owner (v3 R-9,
-   * D-259). The API shows and accepts scouts only when it is on. The worker reads the same variable, and also needs the rooms scope.
-   */
-  readonly roomScoutsEnabled: boolean;
-  /** `KS_ROOMS_LAUNCH_GAP_MINUTES`: the rest between the start of one Launch and the next in a room (D-178); two hours unless a world changes it. */
-  readonly roomLaunchGapMinutes: number;
   /** `KS_ROOMS_STARS_PER_DAY`: the most stars one room earns on a UTC day (D-174); three unless a world raises it. */
   readonly roomStarsPerDay: number;
   /** `KS_COMPOSER_POLICY`: the policy navigation ranks new decisions under (D-190). */
@@ -204,7 +197,7 @@ export interface WorkerConfig extends ReleaseIdentity {
   readonly scrollProductionGeneration: number;
   /** The release policy of held library Scrolls (D-418): off unless `KS_CONTENT_AUTO_RELEASE_ENABLED=1`. */
   readonly contentAutoRelease: ContentAutoReleaseSettings;
-  /** `KS_ROOMS_STARS_PER_DAY`, as the API reads it: the job that settles a Launch awards its star under the same cap (D-174, D-298). */
+  /** `KS_ROOMS_STARS_PER_DAY`, as the API reads it: the worker's jobs that can light a star act under the same cap (D-174). */
   readonly roomStarsPerDay: number;
   readonly database: DatabaseSettings;
   readonly shutdownGraceMs: number;
@@ -262,8 +255,6 @@ export interface ReasoningSettings {
    * rhythm (v3 R-8, D-248). Off by default, and it needs `roomEnabled`: the heartbeat's calls are paid by the rooms scope.
    */
   readonly roomFeedEnabled: boolean;
-  /** `KS_ROOMS_SCOUTS_ENABLED`: the scouts' heartbeat runs (v3 R-9, D-259). Off by default, and it needs `roomEnabled`. */
-  readonly roomScoutsEnabled: boolean;
   readonly minimax?: {
     readonly apiKey: string;
     readonly model: (typeof MINIMAX_MODELS)[number];
@@ -549,9 +540,7 @@ export function readApiConfig(env: Environment): ApiConfig {
       KS_SUPPLY_SCENARIO_DAILY_CAP: supplyScenarioDailyCapVariable,
       KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP: supplyScenarioThreadCapVariable,
       KS_REASONING_ROOM_ENABLED: z.enum(['0', '1']).default('0'),
-      KS_ROOMS_SCOUTS_ENABLED: z.enum(['0', '1']).default('0'),
       KS_ROOMS_STARS_PER_DAY: positiveInteger(ROOM_STARS_PER_DAY_DEFAULT, ROOM_STARS_PER_DAY_MAX),
-      KS_ROOMS_LAUNCH_GAP_MINUTES: positiveInteger(120, 1440),
       KS_COMPOSER_POLICY: composerPolicyVariable,
     }),
     pick(env, [
@@ -579,9 +568,7 @@ export function readApiConfig(env: Environment): ApiConfig {
       'KS_SUPPLY_SCENARIO_DAILY_CAP',
       'KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP',
       'KS_REASONING_ROOM_ENABLED',
-      'KS_ROOMS_SCOUTS_ENABLED',
       'KS_ROOMS_STARS_PER_DAY',
-      'KS_ROOMS_LAUNCH_GAP_MINUTES',
       'KS_COMPOSER_POLICY',
     ]),
   );
@@ -634,9 +621,7 @@ export function readApiConfig(env: Environment): ApiConfig {
     supplyScenarioDailyCap: supplyCreateDailyCap(parsed.KS_SUPPLY_SCENARIO_DAILY_CAP, release.world),
     supplyScenarioThreadDailyCap: parsed.KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP,
     roomResidentsEnabled: parsed.KS_REASONING_ROOM_ENABLED === '1',
-    roomScoutsEnabled: parsed.KS_ROOMS_SCOUTS_ENABLED === '1',
     roomStarsPerDay: parsed.KS_ROOMS_STARS_PER_DAY,
-    roomLaunchGapMinutes: parsed.KS_ROOMS_LAUNCH_GAP_MINUTES,
     composerPolicy: parsed.KS_COMPOSER_POLICY,
     ...(parsed.KS_MEDIA_ROOT === undefined ? {} : { mediaRoot: parsed.KS_MEDIA_ROOT }),
   };
@@ -857,7 +842,6 @@ const reasoningVariables = z.object({
   KS_REASONING_ROOM_ENABLED: z.enum(['0', '1']).default('0'),
   KS_REASONING_ROOM_GENERATION: positiveInteger(1, 2_147_483_647),
   KS_ROOMS_FEED_ENABLED: z.enum(['0', '1']).default('0'),
-  KS_ROOMS_SCOUTS_ENABLED: z.enum(['0', '1']).default('0'),
   KS_REASONING_PROVIDER: z.enum(['none', 'minimax']).default('none'),
   MINIMAX_API_KEY: z.string().optional(),
   KS_MINIMAX_MODEL: z.enum(MINIMAX_MODELS).default('MiniMax-M3.1-Flash'),
@@ -979,7 +963,6 @@ function reasoningSettings(parsed: z.infer<typeof reasoningVariables>): Reasonin
     roomEnabled: parsed.KS_REASONING_ROOM_ENABLED === '1',
     roomGeneration: parsed.KS_REASONING_ROOM_GENERATION,
     roomFeedEnabled: parsed.KS_ROOMS_FEED_ENABLED === '1',
-    roomScoutsEnabled: parsed.KS_ROOMS_SCOUTS_ENABLED === '1',
     ...(parsed.KS_REASONING_PROVIDER === 'minimax' && key !== undefined
       ? {
           minimax: {
@@ -1343,26 +1326,23 @@ export function readMediaImportConfig(env: Environment) {
 }
 
 /**
- * The room-face operator's settings (`dist/operator.js rooms kit|backdrop|…`, D-166, D-170): the world and database, the
- * rooms scope's harness settings, and where pictures are kept. `mediaRoot` is absent when `KS_MEDIA_ROOT` is not set;
- * then no picture can be made, and everything else still works.
+ * The rooms operator's settings (`dist/operator.js rooms feed`, D-248): the world and database, and the rooms scope's
+ * harness settings.
  */
-export interface RoomFaceOperatorConfig extends ContentOperatorConfig {
+export interface RoomOperatorConfig extends ContentOperatorConfig {
   readonly scopeLockTimeoutMs: number;
   readonly reasoning: ReasoningSettings;
-  readonly mediaRoot: string | undefined;
 }
 
 /** Refuses worlds outside the content operator allowlist before composing a provider or database. */
-export function readRoomFaceOperatorConfig(env: Environment): RoomFaceOperatorConfig {
+export function readRoomOperatorConfig(env: Environment): RoomOperatorConfig {
   const content = readContentOperatorConfig(env);
   const [scope, reasoning] = combineChecks(
     checkEnvironment(
       z.object({
         KS_SCOPE_LOCK_TIMEOUT_MS: positiveInteger(5_000, 60_000),
-        KS_MEDIA_ROOT: z.string().regex(/^\//).optional(),
       }),
-      pick(env, ['KS_SCOPE_LOCK_TIMEOUT_MS', 'KS_MEDIA_ROOT']),
+      pick(env, ['KS_SCOPE_LOCK_TIMEOUT_MS']),
     ),
     checkEnvironment(reasoningVariables, pick(env, Object.keys(reasoningVariables.shape))),
   );
@@ -1376,7 +1356,6 @@ export function readRoomFaceOperatorConfig(env: Environment): RoomFaceOperatorCo
     ...content,
     scopeLockTimeoutMs: scope.KS_SCOPE_LOCK_TIMEOUT_MS,
     reasoning: reasoningSettings(reasoning),
-    mediaRoot: scope.KS_MEDIA_ROOT,
   };
 }
 

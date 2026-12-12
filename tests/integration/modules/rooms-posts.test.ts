@@ -414,7 +414,7 @@ describe('people’s posts and votes in the Feed (real PostgreSQL)', () => {
       expect(await votesIn(roomId)).toEqual([]);
     });
 
-    it('counts people on a resident’s find, and a resident or a scout has no account, so nothing else can vote', async () => {
+    it('counts people on a resident’s find, and a resident has no account, so nothing else can vote', async () => {
       await libraryScroll(world.db, 'A Scroll a resident finds', 10);
       const { roomId, slug, people } = await scene(3);
       const [asha, ravi] = people as [Friend, Friend];

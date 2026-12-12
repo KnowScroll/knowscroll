@@ -1173,6 +1173,20 @@ describe('durable selective Clear', () => {
             joined_order: 1,
           })
           .execute();
+        // Authored erasure-only galaxy (#975): the fixture system as a subject that became the person's galaxy.
+        await tx
+          .insertInto('geography.galaxies')
+          .values({
+            universe_id: person.universeId,
+            privacy_epoch: 1,
+            system_id: geographyObjectId,
+            formed_at: new Date().toISOString(),
+            revision: 1,
+            rule_version: 'galaxy-rule.v1',
+            planets_required: 3,
+            planets_at_formation: 3,
+          })
+          .execute();
         await tx
           .insertInto('geography.relations')
           .values({
@@ -1247,6 +1261,21 @@ describe('durable selective Clear', () => {
             target_count: 1,
             fact: JSON.stringify(formationFact),
             limited: false,
+          })
+          .execute();
+        // Authored erasure-only moment mark (#982): the galaxy above, claimed and finished.
+        await tx
+          .insertInto('scenes.galaxy_moments')
+          .values({
+            universe_id: person.universeId,
+            privacy_epoch: 1,
+            system_id: geographyObjectId,
+            claim_id: randomUUID(),
+            device_token: randomUUID(),
+            claimed_at: new Date('2026-12-12T10:00:00.000Z'),
+            claim_expires_at: new Date('2026-12-12T10:00:30.000Z'),
+            disposition: 'shown',
+            finished_at: new Date('2026-12-12T10:00:05.000Z'),
           })
           .execute();
         // Authored erasure-only copy of what visitors may be shown: no sharing choice, no real planet.

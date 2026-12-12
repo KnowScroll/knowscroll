@@ -71,15 +71,6 @@ export const postStore: PostStore = {
     return { votes: Number(row.rows[0]?.votes ?? 0), voted: row.rows[0]?.voted === true };
   },
 
-  async introductionOf(lock, inhabitant) {
-    const row = await sql<{ discussion_id: string }>`
-      select discussion_id from rooms.discussions
-      where room_id = ${lock.roomId}::uuid and kind = 'intro' and intro_inhabitant = ${inhabitant}`.execute(
-      sharedTransactionOf(lock.shared),
-    );
-    return row.rows[0]?.discussion_id;
-  },
-
   async forgetMember(lock, accountId) {
     await sql`delete from rooms.post_votes where account_id = ${accountId}::uuid and discussion_id in (
       select discussion_id from rooms.discussions where room_id = ${lock.roomId}::uuid)`.execute(

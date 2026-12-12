@@ -1,19 +1,26 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { sql } from 'kysely';
 import { canonicalSha256 } from '@knowscroll/scroll-model';
-import { CATALOGUE, type Catalogue } from '../../content/public.js';
+import {
+  CATALOGUE,
+  READ_RELEASED_FACET_SCROLLS,
+  type Catalogue,
+  type ReadReleasedFacetScrolls,
+} from '../../content/public.js';
 import {
   CLEAR_COVERAGE_DIRTY,
   MARK_COVERAGE_DIRTY,
   READ_COVERAGE_DIRTY,
   READ_COVERAGE_INPUTS,
   READ_EXPLORATION_SNAPSHOT,
+  READ_FACET_FIRST_READS,
   READ_TRUSTED_COVERAGE,
   type ClearCoverageDirty,
   type MarkCoverageDirty,
   type ReadCoverageDirty,
   type ReadCoverageInputs,
   type ReadExplorationSnapshot,
+  type ReadFacetFirstReads,
   type ReadTrustedCoverage,
 } from '../../personal-context/public.js';
 import {
@@ -59,6 +66,8 @@ import {
   READ_OWN_EMERGING,
   READ_OWN_PLACE_CONCEPTS,
   READ_OWN_PLACE_GROUPS,
+  READ_OWN_GALAXIES,
+  READ_OWN_FACET_SCROLLS,
   PUBLISH_GEOGRAPHY_DELTA,
   READ_OWN_REGION_CONSTRAINT,
   READ_OWN_SYSTEM_TOPIC,
@@ -71,6 +80,8 @@ import { makeReadGeography, makeReadDeltas } from '../application/read.js';
 import { makeReadOwnEmerging } from '../application/emerging.js';
 import { makeReadOwnPlaceConcepts } from '../application/place-concepts.js';
 import { makeReadOwnPlaceGroups } from '../application/place-groups.js';
+import { makeReadOwnGalaxies } from '../application/galaxies.js';
+import { makeReadOwnFacetScrolls } from '../application/facet-scrolls.js';
 import {
   makeRunCartographer,
   makePublishDelta,
@@ -164,6 +175,12 @@ export function geographyProviders(t: { readonly withPersonalScope: symbol; read
           state: (scope) => geographyStore.state(scope),
           object: readRegionPlace,
         }),
+    },
+    {
+      provide: READ_OWN_GALAXIES,
+      inject: [CHECK_PERSONAL_OWNER_ACTIVE],
+      useFactory: (ownerActive: CheckPersonalOwnerActive) =>
+        makeReadOwnGalaxies({ ownerActive, store: geographyStore }),
     },
     {
       provide: GEOGRAPHY_PORTS,
@@ -397,6 +414,15 @@ export function geographyProviders(t: { readonly withPersonalScope: symbol; read
       useFactory: (p: GeographyPorts) => makeReadOwnPlaceGroups(p),
     },
     {
+      provide: READ_OWN_FACET_SCROLLS,
+      inject: [GEOGRAPHY_PORTS, READ_FACET_FIRST_READS, READ_RELEASED_FACET_SCROLLS],
+      useFactory: (
+        p: GeographyPorts,
+        readFirstReads: ReadFacetFirstReads,
+        readFacetScrolls: ReadReleasedFacetScrolls,
+      ) => makeReadOwnFacetScrolls({ ...p, readFirstReads, readFacetScrolls }),
+    },
+    {
       provide: PUBLISH_GEOGRAPHY_DELTA,
       inject: [GEOGRAPHY_PORTS],
       useFactory: (p: GeographyPorts) => makePublishDelta(p),
@@ -450,6 +476,7 @@ export { makeRunCartographer } from '../application/run.js';
 export { makeSettleQuiet, makeSweepQuiet } from '../application/quiet.js';
 export { quietSweepStore } from './quiet-store.js';
 export { makeBackfillGroups } from '../application/backfill-groups.js';
+export { makeReadOwnGalaxies } from '../application/galaxies.js';
 export { sendBackfillGroups, type BackfillGroupsSent } from './send-backfill-groups.js';
 export { markNamesDue, type NamesMarked } from './mark-names-due.js';
 export function makeCheckGeographyRecordingRun(p: Pick<GeographyPorts, 'store' | 'now'>) {
