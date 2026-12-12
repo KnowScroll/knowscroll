@@ -34,7 +34,7 @@ export function DebateCard({
   readonly debate: RoomDebate;
   /** The last vote was not kept: the debate closed, or the room stopped taking posts, or the vote did not reach the room. */
   readonly refused?: boolean;
-  /** The room takes posts: a paused or closed room reads the debate but cannot vote. */
+  /** The room takes posts: a closed room reads the debate but cannot vote. */
   readonly canVote: boolean;
   readonly onVote: (side: 'a' | 'b') => void;
 }) {

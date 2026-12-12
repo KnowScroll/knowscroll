@@ -350,7 +350,7 @@ function ReadyDiscussion({
         <View style={styles.banner}>
           <Banner
             kind="info"
-            lead={view.room.status === 'closed' ? 'This room is closed.' : 'This room is paused.'}
+            lead="This room is closed."
             message="You can read earlier messages. New messages are off for now."
           />
         </View>

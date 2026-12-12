@@ -184,7 +184,7 @@ describe('while you were away (real PostgreSQL, CI fixture model)', () => {
         trigger: 'member_returned',
         decided_by: 'window_open',
         resident: 'r2',
-        role_version: 'away.1',
+        role_version: 'away.2',
         dispatched: true,
         body: TEXT,
       });

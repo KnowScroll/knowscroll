@@ -130,8 +130,9 @@ async function inhabitantStatuses(
     personRequestsLastHour: counts.personRequests,
     openAsk: open.length > 0,
   });
+  // A room that takes no posts (closed, or resting) has residents that stay quiet: they rest like one over its cap.
   const ask: InhabitantStatus['ask'] = !roomAcceptsPosts(standing.room.status)
-    ? 'paused'
+    ? 'resting'
     : decision === 'allowed'
       ? 'available'
       : decision === 'preparing'

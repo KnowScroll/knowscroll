@@ -2,7 +2,7 @@ import type { PipelineResult } from './answer-pipeline.js';
 import type { TurnOutcome } from '../ports.js';
 
 /**
- * How a turn ends when no message is posted: the answer was not wanted (the speaker left, the room paused, someone
+ * How a turn ends when no message is posted: the answer was not wanted (the speaker left, the room closed, someone
  * answered first), there was none, or it could not be posted. The model was called unless the result says it was not, so
  * the turn stays counted; `declined` is an honest "nothing to add" or "the library does not cover it" from a resident that was
  * still allowed to speak, and anything else (a failure, a refusal, an authority that went meanwhile) is `failed`. How the answer

@@ -66,7 +66,7 @@ describe('when a Reel may be started', () => {
 
   it('needs an open room, a free stage, a Reel, two people here and a room that has not used its day', () => {
     expect(startBlock(ready)).toBeUndefined();
-    expect(startBlock({ ...ready, roomOpen: false })).toBe('room_paused');
+    expect(startBlock({ ...ready, roomOpen: false })).toBe('room_closed');
     expect(startBlock({ ...ready, stageTaken: true })).toBe('stage_busy');
     expect(startBlock({ ...ready, hasReels: false })).toBe('no_reels');
     expect(startBlock({ ...ready, here: 1 })).toBe('few_here');
@@ -76,7 +76,7 @@ describe('when a Reel may be started', () => {
 
   it('says the first reason that applies', () => {
     expect(startBlock({ roomOpen: false, stageTaken: true, hasReels: false, here: 0, startedToday: 99 })).toBe(
-      'room_paused',
+      'room_closed',
     );
     expect(startBlock({ roomOpen: true, stageTaken: true, hasReels: false, here: 0, startedToday: 99 })).toBe(
       'stage_busy',

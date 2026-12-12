@@ -1200,7 +1200,7 @@ export const ReadDiscussionSchema = z.strictObject({
   limit: Limit,
 });
 
-/** What the person can ask of an inhabitant right now. `resting` is the room's or the person's daily bound. */
+/** What the person can ask of an inhabitant right now. `resting` is the room's or the person's daily bound, or a room that takes no posts (closed or resting). */
 export const RoomInhabitantStatusSchema = z.strictObject({
   residentId: ResidentIdSchema,
   role: ResidentRoleSchema,
@@ -1208,7 +1208,7 @@ export const RoomInhabitantStatusSchema = z.strictObject({
   colour: ResidentColourSchema,
   label: z.string(),
   blurb: z.string().min(1).max(80),
-  ask: z.enum(['available', 'preparing', 'resting', 'paused']),
+  ask: z.enum(['available', 'preparing', 'resting']),
 });
 
 export type RoomInhabitantStatus = z.infer<typeof RoomInhabitantStatusSchema>;

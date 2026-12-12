@@ -452,6 +452,33 @@ describe('in-app notices for room mentions (real PostgreSQL)', () => {
       expect(await listOf(room.ravi)).toEqual([]);
     });
 
+    it('hands a person who comes back to a private room nothing that was said while they were away', async () => {
+      world.clock.now = START;
+      const founder = await seedFriend(world.db, world.friends);
+      const ravi = await seedFriend(world.db, world.friends);
+      await befriend(world.friends, founder, ravi);
+      const roomId = await makePrivateRoom(world, founder, { friends: [ravi] });
+      unwrap(await joinRoom(world, ravi, roomId));
+      const general = (await memberView(world, founder, roomId)).general.discussionId;
+      world.clock.now = new Date(START.getTime() + 1_000);
+      unwrap(await say(world, founder, roomId, general, `before you go ${mention(ravi)}`));
+      expect(await listOf(ravi)).toHaveLength(1);
+      unwrap(await world.rooms.leave(ravi.authority, { version, commandId: randomUUID(), roomId }));
+      world.clock.now = new Date(START.getTime() + 60_000);
+      unwrap(await say(world, founder, roomId, general, `while you are away ${mention(ravi)}`));
+      world.clock.now = new Date(START.getTime() + 120_000);
+      unwrap(
+        await world.rooms.invite(founder.authority, {
+          version,
+          commandId: randomUUID(),
+          roomId,
+          friendPersonId: ravi.person.personId,
+        }),
+      );
+      unwrap(await joinRoom(world, ravi, roomId));
+      expect(await listOf(ravi)).toEqual([]);
+    });
+
     it('leaves out the notices of a person the reader blocked afterwards, from the list and the badge', async () => {
       const room = await gathering();
       unwrap(await say(world, room.asha, room.roomId, room.general, `first ${mention(room.ravi)}`));

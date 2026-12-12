@@ -14,7 +14,6 @@ const REASONS = {
   available: undefined,
   preparing: 'is preparing a reply',
   resting: 'is resting for now',
-  paused: 'is quiet while the room is paused',
 } as const;
 
 /** The three ways to point a resident at a message, as the menu words them (R3 B1, C2, C3). */

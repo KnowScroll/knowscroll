@@ -380,7 +380,7 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
       const kind = talkFailure(error);
       if (kind === 'ended') return;
       setOutgoing(commandId, { status: kind === 'offline' ? 'unconfirmed' : 'not_sent' });
-      // A refusal may mean the place ended (removed, room paused): read again to find out.
+      // A refusal may mean the place ended (removed, room closed): read again to find out.
       if (kind === 'unavailable') void load();
       return;
     }

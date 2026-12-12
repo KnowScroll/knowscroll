@@ -266,7 +266,7 @@ async function settle(
   const at = p.now();
   const { verdict } = result;
   if ((verdict.kind !== 'post' && verdict.kind !== 'not_covered') || !found.allowed) {
-    // An answer the asker is no longer allowed to have (they left, the room paused) is dropped, but the
+    // An answer the asker is no longer allowed to have (they left, the room closed) is dropped, but the
     // model was called: the ask stays counted. Only an ask that never reached the provider is refunded.
     await p.ai.settle(found.lock, request.turnId, unpostedOutcome(result, found.allowed, at));
     return;

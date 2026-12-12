@@ -93,12 +93,12 @@ it('filters the actual roster, inserts on touch and shows its AI target without 
 
 it('shows unavailable residents and never picks or commissions them', async () => {
   const send = jest.fn();
-  await render(<Draft onSend={send} options={[{ ...residents[0]!, disabled: true, status: 'Room is paused' }]} />);
+  await render(<Draft onSend={send} options={[{ ...residents[0]!, disabled: true, status: 'Resting for now' }]} />);
   const input = screen.getByLabelText('Message General');
   await fireEvent(input, 'focus');
   await fireEvent.changeText(input, '@');
-  expect(screen.getByText('Room is paused')).toBeOnTheScreen();
-  expect(screen.getByLabelText('Mention Nova, AI · Explainer, Room is paused')).toBeDisabled();
+  expect(screen.getByText('Resting for now')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Mention Nova, AI · Explainer, Resting for now')).toBeDisabled();
   expect(send).not.toHaveBeenCalled();
 });
 

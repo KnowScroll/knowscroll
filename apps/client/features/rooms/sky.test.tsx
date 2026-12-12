@@ -283,7 +283,7 @@ describe('a debate', () => {
     expect(screen.queryByTestId('debate-refused')).not.toBeOnTheScreen();
   });
 
-  it('cannot be voted on in a room that is paused', async () => {
+  it('cannot be voted on in a room that is closed', async () => {
     await wrap(<DebateCard debate={debate()} canVote={false} onVote={jest.fn()} />);
     expect(screen.getByTestId('debate-side-a')).toBeDisabled();
   });

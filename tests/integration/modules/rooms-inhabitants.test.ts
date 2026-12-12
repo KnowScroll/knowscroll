@@ -110,6 +110,14 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
     expect(requests).toEqual([]);
   });
 
+  it('shows the residents of a closed room as resting, since the room takes no posts', async () => {
+    const { roomId, asha, discussionId } = await conversation(() => answer('explanation', 'unused'));
+    await world.db.updateTable('rooms.rooms').set({ status: 'closed' }).where('room_id', '=', roomId).execute();
+    const view = await messagesOf(asha, roomId, discussionId);
+    expect(view.canPost).toBe(false);
+    expect(view.inhabitants.map((entry) => entry.ask)).toEqual(['resting', 'resting']);
+  });
+
   it('answers a member’s ask with one labelled message, stored with its role, model and attempt', async () => {
     const { roomId, asha, ravi, discussionId, model, contribute } = await conversation(() =>
       answer('counterexample', 'Batching can hurt latency when requests arrive one at a time.'),

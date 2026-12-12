@@ -76,7 +76,7 @@ export const WatchLastOnStageSchema = z.strictObject({
 export type WatchLastOnStage = z.infer<typeof WatchLastOnStageSchema>;
 
 /** Why a Reel cannot be started now. */
-export const WatchStartBlockSchema = z.enum(['no_reels', 'few_here', 'stage_busy', 'too_many', 'room_paused']);
+export const WatchStartBlockSchema = z.enum(['no_reels', 'few_here', 'stage_busy', 'too_many', 'room_closed']);
 export type WatchStartBlock = z.infer<typeof WatchStartBlockSchema>;
 
 export const ReadRoomWatchSchema = z.strictObject({ ...Read, roomId: UuidSchema });

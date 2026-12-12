@@ -275,7 +275,7 @@ describe('Watch together (real PostgreSQL, labelled CI fixtures)', () => {
         .set({ status: 'closed' })
         .where('room_id', '=', closed.roomId)
         .execute();
-      expect((await stage(closed.people[0]!, closed.roomId)).start).toEqual({ allowed: false, reason: 'room_paused' });
+      expect((await stage(closed.people[0]!, closed.roomId)).start).toEqual({ allowed: false, reason: 'room_closed' });
       expect((await start(closed.people[0]!, closed.roomId, closed.reel.assetId)).kind).toBe('refused');
     });
 

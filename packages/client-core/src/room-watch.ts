@@ -82,7 +82,7 @@ export const WATCH_START_BLOCK_WORDS: Record<WatchStartBlock, string> = {
   few_here: 'Watching together needs two people with the room open.',
   stage_busy: 'Something else is on the stage right now.',
   too_many: 'This room has watched a lot today. Try again tomorrow.',
-  room_paused: 'This room is paused.',
+  room_closed: 'This room is closed.',
 };
 
 /**
