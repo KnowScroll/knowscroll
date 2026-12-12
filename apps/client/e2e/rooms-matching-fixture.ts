@@ -128,7 +128,9 @@ export async function matchingFixture(
           items: state.joined ? [{ room: summary, standing: 'member', notify: 'mentions', mentions: 0 }] : [],
         },
       });
-    if (isInboxPath(path)) return route.fulfill({ json: emptyInbox(path, body, account.accountId) });
+    // The shared fixture's matching answers are not this person's: the switches and the invitation below are.
+    if (isInboxPath(path) && !path.startsWith('/v1/matchmaker/'))
+      return route.fulfill({ json: emptyInbox(path, body, account.accountId) });
     if (path === '/v1/matchmaker/opt-in/read') return route.fulfill({ json: optIn() });
     if (path === '/v1/matchmaker/opt-in') {
       if (typeof body['enabled'] === 'boolean') state.enabled = body['enabled'];
