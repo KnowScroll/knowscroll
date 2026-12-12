@@ -244,10 +244,20 @@ export async function geographyWorld(
       ],
     });
     expect(
-      await c.projectScrollReading({ v: 1, universeId: p.universeId, privacyEpoch: 1, exposureId: e.exposureId }),
+      await c.projectScrollReading({
+        v: 1,
+        universeId: p.universeId,
+        privacyEpoch: p.authority.privacyEpoch,
+        exposureId: e.exposureId,
+      }),
     ).toMatchObject({ kind: 'applied', qualification: 'qualified' });
     expect(
-      await c.projectActivity({ v: 1, universeId: p.universeId, privacyEpoch: 1, exposureId: e.exposureId }),
+      await c.projectActivity({
+        v: 1,
+        universeId: p.universeId,
+        privacyEpoch: p.authority.privacyEpoch,
+        exposureId: e.exposureId,
+      }),
     ).toMatchObject({ kind: 'applied' });
     return e;
   }
@@ -287,7 +297,7 @@ export async function geographyWorld(
     return {
       v: 2 as const,
       universeId: p.universeId,
-      privacyEpoch: 1,
+      privacyEpoch: p.authority.privacyEpoch,
       runId,
       recordingGeneration: h.recording_generation,
       ...(h.normal_wake_id ? { wakeId: h.normal_wake_id } : { expectedClaimId: h.claim_wake_claim_id! }),

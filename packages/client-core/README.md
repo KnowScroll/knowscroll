@@ -308,6 +308,16 @@ has no label, topic or count, and the read never forms anything. Nothing is cach
 the Universe view session reads again on foreground and when the geography revision changes.
 Status: implemented, CI-verified.
 
+## The galaxy moment calls (#982, D-493)
+
+`readGalaxyMoments(scope, readId, signal?)`, `claimGalaxyMoment(scope, { systemId, deviceToken })` and
+`finishGalaxyMoment(scope, { systemId, claimId, deviceToken, disposition })` (`galaxy-moment.ts`) call
+`POST /v1/universe/galaxy-moments/{read,claim,finish}` next to a birth's claim and acknowledgement. Each returns `ready` with the
+parsed answer or a typed `unavailable` reason (`network`, `authority`, `invalid`, `temporarily_unavailable`, and `conflict` for a
+finish by a device that no longer holds the moment). The answer must name this universe and epoch. Only `outcome: 'claimed'` is
+permission to play the moment, once; a device keeps one token of its own for every claim and finish. Nothing is cached, retried,
+played or drawn here. *Implemented; unit-tested (`galaxy-moment.test.ts`); no UI yet.*
+
 ## The groups read (#871)
 
 `readPlaceGroups(scope, signal?)` (`universe-groups.ts`) calls `POST /v1/universe/places/groups/read` and returns `ready` with

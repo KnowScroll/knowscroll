@@ -416,6 +416,8 @@ export {
   type FormationPresentationSession,
 } from './formation-presentation';
 
+export { readGalaxyMoments, claimGalaxyMoment, finishGalaxyMoment, type GalaxyMomentOutcome } from './galaxy-moment';
+
 export {
   createVisibilitySession,
   type AudienceMode,

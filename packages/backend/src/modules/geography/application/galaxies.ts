@@ -1,7 +1,7 @@
 import type { PersonalScopeTx } from '../../identity/public.js';
 import type { Catalogue } from '../domain/catalogue.js';
 import { GALAXY_RULE_VERSION, galaxiesToForm } from '../domain/galaxy.js';
-import type { GeographyPorts } from './ports.js';
+import type { GeographyPorts, ReadOwnGalaxies } from './ports.js';
 
 /**
  * Turns subjects into galaxies for one person (#975, D-492): each system whose stored planets have reached the number the pinned
@@ -38,4 +38,23 @@ export async function promoteSubjects(
     })),
   );
   return formed.length;
+}
+
+/**
+ * The person's own galaxies for a caller that already holds the personal scope (#982, D-493: Scenes asks it before it marks a
+ * galaxy's moment). `systemId` is the subject's system on the map, the id the place groups read carries too.
+ *
+ * Authority: the caller's locked personal scope with an active owner; an inactive owner is `refused`. Effects: none, it writes
+ * nothing. Reads: one query. Failures: none of its own. A galaxy is never deleted but by erasure, so a galaxy listed once stays
+ * listed until the universe is cleared.
+ */
+export function makeReadOwnGalaxies(p: Pick<GeographyPorts, 'store' | 'ownerActive'>): ReadOwnGalaxies {
+  return async (scope) => {
+    if (!(await p.ownerActive(scope))) return { kind: 'refused' };
+    const galaxies = await p.store.galaxies(scope);
+    return {
+      kind: 'read',
+      galaxies: galaxies.map((galaxy) => ({ systemId: galaxy.systemObjectId, formedAt: galaxy.formedAt })),
+    };
+  };
 }
