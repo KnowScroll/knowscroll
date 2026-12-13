@@ -69,7 +69,8 @@ const LIFECYCLE = {
     'the links the account made are deleted with it (each holds the hash of a secret and the room it opens, never a word); a link of a room that is deleted goes with the room; a Clear keeps them, as it keeps the room',
   'rooms.discussions':
     'the starter link is cleared; the discussion stays for the others; the starter\'s "tell me when a person answers" switch and the marker of the answer they noticed are cleared by a Clear too, and when they leave or are removed',
-  'rooms.messages': 'the account authored messages become tombstones (no author, no words, same place and number)',
+  'rooms.messages':
+    'the account authored messages become tombstones (no author, no words, same place and number); the account that asked for the Reel on a card the queue posted is cleared from it, and the card stays with the room',
   'rooms.message_snippets': 'deleted with the author tombstoned message',
   'rooms.message_reactions':
     'the account reactions, and every reaction on its tombstoned messages, are deleted; a message of someone else that loses one gets a new change number, so catch-up replaces it',
@@ -91,6 +92,8 @@ const LIFECYCLE = {
     'the link that says the account shared a session is emptied, by a Clear too, and when they leave, are removed or delete the account; the session stays with the room (a Reel and a start time, no position) and goes seven days after it ended',
   'rooms.watch_viewers':
     'the account place among the people watching is deleted, by a Clear too (D-258); it also goes when they leave or are removed, and when the session ends or is stopped',
+  'rooms.reel_requests':
+    "the requests of the account that never reached cutroom-v2 are deleted, and the account link of the rest is cleared, so the room's Reel still posts without a name; the room asked for it, so a Clear keeps them (a request holds a Scroll, a recipe and a day, no reading)",
   'rooms.post_votes':
     'the account votes on posts are deleted, and so are the votes on posts of theirs that become tombstones; they also go when they leave or are removed; a Clear keeps them (a vote holds no reading)',
 } as const;
@@ -163,6 +166,9 @@ async function lockRoomsOf(trx: ReturnType<typeof transactionOf>, account: strin
       select discussion.room_id, false from rooms.messages message
       join rooms.discussions discussion on discussion.discussion_id = message.discussion_id
       where message.author_account_id = ${account}::uuid
+      union all
+      -- A room the account asked for a Reel in: the feed posts into it under the room's shared lock, so this waits behind it in the same order.
+      select room_id, false from rooms.reel_requests where account_id = ${account}::uuid
     ) as wanted
     group by room_id
     order by room_id`.execute(trx);
@@ -227,6 +233,7 @@ async function lockDiscussionsOf(trx: ReturnType<typeof transactionOf>, account:
   await sql`select discussion_id from rooms.discussions
     where started_by_account_id = ${account}::uuid
       or discussion_id in (select discussion_id from rooms.messages where author_account_id = ${account}::uuid)
+      or discussion_id in (select discussion_id from rooms.messages where reel_asked_by = ${account}::uuid)
       or discussion_id in (select discussion_id from rooms.message_reactions where account_id = ${account}::uuid)
       or discussion_id in (select discussion_id from rooms.message_mentions where account_id = ${account}::uuid)
     order by discussion_id for update`.execute(trx);
@@ -320,7 +327,8 @@ export const roomsErasure: ModuleErasure = declareErasure({
     { schema: 'rooms', table: 'invitations', ownerColumn: 'invitee_account_id,inviter_account_id' },
     { schema: 'rooms', table: 'invite_links', ownerColumn: 'created_by_account_id' },
     { schema: 'rooms', table: 'discussions', ownerColumn: 'started_by_account_id' },
-    { schema: 'rooms', table: 'messages', ownerColumn: 'author_account_id' },
+    { schema: 'rooms', table: 'messages', ownerColumn: 'author_account_id,reel_asked_by' },
+    { schema: 'rooms', table: 'reel_requests', ownerColumn: 'account_id' },
     { schema: 'rooms', table: 'message_snippets', ownerColumn: 'message_id' },
     { schema: 'rooms', table: 'message_reactions', ownerColumn: 'account_id' },
     { schema: 'rooms', table: 'message_mentions', ownerColumn: 'account_id' },
@@ -351,6 +359,8 @@ export const roomsErasure: ModuleErasure = declareErasure({
     { schema: 'rooms', table: 'invite_links', column: 'created_by_account_id' },
     { schema: 'rooms', table: 'discussions', column: 'started_by_account_id' },
     { schema: 'rooms', table: 'messages', column: 'author_account_id' },
+    { schema: 'rooms', table: 'messages', column: 'reel_asked_by' },
+    { schema: 'rooms', table: 'reel_requests', column: 'account_id' },
     { schema: 'rooms', table: 'message_reactions', column: 'account_id' },
     { schema: 'rooms', table: 'message_mentions', column: 'account_id' },
     { schema: 'rooms', table: 'ai_turns', column: 'requested_by_account_id' },
@@ -419,6 +429,33 @@ export const roomsErasure: ModuleErasure = declareErasure({
     removed += count(await sql`delete from rooms.watch_viewers where account_id = ${account}::uuid`.execute(trx));
     removed += count(
       await sql`update rooms.watch_sessions set started_by = null where started_by = ${account}::uuid`.execute(trx),
+    );
+    // The Reel queue (#966). A request that never reached cutroom-v2 (no attempt) goes with the person; one that did stays with the room, so the
+    // Reel it asked for still posts, and loses only the account. A card the queue posted loses the name of who asked.
+    removed += count(
+      await sql`delete from rooms.reel_requests where account_id = ${account}::uuid and attempt_id is null`.execute(
+        trx,
+      ),
+    );
+    removed += count(
+      await sql`update rooms.reel_requests set account_id = null where account_id = ${account}::uuid`.execute(trx),
+    );
+    removed += count(
+      await sql`
+        with mine as (
+          select discussion_id, sequence,
+            row_number() over (partition by discussion_id order by sequence) as position,
+            count(*) over (partition by discussion_id) as total
+          from rooms.messages where reel_asked_by = ${account}::uuid
+        ), bumped as (
+          update rooms.discussions d set last_change_sequence = d.last_change_sequence + t.total
+          from (select discussion_id, max(total) as total from mine group by discussion_id) t
+          where d.discussion_id = t.discussion_id
+          returning d.discussion_id, d.last_change_sequence as top, t.total
+        )
+        update rooms.messages m set reel_asked_by = null, change_sequence = bumped.top - bumped.total + mine.position
+        from mine join bumped on bumped.discussion_id = mine.discussion_id
+        where m.discussion_id = mine.discussion_id and m.sequence = mine.sequence`.execute(trx),
     );
     // A topic named from this person's message is called what it says, so the name is theirs too: before the message is a
     // tombstone, it becomes the neutral title for everyone (D-168).

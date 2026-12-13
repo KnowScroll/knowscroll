@@ -19,6 +19,7 @@ import {
   type Environment,
 } from './environment.js';
 import { OPERATOR_WORLDS, operatorAddressMatcher } from '../../modules/identity/public.js';
+import { cutroomV2TokenVariable, cutroomV2UrlVariable } from './cutroom-v2-variables.js';
 import { checkReleaseIdentity, type ReleaseIdentity } from './release.js';
 
 /** Connection settings for one process's PostgreSQL pool. `url` is a credential: never log it. */
@@ -144,6 +145,8 @@ export interface ApiConfig extends ReleaseIdentity {
   readonly matchmakerMaxEngineRooms: number;
   /** `KS_MATCHMAKER_DECLINE_COOLDOWN_DAYS` (30): how long a "Not now" keeps the topic from the person. The API writes it when the answer is given. */
   readonly matchmakerDeclineCooldownDays: number;
+  /** "Make it a Reel": whether the world has a Reel maker and the three daily limits. The API counts an ask against them (the engine's token is never read here). */
+  readonly roomReel: RoomReelSettings;
   /**
    * What the residents of a room may spend unprompted (v6 5.5): `KS_ROOMS_RESIDENT_TURNS_PER_MESSAGE` (0.34, about one turn for
    * three human messages) and `KS_ROOMS_RESIDENT_TURNS_PER_PERSON_HOUR` (2, for each hour one person has the room open). The API
@@ -152,6 +155,20 @@ export interface ApiConfig extends ReleaseIdentity {
   readonly roomResidentAllowance: { readonly perMessage: number; readonly perPersonHour: number };
   /** `KS_COMPOSER_POLICY`: the policy navigation ranks new decisions under (D-190). */
   readonly composerPolicy: 'v0' | 'v1' | 'v2' | 'v3';
+}
+
+/**
+ * What "Make it a Reel" allows in a world (Rooms v6 5.7, D-500). `enabled` says the world has a Reel maker (cutroom-v2) behind the queue:
+ * without it a Scroll that has no Reel yet is answered "Reels can't be made here yet" and nothing is queued. The three caps count the asks
+ * of one UTC day that need the engine (queued, being made or made; never a failed one, never a Reel the library already held): one person's
+ * (`KS_ROOMS_REEL_PERSON_DAILY_CAP`, 2), one room's (`KS_ROOMS_REEL_ROOM_DAILY_CAP`, 3) and the whole world's
+ * (`KS_ROOMS_REEL_WORLD_DAILY_CAP`, 20). A cap of 0 turns asking off for that bound.
+ */
+export interface RoomReelSettings {
+  readonly enabled: boolean;
+  readonly personDailyCap: number;
+  readonly roomDailyCap: number;
+  readonly worldDailyCap: number;
 }
 
 /** The operator sign-in command (`dist/operator.js`), refused unless enabled outside live. */
@@ -249,6 +266,19 @@ export interface WorkerConfig extends ReleaseIdentity {
   };
   /** `KS_ROOMS_RESTING_DELETE_DAYS` (60): how long a resting engine room is kept before it is deleted. */
   readonly roomRestingDeleteDays: number;
+  /** The same "Make it a Reel" settings as the API reads them, so a mistyped limit fails both processes. The worker places the orders. */
+  readonly roomReel: RoomReelSettings;
+  /**
+   * cutroom-v2's address, the Bearer token and the folders its files are copied into, present only where `KS_CUTROOM_V2_URL` and
+   * `KS_CUTROOM_V2_TOKEN` are both set (on the server, the worker unit's drop-in reads them from the cutroom-v2 secrets file). The token is a
+   * credential: pass it only to the cutroom-v2 client, never to a log. Without it the Reel queue is not served.
+   */
+  readonly cutroomV2?: {
+    readonly origin: string;
+    readonly token: string;
+    readonly mediaRoot: string;
+    readonly ffprobePath: string;
+  };
   readonly database: DatabaseSettings;
   readonly shutdownGraceMs: number;
   /** Personal-scope lock wait; always shorter than the statement timeout. */
@@ -566,6 +596,34 @@ const allowanceRate = (fallback: number) =>
     .max(24)
     .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-9)
     .default(fallback);
+/**
+ * The three daily limits of "Make it a Reel" (D-500): one person's, one room's and the world's, in whole asks of a UTC day. 0 turns asking
+ * off for that bound, so an owner can rest Reels without a deploy of code.
+ */
+const reelCap = (fallback: number) => z.coerce.number().int().min(0).max(1_000).default(fallback);
+const roomReelVariables = {
+  KS_ROOMS_REEL_ENABLED: z.enum(['0', '1']).default('0'),
+  KS_ROOMS_REEL_PERSON_DAILY_CAP: reelCap(2),
+  KS_ROOMS_REEL_ROOM_DAILY_CAP: reelCap(3),
+  KS_ROOMS_REEL_WORLD_DAILY_CAP: reelCap(20),
+};
+const roomReelVariableNames = Object.keys(roomReelVariables);
+
+/** The values of `roomReelVariables`, as the settings a process holds. */
+function roomReelSettings(parsed: {
+  readonly KS_ROOMS_REEL_ENABLED: '0' | '1';
+  readonly KS_ROOMS_REEL_PERSON_DAILY_CAP: number;
+  readonly KS_ROOMS_REEL_ROOM_DAILY_CAP: number;
+  readonly KS_ROOMS_REEL_WORLD_DAILY_CAP: number;
+}): RoomReelSettings {
+  return {
+    enabled: parsed.KS_ROOMS_REEL_ENABLED === '1',
+    personDailyCap: parsed.KS_ROOMS_REEL_PERSON_DAILY_CAP,
+    roomDailyCap: parsed.KS_ROOMS_REEL_ROOM_DAILY_CAP,
+    worldDailyCap: parsed.KS_ROOMS_REEL_WORLD_DAILY_CAP,
+  };
+}
+
 const roomResidentAllowanceVariables = {
   KS_ROOMS_RESIDENT_TURNS_PER_MESSAGE: allowanceRate(0.34),
   KS_ROOMS_RESIDENT_TURNS_PER_PERSON_HOUR: allowanceRate(2),
@@ -615,6 +673,7 @@ export function readApiConfig(env: Environment): ApiConfig {
       KS_MATCHMAKER_MAX_ENGINE_ROOMS: positiveInteger(3, 20),
       KS_MATCHMAKER_DECLINE_COOLDOWN_DAYS: positiveInteger(30, 365),
       ...roomResidentAllowanceVariables,
+      ...roomReelVariables,
       KS_COMPOSER_POLICY: composerPolicyVariable,
     }),
     pick(env, [
@@ -650,6 +709,7 @@ export function readApiConfig(env: Environment): ApiConfig {
       'KS_MATCHMAKER_MAX_ENGINE_ROOMS',
       'KS_MATCHMAKER_DECLINE_COOLDOWN_DAYS',
       ...Object.keys(roomResidentAllowanceVariables),
+      ...roomReelVariableNames,
       'KS_COMPOSER_POLICY',
     ]),
   );
@@ -708,6 +768,7 @@ export function readApiConfig(env: Environment): ApiConfig {
     matchmakerOpenAt: parsed.KS_MATCHMAKER_OPEN_AT,
     matchmakerMaxEngineRooms: parsed.KS_MATCHMAKER_MAX_ENGINE_ROOMS,
     matchmakerDeclineCooldownDays: parsed.KS_MATCHMAKER_DECLINE_COOLDOWN_DAYS,
+    roomReel: roomReelSettings(parsed),
     roomResidentAllowance: {
       perMessage: parsed.KS_ROOMS_RESIDENT_TURNS_PER_MESSAGE,
       perPersonHour: parsed.KS_ROOMS_RESIDENT_TURNS_PER_PERSON_HOUR,
@@ -1222,6 +1283,11 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
         KS_MATCHMAKER_INVITE_DAYS: positiveInteger(3, 30),
         KS_MATCHMAKER_ROOMS_PER_NIGHT: positiveInteger(5, 100),
         KS_ROOMS_RESTING_DELETE_DAYS: positiveInteger(60, 3650),
+        ...roomReelVariables,
+        KS_CUTROOM_V2_URL: cutroomV2UrlVariable.optional(),
+        KS_CUTROOM_V2_TOKEN: cutroomV2TokenVariable.optional(),
+        KS_MEDIA_ROOT: z.string().regex(/^\//).optional(),
+        KS_FFPROBE_PATH: z.string().regex(/^\//).default('/usr/bin/ffprobe'),
         KS_DB_POOL_MAX: positiveInteger(5, 100),
         KS_SHUTDOWN_GRACE_SECONDS: positiveInteger(20, 300),
         KS_SCOPE_LOCK_TIMEOUT_MS: positiveInteger(5_000, 60_000),
@@ -1258,6 +1324,11 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
         'KS_MATCHMAKER_INVITE_DAYS',
         'KS_MATCHMAKER_ROOMS_PER_NIGHT',
         'KS_ROOMS_RESTING_DELETE_DAYS',
+        ...roomReelVariableNames,
+        'KS_CUTROOM_V2_URL',
+        'KS_CUTROOM_V2_TOKEN',
+        'KS_MEDIA_ROOT',
+        'KS_FFPROBE_PATH',
         'DATABASE_URL',
         'KS_DB_STATEMENT_TIMEOUT_MS',
         'KS_DB_POOL_MAX',
@@ -1282,6 +1353,23 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
       // Reported once: a group below two is already refused above.
       parsed.KS_MATCHMAKER_MIN_GROUP >= 2 && parsed.KS_MATCHMAKER_OPEN_AT > parsed.KS_MATCHMAKER_MIN_GROUP,
       'KS_MATCHMAKER_OPEN_AT: must_not_exceed_min_group',
+    ],
+    // The engine is reached only with both its address and its token, and only in the worlds that may order a Reel (D-464).
+    [
+      (parsed.KS_CUTROOM_V2_URL === undefined) !== (parsed.KS_CUTROOM_V2_TOKEN === undefined),
+      'KS_CUTROOM_V2_URL: needs_the_token_too',
+    ],
+    [
+      parsed.KS_CUTROOM_V2_URL !== undefined && !OPERATOR_WORLDS.includes(release.world),
+      'KS_CUTROOM_V2_URL: refused_in_this_world',
+    ],
+    [
+      parsed.KS_CUTROOM_V2_URL !== undefined && parsed.KS_MEDIA_ROOT === undefined,
+      'KS_MEDIA_ROOT: missing_or_wrong_type',
+    ],
+    [
+      parsed.KS_ROOMS_REEL_ENABLED === '1' && parsed.KS_CUTROOM_V2_URL === undefined,
+      'KS_ROOMS_REEL_ENABLED: needs_cutroom_v2',
     ],
   ]);
   return {
@@ -1323,6 +1411,19 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
       roomsPerNight: parsed.KS_MATCHMAKER_ROOMS_PER_NIGHT,
     },
     roomRestingDeleteDays: parsed.KS_ROOMS_RESTING_DELETE_DAYS,
+    roomReel: roomReelSettings(parsed),
+    ...(parsed.KS_CUTROOM_V2_URL === undefined ||
+    parsed.KS_CUTROOM_V2_TOKEN === undefined ||
+    parsed.KS_MEDIA_ROOT === undefined
+      ? {}
+      : {
+          cutroomV2: {
+            origin: parsed.KS_CUTROOM_V2_URL,
+            token: parsed.KS_CUTROOM_V2_TOKEN,
+            mediaRoot: parsed.KS_MEDIA_ROOT,
+            ffprobePath: parsed.KS_FFPROBE_PATH,
+          },
+        }),
     database: databaseSettings(parsed, `knowscroll-worker-${release.world}`, parsed.KS_DB_POOL_MAX),
     shutdownGraceMs: parsed.KS_SHUTDOWN_GRACE_SECONDS * 1000,
     scopeLockTimeoutMs: parsed.KS_SCOPE_LOCK_TIMEOUT_MS,

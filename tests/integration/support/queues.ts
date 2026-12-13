@@ -23,6 +23,7 @@ import {
   sceneDueQueue,
   scenePassQueue,
   summariseQueue,
+  reelFeedQueue,
   sweepDeletedRoomsQueue,
 } from '@knowscroll/backend/modules/rooms';
 import {
@@ -104,6 +105,7 @@ export const testQueues = queueRegistry([
   summariseQueue,
   purgeRoomQueue,
   sweepDeletedRoomsQueue,
+  reelFeedQueue,
   refreshInputsQueue,
   matchQueue,
   writeRoomQueue,

@@ -445,7 +445,9 @@ describe('account deletion (real database)', () => {
         // They have the room open: a presence lease.
         unwrap(await setPresence(rooms, erasedAsFriend, room.roomId));
         const discussionId = await startTopic(rooms, erasedAsFriend, room.roomId, 'A discussion the person started');
-        unwrap(await say(rooms, erasedAsFriend, room.roomId, discussionId, 'words in a room by the deleted person'));
+        const spoken = unwrap(
+          await say(rooms, erasedAsFriend, room.roomId, discussionId, 'words in a room by the deleted person'),
+        );
         // A library room takes no invitations: the person made a private room and invited their friend to it. They also made one
         // they sit in alone (which is deleted with them), and a third that a member will stay in (whose maker's role passes on).
         keptRoom = await makePrivateRoom(rooms, erasedAsFriend, { name: 'A room the person made', friends: [buddy] });
@@ -603,6 +605,24 @@ describe('account deletion (real database)', () => {
           }),
         );
         unwrap(await votePost(rooms, erasedAsFriend, room.roomId, stayersPost.discussionId));
+        // A request for a Reel that is still waiting for cutroom-v2 (a labelled fixture row: `rooms-reels.test.ts` proves the real path).
+        await rooms.db
+          .insertInto('rooms.reel_requests')
+          .values({
+            request_id: randomUUID(),
+            room_id: room.roomId,
+            discussion_id: discussionId,
+            message_id: spoken.messageId,
+            account_id: erasedAsFriend.accountId,
+            scroll_asset_id: talkContent.assetId,
+            scroll_revision: 1,
+            recipe_key: 'ci-recipe',
+            state: 'queued',
+            day: '2026-10-24',
+            created_at: new Date('2026-10-24T08:00:00Z'),
+            updated_at: new Date('2026-10-24T08:00:00Z'),
+          })
+          .execute();
       } finally {
         await rooms.close();
       }

@@ -48,6 +48,8 @@ describe('the order a deleted room’s rows go in', () => {
     expect(at('memory')).toBeLessThan(at('turns'));
     expect(at('turns')).toBeLessThan(at('messages'));
     expect(at('origins')).toBeLessThan(at('messages'));
+    // A request for a Reel points at the message it was asked about, and at its discussion and room (migration 0152).
+    expect(at('reel_requests')).toBeLessThan(at('messages'));
     expect(at('messages')).toBeLessThan(at('discussions'));
     expect(at('constellation_votes')).toBeLessThan(at('constellations'));
     expect(at('watch_viewers')).toBeLessThan(at('watch_sessions'));

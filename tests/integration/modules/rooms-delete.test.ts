@@ -13,7 +13,10 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
+import { reelFeedStore } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
+import { seedTwin } from '../support/cutroom-v2-twin.js';
+import { seedReel } from '../support/thread-fixtures.js';
 import {
   joinRoom,
   makePrivateRoom,
@@ -156,6 +159,19 @@ describe('deleting a private room and purging its rows (real PostgreSQL)', () =>
     await sql`insert into rooms.watch_viewers (session_id, account_id) values (${sessionId}::uuid, ${one.accountId}::uuid)`.execute(
       db,
     );
+    // A request for a Reel that the queue then made, and the card it posted: a Scroll of the library asked about on `hello`.
+    const scrollId = randomUUID();
+    await seedTwin(db, { assetId: scrollId, explanationUnitId: `ci-reel-unit-${scrollId.slice(0, 8)}` });
+    const reel = await seedReel(db, { title: 'A Reel made for the room' });
+    const recipeKey = `ci-recipe-${scrollId.slice(0, 8)}`;
+    await sql`insert into rooms.reel_requests (request_id, room_id, discussion_id, message_id, account_id, scroll_asset_id, scroll_revision,
+        recipe_key, state, day, created_at, updated_at)
+      values (${randomUUID()}::uuid, ${roomId}::uuid, ${general}::uuid, ${hello.messageId}::uuid, ${one.accountId}::uuid, ${scrollId}::uuid, 1,
+        ${recipeKey}, 'queued', ${now.toISOString().slice(0, 10)}::date, ${now}, ${now})`.execute(db);
+    expect(await reelFeedStore(db).settleReady(recipeKey, { assetId: reel.assetId, assetRevision: 1 }, now)).toEqual({
+      requests: 1,
+      cards: 1,
+    });
     return { roomId, maker, members: [one, two], invited: invited, general, topicId, other };
   }
 

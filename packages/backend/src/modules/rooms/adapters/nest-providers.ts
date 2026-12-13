@@ -1,6 +1,6 @@
 import type { Kysely } from 'kysely';
 import { createHash, randomBytes } from 'node:crypto';
-import type { ApiConfig, WorkerConfig } from '../../../infrastructure/config/index.js';
+import type { ApiConfig, RoomReelSettings, WorkerConfig } from '../../../infrastructure/config/index.js';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { uuidv7, stableUuid } from '../../../infrastructure/ids/index.js';
 import { makeEnqueueInTransaction, type EnqueueJob } from '../../../infrastructure/jobs/index.js';
@@ -21,7 +21,9 @@ import {
   CHECK_ASSET_AUDIENCE,
   READ_CONTENT_SEQUENCE,
   READ_LIBRARY_PASSAGES,
+  ORDER_REEL_FOR_RECIPE,
   READ_LIBRARY_REELS,
+  READ_REEL_FOR_SCROLL,
   READ_SHAREABLE_CONTENT,
   RESOLVE_SNIPPET_ANCHOR,
   VALIDATE_SNIPPET_ANCHOR,
@@ -30,7 +32,9 @@ import {
   type ReadContentSequence,
   type ReadLibraryPassages,
   type ReadLibraryReels,
+  type ReadReelForScroll,
   type ReadShareableContent,
+  type ReelOrders,
   type ResolveSnippetAnchor,
   type ValidateSnippetAnchor,
 } from '../../content/public.js';
@@ -89,12 +93,16 @@ import { makeRoomLinks } from '../application/room-links.js';
 import { makeRoomCommands } from '../application/room-commands.js';
 import { makeRoomReads } from '../application/room-reads.js';
 import { PRIVATE_ROOM_DEFAULTS } from '../domain/kinds.js';
+import { REEL_CAPS_DEFAULTS } from '../domain/reels.js';
 import { INVITE_LINK_DAYS_DEFAULT } from '../domain/room-links.js';
 import { makeSkyUseCases } from '../application/sky.js';
 import { makeStationReads } from '../application/stations.js';
 import { makeSummarise, type SummarisePorts } from '../application/summarise.js';
 import { makeWatch } from '../application/watch.js';
 import { makeQuestions } from '../application/questions.js';
+import { makeReelFeed, type ReelFeed } from '../application/reel-feed.js';
+import type { ReelEngine } from '../application/reel-ports.js';
+import { makeReels } from '../application/reels.js';
 import {
   castDueQueue,
   castPassQueue,
@@ -117,6 +125,7 @@ import {
   READ_ROOM_REPORTS,
   ROOM_USE_CASES,
   RUN_CAST_PASS,
+  RUN_REEL_FEED,
   RUN_SCENE_PASS,
   SUMMARISE,
   SWEEP_DELETED_ROOMS,
@@ -128,6 +137,7 @@ import {
   type ReadRoomReports,
   type RoomUseCases,
   type RunCastPass,
+  type RunReelFeed,
   type RunScenePass,
   type Summarise,
 } from '../public.js';
@@ -136,6 +146,7 @@ import { engineRooms } from './engine-admit.js';
 import type { EngineLifecycle } from '../application/engine-rooms.js';
 import { engineLifecycle } from './engine-lifecycle.js';
 import { aiStore } from './postgres-ai.js';
+import { enqueueReelFeed } from './reel-feed-enqueue.js';
 import { enqueueSceneDue } from './scene-due-enqueue.js';
 import { castStore } from './postgres-cast.js';
 import { channelStore } from './postgres-channels.js';
@@ -151,6 +162,7 @@ import { linkStore } from './postgres-links.js';
 import { purgeRoomStore, sweepDeletedRoomsStore } from './postgres-purge.js';
 import { feedReadStore } from './postgres-feed.js';
 import { postStore } from './postgres-posts.js';
+import { reelFeedStore, reelStore } from './postgres-reels.js';
 import { watchStore } from './postgres-watch.js';
 import { questionStore } from './postgres-questions.js';
 import { debateStore, skyStore } from './postgres-sky.js';
@@ -217,6 +229,13 @@ export interface RoomsDeps {
   readonly privateRooms?: { readonly maxMembers: number; readonly perMaker: number };
   /** How many days an invite link works (`KS_ROOMS_INVITE_LINK_DAYS`); the same default as the setting. */
   readonly inviteLinkDays?: number;
+  /**
+   * Whether a Reel can be made of a library Scroll, for a card and for an ask ("Make it a Reel", #966). Only the API serves them; a process
+   * that leaves it out reports no Scroll a Reel can be made of.
+   */
+  readonly readReelForScroll?: ReadReelForScroll;
+  /** What "Make it a Reel" allows (`KS_ROOMS_REEL_*`). A process that leaves it out gets the design's limits with the Reel maker off. */
+  readonly reel?: RoomReelSettings;
   readonly now?: () => Date;
   readonly newId?: () => string;
 }
@@ -266,6 +285,7 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
     feed: feedReadStore,
     posts: postStore,
     questions: questionStore,
+    reels: reelStore,
     people: {
       async byAccounts(scope, accountIds) {
         const people = await deps.readPeople(scope, { accountIds });
@@ -306,6 +326,10 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
     },
     readContent: deps.readContent,
     readReels: deps.readReels ?? (() => Promise.resolve([])),
+    readReelForScroll:
+      deps.readReelForScroll ??
+      (() => Promise.resolve({ recipeKey: null, releasedReel: null, reason: 'no_recipe' as const })),
+    reelSettings: deps.reel ?? { enabled: false, ...REEL_CAPS_DEFAULTS },
     readSequence: deps.readSequence,
     readVisited: deps.readVisited,
     readReports: (scope, query) => {
@@ -375,6 +399,7 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
         duplicate: 'ignore',
       });
     },
+    enqueueReelFeed: (scope, now) => enqueueReelFeed(deps.enqueue, scope, now),
     enqueueCastPass: async (scope, job, startAfter) => {
       if (deps.enqueue === undefined) throw new Error('ROOMS_ENQUEUE_NOT_CONFIGURED');
       await deps.enqueue(scope, castPassQueue, job, {
@@ -407,6 +432,7 @@ export function roomUseCases(deps: RoomsDeps): RoomUseCases {
     ...makeDebateVotes(ports),
     ...makeFeed(ports),
     ...makePostCommands(ports),
+    ...makeReels(ports),
   };
 }
 
@@ -567,6 +593,7 @@ export { makeWriteEngineRoom } from '../application/room-writer.js';
 export { writeRoomCast, type WriteCastOutcome } from './write-cast.js';
 export { makeReadGround, type ReadGround } from '../application/residents/answer-ground.js';
 export { holdCast } from './typing-holds.js';
+export { reelFeedStore } from './postgres-reels.js';
 export { readNoticeSubjects } from './notice-subjects.js';
 export { readEngineStanding } from './engine-standing.js';
 export { composeFeedHeartbeat, roomsFeedProviders } from './feed-providers.js';
@@ -613,6 +640,39 @@ export function engineLifecycleProviders(tokens: {
         config: WorkerConfig,
       ): WriteEngineRoom =>
         makeWriteEngineRoom({ harness, withRoomScope, generation: config.reasoning.roomGeneration }),
+    },
+  ];
+}
+
+/**
+ * The Reel queue's feed over a database and an engine (`ReelEngine`, Content's order port): the same turn in the worker's job and in a
+ * test. It orders nothing unless the queue holds a request, and at most one order in a turn.
+ */
+export function composeReelFeed(deps: {
+  readonly db: Kysely<Database>;
+  readonly engine: ReelEngine;
+  readonly logEvent?: LogEvent;
+  readonly now?: () => Date;
+}): ReelFeed {
+  return makeReelFeed({
+    store: reelFeedStore(deps.db),
+    engine: deps.engine,
+    now: deps.now ?? (() => new Date()),
+    logEvent: deps.logEvent ?? (() => undefined),
+  });
+}
+
+/**
+ * The worker's consumer of `rooms.reel-feed` (#966): the Reel queue over the database and Content's order port. `null` where the worker holds
+ * no cutroom-v2 settings (the port is `null` there), so a world without the engine is never asked to serve the job and nothing in it can order.
+ */
+export function roomsReelFeedProviders(tokens: { readonly database: symbol; readonly logEvent: symbol }) {
+  return [
+    {
+      provide: RUN_REEL_FEED,
+      inject: [tokens.database, ORDER_REEL_FOR_RECIPE, tokens.logEvent],
+      useFactory: (db: Kysely<Database>, orders: ReelOrders | null, logEvent: LogEvent): RunReelFeed | null =>
+        orders === null ? null : composeReelFeed({ db, engine: orders, logEvent }),
     },
   ];
 }
@@ -666,6 +726,7 @@ export function roomsProviders(tokens: {
         FENCE_ACCOUNT_PAIR,
         REQUEST_FRIENDSHIP_IF_ALLOWED,
         tokens.logEvent,
+        READ_REEL_FOR_SCROLL,
       ],
       useFactory: (
         withScope: WithPersonalScope,
@@ -691,6 +752,7 @@ export function roomsProviders(tokens: {
         fencePair: FenceAccountPair,
         requestFriendship: RequestFriendshipIfAllowed,
         logEvent: LogEvent,
+        readReelForScroll: ReadReelForScroll,
       ) =>
         roomUseCases({
           catalogue,
@@ -720,6 +782,8 @@ export function roomsProviders(tokens: {
           starsPerDay: config.roomStarsPerDay,
           privateRooms: config.privateRooms,
           inviteLinkDays: config.roomInviteLinkDays,
+          readReelForScroll,
+          reel: config.roomReel,
         }),
     },
     {
