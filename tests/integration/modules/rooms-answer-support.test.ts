@@ -24,7 +24,6 @@ import {
   ask,
   joined,
   hideMessage,
-  makeModerator,
   memberView,
   readDiscussion,
   roomScope,
@@ -197,8 +196,8 @@ describe('a resident’s answer passes the support check (real PostgreSQL, CI fi
     );
   };
 
-  /** A member of a room asks Nova a question in a topic; the job the ask queued is returned. */
-  async function askNova(question: string, title = 'Moon drift') {
+  /** A member of a room asks Vega a question in a topic; the job the ask queued is returned. */
+  async function askVega(question: string, title = 'Moon drift') {
     const { roomId, slug } = await seedRoom(world);
     const [asha] = (await joined(world, roomId, 1)) as [Friend];
     const discussionId = await startTopic(world, asha, roomId, title);
@@ -217,7 +216,7 @@ describe('a resident’s answer passes the support check (real PostgreSQL, CI fi
 
   describe('a member’s ask', () => {
     it('is answered from passages chosen for the question, cites them, and is posted after one check', async () => {
-      const { roomId, asha, discussionId, job } = await askNova(MOON_QUESTION);
+      const { roomId, asha, discussionId, job } = await askVega(MOON_QUESTION);
       const model = playbook({ writer: [writes(SUPPORTED_ANSWER)] }, 'supported');
       await consumer(model)(job);
 
@@ -251,7 +250,7 @@ describe('a resident’s answer passes the support check (real PostgreSQL, CI fi
     });
 
     it('catches a figure no passage writes, even when the checker lets it pass, and posts the one rewrite', async () => {
-      const { roomId, asha, discussionId, job } = await askNova(MOON_QUESTION);
+      const { roomId, asha, discussionId, job } = await askVega(MOON_QUESTION);
       const model = playbook({ writer: [writes(INVENTED_FIGURE), writes(SUPPORTED_ANSWER)] }, 'figure');
       await consumer(model)(job);
 
@@ -277,7 +276,7 @@ describe('a resident’s answer passes the support check (real PostgreSQL, CI fi
     });
 
     it('rewrites a sentence the checker finds unsupported once, and says the library does not cover it when the rewrite fails too', async () => {
-      const { roomId, asha, discussionId, job } = await askNova(MOON_QUESTION);
+      const { roomId, asha, discussionId, job } = await askVega(MOON_QUESTION);
       const model = playbook(
         { writer: [writes(SUN_CLAIM), writes(SUN_CLAIM_AGAIN)], flags: (sentence) => sentence.includes('Sun pulls') },
         'refused',
@@ -306,7 +305,7 @@ describe('a resident’s answer passes the support check (real PostgreSQL, CI fi
     });
 
     it('keeps an unsupported factual question honest after one groundless intent-aware writer call', async () => {
-      const { roomId, asha, discussionId, job } = await askNova(
+      const { roomId, asha, discussionId, job } = await askVega(
         'How do volcanoes make obsidian glass?',
         'Volcano glass',
       );
@@ -345,7 +344,7 @@ describe('a resident’s answer passes the support check (real PostgreSQL, CI fi
     });
 
     it('says the library does not cover it when the writer itself says the passages do not', async () => {
-      const { roomId, asha, discussionId, job } = await askNova(MOON_QUESTION);
+      const { roomId, asha, discussionId, job } = await askVega(MOON_QUESTION);
       const model = playbook(
         { writer: [{ kind: 'success', text: JSON.stringify({ kind: 'not_covered', text: '', cites: [] }) }] },
         'writer-uncovered',
@@ -357,7 +356,7 @@ describe('a resident’s answer passes the support check (real PostgreSQL, CI fi
     });
 
     it('posts nothing, and never the draft, when the checker gives no usable reply: the ask fails and stays counted', async () => {
-      const { roomId, asha, discussionId, job } = await askNova(MOON_QUESTION);
+      const { roomId, asha, discussionId, job } = await askVega(MOON_QUESTION);
       const model = playbook({ writer: [writes(SUPPORTED_ANSWER)], checker: { kind: 'malformed' } }, 'unchecked');
       await consumer(model)(job);
       // The draft, the check, and the harness's one repair of the check.
@@ -368,7 +367,7 @@ describe('a resident’s answer passes the support check (real PostgreSQL, CI fi
     });
 
     it('does not resend a check whose outcome is unknown, and posts nothing', async () => {
-      const { roomId, asha, discussionId, job } = await askNova(MOON_QUESTION);
+      const { roomId, asha, discussionId, job } = await askVega(MOON_QUESTION);
       const model = playbook(
         { writer: [writes(SUPPORTED_ANSWER)], checker: { kind: 'timeout_after_dispatch' } },
         'unknown',
@@ -409,10 +408,10 @@ describe('a resident’s answer passes the support check (real PostgreSQL, CI fi
 
     it('answers tagged social messages and a plain Ask with the same code-authored, fenced reply', async () => {
       for (const text of [
-        '@Nova how are you',
-        '@Nova hello?',
-        '@Nova thanks, that helps',
-        '@Nova I just want to chat',
+        '@Vega how are you',
+        '@Vega hello?',
+        '@Vega thanks, that helps',
+        '@Vega I just want to chat',
       ]) {
         const { roomId } = await seedRoom(world);
         const [asha] = (await joined(world, roomId, 1)) as [Friend];
@@ -432,7 +431,7 @@ describe('a resident’s answer passes the support check (real PostgreSQL, CI fi
         ]);
         expect(await turnOf(job.requestId)).toMatchObject({ state: 'completed', answer_support: null });
       }
-      const { roomId, asha, discussionId, job } = await askNova('how are you');
+      const { roomId, asha, discussionId, job } = await askVega('how are you');
       const model = playbook(
         {
           writer: [
@@ -447,7 +446,7 @@ describe('a resident’s answer passes the support check (real PostgreSQL, CI fi
     });
 
     it('routes the original asker’s ordinary conversational follow-up through the existing personal answer and check path once', async () => {
-      const { roomId, asha, discussionId, job } = await askNova(MOON_QUESTION);
+      const { roomId, asha, discussionId, job } = await askVega(MOON_QUESTION);
       await consumer(playbook({ writer: [writes(SUPPORTED_ANSWER)] }, 'follow-up-first'))(job);
       const queuedBefore = world.queued.length;
       unwrap(await say(world, asha, roomId, discussionId, 'I’m curious about the laser part'));
@@ -479,18 +478,17 @@ describe('a resident’s answer passes the support check (real PostgreSQL, CI fi
     );
 
     it.each(['ai', 'person'] as const)(
-      'does not implicitly follow up after the preceding %s message was removed',
+      'does not implicitly follow up after the preceding %s message was hidden by the operator',
       async (kind) => {
-        const { roomId, slug, asha, discussionId, job } = await askNova(MOON_QUESTION);
+        const { roomId, asha, discussionId, job } = await askVega(MOON_QUESTION);
         await consumer(playbook({ writer: [writes(SUPPORTED_ANSWER)] }, 'removed-follow-up'))(job);
-        await makeModerator(world, slug, asha);
         const target = await world.db
           .selectFrom('rooms.messages')
           .select('message_id')
           .where('discussion_id', '=', discussionId)
           .where('author_kind', '=', kind)
           .executeTakeFirstOrThrow();
-        unwrap(await hideMessage(world, asha, roomId, discussionId, target.message_id));
+        expect(await hideMessage(world, roomId, target.message_id)).toBe('hidden');
         const before = world.queued.length;
         unwrap(await say(world, asha, roomId, discussionId, 'why?'));
         expect(world.queued).toHaveLength(before);
@@ -501,7 +499,7 @@ describe('a resident’s answer passes the support check (real PostgreSQL, CI fi
       const { roomId } = await seedRoom(world);
       const [asha] = (await joined(world, roomId, 1)) as [Friend];
       const discussionId = await startTopic(world, asha, roomId, 'Moon drift');
-      unwrap(await say(world, asha, roomId, discussionId, '@Nova how do scientists know the Moon is drifting away'));
+      unwrap(await say(world, asha, roomId, discussionId, '@Vega how do scientists know the Moon is drifting away'));
       const model = playbook({ writer: [writes(SUPPORTED_ANSWER)] }, 'mention-question');
       await consumer(model)(world.queued.at(-1)!);
       expect(model.calls).toHaveLength(2);

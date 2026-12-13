@@ -12,8 +12,7 @@ const room = {
   name: 'Machine learning room',
   description: 'How computers learn.',
   topic: { kind: 'system' as const, id: 'machine-learning', label: 'Machine learning' },
-  kind: 'library' as const,
-  joinRule: 'open' as const,
+  kind: 'engine' as const,
   status: 'open' as const,
 };
 const asha = { kind: 'person' as const, personId: id(10), handle: 'ci.asha', displayName: 'Asha fixture' };
@@ -45,7 +44,6 @@ function readyView(messages: RoomMessage[], extra: Record<string, unknown> = {})
   return {
     status: 'ready',
     room,
-    role: 'member',
     you: asha,
     discussion: { discussionId, title: 'Where should it run?', pinned: false },
     canPost: true,
@@ -82,7 +80,7 @@ let counter = 1000;
 const newId = () => id(counter++);
 
 describe('merging room messages', () => {
-  it('lets a moderator’s hide and restore reach the screen, but never brings back a deleted account’s words', () => {
+  it('lets an operator’s hide reach the screen, but never brings back a deleted account’s words', () => {
     const base = [text(1, 'one'), text(2, 'two')];
     expect(mergeRoomMessages(base, [removed(2)]).map((message) => message.status)).toEqual(['available', 'removed']);
     expect(mergeRoomMessages([text(1, 'one'), removed(2)], [text(2, 'two')]).map((message) => message.status)).toEqual([
@@ -186,7 +184,7 @@ describe('a room discussion on the client', () => {
   });
 
   it.each(['send', 'preparing'] as const)(
-    'does not skip moderation of older loaded messages when refreshing %s feedback',
+    'does not skip changes to older loaded messages when refreshing %s feedback',
     async (kind) => {
       let reads = 0;
       const scope = scopeOf({
@@ -556,55 +554,6 @@ describe('a room discussion on the client', () => {
     const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });
     await controller.load();
     expect(controller.getState().phase).toBe('unavailable');
-  });
-
-  it('applies a moderator’s hide to the catch-up and returns whether it was accepted', async () => {
-    const stored = [text(1, 'fine'), text(2, 'not fine')];
-    const scope = scopeOf({
-      readDiscussion: () => Promise.resolve(readyView(stored)),
-      hideMessage: () => {
-        stored[1] = removed(2);
-        return Promise.resolve({ hidden: true });
-      },
-      changes: () =>
-        Promise.resolve({
-          status: 'ready',
-          changes: [{ changeSequence: 3, message: stored[1] }],
-          continuation: { kind: 'caught_up', cursor: cursor(3) },
-        }),
-    });
-    const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });
-    await controller.load();
-    expect(await controller.hide(stored[1]!.messageId, true)).toBe(true);
-    expect(controller.getState().messages.map((message) => message.status)).toEqual(['available', 'removed']);
-  });
-
-  it('reads the discussion again after a moderator’s hide and restore, so the header follows the message', async () => {
-    const stored = [text(1, 'a post about tides'), text(2, 'a reply')];
-    let title = 'Tides are only about the Moon';
-    const scope = scopeOf({
-      readDiscussion: () => Promise.resolve(readyView(stored, { discussion: { discussionId, title, pinned: false } })),
-      hideMessage: (input: { hidden: boolean }) => {
-        stored[0] = input.hidden ? removed(1) : text(1, 'a post about tides');
-        title = input.hidden ? 'A removed post' : 'Tides are only about the Moon';
-        return Promise.resolve({ hidden: input.hidden });
-      },
-      changes: () =>
-        Promise.resolve({
-          status: 'ready',
-          changes: [{ changeSequence: 3, message: stored[0] }],
-          continuation: { kind: 'caught_up', cursor: cursor(3) },
-        }),
-    });
-    const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });
-    await controller.load();
-    expect(controller.getState().view?.discussion.title).toBe('Tides are only about the Moon');
-    expect(await controller.hide(stored[0]!.messageId, true)).toBe(true);
-    expect(controller.getState().view?.discussion.title).toBe('A removed post');
-    expect(controller.getState().messages.map((message) => message.status)).toEqual(['removed', 'available']);
-    expect(await controller.hide(stored[0]!.messageId, false)).toBe(true);
-    expect(controller.getState().view?.discussion.title).toBe('Tides are only about the Moon');
-    expect(controller.getState().messages.map((message) => message.status)).toEqual(['available', 'available']);
   });
 
   it('takes a fresh snapshot after a block or unblock: it replaces what was loaded, older pages too', async () => {

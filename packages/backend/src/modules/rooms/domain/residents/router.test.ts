@@ -163,7 +163,7 @@ describe('who is never answered', () => {
     });
   });
 
-  it('does nothing in a room that is paused or closed, without the resident, or for an old message', () => {
+  it('does nothing in a room that is closed or resting, without the resident, or for an old message', () => {
     expect(
       route(question({ room: { open: false, residents: [{ residentId: 'r1', role: 'explainer' }], listeners: 2 } }))
         .kind,

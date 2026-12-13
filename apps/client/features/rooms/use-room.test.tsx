@@ -18,8 +18,7 @@ const room = {
   name: 'Machine learning room',
   description: 'How computers learn.',
   topic: { kind: 'system' as const, id: 'machine-learning', label: 'Machine learning' },
-  kind: 'library' as const,
-  joinRule: 'open' as const,
+  kind: 'engine' as const,
   status: 'open' as const,
 };
 
@@ -39,7 +38,6 @@ function openScope() {
           return Promise.resolve({
             status: 'ready',
             room,
-            role: 'member',
             you: asha,
             discussion: { discussionId: id(2), title: 'Topic', pinned: false },
             canPost: true,
@@ -106,8 +104,6 @@ describe('an open room and who is here', () => {
       ? {
           status,
           room,
-          role: 'member',
-          hasModerator: false,
           inhabitants: [],
           general: {
             discussionId: id(2),
@@ -135,7 +131,7 @@ describe('an open room and who is here', () => {
             feed: { postsPerDay: 3, restHours: 6, memberPostsPerDay: 3 },
           },
         }
-      : { status, room, hasModerator: false, inhabitants: [], invited: false, join: { allowed: true } };
+      : { status, room, inhabitants: [], invited: false, join: { allowed: true } };
 
   function roomScope(status: 'member' | 'preview') {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

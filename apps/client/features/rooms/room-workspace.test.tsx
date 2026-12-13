@@ -31,7 +31,6 @@ const mockRooms: RoomListItem[] = [
       roomId: id(2),
       name: 'Sunday physics gang',
       kind: 'private' as const,
-      joinRule: 'invite_only' as const,
     },
     standing: 'member',
   },

@@ -83,7 +83,6 @@ export async function privateRoomFixture(
     name: state.name,
     kind: 'private',
     description: 'A private room for friends.',
-    joinRule: 'invite_only',
     status: 'open',
     identity: { kit: { version: 'station-kit.v1', ...state.look } },
   });
@@ -203,8 +202,6 @@ export async function privateRoomFixture(
           ...base,
           status: 'member',
           room: summary(),
-          role: 'member',
-          hasModerator: false,
           inhabitants: [],
           general: {
             discussionId: generalId,
@@ -271,7 +268,6 @@ export async function privateRoomFixture(
           ...base,
           status: 'ready',
           room: summary(),
-          role: 'member',
           you: me,
           discussion: { discussionId: generalId, kind: 'general', title: 'General', pinned: false },
           canPost: true,

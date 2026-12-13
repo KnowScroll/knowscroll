@@ -42,8 +42,6 @@ const isTombstone = (row: MessageRow): boolean =>
 export interface Reader {
   /** Their account: a message that mentions it is tinted for them. */
   readonly accountId: string;
-  /** A moderator can still review a blocked author's words. */
-  readonly moderator: boolean;
   /** Their AI level: Off receives no words of a resident that spoke on its own. */
   readonly aiLevel: AiLevel;
   /** The room's cast, for the names residents go by. */
@@ -101,8 +99,7 @@ function mentionsOf(row: MessageRow, lookups: ViewLookups, reader: Reader): Room
  * a person's identity. A person's message whose author cannot be named (no profile) reads as a
  * tombstone, never as an invented author. A card message without its anchor row reads as a plain card.
  * A message by someone the reader has blocked is a marker for the reader: D-051 keeps a room open to the
- * blocked person, but the blocker never has to read them. A moderator who blocked the author still gets the
- * words, flagged `blockedByYou`, because moderating needs them: the client keeps them collapsed until asked.
+ * blocked person, but the blocker never has to read them.
  * A resident's message carries its name and, when it spoke on its own, why; for a reader whose AI level is Off
  * it is a `muted` marker with no words, and for Quieter it is `folded` (an asked contribution always shows in full).
  */
@@ -131,18 +128,15 @@ export function viewRoomMessage(row: MessageRow, lookups: ViewLookups, reader: R
       ...(asker === undefined ? {} : { askedBy: asker }),
     };
   }
-  // A person the reader has blocked: their words are collapsed for this reader and for no one else. A
-  // moderator still has to be able to moderate them, so they get the words, flagged for the client to keep collapsed.
+  // A person the reader has blocked: their words are collapsed for this reader and for no one else.
   const signer = row.authorAccountId;
-  const blockedAuthor = signer !== null && blocked.has(signer);
-  if (blockedAuthor && !reader.moderator) return { ...identity, status: 'blocked' };
+  if (signer !== null && blocked.has(signer)) return { ...identity, status: 'blocked' };
   // Only a person's own account earns a star: a resident has none to look up.
   const place = row.authorAccountId === null ? undefined : lookups.starPlaces.get(row.messageId);
   const { reactions, replyTo } = extrasOf(row, lookups.extras);
   const mentions = mentionsOf(row, lookups, reader);
-  // A reader who blocked the author reads the message collapsed, so it is never tinted for them. Your own words name you without a tint.
+  // Your own words name you without a tint.
   const mentionsYou =
-    !blockedAuthor &&
     signer !== reader.accountId &&
     (lookups.mentions.get(row.sequence) ?? []).some(
       (mention) => mention.kind === 'person' && mention.accountId === reader.accountId,
@@ -151,7 +145,6 @@ export function viewRoomMessage(row: MessageRow, lookups: ViewLookups, reader: R
     ...identity,
     status: 'available' as const,
     recordedAt: row.recordedAt.toISOString(),
-    ...(blockedAuthor ? { blockedByYou: true as const } : {}),
     ...(lookups.useful.has(row.messageId) ? { usefulByYou: true as const } : {}),
     ...(place === undefined ? {} : { star: { place } }),
     ...(reactions === undefined

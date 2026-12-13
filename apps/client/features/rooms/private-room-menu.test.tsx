@@ -53,7 +53,6 @@ const controller = () => {
   const done = () => jest.fn().mockResolvedValue(true);
   return {
     leave: jest.fn(),
-    moderate: jest.fn(),
     startDiscussion: jest.fn(),
     setPreferences: jest.fn(),
     invite: done(),

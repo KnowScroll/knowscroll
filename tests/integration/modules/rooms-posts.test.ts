@@ -16,6 +16,7 @@ import {
 import { applyQueueDeclarations, createBoss } from '@knowscroll/backend/infrastructure/jobs';
 import { clearExplorationQueue, recoverClearOperationsQueue } from '@knowscroll/backend/modules/identity';
 import { clearExplorationFor } from '@knowscroll/backend/modules/identity/nest-providers';
+import { engineOperator } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { clearReasoning } from '@knowscroll/backend/reasoning/nest-providers';
 import { makeWithPersonalScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import { deleteAccountFor } from '@knowscroll/backend/modules/identity/nest-providers';
@@ -37,7 +38,6 @@ import {
   hideMessage,
   joined,
   joinRoom,
-  makeModerator,
   PERSONAL_UNIVERSE_SCHEMAS,
   readDiscussion,
   roomWorld,
@@ -202,7 +202,7 @@ describe('people’s posts and votes in the Feed (real PostgreSQL)', () => {
       expect(await rowsIn(world.db, PERSONAL_UNIVERSE_SCHEMAS)).toBe(before);
     });
 
-    it('refuses a stranger, a person who left, and a paused room, with the one answer', async () => {
+    it('refuses a stranger, a person who left, and a closed room, with the one answer', async () => {
       const reel = await libraryReel(world.db, 'For nobody outside');
       const { roomId, people } = await scene(2);
       const stranger = await seedFriend(world.db, world.friends);
@@ -211,7 +211,7 @@ describe('people’s posts and votes in the Feed (real PostgreSQL)', () => {
         code: 'unavailable',
       });
       const [asha] = people as [Friend];
-      await world.db.updateTable('rooms.rooms').set({ status: 'paused' }).where('room_id', '=', roomId).execute();
+      await world.db.updateTable('rooms.rooms').set({ status: 'closed' }).where('room_id', '=', roomId).execute();
       expect(await postFind(world, asha, roomId, { link: assetLink(reel) })).toEqual({
         kind: 'refused',
         code: 'unavailable',
@@ -441,32 +441,29 @@ describe('people’s posts and votes in the Feed (real PostgreSQL)', () => {
       ).toBe(0);
     });
 
-    it('does not take a vote for a post a moderator removed, and leaves it out of the Feed', async () => {
+    it('does not take a vote for a post the operator hid, and leaves it out of the Feed', async () => {
       const reel = await libraryReel(world.db, 'Removed');
-      const { roomId, slug, people } = await scene(3);
-      const [asha, ravi, moderator] = people as [Friend, Friend, Friend];
-      await makeModerator(world, slug, moderator);
+      const { roomId, people } = await scene(3);
+      const [asha, ravi, kenji] = people as [Friend, Friend, Friend];
       const discussionId = await posted(asha, roomId, assetLink(reel));
-      const view = await readDiscussion(world, moderator, roomId, discussionId);
+      const view = await readDiscussion(world, kenji, roomId, discussionId);
       if (view.status !== 'ready') throw new Error('expected ready');
-      unwrap(await hideMessage(world, moderator, roomId, discussionId, view.messages[0]!.messageId));
+      expect(await personPosts(roomId, ravi)).toHaveLength(1);
+      expect(await hideMessage(world, roomId, view.messages[0]!.messageId)).toBe('hidden');
       expect(await personPosts(roomId, ravi)).toEqual([]);
       expect(await votePost(world, ravi, roomId, discussionId)).toEqual({ kind: 'refused', code: 'unavailable' });
-      unwrap(await hideMessage(world, moderator, roomId, discussionId, view.messages[0]!.messageId, false));
-      expect(await personPosts(roomId, ravi)).toHaveLength(1);
     });
 
-    describe('a post a moderator removed, read by a member who has its ID', () => {
+    describe('a post the operator hid, read by a member who has its ID', () => {
       const readReady = async (reader: Friend, roomId: string, discussionId: string) => {
         const view = await readDiscussion(world, reader, roomId, discussionId);
         if (view.status !== 'ready') throw new Error('expected ready');
         return view;
       };
 
-      it('is called "A removed post" and shows no source, keeps what others wrote under it, and comes back when it is restored', async () => {
-        const { roomId, slug, people } = await scene(3);
-        const [asha, ravi, moderator] = people as [Friend, Friend, Friend];
-        await makeModerator(world, slug, moderator);
+      it('is called "A removed post" and shows no source, and keeps what others wrote under it', async () => {
+        const { roomId, people } = await scene(3);
+        const [asha, ravi, kenji] = people as [Friend, Friend, Friend];
         const discussionId = await posted(
           asha,
           roomId,
@@ -480,8 +477,8 @@ describe('people’s posts and votes in the Feed (real PostgreSQL)', () => {
           source: { url: 'https://example.org/removed-source', host: 'example.org' },
         });
         const firstMessageId = before.messages[0]!.messageId;
-        unwrap(await hideMessage(world, moderator, roomId, discussionId, firstMessageId));
-        for (const reader of [ravi, asha, moderator]) {
+        expect(await hideMessage(world, roomId, firstMessageId)).toBe('hidden');
+        for (const reader of [ravi, asha, kenji]) {
           const view = await readReady(reader, roomId, discussionId);
           expect(view.discussion.title).toBe('A removed post');
           expect(view.discussion).not.toHaveProperty('source');
@@ -489,18 +486,12 @@ describe('people’s posts and votes in the Feed (real PostgreSQL)', () => {
           expect(JSON.stringify(view)).not.toContain('A headline to hide');
           expect(JSON.stringify(view)).not.toContain('removed-source');
         }
-        unwrap(await hideMessage(world, moderator, roomId, discussionId, firstMessageId, false));
-        expect((await readReady(ravi, roomId, discussionId)).discussion).toMatchObject({
-          title: 'A headline to hide',
-          source: { url: 'https://example.org/removed-source' },
-        });
       });
 
-      it('shows no asset card for a post that linked an asset, and shows it again when the post is restored', async () => {
+      it('shows no asset card for a post that linked an asset', async () => {
         const reel = await libraryReel(world.db, 'A Reel on a removed post');
-        const { roomId, slug, people } = await scene(3);
-        const [asha, ravi, moderator] = people as [Friend, Friend, Friend];
-        await makeModerator(world, slug, moderator);
+        const { roomId, people } = await scene(3);
+        const [asha, ravi] = people as [Friend, Friend];
         const discussionId = await posted(asha, roomId, assetLink(reel), 'An asset headline');
         const before = await readReady(ravi, roomId, discussionId);
         expect(before.content?.root).toMatchObject({
@@ -508,29 +499,24 @@ describe('people’s posts and votes in the Feed (real PostgreSQL)', () => {
           metadata: { title: 'A Reel on a removed post' },
         });
         const firstMessageId = before.messages[0]!.messageId;
-        unwrap(await hideMessage(world, moderator, roomId, discussionId, firstMessageId));
+        expect(await hideMessage(world, roomId, firstMessageId)).toBe('hidden');
         const removed = await readReady(ravi, roomId, discussionId);
         expect(removed.discussion.title).toBe('A removed post');
         expect(removed).not.toHaveProperty('content');
         expect(JSON.stringify(removed)).not.toContain('A Reel on a removed post');
-        unwrap(await hideMessage(world, moderator, roomId, discussionId, firstMessageId, false));
-        const restored = await readReady(ravi, roomId, discussionId);
-        expect(restored.discussion.title).toBe('An asset headline');
-        expect(restored.content?.root).toMatchObject({ status: 'available' });
       });
 
       it('is the same for a resident’s find', async () => {
         await libraryScroll(world.db, 'A Scroll a removed find links', 10);
         const { roomId, slug, people } = await scene(3);
-        const [asha, , moderator] = people as [Friend, Friend, Friend];
-        await makeModerator(world, slug, moderator);
+        const [asha] = people as [Friend, Friend, Friend];
         const { look } = feedHeartbeat(world, () => find());
         expect((await look(slug)).find).toMatchObject({ kind: 'posted' });
         const [resident] = await postsOf(roomId, asha);
         const discussionId = resident!.discussionId;
         const before = await readReady(asha, roomId, discussionId);
         expect(before.content?.root).toMatchObject({ status: 'available' });
-        unwrap(await hideMessage(world, moderator, roomId, discussionId, before.messages[0]!.messageId));
+        expect(await hideMessage(world, roomId, before.messages[0]!.messageId)).toBe('hidden');
         const removed = await readReady(asha, roomId, discussionId);
         expect(removed.discussion.title).toBe('A removed post');
         expect(removed).not.toHaveProperty('content');
@@ -735,9 +721,8 @@ describe('people’s posts and votes in the Feed (real PostgreSQL)', () => {
   describe('leaving, removal, Clear and deletion', () => {
     it('deletes a member’s votes when they leave or are removed, and keeps what they posted', async () => {
       const reels = [await libraryReel(world.db, 'One'), await libraryReel(world.db, 'Two')];
-      const { roomId, slug, people } = await scene(4);
-      const [asha, ravi, kenji, moderator] = people as [Friend, Friend, Friend, Friend];
-      await makeModerator(world, slug, moderator);
+      const { roomId, people } = await scene(3);
+      const [asha, ravi, kenji] = people as [Friend, Friend, Friend];
       const one = await posted(asha, roomId, assetLink(reels[0]!));
       const two = await posted(ravi, roomId, assetLink(reels[1]!));
       for (const voter of [ravi, kenji]) unwrap(await votePost(world, voter, roomId, one));
@@ -747,14 +732,9 @@ describe('people’s posts and votes in the Feed (real PostgreSQL)', () => {
         [two, 1],
         [one, 1],
       ]);
-      unwrap(
-        await world.rooms.moderate(moderator.authority, {
-          version,
-          commandId: randomUUID(),
-          roomId,
-          action: { kind: 'remove_member', personId: kenji.person.personId },
-        }),
-      );
+      expect(
+        await engineOperator(world.db).removePerson({ roomId, accountId: kenji.accountId, now: world.clock.now }),
+      ).toBe('removed');
       expect((await postsOf(roomId, asha, { sort: 'new' })).map((post) => [post.discussionId, post.votes])).toEqual([
         [two, 0],
         [one, 0],

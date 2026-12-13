@@ -98,7 +98,6 @@ export async function reelsFixture(
     name: 'Sunday gang',
     kind: 'private',
     description: 'A private room for friends.',
-    joinRule: 'invite_only',
     status: 'open',
     identity: {
       kit: {
@@ -159,8 +158,6 @@ export async function reelsFixture(
           ...base,
           status: 'member',
           room: summary,
-          role: 'member',
-          hasModerator: false,
           inhabitants: [],
           general: {
             discussionId: generalId,
@@ -208,7 +205,6 @@ export async function reelsFixture(
           ...base,
           status: 'ready',
           room: summary,
-          role: 'member',
           you: ravi,
           discussion: { discussionId: generalId, kind: 'general', title: 'General', pinned: false },
           canPost: true,

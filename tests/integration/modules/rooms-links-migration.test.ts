@@ -1,6 +1,6 @@
 /**
  * Migration 0144 over rooms that already exist (#963, 5b): a database that stops at schema 0143 gets a public room and a private
- * room, then takes every pending migration as `migrate` does on dev. The rooms keep every column, the stored join rule included: it is
+ * room, then takes every pending migration but the last, as `migrate` does on dev. The rooms keep every column, the stored join rule included: it is
  * still there for a previous binary that inserts it during a deploy, but it may be null now (PR 9 drops it). A room records when it was
  * deleted, the sweep of deleted rooms has its index, and the new table holds a room to one live invite link and a secret of exactly 32
  * bytes.
@@ -58,7 +58,14 @@ describe('migration 0144 over existing rooms (real PostgreSQL)', () => {
       handle.db,
     );
 
-    const rest = await migrateToLatest(migrator.db, migrations);
+    // Every migration except 0153, which deletes the public rooms this test builds.
+    const rest = await migrateToLatest(
+      migrator.db,
+      migrations.slice(
+        0,
+        migrations.findIndex((migration) => migration.name.startsWith('0153_')),
+      ),
+    );
     expect(rest).toMatchObject({ kind: 'migrated' });
     expect(rest.kind === 'migrated' && rest.applied).toContain('0144_room_invite_links');
 
@@ -72,11 +79,11 @@ describe('migration 0144 over existing rooms (real PostgreSQL)', () => {
       { column_name: 'join_rule', is_nullable: 'YES' },
     ]);
     expect(
-      await handle.db
-        .selectFrom('rooms.rooms')
-        .select(['slug', 'kind', 'maker_account_id', 'topic_id', 'join_rule', 'deleted_at'])
-        .orderBy('slug')
-        .execute(),
+      (
+        await sql`select slug, kind, maker_account_id, topic_id, join_rule, deleted_at from rooms.rooms order by slug`.execute(
+          handle.db,
+        )
+      ).rows,
     ).toEqual([
       {
         slug: 'old-library-room',

@@ -238,7 +238,7 @@ describe('people and residents in the Feed (real PostgreSQL, CI fixture model)',
       const view = await readDiscussion(world, room.asha, room.roomId, discussionId);
       if (view.status !== 'ready') throw new Error('expected ready');
       expect(view.messages.at(-1)).toMatchObject({
-        author: { kind: 'ai', name: 'Halley', colour: 'lilac', label: 'AI · Skeptic' },
+        author: { kind: 'ai', name: 'Rook', colour: 'coral', label: 'AI · Skeptic' },
         trigger: 'overstated_claim',
       });
       expect((await readFeed(world, room.asha, room.roomId)).posts[0]).toMatchObject({ kind: 'post', replies: 1 });

@@ -24,7 +24,7 @@ const PRESENCE_READ_LIMIT = 200;
  * or was removed is not a current member, so they are in no list.
  *
  * Who the other members are is told only in a room of at most `ROOM_MEMBERS_LISTED_MAX` people: a room that small is a group that
- * knows itself, and a bigger one (an older public room) never lists who is not here. The same rules as every other place that names
+ * knows itself, and a bigger one never lists who is not here. The same rules as every other place that names
  * people apply: a person the reader blocked is left out of every list, and so is a person with no public profile to show. "Last here"
  * is read from the presence lease and said in coarse steps, never as a time (`lastHere`); a member who never opened the room has none.
  * In an engine room each person also carries when they joined, for "joined Tuesday".

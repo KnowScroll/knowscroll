@@ -253,7 +253,6 @@ export async function quietRoutes(
         ...base,
         status: 'ready',
         room,
-        role: 'member',
         you: view.you,
         discussion: {
           discussionId: view.discussionId,

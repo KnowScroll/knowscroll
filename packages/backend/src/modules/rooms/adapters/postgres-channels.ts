@@ -8,7 +8,7 @@ import { residentIdOf } from './columns.js';
  * Read marks and what they say about a list row (migration 0141). Every method is one explicit query inside the room's lock; none
  * decides access, and no query reads another member's mark.
  *
- * "Something the reader could be told is new" is the same test everywhere here: a message that is shown (not removed by a moderator,
+ * "Something the reader could be told is new" is the same test everywhere here: a message that is shown (not hidden by the operator,
  * not a deleted account's, which has no words), is not a card that only points at a topic (the topic is its own row), is not the
  * reader's own, is not by an author the reader blocked, and, for a reader whose AI is Off, is not a resident's own speech (`trigger`
  * is set only on that), which their view of the discussion mutes too.

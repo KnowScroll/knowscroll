@@ -12,13 +12,11 @@ import { makeWithPersonalScope } from '@knowscroll/backend/infrastructure/postgr
 import { createBoss } from '@knowscroll/backend/infrastructure/jobs';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { deleteAccountFor } from '@knowscroll/backend/modules/identity/nest-providers';
-import { seedRooms } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { clearRecordingPerson, recordingPerson } from '../support/recording-person.js';
 import {
   joinRoom,
   joined,
-  libraryRoomSeeds,
   markUseful,
   memberView,
   PERSONAL_UNIVERSE_SCHEMAS,
@@ -567,12 +565,9 @@ describe('the sky (real PostgreSQL)', () => {
   });
 
   describe('who can read the sky', () => {
-    it('is for members only: an outsider, a stranger and a person who left read nothing, and a station shows an outsider none', async () => {
+    it('is for members only: an outsider, a stranger and a person who left read nothing, and an outsider has no station', async () => {
       at(160);
-      await seedRooms(world.db, libraryRoomSeeds(), world.clock.now);
-      const earth = (
-        await world.db.selectFrom('rooms.rooms').select('room_id').where('slug', '=', 'earth').executeTakeFirstOrThrow()
-      ).room_id;
+      const { roomId: earth } = await seedRoom(world, { slug: 'earth', topic: { kind: 'system', id: 'earth' } });
       const [asha, ravi] = (await joined(world, earth, 2)) as [Friend, Friend];
       await usefulAnswer(world, earth, asha, ravi);
       const outsider = await seedFriend(world.db, world.friends);
@@ -584,12 +579,12 @@ describe('the sky (real PostgreSQL)', () => {
       const preview = unwrap(
         await world.rooms.read(outsider.authority, { version, readId: randomUUID(), roomId: earth }),
       );
+      expect(preview).toMatchObject({ status: 'unavailable' });
       expect(preview).not.toHaveProperty('sky');
       const outsiderStation = unwrap(
         await world.rooms.stations(outsider.authority, { version, readId: randomUUID() }),
       ).stations.find((station) => station.room.roomId === earth);
-      expect(outsiderStation?.standing).toBe('none');
-      expect(outsiderStation).not.toHaveProperty('sky');
+      expect(outsiderStation).toBeUndefined();
       const memberStation = unwrap(
         await world.rooms.stations(ravi.authority, { version, readId: randomUUID() }),
       ).stations.find((station) => station.room.roomId === earth);

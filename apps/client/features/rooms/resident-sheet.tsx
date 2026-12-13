@@ -162,7 +162,7 @@ export function ResidentSheet({
                 label="Report"
                 variant="default"
                 onPress={() => onReport(newest.messageId)}
-                accessibilityHint={`Reports ${resident.name}'s newest post to the room's moderators and the safety team`}
+                accessibilityHint={`Reports ${resident.name}'s newest post to the safety team`}
                 testID="resident-report"
               />
             )}

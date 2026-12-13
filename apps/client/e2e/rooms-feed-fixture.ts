@@ -5,7 +5,7 @@ import { room } from './rooms-fixture';
 /**
  * The residents' feed (v3 R-8) over labelled HTTP fixtures: authored names, titles and notes, never product data and never a
  * model's words. `FeedWorld` is the room's feed as the server would read it for one person; a test changes it to say what
- * another read finds (a moderator replaces what the residents remember, the reader turns their AI level to Quieter or Off).
+ * another read finds (the reader turns their AI level to Quieter or Off).
  */
 export const findId = id(530);
 export const secondFindId = id(531);

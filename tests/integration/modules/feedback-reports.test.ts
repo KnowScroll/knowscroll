@@ -19,8 +19,8 @@ import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { reportCases } from '../support/feedback.js';
 import { clearRecordingPerson, recordingPerson } from '../support/recording-person.js';
 import {
+  hideMessage,
   joinRoom,
-  makeModerator,
   readDiscussion,
   roomWorld,
   say,
@@ -40,8 +40,6 @@ import {
 } from '../support/talk.js';
 
 const conversationVersion = 'direct-conversation.v1' as const;
-const version = 'rooms.v1' as const;
-const startOfDay = (at: Date) => new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()));
 
 describe('reports to the safety team (real PostgreSQL)', () => {
   let database: TestDatabase<Database>;
@@ -248,15 +246,13 @@ describe('reports to the safety team (real PostgreSQL)', () => {
     });
 
     it('about a room message: the room is kept; a stranger to the room or a removed message is refused', async () => {
-      const { roomId, slug } = await seedRoom(world);
+      const { roomId } = await seedRoom(world);
       const [speaker, reader] = [
         await seedFriend(database.db, world.friends),
         await seedFriend(database.db, world.friends),
       ];
       const outsider = await seedFriend(database.db, world.friends);
-      const moderator = await seedFriend(database.db, world.friends);
-      for (const person of [speaker, reader, moderator]) unwrap(await joinRoom(world, person, roomId));
-      await makeModerator(world, slug, moderator);
+      for (const person of [speaker, reader]) unwrap(await joinRoom(world, person, roomId));
       const discussionId = await startTopic(world, speaker, roomId);
       unwrap(await say(world, speaker, roomId, discussionId, 'words for the room'));
       const view = await readDiscussion(world, reader, roomId, discussionId);
@@ -281,16 +277,7 @@ describe('reports to the safety team (real PostgreSQL)', () => {
         reported_account_id: speaker.accountId,
       });
 
-      unwrap(
-        await world.rooms.hideMessage(moderator.authority, {
-          version: 'rooms.v1',
-          commandId: randomUUID(),
-          roomId,
-          discussionId,
-          messageId,
-          hidden: true,
-        }),
-      );
+      expect(await hideMessage(world, roomId, messageId)).toBe('hidden');
       expect(
         await reports.reportAbuse(reader.authority, abuse({ kind: 'room_message', messageId }, { category: 'spam' })),
       ).toEqual({ kind: 'refused', reason: 'target_unavailable' });
@@ -441,98 +428,6 @@ describe('reports to the safety team (real PostgreSQL)', () => {
       for (const hidden of [a.accountId, a.person.personId, a.person.handle, messageId, asset.assetId])
         expect(text).not.toContain(hidden);
       expect(section.reports.items[0]).toMatchObject({ title: 'Attention, explained (revision 2)' });
-    });
-
-    it('is shown to a room’s moderators as the reported message, why and how often, and to no one else in the room', async () => {
-      const { roomId, slug } = await seedRoom(world);
-      const [author, reporterOne, reporterTwo, moderator] = await Promise.all([
-        seedFriend(database.db, world.friends),
-        seedFriend(database.db, world.friends),
-        seedFriend(database.db, world.friends),
-        seedFriend(database.db, world.friends),
-      ]);
-      const outsider = await seedFriend(database.db, world.friends);
-      for (const person of [author, reporterOne, reporterTwo, moderator]) unwrap(await joinRoom(world, person, roomId));
-      await makeModerator(world, slug, moderator);
-      const discussionId = await startTopic(world, author, roomId, 'Where should it run?');
-      unwrap(await say(world, author, roomId, discussionId, 'words that get reported'));
-      unwrap(await say(world, moderator, roomId, discussionId, 'the moderator’s own words'));
-      const view = await readDiscussion(world, reporterOne, roomId, discussionId);
-      if (view.status !== 'ready') throw new Error('expected ready');
-      const [authored, moderated] = view.messages.map((message) => message.messageId);
-      world.clock.now = new Date(world.clock.now.getTime() + 1_000);
-      await reports.reportAbuse(
-        reporterOne.authority,
-        abuse({ kind: 'room_message', messageId: authored! }, { note: 'CI-PRIVATE-MODERATOR-VIEW-NOTE' }),
-      );
-      await reports.reportAbuse(
-        reporterTwo.authority,
-        abuse({ kind: 'room_message', messageId: authored! }, { category: 'spam' }),
-      );
-      // A report about the moderator's own words is not for the moderator to read.
-      await reports.reportAbuse(reporterOne.authority, abuse({ kind: 'room_message', messageId: moderated! }));
-
-      const read = (person: Friend) => world.rooms.reports(person.authority, { version, readId: randomUUID(), roomId });
-      const shown = unwrap(await read(moderator));
-      expect(shown.reports).toEqual([
-        {
-          messageId: authored,
-          discussionId,
-          discussionTitle: 'Where should it run?',
-          sequence: 1,
-          count: 2,
-          categories: ['harassment', 'spam'],
-          // The day of the newest report, never the time of day.
-          lastReportedAt: startOfDay(world.clock.now).toISOString(),
-        },
-      ]);
-      const text = JSON.stringify(shown);
-      for (const hidden of [
-        'CI-PRIVATE-MODERATOR-VIEW-NOTE',
-        reporterOne.accountId,
-        reporterTwo.accountId,
-        reporterOne.person.personId,
-        author.accountId,
-      ])
-        expect(text).not.toContain(hidden);
-      // A member who is not a moderator, and a stranger, get the same refusal as a room that is not there.
-      for (const person of [author, reporterOne, outsider])
-        expect(await read(person)).toEqual({ kind: 'refused', code: 'unavailable' });
-      expect(
-        await world.rooms.reports(moderator.authority, { version, readId: randomUUID(), roomId: randomUUID() }),
-      ).toEqual({ kind: 'refused', code: 'unavailable' });
-    });
-
-    it('counts different people for a room’s moderators, so one person reporting twice cannot raise the number', async () => {
-      const { roomId, slug } = await seedRoom(world);
-      const [author, reporterOne, reporterTwo, moderator] = await Promise.all([
-        seedFriend(database.db, world.friends),
-        seedFriend(database.db, world.friends),
-        seedFriend(database.db, world.friends),
-        seedFriend(database.db, world.friends),
-      ]);
-      for (const person of [author, reporterOne, reporterTwo, moderator]) unwrap(await joinRoom(world, person, roomId));
-      await makeModerator(world, slug, moderator);
-      const discussionId = await startTopic(world, author, roomId);
-      unwrap(await say(world, author, roomId, discussionId, 'words that get reported'));
-      const view = await readDiscussion(world, reporterOne, roomId, discussionId);
-      if (view.status !== 'ready') throw new Error('expected ready');
-      const messageId = view.messages[0]!.messageId;
-      const target = { kind: 'room_message', messageId } as const;
-      const countSeen = async () => {
-        const shown = unwrap(await world.rooms.reports(moderator.authority, { version, readId: randomUUID(), roomId }));
-        return shown.reports.map((report) => report.count);
-      };
-
-      // One person reporting the message twice leaves two reports, and the moderators still see one person.
-      const first = await reports.reportAbuse(reporterOne.authority, abuse(target));
-      const again = await reports.reportAbuse(reporterOne.authority, abuse(target, { category: 'spam' }));
-      if (first.kind !== 'received' || again.kind !== 'received') throw new Error('expected received');
-      expect(again.outcome.reportId).not.toBe(first.outcome.reportId);
-      expect(await rowsBy(reporterOne.accountId)).toHaveLength(2);
-      expect(await countSeen()).toEqual([1]);
-      await reports.reportAbuse(reporterTwo.authority, abuse(target));
-      expect(await countSeen()).toEqual([2]);
     });
 
     it('is read by operators as ids, a category and whether a note exists, never the note', async () => {

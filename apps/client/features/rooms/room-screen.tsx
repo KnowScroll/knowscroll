@@ -13,7 +13,7 @@ import { RoomBand } from './identity/room-band';
 import { RoomEmblem } from './identity/room-emblem';
 import { MemberRoom } from './member-room';
 import { isRoomId, type CurrentChannel } from './room-links';
-import { Guidelines, RULE_WORDS, WhoIsHere } from './room-parts';
+import { Guidelines, WhoIsHere } from './room-parts';
 import { EnsureRoom } from './room-workspace';
 import { RoomWorkspaceContext } from './room-workspace-context';
 
@@ -77,9 +77,8 @@ const BLOCKS: Record<RoomJoinBlock, { tag?: string; title: string; body: string;
     body: 'Rooms show people by name. Pick a handle and a display name in Friends, then come back.',
     action: 'friends',
   },
-  paused: { tag: 'Paused', title: 'Paused by the moderator', body: 'New people can join once the room is open again.' },
   closed: { tag: 'Closed', title: 'This room is closed', body: 'It isn’t taking new people.' },
-  removed: { title: 'You’re no longer a member', body: 'A moderator removed you from this room.' },
+  removed: { title: 'You’re no longer a member', body: 'You were removed from this room.' },
 };
 
 /** R01 "Access required · paused": the honest reason a person cannot join yet, with the way forward if there is one. */
@@ -125,7 +124,7 @@ export function PreviewBody({
               : `${view.maker.displayName} made this room. Only people they invite can join, and nobody here is an AI.`}
           </Text>
         ) : (
-          <WhoIsHere hasModerator={view.hasModerator} inhabitants={view.inhabitants} />
+          <WhoIsHere inhabitants={view.inhabitants} />
         )}
         {view.pinned === undefined ? null : (
           <View style={styles.pinned}>
@@ -220,8 +219,7 @@ function RoomPage({ scope, channel }: { readonly scope: AccountScope; readonly c
         onBack={back}
       >
         <View style={styles.tags}>
-          <BandTag label={RULE_WORDS[view.room.joinRule]} />
-          {view.hasModerator ? <BandTag label="Moderated" /> : null}
+          <BandTag label="Invite-only" />
           {view.invited ? <Tag variant="part" label="You’re invited" /> : null}
         </View>
       </RoomHeader>

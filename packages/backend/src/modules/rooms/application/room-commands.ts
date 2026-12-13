@@ -2,15 +2,12 @@ import {
   InviteToRoomSchema,
   JoinRoomSchema,
   LeaveRoomSchema,
-  ModerateRoomSchema,
   RoomInviteAcceptanceSchema,
   RoomJoinAcceptanceSchema,
   RoomLeaveAcceptanceSchema,
-  RoomModerationAcceptanceSchema,
 } from '@knowscroll/contracts';
 import type { z } from 'zod';
 import type { PersonalAuthority } from '../../identity/public.js';
-import { canRemove, statusAfter } from '../domain/membership.js';
 import { receiptBase, runCommand } from './command.js';
 import { joinOutcome, startingAiLevel } from './joining.js';
 import { tellJoined } from './joined-notice.js';
@@ -19,8 +16,7 @@ import { mayInvite } from '../domain/private-rooms.js';
 import { ok, refuse, type Result, type RoomPorts } from './ports.js';
 
 /**
- * The commands that change who is in a room and what it allows: join, leave, invite and the
- * moderator's pause, resume and removal. Each runs in the caller's personal scope and the room's
+ * The commands that change who is in a room: join, leave and invite. Each runs in the caller's personal scope and the room's
  * lock (FOR UPDATE), checks current authority, and commits its effect and receipt together. Joining
  * a room, leaving it and being invited are communication state: none is consumption evidence, and
  * joining never changes the person's universe. A member who leaves or is removed loses their presence
@@ -50,14 +46,13 @@ export function makeRoomCommands(p: RoomPorts) {
           const decision = await joinOutcome(p, scope, entered);
           if (!decision.allowed) return refuse('unavailable');
           return ok(async () => {
-            const role = await p.rooms.join(lock, owner.accountId, startingAiLevel(standing.room.kind), now);
+            await p.rooms.join(lock, owner.accountId, startingAiLevel(standing.room.kind), now);
             // Someone came in: the members who asked to hear of it are told, as the notices module has it (a notice, never a push).
             await tellJoined(p, scope, entered, now);
             return RoomJoinAcceptanceSchema.parse({
               ...receiptBase(scope, now, command.commandId),
               operation: 'room.join',
               roomId: command.roomId,
-              role,
             });
           });
         },
@@ -136,58 +131,6 @@ export function makeRoomCommands(p: RoomPorts) {
               operation: 'room.invite',
               roomId: command.roomId,
             });
-          });
-        },
-      });
-    },
-
-    /**
-     * A moderator pauses the room (members can read, nobody can post), resumes it, or removes an
-     * ordinary member, who can then read nothing more and cannot join again. A pause or removal
-     * that changes nothing is refused so a retry never claims an effect that did not happen.
-     */
-    moderate(
-      authority: PersonalAuthority,
-      input: unknown,
-    ): Promise<Result<z.infer<typeof RoomModerationAcceptanceSchema>>> {
-      const parsed = ModerateRoomSchema.safeParse(input);
-      if (!parsed.success) return Promise.resolve(refuse('invalid_input'));
-      const command = parsed.data;
-      return runCommand(p, authority, {
-        operation: 'rooms.room-moderate',
-        commandId: command.commandId,
-        roomId: command.roomId,
-        request: command,
-        acceptance: RoomModerationAcceptanceSchema,
-        requires: 'moderator',
-        mode: 'write',
-        async decide({ scope, entered, now }) {
-          const { lock, owner, standing } = entered;
-          const action = command.action;
-          const accepted = () =>
-            RoomModerationAcceptanceSchema.parse({
-              ...receiptBase(scope, now, command.commandId),
-              operation: 'room.moderate',
-              roomId: command.roomId,
-              action: action.kind,
-            });
-          if (action.kind === 'remove_member') {
-            const targetAccountId = await p.people.accountOf(scope, action.personId);
-            const target = targetAccountId === undefined ? undefined : await p.rooms.memberOf(lock, targetAccountId);
-            if (targetAccountId === undefined || target === undefined || target.endedBy !== null)
-              return refuse('unavailable');
-            if (!canRemove({ accountId: owner.accountId }, target)) return refuse('unavailable');
-            return ok(async () => {
-              await sendOut(p, lock, targetAccountId, 'removed', now);
-              await p.rooms.announce(lock, now);
-              return accepted();
-            });
-          }
-          const next = statusAfter(action.kind, standing.room.status);
-          if (next === undefined) return refuse('unavailable');
-          return ok(async () => {
-            await p.rooms.setStatus(lock, next);
-            return accepted();
           });
         },
       });

@@ -9,8 +9,8 @@ import { roomSummary } from './view.js';
 /**
  * The room stations of the caller's own map (U01, U02): the rooms of topics their Geography has
  * established, each placed beside that system or planet. It reads the caller's own map through
- * Geography's public port and the room rows without locking any room: a station is a doorway to the
- * preview, so it shows no member, count or activity. A member's or moderator's station also carries the room's sky
+ * Geography's public port and the room rows without locking any room. Only a room the caller is a member of has a station, so
+ * nobody is told a room is there. It shows no member, count or activity, but carries the room's sky
  * (stars lit, finished constellations, the name), which names no person (D-176). A person with no map has no stations, and no
  * placement is stored: it is read afresh from the map each time, so it never drifts from it.
  */
@@ -25,7 +25,7 @@ export function makeStationReads(p: RoomPorts) {
         if (gate.kind !== 'active') return refuse('unavailable');
         const map = await p.readGeography(scope);
         const placements = map.kind === 'read' ? placementsOf(map.input.objects) : [];
-        const rows =
+        const rooms =
           placements.length === 0
             ? []
             : await p.rooms.forTopics(
@@ -33,34 +33,26 @@ export function makeStationReads(p: RoomPorts) {
                 gate.owner.accountId,
                 placements.map((place) => place.topic),
               );
-        // The sky is a member's to see: an outsider's or an invitee's station is drawn as it was, with no sky (D-174).
-        const skies = await p.sky.figures(
-          scope,
-          rows.filter((row) => row.standing === 'member' || row.standing === 'moderator').map((row) => row.room.roomId),
-        );
-        // A Reel watched together that is on shows on a member's station too, and on no one else's: a room's activity is
-        // for those who joined it. The station says only that one is on (D-268), never who or how many.
-        const memberRooms = rows
-          .filter((row) => row.standing === 'member' || row.standing === 'moderator')
-          .map((row) => row.room.roomId);
-        const now = p.now();
-        const watching = await p.watches.liveRooms(scope, memberRooms, now);
+        // Every station is a member's: the sky and a Reel watched together are for those who joined the room (D-174, D-268). The
+        // station says only that a Reel is on, never who or how many.
+        const roomIds = rooms.map((room) => room.roomId);
+        const skies = await p.sky.figures(scope, roomIds);
+        const watching = await p.watches.liveRooms(scope, roomIds, p.now());
         const catalogue = await p.catalogue.current();
-        const stations = rows.flatMap((row) => {
+        const stations = rooms.flatMap((room) => {
           const place = placements.find(
-            (candidate) => candidate.topic.kind === row.room.topic?.kind && candidate.topic.id === row.room.topic?.id,
+            (candidate) => candidate.topic.kind === room.topic?.kind && candidate.topic.id === room.topic?.id,
           );
           if (place === undefined) return [];
           return [
             {
-              room: roomSummary(row.room, catalogue),
-              standing: row.standing,
+              room: roomSummary(room, catalogue),
               placement: {
                 systemId: place.systemId,
                 ...(place.planetId === undefined ? {} : { planetId: place.planetId }),
               },
-              ...skyFor(skies.get(row.room.roomId)),
-              ...(watching.has(row.room.roomId) ? { live: 'reel' as const } : {}),
+              ...skyFor(skies.get(room.roomId)),
+              ...(watching.has(room.roomId) ? { live: 'reel' as const } : {}),
             },
           ];
         });

@@ -19,9 +19,7 @@ export function residentMentionOptions(
           ? 'Reply in progress'
           : entry.ask === 'resting'
             ? 'Resting for now'
-            : entry.ask === 'paused'
-              ? 'Room is paused'
-              : undefined;
+            : undefined;
     const colour = residentColourOf(entry.colour);
     return {
       id: entry.residentId,

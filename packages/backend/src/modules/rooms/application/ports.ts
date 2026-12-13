@@ -32,7 +32,7 @@ import { memberOf, residentOfRole, type CastMember } from '../domain/residents/c
 import type { ContributionKind } from '../domain/residents/contribution.js';
 import type { ResidentId, ResidentRole } from '../domain/residents/roles.js';
 import { RULES, type RoomKind } from '../domain/kinds.js';
-import type { AiLevel, EarlierPlace, NotifySetting, RoomRole, RoomStatus } from '../domain/membership.js';
+import type { AiLevel, EarlierPlace, NotifySetting, RoomStatus } from '../domain/membership.js';
 import type { CapCounts, RefusalCap } from '../domain/residents/router.js';
 import type { PlannedLine, SceneSettings } from '../domain/residents/scene.js';
 import type { StarAct } from '../domain/sky.js';
@@ -128,7 +128,6 @@ export function residentTopicOf(room: RoomRow): RoomTopic {
 
 export interface MemberRow {
   readonly accountId: string;
-  readonly role: RoomRole;
   readonly endedBy: 'left' | 'removed' | null;
   /** How much the room's AI inhabitants may speak to this member. */
   readonly aiLevel: AiLevel;
@@ -164,21 +163,13 @@ export interface Standing {
   readonly own: MemberRow | undefined;
   /** A current member invited the caller. */
   readonly invited: boolean;
-  /** At least one current member is a moderator. */
-  readonly hasModerator: boolean;
 }
 
 export interface RoomListRow {
   readonly room: RoomRow;
-  readonly standing: 'member' | 'moderator' | 'invited';
+  readonly standing: 'member' | 'invited';
   /** The caller's own notification setting; none for a room they are only invited to. */
   readonly notify: NotifySetting | undefined;
-}
-
-/** A room on the caller's map: where the caller stands in it (`none` for an outsider). */
-export interface RoomStationRow {
-  readonly room: RoomRow;
-  readonly standing: 'member' | 'moderator' | 'invited' | 'none';
 }
 
 /** A private room as it is first written. */
@@ -262,14 +253,14 @@ export interface RoomStore {
   /** The notification setting of each of these accounts that is a current member; anyone else is absent. */
   notifyAmong(lock: RoomLock, accountIds: readonly string[]): Promise<ReadonlyMap<string, NotifySetting>>;
   /**
-   * The rooms of these topics that are not closed, with the caller's standing in each, ordered by name.
-   * An unlocked read of rows that change rarely; it shows no member, count or activity.
+   * The rooms of these topics that are not closed and that the caller is a member of, ordered by name. A room the caller is not in is
+   * never listed: nobody is told it is there. An unlocked read of rows that change rarely; it shows no member, count or activity.
    */
   forTopics(
     scope: PersonalScopeTx,
     accountId: string,
     topics: readonly { readonly kind: 'system' | 'planet'; readonly id: string }[],
-  ): Promise<readonly RoomStationRow[]>;
+  ): Promise<readonly RoomRow[]>;
   /**
    * How many private rooms this person made and has not deleted: what counts against their limit. One unlocked read of rows keyed by
    * the caller's own account.
@@ -299,7 +290,7 @@ export interface RoomStore {
    */
   markDeleted(lock: RoomLock, now: Date): Promise<void>;
   /** Joins (or rejoins) as an ordinary member. A new member starts at `aiLevel`; a person who comes back keeps their own settings. */
-  join(lock: RoomLock, accountId: string, aiLevel: AiLevel, now: Date): Promise<RoomRole>;
+  join(lock: RoomLock, accountId: string, aiLevel: AiLevel, now: Date): Promise<void>;
   end(lock: RoomLock, accountId: string, by: 'left' | 'removed', now: Date): Promise<void>;
   /** How many current members the room has. */
   memberTotal(lock: RoomLock): Promise<number>;
@@ -312,7 +303,6 @@ export interface RoomStore {
   /** Queues a room hint in this transaction: something changed that members of the room should read again. Disposable. */
   announce(lock: RoomLock, now: Date): Promise<void>;
   invite(lock: RoomLock, input: { inviteeAccountId: string; inviterAccountId: string; now: Date }): Promise<void>;
-  setStatus(lock: RoomLock, status: RoomStatus): Promise<void>;
   /** A member's message wakes a resting room: it is open again and its rest is over. Under the write lock; a room that is not resting is left alone. */
   wake(lock: RoomLock): Promise<void>;
   findReceipt(lock: RoomLock, key: ReceiptKey): Promise<ReceiptLookup>;
@@ -382,7 +372,7 @@ export interface MessageRow {
   readonly messageId: string;
   readonly commandId: string | null;
   readonly recordedAt: Date;
-  /** A moderator removed it; the row keeps its place and number. */
+  /** The operator hid it; the row keeps its place and number. */
   readonly hidden: boolean;
   /** The author's account, null for an AI inhabitant and for a tombstone. */
   readonly authorAccountId: string | null;
@@ -408,7 +398,7 @@ export interface MessageRow {
 }
 
 /**
- * A message found by ID inside one discussion, for a reply or a reaction. `removed` is true for a message a moderator hid, for a
+ * A message found by ID inside one discussion, for a reply or a reaction. `removed` is true for a message the operator hid, for a
  * tombstone and for a topic card (which has no words to answer): none of them can be replied to or reacted to.
  */
 export interface RoomMessageRef extends MessageRef {
@@ -576,23 +566,6 @@ export interface DiscussionStore {
     lock: RoomLock,
     messageId: string,
   ): Promise<{ readonly discussionId: string; readonly message: MessageRow } | undefined>;
-  /** Where messages of this room sit: their discussion, its title and their number. Messages that are gone are absent. */
-  locate(
-    lock: RoomLock,
-    messageIds: readonly string[],
-  ): Promise<
-    ReadonlyMap<
-      string,
-      {
-        readonly discussionId: string;
-        readonly discussionTitle: string;
-        readonly titleDerived: boolean;
-        readonly sequence: number;
-      }
-    >
-  >;
-  /** Hides or restores a message and gives it a fresh change number, so catch-up replaces the bubble. */
-  setHidden(lock: RoomLock, discussionId: string, messageId: string, hiddenAt: Date | null): Promise<void>;
   saveSnippet(lock: RoomLock, messageId: string, anchor: StoredSnippetAnchor): Promise<void>;
   snippetsOf(lock: RoomLock, messageIds: readonly string[]): Promise<ReadonlyMap<string, StoredSnippetAnchor>>;
   snippetOfMessage(
@@ -1035,8 +1008,8 @@ export interface SummaryStore {
   /** Settles a queued summary. A summary that reached the provider keeps `dispatched` whatever a later step believes. */
   settle(lock: RoomLock, summaryId: string, outcome: SummaryOutcome): Promise<void>;
   /**
-   * Erases the words of every ready summary that covered what was just removed: a message recorded at `coveringAt` (a
-   * moderator removed it), or any message `byAccount` wrote (they keep their messages out of what AI reads now). The window
+   * Erases the words of every ready summary that covered what was just removed: a message recorded at `coveringAt` (the
+   * operator hid it), or any message `byAccount` wrote (they keep their messages out of what AI reads now). The window
    * is not written again.
    */
   markStale(lock: RoomLock, cause: { readonly coveringAt: Date } | { readonly byAccount: string }): Promise<void>;
@@ -1264,7 +1237,7 @@ export interface ReelStore {
 /** A person the caller can name: a public profile, by account. */
 export interface PersonLookup {
   byAccounts(scope: PersonalScopeTx, accountIds: readonly string[]): Promise<ReadonlyMap<string, PublicPersonRef>>;
-  /** The account behind a public person ID, for moderators naming whom to remove. */
+  /** The account behind a public person ID, for the maker naming whom to remove. */
   accountOf(scope: PersonalScopeTx, personId: string): Promise<string | undefined>;
   /** Whether the account has a claimed sharing profile. */
   hasProfile(scope: PersonalScopeTx, accountId: string): Promise<boolean>;
@@ -1343,32 +1316,13 @@ export interface PostStore {
   forgetMember(lock: RoomLock, accountId: string): Promise<void>;
 }
 
-/** Everything the room use cases need. Built once by the composition root; nothing here is global. */
-/** One message of a room that people have reported, as its moderators may see it: why, how many times and when. */
-export interface RoomReportRow {
-  readonly messageId: string;
-  readonly categories: readonly string[];
-  /** How many different people reported it. */
-  readonly count: number;
-  readonly lastReportedAt: Date;
-}
-
-/**
- * Port: the reports on messages of one room, newest first (D-055). It leaves out every report about the
- * asking account's own words and never carries who reported, a note or the author. Who may ask is the
- * Rooms module's check. Feedback implements it.
- */
-export type ReadRoomReports = (
-  scope: PersonalScopeTx,
-  query: { readonly roomId: string; readonly excludingAccountId: string; readonly limit: number },
-) => Promise<readonly RoomReportRow[]>;
-
 /** The settings of a world that decide how much its residents speak. */
 export interface ResidentSettings {
   readonly allowance: AllowanceRates;
   readonly scene: SceneSettings;
 }
 
+/** Everything the room use cases need. Built once by the composition root; nothing here is global. */
 export interface RoomPorts {
   /** The topic catalogue (D-419): a room's topic meaning, its label and the planets of a system. */
   readonly catalogue: Catalogue;
@@ -1395,7 +1349,7 @@ export interface RoomPorts {
   readonly debates: DebateStore;
   /** The rows of Watch together (migration 0094). */
   readonly watches: WatchStore;
-  /** The residents' feed and the room's memory, as a member reads and a moderator changes them (migration 0091). */
+  /** The residents' feed and the room's memory, as a member reads them (migration 0091). */
   readonly feed: FeedReadStore;
   /** A member's posts to the Feed and the votes on posts (migration 0098). */
   readonly posts: PostStore;
@@ -1422,8 +1376,6 @@ export interface RoomPorts {
   readonly reelSettings: { readonly enabled: boolean } & ReelCaps;
   readonly readSequence: ReadContentSequence;
   readonly readVisited: ReadVisitedAssets;
-  /** Reports on the room's messages, for its moderators (D-055). */
-  readonly readReports: ReadRoomReports;
   readonly validateSnippet: ValidateSnippetAnchor;
   readonly resolveSnippet: ResolveSnippetAnchor;
   /** The caller's own map, to place stations beside the systems it holds. */

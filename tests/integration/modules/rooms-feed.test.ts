@@ -24,7 +24,6 @@ import {
 import {
   hideMessage,
   joined,
-  makeModerator,
   markUseful,
   memberView,
   PERSONAL_UNIVERSE_SCHEMAS,
@@ -114,10 +113,10 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       expect(model.calls).toHaveLength(0);
     });
 
-    it('makes no call for a paused or closed room', async () => {
-      await libraryScroll(world.db, 'A Scroll for a paused room');
+    it('makes no call for a closed room', async () => {
+      await libraryScroll(world.db, 'A Scroll for a closed room');
       const { roomId, slug } = await listening();
-      await database.db.updateTable('rooms.rooms').set({ status: 'paused' }).where('room_id', '=', roomId).execute();
+      await database.db.updateTable('rooms.rooms').set({ status: 'closed' }).where('room_id', '=', roomId).execute();
       const { look, model } = feedHeartbeat(world);
       expect((await look(slug)).find).toEqual({ kind: 'dropped', reason: 'room_closed' });
       expect(model.calls).toHaveLength(0);
@@ -185,8 +184,8 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
           kind: 'ai',
           residentId: 'r1',
           role: 'explainer',
-          name: 'Nova',
-          colour: 'sun',
+          name: 'Vega',
+          colour: 'mint',
           label: 'AI · Explainer',
         },
         note: FIND_NOTE,
@@ -373,10 +372,10 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       const { look } = feedHeartbeat(world);
       at('2026-11-01T07:59:00Z');
       expect((await look(slug)).find.kind).toBe('posted');
-      // A minute later is the next slot, and Nova is resting: Halley posts.
+      // A minute later is the next slot, and Vega is resting: Rook posts.
       at('2026-11-01T08:00:00Z');
       expect((await look(slug)).find.kind).toBe('posted');
-      // Eight hours on, both have rested; Nova posted longest ago.
+      // Eight hours on, both have rested; Vega posted longest ago.
       at('2026-11-01T16:00:00Z');
       expect((await look(slug)).find.kind).toBe('posted');
       const turns = await feedTurns(world.db, roomId);
@@ -390,8 +389,8 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       const { roomId, slug } = await listening();
       const { look, model } = feedHeartbeat(world);
       for (const [residentId, name, hoursAgo] of [
-        ['r1', 'Nova', 2],
-        ['r2', 'Halley', 3],
+        ['r1', 'Vega', 2],
+        ['r2', 'Rook', 3],
       ] as const) {
         const asset = await libraryScroll(world.db, `Already shown by ${name}`, 500);
         await sql`insert into rooms.ai_turns (turn_id, room_id, resident_id, trigger, state, decided_by, created_at, settled_at, dispatched, find_asset_id, find_asset_revision, role_version, prompt_version, model)
@@ -601,17 +600,15 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       expect(JSON.stringify(topics)).not.toContain(feed.posts[0]!.discussionId);
     });
 
-    it('counts replies after the note, and lists no find whose note a moderator removed', async () => {
-      const { roomId, slug, people } = await postedRoom();
-      const moderator = await seedFriend(world.db, world.friends);
-      await makeModerator(world, slug, moderator);
+    it('counts replies after the note, and lists no find whose note the operator hid', async () => {
+      const { roomId, people } = await postedRoom();
       const feed = await readFeed(world, people[0]!, roomId);
       const discussionId = feed.posts[0]!.discussionId;
       unwrap(await say(world, people[0]!, roomId, discussionId, 'A reply about the asset'));
       expect((await readFeed(world, people[1]!, roomId)).posts[0]!.replies).toBe(1);
       const view = await readDiscussion(world, people[0]!, roomId, discussionId);
       if (view.status !== 'ready') throw new Error('expected ready');
-      unwrap(await hideMessage(world, moderator, roomId, discussionId, view.messages[0]!.messageId));
+      expect(await hideMessage(world, roomId, view.messages[0]!.messageId)).toBe('hidden');
       expect((await readFeed(world, people[1]!, roomId)).posts).toEqual([]);
     });
 

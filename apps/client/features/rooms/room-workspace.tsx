@@ -77,12 +77,7 @@ function YourRoom({ item, current }: { readonly item: RoomListItem; readonly cur
   const router = useRouter();
   const focus = useFocusRing('onLight');
   const { identity } = item.room;
-  const kind =
-    item.room.kind === 'private'
-      ? 'private'
-      : item.room.joinRule === 'friends_of_members'
-        ? 'friends’ room'
-        : 'open room';
+  const kind = item.room.kind === 'private' ? 'private' : 'cosmic room';
   return (
     <Pressable
       {...focus.props}

@@ -71,7 +71,7 @@ export interface NoticeRef {
  * Port, implemented by Rooms and bound at the composition root: of these notices of one account, the subject of each that may still be
  * shown, by notice ID. Any notice may be shown only while the person is a current member who joined before it and has not turned the
  * room Off (a `match_invite` is for a person who is not yet a member, so it is exempt from the member check only). A mention also needs
- * its message to be shown: a moderator did not hide it and it still has words (a deleted account's has none). A notice that may not
+ * its message to be shown: the operator did not hide it and it still has words (a deleted account's has none). A notice that may not
  * be shown is absent, so a hidden message drops out of the list and the badge together. Read inside the caller's personal
  * transaction; it decides nothing else.
  */

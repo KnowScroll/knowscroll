@@ -122,7 +122,6 @@ import {
   READ_ENGINE_STANDING,
   READ_REPORTABLE_ROOM_MESSAGE,
   READ_ROOM_MEMBERSHIP,
-  READ_ROOM_REPORTS,
   ROOM_USE_CASES,
   RUN_CAST_PASS,
   RUN_REEL_FEED,
@@ -134,7 +133,6 @@ import {
   type DecideCast,
   type DecideScene,
   type HoldCast,
-  type ReadRoomReports,
   type RoomUseCases,
   type RunCastPass,
   type RunReelFeed,
@@ -200,8 +198,6 @@ export interface RoomsDeps {
   readonly readReels?: ReadLibraryReels;
   readonly readSequence: ReadContentSequence;
   readonly readVisited: ReadVisitedAssets;
-  /** Reports on a room's messages, for its moderators; only the API serves that read. */
-  readonly readReports?: ReadRoomReports;
   readonly validateSnippet: ValidateSnippetAnchor;
   readonly resolveSnippet: ResolveSnippetAnchor;
   /** The caller's own map, for stations; the worker never reads stations. */
@@ -332,10 +328,6 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
     reelSettings: deps.reel ?? { enabled: false, ...REEL_CAPS_DEFAULTS },
     readSequence: deps.readSequence,
     readVisited: deps.readVisited,
-    readReports: (scope, query) => {
-      if (deps.readReports === undefined) throw new Error('ROOMS_REPORTS_NOT_CONFIGURED');
-      return deps.readReports(scope, query);
-    },
     ...gateSnippetAnchors(deps.checkAudience, deps.validateSnippet, deps.resolveSnippet),
     readGeography: deps.readGeography ?? (() => Promise.resolve({ kind: 'refused' as const })),
     newId: deps.newId ?? uuidv7,
@@ -585,7 +577,6 @@ export function roomsPurgeProviders(tokens: {
   ];
 }
 
-export { seedRooms, setRoomModerator, type ModeratorOutcome } from './seed.js';
 export { engineRooms } from './engine-admit.js';
 export { engineLifecycle } from './engine-lifecycle.js';
 export { engineOperator, type EngineOperatorOutcome } from './engine-operator.js';
@@ -715,7 +706,6 @@ export function roomsProviders(tokens: {
         RESOLVE_SNIPPET_ANCHOR,
         READ_GEOGRAPHY_SCENE_INPUT,
         CHECK_ASSET_AUDIENCE,
-        READ_ROOM_REPORTS,
         tokens.enqueueJob,
         tokens.apiConfig,
         FENCE_PERSONAL_RECORDING,
@@ -741,7 +731,6 @@ export function roomsProviders(tokens: {
         resolveSnippet: ResolveSnippetAnchor,
         readGeography: ReadGeographySceneInput,
         checkAudience: CheckAssetAudience,
-        readReports: ReadRoomReports,
         enqueue: EnqueueJob,
         config: ApiConfig,
         fenceRecording: FencePersonalRecording,
@@ -775,7 +764,6 @@ export function roomsProviders(tokens: {
           resolveSnippet,
           readGeography,
           checkAudience,
-          readReports,
           enqueue,
           residentsEnabled: config.roomResidentsEnabled,
           residentSettings: residentSettingsOf(config),

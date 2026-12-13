@@ -62,7 +62,7 @@ const wrap = (node: React.ReactNode) =>
       <TalkThemeProvider>{node}</TalkThemeProvider>
     </DisplayProvider>,
   );
-const listed = (kind: 'library' | 'private'): RoomListItem => ({
+const listed = (kind: 'engine' | 'private'): RoomListItem => ({
   room: { ...room, kind },
   standing: 'member',
   notify: 'mentions',
@@ -76,7 +76,7 @@ afterEach(() => {
 
 describe('making a private room from Talk (V6_03 Q9)', () => {
   it('has a New private room button in the Rooms section, which opens the sheet, and lands in the room once it is made', async () => {
-    mockRooms = [listed('library')];
+    mockRooms = [listed('engine')];
     await wrap(<TalkList scope={scope} />);
     expect(screen.getByText('ROOMS')).toBeOnTheScreen();
     expect(screen.queryByTestId('fake-new-room-sheet')).toBeNull();
@@ -120,7 +120,7 @@ describe('making a private room from Talk (V6_03 Q9)', () => {
   });
 
   it('marks a private room’s row "Private" and no other', async () => {
-    mockRooms = [listed('private'), { ...listed('library'), room: { ...room, roomId: id(2), kind: 'library' } }];
+    mockRooms = [listed('private'), { ...listed('engine'), room: { ...room, roomId: id(2), kind: 'engine' } }];
     await wrap(<TalkList scope={scope} />);
     expect(screen.getAllByText('Private')).toHaveLength(1);
   });

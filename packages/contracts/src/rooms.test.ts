@@ -92,13 +92,11 @@ describe('who is here (D-069)', () => {
       room: {
         roomId: id(3),
         name: 'Room',
-        kind: 'library',
+        kind: 'engine',
         description: 'A room',
         topic: { kind: 'system', id: 'machine-learning', label: 'Machine learning' },
-        joinRule: 'open',
         status: 'open',
       },
-      hasModerator: false,
       inhabitants: [],
       invited: false,
       join: { allowed: true },
@@ -113,10 +111,9 @@ describe('the room list badges', () => {
   const room = {
     roomId: id(3),
     name: 'Black Hole Hours',
-    kind: 'library' as const,
+    kind: 'engine' as const,
     description: 'A room',
     topic: { kind: 'system' as const, id: 'physics', label: 'Physics' },
-    joinRule: 'open' as const,
     status: 'open' as const,
   };
 
@@ -268,7 +265,7 @@ describe('the allow-list of counts and activity (D-069)', () => {
     const onRead = found().filter((entry) => entry.startsWith('read|'));
     expect(onRead.length).toBeGreaterThan(0);
     expect(onRead.every((entry) => entry.startsWith('read|member|'))).toBe(true);
-    for (const route of ['stations', 'join', 'leave', 'invite', 'moderate'])
+    for (const route of ['stations', 'join', 'leave', 'invite'])
       expect(
         found().filter((entry) => entry.startsWith(`${route}|`)),
         route,
@@ -554,17 +551,16 @@ describe('private rooms', () => {
     friendPersonIds: [id(2), id(3)],
   };
 
-  it('names three kinds of room', () => {
-    expect(RoomKindSchema.options).toEqual(['engine', 'private', 'library']);
+  it('names two kinds of room: no room is open to anyone', () => {
+    expect(RoomKindSchema.options).toEqual(['engine', 'private']);
   });
 
-  it('lets a room summary of a private room have no topic, and a library room keep one', () => {
+  it('lets a room summary of a private room have no topic', () => {
     const summary = {
       roomId: id(3),
       name: 'Sunday gang',
       kind: 'private',
       description: 'A private room for friends.',
-      joinRule: 'invite_only',
       status: 'open',
     };
     expect(RoomSummarySchema.safeParse(summary).success).toBe(true);

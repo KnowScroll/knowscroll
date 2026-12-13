@@ -16,7 +16,6 @@ import { memberOf, type CastMember } from '../domain/residents/cast.js';
 import type { ResidentId } from '../domain/residents/roles.js';
 import { PERSON_ASKS_PER_HOUR, ROOM_ASKS_PER_DAY } from '../domain/residents/contribution.js';
 import { FEED_RULES } from '../domain/residents/feed.js';
-import { RULES } from '../domain/kinds.js';
 import { POST_RULES } from '../domain/posts.js';
 import { UNPROMPTED_CAPS } from '../domain/residents/router.js';
 import { kitToShow } from './kit.js';
@@ -40,7 +39,6 @@ export function roomSummary(room: RoomRow, catalogue: CatalogueSnapshot): RoomSu
     ...(room.topic === null
       ? {}
       : { topic: { kind: room.topic.kind, id: room.topic.id, label: catalogue.label(room.topic.id) } }),
-    joinRule: RULES[room.kind].join === 'open' ? 'open' : 'invite_only',
     status: room.status,
     identity: identityOf(room),
   };

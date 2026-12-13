@@ -1,6 +1,6 @@
 /**
  * Migration 0071 over rooms that already exist (v3 R-2): a database that stops at schema 0069 gets a room, a member, a
- * discussion with an asked AI contribution and a usage receipt, then takes every pending migration as `migrate` does on
+ * discussion with an asked AI contribution and a usage receipt, then takes every pending migration but the last, as `migrate` does on
  * dev. Every old room gets the residents its old array named, the old ask becomes an `asked` turn that keeps its
  * provenance, the rooms scope exists, and the checks refuse the shapes the router must never write.
  */
@@ -84,7 +84,14 @@ describe('migration 0071 over existing rooms (real PostgreSQL)', () => {
       handle.db,
     );
 
-    const rest = await migrateToLatest(migrator.db, migrations);
+    // Every migration except 0153, which deletes the public rooms this test builds.
+    const rest = await migrateToLatest(
+      migrator.db,
+      migrations.slice(
+        0,
+        migrations.findIndex((migration) => migration.name.startsWith('0153_')),
+      ),
+    );
     expect(rest).toMatchObject({ kind: 'migrated' });
     expect(rest.kind === 'migrated' && rest.applied).toContain('0071_room_residents');
 

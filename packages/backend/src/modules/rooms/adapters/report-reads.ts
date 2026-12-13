@@ -4,7 +4,7 @@ import type { ReadReportableRoomMessage } from '../public.js';
 
 /**
  * A message of a discussion in a room the caller is a current member of (and that is not deleted), for a report. A message a
- * moderator removed, one whose author's account is gone (a tombstone) and an unknown ID are absent. An
+ * the operator hid, one whose author's account is gone (a tombstone) and an unknown ID are absent. An
  * inhabitant's message is reportable and has no author account.
  */
 export const readReportableRoomMessage: ReadReportableRoomMessage = async (scope, accountId, messageId) => {

@@ -3,11 +3,9 @@ import {
   ROOM_FACES_MAX,
   ROOM_PRESENCE_LEASE_MS,
   ReadRoomListSchema,
-  ReadRoomReportsSchema,
   ReadRoomSchema,
   ReadRoomTopicsSchema,
   RoomListSchema,
-  RoomReportsSchema,
   RoomTopicsSchema,
   RoomViewSchema,
   type PublicPersonRef,
@@ -24,11 +22,10 @@ import type { CatalogueSnapshot } from '../../content/public.js';
 import { CARD_LIFE_MS, welcomeText } from '../domain/residents/away.js';
 import { nameOf, welcomingResident } from '../domain/residents/cast.js';
 import { RULES } from '../domain/kinds.js';
-import { isModerator, roomTakesMessage, type NotifySetting } from '../domain/membership.js';
+import { roomTakesMessage, type NotifySetting } from '../domain/membership.js';
 import { linkWorks } from '../domain/room-links.js';
 import { strangerMayPreview } from '../domain/private-rooms.js';
 import { COUNT_FROM, hereOf } from '../domain/presence.js';
-import { reportedOnDay } from '../domain/reports.js';
 import { orderTopics } from '../domain/topics.js';
 import { titlesFor } from './discussion-titles.js';
 import { enterRoom, type EnteredRoom } from './gate.js';
@@ -60,8 +57,6 @@ export const DISCUSSIONS_PER_ROOM_VIEW = DISCUSSIONS_LISTED_MAX;
 export const TOPICS_RANKED = 200;
 /** The most fresh leases one read looks at; a room with more people here than this counts this many. */
 const PRESENCE_READ_LIMIT = 200;
-/** The most reported messages a moderator's list shows. */
-const REPORTS_PER_ROOM_VIEW = 50;
 
 const keyOf = (ref: { assetId: string; assetRevision: number }) => `${ref.assetId}:${String(ref.assetRevision)}`;
 
@@ -224,9 +219,7 @@ async function memberView(p: RoomPorts, scope: PersonalScopeTx, entered: Entered
   return {
     status: 'member' as const,
     room: roomSummary(room, catalogue),
-    role: entered.member.role,
     ...(room.guidelines === null ? {} : { guidelines: room.guidelines }),
-    hasModerator: entered.standing.hasModerator,
     inhabitants: inhabitantsOf(room.cast),
     general: generalSummary!,
     discussions: summaries,
@@ -291,7 +284,6 @@ async function previewOf(p: RoomPorts, scope: PersonalScopeTx, entered: EnteredR
     status: 'preview',
     room: roomSummary(room, catalogue),
     ...(room.guidelines === null ? {} : { guidelines: room.guidelines }),
-    hasModerator: standing.hasModerator,
     inhabitants: inhabitantsOf(room.cast),
     ...(pinned === undefined ? {} : { pinned }),
     ...(maker === undefined ? {} : { maker }),
@@ -356,65 +348,6 @@ export function makeRoomReads(p: RoomPorts) {
               ...(row.notify === undefined ? {} : { notify: row.notify }),
               ...badges(row),
             })),
-          }),
-        );
-      });
-      return result.kind === 'entered' ? result.value : refuse('unavailable');
-    },
-
-    /**
-     * The reports on this room's messages, for its moderators only (D-055). A member who is not a moderator,
-     * a stranger and an unknown room all get the same refusal. A moderator never sees a report about their
-     * own words, and no answer says who reported, what they wrote or the time of day: only the day of the newest report.
-     */
-    async reports(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof RoomReportsSchema>>> {
-      const parsed = ReadRoomReportsSchema.safeParse(input);
-      if (!parsed.success) return refuse('invalid_input');
-      const query = parsed.data;
-      const result = await p.withScope(authority, async (scope) => {
-        const entered = await enterRoom(p, scope, query.roomId, 'read');
-        if (!entered?.member || !isModerator(entered.member.role)) return refuse('unavailable');
-        const found = await p.readReports(scope, {
-          roomId: query.roomId,
-          excludingAccountId: entered.owner.accountId,
-          limit: REPORTS_PER_ROOM_VIEW,
-        });
-        const placed = await p.discussions.locate(
-          entered.lock,
-          found.map((report) => report.messageId),
-        );
-        const titles = await titlesFor(
-          p,
-          scope,
-          entered.lock,
-          entered.owner.accountId,
-          [...placed.values()].map((place) => ({
-            discussionId: place.discussionId,
-            title: place.discussionTitle,
-            titleDerived: place.titleDerived,
-          })),
-        );
-        return ok(
-          RoomReportsSchema.parse({
-            ...roomEnvelope(scope),
-            readId: query.readId,
-            roomId: query.roomId,
-            reports: found.flatMap((report) => {
-              const place = placed.get(report.messageId);
-              return place === undefined
-                ? []
-                : [
-                    {
-                      messageId: report.messageId,
-                      discussionId: place.discussionId,
-                      discussionTitle: titles.get(place.discussionId)!,
-                      sequence: place.sequence,
-                      count: report.count,
-                      categories: report.categories,
-                      lastReportedAt: reportedOnDay(report.lastReportedAt).toISOString(),
-                    },
-                  ];
-            }),
           }),
         );
       });

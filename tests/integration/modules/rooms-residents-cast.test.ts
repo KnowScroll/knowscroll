@@ -1,7 +1,7 @@
 /**
  * The cast an operator writes for an engine room (Rooms v6 PR 6, `rooms write-cast`), over real PostgreSQL: the fixed faces go through
- * `checkCast`, the room reads them back with names, role words and colours, a message by `r2` reads as that resident, a library room
- * keeps Nova and Halley, and nothing is written for a room the command must refuse.
+ * `checkCast`, the room reads them back with names, role words and colours, a message by `r2` reads as that resident, and nothing is
+ * written for a room the command must refuse (a private room, an unknown room).
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -38,13 +38,12 @@ describe('a cast written for an engine room (real PostgreSQL)', () => {
   const castOf = (roomId: string) =>
     world.db.selectFrom('rooms.room_cast').selectAll().where('room_id', '=', roomId).orderBy('position').execute();
 
-  /** A room two members talk in, turned into an engine room (the matchmaker that makes them arrives in PR 7). */
+  /** An engine room two members talk in. */
   async function engineRoom() {
     const { roomId } = await seedRoom(world);
     const [asha] = (await joined(world, roomId, 2)) as [Friend, Friend];
     const discussionId = await startTopic(world, asha, roomId, 'Why do stars burn out?');
     unwrap(await say(world, asha, roomId, discussionId, 'Do all stars burn out the same way?'));
-    await world.db.updateTable('rooms.rooms').set({ kind: 'engine' }).where('room_id', '=', roomId).execute();
     return { roomId, asha, discussionId };
   }
 
@@ -161,17 +160,7 @@ describe('a cast written for an engine room (real PostgreSQL)', () => {
     expect((await castOf(roomId)).map((row) => row.role)).toEqual(['connector', 'explainer']);
   });
 
-  it('refuses a library room, a private room and an unknown room, and writes nothing', async () => {
-    const { roomId } = await seedRoom(world);
-    const before = await castOf(roomId);
-    expect(await writeRoomCast(world.db, { roomId, roles: ['explainer', 'skeptic'], now: world.clock.now })).toEqual({
-      kind: 'wrong_kind',
-    });
-    expect(await castOf(roomId)).toEqual(before);
-    expect(before.map((row) => [row.resident_id, row.role, row.name, row.written_by])).toEqual([
-      ['r1', 'explainer', 'Nova', 'library'],
-      ['r2', 'skeptic', 'Halley', 'library'],
-    ]);
+  it('refuses a private room and an unknown room, and writes nothing', async () => {
     const maker = await seedFriend(world.db, world.friends);
     const privateRoom = await makePrivateRoom(world, maker);
     expect(

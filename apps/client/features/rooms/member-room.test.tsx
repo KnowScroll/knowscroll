@@ -175,7 +175,7 @@ describe('opening a room', () => {
     expect(ws.channelsController.markRead).toHaveBeenCalledWith(id(20), Number.MAX_SAFE_INTEGER);
   });
 
-  it('opens a channel a moderator pinned as the discussion, named with its #', async () => {
+  it('opens a channel the maker pinned as the discussion, named with its #', async () => {
     const pinned = {
       discussionId: id(21),
       kind: 'topic' as const,

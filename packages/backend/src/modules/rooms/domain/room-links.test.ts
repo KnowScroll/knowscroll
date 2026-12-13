@@ -80,9 +80,8 @@ describe('whether a link lets its holder in', () => {
   });
 
   it('says the same unavailable for a room that is not private, not open, or a holder who may not come in', () => {
-    expect(judgeLink(usable({ roomKind: 'library' }))).toBe('unavailable');
     expect(judgeLink(usable({ roomKind: 'engine' }))).toBe('unavailable');
-    expect(judgeLink(usable({ roomStatus: 'paused' }))).toBe('unavailable');
+    expect(judgeLink(usable({ roomStatus: 'resting' }))).toBe('unavailable');
     expect(judgeLink(usable({ roomStatus: 'closed' }))).toBe('unavailable');
     expect(judgeLink(usable({ holderRemoved: true }))).toBe('unavailable');
     expect(judgeLink(usable({ holderHasProfile: false }))).toBe('unavailable');

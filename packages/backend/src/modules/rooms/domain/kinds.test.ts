@@ -24,24 +24,15 @@ describe('the rule set of each room kind', () => {
         wakeOnMessage: false,
         perMaker: 5,
       },
-      library: {
-        join: 'open',
-        invite: 'none',
-        residents: true,
-        care: 'moderator',
-        maxMembers: null,
-        restAfterDays: null,
-        wakeOnMessage: false,
-      },
     });
   });
 
-  it('gives residents to every kind but a private room', () => {
-    expect(kindsWithResidents()).toEqual(['engine', 'library']);
+  it('gives residents to an engine room and not to a private room', () => {
+    expect(kindsWithResidents()).toEqual(['engine']);
   });
 
   it('knows its own words and no others', () => {
-    expect(['engine', 'private', 'library'].every(isRoomKind)).toBe(true);
+    expect(['engine', 'private'].every(isRoomKind)).toBe(true);
     expect(isRoomKind('public')).toBe(false);
     expect(isRoomKind(undefined)).toBe(false);
   });

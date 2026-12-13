@@ -16,9 +16,10 @@ import {
   awayContext,
   awayRole,
   summaryVerdict,
+  type AwayWriter,
   type SummaryVerdict,
 } from './residents/away-role.js';
-import { hasResident, type RoomPorts } from './ports.js';
+import { residentOf, type RoomPorts } from './ports.js';
 
 /** The worker's consumer of `rooms.summarise`. */
 export type Summarise = (job: SummariseJob, signal: AbortSignal) => Promise<void>;
@@ -33,27 +34,31 @@ export interface SummarisePorts extends RoomPorts {
 
 /**
  * Step 1, in one transaction: recheck authority and that the summary is still wanted (still queued, the room open, the
- * resident still in the cast), and reduce the window to the bounded context. A summary with too few readable messages
- * ends here without a call: nothing reached the provider, so it is handed back.
+ * resident still in the cast), and reduce the window to the bounded context, with the name and role the cast gave the
+ * resident who writes it. A summary with too few readable messages ends here without a call: nothing reached the
+ * provider, so it is handed back.
  */
 async function prepare(
   p: SummarisePorts,
   scope: PersonalScopeTx,
   job: SummariseJob,
-): Promise<ReasoningContext | undefined> {
+): Promise<{ readonly context: ReasoningContext; readonly writer: AwayWriter } | undefined> {
   if (!p.residentsEnabled || !(await p.ownerActive(scope))) return undefined;
   const lock = await p.rooms.lock(scope, job.roomId, 'read');
   if (!lock) return undefined;
   const summary = await p.summaries.read(lock, job.summaryId);
   if (summary?.state !== 'queued') return undefined;
   const room = await p.rooms.roomRow(lock);
-  const wanted = roomAcceptsPosts(room.status) && hasResident(room, summary.residentId);
-  const material = wanted ? await assembleAway(p, scope, lock, { summary, room }) : undefined;
-  if (material === undefined || material.messages.length < AWAY_MIN_READABLE) {
+  const writer = residentOf(room, summary.residentId);
+  const material =
+    writer !== undefined && roomAcceptsPosts(room.status)
+      ? await assembleAway(p, scope, lock, { summary, room })
+      : undefined;
+  if (writer === undefined || material === undefined || material.messages.length < AWAY_MIN_READABLE) {
     await p.summaries.settle(lock, summary.summaryId, { state: 'failed', at: p.now(), dispatched: false });
     return undefined;
   }
-  return awayContext(material);
+  return { context: awayContext(material), writer };
 }
 
 /**
@@ -128,8 +133,8 @@ export function makeSummarise(
             purpose: 'away-summary',
             policyVersion: AWAY_POLICY_VERSION,
           },
-          role: awayRole(),
-          context: prepared.value,
+          role: awayRole(prepared.value.writer),
+          context: prepared.value.context,
           limits: { allowRepair: true },
         },
         signal,

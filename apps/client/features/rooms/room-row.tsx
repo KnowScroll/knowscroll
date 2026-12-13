@@ -9,13 +9,13 @@ import { roomHref } from './room-links';
 import { useTalkListLook } from '../conversations/talk-list-look';
 
 /**
- * The words under a room's name in Talk: the room's own line, the one its page opens with, or that the person was invited. A paused
+ * The words under a room's name in Talk: the room's own line, the one its page opens with, or that the person was invited. A closed
  * room says so first, and so does an engine room that is resting. No counts, no activity.
  */
 export function roomRowSubtitle(item: RoomListItem): string {
   if (item.standing === 'invited') return 'You’re invited to this room';
   if (item.room.status === 'open') return item.room.description;
-  return `${item.room.status === 'resting' ? 'Resting' : 'Paused'} · ${item.room.description}`;
+  return `${item.room.status === 'resting' ? 'Resting' : 'Closed'} · ${item.room.description}`;
 }
 
 /**

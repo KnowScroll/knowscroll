@@ -82,11 +82,7 @@ const controller = {
   dismiss: jest.fn(),
 } as unknown as RoomDiscussionController;
 
-async function show(
-  messages: RoomMessage[],
-  role: 'member' | 'moderator' = 'member',
-  more: Partial<RoomMessagesProps> = {},
-) {
+async function show(messages: RoomMessage[], more: Partial<RoomMessagesProps> = {}) {
   const onActions = jest.fn();
   const onStartThread = jest.fn();
   await render(
@@ -94,7 +90,6 @@ async function show(
       <RoomMessages
         state={state(messages)}
         controller={controller}
-        role={role}
         ownPersonId={asha.personId}
         episodes={[]}
         series={false}
@@ -135,9 +130,9 @@ describe('room messages', () => {
     expect(screen.getByText(ROOM_NOT_COVERED_LINE)).toBeOnTheScreen();
     expect(screen.queryByTestId(`challenge-${gap.messageId}`)).not.toBeOnTheScreen();
     expect(screen.queryByTestId(`other-side-${gap.messageId}`)).not.toBeOnTheScreen();
-    expect(actionsFor(gap, 'member', asha.personId).canAsk).toBe(false);
+    expect(actionsFor(gap, asha.personId).canAsk).toBe(false);
     // A person who writes the same words is still a person's message: they can be asked about.
-    expect(actionsFor({ ...gap, author: asha }, 'member', undefined).canAsk).toBe(true);
+    expect(actionsFor({ ...gap, author: asha }, undefined).canAsk).toBe(true);
   });
 
   it('draws a resident’s edge in the colour its cast row carries, not the room’s palette, and the label stays whatever the colour', async () => {
@@ -160,7 +155,6 @@ describe('room messages', () => {
         <RoomMessages
           state={state([skeptic, nova], { view: { room: { identity: { kit } } } as never })}
           controller={controller}
-          role="member"
           ownPersonId={asha.personId}
           episodes={[]}
           series={false}
@@ -312,7 +306,7 @@ describe('room messages', () => {
       { messageId: id(103), sequence: 3, status: 'unavailable' },
     ]);
     expect(screen.getByText('Ravi')).toBeOnTheScreen();
-    expect(screen.getByText('Message removed by the moderator')).toBeOnTheScreen();
+    expect(screen.getByText('Message removed by the team')).toBeOnTheScreen();
     expect(screen.getByText('Message removed')).toBeOnTheScreen();
   });
 
@@ -330,33 +324,6 @@ describe('room messages', () => {
     expect(screen.getByText('A message from someone you blocked')).toBeOnTheScreen();
     // Only the message that is still shown has options (to report it); the marker has none.
     expect(screen.getAllByRole('button', { name: 'Message options' })).toHaveLength(1);
-  });
-
-  it('keeps a blocked author’s words collapsed for a moderator, with a way to show them and still moderate', async () => {
-    const blockedByYou: RoomMessage = {
-      messageId: id(102),
-      sequence: 2,
-      status: 'available',
-      author: ravi,
-      recordedAt: at,
-      body: { kind: 'text', text: 'WORDS TO MODERATE' },
-      blockedByYou: true,
-    };
-    const moderator = await show([text(1, asha, 'hello'), blockedByYou], 'moderator');
-    // Collapsed: no words and no name, but the options to remove it are there without reading it.
-    expect(screen.getByText('A message from someone you blocked')).toBeOnTheScreen();
-    expect(screen.queryByText('WORDS TO MODERATE')).not.toBeOnTheScreen();
-    expect(screen.queryByText('Ravi')).not.toBeOnTheScreen();
-    // A moderator has options on every message; the collapsed one's are the second.
-    await fireEvent(screen.getByTestId('message-2'), 'hoverIn');
-    await fireEvent.press(screen.getAllByRole('button', { name: 'Message options' })[1]!);
-    expect(moderator.onActions).toHaveBeenCalledWith(blockedByYou);
-    // Shown for moderation on request, and put away again.
-    await fireEvent.press(screen.getByTestId(`show-blocked-${blockedByYou.messageId}`));
-    expect(screen.getByText('WORDS TO MODERATE')).toBeOnTheScreen();
-    expect(screen.getByText('You blocked this person. Shown for moderation.')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Hide again' }));
-    expect(screen.queryByText('WORDS TO MODERATE')).not.toBeOnTheScreen();
   });
 
   it('offers message options on every message that can be started from, asked about or reported, and on no marker', async () => {
@@ -413,54 +380,38 @@ describe('room messages', () => {
     expect(member.onActions).toHaveBeenCalledTimes(3);
   });
 
-  it('gives a moderator the options on every message but never on a deleted account’s', async () => {
-    await show(
-      [
-        text(1, ravi, 'plain'),
-        { messageId: id(102), sequence: 2, status: 'removed' },
-        { messageId: id(103), sequence: 3, status: 'unavailable' },
-      ],
-      'moderator',
-    );
-    expect(screen.getAllByRole('button', { name: 'Message options' })).toHaveLength(2);
-  });
-
-  it('decides the actions from the message, the role and whose message it is', () => {
-    expect(actionsFor(card, 'member', asha.personId)).toEqual({
+  it('decides the actions from the message and whose message it is', () => {
+    expect(actionsFor(card, asha.personId)).toEqual({
       canStartThread: true,
       canStartTopic: false,
       canAsk: true,
       canUseful: true,
-      canModerate: false,
       canReport: true,
     });
-    expect(actionsFor(text(1, ravi, 'x'), 'moderator', asha.personId)).toEqual({
+    expect(actionsFor(text(1, ravi, 'x'), asha.personId)).toEqual({
       canStartThread: false,
       canStartTopic: true,
       canAsk: true,
       canUseful: true,
-      canModerate: true,
       canReport: true,
     });
     // Your own words can be asked about and started from, but not marked Useful or reported.
-    expect(actionsFor(text(1, asha, 'x'), 'member', asha.personId)).toEqual({
+    expect(actionsFor(text(1, asha, 'x'), asha.personId)).toEqual({
       canStartThread: false,
       canStartTopic: true,
       canAsk: true,
       canUseful: false,
-      canModerate: false,
       canReport: false,
     });
-    expect(actionsFor({ messageId: id(1), sequence: 1, status: 'unavailable' }, 'moderator', asha.personId)).toEqual({
+    expect(actionsFor({ messageId: id(1), sequence: 1, status: 'unavailable' }, asha.personId)).toEqual({
       canStartThread: false,
       canStartTopic: false,
       canAsk: false,
       canUseful: false,
-      canModerate: false,
       canReport: false,
     });
     // A resident's answer can be reported, marked Useful, challenged and made a topic.
-    expect(actionsFor(skeptic, 'member', asha.personId)).toMatchObject({
+    expect(actionsFor(skeptic, asha.personId)).toMatchObject({
       canReport: true,
       canUseful: true,
       canAsk: true,
@@ -470,7 +421,7 @@ describe('room messages', () => {
       ...text(7, ravi, 'x'),
       body: { kind: 'topic' as const, topic: { discussionId: id(300), title: 'A topic' } },
     } as RoomMessage;
-    expect(actionsFor(topicCard, 'member', asha.personId)).toMatchObject({
+    expect(actionsFor(topicCard, asha.personId)).toMatchObject({
       canStartTopic: false,
       canAsk: false,
       canUseful: false,
@@ -497,33 +448,33 @@ describe('Make it a Reel under a Scroll card (v6 5.7)', () => {
 
   it('offers the button only when the card can be asked about, and asks for exactly that card', async () => {
     const onRequestReel = jest.fn();
-    await show([scrollCard({ state: 'can_ask' })], 'member', { onRequestReel });
+    await show([scrollCard({ state: 'can_ask' })], { onRequestReel });
     await fireEvent.press(screen.getByRole('button', { name: 'Make it a Reel' }));
     expect(onRequestReel).toHaveBeenCalledWith(id(210));
   });
 
   it('draws no button for a card with no Reel answer, a card of a Reel, or a room nobody can post in', async () => {
     const onRequestReel = jest.fn();
-    await show([scrollCard(undefined), card], 'member', { onRequestReel });
+    await show([scrollCard(undefined), card], { onRequestReel });
     expect(screen.queryByRole('button', { name: 'Make it a Reel' })).not.toBeOnTheScreen();
-    await show([scrollCard({ state: 'can_ask' })], 'member', {});
+    await show([scrollCard({ state: 'can_ask' })], {});
     expect(screen.queryByRole('button', { name: 'Make it a Reel' })).not.toBeOnTheScreen();
   });
 
   it('shows each state of a live request in its own words in place of the button', async () => {
     const onRequestReel = jest.fn();
-    await show([scrollCard({ state: 'queued', ahead: 1 })], 'member', { onRequestReel });
+    await show([scrollCard({ state: 'queued', ahead: 1 })], { onRequestReel });
     expect(screen.getByText('In the queue, 1 ahead of yours')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Make it a Reel' })).not.toBeOnTheScreen();
-    await show([scrollCard({ state: 'making' })], 'member', { onRequestReel });
+    await show([scrollCard({ state: 'making' })], { onRequestReel });
     expect(screen.getByText('Being made, about 15 to 25 minutes')).toBeOnTheScreen();
-    await show([scrollCard({ state: 'unavailable_here' })], 'member', { onRequestReel });
+    await show([scrollCard({ state: 'unavailable_here' })], { onRequestReel });
     expect(screen.getByText('Reels can’t be made here yet')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Make it a Reel' })).not.toBeOnTheScreen();
   });
 
   it('says a Reel could not be made today because it did not pass its check, and offers no button', async () => {
-    await show([scrollCard({ state: 'failed' })], 'member', { onRequestReel: jest.fn() });
+    await show([scrollCard({ state: 'failed' })], { onRequestReel: jest.fn() });
     expect(screen.getByText('Could not make this one')).toBeOnTheScreen();
     expect(screen.getByText('It didn’t pass its check')).toBeOnTheScreen();
     expect(screen.queryByText('Nothing was used up')).not.toBeOnTheScreen();
@@ -532,7 +483,7 @@ describe('Make it a Reel under a Scroll card (v6 5.7)', () => {
 
   it('opens a Reel that is ready in the Reel player', async () => {
     const onOpenReel = jest.fn();
-    await show([scrollCard({ state: 'ready', reel: madeReel })], 'member', { onOpenReel });
+    await show([scrollCard({ state: 'ready', reel: madeReel })], { onOpenReel });
     await fireEvent.press(screen.getByRole('button', { name: 'Open the Reel' }));
     expect(onOpenReel).toHaveBeenCalledWith(madeReel.assetId);
   });
@@ -540,7 +491,7 @@ describe('Make it a Reel under a Scroll card (v6 5.7)', () => {
   it('puts the words of a refused ask under the card that was asked about, and only that card', async () => {
     const ask: ReelAsk = { messageId: id(210), outcome: { kind: 'refused', reason: 'person_limit', limit: 2 } };
     const other: RoomMessage = { ...(scrollCard({ state: 'can_ask' }) as Card), messageId: id(211), sequence: 6 };
-    await show([scrollCard({ state: 'can_ask' }), other], 'member', { onRequestReel: jest.fn(), reelAsk: ask });
+    await show([scrollCard({ state: 'can_ask' }), other], { onRequestReel: jest.fn(), reelAsk: ask });
     expect(screen.getAllByText('You’ve asked for 2 Reels today')).toHaveLength(1);
     // The ask can be made again later, so the button stays.
     expect(screen.getAllByRole('button', { name: 'Make it a Reel' })).toHaveLength(2);
@@ -549,7 +500,7 @@ describe('Make it a Reel under a Scroll card (v6 5.7)', () => {
   it('shows the ask as busy while it is in flight, so a second press cannot send it twice', async () => {
     const onRequestReel = jest.fn();
     const ask: ReelAsk = { messageId: id(210), outcome: 'asking' };
-    await show([scrollCard({ state: 'can_ask' })], 'member', { onRequestReel, reelAsk: ask });
+    await show([scrollCard({ state: 'can_ask' })], { onRequestReel, reelAsk: ask });
     await fireEvent.press(screen.getByRole('button', { name: /Make it a Reel/ }));
     expect(onRequestReel).not.toHaveBeenCalled();
   });
@@ -573,7 +524,7 @@ describe('Make it a Reel under a Scroll card (v6 5.7)', () => {
 
     it('shows the Reel, who asked for it, and opens it in the Reel player', async () => {
       const onOpenReel = jest.fn();
-      await show([reelCard({ askedBy: ravi })], 'member', { onOpenReel });
+      await show([reelCard({ askedBy: ravi })], { onOpenReel });
       expect(screen.getByText('A Reel of the black hole')).toBeOnTheScreen();
       expect(screen.getByText('Ravi asked for the Reel')).toBeOnTheScreen();
       await fireEvent.press(screen.getByRole('button', { name: 'Open' }));
@@ -581,7 +532,7 @@ describe('Make it a Reel under a Scroll card (v6 5.7)', () => {
     });
 
     it('says nothing of who asked when the server named nobody', async () => {
-      await show([reelCard()], 'member', { onOpenReel: jest.fn() });
+      await show([reelCard()], { onOpenReel: jest.fn() });
       expect(screen.getByText('A Reel of the black hole')).toBeOnTheScreen();
       expect(screen.queryByText(/asked for the Reel/)).not.toBeOnTheScreen();
     });
@@ -596,7 +547,7 @@ describe('Make it a Reel under a Scroll card (v6 5.7)', () => {
       });
 
     it('says a Reel could not be made before anything ran, names the Scroll, and that nothing was used up', async () => {
-      await show([failedCard(false)], 'member', { onOpenReel: jest.fn() });
+      await show([failedCard(false)], { onOpenReel: jest.fn() });
       expect(screen.getByText('Could not make this one')).toBeOnTheScreen();
       expect(screen.getByText('What Happens Inside a Black Hole')).toBeOnTheScreen();
       expect(screen.getByText('Nothing was used up')).toBeOnTheScreen();
@@ -606,7 +557,7 @@ describe('Make it a Reel under a Scroll card (v6 5.7)', () => {
     });
 
     it('says a Reel did not pass its check when the engine had run, and does not claim nothing was used', async () => {
-      await show([failedCard(true)], 'member', { onOpenReel: jest.fn() });
+      await show([failedCard(true)], { onOpenReel: jest.fn() });
       expect(screen.getByText('Could not make this one')).toBeOnTheScreen();
       expect(screen.getByText('What Happens Inside a Black Hole')).toBeOnTheScreen();
       expect(screen.getByText('It didn’t pass its check')).toBeOnTheScreen();

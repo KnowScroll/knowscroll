@@ -62,7 +62,7 @@ async function verdictOf(
     holderRemoved: earlierPlaceOf(standing.own) === 'removed',
     holderHasProfile: holder === 'previewing' ? true : await p.people.hasProfile(scope, owner.accountId),
     blockedEitherWay,
-    full: holder === 'joining' && limit !== null && (await p.rooms.memberTotal(lock)) >= limit,
+    full: holder === 'joining' && (await p.rooms.memberTotal(lock)) >= limit,
   });
 }
 

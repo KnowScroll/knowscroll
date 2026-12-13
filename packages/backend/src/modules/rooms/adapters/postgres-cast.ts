@@ -24,7 +24,7 @@ export const castStore: CastStore = {
   },
 
   async activityAfter(lock, discussionId, sequence, authorAccountId) {
-    // A tombstone (a deleted account's message) and a message a moderator removed are not an answer.
+    // A tombstone (a deleted account's message) and a message the operator hid are not an answer.
     const row = await sql<{ by_others: string; by_ai: string }>`
       select count(*) filter (where author_kind = 'person' and author_account_id is not null
           and author_account_id is distinct from ${authorAccountId}::uuid) as by_others,

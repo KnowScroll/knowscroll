@@ -28,7 +28,6 @@ import { befriend, pairRevision, seedContent, seedFriend, talkCases } from '../s
 import { visitCases } from '../support/visit-world.js';
 import {
   joinRoom,
-  makeModerator,
   makePrivateRoom,
   markUseful,
   roomWorld,
@@ -448,7 +447,7 @@ describe('account deletion (real database)', () => {
         const spoken = unwrap(
           await say(rooms, erasedAsFriend, room.roomId, discussionId, 'words in a room by the deleted person'),
         );
-        // A library room takes no invitations: the person made a private room and invited their friend to it. They also made one
+        // An engine room takes no invitations: the person made a private room and invited their friend to it. They also made one
         // they sit in alone (which is deleted with them), and a third that a member will stay in (whose maker's role passes on).
         keptRoom = await makePrivateRoom(rooms, erasedAsFriend, { name: 'A room the person made', friends: [buddy] });
         lonelyRoom = await makePrivateRoom(rooms, erasedAsFriend, { name: 'A room only the person was in' });
@@ -516,8 +515,6 @@ describe('account deletion (real database)', () => {
         // A mention in each direction leaves an in-app notice: one the person was left, and one that names them as the actor.
         unwrap(await say(rooms, stayer, room.roomId, discussionId, `a mention of @${erasedAsFriend.person.handle}`));
         unwrap(await say(rooms, erasedAsFriend, room.roomId, discussionId, `a mention of @${stayer.person.handle}`));
-        // The person is the room's moderator, so deleting them also covers a moderator's standing.
-        await makeModerator(rooms, room.slug, erasedAsFriend);
         // The sky: a debate they started and voted on, seven stars from answers the person who stays wrote and they found useful, and
         // their vote on the constellation's name.
         const debate = unwrap(

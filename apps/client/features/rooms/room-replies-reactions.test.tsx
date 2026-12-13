@@ -68,7 +68,6 @@ async function show(messages: RoomMessage[], props: Partial<React.ComponentProps
     <RoomMessages
       state={state(messages)}
       controller={controller}
-      role="member"
       ownPersonId={mira.personId}
       episodes={[]}
       series={false}
@@ -277,7 +276,6 @@ describe('the message menu with a reply and the five reactions', () => {
       shown: wrap(
         <MessageOptionsSheet
           message={message}
-          role="member"
           ownPersonId={mira.personId}
           inhabitants={inhabitants}
           canPost

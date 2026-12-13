@@ -57,9 +57,9 @@ describe('the engine standing Rooms gives the matchmaker (real PostgreSQL)', () 
     expect(Object.keys(standing).sort()).toEqual(['engineRooms', 'left', 'topics']);
   });
 
-  it('counts a room that is resting or paused, and nothing of a deleted room', async () => {
+  it('counts a room that is resting, and nothing of a deleted room', async () => {
     const person = await matching.reader({ optedIn: false });
-    await matching.engineRoom({ kind: 'planet', id: 'earth.tides' }, [{ person }], 'paused');
+    await matching.engineRoom({ kind: 'planet', id: 'earth.tides' }, [{ person }], 'resting');
     await matching.engineRoom({ kind: 'planet', id: 'space.stars' }, [{ person }], 'deleted');
     expect(await standingOf(person)).toEqual({
       engineRooms: 1,

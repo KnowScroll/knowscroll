@@ -708,34 +708,6 @@ export const discussionStore: DiscussionStore = {
     });
   },
 
-  async locate(lock, messageIds) {
-    if (messageIds.length === 0) return new Map();
-    const rows = await trxOf(lock)
-      .selectFrom('rooms.messages as message')
-      .innerJoin('rooms.discussions as discussion', 'discussion.discussion_id', 'message.discussion_id')
-      .select([
-        'message.message_id',
-        'message.sequence',
-        'discussion.discussion_id',
-        'discussion.title',
-        'discussion.title_derived',
-      ])
-      .where('discussion.room_id', '=', lock.roomId)
-      .where('message.message_id', 'in', [...messageIds])
-      .execute();
-    return new Map(
-      rows.map((row) => [
-        row.message_id,
-        {
-          discussionId: row.discussion_id,
-          discussionTitle: row.title,
-          titleDerived: row.title_derived,
-          sequence: Number(row.sequence),
-        },
-      ]),
-    );
-  },
-
   async messageInRoom(lock, messageId) {
     const row = await trxOf(lock)
       .selectFrom('rooms.messages as message')
@@ -765,23 +737,6 @@ export const discussionStore: DiscussionStore = {
       .where('message.message_id', '=', messageId)
       .executeTakeFirst();
     return row === undefined ? undefined : { discussionId: row.discussion_id, message: messageOf(row) };
-  },
-
-  async setHidden(lock, discussionId, messageId, hiddenAt) {
-    const trx = trxOf(lock);
-    const bumped = await trx
-      .updateTable('rooms.discussions')
-      .set({ last_change_sequence: sql`last_change_sequence + 1` })
-      .where('discussion_id', '=', discussionId)
-      .where('room_id', '=', lock.roomId)
-      .returning('last_change_sequence')
-      .executeTakeFirstOrThrow();
-    await trx
-      .updateTable('rooms.messages')
-      .set({ hidden_at: hiddenAt, change_sequence: bumped.last_change_sequence })
-      .where('discussion_id', '=', discussionId)
-      .where('message_id', '=', messageId)
-      .execute();
   },
 
   async saveSnippet(lock, messageId, anchor) {

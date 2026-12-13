@@ -5,8 +5,7 @@ import { createBoss } from '@knowscroll/backend/infrastructure/jobs';
 import { makeWithPersonalScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import { checkLibrarySupportJob, checkLibrarySupportQueue } from '@knowscroll/backend/modules/content';
 import { makeEnqueueLibrarySupport } from '@knowscroll/backend/modules/content/nest-providers';
-import { LIBRARY_CAST } from '@knowscroll/backend/modules/rooms';
-import { seedRooms } from '@knowscroll/backend/modules/rooms/nest-providers';
+import { writeRoomCast } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { cleanupOldScrollsCommand } from '../../../apps/worker/src/old-scroll-cleanup-operator.js';
 import { cleanupOldScrolls, type CleanupSummary } from '../../../apps/worker/src/old-scroll-cleanup.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
@@ -367,22 +366,25 @@ describe('content cleanup-old-scrolls (real PostgreSQL)', () => {
 
   async function authorRooms() {
     const slug = `ci-room-${randomUUID().slice(0, 8)}`;
-    await seedRooms(
-      db(),
-      [
-        {
-          slug,
-          name: 'Fixture room',
-          description: 'A CI fixture room about running models.',
-          guidelines: 'Be kind.',
-          topic: { kind: 'system', id: 'machine-learning' },
-          cast: LIBRARY_CAST,
-        },
-      ],
-      new Date(),
-    );
-    roomId = (await db().selectFrom('rooms.rooms').select('room_id').where('slug', '=', slug).executeTakeFirstOrThrow())
-      .room_id;
+    roomId = randomUUID();
+    const now = new Date();
+    await db()
+      .insertInto('rooms.rooms')
+      .values({
+        room_id: roomId,
+        slug,
+        name: 'Fixture room',
+        description: 'A CI fixture room about running models.',
+        guidelines: 'Be kind.',
+        kind: 'engine',
+        topic_kind: 'system',
+        topic_id: 'machine-learning',
+        made_for: 2,
+        opened_at: now,
+        created_at: now,
+      })
+      .execute();
+    await writeRoomCast(db(), { roomId, roles: ['explainer', 'skeptic'], now });
     const discussion = async (root: string | null, title: string) => {
       const id = randomUUID();
       await db()

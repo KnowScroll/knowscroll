@@ -610,7 +610,7 @@ test('the topics list is a forum: tags, replies and who spoke last, sorted Hot, 
   await list.getByRole('link', { name: /^All \d+ threads$/u }).click();
   await expect(page).toHaveURL(new RegExp(`/rooms/${room.roomId}/threads$`, 'u'));
   const menu = page.getByTestId('topics-screen');
-  await expect(menu.getByTestId(`discussion-${topicIds(2)}`)).toContainText('Pinned by the moderator');
+  await expect(menu.getByTestId(`discussion-${topicIds(2)}`)).toContainText('Pinned by the maker');
   await expect(menu.getByTestId(`discussion-${topicIds(2)}`)).toContainText('8 replies · last: Halley');
   await expect(menu.getByTestId(`discussion-${topicIds(2)}`)).toContainText('9 useful');
   await expect(menu.getByTestId(`discussion-${topicIds(4)}`)).toContainText('No replies yet');

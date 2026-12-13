@@ -1,6 +1,6 @@
 /**
  * Migration 0069 over rooms that already exist (v3 R-1): a database that stops at schema 0068 gets rooms, members
- * and a discussion with a message, then takes every pending migration as `migrate` does on dev. Every old room gets
+ * and a discussion with a message, then takes every pending migration but the last, as `migrate` does on dev. Every old room gets
  * one General, old discussions become topics with their messages untouched, and old members get the AI level of
  * their room (Lively in an open room, Quieter otherwise) with nothing kept out and the notice unread.
  */
@@ -87,7 +87,14 @@ describe('migration 0069 over existing rooms (real PostgreSQL)', () => {
       })
       .execute();
 
-    const rest = await migrateToLatest(migrator.db, migrations);
+    // Every migration except 0153, which deletes the public rooms this test builds.
+    const rest = await migrateToLatest(
+      migrator.db,
+      migrations.slice(
+        0,
+        migrations.findIndex((migration) => migration.name.startsWith('0153_')),
+      ),
+    );
     expect(rest).toMatchObject({ kind: 'migrated' });
     expect(rest.kind === 'migrated' && rest.applied).toContain('0069_room_campfire');
 

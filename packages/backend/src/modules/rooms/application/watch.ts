@@ -15,8 +15,8 @@ import {
 } from '@knowscroll/contracts';
 import type { z } from 'zod';
 import type { PersonalAuthority } from '../../identity/public.js';
-import { isModerator, roomAcceptsPosts } from '../domain/membership.js';
-import { LONGEST_REEL_MS, endsAt, keptUntil, mayStop, startsAtFrom } from '../domain/watch.js';
+import { roomAcceptsPosts } from '../domain/membership.js';
+import { LONGEST_REEL_MS, endsAt, keptUntil, startsAtFrom } from '../domain/watch.js';
 import { receiptBase, runCommand, type CommandContext, type CommandSpec } from './command.js';
 import { enterRoom } from './gate.js';
 import { ok, refuse, roomEnvelope, type Result, type RoomLock, type RoomPorts } from './ports.js';
@@ -259,7 +259,7 @@ export function makeWatch(p: RoomPorts) {
     },
 
     /**
-     * The member who shared the session, or a moderator of the room, ends it for everyone: it is stopped now and the people who joined
+     * The member who shared the session ends it for everyone: it is stopped now and the people who joined
      * are deleted. Anyone else is told `unavailable`. A session that has already ended answers the same.
      */
     stopWatch(
@@ -283,8 +283,7 @@ export function makeWatch(p: RoomPorts) {
           if (row?.sessionId !== command.sessionId || member === undefined) return refuse('unavailable');
           // A Reel that has run out is already over: the next member command settles it at the moment it ended.
           if (now.getTime() >= endsAt(row.startsAt, row.durationMs).getTime()) return refuse('unavailable');
-          if (!mayStop({ isStarter: row.startedBy === owner.accountId, isModerator: isModerator(member.role) }))
-            return refuse('unavailable');
+          if (row.startedBy !== owner.accountId) return refuse('unavailable');
           return ok(async () => {
             await p.watches.clearViewers(lock, row.sessionId);
             await p.watches.stop(lock, row.sessionId, now);

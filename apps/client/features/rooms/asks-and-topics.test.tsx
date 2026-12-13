@@ -65,7 +65,7 @@ it('preserves deliberate asks with AI Off, while keep-out and unavailable states
     disabled: true,
     status: 'Your messages are kept out of AI',
   });
-  for (const ask of ['preparing', 'resting', 'paused'] as const) {
+  for (const ask of ['preparing', 'resting'] as const) {
     expect(residentMentionOptions(inhabitants(ask), undefined)[0]?.disabled).toBe(true);
   }
 });
@@ -119,7 +119,6 @@ describe('a resident’s answer to an ask, and the cards a topic leaves', () => 
       <RoomMessages
         state={state(messages)}
         controller={{} as RoomDiscussionController}
-        role="member"
         ownPersonId={ravi.personId}
         episodes={[]}
         series={false}
@@ -223,7 +222,6 @@ describe('the message menu', () => {
       shown: wrap(
         <MessageOptionsSheet
           message={message}
-          role="member"
           ownPersonId={ravi.personId}
           inhabitants={inhabitants()}
           canPost
@@ -276,7 +274,7 @@ describe('the message menu', () => {
     expect(handlers.onAsk).not.toHaveBeenCalled();
   });
 
-  it('offers no asking and no topic in a room that is paused, and none on a card a topic left', async () => {
+  it('offers no asking and no topic in a room that is closed, and none on a card a topic left', async () => {
     const { shown } = open(text(1, asha, 'words'), { canPost: false });
     await shown;
     expect(screen.queryByTestId('option-ask-about')).not.toBeOnTheScreen();

@@ -10,6 +10,7 @@ import { eraseCurrentAccount, exportCurrentPerson } from '@knowscroll/backend/er
 import { createBoss } from '@knowscroll/backend/infrastructure/jobs';
 import { makeWithPersonalScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import { deleteAccountFor } from '@knowscroll/backend/modules/identity/nest-providers';
+import { engineOperator } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { openToEveryone } from '../support/audience.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureModel } from '../support/fixture-model.js';
@@ -19,7 +20,6 @@ import {
   ask,
   joined,
   joinRoom,
-  makeModerator,
   makePrivateRoom,
   markUseful,
   memberView,
@@ -255,7 +255,11 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     unwrap(await setPresence(world, person, roomId));
     unwrap(await setPresence(world, person, roomId, 'away'));
     // Before the Clear another member reads how long ago the person was here.
-    expect(await notHereOf(watcher!, roomId, person)).toEqual({ person: person.person, lastHere: someStep });
+    expect(await notHereOf(watcher!, roomId, person)).toEqual({
+      person: person.person,
+      joinedAt: someText,
+      lastHere: someStep,
+    });
     expect(await countOf('rooms.room_presence', 'account_id', person.accountId)).toBe(1);
 
     await clearRecordingPerson(database, boss, person);
@@ -265,13 +269,17 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     expect(view.you).toMatchObject({ aiLevel: 'off', keepOut: true });
     expect(await countOf('rooms.room_presence', 'account_id', person.accountId)).toBe(0);
     expect(await countOf('rooms.members', 'account_id', person.accountId)).toBe(1);
-    expect(await notHereOf(watcher!, roomId, person)).toEqual({ person: person.person });
+    expect(await notHereOf(watcher!, roomId, person)).toEqual({ person: person.person, joinedAt: someText });
 
     // A fresh lease works again: they are here, and when they close the room the step comes back.
     unwrap(await setPresence(world, cleared, roomId));
     expect(await countOf('rooms.room_presence', 'account_id', person.accountId)).toBe(1);
     unwrap(await setPresence(world, cleared, roomId, 'away'));
-    expect(await notHereOf(watcher!, roomId, person)).toEqual({ person: person.person, lastHere: someStep });
+    expect(await notHereOf(watcher!, roomId, person)).toEqual({
+      person: person.person,
+      joinedAt: someText,
+      lastHere: someStep,
+    });
   });
 
   it('keeps the room through a Clear and cancels only the asks that were waiting', async () => {
@@ -552,15 +560,15 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
   });
 
   describe('the notice of an answer to a question left for people (D-242)', () => {
-    /** A member who left a question and was told of an answer, in a room with a moderator and an answerer. */
+    /** A member who left a question and was told of an answer, in a room with an answerer and a bystander. */
     async function askedAndAnswered() {
-      const { roomId, slug } = await seedRoom(world);
+      const { roomId } = await seedRoom(world);
       const asker = await namedPerson();
       const answerer = await seedFriend(world.db, world.friends);
-      const moderator = await seedFriend(world.db, world.friends);
-      await makeModerator(world, slug, moderator);
+      const bystander = await seedFriend(world.db, world.friends);
       unwrap(await joinRoom(world, asker, roomId));
       unwrap(await joinRoom(world, answerer, roomId));
+      unwrap(await joinRoom(world, bystander, roomId));
       const left = unwrap(
         await world.rooms.leaveQuestion(asker.authority, {
           version,
@@ -581,7 +589,7 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
           noticed: true,
         }),
       );
-      return { roomId, asker, moderator, discussionId: left.discussionId };
+      return { roomId, asker, bystander, discussionId: left.discussionId };
     }
     const noticeOf = async (discussionId: string) =>
       world.db
@@ -592,7 +600,7 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     const SWITCHED_OFF = { notify_answer: false, answer_noticed_at: null };
 
     it('is in the asker’s own file with the switch and the marker, and in no one else’s', async () => {
-      const { asker, discussionId, moderator } = await askedAndAnswered();
+      const { asker, discussionId, bystander } = await askedAndAnswered();
       expect((await noticeOf(discussionId)).notify_answer).toBe(true);
       expect((await noticeOf(discussionId)).answer_noticed_at).toBeInstanceOf(Date);
       const exportFor = async (person: Friend) => {
@@ -606,10 +614,10 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
       expect(own.discussionsStarted).toHaveLength(1);
       expect(own.discussionsStarted[0]).toMatchObject({ tellMeWhenAPersonAnswers: true });
       expect(typeof own.discussionsStarted[0]?.['answerNoticedAt']).toBe('string');
-      expect(JSON.stringify(await exportFor(moderator))).not.toContain('tellMeWhenAPersonAnswers');
+      expect(JSON.stringify(await exportFor(bystander))).not.toContain('tellMeWhenAPersonAnswers');
     });
 
-    it('ends when the asker leaves, and when a moderator removes them, and the topic stays', async () => {
+    it('ends when the asker leaves, and when the operator removes them, and the topic stays', async () => {
       const left = await askedAndAnswered();
       unwrap(await world.rooms.leave(left.asker.authority, { version, commandId: randomUUID(), roomId: left.roomId }));
       expect(await noticeOf(left.discussionId)).toMatchObject({
@@ -618,14 +626,13 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
       });
 
       const removed = await askedAndAnswered();
-      unwrap(
-        await world.rooms.moderate(removed.moderator.authority, {
-          version,
-          commandId: randomUUID(),
+      expect(
+        await engineOperator(world.db).removePerson({
           roomId: removed.roomId,
-          action: { kind: 'remove_member', personId: removed.asker.person.personId },
+          accountId: removed.asker.accountId,
+          now: world.clock.now,
         }),
-      );
+      ).toBe('removed');
       expect(await noticeOf(removed.discussionId)).toMatchObject(SWITCHED_OFF);
     });
 
@@ -677,7 +684,7 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     unwrap(await joinRoom(world, person, roomId));
     unwrap(await joinRoom(world, staying, roomId));
     const discussionId = (await memberView(world, person, roomId)).general.discussionId;
-    const first = unwrap(await say(world, staying, roomId, discussionId, 'first words, for @fixture and @vega'));
+    const first = unwrap(await say(world, staying, roomId, discussionId, 'first words, for @fixture and @nobody'));
     const second = unwrap(await say(world, person, roomId, discussionId, '@staying I agree'));
     const third = unwrap(await say(world, staying, roomId, discussionId, 'thanks'));
     const sequenceOf = async (messageId: string) =>

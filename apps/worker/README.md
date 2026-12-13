@@ -244,10 +244,8 @@ while an eligible candidate was not, and old `unknown` model attempts). Each rul
 reads only, repairs nothing, names no person and calls no model. The thresholds are one object (`WATCHDOG_THRESHOLDS`, Operator
 module). Status: implemented; covered by `tests/integration/modules/watchdog.test.ts`; not yet runtime-verified on dev.
 
-`node dist/operator.js rooms seed [--dry-run]` (`src/rooms-operator.ts`, D-051) creates one idea room for each
-library system and leaves rooms that exist as they are; `rooms moderator --room <slug> --account <uuid> [--remove]`
-names an account with a claimed profile a moderator of a room, or takes the role back from a current member; `rooms write-cast --room <uuid> --roles explainer,skeptic[,storyteller|connector]` writes an engine room's residents from four fixed faces through the same check a written cast goes through (it refuses a library or private room and a room whose residents have spoken; Rooms v6, #964). All three write room rows only: no member, no message,
-no provider call. The `rooms.contribute` consumer answers a member's ask of an AI inhabitant with the personal
+`node dist/operator.js rooms write-cast --room <uuid> --roles explainer,skeptic[,storyteller|connector]` (`src/rooms-operator.ts`) writes an engine room's residents from four fixed faces through the same check a written cast goes through (it refuses a private room and a room whose residents have spoken; Rooms v6, #964). It writes room rows only: no member, no message,
+no provider call. The operator looks after engine rooms with `rooms hide-message`, `rooms remove-person` and `rooms close` (D-498); there is no command that makes a room (the matchmaker does, D-498) or names a moderator (there are none, D-501). The `rooms.contribute` consumer answers a member's ask of an AI inhabitant with the personal
 harness (it ends the ask as failed while `KS_REASONING_PROVIDER=none`). The `rooms.cast-due` and `rooms.cast-pass` consumers
 (v3 R-2, D-162) are registered only while `KS_REASONING_ROOM_ENABLED=1`: the first decides, with no model call, whether a resident
 answers a message; the second makes the model call of an allowed turn under the nonpersonal `rooms` reasoning scope. So does

@@ -7,7 +7,7 @@ import type { CastMember, CastRefusal } from '../domain/residents/cast.js';
 export type WriteCastOutcome =
   | { readonly kind: 'written'; readonly cast: readonly CastMember[] }
   | { readonly kind: 'unknown_room' }
-  /** Only an engine room has a written cast: a library room keeps Nova and Halley, a private room has no residents. */
+  /** Only an engine room has a written cast: a private room has no residents. */
   | { readonly kind: 'wrong_kind' }
   /** The room's residents have already spoken: their IDs are on messages and turns, so the cast is not written again. */
   | { readonly kind: 'has_history' }

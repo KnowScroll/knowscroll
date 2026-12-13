@@ -25,7 +25,7 @@ const QUESTION_FALLBACK_TITLE = 'A question';
  * What a member's view of the room says of questions (R3 F, D-242): how many are waiting for a person, and which of the caller's own
  * a person has answered since they last looked. The answer is the first shown message of a person other than the asker whom the asker
  * has not blocked; a resident's words never count, so a question a resident answered is still open and its asker is not told. Read
- * from the messages, so an answer that a moderator removes, or whose author deletes their account, takes its notice with it.
+ * from the messages, so an answer that the operator hides, or whose author deletes their account, takes its notice with it.
  */
 export async function questionsView(
   p: RoomPorts,

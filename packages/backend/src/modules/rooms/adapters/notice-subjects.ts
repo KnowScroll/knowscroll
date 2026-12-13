@@ -6,7 +6,7 @@ import type { NoticeSubject, ReadNoticeSubjects } from '../../notices/public.js'
  * What the notices of one account may still say about this room: the room's name and, for a mention, the words of the message as they
  * stand now. Notices keep only a pointer, so this is where a notice stops being shown. Every kind needs the person to be a current
  * member who joined before the notice was made (what was said or done while they were away was never theirs to catch up on) and who
- * has not turned the room Off. A mention also needs its message to be shown: not hidden by a moderator and still with words (a deleted
+ * has not turned the room Off. A mention also needs its message to be shown: not hidden by the operator and still with words (a deleted
  * account's has none). A notice that points at no message is shown with its room's name.
  *
  * A notice about a resident (a scene's closing line asked the person in) also says the name that resident has in the room now; a resident

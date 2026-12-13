@@ -24,8 +24,7 @@ export const room = {
   name: 'Space room',
   description: 'Stars, planets, black holes and how we know any of it.',
   topic: { kind: 'system' as const, id: 'astronomy', label: 'Astronomy' },
-  kind: 'library' as const,
-  joinRule: 'open' as const,
+  kind: 'engine' as const,
   status: 'open' as const,
 };
 export const generalId = id(501);
@@ -454,9 +453,7 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
           ...base,
           status: 'member',
           room: faced,
-          role: 'member',
           guidelines: 'Say where an idea came from. Be kind to newcomers.',
-          hasModerator: true,
           inhabitants,
           general: {
             discussionId: generalId,
@@ -645,7 +642,6 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
           ...base,
           status: 'ready',
           room: faced,
-          role: 'member',
           you: ravi,
           discussion: { discussionId: generalId, kind: 'general', title: 'General', pinned: false },
           canPost: true,
