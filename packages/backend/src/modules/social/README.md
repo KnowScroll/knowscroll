@@ -57,6 +57,8 @@ that person's own universe, inside the caller's open personal transaction, in ca
 takes the heads in); the hint carries the revision only. Neither port decides who may take part in anything, and neither reads a pick on
 a call: `notices` is on the allow-list of the import wall for that reason (see `.dependency-cruiser.cjs`).
 
+`REQUEST_FRIENDSHIP_IF_ALLOWED` lets another module send a friend request along with its own command (Rooms joins a person to a private room by a link and asks the person who made the link to be friends). It takes the caller's fenced pair (`fencePair`'s answer) and the clock, and opens a request from the caller only when they are not friends, no request stands either way or is cooling off after a decline, neither blocked the other and both have a claimed profile (`openRequestIfAllowed` in `domain/friends.ts`); otherwise it does nothing and says nothing, so it cannot be used to learn a block or a standing request. It never accepts a request, leaves no receipt of its own (the caller's command has one) and takes the friendship row in the caller's open transaction, so the caller must not already hold another shared row.
+
 Dependency direction: `domain/` (pure rules and cursors) <- `application/` (use cases over ports) <-
 `adapters/` (PostgreSQL, Nest providers, erasure). Other modules and the API import only `public.ts`.
 Content metadata for cards comes from the Content module's `READ_SHAREABLE_CONTENT` and

@@ -18,7 +18,14 @@ const mira = person(0, 'Mira');
 const lena = person(1, 'Lena');
 const omar = person(2, 'Omar');
 const kenji = person(3, 'Kenji');
-const vega = { kind: 'ai' as const, inhabitant: 'explainer' as const, name: 'Vega', label: 'AI · Explainer' };
+const vega = {
+  kind: 'ai' as const,
+  residentId: 'r1',
+  role: 'explainer' as const,
+  colour: 'sun' as const,
+  name: 'Vega',
+  label: 'AI · Explainer',
+};
 const at = '2026-10-24T08:00:00.000Z';
 const wrap = (node: React.ReactNode) =>
   render(<DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>{node}</DisplayProvider>);
@@ -61,7 +68,6 @@ async function show(messages: RoomMessage[], props: Partial<React.ComponentProps
     <RoomMessages
       state={state(messages)}
       controller={controller}
-      role="member"
       ownPersonId={mira.personId}
       episodes={[]}
       series={false}
@@ -233,8 +239,24 @@ describe('reactions under a message', () => {
 
 describe('the message menu with a reply and the five reactions', () => {
   const inhabitants: InhabitantStatus[] = [
-    { inhabitant: 'explainer', name: 'Vega', label: 'AI · Explainer', blurb: 'Answers when asked', ask: 'available' },
-    { inhabitant: 'skeptic', name: 'Rook', label: 'AI · Skeptic', blurb: 'Pushes back', ask: 'available' },
+    {
+      residentId: 'r1',
+      role: 'explainer',
+      colour: 'sun',
+      name: 'Vega',
+      label: 'AI · Explainer',
+      blurb: 'Answers when asked',
+      ask: 'available',
+    },
+    {
+      residentId: 'r2',
+      role: 'skeptic',
+      colour: 'lilac',
+      name: 'Rook',
+      label: 'AI · Skeptic',
+      blurb: 'Pushes back',
+      ask: 'available',
+    },
   ];
   const open = (message: RoomMessage, patch: Partial<React.ComponentProps<typeof MessageOptionsSheet>> = {}) => {
     const handlers = {
@@ -254,7 +276,6 @@ describe('the message menu with a reply and the five reactions', () => {
       shown: wrap(
         <MessageOptionsSheet
           message={message}
-          role="member"
           ownPersonId={mira.personId}
           inhabitants={inhabitants}
           canPost
@@ -300,8 +321,24 @@ describe('the message menu with a reply and the five reactions', () => {
 
 describe('who the @ menu offers', () => {
   const inhabitants: InhabitantStatus[] = [
-    { inhabitant: 'explainer', name: 'Vega', label: 'AI · Explainer', blurb: 'Answers when asked', ask: 'available' },
-    { inhabitant: 'skeptic', name: 'Rook', label: 'AI · Skeptic', blurb: 'Pushes back', ask: 'resting' },
+    {
+      residentId: 'r1',
+      role: 'explainer',
+      colour: 'sun',
+      name: 'Vega',
+      label: 'AI · Explainer',
+      blurb: 'Answers when asked',
+      ask: 'available',
+    },
+    {
+      residentId: 'r2',
+      role: 'skeptic',
+      colour: 'lilac',
+      name: 'Rook',
+      label: 'AI · Skeptic',
+      blurb: 'Pushes back',
+      ask: 'resting',
+    },
   ];
 
   it('lists the people with the room open, then the others, then the residents, each by what is inserted', () => {

@@ -5,6 +5,9 @@ import { useFocusEffect } from 'expo-router';
 import {
   questionsChip,
   quietPill,
+  RESIDENTS_RESTING_LINE,
+  ROOM_RESTING_LINE,
+  roomOpenedLine,
   type AccountScope,
   type RoomController,
   type RoomState,
@@ -74,6 +77,60 @@ function QuietLine({ view, onQuestions }: { readonly view: Member; readonly onQu
   );
 }
 
+/** One quiet line under the header when the room's residents have spent the day's budget and speak unprompted nowhere until it is over. */
+function RestingLine() {
+  const ink = useGroundInk(content.ink2);
+  return (
+    <View style={styles.firstLine} accessibilityLiveRegion="polite" testID="residents-resting">
+      <Text variant="monoXs" color={ink} align="center">
+        {RESIDENTS_RESTING_LINE}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * The first line of a private room's General (V6_P10): whose room it is, and that nobody can join without an invitation. It comes from
+ * the room itself, so it is there the first time and every time, and nobody writes it.
+ */
+function PrivateFirstLine({ maker }: { readonly maker: NonNullable<Member['maker']> }) {
+  const ink = useGroundInk(content.ink2);
+  return (
+    <View style={styles.firstLine} testID="private-first-line">
+      <Text variant="monoXs" color={ink} align="center">
+        {`${maker.displayName} made this room · invite only`}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * The first line of an engine room's General (V6_P03): how many readers the room was made for. It comes from the room itself, so it is
+ * there the first time and every time. It says nothing of who they are or why they were matched.
+ */
+function EngineFirstLine({ words }: { readonly words: string }) {
+  const ink = useGroundInk(content.ink2);
+  return (
+    <View style={styles.firstLine} testID="engine-first-line">
+      <Text variant="monoXs" color={ink} align="center">
+        {words}
+      </Text>
+    </View>
+  );
+}
+
+/** What a resting engine room says: it can be read, and a member's message wakes it. The composer stays. */
+function EngineRestingLine() {
+  const ink = useGroundInk(content.ink2);
+  return (
+    <View style={styles.firstLine} accessibilityLiveRegion="polite" testID="resting-line">
+      <Text variant="monoXs" color={ink} align="center">
+        {ROOM_RESTING_LINE}
+      </Text>
+    </View>
+  );
+}
+
 /**
  * # general: the room's place to talk. Above its messages stand what the room has to say first: a Watch together stage while a Reel is
  * on, the AI notice until it has been read, the "while you were away" card, and the answer to a question the person left. A quiet room
@@ -102,6 +159,11 @@ export function GeneralStage({
   // Watch together is read while the room says a Reel can be watched or one is on.
   const { controller: watchController, state: watchState } = useRoomWatch(scope, roomId, view.watch !== undefined);
   const watching = watchState.view?.session;
+  // A room with no AI (a private room: the view carries no limits) has no AI notice and no quiet-room prompts, which are for residents.
+  const hasAi = view.limits !== undefined;
+  // A resting engine room has no resident awake and nothing quiet to remark on: it says it rests, and a message wakes it.
+  const resting = view.room.kind === 'engine' && view.room.status === 'resting';
+  const openedLine = view.room.kind === 'engine' ? roomOpenedLine(view.madeFor) : undefined;
   // A session that begins while the sheet is open is on the stage itself now: the sheet has nothing left to say, and does not come back
   // when the session is over. The sheet's state belongs to the room's layout, so it is closed in an effect, never while rendering.
   const onStage = watching !== undefined;
@@ -116,7 +178,7 @@ export function GeneralStage({
       {watching === undefined ? null : (
         <WatchStage scope={scope} session={watching} state={watchState} controller={watchController} />
       )}
-      {view.you.noticeSeenAt === undefined ? (
+      {hasAi && view.you.noticeSeenAt === undefined ? (
         <AiNoticeCard
           busy={state.working}
           welcome={view.welcome}
@@ -144,7 +206,11 @@ export function GeneralStage({
           onDismiss={() => void controller.setQuestionNotice(reply.discussionId, { noticed: true })}
         />
       ))}
-      <QuietLine view={view} onQuestions={() => quiet.questions.setOpen(true)} />
+      {openedLine === undefined ? null : <EngineFirstLine words={openedLine} />}
+      {resting ? <EngineRestingLine /> : null}
+      {hasAi && !resting && view.residentsResting === true ? <RestingLine /> : null}
+      {hasAi && !resting ? <QuietLine view={view} onQuestions={() => quiet.questions.setOpen(true)} /> : null}
+      {view.room.kind === 'private' && view.maker !== undefined ? <PrivateFirstLine maker={view.maker} /> : null}
       <OpenDiscussion
         key={view.general.discussionId}
         scope={scope}
@@ -205,7 +271,7 @@ function channelTitle(view: Member, channel: CurrentChannel): { name: string; ha
 /**
  * A member's room: the header, the channel they are in, and the sheets that go with it (the list, the people, the "+", the room
  * menu, sharing and a new thread). On a desktop the list and the people are the panes beside it and this draws only the channel
- * under its own head. The channel is General, the Feed or a topic a moderator pinned; a thread opens as its own page.
+ * under its own head. The channel is General, the Feed or a topic the maker pinned; a thread opens as its own page.
  */
 export function MemberRoom({
   scope,
@@ -292,7 +358,11 @@ export function MemberRoom({
           </BottomSheet>
           <BottomSheet visible={people} title="In the room" onClose={() => setPeople(false)} testID="people-sheet" fit>
             <ScrollView style={styles.sheetScroll}>
-              <PeoplePanel members={members.state} identity={view.room.identity} />
+              <PeoplePanel
+                members={members.state}
+                identity={view.room.identity}
+                addFriendScope={view.room.kind === 'engine' ? scope : undefined}
+              />
             </ScrollView>
           </BottomSheet>
         </>
@@ -318,6 +388,7 @@ export function MemberRoom({
         view={view}
         controller={controller}
         state={state}
+        members={members}
         visible={menu}
         onClose={() => setMenu(false)}
       />
@@ -363,6 +434,7 @@ const styles = StyleSheet.create({
   stage: { flex: 1 },
   // A sheet that must fit the window gives way here, so the title and Close stay in view (`BottomSheet fit`).
   sheetScroll: { flexShrink: 1, minHeight: 0 },
+  firstLine: { paddingHorizontal: layout.gutter, paddingVertical: spacing[2], alignItems: 'center' },
   quiet: {
     flexDirection: 'row',
     flexWrap: 'wrap',

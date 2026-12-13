@@ -9,12 +9,14 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ROOM_MEMBERS_LISTED_MAX, ROOM_THREADS_LISTED_MAX } from '@knowscroll/contracts';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
+import { engineOperator } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { libraryReel, postFind, sourceLink } from '../support/rooms-feed.js';
 import {
   hideMessage,
+  joinRoom,
   joined,
-  makeModerator,
+  makePrivateRoom,
   memberView,
   roomWorld,
   say,
@@ -25,7 +27,7 @@ import {
   unwrap,
   type RoomWorld,
 } from '../support/rooms.js';
-import { friendCommand, seedFriend, type Friend } from '../support/talk.js';
+import { befriend, friendCommand, seedFriend, type Friend } from '../support/talk.js';
 
 const version = 'rooms.v1' as const;
 const START = new Date(Date.UTC(2026, 11, 11, 10, 0, 0));
@@ -90,6 +92,11 @@ describe('the channel list, the people panel and the read marks (real PostgreSQL
     )?.read_through_sequence;
   const refusalOf = (result: { kind: string; code?: string }) =>
     result.kind === 'refused' ? result.code : `not refused: ${result.kind}`;
+  /** The operator removes a person from an engine room: they read nothing more and are never matched with it again. */
+  const removeByOperator = async (roomId: string, person: Friend) =>
+    expect(
+      await engineOperator(world.db).removePerson({ roomId, accountId: person.accountId, now: world.clock.now }),
+    ).toBe('removed');
   const pin = async (person: Friend, roomId: string, discussionId: string) =>
     unwrap(
       await world.rooms.pin(person.authority, { version, commandId: randomUUID(), roomId, discussionId, pinned: true }),
@@ -106,13 +113,10 @@ describe('the channel list, the people panel and the read marks (real PostgreSQL
       expect(list).not.toHaveProperty('watch');
     });
 
-    it('lists General, the Feed, then pinned topics as channels, then the threads: the order of the v5 screen', async () => {
-      const { roomId, slug, general, people } = await gathering(3);
+    it('lists General, then the Feed, then the threads, in an engine room, where nobody pins', async () => {
+      const { roomId, general, people } = await gathering(3);
       const [asha, ravi, kenji] = people as [Friend, Friend, Friend];
-      await makeModerator(world, slug, asha);
       at(MINUTE);
-      const telescopes = await startTopic(world, ravi, roomId, 'telescopes');
-      await pin(asha, roomId, telescopes);
       const quiet = await startTopic(world, ravi, roomId, 'A quiet thread');
       const busy = await startTopic(world, kenji, roomId, 'A busy thread');
       for (let index = 0; index < 5; index++) unwrap(await say(world, ravi, roomId, busy, `reply ${String(index)}`));
@@ -140,13 +144,12 @@ describe('the channel list, the people panel and the read marks (real PostgreSQL
       unwrap(await postFind(world, ravi, roomId, { link: sourceLink('https://example.org/halo'), title: 'A halo' }));
 
       const list = await channelsOf(asha, roomId);
-      expect(list.channels.map((row) => row.kind)).toEqual(['general', 'feed', 'pinned']);
+      expect(list.channels.map((row) => row.kind)).toEqual(['general', 'feed']);
       expect(list.channels[0]).toMatchObject({ discussionId: general, title: 'General' });
-      expect(list.channels[2]).toMatchObject({ discussionId: telescopes, title: 'telescopes' });
       // The Feed names its newest post and whose it is.
       expect(list.channels[1]).toMatchObject({ title: 'Feed', isNew: true, lastReplyBy: { ai: false } });
       expect(list.channels[1]!.lastReplyBy!.name).toBe(ravi.person.displayName);
-      // The pinned topic is a channel and not a thread; the busy thread leads the Hot order.
+      // The busy thread leads the Hot order.
       expect(list.threads.total).toBe(4);
       expect(list.threads.rows.map((row) => row.discussionId)[0]).toBe(busy);
       expect(new Set(list.threads.rows.map((row) => row.discussionId))).toEqual(
@@ -159,6 +162,26 @@ describe('the channel list, the people panel and the read marks (real PostgreSQL
       expect(byId.get(busy)).toMatchObject({ kind: 'topic', replyCount: 5 });
       expect(byId.get(quiet)).not.toHaveProperty('closesAt');
       expect(JSON.stringify(list)).not.toContain('Today');
+    });
+
+    it('lists a topic the maker pinned as a channel of its own, after General and not among the threads, in a private room', async () => {
+      at(0);
+      const maker = await seedFriend(world.db, world.friends);
+      const friend = await seedFriend(world.db, world.friends);
+      await befriend(world.friends, maker, friend);
+      const roomId = await makePrivateRoom(world, maker, { friends: [friend] });
+      unwrap(await joinRoom(world, friend, roomId));
+      const general = (await memberView(world, maker, roomId)).general.discussionId;
+      at(MINUTE);
+      const telescopes = await startTopic(world, friend, roomId, 'telescopes');
+      const quiet = await startTopic(world, friend, roomId, 'A quiet thread');
+      await pin(maker, roomId, telescopes);
+      const list = await channelsOf(maker, roomId);
+      expect(list.channels.map((row) => [row.kind, row.discussionId])).toEqual([
+        ['general', general],
+        ['pinned', telescopes],
+      ]);
+      expect(list.threads.rows.map((row) => row.discussionId)).toEqual([quiet]);
     });
 
     it('names the first few threads and says how many there are', async () => {
@@ -184,13 +207,13 @@ describe('the channel list, the people panel and the read marks (real PostgreSQL
         values (${discussionId}::uuid, ${roomId}::uuid, 'find', 'A find', ${reel}::uuid, 1, 1, 1, ${world.clock.now}, ${world.clock.now})`.execute(
         world.db,
       );
-      await sql`insert into rooms.messages (discussion_id, sequence, change_sequence, message_id, author_kind, inhabitant, ai_kind, body_text, recorded_at, trigger)
-        values (${discussionId}::uuid, 1, 1, ${randomUUID()}::uuid, 'ai', 'explainer', 'explanation', 'Worth a look.', ${world.clock.now}, 'feed_find')`.execute(
+      await sql`insert into rooms.messages (discussion_id, sequence, change_sequence, message_id, author_kind, resident_id, ai_kind, body_text, recorded_at, trigger)
+        values (${discussionId}::uuid, 1, 1, ${randomUUID()}::uuid, 'ai', 'r1', 'explanation', 'Worth a look.', ${world.clock.now}, 'feed_find')`.execute(
         world.db,
       );
       at(2 * MINUTE);
       const lively = (await channelsOf(asha, roomId)).channels.find((row) => row.kind === 'feed');
-      expect(lively).toMatchObject({ discussionId, isNew: true, lastReplyBy: { name: 'Nova', ai: true } });
+      expect(lively).toMatchObject({ discussionId, isNew: true, lastReplyBy: { name: 'Vega', ai: true } });
       unwrap(await setPreferences(world, ravi, roomId, { aiLevel: 'off' }));
       expect((await channelsOf(ravi, roomId)).channels.map((row) => row.kind)).toEqual(['general']);
       // A post by a person does appear for them.
@@ -255,21 +278,20 @@ describe('the channel list, the people panel and the read marks (real PostgreSQL
       expect(await isNew(ravi!, roomId, general)).toBe(true);
     });
 
-    it('never counts a message a moderator removed', async () => {
-      const { roomId, slug, general, people } = await gathering(2);
+    it('never counts a message the operator hid', async () => {
+      const { roomId, general, people } = await gathering(2);
       const [asha, ravi] = people as [Friend, Friend];
-      await makeModerator(world, slug, asha);
       at(MINUTE);
       const spoken = unwrap(await say(world, ravi, roomId, general, 'something that will be removed'));
       expect(await isNew(asha, roomId, general)).toBe(true);
-      unwrap(await hideMessage(world, asha, roomId, general, spoken.messageId));
+      expect(await hideMessage(world, roomId, spoken.messageId)).toBe('hidden');
       expect(await isNew(asha, roomId, general)).toBe(false);
       // A mark already past the earlier messages: a removed later one still leaves nothing new.
       unwrap(await markRead(asha, roomId, general, spoken.messageSequence));
       at(2 * MINUTE);
       const next = unwrap(await say(world, ravi, roomId, general, 'and this one too'));
       expect(await isNew(asha, roomId, general)).toBe(true);
-      unwrap(await hideMessage(world, asha, roomId, general, next.messageId));
+      expect(await hideMessage(world, roomId, next.messageId)).toBe('hidden');
       expect(await isNew(asha, roomId, general)).toBe(false);
     });
 
@@ -307,8 +329,8 @@ describe('the channel list, the people panel and the read marks (real PostgreSQL
       await sql`update rooms.discussions set last_sequence = 1, last_change_sequence = 1 where discussion_id = ${general}::uuid`.execute(
         world.db,
       );
-      await sql`insert into rooms.messages (discussion_id, sequence, change_sequence, message_id, author_kind, inhabitant, ai_kind, body_text, recorded_at, trigger)
-        values (${general}::uuid, 1, 1, ${randomUUID()}::uuid, 'ai', 'skeptic', 'counterexample', 'Careful with that claim.', ${world.clock.now}, 'overstated_claim')`.execute(
+      await sql`insert into rooms.messages (discussion_id, sequence, change_sequence, message_id, author_kind, resident_id, ai_kind, body_text, recorded_at, trigger)
+        values (${general}::uuid, 1, 1, ${randomUUID()}::uuid, 'ai', 'r2', 'counterexample', 'Careful with that claim.', ${world.clock.now}, 'overstated_claim')`.execute(
         world.db,
       );
       expect(await isNew(asha, roomId, general)).toBe(true);
@@ -382,7 +404,7 @@ describe('the channel list, the people panel and the read marks (real PostgreSQL
     it('refuses a discussion of another room as the one unavailable, and writes nothing', async () => {
       const { roomId, people } = await gathering(1);
       const other = await seedRoom(world);
-      unwrap(await world.rooms.join(people[0]!.authority, { version, commandId: randomUUID(), roomId: other.roomId }));
+      unwrap(await joinRoom(world, people[0]!, other.roomId));
       const otherGeneral = (await memberView(world, people[0]!, other.roomId)).general.discussionId;
       expect(refusalOf(await markRead(people[0]!, roomId, otherGeneral, 1))).toBe('unavailable');
       expect(refusalOf(await markRead(people[0]!, roomId, randomUUID(), 1))).toBe('unavailable');
@@ -405,22 +427,14 @@ describe('the channel list, the people panel and the read marks (real PostgreSQL
     });
 
     it('goes when the member leaves or is removed, so a return starts fresh', async () => {
-      const { roomId, slug, general, people } = await gathering(3);
+      const { roomId, general, people } = await gathering(3);
       const [asha, ravi, kenji] = people as [Friend, Friend, Friend];
-      await makeModerator(world, slug, asha);
       const spoken = unwrap(await say(world, asha, roomId, general, 'hello'));
       unwrap(await markRead(ravi, roomId, general, spoken.messageSequence));
       unwrap(await markRead(kenji, roomId, general, spoken.messageSequence));
       unwrap(await markRead(asha, roomId, general, spoken.messageSequence));
       unwrap(await world.rooms.leave(ravi.authority, { version, commandId: randomUUID(), roomId }));
-      unwrap(
-        await world.rooms.moderate(asha.authority, {
-          version,
-          commandId: randomUUID(),
-          roomId,
-          action: { kind: 'remove_member', personId: kenji.person.personId },
-        }),
-      );
+      await removeByOperator(roomId, kenji);
       expect(await markOf(ravi, general)).toBeUndefined();
       expect(await markOf(kenji, general)).toBeUndefined();
       expect(await markOf(asha, general)).toBe(String(spoken.messageSequence));
@@ -429,19 +443,11 @@ describe('the channel list, the people panel and the read marks (real PostgreSQL
 
   describe('who may read', () => {
     it('answers a stranger, a person who left and a person who was removed with the same shape as a room that is not there', async () => {
-      const { roomId, slug, general, people } = await gathering(3);
-      const [asha, ravi, kenji] = people as [Friend, Friend, Friend];
-      await makeModerator(world, slug, asha);
+      const { roomId, general, people } = await gathering(3);
+      const [, ravi, kenji] = people as [Friend, Friend, Friend];
       const stranger = await seedFriend(world.db, world.friends);
       unwrap(await world.rooms.leave(ravi.authority, { version, commandId: randomUUID(), roomId }));
-      unwrap(
-        await world.rooms.moderate(asha.authority, {
-          version,
-          commandId: randomUUID(),
-          roomId,
-          action: { kind: 'remove_member', personId: kenji.person.personId },
-        }),
-      );
+      await removeByOperator(roomId, kenji);
       const missing = randomUUID();
       const readsOf = async (person: Friend, id: string) => [
         unwrap(await world.rooms.channels(person.authority, { version, readId: randomUUID(), roomId: id })),
@@ -474,19 +480,21 @@ describe('the channel list, the people panel and the read marks (real PostgreSQL
       at(0);
       unwrap(await setPresence(world, asha, roomId));
       const panel = await membersOf(asha, roomId);
-      expect(panel.here).toEqual([{ person: asha.person, you: true }]);
+      expect(panel.here).toEqual([{ person: asha.person, you: true, joinedAt: expect.any(String) as string }]);
       expect(panel.notHere).toEqual([
-        { person: kenji.person, lastHere: { kind: 'today_hours', hours: 1 } },
-        { person: ravi.person, lastHere: { kind: 'days', days: 2 } },
-        { person: sana.person },
+        { person: kenji.person, lastHere: { kind: 'today_hours', hours: 1 }, joinedAt: expect.any(String) as string },
+        { person: ravi.person, lastHere: { kind: 'days', days: 2 }, joinedAt: expect.any(String) as string },
+        { person: sana.person, joinedAt: expect.any(String) as string },
       ]);
       expect(panel.memberCount).toBe(4);
       expect(panel.residents.map((resident) => [resident.name, resident.label, resident.blurb])).toEqual([
-        ['Nova', 'AI · Explainer', expect.any(String)],
-        ['Halley', 'AI · Skeptic', expect.any(String)],
+        ['Vega', 'AI · Explainer', expect.any(String)],
+        ['Rook', 'AI · Skeptic', expect.any(String)],
       ]);
-      // A time of day appears nowhere in the answer.
-      expect(JSON.stringify(panel)).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
+      // A time of day appears nowhere in the answer, but when each person joined (an engine room says "joined Tuesday").
+      expect(JSON.stringify(panel, (key, value: unknown) => (key === 'joinedAt' ? undefined : value))).not.toMatch(
+        /\d{4}-\d{2}-\d{2}T/,
+      );
     });
 
     it('moves a person from "here" to "not here" when they close the room, and keeps when they were last here', async () => {
@@ -502,12 +510,14 @@ describe('the channel list, the people panel and the read marks (real PostgreSQL
       unwrap(await setPresence(world, ravi, roomId, 'away'));
       const panel = await membersOf(asha, roomId);
       expect(panel.here.map((face) => face.person.handle)).toEqual([asha.person.handle]);
-      expect(panel.notHere).toEqual([{ person: ravi.person, lastHere: { kind: 'today_hours', hours: 1 } }]);
+      expect(panel.notHere).toEqual([
+        { person: ravi.person, lastHere: { kind: 'today_hours', hours: 1 }, joinedAt: expect.any(String) as string },
+      ]);
       // The time moves on and the step with it; closing a room that is already closed changes nothing.
       at(3 * HOUR);
       unwrap(await setPresence(world, ravi, roomId, 'away'));
       expect((await membersOf(asha, roomId)).notHere).toEqual([
-        { person: ravi.person, lastHere: { kind: 'today_hours', hours: 3 } },
+        { person: ravi.person, lastHere: { kind: 'today_hours', hours: 3 }, joinedAt: expect.any(String) as string },
       ]);
     });
 
@@ -521,14 +531,13 @@ describe('the channel list, the people panel and the read marks (real PostgreSQL
       unwrap(await setPresence(world, ravi, roomId, 'away'));
       world.clock.now = new Date(Date.UTC(2026, 11, 11, 9, 0, 0));
       expect((await membersOf(asha, roomId)).notHere).toEqual([
-        { person: ravi.person, lastHere: { kind: 'last_night' } },
+        { person: ravi.person, lastHere: { kind: 'last_night' }, joinedAt: expect.any(String) as string },
       ]);
     });
 
     it('leaves out a person the reader blocked, for the reader only, and a person who left or was removed', async () => {
-      const { roomId, slug, people } = await gathering(4);
+      const { roomId, people } = await gathering(4);
       const [asha, ravi, kenji, sana] = people as [Friend, Friend, Friend, Friend];
-      await makeModerator(world, slug, asha);
       for (const person of [asha, ravi, kenji, sana]) unwrap(await setPresence(world, person, roomId));
       unwrap(await friendCommand(world.friends, asha, ravi, 'block'));
       const blocker = await membersOf(asha, roomId);
@@ -539,14 +548,7 @@ describe('the channel list, the people panel and the read marks (real PostgreSQL
       expect((await membersOf(ravi, roomId)).here.map((face) => face.person.handle)).toContain(asha.person.handle);
       unwrap(await friendCommand(world.friends, asha, ravi, 'unblock'));
       unwrap(await world.rooms.leave(kenji.authority, { version, commandId: randomUUID(), roomId }));
-      unwrap(
-        await world.rooms.moderate(asha.authority, {
-          version,
-          commandId: randomUUID(),
-          roomId,
-          action: { kind: 'remove_member', personId: sana.person.personId },
-        }),
-      );
+      await removeByOperator(roomId, sana);
       at(10 * MINUTE);
       const after = await membersOf(asha, roomId);
       expect(JSON.stringify(after)).not.toContain(kenji.person.handle);

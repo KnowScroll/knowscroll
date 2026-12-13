@@ -1,6 +1,6 @@
 /**
  * What makes a row of the channel list "new", and where a read mark may go (Rooms v6). Pure rules over facts the store reads; no
- * database and no clock. The store has already left out what the reader cannot see: a message a moderator removed, a card that only
+ * database and no clock. The store has already left out what the reader cannot see: a message the operator hid, a card that only
  * points at a topic, a deleted account's tombstone, the reader's own words, and (for a reader whose AI is Off) what a resident said
  * on its own. So "newest" below is the newest thing that could be new to this reader.
  */

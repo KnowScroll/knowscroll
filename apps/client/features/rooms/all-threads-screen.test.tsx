@@ -2,7 +2,7 @@ import type * as React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { DisplayProvider } from '@knowscroll/ui';
 import { AllThreadsScreen } from './all-threads-screen';
-import { id, member, workspaceValue } from './room-fixtures';
+import { id, member, privateMember, privateRoom, workspaceValue } from './room-fixtures';
 import { RoomWorkspaceContext } from './room-workspace-context';
 
 const mockPush = jest.fn();
@@ -56,9 +56,9 @@ describe('all the threads of a room', () => {
   beforeEach(() => mockPush.mockClear());
 
   it('lists the discussions with the pinned one marked, with the sorts and tags that live only here, and opens one', async () => {
-    await wrap({ view: member({ discussions }) });
+    await wrap({ view: privateMember('maker', { discussions, room: { ...privateRoom, roomId: id(1) } }) });
     expect(screen.getByText('Threads')).toBeOnTheScreen();
-    expect(screen.getByText('Pinned by the moderator')).toBeOnTheScreen();
+    expect(screen.getByText('Pinned by the maker')).toBeOnTheScreen();
     expect(screen.getByText('Reel · started by Ravi · No replies yet')).toBeOnTheScreen();
     for (const sort of ['hot', 'new', 'unanswered']) expect(screen.getByTestId(`sort-${sort}`)).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId(`discussion-${id(11)}`));
@@ -70,11 +70,11 @@ describe('all the threads of a room', () => {
     expect(screen.getByText('Nothing here yet')).toBeOnTheScreen();
   });
 
-  it('offers to share and to start a topic while the room is open, and neither once it is paused', async () => {
+  it('offers to share and to start a topic while the room is open, and neither once it is closed', async () => {
     await wrap({ view: member() });
     expect(screen.getByRole('button', { name: 'Share into room' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'New topic' })).toBeOnTheScreen();
-    await wrap({ view: member({ canPost: false, room: { ...member().room, status: 'paused' } }) });
+    await wrap({ view: member({ canPost: false, room: { ...member().room, status: 'closed' } }) });
     expect(screen.queryByRole('button', { name: 'Share into room' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'New topic' })).toBeNull();
   });

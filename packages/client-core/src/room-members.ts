@@ -26,6 +26,30 @@ export function lastHereWords(lastHere: RoomLastHere | undefined): string | unde
   }
 }
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+const DAY_MS = 86_400_000;
+
+/**
+ * When a member joined an engine room, as coarse as the panel says it (V6_P07): "joined today", "joined yesterday", a weekday up to
+ * six days back ("joined Tuesday"), then a date ("joined 5 Dec", with the year when it is not this one). Days are the reader's own,
+ * so "yesterday" is their yesterday. A room that does not say, or a time that is not one, has no line.
+ */
+export function joinedWords(joinedAt: string | undefined, now: Date): string | undefined {
+  if (joinedAt === undefined) return undefined;
+  const joined = new Date(joinedAt);
+  if (Number.isNaN(joined.getTime())) return undefined;
+  const dayOf = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const daysAgo = Math.round((dayOf(now) - dayOf(joined)) / DAY_MS);
+  if (daysAgo <= 0) return 'joined today';
+  if (daysAgo === 1) return 'joined yesterday';
+  if (daysAgo <= 6) return `joined ${WEEKDAYS[joined.getDay()]!}`;
+  const date = `${String(joined.getDate())} ${MONTHS[joined.getMonth()]!}`;
+  return joined.getFullYear() === now.getFullYear()
+    ? `joined ${date}`
+    : `joined ${date} ${String(joined.getFullYear())}`;
+}
+
 /**
  * The current members who are not here now: the mention picker's "In this room". A room too big to list its members (the server
  * leaves `notHere` out) offers nobody here, and the people in sight in the conversation stay plain words.

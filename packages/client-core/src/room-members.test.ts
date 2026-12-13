@@ -2,7 +2,7 @@ import { ORPCError } from '@orpc/client';
 import { describe, expect, it } from 'vitest';
 import { problemDetails, type RoomMembers } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
-import { createRoomMembers, lastHereWords, peopleNotHere } from './room-members';
+import { createRoomMembers, joinedWords, lastHereWords, peopleNotHere } from './room-members';
 
 const id = (n: number) => `0199d000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const roomId = id(1);
@@ -33,7 +33,16 @@ const ready = (patch: Partial<Ready> = {}): Ready => ({
     { person: person(13, 'Kenji'), lastHere: { kind: 'days', days: 2 } },
     { person: person(14, 'Sana') },
   ],
-  residents: [{ inhabitant: 'explainer', name: 'Vega', label: 'AI · Explainer', blurb: 'Explores ideas with you' }],
+  residents: [
+    {
+      residentId: 'r1',
+      role: 'explainer',
+      colour: 'sun',
+      name: 'Vega',
+      label: 'AI · Explainer',
+      blurb: 'Explores ideas with you',
+    },
+  ],
   memberCount: 6,
   ...patch,
 });
@@ -70,6 +79,33 @@ describe('how long ago someone was last here, in words', () => {
 
   it('says nothing for a member who never opened the room', () => {
     expect(lastHereWords(undefined)).toBeUndefined();
+  });
+});
+
+describe('when someone joined, in words (V6_P07)', () => {
+  // Local times, as a person lives them: Saturday 12 December 2026, ten in the morning.
+  const now = new Date(2026, 11, 12, 10, 0);
+  const at = (month: number, day: number, hour = 21, year = 2026) => new Date(year, month, day, hour, 2).toISOString();
+
+  it.each([
+    [at(11, 12, 8), 'joined today'],
+    [at(11, 11), 'joined yesterday'],
+    [at(11, 10), 'joined Thursday'],
+    [at(11, 6), 'joined Sunday'],
+  ])('%s within the week names the weekday: "%s"', (joinedAt, words) => {
+    expect(joinedWords(joinedAt, now)).toBe(words);
+  });
+
+  it('says a date from a week on, with the year only when it is not this one', () => {
+    expect(joinedWords(at(11, 5), now)).toBe('joined 5 Dec');
+    expect(joinedWords(at(10, 2), now)).toBe('joined 2 Nov');
+    expect(joinedWords(at(11, 30, 21, 2025), now)).toBe('joined 30 Dec 2025');
+  });
+
+  it('says nothing for a room that does not say, a time in the future, or a time that is not one', () => {
+    expect(joinedWords(undefined, now)).toBeUndefined();
+    expect(joinedWords(at(11, 13), now)).toBe('joined today');
+    expect(joinedWords('not a time', now)).toBeUndefined();
   });
 });
 

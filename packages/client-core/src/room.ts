@@ -2,9 +2,9 @@ import type {
   NewDebate,
   QuestionAsked,
   RoomAiLevel,
+  RoomKitDraft,
   RoomListItem,
   RoomNotify,
-  RoomReports,
   RoomStation,
   RoomTopicItem,
   RoomTopicSort,
@@ -13,6 +13,7 @@ import type {
 } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
 import { TALK_QUERY_KEY } from './account-scope-socket';
+import { makeRoomLink, type MadeRoomLink } from './room-link-make';
 import { talkFailure } from './talk-failure';
 
 const VERSION = 'rooms.v1' as const;
@@ -34,20 +35,6 @@ export async function readRoomList(scope: AccountScope, newId: () => string): Pr
 export async function readRoomStations(scope: AccountScope, newId: () => string): Promise<readonly RoomStation[]> {
   const answer = await scope.api.rooms.stations({ version: VERSION, readId: newId() });
   return answer.stations;
-}
-
-/**
- * The reports on this room's messages, for a moderator (D-055): which message, why and how often. Never who
- * sent them or what they wrote. A failed request throws; `talkFailure` classifies it, and a person who is not
- * a moderator of the room gets the same refusal as a room that is not there.
- */
-export async function readRoomReports(
-  scope: AccountScope,
-  newId: () => string,
-  roomId: string,
-): Promise<RoomReports['reports']> {
-  const answer = await scope.api.rooms.reports({ version: VERSION, readId: newId(), roomId });
-  return answer.reports;
 }
 
 /**
@@ -88,8 +75,6 @@ export type StartDiscussion =
       readonly tag?: RoomTopicTag;
     };
 
-export type ModerateAction = { readonly kind: 'pause' } | { readonly kind: 'resume' };
-
 /** What a member changes about themselves in a room; each field on its own. */
 export interface RoomPreferencesChange {
   readonly aiLevel?: RoomAiLevel;
@@ -110,7 +95,7 @@ export interface RoomState {
   readonly view: Exclude<RoomView, { status: 'unavailable' }> | undefined;
   /** The last read did not arrive; what is shown may be out of date. */
   readonly offline: boolean;
-  /** A command (join, leave, start, moderate) is in flight. */
+  /** A command (join, leave, start) is in flight. */
   readonly working: boolean;
   /** The last command the server refused, so the screen can say it plainly; cleared by the next one. */
   readonly refused: boolean;
@@ -124,12 +109,36 @@ export interface RoomController {
   /** Joins the room. Returns whether the server accepted it; the room is read again either way. */
   readonly join: () => Promise<boolean>;
   readonly leave: () => Promise<boolean>;
-  /** A moderator pauses or resumes the room. */
-  readonly moderate: (action: ModerateAction) => Promise<boolean>;
   /** Starts a discussion and returns its ID; `undefined` when the server refused or could not be reached. */
   readonly startDiscussion: (start: StartDiscussion) => Promise<string | undefined>;
   /** A member invites a friend by their public person ID. */
   readonly invite: (friendPersonId: string) => Promise<boolean>;
+  /**
+   * The maker of a private room renames it. The room and Talk's list are read again, so the header and the row change. Returns
+   * whether the server accepted it.
+   */
+  readonly rename: (name: string) => Promise<boolean>;
+  /** The maker changes a private room's look; the room and Talk's list are read again. Returns whether it was accepted. */
+  readonly setLook: (look: RoomKitDraft) => Promise<boolean>;
+  /** The maker turns invitations by other members on or off; the view shows the new setting as soon as it is accepted. */
+  readonly setInvitesOpen: (open: boolean) => Promise<boolean>;
+  /** The maker removes a person from a private room; the room is read again. Returns whether it was accepted. */
+  readonly removeMember: (personId: string) => Promise<boolean>;
+  /**
+   * Makes the member's invite link, replacing their own earlier one, and reads the room again so the view says when it ends. The
+   * secret is only in the answer: the room shows it once, and nothing here keeps it.
+   */
+  readonly createLink: () => Promise<MadeRoomLink>;
+  /**
+   * Stops links: the maker stops every link of the room, any other member their own. The room is read again. Returns whether it was
+   * accepted.
+   */
+  readonly stopLinks: () => Promise<boolean>;
+  /**
+   * The maker deletes a private room for everyone. Talk's list is read again; the room is not (it is gone). Returns whether it was
+   * accepted.
+   */
+  readonly deleteRoom: () => Promise<boolean>;
   /**
    * Changes the member's own AI level, keep-out choice, notifications or notice mark. The room's own settings in the view change
    * as soon as the server accepts it, and Talk's room list is read again. Returns whether it was accepted.
@@ -252,13 +261,6 @@ export function createRoom(options: RoomOptions): RoomController {
       if (accepted !== undefined) await load();
       return accepted !== undefined;
     },
-    async moderate(action) {
-      const accepted = await command(`moderate:${action.kind}`, (commandId) =>
-        scope.api.rooms.moderate({ version: VERSION, commandId, roomId, action }),
-      );
-      if (accepted !== undefined) await load();
-      return accepted !== undefined;
-    },
     async startDiscussion(start) {
       const created = await command(`start:${JSON.stringify(start)}`, (commandId) =>
         scope.api.rooms.createDiscussion({ version: VERSION, commandId, roomId, start }),
@@ -272,12 +274,72 @@ export function createRoom(options: RoomOptions): RoomController {
       );
       return accepted !== undefined;
     },
+    async rename(name) {
+      const accepted = await command(`rename:${name}`, (commandId) =>
+        scope.api.rooms.rename({ version: VERSION, commandId, roomId, name }),
+      );
+      if (accepted === undefined) return false;
+      void scope.queryClient.invalidateQueries({ queryKey: roomListKey(scope) });
+      await load();
+      return true;
+    },
+    async setLook(look) {
+      const accepted = await command(`look:${JSON.stringify(look)}`, (commandId) =>
+        scope.api.rooms.setLook({ version: VERSION, commandId, roomId, look }),
+      );
+      if (accepted === undefined) return false;
+      void scope.queryClient.invalidateQueries({ queryKey: roomListKey(scope) });
+      await load();
+      return true;
+    },
+    async setInvitesOpen(open) {
+      const accepted = await command(`invites-open:${String(open)}`, (commandId) =>
+        scope.api.rooms.setInvitesOpen({ version: VERSION, commandId, roomId, open }),
+      );
+      if (accepted === undefined) return false;
+      if (state.view?.status === 'member') publish({ view: { ...state.view, invitesOpen: accepted.open } });
+      return true;
+    },
+    async removeMember(personId) {
+      const accepted = await command(`remove:${personId}`, (commandId) =>
+        scope.api.rooms.removeMember({ version: VERSION, commandId, roomId, personId }),
+      );
+      if (accepted !== undefined) await load();
+      return accepted !== undefined;
+    },
+    async createLink() {
+      if (state.working) return { status: 'failed' };
+      publish({ working: true, refused: false });
+      const made = await makeRoomLink(scope, newId, roomId);
+      publish({ working: false });
+      if (made.status === 'made') await load();
+      return made;
+    },
+    async stopLinks() {
+      const accepted = await command('stop-links', (commandId) =>
+        scope.api.rooms.revokeLink({ version: VERSION, commandId, roomId }),
+      );
+      if (accepted !== undefined) await load();
+      return accepted !== undefined;
+    },
+    async deleteRoom() {
+      const accepted = await command('delete', (commandId) =>
+        scope.api.rooms.deleteRoom({ version: VERSION, commandId, roomId }),
+      );
+      if (accepted === undefined) return false;
+      void scope.queryClient.invalidateQueries({ queryKey: roomListKey(scope) });
+      return true;
+    },
     async setPreferences(change) {
       const accepted = await command(`preferences:${JSON.stringify(change)}`, (commandId) =>
         scope.api.rooms.preferences({ version: VERSION, commandId, roomId, ...change }),
       );
       if (accepted === undefined) return false;
-      if (state.view?.status === 'member') publish({ view: { ...state.view, you: accepted.you } });
+      if (state.view?.status === 'member') {
+        // The answer is the member's settings; their link is not one, so the view's own is kept.
+        const { link } = state.view.you;
+        publish({ view: { ...state.view, you: { ...accepted.you, ...(link === undefined ? {} : { link }) } } });
+      }
       // Talk's room row shows the Notifications setting too (a muted mark, an unread count): read the list again.
       void scope.queryClient.invalidateQueries({ queryKey: roomListKey(scope) });
       return true;

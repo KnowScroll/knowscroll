@@ -14,7 +14,14 @@ import type {
   StoredMention,
   WindowMessage,
 } from '../application/ports.js';
-import { contributionKindOf, discussionKindOf, inhabitantOf, messageTriggerOf, topicTagOf } from './columns.js';
+import {
+  contributionKindOf,
+  discussionKindOf,
+  messageTriggerOf,
+  reelCardOf,
+  residentIdOf,
+  topicTagOf,
+} from './columns.js';
 
 interface DiscussionColumns {
   discussion_id: string;
@@ -86,7 +93,7 @@ interface MessageColumns {
   recorded_at: Date | string;
   hidden_at: Date | null;
   author_account_id: string | null;
-  inhabitant: string | null;
+  resident_id: string | null;
   ai_kind: string | null;
   body_text: string | null;
   asset_id: string | null;
@@ -95,6 +102,8 @@ interface MessageColumns {
   trigger: string | null;
   topic_discussion_id: string | null;
   reply_to_sequence: string | null;
+  reel_card: string | null;
+  reel_asked_by: string | null;
 }
 
 const MESSAGE_COLUMNS = [
@@ -105,7 +114,7 @@ const MESSAGE_COLUMNS = [
   'recorded_at',
   'hidden_at',
   'author_account_id',
-  'inhabitant',
+  'resident_id',
   'ai_kind',
   'body_text',
   'asset_id',
@@ -114,6 +123,8 @@ const MESSAGE_COLUMNS = [
   'trigger',
   'topic_discussion_id',
   'reply_to_sequence',
+  'reel_card',
+  'reel_asked_by',
 ] as const;
 
 const messageOf = (row: MessageColumns): MessageRow => ({
@@ -124,7 +135,7 @@ const messageOf = (row: MessageColumns): MessageRow => ({
   recordedAt: new Date(row.recorded_at),
   hidden: row.hidden_at !== null,
   authorAccountId: row.author_account_id,
-  inhabitant: row.inhabitant === null ? null : inhabitantOf(row.inhabitant),
+  residentId: row.resident_id === null ? null : residentIdOf(row.resident_id),
   aiKind: row.ai_kind === null ? null : contributionKindOf(row.ai_kind),
   text: row.body_text,
   content:
@@ -135,6 +146,8 @@ const messageOf = (row: MessageColumns): MessageRow => ({
   trigger: row.trigger === null ? null : messageTriggerOf(row.trigger),
   topicDiscussionId: row.topic_discussion_id,
   replyToSequence: row.reply_to_sequence === null ? null : Number(row.reply_to_sequence),
+  reelCard: row.reel_card === null ? null : reelCardOf(row.reel_card),
+  reelAskedBy: row.reel_asked_by,
 });
 
 const trxOf = (lock: RoomLock): Transaction<Database> => sharedTransactionOf(lock.shared);
@@ -249,7 +262,7 @@ export const discussionStore: DiscussionStore = {
       useful_count: string;
       answered: boolean;
       last_account: string | null;
-      last_inhabitant: string | null;
+      last_resident: string | null;
     }>`
       select discussion.discussion_id,
         -- The counter is every message ever appended; the removed ones and the cards are few and indexed, so this is not a
@@ -267,10 +280,10 @@ export const discussionStore: DiscussionStore = {
           where message.discussion_id = discussion.discussion_id and message.hidden_at is null
             and message.author_account_id is not null
             and message.author_account_id is distinct from discussion.started_by_account_id) as answered,
-        newest.author_account_id as last_account, newest.inhabitant as last_inhabitant
+        newest.author_account_id as last_account, newest.resident_id as last_resident
       from rooms.discussions discussion
       left join lateral (
-        select message.author_account_id, message.inhabitant from rooms.messages message
+        select message.author_account_id, message.resident_id from rooms.messages message
         where message.discussion_id = discussion.discussion_id and message.hidden_at is null
           and message.topic_discussion_id is null
           and (message.author_account_id is not null or message.author_kind = 'ai')
@@ -289,8 +302,8 @@ export const discussionStore: DiscussionStore = {
           lastReplyBy:
             row.last_account !== null
               ? { accountId: row.last_account }
-              : row.last_inhabitant !== null
-                ? { inhabitant: inhabitantOf(row.last_inhabitant) }
+              : row.last_resident !== null
+                ? { residentId: residentIdOf(row.last_resident) }
                 : undefined,
         },
       ]),
@@ -310,7 +323,7 @@ export const discussionStore: DiscussionStore = {
         'message.recorded_at',
         'message.hidden_at',
         'message.author_account_id',
-        'message.inhabitant',
+        'message.resident_id',
         'message.ai_kind',
         'message.body_text',
         'message.asset_id',
@@ -319,9 +332,13 @@ export const discussionStore: DiscussionStore = {
         'message.trigger',
         'message.topic_discussion_id',
         'message.reply_to_sequence',
+        'message.reel_card',
+        'message.reel_asked_by',
       ])
       .where('discussion.room_id', '=', lock.roomId)
       .where('message.hidden_at', 'is', null)
+      // A card the Reel queue posted is nobody's words: a window of what was said leaves it out.
+      .where('message.author_kind', '!=', 'system')
       .where('message.recorded_at', '>', query.after)
       .where('message.recorded_at', '<=', query.through)
       .where((eb) => eb.or([eb('message.body_text', 'is not', null), eb('message.asset_id', 'is not', null)]))
@@ -504,7 +521,7 @@ export const discussionStore: DiscussionStore = {
           ? {
               ...common,
               author_kind: 'ai',
-              inhabitant: message.inhabitant,
+              resident_id: message.residentId,
               ai_kind: message.aiKind,
               body_text: message.text,
               trigger: message.trigger ?? null,
@@ -576,9 +593,10 @@ export const discussionStore: DiscussionStore = {
     if (row === undefined) return undefined;
     // A resident's message has no account and is not a tombstone; a person's message with no account is one (D-051's erasure).
     const tombstone = row.author_kind === 'person' && row.author_account_id === null;
+    // A card the Reel queue posted has no words and no author to answer, as a topic card has none.
     return {
       sequence: Number(row.sequence),
-      removed: row.hidden_at !== null || tombstone || row.topic_discussion_id !== null,
+      removed: row.hidden_at !== null || tombstone || row.topic_discussion_id !== null || row.author_kind === 'system',
       authorAccountId: row.author_account_id,
     };
   },
@@ -686,36 +704,8 @@ export const discussionStore: DiscussionStore = {
       const place = { sequence: Number(row.message_sequence), start: row.start_at, length: row.length };
       if (row.account_id !== null) return [{ kind: 'person', accountId: row.account_id, ...place }];
       // The column holds the resident's role, which the room's cast maps to a name when the message is read.
-      return row.resident === null ? [] : [{ kind: 'resident', residentId: inhabitantOf(row.resident), ...place }];
+      return row.resident === null ? [] : [{ kind: 'resident', residentId: residentIdOf(row.resident), ...place }];
     });
-  },
-
-  async locate(lock, messageIds) {
-    if (messageIds.length === 0) return new Map();
-    const rows = await trxOf(lock)
-      .selectFrom('rooms.messages as message')
-      .innerJoin('rooms.discussions as discussion', 'discussion.discussion_id', 'message.discussion_id')
-      .select([
-        'message.message_id',
-        'message.sequence',
-        'discussion.discussion_id',
-        'discussion.title',
-        'discussion.title_derived',
-      ])
-      .where('discussion.room_id', '=', lock.roomId)
-      .where('message.message_id', 'in', [...messageIds])
-      .execute();
-    return new Map(
-      rows.map((row) => [
-        row.message_id,
-        {
-          discussionId: row.discussion_id,
-          discussionTitle: row.title,
-          titleDerived: row.title_derived,
-          sequence: Number(row.sequence),
-        },
-      ]),
-    );
   },
 
   async messageInRoom(lock, messageId) {
@@ -731,7 +721,7 @@ export const discussionStore: DiscussionStore = {
         'message.recorded_at',
         'message.hidden_at',
         'message.author_account_id',
-        'message.inhabitant',
+        'message.resident_id',
         'message.ai_kind',
         'message.body_text',
         'message.asset_id',
@@ -740,28 +730,13 @@ export const discussionStore: DiscussionStore = {
         'message.trigger',
         'message.topic_discussion_id',
         'message.reply_to_sequence',
+        'message.reel_card',
+        'message.reel_asked_by',
       ])
       .where('discussion.room_id', '=', lock.roomId)
       .where('message.message_id', '=', messageId)
       .executeTakeFirst();
     return row === undefined ? undefined : { discussionId: row.discussion_id, message: messageOf(row) };
-  },
-
-  async setHidden(lock, discussionId, messageId, hiddenAt) {
-    const trx = trxOf(lock);
-    const bumped = await trx
-      .updateTable('rooms.discussions')
-      .set({ last_change_sequence: sql`last_change_sequence + 1` })
-      .where('discussion_id', '=', discussionId)
-      .where('room_id', '=', lock.roomId)
-      .returning('last_change_sequence')
-      .executeTakeFirstOrThrow();
-    await trx
-      .updateTable('rooms.messages')
-      .set({ hidden_at: hiddenAt, change_sequence: bumped.last_change_sequence })
-      .where('discussion_id', '=', discussionId)
-      .where('message_id', '=', messageId)
-      .execute();
   },
 
   async saveSnippet(lock, messageId, anchor) {

@@ -39,14 +39,14 @@ function Residents({
     <View style={styles.residents} role="group" accessibilityLabel="Residents of this room" testID="feed-residents">
       {residents.map((resident) => (
         <Pressable
-          key={resident.inhabitant}
+          key={resident.residentId}
           role="button"
           accessibilityLabel={`${resident.name}, ${resident.label.replace(/\s·\s/g, ', ')}. Open profile`}
           onPress={() => onOpen(resident)}
           style={styles.resident}
-          testID={`feed-resident-${resident.inhabitant}`}
+          testID={`feed-resident-${resident.residentId}`}
         >
-          {identity === undefined ? null : <ResidentMark kit={identity.kit} resident={resident.inhabitant} />}
+          {identity === undefined ? null : <ResidentMark kit={identity.kit} resident={resident} />}
           <Text variant="ui">{resident.name}</Text>
           <AiLabel label={resident.label} />
         </Pressable>

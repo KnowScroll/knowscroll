@@ -35,6 +35,8 @@ function fake(
     text?: string;
     blocked?: readonly string[];
     people?: readonly { accountId: string; person: typeof omar }[];
+    /** The names the residents in play have in the room now. */
+    residents?: Readonly<Record<string, string>>;
     markedCount?: number;
   } = {},
 ): Fake {
@@ -49,6 +51,8 @@ function fake(
       : {
           roomName: 'Black Hole Hours',
           text: ref.kind === 'mention' ? (options.text ?? '@Mira did   Part 2\nyet?') : undefined,
+          // Rooms names a resident by what the room calls it now.
+          ...(ref.actorResident === null ? {} : { residentName: options.residents?.[ref.actorResident] ?? undefined }),
         };
   const ports: NoticePorts = {
     withScope: (_authority, work) => work(scope).then((value) => ({ kind: 'entered' as const, value })),
@@ -117,6 +121,7 @@ const unread = (n: number, roomId = id(3), actorAccountId: string | null = id(70
   roomId,
   discussionId: id(4),
   messageSequence: n,
+  actorResident: null,
   createdAt: new Date(NOW.getTime() - n * 1000),
   actorAccountId,
 });
@@ -130,7 +135,7 @@ describe('leaving notices', () => {
       [
         { ...base, accountId: id(10), actor: { kind: 'person', accountId: id(70) } },
         { ...base, accountId: id(11), actor: { kind: 'person', accountId: id(70) } },
-        { ...base, accountId: id(10), messageSequence: 8, actor: { kind: 'resident', residentId: 'explainer' } },
+        { ...base, accountId: id(10), messageSequence: 8, actor: { kind: 'resident', residentId: 'r1' } },
       ],
       NOW,
     );
@@ -214,12 +219,24 @@ describe('the list of notices', () => {
     expect(result.kind === 'ok' && NoticeSchema.safeParse(result.value.items[0]).success).toBe(true);
   });
 
-  it('shows a resident as the actor of its own mention', async () => {
-    const result = await list(fake({ stored: [stored(1, { actorAccountId: null, actorResident: 'explainer' })] }));
+  it('shows a resident as the actor of its own mention, by the name the room gives it', async () => {
+    const result = await list(
+      fake({
+        stored: [stored(1, { actorAccountId: null, actorResident: 'r2' })],
+        residents: { r2: 'Rook' },
+      }),
+    );
     expect(result).toMatchObject({
       kind: 'ok',
-      value: { items: [{ actor: { kind: 'resident', residentId: 'explainer' } }] },
+      value: { items: [{ actor: { kind: 'resident', residentId: 'r2', name: 'Rook' } }] },
     });
+    expect(result.kind === 'ok' && NoticeSchema.safeParse(result.value.items[0]).success).toBe(true);
+  });
+
+  it('names no actor for a resident that has left the room, and still shows the notice', async () => {
+    const result = await list(fake({ stored: [stored(1, { actorAccountId: null, actorResident: 'r2' })] }));
+    expect(result.kind === 'ok' && result.value.items).toHaveLength(1);
+    expect(result.kind === 'ok' && result.value.items[0]).not.toHaveProperty('actor');
   });
 
   it('leaves out a notice that may not be shown, one about a person the reader blocked and one about a person with no public profile', async () => {

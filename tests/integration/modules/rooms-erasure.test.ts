@@ -10,6 +10,7 @@ import { eraseCurrentAccount, exportCurrentPerson } from '@knowscroll/backend/er
 import { createBoss } from '@knowscroll/backend/infrastructure/jobs';
 import { makeWithPersonalScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import { deleteAccountFor } from '@knowscroll/backend/modules/identity/nest-providers';
+import { engineOperator } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { openToEveryone } from '../support/audience.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureModel } from '../support/fixture-model.js';
@@ -19,7 +20,7 @@ import {
   ask,
   joined,
   joinRoom,
-  makeModerator,
+  makePrivateRoom,
   markUseful,
   memberView,
   readDiscussion,
@@ -28,12 +29,13 @@ import {
   seedRoom,
   setPreferences,
   setPresence,
+  earnPresence,
   startTopic,
   startTopicFrom,
   unwrap,
   type RoomWorld,
 } from '../support/rooms.js';
-import { seedFriend, type Friend } from '../support/talk.js';
+import { befriend, seedFriend, type Friend } from '../support/talk.js';
 import { seedReel } from '../support/thread-fixtures.js';
 
 const version = 'rooms.v1' as const;
@@ -253,7 +255,11 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     unwrap(await setPresence(world, person, roomId));
     unwrap(await setPresence(world, person, roomId, 'away'));
     // Before the Clear another member reads how long ago the person was here.
-    expect(await notHereOf(watcher!, roomId, person)).toEqual({ person: person.person, lastHere: someStep });
+    expect(await notHereOf(watcher!, roomId, person)).toEqual({
+      person: person.person,
+      joinedAt: someText,
+      lastHere: someStep,
+    });
     expect(await countOf('rooms.room_presence', 'account_id', person.accountId)).toBe(1);
 
     await clearRecordingPerson(database, boss, person);
@@ -263,13 +269,17 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     expect(view.you).toMatchObject({ aiLevel: 'off', keepOut: true });
     expect(await countOf('rooms.room_presence', 'account_id', person.accountId)).toBe(0);
     expect(await countOf('rooms.members', 'account_id', person.accountId)).toBe(1);
-    expect(await notHereOf(watcher!, roomId, person)).toEqual({ person: person.person });
+    expect(await notHereOf(watcher!, roomId, person)).toEqual({ person: person.person, joinedAt: someText });
 
     // A fresh lease works again: they are here, and when they close the room the step comes back.
     unwrap(await setPresence(world, cleared, roomId));
     expect(await countOf('rooms.room_presence', 'account_id', person.accountId)).toBe(1);
     unwrap(await setPresence(world, cleared, roomId, 'away'));
-    expect(await notHereOf(watcher!, roomId, person)).toEqual({ person: person.person, lastHere: someStep });
+    expect(await notHereOf(watcher!, roomId, person)).toEqual({
+      person: person.person,
+      joinedAt: someText,
+      lastHere: someStep,
+    });
   });
 
   it('keeps the room through a Clear and cancels only the asks that were waiting', async () => {
@@ -322,6 +332,9 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     unwrap(await say(residents, person, roomId, general, 'Why do we have seasons at all?'));
     const check = residents.castChecks.at(-1)!;
     residents.clock.now = check.startAfter!;
+    // The person is in the room when the check runs (a resident wakes only while someone is), and the room has earned what it spends.
+    unwrap(await setPresence(residents, person, roomId));
+    await earnPresence(residents, roomId, 100);
     await residents.decide()(check.job);
     const turn = () =>
       residents.db
@@ -419,7 +432,7 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     await sql`
       insert into rooms.summaries (summary_id, room_id, window_no, resident, state, covers_from, covers_through, body,
         created_at, settled_at, role_version, prompt_version, model, dispatched)
-      values (${summaryId}::uuid, ${roomId}::uuid, 1, 'skeptic', 'ready', ${from}, ${through},
+      values (${summaryId}::uuid, ${roomId}::uuid, 1, 'r2', 'ready', ${from}, ${through},
         'People compared notes about a claim.', ${through}, ${through}, 'away.1', 'hp2', 'fixture-model-v1', true)`.execute(
       world.db,
     );
@@ -547,15 +560,15 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
   });
 
   describe('the notice of an answer to a question left for people (D-242)', () => {
-    /** A member who left a question and was told of an answer, in a room with a moderator and an answerer. */
+    /** A member who left a question and was told of an answer, in a room with an answerer and a bystander. */
     async function askedAndAnswered() {
-      const { roomId, slug } = await seedRoom(world);
+      const { roomId } = await seedRoom(world);
       const asker = await namedPerson();
       const answerer = await seedFriend(world.db, world.friends);
-      const moderator = await seedFriend(world.db, world.friends);
-      await makeModerator(world, slug, moderator);
+      const bystander = await seedFriend(world.db, world.friends);
       unwrap(await joinRoom(world, asker, roomId));
       unwrap(await joinRoom(world, answerer, roomId));
+      unwrap(await joinRoom(world, bystander, roomId));
       const left = unwrap(
         await world.rooms.leaveQuestion(asker.authority, {
           version,
@@ -576,7 +589,7 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
           noticed: true,
         }),
       );
-      return { roomId, asker, moderator, discussionId: left.discussionId };
+      return { roomId, asker, bystander, discussionId: left.discussionId };
     }
     const noticeOf = async (discussionId: string) =>
       world.db
@@ -587,7 +600,7 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     const SWITCHED_OFF = { notify_answer: false, answer_noticed_at: null };
 
     it('is in the asker’s own file with the switch and the marker, and in no one else’s', async () => {
-      const { asker, discussionId, moderator } = await askedAndAnswered();
+      const { asker, discussionId, bystander } = await askedAndAnswered();
       expect((await noticeOf(discussionId)).notify_answer).toBe(true);
       expect((await noticeOf(discussionId)).answer_noticed_at).toBeInstanceOf(Date);
       const exportFor = async (person: Friend) => {
@@ -601,10 +614,10 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
       expect(own.discussionsStarted).toHaveLength(1);
       expect(own.discussionsStarted[0]).toMatchObject({ tellMeWhenAPersonAnswers: true });
       expect(typeof own.discussionsStarted[0]?.['answerNoticedAt']).toBe('string');
-      expect(JSON.stringify(await exportFor(moderator))).not.toContain('tellMeWhenAPersonAnswers');
+      expect(JSON.stringify(await exportFor(bystander))).not.toContain('tellMeWhenAPersonAnswers');
     });
 
-    it('ends when the asker leaves, and when a moderator removes them, and the topic stays', async () => {
+    it('ends when the asker leaves, and when the operator removes them, and the topic stays', async () => {
       const left = await askedAndAnswered();
       unwrap(await world.rooms.leave(left.asker.authority, { version, commandId: randomUUID(), roomId: left.roomId }));
       expect(await noticeOf(left.discussionId)).toMatchObject({
@@ -613,14 +626,13 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
       });
 
       const removed = await askedAndAnswered();
-      unwrap(
-        await world.rooms.moderate(removed.moderator.authority, {
-          version,
-          commandId: randomUUID(),
+      expect(
+        await engineOperator(world.db).removePerson({
           roomId: removed.roomId,
-          action: { kind: 'remove_member', personId: removed.asker.person.personId },
+          accountId: removed.asker.accountId,
+          now: world.clock.now,
         }),
-      );
+      ).toBe('removed');
       expect(await noticeOf(removed.discussionId)).toMatchObject(SWITCHED_OFF);
     });
 
@@ -672,7 +684,7 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     unwrap(await joinRoom(world, person, roomId));
     unwrap(await joinRoom(world, staying, roomId));
     const discussionId = (await memberView(world, person, roomId)).general.discussionId;
-    const first = unwrap(await say(world, staying, roomId, discussionId, 'first words, for @fixture and @vega'));
+    const first = unwrap(await say(world, staying, roomId, discussionId, 'first words, for @fixture and @nobody'));
     const second = unwrap(await say(world, person, roomId, discussionId, '@staying I agree'));
     const third = unwrap(await say(world, staying, roomId, discussionId, 'thanks'));
     const sequenceOf = async (messageId: string) =>
@@ -858,6 +870,73 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
       where name = 'rooms.summarise' and data ->> 'universeId' = ${universeId}`.execute(database.db);
     return Number(row.rows[0]?.n ?? 0);
   }
+
+  it('takes the rooms of two accounts deleted at once in one order, so neither waits on the other in a circle', async () => {
+    // B makes two private rooms and sits in both. A sits in the higher one and wrote in the lower one before leaving it. Taken in
+    // two statements (private rooms first, then the rooms written in), A held the higher room and waited for the lower, while B held
+    // the lower and waited for the higher: a deadlock. One pass in id order cannot cross.
+    const leaver = await namedPerson();
+    const maker = await namedPerson();
+    await befriend(world.friends, maker, leaver);
+    const [low, high] = [
+      await makePrivateRoom(world, maker, { name: 'Lower room', friends: [leaver] }),
+      await makePrivateRoom(world, maker, { name: 'Higher room', friends: [leaver] }),
+    ].sort() as [string, string];
+    unwrap(await joinRoom(world, leaver, low));
+    unwrap(await joinRoom(world, leaver, high));
+    const general = (await memberView(world, leaver, low)).general.discussionId;
+    unwrap(await say(world, leaver, low, general, 'words in a room the person then left'));
+    unwrap(await world.rooms.leave(leaver.authority, { version, commandId: randomUUID(), roomId: low }));
+
+    const deleting = deleteAccountFor(database.db, boss, {
+      eraseAccountData: eraseCurrentAccount,
+      lockTimeoutMs: 5_000,
+    });
+    const leaverReceipt = randomUUID();
+    const makerReceipt = randomUUID();
+    expect((await deleting.request(leaver.authority, { receiptId: leaverReceipt })).kind).toBe('accepted');
+    expect((await deleting.request(maker.authority, { receiptId: makerReceipt })).kind).toBe('accepted');
+
+    // Hold the lower room so both deletions queue for it, the maker's first: that is the order that crosses.
+    let release!: () => void;
+    let held!: () => void;
+    const holding = new Promise<void>((resolve) => (release = resolve));
+    const isHeld = new Promise<void>((resolve) => (held = resolve));
+    const blocker = world.db.transaction().execute(async (trx) => {
+      await sql`select 1 from rooms.rooms where room_id = ${low}::uuid for update`.execute(trx);
+      held();
+      await holding;
+    });
+    await isHeld;
+    const waiting = async (atLeast: number) => {
+      for (let attempt = 0; attempt < 200; attempt++) {
+        const row = await sql<{ n: string }>`select count(*)::text as n from pg_stat_activity
+          where datname = current_database() and wait_event_type = 'Lock' and pid <> pg_backend_pid()`.execute(
+          world.db,
+        );
+        if (Number(row.rows[0]?.n ?? 0) >= atLeast) return;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      throw new Error('the deletions never queued for the held room');
+    };
+    const makerDone = deleting.process({ v: 1, deletionId: makerReceipt });
+    await waiting(1);
+    const leaverDone = deleting.process({ v: 1, deletionId: leaverReceipt });
+    await waiting(2);
+    release();
+    await blocker;
+    expect(await Promise.all([makerDone, leaverDone])).toEqual(['completed', 'completed']);
+    // Nobody was left in either room, so both are deleted and name no one.
+    const rows = await world.db
+      .selectFrom('rooms.rooms')
+      .select(['status', 'maker_account_id'])
+      .where('room_id', 'in', [low, high])
+      .execute();
+    expect(rows).toEqual([
+      { status: 'deleted', maker_account_id: null },
+      { status: 'deleted', maker_account_id: null },
+    ]);
+  });
 
   async function castJobsOf(universeId: string): Promise<number> {
     const row = await sql<{ n: string }>`select count(*)::text as n from pgboss.job

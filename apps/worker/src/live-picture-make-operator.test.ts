@@ -226,6 +226,10 @@ describe('content live-picture make: what it refuses before it spends', () => {
       [...make, '--best', '0'],
       [...make, '--rounds', '5'],
       [...make, '--rounds', '-1'],
+      [...make, '--judge-fix', '2'],
+      [...make, '--judge-fix', 'yes'],
+      [...make, '--judge-fix'],
+      ['content', 'live-picture', 'candidates', '--judge-fix', '0'],
       [...make, '--limit', '3'],
       [...make, '--save-dir'],
       [...make, '--save-dir', ' '],
@@ -400,13 +404,89 @@ describe('content live-picture make: a run with the ports faked', () => {
     const fake = fakes({ total: 5 });
     const out = await run(make, ENV, fake);
     expect(out.code).toBe(2);
+    // The judge-fix round was tried (the fake gives the same program and the same total back): the earlier one is kept.
     expect(out.printed[0]).toMatchObject({
       result: 'not_stored',
       decision: 'below_gate',
       gate: { total: 6, passed: false },
-      why: 'the best judged total was 5 of 10, below the gate of 6: the fixed picture stays',
+      why: 'the best judged total was 5 of 10, below the gate of 6 (a judge-fix round was tried: its program did not score higher, so the earlier one was kept): the fixed picture stays',
     });
     expect(fake.store).not.toHaveBeenCalled();
+  });
+
+  it('with --judge-fix 0 does not ask for the extra round, and the line says why', async () => {
+    const fake = fakes({ total: 5 });
+    const out = await run([...make, '--judge-fix', '0'], ENV, fake);
+    expect(out.code).toBe(2);
+    expect(fake.write).toHaveBeenCalledTimes(3);
+    expect(fake.judge).toHaveBeenCalledTimes(3);
+    expect(out.printed[0]).toMatchObject({
+      decision: 'below_gate',
+      why: 'the best judged total was 5 of 10, below the gate of 6: the fixed picture stays',
+      judgeFix: { requested: false, why: 'off', faultsPerRound: [] },
+    });
+  });
+
+  it('asks for the extra round by default, stores a clean program that scores higher, and prints the round: scores, the program that won, the requests and tokens it added', async () => {
+    const fake = fakes();
+    // The three attempts score 5; the judge-fix program (the fourth judgement) scores 8.
+    const judgment = (total: number, scores: Record<string, number>) =>
+      Promise.resolve({
+        kind: 'judged' as const,
+        verdict: { scores, total, fixes: ['enlarge the labels'] },
+        usage: { requests: 1, inputTokens: 3_000, outputTokens: 400 },
+      });
+    const five = { mechanism: 1, labels: 1, follows: 1, readable: 1, plate: 1 };
+    fake.judge
+      .mockReturnValueOnce(judgment(5, five))
+      .mockReturnValueOnce(judgment(5, five))
+      .mockReturnValueOnce(judgment(5, five))
+      .mockReturnValueOnce(judgment(8, { mechanism: 2, labels: 2, follows: 2, readable: 1, plate: 1 }));
+    const out = await run(make, ENV, fake);
+    expect(out.code).toBe(0);
+    expect(fake.write).toHaveBeenCalledTimes(4);
+    expect(fake.judge).toHaveBeenCalledTimes(4);
+    expect(fake.store).toHaveBeenCalledWith(
+      expect.objectContaining({
+        judgeScore: 8,
+        judgeNotes:
+          'strict judge (best of 3, after one judge-fix round that scored higher than the first program): mechanism=2 labels=2 follows=2 readable=1 plate=1 total=8 of 10, gate 6. Fix: enlarge the labels',
+      }),
+    );
+    const line = out.printed[0] as Record<string, unknown>;
+    expect(line).toMatchObject({
+      result: 'stored',
+      decision: 'store',
+      scores: [5, 5, 5],
+      winner: { attempt: 1, source: 'judge-fix', total: 8 },
+      judgeFix: {
+        requested: true,
+        why: 'better',
+        fixed: { attempt: 1, total: 5 },
+        fixes: 1,
+        faultsPerRound: [0],
+        clean: true,
+        score: 8,
+        scores: { mechanism: 2, labels: 2, follows: 2, readable: 1, plate: 1 },
+        kept: 'judge-fix',
+        usage: {
+          writer: { requests: 1, inputTokens: 8_000, outputTokens: 9_000 },
+          judge: { requests: 1, inputTokens: 3_000, outputTokens: 400 },
+        },
+      },
+    });
+    // The totals include the round: 3 attempts and the round.
+    expect(line['usage']).toMatchObject({
+      writer: { requests: 4, inputTokens: 32_000, outputTokens: 36_000 },
+      judge: { requests: 4, inputTokens: 12_000, outputTokens: 1_600 },
+    });
+    // The fake's writer was asked once with the judge's fixes.
+    const asked = fake.write.mock.calls as unknown as [{ judgeFix?: { fixes: string[]; total: number } }][];
+    expect(asked.filter(([request]) => request.judgeFix !== undefined)).toHaveLength(1);
+    expect(asked.find(([request]) => request.judgeFix !== undefined)?.[0].judgeFix).toMatchObject({
+      fixes: ['enlarge the labels'],
+      total: 5,
+    });
   });
 
   it('reports a store that refuses (the program check, the revision) as not stored', async () => {
@@ -531,6 +611,36 @@ describe('content live-picture make --save-dir: what was written can be looked a
     const unsaved = await run([...make, '--best', '1', '--rounds', '0', '--save-dir', blocked], ENV, fakes());
     expect(unsaved.code).toBe(0);
     expect(unsaved.printed[0]).toMatchObject({ result: 'stored' });
+  });
+
+  it('saves the judge-fix round beside the attempts, in judge-fix/, with its own judgement', async () => {
+    const dir = await fresh();
+    const fake = fakes();
+    const judgment = (total: number) =>
+      Promise.resolve({
+        kind: 'judged' as const,
+        verdict: {
+          scores: { mechanism: 1, labels: 1, follows: 1, readable: 1, plate: 1 },
+          total,
+          fixes: ['enlarge the labels'],
+        },
+        usage: { requests: 1, inputTokens: 3_000, outputTokens: 400 },
+      });
+    fake.judge.mockReturnValueOnce(judgment(5)).mockReturnValueOnce(judgment(4));
+    const out = await run([...make, '--best', '1', '--rounds', '1', '--save-dir', dir], ENV, fake);
+    expect(out.code).toBe(2);
+    expect(out.printed[0]).toMatchObject({ judgeFix: { requested: true, why: 'not_better', kept: 'earlier' } });
+    expect(await readdir(dir)).toEqual(expect.arrayContaining(['attempt-1', 'judge-fix', 'result.json']));
+    expect(await readFile(join(dir, 'judge-fix', 'round-0', 'program.js'), 'utf8')).toBe(`${PROGRAM}\n`);
+    expect((await readdir(join(dir, 'judge-fix', 'round-0'))).filter((name) => name.endsWith('.jpg'))).toHaveLength(3);
+    expect(JSON.parse(await readFile(join(dir, 'judge-fix', 'judge', 'verdict.json'), 'utf8'))).toMatchObject({
+      judged: true,
+      total: 4,
+    });
+    // The attempt's own judgement is still where it was.
+    expect(JSON.parse(await readFile(join(dir, 'attempt-1', 'judge', 'verdict.json'), 'utf8'))).toMatchObject({
+      total: 5,
+    });
   });
 
   it('writes nothing when no folder is asked for', async () => {

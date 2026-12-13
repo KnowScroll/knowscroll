@@ -3,10 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { ROOM_STARS_PER_DAY_DEFAULT } from '@knowscroll/contracts';
 import { sql, type Kysely } from 'kysely';
 import type { PgBoss } from 'pg-boss';
-import { expect } from 'vitest';
-import { planSnapshot } from '@knowscroll/backend/modules/content';
 import { catalogueOf } from './catalogue.js';
 import { createBoss, makeEnqueueJob, type EnqueueJob } from '@knowscroll/backend/infrastructure/jobs';
+import type { RoomReelSettings } from '@knowscroll/backend/infrastructure/config';
+import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import {
   fencePersonalRecording,
   makeWithPersonalScope,
@@ -16,6 +16,7 @@ import {
 import {
   readContentSequence,
   readLibraryReels,
+  readReelForScroll,
   readShareableContent,
   resolveSnippetAnchor,
   validateSnippetAnchor,
@@ -29,25 +30,37 @@ import type { CheckPersonalOwnerActive } from '@knowscroll/backend/modules/ident
 import { readNoticeSubjects, type ReadGround } from '@knowscroll/backend/modules/rooms/nest-providers';
 import {
   castDueQueue,
-  DEFAULT_CAST,
   castPassQueue,
   contributeQueue,
-  libraryRoomSeeds as seedsOfCatalogue,
+  purgeRoomQueue,
+  reelFeedQueue,
+  sceneDueQueue,
+  scenePassQueue,
   summariseQueue,
   type CastDueJob,
   type CastPassJob,
   type ContributeJob,
-  type RoomSeed,
+  type PurgeRoomJob,
+  type ReelFeedJob,
+  type SceneDueJob,
+  type ScenePassJob,
   type SummariseJob,
 } from '@knowscroll/backend/modules/rooms';
 import {
+  composeReelFeed,
   contributeAsInhabitant,
   decideCast,
+  engineLifecycle,
+  engineRooms,
+  decideScene,
+  deletedRoomsSweeper,
+  engineOperator,
+  roomPurger,
   roomUseCases,
   runCastPass,
+  runScenePass,
   runSummarise,
-  seedRooms,
-  setRoomModerator,
+  writeRoomCast,
 } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { noticeRecorder, noticeUseCases } from '@knowscroll/backend/modules/notices/nest-providers';
 import {
@@ -55,6 +68,7 @@ import {
   readBlockersAmong,
   readFriendAccounts,
   readPublicPeople,
+  requestFriendshipIfAllowed,
   tellInboxes,
 } from '@knowscroll/backend/modules/social/nest-providers';
 import { makeCheckAssetAudience } from '../../../packages/backend/src/modules/content/adapters/made-to-order.js';
@@ -72,19 +86,27 @@ import {
 } from '@knowscroll/backend/reasoning/nest-providers';
 import type { TestDatabase } from './database.js';
 import { fixtureSettings, silent } from './fixture-model.js';
-import { roomReportsReader } from './feedback.js';
 import { befriend, seedFriend, talkCases, type Friend } from './talk.js';
 import { geographyReader } from './visit-world.js';
 
 export type Rooms = ReturnType<typeof roomUseCases>;
+export type EngineRoomsOfWorld = ReturnType<typeof engineRooms>;
+export type EngineLifecycleOfWorld = ReturnType<typeof engineLifecycle>;
 
-export { DEFAULT_CAST };
+/** The resident of a test room that plays each role: `seedRoom` writes Vega the Explainer as `r1` and Rook the Skeptic as `r2`. */
+export const RESIDENT = { explainer: 'r1', skeptic: 'r2' } as const;
 
 /** Everything a rooms test needs over one database; `clock.now` can be moved to test the daily bound. */
 export interface RoomWorld {
   readonly db: Kysely<Database>;
   readonly clock: { now: Date };
   readonly rooms: Rooms;
+  /** The job port the use cases queue through, which also records what they queue: for the matchmaker's use cases over the same world. */
+  readonly enqueue: EnqueueJob;
+  /** What the matchmaker does to an engine room inside a person's own scope: its card, and letting people in. */
+  readonly engine: EngineRoomsOfWorld;
+  /** What the matchmaker and the operator do to an engine room's life, with no scope (no purge job is queued: the sweep finds a deleted room). */
+  readonly lifecycle: EngineLifecycleOfWorld;
   /** The person's own in-app notices, as the API serves them. */
   readonly notices: ReturnType<typeof noticeUseCases>;
   readonly friends: ReturnType<typeof talkCases>['friends'];
@@ -95,13 +117,37 @@ export interface RoomWorld {
   readonly castChecks: { readonly job: CastDueJob; readonly startAfter: Date | undefined }[];
   /** The model calls of allowed unprompted turns, as queued, in order. */
   readonly castPasses: { readonly job: CastPassJob; readonly startAfter: Date | undefined }[];
+  /** The looks at whether a scene or a welcome begins, as queued by a presence beat, in order. */
+  readonly sceneLooks: { readonly job: SceneDueJob; readonly startAfter: Date | undefined }[];
+  /** The planning calls and lines of scenes, as queued, in order. */
+  readonly scenePasses: { readonly job: ScenePassJob; readonly startAfter: Date | undefined }[];
   /** The model calls that write a window's "while you were away", as queued, in order. */
   readonly summaries: SummariseJob[];
+  /** The jobs that delete a deleted room's rows, as queued, in order. */
+  readonly purges: PurgeRoomJob[];
+  /** The turns of the Reel queue's feed that asks queued, in order. */
+  readonly reelFeeds: ReelFeedJob[];
+  /** The worker's feed of the Reel queue over a cutroom-v2 (a fake one in tests), at the world's clock. */
+  reelFeed(
+    engine: Parameters<typeof composeReelFeed>[0]['engine'],
+    logEvent?: LogEvent,
+  ): ReturnType<typeof composeReelFeed>;
   readonly boss: PgBoss;
   /** The worker's consumer over the recording-aware harness (a fixture model in tests). */
   contribute(harness: RecordingReasoningHarness): (job: ContributeJob, signal?: AbortSignal) => Promise<void>;
-  /** The worker's check of whether a resident answers a message (no model, no harness). */
-  decide(): (job: CastDueJob) => Promise<void>;
+  /**
+   * The worker's check of whether a resident answers a message (no model, no harness). A resident wakes only while a person is in
+   * the room and speaks within what the room has earned, so unless a test says `unstaged`, the check finds the author of the message
+   * in the room at the world's clock and the room with a day's person-hours to spend: what a test about something else is not about.
+   */
+  decide(options?: { readonly unstaged?: true }): (job: CastDueJob) => Promise<void>;
+  /** The worker's look at whether a scene or a welcome begins (no model, no harness). */
+  decideScene(): (job: SceneDueJob) => Promise<void>;
+  /** The worker's planning call and lines of a scene or a welcome, over a rooms-scope harness. */
+  scenePass(
+    harness: ProductionReasoningHarness,
+    withRoomScope: WithProductionScope,
+  ): (job: ScenePassJob, signal?: AbortSignal) => Promise<void>;
   /** The worker's model call of an allowed unprompted turn, over a rooms-scope harness. */
   pass(
     harness: ProductionReasoningHarness,
@@ -112,6 +158,10 @@ export interface RoomWorld {
     harness: ProductionReasoningHarness,
     withRoomScope: WithProductionScope,
   ): (job: SummariseJob, signal?: AbortSignal) => Promise<void>;
+  /** The worker's consumer that deletes a deleted room's rows (no model, no personal scope). */
+  purge(options?: { readonly batchSize?: number }): (job: PurgeRoomJob) => Promise<{ readonly removed: number }>;
+  /** The worker's sweep that hands every deleted room still holding rows to a purge job; the jobs are written to the queue, not run. */
+  sweepDeleted(): Promise<{ readonly handedOver: number }>;
   close(): Promise<void>;
 }
 
@@ -202,8 +252,23 @@ export interface RoomWorldOptions {
   readonly realSupport?: boolean;
   /** Residents may speak unprompted (`KS_REASONING_ROOM_ENABLED`). Off by default, as in a world that has not turned them on. */
   readonly residentsEnabled?: boolean;
+  /** What the residents may spend and when a scene may begin; the defaults are the design's: 0.34, 2, five minutes of quiet and a scene every fifteen. */
+  readonly residentSettings?: {
+    readonly allowance: { readonly perMessage: number; readonly perPersonHour: number };
+    readonly scene: { readonly quietMs: number; readonly everyMs: number };
+  };
   /** The most stars a room earns on one UTC day (`KS_ROOMS_STARS_PER_DAY`); the default is three. */
   readonly starsPerDay?: number;
+  /** What a private room allows (`KS_ROOMS_PRIVATE_MAX_MEMBERS`, `KS_ROOMS_PRIVATE_PER_MAKER`); the defaults are twenty and five. */
+  readonly privateRooms?: { readonly maxMembers: number; readonly perMaker: number };
+  /** How many days a private room's invite link works (`KS_ROOMS_INVITE_LINK_DAYS`); the default is seven. */
+  readonly inviteLinkDays?: number;
+  /** Social's friend request, for a test of what a join does when it fails. Default: the real one. */
+  readonly requestFriendship?: typeof requestFriendshipIfAllowed;
+  /** Where the use cases log events, for a test that reads them. Default: nowhere. */
+  readonly logEvent?: LogEvent;
+  /** What "Make it a Reel" allows (`KS_ROOMS_REEL_*`). Default: the Reel maker off, the design's limits. */
+  readonly reel?: RoomReelSettings;
 }
 
 export async function roomWorld(
@@ -217,14 +282,24 @@ export async function roomWorld(
   const queued: ContributeJob[] = [];
   const castChecks: RoomWorld['castChecks'] = [];
   const castPasses: RoomWorld['castPasses'] = [];
+  const sceneLooks: RoomWorld['sceneLooks'] = [];
+  const scenePasses: RoomWorld['scenePasses'] = [];
   const summaries: SummariseJob[] = [];
+  const purges: PurgeRoomJob[] = [];
+  const reelFeeds: ReelFeedJob[] = [];
   const enqueue: EnqueueJob = async (scope, queue, payload, enqueueOptions) => {
     if (queue.name === contributeQueue.name) queued.push(payload as ContributeJob);
     if (queue.name === castDueQueue.name)
       castChecks.push({ job: payload as CastDueJob, startAfter: enqueueOptions?.startAfter });
     if (queue.name === castPassQueue.name)
       castPasses.push({ job: payload as CastPassJob, startAfter: enqueueOptions?.startAfter });
+    if (queue.name === sceneDueQueue.name)
+      sceneLooks.push({ job: payload as SceneDueJob, startAfter: enqueueOptions?.startAfter });
+    if (queue.name === scenePassQueue.name)
+      scenePasses.push({ job: payload as ScenePassJob, startAfter: enqueueOptions?.startAfter });
     if (queue.name === summariseQueue.name) summaries.push(payload as SummariseJob);
+    if (queue.name === purgeRoomQueue.name) purges.push(payload as PurgeRoomJob);
+    if (queue.name === reelFeedQueue.name) reelFeeds.push(payload as ReelFeedJob);
     // The queue refuses a start more than a day ahead of now: the same rule is held against the test clock, so a job queued too far
     // ahead still fails here. The test clock itself runs ahead of the real one and nothing consumes these jobs, so a start that is
     // valid by the test clock is forwarded as "now" to pass the real queue's check against the real time.
@@ -252,6 +327,9 @@ export async function roomWorld(
     catalogue: catalogueOf(database.db),
     withScope,
     fenceOwn: access.fenceOwnAccount,
+    fencePair: access.fenceAccountPair,
+    requestFriendship: options.requestFriendship ?? requestFriendshipIfAllowed,
+    logEvent: options.logEvent ?? silent,
     fenceRecording: fencePersonalRecording,
     readPeople: readPublicPeople,
     readFriends: readFriendAccounts,
@@ -260,9 +338,10 @@ export async function roomWorld(
     notices: noticeRecorder(noticeDeps),
     readContent: readShareableContent,
     readReels: readLibraryReels,
+    readReelForScroll,
+    ...(options.reel === undefined ? {} : { reel: options.reel }),
     readSequence: readContentSequence,
     readVisited: readVisitedAssets,
-    readReports: roomReportsReader,
     validateSnippet: validateSnippetAnchor,
     resolveSnippet: resolveSnippetAnchor,
     readGeography: geographyReader(database.db),
@@ -270,7 +349,10 @@ export async function roomWorld(
     checkAudience: makeCheckAssetAudience(database.db, [() => Promise.resolve(new Set())]),
     now: () => clock.now,
     residentsEnabled: options.residentsEnabled ?? false,
+    ...(options.residentSettings === undefined ? {} : { residentSettings: options.residentSettings }),
     starsPerDay: options.starsPerDay ?? ROOM_STARS_PER_DAY_DEFAULT,
+    ...(options.privateRooms === undefined ? {} : { privateRooms: options.privateRooms }),
+    ...(options.inviteLinkDays === undefined ? {} : { inviteLinkDays: options.inviteLinkDays }),
   };
   const ownerActive: CheckPersonalOwnerActive = identityScopeOwnerProviders()[0]!.useValue;
   const cases = talkCases(database.db, clock);
@@ -278,17 +360,76 @@ export async function roomWorld(
     db: database.db,
     clock,
     rooms: roomUseCases({ ...deps, enqueue }),
+    enqueue,
+    engine: engineRooms({
+      enqueue,
+      residentsEnabled: options.residentsEnabled ?? false,
+      notices: deps.notices,
+      readBlockers: readBlockersAmong,
+    }),
+    lifecycle: engineLifecycle({ db: database.db }),
     notices: noticeUseCases(noticeDeps),
     friends: cases.friends,
     threads: cases.threads,
     queued,
     castChecks,
     castPasses,
+    sceneLooks,
+    scenePasses,
     summaries,
+    purges,
+    reelFeeds,
+    reelFeed: (engine, logEvent) =>
+      composeReelFeed({
+        db: database.db,
+        engine,
+        now: () => clock.now,
+        ...(logEvent === undefined ? {} : { logEvent }),
+      }),
     boss,
-    decide() {
+    purge(purgeOptions = {}) {
+      return roomPurger({ db: database.db, ...purgeOptions });
+    },
+    // One sweeper for the world, as the worker has one: it goes on from where its last run stopped.
+    sweepDeleted: deletedRoomsSweeper({ db: database.db, boss }),
+    decide(decideOptions = {}) {
       const decision = decideCast({ ...deps, enqueue, ownerActive, residentsEnabled: true });
+      return async (job) => {
+        if (decideOptions.unstaged !== true) {
+          const day = clock.now.toISOString().slice(0, 10);
+          await sql`
+            insert into rooms.room_presence (room_id, account_id, last_seen_at)
+            select ${job.roomId}::uuid, message.author_account_id, ${clock.now}
+            from rooms.messages message where message.message_id = ${job.causeMessageId}::uuid
+              and message.author_account_id is not null
+            on conflict (room_id, account_id) do update set last_seen_at = excluded.last_seen_at`.execute(database.db);
+          await sql`
+            insert into rooms.room_presence_time (room_id, day, present_ms) values (${job.roomId}::uuid, ${day}::date, 360000000)
+            on conflict (room_id) do update set
+              present_ms = case when rooms.room_presence_time.day = excluded.day
+                then greatest(rooms.room_presence_time.present_ms, excluded.present_ms) else excluded.present_ms end,
+              day = excluded.day`.execute(database.db);
+        }
+        await decision(job);
+      };
+    },
+    decideScene() {
+      const decision = decideScene({ ...deps, enqueue, ownerActive, residentsEnabled: true });
       return (job) => decision(job);
+    },
+    scenePass(harness, withRoomScope) {
+      const consume = runScenePass({
+        ...deps,
+        enqueue,
+        harness: options.realSupport === true ? harness : clearingProduction(harness),
+        readGround: options.ground ?? ciGround,
+        withRoomScope,
+        ownerActive,
+        model: 'fixture-model-v1',
+        generation: 1,
+        residentsEnabled: true,
+      });
+      return (job, signal = new AbortController().signal) => consume(job, signal);
     },
     pass(harness, withRoomScope) {
       const consume = runCastPass({
@@ -333,36 +474,97 @@ export async function roomWorld(
 
 const version = 'rooms.v1' as const;
 
-/** One room, defined like the operator would; returns its ID. */
-export async function seedRoom(
-  world: RoomWorld,
-  overrides: Partial<RoomSeed> = {},
-): Promise<{ readonly roomId: string; readonly slug: string }> {
-  const slug = overrides.slug ?? `ci-room-${randomUUID().slice(0, 8)}`;
-  const seed: RoomSeed = {
-    slug,
-    name: 'Fixture room',
-    description: 'A CI fixture room about running models.',
-    guidelines: 'Be kind.',
-    topic: { kind: 'system', id: 'machine-learning' },
-    joinRule: 'open',
-    cast: DEFAULT_CAST,
-    ...overrides,
-  };
-  await seedRooms(world.db, [seed], world.clock.now);
-  const row = await world.db
-    .selectFrom('rooms.rooms')
-    .select('room_id')
-    .where('slug', '=', slug)
-    .executeTakeFirstOrThrow();
-  return { roomId: row.room_id, slug };
+/** What `seedRoom` may be told about the room it makes. */
+export interface SeededRoom {
+  readonly slug?: string;
+  readonly name?: string;
+  readonly description?: string;
+  readonly guidelines?: string;
+  readonly topic?: { readonly kind: 'system' | 'planet'; readonly id: string };
+  /** The roles of the residents, in order (an Explainer is always one). Default: an Explainer and a Skeptic. */
+  readonly roles?: readonly string[];
+  /** Default `open`. A room is made `forming` or `resting` only for a test of those states. */
+  readonly status?: 'open' | 'resting';
 }
 
-/** Names an account a moderator of the room, as the operator would. */
-export async function makeModerator(world: RoomWorld, slug: string, person: Friend): Promise<void> {
-  expect(
-    await setRoomModerator(world.db, { slug, accountId: person.accountId, moderator: true, now: world.clock.now }),
-  ).toBe('set');
+/**
+ * One open engine room with a topic and a written cast (the operator's fixed faces, through `checkCast`: Vega the Explainer `r1` and
+ * Rook the Skeptic `r2`), and no member, as the matchmaker leaves one before it admits anybody. It is written straight to the room's
+ * rows, as `matchmaker force` would leave it, because the matchmaker's room writer needs a model. Returns its ID.
+ */
+export async function seedRoom(
+  world: RoomWorld,
+  overrides: SeededRoom = {},
+): Promise<{ readonly roomId: string; readonly slug: string }> {
+  const roomId = randomUUID();
+  const slug = overrides.slug ?? `ci-room-${roomId.slice(0, 8)}`;
+  const topic = overrides.topic ?? { kind: 'system', id: 'machine-learning' };
+  const now = world.clock.now;
+  await world.db
+    .insertInto('rooms.rooms')
+    .values({
+      room_id: roomId,
+      slug,
+      name: overrides.name ?? 'Fixture room',
+      description: overrides.description ?? 'A CI fixture room about running models.',
+      guidelines: overrides.guidelines ?? null,
+      kind: 'engine',
+      topic_kind: topic.kind,
+      topic_id: topic.id,
+      maker_account_id: null,
+      status: overrides.status ?? 'open',
+      made_for: 2,
+      opened_at: now,
+      ...(overrides.status === 'resting' ? { rested_at: now } : {}),
+      created_at: now,
+    })
+    .execute();
+  await world.db
+    .insertInto('rooms.discussions')
+    .values({
+      discussion_id: randomUUID(),
+      room_id: roomId,
+      kind: 'general',
+      title: 'General',
+      last_activity_at: now,
+      created_at: now,
+    })
+    .execute();
+  const cast = await writeRoomCast(world.db, { roomId, roles: overrides.roles ?? ['explainer', 'skeptic'], now });
+  if (cast.kind !== 'written') throw new Error(`the fixture cast was refused: ${JSON.stringify(cast)}`);
+  return { roomId, slug };
+}
+
+/** A look a person may give a private room: a kit of the closed vocabulary whose palette reads. */
+export const sampleLook = {
+  palette: { ground: 'midnight', accent: 'sun', ink: 'cream' },
+  emblem: { frame: 'circle', glyph: 'ringed-planet' },
+  motif: 'constellation',
+  motion: 'twinkle',
+  cast: { explainer: 'star', skeptic: 'hourglass' },
+} as const;
+
+/** The command that makes a private room, for a test to run or to compare. */
+export const makePrivateRoomInput = (
+  options: { readonly name?: string; readonly friends?: readonly Friend[]; readonly commandId?: string } = {},
+) => ({
+  version,
+  commandId: options.commandId ?? randomUUID(),
+  name: options.name ?? 'Sunday gang',
+  look: sampleLook,
+  friendPersonIds: (options.friends ?? []).map((friend) => friend.person.personId),
+});
+
+/**
+ * A person makes a private room and the room's ID comes back. The friends named must already be the maker's friends
+ * (`befriend`); each is invited, not joined.
+ */
+export async function makePrivateRoom(
+  world: RoomWorld,
+  maker: Friend,
+  options: { readonly name?: string; readonly friends?: readonly Friend[] } = {},
+): Promise<string> {
+  return unwrap(await world.rooms.createPrivateRoom(maker.authority, makePrivateRoomInput(options))).roomId;
 }
 
 export function unwrap<T>(result: { kind: 'ok'; value: T } | { kind: 'refused'; code: string }): T {
@@ -370,8 +572,32 @@ export function unwrap<T>(result: { kind: 'ok'; value: T } | { kind: 'refused'; 
   return result.value;
 }
 
-export const joinRoom = (world: RoomWorld, person: Friend, roomId: string) =>
-  world.rooms.join(person.authority, { version, commandId: randomUUID(), roomId });
+/**
+ * Brings a person into an engine room the way the matchmaker leaves them: a member row written straight to the room, at the Lively
+ * level (so what the residents say reads whole), with no cap on how many are in. Nobody asks to join an engine room, and a person who
+ * left or was removed is never matched with it again, so this refuses (like the command) a person who was in it and is not now.
+ * A private room is joined by the command, which an invitation or a link lets a person run.
+ */
+export async function joinRoom(
+  world: RoomWorld,
+  person: Friend,
+  roomId: string,
+): Promise<{ kind: 'ok'; value: { roomId: string } } | { kind: 'refused'; code: string }> {
+  const room = await world.db.selectFrom('rooms.rooms').select('kind').where('room_id', '=', roomId).executeTakeFirst();
+  if (room?.kind !== 'engine') return world.rooms.join(person.authority, { version, commandId: randomUUID(), roomId });
+  const earlier = await world.db
+    .selectFrom('rooms.members')
+    .select('ended_by')
+    .where('room_id', '=', roomId)
+    .where('account_id', '=', person.accountId)
+    .executeTakeFirst();
+  if (earlier !== undefined) return { kind: 'refused', code: 'unavailable' };
+  await world.db
+    .insertInto('rooms.members')
+    .values({ room_id: roomId, account_id: person.accountId, joined_at: world.clock.now, ai_level: 'lively' })
+    .execute();
+  return { kind: 'ok', value: { roomId } };
+}
 
 export async function joined(world: RoomWorld, roomId: string, count: number): Promise<Friend[]> {
   const people: Friend[] = [];
@@ -448,8 +674,15 @@ export const ask = (
   person: Friend,
   roomId: string,
   discussionId: string,
-  inhabitant: 'explainer' | 'skeptic' = 'skeptic',
-) => world.rooms.ask(person.authority, { version, commandId: randomUUID(), roomId, discussionId, inhabitant });
+  role: 'explainer' | 'skeptic' = 'skeptic',
+) =>
+  world.rooms.ask(person.authority, {
+    version,
+    commandId: randomUUID(),
+    roomId,
+    discussionId,
+    residentId: RESIDENT[role],
+  });
 
 /** A pointed ask: challenge a message, ask for the other side, or ask about it (D-167). */
 export const askAbout = (
@@ -486,23 +719,10 @@ export const markUseful = (
     useful,
   });
 
-/** A moderator removes a message from view, or restores it. */
-export const hideMessage = (
-  world: RoomWorld,
-  moderator: Friend,
-  roomId: string,
-  discussionId: string,
-  messageId: string,
-  hidden = true,
-) =>
-  world.rooms.hideMessage(moderator.authority, {
-    version,
-    commandId: randomUUID(),
-    roomId,
-    discussionId,
-    messageId,
-    hidden,
-  });
+/** The operator hides a message of an engine room (`rooms hide-message`): members read a marker in its place. */
+export async function hideMessage(world: RoomWorld, roomId: string, messageId: string) {
+  return engineOperator(world.db).hideMessage({ roomId, messageId, now: world.clock.now });
+}
 
 /** Starts a topic from a message of the room (R3 B1). */
 export const startTopicFrom = (
@@ -544,8 +764,27 @@ export const topicsOf = async (
 export const dismissAway = (world: RoomWorld, person: Friend, roomId: string) =>
   world.rooms.dismissAway(person.authority, { version, commandId: randomUUID(), roomId });
 
-/** One room for each system of the seeded catalogue (the library plan), as the operator's `rooms seed` makes them. */
-export const libraryRoomSeeds = () => seedsOfCatalogue(planSnapshot());
+/**
+ * Has this person's lease on the room last until the year 2100, so that a test that moves the clock about keeps a person in the room
+ * (a resident wakes only while one is). Nothing in the room's rules reads a lease newer than the clock as anything but fresh.
+ */
+export async function stayHere(world: RoomWorld, roomId: string, person: Friend): Promise<void> {
+  await sql`
+    insert into rooms.room_presence (room_id, account_id, last_seen_at)
+    values (${roomId}::uuid, ${person.accountId}::uuid, '2100-01-01T00:00:00Z')
+    on conflict (room_id, account_id) do update set last_seen_at = excluded.last_seen_at`.execute(world.db);
+}
+
+/**
+ * Gives a room the person-hours its residents spend from: the time people have had it open on the day of the world's clock, added
+ * over every person (v6 5.5). A test about something other than the allowance gives the room plenty; a test of the allowance sets it.
+ */
+export async function earnPresence(world: RoomWorld, roomId: string, personHours: number): Promise<void> {
+  const day = world.clock.now.toISOString().slice(0, 10);
+  await sql`
+    insert into rooms.room_presence_time (room_id, day, present_ms) values (${roomId}::uuid, ${day}::date, ${Math.round(personHours * 3_600_000)})
+    on conflict (room_id) do update set day = excluded.day, present_ms = excluded.present_ms`.execute(world.db);
+}
 export { befriend };
 
 /** The caller's device says the room is open (or closed): the lease behind a face. */

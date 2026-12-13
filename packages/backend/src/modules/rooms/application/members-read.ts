@@ -24,9 +24,10 @@ const PRESENCE_READ_LIMIT = 200;
  * or was removed is not a current member, so they are in no list.
  *
  * Who the other members are is told only in a room of at most `ROOM_MEMBERS_LISTED_MAX` people: a room that small is a group that
- * knows itself, and a bigger one (an older public room) never lists who is not here. The same rules as every other place that names
+ * knows itself, and a bigger one never lists who is not here. The same rules as every other place that names
  * people apply: a person the reader blocked is left out of every list, and so is a person with no public profile to show. "Last here"
  * is read from the presence lease and said in coarse steps, never as a time (`lastHere`); a member who never opened the room has none.
+ * In an engine room each person also carries when they joined, for "joined Tuesday".
  * The AI cast is never among the people. Reading creates nothing and tells nobody.
  */
 export function makeMembersRead(p: RoomPorts) {
@@ -43,10 +44,18 @@ export function makeMembersRead(p: RoomPorts) {
         const now = p.now();
         const memberCount = await p.rooms.memberTotal(lock);
         const listed = memberCount <= ROOM_MEMBERS_LISTED_MAX;
-        const [present, roster] = await Promise.all([
+        // Strangers who were put together (an engine room) are told when each came; no other kind of room says it.
+        const engine = entered.standing.room.kind === 'engine';
+        const [present, roster, joined] = await Promise.all([
           p.presence.fresh(lock, new Date(now.getTime() - ROOM_PRESENCE_LEASE_MS), PRESENCE_READ_LIMIT),
           listed ? p.presence.roster(lock, ROOM_MEMBERS_LISTED_MAX) : Promise.resolve([]),
+          engine && listed ? p.rooms.currentMembers(lock) : Promise.resolve([]),
         ]);
+        const joinedAt = new Map(joined.map((member) => [member.accountId, member.joinedAt.toISOString()]));
+        const joinedOf = (account: string) => {
+          const at = joinedAt.get(account);
+          return at === undefined ? {} : { joinedAt: at };
+        };
         const candidates = [...new Set([owner.accountId, ...present, ...roster.map((entry) => entry.accountId)])];
         const others = candidates.filter((account) => account !== owner.accountId);
         const [people, blocked] = await Promise.all([
@@ -60,9 +69,9 @@ export function makeMembersRead(p: RoomPorts) {
           blocked: masked,
           maxFaces: ROOM_MEMBERS_LISTED_MAX,
         });
-        const faces = here.faces.flatMap((account): RoomFace[] => {
+        const faces = here.faces.flatMap((account): (RoomFace & { joinedAt?: string })[] => {
           const person = people.get(account);
-          return person === undefined ? [] : [{ person, you: account === owner.accountId }];
+          return person === undefined ? [] : [{ person, you: account === owner.accountId, ...joinedOf(account) }];
         });
         const hereNow = new Set(here.faces);
         const notHere = roster.flatMap((entry) => {
@@ -72,6 +81,7 @@ export function makeMembersRead(p: RoomPorts) {
             {
               person,
               ...(entry.lastSeenAt === undefined ? {} : { lastHere: lastHere(entry.lastSeenAt, now) }),
+              ...joinedOf(entry.accountId),
             },
           ];
         });

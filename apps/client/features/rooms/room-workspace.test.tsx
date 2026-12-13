@@ -26,7 +26,12 @@ const mockRoom = { current: workspaceValue() };
 const mockRooms: RoomListItem[] = [
   { room, standing: 'member' },
   {
-    room: { ...room, roomId: id(2), name: 'Sunday physics gang', joinRule: 'invite_only' },
+    room: {
+      ...room,
+      roomId: id(2),
+      name: 'Sunday physics gang',
+      kind: 'private' as const,
+    },
     standing: 'member',
   },
   { room: { ...room, roomId: id(3), name: 'Invited only room' }, standing: 'invited' },

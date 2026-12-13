@@ -10,6 +10,7 @@ import { DevicePreferencesProvider, PreferredAppearance, PreferredDisplay } from
 import { AccessibilityScreen } from './accessibility-screen';
 import { AccountScreen } from './account-screen';
 import { AppearanceScreen } from './appearance-screen';
+import { MatchingScreen } from './matching-screen';
 import { defaultDevicePreferences, type DevicePreferences } from './device-preferences';
 import { NotificationsScreen } from './notifications-screen';
 
@@ -40,7 +41,11 @@ interface Profile {
 
 /** Real scope manager, provider and screens over authored HTTP answers. */
 async function mount(initialUrl: string, options: { profile?: Profile | null; preferences?: DevicePreferences } = {}) {
-  const state = { profile: options.profile === undefined ? null : options.profile };
+  const state = {
+    profile: options.profile === undefined ? null : options.profile,
+    // What the matchmaker holds for the person: off until they say so, told when matched, and whether a profile is claimed.
+    matching: { enabled: false, notifyOnMatch: true },
+  };
   const calls: { path: string; body: unknown }[] = [];
   const manager = createAccountScopeManager({
     baseUrl: 'https://fixture.invalid',
@@ -110,6 +115,16 @@ async function mount(initialUrl: string, options: { profile?: Profile | null; pr
           acceptedProfileRevision: input.expectedProfileRevision + 1,
         });
       }
+      if (path === '/v1/matchmaker/opt-in/read' || path === '/v1/matchmaker/opt-in') {
+        if (path === '/v1/matchmaker/opt-in') state.matching = { ...state.matching, ...(body as object) };
+        return json({
+          version: 'matchmaker.v1',
+          scope: scopeField,
+          enabled: state.matching.enabled,
+          notifyOnMatch: state.matching.notifyOnMatch,
+          profileClaimed: state.profile !== null,
+        });
+      }
       return json({ type: 'tag:fixture', title: 'NOT_FOUND', status: 404, code: 'NOT_FOUND' }, { status: 404 });
     },
   });
@@ -132,6 +147,7 @@ async function mount(initialUrl: string, options: { profile?: Profile | null; pr
       'account/notifications': () => <NotificationsScreen />,
       'account/accessibility': () => <AccessibilityScreen />,
       'account/appearance': () => <AppearanceScreen />,
+      'account/matching': () => <MatchingScreen />,
     },
     { initialUrl, wrapper },
   );
@@ -181,6 +197,60 @@ describe('P01 identity card', () => {
   });
 });
 
+describe('Settings › Matching (V6_P01)', () => {
+  const claimed = { handle: 'asha.k', displayName: 'Asha', revision: 3 };
+
+  it('is a row of the settings list that opens its own page', async () => {
+    const f = await mount('/account', { profile: claimed });
+    await fireEvent.press(await screen.findByRole('link', { name: 'Matching' }));
+    expect(f.app.getPathname()).toBe('/account/matching');
+    await f.app.unmount();
+  });
+
+  it('says what matching is, and turns it on and off with the one switch, sending only that switch', async () => {
+    const f = await mount('/account/matching', { profile: claimed });
+    const on = await screen.findByRole('switch', { name: 'Match me with readers', checked: false });
+    expect(screen.getByText('They never see your universe, what you read, or why you were matched.')).toBeOnTheScreen();
+    await fireEvent.press(on);
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: 'Match me with readers', checked: true })).toBeOnTheScreen(),
+    );
+    expect(f.calls.filter((call) => call.path === '/v1/matchmaker/opt-in').map((call) => call.body)).toEqual([
+      { version: 'matchmaker.v1', enabled: true },
+    ]);
+    await fireEvent.press(screen.getByRole('switch', { name: 'Match me with readers', checked: true }));
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: 'Match me with readers', checked: false })).toBeOnTheScreen(),
+    );
+    // Turning it off stops new invitations; rooms stay, and the page says so.
+    expect(screen.getByText(/Your rooms stay/)).toBeOnTheScreen();
+    await f.app.unmount();
+  });
+
+  it('has the "matched" switch beside it, for all rooms', async () => {
+    const f = await mount('/account/matching', { profile: claimed });
+    const told = await screen.findByRole('switch', { name: 'Tell me when I’m matched into a new room', checked: true });
+    await fireEvent.press(told);
+    await waitFor(() =>
+      expect(
+        screen.getByRole('switch', { name: 'Tell me when I’m matched into a new room', checked: false }),
+      ).toBeOnTheScreen(),
+    );
+    expect(f.calls.filter((call) => call.path === '/v1/matchmaker/opt-in').map((call) => call.body)).toEqual([
+      { version: 'matchmaker.v1', notifyOnMatch: false },
+    ]);
+    await f.app.unmount();
+  });
+
+  it('asks a person with no profile to claim one, and turns nothing on', async () => {
+    const f = await mount('/account/matching', { profile: null });
+    expect(await screen.findByText('Claim a profile first')).toBeOnTheScreen();
+    expect(screen.queryByRole('switch', { name: 'Match me with readers' })).toBeNull();
+    expect(f.calls.some((call) => call.path === '/v1/matchmaker/opt-in')).toBe(false);
+    await f.app.unmount();
+  });
+});
+
 describe('P01 Notifications', () => {
   it('turns the ready-request notice off and keeps the choice on this device', async () => {
     const f = await mount('/account/notifications');
@@ -188,6 +258,20 @@ describe('P01 Notifications', () => {
     await fireEvent.press(ready);
     expect(screen.getByRole('switch', { name: 'Ready requests', checked: false })).toBeOnTheScreen();
     expect(JSON.parse(mockWrite.mock.calls.at(-1)?.[0] ?? '{}')).toMatchObject({ readyNotices: false });
+    await f.app.unmount();
+  });
+
+  it('turns the room-invitation banner off on this device without touching the mention banner, and says the card in Talk stays', async () => {
+    const f = await mount('/account/notifications');
+    const banner = await screen.findByRole('switch', { name: 'Room invites', checked: true });
+    expect(screen.getByText(/The invitation in Talk stays/)).toBeOnTheScreen();
+    await fireEvent.press(banner);
+    expect(screen.getByRole('switch', { name: 'Room invites', checked: false })).toBeOnTheScreen();
+    expect(screen.getByRole('switch', { name: 'Room mentions', checked: true })).toBeOnTheScreen();
+    expect(JSON.parse(mockWrite.mock.calls.at(-1)?.[0] ?? '{}')).toMatchObject({
+      inviteBanners: false,
+      mentionBanners: true,
+    });
     await f.app.unmount();
   });
 
@@ -228,6 +312,7 @@ describe('P01 Accessibility & playback', () => {
       reelSound: false,
       readyNotices: true,
       mentionBanners: true,
+      inviteBanners: true,
       appearance: 'dark',
       universeTrial: false,
       universeFrameRate: false,

@@ -49,6 +49,7 @@ const refOf = (row: StoredNotice) => ({
   roomId: row.roomId,
   discussionId: row.discussionId,
   messageSequence: row.messageSequence,
+  actorResident: row.actorResident,
   createdAt: row.createdAt,
 });
 
@@ -121,9 +122,12 @@ export function makeNoticeUseCases(p: NoticePorts) {
       // A person with no public profile cannot be named, so a notice about them says nothing and is not listed.
       const person = row.actorAccountId === null ? undefined : people.get(row.actorAccountId);
       if (row.actorAccountId !== null && person === undefined) continue;
+      // A resident is named as its room names it now; one that has left the room's cast is not named at all, and the notice says nothing of it.
       const actor =
         person ??
-        (row.actorResident === null ? undefined : { kind: 'resident' as const, residentId: row.actorResident });
+        (row.actorResident === null || subject.residentName === undefined
+          ? undefined
+          : { kind: 'resident' as const, residentId: row.actorResident, name: subject.residentName });
       const preview = subject.text === undefined ? undefined : previewOf(subject.text);
       shown.set(row.noticeId, {
         noticeId: row.noticeId,

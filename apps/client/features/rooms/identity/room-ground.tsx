@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { focusHalo, printed, type FocusHalo, type TalkTheme } from '@knowscroll/design-tokens';
+import { content, focusHalo, printed, type FocusHalo, type TalkTheme } from '@knowscroll/design-tokens';
 import { FocusHaloProvider, useTalkTheme } from '@knowscroll/ui';
 import { BandToneContext, type BandTone } from './band-tone';
 
@@ -24,6 +24,16 @@ export function useQuietButton(): 'ghost' | 'default' {
 /** The ground colour a list should paint where a room's ground is laid, or `fallback` on a plain page. */
 export function useGroundColour(fallback: string): string {
   return useContext(RoomGroundContext)?.ground ?? fallback;
+}
+
+/**
+ * A resident's colour as words on the room's ground: the colour itself where it reads there (4.5:1), the ground's ink where it does
+ * not (a pale swatch on paper). The colour stays whole on the edge, the mark and the chip's wash; only words fall back.
+ */
+export function useResidentInk(colour: string): string {
+  const ground = useGroundColour(content.paper2);
+  const ink = useGroundInk(content.ink);
+  return contrastOf(colour, ground) >= 4.5 ? colour : ink;
 }
 
 /**

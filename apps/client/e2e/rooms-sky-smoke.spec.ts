@@ -45,32 +45,19 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
-/** Person C's Universe: a map with the Space room's station beside the first system, and an outsider's station beside it. */
+/** Person C's Universe: a map with the Space room's station beside the first system. */
 async function openMapOfC(page: Page, world: SkyWorld, size: { width: number; height: number }) {
   const map = sceneFixture(5, 0);
   const kit = FACES.space.kit;
   const place = { systemId: fixtureId(10) };
-  map.stations.push(
-    {
-      room: { ...room, identity: { kit } },
-      standing: 'member',
-      placement: place,
-      // A getter, so the read says what the room has earned at the moment it is read.
-      get sky() {
-        return skyOf(world);
-      },
-    } as never,
-    {
-      room: {
-        ...room,
-        roomId: '0199a000-0000-7000-8000-a5a5a5a50001',
-        name: 'Outside room',
-        identity: { kit: FACES.history.kit },
-      },
-      standing: 'none',
-      placement: place,
-    } as never,
-  );
+  map.stations.push({
+    room: { ...room, identity: { kit } },
+    placement: place,
+    // A getter, so the read says what the room has earned at the moment it is read.
+    get sky() {
+      return skyOf(world);
+    },
+  } as never);
   await page.setViewportSize(size);
   await page.route('**/auth/session', (route) =>
     route.fulfill({ json: { account: fixtureAccount, client: 'web', expiresAt: '2099-10-21T00:00:00.000Z' } }),
@@ -176,12 +163,6 @@ for (const { name, size } of VIEWPORTS) {
     await expect(
       mapPage.getByRole('button', { name: 'Space room, a room station, 7 of 7 · Lit' }).first(),
     ).toBeVisible();
-    // A station of a room C is not in is drawn exactly as before: its name and nothing about its sky.
-    // At desktop width the panel lists the same stations, so a station may have two buttons: the first is enough.
-    await expect(
-      mapPage.getByRole('button', { name: 'Outside room, a room station', exact: true }).first(),
-    ).toBeVisible();
-    await expect(mapPage.getByText(/Outside room · /)).toHaveCount(0);
     await shoot(mapPage, `${name}-c-map`);
     expect(await seriousViolations(mapPage)).toEqual([]);
     await other.close();

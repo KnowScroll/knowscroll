@@ -1,4 +1,4 @@
-import { AI_INHABITANT_LABELS, type PublicPersonRef, type RoomAuthor } from '@knowscroll/contracts';
+import type { PublicPersonRef, RoomAuthor } from '@knowscroll/contracts';
 import {
   readExtras,
   type ExtrasStore,
@@ -7,7 +7,8 @@ import {
   type ReactionRow,
 } from '../../messages/public.js';
 import type { PersonalScopeTx } from '../../identity/public.js';
-import { nameOf, type CastMember } from '../domain/cast.js';
+import type { CastMember } from '../domain/residents/cast.js';
+import { residentAuthorOf } from './view.js';
 import type { AiLevel } from '../domain/membership.js';
 import type { MessageRow, RoomLock, RoomPorts } from './ports.js';
 
@@ -92,14 +93,9 @@ function quotedAuthor(
   reader: ExtrasReader,
 ): RoomAuthor | null {
   if (row.hidden) return null;
-  if (row.inhabitant !== null) {
+  if (row.residentId !== null) {
     if (row.trigger !== null && reader.aiLevel === 'off') return null;
-    return {
-      kind: 'ai',
-      inhabitant: row.inhabitant,
-      name: nameOf(reader.cast, row.inhabitant),
-      label: AI_INHABITANT_LABELS[row.inhabitant],
-    };
+    return residentAuthorOf(reader.cast, row.residentId);
   }
   if (row.authorAccountId === null || blocked.has(row.authorAccountId)) return null;
   return people.get(row.authorAccountId) ?? null;

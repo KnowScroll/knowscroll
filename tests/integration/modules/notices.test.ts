@@ -20,7 +20,7 @@ import {
   hideMessage,
   joined,
   joinRoom,
-  makeModerator,
+  makePrivateRoom,
   memberView,
   roomWorld,
   say,
@@ -52,12 +52,11 @@ describe('in-app notices for room mentions (real PostgreSQL)', () => {
     await database.drop();
   });
 
-  /** A room of three people with a moderator among them (kenji) and General open. */
+  /** A room of three people and General open. */
   async function gathering() {
     world.clock.now = START;
     const { roomId, slug } = await seedRoom(world);
     const [asha, ravi, kenji] = (await joined(world, roomId, 3)) as [Friend, Friend, Friend];
-    await makeModerator(world, slug, kenji);
     const general = (await memberView(world, asha, roomId)).general.discussionId;
     // Everyone has joined by now; what is said next comes a moment after, as it does outside a test.
     world.clock.now = new Date(START.getTime() + 1_000);
@@ -378,8 +377,8 @@ describe('in-app notices for room mentions (real PostgreSQL)', () => {
       await sql`update rooms.discussions set last_sequence = 1, last_change_sequence = 1 where discussion_id = ${room.general}::uuid`.execute(
         world.db,
       );
-      await sql`insert into rooms.messages (discussion_id, sequence, change_sequence, message_id, author_kind, inhabitant, ai_kind, body_text, recorded_at, trigger)
-        values (${room.general}::uuid, 1, 1, ${randomUUID()}::uuid, 'ai', 'skeptic', 'counterexample', 'Careful with that claim.', ${world.clock.now}, 'overstated_claim')`.execute(
+      await sql`insert into rooms.messages (discussion_id, sequence, change_sequence, message_id, author_kind, resident_id, ai_kind, body_text, recorded_at, trigger)
+        values (${room.general}::uuid, 1, 1, ${randomUUID()}::uuid, 'ai', 'r2', 'counterexample', 'Careful with that claim.', ${world.clock.now}, 'overstated_claim')`.execute(
         world.db,
       );
       const dotOf = async (person: Friend) => {
@@ -395,7 +394,7 @@ describe('in-app notices for room mentions (real PostgreSQL)', () => {
       expect(await dotOf(room.ravi)).toBe(false);
     });
 
-    it('counts nothing that came before the person joined, and nothing for a message a moderator removed', async () => {
+    it('counts nothing that came before the person joined, and nothing for a message the operator hid', async () => {
       const room = await gathering();
       unwrap(await say(world, room.asha, room.roomId, room.general, 'before the newcomer'));
       world.clock.now = new Date(START.getTime() + 60_000);
@@ -406,16 +405,15 @@ describe('in-app notices for room mentions (real PostgreSQL)', () => {
       world.clock.now = new Date(START.getTime() + 120_000);
       const after = unwrap(await say(world, room.asha, room.roomId, room.general, 'after'));
       expect((await roomItem(newcomer!, room.roomId)).unread).toBe(1);
-      unwrap(await hideMessage(world, room.kenji, room.roomId, room.general, after.messageId));
+      expect(await hideMessage(world, room.roomId, after.messageId)).toBe('hidden');
       expect((await roomItem(newcomer!, room.roomId)).unread).toBe(0);
     });
 
     it('carries neither figure and no setting for a room the person is only invited to', async () => {
-      const { roomId, slug } = await seedRoom(world, { joinRule: 'invite_only' });
       const founder = await seedFriend(world.db, world.friends);
-      await makeModerator(world, slug, founder);
       const friend = await seedFriend(world.db, world.friends);
       await befriend(world.friends, founder, friend);
+      const roomId = await makePrivateRoom(world, founder);
       unwrap(
         await world.rooms.invite(founder.authority, {
           version,
@@ -433,19 +431,17 @@ describe('in-app notices for room mentions (real PostgreSQL)', () => {
   });
 
   describe('a message that is hidden', () => {
-    it('drops out of the list and the badge, and comes back when it is restored', async () => {
+    it('drops out of the list and the badge', async () => {
       const room = await gathering();
       const sent = unwrap(await say(world, room.asha, room.roomId, room.general, `look ${mention(room.ravi)}`));
       expect(await listOf(room.ravi)).toHaveLength(1);
       expect((await roomItem(room.ravi, room.roomId)).mentions).toBe(1);
-      unwrap(await hideMessage(world, room.kenji, room.roomId, room.general, sent.messageId));
+      expect(await hideMessage(world, room.roomId, sent.messageId)).toBe('hidden');
       expect(await listOf(room.ravi)).toEqual([]);
       expect((await roomItem(room.ravi, room.roomId)).mentions).toBe(0);
-      unwrap(await hideMessage(world, room.kenji, room.roomId, room.general, sent.messageId, false));
-      expect(await listOf(room.ravi)).toHaveLength(1);
     });
 
-    it('drops out when the person turns the room Off or leaves, and comes back when they are told again', async () => {
+    it('drops out when the person turns the room Off or leaves, and comes back when they turn it on again', async () => {
       const room = await gathering();
       unwrap(await say(world, room.asha, room.roomId, room.general, `look ${mention(room.ravi)}`));
       unwrap(await setPreferences(world, room.ravi, room.roomId, { notify: 'off' }));
@@ -454,10 +450,33 @@ describe('in-app notices for room mentions (real PostgreSQL)', () => {
       expect(await listOf(room.ravi)).toHaveLength(1);
       unwrap(await world.rooms.leave(room.ravi.authority, { version, commandId: randomUUID(), roomId: room.roomId }));
       expect(await listOf(room.ravi)).toEqual([]);
-      // A person who comes back is not handed what was said while they were away.
+    });
+
+    it('hands a person who comes back to a private room nothing that was said while they were away', async () => {
+      world.clock.now = START;
+      const founder = await seedFriend(world.db, world.friends);
+      const ravi = await seedFriend(world.db, world.friends);
+      await befriend(world.friends, founder, ravi);
+      const roomId = await makePrivateRoom(world, founder, { friends: [ravi] });
+      unwrap(await joinRoom(world, ravi, roomId));
+      const general = (await memberView(world, founder, roomId)).general.discussionId;
+      world.clock.now = new Date(START.getTime() + 1_000);
+      unwrap(await say(world, founder, roomId, general, `before you go ${mention(ravi)}`));
+      expect(await listOf(ravi)).toHaveLength(1);
+      unwrap(await world.rooms.leave(ravi.authority, { version, commandId: randomUUID(), roomId }));
+      world.clock.now = new Date(START.getTime() + 60_000);
+      unwrap(await say(world, founder, roomId, general, `while you are away ${mention(ravi)}`));
       world.clock.now = new Date(START.getTime() + 120_000);
-      unwrap(await joinRoom(world, room.ravi, room.roomId));
-      expect(await listOf(room.ravi)).toEqual([]);
+      unwrap(
+        await world.rooms.invite(founder.authority, {
+          version,
+          commandId: randomUUID(),
+          roomId,
+          friendPersonId: ravi.person.personId,
+        }),
+      );
+      unwrap(await joinRoom(world, ravi, roomId));
+      expect(await listOf(ravi)).toEqual([]);
     });
 
     it('leaves out the notices of a person the reader blocked afterwards, from the list and the badge', async () => {
@@ -511,11 +530,7 @@ describe('in-app notices for room mentions (real PostgreSQL)', () => {
     it('marks one room’s mentions only, and clears the badge, and tells the person’s other devices once', async () => {
       const first = await gathering();
       const second = await gathering();
-      unwrap(
-        (await world.rooms
-          .join(first.ravi.authority, { version, commandId: randomUUID(), roomId: second.roomId })
-          .catch(() => ({ kind: 'ok' as const, value: undefined }))) as never,
-      );
+      unwrap(await joinRoom(world, first.ravi, second.roomId));
       unwrap(await say(world, first.asha, first.roomId, first.general, `one ${mention(first.ravi)}`));
       unwrap(await say(world, first.asha, first.roomId, first.general, `two ${mention(first.ravi)}`));
       expect((await roomItem(first.ravi, first.roomId)).mentions).toBe(2);
@@ -603,16 +618,33 @@ describe('in-app notices for room mentions (real PostgreSQL)', () => {
   });
 
   describe('a room’s notification setting', () => {
-    it('defaults to Only when someone mentions me, is the member’s own, and is kept across leaving and joining again', async () => {
+    it('defaults to Only when someone mentions me and is the member’s own', async () => {
       const room = await gathering();
       expect((await memberView(world, room.ravi, room.roomId)).you.notify).toBe('mentions');
       const set = unwrap(await setPreferences(world, room.ravi, room.roomId, { notify: 'all' }));
       expect(set.you.notify).toBe('all');
       // Nobody else's setting moved, and nobody else can read it.
       expect((await memberView(world, room.asha, room.roomId)).you.notify).toBe('mentions');
-      unwrap(await world.rooms.leave(room.ravi.authority, { version, commandId: randomUUID(), roomId: room.roomId }));
-      unwrap(await joinRoom(world, room.ravi, room.roomId));
-      expect((await memberView(world, room.ravi, room.roomId)).you.notify).toBe('all');
+    });
+
+    it('is kept across leaving and joining a private room again', async () => {
+      const founder = await seedFriend(world.db, world.friends);
+      const ravi = await seedFriend(world.db, world.friends);
+      await befriend(world.friends, founder, ravi);
+      const roomId = await makePrivateRoom(world, founder, { friends: [ravi] });
+      unwrap(await joinRoom(world, ravi, roomId));
+      unwrap(await setPreferences(world, ravi, roomId, { notify: 'all' }));
+      unwrap(await world.rooms.leave(ravi.authority, { version, commandId: randomUUID(), roomId }));
+      unwrap(
+        await world.rooms.invite(founder.authority, {
+          version,
+          commandId: randomUUID(),
+          roomId,
+          friendPersonId: ravi.person.personId,
+        }),
+      );
+      unwrap(await joinRoom(world, ravi, roomId));
+      expect((await memberView(world, ravi, roomId)).you.notify).toBe('all');
     });
 
     it('is accepted again with the same value, and refused for a value outside the three', async () => {

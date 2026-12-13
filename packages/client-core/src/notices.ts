@@ -1,4 +1,4 @@
-import type { Notice, RoomListItem, RoomNotify } from '@knowscroll/contracts';
+import type { Notice, NoticeKind, RoomListItem, RoomNotify } from '@knowscroll/contracts';
 import { TALK_QUERY_KEY } from './account-scope-socket';
 import type { AccountScope } from './account-scope';
 import { roomListKey } from './room';
@@ -24,6 +24,9 @@ export type NoticeTarget =
 
 const unreadMention = (notice: Notice): boolean => notice.kind === 'mention' && notice.readAt === undefined;
 
+/** The kinds of notice the banner shows: a mention, and being matched into a room. Someone joining a room is a badge's business, not a banner's. */
+export const BANNER_KINDS: readonly NoticeKind[] = ['mention', 'match_invite'];
+
 /**
  * Marks notices read and clears their badge at once, so a tap never waits on the network. If the server cannot be reached the
  * badge comes back and the lists are read again. A room with nothing unread, as far as the cached lists say, is not asked: only
@@ -35,10 +38,13 @@ export async function markNoticesRead(scope: AccountScope, target: NoticeTarget)
   const roomsAt = roomListKey(scope);
   const notices = client.getQueryData<readonly Notice[]>(noticesAt);
   const rooms = client.getQueryData<readonly RoomListItem[]>(roomsAt);
+  // Opening a room reads its mentions and nothing else; a banner's close reads that one notice, whatever its kind.
   const affected = (notices ?? []).filter(
     (notice) =>
-      unreadMention(notice) &&
-      (target.kind === 'room' ? notice.room.roomId === target.roomId : notice.noticeId === target.noticeId),
+      notice.readAt === undefined &&
+      (target.kind === 'room'
+        ? unreadMention(notice) && notice.room.roomId === target.roomId
+        : notice.noticeId === target.noticeId),
   );
   if (target.kind === 'room') {
     const listed = rooms?.find((item) => item.room.roomId === target.roomId);
@@ -54,7 +60,9 @@ export async function markNoticesRead(scope: AccountScope, target: NoticeTarget)
     old?.map((item) => {
       if (item.mentions === undefined) return item;
       if (target.kind === 'room') return item.room.roomId === target.roomId ? { ...item, mentions: 0 } : item;
-      const gone = affected.filter((notice) => notice.room.roomId === item.room.roomId).length;
+      const gone = affected.filter(
+        (notice) => notice.kind === 'mention' && notice.room.roomId === item.room.roomId,
+      ).length;
       return gone === 0 ? item : { ...item, mentions: Math.max(0, item.mentions - gone) };
     }),
   );
@@ -72,27 +80,66 @@ export async function markNoticesRead(scope: AccountScope, target: NoticeTarget)
   }
 }
 
-/** Who a notice is about, in a few words. A resident is not named here: its name belongs to its room. */
+/** Who a notice is about, in a few words: a person by their display name, a resident by the name its room gives it. */
 export function noticeActorName(notice: Notice): string {
   if (notice.actor === undefined) return 'Someone';
-  return notice.actor.kind === 'person' ? notice.actor.displayName : 'A resident';
+  return notice.actor.kind === 'person' ? notice.actor.displayName : notice.actor.name;
+}
+
+/** What a banner says and where it goes. */
+export interface NoticeBannerView {
+  /** The small line above: the room and "now" for a mention, "Matched by KnowScroll" for an invitation. */
+  readonly label: string;
+  /** The main line: who mentioned the person, or the room they were matched into. */
+  readonly lead: string;
+  /** The first words of the mentioning message, in quotes; none for an invitation, which holds no message and no reason. */
+  readonly quote: string | undefined;
+  /** `message`: the room, at the message. `talk`: Talk, where the invitation card is; never the room, which is invisible until it opens. */
+  readonly opens: 'message' | 'talk';
+  /** What the tap does, for a screen reader. */
+  readonly action: string;
+}
+
+/** The words of one banner. An invitation says the room's name and nothing of why the person was matched. */
+export function noticeBannerView(notice: Notice): NoticeBannerView {
+  if (notice.kind === 'match_invite')
+    return {
+      label: 'Matched by KnowScroll',
+      lead: `You were matched into ${notice.room.name}`,
+      quote: undefined,
+      opens: 'talk',
+      action: `Open Talk to answer the invitation to ${notice.room.name}`,
+    };
+  return {
+    label: `${notice.room.name} · now`,
+    lead: `${noticeActorName(notice)} mentioned you`,
+    quote: notice.preview === undefined ? undefined : `“${notice.preview}”`,
+    opens: 'message',
+    action: `Open ${notice.room.name} at the message`,
+  };
 }
 
 /** What the banner decides, one notice at a time. */
 export interface NoticeBanner {
   /**
    * Takes the newest notices the person has and the room they are in (none: elsewhere in the app). Returns the notice to show now,
-   * if any. The first read only learns what was already waiting: a banner is for what arrives while the person is here.
+   * if any. The first read only learns what was already waiting: a banner is for what arrives while the person is here. `kinds` are
+   * the kinds the person's device switches allow (both by default): a kind that is off is never queued.
    */
-  readonly observe: (items: readonly Notice[], openRoomId: string | undefined) => Notice | undefined;
+  readonly observe: (
+    items: readonly Notice[],
+    openRoomId: string | undefined,
+    kinds?: readonly NoticeKind[],
+  ) => Notice | undefined;
   /** The person closed this one: it is not shown again. */
   readonly close: (noticeId: string) => void;
 }
 
 /**
- * The banner's queue: a mention that arrives, unread, about a room the person is not in. One shows at a time, oldest first, so none
- * is skipped. A notice about the room the person is in is never queued, and one that is read elsewhere, no longer listed, or whose room
- * they enter leaves the queue.
+ * The banner's queue: a mention that arrives, unread, about a room the person is not in, or the invitation to a new room they were
+ * matched into. One shows at a time, oldest first, so none is skipped. A notice about the room the person is in is never queued, and one
+ * that is read elsewhere, no longer listed, or whose room they enter leaves the queue. A kind the person's device switches turn off is
+ * never queued, so turning the switch on later does not bring back what arrived while it was off.
  */
 export function createNoticeBanner(): NoticeBanner {
   const known = new Set<string>();
@@ -100,7 +147,7 @@ export function createNoticeBanner(): NoticeBanner {
   let queue: Notice[] = [];
   let started = false;
   return {
-    observe(items, openRoomId) {
+    observe(items, openRoomId, kinds = BANNER_KINDS) {
       const bySeen = [...items].reverse();
       if (!started) {
         started = true;
@@ -110,11 +157,13 @@ export function createNoticeBanner(): NoticeBanner {
       for (const notice of bySeen) {
         if (known.has(notice.noticeId)) continue;
         known.add(notice.noticeId);
-        if (unreadMention(notice) && notice.room.roomId !== openRoomId) queue.push(notice);
+        if (notice.readAt === undefined && kinds.includes(notice.kind) && notice.room.roomId !== openRoomId)
+          queue.push(notice);
       }
       const current = new Map(items.map((notice) => [notice.noticeId, notice]));
       queue = queue.filter(
         (notice) =>
+          kinds.includes(notice.kind) &&
           !closed.has(notice.noticeId) &&
           notice.room.roomId !== openRoomId &&
           // Gone from the list (a hidden message, a room turned Off, a blocked author) or read elsewhere: no banner.
