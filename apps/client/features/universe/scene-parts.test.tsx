@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { BodyTarget, GROUND_LABEL, groundLabelWidth, LABEL_HEIGHT, labelWidth, MapLabel } from './scene-parts';
 
@@ -47,6 +47,20 @@ describe('a place’s button lights its place while it is touched', () => {
       <BodyTarget x={50} y={60} label="Attention" kind="system" onPress={onPress} onLight={onLight} testID="t" />,
     );
   };
+  const touch = (x: number, y: number) => ({
+    persist: () => {},
+    nativeEvent: {
+      touches: [{ identifier: 0, pageX: x, pageY: y, locationX: x, locationY: y, timestamp: 1 }],
+      changedTouches: [{ identifier: 0, pageX: x, pageY: y, locationX: x, locationY: y, timestamp: 1 }],
+      identifier: 0,
+      pageX: x,
+      pageY: y,
+      locationX: x,
+      locationY: y,
+      timestamp: 1,
+      target: 1,
+    },
+  });
 
   it('lights when a finger comes down and stops when it lifts, and then presses', async () => {
     const onLight = jest.fn();
@@ -61,14 +75,18 @@ describe('a place’s button lights its place while it is touched', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it('stops when the finger slides off before it lifts, and presses nothing', async () => {
+  it('stops when the finger slides off and is taken from the button, and presses nothing', async () => {
     const onLight = jest.fn();
     const onPress = jest.fn();
     await target(onLight, onPress);
     const button = screen.getByTestId('t');
-    await fireEvent(button, 'pressIn');
-    await fireEvent(button, 'pressOut');
-    expect(onLight.mock.calls).toEqual([[true], [false]]);
+    // A real touch: down on the button, dragged well off it, and the responder system takes it away (a scroll, a pinch, the
+    // finger leaving the press region): the press ends without a press.
+    await fireEvent(button, 'responderGrant', touch(50, 60));
+    expect(onLight).toHaveBeenLastCalledWith(true);
+    await fireEvent(button, 'responderMove', touch(400, 600));
+    await fireEvent(button, 'responderTerminate', touch(400, 600));
+    await waitFor(() => expect(onLight).toHaveBeenLastCalledWith(false));
     expect(onPress).not.toHaveBeenCalled();
   });
 
@@ -94,9 +112,48 @@ describe('a place’s button lights its place while it is touched', () => {
     expect(onLight).not.toHaveBeenCalled();
   });
 
-  it('is as it was where nothing asks to be told', async () => {
-    await render(<BodyTarget x={50} y={60} label="Attention" onPress={jest.fn()} testID="t" />);
+  it('stays lit while any one source is on: a click lets go under the pointer, a pointer leaves under the keyboard', async () => {
+    const onLight = jest.fn();
+    await target(onLight);
+    const button = screen.getByTestId('t');
+    // The mouse is over it and clicks: letting go leaves it lit, still under the pointer.
+    await fireEvent(button, 'hoverIn');
+    await fireEvent(button, 'pressIn');
+    await fireEvent(button, 'pressOut');
+    expect(onLight.mock.calls).toEqual([[true]]);
+    // The keyboard comes too, then the pointer leaves: still lit under the keyboard.
+    await fireEvent(button, 'focus', { target: { matches: () => true } });
+    await fireEvent(button, 'hoverOut');
+    expect(onLight.mock.calls).toEqual([[true]]);
+    // The last source going is what darkens it, once.
+    await fireEvent(button, 'blur');
+    expect(onLight.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('goes dark when its button goes while a finger is on it, so a light never sticks on a place that is gone', async () => {
+    const onLight = jest.fn();
+    await target(onLight);
     await fireEvent(screen.getByTestId('t'), 'pressIn');
+    expect(onLight).toHaveBeenLastCalledWith(true);
+    await screen.unmount();
+    expect(onLight.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('says nothing for a button that was never lit when it goes', async () => {
+    const onLight = jest.fn();
+    await target(onLight);
+    await screen.unmount();
+    expect(onLight).not.toHaveBeenCalled();
+  });
+
+  it('is as it was where nothing asks to be told: it still presses', async () => {
+    const onPress = jest.fn();
+    await render(<BodyTarget x={50} y={60} label="Attention" onPress={onPress} testID="t" />);
+    const button = screen.getByTestId('t');
+    await fireEvent(button, 'pressIn');
+    await fireEvent(button, 'hoverIn');
+    await fireEvent.press(button);
+    expect(onPress).toHaveBeenCalledTimes(1);
   });
 });
 

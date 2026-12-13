@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type NativeSyntheticEvent, type TargetedEvent } from 'react-native';
 import type { RoomStation } from '@knowscroll/contracts';
 import { content, fontFamily, highlightRing, space, target, universe } from '@knowscroll/design-tokens';
@@ -53,6 +53,40 @@ const hovers = (): boolean =>
   typeof window.matchMedia !== 'function' ||
   window.matchMedia('(hover: hover)').matches;
 
+type LightSource = 'press' | 'hover' | 'focus';
+
+/**
+ * Whether a place is lit, from the three things that can light it, kept apart: a finger or mouse button down, a mouse over it,
+ * the keyboard on it. It is lit while any is on, so a click that lets go leaves it lit under the pointer, and a pointer that
+ * leaves leaves it lit under the keyboard. `onLight` is told only when the answer changes, and told `false` if the place goes
+ * (a pinch or a stop that takes its button away never sends a press-out), so a light never sticks on a place that is gone.
+ */
+function useLight(onLight: ((on: boolean) => void) | undefined) {
+  const sources = useRef<Record<LightSource, boolean>>({ press: false, hover: false, focus: false });
+  const told = useRef(false);
+  const latest = useRef(onLight);
+  useEffect(() => {
+    latest.current = onLight;
+  });
+  useEffect(
+    () => () => {
+      if (told.current) latest.current?.(false);
+      told.current = false;
+    },
+    [],
+  );
+  return {
+    set(source: LightSource, on: boolean) {
+      const now = sources.current;
+      now[source] = on;
+      const lit = now.press || now.hover || now.focus;
+      if (lit === told.current) return;
+      told.current = lit;
+      latest.current?.(lit);
+    },
+  };
+}
+
 /** Whether a focus event is the keyboard's (the web's `:focus-visible`: a press focuses a button too); anywhere else, every focus counts. */
 function keyboardFocus(event: NativeSyntheticEvent<TargetedEvent>): boolean {
   const node = event.target as unknown as { matches?: (selector: string) => boolean } | null;
@@ -100,6 +134,7 @@ export function BodyTarget({
   readonly testID: string;
 }) {
   const focus = useFocusRing('onDark');
+  const light = useLight(onLight);
   const side = Math.max(size, floor);
   return (
     <Pressable
@@ -113,18 +148,18 @@ export function BodyTarget({
       {...(onLight === undefined
         ? {}
         : {
-            onPressIn: () => onLight(true),
-            onPressOut: () => onLight(false),
-            onHoverIn: () => hovers() && onLight(true),
-            onHoverOut: () => onLight(false),
+            onPressIn: () => light.set('press', true),
+            onPressOut: () => light.set('press', false),
+            onHoverIn: () => hovers() && light.set('hover', true),
+            onHoverOut: () => light.set('hover', false),
             // Only the keyboard's focus: a press focuses the button too, and must not light it again after it lets go.
             onFocus: (event: NativeSyntheticEvent<TargetedEvent>) => {
               focus.props.onFocus();
-              if (keyboardFocus(event)) onLight(true);
+              if (keyboardFocus(event)) light.set('focus', true);
             },
             onBlur: () => {
               focus.props.onBlur();
-              onLight(false);
+              light.set('focus', false);
             },
           })}
       style={[

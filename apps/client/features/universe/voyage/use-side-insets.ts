@@ -1,5 +1,6 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDisplay } from '@knowscroll/ui';
+import { usesRail } from '../../shell/app-navigation';
 import type { SafeInsets } from './stage-room';
 
 /**
@@ -11,7 +12,5 @@ import type { SafeInsets } from './stage-room';
 export function useSideInsets(): SafeInsets {
   const insets = useSafeAreaInsets();
   const { breakpoint } = useDisplay();
-  // The shell's rail stands from a tablet's width up (`usesRail` in `features/shell/app-navigation.tsx`).
-  const railed = breakpoint === 'tablet' || breakpoint === 'desktop';
-  return { left: railed ? 0 : insets.left, right: insets.right };
+  return { left: usesRail(breakpoint) ? 0 : insets.left, right: insets.right };
 }

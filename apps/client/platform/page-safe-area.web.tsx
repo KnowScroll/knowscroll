@@ -12,14 +12,24 @@ import { SafeAreaInsetsContext, type EdgeInsets } from 'react-native-safe-area-c
 export function PageSafeArea({ children }: { readonly children: ReactNode }) {
   const [insets, setInsets] = useState<EdgeInsets>(readPageInsets);
   useEffect(() => {
-    const read = () => setInsets((now) => (sameInsets(now, readPageInsets()) ? now : readPageInsets()));
-    window.addEventListener('resize', read);
-    window.addEventListener('orientationchange', read);
+    // A resize or a turn comes as a burst of events: the page is read once a frame, outside the state update.
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      const next = readPageInsets();
+      setInsets((now) => (sameInsets(now, next) ? now : next));
+    };
+    const schedule = () => {
+      if (frame === 0) frame = window.requestAnimationFrame(read);
+    };
+    window.addEventListener('resize', schedule);
+    window.addEventListener('orientationchange', schedule);
     // The page may have been given insets between the first render and now.
     read();
     return () => {
-      window.removeEventListener('resize', read);
-      window.removeEventListener('orientationchange', read);
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('orientationchange', schedule);
+      if (frame !== 0) window.cancelAnimationFrame(frame);
     };
   }, []);
   return <SafeAreaInsetsContext.Provider value={insets}>{children}</SafeAreaInsetsContext.Provider>;

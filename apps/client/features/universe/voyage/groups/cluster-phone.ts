@@ -4,7 +4,7 @@ import { smooth } from '../../space/paint';
  * What a cluster's stop does differently on a phone, so its stars stand out of the scenery round them (owner, 12 December: "in
  * cluster in mobile stars/planets are very less visible due to bg"). Pure and three-free, so the stage can read the same width
  * to lift the names' contrast while the group layer dims the scenery and the driver lights the stars. The mock's cluster is
- * kept: only how much of it shows on a small screen changes, and nothing from a tablet's width up.
+ * kept: only how much of it shows on a small screen changes, and nothing from a tablet's width up. Every effect eases over the same widths, the halo's switch at half way.
  */
 
 /** A phone is this wide or less (a 440 point stage); the change is gone by a tablet's width. */
@@ -24,4 +24,4 @@ export const STARS_LIT_ON_PHONE = 0.7;
 export const starsLitShare = (width: number): number => STARS_LIT_ON_PHONE * phoneness(width);
 
 /** The names of a cluster's stars have a wider dark halo on a phone, where the sky behind them is busy. */
-export const strongNameHalo = (width: number): boolean => width <= PHONE_UP_TO;
+export const strongNameHalo = (width: number): boolean => phoneness(width) > 0.5;

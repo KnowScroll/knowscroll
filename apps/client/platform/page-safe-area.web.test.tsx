@@ -65,9 +65,17 @@ describe('the page’s safe-area insets', () => {
     );
     expect(seen[seen.length - 1]).toEqual({ top: 59, right: 0, bottom: 34, left: 0 });
     padding = { top: '0px', right: '59px', bottom: '21px', left: '59px' };
+    const frames: FrameRequestCallback[] = [];
+    jest.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => frames.push(callback));
     act(() => {
+      // A burst of events is one read, on the next frame.
       window.dispatchEvent(new Event('resize'));
+      window.dispatchEvent(new Event('resize'));
+      window.dispatchEvent(new Event('orientationchange'));
     });
+    expect(frames).toHaveLength(1);
+    expect(seen[seen.length - 1]).toEqual({ top: 59, right: 0, bottom: 34, left: 0 });
+    act(() => frames[0]!(0));
     expect(seen[seen.length - 1]).toEqual({ top: 0, right: 59, bottom: 21, left: 59 });
     act(() => root.unmount());
   });

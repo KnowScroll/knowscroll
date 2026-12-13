@@ -259,6 +259,11 @@ describe('the superclusters layer', () => {
     expect(STARS_LIT_ON_PHONE).toBeLessThan(1);
     expect(strongNameHalo(390)).toBe(true);
     expect(strongNameHalo(1024)).toBe(false);
+    // One set of widths for every effect: the halo switches half way between the phone's and the tablet's.
+    expect(strongNameHalo(500)).toBe(true);
+    expect(strongNameHalo(600)).toBe(false);
+    expect(sceneryShare(500)).toBeGreaterThan(SCENERY_ON_PHONE);
+    expect(sceneryShare(500)).toBeLessThan(1);
   });
 
   it('sets a clump’s dots lighter than a thread’s and caps a dot at the mock’s speck: the constants and their uniforms', () => {

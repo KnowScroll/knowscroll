@@ -57,7 +57,7 @@ import { placeLabels, type LabelRequest, type UniverseView } from '../universe-l
 import type { UniverseMapSession } from '../universe-session';
 import { calmNames } from './calm-names';
 import { strongNameHalo } from './groups/cluster-phone';
-import { NameFadeIn } from './name-fade';
+import { NameFadeIn, type FadedNames } from './name-fade';
 import { GroupNames } from './groups/group-names';
 import {
   clusterOfStar,
@@ -339,6 +339,14 @@ export function VoyageStage({
   // The place a finger, a mouse or the keyboard is on: lit in the sky and its name brought forward. Cleared when a flight
   // starts, as the finger has done its work.
   const [lit, setLit] = useState<string | null>(null);
+  // The region names already faded in during this visit to a planet: a name the placer drops and draws again is not faded again.
+  const visitedPlanet = inputs.target.planetId;
+  const [visit, setVisit] = useState<{ readonly planet: string | null; readonly names: FadedNames }>(() => ({
+    planet: visitedPlanet,
+    names: new Set<string>(),
+  }));
+  if (visit.planet !== visitedPlanet) setVisit({ planet: visitedPlanet, names: new Set<string>() });
+  const fadedNames = visit.names;
   const litNow = useRef<string | null>(null);
   const light = useCallback(
     (id: string, on: boolean) => {
@@ -461,6 +469,7 @@ export function VoyageStage({
           hereAt={hereAt}
           ground={stop === 'ground'}
           litId={lit}
+          fadedNames={fadedNames}
           onLight={light}
           onPlace={(id) => void session.focus(id)}
           {...((stop === 'planet' && !visitor) ||
@@ -504,6 +513,7 @@ export function VoyageStage({
       birth,
       room,
       lit,
+      fadedNames,
       light,
     ],
   );
@@ -944,6 +954,7 @@ function VoyageOverlay({
   hereAt,
   ground,
   litId,
+  fadedNames,
   onLight,
   onPlace,
   onBare,
@@ -984,6 +995,8 @@ function VoyageOverlay({
   readonly ground: boolean;
   /** The place a finger, a mouse or the keyboard is on: its name comes forward (the scene lights it). */
   readonly litId: string | null;
+  /** The names already faded in during this visit to the planet (`name-fade.tsx`). */
+  readonly fadedNames: FadedNames;
   /** A place's button is touched, hovered or focused (`on`), or that ends. */
   readonly onLight: (id: string, on: boolean) => void;
   readonly onPlace: (id: string) => void;
@@ -1111,7 +1124,12 @@ function VoyageOverlay({
                 />
               </View>
             ) : (
-              <WrapRegionName fade={anchor.kind === 'region'} reducedMotion={reducedMotion}>
+              <WrapRegionName
+                id={anchor.id}
+                faded={fadedNames}
+                fade={anchor.kind === 'region'}
+                reducedMotion={reducedMotion}
+              >
                 <MapLabel
                   label={name}
                   text={writtenName(anchor, hereId)}
@@ -1152,15 +1170,25 @@ function VoyageOverlay({
 
 /** A region's name comes in over a moment as it is first drawn (`name-fade.tsx`); every other name is as it was. */
 function WrapRegionName({
+  id,
+  faded,
   fade,
   reducedMotion,
   children,
 }: {
+  readonly id: string;
+  readonly faded: FadedNames;
   readonly fade: boolean;
   readonly reducedMotion: boolean;
   readonly children: ReactNode;
 }) {
-  return fade ? <NameFadeIn reducedMotion={reducedMotion}>{children}</NameFadeIn> : children;
+  return fade ? (
+    <NameFadeIn id={id} faded={faded} reducedMotion={reducedMotion}>
+      {children}
+    </NameFadeIn>
+  ) : (
+    children
+  );
 }
 
 /**
