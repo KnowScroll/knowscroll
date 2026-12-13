@@ -71,7 +71,7 @@ import {
 import { usePlaceGroups } from './groups/use-place-groups';
 import { galaxyAnchorNamed, galaxyWorldsOf } from './galaxy/galaxy-data';
 import { HeartMark } from './galaxy/galaxy-heart';
-import { galaxyAtRest } from './galaxy/galaxy-moment-flow';
+import { galaxyAtStop } from './galaxy/galaxy-moment-flow';
 import { GalaxyMomentLayer } from './galaxy/galaxy-moment-stage';
 import { STOPS, targetOf, type GalaxyAt, type GroupStop, type Stop, type VoyageTarget } from './ladder';
 import { goToStop, placeTargets, railOf, type Box, type OuterSwitch } from './rail-stops';
@@ -405,12 +405,12 @@ export function VoyageStage({
 
   const systemId = inputs.target.systemId;
   const stop = inputs.target.stop;
-  // The moment a star becomes a galaxy plays where the camera rests at that galaxy's stop: not at its heart, not in a flight.
+  // The moment a star becomes a galaxy plays where the camera rests at that galaxy's stop: not at its heart, and once the camera has
+  // stayed there (the layer waits for it, and never moves the camera).
   const momentOwn = momentScope !== undefined && outer !== null && groupsOn && !visitor;
-  const momentAt = galaxyAtRest({
+  const momentAt = galaxyAtStop({
     own: momentOwn,
     target: { stop, systemId, heart: heartOn },
-    flying,
     drawn: galaxyWorlds?.worlds ?? [],
   });
   // In a galaxy the rail lists "Galaxy", and a star of one has no ground to land on.
@@ -692,7 +692,9 @@ export function VoyageStage({
           scope={momentScope}
           own={momentOwn}
           at={momentAt}
+          resting={!flying}
           worlds={galaxyWorlds.worlds}
+          height={size.height}
           reducedMotion={state.reducedMotion}
           onRun={controller.setGalaxyMoment}
         />

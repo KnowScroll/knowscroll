@@ -42,18 +42,17 @@ export function afterClaim(outcome: GalaxyMomentOutcome<GalaxyMomentClaim>, redu
 }
 
 /**
- * The one rule for the camera (#984): the moment plays where the camera rests at that galaxy's own stop, so this is the galaxy
- * (its system id) the camera rests at, or null. Never in a friend's Universe or with the new look off (`own` is false then), never
- * at the galaxy's heart, a star or a planet of it, never in a flight, and only for a galaxy the stage draws (`drawn`). The stage
- * never moves the camera for the moment: it waits until the person comes to the galaxy.
+ * The one rule for the camera (#984): the moment plays at the galaxy's own stop, so this is the galaxy (its system id) the
+ * camera is at, or null. Never in a friend's Universe or with the new look off (`own` is false then), never at the galaxy's heart,
+ * a star or a planet of it, and only for a galaxy the stage draws (`drawn`). Whether the camera has come to rest is a matter of
+ * time, not of this rule: the stage never moves the camera for the moment, and asks for it only once the camera has stayed.
  */
-export function galaxyAtRest(input: {
+export function galaxyAtStop(input: {
   readonly own: boolean;
   readonly target: Pick<VoyageTarget, 'stop' | 'systemId' | 'heart'>;
-  readonly flying: boolean;
   readonly drawn: readonly { readonly systemId: string }[];
 }): string | null {
-  const { own, target, flying, drawn } = input;
-  if (!own || flying || target.stop !== 'galaxy' || target.heart === true || target.systemId === null) return null;
+  const { own, target, drawn } = input;
+  if (!own || target.stop !== 'galaxy' || target.heart === true || target.systemId === null) return null;
   return drawn.some((world) => world.systemId === target.systemId) ? target.systemId : null;
 }

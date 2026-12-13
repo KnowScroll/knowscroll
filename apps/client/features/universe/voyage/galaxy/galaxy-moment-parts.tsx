@@ -12,15 +12,18 @@ export function MomentCaption({
   line,
   opacity,
   subject,
+  bottom = CAPTION_BOTTOM,
 }: {
   readonly line: 1 | 2;
   readonly opacity: number;
   readonly subject: string;
+  /** How far the sentence stands above the bottom of the screen; the Universe lifts it clear of its bottom chrome. */
+  readonly bottom?: number;
 }) {
   return (
     <View
       pointerEvents="none"
-      style={styles.caption}
+      style={[styles.caption, { bottom }]}
       accessibilityLiveRegion="polite"
       role="status"
       testID="galaxy-moment-caption"
@@ -39,9 +42,12 @@ export function MomentCaption({
 export function MomentSkip({
   onSkip,
   reducedMotion,
+  bottom = SKIP_BOTTOM,
 }: {
   readonly onSkip: () => void;
   readonly reducedMotion: boolean;
+  /** How far the chip stands above the bottom of the screen; the Universe lifts it clear of its bottom chrome. */
+  readonly bottom?: number;
 }) {
   return (
     <>
@@ -55,7 +61,7 @@ export function MomentSkip({
         onPress={onSkip}
         testID="galaxy-moment-skip-area"
       />
-      <View pointerEvents="box-none" style={styles.chip}>
+      <View pointerEvents="box-none" style={[styles.chip, { bottom }]}>
         <SpaceChip
           label={reducedMotion ? 'Next' : 'Skip'}
           accessibilityLabel={reducedMotion ? 'Show the galaxy' : 'Skip to the galaxy'}
@@ -69,7 +75,11 @@ export function MomentSkip({
   );
 }
 
+/** Where the sentence and the chip stand on a page with nothing at its bottom (the gallery's). */
+const CAPTION_BOTTOM = 132;
+const SKIP_BOTTOM = 56;
+
 const styles = StyleSheet.create({
-  caption: { position: 'absolute', left: 24, right: 24, bottom: 132 },
-  chip: { position: 'absolute', left: 0, right: 0, bottom: 56, alignItems: 'center' },
+  caption: { position: 'absolute', left: 24, right: 24 },
+  chip: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
 });

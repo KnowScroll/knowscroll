@@ -1,7 +1,9 @@
 import { act, configure, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { AccountScope } from '@knowscroll/client-core';
 import { SAMPLE_SPACE } from '../../space/space-definition';
+import { StyleSheet } from 'react-native';
 import { createOverStop } from '../over-stop';
+import { StageRoomContext } from '../stage-room';
 import type { GalaxyMomentRun } from '../voyage-control';
 import { galaxyWorldsOf } from './galaxy-data';
 import { device, endDeviceScopes, id } from './galaxy-moment-device.fixture';
@@ -22,20 +24,25 @@ afterEach(endDeviceScopes);
 const system = { ...SAMPLE_SPACE.systems[0]!, id: id(11), name: 'Machine learning' };
 const worlds = galaxyWorldsOf([id(11)], [system], new Map()).worlds;
 
+interface Props {
+  own?: boolean;
+  at?: string | null;
+  resting?: boolean;
+  reducedMotion?: boolean;
+}
+
 /** The layer as the stage mounts it, and the moment's clocks it hands the driver (null as each ends). */
-async function mountLayer(
-  scope: AccountScope,
-  props: { own?: boolean; at?: string | null; reducedMotion?: boolean } = {},
-  stop = createOverStop(),
-) {
+async function mountLayer(scope: AccountScope, props: Props = {}, stop = createOverStop()) {
   const runs: (GalaxyMomentRun | null)[] = [];
-  const element = (next: { own?: boolean; at?: string | null; reducedMotion?: boolean }) => (
+  const element = (next: Props) => (
     <GalaxyMomentStopContext value={stop}>
       <GalaxyMomentLayer
         scope={scope}
         own={next.own ?? true}
         at={next.at === undefined ? id(11) : next.at}
+        resting={next.resting ?? true}
         worlds={worlds}
+        height={844}
         reducedMotion={next.reducedMotion ?? false}
         onRun={(run) => runs.push(run)}
       />
@@ -46,7 +53,7 @@ async function mountLayer(
     view,
     runs,
     stop,
-    rerender: (next: { own?: boolean; at?: string | null; reducedMotion?: boolean }) => view.rerender(element(next)),
+    rerender: (next: Props) => view.rerender(element(next)),
     /** The moment's clock the driver was handed, once it was. */
     run: async (): Promise<GalaxyMomentRun> => {
       await waitFor(() => expect(runs.at(-1)).toBeTruthy());
@@ -149,18 +156,60 @@ describe('the moment a star becomes a galaxy, hooked into the stage', () => {
     await waitFor(() => expect(again.runs.at(-1)).toBeNull());
   });
 
-  it('waits for the camera to rest: a stop that is only passed through (the frame before a flight starts) asks nothing', async () => {
+  it('waits for the camera to rest: a flight that starts before the time is up starts it again', async () => {
     const server = device({});
     const layer = await mountLayer(server.scope, { at: id(11) });
+    // The target changed a frame before the flight began: for that frame the camera looks to be at rest.
     await act(() => new Promise((resolve) => setTimeout(resolve, REST_BEFORE_MOMENT_MS / 4)));
-    await layer.rerender({ at: null });
+    await layer.rerender({ at: id(11), resting: false });
     await act(() => new Promise((resolve) => setTimeout(resolve, REST_BEFORE_MOMENT_MS + 100)));
     expect(server.calls).toEqual([]);
     expect(layer.runs).toEqual([]);
-    // Coming back to rest there, it asks, and plays.
-    await layer.rerender({ at: id(11) });
+    // It lands, and once it has stayed it asks, and plays.
+    await layer.rerender({ at: id(11), resting: true });
     await layer.run();
     expect(server.paths()).toEqual(['read', 'claim']);
+  });
+
+  it('keeps playing through a short flight inside the stop, and ends only when the camera leaves the galaxy', async () => {
+    const server = device({});
+    const layer = await mountLayer(server.scope);
+    const run = await layer.run();
+    await draw(run, 0, 1);
+    await layer.rerender({ resting: false });
+    await layer.rerender({ resting: true });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+    expect(server.paths()).toEqual(['read', 'claim']);
+    expect(layer.runs.at(-1)).toBe(run);
+    await layer.rerender({ at: null });
+    await waitFor(() => expect(server.calls[2]?.body).toMatchObject({ disposition: 'skipped' }));
+  });
+
+  it('stands the sentence and the chip clear above the bottom chrome the screen measured', async () => {
+    const server = device({});
+    const runs: (GalaxyMomentRun | null)[] = [];
+    const view = await render(
+      <StageRoomContext value={{ top: 100, bottom: 600, globeRoom: null }}>
+        <GalaxyMomentLayer
+          scope={server.scope}
+          own
+          at={id(11)}
+          resting
+          worlds={worlds}
+          height={844}
+          reducedMotion={false}
+          onRun={(run) => runs.push(run)}
+        />
+      </StageRoomContext>,
+    );
+    await waitFor(() => expect(runs.at(-1)).toBeTruthy());
+    await draw(runs.at(-1)!, 0, 1);
+    await waitFor(() => expect(view.getByTestId('galaxy-moment-skip')).toBeTruthy());
+    // 844 - 600 points of the stage are the bottom stack's.
+    const bottomOf = (style: unknown): unknown =>
+      (StyleSheet.flatten(style as never) as { bottom?: number } | undefined)?.bottom;
+    expect(bottomOf(view.getByTestId('galaxy-moment-skip').parent?.props.style)).toBe(244 + 12);
+    expect(bottomOf(view.getByTestId('galaxy-moment-caption').props.style)).toBe(244 + 84);
   });
 
   it('plays nothing and asks nothing in a friend’s Universe or while the camera is not resting at the galaxy', async () => {

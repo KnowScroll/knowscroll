@@ -5,6 +5,7 @@ import { useGalaxyMoment, type GalaxyMoment, type MomentEnding } from './galaxy-
 import { MomentCaption, MomentSkip } from './galaxy-moment-parts';
 import { useGalaxyMomentClaim } from './use-galaxy-moment-claim';
 import type { OverStop } from '../over-stop';
+import { StageRoomContext } from '../stage-room';
 import type { GalaxyMomentRun } from '../voyage-control';
 
 /**
@@ -19,6 +20,10 @@ export const GalaxyMomentStopContext = createContext<OverStop | null>(null);
  * resting is told by a camera that stays, not by one frame.
  */
 export const REST_BEFORE_MOMENT_MS = 400;
+
+/** The chip and the sentence stand this far above what the screen's own chrome covers at the bottom (the sentence above the chip). */
+const SKIP_ABOVE_CHROME = 12;
+const CAPTION_ABOVE_CHROME = 84;
 
 /** Nothing of the moment is on the screen. */
 const NONE_SHOWN = { line: 0, opacity: 0, on: false } as const;
@@ -75,8 +80,11 @@ function PlayMoment({
   onRun,
   onFinish,
   stop,
+  lift,
 }: {
   readonly world: GalaxyWorldData;
+  /** How much of the stage's bottom the screen's own chrome covers: the sentence and the chip stand above it. */
+  readonly lift: number;
   readonly onRun: (run: GalaxyMomentRun | null) => void;
   readonly onFinish: (ending: MomentEnding) => void;
   readonly stop: OverStop | null;
@@ -100,9 +108,14 @@ function PlayMoment({
       ending.current = how;
     },
   });
+  // One object for the moment's life: the driver tells a moment's clock by it, and a new object would start the clock again.
+  const run = useMemo<GalaxyMomentRun | null>(
+    () => (moment === null ? null : { systemId: world.systemId, at: moment.at, cut: moment.cut }),
+    [moment, world.systemId],
+  );
   useEffect(() => {
-    if (moment === null) return;
-    onRun({ systemId: world.systemId, at: moment.at, cut: moment.cut });
+    if (moment === null || run === null) return;
+    onRun(run);
     // Back and Escape skip it; the galaxy is there already, so nothing is cancelled.
     stop?.set(() => {
       if (moment.last()?.done !== false) return false;
@@ -113,7 +126,7 @@ function PlayMoment({
       onRun(null);
       stop?.set(null);
     };
-  }, [moment, world.systemId, onRun, stop]);
+  }, [moment, run, onRun, stop]);
   // Leaving after it ended, before its last sentence has gone, still tells how it ended.
   useEffect(() => finish, [finish]);
   // Its last sentence has gone. A clock that jumped past the end (the tab was away) never drew the end: it ran its time, so `shown`.
@@ -126,21 +139,32 @@ function PlayMoment({
   return (
     <>
       {shown.line === 0 ? null : (
-        <MomentCaption line={shown.line} opacity={shown.opacity} subject={world.subject.name} />
+        <MomentCaption
+          line={shown.line}
+          opacity={shown.opacity}
+          subject={world.subject.name}
+          bottom={lift + CAPTION_ABOVE_CHROME}
+        />
       )}
-      {shown.on ? <MomentSkip onSkip={moment.skip} reducedMotion={false} /> : null}
+      {shown.on ? <MomentSkip onSkip={moment.skip} reducedMotion={false} bottom={lift + SKIP_ABOVE_CHROME} /> : null}
     </>
   );
 }
 
-/** `at` once it has stood unchanged for `ms`; null before that, and at once when it goes. */
-function useRested(at: string | null, ms: number): string | null {
+/**
+ * `at` once the camera has been resting there for `ms`; null before that, and at once when `at` goes. Only resting counts: a
+ * flight that starts before the time is up starts the time again. Once it is up it stays up for as long as `at` stays, whatever
+ * the camera does (a short flight inside the stop is not leaving it).
+ */
+function useRested(at: string | null, resting: boolean, ms: number): string | null {
   const [rested, setRested] = useState<string | null>(null);
+  // Away from every galaxy it is forgotten, so coming back waits again.
+  if (at === null && rested !== null) setRested(null);
   useEffect(() => {
-    if (at === null) return;
+    if (at === null || !resting || rested === at) return;
     const timer = setTimeout(() => setRested(at), ms);
     return () => clearTimeout(timer);
-  }, [at, ms]);
+  }, [at, resting, rested, ms]);
   return at !== null && rested === at ? at : null;
 }
 
@@ -161,26 +185,35 @@ export function GalaxyMomentLayer({
   scope,
   own,
   at,
+  resting,
   worlds,
+  height,
   reducedMotion,
   onRun,
 }: {
   readonly scope: AccountScope;
   readonly own: boolean;
-  /** The galaxy (system id) the camera rests at, or null: not at a galaxy's stop, at its heart, or in a flight. */
+  /** The galaxy (system id) the camera is at (`galaxyAtStop`), or null: not at a galaxy's stop, or at its heart. */
   readonly at: string | null;
+  /** The camera is not in a flight. */
+  readonly resting: boolean;
   /** The galaxies as drawn. */
   readonly worlds: readonly GalaxyWorldData[];
+  /** The stage's height, in points: what the screen's bottom chrome covers of it (`StageRoomContext`) is measured from it. */
+  readonly height: number;
   readonly reducedMotion: boolean;
   /** Hands the driver the moment's clock as it starts, and null as it ends (`VoyageController.setGalaxyMoment`). */
   readonly onRun: (run: GalaxyMomentRun | null) => void;
 }) {
   const stop = useContext(GalaxyMomentStopContext);
-  const rested = useRested(at, REST_BEFORE_MOMENT_MS);
+  const room = useContext(StageRoomContext);
+  // The screen's bottom stack (chips, notes, a card) stands over the sky: the sentence and Skip stand clear above it.
+  const lift = room === null ? 0 : Math.max(0, height - room.bottom);
+  const rested = useRested(at, resting, REST_BEFORE_MOMENT_MS);
   const drawable = useMemo(() => (rested === null ? NO_GALAXIES : [rested]), [rested]);
   const { playing, finish } = useGalaxyMomentClaim({ scope, own, drawable, reducedMotion });
   const world = playing === null ? undefined : worlds.find((each) => each.systemId === playing.systemId);
   return world === undefined ? null : (
-    <PlayMoment key={world.systemId} world={world} onRun={onRun} onFinish={finish} stop={stop} />
+    <PlayMoment key={world.systemId} world={world} onRun={onRun} onFinish={finish} stop={stop} lift={lift} />
   );
 }
