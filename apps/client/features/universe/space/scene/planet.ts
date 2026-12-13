@@ -141,8 +141,17 @@ export interface PlanetHandover {
   };
 }
 
+/** A touched planet's halo is this many of its radii across, and this strong at a full share of light. */
+const LIFT_HALO_REACH = 5;
+const LIFT_HALO_OPACITY = 1;
+
 /** A built planet and the few things a camera move may change about it. */
 export interface BuiltPlanet extends Built {
+  /**
+   * Lights the planet by `share`, 0 to 1 (a finger on its name, `voyage/touch-light.ts`): a soft halo round it, drawn
+   * behind its disc, so the planet itself is never changed. 0 hides it.
+   */
+  readonly setLift: (share: number) => void;
   /** The atmosphere rim's strength: 1.15 at rest, easing down as the camera comes close. */
   readonly setAtmosphere: (strength: number) => void;
   /** Turns the 3D ring and moon into the planet view's (or back to their own, with `null`). Call after `tick`. */
@@ -184,6 +193,18 @@ export function makePlanet(
   const rim = atmosphereShell(radius, sunPosition, atmosphere, context);
   group.add(rim);
 
+  const halo = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: context.sprites.glow,
+      color: new THREE.Color(1, 0.93, 0.78),
+      opacity: 0,
+      ...additive,
+    }),
+  );
+  halo.scale.setScalar(radius * LIFT_HALO_REACH);
+  halo.visible = false;
+  group.add(halo);
+
   const centre = new THREE.Vector3();
   const ring =
     pixels.ring === null
@@ -212,6 +233,10 @@ export function makePlanet(
     tick,
     hasRing: ring !== null,
     hasMoon: moon !== null,
+    setLift(share) {
+      halo.visible = share > 0.002;
+      halo.material.opacity = LIFT_HALO_OPACITY * share;
+    },
     setAtmosphere(strength) {
       (rim.material as THREE.ShaderMaterial).uniforms['strength']!.value = strength;
     },

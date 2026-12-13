@@ -1,6 +1,6 @@
 # cutroom-v2 on the server
 
-Status: **the role starts the service** (2026-12-10, #914) at cutroom-v2 `32f7429` (cutroom-v2#97-#101, #105, #106, #108, #115-#120). Slices 3 and 5 of #906 (#907, #914).
+Status: **the role starts the service** (2026-12-10, #914) at cutroom-v2 `5def7fc` on its `dev` branch (cutroom-v2#97-#101, #105, #106, #108, #115-#121, #125-#128). Slices 3 and 5 of #906 (#907, #914).
 The old Cutroom (`cutroom-and-spend.md`) role stays until #920 removes it; the old Cutroom never moved to this server (#885) and runs nothing here.
 
 cutroom-v2 turns a request into a vertical reel. Its code is the public repository
