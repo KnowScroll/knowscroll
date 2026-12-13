@@ -304,7 +304,7 @@ describe('ordering a Reel from cutroom-v2 (fake server, real PostgreSQL)', () =>
         requestText: 'x',
         fixture: false,
       });
-      const requestId = `ks-ci-${'b'.repeat(32)}`;
+      const requestId = `ks-ci-${'9'.repeat(32)}`;
       const bytes = JSON.stringify({
         request: 'x',
         seconds: 45,
