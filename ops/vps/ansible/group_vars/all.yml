@@ -111,8 +111,17 @@ ks_v2_production_enabled_worlds: [dev]
 # leaves both keys unset, so the defaults apply (200 requests, 3,000,000 tokens). Dev doubles both for step 7
 # (#895): retakes, the writer comparison and new topics need several hundred requests a day, and a writer
 # request uses about 20,000 tokens, so the token cap has to rise with the request cap.
-ks_v2_reasoning_production_requests_per_day: { dev: 400 }
+# Raised to 600 on dev on 13 Dec 2026 (owner, Q46 A): the MiniMax library support check is a background role, so it stops at half of
+# this cap, and at 400 it ran out by 02:00 UTC every day (200 requests) and paused the Sonnet rewrite. Half of 600 is the 300 below.
+ks_v2_reasoning_production_requests_per_day: { dev: 600 }
 ks_v2_reasoning_production_tokens_per_day: { dev: 6000000 }
+# The default daily cap of each role that declares none of its own (KS_REASONING_ROLE_REQUESTS_PER_DAY and _TOKENS_PER_DAY), across
+# universes. A world not listed leaves both keys unset, so the defaults apply (200 requests, 2,000,000 tokens). Dev raises the requests to
+# 300 on 13 Dec 2026 (owner, Q46 A) for the MiniMax library support check (`content.library-support-check`, about 5,300 tokens a request,
+# so 300 fit the unchanged token cap). Every other role without a cap of its own may also reach 300; the production cap above still bounds
+# the production roles together.
+ks_v2_reasoning_role_requests_per_day: { dev: 300 }
+ks_v2_reasoning_role_tokens_per_day: { dev: 2000000 }
 # Worlds where the gap loop runs (KS_SUPPLY_GROWTH_ENABLED=1, D-414): it notices planets that are thin and
 # proposes recipes for them, within KS_SUPPLY_GROWTH_DAILY_CAP. Worlds where topics grow (KS_TOPIC_GROWTH_ENABLED=1,
 # D-422): new topics under existing systems, invisible until an operator approves each one. Both need production
