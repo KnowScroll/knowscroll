@@ -29,10 +29,16 @@ export interface DepthLook {
 /** A look with no depth: the ship as the art has it. */
 export const flatLook = (): DepthLook => ({ scale: 1, light: 1, squash: 1 });
 
-/** Where the ship parks, and half the height it may fly in, in points: depth 0 is the parking spot, 1 and -1 the room's edges. */
+/**
+ * Where the ship parks and how far it may go each way, in points: depth 0 is the parking spot, and 1 and -1 the room's top
+ * and bottom edges. The ship parks low, so the two distances differ; each is measured on its own, so a ship at the top and
+ * one at the bottom both reach the full look.
+ */
 export interface DepthRoom {
   readonly homeY: number;
-  readonly half: number;
+  /** The distance from the parking spot up to the room's top, and down to its bottom. */
+  readonly up: number;
+  readonly down: number;
 }
 
 /** A ship at the top of its room is this much smaller than parked, and one at the bottom this much larger. */
@@ -53,11 +59,12 @@ const clamp = (value: number, low: number, high: number): number => Math.min(hig
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
 /**
- * The ship's depth at `y`: 0 at the parking spot, up to 1 above it (far), down to -1 below it (near), over half the room's
- * height each way. A room with no height gives 0.
+ * The ship's depth at `y`: 0 at the parking spot, up to 1 at the room's top (far), down to -1 at its bottom (near), each way
+ * over its own distance. A side of the room with no height gives 0.
  */
 export function depthOf(y: number, room: DepthRoom): number {
-  return room.half > 0 ? clamp((room.homeY - y) / room.half, -1, 1) : 0;
+  if (y <= room.homeY) return room.up > 0 ? clamp((room.homeY - y) / room.up, 0, 1) : 0;
+  return room.down > 0 ? -clamp((y - room.homeY) / room.down, 0, 1) : 0;
 }
 
 /** Fills `into` with the size, light and length of a ship at `depth` (see {@link depthOf}) going `vy` points a second down the screen. */
@@ -81,7 +88,14 @@ export const dollyOf = (depth: number): number => 1 - DOLLY_SHARE * depth;
 /** How fast the camera follows the depth, per second: the ship's own lean rate (`ship-motion.ts`), so the two move as one. */
 export const DOLLY_RATE = 3.2;
 
-/** The factor after `dt` seconds of following the depth: `current` eased toward {@link dollyOf} of it. */
+/**
+ * The factor after `dt` seconds of following the depth: `current` eased toward {@link dollyOf} of it. A number that is not
+ * finite (a depth from a room with no size, a frame with no time) never gets into the camera: it is read as no depth, no
+ * time, and a dolly that was already not a number is 1.
+ */
 export function easeDolly(current: number, depth: number, dt: number): number {
-  return current + (dollyOf(depth) - current) * Math.min(1, Math.max(0, dt) * DOLLY_RATE);
+  const from = Number.isFinite(current) ? current : 1;
+  const target = Number.isFinite(depth) ? dollyOf(depth) : 1;
+  const share = Number.isFinite(dt) ? Math.min(1, Math.max(0, dt) * DOLLY_RATE) : 0;
+  return from + (target - from) * share;
 }

@@ -276,7 +276,7 @@ function spring(from: Point, velocity: Velocity, to: Point, gains: { k: number; 
 }
 
 /** Where the view should lean for a ship at `at`: {@link LEAN_GAIN} of the way from the centre, capped. */
-export function leanTarget(at: Point, input: ShipInput): Point {
+function leanTarget(at: Point, input: ShipInput): Point {
   const x = (at.x - input.viewCentre.x) * LEAN_GAIN;
   const y = (at.y - input.viewCentre.y) * LEAN_GAIN;
   const length = Math.hypot(x, y);
@@ -382,7 +382,13 @@ function stepOnce(
     const carriedNearer =
       body !== undefined &&
       Math.hypot(body.x - hand.x, body.y - hand.y) < Math.hypot(body.x - from.x, body.y - from.y) - CAPTURE_APPROACH;
-    if (pull.fall > 0 && gap < pull.fall && carriedNearer) {
+    // A hold that began inside the ring (a ship parked there, or let go there and picked up again) is taken only once the hand
+    // itself is within the catch, never by the pull's bend alone: a short drag from where the ship parks takes nothing, however
+    // many places' rings cover that spot.
+    const startedInside = body !== undefined && Math.hypot(body.x - from.x, body.y - from.y) < pull.fall;
+    const handIn =
+      !startedInside || (body !== undefined && Math.hypot(body.x - hand.x, body.y - hand.y) < pull.capture);
+    if (pull.fall > 0 && gap < pull.fall && carriedNearer && handIn) {
       // The moment runs from nothing at the ring's edge to full speed at the catch, so a ship dragged across the edge of
       // a ring in passing is not taken, and one held well inside it is, in a quarter of a second.
       const depth = Math.min(1, (pull.fall - gap) / Math.max(1, pull.fall - pull.capture));

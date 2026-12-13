@@ -21,7 +21,7 @@ import { createPinchGesture, PINCH_STEP } from './pinch-gesture';
 import { isNotch, pinchStops, turnForStop, wheelTurn as turnOfWheel } from './wheel-steps';
 import { groundHome, NOWHERE, standsOf, type Stands } from './ground-home';
 import { clusterToStepIn, groupsMoved } from './groups/group-screen';
-import { createGroupPulls, type GroupTarget } from './groups/group-pull';
+import { createGroupPulls, type GroupShifts, type GroupTarget } from './groups/group-pull';
 import { nameOfGroup, outwardOfGroup, superclusterOfGroup } from './groups/group-view';
 import { climbOneStop, targetKey, type GalaxyAt, type GroupStop, type VoyageTarget } from './ladder';
 import type { HeartOnScreen } from './voyage-control';
@@ -472,6 +472,11 @@ export interface VoyageController {
   sync(inputs: VoyageInputs): void;
   /** The named points the last frame put on screen. A property, so the stage can hand it on as it is. */
   readonly setAnchors: (anchors: readonly SpaceAnchor[]) => void;
+  /**
+   * Tells where the groups' named buttons stand against the groups' centres (`GroupNames`: buttons that crowd are moved
+   * apart), so a ship let go over a button goes to that button's group. An empty map where no group button is drawn.
+   */
+  readonly setGroupShifts: (shifts: GroupShifts) => void;
   /** Where the stage is in the window, so a touch can be turned into a point of the stage. */
   setOrigin(x: number, y: number): void;
   /**
@@ -627,7 +632,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
   /** The last frame was in a fall into the stop. */
   let fell = false;
   /** How far into the sky the ship is flown, and what it looks like and the camera does for it (`ship-depth.ts`): kept, refilled each frame. */
-  const depthRoom = { homeY: 0, half: 0 };
+  const depthRoom = { homeY: 0, up: 0, down: 0 };
   const shipLook = flatLook();
   let dolly = 1;
   let flown = false;
@@ -651,6 +656,8 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
   /** The groups the ship could be let go over, as the last frame drew them (`groups/group-pull.ts`). */
   const groupPulls = createGroupPulls();
   let groupTargets: readonly GroupTarget[] = [];
+  /** Where the groups' buttons stand against their centres, told by the stage (`setGroupShifts`). */
+  let groupShifts: GroupShifts = new Map();
   /** The station the ship is docking at, and the time (`seconds`) its room opens whatever the ship has done; null: none. */
   let docking: { readonly id: string; readonly opensAt: number } | null = null;
   /** The ship's targets, with the station it docks at moved to its side. */
@@ -712,7 +719,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       const { width, height } = frame.size;
       const desktop = inputs.desktop === true;
       const layout = shipLayoutOf(desktop);
-      groupTargets = groupPulls.update(frame.groups ?? null, inputs.target.stop, frame.size);
+      groupTargets = groupPulls.update(frame.groups ?? null, inputs.target.stop, frame.size, groupShifts);
       const targets = targetsOf(anchors);
       const bounds = shipBoundsOf(frame.size, desktop);
       // A pinch moves the camera under the ship, so it goes, as it does for a flight (the prototype's `zoomBusy`).
@@ -759,15 +766,22 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         frame.dt,
       );
       // How far into the sky the ship is flown, from where it is on screen against where it parks: it is drawn smaller,
-      // dimmer and shorter far off, and the camera moves with it. None on the ground (the ship is landed), at the outer stop
-      // (the ship pans the field), in a flight (the ship is hidden) and under reduced motion (nothing moves).
-      if (inputs.reducedMotion || ground || away || inputs.target.stop === 'outer') {
+      // dimmer and shorter far off, and the camera moves with it. A flight (the camera is at its stop at once, as the ship
+      // is hidden) and reduced motion (nothing moves) have none and cut the camera back. A pinch, the ground (the ship is
+      // landed) and the outer stop (the ship pans the field) have none either, but the camera eases back, so it never pops
+      // as a pinch begins.
+      if (inputs.reducedMotion || frame.flying) {
         depthLook(0, 0, shipLook);
         dolly = 1;
         flown = false;
+      } else if (ground || away || inputs.target.stop === 'outer') {
+        depthLook(0, 0, shipLook);
+        dolly = easeDolly(dolly, 0, frame.dt);
+        flown = false;
       } else {
         depthRoom.homeY = home.y;
-        depthRoom.half = (bounds.bottom - bounds.top) / 2;
+        depthRoom.up = home.y - bounds.top;
+        depthRoom.down = bounds.bottom - home.y;
         const depth = depthOf(ship.y, depthRoom);
         depthLook(depth, ship.vy, shipLook);
         dolly = easeDolly(dolly, depth, frame.dt);
@@ -820,6 +834,8 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       const said = frame.flying && !falling;
       if (said !== flying) {
         flying = said;
+        // A flight takes the line over from the fall: a second fall into the same place must be told again.
+        if (flying) caughtTold = null;
         inputs.onFlying?.(flying);
       }
       const landed = legs.frame(frame.flying, frame.programs, performance.now());
@@ -1539,6 +1555,9 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     },
     setAnchors(next) {
       anchors = next;
+    },
+    setGroupShifts(next) {
+      groupShifts = next;
     },
     setOrigin(x, y) {
       origin = { x, y };

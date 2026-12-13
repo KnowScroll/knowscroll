@@ -1,9 +1,11 @@
 import type { UniverseMapSession } from '../universe-session';
+import { target } from '@knowscroll/design-tokens';
 import { placeGroups } from './groups/group-layout';
 import { indexGroups, type GroupsRead } from './groups/group-view';
 import type { GroupStop, Stop } from './ladder';
 import { createOuterStop } from './outer/outer-stop';
-import { FAR_SCALE } from './ship-depth';
+import { placeTargets } from './rail-stops';
+import { DOLLY_SHARE, FAR_SCALE, NEAR_SCALE } from './ship-depth';
 import type { GroupOnScreen, VoyageControl } from './voyage-control';
 import { createVoyageController, type VoyageInputs } from './voyage-controller';
 
@@ -113,6 +115,7 @@ function stageAt(stop: Extract<Stop, 'web' | 'supercluster' | 'cluster'>, option
   };
   const controller = createVoyageController(inputs);
   controller.setAnchors([]);
+  const syncAt = (at: Stop) => controller.sync({ ...inputs, target: { ...inputs.target, stop: at } });
   const handlers = controller.responder.panHandlers as unknown as Record<string, (event: unknown) => unknown>;
   let time = 0;
   let granted = false;
@@ -183,6 +186,7 @@ function stageAt(stop: Extract<Stop, 'web' | 'supercluster' | 'cluster'>, option
     frames,
     drag,
     dragUntilNear,
+    syncAt,
     see: (next: Partial<typeof groups>) => (groups = { superclusters: [], clusters: [], ...next }),
     control: () => mockControl!,
   };
@@ -223,13 +227,104 @@ describe('a ship dragged to a cluster at a supercluster', () => {
     expect(stage.caught).toEqual([]);
   });
 
-  it('does not take a ship that is only dragged across the edge of the ring in passing', () => {
+  it('does not take a ship held outside the ring: 170 points from the cluster is 25 beyond its fall ring', () => {
     const stage = stageAt('supercluster');
+    // The cluster's disc is 20 points: its catch is 70 + 20 = 90 and its fall ring 125 + 20 = 145 from its centre.
     stage.see({ clusters: [spot('c1', 195, 300, 20)] });
     stage.frames(2);
-    // 140 points below the centre: out of the fall ring (125 + 20), inside the bend's reach.
-    stage.drag({ x: 195, y: 440 }, 20, true);
+    stage.drag({ x: 195, y: 470 }, 60, false);
+    stage.frames(60);
+    // Not falling (the screen was never told of a place being drawn into) and still at the supercluster.
+    expect(stage.caught).toEqual([]);
+    expect(stage.lines.some((line) => line.includes('drawn in'))).toBe(false);
     expect(stage.outer.getState().group).toEqual(supercluster('S'));
+    stage.fingers('end', []);
+    stage.frames(10);
+    expect(stage.outer.getState().group).toEqual(supercluster('S'));
+    expect(stage.lines.at(-1)).toMatch(/→ stays$/);
+  });
+
+  it('does not take a ship from where it parks by a short drag toward a cluster whose ring covers the parking spot', () => {
+    const stage = stageAt('supercluster');
+    // 130 points above the parking spot: inside the fall ring (145) of a 20-point disc, 40 outside its catch (90).
+    stage.see({ clusters: [spot('c1', 195, 440, 20)] });
+    stage.frames(2);
+    // The hand carries the ship 25 points toward it and holds: nearer than where it began (16 counts), the pull's bend brings
+    // the ship nearer still, and still the hand is outside the catch.
+    stage.drag({ x: 195, y: 545 }, 60, false);
+    stage.frames(60);
+    expect(stage.caught).toEqual([]);
+    expect(stage.outer.getState().group).toEqual(supercluster('S'));
+    // Carried on into the catch (70 from its centre), it is taken.
+    stage.fingers('move', [{ id: 0, x: 195, y: 510 }]);
+    stage.frames(60);
+    expect(stage.caught[0]).toBe('Earth');
+  });
+
+  it('puts the name away for good when a flight starts: nothing is told again after it', () => {
+    const stage = stageAt('supercluster');
+    stage.see({ clusters: [spot('c1', 120, 300)] });
+    stage.frames(2);
+    stage.drag({ x: 120, y: 360 }, 0, false);
+    for (let frame = 0; frame < 90 && stage.caught.length === 0; frame += 1) stage.frames(1);
+    expect(stage.caught).toEqual(['Earth']);
+    stage.fingers('end', []);
+    // The flight starts at once: the screen puts the name away itself, and the controller keeps nothing to tell about it later.
+    stage.frames(2, true);
+    stage.frames(60);
+    expect(stage.caught).toEqual(['Earth']);
+  });
+});
+
+describe('where the buttons stand', () => {
+  /** Two clusters 15 points apart on a 390-wide phone, closer than the smallest button: their buttons are pushed apart, so a button is not on its cluster's centre. */
+  const CROWDED = [spot('c1', 188, 330, 24), spot('c2', 202, 336, 24)];
+  const placed = (): ReadonlyMap<string, { dx: number; dy: number }> => {
+    const boxes = placeTargets(
+      CROWDED.map((group) => ({ id: group.id, x: group.x, y: group.y, size: target.comfortable })),
+      [],
+      size,
+    );
+    return new Map(
+      boxes.map((box) => {
+        const group = CROWDED.find((one) => one.id === box.id)!;
+        return [box.id, { dx: box.x - group.x, dy: box.y - group.y }];
+      }),
+    );
+  };
+
+  it('moved the crowded buttons apart (the premise): a button is not on its cluster’s centre', () => {
+    const shifts = placed();
+    expect(Math.hypot(shifts.get('c1')!.dx, shifts.get('c1')!.dy)).toBeGreaterThan(3);
+    expect(Math.hypot(shifts.get('c2')!.dx, shifts.get('c2')!.dy)).toBeGreaterThan(3);
+  });
+
+  it('lets a ship dropped on a button that was moved go to that button’s cluster, not the one beside it', () => {
+    const shifts = placed();
+    for (const [id, group] of [
+      ['c1', CROWDED[0]!],
+      ['c2', CROWDED[1]!],
+    ] as const) {
+      const stage = stageAt('supercluster');
+      stage.controller.setGroupShifts(shifts);
+      stage.see({ clusters: CROWDED });
+      stage.frames(2);
+      const shift = shifts.get(id)!;
+      const button = { x: group.x + shift.dx, y: group.y + shift.dy };
+      stage.dragUntilNear(button, button, 12);
+      expect(stage.outer.getState().group).toEqual({ level: 'cluster', id });
+    }
+  });
+
+  it('is told that the buttons are gone, so the targets are the centres as drawn again', () => {
+    const stage = stageAt('supercluster');
+    stage.controller.setGroupShifts(new Map([['c1', { dx: 300, dy: 300 }]]));
+    stage.controller.setGroupShifts(new Map());
+    stage.see({ clusters: [spot('c1', 120, 300)] });
+    stage.frames(2);
+    stage.drag({ x: 120, y: 360 }, 30, false);
+    stage.frames(30);
+    expect(stage.outer.getState().group).toEqual({ level: 'cluster', id: 'c1' });
   });
 });
 
@@ -299,6 +394,51 @@ describe('the depth the ship is flown through', () => {
     const near = stage.frames(1);
     expect(near.depth!.scale).toBeGreaterThan(1);
     expect(stage.control().dolly).toBeGreaterThan(1);
+  });
+
+  it('reaches the full near look at the bottom of its room, though it parks low', () => {
+    const stage = stageAt('supercluster');
+    stage.frames(3);
+    stage.drag({ x: 195, y: 800 }, 60, false);
+    const near = stage.frames(1);
+    expect(near.depth!.scale).toBeCloseTo(NEAR_SCALE, 2);
+    expect(stage.control().dolly).toBeCloseTo(1 + DOLLY_SHARE, 2);
+  });
+
+  it('eases the camera back where the ship has no depth (the outer stop), and cuts it back only for a flight', () => {
+    const stage = stageAt('supercluster');
+    stage.frames(3);
+    stage.drag({ x: 330, y: 190 }, 60, false);
+    const far = stage.control().dolly!;
+    expect(far).toBeLessThan(0.97);
+    stage.fingers('end', []);
+    stage.syncAt('outer');
+    stage.frames(1);
+    const after = stage.control().dolly!;
+    // One frame on: moved toward 1, not there.
+    expect(after).toBeGreaterThan(far);
+    expect(after).toBeLessThan(1);
+    stage.frames(60);
+    expect(stage.control().dolly).toBeCloseTo(1, 2);
+  });
+
+  it('eases the camera back as a pinch begins, and does not snap it', () => {
+    const stage = stageAt('supercluster');
+    stage.frames(3);
+    stage.drag({ x: 330, y: 190 }, 60, false);
+    const far = stage.control().dolly!;
+    stage.fingers('start', [
+      { id: 0, x: 330, y: 190 },
+      { id: 1, x: 250, y: 190 },
+    ]);
+    stage.fingers('move', [
+      { id: 0, x: 360, y: 190 },
+      { id: 1, x: 190, y: 190 },
+    ]);
+    stage.frames(1);
+    const during = stage.control().dolly!;
+    expect(during).toBeGreaterThan(far);
+    expect(during).toBeLessThan(1);
   });
 
   it('is put away by a flight: the camera comes back to its stop at once and the ship is drawn as the art has it', () => {

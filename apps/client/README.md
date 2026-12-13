@@ -574,7 +574,7 @@ float over it.
     cluster at a supercluster and a supercluster at the web (`groups/group-pull.ts`: 70 pt and 125 pt from the group's
     edge, its size counted at most 36 pt), which fly as their named buttons do and say "Going to X" as the ship starts to
     fall in. Flown, the ship has a depth (`ship-depth.ts`): smaller, dimmer and shorter far up the screen, larger toward
-    you, and the camera moves along its view up to 5 per cent with it; none under reduced motion.
+    you, and the camera moves along its view up to 5 per cent with it; none under reduced motion. A ship flown by the keys is pulled and taken as a dragged one is, at every level.
     Regions and rooms keep the prototype's pull (0.45 within 64 pt, caught within 70, never drawn in). Where letting
     go would go is the place the finger is nearest (a body's edge, not its middle), so a room beside its star is still
     the room. A fall ends where it is when a flight, a pinch or a turn takes the view, and a body past the edge of

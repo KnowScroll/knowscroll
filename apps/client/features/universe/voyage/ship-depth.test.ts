@@ -13,20 +13,28 @@ import {
   RECEDE_SQUASH,
 } from './ship-depth';
 
-const ROOM = { homeY: 570, half: 200 };
+/** A ship that parks low: 420 points of room above it and 70 below, as on a 390 x 844 phone. */
+const ROOM = { homeY: 570, up: 420, down: 70 };
 
 describe('the ship’s depth from where it is on the screen', () => {
   it('is 0 at the parking spot, 1 at the top of its room (far) and -1 at the bottom (near), and held to those', () => {
     expect(depthOf(570, ROOM)).toBe(0);
-    expect(depthOf(370, ROOM)).toBe(1);
-    expect(depthOf(770, ROOM)).toBe(-1);
+    expect(depthOf(150, ROOM)).toBe(1);
+    expect(depthOf(640, ROOM)).toBe(-1);
     expect(depthOf(0, ROOM)).toBe(1);
     expect(depthOf(2000, ROOM)).toBe(-1);
-    expect(depthOf(470, ROOM)).toBeCloseTo(0.5);
+    expect(depthOf(360, ROOM)).toBeCloseTo(0.5);
+    expect(depthOf(605, ROOM)).toBeCloseTo(-0.5);
   });
 
-  it('is 0 in a room with no height', () => {
-    expect(depthOf(100, { homeY: 100, half: 0 })).toBe(0);
+  it('reaches the full look at both edges of a room that is lopsided, each side measured on its own', () => {
+    expect(depthLook(depthOf(150, ROOM), 0, flatLook()).scale).toBeCloseTo(FAR_SCALE);
+    expect(depthLook(depthOf(640, ROOM), 0, flatLook()).scale).toBeCloseTo(NEAR_SCALE);
+  });
+
+  it('is 0 on a side of the room with no height', () => {
+    expect(depthOf(50, { homeY: 100, up: 0, down: 40 })).toBe(0);
+    expect(depthOf(150, { homeY: 100, up: 40, down: 0 })).toBe(0);
   });
 });
 
@@ -94,5 +102,14 @@ describe('the camera’s move with the ship’s depth', () => {
     expect(slow).toBeGreaterThanOrEqual(dollyOf(1));
     expect(easeDolly(1, 1, 0)).toBe(1);
     expect(easeDolly(0.97, 0, 10)).toBeCloseTo(1);
+  });
+
+  it('never lets a number that is not a number into the camera', () => {
+    expect(easeDolly(Number.NaN, 0.5, 1 / 30)).toBeGreaterThan(0.9);
+    expect(Number.isFinite(easeDolly(Number.NaN, 0.5, 1 / 30))).toBe(true);
+    expect(easeDolly(0.97, Number.NaN, 1 / 30)).toBeGreaterThan(0.97);
+    expect(easeDolly(0.97, Number.NaN, 1 / 30)).toBeLessThanOrEqual(1);
+    expect(easeDolly(0.97, 1, Number.NaN)).toBe(0.97);
+    expect(easeDolly(Number.POSITIVE_INFINITY, 0, 1 / 30)).toBeLessThanOrEqual(1);
   });
 });

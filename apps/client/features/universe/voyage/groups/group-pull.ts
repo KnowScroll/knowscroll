@@ -9,7 +9,7 @@
  * frame, so a frame at a group stop allocates none.
  */
 import type { Stop } from '../ladder';
-import { pullOf, type Pull } from '../ship-gravity';
+import { GROUP_SIZE_MAX, pullOf, type Pull } from '../ship-gravity';
 import type { ShipTarget } from '../ship-motion';
 import type { GroupsOnScreen } from '../voyage-control';
 
@@ -26,17 +26,24 @@ export interface GroupTarget extends ShipTarget {
   readonly pull: Pull;
 }
 
+/**
+ * How far a group's named button was set from the group's centre (`placeTargets`: buttons that crowd are moved apart and kept off
+ * the rail), by group id. The ship is let go over the button a person sees, so a target is the centre as drawn plus this.
+ */
+export type GroupShifts = ReadonlyMap<string, { readonly dx: number; readonly dy: number }>;
+
 /** What the controller holds: the targets of the frame, and which level an id of them is. */
 export interface GroupPulls {
   /**
-   * Refills the targets from where the groups were drawn: only those whose centre is on the stage, as their buttons are (a
-   * centre behind the header or off its edge is not a place to reach). The array is the same one each call, and the targets
+   * Refills the targets from where the groups were drawn, each moved to where its button stands (`shifts`): only those whose
+   * centre is on the stage, as their buttons are (a centre behind the header or off its edge is not a place to reach). The array is the same one each call, and the targets
    * in it are reused; read it before the next call.
    */
   readonly update: (
     seen: GroupsOnScreen | null,
     stop: Stop,
     viewport: { readonly width: number; readonly height: number },
+    shifts?: GroupShifts,
   ) => readonly GroupTarget[];
   /** The level of the group with this id among the targets of the last update; undefined for any other place. */
   readonly levelOf: (id: string) => GroupLevel | undefined;
@@ -58,7 +65,7 @@ export function createGroupPulls(): GroupPulls {
   /** The pull of a group by its disc's size in whole points: a size is turned into a pull once, so a frame makes none. */
   const pulls = new Map<number, Pull>();
   const pullFor = (radiusPx: number): Pull => {
-    const key = Math.round(radiusPx);
+    const key = Math.min(GROUP_SIZE_MAX, Math.max(0, Math.round(radiusPx)));
     let pull = pulls.get(key);
     if (pull === undefined) {
       pull = pullOf('group', key);
@@ -67,7 +74,7 @@ export function createGroupPulls(): GroupPulls {
     return pull;
   };
   return {
-    update(seen, stop, viewport) {
+    update(seen, stop, viewport, shifts) {
       const level = levelNamedAt(stop);
       let count = 0;
       if (seen !== null && level !== null) {
@@ -78,9 +85,10 @@ export function createGroupPulls(): GroupPulls {
             slot = { id: group.id, x: group.x, y: group.y, level, pull: pullFor(group.radiusPx) };
             slots.push(slot);
           }
+          const shift = shifts?.get(group.id);
           slot.id = group.id;
-          slot.x = group.x;
-          slot.y = group.y;
+          slot.x = group.x + (shift?.dx ?? 0);
+          slot.y = group.y + (shift?.dy ?? 0);
           slot.level = level;
           slot.pull = pullFor(group.radiusPx);
           targets[count] = slot;

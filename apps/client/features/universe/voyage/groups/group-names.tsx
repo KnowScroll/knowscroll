@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { target } from '@knowscroll/design-tokens';
 import { BodyTarget, HERE_DOT_ROOM, LABEL_HEIGHT, labelWidth, MapLabel } from '../../scene-parts';
@@ -7,7 +7,7 @@ import { placeLabels, type LabelRequest } from '../../universe-layout';
 import { placeTargets, type Box } from '../rail-stops';
 import { DESKTOP_WIDTH, LABEL_BANDS, nameBands, type StageRoom } from '../stage-room';
 import type { Stop } from '../ladder';
-import { levelNamedAt } from './group-pull';
+import { levelNamedAt, type GroupShifts } from './group-pull';
 import type { GroupsOnScreen } from '../voyage-control';
 
 /**
@@ -53,6 +53,7 @@ export function GroupNames({
   nameOf,
   hereId,
   onGroup,
+  onPlaced,
 }: {
   readonly source: GroupsSource;
   /** The stop the camera is at (or going to). */
@@ -68,6 +69,11 @@ export function GroupNames({
   /** The supercluster the person is in, "You are here" at the web; null where there is none. */
   readonly hereId: string | null;
   readonly onGroup: (id: string, level: 'supercluster' | 'cluster') => void;
+  /**
+   * Told where each button stands against its group's centre (buttons that crowd are moved apart), so the ship is let go over
+   * the button a person sees; told an empty map when the buttons go.
+   */
+  readonly onPlaced: (shifts: GroupShifts) => void;
 }) {
   const seen = useSyncExternalStore(source.subscribe, source.groups, source.groups);
   const level = levelNamedAt(stop);
@@ -118,8 +124,15 @@ export function GroupNames({
       { slide: true },
     ).map((label) => [label.id, label]),
   );
+  const shifts: GroupShifts = new Map(
+    inside.map((group) => {
+      const box = targets.get(group.id)!;
+      return [group.id, { dx: box.x - group.x, dy: box.y - group.y }];
+    }),
+  );
   return (
     <View testID="group-names-layer" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+      <ReportPlaced shifts={shifts} onPlaced={onPlaced} />
       {inside.map((group) => {
         const box = targets.get(group.id)!;
         const name = names.get(group.id);
@@ -146,4 +159,21 @@ export function GroupNames({
       })}
     </View>
   );
+}
+
+const NO_SHIFTS: GroupShifts = new Map();
+
+/** Tells where the buttons stand while they are drawn, and that they are gone when they stop being. Draws nothing. */
+function ReportPlaced({
+  shifts,
+  onPlaced,
+}: {
+  readonly shifts: GroupShifts;
+  readonly onPlaced: (shifts: GroupShifts) => void;
+}) {
+  useEffect(() => {
+    onPlaced(shifts);
+  }, [shifts, onPlaced]);
+  useEffect(() => () => onPlaced(NO_SHIFTS), [onPlaced]);
+  return null;
 }

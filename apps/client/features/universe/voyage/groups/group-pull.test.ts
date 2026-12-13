@@ -78,6 +78,26 @@ describe('the groups the ship can be drawn into', () => {
     expect(third[0]!.pull).toBe(target.pull);
   });
 
+  it('stand where the buttons stand: each centre moved by its shift, and a group with none stays on its centre', () => {
+    const groups = createGroupPulls();
+    const shifts = new Map([['a', { dx: 12, dy: -7 }]]);
+    const targets = groups.update(seen([disc('a', 100, 300), disc('b', 140, 310)], []), 'web', VIEW, shifts);
+    expect(targets.map((target) => [target.id, target.x, target.y])).toEqual([
+      ['a', 112, 293],
+      ['b', 140, 310],
+    ]);
+    // Told again with none, they are back on their centres.
+    expect(groups.update(seen([disc('a', 100, 300)], []), 'web', VIEW)[0]).toMatchObject({ x: 100, y: 300 });
+  });
+
+  it('count a disc wider than the most a group may count by that most, in one pull', () => {
+    const groups = createGroupPulls();
+    const [wide] = groups.update(seen([disc('a', 100, 300, 500)], []), 'web', VIEW);
+    const wideTwo = groups.update(seen([disc('a', 100, 300, 900)], []), 'web', VIEW)[0]!;
+    expect(wide!.pull.size).toBe(36);
+    expect(wideTwo.pull).toBe(wide!.pull);
+  });
+
   it('shrink when a frame has fewer groups on the stage than the one before', () => {
     const groups = createGroupPulls();
     groups.update(seen([disc('a', 10, 10), disc('b', 50, 50), disc('c', 90, 90)], []), 'web', VIEW);
