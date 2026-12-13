@@ -123,8 +123,11 @@ export function makeScenePass(
   /** Step 2, outside every transaction: the passages for the room's idea, then the plan and the check. */
   async function plan(prepared: Prepared, signal: AbortSignal): Promise<ScenePlanResult | 'no_ground'> {
     const { scene, material, topic } = prepared;
-    const about = [material.roomName, material.topicMeaning, material.memory].filter(Boolean).join('\n');
-    const ground = await p.readGround(topic, about);
+    // The room's idea is what a scene speaks to; what the room has said lately (its memory) only breaks a tie (#1009).
+    const ground = await p.readGround(topic, {
+      focus: [material.roomName, material.topicMeaning].filter(Boolean).join('\n'),
+      context: material.memory ?? '',
+    });
     if (ground.length === 0) return 'no_ground';
     const offered = new Set(ground.map((passage) => passage.handle));
     const rules: SceneRules = { ...prepared.rules, offered };

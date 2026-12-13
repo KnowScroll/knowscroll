@@ -582,7 +582,7 @@ export { engineLifecycle } from './engine-lifecycle.js';
 export { engineOperator, type EngineOperatorOutcome } from './engine-operator.js';
 export { makeWriteEngineRoom } from '../application/room-writer.js';
 export { writeRoomCast, type WriteCastOutcome } from './write-cast.js';
-export { makeReadGround, type ReadGround } from '../application/residents/answer-ground.js';
+export { makeReadGround, type GroundAsk, type ReadGround } from '../application/residents/answer-ground.js';
 export { holdCast } from './typing-holds.js';
 export { reelFeedStore } from './postgres-reels.js';
 export { readNoticeSubjects } from './notice-subjects.js';

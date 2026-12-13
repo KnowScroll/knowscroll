@@ -597,10 +597,17 @@ export type { ProductionRecipeKey } from './domain/library/serving.js';
 export { RECIPE_STATUSES, type RecipeStatus } from './domain/library/generated.js';
 /**
  * The words of a quote compared with a text, for a model's claim that a text says something (D-250, D-251): a claim
- * is accepted only when the quote is in the text. Pure. `sharedStems` counts the key words two texts share; a room's resident
- * chooses the library passages an answer may rest on by it (D-301).
+ * is accepted only when the quote is in the text. Pure. `sharedStems` counts the key words two texts share and `contentStems`
+ * lists a text's key words; a room's resident chooses the library passages an answer may rest on by them (D-301, #1009).
  */
-export { hasEnoughWords, isAbout, quoteIsIn, sharedStems } from './domain/ask-support.js';
+export {
+  MIN_SHARED_WORDS,
+  contentStems,
+  hasEnoughWords,
+  isAbout,
+  quoteIsIn,
+  sharedStems,
+} from './domain/ask-support.js';
 /**
  * The figures of a text that no passage states the way the text writes them (D-208's reading of a figure, for prose): a figure
  * the passages do not hold, or hold with another word after it. A room's resident may state no figure the passages it cites
