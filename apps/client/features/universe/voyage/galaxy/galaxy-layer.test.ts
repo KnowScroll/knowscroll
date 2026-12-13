@@ -194,4 +194,29 @@ describe('the galaxy layer', () => {
     expect(layer.heart(base.id)).not.toBeNull();
     layer.dispose();
   });
+
+  it('makes the hole’s lens a black hole’s: its group is its shadow, with the Einstein ring lit', () => {
+    const layer = createGalaxyLayer();
+    const space = sceneAt(galaxyDistances(SCALE_A, size).heart);
+    layer.attach(space, worldsOf([base.id]));
+    const [lens] = layer.draw(space, frame);
+    expect(lens!.ring).toBeGreaterThan(0);
+    expect(lens!.einstein / lens!.radius).toBeGreaterThan(1);
+    layer.dispose();
+  });
+
+  it('lights a star or a planet of a galaxy softly, as the scene lights its own, and ignores any other id', () => {
+    const layer = createGalaxyLayer();
+    const space = sceneAt(galaxyDistances(SCALE_A, size).galaxy);
+    layer.attach(space, worldsOf([base.id]));
+    layer.draw(space, frame);
+    const topic = base.planets[0]!.id;
+    expect(() => {
+      layer.light(topic, 1);
+      layer.light(`${topic}-f1`, 0.5);
+      layer.light('nothing', 1);
+      layer.light(topic, 0);
+    }).not.toThrow();
+    layer.dispose();
+  });
 });

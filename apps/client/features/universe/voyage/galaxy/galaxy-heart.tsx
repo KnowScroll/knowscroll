@@ -72,12 +72,18 @@ export function HoleCard({
   question,
   onClose,
   inStack = false,
+  onFall,
 }: {
   readonly name: string;
   readonly question: string | null;
   readonly onClose: () => void;
   /** The card stands in the screen's own stack of sheets, above its chips (the Universe), not over the page (the gallery). */
   readonly inStack?: boolean;
+  /**
+   * Begins the fall into the hole (the gallery's, #983). Absent, "Fall in" is shown and is not live: the Universe has no fall
+   * yet (it is the next session's).
+   */
+  readonly onFall?: () => void;
 }) {
   return (
     <View
@@ -107,20 +113,36 @@ export function HoleCard({
         You know its shape from what turns round it. When this topic outgrew one star, its first sun fell in and became
         this. Fall in, and the whole field turns inside out around you.
       </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Fall in (not built yet)"
-        accessibilityState={{ disabled: true }}
-        disabled
-        style={styles.fallIn}
-      >
-        <Text variant="label" color={universe.paper}>
-          Fall in
-        </Text>
-      </Pressable>
-      <Text variant="label" color={universe.ink2}>
-        The fall and the inside are built in the next session.
-      </Text>
+      {onFall === undefined ? (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Fall in (not built yet)"
+            accessibilityState={{ disabled: true }}
+            disabled
+            style={[styles.fallIn, styles.fallInOff]}
+          >
+            <Text variant="label" color={universe.paper}>
+              Fall in
+            </Text>
+          </Pressable>
+          <Text variant="label" color={universe.ink2}>
+            The fall and the inside are built in the next session.
+          </Text>
+        </>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Fall in"
+          onPress={onFall}
+          style={styles.fallIn}
+          testID="galaxy-fall-in"
+        >
+          <Text variant="label" color={universe.paper}>
+            Fall in
+          </Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -153,6 +175,6 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     justifyContent: 'center',
     backgroundColor: universe.ink,
-    opacity: 0.45,
   },
+  fallInOff: { opacity: 0.45 },
 });

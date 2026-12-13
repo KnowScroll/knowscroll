@@ -13,7 +13,7 @@ import { NOT_COVERED_LINE } from '../../domain/residents/answer-support.js';
 import { pointedKind } from '../../domain/residents/asks.js';
 import { roomAcceptsPosts } from '../../domain/membership.js';
 import type { ContributeJob } from '../../events.js';
-import { aboutText, type ReadGround } from './answer-ground.js';
+import { groundAskOf, type ReadGround } from './answer-ground.js';
 import { answerAndCheck, endOf, type AnswerModel, type ModelRun, type PipelineResult } from './answer-pipeline.js';
 import { assembleMaterial } from './inhabitant-context.js';
 import {
@@ -153,7 +153,7 @@ async function answer(
   const { request, role, material, topic, owner } = prepared;
   if (owner === undefined) return { verdict: { kind: 'failed', dispatched: false }, support: undefined, runs: [] };
   if (material.messages.length === 0) return { verdict: { kind: 'nothing_to_add' }, support: undefined, runs: [] };
-  const ground = await p.readGround(topic, aboutText(material));
+  const ground = await p.readGround(topic, groundAskOf(material));
   return answerAndCheck(
     recordingModel(harness, owner, authority),
     {

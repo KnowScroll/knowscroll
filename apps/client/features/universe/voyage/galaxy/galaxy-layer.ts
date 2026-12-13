@@ -49,6 +49,8 @@ export interface GalaxyLayer {
   compile(renderer: THREE.WebGLRenderer, space: BuiltSpace): void;
   /** Poses every galaxy for a frame whose camera is `space.camera`; returns the lenses the black holes make. */
   draw(space: BuiltSpace, frame: GalaxyLayerFrame): readonly Lens[];
+  /** Lights a galaxy's star or planet softly while a finger is on its button (`touch-light.ts`); other ids are ignored. */
+  light(id: string, share: number): void;
   /** The named places of the galaxies as the last frame drew them, for the stage's buttons. */
   anchors(): SpaceAnchor[];
   /** The black hole of the galaxy `systemId`, as last drawn; null for another system or one not drawn. */
@@ -225,6 +227,9 @@ export function createGalaxyLayer(): GalaxyLayer {
       }
       anchorsNow = anchors;
       return lenses;
+    },
+    light(id, share) {
+      for (const entry of built.values()) entry.scene.light(id, share);
     },
     anchors: () => anchorsNow,
     heart(systemId) {

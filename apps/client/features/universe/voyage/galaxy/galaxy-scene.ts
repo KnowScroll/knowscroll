@@ -3,7 +3,8 @@
  * camera driver (`galaxy-layer.ts`), so both draw one thing. Loaded on demand with them, so three.js stays out of every other
  * bundle. It builds, once, into a scene the caller owns:
  *
- * - the spiral's 3,600 points (each twinkling a little, as the trial's stars do) and its glow, on the background layer, so
+ * - the spiral's 3,600 points (each twinkling a little, as the trial's stars do), the crowded middle's 1,100 and its glow, on the
+ *   background layer, so
  *   the black hole's lens bends them with the deep field;
  * - its stars, each an ordinary solar system (`buildSystem`) drawn `starScale` of its size on its arm slot, never bent;
  * - the black hole at the middle, one square facing the camera with its own shader (`black-hole-shader.ts`).
@@ -18,12 +19,19 @@ import { buildSystem, type SystemBuild } from '../../space/scene/build-scene';
 import { pixelTexture, type SceneContext } from '../../space/scene/context';
 import { BACKGROUND_LAYER } from '../../space/scene/sky';
 import type { SpaceSystemDefinition } from '../../space/space-definition';
-import { EINSTEIN_SHARE, type Lens } from '../sky-lens';
+import type { Lens } from '../sky-lens';
 import { focalOf, type ViewSize } from '../voyage-chains';
 import { BLACK_HOLE_FRAGMENT, BLACK_HOLE_VERTEX, QUAD_RADII } from './black-hole-shader';
 import { galaxyHaze, HAZE_REACH } from './galaxy-haze';
 import { galaxyLook, type GalaxyLook } from './galaxy-look';
-import { SPIRAL_COLOURS, spiralPoints, starSlot, type GalaxyShape } from './galaxy-shape';
+import {
+  corePoints,
+  SPIRAL_COLOURS,
+  spiralPoints,
+  starSlot,
+  type GalaxyShape,
+  type SpiralPoints,
+} from './galaxy-shape';
 import { HOLE_FLOOR_PX, HOLE_SHARE, leanFor, type GalaxyDistances, type GalaxyScale } from './galaxy-stops';
 import { systemFade, type SystemFade } from '../../space/scene/system-fade';
 
@@ -73,6 +81,16 @@ export interface PlaceOnScreen {
   readonly visible: boolean;
 }
 
+/**
+ * How the black hole's disc is turned on the screen: its axis as a unit direction (y down, toward the camera's side of the disc)
+ * and how much of the axis shows (0 face on, 1 edge on).
+ */
+export interface GalaxyDisc {
+  readonly axisX: number;
+  readonly axisY: number;
+  readonly axisLength: number;
+}
+
 /** What `update` says of the frame it posed. */
 export interface GalaxySceneView {
   readonly look: GalaxyLook;
@@ -88,6 +106,8 @@ export interface GalaxySceneView {
   }[];
   /** The hole's one lens; null while it bends nothing. */
   readonly lens: Lens | null;
+  /** How the hole's disc is turned on the screen (the fall draws its matter in the disc's plane). */
+  readonly disc: GalaxyDisc;
 }
 
 export interface GalaxyScene {
@@ -97,10 +117,19 @@ export interface GalaxyScene {
   update(frame: GalaxySceneFrame, camera: THREE.PerspectiveCamera, size: ViewSize): GalaxySceneView;
   /** Shows or hides all of it. */
   setVisible(visible: boolean): void;
+  /**
+   * Lights a star (by its topic's id) or a planet of one (by its facet's id) softly, by `share` 0 to 1: the touch light-up of a
+   * named button (`touch-light.ts`), as the scene lights the stars and planets it builds. An id it does not hold is ignored.
+   */
+  light(id: string, share: number): void;
   /** Frees the galaxy's own geometries, materials and textures (the built systems' textures are the context's). */
   dispose(): void;
 }
 
+/** The hole's Einstein radius, in shadow radii: just outside the shadow, so the sky it shows between them is turned over. */
+const HOLE_EINSTEIN = 1.28;
+/** The crowded middle's stars are this much dimmer than the spiral's, so they never drown the hole's disc. */
+const CORE_BRIGHTNESS = 0.62;
 /** No turn: a ring handed over keeps its own tilt. */
 const STILL = new THREE.Quaternion();
 
@@ -124,8 +153,7 @@ const premultipliedAdd = {
   depthWrite: false,
 } as const;
 
-function makeSpiral(subject: GalaxySubject, pixelRatio: number) {
-  const spiral = spiralPoints(subject.name, subject.shape);
+function makePoints(subject: GalaxySubject, pixelRatio: number, spiral: SpiralPoints, brightness = 1) {
   const count = spiral.sizes.length;
   const positions = new Float32Array(count * 3);
   for (let index = 0; index < count * 3; index += 1) positions[index] = spiral.positions[index]! * subject.scale.radius;
@@ -136,7 +164,7 @@ function makeSpiral(subject: GalaxySubject, pixelRatio: number) {
   for (let index = 0; index < count; index += 1) {
     const [red, green, blue] = palette[spiral.colours[index]!]!;
     // Plain starlight a little brighter than the warm and pink ones, as the prototype's alphas have it.
-    const glow = spiral.colours[index] === 0 ? 0.85 : 0.75;
+    const glow = (spiral.colours[index] === 0 ? 0.85 : 0.75) * brightness;
     colours.set([red * glow, green * glow, blue * glow], index * 3);
     phases[index] = random();
   }
@@ -243,8 +271,11 @@ export function createGalaxyScene(subject: GalaxySubject, context: SceneContext,
   const disc = new THREE.Group();
   galaxy.add(disc);
   root.add(galaxy);
-  const spiral = makeSpiral(subject, pixelRatio);
+  const spiral = makePoints(subject, pixelRatio, spiralPoints(subject.name, subject.shape));
   disc.add(spiral.points);
+  // The crowded middle: the stars the hole's lens bends into arcs when you are close to it.
+  const core = makePoints(subject, pixelRatio, corePoints(subject.name), CORE_BRIGHTNESS);
+  disc.add(core.points);
   const haze = makeHaze(subject);
   disc.add(haze.mesh);
   const stars = subject.stars.map((definition, ordinal) => {
@@ -256,6 +287,9 @@ export function createGalaxyScene(subject: GalaxySubject, context: SceneContext,
     const system = buildFading(context, { ...definition, position: { x: 0, z: 0 } }, holder);
     return { ...system, holder, suns: sunUniforms(holder) };
   });
+  /** What lights each star and planet in full, by id. */
+  const lighters = new Map<string, (share: number) => void>();
+  for (const star of stars) for (const [id, lighter] of star.built.lights) lighters.set(id, lighter);
   const hole = makeHole();
   hole.mesh.position.set(subject.centre.x, 0, subject.centre.z);
   root.add(hole.mesh);
@@ -272,6 +306,9 @@ export function createGalaxyScene(subject: GalaxySubject, context: SceneContext,
     root,
     setVisible(visible) {
       root.visible = visible;
+    },
+    light(id, share) {
+      lighters.get(id)?.(share);
     },
     update(frame, camera, size) {
       const focal = focalOf(size);
@@ -304,9 +341,11 @@ export function createGalaxyScene(subject: GalaxySubject, context: SceneContext,
             };
 
       haze.material.color.setScalar(look.haze);
-      spiral.uniforms.opacity.value = look.points;
-      spiral.uniforms.reach.value = frame.distance;
-      spiral.uniforms.time.value = frame.motion ? frame.t : 0;
+      for (const points of [spiral, core]) {
+        points.uniforms.opacity.value = look.points;
+        points.uniforms.reach.value = frame.distance;
+        points.uniforms.time.value = frame.motion ? frame.t : 0;
+      }
       for (const [ordinal, star] of stars.entries()) {
         const near = frame.dayside?.star === ordinal ? frame.dayside.share : 0;
         star.built.sun.setCloseUp(1 - 0.85 * near, 1 - 0.85 * near, 1 - smooth(0.3, 1, near));
@@ -352,12 +391,13 @@ export function createGalaxyScene(subject: GalaxySubject, context: SceneContext,
       hole.uniforms.motion.value = frame.motion ? 1 : 0;
       hole.uniforms.alpha.value = look.hole;
 
-      // One lens, the hole's: the deep field and the spiral behind it bend; nothing drawn over them does.
-      const lensRadius = holePx * 2.4;
+      // One lens, the hole's: the deep field, the spiral and the crowded middle behind it bend; nothing drawn over them does. Its
+      // group is its shadow, and the Einstein ring lies just outside it (`HOLE_EINSTEIN` shadows out), so the sky is pulled into
+      // arcs round the shadow and brightens there into a ring.
       const lensShare = look.hole * smooth(8, 14, holePx) * (1 - smooth(380, 460, holePx));
       const lens: Lens | null =
         lensShare > 0 && middle.depth > 0
-          ? { x: middle.x, y: middle.y, radius: lensRadius, einstein: EINSTEIN_SHARE * lensRadius * lensShare }
+          ? { x: middle.x, y: middle.y, radius: holePx, einstein: HOLE_EINSTEIN * holePx * lensShare, ring: lensShare }
           : null;
 
       const placeOf = (object: THREE.Object3D, radius: number): PlaceOnScreen => {
@@ -376,6 +416,11 @@ export function createGalaxyScene(subject: GalaxySubject, context: SceneContext,
         galaxy: { x: middle.x, y: middle.y, radiusPx: galaxyPx, visible: middle.depth > 0 },
         heart: { x: middle.x, y: middle.y, radiusPx: holePx, visible: middle.depth > 0 },
         lens,
+        disc: {
+          axisX: axisX / (axisLength || 1),
+          axisY: -axisY / (axisLength || 1),
+          axisLength: hole.uniforms.axisLength.value,
+        },
         stars: stars.map((star) => {
           const sunAnchor = star.built.anchors.find((anchor) => anchor.kind === 'system');
           return {

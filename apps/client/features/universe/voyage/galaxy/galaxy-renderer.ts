@@ -23,9 +23,12 @@ import { createSkyPass } from '../sky-pass';
 import { createStarBoxes } from '../star-boxes';
 import { focalOf, type ViewSize } from '../voyage-chains';
 import { planetDirection } from '../voyage-view';
-import { buildFading, createGalaxyScene, type GalaxySubject } from './galaxy-scene';
+import { buildFading, createGalaxyScene, type GalaxyDisc, type GalaxySubject } from './galaxy-scene';
+
 import { type GalaxyLook } from './galaxy-look';
 import { type GalaxyDistances } from './galaxy-stops';
+
+export type { GalaxyDisc };
 
 /** What is drawn: the galaxy, its stars and the cluster round it. */
 export interface GalaxyWorld extends GalaxySubject {
@@ -82,6 +85,7 @@ export interface GalaxyAnchor {
 /** What the frame drew, for the buttons over it and the gallery's readout. */
 export interface GalaxyDrawn {
   readonly anchors: readonly GalaxyAnchor[];
+  readonly disc: GalaxyDisc;
   readonly look: GalaxyLook;
   readonly calls: number;
   readonly triangles: number;
@@ -125,6 +129,8 @@ export function createGalaxyRenderer(surface: SpaceSurface, world: GalaxyWorld):
   // The camera sees layer 0 only; the sky pass draws the background layer on its own, bent.
   const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, size.width / size.height, 0.01, 1000);
   const skyPass = createSkyPass();
+  // The hole's Einstein ring program compiles now, not on the first frame that shows it mid-flight.
+  skyPass.warm(renderer);
   const boxes = addStarBoxes(scene, context, BACKGROUND_LAYER);
   const boxDriver = createStarBoxes();
   const boxTarget = { driveStars: boxes.set };
@@ -233,6 +239,7 @@ export function createGalaxyRenderer(surface: SpaceSurface, world: GalaxyWorld):
       }
       return {
         anchors,
+        disc: view.disc,
         look,
         calls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,

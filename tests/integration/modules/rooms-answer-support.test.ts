@@ -15,7 +15,7 @@ import {
   importEditorialScrollUseCase,
   makeReadLibraryPassages,
 } from '@knowscroll/backend/modules/content/nest-providers';
-import { holdCast, makeReadGround } from '@knowscroll/backend/modules/rooms/nest-providers';
+import { holdCast, makeReadGround, type GroundAsk } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { attemptsOf, fixtureModel, receiptClassesOf } from '../support/fixture-model.js';
 import type { FixtureCall, FixtureModelPort, FixtureScenario } from '../support/fixture-model-port.js';
@@ -158,7 +158,7 @@ describe('a resident’s answer passes the support check (real PostgreSQL, CI fi
   let database: TestDatabase<Database>;
   let world: RoomWorld;
   /** The words every ground read was made for, so a test can show an idle room reads nothing. */
-  const reads: string[] = [];
+  const reads: GroundAsk[] = [];
 
   beforeAll(async () => {
     database = await createTestDatabase<Database>('rooms_answer_support');
@@ -169,9 +169,9 @@ describe('a resident’s answer passes the support check (real PostgreSQL, CI fi
       {
         residentsEnabled: true,
         realSupport: true,
-        ground: (topic, about) => {
-          reads.push(about);
-          return choose(topic, about);
+        ground: (topic, ask) => {
+          reads.push(ask);
+          return choose(topic, ask);
         },
       },
     );
