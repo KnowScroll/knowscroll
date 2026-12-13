@@ -35,6 +35,7 @@ function sampleGroups(scene: SampleScene): PlaceGroupsState | null {
     stars: scene.descriptors
       .filter((descriptor) => descriptor.kind === 'system')
       .map((descriptor) => ({ systemId: descriptor.objectId, clusterId: SAMPLE_CLUSTER })),
+    galaxies: [],
   };
   const groups = indexGroups(read);
   return groups === null ? null : { groups, placement: placeGroups(read) };

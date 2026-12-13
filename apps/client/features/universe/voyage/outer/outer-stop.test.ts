@@ -12,6 +12,7 @@ describe('the outer stop flag', () => {
       webAllowed: false,
       group: null,
       groupsOn: false,
+      heart: false,
     });
     outer.leave();
     outer.closeList();
@@ -25,6 +26,7 @@ describe('the outer stop flag', () => {
       webAllowed: false,
       group: null,
       groupsOn: false,
+      heart: false,
     });
     expect(heard).toHaveBeenCalledTimes(1);
     outer.leave();
@@ -56,6 +58,7 @@ describe('the outer stop flag', () => {
       webAllowed: false,
       group: null,
       groupsOn: false,
+      heart: false,
     });
     outer.closeList();
     expect(outer.getState()).toEqual({
@@ -65,6 +68,7 @@ describe('the outer stop flag', () => {
       webAllowed: false,
       group: null,
       groupsOn: false,
+      heart: false,
     });
     outer.openList();
     outer.leave();
@@ -75,6 +79,7 @@ describe('the outer stop flag', () => {
       webAllowed: false,
       group: null,
       groupsOn: false,
+      heart: false,
     });
     outer.enter();
     expect(outer.getState().listOpen).toBe(false);
@@ -103,6 +108,7 @@ describe('the outer stop flag', () => {
         webAllowed: true,
         group: null,
         groupsOn: false,
+        heart: false,
       });
       outer.leave();
       expect(outer.getState()).toEqual({
@@ -112,6 +118,7 @@ describe('the outer stop flag', () => {
         webAllowed: true,
         group: null,
         groupsOn: false,
+        heart: false,
       });
     });
 
@@ -130,6 +137,7 @@ describe('the outer stop flag', () => {
         webAllowed: true,
         group: null,
         groupsOn: false,
+        heart: false,
       });
       outer.down();
       expect(outer.getState()).toEqual({
@@ -139,6 +147,7 @@ describe('the outer stop flag', () => {
         webAllowed: true,
         group: null,
         groupsOn: false,
+        heart: false,
       });
       outer.down();
       expect(outer.getState().web).toBe(false);
@@ -167,6 +176,7 @@ describe('the outer stop flag', () => {
         webAllowed: false,
         group: null,
         groupsOn: false,
+        heart: false,
       });
       expect(heard).toHaveBeenCalledTimes(1);
     });
@@ -213,6 +223,40 @@ describe('the outer stop flag', () => {
       expect(heard).not.toHaveBeenCalled();
       outer.allowGroups(false);
       expect(outer.getState()).toMatchObject({ groupsOn: false, group: cluster });
+    });
+  });
+
+  describe('the heart of a galaxy (#928)', () => {
+    it('is entered and left, and any stop above clears it', () => {
+      const outer = createOuterStop();
+      expect(outer.getState().heart).toBe(false);
+      outer.enterHeart();
+      expect(outer.getState().heart).toBe(true);
+      outer.leaveHeart();
+      expect(outer.getState().heart).toBe(false);
+      for (const move of [
+        () => outer.enter(),
+        () => {
+          outer.allowWeb(true);
+          outer.enterWeb();
+        },
+        () => outer.leave(),
+        () => outer.enterGroup({ level: 'cluster', id: 'c' }),
+      ]) {
+        outer.enterHeart();
+        move();
+        expect(outer.getState().heart).toBe(false);
+      }
+    });
+
+    it('tells a listener once for each change and not for a repeat', () => {
+      const outer = createOuterStop();
+      let told = 0;
+      outer.subscribe(() => (told += 1));
+      outer.enterHeart();
+      outer.enterHeart();
+      outer.leaveHeart();
+      expect(told).toBe(2);
     });
   });
 });

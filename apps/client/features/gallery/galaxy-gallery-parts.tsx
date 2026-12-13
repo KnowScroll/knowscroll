@@ -129,50 +129,6 @@ export function ThrustVignette({
   );
 }
 
-/** The black hole's card (the prototype's, map section 3.2). "Fall in" begins the fall (#983). */
-export function HoleCard({
-  fixture,
-  onClose,
-  onFall,
-}: {
-  readonly fixture: GalaxyFixture;
-  readonly onClose: () => void;
-  readonly onFall: () => void;
-}) {
-  return (
-    <View style={styles.card} role="dialog" aria-modal accessibilityViewIsModal testID="galaxy-hole-card">
-      <View style={styles.cardTop}>
-        <Text variant="label" color={universe.ink2} style={styles.kicker}>
-          {`The black hole at the heart of ${fixture.name}`}
-        </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.close}>
-          <Text variant="title" color={universe.ink}>
-            ×
-          </Text>
-        </Pressable>
-      </View>
-      <Text variant="title" color={universe.ink} style={styles.question}>
-        {fixture.question}
-      </Text>
-      <Text variant="bodyS" color={universe.ink}>
-        The question everything here circles. You know its shape from what turns round it. When this topic outgrew one
-        star, its first sun fell in and became this. Fall in, and the whole field turns inside out around you.
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Fall in"
-        onPress={onFall}
-        style={styles.fallIn}
-        testID="galaxy-fall-in"
-      >
-        <Text variant="label" color={universe.paper}>
-          Fall in
-        </Text>
-      </Pressable>
-    </View>
-  );
-}
-
 /** The plain list, as when 3D is missing: the galaxy, its black hole, its stars and their planets, each a named button. */
 export function PlainGalaxy({
   fixture,
@@ -222,30 +178,6 @@ export const styles = StyleSheet.create({
   target: { position: 'absolute', width: TARGET, height: TARGET, borderRadius: TARGET / 2 },
   name: { position: 'absolute', width: 240, height: NAME_HEIGHT, alignItems: 'center' },
   placeName: { textShadowColor: 'rgba(0,0,0,0.95)', textShadowRadius: 6 },
-  card: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
-    bottom: 16,
-    maxWidth: 520,
-    alignSelf: 'center',
-    padding: 20,
-    gap: 10,
-    borderRadius: 24,
-    backgroundColor: universe.paper,
-  },
-  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  kicker: { flex: 1 },
-  close: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
-  question: { fontSize: 21, lineHeight: 25 },
-  fallIn: {
-    alignSelf: 'flex-start',
-    minHeight: 48,
-    paddingHorizontal: 22,
-    borderRadius: 999,
-    justifyContent: 'center',
-    backgroundColor: universe.ink,
-  },
   plain: { padding: 20, gap: 8 },
   row: { minHeight: TARGET, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, gap: 2 },
   rowInset: { marginLeft: 20 },

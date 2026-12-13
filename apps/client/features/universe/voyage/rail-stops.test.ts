@@ -234,13 +234,99 @@ describe('a target kept clear of the rail', () => {
   });
 });
 
-describe('the galaxy stop stays out of every real Universe', () => {
-  // Only the developer gallery sets `reach.galaxy` until a real galaxy exists (#928): no other reach lists it.
-  const REACHES: readonly RailReach[] = [OWN, FRIEND, OWN_WEB, { ...OWN_WEB, groups: true }];
-  const STOPS = ['outer', 'web', 'supercluster', 'cluster', 'universe', 'star', 'planet', 'ground'] as const;
+describe('the galaxy stop (#928)', () => {
+  const GROUPED: RailReach = { ...OWN_WEB, groups: true };
+  const IN = { ...GROUPED, galaxy: true };
 
-  it('never lists "Galaxy" without the gallery’s reach', () => {
-    for (const reach of REACHES)
-      for (const at of STOPS) expect(railOf(at, reach).some((stop) => stop.stop === 'galaxy')).toBe(false);
+  it('is listed only where the person is in a galaxy: never in a universe with none, a friend’s, or above one', () => {
+    const everywhere = ['outer', 'web', 'supercluster', 'cluster', 'universe', 'star', 'planet', 'ground'] as const;
+    for (const reach of [OWN, FRIEND, OWN_WEB, GROUPED, { ...GROUPED, galaxy: false }])
+      for (const at of everywhere) expect(railOf(at, reach).some((stop) => stop.stop === 'galaxy')).toBe(false);
+    // With the reach, only from the galaxy in.
+    for (const at of ['outer', 'web', 'supercluster', 'cluster'] as const)
+      expect(railOf(at, IN).some((stop) => stop.stop === 'galaxy')).toBe(false);
+    for (const at of ['galaxy', 'star', 'planet'] as const)
+      expect(railOf(at, IN).some((stop) => stop.stop === 'galaxy')).toBe(true);
+  });
+
+  it('lists, at a galaxy, the groups above it and itself current; and no ground at a planet of a galaxy’s star', () => {
+    expect(railOf('galaxy', IN).map((stop) => [stop.name, stop.current])).toEqual([
+      ['Other universes', false],
+      ['Universe', false],
+      ['Supercluster', false],
+      ['Cluster', false],
+      ['Galaxy', true],
+    ]);
+    expect(names('planet', { ...IN, ground: false })).toEqual([
+      'Other universes',
+      'Universe',
+      'Supercluster',
+      'Cluster',
+      'Galaxy',
+      'Star',
+      'Planet',
+    ]);
+  });
+
+  const system = { objectId: 'g', label: 'Machine learning' } as never;
+  const topic = { objectId: 't', parentId: 'g', label: 'Training' } as never;
+  const calls: string[] = [];
+  const session = {
+    focus: (id: string) => calls.push(`focus ${id}`) > 0,
+    land: () => calls.push('land') > 0,
+    up: () => calls.push('up') > 0,
+  };
+  const galaxy = { galaxies: new Set(['g']), heart: false };
+
+  it('goes from a topic or a facet up to the galaxy, and to the star that is the topic itself', () => {
+    calls.length = 0;
+    const view = {
+      kind: 'planet',
+      planet: topic,
+      landed: true,
+      selectedRegion: { objectId: 'f' },
+    } as never as UniverseView;
+    expect(goToStop(session, view, 'planet', 'galaxy', null, galaxy)).toBe(true);
+    expect(goToStop(session, view, 'planet', 'star', null, galaxy)).toBe(true);
+    expect(calls).toEqual(['focus g', 'focus t']);
+    // A facet is chosen by tapping it: the rail's "Planet" goes nowhere from a star of a galaxy.
+    const star = { kind: 'planet', planet: topic, landed: false } as const;
+    expect(goToStop(session, star, 'star', 'planet', null, galaxy)).toBe(false);
+  });
+
+  it('comes out of the heart by the rail’s Galaxy, and does nothing from the galaxy itself', () => {
+    const left: string[] = [];
+    const outer: OuterSwitch = { enter: () => undefined, leave: () => undefined, leaveHeart: () => left.push('heart') };
+    const view = { kind: 'system', system } as const;
+    expect(goToStop(session, view, 'galaxy', 'galaxy', outer, { ...galaxy, heart: true })).toBe(true);
+    expect(left).toEqual(['heart']);
+    // At the galaxy (not its heart) the same tap goes nowhere, and a switch with no way out of the heart does nothing.
+    expect(goToStop(session, view, 'galaxy', 'galaxy', outer, galaxy)).toBe(false);
+    expect(
+      goToStop(
+        session,
+        view,
+        'galaxy',
+        'galaxy',
+        { enter: () => undefined, leave: () => undefined },
+        { ...galaxy, heart: true },
+      ),
+    ).toBe(false);
+    // A system that is no galaxy has no heart to leave, whatever the flag says.
+    expect(
+      goToStop(session, { kind: 'system', system: { objectId: 'plain' } as never }, 'galaxy', 'galaxy', outer, {
+        ...galaxy,
+        heart: true,
+      }),
+    ).toBe(false);
+    expect(goToStop(session, { kind: 'universe' }, 'cluster', 'galaxy', outer, galaxy)).toBe(false);
+    expect(left).toEqual(['heart']);
+  });
+
+  it('is as it was without a galaxy: a planet’s "Star" goes to its system', () => {
+    calls.length = 0;
+    const view = { kind: 'planet', planet: topic, landed: false } as const;
+    expect(goToStop(session, view, 'planet', 'star', null)).toBe(true);
+    expect(calls).toEqual(['focus g']);
   });
 });

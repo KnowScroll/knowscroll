@@ -16,6 +16,7 @@ const readOf = (...systemIds: string[]): PlaceGroupsRead =>
       superclusters: [{ id: 'S', name: 'Sciences' }],
       clusters: systemIds.map((id) => ({ id: `c-${id}`, name: `Cluster ${id}`, superclusterId: 'S' })),
       stars: systemIds.map((id) => ({ systemId: id, clusterId: `c-${id}` })),
+      galaxies: [],
     },
   }) as unknown as PlaceGroupsRead;
 const failed: PlaceGroupsRead = { status: 'unavailable', reason: 'network' };

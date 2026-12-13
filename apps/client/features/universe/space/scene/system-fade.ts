@@ -17,8 +17,11 @@ export function inverseSmoothstep(value: number): number {
 }
 
 export interface SystemFade {
-  /** Draws the system at `share` (1 as built, 0 as far back as the haze takes it), seen from `distance` away. */
-  set(share: number, distance: number): void;
+  /**
+   * Draws the system at `share` (1 as built, 0 as far back as the haze takes it), seen from `distance` away. At a share of 1 the
+   * haze is `rest` (the scene's own range, which moves with the camera) or, with none, absent.
+   */
+  set(share: number, distance: number, rest?: readonly [number, number]): void;
 }
 
 /**
@@ -32,12 +35,12 @@ export function systemFade(root: THREE.Object3D, fog: THREE.Vector2): SystemFade
       glows.push({ material: node.material, built: node.material.opacity });
   });
   return {
-    set(share, distance) {
+    set(share, distance, rest) {
       const back = 1 - Math.min(1, Math.max(0, share));
       // The haze at the system's distance is `smoothstep(0, far, distance)`, so it is `back` of the most when
       // `distance / far` is the curve's inverse of `back`.
       const reach = inverseSmoothstep(back);
-      if (back <= 0 || reach <= 0) fog.set(NO_HAZE, NO_HAZE * 2);
+      if (back <= 0 || reach <= 0) fog.set(...(rest ?? [NO_HAZE, NO_HAZE * 2]));
       else fog.set(0, distance / reach);
       for (const glow of glows) glow.material.opacity = glow.built * (1 - back);
     },

@@ -28,6 +28,7 @@ export function UniverseHeader({
   voyage = false,
   outer,
   group,
+  galaxy,
   starBack,
   onSettings,
 }: {
@@ -67,6 +68,17 @@ export function UniverseHeader({
   readonly group?: {
     readonly name: string;
     readonly level: 'supercluster' | 'cluster';
+    readonly backLabel: string;
+    readonly onBack: () => void;
+  };
+  /**
+   * The person is inside a galaxy of their own universe (#928): at it, at its black hole, at one of its stars (a topic) or at a
+   * planet of one (a facet). The place's name is the title with the galaxy's own mono line under it, and Back goes one stop out,
+   * named for where it goes.
+   */
+  readonly galaxy?: {
+    readonly title: string;
+    readonly line: string;
     readonly backLabel: string;
     readonly onBack: () => void;
   };
@@ -136,6 +148,44 @@ export function UniverseHeader({
           </Text>
           <Text variant="label" color={space.label2} aria-live="polite" testID="outer-line">
             {outer.line}
+          </Text>
+        </View>
+      </View>
+    );
+  if (view.kind !== 'universe' && galaxy)
+    return (
+      <View style={styles.root}>
+        <View style={styles.row}>
+          <View style={[styles.actions, styles.back]}>
+            <SpaceChip
+              testID="universe-up"
+              variant="solid"
+              icon="back"
+              label={galaxy.backLabel}
+              accessibilityLabel={`Back to ${galaxy.backLabel}`}
+              onPress={galaxy.onBack}
+            />
+          </View>
+          <View style={styles.actions}>
+            {hasPlaces && tools ? lens : null}
+            {hasPlaces && tools ? (
+              <IconButton
+                icon="search"
+                label="Search your universe"
+                variant="onSpaceDark"
+                onPress={onSearch}
+                testID="universe-search"
+              />
+            ) : null}
+            {settings}
+          </View>
+        </View>
+        <View style={styles.block}>
+          <Text variant="displayL" heading={1} color={space.label} style={styles.name}>
+            {galaxy.title}
+          </Text>
+          <Text variant="label" color={space.label2} testID="universe-galaxy-line">
+            {galaxy.line}
           </Text>
         </View>
       </View>

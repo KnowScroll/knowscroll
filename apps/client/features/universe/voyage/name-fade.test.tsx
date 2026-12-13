@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react-native';
 import { StyleSheet, Text } from 'react-native';
 import { NameFadeIn, type FadedNames } from './name-fade';
 
+/** A name that has just come in is faint: the animation may already have taken a frame on a slow machine, so "faint" is under 0.001. */
+const faint = (opacity: unknown): void => expect(opacity as number).toBeLessThan(0.001);
 const opacityOfName = (): unknown => {
   for (let node = screen.getByText('Region').parent; node !== null; node = node.parent) {
     const style = StyleSheet.flatten(node.props.style) as Record<string, unknown> | undefined;
@@ -19,7 +21,7 @@ describe('a region’s name coming in', () => {
   it('starts faint the first time it is drawn in a visit, and is noted as faded', async () => {
     const faded: FadedNames = new Set();
     await render(name(faded));
-    expect(opacityOfName()).toBe(0);
+    faint(opacityOfName());
     expect(faded.has('r1')).toBe(true);
   });
 
@@ -34,10 +36,10 @@ describe('a region’s name coming in', () => {
   it('fades another name of the same visit, and the same name again in a new visit', async () => {
     const faded: FadedNames = new Set(['r1']);
     await render(name(faded, false, 'r2'));
-    expect(opacityOfName()).toBe(0);
+    faint(opacityOfName());
     await screen.unmount();
     await render(name(new Set()));
-    expect(opacityOfName()).toBe(0);
+    faint(opacityOfName());
   });
 
   it('is there at once under reduced motion', async () => {

@@ -34,6 +34,7 @@ const read: GroupsRead = {
     { systemId: 's2', clusterId: 'c2' },
     { systemId: 's3', clusterId: 'c3' },
   ],
+  galaxies: [],
 };
 const groupsFor = (inView: GroupStop): VoyageGroups => ({
   index: indexGroups(read)!,

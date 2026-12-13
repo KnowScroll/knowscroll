@@ -35,6 +35,11 @@ export interface OuterStopState {
    * drawing, a drawing that failed, a read that has not come).
    */
   readonly groupsOn: boolean;
+  /**
+   * At the heart of the galaxy the person is in (#928): its black hole, the one stop of a galaxy that is no place of the map.
+   * Only ever true while the camera is at a galaxy (the stage clears it when it is not); moving to any stop above clears it.
+   */
+  readonly heart: boolean;
 }
 
 export interface OuterStop {
@@ -50,6 +55,10 @@ export interface OuterStop {
   readonly down: () => void;
   /** At this supercluster or cluster, from the web or a star: leaves the outer and web stops and closes the list. */
   readonly enterGroup: (group: GroupStop) => void;
+  /** To the heart of the galaxy in view; the stage clears it again when the person is not at a galaxy. */
+  readonly enterHeart: () => void;
+  /** Back from the heart to the galaxy. */
+  readonly leaveHeart: () => void;
   /** Remembers the cluster of the star the person is going to, so Back from it comes down there. Moves no stop. */
   readonly keepGroup: (group: GroupStop | null) => void;
   /** Tells the store whether this Universe has a web stop; losing it while at the web leaves it. */
@@ -69,6 +78,7 @@ const AWAY: OuterStopState = {
   webAllowed: false,
   group: null,
   groupsOn: false,
+  heart: false,
 };
 const sameGroup = (a: GroupStop | null, b: GroupStop | null) => a?.level === b?.level && a?.id === b?.id;
 
@@ -84,6 +94,7 @@ export function createOuterStop(): OuterStop {
       merged.listOpen === state.listOpen &&
       merged.webAllowed === state.webAllowed &&
       merged.groupsOn === state.groupsOn &&
+      merged.heart === state.heart &&
       sameGroup(merged.group, state.group)
     )
       return;
@@ -92,16 +103,18 @@ export function createOuterStop(): OuterStop {
   };
   return {
     getState: () => state,
-    enter: () => set({ on: true, web: false, listOpen: false }),
+    enter: () => set({ on: true, web: false, listOpen: false, heart: false }),
     enterWeb: () => {
-      if (state.webAllowed) set({ on: false, web: true, listOpen: false });
+      if (state.webAllowed) set({ on: false, web: true, listOpen: false, heart: false });
     },
-    leave: () => set({ on: false, web: false, listOpen: false }),
+    leave: () => set({ on: false, web: false, listOpen: false, heart: false }),
     down: () => {
       if (state.on) set({ on: false, web: state.webAllowed, listOpen: false });
       else set({ web: false });
     },
-    enterGroup: (group) => set({ on: false, web: false, listOpen: false, group }),
+    enterGroup: (group) => set({ on: false, web: false, listOpen: false, group, heart: false }),
+    enterHeart: () => set({ heart: true }),
+    leaveHeart: () => set({ heart: false }),
     keepGroup: (group) => set({ group }),
     allowWeb: (allowed) => set(allowed ? { webAllowed: true } : { webAllowed: false, web: false }),
     allowGroups: (on) => set({ groupsOn: on }),

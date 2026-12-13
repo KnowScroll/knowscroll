@@ -139,6 +139,7 @@ describe('where a birth can be seen when the stars have groups (#871)', () => {
       { systemId: 's0', clusterId: 'c0' },
       { systemId: 's9', clusterId: 'c9' },
     ],
+    galaxies: [],
   });
   const at = (stop: 'cluster' | 'supercluster', groupId: string) => ({ stop, systemId: null, groupId });
 
