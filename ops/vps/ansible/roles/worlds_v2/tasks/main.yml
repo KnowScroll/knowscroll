@@ -293,6 +293,13 @@
       # API only: the day's cap and a thread's cap on branches of content threads (#244, D-049).
       KS_SUPPLY_SCENARIO_DAILY_CAP={{ ks_v2_supply_scenario_daily_cap[item.name] | default(0) }}
       KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP={{ ks_v2_supply_scenario_thread_daily_cap[item.name] | default(5) }}
+      # API and worker: "Make it a Reel" (Rooms v6 5.7, #966, D-500). The switch says the world has cutroom-v2 behind the room Reel queue: it is on in
+      # the worlds whose worker reads KS_CUTROOM_V2_URL and KS_CUTROOM_V2_TOKEN (ks_cutroom_v2_worlds, a drop-in of the worker unit), and the worker
+      # refuses to start with it on and no engine. The API never reads the token. The three limits are the asks of one UTC day that need the engine.
+      KS_ROOMS_REEL_ENABLED={{ '1' if item.name in ks_cutroom_v2_worlds else '0' }}
+      KS_ROOMS_REEL_PERSON_DAILY_CAP={{ ks_v2_rooms_reel_person_daily_cap[item.name] | default(2) }}
+      KS_ROOMS_REEL_ROOM_DAILY_CAP={{ ks_v2_rooms_reel_room_daily_cap[item.name] | default(3) }}
+      KS_ROOMS_REEL_WORLD_DAILY_CAP={{ ks_v2_rooms_reel_world_daily_cap[item.name] | default(20) }}
       # MiniMax-M3.1-Flash thinks before it answers: real Planner calls took 15 to 225 seconds, and the
       # 60 s default would leave a run unknown (never resent). 300 s is the largest the worker accepts.
       # Worker only; the API makes no model calls.

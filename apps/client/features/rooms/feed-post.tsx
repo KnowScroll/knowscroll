@@ -123,9 +123,7 @@ function FindPost({
       testID={`feed-post-${post.discussionId}`}
     >
       <View style={styles.head} testID="feed-post-head">
-        {identity === undefined ? null : (
-          <ResidentMark kit={identity.kit} resident={author.inhabitant} testID="feed-post-mark" />
-        )}
+        {identity === undefined ? null : <ResidentMark kit={identity.kit} resident={author} testID="feed-post-mark" />}
         <Text variant="ui">{name}</Text>
         <AiLabel label={author.label} />
         <Text variant="metaS" color={content.ink2} style={styles.age}>

@@ -46,7 +46,7 @@ export const watchingShown = (joinedAndHere: number): number | undefined =>
   joinedAndHere >= COUNT_FROM ? joinedAndHere : undefined;
 
 /** Why a Reel cannot be started now, as the use case asks it. The first reason that applies is the one said. */
-export type StartBlock = 'room_paused' | 'stage_busy' | 'no_reels' | 'few_here' | 'too_many';
+export type StartBlock = 'room_closed' | 'stage_busy' | 'no_reels' | 'few_here' | 'too_many';
 
 export interface StartFacts {
   readonly roomOpen: boolean;
@@ -62,7 +62,7 @@ export interface StartFacts {
 
 /** Whether a Reel may be started, and if not the first reason that stops it. */
 export function startBlock(facts: StartFacts): StartBlock | undefined {
-  if (!facts.roomOpen) return 'room_paused';
+  if (!facts.roomOpen) return 'room_closed';
   if (facts.stageTaken) return 'stage_busy';
   if (!facts.hasReels) return 'no_reels';
   if (facts.here < MIN_HERE_TO_START) return 'few_here';
@@ -76,7 +76,3 @@ export const dayStartOf = (at: Date): Date =>
 
 /** Sessions that ended before this moment are past their days and are deleted. */
 export const keptUntil = (now: Date): Date => new Date(now.getTime() - ENDED_KEPT_DAYS * 86_400_000);
-
-/** Whether the caller may stop the session for everyone: the member who shared it, or a moderator of the room. */
-export const mayStop = (input: { readonly isStarter: boolean; readonly isModerator: boolean }): boolean =>
-  input.isStarter || input.isModerator;

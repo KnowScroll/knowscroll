@@ -2,8 +2,13 @@ import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
 import { releaseQueues } from '@knowscroll/backend/job-queues';
 import { COMPOSE_ENCOUNTER, type ComposeEncounter, type ComposerSnapshot } from '@knowscroll/backend/modules/composer';
-import { RUN_FEED_HEARTBEAT, feedHeartbeatQueue } from '@knowscroll/backend/modules/rooms';
-import { CATALOGUE } from '@knowscroll/backend/modules/content';
+import {
+  RUN_FEED_HEARTBEAT,
+  RUN_REEL_FEED,
+  feedHeartbeatQueue,
+  reelFeedQueue,
+} from '@knowscroll/backend/modules/rooms';
+import { CATALOGUE, ORDER_REEL_FOR_RECIPE } from '@knowscroll/backend/modules/content';
 import { RUN_WATCHDOG, watchdogQueue } from '@knowscroll/backend/modules/operator';
 import { jobWiring } from './jobs.js';
 import { DATABASE, WORKER_CONFIG } from './tokens.js';
@@ -49,9 +54,9 @@ describe('the worker ranks buffers under the policy its own configuration sets (
 });
 
 describe('the residents’ heartbeat (rooms.feed-heartbeat, v3 R-8, D-248)', () => {
-  it('is a declared release queue that looks three times a day, at the start of each 8-hour slot, with a payload of its version only', () => {
+  it('is a declared release queue that looks every ten minutes, at rooms that have someone in them, with a payload of its version only', () => {
     const declared = releaseQueues.find((queue) => queue.name === feedHeartbeatQueue.name);
-    expect(declared?.schedule).toEqual({ cron: '7 0,8,16 * * *', payload: { v: 1 } });
+    expect(declared?.schedule).toEqual({ cron: '*/10 * * * *', payload: { v: 1 } });
     expect(feedHeartbeatQueue.payload.safeParse({ v: 1 }).success).toBe(true);
     // It names no person and no universe: its work is the room's own.
     expect(feedHeartbeatQueue.payload.safeParse({ v: 1, universeId: 'x' }).success).toBe(false);
@@ -63,6 +68,36 @@ describe('the residents’ heartbeat (rooms.feed-heartbeat, v3 R-8, D-248)', () 
       (provider) => typeof provider === 'object' && 'provide' in provider && provider.provide === RUN_FEED_HEARTBEAT,
     );
     expect(provided).toHaveLength(1);
+  });
+});
+
+describe('the Reel queue feed (rooms.reel-feed, #966, D-500)', () => {
+  const providerOf = (token: symbol) =>
+    jobWiring.filter((provider) => typeof provider === 'object' && 'provide' in provider && provider.provide === token);
+
+  it('is a declared release queue that looks every minute, with a payload of its version only', () => {
+    const declared = releaseQueues.find((queue) => queue.name === reelFeedQueue.name);
+    expect(declared?.schedule).toEqual({ cron: '* * * * *', payload: { v: 1 } });
+    expect(reelFeedQueue.payload.safeParse({ v: 1 }).success).toBe(true);
+    // It names no person, no room and no Scroll: the queue's rows are read when it runs.
+    for (const extra of [{ universeId: 'x' }, { roomId: 'x' }, { recipeKey: 'x' }])
+      expect(reelFeedQueue.payload.safeParse({ v: 1, ...extra }).success).toBe(false);
+  });
+
+  it('has its feed and its order port built from the worker wiring', () => {
+    expect(providerOf(RUN_REEL_FEED)).toHaveLength(1);
+    expect(providerOf(ORDER_REEL_FOR_RECIPE)).toHaveLength(1);
+  });
+
+  it('orders nothing where the worker holds no cutroom-v2 settings: the port and the feed are null there, and the token is read nowhere else', () => {
+    const [orders] = providerOf(ORDER_REEL_FOR_RECIPE);
+    const [feed] = providerOf(RUN_REEL_FEED);
+    if (orders === undefined || !('useFactory' in orders) || feed === undefined || !('useFactory' in feed))
+      throw new Error('CI expected factory providers');
+    expect(orders).toMatchObject({ inject: [DATABASE, WORKER_CONFIG, expect.anything()] });
+    const noEngine = { world: 'dev', cutroomV2: undefined };
+    expect((orders.useFactory as (...args: unknown[]) => unknown)({}, noEngine, () => undefined)).toBeNull();
+    expect((feed.useFactory as (...args: unknown[]) => unknown)({}, null, () => undefined)).toBeNull();
   });
 });
 

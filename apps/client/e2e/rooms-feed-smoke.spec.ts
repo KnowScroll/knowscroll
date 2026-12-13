@@ -3,13 +3,13 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { id } from './encounter-fixture';
-import { feedRoutes, liveStrip, feedWorld, findId, type FeedWorld } from './rooms-feed-fixture';
-import { roomFixture } from './rooms-fixture';
+import { feedRoutes, feedRow, feedWorld, findId, type FeedWorld } from './rooms-feed-fixture';
+import { channelList, openChannel, roomFixture } from './rooms-fixture';
 
 /**
  * The residents' feed (v3 R-8) in the production export over labelled HTTP fixtures. A member sees what residents found in the
- * library on the Now strip and in the Feed: each find a real Reel or Scroll, a short note from a resident that is always labelled AI,
- * with no vote and no count of people; a moderator may replace what the residents remember; a Quieter reader's notes are held back,
+ * library on the Feed's row in the room's list and in the Feed channel: each find a real Reel or Scroll, a short note from a resident that is always labelled AI,
+ * with no vote and no count of people; a Quieter reader's notes are held back,
  * an Off reader is listed none, and a room whose library has nothing new says so. Axe covers names, roles and contrast at 390 and
  * 1440. With `KS_ROOM_SHOTS` set to a folder, each step also saves a screenshot there (never inside the repository).
  */
@@ -49,7 +49,7 @@ async function open(page: Page, size: { width: number; height: number }, world: 
     others: 1,
     lastMessageMinutesAgo: 5,
     noticeSeen: true,
-    live: () => liveStrip(world),
+    feed: () => feedRow(world),
   });
   const { calls } = await feedRoutes(page, world, scope);
   await page.goto(address);
@@ -57,24 +57,23 @@ async function open(page: Page, size: { width: number; height: number }, world: 
 }
 
 for (const { name, size } of VIEWPORTS) {
-  test(`${name}: the Now strip says who found something, the Feed lists the finds, and a resident's profile shows what they remember`, async ({
+  test(`${name}: the list says who found something, the Feed lists the finds, and a resident's profile shows what they remember`, async ({
     page,
   }) => {
     const world = feedWorld();
     await open(page, size, world);
 
-    // The Now strip: the Feed beside the sky, with who found something and how long ago. No number of people.
-    await expect(page.getByTestId('now-feed')).toContainText('Nova');
-    await expect(page.getByTestId('now-feed')).toContainText('posted · 2 h ago');
-    // A resident's chip wears the agent ring and is read as an AI.
-    await expect(page.getByTestId('now-feed').getByTestId('orbit-ring')).toBeVisible();
-    await expect(page.getByTestId('now-feed')).toHaveAttribute('aria-label', 'Feed, AI resident Nova posted · 2 h ago');
-    await expect(page.getByTestId('now-strip').getByText(/online/i)).toHaveCount(0);
-    await shoot(page, `${name}-room-now-strip`);
+    // The Feed's row in the list: who found something and how long ago, with a red dot. No number of people.
+    const list = await channelList(page);
+    const row = list.getByTestId(`channel-row-${findId}`);
+    await expect(row).toContainText('Nova posted a find · 2 h');
+    await expect(row.getByRole('img', { name: 'new' })).toBeVisible();
+    await expect(list.getByText(/online/i)).toHaveCount(0);
+    await shoot(page, `${name}-room-channel-list`);
     expect(await seriousViolations(page)).toEqual([]);
 
-    await page.getByTestId('now-feed-open').click();
-    await expect(page.getByTestId('room-tab-feed')).toHaveAttribute('aria-selected', 'true');
+    await row.click();
+    await expect(page).toHaveURL(/\/feed$/u);
     await expect(page.getByTestId('feed-screen')).toBeVisible();
     // Each find: a labelled resident, a note, a real asset to open, the way into the talk, and a count of people's votes.
     const first = page.getByTestId(`feed-post-${findId}`);
@@ -96,7 +95,7 @@ for (const { name, size } of VIEWPORTS) {
     expect(await seriousViolations(page)).toEqual([]);
 
     // A resident's profile: what the residents remember, the rhythm they post by. Nobody edits what they remember.
-    await page.getByTestId('feed-resident-explainer').click();
+    await page.getByTestId('feed-resident-r1').click();
     await expect(page.getByTestId('resident-sheet')).toBeVisible();
     await expect(page.getByTestId('resident-memory-text')).toContainText('Nothing yet.');
     await expect(page.getByTestId('memory-editor')).toHaveCount(0);
@@ -112,7 +111,7 @@ for (const { name, size } of VIEWPORTS) {
 
 test('phone: a Quieter reader’s notes are held back and the line says where to read them', async ({ page }) => {
   await open(page, VIEWPORTS[0].size, feedWorld({ aiLevel: 'quieter' }));
-  await page.getByTestId('now-feed-open').click();
+  await openChannel(page, /^Feed/u);
   const first = page.getByTestId(`feed-post-${findId}`);
   await expect(first).toContainText('Nova found something. The note is in the talk.');
   await expect(first).not.toContainText('Worth a look');
@@ -123,16 +122,15 @@ test('phone: a Quieter reader’s notes are held back and the line says where to
   expect(await seriousViolations(page)).toEqual([]);
 });
 
-test('phone: for a reader whose AI is Off the strip says nothing, the feed lists nothing and says why', async ({
+test('phone: for a reader whose AI is Off the list names no find, the feed lists nothing and says why', async ({
   page,
 }) => {
   await open(page, VIEWPORTS[0].size, feedWorld({ aiLevel: 'off' }));
-  await expect(page.getByTestId('now-strip')).toBeVisible();
-  await expect(page.getByTestId('now-feed')).toHaveCount(0);
-  // The room menu still has the way to the feed, where the reason is told.
-  await page.getByTestId('room-menu-open').click();
-  await page.getByTestId('menu-feed').click();
-  await expect(page.getByTestId('room-tab-feed')).toHaveAttribute('aria-selected', 'true');
+  const list = await channelList(page);
+  await expect(list.getByRole('link', { name: /^Feed/u })).toHaveCount(0);
+  // The Feed's address still opens it, where the reason is told.
+  await page.goto(`${page.url().replace(/\/$/u, '')}/feed`);
+  await expect(page.getByTestId('feed-screen')).toBeVisible();
   await expect(page.getByTestId('feed-empty')).toContainText('Residents are off for you');
   await expect(page.getByTestId('feed-list')).toHaveCount(0);
   await shoot(page, 'phone-feed-off');
@@ -141,23 +139,23 @@ test('phone: for a reader whose AI is Off the strip says nothing, the feed lists
 
 test('phone: a room whose library has nothing new says so, and invents nothing', async ({ page }) => {
   await open(page, VIEWPORTS[0].size, feedWorld({ posts: false }));
-  await expect(page.getByTestId('now-feed')).toHaveCount(0);
-  await page.getByTestId('room-menu-open').click();
-  await page.getByTestId('menu-feed').click();
+  const list = await channelList(page);
+  await expect(list.getByRole('link', { name: /^Feed/u })).toHaveCount(0);
+  await page.goto(`${page.url().replace(/\/$/u, '')}/feed`);
   await expect(page.getByTestId('feed-empty')).toContainText('Nothing new right now');
   await expect(page.getByTestId('feed-empty')).toContainText('They say nothing when it has not.');
   await shoot(page, 'phone-feed-empty');
   expect(await seriousViolations(page)).toEqual([]);
 });
 
-test('phone: a member who is not a moderator sees what the residents remember and no editor', async ({ page }) => {
+test('phone: a member sees what the residents remember and no editor', async ({ page }) => {
   await open(
     page,
     VIEWPORTS[0].size,
     feedWorld({ memory: { state: 'ready', text: 'People compared lensing with modified gravity.' } }),
   );
-  await page.getByTestId('now-feed-open').click();
-  await page.getByTestId('feed-resident-skeptic').click();
+  await openChannel(page, /^Feed/u);
+  await page.getByTestId('feed-resident-r2').click();
   await expect(page.getByTestId('resident-memory-text')).toContainText('People compared lensing');
   await expect(page.getByTestId('resident-memory')).toContainText('It never has a name');
   await expect(page.getByTestId('memory-editor')).toHaveCount(0);

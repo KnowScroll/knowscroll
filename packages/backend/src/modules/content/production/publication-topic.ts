@@ -42,6 +42,8 @@ import {
   SCROLL_PRODUCTION_V3_SIXTH_VERSION,
   SCROLL_PRODUCTION_V3_SEVENTH_VERSION,
   SCROLL_PRODUCTION_V3_SEVENTH_ANTHROPIC_VERSION,
+  SCROLL_PRODUCTION_V3_EIGHTH_VERSION,
+  SCROLL_PRODUCTION_V3_EIGHTH_ANTHROPIC_VERSION,
   scrollV3PlanOf,
 } from './topics.js';
 import {
@@ -51,6 +53,7 @@ import {
   WRITER_V3_PROMPT_VERSION_V3,
   WRITER_V3_PROMPT_VERSION_V4,
   WRITER_V3_PROMPT_VERSION_V5,
+  WRITER_V3_PROMPT_VERSION_V6,
 } from './writer-v3-version.js';
 
 const ATTRIBUTION_VERSION = 'published-scroll-brief-taxonomy.v1';
@@ -161,6 +164,8 @@ async function readPublishedRevision(
       SCROLL_PRODUCTION_V3_SIXTH_VERSION,
       SCROLL_PRODUCTION_V3_SEVENTH_VERSION,
       SCROLL_PRODUCTION_V3_SEVENTH_ANTHROPIC_VERSION,
+      SCROLL_PRODUCTION_V3_EIGHTH_VERSION,
+      SCROLL_PRODUCTION_V3_EIGHTH_ANTHROPIC_VERSION,
     ])
     .where('job.writer_run_id', '=', writerRunId)
     .where('job.scope_generation', '=', generation)
@@ -220,9 +225,9 @@ function storedLineage(row: PublishedRevisionRow): StoredLineage | undefined {
  * The pairs of a job's production version and the writer prompt version its Scroll names that the lineage accepts for a recipe's
  * Scroll of this document schema. A pair is the version of the job and the instructions that ran under it, so a Scroll never
  * names a prompt its job did not run. A document v3 of a recipe the plan marks `scrollV3` also accepts the earlier pairs (D-438,
- * D-441, D-444, D-445, D-450, D-452, D-484): the revisions `scroll-production-v3.v1` to `.v7` (and the Sonnet arm's `.v7.sonnet`) wrote keep their lineage after the
- * version moved, and no new job is made at any of them. `.v5`, `.v6`, `.v7` and `.v7.sonnet` ran the same writer, so their pairs share a prompt version.
- * The current version (`.v8`, D-484) and its Sonnet arm (`.v8.sonnet`, D-477) run the current writer. Pure.
+ * D-441, D-444, D-445, D-450, D-452, D-484): the revisions `scroll-production-v3.v1` to `.v8` (and the Sonnet arm's `.v7.sonnet` and `.v8.sonnet`) wrote keep their lineage
+ * after the version moved, and no new job is made at any of them. `.v5`, `.v6`, `.v7` and `.v7.sonnet` ran the same writer, so their pairs share a prompt version, and so do `.v8` and `.v8.sonnet`.
+ * The current version (`.v9`, D-484 amended) and its Sonnet arm (`.v9.sonnet`, D-477) run the current writer. Pure.
  */
 export function lineagePairsOf(
   key: string,
@@ -241,6 +246,8 @@ export function lineagePairsOf(
         [SCROLL_PRODUCTION_V3_SEVENTH_VERSION, WRITER_V3_PROMPT_VERSION_V5],
         // The Sonnet arm (D-477) ran the `.v5` writer under `.v7.sonnet` and runs the current writer under its own production version.
         [SCROLL_PRODUCTION_V3_SEVENTH_ANTHROPIC_VERSION, WRITER_V3_PROMPT_VERSION_V5],
+        [SCROLL_PRODUCTION_V3_EIGHTH_VERSION, WRITER_V3_PROMPT_VERSION_V6],
+        [SCROLL_PRODUCTION_V3_EIGHTH_ANTHROPIC_VERSION, WRITER_V3_PROMPT_VERSION_V6],
         [SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION, WRITER_V3_PROMPT_VERSION],
       ]
     : [current];

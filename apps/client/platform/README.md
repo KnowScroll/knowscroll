@@ -21,6 +21,13 @@ ordered but asynchronous: a process killed before persistence can lose the lates
 the account scope. Those choices survive sign-out and Clear because they belong to the device.
 They do not grant recording authority.
 
+## Links that carry a secret
+
+[capability-link.ts](capability-link.ts) holds the rules every capability link shares, for one route and one secret prefix (friend
+invitations `ksfi_` on `/friends/invite`, room links `ksri_` on `/rooms/join`): the secret travels only in the fragment, the
+browser's fragment is removed with `replaceState` as soon as it is read (valid or not), only the exact route is accepted, and the
+native launch URL is read once and dropped (a person pastes a link instead). Nothing here stores a secret.
+
 ## Browser and mounted-view behavior
 
 `after-pending-back`, `document-title`, `opening-ground` and their web siblings adapt browser

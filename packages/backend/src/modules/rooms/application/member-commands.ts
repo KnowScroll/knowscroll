@@ -9,12 +9,13 @@ import {
 } from '@knowscroll/contracts';
 import type { z } from 'zod';
 import type { PersonalAuthority } from '../../identity/public.js';
-import { openWindowOnReturn } from './away.js';
+import { openWindowOnReturn } from './residents/away.js';
+import { scheduleSceneLook } from './residents/cast-schedule.js';
 import { receiptBase, runCommand } from './command.js';
 import { enterRoom } from './gate.js';
 import { ok, refuse, roomEnvelope, type Result, type RoomPorts } from './ports.js';
 import { settleWatch } from './watch.js';
-import { settleDue } from './sky.js';
+import { settleDue, skyTopicOf } from './sky.js';
 import { youOf } from './view.js';
 
 /**
@@ -26,9 +27,10 @@ import { youOf } from './view.js';
 export function makeMemberCommands(p: RoomPorts) {
   return {
     /**
-     * Sets the caller's AI level, their keep-out choice and the acknowledgement of the AI notice, each on its own.
-     * The same value again is accepted, so a retry, a replay and a second tap all end in the same state. Keeping
-     * messages out takes effect for the next thing an AI reads, and erases any "while you were away" that read them.
+     * Sets the caller's AI level, their keep-out choice, what they are told about the room inside the app and the acknowledgement
+     * of the AI notice, each on its own. The same value again is accepted, so a retry, a replay and a second tap all end in the
+     * same state. Keeping messages out takes effect for the next thing an AI reads, and erases any "while you were away" that read
+     * them. The notification setting is private to the member: it changes nothing anyone else sees and sends no hint.
      */
     setPreferences(
       authority: PersonalAuthority,
@@ -54,6 +56,7 @@ export function makeMemberCommands(p: RoomPorts) {
                 {
                   ...(command.aiLevel === undefined ? {} : { aiLevel: command.aiLevel }),
                   ...(command.keepOut === undefined ? {} : { keepOut: command.keepOut }),
+                  ...(command.notify === undefined ? {} : { notify: command.notify }),
                   ...(command.noticeSeen === true ? { noticeSeen: true as const } : {}),
                 },
                 now,
@@ -68,7 +71,7 @@ export function makeMemberCommands(p: RoomPorts) {
                 ...receiptBase(scope, now, command.commandId),
                 operation: 'room.preferences',
                 roomId: command.roomId,
-                you: youOf(member),
+                you: youOf(member, entered.standing.room),
               });
             }),
           );
@@ -106,8 +109,8 @@ export function makeMemberCommands(p: RoomPorts) {
 
     /**
      * The caller's device says it has the room open (`here`: starts or renews a lease of one minute) or has
-     * closed it (`away`). Only the lease's start and end tell the room, so a steady heartbeat is one cheap write
-     * and no hint. A person who is not a current member is told `unavailable`, as for every room read. Each beat also
+     * closed it (`away`: the lease ends at once, and the time they were last here is kept for the people panel). Only the lease's
+     * start and end tell the room, so a steady heartbeat is one cheap write and no hint. A person who is not a current member is told `unavailable`, as for every room read. Each beat also
      * notes, privately, when the member last had the room open; a lease that begins after a long absence to enough
      * new messages opens the window's "while you were away" (D-169).
      */
@@ -129,13 +132,15 @@ export function makeMemberCommands(p: RoomPorts) {
           const changed =
             state === 'here'
               ? (await p.presence.renew(lock, owner.accountId, now, ROOM_PRESENCE_LEASE_MS)) === 'began'
-              : await p.presence.clear(lock, owner.accountId);
+              : await p.presence.end(lock, owner.accountId, now, ROOM_PRESENCE_LEASE_MS);
           if (changed) await p.rooms.announce(lock, now);
           // What time made due since anyone last looked (a debate's close, a constellation's name) settles with this beat (D-175).
           if (state === 'here') {
-            await settleDue(p, lock, entered.standing.room.topic.id, now);
+            await settleDue(p, lock, skyTopicOf(entered.standing.room), now);
             await settleWatch(p, lock, now);
           }
+          // A person is here: the residents may hold a scene or welcome the room (v6 5.4). Queued at most once for each slot of two minutes.
+          if (state === 'here') await scheduleSceneLook(p, scope, entered.standing.room, now);
           if (state === 'here' && changed && previous !== undefined)
             await openWindowOnReturn(
               p,

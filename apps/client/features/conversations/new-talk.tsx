@@ -4,17 +4,19 @@ import { StyleSheet, View } from 'react-native';
 import type { AccountScope } from '@knowscroll/client-core';
 import { content, spacing } from '@knowscroll/design-tokens';
 import { BottomSheet, Button, IconButton, Text } from '@knowscroll/ui';
+import { useMatchInvites } from '../rooms/use-matching';
 import { useRoomList } from '../rooms/use-room';
 import { useThreadInbox } from '../threads/use-thread-inbox';
 import { useTalkInbox } from './use-talk-inbox';
 import { useTalkListLook } from './talk-list-look';
 
-/** Whether Talk has anything to list: a conversation, a thread (or invitation) or a room. */
+/** Whether Talk has anything to list: a conversation, a thread (or invitation), a room or a room KnowScroll matched the person into. */
 export function useTalkHasContent(scope: AccountScope | undefined): boolean {
   const inbox = useTalkInbox(scope);
   const threads = useThreadInbox(scope);
   const rooms = useRoomList(scope);
-  return inbox.items.length + threads.items.length + rooms.items.length > 0;
+  const matched = useMatchInvites(scope);
+  return inbox.items.length + threads.items.length + rooms.items.length + matched.items.length > 0;
 }
 
 /**

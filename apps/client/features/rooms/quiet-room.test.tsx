@@ -3,7 +3,6 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { AccountScope, RoomController, RoomState } from '@knowscroll/client-core';
 import type { RoomDiscussionSummary, RoomView } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
-import { NowStrip } from './now-strip';
 import { QuestionReplyCard } from './quiet-cards';
 import { QuestionsSheet } from './questions-sheet';
 import { TopicCard } from './topic-card';
@@ -34,40 +33,7 @@ beforeEach(() => {
   mockTopics.current = [];
 });
 
-// --- the strip, the cards and the shelf ---------------------------------------------------------
-
-describe('the Now strip in a quiet room', () => {
-  const strip = (props: Partial<React.ComponentProps<typeof NowStrip>> = {}) =>
-    wrap(
-      <NowStrip
-        scope={{} as AccountScope}
-        roomId={id(1)}
-        sky={{ lit: 3, of: 7, state: 'forming', finished: 0 }}
-        {...props}
-      />,
-    );
-
-  it('shows no replay chip, and no question chip in a room that has none waiting and cannot be asked in', async () => {
-    await strip({});
-    expect(screen.queryByTestId('now-replay')).toBeNull();
-    expect(screen.queryByTestId('now-questions')).toBeNull();
-  });
-
-  it('counts the questions that wait for a person, and otherwise offers to leave one', async () => {
-    const onQuestions = jest.fn();
-    await strip({ questions: { waiting: 3, replies: [] }, canAsk: true, onQuestions });
-    expect(screen.getByTestId('now-questions')).toHaveTextContent(/^Open/);
-    expect(screen.getByTestId('now-questions')).toHaveTextContent(/3 questions waiting/);
-    await fireEvent.press(screen.getByTestId('now-questions'));
-    expect(onQuestions).toHaveBeenCalledTimes(1);
-  });
-
-  it('says "Leave a question" and never a number when none waits', async () => {
-    await strip({ questions: { waiting: 0, replies: [] }, canAsk: true });
-    expect(screen.getByTestId('now-questions')).toHaveTextContent(/Leave a question/);
-    expect(screen.getByTestId('now-questions')).not.toHaveTextContent(/\d/);
-  });
-});
+// --- the cards and the shelf (the quiet line itself is tested with the room, in member-room.test.tsx) -------
 
 describe('what the quiet room says on its own', () => {
   it('tells the asker who answered and how long it took, and lets them read it or put it away', async () => {
@@ -158,14 +124,26 @@ const memberView = (patch: Partial<Member> = {}): Member => ({
     name: 'Space room',
     description: 'Stars.',
     topic: { kind: 'system', id: 'astronomy', label: 'Astronomy' },
-    joinRule: 'open',
+    kind: 'engine',
     status: 'open',
   },
-  role: 'member',
-  hasModerator: false,
   inhabitants: [
-    { inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked' },
-    { inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic', blurb: 'Pushes back on claims' },
+    {
+      residentId: 'r1',
+      role: 'explainer',
+      colour: 'sun',
+      name: 'Nova',
+      label: 'AI · Explainer',
+      blurb: 'Answers when asked',
+    },
+    {
+      residentId: 'r2',
+      role: 'skeptic',
+      colour: 'lilac',
+      name: 'Halley',
+      label: 'AI · Skeptic',
+      blurb: 'Pushes back on claims',
+    },
   ],
   general: {
     discussionId: id(5),
@@ -177,13 +155,20 @@ const memberView = (patch: Partial<Member> = {}): Member => ({
   },
   discussions: [],
   canPost: true,
-  you: { aiLevel: 'lively', keepOut: false },
+  you: { aiLevel: 'lively', notify: 'mentions', keepOut: false },
   here: { faces: [{ person: person(10, 'Ravi'), you: true }] },
   memberTotal: 24,
   sky: { lit: 3, of: 7, state: 'forming', finished: 0 },
   limits: {
     asked: { perPersonPerHour: 10, perRoomPerDay: 80 },
-    unprompted: { humanMessagesPerTurn: 3, perHour: 8, perDay: 40, explainerPerHour: 4, skepticPerHour: 3 },
+    unprompted: {
+      humanMessagesPerTurn: 3,
+      perHour: 8,
+      turnsPerMessage: 0.34,
+      turnsPerPersonHour: 2,
+      explainerPerHour: 4,
+      skepticPerHour: 3,
+    },
     feed: { postsPerDay: 3, restHours: 6, memberPostsPerDay: 3 },
   },
   ...patch,
@@ -282,7 +267,7 @@ describe('leaving a question', () => {
   });
 
   it('never asks a resident for a member who keeps their messages out of what AI reads', async () => {
-    const { controller } = await sheet(memberView({ you: { aiLevel: 'lively', keepOut: true } }));
+    const { controller } = await sheet(memberView({ you: { aiLevel: 'lively', notify: 'mentions', keepOut: true } }));
     await fireEvent.press(screen.getByTestId('question-compose'));
     await fireEvent.changeText(screen.getByTestId('question-text'), 'What is a light-year, exactly?');
     expect(screen.getByRole('switch', { name: 'Ask Nova to answer now' })).not.toBeChecked();

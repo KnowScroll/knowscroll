@@ -19,10 +19,10 @@ import { AiLabel } from './ai-label';
 import { FeedPost } from './feed-post';
 import { ResidentMark } from './identity/room-emblem';
 import { useGroundInk, useQuietButton } from './identity/room-ground';
+import { PanelScroll } from './panel-scroll';
 import { PostSheet } from './post-sheet';
 import { ResidentSheet } from './resident-sheet';
 import { discussionHref } from './room-links';
-import { PanelScroll } from './room-tabs';
 import { useRoomFeed } from './use-room';
 
 /** The residents who post, as a row of chips: tapping one opens its profile. Names and labels, never a count. */
@@ -39,14 +39,14 @@ function Residents({
     <View style={styles.residents} role="group" accessibilityLabel="Residents of this room" testID="feed-residents">
       {residents.map((resident) => (
         <Pressable
-          key={resident.inhabitant}
+          key={resident.residentId}
           role="button"
           accessibilityLabel={`${resident.name}, ${resident.label.replace(/\s·\s/g, ', ')}. Open profile`}
           onPress={() => onOpen(resident)}
           style={styles.resident}
-          testID={`feed-resident-${resident.inhabitant}`}
+          testID={`feed-resident-${resident.residentId}`}
         >
-          {identity === undefined ? null : <ResidentMark kit={identity.kit} resident={resident.inhabitant} />}
+          {identity === undefined ? null : <ResidentMark kit={identity.kit} resident={resident} />}
           <Text variant="ui">{resident.name}</Text>
           <AiLabel label={resident.label} />
         </Pressable>
@@ -203,7 +203,7 @@ function Body({
  * A member's post links a Reel, a Scroll or a source; a resident's find is a real library asset with a short labelled note.
  * Only people vote, and a vote is a count and never a name; there is no karma and no leaderboard, and no resident can be messaged. A
  * reader whose AI is Off is listed no find but still every post a member made; a room with nothing new is told that, and nothing is
- * made up to fill it. It is the room's Feed tab: it stands on the room's ground, so what is not a card is drawn in the kit's ink.
+ * made up to fill it. It is the room's Feed channel: it stands on the room's ground, so what is not a card is drawn in the kit's ink.
  */
 export function RoomFeedPanel({ scope, roomId }: { readonly scope: AccountScope; readonly roomId: string }) {
   const { controller, state } = useRoomFeed(scope, roomId);

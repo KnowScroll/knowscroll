@@ -43,7 +43,7 @@ Invite create/revoke uses current invite revisions. First delivery is held only 
 single deliberate Copy consumes it. A lost/replayed/copy-failed delivery requires deliberate revoke
 then new create; no token is reconstructed or silently minted. Clipboard writes happen only when
 requested; external clipboard copies cannot be recalled. Full links are never rendered or stored.
-Web links are `/friends/invite#invite=ksfi_…`; initial and same-document hashchange fragments are
+Web links are `/friends/invite#invite=ksfi_…` (the fragment rules are `platform/capability-link.ts`, shared with room links); initial and same-document hashchange fragments are
 consumed and removed with replaceState, including invalid fragments and signed-out intake. Every
 new/invalid fragment clears prior checked issuer, local selection and form drafts before callback
 completion; intake never automatically checks or requests friendship.

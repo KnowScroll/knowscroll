@@ -58,8 +58,11 @@ without being asked, under the nonpersonal `rooms` reasoning scope: its own dail
 (`KS_REASONING_ROOM_REQUESTS_PER_DAY`, `KS_REASONING_ROOM_TOKENS_PER_DAY`) and the `ambient` share of the global cap
 (`KS_REASONING_AMBIENT_SHARE_PERCENT`, default 30). The API reads it to queue the resident check when a message reads as a
 question or a strong claim, and the worker reads it to run the check and the model call. Off, no job is queued and no
-resident speaks unprompted; asked turns are unchanged. The router's own caps (one turn per three human messages, 8 an
-hour, 40 a day, per resident, per person) are code, not configuration (D-164).
+resident speaks unprompted; asked turns are unchanged. The router's ceilings (one reply per three human messages, 8 an
+hour, each role's hour, per person) are code, not configuration (D-164). What a room earns to spend, instead of 40 a day, is
+`KS_ROOMS_RESIDENT_TURNS_PER_MESSAGE` (0.34) and `KS_ROOMS_RESIDENT_TURNS_PER_PERSON_HOUR` (2), and a scene waits for
+`KS_ROOMS_SCENE_QUIET_MINUTES` (5) of quiet and `KS_ROOMS_SCENE_EVERY_MINUTES` (15) since the last one (D-496). A scene is looked at only when a
+presence beat queues the check, so a room nobody has open costs nothing.
 
 `KS_CARTOGRAPHER_ENABLED` (#237) accepts 0/1 and defaults 0. Set it to 1 on the worker to let
 reading form places (D-038). It is the only switch of the role: spend is bounded by the shared

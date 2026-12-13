@@ -25,14 +25,17 @@ export type QuotableMessage =
 /** The most characters of an original shown in a quote or above the message box. */
 const PREVIEW_LENGTH = 120;
 
+/** The first words of some text on one line, cut to the length a quote shows. Rooms quote with the same rule. */
+export function previewWords(text: string): string {
+  const words = text.replace(/\s+/gu, ' ').trim();
+  const letters = [...words];
+  return letters.length <= PREVIEW_LENGTH ? words : `${letters.slice(0, PREVIEW_LENGTH - 1).join('')}…`;
+}
+
 /** The first words of a message: its text, or a card's note, or nothing for a card with none. */
 export function messagePreview(message: QuotableMessage): string {
   if (message.status === 'unavailable') return '';
-  const words = (message.body.kind === 'text' ? message.body.text : (message.body.note ?? ''))
-    .replace(/\s+/gu, ' ')
-    .trim();
-  const letters = [...words];
-  return letters.length <= PREVIEW_LENGTH ? words : `${letters.slice(0, PREVIEW_LENGTH - 1).join('')}…`;
+  return previewWords(message.body.kind === 'text' ? message.body.text : (message.body.note ?? ''));
 }
 
 /** What a reply's quote strip shows: who said it and the first words, or that the original is gone. */
@@ -73,10 +76,14 @@ export function quoteView(replyTo: MessageQuote, loaded: readonly QuotableMessag
     : { messageId: replyTo.messageId, sequence: replyTo.sequence, author: undefined, preview: '' };
 }
 
-/** The reactions the reader has put on a message. */
-export function heldReactions(message: QuotableMessage): ReadonlySet<MessageReactionKind> {
-  const held = message.status === 'available' ? (message.reactions ?? []).filter((r) => r.mine) : [];
-  return new Set(held.map((reaction) => reaction.kind));
+/** What `heldReactions` reads of a message, so a Talk message and a room's both fit: only the reactions. */
+export type ReactionHolder = {
+  readonly reactions?: readonly { readonly kind: MessageReactionKind; readonly mine: boolean }[] | undefined;
+} & Readonly<Record<string, unknown>>;
+
+/** The reactions the reader has put on a message (a Talk message or a room's). */
+export function heldReactions(message: ReactionHolder): ReadonlySet<MessageReactionKind> {
+  return new Set((message.reactions ?? []).filter((reaction) => reaction.mine).map((reaction) => reaction.kind));
 }
 
 /**

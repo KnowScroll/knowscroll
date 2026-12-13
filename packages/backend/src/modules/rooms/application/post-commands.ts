@@ -6,10 +6,10 @@ import {
 } from '@knowscroll/contracts';
 import type { z } from 'zod';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
-import { dayStartOf } from '../domain/feed.js';
+import { dayStartOf } from '../domain/residents/feed.js';
 import { roomAcceptsPosts } from '../domain/membership.js';
 import { POST_RULES, checkSource, mayPost, postTextProblem } from '../domain/posts.js';
-import { scheduleCastCheck } from './cast-schedule.js';
+import { scheduleCastCheck } from './residents/cast-schedule.js';
 import { receiptBase, runCommand } from './command.js';
 import { ok, refuse, type ContentRef, type Result, type RoomPorts } from './ports.js';
 

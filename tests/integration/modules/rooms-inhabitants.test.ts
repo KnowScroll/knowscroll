@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
+import { engineOperator } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureModel, attemptsOf, receiptClassesOf } from '../support/fixture-model.js';
 import { fixtureRecordingHarness } from '../support/recording-harness.js';
@@ -15,6 +16,7 @@ import type { FixtureScenario } from '../support/fixture-model-port.js';
 import {
   ask,
   befriend,
+  hideMessage,
   joinRoom,
   joined,
   readDiscussion,
@@ -64,13 +66,25 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
     person: Friend,
     roomId: string,
     discussionId: string,
-    inhabitant: 'explainer' | 'skeptic' = 'skeptic',
+    role: 'explainer' | 'skeptic' = 'skeptic',
   ) {
     const before = world.queued.length;
-    unwrap(await ask(world, person, roomId, discussionId, inhabitant));
+    unwrap(await ask(world, person, roomId, discussionId, role));
     expect(world.queued).toHaveLength(before + 1);
     return world.queued[before]!;
   }
+
+  /**
+   * An asker who left comes back: the member row is written open again, because the matchmaker never matches a person with an engine
+   * room they left. These tests are about what an ask costs when its asker leaves, not about how people are matched.
+   */
+  const comeBack = (person: Friend, roomId: string) =>
+    world.db
+      .updateTable('rooms.members')
+      .set({ ended_at: null, ended_by: null, joined_at: world.clock.now })
+      .where('room_id', '=', roomId)
+      .where('account_id', '=', person.accountId)
+      .execute();
 
   const requestState = (requestId: string) =>
     world.db.selectFrom('rooms.ai_turns').selectAll().where('turn_id', '=', requestId).executeTakeFirstOrThrow();
@@ -96,6 +110,14 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
     expect(requests).toEqual([]);
   });
 
+  it('shows the residents of a closed room as resting, since the room takes no posts', async () => {
+    const { roomId, asha, discussionId } = await conversation(() => answer('explanation', 'unused'));
+    await world.db.updateTable('rooms.rooms').set({ status: 'closed' }).where('room_id', '=', roomId).execute();
+    const view = await messagesOf(asha, roomId, discussionId);
+    expect(view.canPost).toBe(false);
+    expect(view.inhabitants.map((entry) => entry.ask)).toEqual(['resting', 'resting']);
+  });
+
   it('answers a member’s ask with one labelled message, stored with its role, model and attempt', async () => {
     const { roomId, asha, ravi, discussionId, model, contribute } = await conversation(() =>
       answer('counterexample', 'Batching can hurt latency when requests arrive one at a time.'),
@@ -117,7 +139,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
     const spoken = view.messages.at(-1);
     expect(spoken).toMatchObject({
       status: 'available',
-      author: { kind: 'ai', inhabitant: 'skeptic', label: 'AI · Skeptic' },
+      author: { kind: 'ai', residentId: 'r2', role: 'skeptic', label: 'AI · Skeptic' },
       body: { kind: 'text', text: 'Batching can hurt latency when requests arrive one at a time.' },
       suggestion: 'counterexample',
     });
@@ -125,7 +147,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
     const request = await requestState(job.requestId);
     expect(request).toMatchObject({
       state: 'completed',
-      inhabitant: 'skeptic',
+      resident_id: 'r2',
       role_version: 'inhabitant.4',
       model: 'fixture-model-v1',
     });
@@ -195,7 +217,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
     expect((await requestState(job.requestId)).state).toBe('declined');
     const mine = await messagesOf(ravi, roomId, discussionId);
     expect(mine.messages).toHaveLength(2);
-    expect(mine.yourAsk).toEqual({ inhabitant: 'skeptic', outcome: 'nothing_to_add' });
+    expect(mine.yourAsk).toEqual({ residentId: 'r2', outcome: 'nothing_to_add' });
     expect((await messagesOf(asha, roomId, discussionId)).yourAsk).toBeUndefined();
   });
 
@@ -218,7 +240,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
     expect((await requestState(refusedJob.requestId)).state).toBe('failed');
     const quiet = await messagesOf(refused.ravi, refused.roomId, refused.discussionId);
     expect(quiet.messages).toHaveLength(2);
-    expect(quiet.yourAsk).toEqual({ inhabitant: 'skeptic', outcome: 'could_not_answer' });
+    expect(quiet.yourAsk).toEqual({ residentId: 'r2', outcome: 'could_not_answer' });
   });
 
   it('lets each inhabitant use only its own kinds: an Explainer cannot challenge', async () => {
@@ -232,7 +254,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
     expect(model.calls).toHaveLength(2);
     const view = await messagesOf(ravi, roomId, discussionId);
     expect(view.messages.at(-1)).toMatchObject({
-      author: { kind: 'ai', inhabitant: 'explainer', label: 'AI · Explainer' },
+      author: { kind: 'ai', residentId: 'r1', role: 'explainer', label: 'AI · Explainer' },
       suggestion: 'explanation',
     });
   });
@@ -251,7 +273,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
   it('retries an ask safely, and holds one ask per discussion at a time', async () => {
     const { roomId, asha, ravi, discussionId } = await conversation(() => answer('explanation', 'unused'));
     const commandId = randomUUID();
-    const command = { version, commandId, roomId, discussionId, inhabitant: 'skeptic' as const };
+    const command = { version, commandId, roomId, discussionId, residentId: 'r2' };
     unwrap(await world.rooms.ask(ravi.authority, command));
     expect(unwrap(await world.rooms.ask(ravi.authority, command))).toMatchObject({ replayed: true });
     const open = await ask(world, asha, roomId, discussionId, 'explainer');
@@ -293,7 +315,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
           turn_id: randomUUID(),
           room_id: roomId,
           discussion_id: discussionId,
-          inhabitant: 'skeptic',
+          resident_id: 'r2',
           requested_by_account_id: filler.accountId,
           command_id: randomUUID(),
           ask_kind: 'ask',
@@ -313,7 +335,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
     }
   }, 60_000);
 
-  it('does nothing for an asker who has left, a room that was paused, or a universe that is not theirs', async () => {
+  it('does nothing for an asker who has left, a room that was closed, or a universe that is not theirs', async () => {
     const left = await conversation(() => answer('explanation', 'must not be said'));
     const leaveJob = await askAndTake(left.ravi, left.roomId, left.discussionId, 'explainer');
     unwrap(await world.rooms.leave(left.ravi.authority, { version, commandId: randomUUID(), roomId: left.roomId }));
@@ -322,12 +344,12 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
     expect((await requestState(leaveJob.requestId)).state).toBe('failed');
     expect((await messagesOf(left.asha, left.roomId, left.discussionId)).messages).toHaveLength(2);
 
-    const paused = await conversation(() => answer('explanation', 'must not be said'));
-    const pauseJob = await askAndTake(paused.ravi, paused.roomId, paused.discussionId, 'explainer');
-    await world.db.updateTable('rooms.rooms').set({ status: 'paused' }).where('room_id', '=', paused.roomId).execute();
-    await paused.contribute(pauseJob);
-    expect(paused.model.calls).toHaveLength(0);
-    expect((await requestState(pauseJob.requestId)).state).toBe('failed');
+    const closed = await conversation(() => answer('explanation', 'must not be said'));
+    const closeJob = await askAndTake(closed.ravi, closed.roomId, closed.discussionId, 'explainer');
+    await world.db.updateTable('rooms.rooms').set({ status: 'closed' }).where('room_id', '=', closed.roomId).execute();
+    await closed.contribute(closeJob);
+    expect(closed.model.calls).toHaveLength(0);
+    expect((await requestState(closeJob.requestId)).state).toBe('failed');
 
     const wrong = await conversation(() => answer('explanation', 'must not be said'));
     const wrongJob = await askAndTake(wrong.ravi, wrong.roomId, wrong.discussionId, 'explainer');
@@ -339,25 +361,17 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
   it('drops an answer that arrives after the asker was removed, and keeps the run honest', async () => {
     let release: (scenario: FixtureScenario) => void = () => undefined;
     const held = new Promise<FixtureScenario>((resolve) => (release = resolve));
-    const { roomId, slug, ravi, asha, discussionId, model, contribute } = await conversation(() => ({
+    const { roomId, ravi, asha, discussionId, model, contribute } = await conversation(() => ({
       kind: 'hold',
       until: held,
     }));
-    const { makeModerator } = await import('../support/rooms.js');
-    const moderator = await seedFriend(world.db, world.friends);
-    await makeModerator(world, slug, moderator);
     const job = await askAndTake(ravi, roomId, discussionId, 'explainer');
     const running = contribute(job);
-    // The model call is in flight, outside any transaction, when the moderator removes the asker.
+    // The model call is in flight, outside any transaction, when the operator removes the asker.
     await expect.poll(() => model.calls.length).toBe(1);
-    unwrap(
-      await world.rooms.moderate(moderator.authority, {
-        version,
-        commandId: randomUUID(),
-        roomId,
-        action: { kind: 'remove_member', personId: ravi.person.personId },
-      }),
-    );
+    expect(
+      await engineOperator(world.db).removePerson({ roomId, accountId: ravi.accountId, now: world.clock.now }),
+    ).toBe('removed');
     release(answer('explanation', 'too late'));
     await running;
     // The model was called, so the ask is dropped but stays counted against the day.
@@ -394,28 +408,28 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
       });
       modelCalls += calls;
       expect(await requestState(job.requestId)).toMatchObject({ state: 'failed', dispatched: true });
-      unwrap(await joinRoom(world, ravi, roomId));
+      await comeBack(ravi, roomId);
     }
     expect(modelCalls).toBe(10);
     const eleventh = await ask(world, ravi, roomId, discussionId);
     expect(eleventh.kind === 'refused' ? eleventh.code : 'ok').toBe('rate_limited');
   }, 120_000);
 
-  it('counts an ask whose answer was dropped by a pause or a Clear, and refunds one that never reached the provider', async () => {
-    const paused = await conversation(() => answer('assumption', 'unused'));
-    const pausedRun = await askWhileModelRuns(paused.ravi, paused.roomId, paused.discussionId, async () => {
+  it('counts an ask whose answer was dropped by a closed room or a Clear, and refunds one that never reached the provider', async () => {
+    const closed = await conversation(() => answer('assumption', 'unused'));
+    const closedRun = await askWhileModelRuns(closed.ravi, closed.roomId, closed.discussionId, async () => {
       await world.db
         .updateTable('rooms.rooms')
-        .set({ status: 'paused' })
-        .where('room_id', '=', paused.roomId)
+        .set({ status: 'closed' })
+        .where('room_id', '=', closed.roomId)
         .execute();
     });
-    expect(await requestState(pausedRun.job.requestId)).toMatchObject({ state: 'failed', dispatched: true });
-    await world.db.updateTable('rooms.rooms').set({ status: 'open' }).where('room_id', '=', paused.roomId).execute();
+    expect(await requestState(closedRun.job.requestId)).toMatchObject({ state: 'failed', dispatched: true });
+    await world.db.updateTable('rooms.rooms').set({ status: 'open' }).where('room_id', '=', closed.roomId).execute();
     const asked = await world.db
       .selectFrom('rooms.ai_turns')
       .select(['state', 'dispatched'])
-      .where('requested_by_account_id', '=', paused.ravi.accountId)
+      .where('requested_by_account_id', '=', closed.ravi.accountId)
       .execute();
     expect(asked.filter((row) => row.state !== 'failed' || row.dispatched)).toHaveLength(1);
 
@@ -435,7 +449,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
       const job = await askAndTake(ravi, roomId, discussionId);
       unwrap(await world.rooms.leave(ravi.authority, { version, commandId: randomUUID(), roomId }));
       await contribute(job);
-      unwrap(await joinRoom(world, ravi, roomId));
+      await comeBack(ravi, roomId);
     }
     expect(model.calls).toHaveLength(0);
     const next = await ask(world, ravi, roomId, discussionId);
@@ -458,7 +472,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
         commandId,
         roomId: first.roomId,
         discussionId: first.discussionId,
-        inhabitant: 'skeptic',
+        residentId: 'r2',
       }),
     );
     const second = await world.rooms.ask(first.ravi.authority, {
@@ -466,7 +480,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
       commandId,
       roomId: otherRoom,
       discussionId: otherDiscussion,
-      inhabitant: 'skeptic',
+      residentId: 'r2',
     });
     expect(second.kind).toBe('ok');
     const rows = await world.db
@@ -477,24 +491,12 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
     expect(rows.map((row) => row.room_id).sort()).toEqual([first.roomId, otherRoom].sort());
   });
 
-  it('never sends a message a moderator removed to the model', async () => {
-    const { roomId, slug, asha, ravi, discussionId, model, contribute } = await conversation(() =>
+  it('never sends a message the operator hid to the model', async () => {
+    const { roomId, asha, ravi, discussionId, model, contribute } = await conversation(() =>
       answer('assumption', 'Is that so?'),
     );
-    const moderator = await seedFriend(world.db, world.friends);
-    const { makeModerator } = await import('../support/rooms.js');
-    await makeModerator(world, slug, moderator);
     const said = unwrap(await say(world, asha, roomId, discussionId, 'SECRET-HIDDEN-WORDS'));
-    unwrap(
-      await world.rooms.hideMessage(moderator.authority, {
-        version,
-        commandId: randomUUID(),
-        roomId,
-        discussionId,
-        messageId: said.messageId,
-        hidden: true,
-      }),
-    );
+    expect(await hideMessage(world, roomId, said.messageId)).toBe('hidden');
     await contribute(await askAndTake(ravi, roomId, discussionId));
     expect(model.calls[0]!.request.user).not.toContain('SECRET-HIDDEN-WORDS');
     expect(model.calls[0]!.request.user).toContain('I think batching makes it cheaper.');
@@ -558,7 +560,7 @@ describe('AI inhabitants (real PostgreSQL, CI fixture model)', () => {
       expect(model.calls).toHaveLength(1);
       const view = await messagesOf(ravi, roomId, discussionId);
       expect(view.messages.at(-1)).toMatchObject({
-        author: { kind: 'ai', inhabitant: 'skeptic' },
+        author: { kind: 'ai', residentId: 'r2', role: 'skeptic' },
         body: { kind: 'text', text: 'Batching can hurt latency when requests arrive one at a time.' },
       });
       expect(await requestState(job.requestId)).toMatchObject({ state: 'completed' });

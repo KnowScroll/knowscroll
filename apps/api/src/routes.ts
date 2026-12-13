@@ -6,6 +6,8 @@ import { VisibilityController } from './http/visibility.controller.js';
 import { ConversationsController } from './http/conversations.controller.js';
 import { ThreadsController } from './http/threads.controller.js';
 import { RoomsController } from './http/rooms.controller.js';
+import { NoticesController } from './http/notices.controller.js';
+import { MatchmakerController } from './http/matchmaker.controller.js';
 import { FeedbackController } from './http/feedback.controller.js';
 import { PlayController } from './http/play.controller.js';
 import { ScenariosController } from './http/scenarios.controller.js';
@@ -54,6 +56,8 @@ export const apiControllers = [
   ConversationsController,
   ThreadsController,
   RoomsController,
+  NoticesController,
+  MatchmakerController,
   FeedbackController,
   PlayController,
   ScenariosController,

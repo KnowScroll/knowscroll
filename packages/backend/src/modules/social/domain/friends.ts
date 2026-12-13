@@ -172,6 +172,27 @@ export function apply(
         : pair.lineage,
   };
 }
+/**
+ * The pair after the server opens a friend request from `actor` to the other person, or nothing when it may not: they are friends,
+ * a request stands in either direction (or is in its cooldown after a decline), or either has blocked the other. A request is never
+ * accepted by this, whatever stands on the other side. Nothing says which of these held, so the caller cannot tell: it is for a
+ * request that rides along with something else (joining a room by a link) and must never reveal a block or a standing request.
+ */
+export function openRequestIfAllowed(source: Pair, actor: string, now: number, requestId: string): Pair | undefined {
+  const pair = atTime(source, now);
+  const own = sideOf(pair, actor);
+  const peer = pair.sides.find((s) => s.accountId !== actor)!;
+  const standing = pair.window !== null && now < pair.window.expiresAt;
+  if (own.blocked || peer.blocked || own.state === 'friends' || standing) return undefined;
+  try {
+    const decision = apply(pair, { actor, operation: 'request', expected: own.revision }, now, requestId);
+    return decision.kind === 'accepted' ? decision.pair : undefined;
+  } catch (error) {
+    // A counter at its end is the one thing `apply` throws for; the request is simply not made.
+    if (error instanceof Error && error.message === 'SOCIAL_COUNTER_EXHAUSTED') return undefined;
+    throw error;
+  }
+}
 /** Public acceptance replay is a historical receipt, but grant-related replay still needs its
  * original current lineage. Do not use private disposition/revision for sender admission. */
 export function replayAllowed(

@@ -1,10 +1,11 @@
 /**
  * Migration 0069 over rooms that already exist (v3 R-1): a database that stops at schema 0068 gets rooms, members
- * and a discussion with a message, then takes every pending migration as `migrate` does on dev. Every old room gets
+ * and a discussion with a message, then takes every pending migration but the last, as `migrate` does on dev. Every old room gets
  * one General, old discussions become topics with their messages untouched, and old members get the AI level of
  * their room (Lively in an open room, Quieter otherwise) with nothing kept out and the notice unread.
  */
 import { randomUUID } from 'node:crypto';
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, migrateToLatest, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import { loadMigrations } from '@knowscroll/migrations';
@@ -45,20 +46,11 @@ describe('migration 0069 over existing rooms (real PostgreSQL)', () => {
       { roomId: randomUUID(), slug: 'old-open-room', joinRule: 'open' },
       { roomId: randomUUID(), slug: 'old-invite-room', joinRule: 'invite_only' },
     ] as const;
+    // Written in SQL: the generated types describe the schema after 0143, which this database has not reached.
     for (const room of rooms)
-      await handle.db
-        .insertInto('rooms.rooms')
-        .values({
-          room_id: room.roomId,
-          slug: room.slug,
-          name: room.slug,
-          description: 'A room made before General',
-          topic_kind: 'system',
-          topic_id: 'machine-learning',
-          join_rule: room.joinRule,
-          created_at: created,
-        })
-        .execute();
+      await sql`insert into rooms.rooms (room_id, slug, name, description, topic_kind, topic_id, join_rule, created_at)
+        values (${room.roomId}::uuid, ${room.slug}, ${room.slug}, 'A room made before General', 'system',
+          'machine-learning', ${room.joinRule}, ${created})`.execute(handle.db);
     const accountId = randomUUID();
     await handle.db.insertInto('identity.accounts').values({ id: accountId }).execute();
     for (const room of rooms)
@@ -95,7 +87,14 @@ describe('migration 0069 over existing rooms (real PostgreSQL)', () => {
       })
       .execute();
 
-    const rest = await migrateToLatest(migrator.db, migrations);
+    // Every migration except 0153, which deletes the public rooms this test builds.
+    const rest = await migrateToLatest(
+      migrator.db,
+      migrations.slice(
+        0,
+        migrations.findIndex((migration) => migration.name.startsWith('0153_')),
+      ),
+    );
     expect(rest).toMatchObject({ kind: 'migrated' });
     expect(rest.kind === 'migrated' && rest.applied).toContain('0069_room_campfire');
 

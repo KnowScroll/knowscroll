@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useContext, useState, type ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AccountScope, RoomController, RoomState } from '@knowscroll/client-core';
@@ -8,31 +8,30 @@ import { borderWidth, content, layout, radius, spacing } from '@knowscroll/desig
 import { Banner, Button, IconButton, Skeleton, StateBlock, Tag, Text } from '@knowscroll/ui';
 import { useDocumentTitle } from '../../platform/document-title';
 import { useAccountScope } from '../../providers/account-scope';
-import { AiHere } from './ai-here';
-import { MemberTabs, PhoneRoom } from './campfire';
-import { isRoomId } from './room-links';
 import { BandTag } from './identity/band-tag';
 import { RoomBand } from './identity/room-band';
 import { RoomEmblem } from './identity/room-emblem';
-import { Guidelines, ModeratorTools, RULE_WORDS, WhoIsHere } from './room-parts';
-import type { RoomTab } from './room-tabs';
+import { MemberRoom } from './member-room';
+import { isRoomId, type CurrentChannel } from './room-links';
+import { Guidelines, WhoIsHere } from './room-parts';
+import { EnsureRoom } from './room-workspace';
 import { RoomWorkspaceContext } from './room-workspace-context';
-import { TopicsList } from './topics-list';
-import { useRoom } from './use-room';
 
 type Preview = Extract<RoomView, { status: 'preview' }>;
-type Member = Extract<RoomView, { status: 'member' }>;
 
 /**
  * The header both the preview and the room's rail share (R01 "rhead"): the room's band, with its emblem, its name in the
  * kit's ink and whatever the caller stands on it. A room without a face keeps the dark space header.
  */
-export function RoomHeader({
+function RoomHeader({
+  kicker,
   name,
   identity,
   onBack,
   children,
 }: {
+  /** The small line over the name: what kind of room it is. */
+  readonly kicker: string;
   readonly name: string;
   readonly identity?: RoomIdentity | undefined;
   readonly onBack: () => void;
@@ -47,7 +46,7 @@ export function RoomHeader({
             {identity === undefined ? null : <RoomEmblem kit={identity.kit} size={44} testID="room-emblem" />}
             <View style={styles.titleText}>
               <Text variant="monoXs" color={tone.inkSoft}>
-                Cosmic room
+                {kicker}
               </Text>
               <Text variant="displayL" color={tone.ink} heading={1}>
                 {name}
@@ -68,20 +67,18 @@ const BLOCKS: Record<RoomJoinBlock, { tag?: string; title: string; body: string;
     body: 'If a friend is in it, they can send you an invite from the room.',
     action: 'talk',
   },
-  friend_of_member_needed: {
-    tag: 'Friends of members',
-    title: 'A friend of a member can join',
-    body: 'Someone you’re friends with needs to be in this room first, or a member can invite you.',
-    action: 'friends',
+  full: {
+    tag: 'Full',
+    title: 'This room is full',
+    body: 'It already has as many people as it takes. You can join if someone leaves.',
   },
   profile_needed: {
     title: 'Choose a name first',
     body: 'Rooms show people by name. Pick a handle and a display name in Friends, then come back.',
     action: 'friends',
   },
-  paused: { tag: 'Paused', title: 'Paused by the moderator', body: 'New people can join once the room is open again.' },
   closed: { tag: 'Closed', title: 'This room is closed', body: 'It isn’t taking new people.' },
-  removed: { title: 'You’re no longer a member', body: 'A moderator removed you from this room.' },
+  removed: { title: 'You’re no longer a member', body: 'You were removed from this room.' },
 };
 
 /** R01 "Access required · paused": the honest reason a person cannot join yet, with the way forward if there is one. */
@@ -120,7 +117,15 @@ export function PreviewBody({
     <>
       <View style={styles.padded}>
         <Text variant="body">{view.room.description}</Text>
-        <WhoIsHere hasModerator={view.hasModerator} inhabitants={view.inhabitants} />
+        {view.room.kind === 'private' ? (
+          <Text variant="bodyS" color={content.ink2} testID="private-preview-line">
+            {view.maker === undefined
+              ? 'Only people the maker invites can join, and nobody here is an AI.'
+              : `${view.maker.displayName} made this room. Only people they invite can join, and nobody here is an AI.`}
+          </Text>
+        ) : (
+          <WhoIsHere inhabitants={view.inhabitants} />
+        )}
         {view.pinned === undefined ? null : (
           <View style={styles.pinned}>
             <Text variant="monoXs" color={content.ink2}>
@@ -158,94 +163,10 @@ export function PreviewBody({
   );
 }
 
-/**
- * The room's details as one page: what it is for, who is here to help, its discussions with the ways to start one,
- * the guidelines, a moderator's tools and Leave. On a phone these live behind the room's name
- * (`RoomMenu`); D04's left pane shows them as the rail, with General first and the member's own AI settings.
- */
-export function MemberBody({
-  scope,
-  view,
-  controller,
-  state,
-  rail,
-  selectedDiscussionId,
-}: {
-  readonly scope: AccountScope;
-  readonly view: Member;
-  readonly controller: RoomController;
-  readonly state: RoomState;
-  /** D04's left pane: General leads the list and the open discussion is marked. */
-  readonly rail?: boolean;
-  readonly selectedDiscussionId?: string;
-}) {
-  const moderator = view.role === 'moderator';
-  return (
-    <View style={styles.padded}>
-      <Text variant="bodyS" color={content.ink2}>
-        {view.room.description}
-      </Text>
-      <WhoIsHere hasModerator={view.hasModerator} inhabitants={view.inhabitants} stacked={rail === true} />
-      {!view.canPost ? (
-        <Banner
-          kind="info"
-          lead={view.room.status === 'closed' ? 'This room is closed.' : 'Paused by the moderator.'}
-          message="You can read earlier messages. New messages are off for now."
-        />
-      ) : null}
-      <TopicsList
-        scope={scope}
-        view={view}
-        controller={controller}
-        state={state}
-        {...(selectedDiscussionId === undefined ? {} : { selectedDiscussionId })}
-        {...(rail === true ? { general: { selected: selectedDiscussionId === undefined } } : {})}
-      />
-      {rail === true ? (
-        <>
-          <View style={styles.railSection} testID="rail-ai-here">
-            <Text variant="monoXs" color={content.ink2}>
-              AI here
-            </Text>
-            <AiHere
-              you={view.you}
-              working={state.working}
-              limits={view.limits}
-              onChange={(change) => void controller.setPreferences(change)}
-            />
-          </View>
-          <Text variant="meta" color={content.ink2} testID="rail-members">
-            {`Members · ${String(view.memberTotal)}`}
-          </Text>
-        </>
-      ) : null}
-      {view.guidelines === undefined ? null : <Guidelines text={view.guidelines} />}
-      {moderator ? <ModeratorTools scope={scope} view={view} controller={controller} state={state} /> : null}
-      <Button
-        label="Leave room"
-        variant="ghost"
-        size="sm"
-        busy={state.working}
-        onPress={() => void controller.leave()}
-        testID="leave-room"
-      />
-    </View>
-  );
-}
-
-/** One room as a full page: the preview for an outsider, the campfire (General under the room's band) for a member. */
-function RoomPage({
-  scope,
-  controller,
-  state,
-  initialTab,
-}: {
-  readonly scope: AccountScope;
-  readonly controller: RoomController;
-  readonly state: RoomState;
-  readonly initialTab: RoomTab;
-}) {
+/** One room as a full page: the preview for an outsider, the channel the address asked for (General by default) for a member. */
+function RoomPage({ scope, channel }: { readonly scope: AccountScope; readonly channel: CurrentChannel }) {
   const router = useRouter();
+  const { controller, state } = useContext(RoomWorkspaceContext)!;
   const view = state.view;
   useDocumentTitle(view?.room.name ?? 'Room');
   const back = () => (router.canGoBack() ? router.back() : router.replace('/conversations'));
@@ -286,22 +207,19 @@ function RoomPage({
             <Banner kind="offline" lead="Offline." message="This may be out of date." />
           </View>
         ) : null}
-        <PhoneRoom
-          scope={scope}
-          view={view}
-          controller={controller}
-          state={state}
-          onBack={back}
-          initialTab={initialTab}
-        />
+        <MemberRoom scope={scope} view={view} channel={channel} onBack={back} />
       </>
     );
   return (
     <ScrollView contentContainerStyle={styles.scroll} testID="room-screen">
-      <RoomHeader name={view.room.name} identity={view.room.identity} onBack={back}>
+      <RoomHeader
+        kicker={view.room.kind === 'private' ? 'Private room' : 'Cosmic room'}
+        name={view.room.name}
+        identity={view.room.identity}
+        onBack={back}
+      >
         <View style={styles.tags}>
-          <BandTag label={RULE_WORDS[view.room.joinRule]} />
-          {view.hasModerator ? <BandTag label="Moderated" /> : null}
+          <BandTag label="Invite-only" />
           {view.invited ? <Tag variant="part" label="You’re invited" /> : null}
         </View>
       </RoomHeader>
@@ -315,76 +233,18 @@ function RoomPage({
   );
 }
 
-/** A room opened on its own (a phone, a tablet): the screen reads it itself. */
-function StandaloneRoom({
-  scope,
-  roomId,
-  initialTab,
-}: {
-  readonly scope: AccountScope;
-  readonly roomId: string;
-  readonly initialTab: RoomTab;
-}) {
-  const { controller, state } = useRoom(scope, roomId);
-  return <RoomPage scope={scope} controller={controller} state={state} initialTab={initialTab} />;
-}
-
-/** The centre of D04's panes: the room's own bar and tabs, with the room's header and extras in the panes beside it. */
-function CentreRoom({
-  scope,
-  view,
-  initialTab,
-}: {
-  readonly scope: AccountScope;
-  readonly view: Member;
-  readonly initialTab: RoomTab;
-}) {
-  const workspace = useContext(RoomWorkspaceContext)!;
-  const [tab, setTab] = useState<RoomTab>(initialTab);
-  return (
-    <View style={styles.centreHome} testID="room-workspace-home">
-      <MemberTabs
-        scope={scope}
-        view={view}
-        controller={workspace.controller}
-        state={workspace.state}
-        tab={tab}
-        onTab={setTab}
-      />
-    </View>
-  );
-}
-
-/** A room opened beside its own panes (D04): the layout already reads it, and a member's centre is its tabs. */
-function WorkspaceRoom({
-  scope,
-  roomId,
-  initialTab,
-}: {
-  readonly scope: AccountScope;
-  readonly roomId: string;
-  readonly initialTab: RoomTab;
-}) {
-  const workspace = useContext(RoomWorkspaceContext);
-  if (workspace === undefined) return <StandaloneRoom scope={scope} roomId={roomId} initialTab={initialTab} />;
-  const view = workspace.state.view;
-  if (workspace.panes && view?.status === 'member')
-    return <CentreRoom scope={scope} view={view} initialTab={initialTab} />;
-  return <RoomPage scope={scope} controller={workspace.controller} state={workspace.state} initialTab={initialTab} />;
-}
-
 /**
- * R01 and R02's room list: a room is a station in the person's own geography with one identity.
- * Outsiders see who it is for and who is here to help, then join; members see the room's discussions.
- * No member, activity or online count is shown anywhere, and joining never changes the universe.
+ * R01 and R02's room: a room is a station in the person's own geography with one identity. Outsiders see who it is for and who is
+ * here to help, then join; a member lands in # general (`/rooms/<id>`) or in the channel the address names (`/rooms/<id>/feed`), with the
+ * room's one list of channels and threads behind its title (Rooms v6). Nobody's activity is counted: joining never changes the universe.
  */
 export function RoomScreen({
   roomId,
-  initialTab = 'general',
+  channel = 'general',
 }: {
   readonly roomId: string;
-  /** The tab the address asked for: `/rooms/<id>/feed` is the room opened on its Feed. */
-  readonly initialTab?: RoomTab;
+  /** The channel the address asked for: `/rooms/<id>/feed` is the room opened on its Feed. */
+  readonly channel?: 'general' | 'feed';
 }) {
   const { state, manager } = useAccountScope();
   const insets = useSafeAreaInsets();
@@ -397,7 +257,9 @@ export function RoomScreen({
       {!isRoomId(roomId) ? (
         <StateBlock title="This room isn’t available" body="Check the address and try again." />
       ) : state.status === 'signed_in' ? (
-        <WorkspaceRoom key={roomId} scope={state.scope} roomId={roomId} initialTab={initialTab} />
+        <EnsureRoom key={roomId} scope={state.scope} roomId={roomId}>
+          <RoomPage scope={state.scope} channel={{ kind: channel }} />
+        </EnsureRoom>
       ) : state.status === 'unavailable' ? (
         <StateBlock
           title="Can’t reach your account"
@@ -425,8 +287,6 @@ export function RoomScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: content.paper },
   scroll: { flexGrow: 1 },
-  centreHome: { flex: 1 },
-  railSection: { gap: spacing[2], paddingTop: spacing[2] },
   header: {
     gap: spacing[2],
     paddingHorizontal: layout.gutter,

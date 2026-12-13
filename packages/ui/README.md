@@ -167,9 +167,9 @@ From the export's 24 × 24 line icons (paths copied from `source/*.dc.html`): `e
 so Ask never looks like Talk), `more`, `send`, `shareMoment`, `fullScreen`, `play`, `pause`,
 `reel`, `scroll`, `check`, `spinner`, `retry`, `clock`, `offline`, `alert`, `info`,
 `hypothetical` (branch), `corrected` (pencil), `lock`, `shield`, `plus`, `minus`, `search`,
-`link`, `list`, `wifiOff` and `spark` (the Universe's offline and quiet-notice marks) and `filter` (the orbit dial). Composed for this package: `person` (signed-out account glyph, from the Members
+`link`, `list`, `hash`, `find`, `tv`, `scales`, `pin` (the room's channel list), `wifiOff` and `spark` (the Universe's offline and quiet-notice marks) and `filter` (the orbit dial). Composed for this package: `person` (signed-out account glyph, from the Members
 icon's geometry). Icons the export draws but no primitive needs yet (members, volume, eye, flag,
-block, trash, pin, branch map, captions) are added with the surfaces that use them; `copy` came with the Scroll code block.
+block, trash, branch map, captions) are added with the surfaces that use them; `copy` came with the Scroll code block.
 
 ## Not built here (later surfaces)
 
