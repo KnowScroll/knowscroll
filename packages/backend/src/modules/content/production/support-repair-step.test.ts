@@ -199,7 +199,7 @@ describe('the model step of the support check of a draft (D-484)', () => {
 describe('the model step of the support repair (D-484)', () => {
   const writer = {
     id: 'content.scroll-writer',
-    version: 'scroll-writer-v3a.v5',
+    version: 'scroll-writer-v3a.v6',
     instructions: 'A writer’s instructions of a labelled CI fixture.',
     outputSchema: { parse: (value: unknown) => value },
     maxOutputTokens: 1_000,
@@ -207,7 +207,7 @@ describe('the model step of the support repair (D-484)', () => {
   const items: readonly ContextItem[] = [{ ref: 'support:problems', kind: 'support_problems', text: 'Sentence 1.' }];
   const repairInput = (harness: ProductionReasoningHarness) => ({
     jobId: JOB,
-    policyVersion: 'scroll-production-v3.v8',
+    policyVersion: 'scroll-production-v3.v9',
     writerHarness: harness,
     writer: supportRepairWriterRole(writer),
     items,
@@ -225,7 +225,7 @@ describe('the model step of the support repair (D-484)', () => {
       run: {
         id: supportRepairRunId(JOB),
         purpose: 'scroll-writer-support-repair',
-        policyVersion: 'scroll-production-v3.v8',
+        policyVersion: 'scroll-production-v3.v9',
       },
       limits: { allowRepair: true },
       context: { bundleRef: `scroll:${JOB}:support-repair`, items },

@@ -14,8 +14,17 @@ import {
   useState,
   useSyncExternalStore,
   type ComponentRef,
+  type ReactNode,
 } from 'react';
-import { Platform, Pressable, StyleSheet, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
+import {
+  Animated,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+  type GestureResponderEvent,
+  type ViewStyle,
+} from 'react-native';
 import { useIsFocused } from 'expo-router';
 import Svg from 'react-native-svg';
 import type { CollectionLandmark } from '@knowscroll/client-core';
@@ -47,22 +56,28 @@ import { INITIAL_FRAME } from '../universe-camera';
 import { placeLabels, type LabelRequest, type UniverseView } from '../universe-layout';
 import type { UniverseMapSession } from '../universe-session';
 import { calmNames } from './calm-names';
+import { strongNameHalo } from './groups/cluster-phone';
+import { NameFadeIn, type FadedNames } from './name-fade';
 import { GroupNames } from './groups/group-names';
 import {
   clusterOfStar,
   groupForRail,
   groupInView,
   nameOfGroup,
+  ownGalaxies,
   superclusterOfGroup,
   systemOfPlace,
 } from './groups/group-view';
 import { usePlaceGroups } from './groups/use-place-groups';
-import { STOPS, targetOf, type GroupStop, type Stop } from './ladder';
+import { galaxyAnchorNamed, galaxyWorldsOf } from './galaxy/galaxy-data';
+import { HeartMark } from './galaxy/galaxy-heart';
+import { STOPS, targetOf, type GalaxyAt, type GroupStop, type Stop, type VoyageTarget } from './ladder';
 import { goToStop, placeTargets, railOf, type Box, type OuterSwitch } from './rail-stops';
 import { LevelRail, railBoxes, railTargets } from './level-rail';
 import { NOWHERE, type Stands } from './ground-home';
 import { GROUND_SIZE, shipBoxOf } from './ship-ground';
 import { KeyScopeContext } from './key-scope';
+import { useSideInsets } from './use-side-insets';
 import { useStageKeys } from './use-stage-keys';
 import { createVoyageController, type VoyageController, type VoyageInputs } from './voyage-controller';
 import { FallInContext } from './fall-in';
@@ -72,13 +87,13 @@ import { useOuterStopState, type OuterStop } from './outer/outer-stop';
 import { WebHere } from './web/web-here';
 import { BODIES_NAMED_FROM, BODIES_NAMED_FULL } from './web/web-look';
 import type { OuterFriends } from './outer/use-outer-friends';
-import type { VoyageGroups, VoyagePlanet } from './voyage-control';
+import type { VoyageGalaxies, VoyageGroups, VoyagePlanet } from './voyage-control';
 import { CommonSky, SearchSky, type SearchAnswer } from './search-sky';
 import { ShipHandleContext } from './ship-handle';
 import { NAME_LEAST, nameOpacity, smoothStep } from './screen-effects';
 import { BirthCoreLayer } from './birth/birth-core-layer';
 import type { BirthHolder } from './birth/birth-holder';
-import { DESKTOP_WIDTH, LABEL_BANDS, nameBands, StageRoomContext, type StageRoom } from './stage-room';
+import { DESKTOP_WIDTH, LABEL_BANDS, nameBands, safeStrips, StageRoomContext, type StageRoom } from './stage-room';
 import { useBirthHold } from './birth/use-birth-hold';
 import { SceneEffects, StageEffects, useScreenEffects, type ScreenEffects } from './screen-layers';
 import { StationLayer } from './station-layer';
@@ -252,7 +267,16 @@ export function VoyageStage({
   const shipHandle = useContext(ShipHandleContext);
   // What the edges of the sky, the veils and the shades read: told by the controller, written without a render.
   const effects = useScreenEffects();
-  const here = targetOf(view, outerOn, webOn, inView);
+  // Your galaxies (#928): the systems the groups read names as one, where this Universe draws groups (your own, 3D). At the heart
+  // only while the view is that galaxy's own: a flag left set never moves a star.
+  const galaxySet = groupsOn ? ownGalaxies(groups?.groups ?? null, visitor) : null;
+  const heartOn =
+    outerState.heart && galaxySet !== null && view.kind === 'system' && galaxySet.has(view.system.objectId);
+  const galaxyAt = useMemo<GalaxyAt | null>(
+    () => (galaxySet === null ? null : { galaxies: galaxySet, heart: heartOn }),
+    [galaxySet, heartOn],
+  );
+  const here = targetOf(view, outerOn, webOn, inView, galaxyAt);
   // At a star or below, Back must land in the star's cluster: remember it as the person goes in (a star restored from memory
   // too). A star the read does not hold has none, so the cluster of the star before it is forgotten, not carried to it.
   const atGroupedStar = groupsOn && groups !== null && here.systemId !== null;
@@ -272,6 +296,13 @@ export function VoyageStage({
         : { index: groups.groups, placement: groups.placement, inView: { level: viewLevel, id: viewId } },
     [groups, viewLevel, viewId],
   );
+  // The galaxies as drawn: kept the same object while nothing drawn of them changes, so the driver builds none again.
+  const galaxyIds = useMemo(() => groups?.groups.read.galaxies.map((galaxy) => galaxy.systemId) ?? [], [groups]);
+  const nextWorlds = useMemo<VoyageGalaxies | null>(
+    () => (galaxySet === null ? null : galaxyWorldsOf(galaxyIds, space.definition.systems, index.regions, galaxySet)),
+    [galaxySet, galaxyIds, space, index],
+  );
+  const galaxyWorlds = useKeptWorlds(nextWorlds);
   // A star's planets for the play, in the index's order: the outer ones trail further behind a dragged sun.
   const planetsOf = useCallback(
     (systemId: string) => index.planets.get(systemId)?.map((planet) => planet.objectId) ?? [],
@@ -322,25 +353,71 @@ export function VoyageStage({
     birth,
     globeRoom: room?.globeRoom ?? null,
     ...(groupsOn ? { placeGroups: voyageGroups } : {}),
+    ...(galaxyWorlds === null ? {} : { galaxyWorlds }),
   };
   const [controller] = useState(() => createVoyageController(inputs));
+  // The place a finger, a mouse or the keyboard is on: lit in the sky and its name brought forward. Cleared when a flight
+  // starts, as the finger has done its work.
+  const [lit, setLit] = useState<string | null>(null);
+  // The region names already faded in during this visit to a planet: a name the placer drops and draws again is not faded again.
+  const visitedPlanet = inputs.target.planetId;
+  const [visit, setVisit] = useState<{ readonly planet: string | null; readonly names: FadedNames }>(() => ({
+    planet: visitedPlanet,
+    names: new Set<string>(),
+  }));
+  if (visit.planet !== visitedPlanet) setVisit({ planet: visitedPlanet, names: new Set<string>() });
+  const fadedNames = visit.names;
+  const litNow = useRef<string | null>(null);
+  const light = useCallback(
+    (id: string, on: boolean) => {
+      const next = on ? id : litNow.current === id ? null : litNow.current;
+      if (next === litNow.current) return;
+      litNow.current = next;
+      setLit(next);
+      controller.setLit(next);
+    },
+    [controller],
+  );
+  useEffect(() => {
+    if (!flying || litNow.current === null) return;
+    litNow.current = null;
+    setLit(null);
+    controller.setLit(null);
+  }, [flying, controller]);
   // Before `SpaceView`'s own effects: under reduced motion it redraws its one still frame there, and that frame must
   // already see where you are now.
   useLayoutEffect(() => controller.sync(inputs));
   useEffect(() => () => controller.dispose(), [controller]);
   const recordFrame = useFrameTimeRecorder();
+  // The black hole of the galaxy the camera is at: its button stands where the last frame drew it, and a tap on it opens its card
+  // and goes to the heart (the camera flies close).
+  const heartAt = useSyncExternalStore(controller.subscribe, controller.heart);
+  const openHeart = () => outer?.enterHeart();
 
   const systemId = inputs.target.systemId;
   const stop = inputs.target.stop;
+  // In a galaxy the rail lists "Galaxy", and a star of one has no ground to land on.
+  const inGalaxy =
+    galaxyAt !== null &&
+    systemId !== null &&
+    galaxyAt.galaxies.has(systemId) &&
+    (stop === 'galaxy' || stop === 'star' || stop === 'planet');
   const rail = useMemo(
-    () => railOf(stop, { otherUniverses: outer !== null, ground: !visitor, web: webAllowed, groups: groupsOn }),
-    [stop, outer, visitor, webAllowed, groupsOn],
+    () =>
+      railOf(stop, {
+        otherUniverses: outer !== null,
+        ground: !visitor && !inGalaxy,
+        web: webAllowed,
+        groups: groupsOn,
+        galaxy: inGalaxy,
+      }),
+    [stop, outer, visitor, webAllowed, groupsOn, inGalaxy],
   );
   // The rail's switch: with groups, "Supercluster" and "Cluster" go to those of where the person is (the star in view, else
   // the group in view). Without, none, as the rail was.
   const railSwitch = useMemo<OuterSwitch | null>(() => {
     if (outer === null) return null;
-    const base = { enter: outer.enter, leave: outer.leave, enterWeb: outer.enterWeb };
+    const base = { enter: outer.enter, leave: outer.leave, enterWeb: outer.enterWeb, leaveHeart: outer.leaveHeart };
     if (!groupsOn || groups === null || inView === null) return base;
     return {
       ...base,
@@ -350,8 +427,21 @@ export function VoyageStage({
       },
     };
   }, [outer, groupsOn, groups, inView, systemId]);
-  const railMarks = useMemo(() => railBoxes(rail, size, desktop), [rail, size, desktop]);
-  const railHits = useMemo(() => railTargets(rail, size, desktop), [rail, size, desktop]);
+  // A notch or cutout at a side (landscape) takes that strip: the sky draws under it, but the rail, the names and the buttons
+  // stand inside it.
+  const insets = useSideInsets();
+  const strips = useMemo(
+    () => safeStrips(size, { left: insets.left, right: insets.right }),
+    [size, insets.left, insets.right],
+  );
+  const railMarks = useMemo(
+    () => [...railBoxes(rail, size, desktop, insets.right), ...strips],
+    [rail, size, desktop, insets.right, strips],
+  );
+  const railHits = useMemo(
+    () => [...railTargets(rail, size, desktop, insets.right), ...strips],
+    [rail, size, desktop, insets.right, strips],
+  );
   /** The place the camera is at: its name wins a crowded spot. */
   const focusId = inputs.target.regionId ?? inputs.target.planetId ?? inputs.target.systemId;
   /** On the ground, the opened region the ship stands on: its name is a "you are here" pill under the ship. */
@@ -380,13 +470,19 @@ export function VoyageStage({
   );
   // The ship and the gestures reach what this stop names, told as each frame is projected rather than after React has
   // shown it: a list a few frames old catches the ship where a place was, above all while the view leans.
+  const planetHere = here.planetId;
+  const heartHere = here.heart === true;
+  const namedPlace = useMemo(
+    () => ({ stop, systemId, planetId: planetHere, heart: heartHere }),
+    [stop, systemId, planetHere, heartHere],
+  );
   const shipAnchors = useCallback(
     (anchors: readonly SpaceAnchor[]) =>
       // Stars' bodies shrinking away toward the web are too small to be named, tapped or pulled at the ship.
       controller.setAnchors(
-        controller.bodies() < BODIES_NAMED_FROM ? [] : anchors.filter(namedAt(stop, systemId, birth)),
+        controller.bodies() < BODIES_NAMED_FROM ? [] : anchors.filter(namedAt(namedPlace, galaxySet, birth)),
       ),
-    [controller, stop, systemId, birth],
+    [controller, namedPlace, galaxySet, birth],
   );
   const overlay = useCallback(
     (info: SpaceOverlayInfo) => {
@@ -396,7 +492,7 @@ export function VoyageStage({
       const sun =
         stop === 'star' ? info.anchors.find((anchor) => anchor.kind === 'system' && anchor.id === systemId) : undefined;
       const bodies = controller.bodies();
-      const named = bodies < BODIES_NAMED_FROM ? [] : info.anchors.filter(namedAt(stop, systemId, birth));
+      const named = bodies < BODIES_NAMED_FROM ? [] : info.anchors.filter(namedAt(namedPlace, galaxySet, birth));
       return (
         <VoyageOverlay
           bodies={bodies}
@@ -404,10 +500,7 @@ export function VoyageStage({
           calm={calmNames(named, index, state.lately)}
           written={STOPS[stop].written}
           room={room}
-          keepOff={[
-            ...railBoxes(rail, size, desktop),
-            ...(sun?.visible === true ? [squareAround(sun, SUN_CLEARANCE)] : []),
-          ]}
+          keepOff={[...railMarks, ...(sun?.visible === true ? [squareAround(sun, SUN_CLEARANCE)] : [])]}
           railHits={railHits}
           size={size}
           effects={effects}
@@ -418,6 +511,9 @@ export function VoyageStage({
           hereId={hereId}
           hereAt={hereAt}
           ground={stop === 'ground'}
+          litId={lit}
+          fadedNames={fadedNames}
+          onLight={light}
           onPlace={(id) => void session.focus(id)}
           {...((stop === 'planet' && !visitor) ||
           (stop === 'ground' && ((planet?.labels.length ?? 0) > 0 || onMap !== undefined))
@@ -452,13 +548,18 @@ export function VoyageStage({
       state.reducedMotion,
       state.lately,
       index,
-      rail,
+      railMarks,
       railHits,
       desktop,
       visitor,
       effects,
       birth,
       room,
+      namedPlace,
+      galaxySet,
+      lit,
+      fadedNames,
+      light,
     ],
   );
 
@@ -564,6 +665,10 @@ export function VoyageStage({
           }}
         />
       ) : null}
+      {/* A galaxy's black hole: its button at the galaxy and the heart (its card is the surface's, at the heart). Nothing is raycast. */}
+      {outer !== null && galaxyAt !== null && stop === 'galaxy' && heartAt !== null && heartAt.visible && !flying ? (
+        <HeartMark heart={heartAt} onOpen={openHeart} />
+      ) : null}
       {/* Over the sky and the ship, under the rail and the flight line: the edges closing in, the veil over a cut. */}
       <StageEffects effects={effects} size={size} desktop={desktop} reducedMotion={state.reducedMotion} />
       {/* Under the flight's skip target: a tap anywhere during a flight skips it, the rail's included. */}
@@ -571,7 +676,8 @@ export function VoyageStage({
         stops={rail}
         height={size.height}
         desktop={desktop}
-        onGo={(to) => void goToStop(session, view, stop, to, railSwitch)}
+        inset={insets.right}
+        onGo={(to) => void goToStop(session, view, stop, to, railSwitch, galaxyAt)}
       />
       <FlightLine
         to={
@@ -587,6 +693,7 @@ export function VoyageStage({
             : null
         }
         size={size}
+        reducedMotion={state.reducedMotion}
         onSkip={controller.skip}
       />
     </View>
@@ -609,12 +716,37 @@ const ownAt =
  */
 const atWholeUniverse = (stop: Stop): boolean => stop === 'universe' || stop === 'cluster' || stop === 'supercluster';
 
-/** What a stop names: its kinds of place, of the star you are at. */
-const namedAt = (stop: Stop, systemId: string | null, birth: BirthHolder | null) => {
+/**
+ * What a stop names: its kinds of place, of the star you are at. Inside a galaxy (#928) the places are the galaxy layer's own:
+ * at the galaxy its stars, at one of its stars that star's planets (`galaxyAnchorNamed`), and the rooms beside the galaxy.
+ */
+const namedAt = (
+  target: Pick<VoyageTarget, 'stop' | 'systemId' | 'planetId' | 'heart'>,
+  galaxies: ReadonlySet<string> | null,
+  birth: BirthHolder | null,
+) => {
+  const { stop, systemId } = target;
   const own = ownAt(stop, systemId);
-  return (anchor: SpaceAnchor): boolean =>
-    STOPS[stop].names.includes(anchor.kind) && own(anchor) && birth?.unnamed(anchor.id) !== true;
+  const inGalaxy =
+    galaxies !== null &&
+    systemId !== null &&
+    galaxies.has(systemId) &&
+    (stop === 'galaxy' || stop === 'star' || stop === 'planet');
+  return (anchor: SpaceAnchor): boolean => {
+    if (!STOPS[stop].names.includes(anchor.kind) || birth?.unnamed(anchor.id) === true) return false;
+    if (!inGalaxy) return own(anchor);
+    return anchor.kind === 'station' ? stop === 'galaxy' && own(anchor) : galaxyAnchorNamed(anchor, target);
+  };
 };
+
+/** The galaxies as drawn, kept the same object while nothing drawn of them changes (by their key), so the driver builds none again. */
+function useKeptWorlds(next: VoyageGalaxies | null): VoyageGalaxies | null {
+  const [kept, setKept] = useState(next);
+  const same = (next?.key ?? null) === (kept?.key ?? null);
+  // A change is taken while rendering, as React asks for a value worked out from the last render's: it settles in one more.
+  if (!same) setKept(next);
+  return same ? kept : next;
+}
 
 /**
  * What only the controller moves, as a string, to change the still frame's `redraw` under reduced motion, where there is
@@ -677,14 +809,20 @@ const FLIGHT_LINE_TOP = { phone: 226, desktopShare: 0.2 } as const;
 function FlightLine({
   to,
   size,
+  reducedMotion,
   onSkip,
 }: {
   readonly to: string | null;
   readonly size: { readonly width: number; readonly height: number };
+  readonly reducedMotion: boolean;
   readonly onSkip: () => void;
 }) {
   const top = size.width >= DESKTOP_WIDTH ? size.height * FLIGHT_LINE_TOP.desktopShare : FLIGHT_LINE_TOP.phone;
+  // The line stands inside a notch or cutout at either side.
+  const insets = useSideInsets();
   const line = to === null ? null : `Going to ${to} · tap to skip`;
+  // The line comes in with the flight and fades as the ship arrives, instead of vanishing: the words stay while they fade.
+  const written = useFadingLine(line, reducedMotion);
   return (
     <>
       {/* Never in the keyboard's tab order: between flights it is invisible, and during one focus on it would fall to the
@@ -704,18 +842,53 @@ function FlightLine({
       {/* Always there, so a screen reader hears the line when it appears, once; empty between flights. */}
       <View
         pointerEvents="none"
-        style={[styles.flightLine, { top }]}
+        style={[styles.flightLine, { top, left: spacing[4] + insets.left, right: spacing[4] + insets.right }]}
         accessibilityLiveRegion="polite"
         testID="voyage-flight-line"
       >
-        {line === null ? null : (
-          <Text variant="label" color={space.label} align="center" testID="voyage-flight">
-            {line}
-          </Text>
+        {written.text === null ? null : (
+          <Animated.View style={{ opacity: written.opacity }}>
+            <Text variant="label" color={space.label} align="center" testID="voyage-flight">
+              {written.text}
+            </Text>
+          </Animated.View>
         )}
       </View>
     </>
   );
+}
+
+/** How long the flight line takes to come in, and to go as the ship arrives. */
+const LINE_IN_MS = 160;
+const LINE_OUT_MS = 480;
+
+/**
+ * The words of the flight line and how much of them shows: they come in when a flight starts and are kept while they fade
+ * out after it ends. Under reduced motion they are there while the flight is and gone with it.
+ */
+function useFadingLine(line: string | null, reducedMotion: boolean): { text: string | null; opacity: Animated.Value } {
+  const [opacity] = useState(() => new Animated.Value(0));
+  const [kept, setKept] = useState<string | null>(line);
+  // The newest words are kept for the fade after the flight. Set while rendering, as React asks for a value worked out from
+  // the props.
+  if (line !== null && line !== kept) setKept(line);
+  useEffect(() => {
+    if (line !== null) {
+      if (reducedMotion) opacity.setValue(1);
+      else Animated.timing(opacity, { toValue: 1, duration: LINE_IN_MS, useNativeDriver: false }).start();
+      return;
+    }
+    if (reducedMotion) {
+      opacity.setValue(0);
+      return;
+    }
+    const out = Animated.timing(opacity, { toValue: 0, duration: LINE_OUT_MS, useNativeDriver: false });
+    out.start(({ finished }) => {
+      if (finished) setKept(null);
+    });
+    return () => out.stop();
+  }, [line, reducedMotion, opacity]);
+  return { text: line ?? (reducedMotion ? null : kept), opacity };
 }
 
 /** The planet the camera is at or going to, as the driver draws it: its world, what is charted and its palette. */
@@ -854,6 +1027,9 @@ function VoyageOverlay({
   hereId,
   hereAt,
   ground,
+  litId,
+  fadedNames,
+  onLight,
   onPlace,
   onBare,
   onStation,
@@ -891,6 +1067,12 @@ function VoyageOverlay({
   readonly hereAt: Point | null;
   /** The camera is at the ground: a region's name is written heavier and larger. */
   readonly ground: boolean;
+  /** The place a finger, a mouse or the keyboard is on: its name comes forward (the scene lights it). */
+  readonly litId: string | null;
+  /** The names already faded in during this visit to the planet (`name-fade.tsx`). */
+  readonly fadedNames: FadedNames;
+  /** A place's button is touched, hovered or focused (`on`), or that ends. */
+  readonly onLight: (id: string, on: boolean) => void;
   readonly onPlace: (id: string) => void;
   /**
    * A tap on the planet's land that no name took, under every name: focuses the opened region there, or on bare ground
@@ -946,6 +1128,8 @@ function VoyageOverlay({
   // "What we have in common" dims the rest of the sky and the names of the systems that are not shared.
   const ringed = search?.shows === 'common' || search?.shows === 'rings' ? new Set(search.lit ?? []) : undefined;
   const dims = search?.shows === 'common';
+  // At a cluster's stop on a phone the stars' names have a wider dark halo: the scenery behind them is busy.
+  const haloed = stop === 'cluster' && strongNameHalo(size.width);
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <SceneEffects effects={effects} size={size} stop={stop} visitor={visitor} desktop={desktop} />
@@ -1010,18 +1194,28 @@ function VoyageOverlay({
                   variant="plain"
                   calm={calm.has(anchor.id)}
                   fade={fades.get(anchor.id) ?? 1}
+                  lit={litId === anchor.id}
                 />
               </View>
             ) : (
-              <MapLabel
-                label={name}
-                text={writtenName(anchor, hereId)}
-                variant={
-                  anchor.id === hereId ? 'here' : anchor.kind === 'region' ? (ground ? 'ground' : 'land') : 'plain'
-                }
-                calm={calm.has(anchor.id)}
-                fade={fades.get(anchor.id) ?? 1}
-              />
+              <WrapRegionName
+                id={anchor.id}
+                faded={fadedNames}
+                fade={anchor.kind === 'region'}
+                reducedMotion={reducedMotion}
+              >
+                <MapLabel
+                  label={name}
+                  text={writtenName(anchor, hereId)}
+                  variant={
+                    anchor.id === hereId ? 'here' : anchor.kind === 'region' ? (ground ? 'ground' : 'land') : 'plain'
+                  }
+                  calm={calm.has(anchor.id)}
+                  fade={fades.get(anchor.id) ?? 1}
+                  lit={litId === anchor.id}
+                  strongHalo={haloed && anchor.kind === 'system'}
+                />
+              </WrapRegionName>
             )}
             <BodyTarget
               x={box.x}
@@ -1036,6 +1230,7 @@ function VoyageOverlay({
                     : anchor.name
               }
               {...(kind && !shared ? { kind } : {})}
+              onLight={(on) => onLight(anchor.id, on)}
               onPress={() => (anchor.kind === 'station' ? onStation(anchor.id) : onPlace(anchor.id))}
               testID={`voyage-${anchor.kind}-${anchor.id}`}
             />
@@ -1044,6 +1239,29 @@ function VoyageOverlay({
       })}
       {search && ringed === undefined ? <SearchSky answer={search} anchors={stars} size={size} scale={bodies} /> : null}
     </View>
+  );
+}
+
+/** A region's name comes in over a moment as it is first drawn (`name-fade.tsx`); every other name is as it was. */
+function WrapRegionName({
+  id,
+  faded,
+  fade,
+  reducedMotion,
+  children,
+}: {
+  readonly id: string;
+  readonly faded: FadedNames;
+  readonly fade: boolean;
+  readonly reducedMotion: boolean;
+  readonly children: ReactNode;
+}) {
+  return fade ? (
+    <NameFadeIn id={id} faded={faded} reducedMotion={reducedMotion}>
+      {children}
+    </NameFadeIn>
+  ) : (
+    children
   );
 }
 

@@ -1,11 +1,10 @@
 import type * as React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { RoomFeedController, RoomFeedState } from '@knowscroll/client-core';
-import type { ConversationContentProjection, RoomFeed, RoomFeedPost, RoomLiveEvent } from '@knowscroll/contracts';
+import type { ConversationContentProjection, RoomFeed, RoomFeedPost } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { RoomFeedPanel } from './feed-screen';
 import { FeedPost } from './feed-post';
-import { NowStrip } from './now-strip';
 import { ResidentSheet } from './resident-sheet';
 
 const mockPush = jest.fn();
@@ -47,8 +46,22 @@ const kit = {
 } as unknown as RoomFeed extends { identity: infer I } ? (I extends { kit: infer K } ? K : never) : never;
 const identity = { kit };
 
-const nova = { kind: 'ai' as const, inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer' };
-const halley = { kind: 'ai' as const, inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic' };
+const nova = {
+  kind: 'ai' as const,
+  residentId: 'r1',
+  role: 'explainer' as const,
+  colour: 'sun' as const,
+  name: 'Nova',
+  label: 'AI · Explainer',
+};
+const halley = {
+  kind: 'ai' as const,
+  residentId: 'r2',
+  role: 'skeptic' as const,
+  colour: 'lilac' as const,
+  name: 'Halley',
+  label: 'AI · Skeptic',
+};
 const card = (kind: 'reel' | 'scroll' = 'reel'): ConversationContentProjection => ({
   status: 'available',
   target: { assetId: id(40), assetRevision: 1 },
@@ -84,8 +97,22 @@ const feed = (patch: Partial<Extract<RoomFeed, { status: 'ready' }>> = {}): Extr
   identity,
   posts: [],
   residents: [
-    { inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked' },
-    { inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic', blurb: 'Pushes back on claims' },
+    {
+      residentId: 'r1',
+      role: 'explainer',
+      colour: 'sun',
+      name: 'Nova',
+      label: 'AI · Explainer',
+      blurb: 'Answers when asked',
+    },
+    {
+      residentId: 'r2',
+      role: 'skeptic',
+      colour: 'lilac',
+      name: 'Halley',
+      label: 'AI · Skeptic',
+      blurb: 'Pushes back on claims',
+    },
   ],
   memory: { state: 'none' },
   aiLevel: 'lively',
@@ -273,7 +300,7 @@ describe('the Feed screen', () => {
   it('lists the residents as labelled chips and opens a profile from one', async () => {
     await show(feed({ memory: { state: 'ready', text: 'People compared tides.\nOne question is open.' } }));
     expect(screen.getByRole('button', { name: /Nova, AI, Explainer\. Open profile/ })).toBeOnTheScreen();
-    await fireEvent.press(screen.getByTestId('feed-resident-skeptic'));
+    await fireEvent.press(screen.getByTestId('feed-resident-r2'));
     expect(screen.getByTestId('resident-sheet')).toBeOnTheScreen();
     expect(screen.getByTestId('resident-memory-text')).toHaveTextContent(has('People compared tides.'));
     expect(screen.getByTestId('resident-rhythm')).toHaveTextContent(has('Looks at the room about 3 times a day'));
@@ -303,84 +330,12 @@ describe('a resident’s profile', () => {
   it('says there is nothing remembered yet, and who wrote it when there is', async () => {
     await open(feed());
     expect(screen.getByTestId('resident-memory-text')).toHaveTextContent(has('Nothing yet.'));
-    // Nobody edits it: a moderator no longer replaces what the residents remember.
+    // Nobody edits it: what the residents remember is theirs alone.
     expect(screen.queryByTestId('memory-editor')).not.toBeOnTheScreen();
   });
 
   it('says how it was written when there is something remembered', async () => {
     await open(feed({ memory: { state: 'ready', text: 'Beginners are welcome.' } }));
     expect(screen.getByTestId('resident-memory')).toHaveTextContent(has('Written from what members said.'));
-  });
-});
-
-describe('the live strip on the Now strip', () => {
-  const event = (patch: Partial<RoomLiveEvent> = {}): RoomLiveEvent => ({
-    kind: 'posted',
-    by: nova,
-    at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
-    discussionId: id(3),
-    ...patch,
-  });
-  const sky = { lit: 2, of: 7 as const, state: 'forming' as const, finished: 0 };
-
-  it('shows who posted and who replied and how long ago, each opening its post, and a Feed chip that opens the feed', async () => {
-    const asha = { kind: 'person' as const, personId: id(7), handle: 'asha', displayName: 'Asha' };
-    const onOpenFeed = jest.fn();
-    await wrap(
-      <NowStrip
-        scope={{} as never}
-        roomId={roomId}
-        sky={sky}
-        onOpenFeed={onOpenFeed}
-        live={[
-          event({
-            kind: 'replied',
-            by: { kind: 'person', person: asha, you: false },
-            at: new Date(Date.now() - 20 * 60_000).toISOString(),
-            discussionId: id(4),
-          }),
-          event(),
-        ]}
-      />,
-    );
-    expect(screen.getByTestId('now-feed')).toHaveTextContent(has('Ashareplied · 20 min ago'));
-    expect(screen.getByTestId('now-feed')).toHaveProp('accessibilityLabel', 'Feed, Asha replied · 20 min ago');
-    expect(screen.getByTestId('now-feed-1')).toHaveTextContent(has('Novaposted · 2 h ago'));
-    await fireEvent.press(screen.getByTestId('now-feed'));
-    expect(mockPush).toHaveBeenCalledWith(`/rooms/${roomId}/t/${id(4)}`);
-    // The Feed chip opens the Feed tab in place: it asks the room for it and navigates nowhere.
-    mockPush.mockClear();
-    await fireEvent.press(screen.getByTestId('now-feed-open'));
-    expect(onOpenFeed).toHaveBeenCalledTimes(1);
-    expect(mockPush).not.toHaveBeenCalled();
-    expect(screen.queryByText(/online|people here|\d+ (people|members)/i)).not.toBeOnTheScreen();
-  });
-
-  it('draws the agent ring on a resident’s chip and reads it as an AI, and draws none on a person’s', async () => {
-    const asha = { kind: 'person' as const, personId: id(7), handle: 'asha', displayName: 'Asha' };
-    await wrap(
-      <NowStrip
-        scope={{} as never}
-        roomId={roomId}
-        sky={sky}
-        live={[
-          event({ kind: 'replied', by: { kind: 'person', person: asha, you: false }, discussionId: id(4) }),
-          event({ discussionId: id(5) }),
-        ]}
-      />,
-    );
-    expect(within(screen.getByTestId('now-feed')).queryByTestId('orbit-ring')).not.toBeOnTheScreen();
-    expect(screen.getByTestId('now-feed')).toHaveProp('accessibilityLabel', 'Feed, Asha replied · 2 h ago');
-    expect(within(screen.getByTestId('now-feed-1')).getByTestId('orbit-ring')).toBeOnTheScreen();
-    expect(screen.getByTestId('now-feed-1')).toHaveProp(
-      'accessibilityLabel',
-      'Feed, AI resident Nova posted · 2 h ago',
-    );
-  });
-
-  it('shows no event when nothing happened, and still the way into the Feed', async () => {
-    await wrap(<NowStrip scope={{} as never} roomId={roomId} sky={sky} live={undefined} />);
-    expect(screen.queryByTestId('now-feed')).not.toBeOnTheScreen();
-    expect(screen.getByTestId('now-feed-open')).toBeOnTheScreen();
   });
 });

@@ -11,7 +11,8 @@ import { STAND_APART_GAP } from './stand-apart';
 import { stationSize } from './station-look';
 import type { VoyageTarget } from './ladder';
 import { chainOf, type ChainPlaces } from './voyage-chains';
-import type { VoyageControl, VoyageFrame, VoyagePlanet } from './voyage-control';
+import type { VoyageControl, VoyageFrame, VoyageGalaxies, VoyagePlanet } from './voyage-control';
+import { galaxyWorldsOf } from './galaxy/galaxy-data';
 import { createVoyageDriver } from './voyage-driver';
 import { NO_SYSTEM } from './web/web-bodies';
 import { labelPoints } from './world-texture';
@@ -52,14 +53,29 @@ const target = (stop: VoyageTarget['stop'], systemId: string | null, planetId: s
 });
 
 /** A driver over a real scene, stepped frame by frame at 30 a second. */
-function rig(initial: VoyageTarget, scene: SpaceDefinition = definition, options: { web?: boolean } = {}) {
+function rig(
+  initial: VoyageTarget,
+  scene: SpaceDefinition = definition,
+  options: { web?: boolean; galaxyWorlds?: VoyageGalaxies } = {},
+) {
   const built = buildSpace(scene, size.width / size.height, 1);
   const showOnly: (string | null)[] = [];
+  /** The share every frame stepped the other systems back by (`dimSystems`). */
+  const dims: number[] = [];
+  const lights: [string, number][] = [];
   const space: BuiltSpace = {
     ...built,
+    dimSystems: (share, keep) => {
+      dims.push(share);
+      built.dimSystems(share, keep);
+    },
     showOnly: (id) => {
       showOnly.push(id);
       built.showOnly(id);
+    },
+    light: (id, share) => {
+      lights.push([id, share]);
+      built.light(id, share);
     },
   };
   const frames: VoyageFrame[] = [];
@@ -78,6 +94,7 @@ function rig(initial: VoyageTarget, scene: SpaceDefinition = definition, options
     zoom: null,
     skips: 0,
     ...(options.web === true ? { web: true } : {}),
+    ...(options.galaxyWorlds === undefined ? {} : { galaxyWorlds: options.galaxyWorlds }),
     afterFrame: (frame) => {
       frames.push(frame);
       return null;
@@ -128,6 +145,8 @@ function rig(initial: VoyageTarget, scene: SpaceDefinition = definition, options
     driver,
     frames,
     showOnly,
+    dims,
+    lights,
     renderer,
     compileAsync,
     step,
@@ -143,6 +162,54 @@ beforeEach(() => {
   jest.spyOn(performance, 'now').mockImplementation(() => (clock += 0.05));
 });
 afterEach(() => jest.restoreAllMocks());
+
+describe('the light on a place a finger is on', () => {
+  const lastShare = (lights: readonly [string, number][], id: string): number | undefined =>
+    [...lights].reverse().find(([lit]) => lit === id)?.[1];
+
+  it('eases a touched planet’s light up, and back down when the finger lifts, telling the scene each frame', () => {
+    const { control, step, lights } = rig(target('star', base.id));
+    for (let i = 0; i < 3; i += 1) step();
+    expect(lights).toEqual([]);
+    control.lit = PLANET;
+    step();
+    const first = lastShare(lights, PLANET)!;
+    expect(first).toBeGreaterThan(0);
+    expect(first).toBeLessThan(1);
+    for (let i = 0; i < 30; i += 1) step();
+    expect(lastShare(lights, PLANET)).toBeGreaterThan(0.99);
+    control.lit = null;
+    for (let i = 0; i < 60; i += 1) step();
+    expect(lastShare(lights, PLANET)).toBe(0);
+  });
+
+  it('is lit at once under reduced motion, and dark at once', () => {
+    const { control, step, lights } = rig(target('star', base.id));
+    control.reducedMotion = true;
+    step();
+    control.lit = base.id;
+    step();
+    expect(lastShare(lights, base.id)).toBe(1);
+    control.lit = null;
+    step();
+    expect(lastShare(lights, base.id)).toBe(0);
+  });
+
+  it('lights the star’s sun glow and a planet’s halo in the scene it is told of', () => {
+    const { control, step, built } = rig(target('star', base.id));
+    const sunGlow = (): number => {
+      const sun = built.anchors.find((anchor) => anchor.id === base.id)!.object;
+      return (sun.children.find((child) => (child as THREE.Sprite).isSprite) as THREE.Sprite).material.opacity;
+    };
+    const before = sunGlow();
+    control.lit = base.id;
+    for (let i = 0; i < 30; i += 1) step();
+    expect(sunGlow()).toBeGreaterThan(before);
+    control.lit = null;
+    for (let i = 0; i < 60; i += 1) step();
+    expect(sunGlow()).toBeCloseTo(before, 6);
+  });
+});
 
 describe('the voyage driver camera', () => {
   it('cuts straight to the stop of the first target, with no flight', () => {
@@ -918,6 +985,7 @@ describe('the supercluster and cluster stops (#871)', () => {
       { systemId: base.id, clusterId: 'c1' },
       { systemId: second.id, clusterId: 'c2' },
     ],
+    galaxies: [],
   };
   const groupsAt = (inView: { level: 'supercluster' | 'cluster'; id: string }) => ({
     index: indexGroups(read)!,
@@ -1031,5 +1099,96 @@ describe('the supercluster and cluster stops (#871)', () => {
     r.control.target = at('cluster', 'c1');
     r.step();
     expect(r.last().flying).toBe(true);
+  });
+});
+
+describe('a galaxy of your own universe (#928)', () => {
+  // "second-system" is a galaxy: its planets are its topics, drawn as stars on its arms by the galaxy layer.
+  const worlds = galaxyWorldsOf(['second-system'], definition.systems, new Map());
+  const galaxyTarget = (extra: Partial<VoyageTarget> = {}): VoyageTarget => ({
+    stop: 'galaxy',
+    systemId: 'second-system',
+    planetId: null,
+    regionId: null,
+    ...extra,
+  });
+  const hidden = (object: THREE.Object3D): boolean => {
+    for (let node: THREE.Object3D | null = object; node !== null; node = node.parent) if (!node.visible) return true;
+    return false;
+  };
+
+  it('does not draw the scene’s own system of a galaxy, and draws every other system as it did', () => {
+    const r = rig(galaxyTarget(), definition, { galaxyWorlds: worlds });
+    r.step();
+    expect(hidden(r.built.script.planet('second-sample-planet-one')!.object)).toBe(true);
+    r.control.target = target('universe', null);
+    r.settle();
+    r.step();
+    expect(hidden(r.built.script.planet('second-sample-planet-one')!.object)).toBe(true);
+    expect(hidden(r.built.script.planet(PLANET)!.object)).toBe(false);
+  });
+
+  it('stands at the galaxy’s own distances, nearer for its black hole and nearer still for a star', () => {
+    const r = rig(galaxyTarget(), definition, { galaxyWorlds: worlds });
+    const galaxy = r.step();
+    const resting = (to: VoyageTarget) => {
+      r.control.target = to;
+      return r.settle().at(-1)!;
+    };
+    expect(resting(galaxyTarget({ heart: true }))).toBeLessThan(galaxy);
+    const star = resting({
+      stop: 'star',
+      systemId: 'second-system',
+      planetId: 'second-sample-planet-one',
+      regionId: null,
+    });
+    expect(star).toBeLessThan(galaxy);
+    expect(r.last().heart).toBeNull();
+  });
+
+  it('reports no black hole away from the galaxy', () => {
+    const r = rig(galaxyTarget(), definition, { galaxyWorlds: worlds });
+    r.step();
+    r.control.target = target('universe', null);
+    r.settle();
+    r.step();
+    expect(r.last().heart).toBeNull();
+  });
+
+  it('is a scene with none when the person has no galaxy', () => {
+    const r = rig(target('star', 'second-system'), definition);
+    r.step();
+    expect(hidden(r.built.script.planet('second-sample-planet-one')!.object)).toBe(false);
+    expect(r.driver.anchors(r.space, size)).toEqual([]);
+  });
+
+  it('draws the other stars of the cluster at the galaxy, stepped back, where it draws a star’s own system alone', () => {
+    const r = rig(galaxyTarget(), definition, { galaxyWorlds: worlds });
+    const { dims } = r;
+    r.step();
+    expect(hidden(r.built.script.planet(PLANET)!.object)).toBe(false);
+    expect(dims.at(-1)).toBeCloseTo(0.35, 6);
+    // At a star of the galaxy too; out at the cluster they are whole.
+    r.control.target = {
+      stop: 'star',
+      systemId: 'second-system',
+      planetId: 'second-sample-planet-one',
+      regionId: null,
+    };
+    r.settle();
+    r.step();
+    expect(hidden(r.built.script.planet(PLANET)!.object)).toBe(false);
+    expect(dims.at(-1)).toBeCloseTo(0.35, 6);
+    r.control.target = target('universe', null);
+    r.settle();
+    r.step();
+    expect(dims.at(-1)).toBe(1);
+  });
+
+  it('keeps hiding the other stars at a star that is no part of a galaxy, and never steps any back', () => {
+    const r = rig(target('star', 'second-system'), definition);
+    r.step();
+    expect(hidden(r.built.script.planet(PLANET)!.object)).toBe(true);
+    expect(r.dims.every((share) => share === 1)).toBe(true);
   });
 });

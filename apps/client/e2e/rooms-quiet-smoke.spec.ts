@@ -71,14 +71,14 @@ for (const { name, size } of VIEWPORTS) {
 
     // The room says it is quiet, and offers only a way to leave a question: no warm-up, no replay.
     await expect(page.locator('body')).toContainText(/Quiet right now · last person wrote 3 h ago/i);
-    await expect(page.getByTestId('now-questions')).toContainText('Leave a question');
+    await expect(page.getByTestId('quiet-questions')).toContainText('Leave a question');
     await expect(page.getByTestId('quiet-offer')).toHaveCount(0);
     await expect(page.getByTestId('now-replay')).toHaveCount(0);
     await shoot(page, `${name}-1-quiet`);
     expect(await seriousViolations(page)).toEqual([]);
 
     // Leave a question: the shelf says honestly that none waits, the sheet asks nothing without the tap.
-    await page.getByTestId('now-questions').click();
+    await page.getByTestId('quiet-questions').click();
     await expect(page.getByTestId('questions-sheet')).toHaveCSS('opacity', '1');
     await expect(page.getByTestId('questions-count')).toHaveText('NO QUESTION IS WAITING');
     await shoot(page, `${name}-2-shelf-empty`);
@@ -118,8 +118,8 @@ for (const { name, size } of VIEWPORTS) {
     const other = await browser.newContext();
     const lena = await other.newPage();
     await openRoom(lena, world, 'lena', size);
-    await expect(lena.getByTestId('now-questions')).toContainText('1 question waiting');
-    await lena.getByTestId('now-questions').click();
+    await expect(lena.getByTestId('quiet-questions')).toContainText('1 question waiting');
+    await lena.getByTestId('quiet-questions').click();
     await expect(lena.getByTestId('questions-count')).toHaveText('1 QUESTION WAITING');
     await expect(lena.getByText('Asked by Ravi')).toBeVisible();
     await shoot(lena, `${name}-5-shelf-lena`);
@@ -138,14 +138,14 @@ for (const { name, size } of VIEWPORTS) {
     // Ravi comes back: the room tells him a person answered, who and how long it took, and it goes once he has seen it.
     await page.goto(address);
     await expect(page.getByTestId('question-reply-line')).toHaveText('Lena answered your question · 2 days later');
-    await expect(page.getByTestId('now-questions')).toContainText('Leave a question');
+    await expect(page.getByTestId('quiet-questions')).toContainText('Leave a question');
     await shoot(page, `${name}-6-answered`);
     expect(await seriousViolations(page)).toEqual([]);
     await page.getByTestId('question-reply-dismiss').click();
     await expect(page.getByTestId('question-reply-line')).toHaveCount(0);
     expect(world.question?.noticed).toBe(true);
     await page.reload();
-    await expect(page.getByTestId('now-questions')).toBeVisible();
+    await expect(page.getByTestId('quiet-questions')).toBeVisible();
     await expect(page.getByTestId('question-reply-line')).toHaveCount(0);
     await other.close();
   });

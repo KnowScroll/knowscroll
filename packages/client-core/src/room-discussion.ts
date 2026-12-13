@@ -1,6 +1,14 @@
-import type { DiscussionView, RoomInhabitantStatus, RoomMessage, SendRoomBody } from '@knowscroll/contracts';
+import type {
+  DiscussionView,
+  MessageReactionKind,
+  RoomInhabitantStatus,
+  RoomMessage,
+  SendRoomBody,
+} from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
 import { apiProblem } from './api-client';
+import { type ReelAsk, type ReelAskOutcome } from './room-reels';
+import { withReaction } from './room-reply';
 import { talkFailure } from './talk-failure';
 
 const VERSION = 'rooms.v1' as const;
@@ -21,6 +29,8 @@ export type InhabitantStatus = RoomInhabitantStatus;
 export interface OutgoingRoomMessage {
   readonly commandId: string;
   readonly body: SendRoomBody;
+  /** The message this one answers, kept so a retry sends the same reply. */
+  readonly replyTo?: string;
   readonly status: 'sending' | 'accepted' | 'unconfirmed' | 'not_sent';
   readonly sequence?: number;
 }
@@ -44,6 +54,8 @@ export interface RoomDiscussionState {
   readonly offline: boolean;
   /** An ask of an inhabitant is in flight. */
   readonly asking: boolean;
+  /** The last ask for a Reel from this screen: in flight, or what it came to (until the next ask). */
+  readonly reelAsk?: ReelAsk | undefined;
 }
 
 export interface RoomDiscussionController {
@@ -59,24 +71,31 @@ export interface RoomDiscussionController {
   /** Catches up from the last confirmed change; reads the discussion afresh while an inhabitant is preparing a reply. */
   readonly refresh: () => Promise<void>;
   readonly loadOlder: () => Promise<void>;
-  /** Sends one message once; a failed one stays a single bubble until retried or dismissed. */
-  readonly send: (body: SendRoomBody) => Promise<void>;
+  /** Sends one message once, as a reply when `replyTo` names a message of this discussion; a failed one stays a single bubble until retried or dismissed. */
+  readonly send: (body: SendRoomBody, replyTo?: string) => Promise<void>;
   readonly retry: (commandId: string) => Promise<void>;
   readonly dismiss: (commandId: string) => void;
   /** Challenges a message, asks for the other side, or asks about it (D-167); the kind chooses the resident. */
   readonly askAbout: (kind: PointedAsk, messageId: string) => Promise<AskOutcome>;
+  /**
+   * Puts one of the five reactions on a message, or takes the reader's own back. It shows at once, and the catch-up that
+   * follows brings the server's picture (everyone's reactions) in its place. Returns whether the server accepted it; a
+   * refusal puts the message back as it was.
+   */
+  readonly react: (messageId: string, kind: MessageReactionKind, present: boolean) => Promise<boolean>;
   /** Marks a message Useful, or takes the mark back. The message shows the change at once; returns whether the server accepted it. */
   readonly markUseful: (messageId: string, useful: boolean) => Promise<boolean>;
+  /**
+   * Asks for a Reel of the Scroll a message shows. The discussion is read again at once, so the card shows how the ask stands (or the Reel
+   * that was posted); a refusal changes nothing and comes back as the limit it met. The same ask whose answer never came keeps its command.
+   */
+  readonly requestReel: (messageId: string) => Promise<ReelAskOutcome>;
   /** Votes on a debate's side, or changes the vote until it closes. The discussion is read again; returns whether the server accepted it. */
   readonly voteDebate: (side: 'a' | 'b') => Promise<boolean>;
   /** Votes up on this post of the Feed, or takes the vote back (D-273). The discussion is read again; returns whether the server accepted it. */
   readonly votePost: (voted: boolean) => Promise<boolean>;
-  /** Moderator: pin or unpin this discussion in the room. */
+  /** The maker of a private room pins or unpins this discussion in the room. */
   readonly pin: (pinned: boolean) => Promise<boolean>;
-  /** Moderator: remove a message from view, or restore it. */
-  readonly hide: (messageId: string, hidden: boolean) => Promise<boolean>;
-  /** Moderator: remove a member (named by a message's author) from the room. */
-  readonly removeMember: (personId: string) => Promise<boolean>;
 }
 
 export interface RoomDiscussionOptions {
@@ -98,7 +117,7 @@ const emptyState: RoomDiscussionState = {
 };
 
 /**
- * Newer states replace older ones by sequence, so a moderator's hide and restore reach everyone's
+ * Newer states replace older ones by sequence, so an operator's hide reaches everyone's
  * screen. A deleted account's marker (`unavailable`) is final: no later copy of the message brings
  * its words back.
  */
@@ -246,10 +265,20 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
     return syncing;
   }
 
+  /**
+   * A Scroll card whose Reel is queued or being made changes without a new message (the queue moves under it), so catch-up cannot carry it:
+   * only a fresh read of the newest page does.
+   */
+  const reelLive = (): boolean =>
+    state.messages.some(
+      (message) =>
+        message.status === 'available' && (message.reel?.state === 'queued' || message.reel?.state === 'making'),
+    );
+
   const preparing = (): boolean => state.view?.inhabitants.some((entry) => entry.ask === 'preparing') === true;
 
-  /** One moderator command under an intent's command ID, retired by any definitive answer. */
-  async function moderate<T>(intent: string, run: (commandId: string) => Promise<T>): Promise<T | undefined> {
+  /** One command under an intent's command ID, retired by any definitive answer. */
+  async function runIntent<T>(intent: string, run: (commandId: string) => Promise<T>): Promise<T | undefined> {
     const commandId = intents.get(intent) ?? newId();
     intents.set(intent, commandId);
     try {
@@ -298,16 +327,60 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
     }
   }
 
-  async function attempt(commandId: string, body: SendRoomBody): Promise<void> {
+  /** One ask for a Reel under a command ID that lives until the server answers for good. */
+  async function requestReelOf(messageId: string): Promise<ReelAskOutcome> {
+    if (state.reelAsk?.outcome === 'asking') return { kind: 'failed' };
+    publish({ reelAsk: { messageId, outcome: 'asking' } });
+    const intent = `reel:${messageId}`;
+    const commandId = intents.get(intent) ?? newId();
+    intents.set(intent, commandId);
+    const settle = (outcome: ReelAskOutcome): ReelAskOutcome => {
+      publish({ reelAsk: { messageId, outcome } });
+      return outcome;
+    };
+    try {
+      const accepted = await scope.api.rooms.requestReel({ version: VERSION, commandId, ...ids, messageId });
+      intents.delete(intent);
+      if (accepted.result === 'refused')
+        return settle({
+          kind: 'refused',
+          reason: accepted.reason,
+          ...(accepted.limit === undefined ? {} : { limit: accepted.limit }),
+        });
+      // The Reel card, or how the ask stands under its Scroll, is in the newest messages: catch up, then read the page again.
+      await catchUp();
+      await load();
+      return settle(
+        accepted.result === 'queued' ? { kind: 'queued', ahead: accepted.ahead } : { kind: accepted.result },
+      );
+    } catch (error) {
+      const kind = talkFailure(error);
+      if (kind === 'ended') return { kind: 'failed' };
+      if (kind !== 'offline') intents.delete(intent);
+      if (kind === 'unavailable') {
+        await load();
+        return settle({ kind: 'unavailable' });
+      }
+      return settle({ kind: 'failed' });
+    }
+  }
+
+  async function attempt(commandId: string, body: SendRoomBody, replyTo: string | undefined): Promise<void> {
     setOutgoing(commandId, { status: 'sending' });
     try {
-      const accepted = await scope.api.rooms.send({ version: VERSION, commandId, ...ids, body });
+      const accepted = await scope.api.rooms.send({
+        version: VERSION,
+        commandId,
+        ...ids,
+        body,
+        ...(replyTo === undefined ? {} : { replyTo }),
+      });
       setOutgoing(commandId, { status: 'accepted', sequence: accepted.messageSequence });
     } catch (error) {
       const kind = talkFailure(error);
       if (kind === 'ended') return;
       setOutgoing(commandId, { status: kind === 'offline' ? 'unconfirmed' : 'not_sent' });
-      // A refusal may mean the place ended (removed, room paused): read again to find out.
+      // A refusal may mean the place ended (removed, room closed): read again to find out.
       if (kind === 'unavailable') void load();
       return;
     }
@@ -338,6 +411,7 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
         // other state (pins, the bound) are only in a fresh read.
         if (preparing()) await refreshStatus();
         if (state.phase === 'ready') await catchUp();
+        if (state.phase === 'ready' && reelLive()) await load();
       }
     },
     async loadOlder() {
@@ -368,24 +442,58 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
         failed(error);
       }
     },
-    async send(body) {
+    async send(body, replyTo) {
       const commandId = newId();
-      publish({ outgoing: [...state.outgoing, { commandId, body, status: 'sending' }] });
-      await attempt(commandId, body);
+      publish({
+        outgoing: [
+          ...state.outgoing,
+          { commandId, body, ...(replyTo === undefined ? {} : { replyTo }), status: 'sending' },
+        ],
+      });
+      await attempt(commandId, body, replyTo);
     },
     async retry(commandId) {
       const entry = state.outgoing.find((candidate) => candidate.commandId === commandId);
       if (entry && (entry.status === 'unconfirmed' || entry.status === 'not_sent'))
-        await attempt(commandId, entry.body);
+        await attempt(commandId, entry.body, entry.replyTo);
     },
     dismiss(commandId) {
       publish({
         outgoing: state.outgoing.filter((entry) => entry.commandId !== commandId || entry.status !== 'not_sent'),
       });
     },
+    async react(messageId, kind, present) {
+      const target = state.messages.find((message) => message.messageId === messageId);
+      const reader = state.view?.you;
+      if (target?.status !== 'available' || reader === undefined) return false;
+      const before = target.reactions;
+      const setReactions = (reactions: typeof before) =>
+        publish({
+          messages: state.messages.map((message) => {
+            if (message.messageId !== messageId || message.status !== 'available') return message;
+            const { reactions: _before, ...rest } = message;
+            return reactions === undefined ? rest : { ...rest, reactions };
+          }),
+        });
+      const shown = withReaction(before, kind, present, reader);
+      setReactions(shown);
+      const accepted = await runIntent(`react:${messageId}:${kind}:${String(present)}`, (commandId) =>
+        scope.api.rooms.react({ version: VERSION, commandId, ...ids, messageId, kind, present }),
+      );
+      if (accepted === undefined) {
+        // Put the message back as it was, unless a fresh read has already replaced what was shown here.
+        const now = state.messages.find((message) => message.messageId === messageId);
+        if (now?.status === 'available' && now.reactions === shown) setReactions(before);
+        return false;
+      }
+      // A reaction gives the message a fresh change number: the catch-up reads everyone's reactions in place of this one.
+      await catchUp();
+      return true;
+    },
+    requestReel: (messageId) => requestReelOf(messageId),
     askAbout: (kind, messageId) => requestAsk(`ask:${kind}:${messageId}`, { kind, messageId }),
     async markUseful(messageId, useful) {
-      const accepted = await moderate(`useful:${messageId}:${String(useful)}`, (commandId) =>
+      const accepted = await runIntent(`useful:${messageId}:${String(useful)}`, (commandId) =>
         scope.api.rooms.markUseful({ version: VERSION, commandId, ...ids, messageId, useful }),
       );
       if (accepted === undefined) return false;
@@ -402,41 +510,24 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
       return true;
     },
     async voteDebate(side) {
-      const accepted = await moderate(`debate:${side}`, (commandId) =>
+      const accepted = await runIntent(`debate:${side}`, (commandId) =>
         scope.api.rooms.voteDebate({ version: VERSION, commandId, ...ids, side }),
       );
       if (accepted !== undefined) await load();
       return accepted !== undefined;
     },
     async votePost(voted) {
-      const accepted = await moderate(`vote:${String(voted)}`, (commandId) =>
+      const accepted = await runIntent(`vote:${String(voted)}`, (commandId) =>
         scope.api.rooms.votePost({ version: VERSION, commandId, roomId, discussionId, voted }),
       );
       if (accepted !== undefined) await load();
       return accepted !== undefined;
     },
     async pin(pinned) {
-      const accepted = await moderate(`pin:${String(pinned)}`, (commandId) =>
+      const accepted = await runIntent(`pin:${String(pinned)}`, (commandId) =>
         scope.api.rooms.pin({ version: VERSION, commandId, ...ids, pinned }),
       );
       if (accepted !== undefined) await load();
-      return accepted !== undefined;
-    },
-    async hide(messageId, hidden) {
-      const accepted = await moderate(`hide:${messageId}:${String(hidden)}`, (commandId) =>
-        scope.api.rooms.hideMessage({ version: VERSION, commandId, ...ids, messageId, hidden }),
-      );
-      if (accepted !== undefined) {
-        // The change feed applies the message itself, wherever it is loaded; the read refreshes what the header says of a removed post.
-        await catchUp();
-        await load();
-      }
-      return accepted !== undefined;
-    },
-    async removeMember(personId) {
-      const accepted = await moderate(`remove:${personId}`, (commandId) =>
-        scope.api.rooms.moderate({ version: VERSION, commandId, roomId, action: { kind: 'remove_member', personId } }),
-      );
       return accepted !== undefined;
     },
   };

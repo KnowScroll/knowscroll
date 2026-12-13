@@ -14,6 +14,7 @@ import {
   outerDistance,
   peakOf,
   planetDistances,
+  heartIdOf,
   UNIVERSE_ID,
   WEB_SPAN,
   WEB_SPAN_WITH_GROUPS,
@@ -24,6 +25,7 @@ import {
 } from './voyage-chains';
 import type { VoyageTarget } from './ladder';
 import { homeRadiusFor } from './outer/friend-field';
+import { galaxyDistances, SCALE_A } from './galaxy/galaxy-stops';
 
 const size: ViewSize = { width: 390, height: 844 };
 
@@ -421,5 +423,95 @@ describe('the stops of a thin grouped universe (#871)', () => {
 
   it('stands a cluster where the camera is when the supercluster layer is whole', () => {
     expect(clusterStopDistance(size)).toBeCloseTo(chainOf(group('cluster', 'c1'), thin, size).stopDistance, 6);
+  });
+});
+
+describe('the chain of a galaxy (#928)', () => {
+  // s1 is a galaxy of the grouped fixture's cluster c1: its topic t1 is a star at a slot, its facet f1 a planet by that star.
+  const spots = new Map([
+    ['S', { x: 0, z: 0, radius: 220 }],
+    ['c1', { x: 0, z: 0, radius: 36 }],
+  ]);
+  const withGalaxy: ChainPlaces = {
+    ...places,
+    systemFocus: (id) =>
+      ['s1', 's2'].includes(id)
+        ? { kind: 'system', systemId: id, center: { x: id === 's1' ? 0 : 14, z: 0 }, radius: 7.5 }
+        : undefined,
+    groups: {
+      of: (id) => (id === 's1' || id === 's2' ? { cluster: 'c1', supercluster: 'S' } : undefined),
+      superclusterOf: () => 'S',
+      spot: (id) => spots.get(id),
+    },
+    galaxies: {
+      has: (id) => id === 's1',
+      distances: (view) => galaxyDistances(SCALE_A, view),
+      star: (id, topic) => (id === 's1' && topic === 't1' ? [1.5, 0.1, -2] : undefined),
+      planet: (id, topic, facet) => (id === 's1' && topic === 't1' && facet === 'f1' ? [1.6, 0.1, -2.1] : undefined),
+      planetRadius: 0.03,
+    },
+  };
+  const stops = galaxyDistances(SCALE_A, size);
+  const galaxy = (patch: Partial<VoyageTarget>): VoyageTarget => ({
+    stop: 'galaxy',
+    systemId: 's1',
+    planetId: null,
+    regionId: null,
+    ...patch,
+  });
+
+  it('stands at the galaxy, then its heart, its star and its planet, each nearer and each inside the one before', () => {
+    const whole = chainOf(galaxy({}), withGalaxy, size);
+    expect(whole.ids).toEqual(['s1', 'c1', 'S', UNIVERSE_ID]);
+    expect(whole.stopDistance).toBe(stops.galaxy);
+    const heart = chainOf(galaxy({ heart: true }), withGalaxy, size);
+    expect(heart.ids).toEqual([heartIdOf('s1'), 's1', 'c1', 'S', UNIVERSE_ID]);
+    expect(heart.stopDistance).toBe(stops.heart);
+    const star = chainOf(galaxy({ stop: 'star', planetId: 't1' }), withGalaxy, size);
+    expect(star.ids).toEqual(['t1', 's1', 'c1', 'S', UNIVERSE_ID]);
+    expect(star.stopDistance).toBe(stops.star);
+    expect(star.chain[0]!.point).toEqual([1.5, 0.1, -2]);
+    const planet = chainOf(galaxy({ stop: 'planet', planetId: 't1', regionId: 'f1' }), withGalaxy, size);
+    expect(planet.ids).toEqual(['f1', 't1', 's1', 'c1', 'S', UNIVERSE_ID]);
+    expect(planet.stopDistance).toBe(stops.planet);
+    expect(planet.planetRadius).toBe(0.03);
+    expect(stops.heart).toBeLessThan(stops.galaxy);
+    expect(stops.planet).toBeLessThan(stops.star);
+    expect(stops.star).toBeLessThan(stops.galaxy);
+  });
+
+  it('puts the galaxy’s own link between its star’s and its cluster’s, and every link farther than the one before', () => {
+    const star = chainOf(galaxy({ stop: 'star', planetId: 't1' }), withGalaxy, size);
+    expect(star.chain).toHaveLength(5);
+    for (let link = 1; link < star.chain.length; link++)
+      expect(star.chain[link]!.distance).toBeGreaterThan(star.chain[link - 1]!.distance);
+    // The galaxy looks at where its system stood.
+    expect(star.chain[1]!.point[0]).toBeCloseTo(0);
+    expect(star.chain[1]!.distance).toBe(stops.galaxy);
+  });
+
+  it('flies between two stars, or a star and the heart, by the galaxy, and between two planets of a star by the star', () => {
+    const a = chainOf(galaxy({ stop: 'star', planetId: 't1' }), withGalaxy, size);
+    const other = chainOf(
+      galaxy({ stop: 'star', planetId: 't2' }),
+      { ...withGalaxy, galaxies: { ...withGalaxy.galaxies!, star: () => [-2, 0, 1] } },
+      size,
+    );
+    const heart = chainOf(galaxy({ heart: true }), withGalaxy, size);
+    expect(peakOf(a, other)).toBe(other.chain[other.ids.indexOf('s1')]!.distance);
+    expect(peakOf(a, heart)).toBe(heart.chain[heart.ids.indexOf('s1')]!.distance);
+    // The galaxy holds its star, the star its planet: neither flight climbs.
+    expect(peakOf(chainOf(galaxy({}), withGalaxy, size), a)).toBeNull();
+    const f1 = chainOf(galaxy({ stop: 'planet', planetId: 't1', regionId: 'f1' }), withGalaxy, size);
+    expect(peakOf(a, f1)).toBeNull();
+  });
+
+  it('leaves every other place as it was: a star that is no galaxy, and a universe with none', () => {
+    const without: ChainPlaces = { ...withGalaxy, galaxies: undefined };
+    expect(chainOf(at('star', 's2'), withGalaxy, size)).toEqual(chainOf(at('star', 's2'), without, size));
+    expect(chainOf(at('planet', 's2', 'p1'), withGalaxy, size)).toEqual(
+      chainOf(at('planet', 's2', 'p1'), without, size),
+    );
+    expect(chainOf(at('universe', null), withGalaxy, size)).toEqual(chainOf(at('universe', null), without, size));
   });
 });

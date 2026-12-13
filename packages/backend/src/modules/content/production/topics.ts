@@ -33,8 +33,11 @@ export const SCROLL_PRODUCTION_V2_VERSION = 'scroll-production.v22';
  * v8 (D-484): the writer's instructions gain a support rule (`scroll-writer-v3.v6`) and the writer stage checks every sentence of a draft against
  * the passages it cites before the take is held, sends the unsupported ones back once and rejects a take that still has one
  * (`support-repair.ts`): three new takes again, for both writer arms.
+ * v9 (D-484, amended): the SUPPORT rule asks for what a cited passage means in the writer's own words and says that nine or more words in a row
+ * that match a passage are refused (`scroll-writer-v3.v7`), and the support repair's request says the same (`scroll-writer-v3s.v3`), after the Sonnet arm
+ * copied the research under `.v8.sonnet`: three new takes again, for both writer arms.
  */
-export const SCROLL_PRODUCTION_V3_VERSION = 'scroll-production-v3.v8';
+export const SCROLL_PRODUCTION_V3_VERSION = 'scroll-production-v3.v9';
 /**
  * The Sonnet writer's arm of the document v3 production version (#895, D-477): the same job, the same plan and the same writer instructions
  * (`WRITER_V3_PROMPT_VERSION`), with Claude Sonnet writing. It is a version of its own, derived from the current one, so a recipe has three
@@ -76,6 +79,14 @@ export const SCROLL_PRODUCTION_V3_SIXTH_VERSION = 'scroll-production-v3.v6';
 export const SCROLL_PRODUCTION_V3_SEVENTH_VERSION = 'scroll-production-v3.v7';
 /** The Sonnet arm of {@link SCROLL_PRODUCTION_V3_SEVENTH_VERSION} (D-477): kept for the revisions it wrote, which name the `.v5` writer. */
 export const SCROLL_PRODUCTION_V3_SEVENTH_ANTHROPIC_VERSION = `${SCROLL_PRODUCTION_V3_SEVENTH_VERSION}.sonnet`;
+/**
+ * The document v3 production version of D-484, before its amendment: kept like {@link SCROLL_PRODUCTION_V3_FIFTH_VERSION}, with the writer of its time
+ * (`scroll-writer-v3.v6`, the SUPPORT rule that read as "copy what the passage says"). Its revisions, and those of its Sonnet arm
+ * ({@link SCROLL_PRODUCTION_V3_EIGHTH_ANTHROPIC_VERSION}), are stored and held.
+ */
+export const SCROLL_PRODUCTION_V3_EIGHTH_VERSION = 'scroll-production-v3.v8';
+/** The Sonnet arm of {@link SCROLL_PRODUCTION_V3_EIGHTH_VERSION} (D-477): kept for the revisions it wrote, which name the `.v6` writer. */
+export const SCROLL_PRODUCTION_V3_EIGHTH_ANTHROPIC_VERSION = `${SCROLL_PRODUCTION_V3_EIGHTH_VERSION}.sonnet`;
 /** One writer call and at most one repair, per take. */
 export const REQUEST_BOUND_PER_TOPIC = 2;
 /**

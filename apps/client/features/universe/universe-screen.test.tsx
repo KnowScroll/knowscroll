@@ -800,10 +800,9 @@ const roomStation = () => ({
     name: 'CI room',
     description: 'A room about the first system.',
     topic: { kind: 'system' as const, id: 'ci-topic', label: 'CI topic' },
-    joinRule: 'open' as const,
+    kind: 'engine' as const,
     status: 'open' as const,
   },
-  standing: 'none' as const,
   placement: { systemId: fixtureId(10) },
 });
 

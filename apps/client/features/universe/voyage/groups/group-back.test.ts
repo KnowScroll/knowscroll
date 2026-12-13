@@ -6,8 +6,17 @@ const groups = indexGroups({
   superclusters: [{ id: 'S', name: 'Sciences' }],
   clusters: [{ id: 'c1', name: 'Earth', superclusterId: 'S' }],
   stars: [{ systemId: 's1', clusterId: 'c1' }],
+  galaxies: [],
 })!;
-const rest: OuterStopState = { on: false, web: false, listOpen: false, webAllowed: true, group: null, groupsOn: true };
+const rest: OuterStopState = {
+  on: false,
+  web: false,
+  listOpen: false,
+  webAllowed: true,
+  group: null,
+  groupsOn: true,
+  heart: false,
+};
 const cluster = { level: 'cluster', id: 'c1' } as const;
 const supercluster = { level: 'supercluster', id: 'S' } as const;
 

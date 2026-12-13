@@ -5,7 +5,6 @@ import {
   ROOM_MEMORY_MAX_CHARS,
   RoomFeedPostSchema,
   RoomFeedSchema,
-  RoomLiveEventSchema,
   RoomMemorySchema,
   RoomMessageSchema,
   roomsContract,
@@ -21,7 +20,14 @@ const kit = {
   cast: { explainer: 'star', skeptic: 'hourglass' },
 };
 const ID = (n: number) => `0199a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
-const NOVA = { kind: 'ai', inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer' } as const;
+const NOVA = {
+  kind: 'ai',
+  residentId: 'r1',
+  role: 'explainer',
+  name: 'Nova',
+  colour: 'mint',
+  label: 'AI · Explainer',
+} as const;
 const SCOPE = { accountId: ID(9), privacyEpoch: 1 };
 const card = {
   status: 'available',
@@ -106,7 +112,16 @@ describe('the feed a member reads', () => {
     roomId: ID(1),
     identity: { kit },
     posts: [post],
-    residents: [{ inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked' }],
+    residents: [
+      {
+        residentId: 'r1',
+        role: 'explainer',
+        name: 'Nova',
+        colour: 'mint',
+        label: 'AI · Explainer',
+        blurb: 'Answers when asked',
+      },
+    ],
     memory: { state: 'none' },
     aiLevel: 'lively',
     roomName: 'Space room',
@@ -134,21 +149,6 @@ describe('the feed a member reads', () => {
       RoomFeedSchema.safeParse({ version: 'rooms.v1', readId: ID(7), scope: SCOPE, status: 'unavailable', posts: [] })
         .success,
     ).toBe(false);
-  });
-
-  it('has live events that say who posted or replied and when, and no count and no presence', () => {
-    const event = { kind: 'posted', by: NOVA, at: '2026-11-01T09:07:00.000Z', discussionId: ID(3) };
-    expect(RoomLiveEventSchema.safeParse(event).success).toBe(true);
-    expect(
-      RoomLiveEventSchema.safeParse({
-        kind: 'replied',
-        by: { kind: 'person', person: PERSON, you: false },
-        at: '2026-11-01T09:07:00.000Z',
-        discussionId: ID(3),
-      }).success,
-    ).toBe(true);
-    for (const extra of [{ count: 3 }, { online: true }, { read: true }, { kind: 'watched' }])
-      expect(RoomLiveEventSchema.safeParse({ ...event, ...extra }).success).toBe(false);
   });
 
   it('is served by the routes of the rooms contract, with a post and a vote of their own', () => {

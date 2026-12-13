@@ -34,6 +34,8 @@ import { operatorWiring } from './modules/operator.js';
 import { playWiring } from './modules/play.js';
 import { privacyWiring } from './modules/privacy.js';
 import { recordingWiring } from './modules/recording.js';
+import { matchmakerWiring } from './modules/matchmaker.js';
+import { noticesWiring } from './modules/notices.js';
 import { roomsWiring } from './modules/rooms.js';
 import { scenarioWiring } from './modules/scenarios.js';
 import { socialWiring } from './modules/social.js';
@@ -117,6 +119,8 @@ export class AppModule {
         ...mediaWiring,
         ...experienceWiring,
         ...socialWiring,
+        ...noticesWiring,
+        ...matchmakerWiring,
         ...roomsWiring,
         ...feedbackWiring,
         ...playWiring,

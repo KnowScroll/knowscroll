@@ -45,6 +45,7 @@ export {
   type ReasoningCap,
   type ReasoningSettings,
   type ResearchSearchSettings,
+  type RoomReelSettings,
   type WorkerConfig,
   type WorkerOperatorConfig,
 } from './processes.js';

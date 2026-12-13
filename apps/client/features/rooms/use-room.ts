@@ -7,17 +7,24 @@ import {
   TALK_QUERY_KEY,
   blocksRevisionKey,
   createRoom,
+  createRoomChannels,
   createRoomDiscussion,
   createRoomFeed,
+  createRoomMembers,
   createRoomSky,
   readRoomList,
   readRoomTopics,
+  roomListKey,
   type AccountScope,
+  type RoomChannelsController,
+  type RoomChannelsState,
   type RoomController,
   type RoomDiscussionController,
   type RoomDiscussionState,
   type RoomFeedController,
   type RoomFeedState,
+  type RoomMembersController,
+  type RoomMembersState,
   type RoomSkyController,
   type RoomSkyState,
   type RoomState,
@@ -25,7 +32,6 @@ import {
 import { useMemo } from 'react';
 import type { RoomTopicItem, RoomTopicSort, RoomTopicTag } from '@knowscroll/contracts';
 import { newCommandId } from '../../platform/command-id';
-import { useRoomTabOpen } from './room-tab-open';
 
 /** How often an open room or discussion asks again, in case nothing else did. */
 const POLL_MS = 20_000;
@@ -108,7 +114,7 @@ export function useRoomTopics(
     readonly refreshKey: unknown;
     /** Off where the list is not shown (the pinned page), so nothing is read for it. */
     readonly enabled: boolean;
-    /** The list is on a tab that is not open: nothing is read until it is shown again, and the last list stays. */
+    /** The list is on a screen that is not in front: nothing is read until it is shown again, and the last list stays. */
     readonly paused?: boolean;
   },
 ): readonly RoomTopicItem[] | undefined {
@@ -181,10 +187,7 @@ export function useRoomDiscussion(
 /** The person's rooms under the scope's Talk key, so a focus and a reconnect refresh them with the rest of Talk. */
 export function useRoomList(scope: AccountScope | undefined) {
   const key = useMemo(
-    () =>
-      scope === undefined
-        ? ([TALK_QUERY_KEY, 'signed-out', 'rooms'] as const)
-        : scope.queryKey(TALK_QUERY_KEY, 'rooms'),
+    () => (scope === undefined ? ([TALK_QUERY_KEY, 'signed-out', 'rooms'] as const) : roomListKey(scope)),
     [scope],
   );
   const query = useQuery({
@@ -194,6 +197,8 @@ export function useRoomList(scope: AccountScope | undefined) {
       if (scope === undefined) throw new Error('no scope');
       return readRoomList(scope, newCommandId);
     },
+    // Not fresh for the app's default 30 s: a focus reads the list again, so a mention badge shows when the person comes back.
+    staleTime: 0,
     refetchInterval: LIST_POLL_MS,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
@@ -213,8 +218,8 @@ export function useRoomFeed(
 ): { controller: RoomFeedController; state: RoomFeedState } {
   const [controller] = useState(() => createRoomFeed({ scope, roomId, newId: newCommandId }));
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
-  // Hidden behind another tab, or behind a discussion over the room, the feed is not read; it is read once when it is shown again.
-  const open = useRoomTabOpen();
+  // Behind a discussion over the room the feed is not read; it is read once when it is shown again.
+  const open = useIsFocused();
   useQuery({
     queryKey: scope.queryKey(TALK_QUERY_KEY, 'room-feed', roomId),
     queryFn: async () => {
@@ -246,6 +251,57 @@ export function useRoomSky(
     staleTime: 0,
     refetchInterval: SKY_POLL_MS,
     refetchOnWindowFocus: true,
+  });
+  return { controller, state };
+}
+
+/**
+ * The room's channel list: read once the person is a member, again when the room says something changed (its key sits under
+ * the room's, so a hint marks it stale) and by the slow poll, and not while another screen covers the room.
+ */
+export function useRoomChannels(
+  scope: AccountScope,
+  roomId: string,
+  enabled: boolean,
+): { controller: RoomChannelsController; state: RoomChannelsState } {
+  const [controller] = useState(() => createRoomChannels({ scope, roomId, newId: newCommandId }));
+  const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
+  const focused = useIsFocused();
+  useQuery({
+    queryKey: scope.queryKey(TALK_QUERY_KEY, 'room', roomId, 'channels'),
+    queryFn: async () => {
+      await controller.load();
+      return Date.now();
+    },
+    enabled: enabled && focused,
+    staleTime: 0,
+    refetchInterval: POLL_MS,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+  });
+  return { controller, state };
+}
+
+/** The room's people, kept as fresh as the channel list and under the same key rules. */
+export function useRoomMembers(
+  scope: AccountScope,
+  roomId: string,
+  enabled: boolean,
+): { controller: RoomMembersController; state: RoomMembersState } {
+  const [controller] = useState(() => createRoomMembers({ scope, roomId, newId: newCommandId }));
+  const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
+  const focused = useIsFocused();
+  useQuery({
+    queryKey: scope.queryKey(TALK_QUERY_KEY, 'room', roomId, 'members'),
+    queryFn: async () => {
+      await controller.load();
+      return Date.now();
+    },
+    enabled: enabled && focused,
+    staleTime: 0,
+    refetchInterval: POLL_MS,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
   return { controller, state };
 }

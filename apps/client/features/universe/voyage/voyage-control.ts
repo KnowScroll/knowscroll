@@ -14,6 +14,7 @@ import type { LandmarkPoint } from './landmark-points';
 import type { DrawnShip } from './ship-motion';
 import type { LabelPoint } from './world-texture';
 import type { BirthHolder } from './birth/birth-holder';
+import type { GalaxyWorldData } from './galaxy/galaxy-data';
 
 /**
  * An account's groups as the camera reads them (#871): which star is in which cluster, where each group sits, and the group
@@ -24,6 +25,29 @@ export interface VoyageGroups {
   readonly index: GroupIndex;
   readonly placement: GroupPlacement;
   readonly inView: GroupStop;
+}
+
+/**
+ * The galaxies of your own Universe (#928), as the driver draws them and the camera's chains stand on them. The key is the
+ * same for the same galaxies as drawn, so the driver builds them again only when something drawn of one changes.
+ */
+export interface VoyageGalaxies {
+  readonly key: string;
+  readonly worlds: readonly GalaxyWorldData[];
+}
+
+/** The black hole of the galaxy the camera is at, as the last frame drew it: where its named button stands. */
+export interface HeartOnScreen {
+  readonly systemId: string;
+  /** "The heart of …" */
+  readonly name: string;
+  readonly x: number;
+  readonly y: number;
+  readonly radiusPx: number;
+  /** In front of the camera and drawn (the hole fades in as the galaxy grows). */
+  readonly visible: boolean;
+  /** How strongly "The heart of …" is written: only while the hole is small. */
+  readonly nameShare: number;
 }
 
 /** The planet the camera is at or going to, ready to be drawn as one world. */
@@ -77,6 +101,8 @@ export interface VoyageControl {
   web?: boolean;
   /** The account's superclusters and clusters: the driver draws the supercluster layer and the chains pass through them. */
   placeGroups?: VoyageGroups | null;
+  /** The account's galaxies, where the groups read names any: the driver draws them and the chains pass through them. */
+  galaxyWorlds?: VoyageGalaxies | null;
   /**
    * The band of the screen a planet's globe seen from orbit must keep within: a short phone's chips leave its caption no
    * room under a globe of the usual size, so the camera holds a smaller one, and raises it if it must (`globeHold`).
@@ -94,6 +120,11 @@ export interface VoyageControl {
    * is; null when no pinch holds the camera, and the camera eases back to its stop.
    */
   zoom: { readonly scale: number; readonly toward: string | null } | null;
+  /**
+   * The star or planet a finger, a mouse or the keyboard is on (its name button), or null: the driver lights it softly
+   * (`touch-light.ts`). The stage sets it with the controller's `setLit`.
+   */
+  lit?: string | null;
   /** How many times the person asked to skip a flight: the driver ends the flight under way when this grows. */
   skips: number;
   /** A fall into the stop to make, once per id; absent or null for none. Under reduced motion there is no fall. */
@@ -185,6 +216,8 @@ export interface VoyageFrame {
   readonly universe?: UniverseOnScreen | null;
   /** Where the groups' centres are on screen (see {@link GroupsOnScreen}); absent or null where no group stop is in play. */
   readonly groups?: GroupsOnScreen | null;
+  /** Where the black hole of the galaxy the camera is at stands on screen; absent or null anywhere else. */
+  readonly heart?: HeartOnScreen | null;
   /** The size of the view, in layout points. */
   readonly size: { readonly width: number; readonly height: number };
   /** How many shader programs three.js holds now, for the frame-rate readout: a rise during a flight is a link. */

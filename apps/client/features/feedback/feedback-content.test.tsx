@@ -254,15 +254,13 @@ describe('the abuse form', () => {
     expect(await screen.findByText('You blocked Kiran. They aren’t told.')).toBeOnTheScreen();
   });
 
-  it('tells the moderators of a room that they can see a room message report', async () => {
+  it('tells the person a room message report goes to the safety team', async () => {
     const { scope } = setup();
     await show(scope, { kind: 'room_message', messageId: id(4) }, 'abuse');
     await fireEvent.press(screen.getByRole('radio', { name: 'Hate' }));
     await fireEvent.press(screen.getByTestId('feedback-send'));
     expect(
-      await screen.findByText(
-        'Our safety team will review it. The moderators of the room can see it too. You don’t need to do anything else.',
-      ),
+      await screen.findByText('Our safety team will review it. You don’t need to do anything else.'),
     ).toBeOnTheScreen();
     expect(screen.queryByTestId('feedback-block')).toBeNull();
   });

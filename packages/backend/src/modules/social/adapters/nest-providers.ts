@@ -28,6 +28,7 @@ import { threadIdFor, threadStore } from './postgres-threads.js';
 import { placeStore } from './postgres-thread-places.js';
 import { callStore } from './postgres-thread-calls.js';
 import { makeThreadGuest } from '../application/thread-guest.js';
+import { makeRequestFriendshipIfAllowed } from '../application/room-requests.js';
 import { makeAnnounceThread, makeReadThreadStanding, sequenceOf } from './postgres-thread-guest.js';
 import { makeConversationReads } from '../application/conversation-reads.js';
 import { makeContentShares } from '../application/content-shares.js';
@@ -62,13 +63,21 @@ import type { RefreshPorts, VisibilityPorts } from '../application/visibility-po
 import { READ_GEOGRAPHY_SCENE_INPUT, type ReadGeographySceneInput } from '../../geography/public.js';
 import { newOpaqueToken } from './opaque-token.js';
 import { recordHeartbeat, visibilityStore } from './postgres-visibility.js';
-import { readBlockedAmong, readFriendAccounts, readPublicPeople, readReportableMessage } from './postgres-people.js';
+import {
+  readBlockedAmong,
+  readBlockersAmong,
+  readFriendAccounts,
+  readPublicPeople,
+  readReportableMessage,
+} from './postgres-people.js';
+import { tellInboxes } from './inbox-heads.js';
 import { makeLookupPerson, makeReadPair } from '../application/lookup-person.js';
 import { makePairCommand } from '../application/pairs.js';
 import {
   ANNOUNCE_THREAD,
   CONVERSATION_USE_CASES,
   READ_BLOCKED_AMONG,
+  READ_BLOCKERS_AMONG,
   READ_REPORTABLE_MESSAGE,
   READ_FRIEND_ACCOUNTS,
   READ_INBOX_REVISION,
@@ -77,6 +86,8 @@ import {
   RECORD_HEARTBEAT,
   REFRESH_VISIT_PUBLICATION,
   SOCIAL_USE_CASES,
+  TELL_INBOXES,
+  REQUEST_FRIENDSHIP_IF_ALLOWED,
   THREAD_GUEST,
   VISIBILITY_USE_CASES,
   THREAD_USE_CASES,
@@ -337,6 +348,9 @@ export function socialPeopleProviders() {
     { provide: READ_PUBLIC_PEOPLE, useValue: readPublicPeople },
     { provide: READ_FRIEND_ACCOUNTS, useValue: readFriendAccounts },
     { provide: READ_BLOCKED_AMONG, useValue: readBlockedAmong },
+    { provide: READ_BLOCKERS_AMONG, useValue: readBlockersAmong },
+    { provide: TELL_INBOXES, useValue: tellInboxes },
+    { provide: REQUEST_FRIENDSHIP_IF_ALLOWED, useValue: requestFriendshipIfAllowed },
     { provide: READ_REPORTABLE_MESSAGE, useValue: readReportableMessage },
   ];
 }
@@ -411,7 +425,14 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
     },
   ];
 }
-export { readBlockedAmong, readFriendAccounts, readPublicPeople } from './postgres-people.js';
+export { readBlockedAmong, readBlockersAmong, readFriendAccounts, readPublicPeople } from './postgres-people.js';
+export { tellInboxes } from './inbox-heads.js';
+
+/**
+ * Opens a friend request along with another module's command, when the rules allow it (see `RequestFriendshipIfAllowed`). Over the
+ * module's own store, like the people and block reads.
+ */
+export const requestFriendshipIfAllowed = makeRequestFriendshipIfAllowed({ store: socialStore, newId: uuidv7 });
 export { socialStore, privatePairId } from './postgres-store.js';
 export type { SocialPorts } from '../application/ports.js';
 export { socialOldScrollRemoval } from './old-scroll-removal.js';

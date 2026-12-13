@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { id } from './encounter-fixture';
-import { roomFixture } from './rooms-fixture';
+import { channelList, roomFixture } from './rooms-fixture';
 import { WatchWorld, watchRoutes, type Who } from './rooms-watch-fixture';
 
 /**
@@ -45,6 +45,26 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
+/**
+ * The Watch together row of the room's list: it offers a Reel while nothing is on, and says "Live" while a Reel is. Pressing it with
+ * nothing on opens the stage's sheet (R3 A2). The list is the sheet the title opens on a phone, and the left pane on a desktop.
+ */
+async function openWatch(page: Page) {
+  const list = await channelList(page);
+  await list.getByTestId('channel-watch').click();
+}
+
+/** Looks at the Watch row (what it says, and whether it carries the Live tag), and puts the list away again where it is a sheet. */
+async function expectWatchRow(page: Page, words: string, live: boolean) {
+  const list = await channelList(page);
+  await expect(list.getByTestId('channel-watch')).toContainText(words);
+  await expect(list.getByTestId('channel-live')).toHaveCount(live ? 1 : 0);
+  if ((page.viewportSize()?.width ?? 0) < 1024) {
+    await page.keyboard.press('Escape');
+    await expect(list).toHaveCount(0);
+  }
+}
+
 /** One person's tab in the room, over the shared world. */
 async function openRoom(
   page: Page,
@@ -59,6 +79,7 @@ async function openRoom(
     lastMessageMinutesAgo: 5,
     noticeSeen: true,
     watch: () => world.strip(),
+    watchRow: () => (world.live() ? { sessionId: id(960), title: world.reel.title } : undefined),
     ...(extra.recordingPaused === true ? { recordingPaused: true } : {}),
   });
   const network = await watchRoutes(page, world, who, scope);
@@ -103,7 +124,7 @@ async function expectConversationKeepsMostOfThePhone(page: Page) {
   const share = messages!.height / VIEWPORTS[0].size.height;
   // eslint-disable-next-line no-console -- the measurement is the evidence the slice reports
   console.log(
-    `room at 390x844 with the Watch chip: messages ${String(Math.round(messages!.height))} px (${(share * 100).toFixed(1)} %)`,
+    `room at 390x844 with the Watch row in the list: messages ${String(Math.round(messages!.height))} px (${(share * 100).toFixed(1)} %)`,
   );
   expect(share).toBeGreaterThanOrEqual(0.6);
 }
@@ -122,16 +143,14 @@ for (const { name, size } of VIEWPORTS) {
     const world = new WatchWorld(60_000);
     await openRoom(page, world, 'ravi', size);
 
-    // Before anything starts: a chip that offers a Reel, no mark on the band, no stage, and the conversation keeps its room.
-    await expect(page.getByTestId('now-strip')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Watch together, Start a Reel' })).toBeVisible();
-    await expect(page.getByTestId('band-live')).toHaveCount(0);
+    // Before anything starts: a row in the list that offers a Reel and has no Live tag, no stage, and the conversation keeps its room.
+    if (name === 'phone') await expectConversationKeepsMostOfThePhone(page);
+    await expectWatchRow(page, 'Start a Reel', false);
     await expect(page.getByTestId('watch-stage')).toHaveCount(0);
     expect(await seriousViolations(page)).toEqual([]);
-    if (name === 'phone') await expectConversationKeepsMostOfThePhone(page);
 
     // "Nothing on stage right now" (R3 A2): it says so, says what was last on it and offers a Reel.
-    await page.getByTestId('now-watch').click();
+    await openWatch(page);
     await expect(page.getByTestId('watch-sheet')).toBeVisible();
     await expect(page.getByTestId('watch-nothing-live')).toContainText('Nothing on stage right now');
     await expect(page.getByTestId('watch-last')).toContainText(/^Last on stage: the Reel “Tilt, not distance”, /);
@@ -148,10 +167,10 @@ for (const { name, size } of VIEWPORTS) {
     expect(await seriousViolations(page)).toEqual([]);
     await page.getByRole('button', { name: 'Watch How big is the universe? together' }).click();
 
-    // The stage opens above General, with the first frame a few seconds on and a mark on the band.
+    // The stage opens above General, with the first frame a few seconds on, and the list's Watch row says Live.
     await expect(page.getByTestId('watch-stage')).toBeVisible();
-    await expect(page.getByTestId('band-live')).toBeVisible();
-    await expect(page.getByTestId('now-watch')).toHaveCount(0);
+    await expect(page.getByTestId('watch-sheet')).toHaveCount(0);
+    await expect(async () => expectWatchRow(page, 'Live', true)).toPass({ timeout: 25_000 });
     await expect(page.getByTestId('room-messages')).toBeVisible();
     if (name === 'phone') {
       // While a Reel is on the stage takes the top of the phone (R3 A2); the share General keeps is recorded, not asserted (D-257).
@@ -253,13 +272,13 @@ for (const { name, size } of VIEWPORTS) {
     // He shared it, so he can end it for everyone; Asha's screen finds it over on its next read.
     await page.getByTestId('watch-stop').click();
     await expect(page.getByTestId('watch-stage')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Watch together, Start a Reel' })).toBeVisible();
-    await expect(page.getByTestId('band-live')).toHaveCount(0);
+    await readAgain(page);
+    await expect(async () => expectWatchRow(page, 'Start a Reel', false)).toPass({ timeout: 25_000 });
     await readAgain(asha);
     await expect(asha.getByTestId('watch-stage')).toHaveCount(0, { timeout: 25_000 });
     await shoot(asha, `${name}-7-ended-asha`);
     // The sheet now names the Reel that was last on the stage, as it first named another Reel.
-    await page.getByTestId('now-watch').click();
+    await openWatch(page);
     await expect(page.getByTestId('watch-last')).toContainText(
       /^Last on stage: the Reel “How big is the universe\?”, /,
     );
@@ -282,7 +301,7 @@ for (const { name, size } of VIEWPORTS) {
     const ashaTab = await otherBrowser(browser, world, 'asha', size);
     const kenjiTab = await otherBrowser(browser, world, 'kenji', size);
     // Three people have the room open. Ravi starts a Reel; only he has joined.
-    await page.getByTestId('now-watch').click();
+    await openWatch(page);
     await page.getByTestId('watch-choose').click();
     await page.getByRole('button', { name: 'Watch How big is the universe? together' }).click();
     await expect(page.getByTestId('watch-stage')).toBeVisible();
@@ -335,7 +354,7 @@ test('phone: a dropped connection keeps time and the stage recovers from one dur
   const ravi = await openRoom(page, world, 'ravi', size);
   const ashaTab = await otherBrowser(browser, world, 'asha', size);
   const kenjiTab = await otherBrowser(browser, world, 'kenji', size);
-  await page.getByTestId('now-watch').click();
+  await openWatch(page);
   await page.getByTestId('watch-choose').click();
   await page.getByRole('button', { name: 'Watch How big is the universe? together' }).click();
   await expect(page.locator('video')).toHaveCount(1, { timeout: 20_000 });
@@ -376,7 +395,7 @@ test('phone: a Reel that runs out ends the stage on every screen by itself, and 
   const world = new WatchWorld(12_000);
   await openRoom(page, world, 'ravi', size);
   const ashaTab = await otherBrowser(browser, world, 'asha', size);
-  await page.getByTestId('now-watch').click();
+  await openWatch(page);
   await page.getByTestId('watch-choose').click();
   await page.getByRole('button', { name: 'Watch How big is the universe? together' }).click();
   await readAgain(ashaTab.page);
@@ -388,8 +407,7 @@ test('phone: a Reel that runs out ends the stage on every screen by itself, and 
   // free. Nobody pressed anything and no hint arrived.
   await expect(page.getByTestId('watch-stage')).toHaveCount(0, { timeout: 40_000 });
   await expect(ashaTab.page.getByTestId('watch-stage')).toHaveCount(0, { timeout: 20_000 });
-  await expect(page.getByRole('button', { name: 'Watch together, Start a Reel' })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId('band-live')).toHaveCount(0);
+  await expect(async () => expectWatchRow(page, 'Start a Reel', false)).toPass({ timeout: 15_000 });
   await ashaTab.context.close();
 });
 
@@ -400,7 +418,7 @@ test('phone: while recording is paused there is no Join, it says so before any t
   const size = VIEWPORTS[0].size;
   const world = new WatchWorld(60_000);
   await openRoom(page, world, 'ravi', size);
-  await page.getByTestId('now-watch').click();
+  await openWatch(page);
   await page.getByTestId('watch-choose').click();
   await page.getByRole('button', { name: 'Watch How big is the universe? together' }).click();
   await expect(page.getByTestId('watch-stage')).toBeVisible();

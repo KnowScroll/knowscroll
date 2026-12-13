@@ -68,4 +68,9 @@ describe('what the galaxy gallery reads from its address', () => {
     expect(read.turn).toBe(0);
     expect(readGalaxyParams({ stop: ['heart', 'cluster'] }).at.stop).toBe('heart');
   });
+
+  it('reads `hole` as the heart stop: the black hole is the hole stop of the fall', () => {
+    expect(readGalaxyParams({ stop: 'hole' }).at.stop).toBe('heart');
+    expect(readGalaxyParams({ stop: 'heart' }).at.stop).toBe('heart');
+  });
 });

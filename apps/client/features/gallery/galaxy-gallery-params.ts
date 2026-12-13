@@ -50,13 +50,13 @@ function stopNamed(text: string | undefined): NamedStop | null {
 }
 
 /**
- * Reads `stop` (`cluster`, `galaxy`, `heart`, `star`, `planet`, `ground`; default `galaxy`), `star` and `planet` (names),
+ * Reads `stop` (`cluster`, `galaxy`, `heart` or `hole`, `star`, `planet`, `ground`; default `galaxy`), `star` and `planet` (names),
  * `scale` (`a` or `b`; default `a`), `t` (seconds: a still at that time), `turn` (radians), `card=1`, `gl=0`,
  * `readout=1`, `from` (a place it flies from: with `q` a still part way through, with `film=1` a film, and alone a flight
  * as the page opens) and `again=1` (that place was flown to before). Anything else falls back to the default.
  */
 export function readGalaxyParams(raw: Raw): GalaxyGalleryParams {
-  const stop = first(raw['stop']);
+  const stop = first(raw['stop']) === 'hole' ? 'heart' : first(raw['stop']);
   const q = number(first(raw['q']));
   return {
     at: {

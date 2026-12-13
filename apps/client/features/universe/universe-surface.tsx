@@ -60,10 +60,14 @@ import {
   groupInView,
   nameOfGroup,
   outwardOfGroup,
+  ownGalaxies,
   superclusterOfGroup,
   systemOfPlace,
 } from './voyage/groups/group-view';
 import { usePlaceGroups } from './voyage/groups/use-place-groups';
+import { HoleCard } from './voyage/galaxy/galaxy-heart';
+import { galaxyWords } from './voyage/galaxy/galaxy-words';
+import { climbOneStop } from './voyage/ladder';
 import { useOuterFriends } from './voyage/outer/use-outer-friends';
 import { NoteLine } from './voyage/note-line';
 import { PlanetMapScreen } from './voyage/maps/planet-map-screen';
@@ -73,6 +77,9 @@ import { ShipHandleContext, type ShipHandle } from './voyage/ship-handle';
 import { ShipSheet } from './voyage/ship-sheet';
 import { CAPTION_BELOW_GLOBE, captionBelowGlobe } from './voyage/voyage-chains';
 import { StageRoomContext } from './voyage/stage-room';
+import { railBoxes, railClearance } from './voyage/level-rail';
+import { railOf } from './voyage/rail-stops';
+import { useSideInsets } from './voyage/use-side-insets';
 import { globePlacement } from './planet/planet-globe';
 import { paletteOf } from './planet/planet-palette';
 import { planPlanet } from './planet/planet-plan';
@@ -173,6 +180,7 @@ export function UniverseSurface({
 }) {
   const { breakpoint } = useDisplay();
   const insets = useSafeAreaInsets();
+  const sides = useSideInsets();
   const { height: windowHeight } = useWindowDimensions();
   // Desktop navigation overlays the map; it never reserves a column.
   const wide = breakpoint === 'desktop';
@@ -222,6 +230,8 @@ export function UniverseSurface({
   // Where the open card's top edge stands, from the bottom of the stage, once the card and the stack under it are drawn.
   const [bottomStackHeight, setBottomStackHeight] = useState(0);
   const [captionHeight, setCaptionHeight] = useState(0);
+  /** Where the planet's title stands in its caption, once measured: the title keeps clear of the level rail's marks. */
+  const [titleBox, setTitleBox] = useState<{ readonly y: number; readonly height: number } | null>(null);
   // Where the header's block ends, for the stage's names (`StageRoomContext`).
   const [topHeight, setTopHeight] = useState(0);
   const [cardTopInStack, setCardTopInStack] = useState<number | undefined>(undefined);
@@ -303,6 +313,24 @@ export function UniverseSurface({
     hasWeb && groupsRead !== null && view.kind === 'system'
       ? nameOfGroup(groupsRead.groups, groupsRead.groups.starIn.get(view.system.objectId)?.cluster ?? '')
       : undefined;
+  // Inside a galaxy (#928; your own Universe, 3D drawn, the groups read naming one): the header says what the gallery's did.
+  const galaxies = hasWeb ? ownGalaxies(groupsRead?.groups ?? null, Boolean(visitor)) : null;
+  const galaxyHeaderOf = (shown: UniverseView) => {
+    if (galaxies === null || galaxies.size === 0 || outer === null) return undefined;
+    const system =
+      shown.kind === 'system' ? shown.system.objectId : shown.kind === 'planet' ? shown.planet.parentId : null;
+    const words = galaxyWords(shown, galaxies, outerState.heart, index, starBackName ?? OWN_UNIVERSE_NAME);
+    if (words === undefined || system === null) return undefined;
+    return {
+      title: words.title,
+      line: words.line,
+      backLabel: words.back,
+      onBack: () => {
+        if (outerState.heart) outer.store.leaveHeart();
+        else climbOneStop(session, shown, galaxies);
+      },
+    };
+  };
   const turnSimple = (on: boolean) => {
     if (!on) setUnavailable(null);
     session.setSimple(on);
@@ -580,6 +608,7 @@ export function UniverseSurface({
               }
             : {})}
           {...(starBackName !== undefined && shown.kind === 'system' ? { starBack: starBackName } : {})}
+          {...(galaxyHeaderOf(shown) === undefined ? {} : { galaxy: galaxyHeaderOf(shown)! })}
           {...(groupStop !== null && groupsRead !== null && outer !== null && shown.kind === 'universe'
             ? {
                 group: {
@@ -617,6 +646,26 @@ export function UniverseSurface({
     voyage && !wide ? captionBelowGlobe(stageSize) : 0,
   );
   const captionTop = Math.min(usualCaptionTop, stageSize.height - bottomStackHeight - CAPTION_GAP - captionHeight);
+  // The level rail stands at the right edge, a third of the way down: on a short or narrow phone its current stop's name ("PLANET")
+  // would meet the end of a long title. The title is measured, and made to stop short of whatever mark reaches its lines.
+  const titleClear =
+    voyage && titleBox !== null && captionHeight > 0
+      ? railClearance(
+          railBoxes(
+            railOf('planet', {
+              otherUniverses: outer !== null,
+              ground: !visitor,
+              web: hasWeb,
+              groups: hasWeb && groupsRead !== null,
+            }),
+            stageSize,
+            wide,
+            sides.right,
+          ),
+          { top: captionTop + titleBox.y, bottom: captionTop + titleBox.y + titleBox.height },
+          stageSize.width - spacing[6] - sides.right,
+        )
+      : 0;
   // On a short phone the chips can leave the caption no room under a globe of the usual size: the caption then stands on
   // them, and the camera holds the globe small enough to stay clear of it (`globeRadiusPx`), easing as the chips change.
   const captionRaised =
@@ -638,11 +687,15 @@ export function UniverseSurface({
         : null,
     [voyage, topHeight, stageSize.height, bottomStackHeight, globeBottom],
   );
+  // A topic of a galaxy is one of its stars, with no globe to name and no ground to land on: the header says where you are.
+  const inGalaxyStar = (shown: UniverseView): boolean =>
+    shown.kind === 'planet' && galaxies !== null && galaxies.has(shown.planet.parentId);
   const captionOf = (shown: UniverseView): ReactNode =>
-    shown.kind === 'planet' && !shown.landed && !simple ? (
+    shown.kind === 'planet' && !shown.landed && !simple && !inGalaxyStar(shown) ? (
       <View
         style={[
           styles.caption,
+          { left: spacing[6] + sides.left, right: spacing[6] + sides.right },
           compactCaption ? styles.captionCompact : null,
           captionHeight > 0 ? { top: captionTop } : voyage && !wide ? { top: usualCaptionTop } : null,
         ]}
@@ -652,14 +705,22 @@ export function UniverseSurface({
         <Text variant="label" color={space.label2}>
           {`A planet in ${index.byId.get(shown.planet.parentId)?.label ?? 'your universe'}`}
         </Text>
-        <Text
-          variant="displayL"
-          heading={1}
-          color={space.label}
-          style={compactCaption ? styles.captionTitleCompact : styles.captionTitle}
+        <View
+          style={titleClear > 0 ? { marginRight: titleClear } : null}
+          onLayout={(event) => {
+            const { y, height } = event.nativeEvent.layout;
+            setTitleBox((was) => (was !== null && was.y === y && was.height === height ? was : { y, height }));
+          }}
         >
-          {shown.planet.label}
-        </Text>
+          <Text
+            variant="displayL"
+            heading={1}
+            color={space.label}
+            style={compactCaption ? styles.captionTitleCompact : styles.captionTitle}
+          >
+            {shown.planet.label}
+          </Text>
+        </View>
         {shown.planet.truthStatus === 'hypothetical' ? <Tag label="Hypothetical" variant="hypothetical" /> : null}
         <View style={compactCaption ? styles.globeHintCompact : styles.globeHint}>
           {voyage ? null : (
@@ -774,6 +835,19 @@ export function UniverseSurface({
     });
     return () => overStop.set(null);
   });
+  // The black hole's card (#928): it is the heart of a galaxy, so it is open exactly while the person is there, in the stack of
+  // sheets above the chips, and closing it goes back out to the galaxy.
+  const heartCard =
+    outer !== null &&
+    galaxies !== null &&
+    outerState.heart &&
+    view.kind === 'system' &&
+    galaxies.has(view.system.objectId) &&
+    !card &&
+    !sheet &&
+    !searching ? (
+      <HoleCard name={view.system.label} question={null} inStack onClose={outer.store.leaveHeart} />
+    ) : null;
   const chipsOf = (shown: UniverseView): ReactNode =>
     // Past the rim there is one chip, the way to every friend: nothing of your own universe is a place to go from here.
     atOuter && shown.kind === 'universe' ? (
@@ -788,7 +862,7 @@ export function UniverseSurface({
           />
         </View>
       )
-    ) : !card && !sheet && !searching && !shipSheet && awayCard === null ? (
+    ) : !card && !sheet && !searching && !shipSheet && !heartCard && awayCard === null ? (
       <View style={styles.chips}>
         {voyage && shown.kind === 'universe' ? commonOf?.chip : null}
         {mapOffered && shown.kind === 'planet' && shown.landed ? (
@@ -971,7 +1045,14 @@ export function UniverseSurface({
           {mapOpen ? null : (
             <View
               pointerEvents="box-none"
-              style={[styles.top, { paddingTop: insets.top + spacing[3] }]}
+              style={[
+                styles.top,
+                {
+                  paddingTop: insets.top + spacing[3],
+                  paddingLeft: layout.topControlsInset + sides.left,
+                  paddingRight: layout.topControlsInset + sides.right,
+                },
+              ]}
               // Measured for the new look's stage only: the shipping look renders exactly as it always has.
               {...(voyage
                 ? { onLayout: (event: LayoutChangeEvent) => setTopHeight(event.nativeEvent.layout.height) }
@@ -1005,7 +1086,14 @@ export function UniverseSurface({
           {mapOpen ? null : (
             <View
               pointerEvents="box-none"
-              style={[styles.bottom, { paddingBottom: bottomInset }]}
+              style={[
+                styles.bottom,
+                {
+                  paddingBottom: bottomInset,
+                  paddingLeft: layout.topControlsInset + sides.left,
+                  paddingRight: layout.topControlsInset + sides.right,
+                },
+              ]}
               onLayout={(event) => setBottomStackHeight(event.nativeEvent.layout.height)}
             >
               {view.kind === 'system' && state.lately && isDormant(index, view.system.objectId) ? (
@@ -1019,6 +1107,7 @@ export function UniverseSurface({
               )}
               {visitor?.footer}
               {shipSheet}
+              {heartCard}
               {friendSheet}
               {awayCard}
               <ChromeSlot
@@ -1069,7 +1158,10 @@ export function UniverseSurface({
                 !voyage || shipHandle === null
                   ? null
                   : view.kind === 'system'
-                    ? 'star'
+                    ? // A galaxy's sun fell into its black hole: there is no sun to move.
+                      galaxies?.has(view.system.objectId) === true
+                      ? null
+                      : 'star'
                     : view.kind === 'universe' && !atOuter && !atWeb && groupStop?.level !== 'supercluster'
                       ? 'dust'
                       : null

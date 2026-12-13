@@ -1,4 +1,13 @@
-import { GALAXY_POINTS, galaxyShape, nameHash, spiralPoints, STAR_RING, starSlot } from './galaxy-shape';
+import {
+  CORE_POINTS,
+  corePoints,
+  GALAXY_POINTS,
+  galaxyShape,
+  nameHash,
+  spiralPoints,
+  STAR_RING,
+  starSlot,
+} from './galaxy-shape';
 
 const degrees = (radians: number): number => (radians * 180) / Math.PI;
 
@@ -36,6 +45,28 @@ describe('the shape of a galaxy', () => {
       expect(rho).toBeLessThanOrEqual(1);
       expect([0, 1, 2]).toContain(points.colours[index]);
     }
+  });
+});
+
+describe('the galaxy’s crowded middle', () => {
+  it('is 1,100 stars close round the hole, never on it, the same each time', () => {
+    const core = corePoints('Machine learning');
+    expect(core.sizes).toHaveLength(CORE_POINTS);
+    expect(core.positions).toEqual(corePoints('Machine learning').positions);
+    expect(core.positions).not.toEqual(corePoints('Space').positions);
+    let inside = 0;
+    for (let index = 0; index < CORE_POINTS; index += 1) {
+      const reach = Math.hypot(
+        core.positions[index * 3]!,
+        core.positions[index * 3 + 1]!,
+        core.positions[index * 3 + 2]!,
+      );
+      expect(reach).toBeGreaterThanOrEqual(0.0069);
+      expect(reach).toBeLessThanOrEqual(0.0901);
+      if (reach < 0.04) inside += 1;
+      expect([0, 1, 2]).toContain(core.colours[index]);
+    }
+    expect(inside).toBeGreaterThan(CORE_POINTS * 0.6);
   });
 });
 

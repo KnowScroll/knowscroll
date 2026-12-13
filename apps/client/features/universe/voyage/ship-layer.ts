@@ -8,44 +8,18 @@ import * as THREE from 'three';
 import { pixelTexture } from '../space/scene/context';
 import { radialGlow } from '../space/texture-data';
 import type { DrawnShip } from './ship-motion';
+import {
+  SHIP_BAND as BAND,
+  SHIP_BOARD_CENTRE as BOARD_CENTRE,
+  SHIP_COLOURS as COLOURS,
+  SHIP_FLAME_ROOT as FLAME_ROOT,
+  SHIP_PATHS,
+  SHIP_PORTHOLE as PORTHOLE,
+} from './ship-art';
 
 /** The prototype's art board, in its own units. */
 const BOARD = 60;
-/** The point of the board that sits on the ship's position: the middle of the body. */
-const BOARD_CENTRE = { x: 30, y: 27 } as const;
-/** Where the flame hangs from the body, which is also what its scale pivots on. */
-const FLAME_ROOT = { x: 30, y: 44 } as const;
 
-/**
- * The ship's art, one SVG path per part, in board units: absolute `M`, `L`, `Q`, `C`, `H` and `Z` only, which is what
- * {@link parseSvgPath} reads. Exported so the test can check each against the board.
- */
-export const SHIP_PATHS = {
-  flame: 'M24 44Q30 63 36 44Z',
-  flame2: 'M27 44Q30 55 33 44Z',
-  fins: 'M21.5 31L12 47L22 43ZM38.5 31L48 47L38 43Z',
-  body: 'M30 5C38.5 13.5 40 30 37 44H23C20 30 21.5 13.5 30 5Z',
-  shade: 'M30 5C38.5 13.5 40 30 37 44H31.5C33.5 30 33.5 14 30 5Z',
-  nose: 'M30 5C33.8 8.8 36.2 13.6 37.6 19H22.4C23.8 13.6 26.2 8.8 30 5Z',
-} as const;
-
-/** The prototype's `drawShip` colours, and the warm light behind the flame (line 1922). */
-const COLOURS = {
-  flame: '#FF8A3D',
-  flame2: '#FFF0B8',
-  fins: '#F26A1B',
-  body: '#FAF8F0',
-  shade: '#D4CFBF',
-  nose: '#FF8A3D',
-  band: '#FF8A3D',
-  porthole: '#3D8BEA',
-  portholeRim: '#1F2A44',
-  glow: '#FFAA50',
-} as const;
-
-/** The coloured band across the body, and the porthole with its rim, in board units (`drawShip`, lines 873-874). */
-const BAND = { x: 22.4, y: 37, width: 15.2, height: 3.2 } as const;
-const PORTHOLE = { x: 30, y: 27.5, radius: 4.6, rim: 1.6 } as const;
 /** How many segments a curve of the art is cut into. */
 const CURVE_SEGMENTS = 32;
 /** How fast the flame flickers, in radians per second: the prototype's `sin(T * 40)` (line 872). */

@@ -6,7 +6,7 @@ import {
   type FindAssetForAction,
 } from '../../content/public.js';
 import { FENCE_OWN_ACCOUNT, type FenceOwnAccount, type WithPersonalScope } from '../../identity/public.js';
-import { READ_REPORTABLE_ROOM_MESSAGE, READ_ROOM_REPORTS, type ReadReportableRoomMessage } from '../../rooms/public.js';
+import { READ_REPORTABLE_ROOM_MESSAGE, type ReadReportableRoomMessage } from '../../rooms/public.js';
 import {
   READ_PUBLIC_PEOPLE,
   READ_REPORTABLE_MESSAGE,
@@ -28,7 +28,7 @@ import { makeReportUseCases, type ReportUseCases } from '../application/file-rep
 import { PURGE_REPORTS, REPORT_USE_CASES } from '../public.js';
 import { makePurgeReports, type PurgeReports } from '../application/purge-reports.js';
 import { purgeDueReports } from './postgres-purge.js';
-import { readRoomReports, reportStore } from './postgres-reports.js';
+import { reportStore } from './postgres-reports.js';
 
 /** What the report use cases need from the rest of the system, chosen by the composition root. */
 export interface FeedbackDeps {
@@ -69,10 +69,9 @@ export function reportUseCases(deps: FeedbackDeps): ReportUseCases {
   });
 }
 
-/** The API's report use cases, and the read the Rooms module shows a room's moderators. */
+/** The API's report use cases. */
 export function feedbackProviders(tokens: { readonly withPersonalScope: symbol }) {
   return [
-    { provide: READ_ROOM_REPORTS, useValue: readRoomReports },
     {
       provide: REPORT_USE_CASES,
       inject: [

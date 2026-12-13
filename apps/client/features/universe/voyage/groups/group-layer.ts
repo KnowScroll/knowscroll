@@ -158,6 +158,10 @@ export interface GroupsFrame {
   readonly webRadii?: number;
   /** The cluster the camera is at or coming to, if any. */
   readonly open?: OpenCluster;
+  /**
+   * How much of a cluster's scenery shows while it is open, 0 to 1 (`sceneryShare`: less on a phone); left out, all of it.
+   */
+  readonly scenery?: number;
 }
 
 export interface GroupLayer {
@@ -208,6 +212,7 @@ const VERTEX = /* glsl */ `
   uniform float uFarGone;
   uniform float uOpenSlot;
   uniform float uOpen;
+  uniform float uScenery;
   uniform float uFieldAtCluster;
   uniform float uGlowScenery;
   uniform float uGlowMine;
@@ -242,7 +247,8 @@ const VERTEX = /* glsl */ `
     glowLight *= 1.0 - smoothstep(most * 0.5, most, wide);
     float clumpDot = aThread > 0.5 || aSmudge > 0.5 ? uDotScenery : mix(uDotClump, uDotMine, aMine);
     float light = aGlow > 0.5 ? glowLight : clumpDot;
-    vAlpha = fade * shown * light;
+    // At a cluster's stop the scenery shows only this share of its light (a phone's is dimmer, so the stars stand out).
+    vAlpha = fade * shown * light * mix(1.0, uScenery, uOpen);
     gl_PointSize = (aGlow > 0.5 ? glowSize : dotSize) * kept * step(0.002, vAlpha);
     vColour = aColour;
     vGlow = aGlow;
@@ -311,6 +317,7 @@ function build(spec: GroupSpec): Built {
       uFarGone: { value: FAR_GONE },
       uOpenSlot: { value: NONE_OPEN },
       uOpen: { value: 0 },
+      uScenery: { value: 1 },
       uFieldAtCluster: { value: FIELD_AT_CLUSTER },
       uGlowScenery: { value: GLOW_SCENERY },
       uGlowMine: { value: GLOW_MINE },
@@ -424,6 +431,7 @@ export function createGroupLayer(): GroupLayer {
         uniforms['uAlpha']!.value = state === 'full' ? ALPHA_FULL : ALPHA_DIM;
         uniforms['uOpenSlot']!.value = open === undefined || open.slot === NO_SLOT ? NONE_OPEN : open.slot;
         uniforms['uOpen']!.value = open?.openness ?? 0;
+        uniforms['uScenery']!.value = frame.scenery ?? 1;
         // The cap: the scene's pixel ratio is already held to the drawing buffer's, and is held to it again here.
         uniforms['uSize']!.value = POINT_SIZE * pixelRatio;
         uniforms['uSizeLeast']!.value = SIZE_LEAST * pixelRatio;
