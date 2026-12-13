@@ -1,6 +1,6 @@
 /**
  * Migration 0071 over rooms that already exist (v3 R-2): a database that stops at schema 0069 gets a room, a member, a
- * discussion with an asked AI contribution and a usage receipt, then takes every pending migration as `migrate` does on
+ * discussion with an asked AI contribution and a usage receipt, then takes every pending migration but the last, as `migrate` does on
  * dev. Every old room gets the residents its old array named, the old ask becomes an `asked` turn that keeps its
  * provenance, the rooms scope exists, and the checks refuse the shapes the router must never write.
  */
@@ -69,20 +69,12 @@ describe('migration 0071 over existing rooms (real PostgreSQL)', () => {
       })
       .execute();
     const messageId = randomUUID();
-    await handle.db
-      .insertInto('rooms.messages')
-      .values({
-        discussion_id: discussionId,
-        sequence: 1,
-        message_id: messageId,
-        change_sequence: 1,
-        author_kind: 'ai',
-        inhabitant: 'skeptic',
-        ai_kind: 'assumption',
-        recorded_at: created,
-        body_text: 'Is that so?',
-      })
-      .execute();
+    // The `inhabitant` column existed at this schema and is `resident_id` since 0145, so the row is written in SQL.
+    await sql`
+      insert into rooms.messages (discussion_id, sequence, message_id, change_sequence, author_kind, inhabitant, ai_kind, recorded_at, body_text)
+      values (${discussionId}::uuid, 1, ${messageId}::uuid, 1, 'ai', 'skeptic', 'assumption', ${created}, 'Is that so?')`.execute(
+      handle.db,
+    );
     const requestId = randomUUID();
     await sql`
       insert into rooms.ai_requests (request_id, room_id, discussion_id, inhabitant, requested_by_account_id, command_id,
@@ -92,21 +84,28 @@ describe('migration 0071 over existing rooms (real PostgreSQL)', () => {
       handle.db,
     );
 
-    const rest = await migrateToLatest(migrator.db, migrations);
+    // Every migration except 0153, which deletes the public rooms this test builds.
+    const rest = await migrateToLatest(
+      migrator.db,
+      migrations.slice(
+        0,
+        migrations.findIndex((migration) => migration.name.startsWith('0153_')),
+      ),
+    );
     expect(rest).toMatchObject({ kind: 'migrated' });
     expect(rest.kind === 'migrated' && rest.applied).toContain('0071_room_residents');
 
     const cast = await handle.db
       .selectFrom('rooms.room_cast')
-      .select(['room_id', 'inhabitant', 'name', 'position'])
+      .select(['room_id', 'role', 'resident_id', 'name', 'position'])
       .orderBy('position')
       .execute();
     expect(cast.filter((row) => row.room_id === roomId)).toMatchObject([
-      { inhabitant: 'explainer', name: 'Nova', position: 1 },
-      { inhabitant: 'skeptic', name: 'Halley', position: 2 },
+      { role: 'explainer', resident_id: 'r1', name: 'Nova', position: 1 },
+      { role: 'skeptic', resident_id: 'r2', name: 'Halley', position: 2 },
     ]);
     expect(cast.filter((row) => row.room_id === onlyExplainerRoom)).toMatchObject([
-      { inhabitant: 'explainer', name: 'Nova', position: 1 },
+      { role: 'explainer', resident_id: 'r1', name: 'Nova', position: 1 },
     ]);
 
     const turn = await handle.db
@@ -162,9 +161,9 @@ describe('migration 0071 over existing rooms (real PostgreSQL)', () => {
       readonly command?: string;
     }) =>
       sql`
-        insert into rooms.ai_turns (turn_id, room_id, discussion_id, inhabitant, state, created_at, settled_at, dispatched,
+        insert into rooms.ai_turns (turn_id, room_id, discussion_id, resident_id, state, created_at, settled_at, dispatched,
           trigger, cause_message_id, decided_by, command_id)
-        values (${randomUUID()}::uuid, ${roomId}::uuid, ${discussion.discussion_id}::uuid, 'explainer',
+        values (${randomUUID()}::uuid, ${roomId}::uuid, ${discussion.discussion_id}::uuid, 'r1',
           ${values.state}, now(), ${values.settledAt ?? null}, ${values.dispatched ?? false},
           ${values.trigger}, ${values.cause}::uuid, ${values.decidedBy}, ${values.command ?? null}::uuid)`.execute(
         handle.db,

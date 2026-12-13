@@ -30,6 +30,8 @@ import {
   SUPPORT_RECHECK_MAX_BATCHES,
   requestBoundOf,
   SCROLL_PRODUCTION_V2_VERSION,
+  SCROLL_PRODUCTION_V3_EIGHTH_ANTHROPIC_VERSION,
+  SCROLL_PRODUCTION_V3_EIGHTH_VERSION,
   SCROLL_PRODUCTION_V3_FIRST_VERSION,
   SCROLL_PRODUCTION_V3_FIFTH_VERSION,
   SCROLL_PRODUCTION_V3_FOURTH_VERSION,
@@ -128,18 +130,22 @@ describe('production versions: a recipe the plan marks document v3', () => {
       'scroll-writer-v3.v5': 'scroll-production-v3.v7',
       // D-484: the SUPPORT rule and the support repair are a new writer.
       'scroll-writer-v3.v6': 'scroll-production-v3.v8',
+      // D-484, amended: the SUPPORT rule asks for the passage's meaning in the writer's own words.
+      'scroll-writer-v3.v7': 'scroll-production-v3.v9',
     };
     expect(productionVersionOfWriter[WRITER_V3_PROMPT_VERSION]).toBe(SCROLL_PRODUCTION_V3_VERSION);
-    // A production version ran one writer only: a later writer must not take `.v6`, `.v7` or `.v8`, which an earlier writer already ran under.
+    // A production version ran one writer only: a later writer must not take `.v6`, `.v7`, `.v8` or `.v9`, which an earlier writer already ran under.
     const versions = Object.values(productionVersionOfWriter);
     expect(new Set(versions).size).toBe(versions.length);
   });
 
-  it('moved to v8 with the support repair and its writer rule, and no job is made at the first seven versions (D-438, D-441, D-444, D-445, D-450, D-452, D-484)', () => {
+  it('moved to v9 with the own-words SUPPORT rule, and no job is made at the first eight versions (D-438, D-441, D-444, D-445, D-450, D-452, D-484)', () => {
     expect([WRITER_V3_PROMPT_VERSION, SCROLL_PRODUCTION_V3_VERSION]).toEqual([
-      'scroll-writer-v3.v6',
-      'scroll-production-v3.v8',
+      'scroll-writer-v3.v7',
+      'scroll-production-v3.v9',
     ]);
+    expect(SCROLL_PRODUCTION_V3_EIGHTH_VERSION).toBe('scroll-production-v3.v8');
+    expect(SCROLL_PRODUCTION_V3_EIGHTH_ANTHROPIC_VERSION).toBe('scroll-production-v3.v8.sonnet');
     expect(SCROLL_PRODUCTION_V3_SEVENTH_VERSION).toBe('scroll-production-v3.v7');
     expect(SCROLL_PRODUCTION_V3_SEVENTH_ANTHROPIC_VERSION).toBe('scroll-production-v3.v7.sonnet');
     expect(SCROLL_PRODUCTION_V3_FIRST_VERSION).toBe('scroll-production-v3.v1');
@@ -158,6 +164,8 @@ describe('production versions: a recipe the plan marks document v3', () => {
       SCROLL_PRODUCTION_V3_SIXTH_VERSION,
       SCROLL_PRODUCTION_V3_SEVENTH_VERSION,
       SCROLL_PRODUCTION_V3_SEVENTH_ANTHROPIC_VERSION,
+      SCROLL_PRODUCTION_V3_EIGHTH_VERSION,
+      SCROLL_PRODUCTION_V3_EIGHTH_ANTHROPIC_VERSION,
     ]) {
       expect(productionVersionOf('exoplanet-kinds')).not.toBe(earlier);
       expect(PRODUCTION_VERSIONS).not.toContain(earlier);
@@ -165,10 +173,10 @@ describe('production versions: a recipe the plan marks document v3', () => {
     expect(produceScrollJob('exoplanet-kinds', 1).policyVersion).toBe(SCROLL_PRODUCTION_V3_VERSION);
   });
 
-  it('keeps the lineage of a revision written at v1 to v7: its job and prompt pair is accepted next to the current one (D-445, D-450, D-452, D-484)', () => {
+  it('keeps the lineage of a revision written at v1 to v8: its job and prompt pair is accepted next to the current one (D-445, D-450, D-452, D-484)', () => {
     markV3('exoplanet-kinds');
     expect(lineagePairsOf('exoplanet-kinds', SCROLL_DOCUMENT_V3_SCHEMA_VERSION)).toEqual([
-      ['scroll-production-v3.v8', 'scroll-writer-v3.v6'],
+      ['scroll-production-v3.v9', 'scroll-writer-v3.v7'],
       ['scroll-production-v3.v1', 'scroll-writer-v3.v1'],
       ['scroll-production-v3.v2', 'scroll-writer-v3.v2'],
       ['scroll-production-v3.v3', 'scroll-writer-v3.v3'],
@@ -178,20 +186,29 @@ describe('production versions: a recipe the plan marks document v3', () => {
       ['scroll-production-v3.v7', 'scroll-writer-v3.v5'],
       // The Sonnet arm (D-477) ran the `.v5` writer under `.v7.sonnet` and runs the current writer under its own version.
       ['scroll-production-v3.v7.sonnet', 'scroll-writer-v3.v5'],
+      // `.v8` and `.v8.sonnet` ran the `.v6` writer (the SUPPORT rule before its own-words amendment); the current pair is `.v9` and `.v9.sonnet` with `.v7`.
+      ['scroll-production-v3.v8', 'scroll-writer-v3.v6'],
       ['scroll-production-v3.v8.sonnet', 'scroll-writer-v3.v6'],
+      ['scroll-production-v3.v9.sonnet', 'scroll-writer-v3.v7'],
     ]);
     // The pairs are never mixed: a job of one version does not vouch for the prompt of another. `.v6` and `.v7` ran the `.v5` writer (D-450, D-452).
     const accepts = (production: string, prompt: string): boolean =>
       lineagePairsOf('exoplanet-kinds', SCROLL_DOCUMENT_V3_SCHEMA_VERSION).some(
         ([policy, version]) => policy === production && version === prompt,
       );
-    for (const version of ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8'])
+    for (const version of ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9'])
       for (const other of ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7'])
         expect(accepts(`scroll-production-v3.${version}`, `scroll-writer-v3.${other}`), `${version} ${other}`).toBe(
-          version === 'v6' || version === 'v7' ? other === 'v5' : version === 'v8' ? other === 'v6' : version === other,
+          version === 'v6' || version === 'v7'
+            ? other === 'v5'
+            : version === 'v8'
+              ? other === 'v6'
+              : version === 'v9'
+                ? other === 'v7'
+                : version === other,
         );
     // A version that never existed is not accepted.
-    expect(accepts('scroll-production-v3.v9', 'scroll-writer-v3.v9')).toBe(false);
+    expect(accepts('scroll-production-v3.v10', 'scroll-writer-v3.v10')).toBe(false);
   });
 
   it('accepts only the current pair for a recipe the plan does not mark document v3; a stored v2 document names the v2 writer’s prompt', () => {
@@ -364,7 +381,7 @@ describe('how long a production delivery may hold its claim (D-198, D-267, D-297
 describe('the Sonnet writer arm of the production version (D-477)', () => {
   it('is the current version with its own suffix, so the writer is part of the job identity and a recipe has takes per arm', () => {
     markV3('exoplanet-kinds');
-    expect(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION).toBe('scroll-production-v3.v8.sonnet');
+    expect(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION).toBe('scroll-production-v3.v9.sonnet');
     // The harness bounds a run's policy version at 32 characters and the job payload at 64.
     expect(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION.length).toBeLessThanOrEqual(32);
     expect(productionVersionOf('exoplanet-kinds')).toBe(SCROLL_PRODUCTION_V3_VERSION);

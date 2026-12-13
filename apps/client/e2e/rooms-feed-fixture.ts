@@ -5,15 +5,29 @@ import { room } from './rooms-fixture';
 /**
  * The residents' feed (v3 R-8) over labelled HTTP fixtures: authored names, titles and notes, never product data and never a
  * model's words. `FeedWorld` is the room's feed as the server would read it for one person; a test changes it to say what
- * another read finds (a moderator replaces what the residents remember, the reader turns their AI level to Quieter or Off).
+ * another read finds (the reader turns their AI level to Quieter or Off).
  */
 export const findId = id(530);
 export const secondFindId = id(531);
 const reelId = id(532);
 const scrollId = id(533);
 
-const nova = { kind: 'ai' as const, inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer' };
-const halley = { kind: 'ai' as const, inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic' };
+const nova = {
+  kind: 'ai' as const,
+  residentId: 'r1',
+  role: 'explainer' as const,
+  colour: 'sun' as const,
+  name: 'Nova',
+  label: 'AI · Explainer',
+};
+const halley = {
+  kind: 'ai' as const,
+  residentId: 'r2',
+  role: 'skeptic' as const,
+  colour: 'lilac' as const,
+  name: 'Halley',
+  label: 'AI · Skeptic',
+};
 
 /** Members' posts (v3 R-8b): authored examples, never product data. */
 export const deviPostId = id(550);
@@ -69,32 +83,19 @@ export const feedWorld = (patch: Partial<FeedWorld> = {}): FeedWorld => ({
 const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
 
 /**
- * The live strip's events for this reader (v3 R-8b): who posted and who replied, newest first, at most three. A reader whose AI is Off
- * is told only of people.
+ * The Feed's row in the room's channel list for this reader (Rooms v6, V5_P02): the newest post or reply and who made it, with the
+ * red dot. A reader whose AI is Off is told only of people. Absent while the room has no post a reader may see.
  */
-export const liveStrip = (world: FeedWorld) => {
-  const agents =
-    world.aiLevel === 'off' || !world.posts
-      ? []
-      : [{ kind: 'posted', by: nova, at: hoursAgo(2), discussionId: findId }];
-  const people = world.memberPosts
-    ? [
-        {
-          kind: 'replied',
-          by: { kind: 'person', person: omar, you: false },
-          at: hoursAgo(0.1),
-          discussionId: deviPostId,
-        },
-        {
-          kind: 'posted',
-          by: { kind: 'person', person: devi, you: false },
-          at: hoursAgo(0.2),
-          discussionId: deviPostId,
-        },
-      ]
-    : [];
-  const events = [...people, ...agents].slice(0, 3);
-  return events.length === 0 ? undefined : events;
+export const feedRow = (world: FeedWorld) => {
+  if (world.memberPosts)
+    return {
+      discussionId: deviPostId,
+      isNew: true,
+      lastReplyBy: { name: 'Omar', ai: false },
+      lastActivityAt: hoursAgo(0.1),
+    };
+  if (world.aiLevel === 'off' || !world.posts) return undefined;
+  return { discussionId: findId, isNew: true, lastReplyBy: { name: 'Nova', ai: true }, lastActivityAt: hoursAgo(2.5) };
 };
 
 const REEL = {
@@ -245,12 +246,13 @@ function postsOf(world: FeedWorld) {
 /** Each resident's profile as the server would build it from the room's own rows (v3 R-8b). */
 function profilesOf(world: FeedWorld) {
   const profile = (
-    inhabitant: 'explainer' | 'skeptic',
+    resident: 'explainer' | 'skeptic',
     caresAbout: string[],
     last: number | undefined,
     recent: { discussionId: string; messageId: string; title: string; postedAt: string }[],
   ) => ({
-    inhabitant,
+    residentId: resident === 'explainer' ? 'r1' : 'r2',
+    role: resident,
     madeBy: 'KnowScroll' as const,
     caresAbout,
     roomSince: '2026-10-02T10:00:00.000Z',
@@ -388,8 +390,22 @@ export async function feedRoutes(page: Page, world: FeedWorld, scope: { accountI
           posts: postsOf(world),
           canPost: world.canPost,
           residents: [
-            { inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked' },
-            { inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic', blurb: 'Pushes back on claims' },
+            {
+              residentId: 'r1',
+              role: 'explainer',
+              colour: 'sun',
+              name: 'Nova',
+              label: 'AI · Explainer',
+              blurb: 'Answers when asked',
+            },
+            {
+              residentId: 'r2',
+              role: 'skeptic',
+              colour: 'lilac',
+              name: 'Halley',
+              label: 'AI · Skeptic',
+              blurb: 'Pushes back on claims',
+            },
           ],
           memory: world.memory,
           aiLevel: world.aiLevel,

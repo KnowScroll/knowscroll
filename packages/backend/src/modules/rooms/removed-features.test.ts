@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * Rooms v6 deleted these features: Today and Spot the flaw, Launch and its replay, scouts, flair, polls and quizzes, kit approval
- * and backdrop painting, memory replace, resident introductions and the Ask bar (#959). This file is the check that they stay gone.
+ * and backdrop painting, memory replace, resident introductions and the Ask bar (#959), then the public library rooms, their seeds and
+ * the moderators' reports (#967). This file is the check that they stay gone.
  * No file under `apps/`, `packages/` or `tests/` may import a module that was deleted, and no source outside `migrations/` may
  * name a table or a column that migration 0139 dropped. Migrations keep their history: they are SQL, and they are not scanned.
  */
@@ -31,6 +32,7 @@ const REMOVED_MODULES: readonly string[] = [
   'apps/client/features/rooms/launch-start-sheet',
   'apps/client/features/rooms/poll-card',
   'apps/client/features/rooms/quiz-flow',
+  'apps/client/features/rooms/reported-messages',
   'apps/client/features/rooms/replay-sheet',
   'apps/client/features/rooms/scout-mark',
   'apps/client/features/rooms/scout-sheet',
@@ -50,6 +52,7 @@ const REMOVED_MODULES: readonly string[] = [
   'packages/backend/src/modules/rooms/adapters/postgres-launch',
   'packages/backend/src/modules/rooms/adapters/postgres-rituals',
   'packages/backend/src/modules/rooms/adapters/postgres-scouts',
+  'packages/backend/src/modules/rooms/adapters/seed',
   'packages/backend/src/modules/rooms/adapters/ritual-providers',
   'packages/backend/src/modules/rooms/application/activities',
   'packages/backend/src/modules/rooms/application/backdrop-prompt',
@@ -64,12 +67,14 @@ const REMOVED_MODULES: readonly string[] = [
   'packages/backend/src/modules/rooms/application/launch-ports',
   'packages/backend/src/modules/rooms/application/launch-settle',
   'packages/backend/src/modules/rooms/application/launch-view',
+  'packages/backend/src/modules/rooms/application/library-rooms',
   'packages/backend/src/modules/rooms/application/replay',
   'packages/backend/src/modules/rooms/application/ritual-batch',
   'packages/backend/src/modules/rooms/application/ritual-ports',
   'packages/backend/src/modules/rooms/application/ritual-role',
   'packages/backend/src/modules/rooms/application/scout-commands',
   'packages/backend/src/modules/rooms/application/scout-heartbeat',
+  'packages/backend/src/modules/rooms/application/seeds',
   'packages/backend/src/modules/rooms/application/today',
   'packages/backend/src/modules/rooms/domain/activities',
   'packages/backend/src/modules/rooms/domain/backdrop-spend',
@@ -78,6 +83,7 @@ const REMOVED_MODULES: readonly string[] = [
   'packages/backend/src/modules/rooms/domain/launch',
   'packages/backend/src/modules/rooms/domain/launch-deck',
   'packages/backend/src/modules/rooms/domain/replay',
+  'packages/backend/src/modules/rooms/domain/reports',
   'packages/backend/src/modules/rooms/domain/ritual-question',
   'packages/backend/src/modules/rooms/domain/rituals',
   'packages/backend/src/modules/rooms/domain/scout',

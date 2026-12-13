@@ -165,7 +165,6 @@ const panels = {
         limits: {
           humanMessagesPerTurn: 3,
           roomPerHour: 8,
-          roomPerDay: 40,
           explainerPerHour: 4,
           skepticPerHour: 3,
           skepticPerPersonPerHour: 1,
@@ -341,7 +340,7 @@ describe('the Operator screen', () => {
     expect(screen.getByText('asked 2')).toBeOnTheScreen();
     expect(screen.getByText('on its own 3 (1 this hour)')).toBeOnTheScreen();
     expect(screen.getByText('ratio 4')).toBeOnTheScreen();
-    expect(screen.getByText(/limits: 1 per 3 messages · 8\/h · 40\/day/)).toBeOnTheScreen();
+    expect(screen.getByText(/limits: 1 reply per 3 messages · 8\/h/)).toBeOnTheScreen();
   });
 
   it('looks up a journey and shows its steps and the gap an unknown outcome leaves', async () => {

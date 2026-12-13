@@ -20,7 +20,7 @@ their recorded checks; see [Status](../../../../../docs/STATUS.md) for deploymen
 Reports to the safety team about a Reel or Scroll, a message or a person (P03, D-055). "Not interested" is
 not here: it shapes what Experience offers, so Experience owns it (see its README).
 
-Status: **implemented** and CI-verified against real PostgreSQL. An abuse report on a room message with its receipt, and a moderator seeing one line for it, are runtime-verified on dev (1 Nov, journeys-v3 and mod-steps; 2 Nov, journeys-final). A content-error report was opened on dev but not sent (dev-check-9).
+Status: **implemented** and CI-verified against real PostgreSQL. An abuse report on a room message with its receipt is runtime-verified on dev (1 Nov, journeys-v3; 2 Nov, journeys-final). The moderator's list of a room's reports that was checked then is gone with the public rooms (D-501); reports reach the operator. A content-error report was opened on dev but not sent (dev-check-9).
 
 ## What a person can do
 
@@ -31,7 +31,7 @@ Status: **implemented** and CI-verified against real PostgreSQL. An abuse report
 - Get a receipt (an ID and a time). Nothing else comes back, ever.
 
 Nobody a report concerns is told, and no route returns a report. Operators read the newest reports on the Operator
-screen; a room's moderators read the reports on their room's messages (`POST /v1/rooms/reports`, Rooms).
+screen. Rooms has no moderator and no list of reports: a report on a room's message is stored here and reaches the operator (D-501).
 
 ## Entry points
 
@@ -39,7 +39,6 @@ screen; a room's moderators read the reports on their room's messages (`POST /v1
 |---|---|---|
 | `reportContentError(authority, {commandId, target, category, anchor?, note?, quickAnswerId?})` | `POST /v1/feedback/content-errors` | Personal root, then the caller's own account. The asset must be admitted, reachable by the caller (audience gate) and have the named revision, one the review gate did not hold or reject (D-138). |
 | `reportAbuse(authority, {commandId, target, category, note?})` | `POST /v1/feedback/abuse-reports` | Same locks. A message must be one the caller can see as a current member (Social's `READ_REPORTABLE_MESSAGE`, Rooms' `READ_REPORTABLE_ROOM_MESSAGE`); a person must have a claimed profile (`READ_PUBLIC_PEOPLE`). Not the caller's own message or profile. |
-| `READ_ROOM_REPORTS` | Rooms' `reports` use case | One row per reported message of one room: reasons, how many different people reported it, the newest time (Rooms shows only its day). Leaves out reports on the asking moderator's own words; never the sender, the note or the author. |
 
 A content error may be about a Quick answer (D-255): `quickAnswerId` names the person's own answered, still-kept answer about that Scroll revision (Supply's `READ_QUICK_ANSWER_FOR_REPORT`), and its question and answer are copied into `feedback.reports.quick_answer` when the report is sent, because the answer is erased a day later. Anything else (another person's answer, a dismissed or expired one, another revision) is `NOT_FOUND`, like a missing target. A report keeps the question and answer until the reporter's account is deleted, and Clear keeps it; the form says so before it is sent. The reporter's export lists the words with their report. *Implemented.*
 
@@ -50,8 +49,8 @@ own target is one `NOT_FOUND`. A refusal writes nothing. No job, no notice, no e
 
 Every command ID is its own report, also about a target the account reported before: a second report may carry
 another reason, a note, or something that happened later, and the safety team must get it. Only the same command ID
-replays (its first receipt). How many people reported a room message is counted in distinct reporters (`READ_ROOM_REPORTS`),
-so one person reporting twice does not raise what moderators see.
+replays (its first receipt). How many people reported a message is counted in distinct reporters,
+so one person reporting twice does not raise what the operator sees.
 
 ## Tables, jobs, lock order, erasure
 

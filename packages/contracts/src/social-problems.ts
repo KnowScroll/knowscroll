@@ -28,6 +28,8 @@ export const SocialProblemIssueSchema = z.strictObject({
         'thread',
         'root',
         'friendPersonIds',
+        'look',
+        'open',
         'name',
         'anchor',
         'startMs',
@@ -160,8 +162,8 @@ function problemResponses(
 }
 
 function privatePost<I extends z.ZodType, O extends z.ZodType>(
-  path: `/v1/${'social' | 'rooms'}/${string}`,
-  tag: 'social' | 'rooms',
+  path: `/v1/${'social' | 'rooms' | 'notices' | 'matchmaker'}/${string}`,
+  tag: 'social' | 'rooms' | 'notices' | 'matchmaker',
   input: I,
   output: O,
 ) {
@@ -184,6 +186,24 @@ export function socialPost<I extends z.ZodType, O extends z.ZodType>(
 /** Idea-room POSTs share Social's closed problem set: a room refusal is as plain as a friend's. */
 export function roomsPost<I extends z.ZodType, O extends z.ZodType>(path: `/v1/rooms/${string}`, input: I, output: O) {
   return privatePost(path, 'rooms', input, output);
+}
+
+/** In-app notices share Social's closed problem set too: a refused read of one's own notices says no more than a refused room read. */
+export function noticesPost<I extends z.ZodType, O extends z.ZodType>(
+  path: `/v1/notices/${string}`,
+  input: I,
+  output: O,
+) {
+  return privatePost(path, 'notices', input, output);
+}
+
+/** Matching shares Social's closed problem set too: a refused read or change of one's own opt-in says no more than a refused room read. */
+export function matchmakerPost<I extends z.ZodType, O extends z.ZodType>(
+  path: `/v1/matchmaker/${string}`,
+  input: I,
+  output: O,
+) {
+  return privatePost(path, 'matchmaker', input, output);
 }
 export type SocialProblem = z.infer<typeof SocialProblemSchema>;
 

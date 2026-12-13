@@ -63,11 +63,10 @@ export function receiptLine(
   return parts.join(' · ');
 }
 
-/** What happens next, said plainly (P03 card 4). A room's moderators can see a report on a room message. */
+/** What happens next, said plainly (P03 card 4). */
 export function whatHappensNext(kind: ReportFlowState['kind'], target: FeedbackTarget): string {
   if (kind === 'content_error') return 'Thanks — if we correct it you’ll see a Corrected tag.';
-  if (target.kind === 'room_message')
-    return 'Our safety team will review it. The moderators of the room can see it too. You don’t need to do anything else.';
+  if (target.kind === 'room_message') return 'Our safety team will review it. You don’t need to do anything else.';
   return 'Our safety team will review it. You don’t need to do anything else.';
 }
 

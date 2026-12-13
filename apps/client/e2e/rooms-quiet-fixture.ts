@@ -100,7 +100,14 @@ export class QuietWorld {
         status: 'available' as const,
         author:
           message.by === 'nova'
-            ? { kind: 'ai' as const, inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer' }
+            ? {
+                kind: 'ai' as const,
+                residentId: 'r1',
+                role: 'explainer' as const,
+                colour: 'sun' as const,
+                name: 'Nova',
+                label: 'AI · Explainer',
+              }
             : PEOPLE[message.by],
         recordedAt: message.at,
         body: { kind: 'text' as const, text: message.text },
@@ -129,8 +136,22 @@ const receipt = (body: Record<string, unknown>, scope: unknown, operation: strin
 
 const cursor = `krc1_${'A'.repeat(26)}`;
 const inhabitants = [
-  { inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked' },
-  { inhabitant: 'skeptic' as const, name: 'Halley', label: 'AI · Skeptic', blurb: 'Pushes back on claims' },
+  {
+    residentId: 'r1',
+    role: 'explainer' as const,
+    colour: 'sun' as const,
+    name: 'Nova',
+    label: 'AI · Explainer',
+    blurb: 'Answers when asked',
+  },
+  {
+    residentId: 'r2',
+    role: 'skeptic' as const,
+    colour: 'lilac' as const,
+    name: 'Halley',
+    label: 'AI · Skeptic',
+    blurb: 'Pushes back on claims',
+  },
 ];
 
 /**
@@ -232,7 +253,6 @@ export async function quietRoutes(
         ...base,
         status: 'ready',
         room,
-        role: 'member',
         you: view.you,
         discussion: {
           discussionId: view.discussionId,

@@ -144,6 +144,8 @@ for (const [earlier, appearance] of [
         reelSound: false,
         readyNotices: true,
         appearance,
+        mentionBanners: true,
+        inviteBanners: true,
         universeTrial: false,
         universeFrameRate: false,
       });
@@ -174,6 +176,8 @@ test('the covers trial choice an earlier version stored is dropped the next time
       reelSound: false,
       readyNotices: true,
       appearance: 'light',
+      mentionBanners: true,
+      inviteBanners: true,
       universeTrial: false,
       universeFrameRate: false,
     });
@@ -227,7 +231,7 @@ for (const viewport of [phone, desktop])
       await kept(page, { appearance });
       const { address } = await roomFixture(page, viewport, { others: 2, lastMessageMinutesAgo: 30, noticeSeen: true });
       await page.goto(address);
-      await expect(page.getByRole('textbox', { name: 'Message General' })).toBeVisible();
+      await expect(page.getByRole('textbox', { name: 'Message # general' })).toBeVisible();
       expect(await seriousViolations(page)).toEqual([]);
       expect(await printedFocusables(page)).toBe(0);
       await shot(page, `room-${size}-${appearance}`);

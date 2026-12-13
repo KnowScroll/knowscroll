@@ -13,6 +13,7 @@ const SETTINGS_PAGES = [
   { id: 'friends', title: 'Friends & visibility', href: '/friends' },
   { id: 'appearance', title: 'Appearance', href: '/account/appearance' },
   { id: 'notifications', title: 'Notifications', href: '/account/notifications' },
+  { id: 'matching', title: 'Matching', href: '/account/matching' },
   { id: 'accessibility', title: 'Accessibility & playback', href: '/account/accessibility' },
   { id: 'privacy', title: 'Privacy & history', href: '/account/privacy' },
 ] as const satisfies readonly { readonly id: string; readonly title: string; readonly href: Href }[];

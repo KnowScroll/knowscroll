@@ -405,8 +405,8 @@ export function RoomCallsCard({ rooms }: { readonly rooms: OperatorPanelsRespons
           ) : (
             <>
               <Mono>
-                limits: 1 per {summary.limits.humanMessagesPerTurn} messages · {summary.limits.roomPerHour}/h ·{' '}
-                {summary.limits.roomPerDay}/day
+                limits: 1 reply per {summary.limits.humanMessagesPerTurn} messages · {summary.limits.roomPerHour}/h · a
+                day of turns earned from messages and people here
               </Mono>
               {summary.rooms.map((room) => (
                 <Line key={room.roomId}>

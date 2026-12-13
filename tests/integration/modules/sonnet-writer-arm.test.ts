@@ -202,7 +202,7 @@ describe('the Sonnet writer arm (labelled CI fixtures, real PostgreSQL)', () => 
     expect(provenance.rows[0]?.provenance.production).toMatchObject({
       kind: 'model',
       model: 'claude-sonnet-5-5',
-      promptVersion: 'scroll-writer-v3.v6',
+      promptVersion: 'scroll-writer-v3.v7',
     });
   });
 

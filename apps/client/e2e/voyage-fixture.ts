@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { COLLECTION_READS, fixtureAccount, fixtureId, sceneFixture } from '../features/universe/universe.fixture';
 import { emptyInbox, isInboxPath } from './empty-inbox';
+import { serveRoom } from './rooms-fixture';
 
 /**
  * Opens the Universe with the Round 7.3 trial ("Try the new Universe") over authored HTTP fixtures: three systems, and
@@ -21,20 +22,22 @@ export const VOYAGE_READS: ReadonlySet<string> = new Set([
   '/v1/universe/formation/read',
   '/v1/universe/places/groups/read',
   '/v1/rooms/stations',
+  // The app's own notices: the banner reads them on every screen (D-494).
+  '/v1/notices/read',
   ...COLLECTION_READS,
 ]);
 
 /** The id of the room a member of {@link VOYAGE_ROOMS} sees: its station stands beside CI system 0. */
 export const MEMBER_ROOM_ID = '0199d000-0000-7000-8000-1111aaaa0001';
-/** The id of the room whose station an outsider sees, beside the same system. A station's place round its system comes from its id, so the two ids differ where that is read. */
-export const OUTSIDER_ROOM_ID = '0199d000-0000-7000-8000-9999bbbb0002';
+/** The id of a second room the person is in, whose station stands beside the same system. A station's place round its system comes from its id, so the two ids differ where that is read. */
+export const SECOND_ROOM_ID = '0199d000-0000-7000-8000-9999bbbb0002';
 
 const roomOf = (roomId: string, name: string, accent: string) => ({
   roomId,
   name,
   description: 'A room about the first system.',
   topic: { kind: 'system', id: 'ci-topic', label: 'CI topic' },
-  joinRule: 'open',
+  kind: 'engine',
   status: 'open',
   identity: {
     kit: {
@@ -49,20 +52,19 @@ const roomOf = (roomId: string, name: string, accent: string) => ({
 });
 
 /**
- * Two room stations beside CI system 0 (authored for CI, never product data): one a member's, with a sky of three
- * stars lit in seven, and one an outsider's, which carries none.
+ * Two room stations beside CI system 0 (authored for CI, never product data), both of rooms the person is in: one with a sky of
+ * three stars lit in seven, the other with one lit.
  */
 export const VOYAGE_ROOMS = [
   {
     room: roomOf(MEMBER_ROOM_ID, 'CI room', 'mint'),
-    standing: 'member',
     placement: { systemId: fixtureId(10) },
     sky: { lit: 3, of: 7, state: 'forming', finished: 0 },
   },
   {
-    room: roomOf(OUTSIDER_ROOM_ID, 'CI outsider room', 'sun'),
-    standing: 'none',
+    room: roomOf(SECOND_ROOM_ID, 'CI second room', 'sun'),
     placement: { systemId: fixtureId(10) },
+    sky: { lit: 1, of: 7, state: 'forming', finished: 0 },
   },
 ] as const;
 
@@ -79,7 +81,7 @@ export interface VoyageOptions {
   /** Keep every line the flight line shows, for {@link flightLines}. */
   readonly flightLines?: boolean;
   /**
-   * Two room stations beside CI system 0 ({@link VOYAGE_ROOMS}): a member's, with a sky, and an outsider's. `'live'`
+   * Two room stations beside CI system 0 ({@link VOYAGE_ROOMS}): two rooms the person is in, each with a sky. `'live'`
    * has a Reel on in the member's room (D-268).
    */
   readonly rooms?: boolean | 'live';
@@ -272,8 +274,8 @@ export async function openVoyage(page: Page, paths: string[], options: VoyageOpt
     for (const place of world.descriptors)
       if (place.kind === 'system') place.activity = { availability: 'available', state: 'quiet' };
   if (options.rooms !== undefined && options.rooms !== false) {
-    const [member, outsider] = VOYAGE_ROOMS;
-    const rooms = options.rooms === 'live' ? [{ ...member, live: 'reel' }, outsider] : [member, outsider];
+    const [member, second] = VOYAGE_ROOMS;
+    const rooms = options.rooms === 'live' ? [{ ...member, live: 'reel' }, second] : [member, second];
     world.stations.push(...(rooms as unknown as typeof world.stations));
   }
   await page.setViewportSize(options.size ?? { width: 390, height: 844 });
@@ -358,6 +360,22 @@ export async function openVoyage(page: Page, paths: string[], options: VoyageOpt
     return route.fulfill({ json: world.reply(path, body) });
   });
   await page.goto('/universe');
+}
+
+/**
+ * Lets the member's room ({@link MEMBER_ROOM_ID}) open from its station: every read and command of the room screen (its channel list,
+ * its people, General, the read marks, presence) is answered the way the room fixtures answer them. The Universe's own reads, the
+ * station read and the room list stay the Universe's. Call it after {@link openVoyage}.
+ */
+export async function serveStationRoom(page: Page): Promise<void> {
+  await serveRoom(
+    page,
+    { others: 1, lastMessageMinutesAgo: 5, noticeSeen: true },
+    {
+      room: { roomId: MEMBER_ROOM_ID, name: 'CI room' },
+      passThrough: (path) => !path.startsWith('/v1/rooms/') || isInboxPath(path),
+    },
+  );
 }
 
 /**

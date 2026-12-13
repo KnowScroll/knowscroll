@@ -79,6 +79,7 @@ function SignedIn({ email }: { readonly email: string }) {
         href="/account/appearance"
       />
       <SettingsRow title="Notifications" description="What KnowScroll tells you about" href="/account/notifications" />
+      <SettingsRow title="Matching" description="Meet readers in small rooms" href="/account/matching" />
       <SettingsRow
         title="Accessibility & playback"
         description="Motion, text size, sound"

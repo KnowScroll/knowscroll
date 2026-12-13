@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { OPERATOR_WORLDS } from '../../modules/identity/public.js';
 import { checkEnvironment, combineChecks, ConfigurationError, type Environment } from './environment.js';
+import { cutroomV2TokenVariable, cutroomV2UrlVariable } from './cutroom-v2-variables.js';
 import { readWorkerOperatorConfig } from './processes.js';
 
 export interface CutroomV2Config extends ReturnType<typeof readWorkerOperatorConfig> {
@@ -28,22 +29,8 @@ export function readCutroomV2Config(env: Environment): CutroomV2Config {
       z.object({
         KS_MEDIA_ROOT: z.string().regex(/^\//),
         KS_FFPROBE_PATH: z.string().regex(/^\//).default('/usr/bin/ffprobe'),
-        KS_CUTROOM_V2_URL: z
-          .string()
-          .url()
-          .refine((value) => {
-            const url = new URL(value);
-            return (
-              url.protocol === 'http:' &&
-              ['127.0.0.1', '[::1]'].includes(url.hostname) &&
-              url.pathname === '/' &&
-              !url.username &&
-              !url.password &&
-              !url.search &&
-              !url.hash
-            );
-          }),
-        KS_CUTROOM_V2_TOKEN: z.string().regex(/^[A-Za-z0-9_-]{24,256}$/),
+        KS_CUTROOM_V2_URL: cutroomV2UrlVariable,
+        KS_CUTROOM_V2_TOKEN: cutroomV2TokenVariable,
       }),
       Object.fromEntries(
         ['KS_MEDIA_ROOT', 'KS_FFPROBE_PATH', 'KS_CUTROOM_V2_URL', 'KS_CUTROOM_V2_TOKEN'].map((name) => [
