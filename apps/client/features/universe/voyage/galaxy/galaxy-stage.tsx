@@ -78,6 +78,8 @@ export function GalaxyStage({
     (surface: SpaceSurface) => {
       owned.current?.dispose();
       owned.current = null;
+      // What the last renderer drew belongs to it: a new renderer (or world) is never handed that frame's anchors.
+      lastDrawn.current = null;
       setRenderer(null);
       generation.current += 1;
       const mine = generation.current;

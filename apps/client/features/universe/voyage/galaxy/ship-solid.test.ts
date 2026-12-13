@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { SHIP_COLOURS } from '../ship-art';
 import { shipSolid, type SolidPose } from './ship-solid';
 
@@ -99,4 +100,36 @@ describe('the ship as a solid', () => {
     expect(faces[faces.length - 1]!.points.length).toBeGreaterThanOrEqual(6);
     expect(faces.length).toBe(shipSolid({ ...REST, pitch: -0.6 }).length);
   });
+});
+
+describe('the ship for a pose is unchanged by how it is worked out', () => {
+  const POSES: readonly SolidPose[] = [
+    { pitch: 0, roll: 0, light: { x: 1, y: 0 }, lit: 1, flame: 1 },
+    { pitch: 0.32, roll: 0.25, light: { x: -0.6, y: 0.8 }, lit: 0.75, flame: 0.7 },
+    { pitch: -0.9, roll: 2.1, light: { x: 3, y: -4 }, lit: 0.3, flame: 0 },
+    { pitch: 0.9, roll: -1.3, light: { x: 0.2, y: 0.9 }, lit: 0, flame: 0.4 },
+    { pitch: -1.1, roll: 3.4, light: { x: -5, y: -1 }, lit: 1, flame: 0.9 },
+    { pitch: 0.5, roll: 5.9, light: { x: 0, y: 1 }, lit: 0.55, flame: 0.03 },
+  ];
+  // Face count and a hash of every point (to 6 places), colour and rim, recorded from the version that made a new object for each step.
+  const RECORDED = [
+    '113 f6646f236983',
+    '110 3ff0d5a11af1',
+    '72 7070cfc2f2b1',
+    '125 2d9b1ab5a0fb',
+    '96 a77a0665881b',
+    '115 2419de513e06',
+  ];
+  const round = (value: number): number => Math.round(value * 1e6) / 1e6;
+
+  it.each(POSES.map((pose, at) => [at, pose] as const))(
+    'pose %i gives the same polygons and colours as before',
+    (at, pose) => {
+      const faces = shipSolid(pose);
+      const text = JSON.stringify(
+        faces.map((face) => [face.points.map(round), face.fill, face.rim, round(face.rimWidth)]),
+      );
+      expect(`${faces.length} ${createHash('sha1').update(text).digest('hex').slice(0, 12)}`).toBe(RECORDED[at]);
+    },
+  );
 });

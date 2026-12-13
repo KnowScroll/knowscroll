@@ -58,6 +58,13 @@ export interface SkyPass {
     lenses: readonly Lens[],
     size: { readonly width: number; readonly height: number },
   ): void;
+  /**
+   * Compiles the Einstein ring's program now, so the first frame that wants it does not stall on the compile (over 100 ms
+   * on a phone), and finds out whether it linked. If it did not, the pass keeps to the bend alone for good: the same bend,
+   * no ring. Drawing a frame that wants a ring does this itself if it was not done, so it is never skipped; it makes no
+   * frame and is safe to call again (it does nothing the second time).
+   */
+  warm(renderer: THREE.WebGLRenderer): void;
   /** Frees the render target and the pass's own program. */
   dispose(): void;
 }
@@ -98,8 +105,35 @@ export function createSkyPass(): SkyPass {
   screen.add(quad);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const buffer = new THREE.Vector2();
+  /** Whether the ring's program has been tried, and whether it linked: only a program that linked is ever drawn with. */
+  let ringChecked = false;
+  let ringUsable = false;
+
+  const warm = (renderer: THREE.WebGLRenderer): void => {
+    if (ringChecked) return;
+    ringChecked = true;
+    const known = renderer.info.programs?.length ?? 0;
+    quad.material = ring;
+    try {
+      renderer.compile(screen, camera);
+      const gl = renderer.getContext();
+      // A program that did not link is among the ones the compile added: three notes it, and the context says so too.
+      ringUsable = !(renderer.info.programs ?? []).slice(known).some((made) => {
+        const { diagnostics } = made as { diagnostics?: { runnable?: boolean } };
+        return (
+          diagnostics?.runnable === false ||
+          gl.getProgramParameter(made.program as WebGLProgram, gl.LINK_STATUS) === false
+        );
+      });
+    } catch {
+      ringUsable = false;
+    } finally {
+      quad.material = bend;
+    }
+  };
 
   return {
+    warm,
     draw(renderer, space, lenses, size) {
       renderer.getDrawingBufferSize(buffer);
       if (target.width !== buffer.x || target.height !== buffer.y) target.setSize(buffer.x, buffer.y);
@@ -111,7 +145,9 @@ export function createSkyPass(): SkyPass {
         else slot.set(lens.x, view.y - lens.y, lens.radius, lens.einstein);
         rings[index] = lens?.ring ?? 0;
       });
-      quad.material = rings.some((strength) => strength > 0) ? ring : bend;
+      const wantsRing = rings.some((strength) => strength > 0);
+      if (wantsRing) warm(renderer);
+      quad.material = wantsRing && ringUsable ? ring : bend;
 
       const layers = space.camera.layers.mask;
       const autoClear = renderer.autoClear;

@@ -87,6 +87,35 @@ export function paintFlatPlunge(
   ]);
 }
 
+/**
+ * Whether the galaxy's canvas still holds its picture. The smear copies the canvas, which is only possible when its host
+ * kept the drawing buffer (`preserveDrawingBuffer`, set by `GalaxyStage`): a canvas that did not reads as nothing at
+ * all (every byte 0), and copying it would draw a blank. So a few pixels of it are read first, on a small 2D canvas.
+ * The answer is kept per source (asked again after 200 ms while it is "no", after 2 s while it is "yes"), because
+ * reading a GPU canvas back is not free. Where it cannot be asked (no 2D canvas), the smear goes ahead.
+ */
+const PROBE_SIDE = 4;
+let probe: CanvasRenderingContext2D | null | undefined;
+const probed = new WeakMap<object, { readonly atMs: number; readonly holds: boolean }>();
+export function holdsPicture(source: CanvasImageSource, nowMs: number): boolean {
+  const known = probed.get(source);
+  if (known !== undefined && nowMs - known.atMs < (known.holds ? 2000 : 200)) return known.holds;
+  if (probe === undefined) {
+    const canvas = document.createElement('canvas');
+    canvas.width = PROBE_SIDE;
+    canvas.height = PROBE_SIDE;
+    probe = canvas.getContext('2d', { willReadFrequently: true });
+  }
+  if (probe === null) return true;
+  probe.clearRect(0, 0, PROBE_SIDE, PROBE_SIDE);
+  probe.drawImage(source, 0, 0, PROBE_SIDE, PROBE_SIDE);
+  const { data } = probe.getImageData(0, 0, PROBE_SIDE, PROBE_SIDE);
+  let holds = false;
+  for (let at = 0; at < data.length && !holds; at += 1) holds = data[at] !== 0;
+  probed.set(source, { atMs: nowMs, holds });
+  return holds;
+}
+
 /** Copies of what is under (the galaxy's own canvas), each larger about the hole's centre and faint: the frame smeared toward it. */
 function paintSmear(
   ctx: CanvasRenderingContext2D,
@@ -143,7 +172,6 @@ function drawFaces(
   mark: ShipMark,
   faces: readonly SolidFace[],
 ): void {
-  const colour = (hex: string): string => reddened(hex, mark.redden);
   ctx.save();
   ctx.translate(x, y);
   if (mark.stretch !== 1 || mark.squeeze !== 1) {
@@ -160,10 +188,12 @@ function drawFaces(
     ctx.moveTo(face.points[0]!, face.points[1]!);
     for (let at = 2; at < face.points.length; at += 2) ctx.lineTo(face.points[at]!, face.points[at + 1]!);
     ctx.closePath();
-    ctx.fillStyle = colour(face.fill);
+    const fill = reddened(face.fill, mark.redden);
+    ctx.fillStyle = fill;
     ctx.fill();
     ctx.lineWidth = face.rimWidth;
-    ctx.strokeStyle = colour(face.rim);
+    // Most faces' rim is their own colour: reddened once.
+    ctx.strokeStyle = face.rim === face.fill ? fill : reddened(face.rim, mark.redden);
     ctx.stroke();
   }
   ctx.restore();
@@ -221,7 +251,7 @@ export interface FallPaint {
   readonly time: number;
   readonly hole: HolePaint;
   readonly ships: readonly ShipMark[];
-  /** The galaxy's own canvas, to smear; null where it cannot be read. */
+  /** The galaxy's own canvas, to smear; null where it cannot be read. It must keep its drawing buffer, or the smear skips itself. */
   readonly smearFrom: CanvasImageSource | null;
   readonly smear: boolean;
 }
@@ -234,7 +264,10 @@ export interface FallPaint {
 export function paintFall(ctx: CanvasRenderingContext2D, input: FallPaint): void {
   const { width, height, moment, hole, time } = input;
   ctx.clearRect(0, 0, width, height);
-  const smear = input.smear && input.smearFrom !== null ? fallSmear(moment) : null;
+  const smear =
+    input.smear && input.smearFrom !== null && holdsPicture(input.smearFrom, performance.now())
+      ? fallSmear(moment)
+      : null;
   if (smear !== null && input.smearFrom !== null) paintSmear(ctx, width, height, hole, input.smearFrom, smear);
   if (moment.step === 'in') {
     const arcs = fallStreaks(moment.q, time, hole.radius);

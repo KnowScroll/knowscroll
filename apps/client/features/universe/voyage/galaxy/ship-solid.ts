@@ -98,10 +98,20 @@ interface Quad {
   readonly normal: Vec3;
 }
 
+/** A flame cone: its base radius and its length at full flame (a quadratic's tip is half way to its control point). */
+interface Cone {
+  readonly radius: number;
+  readonly length: number;
+  readonly colour: string;
+}
+
 interface Model {
   readonly body: readonly Quad[];
   readonly fin: readonly (readonly [number, number])[];
   readonly curve: Cubic;
+  readonly flames: readonly Cone[];
+  /** The body's radius at the porthole's height. */
+  readonly surface: number;
 }
 
 let cached: Model | null = null;
@@ -143,49 +153,69 @@ function model(): Model {
       });
     }
   }
-  cached = { body, fin: firstFin(), curve };
+  const flame = SHIP_PATHS.flame.match(/-?\d+(?:\.\d+)?/g)!.map(Number);
+  const inner = SHIP_PATHS.flame2.match(/-?\d+(?:\.\d+)?/g)!.map(Number);
+  const flames: Cone[] = [
+    { radius: (flame[4]! - flame[0]!) / 2, length: (flame[3]! - flame[1]!) / 2, colour: SHIP_COLOURS.flame },
+    { radius: (inner[4]! - inner[0]!) / 2, length: (inner[3]! - inner[1]!) / 2, colour: SHIP_COLOURS.flame2 },
+  ];
+  cached = { body, fin: firstFin(), curve, flames, surface: radiusAt(curve, SHIP_PORTHOLE.y) };
   return cached;
 }
 
-const hex = (value: number): string =>
-  Math.round(clamp(value, 0, 255))
-    .toString(16)
-    .padStart(2, '0');
-const channels = (colour: string): [number, number, number] => [
-  parseInt(colour.slice(1, 3), 16),
-  parseInt(colour.slice(3, 5), 16),
-  parseInt(colour.slice(5, 7), 16),
-];
+const HEX = Array.from({ length: 256 }, (_, value) => value.toString(16).padStart(2, '0'));
+const hex = (value: number): string => HEX[Math.round(clamp(value, 0, 255))]!;
+/** A base colour's channels, read once: a ship has a handful of colours and is shaded thousands of times a second. */
+const channelsOf = new Map<string, readonly [number, number, number]>();
+function channels(colour: string): readonly [number, number, number] {
+  let known = channelsOf.get(colour);
+  if (known === undefined) {
+    known = [parseInt(colour.slice(1, 3), 16), parseInt(colour.slice(3, 5), 16), parseInt(colour.slice(5, 7), 16)];
+    channelsOf.set(colour, known);
+  }
+  return known;
+}
 
 /** A surface colour under the hole's light: ambient plus warm diffuse by `diffuse` (0 to 1), and a white shine by `shine`. */
 function shaded(colour: string, diffuse: number, shine: number): string {
-  const base = channels(colour);
-  const out = base.map((value, at) => value * (AMBIENT[at]! + diffuse * WARM[at]!) + 255 * shine);
-  return `#${out.map(hex).join('')}`;
+  const [red, green, blue] = channels(colour);
+  return `#${hex(red * (AMBIENT[0] + diffuse * WARM[0]) + 255 * shine)}${hex(green * (AMBIENT[1] + diffuse * WARM[1]) + 255 * shine)}${hex(blue * (AMBIENT[2] + diffuse * WARM[2]) + 255 * shine)}`;
 }
 
-/** A turn about the long axis, then a tip of the nose toward (+) or away from the viewer, then the eye's perspective. */
-function turner(pose: SolidPose): {
-  readonly place: (point: Vec3) => { x: number; y: number; z: number };
-  readonly turn: (vector: Vec3) => Vec3;
-} {
+/** The sines and cosines of the fourteen steps round a ring, worked once. */
+const RING_SIN = Array.from({ length: SEGMENTS }, (_, segment) => Math.sin((segment / SEGMENTS) * Math.PI * 2));
+const RING_COS = Array.from({ length: SEGMENTS }, (_, segment) => Math.cos((segment / SEGMENTS) * Math.PI * 2));
+
+/**
+ * Where points go for one pose: a turn about the long axis, then a tip of the nose toward (+) or away from the viewer,
+ * then the eye's perspective. A point is written into a caller's buffer as x, y, z, so a frame makes no object for each.
+ */
+function turner(pose: SolidPose) {
   const cr = Math.cos(pose.roll);
   const sr = Math.sin(pose.roll);
   const cp = Math.cos(pose.pitch);
   const sp = Math.sin(pose.pitch);
-  const turn = ([x, y, z]: Vec3): Vec3 => {
-    // About the long axis (y): x and z turn.
-    const rx = x * cr + z * sr;
-    const rz = -x * sr + z * cr;
-    // About the cross axis (x): the nose (y negative) comes toward the viewer for a positive pitch.
-    return [rx, y * cp + rz * sp, -y * sp + rz * cp];
-  };
   return {
-    turn,
-    place: (point) => {
-      const [x, y, z] = turn(point);
-      const scale = EYE / Math.max(EYE * 0.2, EYE - z);
-      return { x: x * scale, y: y * scale, z };
+    /** A direction turned by the pose (no perspective), written to `out[at..at+2]`. */
+    turn: (x: number, y: number, z: number, out: Float64Array, at: number): void => {
+      // About the long axis (y): x and z turn.
+      const rx = x * cr + z * sr;
+      const rz = -x * sr + z * cr;
+      // About the cross axis (x): the nose (y negative) comes toward the viewer for a positive pitch.
+      out[at] = rx;
+      out[at + 1] = y * cp + rz * sp;
+      out[at + 2] = -y * sp + rz * cp;
+    },
+    /** A point turned and seen in perspective, written to `out[at..at+2]` (its depth is `z`). */
+    place: (x: number, y: number, z: number, out: Float64Array, at: number): void => {
+      const rx = x * cr + z * sr;
+      const rz = -x * sr + z * cr;
+      const ty = y * cp + rz * sp;
+      const tz = -y * sp + rz * cp;
+      const scale = EYE / Math.max(EYE * 0.2, EYE - tz);
+      out[at] = rx * scale;
+      out[at + 1] = ty * scale;
+      out[at + 2] = tz;
     },
   };
 }
@@ -195,111 +225,133 @@ interface Drawn {
   readonly face: SolidFace;
 }
 
+/** Buffers one call works in, made once: a frame's four ships are made one after the other, never together. */
+const ring = new Float64Array(SEGMENTS * 3);
+const spot = new Float64Array(3);
+const corner = new Float64Array(12);
+const normal = new Float64Array(3);
+
+/** The points of the first `count` placed corners of `buffer` as x, y pairs. */
+function flat(buffer: Float64Array, count: number): number[] {
+  const points = new Array<number>(count * 2);
+  for (let at = 0; at < count; at += 1) {
+    points[at * 2] = buffer[at * 3]!;
+    points[at * 2 + 1] = buffer[at * 3 + 1]!;
+  }
+  return points;
+}
+
 /**
  * The ship's polygons for a pose, back to front. The body is a ring of facets (those turned away from the viewer are not
  * made), with the porthole on its surface, four fins and the flame behind; every colour is the art's, lit.
  */
 export function shipSolid(pose: SolidPose): SolidFace[] {
-  const { body, fin, curve } = model();
+  const { body, fin, flames, surface } = model();
   const { place, turn } = turner(pose);
   const heading = Math.hypot(pose.light.x, pose.light.y) || 1;
-  const light: Vec3 = [(pose.light.x / heading) * 0.8, (pose.light.y / heading) * 0.8, 0.45];
-  const lightLength = Math.hypot(...light);
-  const towards: Vec3 = [light[0] / lightLength, light[1] / lightLength, light[2] / lightLength];
-  const half: Vec3 = (() => {
-    // Half way between the light and the eye (0, 0, 1): where a shine is brightest.
-    const x = towards[0];
-    const y = towards[1];
-    const z = towards[2] + 1;
-    const length = Math.hypot(x, y, z);
-    return [x / length, y / length, z / length];
-  })();
-  const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const lx = (pose.light.x / heading) * 0.8;
+  const ly = (pose.light.y / heading) * 0.8;
+  const lightLength = Math.hypot(lx, ly, 0.45);
+  const tx = lx / lightLength;
+  const ty = ly / lightLength;
+  const tz = 0.45 / lightLength;
+  // Half way between the light and the eye (0, 0, 1): where a shine is brightest.
+  const halfLength = Math.hypot(tx, ty, tz + 1);
+  const hx = tx / halfLength;
+  const hy = ty / halfLength;
+  const hz = (tz + 1) / halfLength;
   const lit = clamp(pose.lit);
   const drawn: Drawn[] = [];
   const hairline = 0.45;
-  const push = (
-    depth: number,
-    points: readonly { x: number; y: number }[],
-    fill: string,
-    rimWidth = hairline,
-  ): void => {
-    drawn.push({ depth, face: { points: points.flatMap((point) => [point.x, point.y]), fill, rim: fill, rimWidth } });
+  const push = (depth: number, points: number[], fill: string, rim: string, rimWidth: number): void => {
+    drawn.push({ depth, face: { points, fill, rim, rimWidth } });
   };
 
   // The flame, behind the tail: a cone, then a smaller brighter one in it. It glows by itself, so the light does not touch it.
   if (pose.flame > 0.02) {
     const root = SHIP_FLAME_ROOT.y - SHIP_BOARD_CENTRE.y;
-    const cone = (radius: number, length: number, colour: string): void => {
-      const ring: Vec3[] = [];
+    for (const cone of flames) {
+      for (let segment = 0; segment < SEGMENTS; segment += 1)
+        place(cone.radius * RING_SIN[segment]!, root, cone.radius * RING_COS[segment]!, ring, segment * 3);
+      place(0, root + cone.length * pose.flame, 0, spot, 0);
+      const tipX = spot[0]!;
+      const tipY = spot[1]!;
+      const tipZ = spot[2]!;
       for (let segment = 0; segment < SEGMENTS; segment += 1) {
-        const a = (segment / SEGMENTS) * Math.PI * 2;
-        ring.push([radius * Math.sin(a), root, radius * Math.cos(a)]);
+        const left = segment * 3;
+        const right = ((segment + 1) % SEGMENTS) * 3;
+        push(
+          (ring[left + 2]! + ring[right + 2]! + tipZ) / 3 - 0.2,
+          [ring[left]!, ring[left + 1]!, ring[right]!, ring[right + 1]!, tipX, tipY],
+          cone.colour,
+          cone.colour,
+          0.3,
+        );
       }
-      const tip: Vec3 = [0, root + length * pose.flame, 0];
-      const tipAt = place(tip);
-      for (let segment = 0; segment < SEGMENTS; segment += 1) {
-        const left = place(ring[segment]!);
-        const right = place(ring[(segment + 1) % SEGMENTS]!);
-        push((left.z + right.z + tipAt.z) / 3 - 0.2, [left, right, tipAt], colour, 0.3);
-      }
-    };
-    const flame = SHIP_PATHS.flame.match(/-?\d+(?:\.\d+)?/g)!.map(Number);
-    const inner = SHIP_PATHS.flame2.match(/-?\d+(?:\.\d+)?/g)!.map(Number);
-    // A quadratic's tip is half way to its control point.
-    cone((flame[4]! - flame[0]!) / 2, (flame[3]! - flame[1]!) / 2, SHIP_COLOURS.flame);
-    cone((inner[4]! - inner[0]!) / 2, (inner[3]! - inner[1]!) / 2, SHIP_COLOURS.flame2);
+    }
   }
 
   // The fins: a flat fin at each quarter turn, lit on whichever face looks at the light.
   for (let quarter = 0; quarter < 4; quarter += 1) {
     const turnOf = (quarter * Math.PI) / 2;
-    const placed = fin.map(([radius, y]) =>
-      place([radius * Math.sin(turnOf), y - SHIP_BOARD_CENTRE.y, radius * Math.cos(turnOf)]),
-    );
-    const normal = turn([Math.cos(turnOf), 0, -Math.sin(turnOf)]);
-    const diffuse = Math.abs(dot(normal, towards)) * lit;
-    push(
-      placed.reduce((sum, point) => sum + point.z, 0) / placed.length,
-      placed,
-      shaded(SHIP_COLOURS.fins, diffuse, 0),
-    );
+    const sine = Math.sin(turnOf);
+    const cosine = Math.cos(turnOf);
+    for (let at = 0; at < 3; at += 1)
+      place(fin[at]![0] * sine, fin[at]![1] - SHIP_BOARD_CENTRE.y, fin[at]![0] * cosine, corner, at * 3);
+    turn(cosine, 0, -sine, normal, 0);
+    const diffuse = Math.abs(normal[0]! * tx + normal[1]! * ty + normal[2]! * tz) * lit;
+    const fill = shaded(SHIP_COLOURS.fins, diffuse, 0);
+    push((corner[2]! + corner[5]! + corner[8]!) / 3, flat(corner, 3), fill, fill, hairline);
   }
 
   // The body: every facet that looks toward the viewer, lit by the hole.
   for (const quad of body) {
-    const normal = turn(quad.normal);
-    if (normal[2] < -0.12) continue;
-    const corners = quad.corners.map(place);
-    const diffuse = Math.max(0, dot(normal, towards)) * lit;
-    const shine = quad.colour === SHIP_COLOURS.body ? 0.55 * lit * Math.pow(Math.max(0, dot(normal, half)), 18) : 0;
-    push(corners.reduce((sum, corner) => sum + corner.z, 0) / 4, corners, shaded(quad.colour, diffuse, shine));
+    turn(quad.normal[0], quad.normal[1], quad.normal[2], normal, 0);
+    if (normal[2]! < -0.12) continue;
+    for (let at = 0; at < 4; at += 1) {
+      const point = quad.corners[at]!;
+      place(point[0], point[1], point[2], corner, at * 3);
+    }
+    const diffuse = Math.max(0, normal[0]! * tx + normal[1]! * ty + normal[2]! * tz) * lit;
+    const shine =
+      quad.colour === SHIP_COLOURS.body
+        ? 0.55 * lit * Math.pow(Math.max(0, normal[0]! * hx + normal[1]! * hy + normal[2]! * hz), 18)
+        : 0;
+    const fill = shaded(quad.colour, diffuse, shine);
+    push((corner[2]! + corner[5]! + corner[8]! + corner[11]!) / 4, flat(corner, 4), fill, fill, hairline);
   }
 
   // The porthole: a disc laid on the body's side, facing the viewer at roll 0, seen only while it faces round enough.
   const hole = SHIP_PORTHOLE;
-  const surface = radiusAt(curve, hole.y);
-  const rim: { x: number; y: number; z: number }[] = [];
-  for (let step = 0; step < 14; step += 1) {
-    const angle = (step / 14) * Math.PI * 2;
-    const turnOf = (hole.radius * Math.cos(angle)) / surface;
-    rim.push(
-      place([
+  turn(0, 0, 1, normal, 0);
+  const facing = normal[2]!;
+  if (facing > 0.25) {
+    const points = new Array<number>(28);
+    for (let step = 0; step < 14; step += 1) {
+      const angle = (step / 14) * Math.PI * 2;
+      const turnOf = (hole.radius * Math.cos(angle)) / surface;
+      place(
         surface * 1.02 * Math.sin(turnOf),
         hole.y + hole.radius * Math.sin(angle) - SHIP_BOARD_CENTRE.y,
         surface * 1.02 * Math.cos(turnOf),
-      ]),
-    );
-  }
-  const facing = turn([0, 0, 1])[2];
-  if (facing > 0.25) {
-    const centre = place([0, hole.y - SHIP_BOARD_CENTRE.y, surface * 1.02]);
-    const diffuse = Math.max(0, dot(turn([0, 0, 1]), towards)) * lit;
+        spot,
+        0,
+      );
+      points[step * 2] = spot[0]!;
+      points[step * 2 + 1] = spot[1]!;
+    }
+    place(0, hole.y - SHIP_BOARD_CENTRE.y, surface * 1.02, spot, 0);
+    const depth = spot[2]!;
+    const diffuse = Math.max(0, normal[0]! * tx + normal[1]! * ty + normal[2]! * tz) * lit;
     drawn.push({
-      depth: centre.z + 0.3,
+      depth: depth + 0.3,
       face: {
-        points: rim.flatMap((point) => [point.x, point.y]),
-        fill: shaded(SHIP_COLOURS.porthole, diffuse, 0.2 * lit * Math.pow(Math.max(0, dot(turn([0, 0, 1]), half)), 12)),
+        points,
+        fill: shaded(
+          SHIP_COLOURS.porthole,
+          diffuse,
+          0.2 * lit * Math.pow(Math.max(0, normal[0]! * hx + normal[1]! * hy + normal[2]! * hz), 12),
+        ),
         rim: shaded(SHIP_COLOURS.portholeRim, diffuse * 0.5, 0),
         rimWidth: hole.rim * lerp(0.5, 1, facing),
       },

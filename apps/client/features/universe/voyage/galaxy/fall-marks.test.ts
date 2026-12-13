@@ -192,4 +192,31 @@ describe('the ship', () => {
     expect(g).toBeGreaterThan(b!);
     expect(Math.max(r!, g!, b!)).toBeLessThan(0xfa);
   });
+
+  it('reddens each colour to the same value as before it was worked out without temporary lists', () => {
+    const colours = ['#FAF8F0', '#FF8A3D', '#3D8BEA', '#1F2A44', '#000000'];
+    const got = colours.flatMap((colour) => [0, 0.2, 0.5, 1].map((amount) => reddened(colour, amount)));
+    expect(got).toEqual([
+      '#FAF8F0',
+      '#e4dcd4',
+      '#c2978a',
+      '#8a4d40',
+      '#FF8A3D',
+      '#e67c38',
+      '#b65d36',
+      '#75382b',
+      '#3D8BEA',
+      '#3f7ccd',
+      '#695d78',
+      '#74372a',
+      '#1F2A44',
+      '#24273c',
+      '#4f2829',
+      '#5e2114',
+      '#000000',
+      '#080201',
+      '#3b1007',
+      '#54170a',
+    ]);
+  });
 });

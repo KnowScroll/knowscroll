@@ -162,6 +162,18 @@ describe('Back and Escape', () => {
     expect(harness.exits).toEqual([]);
   });
 
+  it('ends once when Back and the jet end it in the same frame, before the screen has taken either', async () => {
+    const { harness, hook, at } = await setup();
+    await act(() => hook.result.current.begin(GALAXY));
+    const flight = hook.result.current.run!.plan!.seconds;
+    await at(10 + flight + 1);
+    await act(() => {
+      hook.result.current.back();
+      hook.result.current.back();
+    });
+    expect(harness.exits).toHaveLength(1);
+  });
+
   it("is not the fall's when there is no fall", async () => {
     const { hook } = await setup();
     expect(hook.result.current.back()).toBe(false);

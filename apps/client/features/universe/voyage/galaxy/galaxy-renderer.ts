@@ -276,6 +276,8 @@ export function createGalaxyRenderer(surface: SpaceSurface, world: GalaxyWorld):
   // The camera sees layer 0 only; the sky pass draws the background layer on its own, bent.
   const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, size.width / size.height, 0.01, 1000);
   const skyPass = createSkyPass();
+  // The hole's Einstein ring program compiles now, not on the first frame that shows it mid-flight.
+  skyPass.warm(renderer);
   const boxes = addStarBoxes(scene, context, BACKGROUND_LAYER);
   const boxDriver = createStarBoxes();
   const boxTarget = { driveStars: boxes.set };

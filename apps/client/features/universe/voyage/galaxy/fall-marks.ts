@@ -12,6 +12,8 @@ import { smootherstep } from '../../animation/easing';
 import { clamp, frac, lerp, smooth } from '../../space/paint';
 import type { FallMoment } from './fall-run';
 
+/** Every byte as two hex digits. */
+const HEX_PAIRS = Array.from({ length: 256 }, (_, value) => value.toString(16).padStart(2, '0'));
 const GOLDEN_RATIO = 0.6180339887;
 const GOLDEN_ANGLE = (137.50776405 * Math.PI) / 180;
 
@@ -307,12 +309,13 @@ export function pullShips(q: number, holePx: number, time: number): ShipMark[] {
  */
 export function reddened(hex: string, redden: number): string {
   if (redden <= 0) return hex;
-  const channel = (at: number): number => parseInt(hex.slice(at, at + 2), 16);
-  const grey = (channel(1) + channel(3) + channel(5)) / 3;
-  const toward = [lerp(grey, 255, 0.6), lerp(grey, 70, 0.6), lerp(grey, 30, 0.6)];
+  const red = parseInt(hex.slice(1, 3), 16);
+  const green = parseInt(hex.slice(3, 5), 16);
+  const blue = parseInt(hex.slice(5, 7), 16);
+  const grey = (red + green + blue) / 3;
+  const eased = smootherstep(redden);
   const dim = 1 - 0.45 * redden;
-  const out = [channel(1), channel(3), channel(5)].map((value, index) =>
-    Math.round(clamp(lerp(value, toward[index]!, smootherstep(redden)) * dim, 0, 255)),
-  );
-  return `#${out.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
+  const channel = (value: number, toward: number): string =>
+    HEX_PAIRS[Math.round(clamp(lerp(value, toward, eased) * dim, 0, 255))]!;
+  return `#${channel(red, lerp(grey, 255, 0.6))}${channel(green, lerp(grey, 70, 0.6))}${channel(blue, lerp(grey, 30, 0.6))}`;
 }

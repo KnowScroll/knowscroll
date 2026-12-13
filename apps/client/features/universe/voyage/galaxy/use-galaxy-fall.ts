@@ -74,6 +74,8 @@ export function useGalaxyFall(input: GalaxyFallInput) {
   const [lost, setLost] = useState(false);
   const [slow, setSlow] = useState(false);
   const gaps = useRef<number[]>([]);
+  /** Set the moment a fall ends, before any render: a second tick, key or press in the same frame cannot end it again. */
+  const finished = useRef(false);
   const run = ended ? null : (live ?? input.fixed);
   const latest = useRef({ input, run });
   useEffect(() => {
@@ -102,6 +104,9 @@ export function useGalaxyFall(input: GalaxyFallInput) {
 
   const finish = useCallback(
     (current: FallRun, t: number, to: GalaxyTarget, flash: boolean, after: 'jet' | 'camera') => {
+      // `ended` only shows on the next render, so a second call before it (a tick and a key in one frame) is turned away here.
+      if (finished.current) return;
+      finished.current = true;
       const { input: now } = latest.current;
       const places = now.placesAt(t);
       const hole = { centre: places.galaxy, distance: now.distances.heart };
@@ -157,6 +162,7 @@ export function useGalaxyFall(input: GalaxyFallInput) {
         ? planFallIn(from, camera, input.placesAt(camera.t), input.distances, input.seen(HEART))
         : null;
       gaps.current = [];
+      finished.current = false;
       setSlow(false);
       setLost(false);
       setLook(input.firstLook);
@@ -230,6 +236,11 @@ export function useGalaxyFall(input: GalaxyFallInput) {
   /** The finger has moved `dx` and `dy` points since it landed. */
   const drag = useCallback((dx: number, dy: number): void => setLook(lookByDrag(dragFrom.current, dx, dy)), []);
 
+  /**
+   * One galaxy frame was drawn `gapMs` after the last. The screen hands every frame it draws while it plays, from the
+   * flight in to the hole and the fall's edge as much as the fall itself, and `begin` clears them, so the twelve kept
+   * are the latest frames drawn since "Fall in". When their middle gap is over 80 ms the flat picture takes over.
+   */
   const noteGap = useCallback((gapMs: number): void => {
     gaps.current = withGap(gaps.current, gapMs);
     if (tooSlow(gaps.current)) setSlow(true);
