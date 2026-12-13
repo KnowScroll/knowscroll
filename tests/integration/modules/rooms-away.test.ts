@@ -147,7 +147,14 @@ describe('while you were away (real PostgreSQL, CI fixture model)', () => {
       expect(await awayOf(r.asha, r.roomId)).toMatchObject({
         state: 'preparing',
         since: START.toISOString(),
-        resident: { kind: 'ai', inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic' },
+        resident: {
+          kind: 'ai',
+          residentId: 'r2',
+          role: 'skeptic',
+          name: 'Halley',
+          colour: 'lilac',
+          label: 'AI · Skeptic',
+        },
       });
       // Someone who was not away is owed nothing.
       expect(await awayOf(r.writerOne, r.roomId)).toBeUndefined();
@@ -179,7 +186,7 @@ describe('while you were away (real PostgreSQL, CI fixture model)', () => {
         state: 'ready',
         trigger: 'member_returned',
         decided_by: 'window_open',
-        resident: 'skeptic',
+        resident: 'r2',
         role_version: 'away.1',
         dispatched: true,
         body: TEXT,

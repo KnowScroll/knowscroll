@@ -31,6 +31,8 @@ import {
   contributeQueue,
   feedHeartbeatQueue,
   purgeRoomQueue,
+  sceneDueQueue,
+  scenePassQueue,
   summariseQueue,
   sweepDeletedRoomsQueue,
 } from './modules/rooms/public.js';
@@ -97,6 +99,8 @@ export const releaseQueuesFor = (options: { readonly pageSearch: boolean }) =>
     contributeQueue,
     castDueQueue,
     castPassQueue,
+    sceneDueQueue,
+    scenePassQueue,
     summariseQueue,
     feedHeartbeatQueue,
     purgeRoomQueue,

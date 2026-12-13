@@ -13,7 +13,11 @@ import {
   dayLabel,
   feedAuthorName,
   heldReactions,
+  RESIDENTS_WAIT_LINE,
+  residentsWaiting,
   roomQuoteView,
+  asksAPersonIn,
+  sceneQuietWords,
   type AvailableRoomMessage,
   type OutgoingRoomMessage,
   type PointedAsk,
@@ -25,7 +29,6 @@ import type {
   ConversationContentProjection,
   MessageReactionKind,
   RoomDiscussionSummary,
-  RoomKit,
   RoomMessage,
   ThreadEpisode,
 } from '@knowscroll/contracts';
@@ -171,7 +174,6 @@ function Bubble({
   onOpenSnippet,
   onStartThread,
   onOpenTopic,
-  kit,
   ownPersonId,
   quote,
   onJump,
@@ -185,8 +187,6 @@ function Bubble({
   readonly onOpenSnippet: (messageId: string) => void;
   readonly onStartThread: (messageId: string) => void;
   readonly onOpenTopic: (discussionId: string) => void;
-  /** The room's kit, for the colour of a resident's edge. */
-  readonly kit?: RoomKit | undefined;
   readonly ownPersonId: string | undefined;
   /** What this message answers, when it is a reply. */
   readonly quote: RoomQuoteView | undefined;
@@ -206,7 +206,7 @@ function Bubble({
         onLongPress={onActions}
       />
     );
-  const words = (text: string) => mentionedWords(text, message.mentions, { onOwnBubble: mine, ownPersonId, kit });
+  const words = (text: string) => mentionedWords(text, message.mentions, { onOwnBubble: mine, ownPersonId });
   if (body.kind === 'topic')
     return (
       <View style={align}>
@@ -249,7 +249,9 @@ function Bubble({
         style={[
           styles.bubble,
           styles.aiBubble,
-          kit === undefined ? null : { borderLeftColor: residentColourOf(kit, message.author.inhabitant) },
+          // A line that asks the reader in is tinted like any message that names them; the edge stays the resident's own.
+          message.mentionsYou === true ? styles.toMeBubble : null,
+          { borderLeftColor: residentColourOf(message.author.colour) },
           align,
         ]}
         testID="ai-message"
@@ -528,6 +530,7 @@ export function RoomMessages({
               const actions = actionsFor(message, role, ownPersonId);
               const mine = mineOf(message);
               const folded = foldedOf(message);
+              const quietWords = sceneQuietWords(state.messages, state.messages.indexOf(message));
               return (
                 <View
                   key={message.sequence}
@@ -542,6 +545,16 @@ export function RoomMessages({
                       : null,
                   ]}
                 >
+                  {quietWords === undefined ? null : (
+                    <Text
+                      variant="monoXs"
+                      color={ink}
+                      align="center"
+                      testID={`scene-quiet-${String(message.sequence)}`}
+                    >
+                      {quietWords}
+                    </Text>
+                  )}
                   {message.status === 'available' && folded && message.author.kind !== 'person' ? (
                     <FoldedResident
                       name={feedAuthorName(message.author)}
@@ -554,10 +567,11 @@ export function RoomMessages({
                         label={message.author.label}
                         suggestion={message.suggestion}
                         trigger={message.trigger}
+                        asksIn={asksAPersonIn(message)}
                         ask={message.ask}
                         ownPersonId={ownPersonId}
                         kit={state.view?.room.identity?.kit}
-                        inhabitant={message.author.inhabitant}
+                        resident={message.author}
                       />
                     ) : mine ? null : (
                       <View style={styles.nameLine}>
@@ -613,7 +627,6 @@ export function RoomMessages({
                               onOpenSnippet={onOpenSnippet}
                               onStartThread={onStartThread}
                               onOpenTopic={onOpenTopic}
-                              kit={state.view?.room.identity?.kit}
                               ownPersonId={ownPersonId}
                               quote={
                                 message.replyTo === undefined
@@ -718,6 +731,11 @@ export function RoomMessages({
           </View>
         ))}
       </View>
+      {residentsWaiting(state.messages) && state.outgoing.length === 0 ? (
+        <Text variant="monoXs" color={ink} align="center" testID="residents-wait">
+          {RESIDENTS_WAIT_LINE}
+        </Text>
+      ) : null}
       {footer}
       <ReactorSheet
         kind={whoReaction === undefined ? undefined : who?.kind}
@@ -821,7 +839,7 @@ const styles = StyleSheet.create({
   theirBubble: { backgroundColor: content.paper, borderWidth: borderWidth.regular, borderColor: content.ink },
   /** A message that names the reader: the highlight tint with a yellow ring (V6 P05's `.tome`). */
   toMeBubble: { backgroundColor: content.highlight, borderWidth: 2.5, borderColor: content.continue },
-  /** An AI inhabitant's words: a plain bubble with a thick left edge, in the resident's colour when the room has a kit. */
+  /** An AI inhabitant's words: a plain bubble with a thick left edge, in the colour of the resident's cast row. */
   aiBubble: {
     backgroundColor: content.paper,
     borderWidth: borderWidth.regular,

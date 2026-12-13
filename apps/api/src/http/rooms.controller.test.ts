@@ -54,15 +54,15 @@ describe('RoomsController', () => {
           operation: 'inhabitant.ask',
           roomId,
           discussionId,
-          inhabitant: 'skeptic',
+          residentId: 'r2',
           kind: 'ask',
         },
       }),
     );
     const request = await admitted();
-    const input = { version: 'rooms.v1' as const, commandId, roomId, discussionId, inhabitant: 'skeptic' as const };
+    const input = { version: 'rooms.v1' as const, commandId, roomId, discussionId, residentId: 'r2' };
     const answer = await call(controllerOver({ ask }).askInhabitantRoute(request), input);
-    expect(answer).toMatchObject({ operation: 'inhabitant.ask', inhabitant: 'skeptic', kind: 'ask' });
+    expect(answer).toMatchObject({ operation: 'inhabitant.ask', residentId: 'r2', kind: 'ask' });
     expect(ask).toHaveBeenCalledExactlyOnceWith(authority, input);
   });
 

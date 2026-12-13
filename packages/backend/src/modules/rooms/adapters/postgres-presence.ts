@@ -1,6 +1,27 @@
 import { sql } from 'kysely';
 import { sharedTransactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import type { PresenceStore } from '../application/ports.js';
+import { allowanceWindowStart } from '../domain/residents/allowance.js';
+import { residentPresent } from './resident-presence.js';
+
+/**
+ * Adds `ms` to the room's present-time of the UTC day of `now`, in one upsert. A row of an earlier day is replaced, so one row stays
+ * for each room (migration 0146). A beat that falls across midnight counts wholly toward the day it landed in.
+ */
+async function addPresentTime(
+  trx: ReturnType<typeof sharedTransactionOf>,
+  roomId: string,
+  now: Date,
+  ms: number,
+): Promise<void> {
+  const day = allowanceWindowStart(now).toISOString().slice(0, 10);
+  await sql`
+    insert into rooms.room_presence_time (room_id, day, present_ms) values (${roomId}::uuid, ${day}::date, ${Math.round(ms)})
+    on conflict (room_id) do update set
+      present_ms = case when rooms.room_presence_time.day = excluded.day
+        then rooms.room_presence_time.present_ms + excluded.present_ms else excluded.present_ms end,
+      day = excluded.day`.execute(trx);
+}
 
 /**
  * Room presence rows (migration 0069): one lease per member, rewritten by the member's own presence command and
@@ -20,7 +41,11 @@ export const presenceStore: PresenceStore = {
       .values({ room_id: lock.roomId, account_id: accountId, last_seen_at: now })
       .onConflict((conflict) => conflict.columns(['room_id', 'account_id']).doUpdateSet({ last_seen_at: now }))
       .execute();
-    const held = earlier !== undefined && now.getTime() - new Date(earlier.last_seen_at).getTime() < leaseMs;
+    const sinceMs = earlier === undefined ? undefined : now.getTime() - new Date(earlier.last_seen_at).getTime();
+    const held = sinceMs !== undefined && sinceMs < leaseMs;
+    // The person has had the room open since their last beat: that time is earned by the room's residents (the allowance's
+    // person-hours). A lease that had lapsed earns nothing for the gap, and the first beat after one earns nothing yet.
+    if (held && sinceMs > 0) await addPresentTime(trx, lock.roomId, now, sinceMs);
     return held ? 'renewed' : 'began';
   },
 
@@ -85,6 +110,22 @@ export const presenceStore: PresenceStore = {
       .where('presence.room_id', '=', lock.roomId)
       .where('presence.last_seen_at', '>', since)
       .where('member.ended_at', 'is', null)
+      .orderBy('presence.last_seen_at', 'desc')
+      .orderBy('presence.account_id')
+      .limit(limit)
+      .execute();
+    return rows.map((row) => row.account_id);
+  },
+
+  async freshForResidents(lock, since, limit) {
+    const rows = await sharedTransactionOf(lock.shared)
+      .selectFrom('rooms.room_presence as presence')
+      .innerJoin('rooms.members as member', (join) =>
+        join.onRef('member.room_id', '=', 'presence.room_id').onRef('member.account_id', '=', 'presence.account_id'),
+      )
+      .select('presence.account_id')
+      .where('presence.room_id', '=', lock.roomId)
+      .where(residentPresent(since))
       .orderBy('presence.last_seen_at', 'desc')
       .orderBy('presence.account_id')
       .limit(limit)

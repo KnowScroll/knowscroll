@@ -29,6 +29,7 @@ import {
   seedRoom,
   setPreferences,
   setPresence,
+  earnPresence,
   startTopic,
   startTopicFrom,
   unwrap,
@@ -323,6 +324,9 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     unwrap(await say(residents, person, roomId, general, 'Why do we have seasons at all?'));
     const check = residents.castChecks.at(-1)!;
     residents.clock.now = check.startAfter!;
+    // The person is in the room when the check runs (a resident wakes only while someone is), and the room has earned what it spends.
+    unwrap(await setPresence(residents, person, roomId));
+    await earnPresence(residents, roomId, 100);
     await residents.decide()(check.job);
     const turn = () =>
       residents.db
@@ -420,7 +424,7 @@ describe('idea rooms and erasure (real PostgreSQL)', () => {
     await sql`
       insert into rooms.summaries (summary_id, room_id, window_no, resident, state, covers_from, covers_through, body,
         created_at, settled_at, role_version, prompt_version, model, dispatched)
-      values (${summaryId}::uuid, ${roomId}::uuid, 1, 'skeptic', 'ready', ${from}, ${through},
+      values (${summaryId}::uuid, ${roomId}::uuid, 1, 'r2', 'ready', ${from}, ${through},
         'People compared notes about a claim.', ${through}, ${through}, 'away.1', 'hp2', 'fixture-model-v1', true)`.execute(
       world.db,
     );

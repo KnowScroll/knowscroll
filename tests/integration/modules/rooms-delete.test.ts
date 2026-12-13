@@ -57,7 +57,10 @@ describe('deleting a private room and purging its rows (real PostgreSQL)', () =>
   /** The tables of the `rooms` schema and how many rows each holds. */
   const counts = async (): Promise<Record<string, number>> => {
     const tables = await sql<{ table_name: string }>`
-      select table_name from information_schema.tables where table_schema = 'rooms' order by 1`.execute(world.db);
+      -- The days on which the room scope ran out of budget are the world's: no room owns them, so no room purge removes them.
+      select table_name from information_schema.tables where table_schema = 'rooms' and table_name <> 'residents_rest' order by 1`.execute(
+      world.db,
+    );
     const found: Record<string, number> = {};
     for (const { table_name: table } of tables.rows) {
       const row = await sql<{ n: string }>`select count(*)::text as n from ${sql.table(`rooms.${table}`)}`.execute(
@@ -99,6 +102,9 @@ describe('deleting a private room and purging its rows (real PostgreSQL)', () =>
       }),
     );
     unwrap(await setPresence(world, maker, roomId, 'here'));
+    // A second beat a few seconds on: the time between them is time the room was open, and the room adds it up.
+    world.clock.now = new Date(world.clock.now.getTime() + 10_000);
+    unwrap(await setPresence(world, maker, roomId, 'here'));
     unwrap(await world.rooms.createRoomLink(maker.authority, { version, commandId: randomUUID(), roomId }));
     // A second link ended long ago and one revoked: both are rows of the room.
     unwrap(await world.rooms.createRoomLink(one.authority, { version, commandId: randomUUID(), roomId }));
@@ -125,12 +131,13 @@ describe('deleting a private room and purging its rows (real PostgreSQL)', () =>
     await sql`insert into rooms.typing_holds (discussion_id, held_until) values (${general}::uuid, ${later})`.execute(
       db,
     );
-    await sql`insert into rooms.room_cast (room_id, inhabitant, name, position) values (${roomId}::uuid, 'explainer', 'Nova', 1)`.execute(
+    await sql`insert into rooms.room_cast (room_id, resident_id, role, name, voice, interests, colour, written_by, written_at, position)
+      values (${roomId}::uuid, 'r1', 'explainer', 'Nova', 'Explains plainly.', array['Stars'], 'sun', 'library', now(), 1)`.execute(
       db,
     );
     const turnId = randomUUID();
-    await sql`insert into rooms.ai_turns (turn_id, room_id, discussion_id, inhabitant, requested_by_account_id, command_id, state, created_at, settled_at, cause_message_id, trigger, ask_kind, dispatched)
-      values (${turnId}::uuid, ${roomId}::uuid, ${general}::uuid, 'explainer', ${one.accountId}::uuid, ${randomUUID()}::uuid, 'failed', ${now}, ${now}, ${hello.messageId}::uuid, 'asked', 'about', true)`.execute(
+    await sql`insert into rooms.ai_turns (turn_id, room_id, discussion_id, resident_id, requested_by_account_id, command_id, state, created_at, settled_at, cause_message_id, trigger, ask_kind, dispatched)
+      values (${turnId}::uuid, ${roomId}::uuid, ${general}::uuid, 'r1', ${one.accountId}::uuid, ${randomUUID()}::uuid, 'failed', ${now}, ${now}, ${hello.messageId}::uuid, 'asked', 'about', true)`.execute(
       db,
     );
     await sql`insert into rooms.message_snippets (message_id, kind, start_ms, end_ms)
@@ -138,7 +145,7 @@ describe('deleting a private room and purging its rows (real PostgreSQL)', () =>
     await sql`insert into rooms.room_memory (room_id, state, source, turn_id, updated_at)
       values (${roomId}::uuid, 'stale', 'derived', ${turnId}::uuid, ${now})`.execute(db);
     await sql`insert into rooms.summaries (summary_id, room_id, window_no, resident, state, covers_from, covers_through, created_at, settled_at, dispatched)
-      values (${randomUUID()}::uuid, ${roomId}::uuid, 1, 'skeptic', 'stale', ${now}, ${now}, ${now}, ${now}, true)`.execute(
+      values (${randomUUID()}::uuid, ${roomId}::uuid, 1, 'r2', 'stale', ${now}, ${now}, ${now}, ${now}, true)`.execute(
       db,
     );
     const sessionId = randomUUID();

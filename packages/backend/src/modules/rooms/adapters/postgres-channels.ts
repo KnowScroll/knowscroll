@@ -2,7 +2,7 @@ import { sql } from 'kysely';
 import { sharedTransactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import type { ChannelReadFacts } from '../domain/channels.js';
 import type { ChannelStore, FeedFacts } from '../application/ports.js';
-import { inhabitantOf } from './columns.js';
+import { residentIdOf } from './columns.js';
 
 /**
  * Read marks and what they say about a list row (migration 0141). Every method is one explicit query inside the room's lock; none
@@ -64,9 +64,9 @@ export const channelStore: ChannelStore = {
       discussion_id: string;
       created_at: Date | string;
       author_account_id: string | null;
-      inhabitant: string | null;
+      resident_id: string | null;
     }>`
-      select discussion.discussion_id, discussion.created_at, note.author_account_id, note.inhabitant
+      select discussion.discussion_id, discussion.created_at, note.author_account_id, note.resident_id
       from rooms.discussions discussion
       join rooms.messages note on note.discussion_id = discussion.discussion_id and note.sequence = 1
       where discussion.room_id = ${lock.roomId}::uuid and discussion.kind = 'find'
@@ -108,7 +108,7 @@ export const channelStore: ChannelStore = {
         author:
           post.author_account_id !== null
             ? { kind: 'person', accountId: post.author_account_id }
-            : { kind: 'resident', inhabitant: inhabitantOf(post.inhabitant ?? '') },
+            : { kind: 'resident', residentId: residentIdOf(post.resident_id) },
       },
       newestAt: newest === null || newest === undefined ? undefined : new Date(newest),
       readAt,

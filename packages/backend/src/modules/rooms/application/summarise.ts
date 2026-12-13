@@ -8,7 +8,7 @@ import type {
 import type { CheckPersonalOwnerActive, PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
 import { roomAcceptsPosts } from '../domain/membership.js';
 import type { SummariseJob } from '../events.js';
-import { assembleAway } from './away.js';
+import { assembleAway } from './residents/away.js';
 import {
   AWAY_MIN_READABLE,
   AWAY_POLICY_VERSION,
@@ -17,7 +17,7 @@ import {
   awayRole,
   summaryVerdict,
   type SummaryVerdict,
-} from './away-role.js';
+} from './residents/away-role.js';
 import { hasResident, type RoomPorts } from './ports.js';
 
 /** The worker's consumer of `rooms.summarise`. */
@@ -47,7 +47,7 @@ async function prepare(
   const summary = await p.summaries.read(lock, job.summaryId);
   if (summary?.state !== 'queued') return undefined;
   const room = await p.rooms.roomRow(lock);
-  const wanted = roomAcceptsPosts(room.status) && hasResident(room, 'skeptic');
+  const wanted = roomAcceptsPosts(room.status) && hasResident(room, summary.residentId);
   const material = wanted ? await assembleAway(p, scope, lock, { summary, room }) : undefined;
   if (material === undefined || material.messages.length < AWAY_MIN_READABLE) {
     await p.summaries.settle(lock, summary.summaryId, { state: 'failed', at: p.now(), dispatched: false });

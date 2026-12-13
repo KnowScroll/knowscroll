@@ -160,7 +160,6 @@ const RoomCallsSummary = z.strictObject({
   limits: z.strictObject({
     humanMessagesPerTurn: Count,
     roomPerHour: Count,
-    roomPerDay: Count,
     explainerPerHour: Count,
     skepticPerHour: Count,
     skepticPerPersonPerHour: Count,

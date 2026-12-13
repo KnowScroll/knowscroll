@@ -379,8 +379,8 @@ describe('in-app notices for room mentions (real PostgreSQL)', () => {
       await sql`update rooms.discussions set last_sequence = 1, last_change_sequence = 1 where discussion_id = ${room.general}::uuid`.execute(
         world.db,
       );
-      await sql`insert into rooms.messages (discussion_id, sequence, change_sequence, message_id, author_kind, inhabitant, ai_kind, body_text, recorded_at, trigger)
-        values (${room.general}::uuid, 1, 1, ${randomUUID()}::uuid, 'ai', 'skeptic', 'counterexample', 'Careful with that claim.', ${world.clock.now}, 'overstated_claim')`.execute(
+      await sql`insert into rooms.messages (discussion_id, sequence, change_sequence, message_id, author_kind, resident_id, ai_kind, body_text, recorded_at, trigger)
+        values (${room.general}::uuid, 1, 1, ${randomUUID()}::uuid, 'ai', 'r2', 'counterexample', 'Careful with that claim.', ${world.clock.now}, 'overstated_claim')`.execute(
         world.db,
       );
       const dotOf = async (person: Friend) => {

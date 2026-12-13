@@ -567,9 +567,9 @@ describe('people’s posts and votes in the Feed (real PostgreSQL)', () => {
       unwrap(await say(world, lena, roomId, discussionId, 'Another person replies'));
       // A resident speaking on its own, as the router would have left it (labelled fixture row).
       await sql`
-        insert into rooms.messages (message_id, discussion_id, sequence, change_sequence, author_kind, inhabitant, ai_kind,
+        insert into rooms.messages (message_id, discussion_id, sequence, change_sequence, author_kind, resident_id, ai_kind,
           trigger, body_text, recorded_at)
-        select gen_random_uuid(), ${discussionId}::uuid, last_sequence + 1, last_change_sequence + 1, 'ai', 'skeptic',
+        select gen_random_uuid(), ${discussionId}::uuid, last_sequence + 1, last_change_sequence + 1, 'ai', 'r2',
           'counterexample', 'overstated_claim', 'A fixture counterexample', ${world.clock.now}
         from rooms.discussions where discussion_id = ${discussionId}::uuid`.execute(world.db);
       await sql`update rooms.discussions set last_sequence = last_sequence + 1, last_change_sequence = last_change_sequence + 1

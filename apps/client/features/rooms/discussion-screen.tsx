@@ -116,7 +116,8 @@ function askWords(state: RoomDiscussionState, lastAsk: Exclude<AskOutcome, 'aske
   if (lastAsk !== undefined) return ASK_WORDS[lastAsk];
   const unanswered = state.view?.yourAsk;
   if (unanswered === undefined) return undefined;
-  const label = unanswered.inhabitant === 'explainer' ? 'AI · Explainer' : 'AI · Skeptic';
+  const label =
+    state.view?.inhabitants.find((entry) => entry.residentId === unanswered.residentId)?.label ?? 'AI resident';
   return unanswered.outcome === 'nothing_to_add'
     ? `${label} had nothing to add.`
     : `${label} couldn’t answer this time.`;
@@ -227,7 +228,6 @@ function ReadyDiscussion({
     ),
     inhabitants: view.inhabitants,
     you: member?.you,
-    kit: view.room.identity?.kit,
   });
   // Showing the channel moves the person's read mark on, so its dot in the list goes (and comes back for what arrives after).
   const channels = workspace?.channels;
@@ -323,7 +323,7 @@ function ReadyDiscussion({
   const startingWords =
     starting?.status === 'available' && starting.body.kind === 'text' ? starting.body.text : undefined;
   const topicMap = new Map((topics ?? []).map((topic) => [topic.discussionId, topic]));
-  const skeptic = view.inhabitants.find((entry) => entry.inhabitant === 'skeptic');
+  const skeptic = view.inhabitants.find((entry) => entry.role === 'skeptic');
   const startThread = (messageId: string) =>
     void roomController.startDiscussion({ kind: 'message', discussionId, messageId }).then((created) => {
       if (created !== undefined) afterPendingBack(() => router.push(discussionHref(roomId, created)));

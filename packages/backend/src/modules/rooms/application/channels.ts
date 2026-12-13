@@ -14,7 +14,7 @@ import type { z } from 'zod';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
 import { channelIsNew, feedIsNew, markTarget } from '../domain/channels.js';
 import { orderTopics } from '../domain/topics.js';
-import { authorsOf } from './feed-authors.js';
+import { authorsOf } from './residents/feed-authors.js';
 import { enterRoom, type EnteredRoom } from './gate.js';
 import {
   ok,

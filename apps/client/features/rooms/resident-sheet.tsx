@@ -45,7 +45,7 @@ export function ResidentSheet({
   const remembered = memoryWords(feed.memory);
   const rhythm = rhythmLines(feed.limits);
   const profile =
-    resident === undefined ? undefined : feed.profiles.find((entry) => entry.inhabitant === resident.inhabitant);
+    resident === undefined ? undefined : feed.profiles.find((entry) => entry.residentId === resident.residentId);
   const muted = feed.aiLevel === 'off';
   const newest = profile?.recent[0];
   return (
@@ -58,9 +58,7 @@ export function ResidentSheet({
       {resident === undefined ? null : (
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <View style={styles.who}>
-            {identity === undefined ? null : (
-              <ResidentMark kit={identity.kit} resident={resident.inhabitant} size={40} />
-            )}
+            {identity === undefined ? null : <ResidentMark kit={identity.kit} resident={resident} size={40} />}
             <View style={styles.whoText}>
               <AiLabel label={resident.label} />
               <Text variant="monoXs" color={content.ink2} testID="resident-made-by">

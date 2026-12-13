@@ -202,7 +202,7 @@ describe('the banner, when a notice goes away', () => {
 describe('words and badges', () => {
   it('says who mentioned the person', () => {
     expect(noticeActorName(notice(1))).toBe('Omar');
-    expect(noticeActorName(notice(1, { actor: { kind: 'resident', residentId: 'explainer' } }))).toBe('A resident');
+    expect(noticeActorName(notice(1, { actor: { kind: 'resident', residentId: 'r2', name: 'Rook' } }))).toBe('Rook');
     expect(noticeActorName(notice(1, { actor: undefined }))).toBe('Someone');
   });
 

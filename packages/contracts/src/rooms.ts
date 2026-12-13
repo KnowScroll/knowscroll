@@ -9,7 +9,7 @@ import {
 } from './conversations.js';
 import { AbuseCategorySchema } from './feedback.js';
 import { CommandIdSchema, UuidSchema } from './ids.js';
-import { RoomIdentitySchema, RoomKitDraftSchema } from './room-identity.js';
+import { ResidentColourSchema, RoomIdentitySchema, RoomKitDraftSchema } from './room-identity.js';
 import {
   LeaveQuestionSchema,
   QuestionLeftAcceptanceSchema,
@@ -119,9 +119,15 @@ export type RoomStatus = z.infer<typeof RoomStatusSchema>;
 export const RoomRoleSchema = z.enum(['member', 'moderator']);
 export type RoomRole = z.infer<typeof RoomRoleSchema>;
 
-/** The AI inhabitants a room can have. Their words are suggestions; nothing they say makes content. */
-export const InhabitantIdSchema = z.enum(['explainer', 'skeptic']);
-export type InhabitantId = z.infer<typeof InhabitantIdSchema>;
+/**
+ * The roles an AI resident can play (v6 5.4). A role is fixed behaviour; a room writes the face on top of it. Their words are
+ * suggestions; nothing they say makes content.
+ */
+export const ResidentRoleSchema = z.enum(['explainer', 'skeptic', 'storyteller', 'connector']);
+export type ResidentRole = z.infer<typeof ResidentRoleSchema>;
+/** A resident's ID inside its room: `r1`, `r2` or `r3`. Stable for the life of the room; it means nothing in another room. */
+export const ResidentIdSchema = z.string().regex(/^r[1-9]$/);
+export type ResidentId = z.infer<typeof ResidentIdSchema>;
 /**
  * What an inhabitant's contribution is: an explanation, a challenge to an assumption, a perspective or a counterexample, or
  * a `find`: the short note a resident wrote about a library asset it chose (v3 R-8).
@@ -136,15 +142,22 @@ export const AiContributionKindSchema = z.enum([
 ]);
 export type AiContributionKind = z.infer<typeof AiContributionKindSchema>;
 
-/** The label an inhabitant always carries. Fixed by the role, so no client can show one without it. */
-export const AI_INHABITANT_LABELS = { explainer: 'AI · Explainer', skeptic: 'AI · Skeptic' } as const;
-/** What each inhabitant is for, in the words the room preview shows. */
+/** The label a resident always carries. Fixed by the role, so no client can show one without it. */
+export const AI_INHABITANT_LABELS = {
+  explainer: 'AI · Explainer',
+  skeptic: 'AI · Skeptic',
+  storyteller: 'AI · Storyteller',
+  connector: 'AI · Connector',
+} as const;
+/** What each role is for, in the words a screen shows under a resident's name. */
 export const AI_INHABITANT_BLURBS = {
-  explainer: 'Explores ideas with you',
-  skeptic: 'Offers another perspective',
+  explainer: 'Explains, with finds from the library',
+  skeptic: 'Pushes back when a claim goes too far',
+  storyteller: 'Tells the story behind it',
+  connector: 'Connects it to other things',
 } as const;
 
-/** A resident's own name, from a fixed catalogue (D-163). Never a person's: it always comes with the AI label. */
+/** A resident's own name, written for its room (D-163): one word of two to sixteen letters. Never a person's: it always comes with the AI label. */
 const ResidentName = z.string().min(1).max(24).refine(isPublicLabel);
 
 /** Why a resident spoke on its own. The one-line "why" a screen shows is built from this, never from model text. */
@@ -154,23 +167,36 @@ export const RoomSpeechTriggerSchema = z.enum([
   'overstated_claim',
   'answer_overstated',
   'feed_find',
+  /** One line of a short scene the residents hold while a person is in the room (v6 5.4). */
+  'scene',
+  /** The welcome of an engine room, with one opening question. */
+  'room_opened',
 ]);
 export type RoomSpeechTrigger = z.infer<typeof RoomSpeechTriggerSchema>;
 
 export const RoomInhabitantSchema = z
   .strictObject({
-    inhabitant: InhabitantIdSchema,
+    residentId: ResidentIdSchema,
+    role: ResidentRoleSchema,
     name: ResidentName,
+    colour: ResidentColourSchema,
     label: z.string(),
     blurb: z.string().min(1).max(80),
   })
-  .refine((entry) => entry.label === AI_INHABITANT_LABELS[entry.inhabitant]);
+  .refine((entry) => entry.label === AI_INHABITANT_LABELS[entry.role]);
 export type RoomInhabitant = z.infer<typeof RoomInhabitantSchema>;
 
 /** An AI author. Explicitly not a person: it has no person ID, handle or profile, and always carries its label. */
 export const AiAuthorSchema = z
-  .strictObject({ kind: z.literal('ai'), inhabitant: InhabitantIdSchema, name: ResidentName, label: z.string() })
-  .refine((author) => author.label === AI_INHABITANT_LABELS[author.inhabitant]);
+  .strictObject({
+    kind: z.literal('ai'),
+    residentId: ResidentIdSchema,
+    role: ResidentRoleSchema,
+    name: ResidentName,
+    colour: ResidentColourSchema,
+    label: z.string(),
+  })
+  .refine((author) => author.label === AI_INHABITANT_LABELS[author.role]);
 export type AiAuthor = z.infer<typeof AiAuthorSchema>;
 
 const RoomName = z.string().min(1).max(80).refine(isPublicLabel);
@@ -422,10 +448,13 @@ export const RoomLimitsSchema = z.strictObject({
     perRoomPerDay: z.number().int().positive(),
   }),
   unprompted: z.strictObject({
-    /** One unprompted turn per this many human messages. */
+    /** At most one reply per this many human messages. */
     humanMessagesPerTurn: z.number().int().positive(),
     perHour: z.number().int().positive(),
-    perDay: z.number().int().positive(),
+    /** What a room earns for its residents to spend unprompted (v6 5.5): this many turns for each human message... */
+    turnsPerMessage: z.number().min(0).max(24),
+    /** ...and this many for each hour that one person has the room open. A day of the room is bounded by what it earned, not by a number. */
+    turnsPerPersonHour: z.number().min(0).max(24),
     explainerPerHour: z.number().int().positive(),
     skepticPerHour: z.number().int().positive(),
   }),
@@ -562,7 +591,8 @@ export type RoomFeedPost = z.infer<typeof RoomFeedPostSchema>;
  * reader whose AI is Off, `lastAt`, `nextAfter` and `recent` are left out (D-249, D-276).
  */
 export const RoomResidentProfileSchema = z.strictObject({
-  inhabitant: InhabitantIdSchema,
+  residentId: ResidentIdSchema,
+  role: ResidentRoleSchema,
   madeBy: z.literal('KnowScroll'),
   caresAbout: z.array(z.string().min(1).max(40)).min(1).max(4),
   /** When the room it lives in was made. */
@@ -677,6 +707,8 @@ export const RoomViewSchema = z.discriminatedUnion('status', [
     lastMessageAt: z.iso.datetime().optional(),
     /** The bounds on what the room's AI may do, for the room menu. Absent in a room that has no AI (a private room). */
     limits: RoomLimitsSchema.optional(),
+    /** The room's residents have spent the day's budget and speak unprompted nowhere until it is over: "Residents are resting today". Absent otherwise. */
+    residentsResting: z.literal(true).optional(),
     /** Who looks after a private room (its maker, or the member the role passed to); absent in any other kind of room. */
     maker: PublicPersonRefSchema.optional(),
     /** For a private room: whether any member may invite (the maker always may). Absent in any other room. */
@@ -1187,8 +1219,10 @@ export const ReadDiscussionSchema = z.strictObject({
 
 /** What the person can ask of an inhabitant right now. `resting` is the room's or the person's daily bound. */
 export const RoomInhabitantStatusSchema = z.strictObject({
-  inhabitant: InhabitantIdSchema,
+  residentId: ResidentIdSchema,
+  role: ResidentRoleSchema,
   name: ResidentName,
+  colour: ResidentColourSchema,
   label: z.string(),
   blurb: z.string().min(1).max(80),
   ask: z.enum(['available', 'preparing', 'resting', 'paused']),
@@ -1237,7 +1271,7 @@ export const DiscussionViewSchema = z.discriminatedUnion('status', [
       inhabitants: z.array(RoomInhabitantStatusSchema).max(4),
       /** The caller's own last ask that ended without a contribution, so the screen can say so. */
       yourAsk: z
-        .strictObject({ inhabitant: InhabitantIdSchema, outcome: z.enum(['nothing_to_add', 'could_not_answer']) })
+        .strictObject({ residentId: ResidentIdSchema, outcome: z.enum(['nothing_to_add', 'could_not_answer']) })
         .optional(),
       latestMessageSequence: Counter,
       messages: Messages,
@@ -1436,7 +1470,7 @@ export const RoomStationsSchema = z.strictObject({
 /**
  * Asks a labelled AI inhabitant to contribute to a discussion. The answer is a queued request: the
  * contribution, if any, arrives later as an ordinary message the discussion reads. A plain ask names the
- * resident (`inhabitant`); a challenge, the other side or an ask about a message names the message (`about`),
+ * resident (`residentId`); a challenge, the other side or an ask about a message names the message (`about`),
  * and the kind decides the resident: the Skeptic tests or argues against it, the Explainer answers it. The ask is
  * bounded per person and hour and per room and day, apart from the unprompted caps; nothing an inhabitant says
  * starts production.
@@ -1446,16 +1480,16 @@ export const AskInhabitantSchema = z
     ...Command,
     roomId: UuidSchema,
     discussionId: UuidSchema,
-    inhabitant: InhabitantIdSchema.optional(),
+    residentId: ResidentIdSchema.optional(),
     about: z.strictObject({ kind: z.enum(['challenge', 'other_side', 'about']), messageId: UuidSchema }).optional(),
   })
-  .refine((command) => (command.inhabitant === undefined) !== (command.about === undefined));
+  .refine((command) => (command.residentId === undefined) !== (command.about === undefined));
 export const InhabitantAskAcceptanceSchema = z.strictObject({
   ...Receipt,
   operation: z.literal('inhabitant.ask'),
   roomId: UuidSchema,
   discussionId: UuidSchema,
-  inhabitant: InhabitantIdSchema,
+  residentId: ResidentIdSchema,
   kind: RoomAskKindSchema,
 });
 

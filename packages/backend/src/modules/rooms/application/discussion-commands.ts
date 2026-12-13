@@ -19,14 +19,14 @@ import type { z } from 'zod';
 import type { SnippetAnchorInput, StoredSnippetAnchor } from '../../content/public.js';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
 import { planReaction, resolveReplyTarget, type ReactionStore } from '../../messages/public.js';
-import { NOT_COVERED_LINE } from '../domain/answer-support.js';
+import { NOT_COVERED_LINE } from '../domain/residents/answer-support.js';
 import { closesAtOf, debateStartProblem } from '../domain/debate.js';
 import { roomAcceptsPosts } from '../domain/membership.js';
 import { titleFrom } from '../domain/titles.js';
 import { usefulRefusal } from '../domain/useful.js';
 import { usefulEarnsStar } from '../domain/sky.js';
-import { askDecisionFor, queueAsk } from './ask-turn.js';
-import { scheduleCastCheck } from './cast-schedule.js';
+import { askDecisionFor, queueAsk } from './residents/ask-turn.js';
+import { scheduleCastCheck } from './residents/cast-schedule.js';
 import { receiptBase, runCommand } from './command.js';
 import { isGreetingOnly } from './greetings.js';
 import { askedResident, recordMentionNotices, storedMentionsOf } from './mentions.js';
@@ -317,19 +317,19 @@ export function makeDiscussionCommands(p: RoomPorts) {
             const latest = previous.at(-1);
             const beforeLatest = previous.at(-2);
             const answeredAsk =
-              latest?.inhabitant === undefined || latest.inhabitant === null
+              latest?.residentId === undefined || latest.residentId === null
                 ? undefined
                 : (await p.ai.askedFor(lock, [latest.messageId])).get(latest.messageId);
             // Only the original asker continuing a recent resident answer is implicitly addressing it.
             const followUp =
-              latest?.inhabitant !== null &&
-              latest?.inhabitant !== undefined &&
+              latest?.residentId !== null &&
+              latest?.residentId !== undefined &&
               !latest.hidden &&
               beforeLatest?.hidden === false &&
               latest.text !== NOT_COVERED_LINE &&
               answeredAsk?.byAccountId === owner.accountId &&
               now.getTime() - latest.recordedAt.getTime() <= 10 * 60_000
-                ? latest.inhabitant
+                ? latest.residentId
                 : undefined;
             const stored = await p.discussions.append(lock, command.discussionId, {
               kind: 'person',
@@ -375,7 +375,7 @@ export function makeDiscussionCommands(p: RoomPorts) {
                 if (decision === 'allowed')
                   await queueAsk(p, scope, lock, {
                     kind: mention === undefined ? 'about' : 'mention',
-                    inhabitant: mention ?? followUp!,
+                    residentId: mention ?? followUp!,
                     roomId: command.roomId,
                     discussionId: command.discussionId,
                     causeMessageId: messageId,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CAST } from '../domain/cast.js';
+import { LIBRARY_CAST as DEFAULT_CAST } from './library-rooms.js';
 import type { NewNotice } from '../../notices/public.js';
 import type { NotifySetting } from '../domain/membership.js';
 import {
@@ -10,8 +10,8 @@ import {
   type MentionNoticeReads,
 } from './mentions.js';
 
-const NOVA = { kind: 'resident', residentId: 'explainer' } as const;
-const HALLEY = { kind: 'resident', residentId: 'skeptic' } as const;
+const NOVA = { kind: 'resident', residentId: 'r1' } as const;
+const HALLEY = { kind: 'resident', residentId: 'r2' } as const;
 
 /** Members of a room by handle, and which of them are still in it: the two reads a send makes. */
 function lookupsOver(people: Record<string, string>, current: readonly string[]) {
@@ -63,7 +63,7 @@ describe('the mentions a message stores', () => {
 
   it('resolves no resident in a room without that cast member', async () => {
     const { lookups } = lookupsOver({}, []);
-    const cast = DEFAULT_CAST.filter((member) => member.inhabitant === 'skeptic');
+    const cast = DEFAULT_CAST.filter((member) => member.role === 'skeptic');
     expect(await storedMentionsOf('@Nova @Halley', cast, lookups)).toEqual([{ ...HALLEY, start: 6, length: 7 }]);
   });
 
@@ -95,14 +95,14 @@ describe('the resident a message asks', () => {
   it('is the first resident named, whatever people are named around it', async () => {
     const { lookups } = lookupsOver({ mira: 'a1' }, ['a1']);
     const stored = await storedMentionsOf('@mira, @Halley and @Nova, both of you', DEFAULT_CAST, lookups);
-    expect(askedResident(stored, DEFAULT_CAST)).toBe('skeptic');
+    expect(askedResident(stored, DEFAULT_CAST)).toBe('r2');
   });
 
   it('is none for people only, and for a name the cast does not have', async () => {
     const { lookups } = lookupsOver({ mira: 'a1' }, ['a1']);
     expect(askedResident(await storedMentionsOf('@mira hi', DEFAULT_CAST, lookups), DEFAULT_CAST)).toBeUndefined();
     expect(askedResident([], DEFAULT_CAST)).toBeUndefined();
-    expect(askedResident([{ kind: 'resident', residentId: 'skeptic', start: 0, length: 7 }], [])).toBeUndefined();
+    expect(askedResident([{ kind: 'resident', residentId: 'r2', start: 0, length: 7 }], [])).toBeUndefined();
   });
 
   it('names no one for an address, a longer word or a name the room does not have', async () => {
@@ -180,7 +180,7 @@ describe('the notices a message with mentions leaves', () => {
     const { reads, asked, recorded } = world({ a1: 'mentions' });
     await recordMentionNotices(reads, {
       ...place,
-      mentions: [{ kind: 'resident', residentId: 'explainer', start: 0, length: 6 }],
+      mentions: [{ kind: 'resident', residentId: 'r1', start: 0, length: 6 }],
     });
     expect(recorded).toEqual([]);
     expect(asked.blockers).toEqual([]);

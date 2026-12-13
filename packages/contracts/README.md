@@ -1467,6 +1467,19 @@ Rooms also carries `conversation_starter` as an unprompted speech trigger (D-396
 shape and AI-level visibility rules. Readers must recognise this trigger to display a starter; no member identity,
 prompt or model reasoning is added to the wire. The backend rooms README owns admission and suppression rules.
 
+Rooms v6 (#964, D-496) writes residents per room. `ResidentRoleSchema` is the four roles (`explainer`, `skeptic`, `storyteller`, `connector`), `ResidentIdSchema` a resident's
+ID inside its room (`r1` to `r9`; a room has two or three) and `RESIDENT_COLOURS` the swatch words a resident may wear. `InhabitantIdSchema` is gone. An AI author, a room's resident,
+the resident status of a discussion and a resident's profile carry `residentId` and `role`, and the first three also the `name` and `colour` the room gave it; the label and the
+blurb are fixed by the role (`AI_INHABITANT_LABELS`, `AI_INHABITANT_BLURBS`: "Explains, with finds from the library", "Pushes back when a claim goes too far", "Tells the story
+behind it", "Connects it to other things"). `AskInhabitantSchema` and its acceptance name `residentId`. These shapes are strict, so a client built before them refuses a room that
+carries them until it updates.
+
+Rooms v6 (#964) adds two speech triggers: `scene` (one line of a short exchange between residents while a person is in the room) and
+`room_opened` (an engine room's welcome). `RoomLimits.unprompted` no longer has `perDay` (the 40 a day is gone): it says `turnsPerMessage` and
+`turnsPerPersonHour`, the two rates a room earns its unprompted turns by, next to the hourly ceiling; the member's `RoomView` carries
+`residentsResting: true` while the room scope's day is spent ("Residents are resting today"). A notice's resident actor now carries the
+`name` the resident has in that room. The operator's rooms panel no longer lists a limit per day.
+
 Replies, reactions and mentions in rooms (D-489, `rooms.ts`): `SendRoomMessageSchema` takes an optional `replyTo` (a message
 ID of the same discussion; text messages only). `ReactToRoomMessageSchema` (`POST /v1/rooms/discussions/react`) states the wanted
 state of one of Talk's five kinds (`MessageReactionKindSchema`), and `RoomReactionAcceptanceSchema` (`operation: 'message.react'`)
@@ -1499,6 +1512,6 @@ figure and at most `ROOM_BADGE_COUNT_MAX` = 99 (the client shows "99+"); an invi
 `ROOM_COUNT_AND_ACTIVITY_FIELDS` ("the reader's own unread and mentions, never anyone else's"), and the contract test's detector counts a number
 named `mentions` as a count. `NoticesPageSchema` (`POST /v1/notices/read`, route key `notices.read`) lists the caller's notices newest first, at most
 `NOTICES_PAGE_MAX` = 20, with `next` while there is more; a `NoticeSchema` names the kind, the room (ID and name), for a mention the discussion and message
-number, the actor (a person's public profile, or a resident's ID), the first words of the message while it can still be read (at most
+number, the actor (a person's public profile, or a resident's ID and the name its room gives it), the first words of the message while it can still be read (at most
 `NOTICE_PREVIEW_MAX_CHARS` = 120), when it came and when it was read. `MarkNoticesReadSchema` (`POST /v1/notices/mark-read`) marks the notices named (at
 most `NOTICES_MARK_MAX` = 50) or every mention of one room read; it is private bookkeeping with no receipt. Both routes share Social's closed problem set.

@@ -222,6 +222,13 @@ export {
   type HereView,
 } from './room-presence';
 export {
+  RESIDENTS_RESTING_LINE,
+  RESIDENTS_WAIT_LINE,
+  asksAPersonIn,
+  residentsWaiting,
+  sceneQuietWords,
+} from './room-residents';
+export {
   channelLine,
   createRoomChannels,
   shortAgo,

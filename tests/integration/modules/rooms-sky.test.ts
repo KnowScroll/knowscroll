@@ -151,9 +151,9 @@ describe('the sky (real PostgreSQL)', () => {
       const aiTurn = randomUUID();
       const aiMessage = randomUUID();
       await sql`
-        insert into rooms.messages (message_id, discussion_id, sequence, change_sequence, author_kind, inhabitant, ai_kind,
+        insert into rooms.messages (message_id, discussion_id, sequence, change_sequence, author_kind, resident_id, ai_kind,
           body_text, recorded_at)
-        values (${aiMessage}::uuid, ${question}::uuid, 99, 99, 'ai', 'explainer', 'explanation', 'An explanation',
+        values (${aiMessage}::uuid, ${question}::uuid, 99, 99, 'ai', 'r1', 'explanation', 'An explanation',
           ${world.clock.now})`.execute(world.db);
       void aiTurn;
       expect((await markUseful(world, ravi, roomId, question, aiMessage)).kind).toBe('ok');

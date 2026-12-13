@@ -71,6 +71,8 @@ const NOT_SEEDED = new Set([
   'rooms.room_memory',
   // The same, for what else hangs off a room (a room points at an account now, so these are declared too): they hold the room's cast, look, sky and summaries and no person.
   'rooms.room_cast',
+  // How long people had the room open that day, added over every person: names no account, so the room keeps it.
+  'rooms.room_presence_time',
   'rooms.room_identity',
   'rooms.stars',
   'rooms.constellations',

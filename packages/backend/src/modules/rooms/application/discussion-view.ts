@@ -1,5 +1,4 @@
 import {
-  AI_INHABITANT_LABELS,
   ROOM_REACTION_PEOPLE_MAX,
   type PublicPersonRef,
   type RoomMention,
@@ -9,7 +8,8 @@ import {
 import type { SequenceUnit, StoredSnippetAnchor } from '../../content/public.js';
 import type { PersonalScopeTx } from '../../identity/public.js';
 import { snippetCard } from '../../social/public.js';
-import { nameOf, type CastMember } from '../domain/cast.js';
+import type { CastMember } from '../domain/residents/cast.js';
+import { residentAuthorOf } from './view.js';
 import type { AiLevel } from '../domain/membership.js';
 import { extrasOf } from '../../messages/public.js';
 import { titlesFor } from './discussion-titles.js';
@@ -31,7 +31,7 @@ const keyOf = (ref: ContentRef) => `${ref.assetId}:${String(ref.assetRevision)}`
 /** A message nobody can read any more: a deleted account's, kept so the numbering stays whole. */
 const isTombstone = (row: MessageRow): boolean =>
   row.authorAccountId === null &&
-  row.inhabitant === null &&
+  row.residentId === null &&
   row.text === null &&
   row.content === null &&
   row.topicDiscussionId === null;
@@ -80,12 +80,7 @@ function mentionsOf(row: MessageRow, lookups: ViewLookups, reader: Reader): Room
       return [
         {
           kind: 'resident',
-          resident: {
-            kind: 'ai',
-            inhabitant: mention.residentId,
-            name: nameOf(reader.cast, mention.residentId),
-            label: AI_INHABITANT_LABELS[mention.residentId],
-          },
+          resident: residentAuthorOf(reader.cast, mention.residentId),
           ...place,
         },
       ];
@@ -142,7 +137,7 @@ export function viewRoomMessage(row: MessageRow, lookups: ViewLookups, reader: R
     ...(mentions.length === 0 ? {} : { mentions }),
     ...(mentionsYou ? { mentionsYou: true as const } : {}),
   };
-  if (row.inhabitant !== null && row.aiKind !== null && row.text !== null) {
+  if (row.residentId !== null && row.aiKind !== null && row.text !== null) {
     if (row.trigger !== null && reader.aiLevel === 'off') return { ...identity, status: 'muted' };
     const asked = lookups.asks.get(row.messageId);
     const askerId = asked?.byAccountId ?? undefined;
@@ -150,12 +145,7 @@ export function viewRoomMessage(row: MessageRow, lookups: ViewLookups, reader: R
     const asker = askerId === undefined || blocked.has(askerId) ? undefined : authors.get(askerId);
     return {
       ...base,
-      author: {
-        kind: 'ai',
-        inhabitant: row.inhabitant,
-        name: nameOf(reader.cast, row.inhabitant),
-        label: AI_INHABITANT_LABELS[row.inhabitant],
-      },
+      author: residentAuthorOf(reader.cast, row.residentId),
       body: { kind: 'text', text: row.text },
       suggestion: row.aiKind,
       ...(row.trigger === null ? {} : { trigger: row.trigger }),
@@ -221,7 +211,7 @@ export async function viewRoomMessages(
   const cards = refs.size === 0 ? [] : await p.readContent(scope, [...refs.values()]);
   const asks = await p.ai.askedFor(
     lock,
-    shown.filter((row) => row.inhabitant !== null && row.trigger === null).map((row) => row.messageId),
+    shown.filter((row) => row.residentId !== null && row.trigger === null).map((row) => row.messageId),
   );
   const authorIds = [
     ...new Set([

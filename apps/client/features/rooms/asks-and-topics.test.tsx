@@ -31,15 +31,31 @@ const halley: RoomMessage = {
   messageId: id(200),
   sequence: 3,
   status: 'available',
-  author: { kind: 'ai', inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic' },
+  author: { kind: 'ai', residentId: 'r2', role: 'skeptic', colour: 'lilac', name: 'Halley', label: 'AI · Skeptic' },
   recordedAt: at,
   body: { kind: 'text', text: 'That holds for lensing. One gap: primordial black holes.' },
   suggestion: 'assumption',
   ask: { kind: 'challenge', by: asha, about: id(101) },
 };
 const inhabitants = (ask: InhabitantStatus['ask'] = 'available'): InhabitantStatus[] => [
-  { inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked', ask },
-  { inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic', blurb: 'Pushes back on claims', ask },
+  {
+    residentId: 'r1',
+    role: 'explainer',
+    colour: 'sun',
+    name: 'Nova',
+    label: 'AI · Explainer',
+    blurb: 'Answers when asked',
+    ask,
+  },
+  {
+    residentId: 'r2',
+    role: 'skeptic',
+    colour: 'lilac',
+    name: 'Halley',
+    label: 'AI · Skeptic',
+    blurb: 'Pushes back on claims',
+    ask,
+  },
 ];
 
 it('preserves deliberate asks with AI Off, while keep-out and unavailable states remain explicit', () => {
@@ -316,11 +332,18 @@ describe('starting a topic', () => {
 
 describe('the welcome and while you were away', () => {
   const welcome = {
-    resident: { kind: 'ai' as const, inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer' },
+    resident: {
+      kind: 'ai' as const,
+      residentId: 'r1',
+      role: 'explainer' as const,
+      colour: 'sun' as const,
+      name: 'Nova',
+      label: 'AI · Explainer',
+    },
     text: 'Welcome to Space room. Ask me anything here, or just say hello in General.',
   };
   const away = (patch: Partial<RoomAway> = {}): RoomAway => ({
-    resident: { kind: 'ai', inhabitant: 'skeptic', name: 'Halley', label: 'AI · Skeptic' },
+    resident: { kind: 'ai', residentId: 'r2', role: 'skeptic', colour: 'lilac', name: 'Halley', label: 'AI · Skeptic' },
     since: '2026-10-23T20:00:00.000Z',
     state: 'ready',
     text: 'Two people compared dark matter with modified gravity.',
@@ -379,7 +402,14 @@ describe('the limits in the room menu', () => {
         working={false}
         limits={{
           asked: { perPersonPerHour: 10, perRoomPerDay: 80 },
-          unprompted: { humanMessagesPerTurn: 3, perHour: 8, perDay: 40, explainerPerHour: 4, skepticPerHour: 3 },
+          unprompted: {
+            humanMessagesPerTurn: 3,
+            perHour: 8,
+            turnsPerMessage: 0.34,
+            turnsPerPersonHour: 2,
+            explainerPerHour: 4,
+            skepticPerHour: 3,
+          },
           feed: { postsPerDay: 3, restHours: 6, memberPostsPerDay: 3 },
         }}
         onChange={jest.fn()}
@@ -387,7 +417,9 @@ describe('the limits in the room menu', () => {
     );
     expect(screen.getByTestId('limits-asked')).toHaveTextContent(/10 asks an hour each, and 80 a day for the room/);
     expect(screen.getByTestId('limits-asked')).toHaveTextContent(/never uses up what AI may say on its own/);
-    expect(screen.getByTestId('limits-unprompted')).toHaveTextContent(/one turn for every 3 messages/);
-    expect(screen.getByTestId('limits-unprompted')).toHaveTextContent(/8 an hour and 40 a day/);
+    expect(screen.getByTestId('limits-unprompted')).toHaveTextContent(/only while someone is here/);
+    expect(screen.getByTestId('limits-unprompted')).toHaveTextContent(
+      /at most 8 an hour and one reply for every 3 messages/,
+    );
   });
 });

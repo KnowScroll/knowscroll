@@ -30,10 +30,11 @@ describe('in-app notices', () => {
     expect(NoticeSchema.safeParse({ ...mention, email: 'a@b.example' }).success).toBe(false);
   });
 
-  it('may be about a resident instead of a person, and never about an account', () => {
-    expect(NoticeSchema.safeParse({ ...mention, actor: { kind: 'resident', residentId: 'explainer' } }).success).toBe(
-      true,
-    );
+  it('may be about a resident instead of a person, named as its room names it, and never about an account', () => {
+    const resident = { kind: 'resident', residentId: 'r2', name: 'Rook' };
+    expect(NoticeSchema.safeParse({ ...mention, actor: resident }).success).toBe(true);
+    // A resident with no name is no actor a person can read: the room names it, or the notice names no one.
+    expect(NoticeSchema.safeParse({ ...mention, actor: { kind: 'resident', residentId: 'r2' } }).success).toBe(false);
     expect(NoticeSchema.safeParse({ ...mention, actor: { kind: 'account', accountId: id(1) } }).success).toBe(false);
   });
 

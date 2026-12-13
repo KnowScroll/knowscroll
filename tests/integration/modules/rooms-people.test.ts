@@ -106,7 +106,7 @@ describe('people and residents in the Feed (real PostgreSQL, CI fixture model)',
       const { roomId, people } = await scene(2);
       const [asha] = people as [Friend];
       const { profiles, residents } = await readFeed(world, asha, roomId);
-      expect(profiles.map((profile) => profile.inhabitant)).toEqual(residents.map((resident) => resident.inhabitant));
+      expect(profiles.map((profile) => profile.residentId)).toEqual(residents.map((resident) => resident.residentId));
       for (const profile of profiles) {
         expect(profile).toMatchObject({ madeBy: 'KnowScroll', recent: [] });
         expect(profile.caresAbout.length).toBeGreaterThan(0);
@@ -128,14 +128,14 @@ describe('people and residents in the Feed (real PostgreSQL, CI fixture model)',
       const { look } = feedHeartbeat(world, () => find());
       expect((await look(slug)).find).toMatchObject({ kind: 'posted' });
       const nova = async () =>
-        (await readFeed(world, asha, roomId)).profiles.find((profile) => profile.inhabitant === 'explainer')!;
+        (await readFeed(world, asha, roomId)).profiles.find((profile) => profile.role === 'explainer')!;
       const first = await nova();
       expect(first.lastAt).toBe(START.toISOString());
       expect(first.nextAfter).toBe(new Date(START.getTime() + 6 * HOUR).toISOString());
       expect(first.recent).toHaveLength(1);
       expect(typeof first.recent[0]?.title).toBe('string');
       const feed = await readFeed(world, asha, roomId);
-      expect(feed.profiles.find((profile) => profile.inhabitant === 'skeptic')).not.toHaveProperty('lastAt');
+      expect(feed.profiles.find((profile) => profile.role === 'skeptic')).not.toHaveProperty('lastAt');
       // Seven hours on, the rest is over: the profile promises nothing.
       at(7 * HOUR);
       const later = await nova();
@@ -151,7 +151,7 @@ describe('people and residents in the Feed (real PostgreSQL, CI fixture model)',
       expect((await look(slug)).find).toMatchObject({ kind: 'posted' });
       unwrap(await setPreferences(world, asha, roomId, { aiLevel: 'off' }));
       const profileFor = async (reader: Friend) =>
-        (await readFeed(world, reader, roomId)).profiles.find((entry) => entry.inhabitant === 'explainer')!;
+        (await readFeed(world, reader, roomId)).profiles.find((entry) => entry.role === 'explainer')!;
       const lively = await profileFor(ravi);
       expect(lively.recent).toHaveLength(1);
       expect(lively).toHaveProperty('lastAt');
@@ -168,9 +168,9 @@ describe('people and residents in the Feed (real PostgreSQL, CI fixture model)',
       const { roomId, people } = await scene(2);
       const [asha] = people as [Friend];
       const skeptic = async () =>
-        (await readFeed(world, asha, roomId)).profiles.find((entry) => entry.inhabitant === 'skeptic')!;
-      await sql`insert into rooms.ai_turns (turn_id, room_id, inhabitant, trigger, state, decided_by, created_at, settled_at, dispatched, role_version, prompt_version, model)
-        values (${randomUUID()}::uuid, ${roomId}::uuid, 'skeptic', 'memory_refresh', 'completed', 'caps_clear', ${START}, ${START}, true, 'memory.1', 'p', 'm')`.execute(
+        (await readFeed(world, asha, roomId)).profiles.find((entry) => entry.role === 'skeptic')!;
+      await sql`insert into rooms.ai_turns (turn_id, room_id, resident_id, trigger, state, decided_by, created_at, settled_at, dispatched, role_version, prompt_version, model)
+        values (${randomUUID()}::uuid, ${roomId}::uuid, 'r2', 'memory_refresh', 'completed', 'caps_clear', ${START}, ${START}, true, 'memory.1', 'p', 'm')`.execute(
         world.db,
       );
       expect(await skeptic()).not.toHaveProperty('lastAt');
@@ -182,7 +182,7 @@ describe('people and residents in the Feed (real PostgreSQL, CI fixture model)',
       const [asha] = people as [Friend];
       const { look } = feedHeartbeat(world, () => find());
       await look(slug);
-      const profile = (await readFeed(world, asha, roomId)).profiles.find((entry) => entry.inhabitant === 'explainer')!;
+      const profile = (await readFeed(world, asha, roomId)).profiles.find((entry) => entry.role === 'explainer')!;
       const messageId = profile.recent[0]!.messageId;
       const view = await readDiscussion(world, asha, roomId, profile.recent[0]!.discussionId);
       if (view.status !== 'ready') throw new Error('expected ready');
@@ -231,14 +231,14 @@ describe('people and residents in the Feed (real PostgreSQL, CI fixture model)',
       expect(turns).toHaveLength(1);
       expect(turns[0]).toMatchObject({
         trigger: 'overstated_claim',
-        inhabitant: 'skeptic',
+        resident_id: 'r2',
         state: 'completed',
         discussion_id: discussionId,
       });
       const view = await readDiscussion(world, room.asha, room.roomId, discussionId);
       if (view.status !== 'ready') throw new Error('expected ready');
       expect(view.messages.at(-1)).toMatchObject({
-        author: { kind: 'ai', name: 'Halley', label: 'AI · Skeptic' },
+        author: { kind: 'ai', name: 'Halley', colour: 'lilac', label: 'AI · Skeptic' },
         trigger: 'overstated_claim',
       });
       expect((await readFeed(world, room.asha, room.roomId)).posts[0]).toMatchObject({ kind: 'post', replies: 1 });

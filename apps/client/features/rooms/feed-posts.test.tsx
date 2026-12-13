@@ -48,7 +48,14 @@ const kit = {
 } as unknown as Extract<RoomFeed, { status: 'ready' }>['identity']['kit'];
 const identity = { kit };
 const asha = { kind: 'person' as const, personId: id(7), handle: 'asha', displayName: 'Asha' };
-const nova = { kind: 'ai' as const, inhabitant: 'explainer' as const, name: 'Nova', label: 'AI · Explainer' };
+const nova = {
+  kind: 'ai' as const,
+  residentId: 'r1',
+  role: 'explainer' as const,
+  colour: 'sun' as const,
+  name: 'Nova',
+  label: 'AI · Explainer',
+};
 
 const card: ConversationContentProjection = {
   status: 'available',
@@ -102,7 +109,16 @@ const feed = (patch: Partial<Extract<RoomFeed, { status: 'ready' }>> = {}): Extr
   window: 'week',
   posts: [],
   canPost: true,
-  residents: [{ inhabitant: 'explainer', name: 'Nova', label: 'AI · Explainer', blurb: 'Answers when asked' }],
+  residents: [
+    {
+      residentId: 'r1',
+      role: 'explainer',
+      colour: 'sun',
+      name: 'Nova',
+      label: 'AI · Explainer',
+      blurb: 'Answers when asked',
+    },
+  ],
   memory: { state: 'none' },
   aiLevel: 'lively',
   limits: { postsPerDay: 3, restHours: 6, memberPostsPerDay: 3 },

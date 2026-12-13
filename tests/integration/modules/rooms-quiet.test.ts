@@ -138,7 +138,7 @@ describe('the quiet room (real PostgreSQL, labelled CI fixtures)', () => {
       expect(turn).toMatchObject({
         trigger: 'asked',
         ask_kind: 'about',
-        inhabitant: 'explainer',
+        resident_id: 'r1',
         requested_by_account_id: asha.accountId,
         state: 'queued',
       });
@@ -225,7 +225,7 @@ describe('the quiet room (real PostgreSQL, labelled CI fixtures)', () => {
       expect(sent.split('How do astronomers know how far away a star is?')).toHaveLength(2);
       const read = await readDiscussion(world, ravi, roomId, left.discussionId);
       if (read.status !== 'ready') throw new Error('expected ready');
-      expect(read.messages.at(-1)).toMatchObject({ author: { kind: 'ai', inhabitant: 'explainer' } });
+      expect(read.messages.at(-1)).toMatchObject({ author: { kind: 'ai', residentId: 'r1', role: 'explainer' } });
 
       // Still waiting: on the topic's summary, in the room's count and nowhere in the asker's notices.
       const view = await memberView(world, ravi, roomId);

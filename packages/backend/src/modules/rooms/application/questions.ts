@@ -12,11 +12,11 @@ import type { z } from 'zod';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
 import { roomAcceptsPosts } from '../domain/membership.js';
 import { titleFrom } from '../domain/titles.js';
-import { askDecisionFor, queueAsk } from './ask-turn.js';
+import { askDecisionFor, queueAsk } from './residents/ask-turn.js';
 import { receiptBase, runCommand } from './command.js';
 import { titlesFor } from './discussion-titles.js';
 import type { EnteredRoom } from './gate.js';
-import { hasResident, ok, refuse, type Result, type RoomPorts } from './ports.js';
+import { ok, refuse, residentOfRoleIn, type Result, type RoomPorts } from './ports.js';
 
 /** The title of a question that has no words left to name it. */
 const QUESTION_FALLBACK_TITLE = 'A question';
@@ -119,11 +119,12 @@ export function makeQuestions(p: RoomPorts) {
           const decision = command.askNow
             ? await askDecisionFor(p, lock, owner.accountId, discussionId, now)
             : undefined;
+          const explainer = residentOfRoleIn(standing.room, 'explainer');
           const asked = !command.askNow
             ? 'not_asked'
             : member?.keepOut === true
               ? 'kept_out'
-              : decision === 'allowed' && hasResident(standing.room, 'explainer')
+              : decision === 'allowed' && explainer !== undefined
                 ? 'queued'
                 : 'resting';
           return ok(async () => {
@@ -160,10 +161,10 @@ export function makeQuestions(p: RoomPorts) {
               recordedAt: now,
               topicDiscussionId: discussionId,
             });
-            if (asked === 'queued')
+            if (asked === 'queued' && explainer !== undefined)
               await queueAsk(p, scope, lock, {
                 kind: 'about',
-                inhabitant: 'explainer',
+                residentId: explainer.residentId,
                 roomId: command.roomId,
                 discussionId,
                 causeMessageId: messageId,
