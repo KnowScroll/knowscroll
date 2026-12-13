@@ -225,6 +225,12 @@ export function VoyageStage({
   const recordFlight = useFlightRecorder();
   const recordGesture = useGestureRecorder();
   const [flying, setFlying] = useState(false);
+  // Where a ship let go near a place is being drawn, said on the flight line before the flight itself (#1014); put away when it starts.
+  const [caught, setCaught] = useState<string | null>(null);
+  const tellFlying = useCallback((now: boolean) => {
+    setFlying(now);
+    if (now) setCaught(null);
+  }, []);
   const outer = outerStop ?? null;
   const outerState = useOuterStopState(outer);
   const outerOn = outerState.on;
@@ -340,7 +346,8 @@ export function VoyageStage({
     ...(onMap ? { onMap } : {}),
     ...(recordFlight ? { onFlight: recordFlight } : {}),
     ...(recordGesture ? { onGesture: recordGesture } : {}),
-    onFlying: setFlying,
+    onFlying: tellFlying,
+    onCaught: setCaught,
     onMotion: effects.onMotion,
     onCut: effects.onCut,
     ...(outer === null ? {} : { outer, clampOuterPan }),
@@ -690,8 +697,9 @@ export function VoyageStage({
                 webAllowed,
                 groups === null || inView === null ? null : (nameOfGroup(groups.groups, inView.id) ?? null),
               )
-            : null
+            : caught
         }
+        skippable={flying}
         size={size}
         reducedMotion={state.reducedMotion}
         onSkip={controller.skip}
@@ -808,11 +816,14 @@ const FLIGHT_LINE_TOP = { phone: 226, desktopShare: 0.2 } as const;
  */
 function FlightLine({
   to,
+  skippable,
   size,
   reducedMotion,
   onSkip,
 }: {
   readonly to: string | null;
+  /** A flight is under way, so a tap skips it. Before it (a ship being drawn into a place) the line only says where. */
+  readonly skippable: boolean;
   readonly size: { readonly width: number; readonly height: number };
   readonly reducedMotion: boolean;
   readonly onSkip: () => void;
@@ -820,7 +831,7 @@ function FlightLine({
   const top = size.width >= DESKTOP_WIDTH ? size.height * FLIGHT_LINE_TOP.desktopShare : FLIGHT_LINE_TOP.phone;
   // The line stands inside a notch or cutout at either side.
   const insets = useSideInsets();
-  const line = to === null ? null : `Going to ${to} · tap to skip`;
+  const line = to === null ? null : skippable ? `Going to ${to} · tap to skip` : `Going to ${to}`;
   // The line comes in with the flight and fades as the ship arrives, instead of vanishing: the words stay while they fade.
   const written = useFadingLine(line, reducedMotion);
   return (
@@ -831,12 +842,12 @@ function FlightLine({
       the target must not become. */}
       <Pressable
         style={StyleSheet.absoluteFill}
-        pointerEvents={line === null ? 'none' : 'auto'}
+        pointerEvents={line === null || !skippable ? 'none' : 'auto'}
         focusable={false}
         tabIndex={-1}
         accessibilityRole="button"
-        {...(line === null ? HIDDEN : { accessibilityLabel: line })}
-        onPress={line === null ? undefined : onSkip}
+        {...(line === null || !skippable ? HIDDEN : { accessibilityLabel: line })}
+        onPress={line === null || !skippable ? undefined : onSkip}
         testID="voyage-skip"
       />
       {/* Always there, so a screen reader hears the line when it appears, once; empty between flights. */}

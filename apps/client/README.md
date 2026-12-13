@@ -570,6 +570,11 @@ float over it.
     jolt, all together never more than 0.62 of the way, so the finger always wins; a ship dragged past one curves
     toward it. Let go within 70 pt (plus the body's size) and it goes there; a little farther out (125 pt from a star,
     110 from a planet) it is drawn in, seen to fall for about half a second, then goes; reduced motion goes at once.
+    The same rule holds at every level (#1014): a galaxy in a cluster, a star in a galaxy, and, above the stars, a
+    cluster at a supercluster and a supercluster at the web (`groups/group-pull.ts`: 70 pt and 125 pt from the group's
+    edge, its size counted at most 36 pt), which fly as their named buttons do and say "Going to X" as the ship starts to
+    fall in. Flown, the ship has a depth (`ship-depth.ts`): smaller, dimmer and shorter far up the screen, larger toward
+    you, and the camera moves along its view up to 5 per cent with it; none under reduced motion.
     Regions and rooms keep the prototype's pull (0.45 within 64 pt, caught within 70, never drawn in). Where letting
     go would go is the place the finger is nearest (a body's edge, not its middle), so a room beside its star is still
     the room. A fall ends where it is when a flight, a pinch or a turn takes the view, and a body past the edge of

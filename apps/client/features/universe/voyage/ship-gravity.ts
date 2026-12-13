@@ -47,8 +47,12 @@ export interface PullingPlace {
  */
 export const PLACE_PULL: Pull = { reach: 64, bend: 0.45, shape: 'even', capture: 70, fall: 0, core: 0, size: 0 };
 
-/** The kinds of place that are bodies: they pull with their size. A galaxy, when the map has one, pulls more than a star. */
-type Body = 'system' | 'planet';
+/**
+ * The kinds of place that are bodies: they pull with their size. A galaxy is a system (a star of the map that outgrew one
+ * star) and pulls as one. A `group` is a supercluster at the web or a cluster at a supercluster (`groups/group-pull.ts`): a
+ * place the ship can be drawn into that is no anchor of the scene, so it has no body of its own to read a size from.
+ */
+type Body = 'system' | 'planet' | 'group';
 
 /**
  * A body's pull: its reach and its catch grow with its size on screen, so the sun filling a star's stop pulls from
@@ -58,7 +62,16 @@ type Body = 'system' | 'planet';
 const BODY_PULLS: Readonly<Record<Body, Pull>> = {
   system: { reach: 170, bend: 0.6, shape: 'well', capture: 70, fall: 125, core: 20, size: 0 },
   planet: { reach: 150, bend: 0.55, shape: 'well', capture: 70, fall: 110, core: 18, size: 0 },
+  // The one rule of the places above a star (#1014): a thumb let go within 70 points of a group's edge sends the ship there,
+  // within 125 it is drawn in first, as a star's is, so a supercluster, a cluster, a galaxy and a star are caught alike.
+  group: { reach: 170, bend: 0.6, shape: 'well', capture: 70, fall: 125, core: 20, size: 0 },
 };
+
+/**
+ * The most a group's disc on screen counts toward its catch, in points. A supercluster's nominal disc can be wider than the
+ * screen; its edge is not a place to let go, so past this the catch stands round a disc this size.
+ */
+export const GROUP_SIZE_MAX = 36;
 
 /** The most the goal may bend toward all the places together: always short of the whole way, so the finger wins. */
 export const MAX_TOTAL_BEND = 0.62;
@@ -74,7 +87,7 @@ const isBody = (kind: string): kind is Body => kind in BODY_PULLS;
 export function pullOf(kind: string, radiusPx: number): Pull {
   if (!isBody(kind)) return PLACE_PULL;
   const pull = BODY_PULLS[kind];
-  const radius = Math.max(0, radiusPx);
+  const radius = Math.min(kind === 'group' ? GROUP_SIZE_MAX : Infinity, Math.max(0, radiusPx));
   return {
     ...pull,
     reach: pull.reach + radius,

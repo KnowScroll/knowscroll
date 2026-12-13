@@ -7,6 +7,7 @@ import { placeLabels, type LabelRequest } from '../../universe-layout';
 import { placeTargets, type Box } from '../rail-stops';
 import { DESKTOP_WIDTH, LABEL_BANDS, nameBands, type StageRoom } from '../stage-room';
 import type { Stop } from '../ladder';
+import { levelNamedAt } from './group-pull';
 import type { GroupsOnScreen } from '../voyage-control';
 
 /**
@@ -37,10 +38,6 @@ const HIDDEN = {
   importantForAccessibility: 'no-hide-descendants',
   accessibilityElementsHidden: true,
 } as const;
-
-/** The level whose centres the stop names: the web names the superclusters, a supercluster its clusters; nothing else. */
-export const levelNamedAt = (stop: Stop): 'supercluster' | 'cluster' | null =>
-  stop === 'web' ? 'supercluster' : stop === 'supercluster' ? 'cluster' : null;
 
 /** The accessible name of a group's button. */
 export const groupButtonName = (name: string, level: 'supercluster' | 'cluster', here: boolean): string =>

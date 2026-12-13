@@ -69,6 +69,30 @@ describe('the ship layer', () => {
     layer.dispose();
   });
 
+  it('draws a ship flown into the sky smaller, shorter along its nose and dimmer, and the art itself again when it comes back (#1014)', () => {
+    const layer = createShipLayer();
+    layer.resize(390, 844);
+    const root = layer.scene.children[0]!;
+    const body = meshes(layer.scene).find((mesh) => (mesh.material as THREE.MeshBasicMaterial).color.getHex() !== 0)!;
+    const material = body.material as THREE.MeshBasicMaterial;
+    const art = material.color.clone();
+    layer.draw(SHIP, 1);
+    expect(root.scale.x).toBeCloseTo(32 / 60, 5);
+    expect(root.scale.y).toBeCloseTo(32 / 60, 5);
+    layer.draw({ ...SHIP, depth: { scale: 0.8, light: 0.5, squash: 0.9 } }, 1);
+    expect(root.scale.x).toBeCloseTo((32 / 60) * 0.8, 5);
+    expect(root.scale.y).toBeCloseTo((32 / 60) * 0.8 * 0.9, 5);
+    expect(material.color.r).toBeCloseTo(art.r * 0.5, 5);
+    expect(material.color.g).toBeCloseTo(art.g * 0.5, 5);
+    // The art's own colours are kept apart, so dimming twice never dims twice over.
+    layer.draw({ ...SHIP, depth: { scale: 0.8, light: 0.5, squash: 0.9 } }, 1);
+    expect(material.color.r).toBeCloseTo(art.r * 0.5, 5);
+    layer.draw(SHIP, 1);
+    expect(material.color.r).toBeCloseTo(art.r, 5);
+    expect(root.scale.y).toBeCloseTo(32 / 60, 5);
+    layer.dispose();
+  });
+
   it('is invisible at alpha 0 and when almost faded', () => {
     const layer = createShipLayer();
     layer.draw({ ...SHIP, alpha: 0 });

@@ -11,6 +11,7 @@
 import { smootherstep } from '../animation/easing';
 import { wrapAngle } from './flight';
 import { onLettingGo, PLACE_PULL, pullGoal, type Pull } from './ship-gravity';
+import type { DepthLook } from './ship-depth';
 import { LIFT_GROWTH, LIFT_RISE_SHARE, liftedOf, liftStep, shadowOf, type Shadow } from './ship-ground';
 
 /** A place on screen, in layout points, y down. */
@@ -123,6 +124,8 @@ export interface DrawnShip {
   readonly pullStrength?: number;
   /** The soft shadow on the land under a ship on the ground; absent at every other stop. */
   readonly shadow?: Shadow;
+  /** How far into the sky or toward you the ship is flown (`ship-depth.ts`); absent where it is drawn as the art has it. */
+  readonly depth?: DepthLook | undefined;
 }
 
 /** What letting go of the ship does. */
@@ -273,7 +276,7 @@ function spring(from: Point, velocity: Velocity, to: Point, gains: { k: number; 
 }
 
 /** Where the view should lean for a ship at `at`: {@link LEAN_GAIN} of the way from the centre, capped. */
-function leanTarget(at: Point, input: ShipInput): Point {
+export function leanTarget(at: Point, input: ShipInput): Point {
   const x = (at.x - input.viewCentre.x) * LEAN_GAIN;
   const y = (at.y - input.viewCentre.y) * LEAN_GAIN;
   const length = Math.hypot(x, y);
@@ -511,6 +514,7 @@ export function drawn(
   state: ShipState,
   catchAt: Point | null = null,
   catchStrength: number = state.pullStrength,
+  depth: DepthLook | null = null,
 ): DrawnShip {
   const presence = smootherstep(clamp(state.vis, 0, 1));
   const lifted = state.ground ? liftedOf(state.lift) : 0;
@@ -524,6 +528,7 @@ export function drawn(
     catchAt,
     pullStrength: catchAt === null ? 0 : catchStrength,
     ...(state.ground ? { shadow: shadowOf(state, lifted, presence) } : {}),
+    depth: depth ?? undefined,
   };
 }
 
