@@ -6,7 +6,7 @@ import {
   GROUND_PASSAGE_CHARS,
 } from '../../domain/residents/answer-support.js';
 import { KEPT_OUT_MESSAGE, KEPT_OUT_TOPIC } from '../../domain/membership.js';
-import { aboutText, chooseGround, makeReadGround, windowOf } from './answer-ground.js';
+import { chooseGround, groundAskOf, makeReadGround, windowOf, type GroundAsk } from './answer-ground.js';
 
 /** CI fixtures: invented Scroll text about an invented moon, never library text. */
 const source = (assetId: string, title: string, ...blocks: string[]): LibraryPassageSource => ({
@@ -23,6 +23,8 @@ const TIDES =
   'Ocean tides rise and fall because the moon pulls on the water. There are two bulges, one facing the moon and one on the far side.';
 const KETTLE = 'A kettle boils water when the heater is on.';
 const QUESTION = 'How do scientists know the moon is slowly drifting away from the planet?';
+/** An ask of these words alone, with no talk around them. */
+const plain = (focus: string): GroundAsk => ({ focus, context: '' });
 
 describe('the words a question is matched against', () => {
   const messages = [
@@ -32,32 +34,46 @@ describe('the words a question is matched against', () => {
     { speaker: 'Member 2', text: 'Later message.' },
   ];
 
-  it('reads the message being answered and the two before it, with the titles', () => {
-    const about = aboutText({
-      discussionTitle: 'Moon drift',
-      content: { title: 'A Scroll title', summary: undefined },
-      messages,
-      focus: 3,
+  it('matches the message being answered, and keeps the two before it and the titles as its context', () => {
+    expect(
+      groundAskOf({
+        discussionTitle: 'Moon drift',
+        content: { title: 'A Scroll title', summary: undefined },
+        messages,
+        focus: 3,
+      }),
+    ).toEqual({
+      focus: QUESTION,
+      context: ['Moon drift', 'A Scroll title', 'First message.', 'Second message.'].join('\n'),
     });
-    expect(about.split('\n')).toEqual(['Moon drift', 'A Scroll title', 'First message.', 'Second message.', QUESTION]);
   });
 
-  it('reads the newest three when the ask points at no message', () => {
-    const about = aboutText({ discussionTitle: undefined, content: undefined, messages });
-    expect(about.split('\n')).toEqual(['Second message.', QUESTION, 'Later message.']);
+  it('matches the newest message when the ask points at none, with the two before it as its context', () => {
+    expect(groundAskOf({ discussionTitle: undefined, content: undefined, messages })).toEqual({
+      focus: 'Later message.',
+      context: ['Second message.', QUESTION].join('\n'),
+    });
   });
 
   it('leaves out what keep-out replaced, which says nothing about a subject', () => {
-    const about = aboutText({
-      discussionTitle: KEPT_OUT_TOPIC,
-      content: undefined,
-      messages: [
-        { speaker: 'Member 1', text: KEPT_OUT_MESSAGE },
-        { speaker: 'Member 2', text: QUESTION },
-      ],
-      focus: 2,
+    expect(
+      groundAskOf({
+        discussionTitle: KEPT_OUT_TOPIC,
+        content: undefined,
+        messages: [
+          { speaker: 'Member 1', text: KEPT_OUT_MESSAGE },
+          { speaker: 'Member 2', text: QUESTION },
+        ],
+        focus: 2,
+      }),
+    ).toEqual({ focus: QUESTION, context: '' });
+  });
+
+  it('has nothing to match in a discussion with no message', () => {
+    expect(groundAskOf({ discussionTitle: undefined, content: undefined, messages: [] })).toEqual({
+      focus: '',
+      context: '',
     });
-    expect(about).toBe(QUESTION);
   });
 });
 
@@ -89,7 +105,7 @@ describe('the passages chosen for a question (D-301)', () => {
   ];
 
   it('offers the passage that fits the question, under the handle e1, and not a passage about something else', () => {
-    const chosen = chooseGround(library, QUESTION);
+    const chosen = chooseGround(library, plain(QUESTION));
     expect(chosen).toEqual([
       {
         handle: 'e1',
@@ -103,36 +119,106 @@ describe('the passages chosen for a question (D-301)', () => {
 
   it('does not offer a passage that shares one word with the question', () => {
     // The tides passage shares only "moon" with the question, which is not enough to be about it.
-    expect(chooseGround([library[0]!], QUESTION)).toEqual([]);
+    expect(chooseGround([library[0]!], plain(QUESTION))).toEqual([]);
   });
 
   it('offers nothing when the question has no key word', () => {
-    expect(chooseGround(library, 'Why? Is it so?')).toEqual([]);
-    expect(chooseGround(library, '')).toEqual([]);
+    expect(chooseGround(library, plain('Why? Is it so?'))).toEqual([]);
+    expect(chooseGround(library, plain(''))).toEqual([]);
   });
 
   it('puts the best fit first, and breaks a tie by the library’s own order', () => {
     const near = 'Scientists know the moon is slowly drifting away from the planet because lasers show it.';
     const first = source('00000000-0000-4000-8000-0000000000a1', 'A', DRIFT);
     const second = source('00000000-0000-4000-8000-0000000000a2', 'B', near);
-    const chosen = chooseGround([first, second], QUESTION);
+    const chosen = chooseGround([first, second], plain(QUESTION));
     expect(chosen.map((passage) => [passage.handle, passage.assetId])).toEqual([
       ['e1', second.assetId],
       ['e2', first.assetId],
     ]);
     // The same library and the same words choose the same passages, which a redelivered job relies on.
-    expect(chooseGround([first, second], QUESTION)).toEqual(chosen);
+    expect(chooseGround([first, second], plain(QUESTION))).toEqual(chosen);
   });
 
   it('takes no more than two stops of one Scroll and no more than four in all', () => {
     const long = source('00000000-0000-4000-8000-0000000000b1', 'One long Scroll', DRIFT, DRIFT, DRIFT, DRIFT);
-    expect(chooseGround([long], QUESTION)).toHaveLength(GROUND_MAX_PER_ASSET);
+    expect(chooseGround([long], plain(QUESTION))).toHaveLength(GROUND_MAX_PER_ASSET);
     const many = Array.from({ length: 7 }, (_, index) =>
       source(`00000000-0000-4000-8000-0000000000c${String(index)}`, `Scroll ${String(index)}`, DRIFT),
     );
-    const chosen = chooseGround(many, QUESTION);
+    const chosen = chooseGround(many, plain(QUESTION));
     expect(chosen).toHaveLength(GROUND_MAX_PASSAGES);
     expect(chosen.map((passage) => passage.handle)).toEqual(['e1', 'e2', 'e3', 'e4']);
+  });
+});
+
+describe('what the passages are matched to (#1009)', () => {
+  const id = (n: number) => `00000000-0000-4000-8000-0000000000d${String(n)}`;
+
+  it('matches the question being answered: the talk before it cannot push out the passage on the question', () => {
+    const measured = source(
+      id(1),
+      'Measuring',
+      'Scientists measure how fast the moon drifts away with lasers and mirrors.',
+    );
+    const tidal = source(id(2), 'Tidal pull', 'Scientists say the moon pulls the ocean water into two tidal bulges.');
+    const ask = {
+      focus: 'How do scientists measure how fast the moon drifts away?',
+      // Earlier talk about tides shares many words with the second passage, and none with the question.
+      context: 'Ocean tides rise and fall.\nThe water bulges twice a day, tidal bulges on the ocean.',
+    };
+    expect(chooseGround([tidal, measured], ask).map((passage) => passage.assetId)).toEqual([id(1), id(2)]);
+  });
+
+  it('weighs a word that few passages use above a word that nearly all of them use', () => {
+    const common = 'Every page of the web travels as packets.';
+    const browser = source(id(3), 'Tabs', 'The web browser keeps each tab in its own process.');
+    const address = source(id(4), 'Names', 'The web address is turned into a number by a name server.');
+    const filler = [5, 6].map((n) =>
+      source(id(n), `Filler ${String(n)}`, `${common} Tabs come later.`, 'A browser shows it.'),
+    );
+    // "web" is in nearly every stop and "browser" in three; "address" is in one, so the stop that holds it fits best.
+    const chosen = chooseGround([browser, ...filler, address], plain('How does my browser find the web address?'));
+    expect(chosen[0]?.assetId).toBe(id(4));
+  });
+
+  it('counts a word of the question that the Scroll’s title holds and the passage does not', () => {
+    const titled = source(id(7), 'Why the moon drifts', 'Scientists measure the distance to the moon with lasers.');
+    const untitled = source(id(8), 'Lasers', 'Scientists measure the distance to the moon with lasers.');
+    const chosen = chooseGround([untitled, titled], plain('Do scientists know why the moon drifts?'));
+    expect(chosen.map((passage) => passage.assetId)).toEqual([id(7), id(8)]);
+  });
+
+  it('reads a question with no key word ("Why?") as the talk before it', () => {
+    const library = [source(id(9), 'Drift', DRIFT), source(id(10), 'Kettles', KETTLE)];
+    expect(chooseGround(library, { focus: 'Why?', context: QUESTION }).map((passage) => passage.assetId)).toEqual([
+      id(9),
+    ]);
+    expect(chooseGround(library, { focus: 'Why?', context: '' })).toEqual([]);
+  });
+
+  it('matches a follow-up that names one thing ("the laser part") with the question before it', () => {
+    const library = [
+      source(id(11), 'Drift', DRIFT),
+      source(id(12), 'Lasers at home', 'A laser pointer is a toy, not a tool.'),
+    ];
+    // The drift passage holds "lasers" from the follow-up and the question's words; the toy passage holds only "laser".
+    expect(
+      chooseGround(library, { focus: 'I’m curious about the laser part', context: QUESTION }).map(
+        (passage) => passage.assetId,
+      ),
+    ).toEqual([id(11)]);
+  });
+
+  it('offers no passage that holds only the talk before the question and none of the question’s words', () => {
+    const tides = source(id(13), 'Tides', TIDES);
+    const ask = {
+      focus: 'What makes a kettle boil?',
+      context: 'Ocean tides rise and fall because the moon pulls on the water.',
+    };
+    expect(chooseGround([tides, source(id(14), 'Kettles', KETTLE)], ask).map((passage) => passage.assetId)).toEqual([
+      id(14),
+    ]);
   });
 });
 
@@ -141,9 +227,9 @@ describe('the ground reader', () => {
     const read = vi.fn(() => Promise.resolve([source('00000000-0000-4000-8000-00000000000b', 'Drift', DRIFT)]));
     const readGround = makeReadGround(read);
     const topic = { kind: 'system', id: 'a-system' } as const;
-    expect(await readGround(topic, '   ')).toEqual([]);
+    expect(await readGround(topic, { focus: '   ', context: ' ' })).toEqual([]);
     expect(read).not.toHaveBeenCalled();
-    expect(await readGround(topic, QUESTION)).toHaveLength(1);
+    expect(await readGround(topic, plain(QUESTION))).toHaveLength(1);
     expect(read).toHaveBeenCalledWith(topic, 100);
   });
 });

@@ -13,7 +13,7 @@ import type { ResidentRole } from '../../domain/residents/roles.js';
 import { WAITS } from '../../domain/residents/router.js';
 import { looksOverstated, type SpeechTrigger } from '../../domain/residents/triggers.js';
 import { CAST_PASS_ROUNDS, type CastPassJob } from '../../events.js';
-import { aboutText, type ReadGround } from './answer-ground.js';
+import { groundAskOf, type ReadGround } from './answer-ground.js';
 import { answerAndCheck, endOf, type AnswerModel, type ModelRun, type PipelineResult } from './answer-pipeline.js';
 import { queueCastDue } from './cast-schedule.js';
 import { assembleMaterial } from './inhabitant-context.js';
@@ -213,7 +213,9 @@ async function answer(
   const starter = turn.trigger === 'conversation_starter';
   const ground = await p.readGround(
     topic,
-    starter ? [material.roomName, material.topicMeaning].filter(Boolean).join('\n') : aboutText(material),
+    starter
+      ? { focus: [material.roomName, material.topicMeaning].filter(Boolean).join('\n'), context: '' }
+      : groundAskOf(material),
   );
   if (ground.length === 0)
     return {
