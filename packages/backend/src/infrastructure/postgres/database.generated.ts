@@ -1227,6 +1227,45 @@ export interface IdentityUniverses {
   status: Generated<string>;
 }
 
+export interface MatchmakerAvoidedTopics {
+  lifts_at: Timestamp | null;
+  noted_at: Timestamp;
+  topic_id: string;
+  topic_kind: string;
+  universe_id: string;
+}
+
+export interface MatchmakerInputs {
+  planet_keys: string[];
+  refreshed_at: Timestamp;
+  system_keys: string[];
+  universe_id: string;
+}
+
+export interface MatchmakerInvites {
+  account_id: string;
+  answer: string | null;
+  answered_at: Timestamp | null;
+  expires_at: Timestamp;
+  invite_id: string;
+  joined_at: Timestamp | null;
+  room_id: string;
+  sent_at: Timestamp;
+  topic_id: string | null;
+  topic_kind: string | null;
+  universe_id: string;
+}
+
+export interface MatchmakerOptIns {
+  account_id: string;
+  changed_at: Timestamp;
+  enabled: Generated<boolean>;
+  last_considered_at: Timestamp | null;
+  next_check_at: Timestamp | null;
+  notify_match: Generated<boolean>;
+  universe_id: string;
+}
+
 export interface NoticesNotices {
   account_id: string;
   actor_account_id: string | null;
@@ -2184,8 +2223,11 @@ export interface RoomsRooms {
   invites_open: Generated<boolean>;
   join_rule: string | null;
   kind: string;
+  made_for: number | null;
   maker_account_id: string | null;
   name: string;
+  opened_at: Timestamp | null;
+  rested_at: Timestamp | null;
   room_id: string;
   slug: string;
   status: Generated<string>;
@@ -2832,6 +2874,10 @@ export interface DB {
   "identity.sessions": IdentitySessions;
   "identity.sign_in_links": IdentitySignInLinks;
   "identity.universes": IdentityUniverses;
+  "matchmaker.avoided_topics": MatchmakerAvoidedTopics;
+  "matchmaker.inputs": MatchmakerInputs;
+  "matchmaker.invites": MatchmakerInvites;
+  "matchmaker.opt_ins": MatchmakerOptIns;
   "notices.notices": NoticesNotices;
   "ops.business_runs": OpsBusinessRuns;
   "ops.feedback_reports": OpsFeedbackReports;

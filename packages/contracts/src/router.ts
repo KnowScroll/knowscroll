@@ -6,6 +6,7 @@ import { conversationsContract } from './conversations.js';
 import { threadsContract } from './threads.js';
 import { roomsContract } from './rooms.js';
 import { noticesContract } from './notices.js';
+import { matchmakerContract } from './matchmaker.js';
 import { scenariosContract } from './scenarios.js';
 import { contentSharesContract } from './content-shares.js';
 import { friendPagesContract } from './friend-pages.js';
@@ -74,6 +75,7 @@ export const apiContract: {
   threads: typeof threadsContract;
   rooms: typeof roomsContract;
   notices: typeof noticesContract;
+  matchmaker: typeof matchmakerContract;
   scenarios: typeof scenariosContract;
   contentShares: typeof contentSharesContract;
   publicContentShares: typeof publicContentSharesContract;
@@ -145,6 +147,7 @@ export const apiContract: {
   threads: threadsContract,
   rooms: roomsContract,
   notices: noticesContract,
+  matchmaker: matchmakerContract,
   scenarios: scenariosContract,
   contentShares: contentSharesContract,
   publicContentShares: publicContentSharesContract,

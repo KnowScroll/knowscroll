@@ -14,7 +14,7 @@ import type { SnippetResolution, StoredSnippetAnchor } from '../../content/publi
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
 import { askDecision, hourBefore, utcDayStart } from '../domain/residents/contribution.js';
 import { changesCursor, historyCursor } from '../domain/cursors.js';
-import { roomAcceptsPosts } from '../domain/membership.js';
+import { roomAcceptsPosts, roomTakesMessage } from '../domain/membership.js';
 import { hostOf, NEUTRAL_POST_TITLE, REMOVED_POST_TITLE } from '../domain/posts.js';
 import { debateViewOf } from './debates.js';
 import { titlesFor } from './discussion-titles.js';
@@ -278,7 +278,7 @@ export function makeDiscussionReads(p: RoomPorts) {
                     episodes: content.episodes,
                   },
                 }),
-            canPost: roomAcceptsPosts(room.status),
+            canPost: roomTakesMessage(room.kind, room.status),
             inhabitants: asks.inhabitants,
             ...(asks.yourAsk === undefined ? {} : { yourAsk: asks.yourAsk }),
             latestMessageSequence: discussion.lastSequence,

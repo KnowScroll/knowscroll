@@ -320,6 +320,49 @@ export async function everyStoreSeeder(
         expires_at: new Date(Date.now() + 86_400_000),
       })
       .execute();
+    // Matching keeps three universe-keyed rows for a person who opted in: the opt-in, a copy of what matching reads, and an invitation.
+    await database.db
+      .insertInto('matchmaker.opt_ins')
+      .values({
+        universe_id: person.universeId,
+        account_id: person.accountId,
+        enabled: true,
+        changed_at: new Date(),
+        next_check_at: new Date(),
+      })
+      .execute();
+    await database.db
+      .insertInto('matchmaker.inputs')
+      .values({
+        universe_id: person.universeId,
+        planet_keys: ['earth.seasons'],
+        system_keys: ['earth'],
+        refreshed_at: new Date(),
+      })
+      .execute();
+    await database.db
+      .insertInto('matchmaker.avoided_topics')
+      .values({
+        universe_id: person.universeId,
+        topic_kind: 'planet',
+        topic_id: 'earth.seasons',
+        lifts_at: null,
+        noted_at: new Date(),
+      })
+      .execute();
+    await database.db
+      .insertInto('matchmaker.invites')
+      .values({
+        invite_id: randomUUID(),
+        room_id: randomUUID(),
+        account_id: person.accountId,
+        universe_id: person.universeId,
+        sent_at: new Date(),
+        expires_at: new Date(Date.now() + 3 * 86_400_000),
+        topic_kind: 'planet',
+        topic_id: 'earth.seasons',
+      })
+      .execute();
     await scroll.applyEncounterAction(person.authority, {
       commandId: randomUUID(),
       kind: 'like',

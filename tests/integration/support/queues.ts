@@ -25,6 +25,13 @@ import {
   summariseQueue,
   sweepDeletedRoomsQueue,
 } from '@knowscroll/backend/modules/rooms';
+import {
+  forceRoomQueue,
+  matchQueue,
+  refreshInputsQueue,
+  settleQueue,
+  writeRoomQueue,
+} from '@knowscroll/backend/modules/matchmaker';
 import { resolveBranchesQueue, suggestDraftQueue, writeAnswerQueue } from '@knowscroll/backend/modules/scenarios';
 import { buildDataExportQueue, deleteAccountQueue } from '@knowscroll/backend/modules/identity';
 import { z } from 'zod';
@@ -97,6 +104,11 @@ export const testQueues = queueRegistry([
   summariseQueue,
   purgeRoomQueue,
   sweepDeletedRoomsQueue,
+  refreshInputsQueue,
+  matchQueue,
+  writeRoomQueue,
+  forceRoomQueue,
+  settleQueue,
   applyActionEvidenceQueue,
   projectScrollReadingQueue,
   projectEncounterActivityQueue,

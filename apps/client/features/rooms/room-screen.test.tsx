@@ -173,6 +173,10 @@ describe('a room in Talk', () => {
     expect(roomRowSubtitle({ room: { ...room, status: 'paused' }, standing: 'moderator' })).toBe(
       'Paused · How computers learn patterns from data.',
     );
+    // A resting engine room is quiet, not paused: nobody stopped it, and a member's message wakes it.
+    expect(roomRowSubtitle({ room: { ...room, kind: 'engine', status: 'resting' }, standing: 'member' })).toBe(
+      'Resting · How computers learn patterns from data.',
+    );
     await wrap(<RoomRow item={{ room, standing: 'invited' }} />);
     expect(screen.getByText('Invited')).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId(`talk-room-${id(1)}`));

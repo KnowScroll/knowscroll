@@ -1,10 +1,15 @@
 import type * as React from 'react';
 import { StyleSheet } from 'react-native';
-import { render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import type { AccountScope } from '@knowscroll/client-core';
 import { AI_INHABITANT_BLURBS, ROOM_SWATCHES } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { PeoplePanel } from './people-panel';
-import { id, inhabitants, membersReady, membersState } from './room-fixtures';
+import { face, id, inhabitants, membersReady, membersState, person } from './room-fixtures';
+
+jest.mock('../../platform/command-id', () => ({
+  newCommandId: () => jest.requireActual<{ randomUUID: () => string }>('node:crypto').randomUUID(),
+}));
 
 const RESIDENT_FOOTER =
   'The ring by a name means a resident, an AI that KnowScroll wrote for this room. Residents speak only while someone is here, and never message you privately.';
@@ -121,5 +126,133 @@ describe('the people panel (V5_P03, V6_D01)', () => {
     expect(screen.getByLabelText('Loading the people in this room')).toBeOnTheScreen();
     await wrap(<PeoplePanel members={{ phase: 'failed', view: undefined, offline: true }} identity={undefined} />);
     expect(screen.getByText('The people in this room aren’t available right now.')).toBeOnTheScreen();
+  });
+});
+
+describe('the people of an engine room (V6_P07)', () => {
+  // Saturday 12 December 2026, ten in the morning: Tuesday is the 8th.
+  const tuesday = new Date(2026, 11, 8, 21, 2).toISOString();
+  const lastYear = new Date(2025, 10, 3, 9, 0).toISOString();
+  const strangers = (patch: Partial<ReturnType<typeof membersReady>> = {}) =>
+    membersState({
+      view: membersReady({
+        here: [
+          { ...face(10, 'Mira', true), joinedAt: tuesday },
+          { ...face(11, 'Lena'), joinedAt: tuesday },
+          { ...face(12, 'Omar'), joinedAt: tuesday },
+        ],
+        notHere: [
+          { person: person(13, 'Kenji'), lastHere: { kind: 'today_hours', hours: 2 }, joinedAt: tuesday },
+          { person: person(14, 'Sana'), joinedAt: lastYear },
+        ],
+        ...patch,
+      }),
+    });
+
+  /** The pair of each person with the reader: Omar is a friend already, the rest are strangers. */
+  function scopeOf(pairs: Record<string, Record<string, unknown>> = {}) {
+    const sent: Record<string, unknown>[] = [];
+    const scope = {
+      active: true,
+      api: {
+        sharing: {
+          pair: (input: { peerPersonId: string }) => {
+            const pair = pairs[input.peerPersonId] ?? { state: 'none', pairRevision: 3 };
+            return Promise.resolve({
+              status: 'available',
+              pair: { peer: { kind: 'person', personId: input.peerPersonId, handle: 'x', displayName: 'X' }, ...pair },
+            });
+          },
+          request: (input: Record<string, unknown>) => {
+            sent.push(input);
+            return Promise.resolve({ outcome: 'accepted' });
+          },
+        },
+      },
+    } as unknown as AccountScope;
+    return { scope, sent };
+  }
+  const friendsWithOmar = { [id(12)]: { state: 'friends', pairRevision: 2, availability: { state: 'unknown' } } };
+
+  it('says when each person who is here joined, in a weekday, and when someone who is not here joined if they never opened it', async () => {
+    jest.useFakeTimers({
+      now: new Date(2026, 11, 12, 10, 0),
+      doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+    });
+    await wrap(<PeoplePanel members={strangers()} identity={undefined} />);
+    const here = screen.getByLabelText('Here now');
+    expect(within(here).getAllByText('joined Tuesday')).toHaveLength(2);
+    // Mira is the reader: nothing says when they themselves joined.
+    expect(within(screen.getByTestId(`people-here-${id(10)}`)).queryByText(/joined/)).toBeNull();
+    // Someone who is not here says when they were last here; someone who never opened the room says when they joined.
+    expect(screen.getByText('here 2 h ago')).toBeOnTheScreen();
+    expect(screen.getByText('joined 3 Nov 2025')).toBeOnTheScreen();
+    jest.useRealTimers();
+  });
+
+  it('offers Add friend to a person who is neither a friend nor blocked, and to nobody else', async () => {
+    const { scope } = scopeOf(friendsWithOmar);
+    await wrap(<PeoplePanel members={strangers()} identity={undefined} addFriendScope={scope} />);
+    expect(await screen.findByRole('button', { name: 'Add friend, Lena' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Add friend, Kenji' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Add friend, Sana' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Add friend, Omar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add friend, Mira' })).toBeNull();
+  });
+
+  it('sends the friend request that Social has, bound to the person and the revision read, and then says it is sent', async () => {
+    const { scope, sent } = scopeOf();
+    await wrap(<PeoplePanel members={strangers()} identity={undefined} addFriendScope={scope} />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Add friend, Lena' }));
+    await waitFor(() => expect(screen.getByTestId(`people-requested-${id(11)}`)).toHaveTextContent('Request sent'));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      expectedPeerPersonId: id(11),
+      expectedPairRevision: 3,
+      target: { kind: 'handle', handle: 'ci.lena' },
+    });
+    expect(screen.queryByRole('button', { name: 'Add friend, Lena' })).toBeNull();
+    // The others still can be asked.
+    expect(screen.getByRole('button', { name: 'Add friend, Omar' })).toBeOnTheScreen();
+  });
+
+  it('shows a request already on its way as sent, and draws no button without the scope (any other kind of room)', async () => {
+    const { scope } = scopeOf({ [id(11)]: { state: 'outgoing', pairRevision: 4, requestId: id(90) } });
+    await wrap(<PeoplePanel members={strangers()} identity={undefined} addFriendScope={scope} />);
+    expect(await screen.findByTestId(`people-requested-${id(11)}`)).toHaveTextContent('Request sent');
+    await screen.unmount();
+    await wrap(<PeoplePanel members={strangers()} identity={undefined} />);
+    expect(screen.queryByRole('button', { name: /Add friend/ })).toBeNull();
+  });
+
+  it('puts Add friend back with a line when the request did not go, and sends nothing twice', async () => {
+    const sent: unknown[] = [];
+    const scope = {
+      active: true,
+      api: {
+        sharing: {
+          pair: () =>
+            Promise.resolve({
+              status: 'available',
+              pair: { state: 'none', pairRevision: 3, peer: person(11, 'Lena') },
+            }),
+          request: (input: unknown) => {
+            sent.push(input);
+            return Promise.reject(new TypeError('fetch failed'));
+          },
+        },
+      },
+    } as unknown as AccountScope;
+    await wrap(
+      <PeoplePanel
+        members={strangers({ here: [{ ...face(11, 'Lena'), joinedAt: tuesday }] })}
+        identity={undefined}
+        addFriendScope={scope}
+      />,
+    );
+    await fireEvent.press(await screen.findByRole('button', { name: 'Add friend, Lena' }));
+    expect(await screen.findByText('Couldn’t send the request. Try again.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Add friend, Lena' })).toBeOnTheScreen();
+    expect(sent).toHaveLength(1);
   });
 });

@@ -371,3 +371,54 @@ export type RunFeedHeartbeat = (
   onRoomFailed: (slug: string, error: unknown) => void,
 ) => Promise<void>;
 export const RUN_FEED_HEARTBEAT = Symbol('rooms.runFeedHeartbeat');
+
+/**
+ * What the matchmaker may know of one person's engine rooms (v6 5.3): how many they are in now, and the topics of the engine rooms
+ * they are in, left or were removed from. Nothing else of a room: no name, no member, no message and no time. A room that was
+ * deleted counts for nothing.
+ */
+export interface EngineStanding {
+  /** Engine rooms the person is a current member of. A room has a person once it is open, so a room still being formed has none. */
+  readonly engineRooms: number;
+  /**
+   * The topics of those rooms and of the engine rooms the person left or was removed from, each once. The matchmaker never groups
+   * a person on one of these again: a person is in one room on a topic, and "Rooms you left … are never matched with you again".
+   */
+  readonly topics: readonly { readonly kind: 'planet' | 'system'; readonly id: string }[];
+  /**
+   * The topics of the engine rooms the person left or was removed from, each once, while those rooms still exist. The matchmaker
+   * keeps them in its own table, so the memory outlasts the room, which is purged some time after it rests.
+   */
+  readonly left: readonly { readonly kind: 'planet' | 'system'; readonly id: string }[];
+}
+
+/**
+ * Port, implemented by Rooms and bound at the composition root: the standing of `accountId` among the engine rooms. Read inside the
+ * caller's personal transaction (the caller is that person's own scope); it decides nothing and writes nothing.
+ */
+export type ReadEngineStanding = (scope: PersonalScopeTx, accountId: string) => Promise<EngineStanding>;
+export const READ_ENGINE_STANDING = Symbol('rooms.readEngineStanding');
+
+/**
+ * What the matchmaker may do to an engine room inside a person's own scope (v6 5.3): read the card of a room that is being formed or
+ * is open, and let people in, opening a forming room. Bound by the API, where a person answers an invitation.
+ */
+export type { AdmitOutcome, EngineRoomCard, EngineRooms } from './application/engine-rooms.js';
+export const ENGINE_ROOMS = Symbol('rooms.engineRooms');
+
+/**
+ * What the matchmaker and the operator may do to an engine room's life, with no personal scope (v6 5.3): store a room that is being
+ * formed, delete it when it never opens, rest a quiet room, delete a rested one and list the open rooms that need someone. Bound by
+ * the worker.
+ */
+export type { EngineLifecycle, FormingRoom, OpenEngineRoom } from './application/engine-rooms.js';
+export const ENGINE_LIFECYCLE = Symbol('rooms.engineLifecycle');
+
+/**
+ * The room writer (v6 5.3): one model call that writes an engine room's name, description, look and residents from the topic's title and
+ * description alone, with every word checked by code. Registered only where the worker holds the rooms grant
+ * (`KS_REASONING_ROOM_ENABLED`). Never called inside a transaction.
+ */
+export type { CheckedRoom, RoomDraftFacts } from './application/room-writer-check.js';
+export type { RoomTopicText, WriteEngineRoom, WriteRoomOutcome } from './application/room-writer.js';
+export const WRITE_ENGINE_ROOM = Symbol('rooms.writeEngineRoom');

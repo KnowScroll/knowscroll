@@ -182,15 +182,18 @@ export {
   type ThreadRowView,
 } from './thread-inbox';
 export {
+  BANNER_KINDS,
   NOTIFY_CHOICES,
   createNoticeBanner,
   markNoticesRead,
   noticeActorName,
+  noticeBannerView,
   noticesKey,
   notifyWords,
   readNotices,
   roomRowView,
   type NoticeBanner,
+  type NoticeBannerView,
   type NoticeTarget,
   type NotifyChoice,
   type RoomRowView,
@@ -239,6 +242,7 @@ export {
 } from './room-channels';
 export {
   createRoomMembers,
+  joinedWords,
   lastHereWords,
   peopleNotHere,
   type RoomMembersController,
@@ -246,6 +250,7 @@ export {
   type RoomMembersReady,
   type RoomMembersState,
 } from './room-members';
+export { readFriendOffer, sendFriendRequest, type FriendOffer, type FriendRequestOutcome } from './room-add-friend';
 export {
   CONSTELLATION_POINTS,
   createRoomSky,
@@ -598,3 +603,22 @@ export {
   type NewPrivateRoomState,
   type NewPrivateRoomStatus,
 } from './new-private-room';
+export {
+  answerMatchInvite,
+  INVITE_CLOSED_LINE,
+  INVITE_FULL_LINE,
+  INVITE_LIMIT_LINE,
+  inviteHeadline,
+  inviteLine,
+  inviteWhoIsIn,
+  matchInvitesKey,
+  matchmakerKey,
+  readMatchInvites,
+  readMatchmakerOptIn,
+  ROOM_RESTING_LINE,
+  roomOpenedLine,
+  setMatchmakerOptIn,
+  type AnswerMatchInvite,
+  type MatchmakerChange,
+  type SetMatchmakerOptIn,
+} from './matchmaker';

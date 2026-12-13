@@ -11,6 +11,7 @@ describe('the rule set of each room kind', () => {
         care: 'operator',
         maxMembers: 8,
         restAfterDays: 21,
+        wakeOnMessage: true,
         perPerson: 3,
       },
       private: {
@@ -20,6 +21,7 @@ describe('the rule set of each room kind', () => {
         care: 'maker',
         maxMembers: 20,
         restAfterDays: null,
+        wakeOnMessage: false,
         perMaker: 5,
       },
       library: {
@@ -29,6 +31,7 @@ describe('the rule set of each room kind', () => {
         care: 'moderator',
         maxMembers: null,
         restAfterDays: null,
+        wakeOnMessage: false,
       },
     });
   });

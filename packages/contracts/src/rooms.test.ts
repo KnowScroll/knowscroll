@@ -501,6 +501,25 @@ describe('the channel list, the people panel and the read mark', () => {
     expect(RoomMembersSchema.safeParse({ ...members, notHere: crowd }).success).toBe(false);
   });
 
+  it('may say when each person of an engine room joined, and nothing finer than a time', () => {
+    const members = {
+      ...envelope,
+      status: 'ready' as const,
+      roomId: id(3),
+      here: [{ ...face(1, true), joinedAt: '2026-10-20T21:02:00.000Z' }],
+      notHere: [{ person: face(3).person, joinedAt: '2026-10-21T08:00:00.000Z' }],
+      residents: [],
+      memberCount: 2,
+    };
+    expect(RoomMembersSchema.safeParse(members).success).toBe(true);
+    expect(RoomMembersSchema.safeParse({ ...members, here: [{ ...face(1, true), joinedAt: 'Tuesday' }] }).success).toBe(
+      false,
+    );
+    expect(
+      RoomMembersSchema.safeParse({ ...members, notHere: [{ person: face(3).person, joinedAt: 7 }] }).success,
+    ).toBe(false);
+  });
+
   it('gives a stranger one answer, whatever the reason', () => {
     expect(RoomChannelsSchema.safeParse({ ...envelope, status: 'unavailable' }).success).toBe(true);
     expect(RoomMembersSchema.safeParse({ ...envelope, status: 'unavailable' }).success).toBe(true);

@@ -24,7 +24,7 @@ import type { CatalogueSnapshot } from '../../content/public.js';
 import { CARD_LIFE_MS, welcomeText } from '../domain/residents/away.js';
 import { nameOf, welcomingResident } from '../domain/residents/cast.js';
 import { RULES } from '../domain/kinds.js';
-import { isModerator, roomAcceptsPosts, type NotifySetting } from '../domain/membership.js';
+import { isModerator, roomTakesMessage, type NotifySetting } from '../domain/membership.js';
 import { linkWorks } from '../domain/room-links.js';
 import { strangerMayPreview } from '../domain/private-rooms.js';
 import { COUNT_FROM, hereOf } from '../domain/presence.js';
@@ -204,7 +204,7 @@ async function memberView(p: RoomPorts, scope: PersonalScopeTx, entered: Entered
   const { room } = entered.standing;
   const residents = RULES[room.kind].residents;
   const catalogue = await p.catalogue.current();
-  const [rows, general, here, memberTotal, lastMessageAt, maker, links] = await Promise.all([
+  const [rows, general, here, memberTotal, lastMessageAt, maker, links, madeFor] = await Promise.all([
     p.discussions.list(lock, DISCUSSIONS_PER_ROOM_VIEW),
     p.discussions.general(lock),
     hereFor(p, scope, entered),
@@ -212,6 +212,7 @@ async function memberView(p: RoomPorts, scope: PersonalScopeTx, entered: Entered
     p.discussions.lastMessageAt(lock),
     makerOf(p, scope, room),
     workingLinksOf(p, lock, room),
+    room.kind === 'engine' ? p.rooms.madeFor(lock) : Promise.resolve(undefined),
   ]);
   if (general === undefined) throw new Error('ROOMS_GENERAL_MISSING');
   const shown = [general, ...rows];
@@ -229,10 +230,13 @@ async function memberView(p: RoomPorts, scope: PersonalScopeTx, entered: Entered
     inhabitants: inhabitantsOf(room.cast),
     general: generalSummary!,
     discussions: summaries,
-    canPost: roomAcceptsPosts(room.status),
+    // A resting engine room says so (its status) and still takes a member's message, which wakes it.
+    canPost: roomTakesMessage(room.kind, room.status),
     you: { ...youOf(entered.member, room), ...linkOf(links, entered.member.accountId) },
     here,
     memberTotal,
+    // An engine room says how many readers it was made for: its first line, "Room opened · made for 5 readers".
+    ...(madeFor === undefined ? {} : { madeFor }),
     ...(lastMessageAt === undefined ? {} : { lastMessageAt: lastMessageAt.toISOString() }),
     // What the room's AI may do, its welcome and its "while you were away" are residents' words and rules: a room with no
     // residents has none of them, so nothing for an AI menu to show.
@@ -493,7 +497,7 @@ export function makeRoomReads(p: RoomPorts) {
             status: 'ready',
             roomId: query.roomId,
             sort: query.sort,
-            canPost: roomAcceptsPosts(entered.standing.room.status),
+            canPost: roomTakesMessage(entered.standing.room.kind, entered.standing.room.status),
             topics: summaries.map((summary, index) => ({
               ...summary,
               usefulCount: ranked[index]!.usefulCount,

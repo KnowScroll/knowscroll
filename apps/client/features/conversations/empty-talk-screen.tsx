@@ -30,9 +30,17 @@ function TwoBubbles() {
  * C01 "Empty · first visit to Talk": real conversations only, so there is nothing to list. A
  * conversation starts when a Reel or Scroll is shared, so "Share something" goes to Explore;
  * "Invite a friend" opens Friends. A signed-in person can also make a private room for friends, which is a place to talk that needs
- * no shared Reel: `onNewRoom` opens that sheet.
+ * no shared Reel: `onNewRoom` opens that sheet. A person who has not said yes to matching may also meet readers who read what they
+ * read: `onMeet` opens that sheet (V6_P01).
  */
-export function EmptyTalk({ onNewRoom }: { readonly onNewRoom?: () => void }) {
+export function EmptyTalk({
+  onNewRoom,
+  onMeet,
+}: {
+  readonly onNewRoom?: () => void;
+  /** Opens "Meet people who read what you read"; given only when matching can be offered. */
+  readonly onMeet?: (() => void) | undefined;
+}) {
   const router = useRouter();
   const look = useTalkListLook();
   return (
@@ -60,6 +68,9 @@ export function EmptyTalk({ onNewRoom }: { readonly onNewRoom?: () => void }) {
         ...(onNewRoom === undefined
           ? []
           : [{ label: 'New private room', variant: 'default' as const, onPress: onNewRoom }]),
+        ...(onMeet === undefined
+          ? []
+          : [{ label: 'Meet people who read what you read', variant: 'default' as const, onPress: onMeet }]),
       ]}
     />
   );
