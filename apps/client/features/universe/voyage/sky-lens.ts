@@ -45,12 +45,17 @@ export interface LensMass {
   readonly radiusPx: number;
 }
 
-/** A lens to draw: where, how wide its group is and how far it bends (`einstein`, 0 for none). */
+/**
+ * A lens to draw: where, how wide its group is and how far it bends (`einstein`, 0 for none). A black hole's lens sets
+ * its `radius` to its shadow's, and its `einstein` above that (`ring` 0 to 1 then lights the Einstein ring: see the pass).
+ */
 export interface Lens {
   readonly x: number;
   readonly y: number;
   readonly radius: number;
   readonly einstein: number;
+  /** 0 or absent: no ring of light. Only a black hole's lens has one. */
+  readonly ring?: number;
   /** The share of its radius its Einstein radius reaches at full weight; {@link EINSTEIN_SHARE} when left out. */
   readonly share?: number;
 }

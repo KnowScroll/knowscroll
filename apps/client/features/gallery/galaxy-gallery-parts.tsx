@@ -129,8 +129,16 @@ export function ThrustVignette({
   );
 }
 
-/** The black hole's card (the prototype's, map section 3.2). "Fall in" is the next session's: shown, not yet live. */
-export function HoleCard({ fixture, onClose }: { readonly fixture: GalaxyFixture; readonly onClose: () => void }) {
+/** The black hole's card (the prototype's, map section 3.2). "Fall in" begins the fall (#983). */
+export function HoleCard({
+  fixture,
+  onClose,
+  onFall,
+}: {
+  readonly fixture: GalaxyFixture;
+  readonly onClose: () => void;
+  readonly onFall: () => void;
+}) {
   return (
     <View style={styles.card} role="dialog" aria-modal accessibilityViewIsModal testID="galaxy-hole-card">
       <View style={styles.cardTop}>
@@ -152,18 +160,15 @@ export function HoleCard({ fixture, onClose }: { readonly fixture: GalaxyFixture
       </Text>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Fall in (not built yet)"
-        accessibilityState={{ disabled: true }}
-        disabled
+        accessibilityLabel="Fall in"
+        onPress={onFall}
         style={styles.fallIn}
+        testID="galaxy-fall-in"
       >
         <Text variant="label" color={universe.paper}>
           Fall in
         </Text>
       </Pressable>
-      <Text variant="label" color={universe.ink2}>
-        The fall and the inside are built in the next session.
-      </Text>
     </View>
   );
 }
@@ -240,7 +245,6 @@ export const styles = StyleSheet.create({
     borderRadius: 999,
     justifyContent: 'center',
     backgroundColor: universe.ink,
-    opacity: 0.45,
   },
   plain: { padding: 20, gap: 8 },
   row: { minHeight: TARGET, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, gap: 2 },

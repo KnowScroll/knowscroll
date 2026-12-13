@@ -22,7 +22,8 @@
         "features/encounter/gestures/reel-gesture-stage.web.tsx",
         "features/explore/cover-paging.web.ts",
         "features/universe/space/space-canvas.web.tsx",
-        "features/universe/space/low-memory-device.web.ts"
+        "features/universe/space/low-memory-device.web.ts",
+        "features/universe/voyage/galaxy/fall-canvas.web.tsx"
       ],
       "project": [
         "app/**/*.tsx",

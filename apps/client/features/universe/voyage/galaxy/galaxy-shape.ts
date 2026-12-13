@@ -100,6 +100,38 @@ export function spiralPoints(
   return { positions, colours, sizes };
 }
 
+/** Points in a galaxy's crowded middle: the stars the black hole's lens bends when you are close to it (round 2 of #983). */
+export const CORE_POINTS = 1100;
+/** The middle's spread: a gaussian, as a share of the galaxy's radius (the black hole is 0.006 of it). */
+export const CORE_SPREAD = 0.02;
+
+/**
+ * The galaxy's crowded middle, made once: {@link CORE_POINTS} (1,100) stars in a round ball a few black-hole radii wide, warm and
+ * plain starlight, a little larger than the spiral's. From far off it is the bright knot of a galaxy's heart; close to
+ * the hole it is the field of stars its lens bends into arcs. Seeded by the name; the same sizes and colour indices as
+ * {@link spiralPoints}, so the same drawing code takes it.
+ */
+export function corePoints(name: string, count = CORE_POINTS): SpiralPoints {
+  const random = seededRandom(`core${name}`);
+  const gauss = (): number => (random() + random() + random() + random() - 2) * 0.87;
+  const positions = new Float32Array(count * 3);
+  const colours = new Uint8Array(count);
+  const sizes = new Float32Array(count);
+  for (let index = 0; index < count; index += 1) {
+    // Not nearer the middle than the hole's rim (0.006), so none sits behind it for good.
+    const direction = [gauss(), gauss() * 0.7, gauss()];
+    const length = Math.hypot(...direction) || 1;
+    const reach = Math.max(0.007, Math.min(0.09, Math.abs(gauss()) * CORE_SPREAD * 1.5 + Math.abs(gauss()) * 0.004));
+    positions[index * 3] = (direction[0]! / length) * reach;
+    positions[index * 3 + 1] = (direction[1]! / length) * reach;
+    positions[index * 3 + 2] = (direction[2]! / length) * reach;
+    const hue = random();
+    colours[index] = hue < 0.5 ? 0 : hue < 0.9 ? 1 : 2;
+    sizes[index] = 0.8 + random() * random() * 2;
+  }
+  return { positions, colours, sizes };
+}
+
 /** A point on the unit disc. */
 export interface DiscPoint {
   readonly x: number;
