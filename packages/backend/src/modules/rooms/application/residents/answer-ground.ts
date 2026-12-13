@@ -41,8 +41,13 @@ const SCROLLS_READ = 100;
 /** How many messages before the one being answered are read as its context ("Why?" means what the message before it asked). */
 const CONTEXT_BEFORE_FOCUS = 2;
 
-/** What a key word of the context adds, against 1 for a key word of the focus: enough to break a tie, never enough to win. */
+/** What a key word of the context adds, as a share of its rarity (a key word of the focus adds all of its rarity). */
 const CONTEXT_WEIGHT = 0.25;
+/**
+ * The most the whole context adds to a stop, as a share of the rarity of the focus's rarest key word: however much of the earlier
+ * talk a stop holds, it never outweighs one more word of the question.
+ */
+const CONTEXT_CAP = 0.5;
 /** What a key word of the focus adds when it is in the Scroll's title but not in the passage itself. */
 const TITLE_WEIGHT = 0.5;
 
@@ -69,20 +74,24 @@ export function groundAskOf(
 
 /**
  * The stretch of a stop's own sentences, at most `GROUND_PASSAGE_CHARS` characters, that fits `about` best: the sentence that
- * shares the most key words with it, grown towards its neighbours while there is room. A stop that fits whole is kept whole.
- * The words are the stop's own, in order and unchanged, so a quote of them is in the stop.
+ * shares the most key words with it (with `context`, when given, breaking a tie), grown towards its neighbours while there is
+ * room. A stop that fits whole is kept whole. The words are the stop's own, in order and unchanged, so a quote of them is in the
+ * stop.
  */
-export function windowOf(stop: string, about: string): string {
+export function windowOf(stop: string, about: string, context = ''): string {
   if (stop.length <= GROUND_PASSAGE_CHARS) return stop;
   const sentences = splitSentences(stop);
   if (sentences.length === 0) return '';
   let best = 0;
   let bestScore = -1;
+  let bestTie = -1;
   sentences.forEach((sentence, index) => {
     const score = sharedStems(sentence, about);
-    if (score > bestScore) {
+    const tie = context === '' ? 0 : sharedStems(sentence, context);
+    if (score > bestScore || (score === bestScore && tie > bestTie)) {
       best = index;
       bestScore = score;
+      bestTie = tie;
     }
   });
   let from = best;
@@ -133,7 +142,10 @@ function rarityOf(sources: readonly LibraryPassageSource[]): (stem: string) => n
  *   ask has fewer), and at least one of them is the focus's: it is about the conversation and on the question, so a follow-up that
  *   names one thing ("the laser part") is matched with the question before it.
  * - Its score is the rarity of each focus word it holds, plus half the rarity of a focus word the Scroll's title holds and the stop
- *   does not, plus a quarter of the rarity of each context word it holds: the talk around a question only breaks a near tie.
+ *   does not, plus a quarter of the rarity of each context word it holds, the context adding at most half the rarity of the
+ *   focus's rarest word in all: the talk around a question orders stops that hold the same words of it, and never outweighs one
+ *   more word of the question.
+ * - The stretch of a long stop is the one around the sentence that holds the most focus words, the context breaking a tie.
  * - A focus with no key word ("Why?") is the context: what it asks is what was said before it.
  * - The best scores come first, with the Scrolls' and the stops' own order breaking a tie. No Scroll gives more than
  *   `GROUND_MAX_PER_ASSET`, and there are at most `GROUND_MAX_PASSAGES` in all.
@@ -148,13 +160,15 @@ export function chooseGround(sources: readonly LibraryPassageSource[], ask: Grou
   const contextStems = bare ? [] : [...contentStems(ask.context)].filter((stem) => !focusStems.has(stem));
   const needed = Math.min(MIN_SHARED_WORDS, focusStems.size + contextStems.length);
   const rarity = rarityOf(sources);
+  const contextCap = CONTEXT_CAP * Math.min(...[...focusStems].map(rarity));
+  const context = bare ? '' : ask.context;
   const candidates: Candidate[] = [];
   let order = 0;
   for (const source of sources) {
     const titleStems = contentStems(source.title);
     for (const block of source.blocks) {
       order += 1;
-      const text = windowOf(block.text, focus);
+      const text = windowOf(block.text, focus, context);
       const stems = contentStems(text);
       let held = 0;
       let score = 0;
@@ -165,13 +179,20 @@ export function chooseGround(sources: readonly LibraryPassageSource[], ask: Grou
         } else if (titleStems.has(stem)) score += TITLE_WEIGHT * rarity(stem);
       if (held === 0) continue;
       let alongside = 0;
+      let fromContext = 0;
       for (const stem of contextStems)
         if (stems.has(stem)) {
           alongside += 1;
-          score += CONTEXT_WEIGHT * rarity(stem);
+          fromContext += CONTEXT_WEIGHT * rarity(stem);
         }
       if (held + alongside < needed) continue;
-      candidates.push({ source, blockId: block.blockId, text, score, order });
+      candidates.push({
+        source,
+        blockId: block.blockId,
+        text,
+        score: score + Math.min(fromContext, contextCap),
+        order,
+      });
     }
   }
   candidates.sort((first, second) => second.score - first.score || first.order - second.order);

@@ -69,6 +69,27 @@ describe('the words a question is matched against', () => {
     ).toEqual({ focus: QUESTION, context: '' });
   });
 
+  it('matches the talk before when the message being answered is one keep-out replaced', () => {
+    expect(
+      groundAskOf({
+        discussionTitle: undefined,
+        content: undefined,
+        messages: [
+          { speaker: 'Member 1', text: QUESTION },
+          { speaker: 'Member 2', text: KEPT_OUT_MESSAGE },
+        ],
+        focus: 2,
+      }),
+    ).toEqual({ focus: '', context: QUESTION });
+  });
+
+  it('has nothing of the messages to match when the focus points past the last one', () => {
+    expect(groundAskOf({ discussionTitle: undefined, content: undefined, messages, focus: 9 })).toEqual({
+      focus: '',
+      context: '',
+    });
+  });
+
   it('has nothing to match in a discussion with no message', () => {
     expect(groundAskOf({ discussionTitle: undefined, content: undefined, messages: [] })).toEqual({
       focus: '',
@@ -94,6 +115,23 @@ describe('the stretch of a stop a question is shown', () => {
     expect(window).toContain('Scientists measure the drift of the moon with lasers.');
     // The words are the stop's own, in order: a quote of them is in the stop.
     expect(stop).toContain(window);
+  });
+});
+
+describe('the stretch of a long stop, when two sentences hold the same words of the question', () => {
+  it('is the one around the sentence that also holds words of the talk before it', () => {
+    const filler = Array.from(
+      { length: 16 },
+      (_, index) => `Line ${String(index + 1)} of the filler says nothing at all.`,
+    );
+    const stop = [...filler, 'A laser is very bright.', ...filler, 'A laser reaches the moon mirror.', ...filler].join(
+      ' ',
+    );
+    expect(stop.length).toBeGreaterThan(2 * GROUND_PASSAGE_CHARS);
+    expect(windowOf(stop, 'Tell me about the laser', 'How fast does the moon drift?')).toContain(
+      'A laser reaches the moon',
+    );
+    expect(windowOf(stop, 'Tell me about the laser')).toContain('A laser is very bright.');
   });
 });
 
@@ -138,6 +176,12 @@ describe('the passages chosen for a question (D-301)', () => {
     ]);
     // The same library and the same words choose the same passages, which a redelivered job relies on.
     expect(chooseGround([first, second], plain(QUESTION))).toEqual(chosen);
+    // Two stops that fit the same: the library's order decides.
+    const twin = source('00000000-0000-4000-8000-0000000000a3', 'C', DRIFT);
+    expect(chooseGround([twin, first], plain(QUESTION)).map((passage) => passage.assetId)).toEqual([
+      twin.assetId,
+      first.assetId,
+    ]);
   });
 
   it('takes no more than two stops of one Scroll and no more than four in all', () => {
@@ -149,6 +193,7 @@ describe('the passages chosen for a question (D-301)', () => {
     const chosen = chooseGround(many, plain(QUESTION));
     expect(chosen).toHaveLength(GROUND_MAX_PASSAGES);
     expect(chosen.map((passage) => passage.handle)).toEqual(['e1', 'e2', 'e3', 'e4']);
+    expect(chosen.map((passage) => passage.assetId)).toEqual(many.slice(0, 4).map((scroll) => scroll.assetId));
   });
 });
 
@@ -168,6 +213,21 @@ describe('what the passages are matched to (#1009)', () => {
       context: 'Ocean tides rise and fall.\nThe water bulges twice a day, tidal bulges on the ocean.',
     };
     expect(chooseGround([tidal, measured], ask).map((passage) => passage.assetId)).toEqual([id(1), id(2)]);
+  });
+
+  it('never lets the talk before a question outweigh one more word of the question, however much of it a stop holds', () => {
+    const talk = source(
+      id(15),
+      'Tides',
+      'Scientists say ocean tides, water bulges and gravity pulls come twice daily in each orbit.',
+    );
+    const onQuestion = source(id(16), 'Drift', 'Lunar drift is tiny each year.');
+    const ask = {
+      focus: 'How do scientists measure lunar drift?',
+      context: 'Ocean tides, water bulges, gravity pulls twice daily, orbit.',
+    };
+    // The first stop holds one word of the question and nine of the talk; the second holds two words of the question.
+    expect(chooseGround([talk, onQuestion], ask).map((passage) => passage.assetId)).toEqual([id(16), id(15)]);
   });
 
   it('weighs a word that few passages use above a word that nearly all of them use', () => {
@@ -208,6 +268,13 @@ describe('what the passages are matched to (#1009)', () => {
         (passage) => passage.assetId,
       ),
     ).toEqual([id(11)]);
+  });
+
+  it('puts first, of two stops that hold the follow-up’s word, the one that holds more of the question before it', () => {
+    const toy = source(id(17), 'Lasers at home', 'A laser pointer can light up the moon on a clear night.');
+    const drift = source(id(18), 'Drift', DRIFT);
+    const ask = { focus: 'I’m curious about the laser part', context: QUESTION };
+    expect(chooseGround([toy, drift], ask).map((passage) => passage.assetId)).toEqual([id(18), id(17)]);
   });
 
   it('offers no passage that holds only the talk before the question and none of the question’s words', () => {
