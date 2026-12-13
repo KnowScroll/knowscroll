@@ -457,11 +457,18 @@ for (const [label, size] of [
       await at(page, 'Cluster');
       await star(page, 0).click();
       await at(page, 'Galaxy');
+      await press(page, '-');
+      await at(page, 'Cluster');
+      // The app opens again at the supercluster of the star you were last at, the galaxy's.
       await page.reload();
-      await expect(heading(page, 'CI supercluster B')).toBeVisible({ timeout: 60_000 });
-      await landed(page);
+      await expect(heading(page, 'CI supercluster A')).toBeVisible({ timeout: 60_000 });
+      await at(page, 'Supercluster');
       asked.length = 0;
-      await toGalaxy(page);
+      await groupButton(page, 'CI cluster A1', 'cluster').click();
+      await at(page, 'Cluster');
+      await expect(star(page, 0)).toBeVisible();
+      await star(page, 0).click();
+      await at(page, 'Galaxy');
       await expect(
         page.getByRole('button', { name: 'The heart of CI system 0, a black hole', exact: true }),
       ).toBeVisible();

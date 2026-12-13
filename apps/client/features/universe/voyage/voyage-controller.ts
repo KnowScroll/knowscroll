@@ -1210,6 +1210,8 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         return;
     }
   };
+  /** The moment a star becomes a galaxy is playing (`setGalaxyMoment`): the stage takes no touch of its own meanwhile. */
+  const momentOn = (): boolean => control.galaxyMoment !== null && control.galaxyMoment !== undefined;
   const feed = (fingers: readonly Finger[]) => {
     const gestures = touches.update(
       fingers,
@@ -1227,12 +1229,16 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     onStartShouldSetPanResponderCapture: (event) => {
       // Any finger on the stage, a name's or the rail's as well, ends what is still to move: no stop changes under it.
       stopMoving();
+      // The moment a star becomes a galaxy is on: its Skip chip and its tap area are the stage's only touch, and a ship parked
+      // under them must not take the finger (it would open its sheet over the moment).
+      if (momentOn()) return false;
       if (event.nativeEvent.touches.length >= 2) return true;
       const at = local(event);
       return pickShip(ship, at.x, at.y);
     },
     onMoveShouldSetPanResponderCapture: (event, gesture) =>
-      event.nativeEvent.touches.length >= 2 || Math.abs(gesture.dx) + Math.abs(gesture.dy) > DRAG_START,
+      !momentOn() &&
+      (event.nativeEvent.touches.length >= 2 || Math.abs(gesture.dx) + Math.abs(gesture.dy) > DRAG_START),
     onPanResponderGrant: (event) => {
       const start = startOfTouch(event);
       downAt = start?.at ?? null;
@@ -1519,7 +1525,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     },
     key(name) {
       // The moment a star becomes a galaxy is on: the keys are not the stage's (Escape is Back's, which skips it).
-      if (control.galaxyMoment !== null && control.galaxyMoment !== undefined) return false;
+      if (momentOn()) return false;
       if (!MODIFIER_KEYS.has(name)) stopMoving();
       const { session, view } = inputs;
       const at = centre();
