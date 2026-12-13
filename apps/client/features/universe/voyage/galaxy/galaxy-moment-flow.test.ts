@@ -1,6 +1,6 @@
 import type { GalaxyMomentOutcome } from '@knowscroll/client-core';
 import type { GalaxyMomentClaim, GalaxyMomentsRead } from '@knowscroll/contracts';
-import { afterClaim, momentToClaim } from './galaxy-moment-flow';
+import { afterClaim, galaxyAtRest, momentToClaim } from './galaxy-moment-flow';
 
 const id = (n: number) => `0199a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const at = '2026-12-12T10:00:00.000Z';
@@ -83,5 +83,42 @@ describe('what a claim lets the device do', () => {
   it('shows the finished galaxy under reduced motion, and the moment is over at once', () => {
     expect(afterClaim(claim('claimed'), true)).toEqual({ then: 'show-finished', claimId: id(12) });
     expect(afterClaim(claim('already_claimed'), true)).toEqual({ then: 'nothing' });
+  });
+});
+
+describe('where the camera rests for the moment', () => {
+  const drawn = [{ systemId: id(11) }, { systemId: id(12) }];
+  const at = (where: Partial<Parameters<typeof galaxyAtRest>[0]> = {}) =>
+    galaxyAtRest({
+      own: true,
+      target: { stop: 'galaxy', systemId: id(11), heart: false },
+      flying: false,
+      drawn,
+      ...where,
+    });
+
+  it('is the galaxy the camera rests at, at its own stop', () => {
+    expect(at()).toBe(id(11));
+    expect(at({ target: { stop: 'galaxy', systemId: id(12) } })).toBe(id(12));
+  });
+
+  it('is none in a friend’s Universe or with the new look off, where the stage is not given as the person’s own', () => {
+    expect(at({ own: false })).toBeNull();
+  });
+
+  it('is none in a flight, so the moment waits until the camera has come', () => {
+    expect(at({ flying: true })).toBeNull();
+  });
+
+  it('is none at the galaxy’s heart, at a star or a planet of it, or away from it', () => {
+    expect(at({ target: { stop: 'galaxy', systemId: id(11), heart: true } })).toBeNull();
+    for (const stop of ['star', 'planet', 'ground', 'cluster', 'supercluster', 'universe', 'web', 'outer'] as const)
+      expect(at({ target: { stop, systemId: id(11) } })).toBeNull();
+    expect(at({ target: { stop: 'galaxy', systemId: null } })).toBeNull();
+  });
+
+  it('is none for a galaxy the stage does not draw', () => {
+    expect(at({ target: { stop: 'galaxy', systemId: id(99) } })).toBeNull();
+    expect(at({ drawn: [] })).toBeNull();
   });
 });

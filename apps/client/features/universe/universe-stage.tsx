@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import type { CollectionLandmark } from '@knowscroll/client-core';
+import type { AccountScope, CollectionLandmark } from '@knowscroll/client-core';
 import {
   Animated,
   PanResponder,
@@ -119,6 +119,7 @@ export function UniverseStage({
   onFriend,
   onMap,
   mapOpen = false,
+  momentScope,
 }: {
   readonly session: UniverseMapSession;
   readonly state: UniverseViewState;
@@ -161,6 +162,8 @@ export function UniverseStage({
   readonly onMap?: () => void;
   /** The new look only: a map covers the stage. It stays mounted but out of reach of the keyboard, touch and assistive technology. */
   readonly mapOpen?: boolean;
+  /** The new look only, on the person's own signed-in Universe: the scope the moment a star becomes a galaxy reads and claims through. */
+  readonly momentScope?: AccountScope;
 }) {
   const [size, setSize] = useState<Size>({ width: 390, height: 640 });
   const view = viewFor(index, state.focusId, state.landed);
@@ -248,6 +251,7 @@ export function UniverseStage({
           {...(hasWeb ? { hasWeb } : {})}
           {...(outerFriends ? { outerFriends } : {})}
           {...(onFriend ? { onFriend } : {})}
+          {...(momentScope ? { momentScope } : {})}
         />
       </View>
     );

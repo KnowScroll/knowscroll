@@ -11,8 +11,12 @@ import { STAND_APART_GAP } from './stand-apart';
 import { stationSize } from './station-look';
 import type { VoyageTarget } from './ladder';
 import { chainOf, type ChainPlaces } from './voyage-chains';
-import type { VoyageControl, VoyageFrame, VoyageGalaxies, VoyagePlanet } from './voyage-control';
+import type { GalaxyMomentRun, VoyageControl, VoyageFrame, VoyageGalaxies, VoyagePlanet } from './voyage-control';
 import { galaxyWorldsOf } from './galaxy/galaxy-data';
+import { createMomentState, momentAt, MOMENT_TAIL, planMoment, type MomentState } from './galaxy/galaxy-moment';
+import { starSlot } from './galaxy/galaxy-shape';
+import { formerStarDistance, SCALE_A } from './galaxy/galaxy-stops';
+import { orbitSpeedOf } from '../space/space-definition';
 import { createVoyageDriver } from './voyage-driver';
 import { NO_SYSTEM } from './web/web-bodies';
 import { labelPoints } from './world-texture';
@@ -1190,5 +1194,150 @@ describe('a galaxy of your own universe (#928)', () => {
     r.step();
     expect(hidden(r.built.script.planet(PLANET)!.object)).toBe(true);
     expect(r.dims.every((share) => share === 1)).toBe(true);
+  });
+});
+
+describe('the moment a star becomes a galaxy, in your own universe (#984)', () => {
+  const worlds = galaxyWorldsOf(['second-system'], definition.systems, new Map());
+  const galaxyTarget = (extra: Partial<VoyageTarget> = {}): VoyageTarget => ({
+    stop: 'galaxy',
+    systemId: 'second-system',
+    planetId: null,
+    regionId: null,
+    ...extra,
+  });
+  const former = worlds.worlds[0]!.former;
+  const shape = worlds.worlds[0]!.subject.shape;
+  const plan = planMoment({
+    reducedMotion: false,
+    radius: SCALE_A.radius,
+    planets: former.planets.map((planet) => ({
+      radius: planet.orbitRadius,
+      startAngle: planet.startAngle,
+      speed: orbitSpeedOf(former, planet.orbitRadius),
+    })),
+    slots: former.planets.map((_, ordinal) => starSlot(ordinal, shape)),
+  });
+  /** What the stage hands the driver: the moment's own clock, over the real pure moment. */
+  function runOf(systemId = 'second-system') {
+    const state = createMomentState(former.planets.length);
+    const at = jest.fn((seconds: number): MomentState | undefined =>
+      seconds > plan.seconds + MOMENT_TAIL ? undefined : momentAt(plan, seconds, seconds, state),
+    );
+    const cut = jest.fn(() => false);
+    const run: GalaxyMomentRun = { systemId, at, cut };
+    return { run, at, cut };
+  }
+  /** The state the moment's clock was last asked for (the same object, filled in place). */
+  const lastState = (at: jest.Mock<MomentState | undefined, [number]>): MomentState | undefined =>
+    at.mock.results.at(-1)?.value as MomentState | undefined;
+  /** Objects the scene holds: the star it was is built into it only while the moment plays. */
+  const objectsIn = (r: ReturnType<typeof rig>): number => {
+    let count = 0;
+    r.built.scene.traverse(() => (count += 1));
+    return count;
+  };
+
+  it('plays where the camera rests at the galaxy’s stop: the camera runs from the star’s stop out to the galaxy’s', () => {
+    const r = rig(galaxyTarget(), definition, { galaxyWorlds: worlds });
+    const resting = r.step();
+    const { run, at } = runOf();
+    r.control.galaxyMoment = run;
+    const first = r.step();
+    expect(first).toBeCloseTo(formerStarDistance(size), 3);
+    expect(first).toBeLessThan(resting);
+    // The moment's own clock starts at 0 on the first frame it is drawn.
+    expect(at.mock.calls[0]![0]).toBe(0);
+    const distances = [first];
+    for (let i = 0; i < 40 * 30 && lastState(at)?.done !== true; i += 1) distances.push(r.step());
+    expect(lastState(at)?.done).toBe(true);
+    expect(distances.at(-1)).toBeCloseTo(resting, 3);
+    expect(distances.every((distance, index) => index === 0 || distance >= distances[index - 1]! - 1e-6)).toBe(true);
+    // Once it is over the camera is where the person is, and the moment's clock is no longer asked for.
+    r.step();
+    expect(r.step()).toBeCloseTo(resting, 3);
+  });
+
+  it('steps the cluster’s other stars back as the camera goes out, from whole to the galaxy’s share', () => {
+    const r = rig(galaxyTarget(), definition, { galaxyWorlds: worlds });
+    r.step();
+    const { run, at } = runOf();
+    r.control.galaxyMoment = run;
+    r.step();
+    expect(r.dims.at(-1)).toBeCloseTo(1, 3);
+    for (let i = 0; i < 40 * 30 && lastState(at)?.done !== true; i += 1) r.step();
+    r.step();
+    expect(r.dims.at(-1)).toBeCloseTo(0.35, 6);
+  });
+
+  it('builds the star the galaxy was only while it plays, and frees it when it is over', () => {
+    const r = rig(galaxyTarget(), definition, { galaxyWorlds: worlds });
+    r.step();
+    const atRest = objectsIn(r);
+    const { run, at } = runOf();
+    r.control.galaxyMoment = run;
+    r.step();
+    r.step();
+    expect(objectsIn(r)).toBeGreaterThan(atRest);
+    for (let i = 0; i < 40 * 30 && lastState(at)?.done !== true; i += 1) r.step();
+    r.step();
+    expect(objectsIn(r)).toBe(atRest);
+  });
+
+  it('plays nothing away from the galaxy’s stop, at its heart, in a flight, or for a galaxy that is not the one named', () => {
+    for (const where of [
+      target('universe', null),
+      galaxyTarget({ heart: true }),
+      { stop: 'star' as const, systemId: 'second-system', planetId: 'second-sample-planet-one', regionId: null },
+    ]) {
+      const r = rig(where, definition, { galaxyWorlds: worlds });
+      const { run, at } = runOf();
+      r.step();
+      r.control.galaxyMoment = run;
+      r.settle();
+      r.step();
+      expect(at).not.toHaveBeenCalled();
+    }
+    const other = rig(galaxyTarget(), definition, { galaxyWorlds: worlds });
+    const elsewhere = runOf('another-system');
+    other.step();
+    other.control.galaxyMoment = elsewhere.run;
+    other.step();
+    other.step();
+    expect(elsewhere.at).not.toHaveBeenCalled();
+    // Flying to the galaxy's stop: nothing plays until the camera has landed.
+    const flying = rig(target('universe', null), definition, { galaxyWorlds: worlds });
+    const run = runOf();
+    flying.step();
+    flying.control.galaxyMoment = run.run;
+    flying.control.target = galaxyTarget();
+    flying.step();
+    expect(flying.last().flying).toBe(true);
+    expect(run.at).not.toHaveBeenCalled();
+    flying.settle();
+    flying.step();
+    expect(run.at).toHaveBeenCalled();
+  });
+
+  it('plays nothing under reduced motion', () => {
+    const r = rig(galaxyTarget(), definition, { galaxyWorlds: worlds });
+    r.control.reducedMotion = true;
+    const { run, at } = runOf();
+    r.control.galaxyMoment = run;
+    r.step();
+    r.step();
+    expect(at).not.toHaveBeenCalled();
+  });
+
+  it('asks the moment whether each frame is a cut, and shows no thrust for one', () => {
+    const r = rig(galaxyTarget(), definition, { galaxyWorlds: worlds });
+    r.step();
+    const { run, cut } = runOf();
+    r.control.galaxyMoment = run;
+    r.step();
+    cut.mockReturnValue(true);
+    r.step();
+    expect(cut).toHaveBeenCalled();
+    expect(r.last().thrust).toBe(0);
   });
 });

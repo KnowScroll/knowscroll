@@ -65,6 +65,29 @@ async function stepIn(page: Page, named: Locator): Promise<void> {
   await press(page, '+');
 }
 
+/** The calls the page sends to the moment's three routes, in order, with what they said (a plain record of the wire). */
+function recordMomentCalls(page: Page): { path: string; body: Record<string, unknown> }[] {
+  const asked: { path: string; body: Record<string, unknown> }[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/v1/universe/galaxy-moments/'))
+      asked.push({ path, body: (request.postDataJSON() ?? {}) as Record<string, unknown> });
+  });
+  return asked;
+}
+
+/** From the home supercluster to the galaxy CI system 0: out to the universe, in by its supercluster and cluster. */
+async function toGalaxy(page: Page): Promise<void> {
+  await press(page, '-');
+  await at(page, 'Universe');
+  await groupButton(page, 'CI supercluster A', 'supercluster').click();
+  await at(page, 'Supercluster');
+  await groupButton(page, 'CI cluster A1', 'cluster').click();
+  await at(page, 'Cluster');
+  await expect(star(page, 0)).toBeVisible();
+  await star(page, 0).click();
+}
+
 /** Where a stop is: the rail's current stop, once the flight there has landed. */
 async function at(page: Page, stop: string): Promise<void> {
   await expect(current(page)).toHaveAttribute('aria-label', `Go to ${stop}`, { timeout: 30_000 });
@@ -390,6 +413,70 @@ for (const [label, size] of [
       ).not.toContain('Go to Galaxy');
     });
 
+    test('the moment a star becomes a galaxy waits until you are at the galaxy, plays once, and Skip ends it there', async ({
+      page,
+    }) => {
+      test.setTimeout(300_000);
+      const paths: string[] = [];
+      const asked = recordMomentCalls(page);
+      // CI system 0 has become a galaxy, and its moment waits for the person (the fixture's `moment`).
+      await openVoyage(page, paths, { size, groups: true, galaxy: true, moment: true });
+      await expect(heading(page, 'CI supercluster B')).toBeVisible({ timeout: 60_000 });
+      await landed(page);
+      // Away from the galaxy nothing is asked: the moment waits, with no time limit, until the camera is at it.
+      expect(asked).toEqual([]);
+      await toGalaxy(page);
+      const caption = page.getByTestId('galaxy-moment-caption');
+      const skip = page.getByTestId('galaxy-moment-skip');
+      await expect(caption).toContainText('CI system 0 has outgrown one star.', { timeout: 60_000 });
+      await expect(skip).toBeVisible();
+      await shot(page, `galaxy-moment-1-playing-${label.replace(/\W+/g, '-')}`);
+      // A phone taps Skip; a desktop presses Escape (Back's key): both go to the end, and nothing is cancelled.
+      if (size.width < 1024) await skip.click();
+      else {
+        await onStage(page);
+        await page.keyboard.press('Escape');
+      }
+      await expect(caption).toContainText('CI system 0 is a galaxy now.', { timeout: 30_000 });
+      await shot(page, `galaxy-moment-2-skipped-${label.replace(/\W+/g, '-')}`);
+      await expect(caption).toHaveCount(0, { timeout: 30_000 });
+      await expect(skip).toHaveCount(0);
+      // The camera is at the galaxy, and its stars and black hole are named buttons as they are at rest.
+      await at(page, 'Galaxy');
+      await expect(
+        page.getByRole('button', { name: 'The heart of CI system 0, a black hole', exact: true }),
+      ).toBeVisible();
+      await expect(page.getByRole('button', { name: 'CI planet 2, a star', exact: true })).toBeVisible();
+      // One read, one claim and one finish, and the finish says it was skipped.
+      await expect.poll(() => asked.map((call) => call.path.split('/').pop())).toEqual(['read', 'claim', 'finish']);
+      expect(asked[2]!.body['systemId']).toBe(asked[1]!.body['systemId']);
+      expect(asked[2]!.body['disposition']).toBe('skipped');
+      expect(asked[2]!.body['claimId']).toBeTruthy();
+      // Leaving the galaxy and coming back, and a reload, play nothing again.
+      await press(page, '-');
+      await at(page, 'Cluster');
+      await star(page, 0).click();
+      await at(page, 'Galaxy');
+      await page.reload();
+      await expect(heading(page, 'CI supercluster B')).toBeVisible({ timeout: 60_000 });
+      await landed(page);
+      asked.length = 0;
+      await toGalaxy(page);
+      await expect(
+        page.getByRole('button', { name: 'The heart of CI system 0, a black hole', exact: true }),
+      ).toBeVisible();
+      // Long enough for the read to have come back, were it going to start anything.
+      await page.waitForTimeout(2000);
+      await expect(caption).toHaveCount(0);
+      await expect(skip).toHaveCount(0);
+      expect(asked.map((call) => call.path.split('/').pop()).filter((name) => name !== 'read')).toEqual([]);
+      // The only writes in all of it were the claim and the finish.
+      expect(paths.filter((path) => !VOYAGE_READS.has(path))).toEqual([
+        '/v1/universe/galaxy-moments/claim',
+        '/v1/universe/galaxy-moments/finish',
+      ]);
+    });
+
     test('the rail goes to the supercluster and the cluster of where you are', async ({ page }) => {
       test.setTimeout(300_000);
       await open(page, size);
@@ -408,6 +495,24 @@ for (const [label, size] of [
     });
   });
 }
+
+test('with the trial switch off nothing of the moment is read or claimed', async ({ page }) => {
+  test.setTimeout(300_000);
+  const paths: string[] = [];
+  const asked = recordMomentCalls(page);
+  await openVoyage(page, paths, {
+    size: { width: 390, height: 844 },
+    trial: false,
+    groups: true,
+    galaxy: true,
+    moment: true,
+  });
+  await expect(page.getByTestId('universe-map')).toBeVisible({ timeout: 60_000 });
+  await page.waitForTimeout(2000);
+  expect(asked).toEqual([]);
+  expect(paths.filter((path) => path.includes('galaxy-moments'))).toEqual([]);
+  await expect(page.getByTestId('galaxy-moment-caption')).toHaveCount(0);
+});
 
 test('without groups the ladder is as it was', async ({ page }) => {
   test.setTimeout(300_000);

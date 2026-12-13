@@ -1,5 +1,6 @@
 import type { GalaxyMomentOutcome } from '@knowscroll/client-core';
 import type { GalaxyMomentClaim, GalaxyMomentsRead } from '@knowscroll/contracts';
+import type { VoyageTarget } from '../ladder';
 
 /**
  * The device's decisions about the moment a star becomes a galaxy (#984, row 3), apart from the calls and the screen: pure
@@ -38,4 +39,21 @@ export function afterClaim(outcome: GalaxyMomentOutcome<GalaxyMomentClaim>, redu
   if (outcome.status !== 'ready' || outcome.value.outcome !== 'claimed') return { then: 'nothing' };
   const { claimId } = outcome.value;
   return reducedMotion ? { then: 'show-finished', claimId } : { then: 'play', claimId };
+}
+
+/**
+ * The one rule for the camera (#984): the moment plays where the camera rests at that galaxy's own stop, so this is the galaxy
+ * (its system id) the camera rests at, or null. Never in a friend's Universe or with the new look off (`own` is false then), never
+ * at the galaxy's heart, a star or a planet of it, never in a flight, and only for a galaxy the stage draws (`drawn`). The stage
+ * never moves the camera for the moment: it waits until the person comes to the galaxy.
+ */
+export function galaxyAtRest(input: {
+  readonly own: boolean;
+  readonly target: Pick<VoyageTarget, 'stop' | 'systemId' | 'heart'>;
+  readonly flying: boolean;
+  readonly drawn: readonly { readonly systemId: string }[];
+}): string | null {
+  const { own, target, flying, drawn } = input;
+  if (!own || flying || target.stop !== 'galaxy' || target.heart === true || target.systemId === null) return null;
+  return drawn.some((world) => world.systemId === target.systemId) ? target.systemId : null;
 }

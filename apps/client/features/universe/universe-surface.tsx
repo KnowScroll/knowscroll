@@ -1010,6 +1010,7 @@ export function UniverseSurface({
                   {...(outer !== null
                     ? { outerStop: outer.store, hasWeb, outerFriends, onFriend: openFriendCard }
                     : {})}
+                  {...(outer !== null && scope !== undefined ? { momentScope: scope } : {})}
                 />
               </ShipHandleContext.Provider>
             </KeyScopeContext>

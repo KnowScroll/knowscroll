@@ -53,6 +53,7 @@ import type {
   UniverseOnScreen,
   VoyageControl,
   VoyageFrame,
+  GalaxyMomentRun,
   VoyageGalaxies,
   VoyageGroups,
   VoyagePlanet,
@@ -507,6 +508,11 @@ export interface VoyageController {
    */
   readonly setLit: (id: string | null) => void;
   /**
+   * The moment of promotion that plays now (`galaxy-moment-stage.tsx`), or null once it is over: the driver plays it where the
+   * camera rests at that galaxy's stop. Set as it starts and ends, not on every render, so a render never takes it away.
+   */
+  readonly setGalaxyMoment: (run: GalaxyMomentRun | null) => void;
+  /**
    * A pointer came down on the stage (the web's own `pointerdown`, which a mouse button sends where the responder's
    * touch start does not): what the wheel or a pinch was still to move is ended, as any new touch ends it.
    */
@@ -655,6 +661,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     globeRoom: first.globeRoom ?? null,
     placeGroups: first.placeGroups ?? null,
     galaxyWorlds: first.galaxyWorlds ?? null,
+    galaxyMoment: null,
     // Where play is offered the motes exist from the first frame, so the driver builds them with the scene.
     starPlay: null,
     motes: first.play === true ? { stir: null } : null,
@@ -1511,6 +1518,8 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       wheelTimer = setTimeout(restWheel, WHEEL_REST_MS);
     },
     key(name) {
+      // The moment a star becomes a galaxy is on: the keys are not the stage's (Escape is Back's, which skips it).
+      if (control.galaxyMoment !== null && control.galaxyMoment !== undefined) return false;
       if (!MODIFIER_KEYS.has(name)) stopMoving();
       const { session, view } = inputs;
       const at = centre();
@@ -1584,6 +1593,9 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       if (control.lit === id) return;
       control.lit = id;
       redrawStill();
+    },
+    setGalaxyMoment(run) {
+      control.galaxyMoment = run;
     },
     skip() {
       control.skips += 1;

@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { claimGalaxyMoment, finishGalaxyMoment, readGalaxyMoments, type AccountScope } from '@knowscroll/client-core';
+import {
+  claimGalaxyMoment,
+  finishGalaxyMoment,
+  readGalaxyMoments,
+  type AccountScope,
+  type GalaxyMomentOutcome,
+} from '@knowscroll/client-core';
+import type { GalaxyMomentsRead } from '@knowscroll/contracts';
 import { newCommandId } from '../../../../platform/command-id';
 import { afterClaim, momentToClaim } from './galaxy-moment-flow';
 import type { MomentEnding } from './galaxy-moment-play';
@@ -41,11 +48,12 @@ export interface GalaxyMomentOnDevice {
  * claim, a finished moment or a failed call play nothing. Under reduced motion nothing plays: the moment is claimed, the
  * finished galaxy shows and it is finished `shown` at once.
  *
- * Authority: the account scope's own session; each answer must name this universe and epoch (client-core). Effects: one read and
- * one claim when it starts, one finish when it ends; leaving while a moment plays (the stage unmounts, the scope ends, `own`
- * turns false) finishes it `skipped`. Failure: a failed call plays nothing and is not retried here; a finish that did not arrive
- * leaves the claim to run out after 30 seconds. `drawable` is read when the read answers, so a galaxy arriving later starts the
- * read again only while there was none before.
+ * Authority: the account scope's own session; each answer must name this universe and epoch (client-core). Effects: one read
+ * for the scope, kept (so a `drawable` that comes and goes, as the person comes to and leaves a galaxy, never reads again),
+ * one claim for each galaxy the first time it is drawable, one finish when a moment ends; leaving while a moment plays (the
+ * stage unmounts, the scope ends, `own` turns false, `drawable` empties) finishes it `skipped`. Failure: a failed call plays
+ * nothing and is not retried here; a finish that did not arrive leaves the claim to run out after 30 seconds. `drawable` is
+ * read when the read answers and when each arrives: a galaxy that was claimed once is never claimed again by this hook.
  */
 export function useGalaxyMomentClaim({
   scope,
@@ -64,7 +72,15 @@ export function useGalaxyMomentClaim({
     latest.current = { drawable, reducedMotion };
   });
   const held = useRef<{ readonly systemId: string; readonly claimId: string } | null>(null);
+  /** What this scope's read said (once, kept), and the galaxies already claimed: nothing is asked of the server twice. */
+  const remembered = useRef<{
+    readonly scope: AccountScope;
+    read: Promise<GalaxyMomentOutcome<GalaxyMomentsRead>> | null;
+    readonly claimed: Set<string>;
+  } | null>(null);
   const hasDrawable = drawable.length > 0;
+  /** The galaxies the stage can draw now, as one value: the claim is asked again only when they change. */
+  const drawableKey = drawable.join('|');
 
   const send = useCallback(
     (ending: MomentEnding) => {
@@ -86,13 +102,17 @@ export function useGalaxyMomentClaim({
   useEffect(() => {
     if (!own || !hasDrawable) return;
     let live = true;
+    if (remembered.current?.scope !== scope) remembered.current = { scope, read: null, claimed: new Set() };
+    const memory = remembered.current;
     const run = async () => {
+      memory.read ??= readGalaxyMoments(scope, newCommandId());
       const systemId = momentToClaim({
         own,
-        read: await readGalaxyMoments(scope, newCommandId()),
-        drawable: latest.current.drawable,
+        read: await memory.read,
+        drawable: latest.current.drawable.filter((each) => !memory.claimed.has(each)),
       });
       if (!live || systemId === null) return;
+      memory.claimed.add(systemId);
       const claim = await claimGalaxyMoment(scope, { systemId, deviceToken: deviceTokenOf(scope) });
       const next = afterClaim(claim, latest.current.reducedMotion);
       if (next.then === 'nothing') return;
@@ -109,7 +129,7 @@ export function useGalaxyMomentClaim({
       send('skipped');
       setPlaying(null);
     };
-  }, [scope, own, hasDrawable, send]);
+  }, [scope, own, hasDrawable, drawableKey, send]);
 
   return { playing: playing === null ? null : { systemId: playing.systemId }, finish };
 }

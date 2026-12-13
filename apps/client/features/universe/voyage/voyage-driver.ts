@@ -12,14 +12,15 @@
  */
 import * as THREE from 'three';
 import type { Vec3 } from '../space/camera-rig';
-import { smooth } from '../space/paint';
+import { lerp, smooth } from '../space/paint';
 import type { BuiltSpace } from '../space/scene/build-scene';
 import type { SpaceCameraDriver } from '../space/space-renderer';
 import { flightAt, planFlight, type FlightPlan } from './flight';
 import { starPoint, planetPoint } from './galaxy/galaxy-data';
 import { createGalaxyLayer, type GalaxyLayerFrame } from './galaxy/galaxy-layer';
 import { neighboursShare } from './galaxy/galaxy-look';
-import { galaxyDistances, PLANET_RADIUS, SCALE_A } from './galaxy/galaxy-stops';
+import type { MomentState } from './galaxy/galaxy-moment';
+import { formerStarDistance, galaxyDistances, PLANET_RADIUS, SCALE_A } from './galaxy/galaxy-stops';
 import { turnOf } from './galaxy/galaxy-data';
 import { createGroupLayer, openness, stopScaleOf, type GroupState } from './groups/group-layer';
 import { sceneryShare, starsLitShare } from './groups/cluster-phone';
@@ -58,6 +59,7 @@ import type {
   GroupOnScreen,
   GroupsOnScreen,
   UniverseOnScreen,
+  GalaxyMomentRun,
   VoyageControl,
   VoyageGalaxies,
   VoyageGroups,
@@ -109,6 +111,9 @@ const ENTRY_PEAK = 0.55;
 /** A place as a flight remembers it: its stop, star and planet (a region's ground is its planet's). */
 const placeKeyOf = (target: VoyageTarget): string =>
   `${target.stop}|${target.groupId ?? ''}|${target.systemId ?? ''}|${target.planetId ?? ''}|${target.stop === 'planet' ? (target.regionId ?? '') : ''}|${target.heart === true ? 'heart' : ''}`;
+
+/** `value` held between 0 and 1. */
+const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 
 /** The whole universe as a target: what the outer layer is placed on, whichever of its stops the camera is at. */
 const UNIVERSE_TARGET: VoyageTarget = { stop: 'universe', systemId: null, planetId: null, regionId: null };
@@ -193,6 +198,48 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
     share: 1,
     inside: false,
     near: null,
+    moment: null,
+  };
+  /**
+   * The moment of promotion (#984): the run the driver is playing and when (scene seconds) it drew its first frame, the run
+   * that has told it is done, and the galaxy the layer holds the star it was for.
+   */
+  let momentRun: GalaxyMomentRun | null = null;
+  let momentStartedAt = 0;
+  let momentFinished: GalaxyMomentRun | null = null;
+  let formerDrawn: string | null = null;
+  /** The moment's state this frame and whether the frame is its first or a cut; set by `momentNow`, read by `pose`. */
+  let momentCut = false;
+  /**
+   * The moment of promotion of the galaxy the camera rests at, for the scene time `t`: its state, or null while it does not
+   * play (nothing is set, the camera is not resting at that galaxy's stop, a flight is under way, reduced motion, or it and
+   * its caption are over). It plays only at rest at the galaxy's own stop, never at its heart; the stage never moves the
+   * camera for it. The moment's own clock starts at the first frame it is drawn.
+   */
+  const momentNow = (t: number): MomentState | null => {
+    const run = control.galaxyMoment ?? null;
+    const at = control.target;
+    momentCut = false;
+    if (
+      run === null ||
+      flight !== null ||
+      control.reducedMotion ||
+      at.stop !== 'galaxy' ||
+      at.heart === true ||
+      at.systemId !== run.systemId ||
+      galaxiesOf()?.has(run.systemId) !== true
+    )
+      return null;
+    if (momentRun !== run) {
+      momentRun = run;
+      momentStartedAt = t;
+      momentCut = true;
+    }
+    const state = run.at(t - momentStartedAt);
+    if (run.cut()) momentCut = true;
+    if (state === undefined) return null;
+    if (state.done) momentFinished = run;
+    return state;
   };
   /**
    * What the motes are drawn with, changed in place each frame. The disc is the last place that had one, kept while the
@@ -617,6 +664,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   return {
     attach(space) {
       attachedTo = space;
+      formerDrawn = null;
       // The stage draws the rooms' stations itself, flat over the canvas (`station-layer.tsx`); the scene's own are not.
       space.showStations(false);
       closeUp.attach(space);
@@ -723,11 +771,25 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
               ]
             : here;
       }
+      // The moment of promotion, where the camera rests at the galaxy's stop: its camera runs from the stop of the star the galaxy
+      // was out to this one, where the person is; it is the moment's until the galaxy is there.
+      const forming = momentNow(t);
+      const momentCamera = forming !== null && !forming.done;
+      if (momentCamera) {
+        distance = Math.exp(
+          lerp(Math.log(formerStarDistance(size)), Math.log(target.stopDistance), clamp01(forming.camera)),
+        );
+        focus = target.chain[0]!.point;
+        zoom = 1;
+        aim = 0;
+        // A step in one go (the first frame, a skip) is a cut: it must not read as speed.
+        if (momentCut) lastDistance = null;
+      }
       station = { ids: target.ids, focus, distance };
-      // The edges of the sky close in as the camera's distance changes fast: only in a flight, never under reduced motion.
+      // The edges of the sky close in as the camera's distance changes fast: only in a flight (or the moment's), never under reduced motion.
       const rate = lastDistance === null || dt === 0 ? 0 : Math.abs(Math.log(distance / lastDistance)) / dt;
       lastDistance = distance;
-      const wanted = flight !== null && !control.reducedMotion ? Math.min(1, rate * THRUST_GAIN) : 0;
+      const wanted = (flight !== null || momentCamera) && !control.reducedMotion ? Math.min(1, rate * THRUST_GAIN) : 0;
       thrust += (wanted - thrust) * Math.min(1, dt * THRUST_RATE);
       if (thrust < THRUST_GONE && wanted === 0) thrust = 0;
       // The pale veil peaks halfway down to the ground, or up from it to the same planet's globe (the prototype's land and
@@ -772,7 +834,10 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
           direction,
           distance,
           lean: control.lean,
-          held: heldOffset(leaving?.stop ?? null, control.target.stop, q, size.height) + lift,
+          held:
+            (momentCamera
+              ? heldOffset('star', 'galaxy', forming.camera, size.height)
+              : heldOffset(leaving?.stop ?? null, control.target.stop, q, size.height)) + lift,
           fov,
           focal,
         },
@@ -843,9 +908,19 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       }
       // A galaxy's own system is not drawn by the scene: the layer draws the galaxy where it stood.
       for (const world of control.galaxyWorlds?.worlds ?? []) space.grow(world.systemId, 0);
+      // The star the galaxy was is built while its moment plays, and freed once it is over (or the run is taken away).
+      const wantedFormer =
+        momentRun !== null && momentRun === control.galaxyMoment && momentFinished !== momentRun
+          ? momentRun.systemId
+          : null;
       if (control.galaxyWorlds !== galaxiesDrawn) {
         galaxiesDrawn = control.galaxyWorlds ?? null;
-        galaxyLayer.attach(space, galaxiesDrawn);
+        galaxyLayer.attach(space, galaxiesDrawn, wantedFormer);
+        formerDrawn = wantedFormer;
+      } else if (wantedFormer !== formerDrawn) {
+        if (wantedFormer === null && formerDrawn !== null) galaxyLayer.endMoment(formerDrawn);
+        else galaxyLayer.attach(space, galaxiesDrawn, wantedFormer);
+        formerDrawn = wantedFormer;
       }
       const here = [control.target, flight?.from].find(
         (candidate) => candidate !== undefined && (candidate.stop === 'star' || candidate.stop === 'planet'),
@@ -855,7 +930,13 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       galaxyFrame.focusDistance = distance;
       galaxyFrame.share = bodies;
       galaxyFrame.inside = inGalaxyPlace(control.target) || inGalaxyPlace(flight?.from);
-      space.dimSystems(galaxyFrame.inside ? neighboursShare(distance, galaxyDistances(SCALE_A, size)) : 1);
+      galaxyFrame.moment =
+        forming === null || momentRun === null ? null : { systemId: momentRun.systemId, state: forming };
+      space.dimSystems(
+        galaxyFrame.inside
+          ? lerp(1, neighboursShare(distance, galaxyDistances(SCALE_A, size)), forming === null ? 1 : forming.look.dim)
+          : 1,
+      );
       galaxyFrame.near =
         here?.systemId !== undefined &&
         here.systemId !== null &&
@@ -975,8 +1056,8 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
         camera: vec(cameraPosition),
         focus,
         distance,
-        flying: flight !== null,
-        dt,
+        flying: flight !== null || momentCamera,
+        dt: momentCut ? 0 : dt,
         size,
         reducedMotion: control.reducedMotion,
         universe: control.universeFocus,

@@ -32,6 +32,11 @@ export interface GalaxyWorldData {
   readonly subject: GalaxySubject;
   /** The stars, by ordinal. */
   readonly stars: readonly GalaxyStar[];
+  /**
+   * The star the galaxy was: its system with its planets (the topics) in the order they formed, so planet `n` becomes star `n`.
+   * Data only: the layer builds it only while the moment of promotion plays (`GalaxySubject.before`).
+   */
+  readonly former: SpaceSystemDefinition;
 }
 
 /** The haze a topic's star wears, from the look its planet had. */
@@ -93,6 +98,7 @@ export function galaxyWorldOf(
   return {
     systemId: system.id,
     subject: { name: system.name, shape: galaxyShape(system.name, among), scale, centre, stars },
+    former: { ...system, position: { x: 0, z: 0 }, planets: topics },
     stars: stars.map((star) => ({ topicId: star.id, facetIds: star.planets.map((planet) => planet.id) })),
   };
 }

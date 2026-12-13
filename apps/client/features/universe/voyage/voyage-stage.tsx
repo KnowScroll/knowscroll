@@ -27,7 +27,7 @@ import {
 } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import Svg from 'react-native-svg';
-import type { CollectionLandmark } from '@knowscroll/client-core';
+import type { AccountScope, CollectionLandmark } from '@knowscroll/client-core';
 import { chartWorld } from '@knowscroll/scene-core';
 import { space, spacing, target } from '@knowscroll/design-tokens';
 import { Text } from '@knowscroll/ui';
@@ -71,6 +71,8 @@ import {
 import { usePlaceGroups } from './groups/use-place-groups';
 import { galaxyAnchorNamed, galaxyWorldsOf } from './galaxy/galaxy-data';
 import { HeartMark } from './galaxy/galaxy-heart';
+import { galaxyAtRest } from './galaxy/galaxy-moment-flow';
+import { GalaxyMomentLayer } from './galaxy/galaxy-moment-stage';
 import { STOPS, targetOf, type GalaxyAt, type GroupStop, type Stop, type VoyageTarget } from './ladder';
 import { goToStop, placeTargets, railOf, type Box, type OuterSwitch } from './rail-stops';
 import { LevelRail, railBoxes, railTargets } from './level-rail';
@@ -158,6 +160,7 @@ export function VoyageStage({
   outerFriends,
   onFriend,
   onMap,
+  momentScope,
 }: SceneProps & {
   readonly view: UniverseView;
   readonly onUnavailable: (reason: SpaceFailure) => void;
@@ -192,6 +195,12 @@ export function VoyageStage({
    * of a planet with a formed region, never a friend's); the stage offers it at the ground only.
    */
   readonly onMap?: () => void;
+  /**
+   * The person's own scope, given only on their own signed-in Universe in the new look (the surface decides it once; a friend's
+   * Universe and the gallery have none): the moment a star becomes a galaxy reads and claims through it. Without it nothing of
+   * the moment is read, claimed or played.
+   */
+  readonly momentScope?: AccountScope;
 }) {
   const looks = looksOfState(state);
   // Your own Universe's superclusters and clusters (#871), when the screen has read them: placed on the ground by the layout
@@ -396,6 +405,14 @@ export function VoyageStage({
 
   const systemId = inputs.target.systemId;
   const stop = inputs.target.stop;
+  // The moment a star becomes a galaxy plays where the camera rests at that galaxy's stop: not at its heart, not in a flight.
+  const momentOwn = momentScope !== undefined && outer !== null && groupsOn && !visitor;
+  const momentAt = galaxyAtRest({
+    own: momentOwn,
+    target: { stop, systemId, heart: heartOn },
+    flying,
+    drawn: galaxyWorlds?.worlds ?? [],
+  });
   // In a galaxy the rail lists "Galaxy", and a star of one has no ground to land on.
   const inGalaxy =
     galaxyAt !== null &&
@@ -668,6 +685,17 @@ export function VoyageStage({
       {/* A galaxy's black hole: its button at the galaxy and the heart (its card is the surface's, at the heart). Nothing is raycast. */}
       {outer !== null && galaxyAt !== null && stop === 'galaxy' && heartAt !== null && heartAt.visible && !flying ? (
         <HeartMark heart={heartAt} onOpen={openHeart} />
+      ) : null}
+      {/* The moment a star becomes a galaxy: its caption and Skip chip, over the names and under the rail. Nothing without the scope. */}
+      {momentScope !== undefined && galaxyWorlds !== null ? (
+        <GalaxyMomentLayer
+          scope={momentScope}
+          own={momentOwn}
+          at={momentAt}
+          worlds={galaxyWorlds.worlds}
+          reducedMotion={state.reducedMotion}
+          onRun={controller.setGalaxyMoment}
+        />
       ) : null}
       {/* Over the sky and the ship, under the rail and the flight line: the edges closing in, the veil over a cut. */}
       <StageEffects effects={effects} size={size} desktop={desktop} reducedMotion={state.reducedMotion} />
