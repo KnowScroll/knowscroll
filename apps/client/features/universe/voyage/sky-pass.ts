@@ -23,16 +23,24 @@ void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
  *
  * A lens with a `ring` (a black hole's, whose R is its shadow and θE lies outside it) also lights its Einstein ring:
  * where the sky is pulled into a ring round the shadow, at θE from the centre, what is there is made brighter, by the
- * ring's strength, and a little of the galaxy's own warm light is added, so the bent sky reads as a ring.
+ * ring's strength, and a little of the galaxy's own warm light is added, so the bent sky reads as a ring. That needs a
+ * second loop over the lenses, which costs a full-screen pass about two thirds more on a software renderer, so it is its
+ * own program, used only for a frame that has a ring; every other frame uses the bend alone.
  */
-const FRAGMENT = /* glsl */ `uniform sampler2D map; uniform vec4 lenses[${LENS_SLOTS}]; uniform float rings[${LENS_SLOTS}]; uniform vec2 view; varying vec2 vUv;
+const HEAD = /* glsl */ `uniform sampler2D map; uniform vec4 lenses[${LENS_SLOTS}]; uniform vec2 view; varying vec2 vUv;`;
+const BEND = /* glsl */ `
 void main(){
   vec2 p = vUv * view; vec2 shift = vec2(0.0);
   for (int i = 0; i < ${LENS_SLOTS}; i++) { vec4 l = lenses[i]; if (l.w <= 0.0) continue;
     vec2 d = p - l.xy; float r = length(d); float reach = max(r, l.z);
     shift -= d * (l.w * l.w / (reach * reach)) * (1.0 - smoothstep(${FADE_START.toFixed(1)} * l.z, ${FADE_END.toFixed(1)} * l.z, r)); }
   vec2 src = vUv + shift / view;
-  bool off = src.x < 0.0 || src.y < 0.0 || src.x > 1.0 || src.y > 1.0;
+  bool off = src.x < 0.0 || src.y < 0.0 || src.x > 1.0 || src.y > 1.0;`;
+/** The bend alone: what every frame without a black hole's lens draws, as cheaply as the pass always has. */
+const FRAGMENT_BEND = `${HEAD}${BEND}
+  gl_FragColor = off ? vec4(0.0078, 0.0118, 0.0314, 1.0) : texture2D(map, src); }`;
+/** The bend and the Einstein ring: a second pass over the lenses, so it is only compiled for and used by a frame that has a ring. */
+const FRAGMENT_RING = `uniform float rings[${LENS_SLOTS}]; ${HEAD}${BEND}
   vec4 sky = off ? vec4(0.0078, 0.0118, 0.0314, 1.0) : texture2D(map, src);
   float lift = 0.0;
   for (int i = 0; i < ${LENS_SLOTS}; i++) { vec4 l = lenses[i]; if (l.w <= 0.0 || rings[i] <= 0.0) continue;
@@ -65,9 +73,16 @@ export function createSkyPass(): SkyPass {
   const slots = Array.from({ length: LENS_SLOTS }, () => new THREE.Vector4(0, 0, 0, 0));
   const rings = new Array<number>(LENS_SLOTS).fill(0);
   const view = new THREE.Vector2(1, 1);
-  const material = new THREE.ShaderMaterial({
+  const bend = new THREE.ShaderMaterial({
     vertexShader: VERTEX,
-    fragmentShader: FRAGMENT,
+    fragmentShader: FRAGMENT_BEND,
+    depthTest: false,
+    depthWrite: false,
+    uniforms: { map: { value: target.texture }, lenses: { value: slots }, view: { value: view } },
+  });
+  const ring = new THREE.ShaderMaterial({
+    vertexShader: VERTEX,
+    fragmentShader: FRAGMENT_RING,
     depthTest: false,
     depthWrite: false,
     uniforms: {
@@ -77,7 +92,7 @@ export function createSkyPass(): SkyPass {
       view: { value: view },
     },
   });
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bend);
   quad.frustumCulled = false;
   const screen = new THREE.Scene();
   screen.add(quad);
@@ -96,6 +111,7 @@ export function createSkyPass(): SkyPass {
         else slot.set(lens.x, view.y - lens.y, lens.radius, lens.einstein);
         rings[index] = lens?.ring ?? 0;
       });
+      quad.material = rings.some((strength) => strength > 0) ? ring : bend;
 
       const layers = space.camera.layers.mask;
       const autoClear = renderer.autoClear;
@@ -118,7 +134,8 @@ export function createSkyPass(): SkyPass {
     dispose() {
       target.dispose();
       quad.geometry.dispose();
-      material.dispose();
+      bend.dispose();
+      ring.dispose();
     },
   };
 }
