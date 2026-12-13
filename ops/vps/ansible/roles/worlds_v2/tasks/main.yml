@@ -223,6 +223,12 @@
       KS_REASONING_PRODUCTION_REQUESTS_PER_DAY={{ ks_v2_reasoning_production_requests_per_day[item.name] }}
       KS_REASONING_PRODUCTION_TOKENS_PER_DAY={{ ks_v2_reasoning_production_tokens_per_day[item.name] | default(3000000) }}
       {% endif %}
+      {% if item.name in ks_v2_reasoning_role_requests_per_day %}
+      # Worker and production operator only: the default daily cap of each role that has none of its own (Q46 A). Unset in a world not
+      # listed in group_vars, which keeps the defaults (200 requests, 2,000,000 tokens).
+      KS_REASONING_ROLE_REQUESTS_PER_DAY={{ ks_v2_reasoning_role_requests_per_day[item.name] }}
+      KS_REASONING_ROLE_TOKENS_PER_DAY={{ ks_v2_reasoning_role_tokens_per_day[item.name] | default(2000000) }}
+      {% endif %}
       {% if item.name in ks_v2_scroll_writer_anthropic_worlds %}
       # Worker and production operator only: Claude Sonnet is the Scroll writer's second arm and the picture judge (#895, D-477). Unset (off)
       # in a world not listed in ks_v2_scroll_writer_anthropic_worlds, so stage's and live's files do not change. The key is in
