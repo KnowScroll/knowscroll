@@ -118,9 +118,9 @@ describe('ordering a Reel from cutroom-v2 (fake server, real PostgreSQL)', () =>
       expect(posts()).toBe(before + 1);
       expect(seen).toEqual({ state: 'dispatched', bytes: fake.posts.at(-1) });
       const body = JSON.parse(fake.posts.at(-1)!) as Record<string, unknown>;
+      expect(body).not.toHaveProperty('seconds');
       expect(body).toEqual({
         request: '[CI] A twin Scroll. A promise of ten or more characters.',
-        seconds: 45,
         max_seconds: 119,
         request_id: ordered.attempt.requestId,
         facts: claimsOf(8).map((claim) => ({ id: claim.claimId, text: claim.statement })),
@@ -244,8 +244,9 @@ describe('ordering a Reel from cutroom-v2 (fake server, real PostgreSQL)', () =>
       expect(ordered).toMatchObject({ kind: 'accepted' });
       if (ordered.kind !== 'accepted') return;
       const body = JSON.parse(fake.posts.at(-1)!) as Record<string, unknown>;
-      expect(body).toMatchObject({ research: true, template: 'breakdown-explainer', seconds: 45, max_seconds: 119 });
+      expect(body).toMatchObject({ research: true, template: 'breakdown-explainer', max_seconds: 119 });
       expect(body).not.toHaveProperty('facts');
+      expect(body).not.toHaveProperty('seconds');
       const order = (await ledger().readOrder(ordered.orderId))!;
       expect(order).toMatchObject({ research: true, facts: [], explanationUnitId: `cutroom-v2-research-${order.id}` });
     });
@@ -289,6 +290,34 @@ describe('ordering a Reel from cutroom-v2 (fake server, real PostgreSQL)', () =>
       const ordered = await operator().order({ recipeKey: key });
       expect(ordered).toMatchObject({ kind: 'accepted', attempt: { requestId, take: 1 } });
       expect(fake.posts.at(-1)).toBe(bytes);
+    });
+
+    it('sends the stored bytes of an order made before D-502, `seconds: 45` and all, unchanged', async () => {
+      const { key, recipe } = await twinOf();
+      const order = await ledger().ensureOrder({
+        recipeKey: key,
+        twin: { assetId: recipe.assetId, revision: 1 },
+        explanationUnitId: recipe.explanationUnitId,
+        topicId: recipe.topicId,
+        research: false,
+        facts: claimsOf(8).map((claim) => ({ id: claim.claimId, text: claim.statement })),
+        requestText: 'x',
+        fixture: false,
+      });
+      const requestId = `ks-ci-${'b'.repeat(32)}`;
+      const bytes = JSON.stringify({
+        request: 'x',
+        seconds: 45,
+        max_seconds: 119,
+        request_id: requestId,
+        facts: order.facts,
+        research: false,
+      });
+      await ledger().reserve({ orderId: order.id, requestId, requestUtf8: bytes });
+      const ordered = await operator().order({ recipeKey: key });
+      expect(ordered).toMatchObject({ kind: 'accepted', attempt: { requestId, take: 1 } });
+      expect(fake.posts.at(-1)).toBe(bytes);
+      expect(JSON.parse(fake.posts.at(-1)!)).toMatchObject({ seconds: 45, max_seconds: 119 });
     });
   });
 
