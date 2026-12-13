@@ -21,6 +21,12 @@ export const LENS_SLOTS = 6;
  * 0.7 and 0.8 were tried on the sky of the trial and showed too little.
  */
 export const EINSTEIN_SHARE = 0.9;
+/**
+ * A star's, which bends less (owner, 12 December: "the gravitational lensing effect around stars a bit less"): inside its
+ * group the sky is an even zoom of 1 / (1 - share²), 1.6 at 0.6 where 0.9 made it 5. A planet alone at its stop and the
+ * galaxy's black hole keep {@link EINSTEIN_SHARE}.
+ */
+export const STAR_EINSTEIN_SHARE = 0.6;
 /** The bend is full out to this many group radii and gone by {@link FADE_END}, so a lens never covers the screen. */
 export const FADE_START = 3;
 export const FADE_END = 6;
@@ -45,6 +51,8 @@ export interface Lens {
   readonly y: number;
   readonly radius: number;
   readonly einstein: number;
+  /** The share of its radius its Einstein radius reaches at full weight; {@link EINSTEIN_SHARE} when left out. */
+  readonly share?: number;
 }
 
 /** Where the camera is, as far as the masses care. */
@@ -83,12 +91,16 @@ export function strongestLenses(
   max: number,
 ): Lens[] {
   const lenses = masses
-    .map((mass) => ({
-      x: mass.x,
-      y: mass.y,
-      radius: mass.radiusPx,
-      einstein: EINSTEIN_SHARE * mass.radiusPx * (weights.get(mass.id) ?? 0),
-    }))
+    .map((mass) => {
+      const share = mass.kind === 'system' ? STAR_EINSTEIN_SHARE : EINSTEIN_SHARE;
+      return {
+        x: mass.x,
+        y: mass.y,
+        radius: mass.radiusPx,
+        einstein: share * mass.radiusPx * (weights.get(mass.id) ?? 0),
+        share,
+      };
+    })
     .filter((lens) => lens.einstein > 0 && lens.radius >= LENS_MIN_PX);
   return mergeOverlapping(lenses)
     .sort((a, b) => b.radius - a.radius)
@@ -173,13 +185,15 @@ function joinedLens(members: readonly Lens[]): Lens {
   y /= mass;
   // A member's eased weight is its Einstein radius as a share of the most its group can have; it counts beside the
   // strongest member's, so members easing in or out together keep the circle round them all, as one lens would.
-  const weightOf = (lens: Lens) => lens.einstein / (EINSTEIN_SHARE * lens.radius);
+  const shareOf = (lens: Lens) => lens.share ?? EINSTEIN_SHARE;
+  const weightOf = (lens: Lens) => lens.einstein / (shareOf(lens) * lens.radius);
+  const share = Math.max(...members.map(shareOf));
   let strongest = 0;
   for (const lens of members) strongest = Math.max(strongest, weightOf(lens));
   let radius = 0;
   for (const lens of members)
     radius = Math.max(radius, (weightOf(lens) / strongest) * (Math.hypot(lens.x - x, lens.y - y) + lens.radius));
-  return { x, y, radius, einstein: Math.min(EINSTEIN_SHARE * radius, Math.sqrt(mass)) };
+  return { x, y, radius, einstein: Math.min(share * radius, Math.sqrt(mass)), share };
 }
 
 /** How much of a lens's bend is left at `distance` from its centre: all of it out to 3 radii, none from 6. */

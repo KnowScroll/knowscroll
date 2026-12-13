@@ -102,6 +102,13 @@ export interface BuiltSpace {
   readonly driveStars: (frame: StarBoxFrame) => void;
   /** Pulses a warm glow around one system (picked on the Far level) or one planet (picked on the desktop), or none. */
   readonly highlight: (id: string | null) => void;
+  /**
+   * Lights a star or a planet by `share`, 0 to 1, shown at once: a star's glow swells and shines a little more, a planet
+   * gets a soft halo behind its disc (never a ring, never a change of the body). Only the trial look calls it, for the place
+   * a finger is on (`voyage/touch-light.ts`). A place the scene does not hold in full (a far point of a map at scale) is
+   * left as it is.
+   */
+  readonly light: (id: string, share: number) => void;
   /** What a camera script ("Enter a system", "Enter a planet") reads of the scene and changes in it. */
   readonly script: SceneScripting;
   /** Releases textures, geometries and materials. */
@@ -162,6 +169,8 @@ export interface SystemBuild {
   readonly picks: ReadonlyMap<string, THREE.Sprite>;
   /** Shares how much of the flat haze under the sun shows: 1 at rest (see `closeUp`'s `sun`). */
   readonly setHaze: (share: number) => void;
+  /** What lights the system's star and each of its planets (`BuiltSpace.light`), by id. */
+  readonly lights: ReadonlyMap<string, (share: number) => void>;
 }
 
 /** The ship rides on its planet, a little above and beside it, sized to the planet it parks at. */
@@ -275,7 +284,9 @@ export function buildSystem(
   const setHaze = (share: number) => {
     haloStrength.value = HALO_STRENGTH * share;
   };
-  return { built: { object: group, tick }, sun, bodies, ships, anchors, picks, setHaze };
+  const lights = new Map<string, (share: number) => void>([[system.id, sun.setLift]]);
+  for (const body of bodies) lights.set(body.id, body.planet.setLift);
+  return { built: { object: group, tick }, sun, bodies, ships, anchors, picks, setHaze, lights };
 }
 
 function buildStation(
@@ -404,6 +415,8 @@ export function buildSpace(
 
   /** The system, station and dust ticks that pose the scene, by what owns them. */
   const live = new Map<string, LiveSystem>();
+  /** What lights each star and planet in full (`light`), by id, kept with `live` so a light never searches the systems. */
+  const lighters = new Map<string, (share: number) => void>();
   const dustTicks = new Map<string, (t: number) => void>();
   const dustObjects = new Map<string, THREE.Object3D>();
   /** What belongs to each system (or dust cloud), so a System view can show one alone. */
@@ -448,6 +461,7 @@ export function buildSpace(
     for (const { built } of stations) drawMeshes(built.object, stationsDrawn);
     belongings.set(system.id, objects);
     for (const [id, sprite] of build.picks) sprite.visible = id === highlighted;
+    for (const [id, lighter] of build.lights) lighters.set(id, lighter);
     live.set(system.id, { id: system.id, signature: signatureOf(system, definition), build, stations, textures: own });
   };
 
@@ -460,6 +474,7 @@ export function buildSpace(
       disposeTree(object);
     }
     for (const texture of record.textures) texture.dispose();
+    for (const lit of record.build.lights.keys()) lighters.delete(lit);
     belongings.delete(id);
     live.delete(id);
   };
@@ -721,11 +736,15 @@ export function buildSpace(
       highlighted = pickedId;
       for (const { build } of live.values()) for (const [id, sprite] of build.picks) sprite.visible = id === pickedId;
     },
+    light(id, share) {
+      lighters.get(id)?.(share);
+    },
     dispose() {
       disposeTree(scene, true);
       for (const texture of textures) texture.dispose();
       for (const record of live.values()) for (const texture of record.textures) texture.dispose();
       live.clear();
+      lighters.clear();
     },
   };
 }

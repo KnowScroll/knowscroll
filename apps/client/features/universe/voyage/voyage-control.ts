@@ -94,6 +94,11 @@ export interface VoyageControl {
    * is; null when no pinch holds the camera, and the camera eases back to its stop.
    */
   zoom: { readonly scale: number; readonly toward: string | null } | null;
+  /**
+   * The star or planet a finger, a mouse or the keyboard is on (its name button), or null: the driver lights it softly
+   * (`touch-light.ts`). The stage sets it with the controller's `setLit`.
+   */
+  lit?: string | null;
   /** How many times the person asked to skip a flight: the driver ends the flight under way when this grows. */
   skips: number;
   /** A fall into the stop to make, once per id; absent or null for none. Under reduced motion there is no fall. */

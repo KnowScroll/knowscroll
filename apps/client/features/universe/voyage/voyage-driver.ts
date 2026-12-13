@@ -17,6 +17,7 @@ import type { BuiltSpace } from '../space/scene/build-scene';
 import type { SpaceCameraDriver } from '../space/space-renderer';
 import { flightAt, planFlight, type FlightPlan } from './flight';
 import { createGroupLayer, openness, stopScaleOf, type GroupState } from './groups/group-layer';
+import { sceneryShare, starsLitShare } from './groups/cluster-phone';
 import { SUPERCLUSTER_RADIUS } from './groups/group-layout';
 import { chainsOf, clusterAtTarget, specsOf, superclusterAt, superclusterOfGroup } from './groups/group-view';
 import { STOPS, targetKey, type Stop, type VoyageTarget } from './ladder';
@@ -28,6 +29,7 @@ import { createShipLayer } from './ship-layer';
 import { createSkyBend } from './sky-bend';
 import { createStandApart } from './stand-apart-scene';
 import { createStarBoxes } from './star-boxes';
+import { stepLights, type Lights } from './touch-light';
 import {
   chainOf,
   clusterStopDistance,
@@ -203,6 +205,10 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   /** The scene the driver was last attached to, and the one whose globe program has been compiled. */
   let attachedTo: BuiltSpace | null = null;
   let compiledFor: BuiltSpace | null = null;
+  /** The light each place a finger is on (or was a moment ago) has now (`touch-light.ts`). */
+  const lights: Lights = new Map();
+  /** How much the stars of a cluster were lit as they stand in the last frame: when it falls to 0 they are put back once. */
+  let starsLitDrawn = 0;
   /** Scene time of the last frame, for its length. */
   let lastT: number | null = null;
   /** The length of the last frame, for the screen's ship. */
@@ -773,6 +779,8 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       else webLayer.hide();
       if (control.placeGroups !== groupsDrawn) syncGroups(space);
       const groups = control.placeGroups ?? null;
+      /** How much the stars of a cluster are lit as they stand, on a phone at its stop (`starsLitShare`); 0 anywhere else. */
+      let starsLit = 0;
       if (groups === null) groupLayer.hide();
       else {
         // The supercluster you are in is whole, the others dim; all of it thins out as the camera comes down to a star.
@@ -807,7 +815,9 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
           // The superclusters are seen at the web stop, each its shape, and thin out only past it.
           ...(webRest === null ? {} : { webRadii: webRest / SUPERCLUSTER_RADIUS }),
           ...(open === undefined ? {} : { open }),
+          scenery: sceneryShare(size.width),
         });
+        starsLit = (open?.openness ?? 0) * starsLitShare(size.width);
       }
       // A new star or planet held back for its birth in the sky, growing in, or being born (`birth/`): after `showOnly`,
       // which sets what is drawn afresh.
@@ -827,6 +837,14 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       if (control.starPlay !== null && control.starPlay !== undefined) space.setCamera(camera);
       starPlayScene.apply(space, size, control.starPlay ?? null);
       standApart.apply(space, camera, size, 1 - pastRim);
+      // The place a finger is on is lit softly, easing in and out; the scene is told each share every frame, so a scene built
+      // again keeps it.
+      for (const id of stepLights(lights, control.lit ?? null, dt, control.reducedMotion)) space.light(id, 0);
+      for (const [id, share] of lights) space.light(id, share);
+      // On a phone at a cluster's stop the stars stand out of their scenery: every star is lit a little, and a touch lights one more.
+      if (starsLit > 0 || starsLitDrawn > 0)
+        for (const id of space.places.ids) space.light(id, Math.max(starsLit, lights.get(id) ?? 0));
+      starsLitDrawn = starsLit;
       // The dust motes among your stars, which a held finger stirs (`play/`), round the place in view.
       const motes = control.motes ?? null;
       if (motes !== null && placeMotes(places, size)) {
