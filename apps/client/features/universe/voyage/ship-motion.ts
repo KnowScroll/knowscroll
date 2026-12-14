@@ -11,6 +11,7 @@
 import { smootherstep } from '../animation/easing';
 import { wrapAngle } from './flight';
 import { onLettingGo, PLACE_PULL, pullGoal, type Pull } from './ship-gravity';
+import type { DepthLook } from './ship-depth';
 import { LIFT_GROWTH, LIFT_RISE_SHARE, liftedOf, liftStep, shadowOf, type Shadow } from './ship-ground';
 
 /** A place on screen, in layout points, y down. */
@@ -123,6 +124,8 @@ export interface DrawnShip {
   readonly pullStrength?: number;
   /** The soft shadow on the land under a ship on the ground; absent at every other stop. */
   readonly shadow?: Shadow;
+  /** How far into the sky or toward you the ship is flown (`ship-depth.ts`); absent where it is drawn as the art has it. */
+  readonly depth?: DepthLook | undefined;
 }
 
 /** What letting go of the ship does. */
@@ -379,7 +382,13 @@ function stepOnce(
     const carriedNearer =
       body !== undefined &&
       Math.hypot(body.x - hand.x, body.y - hand.y) < Math.hypot(body.x - from.x, body.y - from.y) - CAPTURE_APPROACH;
-    if (pull.fall > 0 && gap < pull.fall && carriedNearer) {
+    // A hold that began inside the ring (a ship parked there, or let go there and picked up again) is taken only once the hand
+    // itself is within the catch, never by the pull's bend alone: a short drag from where the ship parks takes nothing, however
+    // many places' rings cover that spot.
+    const startedInside = body !== undefined && Math.hypot(body.x - from.x, body.y - from.y) < pull.fall;
+    const handIn =
+      !startedInside || (body !== undefined && Math.hypot(body.x - hand.x, body.y - hand.y) < pull.capture);
+    if (pull.fall > 0 && gap < pull.fall && carriedNearer && handIn) {
       // The moment runs from nothing at the ring's edge to full speed at the catch, so a ship dragged across the edge of
       // a ring in passing is not taken, and one held well inside it is, in a quarter of a second.
       const depth = Math.min(1, (pull.fall - gap) / Math.max(1, pull.fall - pull.capture));
@@ -511,6 +520,7 @@ export function drawn(
   state: ShipState,
   catchAt: Point | null = null,
   catchStrength: number = state.pullStrength,
+  depth: DepthLook | null = null,
 ): DrawnShip {
   const presence = smootherstep(clamp(state.vis, 0, 1));
   const lifted = state.ground ? liftedOf(state.lift) : 0;
@@ -524,6 +534,7 @@ export function drawn(
     catchAt,
     pullStrength: catchAt === null ? 0 : catchStrength,
     ...(state.ground ? { shadow: shadowOf(state, lifted, presence) } : {}),
+    depth: depth ?? undefined,
   };
 }
 

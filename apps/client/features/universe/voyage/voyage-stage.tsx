@@ -225,6 +225,12 @@ export function VoyageStage({
   const recordFlight = useFlightRecorder();
   const recordGesture = useGestureRecorder();
   const [flying, setFlying] = useState(false);
+  // Where a ship let go near a place is being drawn, said on the flight line before the flight itself (#1014); put away when it starts.
+  const [caught, setCaught] = useState<string | null>(null);
+  const tellFlying = useCallback((now: boolean) => {
+    setFlying(now);
+    if (now) setCaught(null);
+  }, []);
   const outer = outerStop ?? null;
   const outerState = useOuterStopState(outer);
   const outerOn = outerState.on;
@@ -340,7 +346,8 @@ export function VoyageStage({
     ...(onMap ? { onMap } : {}),
     ...(recordFlight ? { onFlight: recordFlight } : {}),
     ...(recordGesture ? { onGesture: recordGesture } : {}),
-    onFlying: setFlying,
+    onFlying: tellFlying,
+    onCaught: setCaught,
     onMotion: effects.onMotion,
     onCut: effects.onCut,
     ...(outer === null ? {} : { outer, clampOuterPan }),
@@ -663,6 +670,7 @@ export function VoyageStage({
             outer.enterGroup({ level, id });
             focusStage();
           }}
+          onPlaced={controller.setGroupShifts}
         />
       ) : null}
       {/* A galaxy's black hole: its button at the galaxy and the heart (its card is the surface's, at the heart). Nothing is raycast. */}
@@ -690,8 +698,9 @@ export function VoyageStage({
                 webAllowed,
                 groups === null || inView === null ? null : (nameOfGroup(groups.groups, inView.id) ?? null),
               )
-            : null
+            : caught
         }
+        skippable={flying}
         size={size}
         reducedMotion={state.reducedMotion}
         onSkip={controller.skip}
@@ -808,11 +817,14 @@ const FLIGHT_LINE_TOP = { phone: 226, desktopShare: 0.2 } as const;
  */
 function FlightLine({
   to,
+  skippable,
   size,
   reducedMotion,
   onSkip,
 }: {
   readonly to: string | null;
+  /** A flight is under way, so a tap skips it. Before it (a ship being drawn into a place) the line only says where. */
+  readonly skippable: boolean;
   readonly size: { readonly width: number; readonly height: number };
   readonly reducedMotion: boolean;
   readonly onSkip: () => void;
@@ -820,9 +832,14 @@ function FlightLine({
   const top = size.width >= DESKTOP_WIDTH ? size.height * FLIGHT_LINE_TOP.desktopShare : FLIGHT_LINE_TOP.phone;
   // The line stands inside a notch or cutout at either side.
   const insets = useSideInsets();
-  const line = to === null ? null : `Going to ${to} · tap to skip`;
+  const line = to === null ? null : `Going to ${to}`;
   // The line comes in with the flight and fades as the ship arrives, instead of vanishing: the words stay while they fade.
   const written = useFadingLine(line, reducedMotion);
+  // What the line says is the same from a ship's fall to the flight: the live region holds only that, so a screen reader
+  // hears it once. "Tap to skip" is a hint that is true only in a flight, so it stands outside the region, beside the words.
+  const [hinted, setHinted] = useState(skippable);
+  if (line !== null && skippable !== hinted) setHinted(skippable);
+  const skipLabel = to === null ? undefined : skippable ? `${line ?? ''} · tap to skip` : undefined;
   return (
     <>
       {/* Never in the keyboard's tab order: between flights it is invisible, and during one focus on it would fall to the
@@ -831,28 +848,40 @@ function FlightLine({
       the target must not become. */}
       <Pressable
         style={StyleSheet.absoluteFill}
-        pointerEvents={line === null ? 'none' : 'auto'}
+        pointerEvents={line === null || !skippable ? 'none' : 'auto'}
         focusable={false}
         tabIndex={-1}
         accessibilityRole="button"
-        {...(line === null ? HIDDEN : { accessibilityLabel: line })}
-        onPress={line === null ? undefined : onSkip}
+        {...(skipLabel === undefined ? HIDDEN : { accessibilityLabel: skipLabel })}
+        onPress={line === null || !skippable ? undefined : onSkip}
         testID="voyage-skip"
       />
-      {/* Always there, so a screen reader hears the line when it appears, once; empty between flights. */}
       <View
         pointerEvents="none"
-        style={[styles.flightLine, { top, left: spacing[4] + insets.left, right: spacing[4] + insets.right }]}
-        accessibilityLiveRegion="polite"
+        style={[
+          styles.flightLine,
+          styles.flightWords,
+          { top, left: spacing[4] + insets.left, right: spacing[4] + insets.right },
+        ]}
         testID="voyage-flight-line"
       >
-        {written.text === null ? null : (
-          <Animated.View style={{ opacity: written.opacity }}>
-            <Text variant="label" color={space.label} align="center" testID="voyage-flight">
-              {written.text}
+        {/* Always there, so a screen reader hears the line when it appears, once; empty between flights. */}
+        <View accessibilityLiveRegion="polite">
+          {written.text === null ? null : (
+            <Animated.View style={{ opacity: written.opacity }}>
+              <Text variant="label" color={space.label} align="center" testID="voyage-flight">
+                {written.text}
+              </Text>
+            </Animated.View>
+          )}
+        </View>
+        {written.text !== null && hinted ? (
+          <Animated.View style={{ opacity: written.opacity }} {...HIDDEN}>
+            <Text variant="label" color={space.label} align="center">
+              {' · tap to skip'}
             </Text>
           </Animated.View>
-        )}
+        ) : null}
       </View>
     </>
   );
@@ -1298,4 +1327,5 @@ function Pennants({
 
 const styles = StyleSheet.create({
   flightLine: { position: 'absolute', left: spacing[4], right: spacing[4] },
+  flightWords: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
 });

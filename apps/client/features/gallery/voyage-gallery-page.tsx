@@ -17,15 +17,50 @@ import { createOuterStop, OuterStopContext, type OuterStop } from '../universe/v
 import { createVisitMapSession, type VisitMapSession } from '../visit/visit-map-session';
 import { createSkyBirth, SkyBirthContext } from '../universe/voyage/birth/sky-birth';
 import { createBirthRehearsal, EMPTY_SAMPLE, rehearsedGeography, type RehearsalPhase } from './birth-rehearsal';
-import { sampleScene, type SampleScene } from './sample-universe';
+import { sampleScene, sampleSystemId, type SampleScene } from './sample-universe';
 
 /** What the stage's station and dust buttons do here: nothing, the sample has no rooms or forming places to open. */
 const noop = (): void => {};
 
-/** The group stop `?groups=1` opens at, as the rail names them: the sample's one cluster, or the supercluster round it. */
-const GROUP_STOPS = ['cluster', 'supercluster'] as const;
+/**
+ * The stop `?groups=1` or `?groups=2` opens at, as the rail names them: the sample's one cluster, the supercluster round it,
+ * and with `groups=2` also the web and the sample's galaxy.
+ */
+const GROUP_STOPS = ['cluster', 'supercluster', 'web', 'galaxy'] as const;
 const SAMPLE_SUPERCLUSTER = 'sample-supercluster';
 const SAMPLE_CLUSTER = 'sample-cluster';
+/** `groups=2`: the first system is a galaxy of the first cluster. */
+const SAMPLE_GALAXY = 10;
+
+/**
+ * `groups=2`: nine systems in four clusters of two superclusters, the first system a galaxy, so a ship dragged at the web,
+ * at a supercluster, at a cluster and at the galaxy has several places to be drawn into. The first cluster holds the
+ * first three systems and the galaxy.
+ */
+function manyGroups(scene: SampleScene): PlaceGroupsState | null {
+  const systems = scene.descriptors
+    .filter((descriptor) => descriptor.kind === 'system')
+    .map((descriptor) => descriptor.objectId);
+  const clusters = [
+    { id: SAMPLE_CLUSTER, name: 'Sample cluster', superclusterId: SAMPLE_SUPERCLUSTER },
+    { id: 'sample-cluster-2', name: 'Second sample cluster', superclusterId: SAMPLE_SUPERCLUSTER },
+    { id: 'sample-cluster-3', name: 'Third sample cluster', superclusterId: SAMPLE_SUPERCLUSTER },
+    { id: 'sample-cluster-4', name: 'Fourth sample cluster', superclusterId: 'sample-supercluster-2' },
+  ];
+  // Three stars to the first cluster, two to the second, one to the third, the rest to the fourth.
+  const clusterOf = (index: number): string => clusters[index < 3 ? 0 : index < 5 ? 1 : index < 6 ? 2 : 3]!.id;
+  const read: GroupsRead = {
+    superclusters: [
+      { id: SAMPLE_SUPERCLUSTER, name: 'Sample supercluster' },
+      { id: 'sample-supercluster-2', name: 'Second sample supercluster' },
+    ],
+    clusters,
+    stars: systems.map((systemId, index) => ({ systemId, clusterId: clusterOf(index) })),
+    galaxies: [{ systemId: sampleSystemId(SAMPLE_GALAXY), formedAt: '2026-12-01T10:00:00.000Z' }],
+  };
+  const groups = indexGroups(read);
+  return groups === null ? null : { groups, placement: placeGroups(read) };
+}
 
 /** The sample's systems in one cluster of one supercluster, as an account with groups has them read (`use-place-groups.ts`). */
 function sampleGroups(scene: SampleScene): PlaceGroupsState | null {
@@ -47,7 +82,9 @@ function sampleGroups(scene: SampleScene): PlaceGroupsState | null {
  * friend's-universe one (pure and local, over descriptors); it cannot land on a planet, which the flow does not need.
  * The stage fills the screen, as it does on the tab, with the heading and caption laid over it. `groups=1` gives the sample
  * the superclusters and clusters of an account that has them, and the web stop's store, so the group stops and the rail's
- * "Supercluster" and "Cluster" can be seen; `stop=cluster|supercluster` opens at one. `regions=1` gives the second planet three regions, so its names can be seen coming in. `surface=1` draws the whole Universe
+ * "Supercluster" and "Cluster" can be seen; `stop=cluster|supercluster` opens at one. `groups=2` is the same with nine
+ * systems in four clusters of two superclusters and a galaxy (`stop=web|supercluster|cluster|galaxy`), for dragging the ship
+ * over each level. `regions=1` gives the second planet three regions, so its names can be seen coming in. `surface=1` draws the whole Universe
  * screen's chrome (header, chips, a planet's caption) over the stage, as the tab does; the heading and caption of this page
  * stay under it.
  */
@@ -56,13 +93,19 @@ export function VoyageGalleryPage({ birth = false }: { readonly birth?: boolean 
   const insets = useSafeAreaInsets();
   const { reducedMotion } = useDisplay();
   const params = useLocalSearchParams<{ groups?: string; stop?: string; surface?: string; regions?: string }>();
-  const [sample] = useState(() => sampleScene({ regions: params.regions === '1' }));
-  const grouped = useMemo(() => (params.groups === '1' ? sampleGroups(sample) : null), [params.groups, sample]);
-  const [outer] = useState<OuterStop | null>(() => (params.groups === '1' ? createOuterStop() : null));
+  const many = params.groups === '2';
+  const [sample] = useState(() => sampleScene({ regions: params.regions === '1', more: many }));
+  const grouped = useMemo(
+    () => (many ? manyGroups(sample) : params.groups === '1' ? sampleGroups(sample) : null),
+    [many, params.groups, sample],
+  );
+  const [outer] = useState<OuterStop | null>(() => (params.groups === '1' || many ? createOuterStop() : null));
   const groupStop = GROUP_STOPS.find((stop) => stop === params.stop) ?? 'cluster';
   useEffect(() => {
     if (outer === null) return;
-    outer.enterGroup({ level: groupStop, id: groupStop === 'cluster' ? SAMPLE_CLUSTER : SAMPLE_SUPERCLUSTER });
+    if (groupStop === 'web') outer.enterWeb();
+    else if (groupStop !== 'galaxy')
+      outer.enterGroup({ level: groupStop, id: groupStop === 'cluster' ? SAMPLE_CLUSTER : SAMPLE_SUPERCLUSTER });
   }, [outer, groupStop]);
   // `&birth=1` rehearses a first star's birth: the page starts on an empty universe (`birth-rehearsal.ts`).
   const [rehearsal] = useState(() => (birth ? createBirthRehearsal(sample) : null));
@@ -95,6 +138,10 @@ export function VoyageGalleryPage({ birth = false }: { readonly birth?: boolean 
     return () => session.setForeground(false);
   }, [session]);
   useEffect(() => session.configure({ detail: 'full', reducedMotion }), [session, reducedMotion]);
+  // `groups=2&stop=galaxy` opens at the sample's galaxy, the first system.
+  useEffect(() => {
+    if (many && groupStop === 'galaxy') void session.focus(sampleSystemId(SAMPLE_GALAXY));
+  }, [many, groupStop, session]);
   return (
     <View style={styles.page}>
       {/* The readout is always on here: the emulator's screenshots carry the frame rate. */}

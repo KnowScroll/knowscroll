@@ -43,6 +43,25 @@ const REGION_PLACES: readonly Place[] = [
   { n: 42, kind: 'region', parent: 13, label: 'Sample region three', x: -50, y: 100 },
 ];
 
+/**
+ * Six more systems, each with one planet, for `groups=2` of the Voyage page: with the first three they fill several clusters of
+ * two superclusters, so a ship dragged over a cluster or a supercluster can be seen drawn into it. Where a group places them
+ * the positions here are not read.
+ */
+const EXTRA_SYSTEMS = [50, 51, 52, 53, 54, 55] as const;
+const EXTRA_PLACES: readonly Place[] = EXTRA_SYSTEMS.flatMap((n, index): Place[] => [
+  {
+    n,
+    kind: 'system',
+    parent: null,
+    label: `Sample system ${String(index + 4)}`,
+    x: -900 + index * 300,
+    y: -900,
+    quiet: true,
+  },
+  { n: n + 10, kind: 'planet', parent: n, label: `Sample planet ${String(index + 7)}`, x: -600 + index * 300, y: -900 },
+]);
+
 const PLANET_TYPES: Readonly<Record<number, { type: PlanetType; rings: boolean; moon: boolean }>> = {
   12: { type: 'lush', rings: false, moon: true },
   13: { type: 'ocean', rings: false, moon: false },
@@ -50,8 +69,24 @@ const PLANET_TYPES: Readonly<Record<number, { type: PlanetType; rings: boolean; 
   21: { type: 'scorched', rings: false, moon: false },
   22: { type: 'frozen', rings: true, moon: false },
   31: { type: 'barren', rings: false, moon: true },
+  60: { type: 'lush', rings: false, moon: false },
+  61: { type: 'gas', rings: true, moon: false },
+  62: { type: 'frozen', rings: false, moon: true },
+  63: { type: 'ocean', rings: false, moon: false },
+  64: { type: 'scorched', rings: true, moon: false },
+  65: { type: 'barren', rings: false, moon: false },
 };
-const HAZES = { 10: 'teal', 20: 'cobalt', 30: 'coral' } as const;
+const HAZES = {
+  10: 'teal',
+  20: 'cobalt',
+  30: 'coral',
+  50: 'teal',
+  51: 'cobalt',
+  52: 'coral',
+  53: 'teal',
+  54: 'cobalt',
+  55: 'coral',
+} as const;
 
 function descriptorOf(place: Place): SceneDescriptor {
   return {
@@ -99,9 +134,19 @@ export interface SampleScene {
   readonly stations: readonly RoomStation[];
 }
 
-/** The sample places and their looks, as a map session is handed them (the Voyage gallery page); `regions` adds three to a planet. */
-export function sampleScene(options: { readonly regions?: boolean } = {}): SampleScene {
-  const places = options.regions === true ? [...PLACES, ...REGION_PLACES] : PLACES;
+/** The sample's system ids in the order the Voyage page groups them, and the three of the first sample (`sampleSystemId`). */
+export const sampleSystemId = (n: number): string => id(n);
+
+/**
+ * The sample places and their looks, as a map session is handed them (the Voyage gallery page); `regions` adds three to a
+ * planet, and `more` six more systems.
+ */
+export function sampleScene(options: { readonly regions?: boolean; readonly more?: boolean } = {}): SampleScene {
+  const places = [
+    ...PLACES,
+    ...(options.regions === true ? REGION_PLACES : []),
+    ...(options.more === true ? EXTRA_PLACES : []),
+  ];
   return { descriptors: places.map(descriptorOf), looks: places.flatMap(lookOf), stations: [STATION] };
 }
 

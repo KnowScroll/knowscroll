@@ -1,4 +1,5 @@
-import { groupButtonName, levelNamedAt } from './group-names';
+import { groupButtonName } from './group-names';
+import { levelNamedAt } from './group-pull';
 
 describe('what the group buttons name', () => {
   it('names the superclusters at the web and the clusters at a supercluster, and nothing at any other stop', () => {
