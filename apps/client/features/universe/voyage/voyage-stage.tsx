@@ -74,7 +74,7 @@ import { HeartMark } from './galaxy/galaxy-heart';
 import { galaxyAtStop } from './galaxy/galaxy-moment-flow';
 import { GalaxyMomentLayer } from './galaxy/galaxy-moment-stage';
 import { STOPS, targetOf, type GalaxyAt, type GroupStop, type Stop, type VoyageTarget } from './ladder';
-import { goToStop, placeTargets, railOf, type Box, type OuterSwitch } from './rail-stops';
+import { goToStop, onStage, placeTargets, railOf, type Box, type OuterSwitch } from './rail-stops';
 import { LevelRail, railBoxes, railTargets } from './level-rail';
 import { NOWHERE, type Stands } from './ground-home';
 import { GROUND_SIZE, shipBoxOf } from './ship-ground';
@@ -1224,6 +1224,7 @@ function VoyageOverlay({
               y={box.y}
               size={box.size}
               floor={CROWDED_TARGET}
+              tabbable={onStage(box, size)}
               label="Dust: something is forming"
               onPress={onDust}
               testID={`voyage-dust-${anchor.id}`}
@@ -1284,6 +1285,7 @@ function VoyageOverlay({
               y={box.y}
               size={box.size}
               floor={CROWDED_TARGET}
+              tabbable={onStage(box, size)}
               label={
                 anchor.kind === 'station'
                   ? `${anchor.name}, a room`

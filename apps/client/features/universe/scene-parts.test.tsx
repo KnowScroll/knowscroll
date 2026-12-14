@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import { content, universe } from '@knowscroll/design-tokens';
 import { BodyTarget, GROUND_LABEL, groundLabelWidth, LABEL_HEIGHT, labelWidth, MapLabel } from './scene-parts';
 
 const placed = (width: number, height: number) => ({ id: 'r', x: 20, y: 30, width, height });
@@ -181,5 +182,44 @@ describe('a touched place’s name', () => {
     expect(lift!.scale).toBeGreaterThan(1);
     expect(lift!.scale).toBeLessThan(1.3);
     expect(textStyle(lit)['color']).not.toBe(faintColour);
+  });
+});
+
+describe('a place’s button off the stage is no tab stop (#995)', () => {
+  it('is reached by Tab by default, and by a screen reader either way', async () => {
+    await render(<BodyTarget x={50} y={60} label="Attention" onPress={jest.fn()} testID="near" />);
+    expect(screen.getByTestId('near').props.focusable).not.toBe(false);
+    expect(screen.getByTestId('near').props.tabIndex).toBeUndefined();
+    await screen.unmount();
+    await render(<BodyTarget x={5000} y={60} label="Attention" tabbable={false} onPress={jest.fn()} testID="far" />);
+    const far = screen.getByTestId('far');
+    expect(far.props.focusable).toBe(false);
+    expect(far.props.tabIndex).toBe(-1);
+    expect(screen.getByRole('button', { name: 'Attention' })).toBe(far);
+  });
+});
+
+describe('the "you are here" pill reads in either appearance (#1016)', () => {
+  const colourOf = async (variant: 'here' | 'selected' | 'plain') => {
+    await render(
+      <MapLabel label={placed(200, 20)} text="Second sample supercluster · you are here" variant={variant} />,
+    );
+    const colour = textStyle(screen.getByText('Second sample supercluster · you are here'))['color'];
+    await screen.unmount();
+    return colour;
+  };
+
+  it('writes its words in the fixed ink of its fixed paper, not in the ink that follows Appearance', async () => {
+    // `content.ink` is the dark appearance's cream on the web, which on the pill's cream paper is no text at all.
+    expect(await colourOf('here')).toBe(universe.ink);
+    expect(await colourOf('here')).not.toBe(content.ink);
+  });
+
+  it('does the same for the picked pill, whose yellow is as fixed', async () => {
+    expect(await colourOf('selected')).toBe(universe.ink);
+  });
+
+  it('leaves a plain name in the sky’s own light', async () => {
+    expect(await colourOf('plain')).not.toBe(universe.ink);
   });
 });

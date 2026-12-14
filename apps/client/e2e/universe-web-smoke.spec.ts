@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureAccount, fixtureId } from '../features/universe/universe.fixture';
-import { landed, openVoyage, shot } from './voyage-fixture';
+import { frameStamps, landed, openVoyage, shot, type VoyageOptions } from './voyage-fixture';
 
 /**
  * The web stop of the Universe's Round 7.3 look on trial (#811): between "Other universes" and your first stars, your
@@ -36,10 +36,7 @@ const rosterOf = (count: number) =>
   }));
 
 /** Opens the Universe with the trial on and the friends' roster answered. */
-async function open(
-  page: Page,
-  options: { size?: { width: number; height: number }; trial?: boolean; calm?: boolean } = {},
-): Promise<void> {
+async function open(page: Page, options: VoyageOptions = {}): Promise<void> {
   await openVoyage(page, [], options);
   await page.route('**/v1/social/**', (route) => {
     const body = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
@@ -368,6 +365,83 @@ test.describe('on a desktop', () => {
     await page.mouse.wheel(0, -120);
     await expect(current(page)).toHaveAttribute('aria-label', 'Go to First stars');
     await landed(page);
+    await expect(system(page)).toBeVisible();
+  });
+});
+
+/**
+ * Tabs round the whole page once and checks, after every press, what a far-off focus used to break (#995): the browser
+ * scrolled the stage to a button nobody could see, the 3D canvas left the screen and the frame loop paused for good. The
+ * stage and everything above it must not have scrolled, the canvas must stand on the stage's own corner, and a button the
+ * keyboard reaches inside the stage must have its centre on the stage. Frames must still be coming at the end.
+ */
+async function tabRound(page: Page): Promise<number> {
+  const stage = await boxOf(stageOf(page));
+  const before = (await frameStamps(page)).length;
+  let reached = 0;
+  const first = await page.evaluate(() => {
+    const element = document.activeElement;
+    return element === null ? null : (element.getAttribute('data-testid') ?? element.getAttribute('aria-label'));
+  });
+  for (let press = 0; press < 80; press += 1) {
+    await page.keyboard.press('Tab');
+    const seen = await page.evaluate(() => {
+      const element = document.activeElement as HTMLElement | null;
+      const stageElement = document.querySelector('[data-testid="voyage-stage"]');
+      let scrolled = 0;
+      for (let node: Element | null = stageElement; node !== null; node = node.parentElement)
+        scrolled = Math.max(scrolled, node.scrollTop, node.scrollLeft);
+      const box = element?.getBoundingClientRect();
+      const canvas = document.querySelector('canvas')?.getBoundingClientRect();
+      return {
+        id: element?.getAttribute('data-testid') ?? element?.getAttribute('aria-label') ?? null,
+        inside: element !== null && stageElement !== null && stageElement.contains(element) && element !== stageElement,
+        centre: box === undefined ? null : { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+        scrolled,
+        canvas: canvas === undefined ? null : { x: canvas.x, y: canvas.y },
+      };
+    });
+    expect(seen.scrolled, `the stage scrolled at ${seen.id ?? 'a tab stop'}`).toBe(0);
+    if (seen.canvas !== null) {
+      expect(Math.abs(seen.canvas.x - stage.x), `the canvas moved at ${seen.id ?? 'a tab stop'}`).toBeLessThan(1);
+      expect(Math.abs(seen.canvas.y - stage.y), `the canvas moved at ${seen.id ?? 'a tab stop'}`).toBeLessThan(1);
+    }
+    if (seen.inside && seen.centre !== null) {
+      reached += 1;
+      expect(seen.centre.x, `${seen.id ?? 'a name'} is off the stage`).toBeGreaterThanOrEqual(stage.x - 1);
+      expect(seen.centre.x, `${seen.id ?? 'a name'} is off the stage`).toBeLessThanOrEqual(stage.x + stage.width + 1);
+      expect(seen.centre.y, `${seen.id ?? 'a name'} is off the stage`).toBeGreaterThanOrEqual(stage.y - 1);
+      expect(seen.centre.y, `${seen.id ?? 'a name'} is off the stage`).toBeLessThanOrEqual(stage.y + stage.height + 1);
+    }
+    // The ring is closed when the keyboard comes back to where this round began.
+    if (press > 0 && seen.id === first) break;
+  }
+  await expect.poll(async () => (await frameStamps(page)).length, { timeout: 15_000 }).toBeGreaterThan(before);
+  return reached;
+}
+
+test.describe('with the keyboard on a desktop', () => {
+  const size = { width: 1440, height: 900 };
+
+  test('tabbing through every name at the web stop never scrolls the stage, and frames keep coming', async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    await open(page, { size, stamps: true });
+    await stepOut(page);
+    await landed(page);
+    await expect(here(page)).toBeVisible();
+    await onStage(page);
+    expect(await tabRound(page)).toBeGreaterThan(0);
+    await expect(here(page)).toBeVisible();
+  });
+
+  test('and so does a round at your first stars', async ({ page }) => {
+    test.setTimeout(300_000);
+    await open(page, { size, stamps: true });
+    await landed(page);
+    await onStage(page);
+    expect(await tabRound(page)).toBeGreaterThan(0);
     await expect(system(page)).toBeVisible();
   });
 });

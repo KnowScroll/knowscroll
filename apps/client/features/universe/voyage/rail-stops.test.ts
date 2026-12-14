@@ -1,5 +1,14 @@
 import type { UniverseView } from '../universe-layout';
-import { goToStop, placeTargets, railOf, standClearOf, type Box, type OuterSwitch, type RailReach } from './rail-stops';
+import {
+  goToStop,
+  onStage,
+  placeTargets,
+  railOf,
+  standClearOf,
+  type Box,
+  type OuterSwitch,
+  type RailReach,
+} from './rail-stops';
 
 const OWN: RailReach = { otherUniverses: true, ground: true };
 const FRIEND: RailReach = { otherUniverses: false, ground: false };
@@ -328,5 +337,27 @@ describe('the galaxy stop (#928)', () => {
     const view = { kind: 'planet', planet: topic, landed: false } as const;
     expect(goToStop(session, view, 'planet', 'star', null)).toBe(true);
     expect(calls).toEqual(['focus g']);
+  });
+});
+
+describe('a target on the stage (#995)', () => {
+  const room = { width: 390, height: 844 };
+  it('is a tab stop where its centre is on the stage, edges included', () => {
+    for (const at of [
+      { x: 195, y: 400 },
+      { x: 0, y: 0 },
+      { x: 390, y: 844 },
+    ])
+      expect(onStage(at, room)).toBe(true);
+  });
+  it('is none where its centre is off any side', () => {
+    for (const at of [
+      { x: -1, y: 400 },
+      { x: 391, y: 400 },
+      { x: 195, y: -40 },
+      { x: 195, y: 3000 },
+      { x: 5000, y: -5000 },
+    ])
+      expect(onStage(at, room)).toBe(false);
   });
 });

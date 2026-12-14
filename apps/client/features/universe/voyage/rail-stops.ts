@@ -196,6 +196,12 @@ export interface Box {
   readonly height: number;
 }
 
+/** Whether a target's centre is on a stage of `room`: a button whose place is off it is no tab stop (#995). */
+export const onStage = (
+  at: { readonly x: number; readonly y: number },
+  room: { readonly width: number; readonly height: number },
+): boolean => at.x >= 0 && at.x <= room.width && at.y >= 0 && at.y <= room.height;
+
 /** A target keeps this much clear of a box it has been moved off, so the two edges never touch. */
 const CLEAR_GAP = 1;
 

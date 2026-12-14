@@ -8,6 +8,7 @@ import {
   View,
   type LayoutChangeEvent,
   type ViewProps,
+  type ViewStyle,
 } from 'react-native';
 import { TapRing, usePlayerValue, useFeedValue } from './animation/animated';
 import { chromeAt as systemChrome } from './animation/enter-system';
@@ -170,6 +171,7 @@ export function UniverseStage({
   const responder = useMemo(() => cameraResponder(session), [session]);
   const surface = useRef<ComponentRef<typeof View>>(null);
   const voyageRoot = useRef<ComponentRef<typeof View>>(null);
+  useKeepInPlace(voyage ? voyageRoot : surface);
   useEffect(() => {
     // `aria-hidden` alone leaves the stage's tab stops and key handler reachable: on the web the stage is `inert`.
     if (Platform.OS !== 'web') return;
@@ -234,7 +236,7 @@ export function UniverseStage({
             onSize({ width, height });
           }
         }}
-        style={styles.stage}
+        style={[styles.stage, CLIPPED]}
       >
         <VoyageStage
           {...sceneProps}
@@ -270,7 +272,7 @@ export function UniverseStage({
           onSize({ width, height });
         }
       }}
-      style={styles.stage}
+      style={[styles.stage, CLIPPED]}
       {...responder.panHandlers}
     >
       <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
@@ -444,3 +446,28 @@ function tapRingAt(kind: StepAnimation['kind'] | undefined, size: Size, t: numbe
 }
 
 const styles = StyleSheet.create({ stage: { flex: 1, overflow: 'hidden' } });
+
+/**
+ * On the web the stage is clipped, not only hidden: a hidden box still scrolls when the browser brings a focused or clicked
+ * button into view, which took the 3D canvas off the screen for good (#995). A clipped box never scrolls. (`clip` is not in
+ * React Native's style types, and a browser without it keeps `hidden`, which {@link useKeepInPlace} backs up.)
+ */
+const CLIPPED = Platform.OS === 'web' ? ({ overflow: 'clip' } as unknown as ViewStyle) : null;
+
+/**
+ * Puts a stage the browser has scrolled back where it was (#995), for a browser that does not know `overflow: clip` and
+ * for anything else that scrolls a hidden box. The scroll lands before the next frame, so the canvas is never seen away.
+ */
+function useKeepInPlace(root: { readonly current: ComponentRef<typeof View> | null }): void {
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const element = root.current as unknown as HTMLElement | null;
+    if (!element?.addEventListener) return;
+    const back = () => {
+      element.scrollTop = 0;
+      element.scrollLeft = 0;
+    };
+    element.addEventListener('scroll', back);
+    return () => element.removeEventListener('scroll', back);
+  }, [root]);
+}

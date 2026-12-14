@@ -107,6 +107,7 @@ export function BodyTarget({
   selected,
   plain = false,
   floor = target.comfortable,
+  tabbable = true,
   onPress,
   onLight,
   testID,
@@ -124,6 +125,11 @@ export function BodyTarget({
   readonly plain?: boolean;
   /** The smallest side, when crowded bodies make the usual 48 px impossible (see `separateTargets`). */
   readonly floor?: number;
+  /**
+   * False for a button whose place is off the stage: it stays named for a screen reader but is no tab stop, so a Tab never
+   * moves the browser's focus (and its scroll) to somewhere nobody can see (#995).
+   */
+  readonly tabbable?: boolean;
   readonly onPress: () => void;
   /**
    * Told when a finger comes down on the place, a mouse is over it, or the keyboard reaches it (`true`), and when that ends
@@ -143,6 +149,7 @@ export function BodyTarget({
       accessibilityLabel={kind ? `${label}, ${KIND_PHRASE[kind]}${hypothetical ? ', hypothetical' : ''}` : label}
       accessibilityState={{ selected: Boolean(selected) }}
       aria-current={selected ? 'true' : undefined}
+      {...(tabbable ? {} : { focusable: false, tabIndex: -1 })}
       onPress={onPress}
       {...focus.props}
       {...(onLight === undefined
@@ -228,13 +235,17 @@ export function MapLabel({
       <Text
         variant="spaceLabel"
         color={
-          variant === 'selected' || variant === 'here' || variant === 'land' || variant === 'ground'
-            ? content.ink
-            : lit
-              ? LIT_NAME
-              : calm
-                ? space.label2
-                : space.label
+          // A pill with a fixed fill takes the fixed ink: `content.ink` follows Appearance and goes cream in the dark one,
+          // which on the "you are here" pill's cream paper is no text at all (#1016).
+          variant === 'selected' || variant === 'here'
+            ? universe.ink
+            : variant === 'land' || variant === 'ground'
+              ? content.ink
+              : lit
+                ? LIT_NAME
+                : calm
+                  ? space.label2
+                  : space.label
         }
         align="center"
         numberOfLines={1}

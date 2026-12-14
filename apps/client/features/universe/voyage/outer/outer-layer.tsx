@@ -7,6 +7,7 @@ import { BUBBLE_COLOURS } from '../../crossing/crossing-bubble';
 import { LABEL_HEIGHT, labelWidth, BodyTarget, MapLabel } from '../../scene-parts';
 import { placeLabels, type LabelRequest, type PlacedLabel } from '../../universe-layout';
 import { SpaceChip } from '../../space-chip';
+import { onStage } from '../rail-stops';
 import { bubblePaths } from './bubble-paths';
 import {
   friendButtonName,
@@ -365,6 +366,7 @@ export function OuterLayer({
               size={Math.max(48, Math.round(spot.radius * 1.6))}
               label={friendButtonName(spot.name)}
               plain
+              tabbable={onStage(spot, viewport)}
               onPress={() => onCross(spot.handle)}
             />
           ))
