@@ -1225,7 +1225,7 @@ describe('the moment a star becomes a galaxy, in your own universe (#984)', () =
       seconds > plan.seconds + MOMENT_TAIL ? undefined : momentAt(plan, seconds, seconds, state),
     );
     const cut = jest.fn(() => false);
-    const run: GalaxyMomentRun = { systemId, at, cut };
+    const run: GalaxyMomentRun = { systemId, at, cut, live: () => true };
     return { run, at, cut };
   }
   /** The state the moment's clock was last asked for (the same object, filled in place). */
@@ -1274,11 +1274,14 @@ describe('the moment a star becomes a galaxy, in your own universe (#984)', () =
     const r = rig(galaxyTarget(), definition, { galaxyWorlds: worlds });
     r.step();
     const atRest = objectsIn(r);
+    const compiled = r.compileAsync.mock.calls.length;
     const { run, at } = runOf();
     r.control.galaxyMoment = run;
     r.step();
     r.step();
     expect(objectsIn(r)).toBeGreaterThan(atRest);
+    // Its programs are taken before the frame that draws it, not in the middle of the moment.
+    expect(r.compileAsync.mock.calls.length).toBeGreaterThan(compiled);
     for (let i = 0; i < 40 * 30 && lastState(at)?.done !== true; i += 1) r.step();
     r.step();
     expect(objectsIn(r)).toBe(atRest);

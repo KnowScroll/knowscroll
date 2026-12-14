@@ -401,3 +401,16 @@ describe('the key for the ship’s sheet', () => {
     }
   });
 });
+
+describe('the moment a star becomes a galaxy', () => {
+  it('moves the parked ship out of the way of its sentences, and brings it back once the last has gone', () => {
+    const { controller, frames } = ship();
+    const alpha = (count: number) => (frames(count) as unknown as { readonly alpha: number } | null)?.alpha ?? 0;
+    expect(alpha(30)).toBeGreaterThan(0.9);
+    // The run stays set through the last sentence, though it is no longer live: the ship stays away until it is cleared.
+    controller.setGalaxyMoment({ systemId: 'g', at: () => undefined, cut: () => false, live: () => false });
+    expect(alpha(60)).toBeLessThan(0.02);
+    controller.setGalaxyMoment(null);
+    expect(alpha(90)).toBeGreaterThan(0.9);
+  });
+});

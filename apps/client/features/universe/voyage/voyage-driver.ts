@@ -208,6 +208,8 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   let momentStartedAt = 0;
   let momentFinished: GalaxyMomentRun | null = null;
   let formerDrawn: string | null = null;
+  /** The galaxy was just built with the star it was: its programs are taken before the frame that draws it (`render`). */
+  let formerWarm = false;
   /** The moment's state this frame and whether the frame is its first or a cut; set by `momentNow`, read by `pose`. */
   let momentCut = false;
   /**
@@ -919,7 +921,10 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
         formerDrawn = wantedFormer;
       } else if (wantedFormer !== formerDrawn) {
         if (wantedFormer === null && formerDrawn !== null) galaxyLayer.endMoment(formerDrawn);
-        else galaxyLayer.attach(space, galaxiesDrawn, wantedFormer);
+        else {
+          galaxyLayer.attach(space, galaxiesDrawn, wantedFormer);
+          formerWarm = true;
+        }
         formerDrawn = wantedFormer;
       }
       const here = [control.target, flight?.from].find(
@@ -1072,6 +1077,11 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
         groupLayer.compile(renderer, attachedTo);
         galaxyLayer.compile(renderer, attachedTo);
         motesLayer.compile(renderer, attachedTo);
+      }
+      // The star the galaxy was is new to the scene: its programs are linked now, not in the middle of the moment.
+      if (formerWarm && attachedTo !== null) {
+        formerWarm = false;
+        galaxyLayer.compile(renderer, attachedTo);
       }
       const programs = renderer.info.programs?.length ?? 0;
       const universe = attachedTo === null ? null : universeOnScreen(attachedTo, size);

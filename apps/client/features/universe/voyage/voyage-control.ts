@@ -51,6 +51,11 @@ export interface GalaxyMomentRun {
   readonly at: (seconds: number) => MomentState | undefined;
   /** This frame is a cut (a skip): the camera has moved in one step, so no time has passed for the sky's streaking. */
   readonly cut: () => boolean;
+  /**
+   * The moment has not yet ended: while it is true the stage takes no touch and no key of its own. False from the moment it
+   * reaches the galaxy (`done`): its last sentence is then only an overlay and the stage is the person's again.
+   */
+  readonly live: () => boolean;
 }
 
 /** The black hole of the galaxy the camera is at, as the last frame drew it: where its named button stands. */

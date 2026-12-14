@@ -683,7 +683,9 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       const targets = targetsOf(anchors);
       const bounds = shipBoundsOf(frame.size, desktop);
       // A pinch moves the camera under the ship, so it goes, as it does for a flight (the prototype's `zoomBusy`).
-      const away = frame.flying || pinch.pinching();
+      // The ship stays out of the way of the moment's sentences, until its last has gone.
+      const away =
+        frame.flying || pinch.pinching() || (control.galaxyMoment !== null && control.galaxyMoment !== undefined);
       // On the ground the ship is always landed: it stands over its region while that is on screen, else at its spot.
       const ground = inputs.target.stop === 'ground';
       let home: ShipHome;
@@ -1210,8 +1212,8 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         return;
     }
   };
-  /** The moment a star becomes a galaxy is playing (`setGalaxyMoment`): the stage takes no touch of its own meanwhile. */
-  const momentOn = (): boolean => control.galaxyMoment !== null && control.galaxyMoment !== undefined;
+  /** The moment a star becomes a galaxy is playing and has not reached the galaxy (`setGalaxyMoment`): the stage takes no touch or key of its own meanwhile. */
+  const momentOn = (): boolean => control.galaxyMoment?.live() === true;
   const feed = (fingers: readonly Finger[]) => {
     const gestures = touches.update(
       fingers,

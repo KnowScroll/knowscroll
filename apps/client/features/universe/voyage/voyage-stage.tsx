@@ -69,7 +69,7 @@ import {
   systemOfPlace,
 } from './groups/group-view';
 import { usePlaceGroups } from './groups/use-place-groups';
-import { galaxyAnchorNamed, galaxyWorldsOf } from './galaxy/galaxy-data';
+import { galaxyAnchorNamed, galaxyWorldsOf, type GalaxyWorldData } from './galaxy/galaxy-data';
 import { HeartMark } from './galaxy/galaxy-heart';
 import { galaxyAtStop } from './galaxy/galaxy-moment-flow';
 import { GalaxyMomentLayer } from './galaxy/galaxy-moment-stage';
@@ -106,6 +106,7 @@ import { landmarkPoints, type LandmarkPoint } from './landmark-points';
 /** A planet with nothing earned on it. */
 const NO_LANDMARKS: readonly CollectionLandmark[] = [];
 const NO_PENNANTS: readonly LandmarkPoint[] = [];
+const NO_GALAXY_WORLDS: readonly GalaxyWorldData[] = [];
 /** A pennant on the ground stands this much larger than on a globe seen from orbit (the landed map's 1.3). */
 const GROUND_PENNANT_SCALE = 1.3;
 
@@ -687,16 +688,18 @@ export function VoyageStage({
         <HeartMark heart={heartAt} onOpen={openHeart} />
       ) : null}
       {/* The moment a star becomes a galaxy: its caption and Skip chip, over the names and under the rail. Nothing without the scope. */}
-      {momentScope !== undefined && galaxyWorlds !== null ? (
+      {momentScope !== undefined ? (
         <GalaxyMomentLayer
           scope={momentScope}
           own={momentOwn}
           at={momentAt}
           resting={!flying}
-          worlds={galaxyWorlds.worlds}
+          blocked={!inFront || state.overlay !== null}
+          worlds={galaxyWorlds?.worlds ?? NO_GALAXY_WORLDS}
           height={size.height}
           reducedMotion={state.reducedMotion}
           onRun={controller.setGalaxyMoment}
+          onFocusBack={focusStage}
         />
       ) : null}
       {/* Over the sky and the ship, under the rail and the flight line: the edges closing in, the veil over a cut. */}

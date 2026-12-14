@@ -29,6 +29,11 @@ describe('the moment a star becomes a galaxy, on this device', () => {
     });
     await waitFor(() => expect(server.paths()).toEqual(['read', 'claim', 'finish']));
     expect(server.calls[2]!.body).toMatchObject({ systemId: id(11), claimId: id(900), disposition: 'shown' });
+    // It is still on the screen (its last sentence is up) until the stage lets it go.
+    expect(view.result.current.playing).toEqual({ systemId: id(11) });
+    await act(() => {
+      view.result.current.release();
+    });
     expect(view.result.current.playing).toBeNull();
     // Told twice, it is sent once.
     await act(() => {
@@ -123,13 +128,45 @@ describe('the moment a star becomes a galaxy, on this device', () => {
     expect(server.paths()).toEqual(['read']);
   });
 
-  it('finishes it skipped when the person leaves before the claim comes back', async () => {
+  it('uses nothing up when the person leaves before the claim comes back: no finish, and the next rest claims it again', async () => {
     const server = device({ gate: 'claim' });
     const view = await mount(server.scope);
     await waitFor(() => expect(server.paths()).toEqual(['read', 'claim']));
-    await view.unmount();
+    await view.rerender({ own: true, drawable: [], reducedMotion: false });
     server.open.claim();
-    await waitFor(() => expect(server.calls[2]?.body).toMatchObject({ disposition: 'skipped' }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    // Nobody saw it: nothing is sent, and it does not play for a person who has gone.
+    expect(server.paths()).toEqual(['read', 'claim']);
+    expect(view.result.current.playing).toBeNull();
+    await view.rerender({ own: true, drawable: [id(11)], reducedMotion: false });
+    await waitFor(() => expect(view.result.current.playing).toEqual({ systemId: id(11) }));
+    // The read was kept; the same device asking again gets a claim again.
+    expect(server.paths()).toEqual(['read', 'claim', 'claim']);
+    expect(server.paths()).not.toContain('finish');
+  });
+
+  it('does not keep a read that failed: the next rest asks again', async () => {
+    const server = device({ failRead: true });
+    const view = await mount(server.scope);
+    await waitFor(() => expect(server.paths()).toEqual(['read']));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    await view.rerender({ own: true, drawable: [], reducedMotion: false });
+    await view.rerender({ own: true, drawable: [id(11)], reducedMotion: false });
+    await waitFor(() => expect(server.paths()).toEqual(['read', 'read']));
+    expect(view.result.current.playing).toBeNull();
+  });
+
+  it('sends the finish once, at the moment it ends, so leaving afterwards sends nothing more', async () => {
+    const server = device({});
+    const view = await mount(server.scope);
+    await waitFor(() => expect(view.result.current.playing).not.toBeNull());
+    await act(() => {
+      view.result.current.finish('shown');
+    });
+    await view.rerender({ own: true, drawable: [], reducedMotion: false });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(server.paths()).toEqual(['read', 'claim', 'finish']);
+    expect(server.calls[2]!.body).toMatchObject({ disposition: 'shown' });
   });
 
   it('reads once however often the person comes to the galaxy and leaves it, and never claims it twice', async () => {
@@ -144,6 +181,9 @@ describe('the moment a star becomes a galaxy, on this device', () => {
       view.result.current.finish('shown');
     });
     await waitFor(() => expect(server.paths()).toEqual(['read', 'claim', 'finish']));
+    await act(() => {
+      view.result.current.release();
+    });
     await at([]);
     await at([id(11)]);
     await at([]);

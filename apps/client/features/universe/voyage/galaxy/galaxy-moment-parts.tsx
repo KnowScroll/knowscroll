@@ -7,14 +7,18 @@ import { SpaceChip } from '../../space-chip';
 export const momentSentence = (line: 1 | 2, subject: string): string =>
   line === 1 ? `${subject} has outgrown one star.` : `${subject} is a galaxy now.`;
 
-/** The one line of the moment, over the sky below the galaxy. A picture for the eye; a screen reader hears it once. */
+/**
+ * The one line of the moment, over the sky below the galaxy. A picture for the eye; a screen reader hears it once. `line` 0 is
+ * no sentence yet: the status region stands empty and the sentence is set into it, so a screen reader announces each one (a
+ * live region that appears with its words in it is not read out).
+ */
 export function MomentCaption({
   line,
   opacity,
   subject,
   bottom = CAPTION_BOTTOM,
 }: {
-  readonly line: 1 | 2;
+  readonly line: 0 | 1 | 2;
   readonly opacity: number;
   readonly subject: string;
   /** How far the sentence stands above the bottom of the screen; the Universe lifts it clear of its bottom chrome. */
@@ -29,7 +33,7 @@ export function MomentCaption({
       testID="galaxy-moment-caption"
     >
       <Text variant="title" color={universe.label} align="center" style={{ opacity }}>
-        {momentSentence(line, subject)}
+        {line === 0 ? '' : momentSentence(line, subject)}
       </Text>
     </View>
   );
