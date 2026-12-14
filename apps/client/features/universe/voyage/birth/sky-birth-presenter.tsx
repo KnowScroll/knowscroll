@@ -7,7 +7,7 @@ import type { FormationPresentationState } from '@knowscroll/client-core';
 import type { FormationPresentationFact } from '@knowscroll/contracts';
 import { SpaceChip } from '../../space-chip';
 import type { UniverseViewSession } from '../../universe-session';
-import { DESKTOP_WIDTH } from '../label-bands';
+import { DESKTOP_WIDTH, FLIGHT_LINE_TOP } from '../label-bands';
 import { birthOf } from './birth-hold';
 import { BIRTH_SECONDS } from './birth-curve';
 import type { SkyBirthStore } from './sky-birth';
@@ -16,12 +16,9 @@ import type { SkyBirthStore } from './sky-birth';
 const SHOWN_AFTER_MS = 2400;
 /** A planet alone grows in quicker than that, and is shown for the full duration. */
 const PLANET_ALONE_MS = SHOWN_AFTER_MS;
-/** Where the line stands: as the flight line does (`voyage-stage.tsx`). */
-const LINE_TOP = { phone: 226, desktopShare: 0.2 } as const;
-
-/** How far from the top the line stands in a window of this size: a share of the height from the desktop width, else a fixed line. */
+/** How far from the top the line stands in a window of this size, as the flight line stands (`FLIGHT_LINE_TOP`): a share of the height from the desktop width, else a fixed line. */
 export const birthLineTop = (width: number, height: number): number =>
-  width >= DESKTOP_WIDTH ? height * LINE_TOP.desktopShare : LINE_TOP.phone;
+  width >= DESKTOP_WIDTH ? height * FLIGHT_LINE_TOP.desktopShare : FLIGHT_LINE_TOP.phone;
 
 /**
  * The formation story told in the sky (the trial look): the same protocol as the card (`formation-presentation.tsx`),
