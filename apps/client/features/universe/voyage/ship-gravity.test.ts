@@ -1,4 +1,13 @@
-import { bendAt, MAX_TOTAL_BEND, onLettingGo, PLACE_PULL, pullGoal, pullOf, type PullingPlace } from './ship-gravity';
+import {
+  bendAt,
+  GROUP_SIZE_MAX,
+  MAX_TOTAL_BEND,
+  onLettingGo,
+  PLACE_PULL,
+  pullGoal,
+  pullOf,
+  type PullingPlace,
+} from './ship-gravity';
 
 const star = (id: string, x: number, y: number, radius = 12): PullingPlace => ({
   id,
@@ -54,6 +63,32 @@ describe('how far and how hard a place pulls', () => {
   it('is still felt 100 pt from a star, where the prototype’s pull is gone', () => {
     expect(bendAt(star('s', 0, 0), { x: 100, y: 0 })).toBeGreaterThan(0.15);
     expect(bendAt({ id: 'p', x: 0, y: 0, pull: PLACE_PULL }, { x: 100, y: 0 })).toBe(0);
+  });
+});
+
+describe('the one rule above a star (#1014)', () => {
+  it('catches a group as it catches a star: the same reach, bend, catch and fall', () => {
+    const sun = pullOf('system', 0);
+    const group = pullOf('group', 0);
+    expect(group).toEqual(sun);
+    expect(group).toMatchObject({ capture: 70, fall: 125 });
+  });
+
+  it('lets a group’s disc count toward its catch only up to a size a thumb can use, so a supercluster wider than the screen is not all catch', () => {
+    const big = pullOf('group', 400);
+    expect(big.size).toBe(GROUP_SIZE_MAX);
+    expect(big.capture).toBe(pullOf('group', 0).capture + GROUP_SIZE_MAX);
+    expect(pullOf('group', 20).size).toBe(20);
+    // A star's own disc is its size, however large: only groups are capped.
+    expect(pullOf('system', 400).size).toBe(400);
+  });
+
+  it('goes to a group let go within 70 points of its edge, draws one in within 125, and does nothing farther', () => {
+    const group = pullOf('group', 30);
+    expect(onLettingGo(group, 99)).toBe('go');
+    expect(onLettingGo(group, 101)).toBe('fall');
+    expect(onLettingGo(group, 154)).toBe('fall');
+    expect(onLettingGo(group, 156)).toBe('stay');
   });
 });
 

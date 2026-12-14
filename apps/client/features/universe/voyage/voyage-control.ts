@@ -142,6 +142,12 @@ export interface VoyageControl {
   /** How far the view leans with the ship, in layout points (0, 0 when it does not). */
   lean: { readonly x: number; readonly y: number };
   /**
+   * A multiple of the camera's distance at rest, from how far into the sky the ship is flown (`ship-depth.ts`, at most a few
+   * per cent either way): under 1 is forward. Absent or 1 where the view does not move with the ship's depth (the outer
+   * stop, the ground, reduced motion). A flight ignores it.
+   */
+  dolly?: number;
+  /**
    * A pinch's zoom: at rest the camera stands at its stop's distance times `scale`, following the fingers (more than 1
    * is farther), and going in it turns toward `toward`, the place under the fingers that a pinch in would go to. It is
    * kept after the fingers lift until the flight they asked for starts, so that flight leaves from where the camera

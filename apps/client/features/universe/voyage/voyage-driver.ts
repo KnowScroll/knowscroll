@@ -762,7 +762,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
             ? target.stopDistance
             : restDistance + (target.stopDistance - restDistance) * Math.min(1, dt * ROOM_EASE_RATE);
         // At rest the camera looks at the place itself: on the ground too, the planet's centre, from nearer.
-        distance = Math.max(restDistance * zoom, (target.planetRadius ?? 0) * NEAREST_RADII);
+        distance = Math.max(restDistance * zoom * (control.dolly ?? 1), (target.planetRadius ?? 0) * NEAREST_RADII);
         const here = target.chain[0]!.point;
         focus =
           aim > 0 && aimPoint !== null

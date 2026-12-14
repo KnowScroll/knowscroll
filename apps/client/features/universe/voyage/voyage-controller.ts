@@ -21,10 +21,12 @@ import { createPinchGesture, PINCH_STEP } from './pinch-gesture';
 import { isNotch, pinchStops, turnForStop, wheelTurn as turnOfWheel } from './wheel-steps';
 import { groundHome, NOWHERE, standsOf, type Stands } from './ground-home';
 import { clusterToStepIn, groupsMoved } from './groups/group-screen';
+import { createGroupPulls, type GroupShifts, type GroupTarget } from './groups/group-pull';
 import { nameOfGroup, outwardOfGroup, superclusterOfGroup } from './groups/group-view';
 import { climbOneStop, targetKey, type GalaxyAt, type GroupStop, type VoyageTarget } from './ladder';
 import type { HeartOnScreen } from './voyage-control';
 import { createPlayController, type PlayInputs } from './play/play-controller';
+import { depthLook, depthOf, easeDolly, flatLook } from './ship-depth';
 import { PLACE_PULL, pullOf } from './ship-gravity';
 import { footOf } from './ship-ground';
 import {
@@ -185,6 +187,8 @@ const ORBIT_RISE = 0.1;
 const PARK_CLEARANCE = 24;
 /** The view leans by at most this share of its short side (the prototype's `LM = min(W, H) * 0.3`). */
 const LEAN_LIMIT = 0.3;
+/** After a ship stops falling the screen keeps the name of where it was going this long, for the flight to start and take it over. */
+const CAUGHT_KEPT_SECONDS = 0.8;
 /** A parked ship hovers up and down by this much (points), at {@link BOB_RATE} (the prototype's `sin(1.3 T) * 2.5`). */
 const BOB_HEIGHT = 2.5;
 /** How fast a parked ship hovers (radians a second). */
@@ -253,6 +257,12 @@ export interface VoyageInputs {
   readonly onFlight?: (leg: FlightLeg) => void;
   /** Told when a flight starts and when it lands, so the screen can say where it is going. */
   readonly onFlying?: (flying: boolean) => void;
+  /**
+   * Told the name of the place a ship is being drawn into as it starts to fall (`ship-motion.ts`), so the flight line can say
+   * where the ship is going before the flight starts, and null when the fall ends without a flight. A flight starting is
+   * told by {@link VoyageInputs.onFlying}, and the screen puts the name away then.
+   */
+  readonly onCaught?: (name: string | null) => void;
   /**
    * Every frame: how hard the edges of the sky close in (`thrust`) and how strong the pale veil of landing or lifting off
    * is (`entry`), both 0 to 1 (`VoyageFrame`). Called from the frame loop: it must not set React state.
@@ -381,12 +391,16 @@ export function descend(
 
 /**
  * Places the ship could be let go over: everything named on screen (a landmark's pennant is not a place), each pulling
- * as its kind and its size on screen say (`ship-gravity.ts`).
+ * as its kind and its size on screen say (`ship-gravity.ts`), and the groups the stop names (a supercluster at the web, a
+ * cluster at a supercluster: `groups/group-pull.ts`), which are no anchors of the scene.
  */
-const shipTargets = (anchors: readonly SpaceAnchor[]): ShipTarget[] =>
-  anchors
+const shipTargets = (anchors: readonly SpaceAnchor[], groups: readonly GroupTarget[]): ShipTarget[] => {
+  const targets: ShipTarget[] = anchors
     .filter((anchor) => anchor.visible && anchor.kind !== 'dust' && anchor.kind !== 'landmark')
     .map((anchor) => ({ id: anchor.id, x: anchor.x, y: anchor.y, pull: pullOf(anchor.kind, anchor.radiusPx) }));
+  for (const group of groups) targets.push(group);
+  return targets;
+};
 
 /**
  * The region the ship stands on at the ground: the one chosen, else the first formed region, which the camera comes
@@ -459,6 +473,11 @@ export interface VoyageController {
   sync(inputs: VoyageInputs): void;
   /** The named points the last frame put on screen. A property, so the stage can hand it on as it is. */
   readonly setAnchors: (anchors: readonly SpaceAnchor[]) => void;
+  /**
+   * Tells where the groups' named buttons stand against the groups' centres (`GroupNames`: buttons that crowd are moved
+   * apart), so a ship let go over a button goes to that button's group. An empty map where no group button is drawn.
+   */
+  readonly setGroupShifts: (shifts: GroupShifts) => void;
   /** Where the stage is in the window, so a touch can be turned into a point of the stage. */
   setOrigin(x: number, y: number): void;
   /**
@@ -618,11 +637,38 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
   const clampField = (pan: Point): Point => inputs.clampOuterPan?.(pan) ?? pan;
   /** The last frame was in a fall into the stop. */
   let fell = false;
+  /** How far into the sky the ship is flown, and what it looks like and the camera does for it (`ship-depth.ts`): kept, refilled each frame. */
+  const depthRoom = { homeY: 0, up: 0, down: 0 };
+  const shipLook = flatLook();
+  let dolly = 1;
+  let flown = false;
+  /** The name the screen was last told a ship is being drawn into ({@link VoyageInputs.onCaught}), and when. */
+  let caughtTold: string | null = null;
+  let caughtAt = 0;
+  /**
+   * Tells the screen where the ship is being drawn in: at once when it starts, and the end of the fall only a moment after
+   * it, which is the flight starting (the screen puts the name away then) or the fall having come to nothing.
+   */
+  const tellCaught = (name: string | null) => {
+    if (name === null) {
+      if (caughtTold === null || seconds - caughtAt < CAUGHT_KEPT_SECONDS) return;
+    } else if (name === caughtTold) {
+      caughtAt = seconds;
+      return;
+    } else caughtAt = seconds;
+    caughtTold = name;
+    inputs.onCaught?.(name);
+  };
+  /** The groups the ship could be let go over, as the last frame drew them (`groups/group-pull.ts`). */
+  const groupPulls = createGroupPulls();
+  let groupTargets: readonly GroupTarget[] = [];
+  /** Where the groups' buttons stand against their centres, told by the stage (`setGroupShifts`). */
+  let groupShifts: GroupShifts = new Map();
   /** The station the ship is docking at, and the time (`seconds`) its room opens whatever the ship has done; null: none. */
   let docking: { readonly id: string; readonly opensAt: number } | null = null;
   /** The ship's targets, with the station it docks at moved to its side. */
   const targetsOf = (all: readonly SpaceAnchor[]): ShipTarget[] => {
-    const targets = shipTargets(all);
+    const targets = shipTargets(all, groupTargets);
     if (docking === null) return targets;
     const station = all.find((anchor) => anchor.id === docking!.id && anchor.kind === 'station');
     if (station === undefined) return targets;
@@ -680,6 +726,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       const { width, height } = frame.size;
       const desktop = inputs.desktop === true;
       const layout = shipLayoutOf(desktop);
+      groupTargets = groupPulls.update(frame.groups ?? null, inputs.target.stop, frame.size, groupShifts);
       const targets = targetsOf(anchors);
       const bounds = shipBoundsOf(frame.size, desktop);
       // A pinch moves the camera under the ship, so it goes, as it does for a flight (the prototype's `zoomBusy`).
@@ -727,6 +774,30 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         },
         frame.dt,
       );
+      // How far into the sky the ship is flown, from where it is on screen against where it parks: it is drawn smaller,
+      // dimmer and shorter far off, and the camera moves with it. A flight (the camera is at its stop at once, as the ship
+      // is hidden) and reduced motion (nothing moves) have none and cut the camera back. A pinch, the ground (the ship is
+      // landed) and the outer stop (the ship pans the field) have none either, but the camera eases back, so it never pops
+      // as a pinch begins.
+      if (inputs.reducedMotion || frame.flying) {
+        depthLook(0, 0, shipLook);
+        dolly = 1;
+        flown = false;
+      } else if (ground || away || inputs.target.stop === 'outer') {
+        depthLook(0, 0, shipLook);
+        dolly = easeDolly(dolly, 0, frame.dt);
+        flown = false;
+      } else {
+        depthRoom.homeY = home.y;
+        depthRoom.up = home.y - bounds.top;
+        depthRoom.down = bounds.bottom - home.y;
+        const depth = depthOf(ship.y, depthRoom);
+        depthLook(depth, ship.vy, shipLook);
+        dolly = easeDolly(dolly, depth, frame.dt);
+        flown = true;
+      }
+      control.dolly = dolly;
+      tellCaught(ship.falling === null ? null : nameOf(ship.falling));
       tellStands(
         ground
           ? standsOf({
@@ -772,6 +843,8 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       const said = frame.flying && !falling;
       if (said !== flying) {
         flying = said;
+        // A flight takes the line over from the fall: a second fall into the same place must be told again.
+        if (flying) caughtTold = null;
         inputs.onFlying?.(flying);
       }
       const landed = legs.frame(frame.flying, frame.programs, performance.now());
@@ -784,13 +857,13 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         );
       else if (pinch.pinching() && frame.flying) tell('pinch · hurrying the flight to its stop');
       const caught = ship.candidate === null ? undefined : targets.find((target) => target.id === ship.candidate);
-      if (caught === undefined) return drawn(ship);
+      if (caught === undefined) return drawn(ship, null, ship.pullStrength, flown ? shipLook : null);
       // Lit in full where letting go now would go there (or the ship is already falling in), else as it pulls; held
       // inside a body's fall ring it fills toward full as the moment before the body takes it runs out.
       const goes =
         ship.falling !== null || Math.hypot(caught.x - ship.x, caught.y - ship.y) < (caught.pull ?? PLACE_PULL).capture;
       const lit = goes ? 1 : Math.max(ship.pullStrength, ship.dwell / HOLD_CAPTURE_SECONDS);
-      return drawn(ship, { x: caught.x, y: caught.y }, lit);
+      return drawn(ship, { x: caught.x, y: caught.y }, lit, flown ? shipLook : null);
     },
   };
   const pinch = createPinchGesture(control);
@@ -864,8 +937,15 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     gestureLine = line;
     inputs.onGesture?.(line);
   };
-  const nameOf = (id: string | null): string =>
-    (id === null ? undefined : anchors.find((anchor) => anchor.id === id)?.name) ?? 'nothing';
+  const nameOf = (id: string | null): string => {
+    if (id === null) return 'nothing';
+    const index = inputs.placeGroups?.index;
+    return (
+      anchors.find((anchor) => anchor.id === id)?.name ??
+      (groupPulls.levelOf(id) === undefined || index === undefined ? undefined : nameOfGroup(index, id)) ??
+      'nothing'
+    );
+  };
   const times = (ratio: number) => `×${ratio.toFixed(2)}`;
   /** How near the ship must be let go to a place for it to go there, drawn in or at once. */
   const letGoReach = (target: ShipTarget) => {
@@ -878,6 +958,13 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
   /** Flies to the place the ship was let go over or drawn into: a station opens its room, as a tap does. */
   const go = (id: string, how: string) => {
     docking = null;
+    const level = groupPulls.levelOf(id);
+    if (level !== undefined && inputs.outer) {
+      // A supercluster or a cluster: the same flight its named button asks for.
+      tell(`ship ${how} ${nameOf(id)}`);
+      inputs.outer.enterGroup({ level, id });
+      return;
+    }
     if (anchors.some((anchor) => anchor.id === id && anchor.kind === 'station')) {
       tell(`ship ${how} opens ${nameOf(id)}`);
       inputs.onStation?.(id);
@@ -1077,7 +1164,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       return;
     }
     const candidate = ship.candidate;
-    const targets = shipTargets(anchors);
+    const targets = shipTargets(anchors, groupTargets);
     const reach = candidate === null ? undefined : targets.find((target) => target.id === candidate);
     const released = releaseShip(ship, targets, inputs.reducedMotion);
     ship = released.state;
@@ -1483,6 +1570,9 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     },
     setAnchors(next) {
       anchors = next;
+    },
+    setGroupShifts(next) {
+      groupShifts = next;
     },
     setOrigin(x, y) {
       origin = { x, y };

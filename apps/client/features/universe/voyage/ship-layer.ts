@@ -162,7 +162,11 @@ export function createShipLayer(): ShipLayer {
   const materials: THREE.Material[] = [];
   /** The parts' materials: they share the ship's opacity; the glow's has its own. */
   const partMaterials: THREE.MeshBasicMaterial[] = [];
+  /** Each part's colour as the art has it, which the ship's light (`ShipDepth.light`) is taken from. */
+  const partColours: THREE.Color[] = [];
   let order = 0;
+  /** The light the parts were last set to, so a ship that was never dimmed is never touched. */
+  let lit = 1;
 
   const addPart = (parent: THREE.Object3D, geometry: THREE.BufferGeometry, colour: string): THREE.Mesh => {
     geometries.push(geometry);
@@ -175,6 +179,7 @@ export function createShipLayer(): ShipLayer {
     });
     materials.push(material);
     partMaterials.push(material);
+    partColours.push(material.color.clone());
     const mesh = new THREE.Mesh(geometry, material);
     mesh.renderOrder = order++;
     parent.add(mesh);
@@ -297,8 +302,18 @@ export function createShipLayer(): ShipLayer {
       if (!root.visible) return;
       root.position.set(ship.x, ship.y, 0);
       root.rotation.z = ship.heading;
-      root.scale.setScalar(ship.size / BOARD);
-      for (const material of partMaterials) material.opacity = ship.alpha;
+      // Flown into the sky or toward you (`ship-depth.ts`): smaller and dimmer far off, its length foreshortened as it recedes.
+      const depth = ship.depth;
+      const unit = (ship.size / BOARD) * (depth === undefined ? 1 : depth.scale);
+      root.scale.set(unit, depth === undefined ? unit : unit * depth.squash, 1);
+      const light = depth === undefined ? 1 : depth.light;
+      for (let at = 0; at < partMaterials.length; at += 1) {
+        const material = partMaterials[at]!;
+        material.opacity = ship.alpha;
+        // Set each frame the ship is dimmed, and once more when the light is back to 1, so a lit ship is the art's own colour.
+        if (light !== 1 || lit !== 1) material.color.copy(partColours[at]!).multiplyScalar(light);
+      }
+      lit = light;
       flameGroup.visible = ship.flame > FLAME_ON;
       flameGroup.scale.set(
         1,

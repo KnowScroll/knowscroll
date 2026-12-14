@@ -243,8 +243,14 @@ describe('the pull of a body', () => {
      * A ship picked up 80 pt to the left of `at`, carried there by the finger and held near `target`, stepped at 60 frames
      * a second for `seconds` (the carrying included) or until the target takes it (the controller lets go of it then).
      */
-    const holdAt = (at: { x: number; y: number }, seconds: number, target: ShipTarget = sun, reducedMotion = false) => {
-      const start = { x: at.x - 80, y: at.y };
+    const holdAt = (
+      at: { x: number; y: number },
+      seconds: number,
+      target: ShipTarget = sun,
+      reducedMotion = false,
+      lead = 80,
+    ) => {
+      const start = { x: at.x - lead, y: at.y };
       let state: ShipState = { ...initialShip(HOME), ...start };
       const frames = Math.round(seconds / FRAME);
       // The finger carries the ship in over the first 0.2 s, then holds still.
@@ -275,7 +281,8 @@ describe('the pull of a body', () => {
     });
 
     it('keeps a ship that leaves the ring before the moment is up: the moment starts again', () => {
-      let state = holdAt({ x: 140, y: 380 }, HOLD_CAPTURE_SECONDS * 0.6);
+      // Picked up outside the ring (110 pt farther out than the finger ends), so it is the ring's edge that counts.
+      let state = holdAt({ x: 140, y: 380 }, HOLD_CAPTURE_SECONDS * 0.6, sun, false, 110);
       expect(state.dwell).toBeGreaterThan(0);
       state = run(state, { ...BASE, drag: { x: 20, y: 650 }, targets: [sun] }, 0.5);
       expect(state.dwell).toBe(0);
@@ -295,6 +302,24 @@ describe('the pull of a body', () => {
       expect(takenFromFinger(state, true)).toBe('sun');
       // Let go, the next hold begins afresh.
       expect(stepShip(state, { ...BASE, targets: [sun] }, FRAME).heldFrom).toBeNull();
+    });
+
+    it('takes a ship picked up inside the ring only once it is carried within the catch: a short drag from where it parks takes nothing', () => {
+      // Parked 110 pt below the sun: inside the ring (137), outside the catch (82).
+      const parked: ShipState = { ...initialShip(HOME), x: 200, y: 490 };
+      const carriedTo = (y: number) => {
+        // Picked up where it parks, then carried (over a fifth of a second) to `y` and held.
+        let state = stepShip(parked, { ...BASE, drag: { x: 200, y: 490 }, targets: [sun] }, FRAME);
+        for (let frame = 0; frame < 90 && takenFromFinger(state, true) === null; frame++) {
+          const share = Math.min(1, (frame + 1) / 12);
+          state = stepShip(state, { ...BASE, drag: { x: 200, y: 490 + (y - 490) * share }, targets: [sun] }, FRAME);
+        }
+        return state;
+      };
+      // 25 pt nearer, well past the approach that counts (16) and still outside the catch: held for a second and a half, never taken.
+      expect(takenFromFinger(carriedTo(465), true)).toBeNull();
+      // Carried to 70 pt from the sun, inside the catch: taken.
+      expect(takenFromFinger(carriedTo(450), true)).toBe('sun');
     });
 
     it('never takes a ship held over a place that is not a body: a room is opened by a drop', () => {
