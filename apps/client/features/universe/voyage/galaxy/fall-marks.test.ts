@@ -62,6 +62,14 @@ describe('what the fall writes', () => {
     });
     expect(fallWords(moment('out', 1, 0), galaxy)).toBeNull();
   });
+
+  it('names the hole in the title inside where the galaxy has no question (a person’s own, until the catalogue’s can be read)', () => {
+    expect(fallWords(moment('inside', 1, 5), { name: 'Machine learning', question: null })).toEqual({
+      title: 'The heart of Machine learning',
+      line: 'Inside the black hole of Machine learning · drag to look round',
+      back: 'Machine learning',
+    });
+  });
 });
 
 describe('the matter spiralling in', () => {

@@ -42,6 +42,13 @@ describe('the words inside', () => {
       'Inside, there are only questions. One for each star of Machine learning. Drag to look round; the way out is overhead.',
     );
   });
+
+  it('claims no question where none is written: it says where you are and what to do', () => {
+    expect(insideNote('Machine learning', false)).toBe(
+      'Inside the black hole of Machine learning. Drag to look round; the way out is overhead.',
+    );
+    expect(insideQuestions([{ id: 'a', name: 'A', question: null }])).toEqual([]);
+  });
 });
 
 describe('looking round', () => {

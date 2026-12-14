@@ -55,6 +55,7 @@ import type {
   UniverseOnScreen,
   VoyageControl,
   VoyageFrame,
+  GalaxyFallRun,
   GalaxyMomentRun,
   VoyageGalaxies,
   VoyageGroups,
@@ -532,6 +533,11 @@ export interface VoyageController {
    */
   readonly setGalaxyMoment: (run: GalaxyMomentRun | null) => void;
   /**
+   * The fall into a black hole that the stage's layer holds (`galaxy-fall-stage.tsx`), or null once the layer is gone. While the
+   * run says it is live the stage takes no touch of its own and its keys are the fall's; the driver holds the camera at the heart.
+   */
+  readonly setGalaxyFall: (run: GalaxyFallRun | null) => void;
+  /**
    * A pointer came down on the stage (the web's own `pointerdown`, which a mouse button sends where the responder's
    * touch start does not): what the wheel or a pinch was still to move is ended, as any new touch ends it.
    */
@@ -708,6 +714,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     placeGroups: first.placeGroups ?? null,
     galaxyWorlds: first.galaxyWorlds ?? null,
     galaxyMoment: null,
+    galaxyFall: null,
     // Where play is offered the motes exist from the first frame, so the driver builds them with the scene.
     starPlay: null,
     motes: first.play === true ? { stir: null } : null,
@@ -732,7 +739,10 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       // A pinch moves the camera under the ship, so it goes, as it does for a flight (the prototype's `zoomBusy`).
       // The ship stays out of the way of the moment's sentences, until its last has gone.
       const away =
-        frame.flying || pinch.pinching() || (control.galaxyMoment !== null && control.galaxyMoment !== undefined);
+        frame.flying ||
+        pinch.pinching() ||
+        (control.galaxyMoment !== null && control.galaxyMoment !== undefined) ||
+        fallOn();
       // On the ground the ship is always landed: it stands over its region while that is on screen, else at its spot.
       const ground = inputs.target.stop === 'ground';
       let home: ShipHome;
@@ -866,6 +876,8 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       return drawn(ship, { x: caught.x, y: caught.y }, lit, flown ? shipLook : null);
     },
   };
+  /** A fall into a black hole runs (`setGalaxyFall`): the layer over the sky has the touch, and the keys are its own. */
+  const fallOn = (): boolean => control.galaxyFall?.live() === true;
   const pinch = createPinchGesture(control);
   const touches = createStageTouches();
   /** What the play reads, made again only when the screen's inputs change (it is read every frame). */
@@ -1301,6 +1313,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
   };
   /** The moment a star becomes a galaxy is playing and has not reached the galaxy (`setGalaxyMoment`): the stage takes no touch or key of its own meanwhile. */
   const momentOn = (): boolean => control.galaxyMoment?.live() === true;
+
   const feed = (fingers: readonly Finger[]) => {
     const gestures = touches.update(
       fingers,
@@ -1320,13 +1333,14 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       stopMoving();
       // The moment a star becomes a galaxy is on: its Skip chip and its tap area are the stage's only touch, and a ship parked
       // under them must not take the finger (it would open its sheet over the moment).
-      if (momentOn()) return false;
+      if (momentOn() || fallOn()) return false;
       if (event.nativeEvent.touches.length >= 2) return true;
       const at = local(event);
       return pickShip(ship, at.x, at.y);
     },
     onMoveShouldSetPanResponderCapture: (event, gesture) =>
       !momentOn() &&
+      !fallOn() &&
       (event.nativeEvent.touches.length >= 2 || Math.abs(gesture.dx) + Math.abs(gesture.dy) > DRAG_START),
     onPanResponderGrant: (event) => {
       const start = startOfTouch(event);
@@ -1618,6 +1632,8 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     key(name) {
       // The moment a star becomes a galaxy is on: the keys are not the stage's (Escape is Back's, which skips it).
       if (momentOn()) return false;
+      // A fall into a black hole runs: the arrows look round inside it, and no other key is the stage's meanwhile.
+      if (fallOn()) return control.galaxyFall?.key(name) === true;
       if (!MODIFIER_KEYS.has(name)) stopMoving();
       const { session, view } = inputs;
       const at = centre();
@@ -1694,6 +1710,9 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     },
     setGalaxyMoment(run) {
       control.galaxyMoment = run;
+    },
+    setGalaxyFall(run) {
+      control.galaxyFall = run;
     },
     skip() {
       control.skips += 1;

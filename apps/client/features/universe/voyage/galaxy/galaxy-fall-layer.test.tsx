@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { planFlight, type FlightPlan } from '../flight';
-import { GalaxyFallLayer, type FallGalaxy, type GalaxyFallLayerProps } from './galaxy-fall-layer';
+import { GalaxyFallLayer, holeOfDrawn, type FallGalaxy, type GalaxyFallLayerProps } from './galaxy-fall-layer';
 import { leaveFall, runAt, startFall, type FallRun } from './fall-run';
 import type { GalaxyDrawn } from './galaxy-renderer';
 import { galaxyShape } from './galaxy-shape';
@@ -57,7 +57,7 @@ const props = (run: FallRun, t: number, overrides: Partial<GalaxyFallLayerProps>
   desktop: false,
   motion: true,
   galaxy: GALAXY,
-  drawn: DRAWN,
+  hole: holeOfDrawn(DRAWN),
   // Looking round at the questions' own height, so each is on the screen.
   look: { yaw: 0.5, pitch: 0.16, touched: true },
   onDragStart: jest.fn(),

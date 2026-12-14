@@ -9,7 +9,7 @@ import { clamp, lerp, smooth } from '../universe/space/paint';
 import type { SpaceFailure } from '../universe/space/space-surface';
 import { flightAt, type FlightPlan } from '../universe/voyage/flight';
 import { HEART, planFallIn, runAt, type FallRun, type FallStep } from '../universe/voyage/galaxy/fall-run';
-import { GalaxyFallLayer, type FallGalaxy } from '../universe/voyage/galaxy/galaxy-fall-layer';
+import { GalaxyFallLayer, holeOfDrawn, type FallGalaxy } from '../universe/voyage/galaxy/galaxy-fall-layer';
 import { planGalaxyFlight } from '../universe/voyage/galaxy/galaxy-flights';
 import { FIRST_LOOK, type Look } from '../universe/voyage/galaxy/inside-field';
 import { useGalaxyFall, type FallExit } from '../universe/voyage/galaxy/use-galaxy-fall';
@@ -714,7 +714,7 @@ export function GalaxyGalleryPage() {
           desktop={desktop}
           motion={motion}
           galaxy={galaxyOfFall}
-          drawn={frame?.drawn ?? null}
+          hole={holeOfDrawn(frame?.drawn ?? null)}
           look={fall.look}
           onDragStart={fall.startDrag}
           onDrag={fall.drag}

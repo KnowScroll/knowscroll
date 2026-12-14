@@ -74,7 +74,7 @@ export function fallCaptions(moment: FallMoment, galaxyName: string): FallCaptio
 /** The header's words during the fall (the prototype's `sync()`, map section 1.2): null once you are on your way out. */
 export function fallWords(
   moment: FallMoment,
-  galaxy: { readonly name: string; readonly question: string },
+  galaxy: { readonly name: string; readonly question: string | null },
 ): { readonly title: string; readonly line: string; readonly back: string } | null {
   switch (moment.step) {
     case 'in':
@@ -87,7 +87,8 @@ export function fallWords(
     case 'inside':
     case 'jet':
       return {
-        title: galaxy.question,
+        // Where the catalogue gives the hole no question (a person's own galaxy, until it is readable), the title is the hole's own.
+        title: galaxy.question ?? `The heart of ${galaxy.name}`,
         line: `Inside the black hole of ${galaxy.name} · drag to look round`,
         back: galaxy.name,
       };

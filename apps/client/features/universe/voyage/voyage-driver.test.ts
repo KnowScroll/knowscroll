@@ -11,7 +11,15 @@ import { STAND_APART_GAP } from './stand-apart';
 import { stationSize } from './station-look';
 import type { VoyageTarget } from './ladder';
 import { chainOf, type ChainPlaces } from './voyage-chains';
-import type { GalaxyMomentRun, VoyageControl, VoyageFrame, VoyageGalaxies, VoyagePlanet } from './voyage-control';
+import type {
+  FallHold,
+  GalaxyFallRun,
+  GalaxyMomentRun,
+  VoyageControl,
+  VoyageFrame,
+  VoyageGalaxies,
+  VoyagePlanet,
+} from './voyage-control';
 import { galaxyWorldsOf } from './galaxy/galaxy-data';
 import { createMomentState, momentAt, MOMENT_TAIL, planMoment, type MomentState } from './galaxy/galaxy-moment';
 import { starSlot } from './galaxy/galaxy-shape';
@@ -1342,5 +1350,161 @@ describe('the moment a star becomes a galaxy, in your own universe (#984)', () =
     r.step();
     expect(cut).toHaveBeenCalled();
     expect(r.last().thrust).toBe(0);
+  });
+});
+
+describe('the fall into a black hole, in your own universe (#983)', () => {
+  const worlds = galaxyWorldsOf(['second-system'], definition.systems, new Map());
+  const stop = (extra: Partial<VoyageTarget> = {}): VoyageTarget => ({
+    stop: 'galaxy',
+    systemId: 'second-system',
+    planetId: null,
+    regionId: null,
+    ...extra,
+  });
+  const heartTarget = (): VoyageTarget => stop({ heart: true });
+  /** What the stage hands the driver: a fall that holds the camera at `share` of the hole stop's distance, and what it was asked. */
+  function fallOf(share: () => number, rest: number, systemId = 'second-system') {
+    const at = jest.fn((_t: number): FallHold => ({
+      distance: rest * share(),
+      turn: 2.5,
+      flying: false,
+      covered: false,
+      snapshot: false,
+    }));
+    const drawn = jest.fn();
+    const snapshot = jest.fn();
+    const run: GalaxyFallRun = { systemId, at, drawn, snapshot, key: () => false, live: () => true };
+    return { run, at, drawn, snapshot };
+  }
+  /** How far the camera stands from a target's place at rest, as the driver poses it. */
+  function restAt(where: VoyageTarget): number {
+    const r = rig(where, definition, { galaxyWorlds: worlds });
+    let distance = 0;
+    for (let i = 0; i < 6; i += 1) distance = r.step();
+    return distance;
+  }
+  /** A rig at the heart, settled, with the distance it rests at. */
+  function atHeart() {
+    const r = rig(heartTarget(), definition, { galaxyWorlds: worlds });
+    let rest = 0;
+    for (let i = 0; i < 6; i += 1) rest = r.step();
+    return { r, rest };
+  }
+
+  it('holds the camera where it says while the camera rests at the heart of its galaxy, and tells it where the hole stood', () => {
+    const { r, rest } = atHeart();
+    const fall = fallOf(() => 0.4, rest);
+    r.control.galaxyFall = fall.run;
+    r.step();
+    expect(r.step()).toBeCloseTo(rest * 0.4, 3);
+    expect(fall.at).toHaveBeenCalled();
+    expect(fall.drawn).toHaveBeenCalled();
+    const [drawnAt] = fall.drawn.mock.calls.at(-1) as [number, unknown];
+    expect(typeof drawnAt).toBe('number');
+  });
+
+  it('is asked for nothing away from the heart, for another galaxy, under reduced motion or in a flight', () => {
+    for (const where of [stop(), target('universe', null)]) {
+      const r = rig(where, definition, { galaxyWorlds: worlds });
+      r.step();
+      const fall = fallOf(() => 0.4, 1);
+      r.control.galaxyFall = fall.run;
+      r.settle();
+      r.step();
+      expect(fall.at).not.toHaveBeenCalled();
+    }
+    const other = atHeart();
+    const elsewhere = fallOf(() => 0.4, other.rest, 'another-system');
+    other.r.control.galaxyFall = elsewhere.run;
+    other.r.step();
+    expect(elsewhere.at).not.toHaveBeenCalled();
+    const reduced = rig(heartTarget(), definition, { galaxyWorlds: worlds });
+    reduced.control.reducedMotion = true;
+    const still = fallOf(() => 0.4, 1);
+    reduced.control.galaxyFall = still.run;
+    reduced.step();
+    reduced.step();
+    expect(still.at).not.toHaveBeenCalled();
+    // A flight to the heart: nothing is held until the camera has landed.
+    const flying = rig(stop(), definition, { galaxyWorlds: worlds });
+    const run = fallOf(() => 0.4, 1);
+    flying.step();
+    flying.control.galaxyFall = run.run;
+    flying.control.target = heartTarget();
+    flying.step();
+    expect(flying.last().flying).toBe(true);
+    expect(run.at).not.toHaveBeenCalled();
+    flying.settle();
+    flying.step();
+    expect(run.at).toHaveBeenCalled();
+  });
+
+  it('lets go with the target as it was (Back before the plunge): the camera flies back to the stop from where the fall left it, with no flight line', () => {
+    const { r, rest } = atHeart();
+    const fall = fallOf(() => 0.3, rest);
+    r.control.galaxyFall = fall.run;
+    r.step();
+    const held = r.step();
+    expect(held).toBeCloseTo(rest * 0.3, 3);
+    r.control.galaxyFall = null;
+    const back = r.step();
+    expect(back).toBeGreaterThanOrEqual(held * 0.99);
+    expect(back).toBeLessThan(rest * 0.9);
+    expect(r.last().falling).toBe(true);
+    const flown = r.settle();
+    expect(flown.at(-1)).toBeCloseTo(rest, 2);
+    expect(flown.every((distance, index) => index === 0 || distance >= flown[index - 1]! - 1e-6)).toBe(true);
+    // Landed: the camera rests at the stop, no flight is under way and none is told.
+    expect(r.last().flying).toBe(false);
+  });
+
+  it('takes the way out from where the fall left the camera: a flight to the galaxy’s stop that starts at the held distance', () => {
+    const { r, rest } = atHeart();
+    const fall = fallOf(() => 0.15, rest);
+    r.control.galaxyFall = fall.run;
+    r.step();
+    const held = r.step();
+    // The way out: the person leaves the heart, and the fall is let go in the same moment.
+    r.control.target = stop();
+    r.control.galaxyFall = null;
+    const first = r.step();
+    expect(first).toBeLessThan(rest * 0.6);
+    expect(Math.abs(Math.log(first / held))).toBeLessThan(0.5);
+    expect(r.last().flying).toBe(true);
+    expect(r.last().falling).toBe(false);
+    const flown = r.settle(20);
+    expect(flown.at(-1)).toBeCloseTo(restAt(stop()), 1);
+    expect(flown.at(-1)).toBeGreaterThan(rest * 10);
+  });
+
+  it('copies the frame for the smear only when the fall asks for it, and nothing otherwise', () => {
+    class Canvas {}
+    const globals = globalThis as { HTMLCanvasElement?: unknown };
+    const original = globals.HTMLCanvasElement;
+    globals.HTMLCanvasElement = Canvas;
+    try {
+      const { r, rest } = atHeart();
+      const domElement = new Canvas();
+      (r.renderer as unknown as { domElement: unknown }).domElement = domElement;
+      let wanted = false;
+      const fall = fallOf(() => 0.5, rest);
+      fall.at.mockImplementation((_t) => ({
+        distance: rest * 0.5,
+        turn: 0,
+        flying: true,
+        covered: false,
+        snapshot: wanted,
+      }));
+      r.control.galaxyFall = fall.run;
+      r.step();
+      r.step();
+      expect(fall.snapshot).not.toHaveBeenCalled();
+      wanted = true;
+      r.step();
+      expect(fall.snapshot).toHaveBeenCalledWith(domElement);
+    } finally {
+      globals.HTMLCanvasElement = original;
+    }
   });
 });

@@ -2,7 +2,7 @@ import type { SpaceAnchor } from '../space/space-surface';
 import type { UniverseMapSession } from '../universe-session';
 import { placeGroups } from './groups/group-layout';
 import { indexGroups, type GroupsRead } from './groups/group-view';
-import type { HeartOnScreen } from './voyage-control';
+import type { GalaxyFallRun, HeartOnScreen } from './voyage-control';
 import { descentOf } from './voyage-controller';
 import type { VoyageTarget } from './ladder';
 import { createOuterStop } from './outer/outer-stop';
@@ -195,6 +195,44 @@ describe('the moment a star becomes a galaxy, as the controller holds it', () =>
   });
 });
 
+describe('the fall into a black hole, as the controller holds it', () => {
+  const runOf = (state: { live: boolean; taken: string[] }): GalaxyFallRun => ({
+    systemId: 'g',
+    at: () => null,
+    drawn: () => undefined,
+    snapshot: () => undefined,
+    key: (name) => (state.taken.push(name), name.startsWith('Arrow')),
+    live: () => state.live,
+  });
+
+  it('hands the driver the fall, and takes it away again', () => {
+    const heart = stageAt(at('galaxy', { heart: true }), true);
+    expect(mockControl!.galaxyFall).toBeNull();
+    const run = runOf({ live: true, taken: [] });
+    heart.controller.setGalaxyFall(run);
+    expect(mockControl!.galaxyFall).toBe(run);
+    heart.controller.setGalaxyFall(null);
+    expect(mockControl!.galaxyFall).toBeNull();
+  });
+
+  it('gives the keys to the fall while it runs (the arrows look round inside) and to nobody else, and takes them back after', () => {
+    const heart = stageAt(at('galaxy', { heart: true }), true);
+    const state = { live: true, taken: [] as string[] };
+    heart.controller.setGalaxyFall(runOf(state));
+    expect(heart.controller.key('ArrowLeft')).toBe(true);
+    // `-` would leave the heart, `+` go in: neither is the stage’s while the fall runs.
+    expect(heart.controller.key('-')).toBe(false);
+    expect(heart.controller.key('+')).toBe(false);
+    expect(state.taken).toEqual(['ArrowLeft', '-', '+']);
+    expect(heart.outer.getState().heart).toBe(true);
+    expect(heart.calls).toEqual([]);
+    // Over: the stage is live again.
+    state.live = false;
+    expect(heart.controller.key('-')).toBe(true);
+    expect(heart.outer.getState().heart).toBe(false);
+  });
+});
+
 describe('the black hole as the stage is told of it', () => {
   const heart: HeartOnScreen = {
     systemId: 'g',
@@ -204,6 +242,7 @@ describe('the black hole as the stage is told of it', () => {
     radiusPx: 7,
     visible: true,
     nameShare: 0.9,
+    disc: { axisX: 0, axisY: -1, axisLength: 0.8 },
   };
 
   it('tells the screen where it stands, once for a move that shows, never for one that does not, and says when it goes', () => {

@@ -46,8 +46,8 @@ import {
 /** What the fall needs to know of the galaxy. */
 export interface FallGalaxy {
   readonly name: string;
-  /** The galaxy's own question: the header's title inside. */
-  readonly question: string;
+  /** The galaxy's own question: the header's title inside; null where none is written (the header then names the hole). */
+  readonly question: string | null;
   readonly shape: GalaxyShape;
   readonly stars: readonly InsideStar[];
 }
@@ -61,8 +61,8 @@ export interface GalaxyFallLayerProps {
   /** False under reduced motion: one still frame for each input. */
   readonly motion: boolean;
   readonly galaxy: FallGalaxy;
-  /** What the galaxy's last frame drew: the hole's place on the screen and how its disc is turned. */
-  readonly drawn: GalaxyDrawn | null;
+  /** Where the galaxy's last frame drew the hole and how its disc is turned (`holeOfDrawn`); null where it was not drawn. */
+  readonly hole: HolePaint | null;
   readonly look: Look;
   /** One finger looks round: it lands, and moves `dx` and `dy` points from where it landed. */
   readonly onDragStart: () => void;
@@ -76,6 +76,8 @@ export interface GalaxyFallLayerProps {
   readonly onSkip: () => void;
   readonly onLeave: (to: LeaveTo) => void;
   readonly onShaderFailure: (reason: SpaceFailure, detail?: string) => void;
+  /** How far the screen's own bottom chrome (a tab bar) takes from the layer's bottom, points: the buttons stand above it. Absent: 0. */
+  readonly lift?: number;
 }
 
 const TARGET = 48;
@@ -91,9 +93,10 @@ const FALLBACK_HOLE = (view: FieldView): HolePaint => ({
   axisLength: 0.8,
 });
 
-function holeOf(drawn: GalaxyDrawn | null, view: FieldView): HolePaint {
+/** The hole of a frame the gallery's renderer drew: null where it drew none. */
+export function holeOfDrawn(drawn: Pick<GalaxyDrawn, 'anchors' | 'disc'> | null): HolePaint | null {
   const anchor = drawn?.anchors.find((each) => each.kind === 'heart');
-  if (drawn === undefined || drawn === null || anchor === undefined) return FALLBACK_HOLE(view);
+  if (drawn === null || anchor === undefined) return null;
   return {
     x: anchor.x,
     y: anchor.y,
@@ -194,11 +197,11 @@ function Question({
  * `inside-field.ts`'s, and the owner holds the run.
  */
 export function GalaxyFallLayer(props: GalaxyFallLayerProps) {
-  const { run, t, size, desktop, motion, galaxy, drawn, look, smearFrom } = props;
+  const { run, t, size, desktop, motion, galaxy, look, smearFrom, lift = 0 } = props;
   const view: FieldView = { width: size.width, height: size.height, desktop };
   const moment = momentAt(run, t);
   const insideSeconds = insideSecondsAt(run, t);
-  const hole = holeOf(drawn, view);
+  const hole = props.hole ?? FALLBACK_HOLE(view);
   const { step } = moment;
 
   const spiral = useMemo(() => spiralPoints(galaxy.name, galaxy.shape), [galaxy.name, galaxy.shape]);
@@ -395,14 +398,14 @@ export function GalaxyFallLayer(props: GalaxyFallLayerProps) {
         </>
       )}
       {noteShown ? (
-        <View style={styles.note} pointerEvents="none" accessibilityLiveRegion="polite">
+        <View style={[styles.note, { bottom: 120 + lift }]} pointerEvents="none" accessibilityLiveRegion="polite">
           <Text variant="label" color={universe.focus}>
-            {insideNote(galaxy.name)}
+            {insideNote(galaxy.name, questions.length > 0)}
           </Text>
         </View>
       ) : null}
       {step === 'inside' ? (
-        <View style={styles.leaveRow} pointerEvents="box-none">
+        <View style={[styles.leaveRow, { bottom: 32 + lift }]} pointerEvents="box-none">
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Leave the black hole by the way out"
@@ -432,7 +435,7 @@ export function GalaxyFallLayer(props: GalaxyFallLayerProps) {
             accessibilityRole="button"
             accessibilityLabel="Skip to the next step"
             onPress={props.onSkip}
-            style={styles.skip}
+            style={[styles.skip, { bottom: 32 + lift }]}
             testID={soft('skip')}
           >
             <Text variant="uiS" color={universe.ink}>
@@ -452,8 +455,8 @@ const styles = StyleSheet.create({
   question: { position: 'absolute', width: QUESTION_HIT * 2, height: QUESTION_HIT * 2, borderRadius: QUESTION_HIT },
   words: { position: 'absolute', width: WORDS_WIDTH, alignItems: 'center', gap: 2 },
   out: { position: 'absolute' },
-  note: { position: 'absolute', left: 16, right: 16, bottom: 120 },
-  leaveRow: { position: 'absolute', left: 0, right: 0, bottom: 32, alignItems: 'center' },
+  note: { position: 'absolute', left: 16, right: 16 },
+  leaveRow: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   leave: {
     minHeight: TARGET,
     paddingHorizontal: 28,
@@ -464,7 +467,6 @@ const styles = StyleSheet.create({
   skip: {
     position: 'absolute',
     right: 16,
-    bottom: 32,
     minHeight: TARGET,
     paddingHorizontal: 20,
     borderRadius: 999,

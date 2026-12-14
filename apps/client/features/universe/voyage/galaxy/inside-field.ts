@@ -11,9 +11,15 @@ import { smootherstep } from '../../animation/easing';
 import type { Vec3 } from '../../space/camera-rig';
 import { clamp, lerp, smooth, TAU } from '../../space/paint';
 
-/** The questions' note, exactly as the owner approved it (the prototype's mentions "the bright ones are yours"; none exist yet). */
-export const insideNote = (galaxyName: string): string =>
-  `Inside, there are only questions. One for each star of ${galaxyName}. Drag to look round; the way out is overhead.`;
+/**
+ * The note on the inside. With questions it is exactly as the owner approved it (the prototype's mentions "the bright ones are
+ * yours"; none exist yet). Where no question is written for the galaxy (a person's own galaxy, until the catalogue's questions
+ * can be read, D-490) it makes no claim of any: it says only where you are and what to do.
+ */
+export const insideNote = (galaxyName: string, withQuestions = true): string =>
+  withQuestions
+    ? `Inside, there are only questions. One for each star of ${galaxyName}. Drag to look round; the way out is overhead.`
+    : `Inside the black hole of ${galaxyName}. Drag to look round; the way out is overhead.`;
 
 /** What the field is drawn for: the screen, and whether it is a desktop (the field's middle sits a little higher on a phone). */
 export interface FieldView {
