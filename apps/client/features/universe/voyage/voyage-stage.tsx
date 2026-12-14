@@ -85,7 +85,7 @@ import { createVoyageController, type VoyageController, type VoyageInputs } from
 import { FallInContext } from './fall-in';
 import { clampPan, type Point } from './outer/friend-field';
 import { OuterField } from './outer/outer-field';
-import { useOuterStopState, type OuterStop } from './outer/outer-stop';
+import { useOuterStopState, webStopOf, type OuterStop } from './outer/outer-stop';
 import { WebHere } from './web/web-here';
 import { BODIES_NAMED_FROM, BODIES_NAMED_FULL } from './web/web-look';
 import type { OuterFriends } from './outer/use-outer-friends';
@@ -95,6 +95,7 @@ import { ShipHandleContext } from './ship-handle';
 import { NAME_LEAST, nameOpacity, smoothStep } from './screen-effects';
 import { BirthCoreLayer } from './birth/birth-core-layer';
 import type { BirthHolder } from './birth/birth-holder';
+import { FLIGHT_LINE_TOP } from './label-bands';
 import { DESKTOP_WIDTH, LABEL_BANDS, nameBands, safeStrips, StageRoomContext, type StageRoom } from './stage-room';
 import { useBirthHold } from './birth/use-birth-hold';
 import { SceneEffects, StageEffects, useScreenEffects, type ScreenEffects } from './screen-layers';
@@ -251,9 +252,9 @@ export function VoyageStage({
   useEffect(() => () => outer?.allowWeb(false), [outer]);
   // Taken from the surface's render, and not read back from the store the effect above fills: the first frame of a mount has the
   // web stop, the rail's three dots and the web's distances.
-  const webAllowed = outer !== null && hasWeb;
+  const webAllowed = webStopOf(outer, hasWeb);
   // Your own Universe has group stops while the read holds a star and a web stop is drawn: the store is told (Back reads it).
-  const groupsOn = hasWeb && groups !== null;
+  const groupsOn = webAllowed && groups !== null;
   useEffect(() => outer?.allowGroups(groupsOn), [outer, groupsOn]);
   useEffect(() => () => outer?.allowGroups(false), [outer]);
   // The group in view: the one the person was last at while the read holds it, else the supercluster of the star they were
@@ -668,7 +669,7 @@ export function VoyageStage({
           keepOff={railHits}
           reducedMotion={state.reducedMotion}
           onHere={() => {
-            outer.leave();
+            outer?.leave();
             focusStage();
           }}
         />
@@ -835,9 +836,6 @@ const HIDDEN = {
   importantForAccessibility: 'no-hide-descendants',
   accessibilityElementsHidden: true,
 } as const;
-
-/** How far down the flight line sits: the prototype's 226 points on a phone, a fifth of the height on a desktop. */
-const FLIGHT_LINE_TOP = { phone: 226, desktopShare: 0.2 } as const;
 
 /**
  * While the camera flies (`to` is where; null between flights): one line saying where it is going, read out once, and a

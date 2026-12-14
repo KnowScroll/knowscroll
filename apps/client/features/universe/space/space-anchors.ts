@@ -3,6 +3,7 @@ import type { RigFocus } from './camera-rig';
 import { ANCHOR_CAP, fromMiddle, onScreen } from './detail-set';
 import type { BuiltSpace } from './scene/build-scene';
 import type { SpaceAnchor } from './space-surface';
+import { ndcOfScreen, projectBody } from '../voyage/screen-projection';
 
 /** A system drawn as a point is a tap target about this big on the screen, whatever the distance, in layout pixels. */
 export const FAR_RADIUS_PX = 10;
@@ -34,19 +35,14 @@ export function projectAnchors(
 ): SpaceAnchor[] {
   space.camera.updateMatrixWorld();
   const point = new THREE.Vector3();
-  const edge = new THREE.Vector3();
-  const right = new THREE.Vector3().setFromMatrixColumn(space.camera.matrixWorld, 0);
   const scaled = space.scaled;
   const built: { readonly anchor: SpaceAnchor; readonly from: number }[] = [];
   for (const { id, kind, name, caption, mapCaption, systemId, object, radius } of space.anchors) {
     if (scaled && !reachable(kind, systemId, focus)) continue;
     object.getWorldPosition(point);
-    edge.copy(point).addScaledVector(right, radius);
-    point.project(space.camera);
-    edge.project(space.camera);
-    if (scaled && !onScreen(point)) continue;
-    const x = (point.x * 0.5 + 0.5) * size.width;
-    const y = (-point.y * 0.5 + 0.5) * size.height;
+    const body = projectBody(point, radius, space.camera, size);
+    const ndc = ndcOfScreen(body, size);
+    if (scaled && !onScreen(ndc)) continue;
     built.push({
       anchor: {
         id,
@@ -55,12 +51,12 @@ export function projectAnchors(
         ...(caption === undefined ? {} : { caption }),
         ...(mapCaption === undefined ? {} : { mapCaption }),
         systemId,
-        x,
-        y,
-        radiusPx: Math.abs((edge.x * 0.5 + 0.5) * size.width - x),
-        visible: point.z < 1 && object.visible,
+        x: body.x,
+        y: body.y,
+        radiusPx: body.radiusPx,
+        visible: !body.behind && object.visible,
       },
-      from: fromMiddle(point),
+      from: fromMiddle(ndc),
     });
   }
   if (!scaled) return built.map(({ anchor }) => anchor);
