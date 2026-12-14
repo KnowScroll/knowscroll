@@ -8,7 +8,6 @@ import {
   View,
   type LayoutChangeEvent,
   type ViewProps,
-  type ViewStyle,
 } from 'react-native';
 import { TapRing, usePlayerValue, useFeedValue } from './animation/animated';
 import { chromeAt as systemChrome } from './animation/enter-system';
@@ -28,6 +27,7 @@ import type { UniverseMapSession, UniverseViewState } from './universe-session';
 import type { OuterStop } from './voyage/outer/outer-stop';
 import type { OuterFriends } from './voyage/outer/use-outer-friends';
 import type { SearchAnswer } from './voyage/search-sky';
+import { CLIPPED, useKeepInPlace } from './voyage/keep-in-place';
 import { VoyageStage } from './voyage/voyage-stage';
 
 /** Out of reach of assistive technology while a map covers the stage. */
@@ -446,28 +446,3 @@ function tapRingAt(kind: StepAnimation['kind'] | undefined, size: Size, t: numbe
 }
 
 const styles = StyleSheet.create({ stage: { flex: 1, overflow: 'hidden' } });
-
-/**
- * On the web the trial look's stage is clipped, not only hidden: a hidden box still scrolls when the browser brings a focused or clicked
- * button into view, which took the 3D canvas off the screen for good (#995). A clipped box never scrolls. (`clip` is not in
- * React Native's style types, and a browser without it keeps `hidden`, which {@link useKeepInPlace} backs up.)
- */
-const CLIPPED = Platform.OS === 'web' ? ({ overflow: 'clip' } as unknown as ViewStyle) : null;
-
-/**
- * Puts a stage the browser has scrolled back where it was (#995), for a browser that does not know `overflow: clip` and
- * for anything else that scrolls a hidden box. The scroll lands before the next frame, so the canvas is never seen away.
- */
-function useKeepInPlace(root: { readonly current: ComponentRef<typeof View> | null }, active: boolean): void {
-  useEffect(() => {
-    if (Platform.OS !== 'web' || !active) return;
-    const element = root.current as unknown as HTMLElement | null;
-    if (!element?.addEventListener) return;
-    const back = () => {
-      element.scrollTop = 0;
-      element.scrollLeft = 0;
-    };
-    element.addEventListener('scroll', back);
-    return () => element.removeEventListener('scroll', back);
-  }, [root, active]);
-}

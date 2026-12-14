@@ -52,6 +52,38 @@ describe('the anchors a frame hands the screen', () => {
     space.dispose();
   });
 
+  it('are all at (0, 0) and none culled in a layout with no size yet', () => {
+    const whole = buildSpace(scaleDefinition(6, 2), size.width / size.height, 1, painted);
+    whole.setCamera({ position: [30, 25, 40], target: [0, 0, 0], fov: 38 });
+    whole.poseAt(1.5);
+    const noSize = { width: 0, height: 0 };
+    const none = projectAnchors(whole, noSize, universe);
+    expect(none).toHaveLength(whole.anchors.length);
+    for (const anchor of none) expect([anchor.x, anchor.y, anchor.radiusPx].map(Math.abs)).toEqual([0, 0, 0]);
+    whole.dispose();
+
+    // A map at scale culls by where a body is on the screen: with no screen it culls nothing, so all but the planets come.
+    const scaled = buildSpace(scaleDefinition(5000, 0), size.width / size.height, 1, painted);
+    scaled.setCamera({ position: [...overview.position], target: [...overview.target], fov: overview.fov });
+    scaled.poseAt(0);
+    const answer = projectAnchors(scaled, noSize, universe);
+    expect(answer).toHaveLength(ANCHOR_CAP);
+    for (const anchor of answer) expect([Math.abs(anchor.x), Math.abs(anchor.y)]).toEqual([0, 0]);
+    scaled.dispose();
+  });
+
+  it('say a body whose depth is not a number is not visible, as they always did', () => {
+    const whole = buildSpace(scaleDefinition(6, 2), size.width / size.height, 1, painted);
+    whole.setCamera({ position: [30, 25, 40], target: [0, 0, 0], fov: 38 });
+    whole.poseAt(1.5);
+    const lost = whole.anchors[0]!;
+    lost.object.position.set(Number.NaN, 0, 0);
+    const answer = projectAnchors(whole, size, universe);
+    expect(answer.find((anchor) => anchor.id === lost.id)?.visible).toBe(false);
+    expect(answer.filter((anchor) => anchor.id !== lost.id).every((anchor) => Number.isFinite(anchor.x))).toBe(true);
+    whole.dispose();
+  });
+
   describe('of a map at scale', () => {
     const space = buildSpace(scaleDefinition(5000, 0), size.width / size.height, 1, painted);
     afterAll(() => space.dispose());

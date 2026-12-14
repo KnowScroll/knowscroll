@@ -366,7 +366,7 @@ export function OuterLayer({
               size={Math.max(48, Math.round(spot.radius * 1.6))}
               label={friendButtonName(spot.name)}
               plain
-              tabbable={onStage(spot, viewport)}
+              tabbable={onStage({ x: spot.x, y: spot.y, size: Math.max(48, Math.round(spot.radius * 1.6)) }, viewport)}
               onPress={() => onCross(spot.handle)}
             />
           ))

@@ -1070,7 +1070,7 @@ export function placeNames(
 const writtenName = (anchor: SpaceAnchor, hereId: string | null): string =>
   anchor.id === hereId ? `${anchor.name} · you are here` : captioned(anchor);
 
-function VoyageOverlay({
+export function VoyageOverlay({
   bodies = 1,
   anchors,
   written,
@@ -1222,7 +1222,7 @@ function VoyageOverlay({
               y={box.y}
               size={box.size}
               floor={CROWDED_TARGET}
-              tabbable={onStage(box, size)}
+              tabbable={onStage({ x: box.x, y: box.y, size: Math.max(box.size, CROWDED_TARGET) }, size)}
               label="Dust: something is forming"
               onPress={onDust}
               testID={`voyage-dust-${anchor.id}`}
@@ -1283,7 +1283,7 @@ function VoyageOverlay({
               y={box.y}
               size={box.size}
               floor={CROWDED_TARGET}
-              tabbable={onStage(box, size)}
+              tabbable={onStage({ x: box.x, y: box.y, size: Math.max(box.size, CROWDED_TARGET) }, size)}
               label={
                 anchor.kind === 'station'
                   ? `${anchor.name}, a room`

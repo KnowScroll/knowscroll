@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type NativeSyntheticEvent, type TargetedEvent } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type NativeSyntheticEvent, type TargetedEvent } from 'react-native';
 import type { RoomStation } from '@knowscroll/contracts';
-import { content, fontFamily, highlightRing, space, target, universe } from '@knowscroll/design-tokens';
+import { fontFamily, highlightRing, space, target, universe } from '@knowscroll/design-tokens';
 import { Text, useFocusRing } from '@knowscroll/ui';
 import type { UniverseIndex, Size, PlacedLabel } from './universe-layout';
 import type { UniverseMapSession, UniverseViewState } from './universe-session';
@@ -149,7 +149,7 @@ export function BodyTarget({
       accessibilityLabel={kind ? `${label}, ${KIND_PHRASE[kind]}${hypothetical ? ', hypothetical' : ''}` : label}
       accessibilityState={{ selected: Boolean(selected) }}
       aria-current={selected ? 'true' : undefined}
-      {...(tabbable ? {} : { focusable: false, tabIndex: -1 })}
+      {...(tabbable || Platform.OS !== 'web' ? {} : { focusable: false, tabIndex: -1 })}
       onPress={onPress}
       {...focus.props}
       {...(onLight === undefined
@@ -227,7 +227,7 @@ export function MapLabel({
           aria-hidden
           importantForAccessibility="no-hide-descendants"
         >
-          <Text variant="spaceLabel" color={content.ink} align="center" numberOfLines={1} style={styles.groundHalo}>
+          <Text variant="spaceLabel" color={universe.ink} align="center" numberOfLines={1} style={styles.groundHalo}>
             {text}
           </Text>
         </View>
@@ -235,17 +235,15 @@ export function MapLabel({
       <Text
         variant="spaceLabel"
         color={
-          // A pill with a fixed fill takes the fixed ink: `content.ink` follows Appearance and goes cream in the dark one,
-          // which on the "you are here" pill's cream paper is no text at all (#1016).
-          variant === 'selected' || variant === 'here'
+          // A name on a fixed paper, pill or halo takes the fixed ink: `content.ink` follows Appearance and goes cream in the
+          // dark one, which on cream is no text at all (#1016, and the names on land and ground).
+          variant === 'selected' || variant === 'here' || variant === 'land' || variant === 'ground'
             ? universe.ink
-            : variant === 'land' || variant === 'ground'
-              ? content.ink
-              : lit
-                ? LIT_NAME
-                : calm
-                  ? space.label2
-                  : space.label
+            : lit
+              ? LIT_NAME
+              : calm
+                ? space.label2
+                : space.label
         }
         align="center"
         numberOfLines={1}

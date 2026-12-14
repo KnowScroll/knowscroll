@@ -1,7 +1,15 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
+import type * as Tokens from '@knowscroll/design-tokens';
 import { content, universe } from '@knowscroll/design-tokens';
 import { BodyTarget, GROUND_LABEL, groundLabelWidth, LABEL_HEIGHT, labelWidth, MapLabel } from './scene-parts';
+
+/** The dark appearance, as the web resolves it: the ink that follows Appearance is the dark one's cream. */
+const DARK_INK = '#FFFDF2';
+jest.mock('@knowscroll/design-tokens', () => {
+  const actual = jest.requireActual<typeof Tokens>('@knowscroll/design-tokens');
+  return { ...actual, content: { ...actual.content, ink: '#FFFDF2' } };
+});
 
 const placed = (width: number, height: number) => ({ id: 'r', x: 20, y: 30, width, height });
 const textStyle = (node: ReturnType<typeof screen.getByText>) =>
@@ -186,7 +194,11 @@ describe('a touched place’s name', () => {
 });
 
 describe('a place’s button off the stage is no tab stop (#995)', () => {
+  const web = (on: boolean) => jest.replaceProperty(Platform, 'OS', on ? 'web' : 'android');
+  afterEach(() => jest.restoreAllMocks());
+
   it('is reached by Tab by default, and by a screen reader either way', async () => {
+    web(true);
     await render(<BodyTarget x={50} y={60} label="Attention" onPress={jest.fn()} testID="near" />);
     expect(screen.getByTestId('near').props.focusable).not.toBe(false);
     expect(screen.getByTestId('near').props.tabIndex).toBeUndefined();
@@ -197,29 +209,58 @@ describe('a place’s button off the stage is no tab stop (#995)', () => {
     expect(far.props.tabIndex).toBe(-1);
     expect(screen.getByRole('button', { name: 'Attention' })).toBe(far);
   });
+
+  it('is left as it was off the web, where TalkBack and VoiceOver walk the same buttons', async () => {
+    web(false);
+    await render(<BodyTarget x={5000} y={60} label="Attention" tabbable={false} onPress={jest.fn()} testID="far" />);
+    expect(screen.getByTestId('far').props.focusable).not.toBe(false);
+    expect(screen.getByTestId('far').props.tabIndex).toBeUndefined();
+  });
 });
 
-describe('the "you are here" pill reads in either appearance (#1016)', () => {
-  const colourOf = async (variant: 'here' | 'selected' | 'plain') => {
-    await render(
-      <MapLabel label={placed(200, 20)} text="Second sample supercluster · you are here" variant={variant} />,
-    );
-    const colour = textStyle(screen.getByText('Second sample supercluster · you are here'))['color'];
+/** The WCAG contrast ratio of two #rrggbb colours. */
+const contrast = (a: string, b: string): number => {
+  const light = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255) as [number, number, number];
+    const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(bl);
+  };
+  const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+describe('names written on a fixed paper read in the dark appearance (#1016)', () => {
+  const copies = async (variant: 'here' | 'selected' | 'land' | 'ground') => {
+    await render(<MapLabel label={placed(200, 24)} text="Second sample region" variant={variant} />);
+    const written = screen.getAllByText('Second sample region', { includeHiddenElements: true }).map(textStyle);
     await screen.unmount();
-    return colour;
+    return written;
   };
 
-  it('writes its words in the fixed ink of its fixed paper, not in the ink that follows Appearance', async () => {
-    // `content.ink` is the dark appearance's cream on the web, which on the pill's cream paper is no text at all.
-    expect(await colourOf('here')).toBe(universe.ink);
-    expect(await colourOf('here')).not.toBe(content.ink);
+  it('has the dark appearance in play: the ink that follows Appearance is the dark one’s cream', () => {
+    expect(content.ink).toBe(DARK_INK);
   });
 
-  it('does the same for the picked pill, whose yellow is as fixed', async () => {
-    expect(await colourOf('selected')).toBe(universe.ink);
+  it.each([
+    ['here', universe.paper],
+    ['selected', universe.focus],
+    ['land', '#FFFDF2'],
+    ['ground', '#FFFDF2'],
+  ] as const)('writes the %s name in an ink that stands out from its paper or halo', async (variant, paper) => {
+    for (const style of await copies(variant)) {
+      expect(style['color']).not.toBe(DARK_INK);
+      expect(contrast(String(style['color']), paper)).toBeGreaterThan(7);
+    }
+  });
+
+  it('writes both copies of a ground name, the halo copy too, in that ink', async () => {
+    expect(await copies('ground')).toHaveLength(2);
   });
 
   it('leaves a plain name in the sky’s own light', async () => {
-    expect(await colourOf('plain')).not.toBe(universe.ink);
+    await render(<MapLabel label={placed(200, 20)} text="Second sample region" variant="plain" />);
+    expect(
+      contrast(String(textStyle(screen.getByText('Second sample region'))['color']), universe.sky),
+    ).toBeGreaterThan(7);
   });
 });

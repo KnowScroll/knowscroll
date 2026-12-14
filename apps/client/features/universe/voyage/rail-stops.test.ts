@@ -342,22 +342,33 @@ describe('the galaxy stop (#928)', () => {
 
 describe('a target on the stage (#995)', () => {
   const room = { width: 390, height: 844 };
+  const box = (x: number, y: number) => ({ x, y, size: 48 });
   it('is a tab stop where its centre is on the stage, edges included', () => {
-    for (const at of [
-      { x: 195, y: 400 },
-      { x: 0, y: 0 },
-      { x: 390, y: 844 },
-    ])
-      expect(onStage(at, room)).toBe(true);
+    for (const [x, y] of [
+      [195, 400],
+      [0, 0],
+      [390, 844],
+    ] as const)
+      expect(onStage(box(x, y), room)).toBe(true);
   });
-  it('is none where its centre is off any side', () => {
-    for (const at of [
-      { x: -1, y: 400 },
-      { x: 391, y: 400 },
-      { x: 195, y: -40 },
-      { x: 195, y: 3000 },
-      { x: 5000, y: -5000 },
-    ])
-      expect(onStage(at, room)).toBe(false);
+  it('is one while any part of its box is on the stage, though its centre is off it', () => {
+    for (const [x, y] of [
+      [-20, 400],
+      [410, 400],
+      [195, -23],
+      [195, 866],
+    ] as const)
+      expect(onStage(box(x, y), room)).toBe(true);
+  });
+  it('is none where its whole box is off a side', () => {
+    for (const [x, y] of [
+      [-25, 400],
+      [415, 400],
+      [195, -25],
+      [195, 870],
+      [195, 3000],
+      [5000, -5000],
+    ] as const)
+      expect(onStage(box(x, y), room)).toBe(false);
   });
 });

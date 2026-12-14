@@ -370,20 +370,21 @@ test.describe('on a desktop', () => {
 });
 
 /**
- * Tabs round the whole page once and checks, after every press, what a far-off focus used to break (#995): the browser
- * scrolled the stage to a button nobody could see, the 3D canvas left the screen and the frame loop paused for good. The
- * stage and everything above it must not have scrolled, the canvas must stand on the stage's own corner, and a button the
- * keyboard reaches inside the stage must have its centre on the stage. Frames must still be coming at the end.
+ * Tabs through the stage's tab stops, starting on the stage itself, and checks after every press what a far-off focus used
+ * to break (#995): the browser scrolled the stage to a button nobody could see, the 3D canvas left the screen and the frame
+ * loop paused for good. The stage and everything above it must not have scrolled, the canvas must stand on the stage's own
+ * corner, and a button the keyboard reaches inside the stage must have part of its box on the stage. The round ends at a
+ * stable marker: the first press whose focus is outside the stage (it must come within the cap, or Tab is trapped). Focus
+ * lost to the page's body before any stop of the stage was reached fails. At the end the frame loop must still be drawing:
+ * a count taken after the round is compared with one taken a little later, so a loop that paused fails.
+ * Returns how many tab stops of the stage it reached.
  */
 async function tabRound(page: Page): Promise<number> {
   const stage = await boxOf(stageOf(page));
-  const before = (await frameStamps(page)).length;
+  await expect(stageOf(page)).toBeFocused();
   let reached = 0;
-  const first = await page.evaluate(() => {
-    const element = document.activeElement;
-    return element === null ? null : (element.getAttribute('data-testid') ?? element.getAttribute('aria-label'));
-  });
-  for (let press = 0; press < 80; press += 1) {
+  let left = false;
+  for (let press = 0; press < 80 && !left; press += 1) {
     await page.keyboard.press('Tab');
     const seen = await page.evaluate(() => {
       const element = document.activeElement as HTMLElement | null;
@@ -394,29 +395,36 @@ async function tabRound(page: Page): Promise<number> {
       const box = element?.getBoundingClientRect();
       const canvas = document.querySelector('canvas')?.getBoundingClientRect();
       return {
-        id: element?.getAttribute('data-testid') ?? element?.getAttribute('aria-label') ?? null,
+        id: element?.getAttribute('data-testid') ?? element?.getAttribute('aria-label') ?? element?.tagName ?? null,
+        body: element === document.body || element === null,
         inside: element !== null && stageElement !== null && stageElement.contains(element) && element !== stageElement,
-        centre: box === undefined ? null : { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+        box: box === undefined ? null : { x: box.x, y: box.y, width: box.width, height: box.height },
         scrolled,
         canvas: canvas === undefined ? null : { x: canvas.x, y: canvas.y },
       };
     });
-    expect(seen.scrolled, `the stage scrolled at ${seen.id ?? 'a tab stop'}`).toBe(0);
+    const where = seen.id ?? 'a tab stop';
+    expect(seen.scrolled, `the stage scrolled at ${where}`).toBe(0);
     if (seen.canvas !== null) {
-      expect(Math.abs(seen.canvas.x - stage.x), `the canvas moved at ${seen.id ?? 'a tab stop'}`).toBeLessThan(1);
-      expect(Math.abs(seen.canvas.y - stage.y), `the canvas moved at ${seen.id ?? 'a tab stop'}`).toBeLessThan(1);
+      expect(Math.abs(seen.canvas.x - stage.x), `the canvas moved at ${where}`).toBeLessThan(1);
+      expect(Math.abs(seen.canvas.y - stage.y), `the canvas moved at ${where}`).toBeLessThan(1);
     }
-    if (seen.inside && seen.centre !== null) {
+    if (seen.inside && seen.box !== null) {
       reached += 1;
-      expect(seen.centre.x, `${seen.id ?? 'a name'} is off the stage`).toBeGreaterThanOrEqual(stage.x - 1);
-      expect(seen.centre.x, `${seen.id ?? 'a name'} is off the stage`).toBeLessThanOrEqual(stage.x + stage.width + 1);
-      expect(seen.centre.y, `${seen.id ?? 'a name'} is off the stage`).toBeGreaterThanOrEqual(stage.y - 1);
-      expect(seen.centre.y, `${seen.id ?? 'a name'} is off the stage`).toBeLessThanOrEqual(stage.y + stage.height + 1);
+      const { x, y, width, height } = seen.box;
+      expect(x + width, `${where} is off the stage`).toBeGreaterThanOrEqual(stage.x - 1);
+      expect(x, `${where} is off the stage`).toBeLessThanOrEqual(stage.x + stage.width + 1);
+      expect(y + height, `${where} is off the stage`).toBeGreaterThanOrEqual(stage.y - 1);
+      expect(y, `${where} is off the stage`).toBeLessThanOrEqual(stage.y + stage.height + 1);
+    } else {
+      expect(seen.body && reached === 0, 'focus fell on the body before any tab stop of the stage').toBe(false);
+      left = true;
     }
-    // The ring is closed when the keyboard comes back to where this round began.
-    if (press > 0 && seen.id === first) break;
   }
-  await expect.poll(async () => (await frameStamps(page)).length, { timeout: 15_000 }).toBeGreaterThan(before);
+  expect(left, 'Tab never left the stage within 80 presses').toBe(true);
+  const after = (await frameStamps(page)).length;
+  await page.waitForTimeout(1500);
+  expect((await frameStamps(page)).length, 'the frame loop paused').toBeGreaterThan(after);
   return reached;
 }
 
