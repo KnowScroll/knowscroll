@@ -27,7 +27,7 @@ import {
 } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import Svg from 'react-native-svg';
-import type { CollectionLandmark } from '@knowscroll/client-core';
+import type { AccountScope, CollectionLandmark } from '@knowscroll/client-core';
 import { chartWorld } from '@knowscroll/scene-core';
 import { space, spacing, target } from '@knowscroll/design-tokens';
 import { Text } from '@knowscroll/ui';
@@ -69,8 +69,10 @@ import {
   systemOfPlace,
 } from './groups/group-view';
 import { usePlaceGroups } from './groups/use-place-groups';
-import { galaxyAnchorNamed, galaxyWorldsOf } from './galaxy/galaxy-data';
+import { galaxyAnchorNamed, galaxyWorldsOf, type GalaxyWorldData } from './galaxy/galaxy-data';
 import { HeartMark } from './galaxy/galaxy-heart';
+import { galaxyAtStop } from './galaxy/galaxy-moment-flow';
+import { GalaxyMomentLayer } from './galaxy/galaxy-moment-stage';
 import { STOPS, targetOf, type GalaxyAt, type GroupStop, type Stop, type VoyageTarget } from './ladder';
 import { goToStop, placeTargets, railOf, type Box, type OuterSwitch } from './rail-stops';
 import { LevelRail, railBoxes, railTargets } from './level-rail';
@@ -104,6 +106,7 @@ import { landmarkPoints, type LandmarkPoint } from './landmark-points';
 /** A planet with nothing earned on it. */
 const NO_LANDMARKS: readonly CollectionLandmark[] = [];
 const NO_PENNANTS: readonly LandmarkPoint[] = [];
+const NO_GALAXY_WORLDS: readonly GalaxyWorldData[] = [];
 /** A pennant on the ground stands this much larger than on a globe seen from orbit (the landed map's 1.3). */
 const GROUND_PENNANT_SCALE = 1.3;
 
@@ -158,6 +161,7 @@ export function VoyageStage({
   outerFriends,
   onFriend,
   onMap,
+  momentScope,
 }: SceneProps & {
   readonly view: UniverseView;
   readonly onUnavailable: (reason: SpaceFailure) => void;
@@ -192,6 +196,12 @@ export function VoyageStage({
    * of a planet with a formed region, never a friend's); the stage offers it at the ground only.
    */
   readonly onMap?: () => void;
+  /**
+   * The person's own scope, given only on their own signed-in Universe in the new look (the surface decides it once; a friend's
+   * Universe and the gallery have none): the moment a star becomes a galaxy reads and claims through it. Without it nothing of
+   * the moment is read, claimed or played.
+   */
+  readonly momentScope?: AccountScope;
 }) {
   const looks = looksOfState(state);
   // Your own Universe's superclusters and clusters (#871), when the screen has read them: placed on the ground by the layout
@@ -403,6 +413,14 @@ export function VoyageStage({
 
   const systemId = inputs.target.systemId;
   const stop = inputs.target.stop;
+  // The moment a star becomes a galaxy plays where the camera rests at that galaxy's stop: not at its heart, and once the camera has
+  // stayed there (the layer waits for it, and never moves the camera).
+  const momentOwn = momentScope !== undefined && outer !== null && groupsOn && !visitor;
+  const momentAt = galaxyAtStop({
+    own: momentOwn,
+    target: { stop, systemId, heart: heartOn },
+    drawn: galaxyWorlds?.worlds ?? [],
+  });
   // In a galaxy the rail lists "Galaxy", and a star of one has no ground to land on.
   const inGalaxy =
     galaxyAt !== null &&
@@ -676,6 +694,21 @@ export function VoyageStage({
       {/* A galaxy's black hole: its button at the galaxy and the heart (its card is the surface's, at the heart). Nothing is raycast. */}
       {outer !== null && galaxyAt !== null && stop === 'galaxy' && heartAt !== null && heartAt.visible && !flying ? (
         <HeartMark heart={heartAt} onOpen={openHeart} />
+      ) : null}
+      {/* The moment a star becomes a galaxy: its caption and Skip chip, over the names and under the rail. Nothing without the scope. */}
+      {momentScope !== undefined ? (
+        <GalaxyMomentLayer
+          scope={momentScope}
+          own={momentOwn}
+          at={momentAt}
+          resting={!flying}
+          blocked={!inFront || state.overlay !== null}
+          worlds={galaxyWorlds?.worlds ?? NO_GALAXY_WORLDS}
+          height={size.height}
+          reducedMotion={state.reducedMotion}
+          onRun={controller.setGalaxyMoment}
+          onFocusBack={focusStage}
+        />
       ) : null}
       {/* Over the sky and the ship, under the rail and the flight line: the edges closing in, the veil over a cut. */}
       <StageEffects effects={effects} size={size} desktop={desktop} reducedMotion={state.reducedMotion} />

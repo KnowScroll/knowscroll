@@ -152,6 +152,49 @@ describe('the keys at a galaxy', () => {
   });
 });
 
+describe('the moment a star becomes a galaxy, as the controller holds it', () => {
+  /** What the stage hands the driver: `live` is true until the moment has reached the galaxy. */
+  const runOf = (state: { live: boolean }) => ({
+    systemId: 'g',
+    at: () => undefined,
+    cut: () => false,
+    live: () => state.live,
+  });
+
+  it('hands the driver the moment’s clock, and takes it away again', () => {
+    const galaxy = stageAt(at('galaxy'));
+    expect(mockControl!.galaxyMoment).toBeNull();
+    const run = runOf({ live: true });
+    galaxy.controller.setGalaxyMoment(run);
+    expect(mockControl!.galaxyMoment).toBe(run);
+    galaxy.controller.setGalaxyMoment(null);
+    expect(mockControl!.galaxyMoment).toBeNull();
+  });
+
+  it('leaves the keys alone for the moment while it is live (Escape is Back’s, which skips it), and works as before after', () => {
+    const galaxy = stageAt(at('galaxy'));
+    galaxy.controller.setGalaxyMoment(runOf({ live: true }));
+    expect(galaxy.controller.key('+')).toBe(false);
+    expect(galaxy.controller.key('ArrowLeft')).toBe(false);
+    expect(galaxy.calls).toEqual([]);
+    galaxy.controller.setGalaxyMoment(null);
+    expect(galaxy.controller.key('+')).toBe(true);
+    expect(galaxy.calls).toEqual(['focus t1']);
+  });
+
+  it('takes its keys back the moment it reaches the galaxy, while its last sentence is still up', () => {
+    const galaxy = stageAt(at('galaxy'));
+    const state = { live: true };
+    galaxy.controller.setGalaxyMoment(runOf(state));
+    expect(galaxy.controller.key('+')).toBe(false);
+    // It has reached the galaxy: the run is still set (the sentence is up), but it is no longer live.
+    state.live = false;
+    expect(mockControl!.galaxyMoment).not.toBeNull();
+    expect(galaxy.controller.key('+')).toBe(true);
+    expect(galaxy.calls).toEqual(['focus t1']);
+  });
+});
+
 describe('the black hole as the stage is told of it', () => {
   const heart: HeartOnScreen = {
     systemId: 'g',

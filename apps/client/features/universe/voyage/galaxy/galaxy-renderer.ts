@@ -24,6 +24,7 @@ import { createStarBoxes } from '../star-boxes';
 import { focalOf, type ViewSize } from '../voyage-chains';
 import { planetDirection } from '../voyage-view';
 import { buildFading, createGalaxyScene, type GalaxyDisc, type GalaxySubject } from './galaxy-scene';
+import type { MomentState } from './galaxy-moment';
 
 import { type GalaxyLook } from './galaxy-look';
 import { type GalaxyDistances } from './galaxy-stops';
@@ -52,6 +53,8 @@ export interface GalaxyFrame {
   /** How far the galaxy has turned about its axis, radians. */
   readonly turn: number;
   readonly distances: GalaxyDistances;
+  /** The moment of promotion is playing: what it holds back, and how its star becomes the galaxy. Absent at rest. */
+  readonly moment?: MomentState;
   /**
    * Near a planet the camera turns toward its day side, as the voyage's does (`planetDirection`), by `share` (0 at its
    * star's stop, 1 at the planet's), so its sun never stands between the camera and the planet; and that star's sun
@@ -170,6 +173,7 @@ export function createGalaxyRenderer(surface: SpaceSurface, world: GalaxyWorld):
           turn: frame.turn,
           distances: frame.distances,
           distance: frame.distance,
+          ...(frame.moment === undefined ? {} : { moment: frame.moment }),
           ...(frame.dayside === undefined
             ? {}
             : { dayside: { star: frame.dayside.star, index: frame.dayside.index, share: frame.dayside.share } }),

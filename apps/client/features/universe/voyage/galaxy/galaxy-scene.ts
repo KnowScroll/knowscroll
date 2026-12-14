@@ -24,6 +24,7 @@ import { focalOf, type ViewSize } from '../voyage-chains';
 import { BLACK_HOLE_FRAGMENT, BLACK_HOLE_VERTEX, QUAD_RADII } from './black-hole-shader';
 import { galaxyHaze, HAZE_REACH } from './galaxy-haze';
 import { galaxyLook, type GalaxyLook } from './galaxy-look';
+import { FRONT_EDGE, type MomentState } from './galaxy-moment';
 import {
   corePoints,
   SPIRAL_COLOURS,
@@ -43,6 +44,11 @@ export interface GalaxySubject {
   readonly centre: { readonly x: number; readonly z: number };
   /** Its stars, in the order they formed (each was a topic): the first takes the first slot and none ever moves. */
   readonly stars: readonly SpaceSystemDefinition[];
+  /**
+   * The star the galaxy was, its planets the galaxy's stars in the order they formed (same count). Given only where the moment
+   * of promotion is played (`galaxy-moment.ts`): it is built then, and not otherwise.
+   */
+  readonly before?: SpaceSystemDefinition;
 }
 
 /** One frame of one galaxy. */
@@ -58,6 +64,8 @@ export interface GalaxySceneFrame {
   readonly distance: number;
   /** How much of the whole is shown, 0 to 1 (the Universe's web takes the bodies away as it comes in); 1 absent. */
   readonly share?: number;
+  /** The moment of promotion is playing: what it holds back, and how its star becomes the galaxy. Absent at rest. */
+  readonly moment?: MomentState;
   /**
    * Near a planet that star's sun shrinks away as the voyage's does at a planet (`planet-close-up.ts`: its glows to 0.15,
    * the sun gone once the planet is near), by `share` (0 at its star's stop, 1 at the planet's; the camera's turn toward
@@ -118,6 +126,11 @@ export interface GalaxyScene {
   /** Shows or hides all of it. */
   setVisible(visible: boolean): void;
   /**
+   * The moment of promotion is over: the star the galaxy was is freed (its textures are the context's, freed with the galaxy).
+   * Nothing else changes. Does nothing where no star was built.
+   */
+  endMoment(): void;
+  /**
    * Lights a star (by its topic's id) or a planet of one (by its facet's id) softly, by `share` 0 to 1: the touch light-up of a
    * named button (`touch-light.ts`), as the scene lights the stars and planets it builds. An id it does not hold is ignored.
    */
@@ -139,9 +152,18 @@ const STILL = new THREE.Quaternion();
  */
 const SPIRAL_VERTEX = /* glsl */ `attribute float aSize; attribute vec3 aColour; attribute float aPhase;
 uniform float pr; uniform float reach; uniform float time; varying vec3 vColour;
+uniform float radius; uniform float armWind; uniform float unwound; uniform float formed; uniform float formedEdge; uniform float front;
 void main(){ float twinkle = 0.925 + 0.075 * sin(time * (0.5 + aPhase * 1.3) + aPhase * 6.28);
-  vColour = aColour * twinkle; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
-  gl_PointSize = 2.0 * clamp(aSize * 0.72 * sqrt(reach / max(-mv.z, 0.0001)), 0.4, 2.4) * pr; }`;
+  // While the galaxy forms (the moment of promotion): the points show out to formed galaxy radii, brighter and larger
+  // at that front, and the arms' winding is undone by unwound (1: straight spokes) so they wind up as it comes to 0.
+  float rho = length(position.xz) / radius;
+  float shown = 1.0 - smoothstep(formed - formedEdge, formed, rho);
+  float edgeAt = (rho - formed + formedEdge * 0.5) / (formedEdge * 0.5);
+  float lip = front * exp(-edgeAt * edgeAt);
+  float turn = -unwound * armWind * rho; float c = cos(turn); float s = sin(turn);
+  vec3 spot = vec3(position.x * c - position.z * s, position.y, position.x * s + position.z * c);
+  vColour = aColour * twinkle * shown * (1.0 + 1.6 * lip); vec4 mv = modelViewMatrix * vec4(spot, 1.0); gl_Position = projectionMatrix * mv;
+  gl_PointSize = 2.0 * clamp(aSize * 0.72 * sqrt(reach / max(-mv.z, 0.0001)), 0.4, 2.4) * pr * (1.0 + 0.6 * lip); }`;
 const SPIRAL_FRAGMENT = /* glsl */ `uniform float opacity; varying vec3 vColour;
 void main(){ float d = length(gl_PointCoord - 0.5); float a = (1.0 - smoothstep(0.38, 0.5, d)) * opacity; gl_FragColor = vec4(vColour * a, 1.0); }`;
 
@@ -173,7 +195,19 @@ function makePoints(subject: GalaxySubject, pixelRatio: number, spiral: SpiralPo
   geometry.setAttribute('aSize', new THREE.BufferAttribute(spiral.sizes, 1));
   geometry.setAttribute('aColour', new THREE.BufferAttribute(colours, 3));
   geometry.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
-  const uniforms = { pr: { value: pixelRatio }, reach: { value: 1 }, opacity: { value: 1 }, time: { value: 0 } };
+  const uniforms = {
+    pr: { value: pixelRatio },
+    reach: { value: 1 },
+    opacity: { value: 1 },
+    time: { value: 0 },
+    radius: { value: subject.scale.radius },
+    armWind: { value: subject.shape.wind },
+    // At rest the galaxy is whole: formed out past its rim, its arms wound, no bright front.
+    unwound: { value: 0 },
+    formed: { value: 10 },
+    formedEdge: { value: FRONT_EDGE },
+    front: { value: 0 },
+  };
   const points = new THREE.Points(
     geometry,
     new THREE.ShaderMaterial({
@@ -281,12 +315,19 @@ export function createGalaxyScene(subject: GalaxySubject, context: SceneContext,
   const stars = subject.stars.map((definition, ordinal) => {
     const slot = starSlot(ordinal, subject.shape);
     const holder = new THREE.Group();
-    holder.position.set(slot.x * subject.scale.radius, slot.y * subject.scale.radius, slot.z * subject.scale.radius);
+    const place = new THREE.Vector3(slot.x, slot.y, slot.z).multiplyScalar(subject.scale.radius);
+    holder.position.copy(place);
     holder.scale.setScalar(subject.scale.starScale);
     disc.add(holder);
     const system = buildFading(context, { ...definition, position: { x: 0, z: 0 } }, holder);
-    return { ...system, holder, suns: sunUniforms(holder) };
+    return { ...system, holder, place, suns: sunUniforms(holder) };
   });
+  // The star it was, built only where the moment of promotion is played, on the disc's own plane at its middle.
+  let former =
+    subject.before === undefined ? null : buildFading(context, { ...subject.before, position: { x: 0, z: 0 } }, disc);
+  const formerSuns = former === null ? [] : sunUniforms(former.built.built.object);
+  /** The moment has moved the stars off their slots, so a frame without it puts them back. */
+  let posed = false;
   /** What lights each star and planet in full, by id. */
   const lighters = new Map<string, (share: number) => void>();
   for (const star of stars) for (const [id, lighter] of star.built.lights) lighters.set(id, lighter);
@@ -302,10 +343,58 @@ export function createGalaxyScene(subject: GalaxySubject, context: SceneContext,
   const planetAt = new THREE.Vector3();
   const away = new THREE.Vector3();
 
+  /**
+   * The star it was, for this frame of the moment: its sun drawn in and flashing, its flat haze fading, and each planet
+   * where the moment has it (it orbits, then slides, then is gone as its star takes its place) with the glow of its
+   * ignition. Hidden once the moment is over.
+   */
+  const poseFormer = (moment: MomentState | undefined, t: number): void => {
+    if (former === null) return;
+    const shown = moment !== undefined && !moment.done;
+    former.built.built.object.visible = shown;
+    if (!shown) return;
+    // The sun's own scale first, so the tick that follows draws it at the new size.
+    const body = Math.max(moment.sun.body, 0.02);
+    former.built.sun.setCloseUp(moment.sun.bloom / body, moment.sun.glow / body, moment.sun.body);
+    former.built.sun.object.visible = moment.sun.body > 0.004 || moment.sun.bloom > 0.01;
+    former.built.setHaze(moment.sun.haze);
+    former.built.built.tick(t);
+    for (const [ordinal, planet] of former.built.bodies.entries()) {
+      const forming = moment.stars[ordinal];
+      planet.object.visible = forming !== undefined && forming.planet > 0.01;
+      if (forming === undefined) continue;
+      // The moment says where the planet is on the disc's plane; its pivot has turned by its orbit, so ask it in its own.
+      const pivotTurn = planet.object.parent?.rotation.y ?? 0;
+      const cos = Math.cos(pivotTurn);
+      const sin = Math.sin(pivotTurn);
+      planet.object.position.set(forming.x * cos - forming.z * sin, forming.y, forming.x * sin + forming.z * cos);
+      const glow = former.built.picks.get(planet.id);
+      if (glow === undefined) continue;
+      glow.visible = forming.glow > 0.01;
+      glow.material.opacity = 0.95 * forming.glow;
+      glow.scale.setScalar(planet.radius * (5 + 10 * forming.glow));
+    }
+    former.built.built.object.getWorldPosition(at);
+    for (const sun of formerSuns) sun.value.copy(at);
+  };
+
   return {
     root,
     setVisible(visible) {
       root.visible = visible;
+    },
+    endMoment() {
+      if (former === null) return;
+      former.built.built.object.removeFromParent();
+      former.built.built.object.traverse((node) => {
+        const mesh = node as THREE.Mesh;
+        mesh.geometry?.dispose();
+        const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
+        if (Array.isArray(material)) material.forEach((each) => each.dispose());
+        else material?.dispose();
+      });
+      former = null;
+      formerSuns.length = 0;
     },
     light(id, share) {
       lighters.get(id)?.(share);
@@ -319,13 +408,26 @@ export function createGalaxyScene(subject: GalaxySubject, context: SceneContext,
         return { x: ((point.x + 1) / 2) * size.width, y: ((1 - point.y) / 2) * size.height, depth };
       };
       const shown = frame.share ?? 1;
+      const { moment } = frame;
       disc.rotation.y = frame.turn;
+      // The star it was lies flat; the galaxy leans into its tilt as the moment goes.
+      const leant = moment === undefined ? lean : lean * moment.lean;
+      galaxy.rotation.x = leant;
+      normal.set(0, Math.cos(leant), Math.sin(leant));
       root.updateMatrixWorld(true);
 
       const galaxyDepth = camera.position.distanceTo(centre);
       const galaxyPx = (focal * subject.scale.radius) / galaxyDepth;
-      const holePx = Math.max(HOLE_FLOOR_PX, (focal * HOLE_SHARE * subject.scale.radius) / galaxyDepth);
-      const base = galaxyLook({ distance: frame.distance, galaxyPx, holePx, distances: frame.distances });
+      const holePx =
+        Math.max(HOLE_FLOOR_PX, (focal * HOLE_SHARE * subject.scale.radius) / galaxyDepth) *
+        (moment === undefined ? 1 : moment.hole.size);
+      const base = galaxyLook({
+        distance: frame.distance,
+        galaxyPx,
+        holePx,
+        distances: frame.distances,
+        ...(moment === undefined ? {} : { shares: moment.look }),
+      });
       const look: GalaxyLook =
         shown >= 1
           ? base
@@ -341,15 +443,39 @@ export function createGalaxyScene(subject: GalaxySubject, context: SceneContext,
             };
 
       haze.material.color.setScalar(look.haze);
+      haze.mesh.scale.setScalar(moment === undefined ? 1 : moment.gas.hazeReach);
+      // While the moment plays the glow, the points and the hole are drawn from its first frame, at no strength, so their
+      // shaders are ready when they come in rather than costing a long frame in the middle of it.
+      const momentOn = moment !== undefined && !moment.done;
+      haze.mesh.visible = momentOn || look.haze > 0.002;
       for (const points of [spiral, core]) {
         points.uniforms.opacity.value = look.points;
         points.uniforms.reach.value = frame.distance;
         points.uniforms.time.value = frame.motion ? frame.t : 0;
+        points.uniforms.formed.value = moment === undefined ? 10 : moment.gas.reach;
+        points.uniforms.unwound.value = moment === undefined ? 0 : moment.gas.unwind;
+        points.uniforms.front.value = moment === undefined ? 0 : moment.gas.front;
+        points.points.visible = momentOn || look.points > 0.002;
       }
+      poseFormer(moment, frame.t);
       for (const [ordinal, star] of stars.entries()) {
         const near = frame.dayside?.star === ordinal ? frame.dayside.share : 0;
-        star.built.sun.setCloseUp(1 - 0.85 * near, 1 - 0.85 * near, 1 - smooth(0.3, 1, near));
-        star.holder.visible = look.stars > 0.02;
+        const forming = moment?.stars[ordinal];
+        if (forming !== undefined) {
+          star.holder.position.set(forming.x, forming.y, forming.z);
+          star.holder.scale.setScalar(Math.max(subject.scale.starScale * forming.star, 1e-5));
+        } else if (posed) {
+          star.holder.position.copy(star.place);
+          star.holder.scale.setScalar(subject.scale.starScale);
+        }
+        // A new star flares: its bloom and its glow swell past their resting size and settle.
+        const flare = forming?.flare ?? 1;
+        star.built.sun.setCloseUp(
+          (1 - 0.85 * near) * flare,
+          (1 - 0.85 * near) * (1 + (flare - 1) * 0.5),
+          1 - smooth(0.3, 1, near),
+        );
+        star.holder.visible = look.stars > 0.02 && (forming === undefined || forming.star > 0.004);
         star.built.built.tick(frame.t);
         const toGround = smooth(
           Math.log(frame.distances.planet),
@@ -373,10 +499,11 @@ export function createGalaxyScene(subject: GalaxySubject, context: SceneContext,
         star.fade.set(look.stars, camera.position.distanceTo(at));
         star.built.setHaze(look.stars);
       }
+      posed = moment !== undefined;
 
       // The black hole: never smaller than its floor, fading in as the galaxy grows past 60 points.
       const holeWorld = (holePx * galaxyDepth) / focal;
-      hole.mesh.visible = look.hole > 0.01;
+      hole.mesh.visible = momentOn || look.hole > 0.01;
       hole.mesh.quaternion.copy(camera.quaternion);
       hole.mesh.scale.setScalar(QUAD_RADII * holeWorld);
       const middle = project(centre);

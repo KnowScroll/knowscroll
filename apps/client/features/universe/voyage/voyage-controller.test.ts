@@ -175,6 +175,48 @@ describe('where the ship parks on a desktop', () => {
     expect(grant(676, 900 * 0.675)).toBe(false);
     expect(grant(676, 900 * 0.8)).toBe(true);
   });
+
+  it('is not taken by a finger while the moment a star becomes a galaxy plays: its Skip chip stands over the parked ship', () => {
+    const { session } = recordingSession();
+    const controller = createVoyageController({
+      session,
+      view: { kind: 'universe' },
+      target: { stop: 'universe', systemId: null, planetId: null, regionId: null },
+      size,
+      desktop: true,
+      turn: { x: 0, y: 0 },
+      planet: null,
+      siblings: [],
+      reducedMotion: false,
+      universeFocus: {} as VoyageInputs['universeFocus'],
+      systemFocus: () => undefined,
+    });
+    const handlers = controller.responder.panHandlers as unknown as Record<string, (event: unknown) => unknown>;
+    const grant = (x: number, y: number) =>
+      handlers['onStartShouldSetResponderCapture']!(touchEvent([{ id: 0, x, y }], 16));
+    const pinch = () =>
+      handlers['onStartShouldSetResponderCapture']!(
+        touchEvent(
+          [
+            { id: 0, x: 10, y: 10 },
+            { id: 1, x: 90, y: 90 },
+          ],
+          17,
+        ),
+      );
+    const state = { live: true };
+    expect(grant(676, 900 * 0.8)).toBe(true);
+    controller.setGalaxyMoment({ systemId: 'g', at: () => undefined, cut: () => false, live: () => state.live });
+    expect(grant(676, 900 * 0.8)).toBe(false);
+    // Two fingers and a drag are not the stage's either: they could not turn the view or step a stop under the moment.
+    expect(pinch()).toBe(false);
+    // The moment has reached the galaxy and its last sentence is up: the stage is the person's again, ship and pinch too.
+    state.live = false;
+    expect(grant(676, 900 * 0.8)).toBe(true);
+    expect(pinch()).toBe(true);
+    controller.setGalaxyMoment(null);
+    expect(grant(676, 900 * 0.8)).toBe(true);
+  });
 });
 
 describe('keys', () => {

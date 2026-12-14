@@ -15,6 +15,7 @@ import type { DrawnShip } from './ship-motion';
 import type { LabelPoint } from './world-texture';
 import type { BirthHolder } from './birth/birth-holder';
 import type { GalaxyWorldData } from './galaxy/galaxy-data';
+import type { MomentState } from './galaxy/galaxy-moment';
 
 /**
  * An account's groups as the camera reads them (#871): which star is in which cluster, where each group sits, and the group
@@ -34,6 +35,27 @@ export interface VoyageGroups {
 export interface VoyageGalaxies {
   readonly key: string;
   readonly worlds: readonly GalaxyWorldData[];
+}
+
+/**
+ * The moment of promotion playing in the galaxy `systemId` (#984): the stage hands the driver the moment's own clock, and the
+ * driver draws it where the camera rests at that galaxy's stop. The moment's time starts at 0 on the first frame the driver
+ * draws it.
+ */
+export interface GalaxyMomentRun {
+  readonly systemId: string;
+  /**
+   * The moment's state at its own time `seconds`, or undefined once it and its caption are over. The same object every time,
+   * filled in place (`GalaxyMoment.at`).
+   */
+  readonly at: (seconds: number) => MomentState | undefined;
+  /** This frame is a cut (a skip): the camera has moved in one step, so no time has passed for the sky's streaking. */
+  readonly cut: () => boolean;
+  /**
+   * The moment has not yet ended: while it is true the stage takes no touch and no key of its own. False from the moment it
+   * reaches the galaxy (`done`): its last sentence is then only an overlay and the stage is the person's again.
+   */
+  readonly live: () => boolean;
 }
 
 /** The black hole of the galaxy the camera is at, as the last frame drew it: where its named button stands. */
@@ -103,6 +125,12 @@ export interface VoyageControl {
   placeGroups?: VoyageGroups | null;
   /** The account's galaxies, where the groups read names any: the driver draws them and the chains pass through them. */
   galaxyWorlds?: VoyageGalaxies | null;
+  /**
+   * The moment of promotion playing now, or null for none. Set by the stage (`galaxy-moment-stage.tsx`) as the moment starts
+   * and ends, not on every render. The driver plays it only while the camera rests at that galaxy's stop; anywhere else it
+   * draws nothing of it.
+   */
+  galaxyMoment?: GalaxyMomentRun | null;
   /**
    * The band of the screen a planet's globe seen from orbit must keep within: a short phone's chips leave its caption no
    * room under a globe of the usual size, so the camera holds a smaller one, and raises it if it must (`globeHold`).

@@ -47,6 +47,15 @@ describe('a galaxy made of real data', () => {
     expect(world.subject.stars.map((star) => star.name)).toEqual(['Zebra topic', 'Apple topic']);
   });
 
+  it('keeps the star it was: its system, its planets the topics in the order they formed, one for each star', () => {
+    const world = galaxyWorldOf(system(second, first), facets({}), 0, { x: 4, z: -3 });
+    expect(world.former.name).toBe('Machine learning');
+    expect(world.former.planets.map((planet) => planet.id)).toEqual(world.stars.map((star) => star.topicId));
+    // Its planets keep the orbits they had, so the moment starts from the star as it was drawn.
+    expect(world.former.planets.map((planet) => planet.orbitRadius)).toEqual([1.5, 1.5]);
+    expect(world.former.position).toEqual({ x: 0, z: 0 });
+  });
+
   it('is append-only: a topic that forms later takes the next slot and no star moves', () => {
     const before = galaxyWorldOf(system(first, second), facets({}), 0, { x: 4, z: -3 });
     const after = galaxyWorldOf(system(third, second, first), facets({}), 0, { x: 4, z: -3 });

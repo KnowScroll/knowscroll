@@ -19,6 +19,7 @@ import type { HeartOnScreen, VoyageGalaxies } from '../voyage-control';
 import { focalOf, type ViewSize } from '../voyage-chains';
 import { HAZE_REACH } from './galaxy-haze';
 import { galaxyKey, turnOf, type GalaxyWorldData } from './galaxy-data';
+import type { MomentState } from './galaxy-moment';
 import { createGalaxyScene, type GalaxyScene, type GalaxySceneView } from './galaxy-scene';
 import { galaxyDistances, SCALE_A } from './galaxy-stops';
 
@@ -40,11 +41,19 @@ export interface GalaxyLayerFrame {
   readonly inside: boolean;
   /** The star and planet (by id) the camera is at or flying to, for the sun that fades; null for none. */
   readonly near: { readonly systemId: string; readonly topicId: string; readonly facetId: string | null } | null;
+  /** The moment of promotion playing in the galaxy `systemId` this frame, and its state (`galaxy-moment.ts`); null for none. */
+  readonly moment: { readonly systemId: string; readonly state: MomentState } | null;
 }
 
 export interface GalaxyLayer {
-  /** The driver is attached to `space`: draws `galaxies` in it, building what is new and keeping what is not. */
-  attach(space: BuiltSpace, galaxies: VoyageGalaxies | null): void;
+  /**
+   * The driver is attached to `space`: draws `galaxies` in it, building what is new and keeping what is not. `momentOf` is the
+   * galaxy whose moment of promotion is about to play: it is built with the star it was (`GalaxySubject.before`), and only
+   * while it plays; null for none.
+   */
+  attach(space: BuiltSpace, galaxies: VoyageGalaxies | null, momentOf?: string | null): void;
+  /** The moment of promotion of `systemId` is over: the star it was is freed, and the galaxy is as it is at rest. */
+  endMoment(systemId: string): void;
   /** Takes the layer's programs before the first frame that needs them, so no flight stalls linking one. */
   compile(renderer: THREE.WebGLRenderer, space: BuiltSpace): void;
   /** Poses every galaxy for a frame whose camera is `space.camera`; returns the lenses the black holes make. */
@@ -63,7 +72,8 @@ export interface GalaxyLayer {
 interface Built {
   /** The textures this galaxy's own scene context made (its stars' planets, suns and glows), freed with it. */
   readonly textures: readonly THREE.Texture[];
-  readonly key: string;
+  /** What it was built from; the moment's star is part of it while it stands. */
+  key: string;
   readonly world: GalaxyWorldData;
   readonly scene: GalaxyScene;
   view: GalaxySceneView | null;
@@ -101,12 +111,12 @@ export function createGalaxyLayer(): GalaxyLayer {
   };
 
   return {
-    attach(space, galaxies) {
+    attach(space, galaxies, momentOf = null) {
       const wanted = new Map((galaxies?.worlds ?? []).map((world) => [world.systemId, world] as const));
       // What is kept keeps its objects (they move into the new scene); what changed is built again; what went is freed.
       const next = new Map<string, Built>();
       for (const [id, world] of wanted) {
-        const key = galaxyKey(world);
+        const key = id === momentOf ? `${galaxyKey(world)}|moment` : galaxyKey(world);
         const kept = built.get(id);
         if (kept !== undefined && kept.key === key) {
           next.set(id, kept);
@@ -114,7 +124,8 @@ export function createGalaxyLayer(): GalaxyLayer {
         }
         // A context of its own, so its textures go when it does.
         const own = createSceneContext([1e9, 2e9], space.pixelRatio.value, paint);
-        const scene = createGalaxyScene(world.subject, own.context, space.pixelRatio.value);
+        const subject = id === momentOf ? { ...world.subject, before: world.former } : world.subject;
+        const scene = createGalaxyScene(subject, own.context, space.pixelRatio.value);
         scene.setVisible(false);
         next.set(id, { key, world, scene, view: null, textures: own.textures });
       }
@@ -184,6 +195,7 @@ export function createGalaxyLayer(): GalaxyLayer {
             distances,
             distance: camera.position.distanceTo(centre),
             share: frame.share,
+            ...(frame.moment?.systemId === systemId ? { moment: frame.moment.state } : {}),
             ...(star < 0 || index < 0
               ? {}
               : {
@@ -199,7 +211,9 @@ export function createGalaxyLayer(): GalaxyLayer {
         );
         entry.view = view;
         if (view.lens !== null) lenses.push(view.lens);
-        if (view.look.stars <= STARS_SHOWN) continue;
+        // While its moment plays the stars are still being born: none is a place to name or tap yet.
+        const forming = frame.moment?.systemId === systemId && !frame.moment.state.done;
+        if (forming || view.look.stars <= STARS_SHOWN) continue;
         for (const each of view.stars) {
           anchors.push({
             id: each.id,
@@ -230,6 +244,13 @@ export function createGalaxyLayer(): GalaxyLayer {
     },
     light(id, share) {
       for (const entry of built.values()) entry.scene.light(id, share);
+    },
+    endMoment(systemId) {
+      const entry = built.get(systemId);
+      if (entry === undefined) return;
+      entry.scene.endMoment();
+      // It is the galaxy at rest now, so it is not built again for this.
+      entry.key = galaxyKey(entry.world);
     },
     anchors: () => anchorsNow,
     heart(systemId) {

@@ -4,7 +4,10 @@ import { SAMPLE_SPACE, type SpaceDefinition } from '../../space/space-definition
 import type { VoyageGalaxies } from '../voyage-control';
 import { galaxyWorldsOf } from './galaxy-data';
 import { createGalaxyLayer, type GalaxyLayerFrame } from './galaxy-layer';
+import { createMomentState, momentAt, planMoment } from './galaxy-moment';
+import { starSlot } from './galaxy-shape';
 import { galaxyDistances, SCALE_A } from './galaxy-stops';
+import { orbitSpeedOf } from '../../space/space-definition';
 
 const size = { width: 390, height: 844 };
 const base = SAMPLE_SPACE.systems[0]!;
@@ -19,7 +22,16 @@ const facets = new Map(
   ]),
 );
 const worldsOf = (ids: readonly string[]): VoyageGalaxies => galaxyWorldsOf(ids, definition.systems, facets);
-const frame: GalaxyLayerFrame = { t: 3, motion: true, size, focusDistance: 30, share: 1, inside: false, near: null };
+const frame: GalaxyLayerFrame = {
+  t: 3,
+  motion: true,
+  size,
+  focusDistance: 30,
+  share: 1,
+  inside: false,
+  near: null,
+  moment: null,
+};
 
 /** A scene with the camera `distance` from the galaxy's middle, looking at it from the voyage's 30 degrees. */
 function sceneAt(distance: number) {
@@ -218,5 +230,70 @@ describe('the galaxy layer', () => {
       layer.light(topic, 0);
     }).not.toThrow();
     layer.dispose();
+  });
+
+  describe('the moment a star becomes a galaxy (#984)', () => {
+    const world = worldsOf([base.id]).worlds[0]!;
+    const plan = planMoment({
+      reducedMotion: false,
+      radius: SCALE_A.radius,
+      planets: world.former.planets.map((planet) => ({
+        radius: planet.orbitRadius,
+        startAngle: planet.startAngle,
+        speed: orbitSpeedOf(world.former, planet.orbitRadius),
+      })),
+      slots: world.former.planets.map((_, ordinal) => starSlot(ordinal, world.subject.shape)),
+    });
+    const stateAt = (seconds: number) => ({
+      systemId: base.id,
+      state: momentAt(plan, seconds, seconds, createMomentState(world.former.planets.length)),
+    });
+    const objectsIn = (space: ReturnType<typeof sceneAt>): number => {
+      let count = 0;
+      space.scene.traverse(() => (count += 1));
+      return count;
+    };
+
+    it('builds the star the galaxy was for the galaxy whose moment plays, and frees it when the moment is over', () => {
+      const layer = createGalaxyLayer();
+      const space = sceneAt(galaxyDistances(SCALE_A, size).galaxy);
+      layer.attach(space, worldsOf([base.id]));
+      const atRest = objectsIn(space);
+      layer.attach(space, worldsOf([base.id]), base.id);
+      expect(objectsIn(space)).toBeGreaterThan(atRest);
+      layer.endMoment(base.id);
+      expect(objectsIn(space)).toBe(atRest);
+      // It is the galaxy at rest now: told the same again, nothing is built.
+      const children = [...space.scene.children];
+      layer.attach(space, worldsOf([base.id]));
+      expect(space.scene.children).toEqual(children);
+      // Another galaxy's end, or none, changes nothing.
+      expect(() => layer.endMoment('another')).not.toThrow();
+      layer.dispose();
+    });
+
+    it('draws the star at first, with no black hole, and the finished galaxy at the end', () => {
+      const layer = createGalaxyLayer();
+      const space = sceneAt(galaxyDistances(SCALE_A, size).galaxy);
+      layer.attach(space, worldsOf([base.id]), base.id);
+      layer.draw(space, { ...frame, moment: stateAt(0) });
+      expect(layer.heart(base.id)?.visible ?? false).toBe(false);
+      expect(layer.anchors().filter((anchor) => anchor.kind === 'system')).toEqual([]);
+      layer.draw(space, { ...frame, moment: stateAt(plan.seconds + 0.1) });
+      expect(layer.heart(base.id)?.visible).toBe(true);
+      layer.endMoment(base.id);
+      layer.draw(space, frame);
+      expect(layer.anchors().filter((anchor) => anchor.kind === 'system')).toHaveLength(base.planets.length);
+      layer.dispose();
+    });
+
+    it('draws a moment only in the galaxy it is for', () => {
+      const layer = createGalaxyLayer();
+      const space = sceneAt(galaxyDistances(SCALE_A, size).galaxy);
+      layer.attach(space, worldsOf([base.id]));
+      layer.draw(space, { ...frame, moment: { ...stateAt(0), systemId: 'another' } });
+      expect(layer.heart(base.id)?.visible).toBe(true);
+      layer.dispose();
+    });
   });
 });

@@ -21,6 +21,8 @@ export const VOYAGE_READS: ReadonlySet<string> = new Set([
   '/v1/experience/region/preview',
   '/v1/universe/formation/read',
   '/v1/universe/places/groups/read',
+  // The moment a star becomes a galaxy: what waits (a read). Its claim and finish are the person's one deliberate writes.
+  '/v1/universe/galaxy-moments/read',
   '/v1/rooms/stations',
   // The app's own notices: the banner reads them on every screen (D-494).
   '/v1/notices/read',
@@ -108,6 +110,12 @@ export interface VoyageOptions {
    * and CI region 4 to CI region 7 are facets of the first (planets of its star).
    */
   readonly galaxy?: boolean;
+  /**
+   * With `groups` and `galaxy`: CI system 0's moment (the star it was becoming a galaxy) waits for the person. The moments read
+   * lists it until a finish is sent, a claim is granted once, and a finish is recorded as asked; after that the read lists
+   * nothing, as the server's does, so a reload does not play it again. Without it the read lists nothing.
+   */
+  readonly moment?: boolean;
 }
 
 /** The ids of the fixture's three systems, as the groups read and the map name them. */
@@ -129,6 +137,52 @@ const GROUP_FIXTURE = {
     { systemId: GROUP_FIXTURE_SYSTEMS[2], clusterId: fixtureId(60_021) },
   ],
 } as const;
+
+/** The galaxy whose moment waits in the fixture (`VoyageOptions.moment`): CI system 0. */
+const MOMENT_SYSTEM = GROUP_FIXTURE_SYSTEMS[0];
+const MOMENT_SCOPE = { universeId: fixtureAccount.universeId, privacyEpoch: 1 } as const;
+const MOMENT_AT = '2026-12-01T10:00:00.000Z';
+const MOMENT_CLAIM = {
+  id: fixtureId(70_001),
+  at: '2026-12-14T09:00:00.000Z',
+  until: '2026-12-14T09:00:30.000Z',
+} as const;
+
+/** What the server answers to the moments' read, claim and finish; `waiting` says whether CI system 0's moment still waits. */
+function momentReply(path: string, body: Record<string, unknown>, waiting: boolean): unknown {
+  const base = { version: 'galaxy-moment.v1', scope: MOMENT_SCOPE };
+  if (path.endsWith('/read'))
+    return {
+      ...base,
+      readId: body['readId'],
+      recordedAt: MOMENT_AT,
+      awaiting: waiting ? [{ systemId: MOMENT_SYSTEM, formedAt: MOMENT_AT }] : [],
+    };
+  if (path.endsWith('/claim'))
+    return {
+      ...base,
+      systemId: body['systemId'],
+      recordedAt: MOMENT_CLAIM.at,
+      ...(waiting && body['systemId'] === MOMENT_SYSTEM
+        ? {
+            outcome: 'claimed',
+            claimId: MOMENT_CLAIM.id,
+            claimedAt: MOMENT_CLAIM.at,
+            expiresAt: MOMENT_CLAIM.until,
+            replayed: false,
+          }
+        : { outcome: 'not_claimed', reason: 'finished' }),
+    };
+  return {
+    ...base,
+    systemId: body['systemId'],
+    claimId: body['claimId'],
+    recordedAt: MOMENT_CLAIM.at,
+    requestedDisposition: body['disposition'],
+    disposition: body['disposition'],
+    outcome: 'recorded',
+  };
+}
 
 /**
  * Stamps each frame the scene draws with the time the browser gave its animation-frame callback (the stamp the 30 fps
@@ -302,6 +356,8 @@ export async function openVoyage(page: Page, paths: string[], options: VoyageOpt
   await page.route('**/auth/session', (route) =>
     route.fulfill({ json: { account: fixtureAccount, client: 'web', expiresAt: '2099-10-21T00:00:00.000Z' } }),
   );
+  // The person's moments, as the server keeps them: one waits until it is finished on this device.
+  let momentFinished = false;
   await page.route('**/v1/**', (route) => {
     const path = new URL(route.request().url()).pathname;
     const body = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
@@ -315,6 +371,11 @@ export async function openVoyage(page: Page, paths: string[], options: VoyageOpt
         },
       });
     if (!isInboxPath(path) || path === '/v1/rooms/stations') paths.push(path);
+    if (path.startsWith('/v1/universe/galaxy-moments/')) {
+      const reply = momentReply(path, body, options.moment === true && !momentFinished);
+      if (path.endsWith('/finish')) momentFinished = true;
+      return route.fulfill({ json: reply });
+    }
     if (path === '/v1/rooms/stations') return route.fulfill({ json: world.reply(path, body) });
     if (isInboxPath(path)) return route.fulfill({ json: emptyInbox(path, body, fixtureAccount.accountId) });
     if (path.endsWith('/region/preview'))

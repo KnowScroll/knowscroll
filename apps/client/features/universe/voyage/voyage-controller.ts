@@ -55,6 +55,7 @@ import type {
   UniverseOnScreen,
   VoyageControl,
   VoyageFrame,
+  GalaxyMomentRun,
   VoyageGalaxies,
   VoyageGroups,
   VoyagePlanet,
@@ -526,6 +527,11 @@ export interface VoyageController {
    */
   readonly setLit: (id: string | null) => void;
   /**
+   * The moment of promotion that plays now (`galaxy-moment-stage.tsx`), or null once it is over: the driver plays it where the
+   * camera rests at that galaxy's stop. Set as it starts and ends, not on every render, so a render never takes it away.
+   */
+  readonly setGalaxyMoment: (run: GalaxyMomentRun | null) => void;
+  /**
    * A pointer came down on the stage (the web's own `pointerdown`, which a mouse button sends where the responder's
    * touch start does not): what the wheel or a pinch was still to move is ended, as any new touch ends it.
    */
@@ -701,6 +707,7 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     globeRoom: first.globeRoom ?? null,
     placeGroups: first.placeGroups ?? null,
     galaxyWorlds: first.galaxyWorlds ?? null,
+    galaxyMoment: null,
     // Where play is offered the motes exist from the first frame, so the driver builds them with the scene.
     starPlay: null,
     motes: first.play === true ? { stir: null } : null,
@@ -723,7 +730,9 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       const targets = targetsOf(anchors);
       const bounds = shipBoundsOf(frame.size, desktop);
       // A pinch moves the camera under the ship, so it goes, as it does for a flight (the prototype's `zoomBusy`).
-      const away = frame.flying || pinch.pinching();
+      // The ship stays out of the way of the moment's sentences, until its last has gone.
+      const away =
+        frame.flying || pinch.pinching() || (control.galaxyMoment !== null && control.galaxyMoment !== undefined);
       // On the ground the ship is always landed: it stands over its region while that is on screen, else at its spot.
       const ground = inputs.target.stop === 'ground';
       let home: ShipHome;
@@ -1290,6 +1299,8 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
         return;
     }
   };
+  /** The moment a star becomes a galaxy is playing and has not reached the galaxy (`setGalaxyMoment`): the stage takes no touch or key of its own meanwhile. */
+  const momentOn = (): boolean => control.galaxyMoment?.live() === true;
   const feed = (fingers: readonly Finger[]) => {
     const gestures = touches.update(
       fingers,
@@ -1307,12 +1318,16 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     onStartShouldSetPanResponderCapture: (event) => {
       // Any finger on the stage, a name's or the rail's as well, ends what is still to move: no stop changes under it.
       stopMoving();
+      // The moment a star becomes a galaxy is on: its Skip chip and its tap area are the stage's only touch, and a ship parked
+      // under them must not take the finger (it would open its sheet over the moment).
+      if (momentOn()) return false;
       if (event.nativeEvent.touches.length >= 2) return true;
       const at = local(event);
       return pickShip(ship, at.x, at.y);
     },
     onMoveShouldSetPanResponderCapture: (event, gesture) =>
-      event.nativeEvent.touches.length >= 2 || Math.abs(gesture.dx) + Math.abs(gesture.dy) > DRAG_START,
+      !momentOn() &&
+      (event.nativeEvent.touches.length >= 2 || Math.abs(gesture.dx) + Math.abs(gesture.dy) > DRAG_START),
     onPanResponderGrant: (event) => {
       const start = startOfTouch(event);
       downAt = start?.at ?? null;
@@ -1601,6 +1616,8 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       wheelTimer = setTimeout(restWheel, WHEEL_REST_MS);
     },
     key(name) {
+      // The moment a star becomes a galaxy is on: the keys are not the stage's (Escape is Back's, which skips it).
+      if (momentOn()) return false;
       if (!MODIFIER_KEYS.has(name)) stopMoving();
       const { session, view } = inputs;
       const at = centre();
@@ -1674,6 +1691,9 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       if (control.lit === id) return;
       control.lit = id;
       redrawStill();
+    },
+    setGalaxyMoment(run) {
+      control.galaxyMoment = run;
     },
     skip() {
       control.skips += 1;

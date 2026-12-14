@@ -5,7 +5,7 @@ import { universe } from '@knowscroll/design-tokens';
 import { Text, useDisplay } from '@knowscroll/ui';
 import { useDocumentTitle } from '../../platform/document-title';
 import type { Vec3 } from '../universe/space/camera-rig';
-import { lerp, smooth } from '../universe/space/paint';
+import { clamp, lerp, smooth } from '../universe/space/paint';
 import type { SpaceFailure } from '../universe/space/space-surface';
 import { flightAt, type FlightPlan } from '../universe/voyage/flight';
 import { HEART, planFallIn, runAt, type FallRun, type FallStep } from '../universe/voyage/galaxy/fall-run';
@@ -15,6 +15,9 @@ import { FIRST_LOOK, type Look } from '../universe/voyage/galaxy/inside-field';
 import { useGalaxyFall, type FallExit } from '../universe/voyage/galaxy/use-galaxy-fall';
 import { lightNameShare, planetNameShare, thrustStep } from '../universe/voyage/galaxy/galaxy-look';
 import type { GalaxyAnchor, GalaxyFrame, GalaxyWorld } from '../universe/voyage/galaxy/galaxy-renderer';
+import { MOMENT_TAIL } from '../universe/voyage/galaxy/galaxy-moment';
+import { MOMENT_LEAD, useGalaxyMoment } from '../universe/voyage/galaxy/galaxy-moment-play';
+import { MomentCaption, MomentSkip } from '../universe/voyage/galaxy/galaxy-moment-parts';
 import { GALAXY_TURN_PER_POINT, GALAXY_TURN_RATE, starSlot } from '../universe/voyage/galaxy/galaxy-shape';
 import { GalaxyStage, type GalaxyStageDraw } from '../universe/voyage/galaxy/galaxy-stage';
 import {
@@ -22,6 +25,7 @@ import {
   galaxyDistances,
   leanFor,
   placeOnGalaxy,
+  formerStarDistance,
   planetOnDisc,
   sameTarget,
   SCALE_A,
@@ -43,6 +47,8 @@ import { useStageKeys } from '../universe/voyage/use-stage-keys';
 import { readFallParams, fallFilmSeconds } from './galaxy-gallery-fall-params';
 import { sampleGalaxy, type GalaxyFixture } from './galaxy-gallery-fixtures';
 import { readGalaxyParams, type NamedStop } from './galaxy-gallery-params';
+import { MomentReplay, momentWords } from './galaxy-moment-review';
+import { readMomentParams } from './galaxy-moment-params';
 import { insideStarsOf } from './galaxy-gallery-questions';
 import { PlaceButton, PlainGalaxy, ThrustVignette, WrittenNames, type ShownPlace } from './galaxy-gallery-parts';
 
@@ -200,17 +206,26 @@ declare global {
  * `stop`, `star`, `planet`, `scale=b` (the prototype's ratio, for comparison), `t` (a still at that time), `turn`,
  * `card=1`, `gl=0` (the plain list), `readout=1` (the frame numbers), `from` with `q` (a still part way through a flight)
  * or `film=1` (stepped through time from the browser, for clips).
+ *
+ * `moment=1` plays the moment a star becomes a galaxy as the page opens (#984; `galaxy-moment-params.ts`,
+ * `voyage/galaxy/galaxy-moment-play.ts`): a tap, Escape or the Skip chip goes to its end, and under reduced motion it is two stills.
+ * `stars=3|4|6` sets how many stars the galaxy has.
  */
 export function GalaxyGalleryPage() {
   const raw = useLocalSearchParams<Record<string, string>>();
   const params = readGalaxyParams(raw);
+  const { moment: momentWanted, stars: starCount, skip: skipAfter } = readMomentParams(raw);
   const fallParams = readFallParams(raw);
-  const fixture = useMemo(() => sampleGalaxy(), []);
+  const fixture = useMemo(() => sampleGalaxy(starCount), [starCount]);
   useDocumentTitle(`${fixture.name} · KnowScroll`);
   const { reducedMotion } = useDisplay();
   const motion = !reducedMotion;
   const scale = params.scale === 'b' ? SCALE_B : SCALE_A;
-  const world: GalaxyWorld = useMemo(() => ({ ...fixture, scale }), [fixture, scale]);
+  // The star it was is built only where the moment is played.
+  const world: GalaxyWorld = useMemo(() => {
+    const { before, ...galaxy } = fixture;
+    return { ...galaxy, scale, ...(momentWanted ? { before } : {}) };
+  }, [fixture, scale, momentWanted]);
 
   const [size, setSize] = useState({ width: 390, height: 844 });
   const onLayout = (event: LayoutChangeEvent): void => {
@@ -251,6 +266,18 @@ export function GalaxyGalleryPage() {
   const fallStill = fallParams !== null && params.q !== null && !params.film;
   const playing = motion && params.t === null && !fixedFlightWanted && !params.film && params.gl && !fallStill;
   const stillT = params.film ? FILM_START + filmT : (params.t ?? FILM_START);
+  /** The moment a star becomes a galaxy (#984), where the address asks for one; null otherwise. */
+  const play = useGalaxyMoment({
+    play: momentWanted,
+    before: fixture.before,
+    shape: fixture.shape,
+    scale,
+    reducedMotion,
+    openedAt: FILM_START,
+    skipAfter,
+  });
+  const momentShown = play?.last();
+  const momentOn = momentShown !== undefined && !momentShown.done;
 
   const turnAt = useCallback(
     (t: number) => fixture.shape.phase + turnByHand + dragTurn + (motion ? GALAXY_TURN_RATE * t : 0),
@@ -352,9 +379,16 @@ export function GalaxyGalleryPage() {
       let distance: number;
       let heldAt: number;
       let flying = false;
+      const forming = play?.at(t);
       // The fall holds the camera from the flight in until the jet is over.
       const held = fallCameraAt(t, places);
-      if (held !== null) {
+      if (forming !== undefined && !forming.done) {
+        // The moment a star becomes a galaxy: the camera is the moment's, from the star's stop to the galaxy's.
+        focus = places.galaxy;
+        distance = Math.exp(lerp(Math.log(formerStarDistance(size)), Math.log(distances.galaxy), forming.camera));
+        heldAt = lerp(STOPS.star.heldAt, STOPS.galaxy.heldAt, clamp(forming.camera));
+        flying = true;
+      } else if (held !== null) {
         focus = held.camera.focus;
         distance = held.camera.distance;
         heldAt = STOPS.galaxy.heldAt;
@@ -377,7 +411,7 @@ export function GalaxyGalleryPage() {
         distance = link.distance;
         heldAt = STOPS[ladderStop(resting.stop)].heldAt;
       }
-      const dt = lastT.current === null ? 0 : Math.min(0.1, Math.max(0, t - lastT.current));
+      const dt = lastT.current === null || play?.cut() === true ? 0 : Math.min(0.1, Math.max(0, t - lastT.current));
       lastT.current = t;
       camera.current = { t, focus, distance };
       // Near a planet (the one flown to or from, or the one you are at), the camera turns toward its day side.
@@ -405,9 +439,10 @@ export function GalaxyGalleryPage() {
         turn: turnAt(t) + (held?.turn ?? 0),
         distances,
         ...(dayside === undefined ? {} : { dayside }),
+        ...(forming === undefined ? {} : { moment: forming }),
       };
     },
-    [placesAt, target, flight, distances, motion, turnAt, fallCameraAt],
+    [placesAt, target, flight, distances, motion, turnAt, fallCameraAt, play, size],
   );
 
   const lastDraw = useRef<{ atMs: number; t: number; logDistance: number } | null>(null);
@@ -419,7 +454,9 @@ export function GalaxyGalleryPage() {
       const now = camera.current;
       const logDistance = Math.log(now?.distance ?? 1);
       lastDraw.current = { atMs: draw.atMs, t: draw.t, logDistance };
-      const flying = flight !== null && draw.t >= flight.startedAt && draw.t - flight.startedAt < flight.plan.seconds;
+      const flying =
+        (flight !== null && draw.t >= flight.startedAt && draw.t - flight.startedAt < flight.plan.seconds) ||
+        play?.last()?.done === false;
       if (previous !== null) {
         const dt = draw.t - previous.t;
         if (dt > 0)
@@ -442,7 +479,7 @@ export function GalaxyGalleryPage() {
         setFlight(null);
       }
     },
-    [flight, liveFlight, playing, reducedMotion, target, fallNoteGap, fallMoment, fallTick],
+    [flight, liveFlight, playing, reducedMotion, target, fallNoteGap, fallMoment, fallTick, play],
   );
   // Film mode: the frame is on the screen, the fall's marks over it too, once this commit's effects have run.
   useEffect(() => {
@@ -462,12 +499,15 @@ export function GalaxyGalleryPage() {
         : fixedFlight === null
           ? 8
           : FILM_LEAD + fixedFlight.plan.seconds + 0.8;
-  }, [params.film, fixedFlight, fixedFall, fallParams]);
+    // A moment is filmed to the end of its caption.
+    if (play !== null) window.__galaxyFilm.seconds = MOMENT_LEAD + play.plan.seconds + MOMENT_TAIL + 0.3;
+  }, [params.film, fixedFlight, fixedFall, fallParams, play]);
 
   /** Goes to `to`: a flight from where the camera is, or a cut under reduced motion. */
   const go = useCallback(
     (to: GalaxyTarget) => {
       setNote(null);
+      if (play?.last()?.done === false) return;
       if (sameTarget(to, target) && flight === null) return;
       const from = flight?.to ?? target;
       setTarget(to);
@@ -480,7 +520,7 @@ export function GalaxyGalleryPage() {
       }
       setFlight(flightTo(from, to, now, placesAt(now.t), distances, seen.current.has(targetKey(to))));
     },
-    [target, flight, motion, placesAt, distances],
+    [target, flight, motion, placesAt, distances, play],
   );
 
   // `from` alone: once the first frame is drawn, the camera leaves for `stop`.
@@ -491,6 +531,11 @@ export function GalaxyGalleryPage() {
   }, [frame, go, params.at, fixture]);
 
   const back = useCallback(() => {
+    // Escape never cancels the promotion (the galaxy already exists): while the moment plays it goes to its end.
+    if (play?.last()?.done === false) {
+      play.skip();
+      return;
+    }
     if (fallBack()) return;
     if (card) {
       setCard(false);
@@ -498,7 +543,7 @@ export function GalaxyGalleryPage() {
     }
     const up = stepOut(target);
     if (up !== null) go(up);
-  }, [card, target, go, fallBack]);
+  }, [card, target, go, fallBack, play]);
 
   const anchors = useMemo(() => frame?.drawn.anchors ?? [], [frame]);
   /** The star (or a planet of the star you are at) nearest the middle of the screen, for `+`. */
@@ -532,6 +577,7 @@ export function GalaxyGalleryPage() {
   const screen = useCallback(() => root.current as unknown as HTMLElement | null, []);
   const take = useCallback(
     (key: string): boolean => {
+      if (play?.last()?.done === false) return false;
       if (fallKey(key)) return true;
       // While you fall, or are inside, the keys that move a stop or turn the galaxy are not for it.
       if (fallRun !== null) return false;
@@ -551,7 +597,7 @@ export function GalaxyGalleryPage() {
       else return false;
       return true;
     },
-    [target, nearest, go, turnable, turn, fallKey, fallRun],
+    [target, nearest, go, turnable, turn, fallKey, fallRun, play],
   );
   useStageKeys(take, params.gl && failure === null, screen);
   // Escape is Back's, not the stage's (`stage-keys.ts` leaves it): heard only inside this screen, as the stage's keys are.
@@ -580,17 +626,17 @@ export function GalaxyGalleryPage() {
       setDragTurn(0);
     };
     return PanResponder.create({
-      onMoveShouldSetPanResponder: (_event, gesture) => turnable && Math.abs(gesture.dx) > 6,
+      onMoveShouldSetPanResponder: (_event, gesture) => turnable && !momentOn && Math.abs(gesture.dx) > 6,
       onPanResponderMove: (_event, gesture) => setDragTurn(gesture.dx * GALAXY_TURN_PER_POINT),
       onPanResponderRelease: (_event, gesture) => lift(gesture.dx),
       onPanResponderTerminate: (_event, gesture) => lift(gesture.dx),
     });
-  }, [turnable, turn]);
+  }, [turnable, turn, momentOn]);
 
   // Until a flight leaves, the header still names where you are.
   const leaving = flight !== null && frame !== null && frame.t < flight.startedAt;
   const heading = leaving ? flight.from : (flight?.to ?? target);
-  const words = fall.wordsFor(fixture) ?? wordsAt(heading, fixture);
+  const words = momentOn ? momentWords(momentShown, fixture) : (fall.wordsFor(fixture) ?? wordsAt(heading, fixture));
   const rail = railOf(ladderStop(target.stop), {
     otherUniverses: false,
     ground: true,
@@ -603,7 +649,7 @@ export function GalaxyGalleryPage() {
     else if ((stop === 'planet' || stop === 'ground') && target.star !== null)
       go({ stop, star: target.star, planet: target.planet ?? 0 });
   };
-  const redraw = `${target.stop}|${target.star ?? ''}|${target.planet ?? ''}|${(turnByHand + dragTurn).toFixed(4)}|${size.width}x${size.height}|${card ? 1 : 0}|${fall.run === null ? 0 : 1}`;
+  const redraw = `${target.stop}|${target.star ?? ''}|${target.planet ?? ''}|${(turnByHand + dragTurn).toFixed(4)}|${size.width}x${size.height}|${card ? 1 : 0}|${fall.run === null ? 0 : 1}|${play?.still ?? ''}`;
 
   if (!params.gl || failure !== null) return <PlainGalaxy fixture={fixture} failure={failure} />;
 
@@ -621,7 +667,7 @@ export function GalaxyGalleryPage() {
     frame === null || falling
       ? []
       : anchors.map((anchor) => ({ anchor, share: nameShare(anchor, frame, inside, restShare) }));
-  const buttons = flying || falling ? [] : anchors.filter((anchor) => buttonShown(anchor, target, fixture));
+  const buttons = flying || falling || momentOn ? [] : anchors.filter((anchor) => buttonShown(anchor, target, fixture));
   const press = (anchor: GalaxyAnchor): void => {
     if (anchor.kind === 'galaxy') go({ stop: 'galaxy', star: null });
     else if (anchor.kind === 'heart') {
@@ -704,7 +750,7 @@ export function GalaxyGalleryPage() {
           </Text>
         ) : null}
       </View>
-      {falling ? null : <LevelRail stops={rail} height={size.height} desktop={desktop} onGo={onRail} />}
+      {falling || momentOn ? null : <LevelRail stops={rail} height={size.height} desktop={desktop} onGo={onRail} />}
       {flying && liveFlight !== null ? (
         // A tap during a flight skips it: the camera is there at once.
         <Pressable
@@ -717,6 +763,11 @@ export function GalaxyGalleryPage() {
           testID="galaxy-skip"
         />
       ) : null}
+      {momentShown !== undefined && momentShown.caption.line !== 0 ? (
+        <MomentCaption line={momentShown.caption.line} opacity={momentShown.caption.opacity} subject={fixture.name} />
+      ) : null}
+      {play !== null && momentOn ? <MomentSkip onSkip={play.skip} reducedMotion={reducedMotion} /> : null}
+      {play !== null && !momentOn && frame !== null ? <MomentReplay onReplay={play.replay} /> : null}
       {note === null ? null : (
         <View style={styles.note} accessibilityLiveRegion="polite">
           <Text variant="label" color={universe.focus}>
@@ -737,13 +788,15 @@ export function GalaxyGalleryPage() {
       ) : null}
       {desktop && !card ? (
         <Text variant="label" color={universe.label2} style={styles.hints} testID="galaxy-hints">
-          {fallMoment?.step === 'inside'
-            ? 'Drag, ← → ↑ ↓ or J L I K look round · Esc leaves overhead'
-            : falling
-              ? 'Tap or Enter goes ahead · Esc goes back'
-              : turnable
-                ? 'Drag turns · ← → or J L turn · + − one stop · Esc back up'
-                : '+ − one stop · Esc back up'}
+          {momentOn
+            ? 'Tap or Esc goes straight to the galaxy'
+            : fallMoment?.step === 'inside'
+              ? 'Drag, ← → ↑ ↓ or J L I K look round · Esc leaves overhead'
+              : falling
+                ? 'Tap or Enter goes ahead · Esc goes back'
+                : turnable
+                  ? 'Drag turns · ← → or J L turn · + − one stop · Esc back up'
+                  : '+ − one stop · Esc back up'}
         </Text>
       ) : null}
       {params.readout && frame !== null ? (
