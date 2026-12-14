@@ -447,9 +447,7 @@ describe('the inside, where the real data gives no question', () => {
       back: 'Machine learning',
     });
     expect(m.view.queryByText(/only questions/i)).toBeNull();
-    expect(
-      m.view.getByText('Inside the black hole of Machine learning. Drag to look round; the way out is overhead.'),
-    ).toBeTruthy();
+    expect(m.view.getByText('Drag to look round; the way out is overhead.')).toBeTruthy();
     expect(m.view.getByTestId('galaxy-fall-way-out')).toBeTruthy();
   });
 });

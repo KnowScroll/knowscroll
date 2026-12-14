@@ -43,10 +43,8 @@ describe('the words inside', () => {
     );
   });
 
-  it('claims no question where none is written: it says where you are and what to do', () => {
-    expect(insideNote('Machine learning', false)).toBe(
-      'Inside the black hole of Machine learning. Drag to look round; the way out is overhead.',
-    );
+  it('is the gallery’s note without its sentence about questions where none is written: it does not repeat the header', () => {
+    expect(insideNote('Machine learning', false)).toBe('Drag to look round; the way out is overhead.');
     expect(insideQuestions([{ id: 'a', name: 'A', question: null }])).toEqual([]);
   });
 });
