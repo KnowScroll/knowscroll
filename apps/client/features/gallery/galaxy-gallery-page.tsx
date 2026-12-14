@@ -721,6 +721,7 @@ export function GalaxyGalleryPage() {
           smearFrom={galaxyCanvas}
           smear={fallParams?.smear ?? true}
           flat={fall.flat}
+          keepShaderBuffer
           onSkip={fall.skip}
           onLeave={fall.leave}
           onShaderFailure={fall.onShaderFailure}

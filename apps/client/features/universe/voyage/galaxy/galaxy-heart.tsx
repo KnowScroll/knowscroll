@@ -3,7 +3,8 @@
  * while the hole is small, and its card. Shared by the gallery page and the Universe's stage, so both say the same thing. The
  * hole is a button of 48 points at least, never a raycast; the card is a dialog the keys leave alone (`stage-keys.ts`).
  */
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, type ComponentRef } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { universe } from '@knowscroll/design-tokens';
 import { Text } from '@knowscroll/ui';
 import type { HeartOnScreen } from '../voyage-control';
@@ -83,8 +84,17 @@ export function HoleCard({
   /** Begins the fall into the hole; absent where it cannot be played, and then "Fall in" is not shown. */
   readonly onFall?: () => void;
 }) {
+  // The card takes the keyboard as it opens, and again as it comes back from a fall (Back before the plunge): the button that had it
+  // is gone, and a dialog that holds the keys must hold the focus too (the keys are heard only from inside the screen).
+  const card = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    (card.current as unknown as HTMLElement | null)?.focus?.();
+  }, []);
   return (
     <View
+      ref={card}
+      tabIndex={-1}
       style={[styles.card, inStack ? styles.inStack : null]}
       role="dialog"
       aria-modal

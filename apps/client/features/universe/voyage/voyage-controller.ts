@@ -1592,6 +1592,9 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       origin = { x, y };
     },
     wheel(deltaY, deltaMode = 0, ctrlKey = false) {
+      // A fall into a black hole or the moment a star becomes a galaxy is on: a notch or a trackpad's pinch is no stop's to take
+      // (one would leave the heart and drop the fall), and nothing the wheel was following is left to move.
+      if (momentOn() || fallOn()) return;
       // Under reduced motion the camera follows nothing: a notch moves one stop, and the wheel then rests.
       if (inputs.reducedMotion) {
         if (wheelResting || deltaY === 0) return;

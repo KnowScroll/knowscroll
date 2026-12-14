@@ -89,7 +89,7 @@ describe('where down goes from a galaxy', () => {
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
 
-function stageAt(target: VoyageTarget, heart = false) {
+function stageAt(target: VoyageTarget, heart = false, reducedMotion = false) {
   const calls: string[] = [];
   const session = {
     focus: (id: string) => (calls.push(`focus ${id}`), true),
@@ -109,7 +109,7 @@ function stageAt(target: VoyageTarget, heart = false) {
     turn: { x: 0, y: 0 },
     planet: null,
     siblings: [],
-    reducedMotion: false,
+    reducedMotion,
     universeFocus: {} as VoyageInputs['universeFocus'],
     systemFocus: () => undefined,
     outer,
@@ -230,6 +230,50 @@ describe('the fall into a black hole, as the controller holds it', () => {
     state.live = false;
     expect(heart.controller.key('-')).toBe(true);
     expect(heart.outer.getState().heart).toBe(false);
+  });
+});
+
+describe('the wheel and a trackpad’s pinch, while a fall runs or the moment plays', () => {
+  const fall = (live: () => boolean): GalaxyFallRun => ({
+    systemId: 'g',
+    at: () => null,
+    drawn: () => undefined,
+    snapshot: () => undefined,
+    key: () => false,
+    live,
+  });
+
+  it('are the stage’s no more during a fall: a notch does not leave the heart and drop the fall, and one that comes after it does', () => {
+    const heart = stageAt(at('galaxy', { heart: true }), true);
+    const state = { live: true };
+    heart.controller.setGalaxyFall(fall(() => state.live));
+    heart.controller.wheel(100);
+    // A trackpad's pinch is the wheel with Ctrl held.
+    heart.controller.wheel(-100, 0, true);
+    heart.controller.wheel(100, 0, true);
+    expect(heart.outer.getState().heart).toBe(true);
+    expect(heart.calls).toEqual([]);
+    state.live = false;
+    heart.controller.wheel(100);
+    expect(heart.outer.getState().heart).toBe(false);
+  });
+
+  it('are the stage’s no more while the moment plays, and are again once it has reached the galaxy', () => {
+    const galaxy = stageAt(at('galaxy'));
+    const state = { live: true };
+    galaxy.controller.setGalaxyMoment({ systemId: 'g', at: () => undefined, cut: () => false, live: () => state.live });
+    galaxy.controller.wheel(-100);
+    expect(galaxy.calls).toEqual([]);
+    state.live = false;
+    galaxy.controller.wheel(-100);
+    expect(galaxy.calls).toEqual(['focus t1']);
+  });
+
+  it('are not the stage’s under reduced motion either, during a fall', () => {
+    const heart = stageAt(at('galaxy', { heart: true }), true, true);
+    heart.controller.setGalaxyFall(fall(() => true));
+    heart.controller.wheel(100);
+    expect(heart.outer.getState().heart).toBe(true);
   });
 });
 

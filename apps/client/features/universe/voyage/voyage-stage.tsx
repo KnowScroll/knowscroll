@@ -71,7 +71,7 @@ import {
 import { usePlaceGroups } from './groups/use-place-groups';
 import { galaxyAnchorNamed, galaxyWorldsOf, type GalaxyWorldData } from './galaxy/galaxy-data';
 import { HeartMark } from './galaxy/galaxy-heart';
-import { galaxyAtHeart, GalaxyFallDoorContext, useFallDoorState } from './galaxy/galaxy-fall-door';
+import { galaxyAtHeart, GalaxyFallDoorContext, heartPressable, useFallDoorState } from './galaxy/galaxy-fall-door';
 import { GalaxyFallStage } from './galaxy/galaxy-fall-stage';
 import { galaxyAtStop } from './galaxy/galaxy-moment-flow';
 import { GalaxyMomentLayer } from './galaxy/galaxy-moment-stage';
@@ -714,11 +714,14 @@ export function VoyageStage({
       {/* A galaxy's black hole: its button at the galaxy and the heart (its card is the surface's, at the heart). Nothing is raycast. */}
       {outer !== null &&
       galaxyAt !== null &&
-      stop === 'galaxy' &&
       heartAt !== null &&
-      heartAt.visible &&
-      !flying &&
-      !fallState.running ? (
+      heartPressable({
+        atGalaxyStop: stop === 'galaxy',
+        drawn: heartAt.visible,
+        flying,
+        fallRunning: fallState.running,
+        momentUp,
+      }) ? (
         <HeartMark heart={heartAt} onOpen={openHeart} />
       ) : null}
       {/* The moment a star becomes a galaxy: its caption and Skip chip, over the names and under the rail. Nothing without the scope. */}
@@ -749,6 +752,7 @@ export function VoyageStage({
           desktop={desktop}
           reducedMotion={state.reducedMotion}
           lift={room?.floor ?? 0}
+          onFocusBack={focusStage}
           onRun={controller.setGalaxyFall}
           onLeaveHeart={outer.leaveHeart}
         />

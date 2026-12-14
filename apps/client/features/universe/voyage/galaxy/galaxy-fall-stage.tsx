@@ -68,6 +68,7 @@ export function GalaxyFallStage({
   desktop,
   reducedMotion,
   lift,
+  onFocusBack,
   onRun,
   onLeaveHeart,
 }: {
@@ -87,6 +88,8 @@ export function GalaxyFallStage({
   readonly reducedMotion: boolean;
   /** How far the screen's own bottom chrome (the tab bar) takes from the stage's bottom: the fall's buttons stand above it. */
   readonly lift: number;
+  /** Gives the keyboard back to the stage when the fall's layer, which had it, goes by the way out (the keys are heard only from inside the screen). */
+  readonly onFocusBack: () => void;
   /** Hands the driver the fall as the layer is there, and null as it goes (`VoyageController.setGalaxyFall`). */
   readonly onRun: (run: GalaxyFallRun | null) => void;
   /** The way out: the person leaves the heart for the galaxy (`OuterStop.leaveHeart`). */
@@ -127,6 +130,15 @@ export function GalaxyFallStage({
   const toldAt = useRef<number | null>(null);
   const pending = useRef(false);
   const snapshot = useRef<HTMLCanvasElement | null>(null);
+  /** Frees the smear's 2D canvas (its backing store is as big as the Universe's own canvas). */
+  const freeSnapshot = useCallback((): void => {
+    const copy = snapshot.current;
+    if (copy === null) return;
+    copy.width = 0;
+    copy.height = 0;
+    snapshot.current = null;
+    setSmearFrom(null);
+  }, []);
 
   const fall = useGalaxyFall({
     fixed: null,
@@ -149,15 +161,21 @@ export function GalaxyFallStage({
     // Out through the jet: the person leaves the heart and the stage's own flight carries the camera to the galaxy. Back before the
     // plunge stays at the hole stop (the driver flies the camera back there).
     onExit: (exit: FallExit) => {
-      if (exit.to.stop === 'galaxy') onLeaveHeart();
+      // The smear's canvas is of this fall: freed with it.
+      freeSnapshot();
+      if (exit.to.stop === 'galaxy') {
+        onLeaveHeart();
+        // The layer that had the keyboard is going: the keys must still be heard, so the stage takes it back.
+        onFocusBack();
+      }
     },
   });
   const { run: fallRun } = fall;
 
   // What the driver and the door ask of the fall at each moment, answered from the latest render (a frame never renders the stage).
-  const latest = useRef({ fall, resting, blocked, momentUp, reducedMotion, galaxy, flashSince: fall.flashSince });
+  const latest = useRef({ fall, at, resting, blocked, momentUp, reducedMotion, galaxy, flashSince: fall.flashSince });
   useEffect(() => {
-    latest.current = { fall, resting, blocked, momentUp, reducedMotion, galaxy, flashSince: fall.flashSince };
+    latest.current = { fall, at, resting, blocked, momentUp, reducedMotion, galaxy, flashSince: fall.flashSince };
   });
 
   /** Begins now (the camera rests at the heart and a frame has been drawn there). */
@@ -172,7 +190,8 @@ export function GalaxyFallStage({
 
   const press = useCallback((): void => {
     const now = latest.current;
-    if (now.fall.run !== null || now.blocked || now.momentUp) return;
+    // Not at a heart, covered, or a moment up: a press that cannot begin is not kept, so it never begins later by itself.
+    if (now.at === null || now.fall.run !== null || now.blocked || now.momentUp) return;
     // Under reduced motion no flight is flown, so the camera is always at rest.
     if ((now.resting || now.reducedMotion) && lastT.current !== null && lastHeart.current !== null) start();
     else pending.current = true;
@@ -244,6 +263,18 @@ export function GalaxyFallStage({
     onRun(control);
     return () => onRun(null);
   }, [control, onRun]);
+
+  // The stage going frees the smear's canvas too.
+  useEffect(
+    () => () => {
+      const copy = snapshot.current;
+      if (copy === null) return;
+      copy.width = 0;
+      copy.height = 0;
+      snapshot.current = null;
+    },
+    [],
+  );
 
   // The door: the card's "Fall in" and Back and Escape reach the fall here, and the surface is told whether one runs.
   useEffect(() => {

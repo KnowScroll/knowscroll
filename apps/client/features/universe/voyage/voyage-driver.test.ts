@@ -1478,6 +1478,78 @@ describe('the fall into a black hole, in your own universe (#983)', () => {
     expect(flown.at(-1)).toBeGreaterThan(rest * 10);
   });
 
+  /** A renderer that takes any call, and counts the draws: the sky pass uses more of it than a unit test of the camera needs. */
+  function drawingRenderer(draws: { count: number }): THREE.WebGLRenderer {
+    return new Proxy(
+      {},
+      {
+        get: (_target, name) => {
+          if (name === 'render') return () => void (draws.count += 1);
+          if (name === 'getDrawingBufferSize') return (into: THREE.Vector2) => into.set(size.width, size.height);
+          if (name === 'getSize') return (into: THREE.Vector2) => into.set(size.width, size.height);
+          if (name === 'getPixelRatio') return () => 1;
+          if (name === 'info') return { programs: [] };
+          return () => null;
+        },
+      },
+    ) as unknown as THREE.WebGLRenderer;
+  }
+
+  it('draws nothing of the galaxy while the fall covers it, and draws it again once it does not', () => {
+    const { r, rest } = atHeart();
+    const draws = { count: 0 };
+    const renderer = drawingRenderer(draws);
+    let covered = false;
+    const fall = fallOf(() => 0.5, rest);
+    fall.at.mockImplementation(() => ({ distance: rest * 0.5, turn: 0, flying: false, covered, snapshot: false }));
+    r.control.galaxyFall = fall.run;
+    const drawsOf = (cover: boolean): number => {
+      covered = cover;
+      r.step();
+      const before = draws.count;
+      r.driver.drawScene?.(renderer, r.space, size);
+      return draws.count - before;
+    };
+    expect(drawsOf(false)).toBeGreaterThan(0);
+    expect(drawsOf(true)).toBe(0);
+    expect(drawsOf(false)).toBeGreaterThan(0);
+  });
+
+  it('keeps what the fall turned the galaxy by after it: the stars stand where the turn put them once the camera is out at the galaxy', () => {
+    const draws = { count: 0 };
+    const renderer = drawingRenderer(draws);
+    const starsAfterFallTurning = (turn: number): number[] => {
+      const { r, rest } = atHeart();
+      const fall = fallOf(() => 0.5, rest);
+      fall.at.mockImplementation(() => ({
+        distance: rest * 0.5,
+        turn,
+        flying: false,
+        covered: false,
+        snapshot: false,
+      }));
+      r.control.galaxyFall = fall.run;
+      for (let i = 0; i < 3; i += 1) {
+        r.step();
+        r.driver.drawScene?.(renderer, r.space, size);
+      }
+      // The way out: the person leaves the heart and the fall is let go.
+      r.control.target = stop();
+      r.control.galaxyFall = null;
+      r.settle(20);
+      r.step();
+      r.driver.drawScene?.(renderer, r.space, size);
+      return r.driver
+        .anchors(r.space, size)
+        .filter((anchor) => anchor.kind === 'system')
+        .flatMap((anchor) => [Math.round(anchor.x), Math.round(anchor.y)]);
+    };
+    const still = starsAfterFallTurning(0);
+    expect(still.length).toBeGreaterThan(0);
+    expect(starsAfterFallTurning(0)).toEqual(still);
+    expect(starsAfterFallTurning(1.3)).not.toEqual(still);
+  });
+
   it('copies the frame for the smear only when the fall asks for it, and nothing otherwise', () => {
     class Canvas {}
     const globals = globalThis as { HTMLCanvasElement?: unknown };

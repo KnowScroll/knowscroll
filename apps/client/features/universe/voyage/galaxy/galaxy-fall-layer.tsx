@@ -4,7 +4,15 @@ import { universe } from '@knowscroll/design-tokens';
 import { Text } from '@knowscroll/ui';
 import { CrossingStage } from '../../crossing/crossing-stage';
 import type { SpaceFailure } from '../../space/space-surface';
-import { fallCaptions, diveDark, edgeShip, plungeFadeIn, pullShips, type FallCaption } from './fall-marks';
+import {
+  fallAnnouncement,
+  fallCaptions,
+  diveDark,
+  edgeShip,
+  plungeFadeIn,
+  pullShips,
+  type FallCaption,
+} from './fall-marks';
 import { momentAt, insideSecondsAt, PLUNGE_SECONDS, type FallRun, type LeaveTo } from './fall-run';
 import { FallCanvas } from './fall-canvas';
 import { flatPlunge, jetGlow, jetOpacity, jetShader, plungeShader, shaderOnly } from './fall-shader';
@@ -76,6 +84,8 @@ export interface GalaxyFallLayerProps {
   readonly onSkip: () => void;
   readonly onLeave: (to: LeaveTo) => void;
   readonly onShaderFailure: (reason: SpaceFailure, detail?: string) => void;
+  /** The shader's canvas keeps its drawing buffer (for a screenshot of the gallery's page): the Universe's does not. */
+  readonly keepShaderBuffer?: boolean;
   /** How far the screen's own bottom chrome (a tab bar) takes from the layer's bottom, points: the buttons stand above it. Absent: 0. */
   readonly lift?: number;
 }
@@ -123,7 +133,12 @@ function Caption({
       : hole.y + hole.radius * caption.place.holes + caption.place.px;
   const left = caption.place.of === 'screen' ? view.width / 2 : hole.x;
   return (
-    <View pointerEvents="none" style={[styles.caption, { left: left - 160, top, opacity: caption.alpha }]}>
+    <View
+      pointerEvents="none"
+      style={[styles.caption, { left: left - 160, top, opacity: caption.alpha }]}
+      aria-hidden
+      importantForAccessibility="no-hide-descendants"
+    >
       <Text
         variant={caption.mono ? 'monoXs' : 'spaceLabel'}
         color={universe.label}
@@ -227,6 +242,9 @@ export function GalaxyFallLayer(props: GalaxyFallLayerProps) {
       : step === 'jet'
         ? shaderOnly(jetShader(moment.q, moment.seconds, size, desktop))
         : primed;
+  // The crossing's own WebGL context is made only from the dive on: its program is built while the dive goes in (`primed`, drawn at no
+  // opacity), so the edge and the pull, which can do without it, do not hold a second context.
+  const shaderMounted = !props.flat && step !== 'in' && step !== 'edge' && step !== 'pull';
   const shaderOpacity = step === 'plunge' ? 1 : step === 'jet' ? jetOpacity(moment.q) : 0;
 
   const paintInsideLayer = (ctx: CanvasRenderingContext2D, width: number, height: number): void => {
@@ -329,6 +347,21 @@ export function GalaxyFallLayer(props: GalaxyFallLayerProps) {
     target?.focus();
   }, [step, falling]);
 
+  // A held Enter or Space that began at "Fall in" goes on repeating at whatever then has the keyboard: the layer takes it, so a held key
+  // never goes through the steps with Skip. (A key pressed again is a press, and is not stopped.)
+  useEffect(() => {
+    const layer = holder.current as unknown as HTMLElement | null;
+    if (typeof document === 'undefined' || layer === null) return;
+    const hold = (event: KeyboardEvent): void => {
+      if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    layer.addEventListener('keydown', hold, true);
+    return () => layer.removeEventListener('keydown', hold, true);
+  }, []);
+
   const captions = fallCaptions(moment, galaxy.name);
   // The note stays for five seconds from the start of the plunge; under reduced motion, until the first look.
   const noteShown = motion
@@ -337,9 +370,17 @@ export function GalaxyFallLayer(props: GalaxyFallLayerProps) {
   const soft = (id: string) => `galaxy-fall-${id}`;
 
   return (
-    <View ref={holder} tabIndex={-1} style={styles.layer} pointerEvents="box-none" testID="galaxy-fall">
+    <View
+      ref={holder}
+      tabIndex={-1}
+      style={styles.layer}
+      pointerEvents="box-none"
+      role="region"
+      aria-label={`The fall into the black hole of ${galaxy.name}`}
+      testID="galaxy-fall"
+    >
       <FallCanvas testID={soft('inside-canvas')} paint={paintInsideLayer} />
-      {props.flat ? null : (
+      {shaderMounted ? (
         <View
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, { opacity: shaderOpacity }]}
@@ -352,15 +393,20 @@ export function GalaxyFallLayer(props: GalaxyFallLayerProps) {
             behindSeed=""
             aheadSeed=""
             onFailure={props.onShaderFailure}
-            preserveDrawingBuffer
+            {...(props.keepShaderBuffer === true ? { preserveDrawingBuffer: true } : {})}
           />
         </View>
-      )}
+      ) : null}
       <FallCanvas testID={soft('marks-canvas')} paint={paintTopLayer} />
       {insideShown ? <View style={StyleSheet.absoluteFill} {...responder.panHandlers} testID={soft('look')} /> : null}
       {captions.map((caption) => (
         <Caption key={caption.id} caption={caption} view={view} hole={hole} />
       ))}
+      <View style={styles.announce} role="status" accessibilityLiveRegion="polite" testID={soft('announce')}>
+        <Text variant="label" color={universe.label}>
+          {fallAnnouncement(moment, galaxy.name)}
+        </Text>
+      </View>
       {placed.map((each) => (
         <Question
           key={each.question.id}
@@ -451,6 +497,7 @@ export function GalaxyFallLayer(props: GalaxyFallLayerProps) {
 const styles = StyleSheet.create({
   layer: { ...StyleSheet.absoluteFill, outlineWidth: 0 },
   caption: { position: 'absolute', width: 320, alignItems: 'center' },
+  announce: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
   shadow: { textShadowColor: 'rgba(0,0,0,0.95)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 0 } },
   question: { position: 'absolute', width: QUESTION_HIT * 2, height: QUESTION_HIT * 2, borderRadius: QUESTION_HIT },
   words: { position: 'absolute', width: WORDS_WIDTH, alignItems: 'center', gap: 2 },

@@ -102,3 +102,18 @@ export function galaxyAtHeart(input: {
     return null;
   return drawn.some((world) => world.systemId === target.systemId) ? target.systemId : null;
 }
+
+/**
+ * Whether the black hole is a button the person can press (#983): at the galaxy's stop, drawn, not in a flight, and neither a fall
+ * runs nor the moment a star becomes a galaxy is up. A press opens the card, and its "Fall in" would have nothing to begin while the
+ * moment is up (the two never run at once), so while its last sentence is on the screen the hole is not offered.
+ */
+export function heartPressable(input: {
+  readonly atGalaxyStop: boolean;
+  readonly drawn: boolean;
+  readonly flying: boolean;
+  readonly fallRunning: boolean;
+  readonly momentUp: boolean;
+}): boolean {
+  return input.atGalaxyStop && input.drawn && !input.flying && !input.fallRunning && !input.momentUp;
+}

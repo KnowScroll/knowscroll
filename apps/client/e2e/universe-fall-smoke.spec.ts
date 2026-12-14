@@ -25,10 +25,13 @@ const leave = (page: Page) => page.getByTestId('galaxy-fall-leave');
 const layer = (page: Page) => page.getByTestId('galaxy-fall');
 const backTo = (page: Page, name: string) => page.getByRole('button', { name: `Back to ${name}`, exact: true });
 
+/** A key pressed after the stage has been given the keyboard: for the way to the galaxy, before any fall. */
 const press = async (page: Page, key: string): Promise<void> => {
   await page.getByTestId('voyage-stage').focus();
   await page.keyboard.press(key);
 };
+/** A key pressed where the keyboard is, as a person's is: it must not be given to the stage first, or a fall that lost it would not show. */
+const pressWhereItIs = (page: Page, key: string): Promise<void> => page.keyboard.press(key);
 
 /** Where a stop is: the rail's current stop, once the flight there has landed. */
 async function at(page: Page, stop: string): Promise<void> {
@@ -90,6 +93,16 @@ for (const [label, size] of [
       await expect(rail(page)).toHaveCount(0);
       await expect(heading(page, 'The heart of CI system 0')).toBeVisible();
       await shot(page, `fall-1-edge-${label.replace(/\W+/g, '-')}`);
+      // A wheel notch (and a trackpad's pinch, the wheel with Ctrl) is no stop's to take while it falls: the fall is not dropped.
+      await page.mouse.move(size.width / 2, size.height / 2);
+      await page.mouse.wheel(0, 300);
+      await page.mouse.wheel(0, 300);
+      await page.keyboard.down('Control');
+      await page.mouse.wheel(0, -300);
+      await page.keyboard.up('Control');
+      await expect(layer(page)).toBeVisible();
+      await expect(card(page)).toHaveCount(0);
+      await expect(heading(page, 'The heart of CI system 0')).toBeVisible();
       await skipToInside(page);
       // Inside: the header says where you are, there is no question to take (the real data gives none), and the way out is a button.
       await expect(page.getByTestId('universe-galaxy-line')).toHaveText(
@@ -111,6 +124,12 @@ for (const [label, size] of [
       // The stage is live: the hole is a button again, a star is taken by its button, Back comes up, and the keys move a stop.
       await expect(hole(page)).toBeVisible();
       await expect(topic(page, 'CI planet 2')).toBeInViewport();
+      // The keyboard is the stage's again with no click on it: a key goes in a stop and another comes back, straight after the fall.
+      await pressWhereItIs(page, '+');
+      await at(page, 'Star');
+      await pressWhereItIs(page, '-');
+      await at(page, 'Galaxy');
+      await expect(topic(page, 'CI planet 2')).toBeInViewport();
       await topic(page, 'CI planet 2').click();
       await at(page, 'Star');
       await expect(heading(page, 'CI planet 2')).toBeVisible();
@@ -122,29 +141,41 @@ for (const [label, size] of [
       expect(paths.filter((path) => !VOYAGE_READS.has(path))).toEqual([]);
     });
 
-    test('Back goes back before the plunge, to the hole’s card; Escape leaves from inside overhead, to the galaxy', async ({
+    test('Back and Escape go back before the plunge, to the hole’s card with the keyboard in it; Escape leaves from inside overhead, to the galaxy with the keys live', async ({
       page,
     }) => {
       test.setTimeout(300_000);
       await toCard(page, size);
       await fallIn(page).click();
       await expect(layer(page)).toBeVisible();
-      // Back (the header's pill) before the plunge: the fall ends, the person is at the hole stop and its card comes back.
+      // Back (the header's pill) before the plunge: the fall ends, the person is at the hole stop, its card comes back and has the keyboard.
       await backTo(page, 'CI system 0').click();
       await expect(layer(page)).toHaveCount(0);
       await expect(card(page)).toBeVisible();
+      await expect(card(page)).toBeFocused();
       await expect(heading(page, 'The heart of CI system 0')).toBeVisible();
       await landed(page);
       await at(page, 'Galaxy');
-      // Again, to the inside; Escape leaves overhead: out by the jet, to the galaxy.
+      // Again, and Escape from the keyboard in the pull does the same.
+      await fallIn(page).click();
+      await expect(layer(page)).toBeVisible();
+      await expect(skip(page)).toBeVisible();
+      await pressWhereItIs(page, 'Escape');
+      await expect(layer(page)).toHaveCount(0);
+      await expect(card(page)).toBeVisible();
+      await expect(card(page)).toBeFocused();
+      await at(page, 'Galaxy');
+      // And once more, to the inside; Escape leaves overhead: out by the jet, to the galaxy, where a key is heard at once.
       await fallIn(page).click();
       await expect(layer(page)).toBeVisible();
       await skipToInside(page);
-      await page.keyboard.press('Escape');
+      await pressWhereItIs(page, 'Escape');
       await expect(layer(page)).toHaveCount(0, { timeout: 60_000 });
       await at(page, 'Galaxy');
       await expect(heading(page, 'CI system 0')).toBeVisible();
       await expect(hole(page)).toBeVisible();
+      await pressWhereItIs(page, '-');
+      await at(page, 'Cluster');
     });
   });
 }

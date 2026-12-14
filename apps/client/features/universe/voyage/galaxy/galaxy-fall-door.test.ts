@@ -1,4 +1,4 @@
-import { createFallDoor, galaxyAtHeart, NO_FALL } from './galaxy-fall-door';
+import { createFallDoor, galaxyAtHeart, heartPressable, NO_FALL } from './galaxy-fall-door';
 
 const WORDS = { title: 'The heart of X', line: 'Inside the black hole of X · drag to look round', back: 'X' };
 
@@ -73,5 +73,19 @@ describe('where the fall may be played', () => {
     expect(at({ target: { stop: 'star', systemId: 'g1', heart: true } })).toBeNull();
     expect(at({ target: { stop: 'galaxy', systemId: null, heart: true } })).toBeNull();
     expect(at({ drawn: [{ systemId: 'other' }] })).toBeNull();
+  });
+});
+
+describe('when the black hole is a button', () => {
+  const base = { atGalaxyStop: true, drawn: true, flying: false, fallRunning: false, momentUp: false };
+  it('is one at the galaxy’s stop, drawn, at rest', () => {
+    expect(heartPressable(base)).toBe(true);
+  });
+  it('is not one in a flight, away from the galaxy’s stop, while a fall runs, or while the moment is up (its card’s "Fall in" would have nothing to begin)', () => {
+    expect(heartPressable({ ...base, flying: true })).toBe(false);
+    expect(heartPressable({ ...base, atGalaxyStop: false })).toBe(false);
+    expect(heartPressable({ ...base, drawn: false })).toBe(false);
+    expect(heartPressable({ ...base, fallRunning: true })).toBe(false);
+    expect(heartPressable({ ...base, momentUp: true })).toBe(false);
   });
 });

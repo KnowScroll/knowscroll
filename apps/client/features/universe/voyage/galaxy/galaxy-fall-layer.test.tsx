@@ -88,27 +88,47 @@ describe('falling', () => {
   it("writes the flight in's captions", async () => {
     const run = startFall(HERE, 20, PLAN, false);
     await render(<GalaxyFallLayer {...props(run, 20 + 0.5 * PLAN.seconds)} />);
-    expect(screen.getByText('TIME SLOWS FOR YOU.')).toBeTruthy();
-    expect(screen.getByText('OUT THERE, MACHINE LEARNING TURNS FASTER.')).toBeTruthy();
+    expect(screen.getByText('TIME SLOWS FOR YOU.', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText('OUT THERE, MACHINE LEARNING TURNS FASTER.', { includeHiddenElements: true })).toBeTruthy();
   });
 
   it("writes the edge's and the pull's", async () => {
     const edge = startFall(HERE, 20, null, false);
     const { rerender } = await render(<GalaxyFallLayer {...props(edge, 21.5)} />);
-    expect(screen.getByText('The event horizon')).toBeTruthy();
-    expect(screen.getByText('NOTHING THAT CROSSES IT COMES BACK.')).toBeTruthy();
+    expect(screen.getByText('The event horizon', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText('NOTHING THAT CROSSES IT COMES BACK.', { includeHiddenElements: true })).toBeTruthy();
     await rerender(<GalaxyFallLayer {...props(edge, 20 + 2 + 0.9)} />);
-    expect(screen.getByText('GRAVITY WINS.')).toBeTruthy();
+    expect(screen.getByText('GRAVITY WINS.', { includeHiddenElements: true })).toBeTruthy();
   });
 
-  it('mounts the shader out of sight from the start, so it is ready for the plunge, and not when the picture is flat', async () => {
-    const run = startFall(HERE, 20, PLAN, false);
+  it('makes the crossing’s WebGL context only from the dive on, out of sight, so it is ready for the plunge, and never when the picture is flat', async () => {
+    const run = startFall(HERE, 20, null, false);
     const { unmount } = await render(<GalaxyFallLayer {...props(run, 21)} />);
-    expect(mockStageMounted).toBeGreaterThan(0);
-    await unmount();
-    mockStageMounted = 0;
-    await render(<GalaxyFallLayer {...props(run, 21, { flat: true })} />);
+    // The edge and the pull do without it.
     expect(mockStageMounted).toBe(0);
+    await unmount();
+    await render(<GalaxyFallLayer {...props(run, 20 + 2 + 1.8 + 0.5)} />);
+    expect(mockStageMounted).toBeGreaterThan(0);
+    await screen.unmount();
+    mockStageMounted = 0;
+    await render(<GalaxyFallLayer {...props(run, 20 + 2 + 1.8 + 0.5, { flat: true })} />);
+    expect(mockStageMounted).toBe(0);
+  });
+
+  it('is a region with a name, hides its captions from a screen reader and says each step once through a status region that stands empty first', async () => {
+    const run = startFall(HERE, 20, null, false);
+    const view = await render(<GalaxyFallLayer {...props(run, 20.05)} />);
+    const region = view.getByLabelText('The fall into the black hole of Machine learning');
+    expect(region.props.role).toBe('region');
+    // The first moments say nothing: the status region is mounted empty, and the words are then set into it.
+    expect(view.queryByText('The event horizon. Nothing that crosses it comes back.')).toBeNull();
+    await view.rerender(<GalaxyFallLayer {...props(run, 21.5)} />);
+    expect(view.getByText('The event horizon. Nothing that crosses it comes back.')).toBeTruthy();
+    // The pictured captions are for the eye only.
+    expect(view.queryByText('The event horizon')).toBeNull();
+    expect(view.getByText('The event horizon', { includeHiddenElements: true })).toBeTruthy();
+    await view.rerender(<GalaxyFallLayer {...props(run, 20 + 2 + 0.9)} />);
+    expect(view.getByText('Gravity wins.')).toBeTruthy();
   });
 });
 

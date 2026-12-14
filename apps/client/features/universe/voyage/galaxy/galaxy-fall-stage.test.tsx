@@ -55,6 +55,7 @@ async function mount(initial: Props = {}) {
   const runs: (GalaxyFallRun | null)[] = [];
   const onRun = (run: GalaxyFallRun | null) => runs.push(run);
   const left = jest.fn();
+  const focusBack = jest.fn();
   const element = (next: Props) => (
     <GalaxyFallStage
       door={door}
@@ -67,6 +68,7 @@ async function mount(initial: Props = {}) {
       desktop={false}
       reducedMotion={next.reducedMotion ?? false}
       lift={0}
+      onFocusBack={focusBack}
       onRun={onRun}
       onLeaveHeart={left}
     />
@@ -81,6 +83,7 @@ async function mount(initial: Props = {}) {
     view,
     door,
     left,
+    focusBack,
     run,
     rerender: (next: Props) => view.rerender(element(next)),
     /** The driver draws a frame at scene time `t`, the hole standing where it does at the heart. */
@@ -91,6 +94,8 @@ async function mount(initial: Props = {}) {
     },
     /** What the fall holds of the camera at `t`. */
     hold: (t: number): FallHold | null => run().at(t),
+    /** The last thing the driver was handed: null once the stage has gone. */
+    runsEnd: (): GalaxyFallRun | null => runs.at(-1) ?? null,
   };
 }
 type Mounted = Awaited<ReturnType<typeof mount>>;
@@ -187,7 +192,11 @@ describe('"Fall in", from the black hole’s card', () => {
 
 describe('Skip and a tap, at each step', () => {
   const stepsAfter: readonly [string, number, (m: Mounted, now: number) => void][] = [
-    ['the edge', T0 + 0.5, (m) => expect(m.view.getByText('GRAVITY WINS.')).toBeTruthy()],
+    [
+      'the edge',
+      T0 + 0.5,
+      (m) => expect(m.view.getByText('GRAVITY WINS.', { includeHiddenElements: true })).toBeTruthy(),
+    ],
     [
       'the pull',
       PULL_AT + 0.5,
@@ -228,7 +237,7 @@ describe('Skip and a tap, at each step', () => {
     // Each tap is one step ahead: the pull (its caption), then the dive (the camera goes in), then the plunge (covered), then inside.
     await tap();
     await m.frame((now += 0.9));
-    expect(m.view.getByText('GRAVITY WINS.')).toBeTruthy();
+    expect(m.view.getByText('GRAVITY WINS.', { includeHiddenElements: true })).toBeTruthy();
     await tap();
     await m.frame((now += 0.5));
     expect(m.hold(now)).toMatchObject({ flying: true, snapshot: true });
@@ -449,5 +458,89 @@ describe('the inside, where the real data gives no question', () => {
     expect(m.view.queryByText(/only questions/i)).toBeNull();
     expect(m.view.getByText('Drag to look round; the way out is overhead.')).toBeTruthy();
     expect(m.view.getByTestId('galaxy-fall-way-out')).toBeTruthy();
+  });
+});
+
+describe('the keyboard, after the fall', () => {
+  it('goes back to the stage by the way out (the layer that had it is gone, and the keys are heard only from inside the screen), once', async () => {
+    const m = await mount();
+    await begin(m);
+    await m.frame(INSIDE_AT + 3);
+    expect(m.door.close()).toBe(true);
+    await m.frame(INSIDE_AT + 3.5);
+    expect(m.focusBack).not.toHaveBeenCalled();
+    await m.frame(INSIDE_AT + 3 + JET_SECONDS + 0.05);
+    expect(m.left).toHaveBeenCalledTimes(1);
+    expect(m.focusBack).toHaveBeenCalledTimes(1);
+    await m.frame(INSIDE_AT + 3 + JET_SECONDS + 0.1);
+    expect(m.focusBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('is left to the card where Back brings it back: the stage does not take it, and nothing is left of the fall to hold the camera', async () => {
+    const m = await mount();
+    await begin(m);
+    await m.frame(PULL_AT + 0.5);
+    expect(m.door.close()).toBe(true);
+    await m.frame(PULL_AT + 0.6);
+    expect(m.focusBack).not.toHaveBeenCalled();
+    expect(m.left).not.toHaveBeenCalled();
+    expect(m.run().live()).toBe(false);
+    expect(m.hold(PULL_AT + 0.7)).toBeNull();
+  });
+
+  it('is not taken when the fall is cut short because the person went elsewhere', async () => {
+    const m = await mount();
+    await begin(m);
+    await m.frame(DIVE_AT + 0.5);
+    await m.rerender({ blocked: true });
+    expect(m.focusBack).not.toHaveBeenCalled();
+  });
+});
+
+describe('a press that cannot begin is not kept', () => {
+  it('is dropped where the camera is not at a heart, so it never begins a fall by itself when the person comes back to one', async () => {
+    const m = await mount();
+    await m.frame(T0);
+    await m.rerender({ at: null });
+    await act(() => {
+      m.door.begin();
+    });
+    await m.rerender({ at: 'g1' });
+    await m.frame(T0 + 0.5);
+    expect(m.run().live()).toBe(false);
+    expect(running(m)).toBe(false);
+  });
+});
+
+describe('what the fall leaves behind', () => {
+  it('frees the smear’s canvas when the fall ends, and hands the driver no fall when the stage goes', async () => {
+    const made: { width: number; height: number }[] = [];
+    const globals = globalThis as { document?: unknown };
+    const m = await mount();
+    await begin(m);
+    await m.frame(DIVE_AT + 0.5);
+    globals.document = {
+      createElement: () => {
+        const canvas = { width: 0, height: 0, getContext: () => ({ drawImage: jest.fn() }) };
+        made.push(canvas);
+        return canvas;
+      },
+    };
+    try {
+      await act(() => {
+        m.run().snapshot({ width: 780, height: 1688 } as unknown as HTMLCanvasElement);
+      });
+    } finally {
+      delete globals.document;
+    }
+    expect(made).toHaveLength(1);
+    expect(made[0]!.width).toBe(780);
+    expect(m.door.close()).toBe(true);
+    await m.frame(DIVE_AT + 0.6);
+    // The fall is over: the copy of the frame is no longer held at its size.
+    expect(made[0]!.width).toBe(0);
+    expect(made[0]!.height).toBe(0);
+    await m.view.unmount();
+    expect(m.runsEnd()).toBeNull();
   });
 });
