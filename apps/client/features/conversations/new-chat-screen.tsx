@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
   TALK_QUERY_KEY,
@@ -21,6 +21,7 @@ import { PersonAvatar } from './person-avatar';
 import { useTalkListLook } from './talk-list-look';
 import { useFriends } from './use-friends';
 
+/** What is going on with the message, where a screen reader hears it. */
 const troubleWords = (state: ChatStartState, name: string): string | undefined => {
   if (state === 'unconfirmed') return 'No connection. Your words are still here, so you can send them again.';
   if (state === 'unavailable') return `You can’t message ${name} right now.`;
@@ -29,21 +30,42 @@ const troubleWords = (state: ChatStartState, name: string): string | undefined =
 };
 
 /** Writing to a friend before there is a chat. */
-function FirstMessage({ scope, friend }: { readonly scope: AccountScope; readonly friend: ShareTarget }) {
+function FirstMessage({
+  scope,
+  friend,
+  draft,
+  onDraft,
+}: {
+  readonly scope: AccountScope;
+  readonly friend: ShareTarget;
+  readonly draft: string;
+  readonly onDraft: (text: string) => void;
+}) {
   const router = useRouter();
   const client = useQueryClient();
   const theme = useTalkTheme();
   const desktop = useDisplay().breakpoint === 'desktop';
   const { displayName: name } = friend.person;
-  const [chat] = useState(() => createChatStart({ scope, friend, newId: newCommandId }));
+  const [chat] = useState(() =>
+    createChatStart({
+      scope,
+      friend,
+      newId: newCommandId,
+      onTalkChanged: () => void client.invalidateQueries({ queryKey: scope.queryKey(TALK_QUERY_KEY) }),
+    }),
+  );
   const state = useSyncExternalStore(chat.subscribe, chat.getState, chat.getState);
-  const [draft, setDraft] = useState('');
   const trouble = troubleWords(state, name);
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
   useDocumentTitle(name);
   const send = async (text: string) => {
     const started = await chat.start(text);
-    if (started === undefined) return;
-    void client.invalidateQueries({ queryKey: scope.queryKey(TALK_QUERY_KEY) });
+    // Somebody who went somewhere else meanwhile stays there: their words go without them.
+    if (started === undefined || !here.current) return;
     // In place of this page, so Back goes to Talk and never to an empty chat.
     router.replace(conversationHref(started, { writing: true }));
   };
@@ -51,11 +73,17 @@ function FirstMessage({ scope, friend }: { readonly scope: AccountScope; readonl
     <View style={styles.page}>
       <View style={[underChatHeader, styles.words]}>
         <Text variant="bodyS" color={theme.textQuiet} align="center">
-          {`Say hello to ${name}. The chat starts with your first message.`}
+          {friend.conversation === undefined
+            ? `Say hello to ${name}. The chat starts with your first message.`
+            : `${name} just wrote to you. You’ll see it when you send this.`}
         </Text>
       </View>
-      <View accessibilityLiveRegion="polite" style={trouble === undefined ? null : styles.trouble}>
-        {trouble === undefined ? null : (
+      <View accessibilityLiveRegion="polite" style={state === 'idle' ? null : styles.trouble}>
+        {state === 'starting' ? (
+          <Text variant="notice" color={theme.textQuiet} align="center">
+            Sending…
+          </Text>
+        ) : trouble === undefined ? null : (
           <Text variant="notice" color={theme.danger} align="center">
             {trouble}
           </Text>
@@ -64,7 +92,7 @@ function FirstMessage({ scope, friend }: { readonly scope: AccountScope; readonl
       <Composer
         name={name}
         value={draft}
-        onChange={setDraft}
+        onChange={onDraft}
         onSend={(text) => void send(text)}
         focusSignal={desktop ? 1 : undefined}
       />
@@ -78,12 +106,18 @@ export function NewChat({ scope, to }: { readonly scope: AccountScope; readonly 
   const { tone } = useTalkListLook();
   const desktop = useDisplay().breakpoint === 'desktop';
   const friends = useFriends(scope);
-  const friend = friends.items.find(({ person }) => person.personId === to);
-  const there = friend?.conversation === undefined ? undefined : conversationHref(friend.conversation);
+  const [draft, setDraft] = useState('');
+  const now = friends.items.find(({ person }) => person.personId === to);
+  const [met, setMet] = useState(now);
+  if (now !== undefined && now !== met) setMet(now);
+  // Somebody who was here a moment ago is still who the person writes to: what is written never goes by itself.
+  const friend = now ?? met;
+  // A chat that is there already opens, unless something is being written here: that would be lost.
+  const there = friend?.conversation === undefined || draft !== '' ? undefined : conversationHref(friend.conversation);
   useEffect(() => {
     if (there !== undefined) router.replace(there);
   }, [there, router]);
-  const home = () => router.replace('/conversations');
+  const home = () => (router.canGoBack() ? router.back() : router.replace('/conversations'));
   return (
     <View style={styles.page}>
       {friends.status === 'loading' || there !== undefined ? (
@@ -91,7 +125,7 @@ export function NewChat({ scope, to }: { readonly scope: AccountScope; readonly 
           <Skeleton rows={2} label="Loading conversation" />
         </View>
       ) : friend !== undefined ? (
-        <FirstMessage key={to} scope={scope} friend={friend} />
+        <FirstMessage key={to} scope={scope} friend={friend} draft={draft} onDraft={setDraft} />
       ) : (
         <View style={underChatHeader}>
           {friends.status === 'failed' ? (

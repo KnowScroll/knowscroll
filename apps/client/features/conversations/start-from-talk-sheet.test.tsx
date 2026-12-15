@@ -1,5 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { TALK_QUERY_KEY } from '@knowscroll/client-core';
 import { createdThread, id, peer, talkServer } from '@knowscroll/client-core/talk-fixture';
 import { DisplayProvider } from '@knowscroll/ui';
 import { StartFromTalkSheet } from './start-from-talk-sheet';
@@ -44,8 +45,12 @@ describe('Start a thread from Talk', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText(`You and ${peer.displayName}. You can invite more people later.`)).toBeOnTheScreen();
     expect(created()).toHaveLength(0);
+    const again = jest.spyOn(server.scope.queryClient, 'invalidateQueries');
     await fireEvent.press(screen.getByRole('button', { name: 'Start thread' }));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Open thread' }));
+    const openIt = await screen.findByRole('button', { name: 'Open thread' });
+    // Talk's list behind the sheet reads its threads again, so the new one is there.
+    expect(again).toHaveBeenCalledWith({ queryKey: server.scope.queryKey(TALK_QUERY_KEY, 'threads') });
+    await fireEvent.press(openIt);
     expect(created()).toHaveLength(1);
     expect(created()[0]?.body).toMatchObject({ root: { assetId: tides.assetId }, friendPersonIds: [peer.personId] });
     expect(onClose).toHaveBeenCalled();

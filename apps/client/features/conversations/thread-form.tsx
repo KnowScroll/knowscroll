@@ -1,7 +1,14 @@
 import { useRouter } from 'expo-router';
-import { useState, useSyncExternalStore } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { createExploreWithFriends, joinNames, type AccountScope, type CreateStatus } from '@knowscroll/client-core';
+import {
+  TALK_QUERY_KEY,
+  createExploreWithFriends,
+  joinNames,
+  type AccountScope,
+  type CreateStatus,
+} from '@knowscroll/client-core';
 import type { PublicPersonRef } from '@knowscroll/contracts';
 import { content, radius, spacing, talkThemes, universe } from '@knowscroll/design-tokens';
 import { CardButton, CardField, Icon, Text } from '@knowscroll/ui';
@@ -72,11 +79,17 @@ export function ThreadForm({
   const router = useRouter();
   const yourInitial = useAccountInitial();
   const [session] = useState(() => {
-    const made = createExploreWithFriends({ scope, root: root.target, newId: newCommandId });
-    for (const { personId } of people) made.toggle(personId);
-    return made;
+    const started = createExploreWithFriends({ scope, root: root.target, newId: newCommandId });
+    for (const { personId } of people) started.toggle(personId);
+    return started;
   });
   const { create } = useSyncExternalStore(session.subscribe, session.getState, session.getState);
+  const client = useQueryClient();
+  const made = create.status === 'created';
+  useEffect(() => {
+    // Talk's list has it at once, also when no live hint comes.
+    if (made) void client.invalidateQueries({ queryKey: scope.queryKey(TALK_QUERY_KEY, 'threads') });
+  }, [client, made, scope]);
   if (create.status === 'created') {
     const { thread } = create;
     return (
