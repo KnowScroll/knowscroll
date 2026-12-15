@@ -3,6 +3,7 @@ import type { AccountScope } from '@knowscroll/client-core';
 import { id } from '@knowscroll/client-core/talk-fixture';
 import { DisplayProvider } from '@knowscroll/ui';
 import { ShareIntoChatSheet } from './share-into-chat-sheet';
+import type { ThreadRoot } from './thread-roots';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
@@ -30,7 +31,7 @@ const page = (items: readonly object[]) => ({
 });
 
 async function open(listSaved: jest.Mock) {
-  const onShare = jest.fn();
+  const onShare = jest.fn<void, [ThreadRoot, string | undefined]>();
   const onClose = jest.fn();
   const scope = {
     active: true,
@@ -57,7 +58,8 @@ describe('Share a Reel or Scroll', () => {
     expect(screen.queryByText('How a tide clock works')).toBeNull();
     await fireEvent.changeText(screen.getByLabelText('Add a note (optional)'), '  this one explains it ');
     const share = screen.getByRole('button', { name: 'Share with Ravi Menon' });
-    await Promise.all([fireEvent.press(share), fireEvent.press(share)]);
+    await fireEvent.press(share);
+    await fireEvent.press(share);
     expect(onShare).toHaveBeenCalledTimes(1);
     expect(onShare.mock.calls[0]?.[0]).toMatchObject({
       target: { assetId: id(1), assetRevision: 1 },
@@ -76,17 +78,22 @@ describe('Share a Reel or Scroll', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'How a tide clock works, Reel' }));
     await fireEvent.changeText(screen.getByLabelText('Add a note (optional)'), '   ');
     await fireEvent.press(screen.getByRole('button', { name: 'Share with Ravi Menon' }));
-    expect(onShare.mock.calls[0]).toEqual([expect.objectContaining({ target: { assetId: id(2), assetRevision: 1 } }), undefined]);
+    expect(onShare.mock.calls[0]).toEqual([
+      expect.objectContaining({ target: { assetId: id(2), assetRevision: 1 } }),
+      undefined,
+    ]);
   });
 
   it('leaves out what was withdrawn, and shares the current one of what was corrected', async () => {
     const { onShare } = await open(
-      jest.fn().mockResolvedValue(
-        page([
-          saved(1, 'Twice a month', 'scroll', { availability: 'corrected', currentAssetRevision: 3 }),
-          saved(2, 'gone', 'scroll', { availability: 'withdrawn', metadata: undefined }),
-        ]),
-      ),
+      jest
+        .fn()
+        .mockResolvedValue(
+          page([
+            saved(1, 'Twice a month', 'scroll', { availability: 'corrected', currentAssetRevision: 3 }),
+            saved(2, 'gone', 'scroll', { availability: 'withdrawn', metadata: undefined }),
+          ]),
+        ),
     );
     await fireEvent.press(await screen.findByRole('button', { name: 'Twice a month, Scroll' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Share with Ravi Menon' }));

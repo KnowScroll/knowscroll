@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ConversationContentProjection } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
-import { SharedCard, type SharedCardProps } from './shared-card';
+import { WorkCard, type WorkCardProps } from './work-card';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
@@ -19,10 +19,10 @@ const shared = (kind: 'reel' | 'scroll'): ConversationContentProjection => ({
   target: { assetId: id(1), assetRevision: 1 },
   metadata: metadata(kind),
 });
-const draw = (props: Partial<SharedCardProps> = {}) =>
+const draw = (props: Partial<WorkCardProps> = {}) =>
   render(
     <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
-      <SharedCard card={shared('scroll')} {...props} />
+      <WorkCard card={shared('scroll')} {...props} />
     </DisplayProvider>,
   );
 
@@ -54,7 +54,7 @@ describe('a shared Reel or Scroll in a chat', () => {
       status: 'corrected',
       target: { assetId: id(1), assetRevision: 1 },
       current: { assetId: id(1), assetRevision: 2, metadata: metadata('scroll', 'Twice a month, corrected') },
-    } as ConversationContentProjection;
+    };
     await draw({ card });
     expect(screen.getByText('Twice a month, corrected')).toBeOnTheScreen();
     expect(screen.getByText('Updated')).toBeOnTheScreen();

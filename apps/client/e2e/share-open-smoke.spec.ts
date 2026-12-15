@@ -296,7 +296,7 @@ async function conversationWithCreate(page: Page, viewport: { width: number; hei
     });
   });
   await page.goto(conversationAddress);
-  await expect(page.getByRole('button', { name: 'Watch together', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Read together', exact: true })).toBeVisible();
   return { calls, creates };
 }
 
@@ -320,14 +320,12 @@ for (const viewport of [phone, { width: 1440, height: 900 }]) {
     }) => {
       const { calls, creates } = await conversationWithCreate(page, viewport);
       if (entry === 'name card') await startFromCard(page);
-      else await page.getByRole('button', { name: 'Watch together', exact: true }).click();
+      else await page.getByRole('button', { name: 'Read together', exact: true }).click();
       const sheet = page.getByRole('dialog', {
-        name: entry === 'name card' ? 'Start a thread' : 'Watch together',
+        name: entry === 'name card' ? 'Start a thread' : 'Read together',
         exact: true,
       });
-      await sheet
-        .getByRole('button', { name: entry === 'name card' ? 'Start thread' : 'Watch together', exact: true })
-        .click();
+      await sheet.getByRole('button', { name: 'Start thread', exact: true }).click();
       await expect(sheet.getByText('Thread started', { exact: true })).toBeVisible();
       await threadShot(page, `${entry.replace(' ', '-')}-${String(viewport.width)}-created`);
       try {
@@ -387,9 +385,9 @@ test('Talk creation ignores a double press and retries a lost response with the 
   await sheet.getByRole('button', { name: 'Start thread', exact: true }).dblclick();
   await expect.poll(() => attempts.length).toBe(1);
   release?.();
-  await expect(sheet.getByText('Couldn’t confirm it was started.', { exact: true })).toBeVisible();
+  await expect(sheet.getByText(/^Couldn’t confirm it was started\./)).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Open thread', exact: true })).toHaveCount(0);
-  await sheet.getByRole('button', { name: 'Retry', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Try again', exact: true }).click();
   await sheet.getByRole('button', { name: 'Open thread', exact: true }).click();
   await expect(page).toHaveURL(threadAddress);
   await expect(page.getByRole('heading', { level: 1, name: 'CI created thread' })).toBeVisible();

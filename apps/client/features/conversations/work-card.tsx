@@ -13,7 +13,7 @@ export const togetherLabel = (kind: EncounterMetadata['kind']): string =>
   kind === 'reel' ? 'Watch together' : 'Read together';
 
 /** The paper of a shared card, for one that is there and for one that is still on its way. */
-export function SharedPaper({
+export function WorkPaper({
   assetId,
   metadata,
   updated = false,
@@ -57,7 +57,7 @@ export function SharedPaper({
   );
 }
 
-export interface SharedCardProps {
+export interface WorkCardProps {
   readonly card: ConversationContentProjection;
   readonly note?: string | undefined;
   /** The challenge this card carries, drawn under its buttons (D-245). */
@@ -72,7 +72,7 @@ export interface SharedCardProps {
  * encounter begins; reading it together makes a thread for the same two people, and starts nothing for either of them.
  * A corrected one opens the updated version; a withdrawn one stays in the chat as a quiet note.
  */
-export function SharedCard({ card, note, challenge, onTogether }: SharedCardProps) {
+export function WorkCard({ card, note, challenge, onTogether }: WorkCardProps) {
   const router = useRouter();
   if (card.status === 'unavailable')
     return (
@@ -90,20 +90,22 @@ export function SharedCard({ card, note, challenge, onTogether }: SharedCardProp
   const word = metadata.kind === 'reel' ? 'Reel' : 'Scroll';
   const path = `/${metadata.kind}/${card.target.assetId}`;
   return (
-    <SharedPaper assetId={card.target.assetId} metadata={metadata} updated={corrected} note={note}>
+    <WorkPaper assetId={card.target.assetId} metadata={metadata} updated={corrected} note={note}>
       <View style={styles.actions}>
         <CardButton
           kind="ink"
           label={corrected ? `Open updated ${word}` : `Open ${word}`}
           href={path}
-          held
+          small
+          inMessage
           onPress={() => router.push(path)}
           accessibilityHint={corrected ? 'Opens the revised version, not the one first shared' : undefined}
         />
         {onTogether === undefined ? null : (
           <CardButton
             label={togetherLabel(metadata.kind)}
-            held
+            small
+            inMessage
             onPress={onTogether}
             accessibilityHint="Starts a thread about this with the same person"
             testID="together"
@@ -111,7 +113,7 @@ export function SharedCard({ card, note, challenge, onTogether }: SharedCardProp
         )}
       </View>
       {challenge}
-    </SharedPaper>
+    </WorkPaper>
   );
 }
 

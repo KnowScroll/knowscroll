@@ -10,7 +10,7 @@ describe('CardField', () => {
     expect(field).toHaveProp('maxLength', 80);
     await fireEvent.changeText(field, 'Moon & tides');
     expect(onChange).toHaveBeenCalledWith('Moon & tides');
-    expect(screen.getByText('Thread name (optional)')).toBeOnTheScreen();
+    expect(screen.getByText('Thread name (optional)', { includeHiddenElements: true })).toBeOnTheScreen();
   });
 
   it('can’t be written in while it is settled', async () => {

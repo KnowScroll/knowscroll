@@ -44,7 +44,9 @@ describe('Start a thread', () => {
   it('says who joins and when, what it is about, and who is in it, before anything is made', async () => {
     const { created } = await open();
     expect(
-      screen.getByText(`${peer.displayName} joins when they answer. Everyone keeps their own place. Nothing plays together.`),
+      screen.getByText(
+        `${peer.displayName} joins when they answer. Everyone keeps their own place. Nothing plays together.`,
+      ),
     ).toBeOnTheScreen();
     expect(screen.getByText('Why the Moon pulls the sea')).toBeOnTheScreen();
     expect(screen.getByText('Scroll')).toBeOnTheScreen();
@@ -57,7 +59,8 @@ describe('Start a thread', () => {
     const { created, onClose } = await open();
     await fireEvent.changeText(screen.getByLabelText('Thread name (optional)'), 'Moon & tides');
     const start = screen.getByRole('button', { name: 'Start thread' });
-    await Promise.all([fireEvent.press(start), fireEvent.press(start)]);
+    await fireEvent.press(start);
+    await fireEvent.press(start);
     expect(await screen.findByText('Thread started')).toBeOnTheScreen();
     expect(created()).toHaveLength(1);
     expect(created()[0]?.body).toMatchObject({

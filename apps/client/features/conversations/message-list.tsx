@@ -15,11 +15,12 @@ import { useRecordingPaused } from '../../providers/use-recording-paused';
 import { ChallengeBlock } from './challenge-block';
 import { CHAT_HEADER_ROOM } from './chat-header';
 import { Arriving, ChatScroll, newestKey, OutgoingList, useArrivals, useOpenAt } from './chat-scroll';
-import { AwayDivider, ContentCard, firstAwayMessage, NewSinceLine, RemovedMessage, RunTime } from './message-views';
-import { rootOfCard, type ThreadRoot } from './start-thread-sheet';
+import { AwayDivider, firstAwayMessage, NewSinceLine, RemovedMessage, RunTime } from './message-views';
 import { TalkMessage, type AvailableTalkMessage, type TalkMessageBody } from './talk-message';
+import { rootOfCard, type ThreadRoot } from './thread-roots';
 import type { FollowEnd } from './use-follow-end';
 import { useMessageJump } from './use-message-jump';
+import { WorkCard } from './work-card';
 
 type Available = Extract<ConversationMessage, { status: 'available' }>;
 
@@ -53,7 +54,7 @@ export interface MessageListProps {
   /** Starts a reply to a message (the chip waits above the message box). */
   readonly onReply: (message: AvailableTalkMessage) => void;
   /** Starts a thread about a shared card with the other person. Absent once the conversation ended. */
-  readonly onWatchTogether?: ((root: ThreadRoot) => void) | undefined;
+  readonly onTogether?: ((root: ThreadRoot) => void) | undefined;
 }
 
 /**
@@ -62,7 +63,7 @@ export interface MessageListProps {
  * quotes its original and jumps to it; a message can be replied to, reacted to, copied and reported
  * (`TalkMessage`). What arrives while the chat is open pops in (D-504).
  */
-export function MessageList({ state, controller, name, end, onReport, onReply, onWatchTogether }: MessageListProps) {
+export function MessageList({ state, controller, name, end, onReport, onReply, onTogether }: MessageListProps) {
   const theme = useTalkTheme();
   const recordingPaused = useRecordingPaused();
   const { reducedMotion } = useDisplay();
@@ -125,7 +126,7 @@ export function MessageList({ state, controller, name, end, onReport, onReply, o
                         ownPersonId={ownPersonId}
                         lit={jumper.lit === message.sequence}
                         open={!state.ended}
-                        body={bodyOf(message, onWatchTogether, state, controller, recordingPaused)}
+                        body={bodyOf(message, onTogether, state, controller, recordingPaused)}
                         onReply={onReply}
                         onReact={react}
                         onReport={mine ? undefined : () => onReport(message)}
@@ -162,10 +163,10 @@ export function MessageList({ state, controller, name, end, onReport, onReply, o
   );
 }
 
-/** What a message says: its words, or the card it shares with a way to watch it together. */
+/** What a message says: its words, or the card it shares with a way to read or watch it together. */
 function bodyOf(
   message: Available,
-  onWatchTogether: MessageListProps['onWatchTogether'],
+  onTogether: MessageListProps['onTogether'],
   state: ThreadState,
   controller: ThreadController,
   recordingPaused: boolean,
@@ -177,7 +178,7 @@ function bodyOf(
   return {
     kind: 'card',
     node: (
-      <ContentCard
+      <WorkCard
         card={body.content}
         note={body.note}
         challenge={
@@ -192,7 +193,7 @@ function bodyOf(
             />
           )
         }
-        onWatchTogether={onWatchTogether === undefined || root === undefined ? undefined : () => onWatchTogether(root)}
+        onTogether={onTogether === undefined || root === undefined ? undefined : () => onTogether(root)}
       />
     ),
   };

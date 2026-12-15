@@ -18,8 +18,8 @@ export function MenuList({
 }) {
   const theme = useTalkTheme();
   const onKeyDown = (event: unknown) => {
-    const { key, currentTarget, preventDefault } = event as KeyboardEvent;
-    if (moveInMenu(currentTarget as HTMLElement, key)) preventDefault.call(event);
+    const press = event as KeyboardEvent;
+    if (moveInMenu(press.currentTarget as HTMLElement, press.key)) press.preventDefault();
   };
   return (
     <View

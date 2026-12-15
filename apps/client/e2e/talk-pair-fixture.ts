@@ -78,6 +78,8 @@ export function pairWorld() {
   /** Threads both are in, for Talk's list and "Shared here". */
   const threads: { name: string; root: SharedWork; unread: number }[] = [];
   let universeShared = false;
+  /** What each person kept, the newest first. */
+  const kept: Record<Who, readonly SharedWork[]> = { asha: [], ravi: [] };
 
   const contentOf = ({ kind, title, assetId }: SharedWork) => ({
     status: 'available',
@@ -156,6 +158,10 @@ export function pairWorld() {
     /** Both are in this thread, about this work. */
     inThread(name: string, root: SharedWork, unread = 0) {
       threads.push({ name, root, unread });
+    },
+    /** What this person has in Keep, the newest first: what they can share into the chat. */
+    keeps(who: Who, works: readonly SharedWork[]) {
+      kept[who] = works;
     },
     /** Each lets the other visit their universe; without it a visit is refused. */
     shareUniverses() {
@@ -288,7 +294,23 @@ export function pairWorld() {
             };
           }
           case '/v1/social/conversations/send': {
-            const sent = body['body'] as { text: string };
+            const sent = body['body'] as
+              | { kind: 'text'; text: string }
+              | { kind: 'content'; target: { assetId: string; assetRevision: number }; note?: string };
+            if (sent.kind === 'content') {
+              const shared = kept[who].find(({ assetId }) => assetId === sent.target.assetId);
+              if (shared === undefined) return problem;
+              const sequence = world.say(who, sent.note ?? '', { shared });
+              return {
+                json: {
+                  ...receipt(body),
+                  operation: 'message.send',
+                  messageId: id(1000 + sequence),
+                  messageSequence: sequence,
+                  sent: { kind: 'content', target: sent.target },
+                },
+              };
+            }
             const answered = body['replyTo'];
             const original = answered === undefined ? undefined : messages.find((m) => m.messageId === answered);
             if (answered !== undefined && original === undefined) return problem;
@@ -303,6 +325,27 @@ export function pairWorld() {
               },
             };
           }
+          case '/v1/saved':
+            return {
+              json: {
+                pagination: 'saved-page.v1',
+                consistency: 'live',
+                scope,
+                filter: 'all',
+                limit: 20,
+                revision: 1,
+                items: kept[who].map(({ kind, title, assetId }, n) => ({
+                  savedEntryId: id(700 + n),
+                  assetId,
+                  assetRevision: 1,
+                  savedAt: new Date(Date.now() - n * 60_000).toISOString(),
+                  kind,
+                  availability: 'available',
+                  metadata: { kind, title, summary: 'An authored summary.', language: 'en' },
+                })),
+                continuation: { status: 'end' },
+              },
+            };
           case '/v1/social/conversations/react': {
             const target = messages.find((message) => message.messageId === body['messageId']);
             if (target === undefined) return problem;

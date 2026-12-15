@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Platform, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, TextInput, View, type TextStyle } from 'react-native';
 import { opacity, radius, spacing, universe } from '@knowscroll/design-tokens';
 import { Text, useTypeStyle } from '../text/text';
 
@@ -60,7 +60,7 @@ export function CardField({
 }
 
 /** The edge shows the focus, so the browser's own outline is not drawn over the round corners. */
-const noOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as ViewStyle) : null;
+const noOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as TextStyle) : null;
 
 const styles = StyleSheet.create({
   field: { gap: 6 },

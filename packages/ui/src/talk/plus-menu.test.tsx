@@ -20,7 +20,12 @@ const menu = (props: Partial<PlusMenuProps> = {}) => (
       from={{ x: 12, y: 700, size: 46 }}
       onClose={() => undefined}
       rows={[
-        { icon: 'share', label: 'Share a Reel or Scroll', detail: 'Send something from Keep or Explore', onPress: share },
+        {
+          icon: 'share',
+          label: 'Share a Reel or Scroll',
+          detail: 'Send something from Keep or Explore',
+          onPress: share,
+        },
         { icon: 'branch', label: 'Start a thread', detail: 'Read a series with Ravi, part by part', onPress: start },
       ]}
       testID="plus"
@@ -32,7 +37,7 @@ const menu = (props: Partial<PlusMenuProps> = {}) => (
 describe('PlusMenu', () => {
   it('is a menu of what can be added, each with what it does', async () => {
     await render(menu());
-    expect(screen.getByRole('menu', { name: 'Share or start' })).toBeOnTheScreen();
+    expect(screen.getByLabelText('Share or start')).toHaveProp('role', 'menu');
     const row = screen.getByRole('menuitem', { name: 'Share a Reel or Scroll' });
     expect(row).toHaveProp('accessibilityHint', 'Send something from Keep or Explore');
     expect(screen.getByText('Read a series with Ravi, part by part')).toBeOnTheScreen();
@@ -53,7 +58,7 @@ describe('PlusMenu', () => {
     expect(start).not.toHaveBeenCalled();
     await view.rerender(menu({ onClose, visible: false }));
     await pass(600);
-    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.queryByLabelText('Share or start')).toBeNull();
     expect(start).toHaveBeenCalledTimes(1);
     expect(share).not.toHaveBeenCalled();
   });

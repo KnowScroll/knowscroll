@@ -41,6 +41,24 @@ describe('a message sent without a connection', () => {
     expect(new Set(commands()).size).toBe(1);
   });
 
+  it('keeps how a shared Scroll looks while it is on its way, and never sends that', async () => {
+    const { server, open } = setup();
+    const thread = open();
+    await thread.load();
+    const target = { assetId: newId(), assetRevision: 1 };
+    const shows = { kind: 'scroll' as const, title: 'Twice a month', summary: '', language: 'en' };
+    server.failNext(SEND, 'lost_response');
+    await thread.send({ kind: 'content', target, note: 'this one' }, undefined, shows);
+    expect(thread.getState().outgoing).toMatchObject([{ status: 'waiting', shows }]);
+    // Another opening of the same chat draws it too.
+    const again = open();
+    await again.load();
+    const sent = server.requests.filter((request) => request.path.endsWith('/conversations/send'));
+    expect(sent.length).toBeGreaterThan(0);
+    for (const { body } of sent) expect(body['body']).toEqual({ kind: 'content', target, note: 'this one' });
+    expect(JSON.stringify(sent)).not.toContain('Twice a month');
+  });
+
   it('says it did not go when that one try has no answer either, and waits again when the person tries', async () => {
     const { server, open, commands } = setup();
     const thread = open();

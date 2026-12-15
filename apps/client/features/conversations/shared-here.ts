@@ -1,6 +1,6 @@
 import { dayLabel, joinNames, threadRowView } from '@knowscroll/client-core';
 import type { ContentThreadRef, ConversationMessage, PublicPersonRef, ThreadSummary } from '@knowscroll/contracts';
-import { rootOfCard } from './start-thread-sheet';
+import { rootOfCard } from './thread-roots';
 
 /** A Reel or Scroll that was sent in this chat. */
 export interface SharedCard {

@@ -23,7 +23,13 @@ function Work({ work, strong = false }: { readonly work: ThreadRoot; readonly st
 }
 
 /** The Reel or Scroll that was picked, in a box, with a way to pick another. */
-export function PickedWork({ work, onChange }: { readonly work: ThreadRoot; readonly onChange?: (() => void) | undefined }) {
+export function PickedWork({
+  work,
+  onChange,
+}: {
+  readonly work: ThreadRoot;
+  readonly onChange?: (() => void) | undefined;
+}) {
   return (
     <View style={styles.picked}>
       <View style={styles.box} testID="picked-work">

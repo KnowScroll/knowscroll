@@ -3,7 +3,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import type { AccountScope, StartDiscussion } from '@knowscroll/client-core';
 import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
 import { BottomSheet, Button, Skeleton, Text, useTypeStyle } from '@knowscroll/ui';
-import { useKept } from './use-kept';
+import { useKept } from '../saved/use-kept';
 
 const TITLE_MAX = 80;
 

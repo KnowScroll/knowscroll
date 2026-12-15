@@ -25,5 +25,5 @@ export { MessageHover, type MessageHoverProps } from './message-hover';
 export { MenuList, MenuRow, type MenuRowProps } from './talk-menu';
 export { PlusMenu, type PlusMenuProps, type PlusMenuRow } from './plus-menu';
 export { TalkGround } from './talk-ground';
-export { HeaderBand } from './header-band';
+export { FootBand, HeaderBand } from './header-band';
 export { glassBlur } from './glass';

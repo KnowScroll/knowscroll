@@ -41,13 +41,15 @@ const titles = (state: ReturnType<typeof useKept>) =>
 describe('what a person kept, to share', () => {
   it('is the newest first, at the revision that stands now, without what was withdrawn', async () => {
     const result = await kept(
-      jest.fn().mockResolvedValue(
-        page([
-          saved(1, { availability: 'corrected', currentAssetRevision: 4 }),
-          saved(2, { availability: 'withdrawn', metadata: undefined }),
-          saved(3),
-        ]),
-      ),
+      jest
+        .fn()
+        .mockResolvedValue(
+          page([
+            saved(1, { availability: 'corrected', currentAssetRevision: 4 }),
+            saved(2, { availability: 'withdrawn', metadata: undefined }),
+            saved(3),
+          ]),
+        ),
     );
     await waitFor(() => expect(titles(result.current)).toEqual(['Scroll 1', 'Scroll 3']));
     expect(result.current).toMatchObject({ items: [{ assetId: id(1), assetRevision: 4 }, { assetRevision: 1 }] });
@@ -67,12 +69,15 @@ describe('what a person kept, to share', () => {
     await act(() => result.current.again());
     await waitFor(() => expect(titles(result.current)).toEqual(['Scroll 1', 'Scroll 2', 'Scroll 3']));
     expect(result.current).toMatchObject({ older: 'none' });
-    expect(listSaved.mock.calls[2]?.[0]).toMatchObject({ cursor: CURSOR });
+    expect(listSaved).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: CURSOR }), expect.anything());
   });
 
   it('says when it could not be read, and reads it again', async () => {
     const result = await kept(
-      jest.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue(page([saved(1)])),
+      jest
+        .fn()
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockResolvedValue(page([saved(1)])),
     );
     await waitFor(() => expect(result.current.status).toBe('failed'));
     await act(() => result.current.again());

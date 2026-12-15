@@ -33,6 +33,12 @@ interface StoredMessage {
 
 export type Failure = 'network' | 'unavailable' | 'server' | 'lost_response';
 
+export interface KeptWork {
+  readonly assetId: string;
+  readonly kind: 'reel' | 'scroll';
+  readonly title: string;
+}
+
 export function talkServer() {
   const messages: StoredMessage[] = [];
   const commands = new Map<string, unknown>();
@@ -100,16 +106,22 @@ export function talkServer() {
                   content: {
                     status: 'available',
                     target: message.content,
-                    metadata: {
-                      kind: 'reel',
-                      title: 'What one answer costs to serve',
-                      summary: 'Tokens.',
-                      language: 'en',
-                    },
+                    metadata: metadataOf(message.content?.assetId),
                   },
                   ...(message.note === null ? {} : { note: message.note }),
                 },
         };
+  /** What the person has in Keep. */
+  let kept: readonly KeptWork[] = [];
+  const metadataOf = (assetId: string | undefined) => {
+    const work = kept.find((one) => one.assetId === assetId);
+    return {
+      kind: work?.kind ?? 'reel',
+      title: work?.title ?? 'What one answer costs to serve',
+      summary: 'Tokens.',
+      language: 'en',
+    };
+  };
   const cursor = (prefix: string, value: number) => `${prefix}_${'A'.repeat(25)}${String(value)}`;
   const parseCursor = (token: string) => Number(token.replace(/^[a-z0-9]+_A*/, ''));
   const problem = (status: number, code: string) =>
@@ -240,6 +252,25 @@ export function talkServer() {
         commands.set(key, acceptance);
         return acceptance;
       }
+      case '/v1/saved':
+        return {
+          pagination: 'saved-page.v1',
+          consistency: 'live',
+          scope: { accountId: account.accountId, privacyEpoch: account.privacyEpoch },
+          filter: 'all',
+          limit: 20,
+          revision: 1,
+          items: kept.map(({ assetId, kind }, n) => ({
+            savedEntryId: id(700 + n),
+            assetId,
+            assetRevision: 1,
+            savedAt: '2026-10-24T08:00:00.000Z',
+            kind,
+            availability: 'available',
+            metadata: metadataOf(assetId),
+          })),
+          continuation: { status: 'end' },
+        };
       case '/v1/social/conversations/react': {
         const target = messages.find(
           (candidate) => candidate.messageId === body['messageId'] && candidate.author !== null,
@@ -530,7 +561,7 @@ export function talkServer() {
     store: memoryStore(),
     fetch: async (request) => {
       const path = new URL(request.url).pathname;
-      const body = (await request.json()) as Body;
+      const body = request.method === 'GET' ? {} : ((await request.json()) as Body);
       requests.push({ path, body });
       const failure = failures.get(path)?.shift();
       if (failure === 'network') throw new TypeError('fetch failed');
@@ -560,6 +591,10 @@ export function talkServer() {
     /** Both are in this thread already; Talk lists it. */
     bothInThread(name: string) {
       joined = { name };
+    },
+    /** The person has these in Keep, the newest first. */
+    keeps(works: readonly KeptWork[]) {
+      kept = works;
     },
     /** The peer lets this person visit their universe; without it a visit is refused. */
     peerSharesUniverse() {
