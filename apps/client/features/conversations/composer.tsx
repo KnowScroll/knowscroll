@@ -115,15 +115,18 @@ export function Composer({
             >{`To ${selected.name} · ${selected.label}${selected.status === undefined ? '' : ` · ${selected.status}`}`}</Text>
           </View>
         )}
-        {replyTo === undefined || onCancelReply === undefined ? null : (
-          <SlideIn from="bottom">
-            {replyTo === 'removed' ? (
-              <ReplyGone onSend={text === '' ? undefined : send} onCancel={onCancelReply} />
-            ) : (
-              <ReplyChip author={replyTo.author} preview={replyTo.preview} onCancel={onCancelReply} />
-            )}
-          </SlideIn>
-        )}
+        {/* It stays while there is no reply, so a screen reader hears one arrive. */}
+        <View accessibilityLiveRegion="polite" style={replyTo === undefined ? styles.noReply : null}>
+          {replyTo === undefined || onCancelReply === undefined ? null : (
+            <SlideIn from="bottom">
+              {replyTo === 'removed' ? (
+                <ReplyGone onSend={text === '' ? undefined : send} onCancel={onCancelReply} />
+              ) : (
+                <ReplyChip author={replyTo.author} preview={replyTo.preview} onCancel={onCancelReply} />
+              )}
+            </SlideIn>
+          )}
+        </View>
         <View style={styles.row}>
           {onPlus === undefined ? null : (
             <Pressable
@@ -238,6 +241,8 @@ const styles = StyleSheet.create({
   bar: { padding: spacing[3], borderTopWidth: 1 },
   /** On wide screens the box keeps the reading measure, centred under the messages. */
   column: { gap: spacing[2], width: '100%', maxWidth: layout.measureDesktop, alignSelf: 'center' },
+  /** Out of the column, which would leave a gap for it. */
+  noReply: { position: 'absolute' },
   recipient: {
     alignSelf: 'flex-start',
     maxWidth: '100%',

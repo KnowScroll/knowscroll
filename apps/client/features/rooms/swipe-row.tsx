@@ -5,7 +5,7 @@ import { Icon, useDisplay, useTalkTheme } from '@knowscroll/ui';
 import { useSwipeToReply } from '../conversations/use-swipe-reply';
 
 /**
- * A message row that slides right to ask for a reply, as Talk's does (touch only, 60 px, a reply arrow behind it).
+ * A message row that slides right to ask for a reply, as Talk's does (touch only, 56 px, a reply arrow behind it).
  * The slide, the tick and the reduced-motion rule are Talk's `useSwipeToReply`; this only gives a room's row the
  * same two layers. A row that cannot be replied to is drawn as it is, with no handlers.
  */

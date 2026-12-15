@@ -15,6 +15,8 @@ export interface FollowEnd {
   readonly ref: RefObject<ScrollViewInstance | null>;
   readonly onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   readonly onContentSizeChange: () => void;
+  /** The list itself got lower or higher: the reply bar, a longer message in the box, a phone's keyboard. */
+  readonly onLayout: () => void;
   /** The person just sent something: follow it to the end. */
   readonly follow: () => void;
   /** Whether the person is reading the latest now. */
@@ -41,6 +43,7 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
     () => ({
       ref,
       onContentSizeChange: toEnd,
+      onLayout: toEnd,
       onScroll: (event) => {
         const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
         nearEnd.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - NEAR_END;

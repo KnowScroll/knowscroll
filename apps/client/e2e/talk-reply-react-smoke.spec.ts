@@ -191,7 +191,7 @@ test('swipe right replies with a touch, never with a mouse, and the reply quotes
   await quoteOnAsha.click();
   await expect(original).toBeInViewport();
   await expect(original.getByTestId('bubble-light')).toBeVisible();
-  await expect(original.getByTestId('bubble-light')).toHaveCount(0, { timeout: 3_000 });
+  await expect(original.getByTestId('bubble-light')).toHaveCount(0, { timeout: 5_000 });
   await closeAll(asha.context, ravi.context);
 });
 
@@ -207,11 +207,17 @@ test('reduced motion: nothing slides, and the light after a jump only comes and 
   await expect(page.getByTestId('reply-chip')).toHaveCount(0);
   await hold(page, first);
   await page.getByRole('menuitem', { name: 'Reply' }).click();
-  await page.getByLabel('Message Ravi fixture').fill('yes, watched it');
-  await page.getByLabel('Message Ravi fixture').press('Enter');
+  // The menu lets go of the cursor, and the message box takes it.
+  await expect(page.getByRole('dialog', { name: 'Message options' })).toHaveCount(0);
+  const box = page.getByLabel('Message Ravi fixture');
+  await expect(box).toBeFocused();
+  await box.fill('yes, watched it');
+  await box.press('Enter');
+  await expect(page.getByTestId('outgoing-message')).toHaveCount(0);
   await page.getByTestId('quote-strip').last().click();
   await expect(first.getByTestId('bubble-light')).toBeVisible();
-  await expect(first.getByTestId('bubble-light')).toHaveCount(0, { timeout: 3_000 });
+  // Without a glide to the place, the light stays for three seconds.
+  await expect(first.getByTestId('bubble-light')).toHaveCount(0, { timeout: 8_000 });
   await closeAll(asha.context);
 });
 
@@ -238,6 +244,8 @@ test('holding a message opens the menu with five reactions; the same finger can 
 
   await hold(page, message, () => page.getByTestId('react-heart'));
   await expect(menu).toHaveCount(0);
+  // The same slide to the right is not a swipe to reply.
+  await expect(page.getByTestId('reply-chip')).toHaveCount(0);
   const mine = page.getByRole('button', { name: 'Heart, 1 person, including you' });
   await expect(mine).toBeVisible();
   await expect.poll(() => world.reactionsOn(newest)).toEqual(['asha:heart']);
@@ -342,7 +350,8 @@ test('on a desktop, the keys work from the options button: R replies, E opens th
   await options.focus();
   await page.keyboard.press('r');
   await expect(page.getByTestId('reply-chip')).toContainText('Replying to Ravi fixture');
-  await page.getByLabel('Message Ravi fixture').press('Escape');
+  await expect(page.getByLabel('Message Ravi fixture')).toBeFocused();
+  await page.keyboard.press('Escape');
   await expect(page.getByTestId('reply-chip')).toHaveCount(0);
   await options.focus();
   await page.keyboard.press('e');
@@ -376,6 +385,8 @@ test('on a phone, after sending a reply the new message and its time sit above t
   const { page } = asha;
   await swipeRight(page, bubbleOf(page, 'who is on part 2?'), 90);
   await expect(page.getByTestId('reply-chip')).toBeVisible();
+  // The reply bar takes some of the list's height, and the newest message stays in view over it.
+  await expectNewestTimeAboveTheBox(page, page.getByTestId('message-time').last());
   const box = page.getByLabel('Message Ravi fixture');
   await box.fill('part 2 abhi start kiya');
   await box.press('Enter');

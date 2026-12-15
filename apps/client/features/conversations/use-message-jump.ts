@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { Platform, type ScrollViewInstance, type HostInstance } from 'react-native';
+import { talkTiming } from '@knowscroll/design-tokens';
 
-/** How long a message stays lit after a jump (it fades in and out over that), and how long it stays under reduced motion. */
-export const FLASH_MS = 1_200;
-export const FLASH_OUTLINE_MS = 3_000;
+/** How long a message stays lit after a jump before the light fades, and how long it stays under reduced motion. */
+const LIT_MS = talkTiming.lightUp.in + talkTiming.lightUp.hold;
+const LIT_STILL_MS = 3_000;
 /** How many pages of older messages a jump loads while it looks for an original that is not on screen. */
 const MAX_OLDER_PAGES = 5;
 
@@ -59,7 +60,7 @@ export function useMessageJump(scrollRef: RefObject<ScrollViewInstance | null>, 
     (sequence: number) => {
       clearTimeout(timer.current);
       setLit(sequence);
-      timer.current = setTimeout(() => setLit(undefined), reducedMotion ? FLASH_OUTLINE_MS : FLASH_MS);
+      timer.current = setTimeout(() => setLit(undefined), reducedMotion ? LIT_STILL_MS : LIT_MS);
     },
     [reducedMotion],
   );
@@ -82,5 +83,5 @@ export function useMessageJump(scrollRef: RefObject<ScrollViewInstance | null>, 
     [lightMessage, reducedMotion, scrollRef],
   );
 
-  return { register, rowOf, jump, lightMessage, lit, flash: reducedMotion ? ('outline' as const) : ('fill' as const) };
+  return { register, rowOf, jump, lit, flash: reducedMotion ? ('outline' as const) : ('fill' as const) };
 }

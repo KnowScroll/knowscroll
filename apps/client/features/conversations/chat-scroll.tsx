@@ -45,6 +45,7 @@ export function ChatScroll({
         contentContainerStyle={styles.content}
         onScroll={onScroll}
         onContentSizeChange={onContentSizeChange}
+        onLayout={end.onLayout}
         scrollEventThrottle={100}
         testID={testID}
       >

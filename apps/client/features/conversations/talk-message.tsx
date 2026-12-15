@@ -75,7 +75,7 @@ const copyTextOf = (message: AvailableTalkMessage): string => {
  * Whether the person has a mouse, and so a keyboard. Then words can be selected (under a finger that would fight with
  * holding the message, which has Copy) and the menu names its keys.
  */
-const hasMouse = (): boolean =>
+export const hasMouse = (): boolean =>
   Platform.OS === 'web' && typeof window.matchMedia === 'function' && window.matchMedia('(hover: hover)').matches;
 
 /** Who the reader is, from anything the chat holds of them. */
@@ -110,6 +110,8 @@ interface Held {
   readonly byFinger: boolean;
   /** The menu is going, and the message itself shows again under its copy. */
   readonly leaving: boolean;
+  /** Reply was chosen: it starts when the menu has gone. */
+  readonly replying: boolean;
 }
 
 /**
@@ -133,7 +135,7 @@ export function TalkMessage(props: TalkMessageProps) {
 
   const openMenu = (byFinger = false) =>
     place.current?.measureInWindow((x, y, width, height) => {
-      const opened = { at: { x, y, width, height }, byFinger, leaving: false };
+      const opened = { at: { x, y, width, height }, byFinger, leaving: false, replying: false };
       const chat = column?.current;
       if (chat === undefined || chat === null) setHeld({ ...opened, column: undefined });
       else
@@ -148,12 +150,19 @@ export function TalkMessage(props: TalkMessageProps) {
       : {
           onContextMenu: (event: { preventDefault: () => void }) => {
             event.preventDefault();
-            openMenu();
+            // Android sends this click for a long touch too, and that touch opens the menu itself.
+            if (!hold.touching()) openMenu();
           },
         };
   const closeMenu = () => {
     setHeld(undefined);
     setLanding(undefined);
+    if (held?.replying === true) onReply(message);
+  };
+  /** The open menu keeps the cursor to itself, so the reply starts once it has gone. */
+  const replyFromMenu = () => {
+    setHeld((now) => (now === undefined ? undefined : { ...now, replying: true }));
+    menu.current?.leave();
   };
   const hold = useHold({ target: place, menu, onHold: () => openMenu(true) });
   const swipe = useSwipeToReply({ enabled: open, reducedMotion, onReply: () => onReply(message) });
@@ -197,14 +206,20 @@ export function TalkMessage(props: TalkMessageProps) {
       ctrlKey?: boolean;
       metaKey?: boolean;
       shiftKey?: boolean;
+      target?: unknown;
+      currentTarget?: { contains?: (inner: unknown) => boolean };
       preventDefault?: () => void;
     };
     if (key.altKey === true || key.ctrlKey === true || key.metaKey === true) return;
     const letter = key.key?.toLowerCase();
-    if (letter === 'r' && open) {
+    // Keys pressed in what the message opened arrive here as well. Only the menu's own R means something there.
+    const outside = key.currentTarget?.contains?.(key.target) === false;
+    if (letter === 'r' && open && (!outside || held !== undefined)) {
       key.preventDefault?.();
-      onReply(message);
-    } else if (letter === 'e' || key.key === 'ContextMenu' || (key.shiftKey === true && key.key === 'F10')) {
+      if (outside) replyFromMenu();
+      else onReply(message);
+    } else if (outside) return;
+    else if (letter === 'e' || key.key === 'ContextMenu' || (key.shiftKey === true && key.key === 'F10')) {
       key.preventDefault?.();
       openMenu();
     }
@@ -343,10 +358,7 @@ export function TalkMessage(props: TalkMessageProps) {
               icon="reply"
               label="Reply"
               {...(hasMouse() ? { keyHint: 'R' } : null)}
-              onPress={() => {
-                menu.current?.leave();
-                onReply(message);
-              }}
+              onPress={replyFromMenu}
               testID="menu-reply"
             />
           ) : null}

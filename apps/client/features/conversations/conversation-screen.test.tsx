@@ -1,6 +1,7 @@
 import type * as React from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { TextInput } from 'react-native';
 import type { AccountScopeState } from '@knowscroll/client-core';
 import { conversation, createdThread, id, peer, talkServer } from '@knowscroll/client-core/talk-fixture';
 import { capsuleLabel } from '@knowscroll/client-core';
@@ -351,9 +352,13 @@ describe('conversation thread screen (labelled in-memory server)', () => {
       server.peerSays('who is on part 2?');
       await open(server);
       await screen.findByText('who is on part 2?');
+      const { focus } = (TextInput as unknown as { prototype: { focus: jest.Mock } }).prototype;
+      focus.mockClear();
       await openMenu('who is on part 2?');
       await fireEvent.press(await screen.findByRole('menuitem', { name: 'Reply' }));
       expect(await screen.findByText(`Replying to ${peer.displayName}`)).toBeOnTheScreen();
+      // The cursor is in the box already.
+      expect(focus).toHaveBeenCalledTimes(1);
       await fireEvent.changeText(screen.getByLabelText(`Message ${peer.displayName}`), 'part 2 abhi start kiya');
       await fireEvent.press(screen.getByRole('button', { name: 'Send message' }));
       await waitFor(() => expect(server.storedTexts()).toEqual(['who is on part 2?', 'part 2 abhi start kiya']));
@@ -416,8 +421,8 @@ describe('conversation thread screen (labelled in-memory server)', () => {
       await openMenu('hello');
       await fireEvent.press(await screen.findByRole('menuitem', { name: 'Copy' }));
       expect(mockCopy).toHaveBeenCalledWith('hello');
-      // The chat comes back first.
-      await waitFor(() => expect(screen.queryByRole('menuitem', { name: 'Copy' })).toBeNull());
+      // The lifted message goes last.
+      await waitFor(() => expect(screen.queryByTestId('held-message', { includeHiddenElements: true })).toBeNull());
       await openMenu('hello');
       expect(await screen.findByRole('menuitem', { name: 'Report' })).toBeOnTheScreen();
       await fireEvent.press(screen.getByRole('menuitem', { name: 'Report' }));
@@ -488,6 +493,7 @@ describe('conversation thread screen (labelled in-memory server)', () => {
       await screen.findByText('soon removed');
       await openMenu('soon removed');
       await fireEvent.press(await screen.findByRole('menuitem', { name: 'Reply' }));
+      await screen.findByTestId('reply-chip');
       // The removal has not reached this reader yet when the reply goes.
       server.tombstone(1);
       await fireEvent.changeText(screen.getByLabelText(`Message ${peer.displayName}`), 'part 2 abhi start kiya');

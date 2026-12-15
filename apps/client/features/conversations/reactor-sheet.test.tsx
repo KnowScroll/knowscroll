@@ -19,12 +19,18 @@ const all: ShownReaction[] = [
 ];
 
 const onTakeBack = jest.fn();
-const show = (reactions: ShownReaction[], takeBack: typeof onTakeBack | null = onTakeBack) =>
-  render(
-    <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
-      <ReactorSheet visible reactions={reactions} own={elif} onTakeBack={takeBack ?? undefined} onClose={jest.fn()} />
-    </DisplayProvider>,
-  );
+const sheet = (reactions: ShownReaction[], takeBack: typeof onTakeBack | null = onTakeBack, visible = true) => (
+  <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+    <ReactorSheet
+      visible={visible}
+      reactions={reactions}
+      own={elif}
+      onTakeBack={takeBack ?? undefined}
+      onClose={jest.fn()}
+    />
+  </DisplayProvider>
+);
+const show = (...given: Parameters<typeof sheet>) => render(sheet(...given));
 const names = () =>
   within(screen.getByLabelText('People who reacted'))
     .getAllByTestId(/^reactor-/)
@@ -43,6 +49,14 @@ describe('who reacted', () => {
     await fireEvent.press(screen.getByRole('togglebutton', { name: 'Spark, 1' }));
     expect(names()).toEqual([`reactor-${ravi.personId}`]);
     await fireEvent.press(screen.getByRole('togglebutton', { name: 'All, 5' }));
+    expect(names()).toHaveLength(3);
+  });
+
+  it('shows everyone again each time it opens', async () => {
+    await show(all);
+    await fireEvent.press(screen.getByRole('togglebutton', { name: 'Spark, 1' }));
+    await screen.rerender(sheet(all, onTakeBack, false));
+    await screen.rerender(sheet(all));
     expect(names()).toHaveLength(3);
   });
 

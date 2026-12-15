@@ -4,7 +4,7 @@ import { talkMotion } from '@knowscroll/design-tokens';
 import { lightTick, type Point } from '@knowscroll/ui';
 
 /** How far a message must be dragged right to count as a reply. */
-export const SWIPE_REPLY_DISTANCE = 56;
+const SWIPE_REPLY_DISTANCE = 56;
 /** It stops following the finger a little past that. */
 const SWIPE_LIMIT = 72;
 /** A drag counts as a swipe only while it is clearly more across than down, so scrolling stays scrolling. */

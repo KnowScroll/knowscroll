@@ -1,9 +1,9 @@
 import { StyleSheet, View } from 'react-native';
 import {
   capsuleLabel,
-  dayKey,
   deliveryWord,
   endsRun,
+  groupByDay,
   type RunStep,
   type ThreadController,
   type ThreadState,
@@ -22,19 +22,9 @@ import { useMessageJump } from './use-message-jump';
 
 type Available = Extract<ConversationMessage, { status: 'available' }>;
 
-/** Messages grouped under a day capsule; a tombstone has no time and stays in the day before it. */
-function dividedByDay(messages: readonly ConversationMessage[]) {
-  const groups: { key: string; at: Date; items: ConversationMessage[] }[] = [];
-  for (const message of messages) {
-    const at = message.status === 'available' ? new Date(message.recordedAt) : undefined;
-    const last = groups.at(-1);
-    if (at === undefined && last !== undefined) last.items.push(message);
-    else if (last !== undefined && at !== undefined && last.key === dayKey(at)) last.items.push(message);
-    else if (at !== undefined) groups.push({ key: dayKey(at), at, items: [message] });
-    else groups.push({ key: 'removed', at: new Date(), items: [message] });
-  }
-  return groups;
-}
+/** A removed message has no time. */
+const timeOf = (message: ConversationMessage): Date | undefined =>
+  message.status === 'available' ? new Date(message.recordedAt) : undefined;
 
 /** A message as the grouping into runs sees it; a removed message has none and breaks the run. */
 const stepOf = (message: ConversationMessage | undefined): RunStep | undefined =>
@@ -103,8 +93,8 @@ export function MessageList({ state, controller, name, end, onReport, onReply, o
           No messages yet. Say hello.
         </Text>
       ) : null}
-      {dividedByDay(messages).map((group) => (
-        <View key={group.key + String(group.items[0]?.sequence)}>
+      {groupByDay(messages, timeOf).map((group) => (
+        <View key={group.key}>
           <DateCapsule label={capsuleLabel(group.at, now)} />
           <View role="list" accessibilityLabel={`Messages with ${name}, ${capsuleLabel(group.at, now)}`}>
             {group.items.map((message, index) => {

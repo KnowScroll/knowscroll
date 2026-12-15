@@ -223,7 +223,6 @@ function ReplyBar({
   return (
     <View
       style={[styles.reply, { backgroundColor: theme.bar.fill, borderColor: theme.bar.edge }, glassBlur()]}
-      accessibilityLiveRegion="polite"
       testID={testID}
     >
       <View style={[styles.replyBar, { backgroundColor: bar }]} />

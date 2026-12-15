@@ -1,8 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 import {
   capsuleLabel,
-  dayKey,
   endsRun,
+  groupByDay,
   type ContentThreadController,
   type ContentThreadState,
   type OutgoingMessage,
@@ -20,7 +20,7 @@ import { spacing } from '@knowscroll/design-tokens';
 import { Button, DateCapsule, MenuRow, TalkBubble, Text, useDisplay, useTalkTheme } from '@knowscroll/ui';
 import { Arriving, ChatScroll, newestKey, OutgoingList, useArrivals, useOpenAt } from '../conversations/chat-scroll';
 import { AwayDivider, firstAwayMessage, NewSinceLine, RemovedMessage, RunTime } from '../conversations/message-views';
-import { TalkMessage, type AvailableTalkMessage, type TalkMessageBody } from '../conversations/talk-message';
+import { hasMouse, TalkMessage, type AvailableTalkMessage, type TalkMessageBody } from '../conversations/talk-message';
 import type { FollowEnd } from '../conversations/use-follow-end';
 import { useMessageJump } from '../conversations/use-message-jump';
 import { useMadeToOrder } from '../../providers/made-to-order';
@@ -32,12 +32,6 @@ import { SnippetCard } from './snippet-card';
 type Entry =
   | { readonly kind: 'message'; readonly message: ThreadMessage }
   | { readonly kind: 'branch'; readonly card: ScenarioCard };
-
-interface Group {
-  readonly key: string;
-  readonly at: Date;
-  readonly items: Entry[];
-}
 
 /**
  * The messages with the branch cards among them, in the order they happened. A card goes where its
@@ -65,19 +59,6 @@ const timeOf = (entry: Entry): Date | undefined =>
     : entry.message.status === 'available'
       ? new Date(entry.message.recordedAt)
       : undefined;
-
-/** Entries grouped under a day capsule; one with no time (a tombstone) stays in the day before it. */
-function dividedByDay(entries: readonly Entry[]): Group[] {
-  const groups: { key: string; at: Date; items: Entry[] }[] = [];
-  for (const entry of entries) {
-    const at = timeOf(entry);
-    const last = groups.at(-1);
-    if (at === undefined && last !== undefined) last.items.push(entry);
-    else if (last !== undefined && at !== undefined && last.key === dayKey(at)) last.items.push(entry);
-    else groups.push({ key: at === undefined ? 'removed' : dayKey(at), at: at ?? new Date(), items: [entry] });
-  }
-  return groups;
-}
 
 /** A message as the grouping into runs sees it; a branch card or a removed message has none and breaks the run. */
 function runStepOf(entry: Entry | undefined): RunStep | undefined {
@@ -107,9 +88,6 @@ function startedLine(card: ScenarioCard, messages: readonly ThreadMessage[]): st
   return message?.status === 'available' ? `from ${message.author.displayName}’s message` : 'from a message';
 }
 
-const entryKey = (entry: Entry | undefined): string =>
-  entry === undefined ? '' : entry.kind === 'branch' ? entry.card.nodeId : String(entry.message.sequence);
-
 /** What a message says: its words, or the snippet it shares (with the note above it and What if… below). */
 function bodyOf(
   message: AvailableMessage,
@@ -128,7 +106,7 @@ function bodyOf(
       <View style={styles.snippet}>
         {note === undefined ? null : (
           <TalkBubble mine={mine} by={message.author.personId} tail={false}>
-            <Text variant="bubble" color={mine ? theme.bubbleOwn.text : theme.bubbleOther.text} selectable>
+            <Text variant="bubble" color={mine ? theme.bubbleOwn.text : theme.bubbleOther.text} selectable={hasMouse()}>
               {note}
             </Text>
           </TalkBubble>
@@ -252,8 +230,8 @@ export function ThreadMessages({
           Nothing said yet. Say why you’re sharing it, or let it speak.
         </Text>
       ) : null}
-      {dividedByDay(timeline(state.messages, madeToOrder ? branches : [])).map((group) => (
-        <View key={group.key + entryKey(group.items[0])}>
+      {groupByDay(timeline(state.messages, madeToOrder ? branches : []), timeOf).map((group) => (
+        <View key={group.key}>
           <DateCapsule label={capsuleLabel(group.at, now)} />
           <View role="list" accessibilityLabel={`Messages in this thread, ${capsuleLabel(group.at, now)}`}>
             {group.items.map((entry, index) => {

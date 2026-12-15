@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { formatRange } from '@knowscroll/client-core';
 import type { ConversationContentProjection, SnippetCard as SnippetCardData } from '@knowscroll/contracts';
-import { borderWidth, content, radius, spacing, status } from '@knowscroll/design-tokens';
+import { borderWidth, content, radius, spacing, status, talkTiming } from '@knowscroll/design-tokens';
 import { Icon, Tag, Text, useFocusRing } from '@knowscroll/ui';
 
 const titleOf = (card: ConversationContentProjection): string | undefined =>
@@ -83,6 +83,9 @@ export function SnippetCard({
       accessibilityLabel={snippetDescription(snippet, partLabel)}
       accessibilityHint={action}
       onPress={onOpen}
+      // Holding the card holds its message; without this, letting go would also open it.
+      onLongPress={() => undefined}
+      delayLongPress={talkTiming.hold}
       style={[styles.card, corrected ? styles.corrected : null, focus.style]}
       testID="snippet-card"
     >

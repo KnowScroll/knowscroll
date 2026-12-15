@@ -187,6 +187,7 @@ function Held({
           <Animated.View
             style={[
               styles.piece,
+              styles.message,
               side,
               // As wide as the one in the chat, so its words break in the same places.
               {
@@ -276,6 +277,8 @@ const styles = StyleSheet.create({
   dim: { position: 'absolute' },
   contents: { zIndex: layer.sheet },
   piece: { position: 'absolute' },
+  /** Over the shadows of the two cards beside it. */
+  message: { zIndex: 1 },
   cut: { overflow: 'hidden' },
   /** A window too low for every action: they scroll inside the corners of their card. */
   low: { borderRadius: 20 },

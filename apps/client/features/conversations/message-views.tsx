@@ -254,7 +254,7 @@ export function OutgoingBubble({
   return (
     <View style={styles.sending} testID="outgoing-message">
       {entry.body.kind === 'text' ? (
-        <View style={status !== 'waiting' ? null : theme.surface === 'dark' ? styles.waiting : styles.waitingLight}>
+        <View style={status === 'waiting' ? styles.waiting : null} testID="outgoing-words">
           <TalkBubble mine failed={failed}>
             {answered?.status !== 'available' ? null : (
               <QuoteStrip
@@ -270,28 +270,33 @@ export function OutgoingBubble({
           </TalkBubble>
         </View>
       ) : null}
-      {failed ? (
-        <View style={styles.failure} accessibilityLiveRegion="polite">
-          <Icon name="alert" size={17} color={theme.danger} />
-          <Text variant="uiS" color={theme.danger} style={styles.shrinks}>
-            {answerGone ? 'The message you answered was removed.' : 'Didn’t send.'}
-          </Text>
-          {answerGone ? (
-            <TalkButton label="Send without it" onPress={onSendWithoutQuote} />
-          ) : (
-            <TalkButton label="Try again" icon="retry" onPress={onRetry} />
-          )}
-          <TalkButton label="Remove" quiet onPress={onDismiss} />
-        </View>
-      ) : (
-        <View style={[styles.time, styles.timeMine]} accessibilityLiveRegion="polite">
+      {/* One place for every state: a screen reader only hears what changes in a place it already knows. */}
+      <View
+        style={failed ? styles.failure : [styles.time, styles.timeMine]}
+        accessibilityLiveRegion="polite"
+        testID="outgoing-word"
+      >
+        {failed ? (
+          <>
+            <Icon name="alert" size={17} color={theme.danger} />
+            <Text variant="uiS" color={theme.danger} style={styles.shrinks}>
+              {answerGone ? 'The message you answered was removed.' : 'Didn’t send.'}
+            </Text>
+            {answerGone ? (
+              <TalkButton label="Send without it" onPress={onSendWithoutQuote} />
+            ) : (
+              <TalkButton label="Try again" icon="retry" onPress={onRetry} />
+            )}
+            <TalkButton label="Remove" quiet onPress={onDismiss} />
+          </>
+        ) : (
           <FadeIn key={status} delay={status === 'waiting' ? 0 : SLOW}>
             <Text variant="monoXs" color={theme.textFaint}>
               {status === 'waiting' ? 'Waiting to send' : 'Sending…'}
             </Text>
           </FadeIn>
-        </View>
-      )}
+        )}
+      </View>
     </View>
   );
 }
@@ -320,15 +325,19 @@ export function ConnectionPill({ show }: { readonly show: boolean }) {
 }
 
 /** Where the message box was, once nothing more can be said here. */
-export function EndedNote({ children }: { readonly children: string }) {
+export function EndedNote({ children }: { readonly children: string | undefined }) {
   const theme = useTalkTheme();
   return (
-    <View style={styles.endedPlace}>
-      <View style={[styles.ended, { backgroundColor: theme.bar.fill, borderColor: theme.bar.edge }]}>
-        <Text variant="bodyS" color={theme.bar.text} align="center">
-          {children}
-        </Text>
-      </View>
+    <View accessibilityLiveRegion="polite" testID="ended-place">
+      {children === undefined ? null : (
+        <View style={styles.endedPlace}>
+          <View style={[styles.ended, { backgroundColor: theme.bar.fill, borderColor: theme.bar.edge }]}>
+            <Text variant="bodyS" color={theme.bar.text} align="center">
+              {children}
+            </Text>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -350,9 +359,7 @@ const styles = StyleSheet.create({
   time: { marginTop: 5, marginBottom: 2, marginHorizontal: 3, alignSelf: 'flex-start', minHeight: 12 },
   timeMine: { alignSelf: 'flex-end' },
   sending: { alignSelf: 'flex-end', alignItems: 'flex-end', marginTop: spacing[1], maxWidth: '100%' },
-  waiting: { opacity: 0.62 },
-  /** Fainter than this, its words are too pale to read by day. */
-  waitingLight: { opacity: 0.82 },
+  waiting: { opacity: 0.82 },
   removed: {
     borderRadius: radius.pill,
     borderWidth: borderWidth.hairline,

@@ -72,6 +72,7 @@ const atEnd: FollowEnd = {
   ref: { current: null },
   onScroll: jest.fn(),
   onContentSizeChange: jest.fn(),
+  onLayout: jest.fn(),
   follow: jest.fn(),
   atEnd: () => true,
   openAt: jest.fn(),

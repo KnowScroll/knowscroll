@@ -13,7 +13,12 @@ export function placeViews(): void {
 }
 
 /** A finger at a place in the window. */
-export const finger = (x: number, y: number) => ({ nativeEvent: { touches: [{ pageX: x, pageY: y }] } });
+export const finger = (x: number, y: number) => ({
+  nativeEvent: { touches: [{ pageX: x, pageY: y }] },
+  stopPropagation: jest.fn(),
+});
+/** The finger lifts. */
+export const lifted = () => ({ preventDefault: jest.fn(), stopPropagation: jest.fn() });
 
 /** Opens the menu of the message with these words, as the E key does. */
 export const openMenu = (words: string) =>

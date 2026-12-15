@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet, Text } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 import type { ReactionWish } from '@knowscroll/client-core';
 import type { MessageReactionKind } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { TalkMessage, type AvailableTalkMessage, type TalkMessageProps } from './talk-message';
-import { finger, placeViews } from './talk-test-places';
+import { finger, lifted, placeViews } from './talk-test-places';
 
 const id = (n: number) => `0199a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const elif = { kind: 'person' as const, personId: id(90), handle: 'elif', displayName: 'Elif' };
@@ -80,7 +80,7 @@ describe('holding a message', () => {
     await fireEvent(bubble(), 'touchStart', finger(120, 420));
     await pass(50);
     expect(screen.queryByTestId('hold-ring', hidden)).toBeNull();
-    await fireEvent(bubble(), 'touchEnd', { preventDefault: jest.fn() });
+    await fireEvent(bubble(), 'touchEnd', lifted());
     await pass(500);
     expect(menu()).toBeNull();
 
@@ -106,9 +106,9 @@ describe('holding a message', () => {
     await render(at());
     await fireEvent(bubble(), 'touchStart', finger(120, 420));
     await pass(360);
-    const preventDefault = jest.fn();
-    await fireEvent(bubble(), 'touchEnd', { preventDefault });
-    expect(preventDefault).toHaveBeenCalled();
+    const end = lifted();
+    await fireEvent(bubble(), 'touchEnd', end);
+    expect(end.preventDefault).toHaveBeenCalled();
     await pass(600);
     expect(menu()).toBeOnTheScreen();
     expect(onReact).not.toHaveBeenCalled();
@@ -124,12 +124,63 @@ describe('holding a message', () => {
     };
     await fireEvent(bubble(), 'touchMove', finger(left + 10 + 58 + 27, top + 30));
     expect(screen.getByText('Mind blown', hidden)).toBeOnTheScreen();
-    await fireEvent(bubble(), 'touchEnd', { preventDefault: jest.fn() });
+    await fireEvent(bubble(), 'touchEnd', lifted());
     expect(onReact).toHaveBeenCalledWith(expect.objectContaining({ sequence: 1 }), 'mind_blown', true);
-    // Sliding to a reaction is not a swipe to reply.
-    expect(onReply).not.toHaveBeenCalled();
     await pass(600);
     expect(menu()).toBeNull();
+  });
+
+  it('does not take the slide to a reaction for a swipe to reply', async () => {
+    await render(at({}, false));
+    // As React gives a touch out: to the message first, then to the row round it, unless the message stopped it.
+    const touch = async (name: string, event: ReturnType<typeof lifted>) => {
+      await fireEvent(bubble(), name, event);
+      if (!event.stopPropagation.mock.calls.length) await fireEvent(screen.getByTestId('message-1'), name, event);
+    };
+    const down = { ...finger(60, 420), ...lifted() };
+    await touch('touchStart', down);
+    await pass(360);
+    for (const across of [80, 110, 160, 200]) await touch('touchMove', { ...finger(across, 420), ...lifted() });
+    await touch('touchEnd', lifted());
+    expect(onReply).not.toHaveBeenCalled();
+    expect(menu()).toBeOnTheScreen();
+  });
+
+  it('picks nothing for a held finger that only trembles, even with a reaction under it', async () => {
+    await render(at());
+    await fireEvent(bubble(), 'keyDown', { key: 'e', preventDefault: jest.fn() });
+    const { left, top } = StyleSheet.flatten(screen.getByTestId('hold-picker').props.style as object) as {
+      left: number;
+      top: number;
+    };
+    await fireEvent.press(screen.getByTestId('hold-scrim', hidden));
+    await pass(600);
+    const heart = { x: left + 10 + 27, y: top + 30 };
+    await fireEvent(bubble(), 'touchStart', finger(heart.x, heart.y));
+    await pass(360);
+    await fireEvent(bubble(), 'touchMove', finger(heart.x + 4, heart.y));
+    await fireEvent(bubble(), 'touchEnd', lifted());
+    expect(onReact).not.toHaveBeenCalled();
+    expect(menu()).toBeOnTheScreen();
+  });
+
+  it('keeps the menu of the finger when the browser sends a right click for the same long touch', async () => {
+    await render(at());
+    const web = jest.replaceProperty(Platform, 'OS', 'web');
+    try {
+      await screen.rerender(at());
+      const place = () => screen.getByTestId('message-place-1', hidden);
+      const click = { preventDefault: jest.fn() };
+      await fireEvent(place(), 'touchStart', finger(120, 420));
+      await fireEvent(place(), 'contextMenu', click);
+      expect(click.preventDefault).toHaveBeenCalled();
+      expect(menu()).toBeNull();
+      await fireEvent(place(), 'touchEnd', lifted());
+      await fireEvent(place(), 'contextMenu', click);
+      expect(menu()).toBeOnTheScreen();
+    } finally {
+      web.restore();
+    }
   });
 
   it('never shows ⋯ for a finger, whose menu is already open', async () => {
@@ -161,6 +212,44 @@ describe('holding a message', () => {
     await render(at());
     await fireEvent(bubble(), 'keyDown', { key: 'e', preventDefault: jest.fn() });
     expect(screen.getByRole('menuitem', { name: 'Reply' })).not.toHaveProp('accessibilityHint', 'Key R');
+  });
+});
+
+describe('the keys of a message', () => {
+  /** A key pressed in something a message opened. It is drawn outside the message and still reaches it through React. */
+  const inMenu = (key: string) => ({
+    key,
+    preventDefault: jest.fn(),
+    target: {},
+    currentTarget: { contains: () => false },
+  });
+
+  it('R in its open menu closes the menu and then replies', async () => {
+    await render(at());
+    await fireEvent(bubble(), 'keyDown', { key: 'e', preventDefault: jest.fn() });
+    await fireEvent(screen.getByTestId('message-1', hidden), 'keyDown', inMenu('r'));
+    await pass(600);
+    expect(menu()).toBeNull();
+    expect(onReply).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing for R and E in the list of who reacted', async () => {
+    await render(at({ message: said([reaction('ha', ravi)]) }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Ha, 1 person' }));
+    for (const key of ['r', 'e']) await fireEvent(screen.getByTestId('message-1', hidden), 'keyDown', inMenu(key));
+    await pass(600);
+    expect(onReply).not.toHaveBeenCalled();
+    expect(menu()).toBeNull();
+  });
+
+  it('asks to reply once the menu has gone, so the message box can take the cursor', async () => {
+    await render(at());
+    await fireEvent(bubble(), 'keyDown', { key: 'e', preventDefault: jest.fn() });
+    await fireEvent.press(screen.getByRole('menuitem', { name: 'Reply' }));
+    expect(onReply).not.toHaveBeenCalled();
+    await pass(600);
+    expect(menu()).toBeNull();
+    expect(onReply).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -211,7 +300,7 @@ describe('swiping a message to the right', () => {
     const row = screen.getByTestId('message-1');
     await fireEvent(row, 'touchStart', finger(10, 100));
     for (const part of [0.3, 0.6, 1]) await fireEvent(row, 'touchMove', finger(10 + to * part, 100 + down * part));
-    await fireEvent(row, 'touchEnd', { preventDefault: jest.fn() });
+    await fireEvent(row, 'touchEnd', lifted());
   };
 
   it('asks to reply past 56 px, and not for less, or when the finger goes down', async () => {

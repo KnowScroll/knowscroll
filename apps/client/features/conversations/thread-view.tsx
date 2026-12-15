@@ -205,17 +205,19 @@ export function Thread({ scope, controller, state, reference }: ThreadProps) {
               : (target) => setStarting({ root: target, watch: true })
           }
         />
-        {state.ended ? (
-          <EndedNote>
-            {accountDeleted
+        <EndedNote>
+          {!state.ended
+            ? undefined
+            : accountDeleted
               ? 'This account was deleted. You can read it, but you can’t send anything more.'
               : `${name} left this chat. You can still read it, but you can’t send anything more.`}
-          </EndedNote>
-        ) : (
+        </EndedNote>
+        {state.ended ? null : (
           <Composer
             name={name}
             value={draft}
             onChange={keepDraft}
+            focusSignal={reply.asked}
             replyTo={reply.target}
             onCancelReply={reply.clear}
             onSend={(text) => {

@@ -10,6 +10,8 @@ const STILL = 10;
 interface Touch {
   readonly start: Point;
   held: boolean;
+  /** It left the place where it rested, so it may be on its way to a reaction. */
+  moved: boolean;
   readonly timers: readonly ReturnType<typeof setTimeout>[];
 }
 
@@ -57,6 +59,8 @@ export function useHold({
 
   return {
     ring,
+    /** A finger is on the message and may hold it. */
+    touching: () => touch.current !== undefined,
     handlers: {
       onTouchStart: (event: GestureResponderEvent) => {
         drop();
@@ -72,6 +76,7 @@ export function useHold({
         touch.current = {
           start,
           held: false,
+          moved: false,
           timers: [setTimeout(() => showRing(start), talkTiming.holdRing), setTimeout(held, talkTiming.hold)],
         };
       },
@@ -79,13 +84,21 @@ export function useHold({
         const current = touch.current;
         const point = touchPoint(event);
         if (current === undefined || point === undefined) return;
-        if (current.held) menu.current?.moveTo(point);
-        else if (Math.hypot(point.x - current.start.x, point.y - current.start.y) > STILL) drop();
+        const away = Math.hypot(point.x - current.start.x, point.y - current.start.y) > STILL;
+        if (!current.held) {
+          if (away) drop();
+          return;
+        }
+        // The row round the message would take the same move for a swipe to reply.
+        event.stopPropagation();
+        if (away) current.moved = true;
+        if (current.moved) menu.current?.moveTo(point);
       },
       onTouchEnd: (event: GestureResponderEvent) => {
         if (touch.current?.held === true) {
           // No click on what is under the finger now: it would press a card's button, or close the menu.
           event.preventDefault();
+          event.stopPropagation();
           menu.current?.letGo();
         }
         drop();

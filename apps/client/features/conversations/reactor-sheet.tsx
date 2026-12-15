@@ -54,6 +54,7 @@ export function ReactorSheet({
   readonly onClose: () => void;
 }) {
   const [picked, setPicked] = useState<MessageReactionKind | undefined>(undefined);
+  if (!visible && picked !== undefined) setPicked(undefined);
   // The last one of the chosen kind may be taken back while the sheet is open.
   const only = reactions.some(({ kind }) => kind === picked) ? picked : undefined;
   const shown = only === undefined ? reactions : reactions.filter(({ kind }) => kind === only);

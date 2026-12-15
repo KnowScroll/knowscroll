@@ -940,7 +940,7 @@ Related: #242.
   a capsule per day, bubbles in runs and the time under each run. `talk-message.tsx` is one message (the bubble,
   its quote, its reaction chips, holding it in `use-hold.ts`, the swipe in `use-swipe-reply.ts`, the menu, the right click, the keys
   R and E, ⋯ on the web); `chat-column.tsx` is the part that dims under its menu on a desktop; `use-message-jump.ts` scrolls to a quote's original and lights it; `reactor-sheet.tsx` is "who
-  reacted". The message box (`composer.tsx`) holds the "Replying to" chip, and `use-reply.ts` knows when that message was removed. A shared card has "Watch together", which
+  reacted". The message box (`composer.tsx`) holds the "Replying to" chip, and `use-reply.ts` puts the cursor in the box and knows when that message was removed. A shared card has "Watch together", which
   opens the same sheet as Start a thread and creates a thread for the same two people (D-149). The thread's messages
   (`features/threads/thread-messages.tsx`) use the same message, and its menu adds What if... and Another perspective.
   Not drawn yet: the Talk list in the new look, the party and places (T-D).

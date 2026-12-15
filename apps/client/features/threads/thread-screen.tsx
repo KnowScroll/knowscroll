@@ -337,6 +337,7 @@ function ReadyThread({ scope, thread, controller, state, title, onBack, onLeft }
             )}
             value={draft}
             onChange={keepDraft}
+            focusSignal={reply.asked}
             replyTo={reply.target}
             onCancelReply={reply.clear}
             onSend={(text) => {
