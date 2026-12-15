@@ -78,6 +78,26 @@ describe('HoldLayer', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('comes back once, however many things ask for it', async () => {
+    const onLeave = jest.fn();
+    const menu = createRef<HoldHandle>();
+    await render(layer({ onLeave, ref: menu }));
+    await fireEvent.press(screen.getByTestId('hold-scrim', hidden));
+    await act(() => menu.current?.leave());
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    await pass(600);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('scrolls its actions where the window is too low for them, and not elsewhere', async () => {
+    const measured = { nativeEvent: { layout: { x: 0, y: 0, width: 270, height: 2000 } } };
+    await render(layer());
+    expect(screen.queryByTestId('hold-actions-scroll')).toBeNull();
+    await fireEvent(screen.getByRole('menuitem', { name: 'Reply' }), 'layout', measured);
+    expect(screen.getByTestId('hold-actions-scroll')).toBeOnTheScreen();
+    expect(screen.getByRole('menuitem', { name: 'Report' })).toBeOnTheScreen();
+  });
+
   it('dims only the chat’s own column beside a list and a panel', async () => {
     await render(layer({ column: { x: 456, y: 0, width: 596, height: 900 } }));
     expect(screen.getByTestId('hold-dim', hidden)).toHaveStyle({ left: 456, top: 0, width: 596, height: 900 });

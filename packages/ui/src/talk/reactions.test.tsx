@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { universe } from '@knowscroll/design-tokens';
+import { getAnimatedStyle } from 'react-native-reanimated';
 import { DisplayProvider } from '../display/display';
 import { expectPressed, renderOn } from '../test-support/render';
 import { ReactionChips, type ChipReaction } from './reaction-chips';
@@ -89,6 +90,17 @@ describe('ReactionChips', () => {
   it('leaves a chip somebody else gave in sight while yours flies to it', async () => {
     await render(at([chip('heart', 2, true)], { landing: 'heart', onPlace: jest.fn() }));
     expect(screen.getByTestId('reaction-place-heart', { includeHiddenElements: true })).toHaveStyle({ opacity: 1 });
+  });
+
+  it('does not let that chip pop in a second time when yours has landed on it', async () => {
+    const read = getAnimatedStyle as unknown as (piece: unknown) => { opacity: number };
+    const theirs = [chip('heart', 1)];
+    const both = [chip('heart', 2, true)];
+    const { rerender } = await render(at([], {}, false));
+    await rerender(at(theirs, {}, false));
+    await rerender(at(both, { landing: 'heart', onPlace: jest.fn() }, false));
+    await rerender(at(both, {}, false));
+    expect(read(screen.getByTestId('reaction-pop-heart')).opacity).toBe(1);
   });
 });
 

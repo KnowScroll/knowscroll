@@ -4,6 +4,7 @@ import { resendWaiting } from './outgoing-messages';
 import { conversation, talkServer } from './test-support/talk-fixture';
 
 const SEND = '/v1/social/conversations/send';
+const CHANGES = '/v1/social/conversations/changes';
 let counter = 0;
 const newId = () => `0199a000-0000-7000-8000-${(++counter + 9000).toString(16).padStart(12, '0')}`;
 const servers: ReturnType<typeof talkServer>[] = [];
@@ -62,8 +63,10 @@ describe('a message sent without a connection', () => {
     const { server, open } = setup();
     const thread = open();
     await thread.load();
-    for (const word of ['one', 'two', 'three']) {
-      server.failNext(SEND, 'network');
+    server.failNext(SEND, 'network');
+    await thread.send(text('one'));
+    for (const word of ['two', 'three']) {
+      server.failNext(CHANGES, 'network');
       await thread.send(text(word));
     }
     expect(statuses(thread)).toEqual(['waiting', 'waiting', 'waiting']);
@@ -73,6 +76,30 @@ describe('a message sent without a connection', () => {
     await thread.refresh();
     await vi.waitFor(() => expect(statuses(thread)).toEqual(['unconfirmed']));
     expect(server.storedTexts()).toEqual(['two', 'three']);
+  });
+
+  it('lets nothing written later go past one that waits: both go at once, in order, when the connection is back', async () => {
+    const { server, open, commands } = setup();
+    const thread = open();
+    await thread.load();
+    server.failNext(SEND, 'network');
+    await thread.send(text('first'));
+    await thread.send(text('second'));
+    await vi.waitFor(() => expect(thread.getState().outgoing).toEqual([]));
+    expect(server.storedTexts()).toEqual(['first', 'second']);
+    expect(commands()).toHaveLength(3);
+  });
+
+  it('does not use up the one try of a waiting message when another is written without a connection', async () => {
+    const { server, open, commands } = setup();
+    const thread = open();
+    await thread.load();
+    server.failNext(SEND, 'network');
+    await thread.send(text('first'));
+    server.failNext(CHANGES, 'network');
+    await thread.send(text('second'));
+    expect(statuses(thread)).toEqual(['waiting', 'waiting']);
+    expect(commands()).toHaveLength(1);
   });
 
   it('never sends a refused message again by itself, and either kind can be removed', async () => {
@@ -94,6 +121,34 @@ describe('a message sent without a connection', () => {
     await resendWaiting(server.scope);
     thread.dismiss(thread.getState().outgoing[0]!.commandId);
     expect(statuses(thread)).toEqual([]);
+  });
+});
+
+describe('a message the chat has already read back', () => {
+  it('is not shown a second time when its own answer comes later than a live hint', async () => {
+    const { server } = setup();
+    const { conversations } = server.scope.api;
+    const late = {
+      get: (api: typeof conversations, name: keyof typeof conversations) =>
+        name !== 'send'
+          ? api[name]
+          : async (body: Parameters<typeof conversations.send>[0]) => {
+              const answer = await api.send(body);
+              await thread.refresh();
+              return answer;
+            },
+    };
+    const scope = { ...server.scope, api: { ...server.scope.api, conversations: new Proxy(conversations, late) } };
+    const thread = createConversationThread({ scope, conversation, newId });
+    await thread.load();
+    const twice: boolean[] = [];
+    thread.subscribe(() => {
+      const { messages, outgoing } = thread.getState();
+      twice.push(messages.length > 0 && outgoing.some((entry) => entry.status === 'accepted'));
+    });
+    await thread.send(text('hello'));
+    expect(thread.getState().messages).toHaveLength(1);
+    expect(twice).not.toContain(true);
   });
 });
 

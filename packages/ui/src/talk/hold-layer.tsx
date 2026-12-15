@@ -1,5 +1,14 @@
 import { useEffect, useEffectEvent, useImperativeHandle, useState, type ReactNode, type Ref } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import {
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type ViewStyle,
+} from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { layer, travelDuration } from '@knowscroll/design-tokens';
@@ -90,6 +99,7 @@ function Held({
   const [flying, setFlying] = useState<{ readonly kind: ReactionKind; readonly from: Spot } | undefined>(undefined);
   const open = !leaving;
   const leave = () => {
+    if (leaving) return;
     setLeaving(true);
     onLeave?.();
   };
@@ -141,6 +151,8 @@ function Held({
     };
   }, [open, reduced, way]);
 
+  const actions = <View onLayout={(event) => setMenuHeight(event.nativeEvent.layout.height)}>{children}</View>;
+
   return (
     <Modal
       visible
@@ -176,7 +188,13 @@ function Held({
             style={[
               styles.piece,
               side,
-              { top: place.message.top, maxHeight: place.message.maxHeight + 4, transformOrigin: `${corner} center` },
+              // As wide as the one in the chat, so its words break in the same places.
+              {
+                width: Math.ceil(at.width),
+                top: place.message.top,
+                maxHeight: place.message.maxHeight + 4,
+                transformOrigin: `${corner} center`,
+              },
               at.height > place.message.maxHeight ? styles.cut : null,
               pose,
             ]}
@@ -205,9 +223,23 @@ function Held({
             ) : null}
             <PopIn
               show={open}
-              style={[styles.piece, styles.menu, side, { top: place.menuTop, transformOrigin: `${corner} top` }]}
+              style={[
+                styles.piece,
+                {
+                  left: place.menuLeft,
+                  top: place.menuTop,
+                  width: place.menuWidth,
+                  transformOrigin: `${corner} top`,
+                },
+              ]}
             >
-              <View onLayout={(event) => setMenuHeight(event.nativeEvent.layout.height)}>{children}</View>
+              {place.menuHeight < menuHeight ? (
+                <ScrollView style={[styles.low, { maxHeight: place.menuHeight }]} testID="hold-actions-scroll">
+                  {actions}
+                </ScrollView>
+              ) : (
+                actions
+              )}
             </PopIn>
           </FocusHaloProvider>
         </View>
@@ -245,5 +277,6 @@ const styles = StyleSheet.create({
   contents: { zIndex: layer.sheet },
   piece: { position: 'absolute' },
   cut: { overflow: 'hidden' },
-  menu: { width: 270 },
+  /** A window too low for every action: they scroll inside the corners of their card. */
+  low: { borderRadius: 20 },
 });

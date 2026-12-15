@@ -22,9 +22,10 @@ export interface OutgoingEntry<Body> {
 /** The open chat: how it sends, and what it does when something happens to what it is sending. */
 export interface OutgoingOwner<Body> {
   readonly send: (entry: OutgoingEntry<Body>) => Promise<{ readonly messageSequence: number }>;
-  readonly changed: (entries: readonly OutgoingEntry<Body>[]) => void;
-  /** The server has it: read the chat on, so it arrives in order. */
-  readonly accepted: () => Promise<void>;
+  /** Something about them changed: show what `settle` gives. */
+  readonly changed: () => void;
+  /** Reads the chat on: what was just stored arrives in order, or it turns out that the connection is back. */
+  readonly readOn: () => Promise<void>;
   /** No answer came: the chat has no connection. */
   readonly lost: (error: unknown) => void;
   /** The server refused it, which means something changed (left, blocked, withdrawn): read again to find out what. */
@@ -57,7 +58,7 @@ function createOutgoingBox<Body>(): OutgoingBox<Body> {
 
   const set = (next: readonly OutgoingEntry<Body>[]) => {
     entries = next;
-    owner?.changed(entries);
+    owner?.changed();
   };
   const find = (commandId: string) => entries.find((entry) => entry.commandId === commandId);
   const without = (commandId: string) => entries.filter((entry) => entry.commandId !== commandId);
@@ -82,7 +83,7 @@ function createOutgoingBox<Body>(): OutgoingBox<Body> {
       else if (kind === 'unavailable') owner?.refused();
       return;
     }
-    await owner?.accepted();
+    await owner?.readOn();
   }
 
   return {
@@ -91,15 +92,24 @@ function createOutgoingBox<Body>(): OutgoingBox<Body> {
       if (owner === next) return;
       owner = next;
       send = next.send;
-      if (entries.length > 0) next.changed(entries);
+      if (entries.length > 0) next.changed();
     },
     release(leaving) {
-      if (owner === leaving) owner = undefined;
+      if (owner !== leaving) return;
+      owner = undefined;
+      // Nothing waits, so nothing needs the way to send, which would keep the whole chat in memory.
+      if (entries.length === 0) send = undefined;
     },
     async send(commandId, body, replyTo) {
-      const entry = { commandId, body, status: 'sending' as const, ...(replyTo === undefined ? {} : { replyTo }) };
-      set([...entries, entry]);
-      await attempt(entry, false);
+      const entry = { commandId, body, ...(replyTo === undefined ? {} : { replyTo }) };
+      // It never goes past one that waits. It joins them, and reading on now finds out whether they can go.
+      if (entries.some(({ status }) => status === 'waiting')) {
+        set([...entries, { ...entry, status: 'waiting' }]);
+        await owner?.readOn();
+        return;
+      }
+      set([...entries, { ...entry, status: 'sending' }]);
+      await attempt({ ...entry, status: 'sending' }, false);
     },
     async retry(commandId) {
       const entry = find(commandId);
