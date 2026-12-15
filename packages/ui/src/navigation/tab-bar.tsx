@@ -40,7 +40,7 @@ export function TabBar({ active, onSelect, tone = 'paper', unread = false, hrefF
   return (
     <View
       {...navigationContainerSemantics('Primary')}
-      style={[styles.pill, compact ? styles.pillCompact : null, styles[tone]]}
+      style={[styles.pill, compact ? styles.pillCompact : null, styles[tone], tone === 'daylight' ? glassBlur() : null]}
     >
       {destinations.map((destination) => (
         <DestinationItem
@@ -84,7 +84,6 @@ const styles = StyleSheet.create({
   daylight: {
     // Glass only where what is behind it can be blurred. Elsewhere the rows that pass under it would be read through it.
     backgroundColor: Platform.OS === 'web' ? daylight.fill : 'rgba(255,255,255,0.95)',
-    ...glassBlur(),
     borderWidth: borderWidth.hairline,
     borderColor: daylight.edge,
     boxShadow: '0px 8px 28px 0px rgba(21,48,42,0.12)',

@@ -74,22 +74,17 @@ describe('a chat under a see-through header', () => {
   });
 });
 
-it('keeps a chat further from the sides of its column on a desktop, and the box under it too', async () => {
-  const sides = async (width: number) => {
-    const view = await render(
-      <DisplayProvider value={{ width, textScale: 1, reducedMotion: true }}>
-        <Chat />
-        <Composer name="Ravi" value="" onChange={jest.fn()} onSend={jest.fn()} />
-      </DisplayProvider>,
-    );
-    const chat = screen.getByTestId('chat') as unknown as { props: { contentContainerStyle: ViewStyle } };
-    const found = [
-      StyleSheet.flatten(chat.props.contentContainerStyle).paddingHorizontal,
-      StyleSheet.flatten(screen.getByTestId('composer').props.style as ViewStyle).paddingHorizontal,
-    ];
-    await view.unmount();
-    return found;
-  };
-  expect(await sides(390)).toEqual([20, 12]);
-  expect(await sides(1440)).toEqual([40, 32]);
+it.each([
+  ['a phone', 390, 20, 12],
+  ['a desktop', 1440, 40, 32],
+])('keeps the chat and its box as far from the sides as %s has room for', async (_what, width, messages, box) => {
+  await render(
+    <DisplayProvider value={{ width, textScale: 1, reducedMotion: true }}>
+      <Chat />
+      <Composer name="Ravi" value="" onChange={jest.fn()} onSend={jest.fn()} />
+    </DisplayProvider>,
+  );
+  const chat = StyleSheet.flatten(screen.getByTestId('chat').props['contentContainerStyle']) as ViewStyle;
+  expect(chat.paddingHorizontal).toBe(messages);
+  expect(screen.getByTestId('composer')).toHaveStyle({ paddingHorizontal: box });
 });

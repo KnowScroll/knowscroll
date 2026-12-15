@@ -1,7 +1,10 @@
 import { useRouter } from 'expo-router';
+import { useRef } from 'react';
+import { View, type HostInstance } from 'react-native';
 import { inboxRowView, listTime } from '@knowscroll/client-core';
 import type { DirectConversationSummary } from '@knowscroll/contracts';
 import { TalkRow } from '@knowscroll/ui';
+import { chatOpens } from './chat-opening';
 import { conversationHref } from './conversation-links';
 import { PersonAvatar } from './person-avatar';
 
@@ -15,6 +18,7 @@ export const rowName = (...parts: readonly (string | false | undefined)[]): stri
 /** A chat with a friend in Talk's list: their face, the last words and when. Listing it records nothing about anyone. */
 export function PersonRow({ item, current }: { readonly item: DirectConversationSummary; readonly current: boolean }) {
   const router = useRouter();
+  const face = useRef<HostInstance>(null);
   const view = inboxRowView(item);
   const href = conversationHref(item.conversation);
   const name = item.peer.displayName;
@@ -24,8 +28,15 @@ export function PersonRow({ item, current }: { readonly item: DirectConversation
     <TalkRow
       label={rowName(name, view.unread && 'unread', item.own.muted && 'muted', line, time)}
       href={href}
-      onPress={() => router.push(href)}
-      leading={<PersonAvatar person={item.peer} size={ROW_FACE} />}
+      onPress={() => {
+        chatOpens(item.conversation.conversationId, face.current);
+        router.push(href);
+      }}
+      leading={
+        <View ref={face} collapsable={false}>
+          <PersonAvatar person={item.peer} size={ROW_FACE} />
+        </View>
+      }
       name={name}
       line={line}
       time={time}

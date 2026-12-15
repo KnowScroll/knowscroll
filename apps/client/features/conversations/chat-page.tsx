@@ -8,6 +8,7 @@ import { StateBlock, useDisplay } from '@knowscroll/ui';
 import { useAccountScope } from '../../providers/account-scope';
 import { TalkFrame } from '../shell/talk-frame';
 import { CHAT_HEADER_ROOM, ChatHeader } from './chat-header';
+import { ChatOpening } from './chat-opening';
 import { TalkInboxPane } from './talk-inbox-pane';
 import { useTalkListLook } from './talk-list-look';
 
@@ -45,43 +46,45 @@ export function ChatPage({
       <View style={styles.panes}>
         {withInbox ? <TalkInboxPane scope={state.scope} currentId={currentId} /> : null}
         <View style={withInbox ? styles.chat : styles.fill}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
-          >
-            {state.status === 'signed_in' ? (
-              children(state.scope)
-            ) : (
-              <View style={underChatHeader}>
-                <ChatHeader
-                  back={{ waiting: 0, onPress: () => router.replace('/conversations') }}
-                  name="Conversation"
-                />
-                {state.status === 'unavailable' ? (
-                  <StateBlock
-                    tone={tone}
-                    title="Can’t reach your account"
-                    body={`Reconnect to ${reason}.`}
-                    actions={[{ label: 'Reconnect', onPress: () => void manager.refresh() }]}
+          <ChatOpening chatId={currentId ?? ''}>
+            <KeyboardAvoidingView
+              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+              style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
+            >
+              {state.status === 'signed_in' ? (
+                children(state.scope)
+              ) : (
+                <View style={underChatHeader}>
+                  <ChatHeader
+                    back={{ waiting: 0, onPress: () => router.replace('/conversations') }}
+                    name="Conversation"
                   />
-                ) : (
-                  <StateBlock
-                    tone={tone}
-                    title={`Sign in to ${reason}`}
-                    actions={[
-                      {
-                        label: 'Sign in',
-                        variant: 'primary',
-                        role: 'link',
-                        href: '/welcome',
-                        onPress: () => router.navigate('/welcome'),
-                      },
-                    ]}
-                  />
-                )}
-              </View>
-            )}
-          </KeyboardAvoidingView>
+                  {state.status === 'unavailable' ? (
+                    <StateBlock
+                      tone={tone}
+                      title="Can’t reach your account"
+                      body={`Reconnect to ${reason}.`}
+                      actions={[{ label: 'Reconnect', onPress: () => void manager.refresh() }]}
+                    />
+                  ) : (
+                    <StateBlock
+                      tone={tone}
+                      title={`Sign in to ${reason}`}
+                      actions={[
+                        {
+                          label: 'Sign in',
+                          variant: 'primary',
+                          role: 'link',
+                          href: '/welcome',
+                          onPress: () => router.navigate('/welcome'),
+                        },
+                      ]}
+                    />
+                  )}
+                </View>
+              )}
+            </KeyboardAvoidingView>
+          </ChatOpening>
         </View>
       </View>
     </TalkFrame>

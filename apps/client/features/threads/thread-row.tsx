@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { listTime, threadRowView } from '@knowscroll/client-core';
 import type { ThreadSummary } from '@knowscroll/contracts';
 import { TalkRow } from '@knowscroll/ui';
+import { chatOpens } from '../conversations/chat-opening';
 import { rowName } from '../conversations/person-row';
 import { threadHref } from './thread-links';
 import { WorldStrip } from './world-strip';
@@ -27,7 +28,10 @@ export function ThreadRow({ item, current = false }: { readonly item: ThreadSumm
         time,
       )}
       href={href}
-      onPress={() => router.push(href)}
+      onPress={() => {
+        chatOpens(item.thread.threadId);
+        router.push(href);
+      }}
       leading={<WorldStrip root={item.root} parts={series?.total ?? 1} />}
       name={view.title}
       line={view.subtitle}
