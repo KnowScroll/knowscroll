@@ -1093,7 +1093,7 @@ publish a job that exists. The worker's `cutroom2` operator commands (`apps/work
 
 | Command                                       | What it does                                                                                                         |
 | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `cutroom2 order --recipe <key> [--research] [--template]` | Orders one Reel for the recipe's twin Scroll: the twin's claims as facts (documented or synthesis, 6 to 48, else `too_few_facts`), `seconds` 45, `max_seconds` 119. Stores the exact request bytes, then sends one POST. Refuses `engine_busy` while another attempt is dispatched, running or unknown, `in_progress`, `already_published` |
+| `cutroom2 order --recipe <key> [--research] [--template]` | Orders one Reel for the recipe's twin Scroll: the twin's claims as facts (documented or synthesis, 6 to 48, else `too_few_facts`), no `seconds` (the template sets the length, D-502; orders stored before then keep `seconds` 45), `max_seconds` 119. Stores the exact request bytes, then sends one POST. Refuses `engine_busy` while another attempt is dispatched, running or unknown, `in_progress`, `already_published` |
 | `cutroom2 resend --attempt`                    | For an `unknown` attempt: looks the request up by id; a job found is adopted, `not found` sends the stored bytes again under the same request id |
 | `cutroom2 follow --recipe <key> \| --attempt` | Looks up a request that may have been sent (by its request id), reads the job, records its end, cost and verdict, then imports and publishes an approved cut. `--wait-seconds` polls every 20 s |
 | `cutroom2 import --attempt`                   | Copies the selected cut over HTTP into the media store, checks its size and hash against the result, probes it       |
@@ -1152,7 +1152,7 @@ Settings: `readCutroomV2Config` (`KS_WORLD`, `DATABASE_URL`, `KS_MEDIA_ROOT`, `K
 Layers: `domain/cutroom-v2/` (result, checks, provenance, summary), `application/cutroom-v2/` (ports and the commands),
 `adapters/cutroom-v2/` (ledger, HTTP client, media, publisher, the world's recipe and twin, composition).
 
-Related: `docs/v2/decisions.md` D-459 to D-474, D-486 and D-500 (Reels from rooms).
+Related: `docs/v2/decisions.md` D-459 to D-474, D-486, D-500 and D-502 (Reels from rooms).
 
 ## Shareable content for Social (D-042)
 

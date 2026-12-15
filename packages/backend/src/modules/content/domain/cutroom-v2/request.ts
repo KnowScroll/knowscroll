@@ -8,8 +8,10 @@ interface TwinClaim {
   readonly truthState: string;
 }
 
-/** What KnowScroll asks of cutroom-v2 for a Reel (D-474): a 45 second film, refused by the engine's own gate above 119 (D-486; was 59 in D-474). */
-export const REEL_SECONDS = 45;
+/**
+ * What KnowScroll asks of cutroom-v2 for a Reel: no length (`seconds` is left out, D-502, so the chosen template sets it) and a film the
+ * engine's own gate refuses above 119 s (D-486; was 59 in D-474). Orders stored before D-502 carry `seconds: 45` and keep those bytes.
+ */
 export const REEL_MAX_SECONDS = 119;
 /** A factual order needs this many of the twin's claims (the engine itself needs 3; a Reel of 6 to 8 shots needs more to cite). */
 export const MIN_ORDER_FACTS = 6;
@@ -61,7 +63,6 @@ export function requestBytes(order: {
   return JSON.stringify({
     request: order.requestText,
     ...(order.template === undefined ? {} : { template: order.template }),
-    seconds: REEL_SECONDS,
     max_seconds: REEL_MAX_SECONDS,
     request_id: order.requestId,
     ...(order.research ? { research: true } : { facts: order.facts, research: false }),

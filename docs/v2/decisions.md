@@ -6574,3 +6574,15 @@ Confirmed by: `geography/domain/facet-scrolls.test.ts`, `geography/application/f
   - **`members.role` is kept** as a column, narrowed to `member`, and not dropped. Dropping it would touch every read and the erasure declaration for no gain, and a later role (a room's host, say) would need the column back. A later release may drop it.
   - **The operator's hide has no restore.** The moderator's restore is gone with the moderator. A hidden message of an engine room stays hidden. If the owner wants an undo, it is one more operator command (`rooms restore-message`), and nothing else needs to change.
 - **If we change it.** A public room again would need a new kind, a new migration for its checks and a seed written afresh. Nothing here stops that, but the six rooms and what was said in them cannot be brought back: the migration deletes them for good.
+
+## D-502 · 2026-12-13 · A Reel order leaves `seconds` out, so the template sets the length (#1011, #906, cutroom-v2#141)
+
+**Amends** D-474 (KnowScroll asks for 45 seconds). **Keeps** D-473 (stored bytes), D-486 (`max_seconds: 119`) and the 20 to 120 s result check.
+
+- **The owner's words** (13 December 2026, in chat): that the Reel is made slow, so that it "needs to explain more than trying to explain more different things", and, about the 74 s sample, "proper speed and proper explanation".
+- **Why.** cutroom-v2 treats `seconds` in a request as an insistence: it wins over the template's own length. The rebuilt breakdown-explainer (cutroom-v2#141, PR #150) has a length of 70 to 80 s, one explained thing at a proper pace, and a fixed 45 s would always get it the shortest, one-step version.
+- **What.** An order no longer carries `seconds`. cutroom-v2 then takes the length from the template chosen for the topic (a template with a `length` line), else from its own intake (30 to 90 s). `max_seconds` stays 119 and KnowScroll's result check stays 20 to 120 s. The constant `REEL_SECONDS` is gone; nothing else read it.
+- **Stored orders.** An order stored before this keeps its exact bytes, `seconds: 45` included, and is sent again and checked as before (D-473). Nothing is rewritten.
+- **Not changed.** Cost limits and quotas count orders and jobs, not seconds, so they stay. The four-cut limit (D-464) and the review gate (D-466) stay.
+- **Order of work.** Do not merge before the pinned cutroom-v2 commit moves to one that contains PR #150. Before that, an order without `seconds` gets the model's own length (30 to 90 s) from the old templates.
+- **Undo.** Put `seconds: 45` back in `requestBytes`. Orders sent without it stay as they were sent.
