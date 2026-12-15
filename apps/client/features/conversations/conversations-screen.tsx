@@ -47,7 +47,9 @@ function TalkDesktop({ scope, lists, start }: TalkProps) {
       <TalkGround />
       <View role="main" style={styles.columns}>
         <TalkColumn page scope={scope} lists={lists} start={start} />
-        <View style={styles.beside}>{lists.state === 'empty' ? <EmptyTalk start={start} /> : <PickOne />}</View>
+        <View style={styles.beside}>
+          {lists.state === 'ready' ? <PickOne /> : lists.state === 'empty' ? <EmptyTalk start={start} /> : null}
+        </View>
       </View>
     </View>
   );
@@ -58,7 +60,7 @@ function PickOne() {
   return (
     <View style={styles.pick}>
       <View aria-hidden>
-        <PlanetDisc planet={{ type: 'ocean', hueShift: 0, rings: false }} size={72} />
+        <PlanetDisc planet={{ type: 'ocean', hueShift: 0, rings: false }} size={92} />
       </View>
       <Text variant="heading" heading={2} color={theme.text} align="center">
         Pick a conversation

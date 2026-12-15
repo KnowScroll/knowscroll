@@ -18,6 +18,7 @@ import {
   useDisplay,
   useTalkTheme,
 } from '@knowscroll/ui';
+import { useChatSides } from './use-chat-sides';
 import { WorkPaper } from './work-card';
 
 /**
@@ -309,10 +310,11 @@ export function ConnectionPill({ show, top }: { readonly show: boolean; readonly
 /** Where the message box was, once nothing more can be said here. */
 export function EndedNote({ children }: { readonly children: string | undefined }) {
   const theme = useTalkTheme();
+  const sides = useChatSides().box;
   return (
     <View accessibilityLiveRegion="polite" testID="ended-place">
       {children === undefined ? null : (
-        <View style={styles.endedPlace}>
+        <View style={[styles.endedPlace, { paddingHorizontal: sides }]}>
           <View style={[styles.ended, { backgroundColor: theme.bar.fill, borderColor: theme.bar.edge }]}>
             <Text variant="bodyS" color={theme.bar.text} align="center">
               {children}
@@ -376,7 +378,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: borderWidth.hairline,
   },
-  endedPlace: { paddingHorizontal: spacing[3], paddingTop: spacing[2], paddingBottom: spacing[5] },
+  endedPlace: { paddingTop: spacing[2], paddingBottom: spacing[5] },
   ended: {
     width: '100%',
     maxWidth: layout.measureDesktop,

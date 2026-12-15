@@ -49,9 +49,8 @@ test('a person turns on matching from Talk, sees the card for their room, and Jo
   // The invitation is a card above the list, in the room's own words.
   const card = page.getByTestId('match-invite');
   await expect(card).toBeVisible();
-  await expect(card.getByText('Matched by KnowScroll')).toBeVisible();
   await expect(card.getByText('New room')).toBeVisible();
-  await expect(card.getByText('Matched · 5 readers · 2 said yes')).toBeVisible();
+  await expect(card.getByText('Matched by KnowScroll · 5 readers')).toBeVisible();
   await expect(card.getByText('Black Hole Hours', { exact: true })).toBeVisible();
   await expect(card.getByText('Lena and Omar are in. 2 more invited.')).toBeVisible();
   await expect(card.getByText('Living here')).toBeVisible();

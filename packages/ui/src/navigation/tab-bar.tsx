@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import {
   borderWidth,
   content,
@@ -11,6 +11,7 @@ import {
 } from '@knowscroll/design-tokens';
 import { useDisplay } from '../display/display';
 import { navigationContainerSemantics } from '../display/semantics';
+import { glassBlur } from '../talk/glass';
 import { DestinationItem } from './destination-item';
 import { destinations, type Destination } from './destinations';
 
@@ -81,7 +82,9 @@ const styles = StyleSheet.create({
   paper: { backgroundColor: content.nav, boxShadow: elevation.navPaper },
   space: { backgroundColor: space.s1, boxShadow: elevation.navSpace },
   daylight: {
-    backgroundColor: daylight.fill,
+    // Glass only where what is behind it can be blurred. Elsewhere the rows that pass under it would be read through it.
+    backgroundColor: Platform.OS === 'web' ? daylight.fill : 'rgba(255,255,255,0.95)',
+    ...glassBlur(),
     borderWidth: borderWidth.hairline,
     borderColor: daylight.edge,
     boxShadow: '0px 8px 28px 0px rgba(21,48,42,0.12)',

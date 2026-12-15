@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ScrollView, StyleSheet, Text, type ViewStyle } from 'react-native';
 import { DisplayProvider } from '@knowscroll/ui';
 import { ChatScroll } from './chat-scroll';
+import { Composer } from './composer';
 import { useFollowEnd } from './use-follow-end';
 
 const { scrollToEnd } = (ScrollView as unknown as { prototype: { scrollToEnd: jest.Mock } }).prototype;
@@ -71,4 +72,24 @@ describe('a chat under a see-through header', () => {
     expect(tops()).toEqual({ words: 110, note: 110 });
     expect(plain).toEqual({ words: 16, note: 10 });
   });
+});
+
+it('keeps a chat further from the sides of its column on a desktop, and the box under it too', async () => {
+  const sides = async (width: number) => {
+    const view = await render(
+      <DisplayProvider value={{ width, textScale: 1, reducedMotion: true }}>
+        <Chat />
+        <Composer name="Ravi" value="" onChange={jest.fn()} onSend={jest.fn()} />
+      </DisplayProvider>,
+    );
+    const chat = screen.getByTestId('chat') as unknown as { props: { contentContainerStyle: ViewStyle } };
+    const found = [
+      StyleSheet.flatten(chat.props.contentContainerStyle).paddingHorizontal,
+      StyleSheet.flatten(screen.getByTestId('composer').props.style as ViewStyle).paddingHorizontal,
+    ];
+    await view.unmount();
+    return found;
+  };
+  expect(await sides(390)).toEqual([20, 12]);
+  expect(await sides(1440)).toEqual([40, 32]);
 });

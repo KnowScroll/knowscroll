@@ -80,15 +80,7 @@ export function MatchInviteCard({ scope, invite }: { readonly scope: AccountScop
 
   if (away) return null;
   return (
-    <InviteCard
-      label={`A room for you: ${room.name}`}
-      tag="New room"
-      from="Matched by KnowScroll"
-      testID="match-invite"
-    >
-      <Text variant="monoXs" color={universe.ink2} testID="match-invite-headline">
-        {inviteHeadline(room)}
-      </Text>
+    <InviteCard label={`A room for you: ${room.name}`} tag="New room" from={inviteHeadline(room)} testID="match-invite">
       <View style={styles.about}>
         <RoomEmblem kit={room.look} size={46} />
         <Text variant="title" heading={3} color={universe.ink} style={styles.name}>

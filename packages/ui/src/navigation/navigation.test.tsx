@@ -72,9 +72,10 @@ describe('TabBar', () => {
   });
 
   it('is white glass with ink words in Talk’s Daylight, the current tab still cobalt (D-503)', async () => {
-    const { bar, textQuiet } = talkThemes.daylight;
+    const { textQuiet } = talkThemes.daylight;
     await renderOn(<TabBar active="conversations" onSelect={() => undefined} tone="daylight" />);
-    expect(screen.getByLabelText('Primary')).toHaveStyle({ backgroundColor: bar.fill });
+    // Nothing blurs what is behind it on a phone's app, so there it is nearly solid: a row's words never mix with its own.
+    expect(screen.getByLabelText('Primary')).toHaveStyle({ backgroundColor: 'rgba(255,255,255,0.95)' });
     expect(screen.getByText('Explore')).toHaveStyle({ color: textQuiet });
     expect(screen.getByRole('tab', { name: 'Talk' })).toHaveStyle({ backgroundColor: content.accent });
     expect(screen.getByText('Talk')).toHaveStyle({ color: content.onAccent });
