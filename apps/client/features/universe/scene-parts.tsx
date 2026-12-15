@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type NativeSyntheticEvent, type TargetedEvent } from 'react-native';
 import type { RoomStation } from '@knowscroll/contracts';
 import { content, fontFamily, highlightRing, space, target, universe } from '@knowscroll/design-tokens';
-import { Text, useFocusRing } from '@knowscroll/ui';
+import { keyboardFocus, Text, useFocusRing } from '@knowscroll/ui';
 import type { UniverseIndex, Size, PlacedLabel } from './universe-layout';
 import type { UniverseMapSession, UniverseViewState } from './universe-session';
 
@@ -85,12 +85,6 @@ function useLight(onLight: ((on: boolean) => void) | undefined) {
       latest.current?.(lit);
     },
   };
-}
-
-/** Whether a focus event is the keyboard's (the web's `:focus-visible`: a press focuses a button too); anywhere else, every focus counts. */
-function keyboardFocus(event: NativeSyntheticEvent<TargetedEvent>): boolean {
-  const node = event.target as unknown as { matches?: (selector: string) => boolean } | null;
-  return typeof node?.matches === 'function' ? node.matches(':focus-visible') : true;
 }
 
 /**

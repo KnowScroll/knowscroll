@@ -25,6 +25,7 @@ const state = (patch: Partial<ContentThreadState>): ContentThreadState => ({
   invitedBy: asha,
   messages: [],
   outgoing: [],
+  wishes: [],
   hasOlder: false,
   loadingOlder: false,
   offline: false,
