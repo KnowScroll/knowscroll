@@ -1,0 +1,20 @@
+import { fireEvent, screen } from '@testing-library/react-native';
+import { renderOn } from '../test-support/render';
+import { CardField } from './card-field';
+
+describe('CardField', () => {
+  it('is a field with its words over it as its name', async () => {
+    const onChange = jest.fn();
+    await renderOn(<CardField label="Thread name (optional)" value="" onChange={onChange} maxLength={80} />);
+    const field = screen.getByLabelText('Thread name (optional)');
+    expect(field).toHaveProp('maxLength', 80);
+    await fireEvent.changeText(field, 'Moon & tides');
+    expect(onChange).toHaveBeenCalledWith('Moon & tides');
+    expect(screen.getByText('Thread name (optional)')).toBeOnTheScreen();
+  });
+
+  it('can’t be written in while it is settled', async () => {
+    await renderOn(<CardField label="Thread name (optional)" value="Moon" onChange={jest.fn()} disabled />);
+    expect(screen.getByLabelText('Thread name (optional)')).toBeDisabled();
+  });
+});

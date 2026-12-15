@@ -293,6 +293,7 @@ describe('Talk themes (T3 kit, D-145; Daylight, D-503)', () => {
       ['the glyph on Send', theme.send.glyph, theme.send.fill],
       ['a reaction pill', theme.pill.text, theme.pill.fill],
       ['the menu', theme.menu.text, theme.menu.fill],
+      ['the line under an action in the menu', theme.menu.quiet, theme.menu.fill],
       ['Report in the menu', theme.menu.danger, theme.menu.fill],
       ...people.flatMap((person): [string, string, string][] => [
         [`${person}’s words in a group`, theme.bubbleOther.text, theme.groupBubble(person)],

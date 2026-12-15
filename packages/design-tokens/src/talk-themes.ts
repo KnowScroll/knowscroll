@@ -52,6 +52,8 @@ export interface TalkTheme {
   readonly bar: { readonly fill: string; readonly edge: string; readonly text: string };
   /** The panel beside a chat on a desktop. */
   readonly panel: string;
+  /** Under a paper card in the chat, such as a shared Reel or Scroll. */
+  readonly card: { readonly shadow: string };
   /** The text field, and Send. */
   readonly input: { readonly fill: string; readonly text: string; readonly placeholder: string; readonly edge: string };
   readonly send: { readonly fill: string; readonly glyph: string; readonly shadow: string };
@@ -66,6 +68,8 @@ export interface TalkTheme {
   readonly menu: {
     readonly fill: string;
     readonly text: string;
+    /** The line under an action. */
+    readonly quiet: string;
     readonly rule: string;
     readonly danger: string;
     readonly shadow: string;
@@ -87,6 +91,7 @@ const cobaltShadow = '0px 3px 0px 0px #1B2FB8';
 const menuPaper = {
   fill: universe.paper,
   text: universe.ink,
+  quiet: universe.ink2,
   rule: 'rgba(21,48,42,0.14)',
   danger: '#B23A0B',
 } as const;
@@ -111,6 +116,7 @@ export const talkThemes: Readonly<Record<TalkThemeName, TalkTheme>> = {
     capsule: { fill: 'rgba(10,20,28,0.55)', edge: universe.glass.edge, text: 'rgba(255,253,242,0.85)' },
     bar: { fill: 'rgba(10,20,28,0.55)', edge: universe.glass.edge, text: universe.label },
     panel: universe.paper,
+    card: { shadow: universe.shadow.card },
     input: {
       fill: 'rgba(255,253,242,0.94)',
       text: universe.ink,
@@ -155,6 +161,7 @@ export const talkThemes: Readonly<Record<TalkThemeName, TalkTheme>> = {
     capsule: { fill: 'rgba(255,255,255,0.7)', edge: '#FFFFFF', text: '#33459E' },
     bar: { fill: 'rgba(255,255,255,0.72)', edge: 'rgba(255,255,255,0.95)', text: universe.ink },
     panel: 'rgba(255,255,255,0.9)',
+    card: { shadow: '0px 3px 0px 0px rgba(21,48,42,0.12), 0px 8px 22px 0px rgba(21,48,42,0.08)' },
     input: { fill: '#FFFFFF', text: universe.ink, placeholder: universe.ink2, edge: 'transparent' },
     send: { fill: universe.cobalt, glyph: universe.paper, shadow: cobaltShadow },
     pill: {

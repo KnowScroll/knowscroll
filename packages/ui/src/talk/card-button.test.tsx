@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, userEvent } from '@testing-library/react-native';
 import { renderOn } from '../test-support/render';
 import { CardButton } from './card-button';
 
@@ -23,5 +23,26 @@ describe('CardButton', () => {
     await renderOn(<CardButton label="Mute" accessibilityLabel="Mute notifications" onPress={jest.fn()} />);
     expect(screen.getByRole('button', { name: 'Mute notifications' })).toBeOnTheScreen();
     expect(screen.getByText('Mute')).toBeOnTheScreen();
+  });
+
+  it('is a link when it goes somewhere', async () => {
+    const onPress = jest.fn();
+    await renderOn(<CardButton kind="ink" small label="Open Scroll" href="/scroll/1" onPress={onPress} />);
+    await fireEvent.press(screen.getByRole('link', { name: 'Open Scroll' }));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('leaves a long hold to the message it stands in', async () => {
+    jest.useFakeTimers();
+    const user = userEvent.setup();
+    const onPress = jest.fn();
+    await renderOn(<CardButton inMessage label="Read together" onPress={onPress} />);
+    const button = screen.getByRole('button', { name: 'Read together' });
+    await user.longPress(button, { duration: 600 });
+    expect(onPress).not.toHaveBeenCalled();
+    await user.press(button);
+    expect(onPress).toHaveBeenCalledTimes(1);
+    jest.useRealTimers();
   });
 });

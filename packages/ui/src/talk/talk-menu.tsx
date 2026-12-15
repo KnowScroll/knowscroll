@@ -5,16 +5,28 @@ import { useFocusRing } from '../display/focus-ring';
 import { Icon } from '../icons/icon';
 import type { IconName } from '../icons/icon-paths';
 import { Text } from '../text/text';
+import { moveInMenu } from './menu-keys';
 import { useTalkTheme } from './talk-theme';
 
-/** The actions of a held message, on a card under it (`HoldLayer`). */
-export function MenuList({ children }: { readonly children: ReactNode }) {
+/** A card of actions: those of a held message (`HoldLayer`), and what a + offers (`PlusMenu`). The arrows go through it. */
+export function MenuList({
+  label = 'Message actions',
+  children,
+}: {
+  readonly label?: string;
+  readonly children: ReactNode;
+}) {
   const theme = useTalkTheme();
+  const onKeyDown = (event: unknown) => {
+    const { key, currentTarget, preventDefault } = event as KeyboardEvent;
+    if (moveInMenu(currentTarget as HTMLElement, key)) preventDefault.call(event);
+  };
   return (
     <View
       style={[styles.list, { backgroundColor: theme.menu.fill, boxShadow: theme.menu.shadow }]}
       role="menu"
-      accessibilityLabel="Message actions"
+      accessibilityLabel={label}
+      onKeyDown={onKeyDown}
     >
       <View>
         {children}
@@ -30,13 +42,15 @@ export interface MenuRowProps {
   readonly label: string;
   /** The key that does the same on a keyboard, shown at the end of the row ("R"). */
   readonly keyHint?: string;
+  /** One short line under it, on what it does. */
+  readonly detail?: string;
   readonly danger?: boolean;
   readonly onPress: () => void;
   readonly testID?: string;
 }
 
 /** One action of the menu: a 48 px row with its icon and, on a keyboard, its key. */
-export function MenuRow({ icon, label, keyHint, danger = false, onPress, testID }: MenuRowProps) {
+export function MenuRow({ icon, label, keyHint, detail, danger = false, onPress, testID }: MenuRowProps) {
   const theme = useTalkTheme();
   const focus = useFocusRing('onLight');
   const color = danger ? theme.menu.danger : theme.menu.text;
@@ -45,16 +59,21 @@ export function MenuRow({ icon, label, keyHint, danger = false, onPress, testID 
       {...focus.props}
       role="menuitem"
       accessibilityLabel={label}
-      accessibilityHint={keyHint === undefined ? undefined : `Key ${keyHint}`}
+      accessibilityHint={keyHint === undefined ? detail : `Key ${keyHint}`}
       onPress={onPress}
       testID={testID}
-      style={[styles.row, { borderTopColor: theme.menu.rule }, focus.style]}
+      style={[styles.row, detail === undefined ? null : styles.tall, { borderTopColor: theme.menu.rule }, focus.style]}
     >
-      <Icon name={icon} size={20} color={color} />
+      <Icon name={icon} size={detail === undefined ? 20 : 22} color={color} />
       <View style={styles.rowLabel}>
         <Text variant="ui" color={color}>
           {label}
         </Text>
+        {detail === undefined ? null : (
+          <Text variant="meta" color={theme.menu.quiet}>
+            {detail}
+          </Text>
+        )}
       </View>
       {keyHint === undefined ? null : (
         <Text variant="monoXs" color={color}>
@@ -75,5 +94,6 @@ const styles = StyleSheet.create({
     gap: spacing[3],
     borderTopWidth: borderWidth.hairline,
   },
+  tall: { paddingVertical: 11 },
   rowLabel: { flex: 1 },
 });
