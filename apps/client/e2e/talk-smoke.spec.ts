@@ -240,7 +240,7 @@ test('at 1024 px the chat keeps its room: a thread has no list column and a conv
   await shot(page, 'dm-1024-no-rail');
 });
 
-test('a thread has the list column from 1280 px and a conversation the panel from 1296, each chat wide enough to read', async ({
+test('at 1280 px a thread has the list column and a conversation the panel, each chat wide enough to read', async ({
   page,
 }) => {
   await talkFixture(page, { width: 1280, height: 800 }, { sharedCard: true, listThread: true });
@@ -248,8 +248,6 @@ test('a thread has the list column from 1280 px and a conversation the panel fro
   await expect(page.getByRole('complementary', { name: 'Conversations' })).toBeVisible();
   const threadChat = await page.getByRole('region', { name: 'Conversation' }).boundingBox();
   expect(threadChat!.width).toBeGreaterThanOrEqual(360);
-  // The panel beside a conversation is wider than it was, so it stands there from 1296 px (D-505).
-  await page.setViewportSize({ width: 1320, height: 800 });
   await page.goto(conversationAddress);
   await expect(page.getByRole('complementary', { name: 'In this chat' })).toBeVisible();
   const rail = await page.getByRole('complementary', { name: 'In this chat' }).boundingBox();
