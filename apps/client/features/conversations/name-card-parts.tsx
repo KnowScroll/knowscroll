@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, View, type HostInstance, type ViewStyle } from 'react-native';
+import {
+  AccessibilityInfo,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+  type HostInstance,
+  type ViewStyle,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import type { PublicPersonRef } from '@knowscroll/contracts';
 import { borderWidth, spacing, talkThemes, universe } from '@knowscroll/design-tokens';
@@ -88,14 +96,28 @@ export function SharedList({ shared, complete, go }: Pick<ChatActions, 'shared' 
       ) : (
         <View role="list" accessibilityLabel="Shared here">
           {shown.map((entry) => (
-            <View key={`${entry.kind}:${entry.title}:${entry.assetId}`} role="listitem" style={styles.ruled}>
+            <View
+              // Two threads can be about the same Scroll and have the same name.
+              key={entry.kind === 'thread' ? entry.thread.threadId : entry.assetId}
+              role="listitem"
+              style={styles.ruled}
+            >
               <SharedRow entry={entry} now={now} go={go} />
             </View>
           ))}
         </View>
       )}
       {shown.length === shared.length ? null : (
-        <CardButton kind="quiet" label={`Show all ${String(shared.length)}`} onPress={() => setAll(true)} />
+        <CardButton
+          kind="quiet"
+          label={`Show ${String(shared.length - shown.length)} more`}
+          onPress={() => setAll(true)}
+        />
+      )}
+      {complete || shared.length === 0 ? null : (
+        <Text variant="meta" color={universe.ink2} style={styles.recent}>
+          From the recent messages.
+        </Text>
       )}
     </View>
   );
@@ -131,12 +153,16 @@ function WayOut({
   );
 }
 
-/** One question, in the place of what asked it. It takes the keyboard's focus, so the answers come next. */
+/**
+ * One question, in the place of what asked it. It takes the keyboard's focus, so the answers come next. The button that
+ * asked is gone, so a screen reader is told the question: a live region does that on the web and on Android, not on iOS.
+ */
 function Question({ words, children }: { readonly words: string; readonly children: ReactNode }) {
   const place = useRef<HostInstance>(null);
   useEffect(() => {
     if (Platform.OS === 'web') place.current?.focus();
-  }, []);
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(words);
+  }, [words]);
   return (
     <View ref={place} tabIndex={-1} style={[styles.question, noOutline]} testID="way-out-question">
       <View accessibilityLiveRegion="polite">
@@ -209,6 +235,7 @@ const styles = StyleSheet.create({
   ruled: { borderBottomWidth: borderWidth.hairline, borderBottomColor: RULE },
   shared: { flexDirection: 'row', alignItems: 'center', gap: spacing['3.5'] },
   empty: { paddingVertical: spacing[3] },
+  recent: { paddingTop: spacing[2] },
   way: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: spacing['3.5'], paddingVertical: spacing[2] },
   question: { gap: spacing[3], paddingTop: spacing[2] },
 });

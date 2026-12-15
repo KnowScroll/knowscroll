@@ -1,3 +1,4 @@
+import { dayLabel } from '@knowscroll/client-core';
 import type { ConversationMessage, ThreadSummary } from '@knowscroll/contracts';
 import { sharedHere, sharedLine } from './shared-here';
 
@@ -51,10 +52,12 @@ const now = new Date('2026-10-23T12:00:00.000Z');
 
 describe('what was shared in a conversation', () => {
   it('lists the cards that were sent, newest first, saying who sent each and when', () => {
+    // As this machine's language writes it: "21 Oct" or "Oct 21".
+    const day = dayLabel(new Date('2026-10-21T08:00:00.000Z'), now);
     const shared = sharedHere([card(1, peer, 'Tides'), words(2, me), card(3, me, 'The edge')], peer, []);
     expect(shared.map((entry) => [entry.title, sharedLine(entry, now)])).toEqual([
       ['The edge', 'Scroll · from you · today'],
-      ['Tides', 'Scroll · from Ravi · 21 Oct'],
+      ['Tides', `Scroll · from Ravi · ${day}`],
     ]);
   });
 

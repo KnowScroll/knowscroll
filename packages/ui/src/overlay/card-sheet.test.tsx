@@ -95,6 +95,12 @@ describe('CardSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(3);
   });
 
+  it('has a handle big enough for a finger', async () => {
+    await render(sheet());
+    // The web has no `hitSlop`, so the handle itself is 44 px high, though only its bar is seen.
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveStyle({ height: 44 });
+  });
+
   it('has one Close when it has a title, and the title is a heading', async () => {
     await render(sheet({ title: 'Start a thread' }));
     expect(screen.getByRole('header', { name: 'Start a thread' })).toBeOnTheScreen();
