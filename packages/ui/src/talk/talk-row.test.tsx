@@ -1,5 +1,6 @@
-import { View } from 'react-native';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { talkThemes, universe } from '@knowscroll/design-tokens';
 import { renderOn } from '../test-support/render';
 import { TalkThemeProvider } from './talk-theme';
@@ -49,6 +50,32 @@ describe('a row of Talk', () => {
     expect(mark('mentions')).toHaveTextContent('@ 3');
     expect(mark('mentions')).toHaveStyle({ backgroundColor: universe.focus });
     expect(mark('muted')).not.toBeNull();
+  });
+
+  it('dims the face of a muted chat and keeps its words readable', async () => {
+    await renderOn(<TalkThemeProvider name="daylight">{row({ muted: true })}</TalkThemeProvider>);
+    expect(screen.getByTestId('row-face')).toHaveStyle({ opacity: 0.72 });
+    expect(screen.getByText('Ravi Menon')).toHaveStyle({ color: talkThemes.daylight.textQuiet });
+    expect(screen.getByText('Did you see the second part?')).toHaveStyle({ color: talkThemes.daylight.textQuiet });
+    expect(screen.getByTestId('row-words')).not.toHaveStyle({ opacity: 0.72 });
+  });
+
+  it('keeps the words in a count or a mention while it leaves', async () => {
+    function Reading() {
+      const [read, setRead] = useState(false);
+      return (
+        <>
+          {row(read ? {} : { count: '4', mentions: '@ 3' })}
+          <Pressable testID="read" onPress={() => setRead(true)} />
+        </>
+      );
+    }
+    await renderOn(<Reading />);
+    await fireEvent.press(screen.getByTestId('read'));
+    expect(mark('count')).toHaveTextContent('4');
+    expect(mark('mentions')).toHaveTextContent('@ 3');
+    await waitFor(() => expect(mark('count')).toBeNull());
+    expect(mark('mentions')).toBeNull();
   });
 
   it('has a tag beside the name, and no time where there is none to tell', async () => {

@@ -31,7 +31,16 @@ const failureNotice: Record<Exclude<InvitationAnswer, 'done' | 'ended'>, { lead:
  * screen sends: it ends the invitation for this person alone and tells nobody. A retry after an unknown outcome reuses
  * the command's ID, so it cannot answer twice.
  */
-export function InvitationCard({ scope, item }: { readonly scope: AccountScope; readonly item: ThreadSummary }) {
+export function InvitationCard({
+  scope,
+  item,
+  level = 2,
+}: {
+  readonly scope: AccountScope;
+  readonly item: ThreadSummary;
+  /** The level of its heading, the same as the groups of the list under it. */
+  readonly level?: 2 | 3;
+}) {
   const router = useRouter();
   const client = useQueryClient();
   const view = invitationCardView(item);
@@ -66,7 +75,7 @@ export function InvitationCard({ scope, item }: { readonly scope: AccountScope; 
       <View style={styles.about}>
         <WorldStrip paper root={item.root} parts={item.series?.total ?? 1} />
         <View style={styles.titles}>
-          <Text variant="title" heading={2} color={universe.ink}>
+          <Text variant="title" heading={level} color={universe.ink}>
             {view.title}
           </Text>
           {view.detail === undefined ? null : (

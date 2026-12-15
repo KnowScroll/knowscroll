@@ -37,7 +37,7 @@ export interface TalkRowProps {
 
 /**
  * One chat in Talk's list (D-506): a friend, a thread or a room, all drawn the same way. A mark that comes while the
- * list is on the screen pops in, and new last words fade in over the old ones.
+ * list is on the screen pops in, and new last words fade in.
  */
 export function TalkRow({
   label,
@@ -73,10 +73,17 @@ export function TalkRow({
       testID={testID}
       style={[styles.row, current || pressed ? { backgroundColor: theme.group.selected } : null, focus.style]}
     >
-      <View style={muted ? styles.muted : null}>{leading}</View>
-      <View style={[styles.words, muted ? styles.muted : null]}>
+      <View style={muted ? styles.muted : null} testID={`${testID}-face`}>
+        {leading}
+      </View>
+      <View style={styles.words} testID={`${testID}-words`}>
         <View style={styles.title}>
-          <Text variant="rowTitle" color={theme.text} numberOfLines={1} style={styles.name}>
+          <Text
+            variant="rowTitle"
+            color={muted && !waits ? theme.textQuiet : theme.text}
+            numberOfLines={1}
+            style={styles.name}
+          >
             {name}
           </Text>
           {tag === undefined ? null : (
@@ -100,20 +107,8 @@ export function TalkRow({
           </Text>
         )}
         <View style={styles.marks}>
-          <PopIn show={mentions !== undefined} arrives={false}>
-            <View style={[styles.badge, styles.mentions]} testID={`${testID}-mentions`}>
-              <Text variant="metaS" color={universe.ink}>
-                {mentions}
-              </Text>
-            </View>
-          </PopIn>
-          <PopIn show={count !== undefined} arrives={false}>
-            <View style={[styles.badge, styles.count]} testID={`${testID}-count`}>
-              <Text variant="metaS" color={universe.ink}>
-                {count}
-              </Text>
-            </View>
-          </PopIn>
+          <Badge words={mentions} fill={universe.focus} testID={`${testID}-mentions`} />
+          <Badge words={count} fill={universe.orange} testID={`${testID}-count`} />
           {muted ? (
             <View testID={`${testID}-muted`}>
               <Icon name="bellOff" size={18} color={theme.textQuiet} />
@@ -125,6 +120,21 @@ export function TalkRow({
         </View>
       </View>
     </PressScale>
+  );
+}
+
+/** Words on a colour at the end of a row. While it leaves it keeps the last it had. */
+function Badge({ words, fill, testID }: { words: string | undefined; fill: string; testID: string }) {
+  const [last, setLast] = useState(words);
+  if (words !== undefined && words !== last) setLast(words);
+  return (
+    <PopIn show={words !== undefined} arrives={false}>
+      <View style={[styles.badge, { backgroundColor: fill }]} testID={testID}>
+        <Text variant="metaS" color={universe.ink}>
+          {words ?? last}
+        </Text>
+      </View>
+    </PopIn>
   );
 }
 
@@ -250,7 +260,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  mentions: { backgroundColor: universe.focus },
-  count: { backgroundColor: universe.orange },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: universe.orange },
 });

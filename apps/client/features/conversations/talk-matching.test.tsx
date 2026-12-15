@@ -14,6 +14,7 @@ jest.mock('expo-router', () => ({
 }));
 let mockRooms: readonly RoomListItem[] = [];
 let mockInvites: readonly MatchInvite[] = [];
+let mockRoomsLoading = false;
 jest.mock('./use-talk-inbox', () => ({
   useTalkInbox: () => ({
     items: [],
@@ -29,7 +30,7 @@ jest.mock('../threads/use-thread-inbox', () => ({
   useThreadInbox: () => ({ items: [], loading: false, failed: false, retry: jest.fn() }),
 }));
 jest.mock('../rooms/use-room', () => ({
-  useRoomList: () => ({ items: mockRooms, loading: false, failed: false, retry: jest.fn() }),
+  useRoomList: () => ({ items: mockRooms, loading: mockRoomsLoading, failed: false, retry: jest.fn() }),
 }));
 jest.mock('../rooms/use-matching', () => ({
   useMatchInvites: () => ({ items: mockInvites, failed: false }),
@@ -82,6 +83,7 @@ const card = (): MatchInvite => ({
 afterEach(() => {
   mockRooms = [];
   mockInvites = [];
+  mockRoomsLoading = false;
 });
 
 describe('Talk and matching (V6_P01, V6_P02)', () => {
@@ -104,6 +106,13 @@ describe('Talk and matching (V6_P01, V6_P02)', () => {
     expect(screen.getByTestId('fake-invite-card')).toHaveTextContent('Black Hole Hours');
     // A person with an invitation is not on the first-visit screen.
     expect(screen.queryByText('No chats yet')).toBeNull();
+  });
+
+  it('doesn’t say there is nothing while the rooms are still being read', async () => {
+    mockRoomsLoading = true;
+    await wrap(<Listed start={start} />);
+    expect(screen.queryByText('No chats yet')).toBeNull();
+    expect(screen.getByLabelText('Loading your chats')).toBeOnTheScreen();
   });
 
   it('draws the card above the Rooms list', async () => {

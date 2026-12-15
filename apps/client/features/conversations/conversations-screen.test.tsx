@@ -220,6 +220,18 @@ describe('Talk inbox (labelled in-memory server)', () => {
     await finish(server);
   });
 
+  it('says so when only the rooms are missing, with a way to read them again', async () => {
+    const server = talkServer();
+    server.peerSays('hello');
+    server.failNext('/v1/rooms/list', 'unavailable');
+    await mount(server);
+    await screen.findByText(peer.displayName);
+    expect(await screen.findByText(/may be out of date/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByText(/may be out of date/)).toBeNull());
+    await finish(server);
+  });
+
   it('offers a retry when the first read fails', async () => {
     const server = talkServer();
     server.failNext('/v1/social/conversations/inbox', 'unavailable');

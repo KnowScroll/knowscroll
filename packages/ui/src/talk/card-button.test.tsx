@@ -19,6 +19,16 @@ describe('CardButton', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
+  it('takes no press while the button beside it is at work, and keeps its own words', async () => {
+    const onPress = jest.fn();
+    await renderOn(<CardButton label="Not now" disabled onPress={onPress} />);
+    const button = screen.getByRole('button', { name: 'Not now' });
+    expect(button).toBeDisabled();
+    expect(button).not.toBeBusy();
+    await fireEvent.press(button);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
   it('can have a longer name than it shows', async () => {
     await renderOn(<CardButton label="Mute" accessibilityLabel="Mute notifications" onPress={jest.fn()} />);
     expect(screen.getByRole('button', { name: 'Mute notifications' })).toBeOnTheScreen();

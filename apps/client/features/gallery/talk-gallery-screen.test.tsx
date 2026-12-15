@@ -22,11 +22,22 @@ describe('the Talk gallery', () => {
 
   it('shows Talk’s two grounds with a chat on each, and what a message can look like there', async () => {
     await render(<TalkGalleryScreen />);
-    expect(screen.getAllByTestId('talk-ground', { includeHiddenElements: true })).toHaveLength(8);
+    expect(screen.getAllByTestId('talk-ground', { includeHiddenElements: true })).toHaveLength(10);
     for (const name of ['sky', 'daylight']) {
       expect(screen.getByTestId(`talk-gallery-${name}`)).toBeOnTheScreen();
       expect(screen.getByTestId(`talk-gallery-messages-${name}`)).toBeOnTheScreen();
     }
+  });
+
+  it('has Talk’s list on both grounds, where the last one can write and goes to the top', async () => {
+    mockParams = { motion: 'reduce' };
+    await render(<TalkGalleryScreen />);
+    const top = () => screen.getByTestId('gallery-row-sky-0');
+    expect(top()).toHaveTextContent(/Ravi Menon/);
+    await fireEvent.press(screen.getByRole('button', { name: 'The last one writes' }));
+    expect(top()).toHaveTextContent(/Venkatanarasimharajuvaripeta/);
+    for (const key of ['mentions', 'count', 'muted', 'open'])
+      expect(screen.getByTestId(`gallery-row-daylight-${key}`)).toBeOnTheScreen();
   });
 
   it('opens the card behind a name', async () => {

@@ -45,7 +45,16 @@ function lastsWords(invite: MatchInvite): string {
  * ("This room is full now", "This room is no longer open to you": never who, never which way) in place of the Join button, and a yes
  * that finds that out says it too. "Not now" puts the card away, and a retry after an unknown outcome is the same answer.
  */
-export function MatchInviteCard({ scope, invite }: { readonly scope: AccountScope; readonly invite: MatchInvite }) {
+export function MatchInviteCard({
+  scope,
+  invite,
+  level = 2,
+}: {
+  readonly scope: AccountScope;
+  readonly invite: MatchInvite;
+  /** The level of its heading, the same as the groups of the list under it. */
+  readonly level?: 2 | 3;
+}) {
   const router = useRouter();
   const client = useQueryClient();
   const [answering, setAnswering] = useState<'yes' | 'no'>();
@@ -83,7 +92,7 @@ export function MatchInviteCard({ scope, invite }: { readonly scope: AccountScop
     <InviteCard label={`A room for you: ${room.name}`} tag="New room" from={inviteHeadline(room)} testID="match-invite">
       <View style={styles.about}>
         <RoomEmblem kit={room.look} size={46} />
-        <Text variant="title" heading={2} color={universe.ink} style={styles.name}>
+        <Text variant="title" heading={level} color={universe.ink} style={styles.name}>
           {room.name}
         </Text>
       </View>
@@ -105,7 +114,7 @@ export function MatchInviteCard({ scope, invite }: { readonly scope: AccountScop
       </View>
       {room.residents.length === 0 ? null : (
         <View>
-          <Text variant="monoXs" color={universe.ink2} heading={3}>
+          <Text variant="monoXs" color={universe.ink2} heading={level === 2 ? 3 : 4}>
             Living here
           </Text>
           <View role="list" accessibilityLabel="Living here">

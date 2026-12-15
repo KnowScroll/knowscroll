@@ -27,6 +27,13 @@ const people = (page: Page) =>
     .getByRole('list', { name: 'People' })
     .getByRole('link')
     .evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-label')?.split(',')[0]));
+/** Notes whether the friend’s face was ever on its way while the chat opened. */
+const watchOpening = (page: Page) =>
+  page.evaluate(() => {
+    new MutationObserver(() => {
+      if (document.querySelector('[data-testid="flying-face"]') !== null) document.body.dataset['flew'] = 'yes';
+    }).observe(document.body, { subtree: true, childList: true });
+  });
 const list = (page: Page) => page.getByRole('link', { name: /^Thread CI Moon and tides/ });
 
 for (const [appearance, viewport] of [
@@ -69,10 +76,13 @@ test('somebody who writes goes to the top of the people', async ({ page }) => {
   const talk = await openTalkList(page, phone);
   await expect(list(page)).toBeVisible();
   expect(await people(page)).toEqual(['Ravi fixture', 'Kenji fixture', 'Meera fixture']);
+  // Somebody is on Ravi's row with the keyboard. The row keeps the focus while Meera's goes past it.
+  await page.getByRole('link', { name: /^Ravi fixture/ }).focus();
   talk.says('meera', 'look at this one');
   await page.clock.fastForward(31_000);
   await expect(page.getByRole('link', { name: /^Meera fixture, unread, look at this one/ })).toBeVisible();
   await expect.poll(() => people(page)).toEqual(['Meera fixture', 'Ravi fixture', 'Kenji fixture']);
+  await expect(page.getByRole('link', { name: /^Ravi fixture/ })).toBeFocused();
 });
 
 test('a list that didn’t load says so, and comes with Try again', async ({ page }) => {
@@ -85,9 +95,11 @@ test('a list that didn’t load says so, and comes with Try again', async ({ pag
 
 test('on a phone a chat opens from its row, and its header ends up with the face', async ({ page }) => {
   await openTalkList(page, phone);
+  await watchOpening(page);
   await page.getByRole('link', { name: /^Ravi fixture/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Ravi fixture' })).toBeVisible();
   await expect(page.getByTestId('flying-face')).toHaveCount(0);
+  await expect(page.locator('body')).toHaveAttribute('data-flew', 'yes');
   await expect(page.getByTestId('chat-face')).toHaveCSS('opacity', '1');
   await expect(page.getByText('Did you see the second part?')).toBeInViewport();
   expect(await sideways(page)).toBeLessThanOrEqual(0);

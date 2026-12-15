@@ -33,17 +33,17 @@ export function useTalkLists(scope: AccountScope) {
   const people = inbox.items.map((item) => ({ item, at: inboxRowView(item).at?.getTime() ?? 0 })).sort(newestFirst);
   const rooms = inRooms.items;
   const nothing = [invitations, matched, threads, people, rooms].every((items) => items.length === 0);
-  const failed = inbox.failed || inThreads.failed;
+  const failed = inbox.failed || inThreads.failed || inRooms.failed;
+  const loading = inbox.loading || inThreads.loading || (nothing && inRooms.loading);
   return {
-    state:
-      inbox.loading || inThreads.loading
-        ? ('loading' as const)
-        : !nothing
-          ? ('ready' as const)
-          : failed || inRooms.failed
-            ? ('failed' as const)
-            : ('empty' as const),
-    /** Some of it may be out of date. */
+    state: loading
+      ? ('loading' as const)
+      : !nothing
+        ? ('ready' as const)
+        : failed
+          ? ('failed' as const)
+          : ('empty' as const),
+    /** Some of it may be out of date, or missing. */
     failed,
     invitations,
     matched,
@@ -109,14 +109,19 @@ export function TalkList({
     <View style={styles.list}>
       {lists.failed ? (
         <View style={styles.banner}>
-          <Banner kind="offline" lead="Offline." message="This list may be out of date." />
+          <Banner
+            kind="offline"
+            lead="Offline."
+            message="This list may be out of date."
+            action={{ label: 'Try again', onPress: lists.again }}
+          />
         </View>
       ) : null}
       {lists.invitations.map((item) => (
-        <InvitationCard key={item.thread.threadId} scope={scope} item={item} />
+        <InvitationCard key={item.thread.threadId} scope={scope} item={item} level={level} />
       ))}
       {lists.matched.map((invite) => (
-        <MatchInviteCard key={invite.inviteId} scope={scope} invite={invite} />
+        <MatchInviteCard key={invite.inviteId} scope={scope} invite={invite} level={level} />
       ))}
       <TalkGroup
         label="Threads"

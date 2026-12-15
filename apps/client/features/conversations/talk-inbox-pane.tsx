@@ -55,8 +55,7 @@ export function TalkColumn({
 }
 
 /**
- * The list beside an open conversation or thread (D03, T3), with the open one marked. From 1024 px a conversation and a
- * thread both keep it, so moving between them never loses the list.
+ * The list beside an open conversation (from 1024 px) or thread (from 1280 px, D-327), with the open one marked (D03, T3).
  */
 export function TalkInboxPane({
   scope,
