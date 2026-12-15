@@ -81,7 +81,7 @@ published on 2026-10-19 and is not adopted the same day).
 | expo-router | 58.0.23 | 2026-10-16 | MIT |
 | expo-font | 58.0.8 | 2026-10-13 | MIT |
 | expo-clipboard | 58.0.3 | 2026-10-01 | MIT (S2.1 part 2, #230: the Scroll code block's Copy through `setStringAsync`, the async clipboard API on the web; the version in `bundledNativeModules.json`; peers `expo`, `react`, `react-native`; mocked in the UI package's tests) |
-| react-native-gesture-handler | 3.3.0 | 2026-09-11 | MIT | S2.1 part 2b (#230): the Scroll slider and diagram token on native (`usePanGesture` with `runOnJS`, so callbacks run on the JS thread and need no Babel plugin or worklets; `GestureHandlerRootView` inside the article). The version in `bundledNativeModules.json` (`~3.3.0`); peers `react`, `react-native` only. The web uses pointer events instead (`.web` files). `react-native-reanimated` (4.7.1) and `react-native-worklets` (0.13.0) are the bundled versions but are **not** added: nothing in v1 animates on the UI thread, and Reanimated would bring a Babel plugin and the peers `@babel/core` and `@react-native/metro-config` under `strictPeerDependencies`. Jest resolves the library to a recording stand-in (`ui/src/test-support/gesture-handler.mock.tsx`) |
+| react-native-gesture-handler | 3.3.0 | 2026-09-11 | MIT | S2.1 part 2b (#230): the Scroll slider and diagram token on native (`usePanGesture` with `runOnJS`, so callbacks run on the JS thread and need no Babel plugin or worklets; `GestureHandlerRootView` inside the article). The version in `bundledNativeModules.json` (`~3.3.0`); peers `react`, `react-native` only. The web uses pointer events instead (`.web` files). Jest resolves the library to a recording stand-in (`ui/src/test-support/gesture-handler.mock.tsx`) |
 | expo-constants | 58.0.12 | 2026-10-14 | MIT |
 | expo-linking | 58.0.13 | 2026-10-14 | MIT |
 | expo-status-bar | 58.0.3 | 2026-10-01 | MIT |
@@ -93,6 +93,9 @@ published on 2026-10-19 and is not adopted the same day).
 | react-native-web | 0.21.4 | 2026-10-08 | MIT |
 | react-native-safe-area-context | 5.10.1 | 2026-09-29 | MIT |
 | react-native-screens | 4.30.0 | 2026-10-13 | MIT |
+| react-native-reanimated | 4.7.1 | 2026-10-02 | MIT (D-502, #1021: Talk's motion; the version in `bundledNativeModules.json`; peers `react`, `react-native` 0.86 to 0.88 and `react-native-worklets` 0.13.x. It was in the lockfile already, as an optional peer of expo-router. Adds about 102 KB of compressed code to the web app) |
+| react-native-worklets | 0.13.0 | 2026-09-18 | MIT (D-502: the runtime Reanimated needs; the version in `bundledNativeModules.json`; peers `@babel/core` and `@react-native/metro-config` are installed by pnpm. `babel-preset-expo` adds its Babel plugin on native; `apps/client/babel.config.js` adds it for the web without the phone-only data, which saves 37 KB compressed. In Jest it runs in its JavaScript form through `packages/ui/jest.resolver.cjs`) |
+| expo-haptics | 58.0.7 | 2026-10-16 | MIT (D-502: the light tick on a phone; does nothing on the web; mocked in the UI package's tests) |
 | react-native-svg | 15.16.0 | 2026-10-15 | MIT (S1.4: icons, illustrations, pending stripe; the version in `bundledNativeModules.json`) |
 | @types/react | 19.3.0 | 2026-09-09 | MIT |
 | three | 0.186.1 | 2026-09-24 | MIT (D-100: the space views; ES modules only, so Metro and Jest take its module build, never the deprecated `three.cjs` shim) |

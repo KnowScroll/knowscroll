@@ -1,0 +1,39 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { personColours, talkMotion } from '@knowscroll/design-tokens';
+import { REACTION_LABELS } from '@knowscroll/ui';
+import { TalkGalleryScreen, talkGalleryMarker } from './talk-gallery-screen';
+
+let mockParams: Record<string, string> = {};
+jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams }));
+
+beforeEach(() => {
+  mockParams = {};
+});
+
+describe('the Talk gallery', () => {
+  it('shows every reaction, every person colour and every move by name', async () => {
+    await render(<TalkGalleryScreen />);
+    expect(screen.getByTestId(talkGalleryMarker)).toBeOnTheScreen();
+    for (const label of Object.values(REACTION_LABELS)) expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+    for (const name of Object.keys(personColours)) expect(screen.getAllByText(name).length).toBeGreaterThan(0);
+    for (const move of Object.keys(talkMotion)) expect(screen.getByText(new RegExp(`^${move}`))).toBeOnTheScreen();
+  });
+
+  it('plays a move again when asked', async () => {
+    await render(<TalkGalleryScreen />);
+    expect(screen.getByTestId('talk-gallery-move-pop-0')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Play pop' }));
+    expect(screen.getByTestId('talk-gallery-move-pop-1')).toBeOnTheScreen();
+  });
+
+  it('can be opened with motion turned down, and turned back up', async () => {
+    mockParams = { motion: 'reduce' };
+    await render(<TalkGalleryScreen />);
+    const less = screen.getByRole('switch', { name: 'Less motion' });
+    expect(less).toBeChecked();
+    expect(screen.getByText(/^pop · 150 ms/)).toBeOnTheScreen();
+    await fireEvent.press(less);
+    expect(less).not.toBeChecked();
+    expect(screen.getByText(/^pop · 320 ms/)).toBeOnTheScreen();
+  });
+});

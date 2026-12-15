@@ -3,7 +3,8 @@ import { borderWidth, radius, spacing } from '@knowscroll/design-tokens';
 import { useFocusRing } from '../display/focus-ring';
 import { toggleSemantics } from '../display/semantics';
 import { Text } from '../text/text';
-import { ReactionGlyph, REACTION_KINDS, REACTION_LABELS, type ReactionKind } from './reaction-glyph';
+import { ReactionGlyph } from './reaction-glyph';
+import { REACTION_KINDS, REACTION_LABELS, type ReactionKind } from './reaction-kinds';
 import { useTalkTheme } from './talk-theme';
 
 export interface ReactionPillProps {

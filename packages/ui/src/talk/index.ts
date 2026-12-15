@@ -1,5 +1,6 @@
 export { TalkThemeProvider, useTalkTheme } from './talk-theme';
-export { ReactionGlyph, REACTION_KINDS, REACTION_LABELS, type ReactionKind } from './reaction-glyph';
+export { ReactionGlyph } from './reaction-glyph';
+export { REACTION_KINDS, REACTION_LABELS, type ReactionKind } from './reaction-kinds';
 export {
   DateCapsule,
   QuoteStrip,

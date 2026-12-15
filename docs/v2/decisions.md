@@ -6574,3 +6574,18 @@ Confirmed by: `geography/domain/facet-scrolls.test.ts`, `geography/application/f
   - **`members.role` is kept** as a column, narrowed to `member`, and not dropped. Dropping it would touch every read and the erasure declaration for no gain, and a later role (a room's host, say) would need the column back. A later release may drop it.
   - **The operator's hide has no restore.** The moderator's restore is gone with the moderator. A hidden message of an engine room stays hidden. If the owner wants an undo, it is one more operator command (`rooms restore-message`), and nothing else needs to change.
 - **If we change it.** A public room again would need a new kind, a new migration for its checks and a seed written afresh. Nothing here stops that, but the six rooms and what was said in them cannot be brought back: the migration deletes them for good.
+
+## D-502 · 2026-12-15 · Talk v-3: one motion module, one list of person colours, new reaction drawings (#1020, #1021)
+
+**First slice of Talk & Threads v-3** (tracker #1020). The owner approved the Round 4 design and the three packages on 15 December 2026.
+
+- **Why.** Talk had almost no motion, each screen that moved wrote its own time and curve, and people had two colours between them. The slices after this one move many things (messages, reactions, sheets, faces, worlds), so they need one place that says how.
+- **The packages.** `react-native-reanimated` 4.7.1 with `react-native-worklets` 0.13.0, and `expo-haptics` 58.0.7, all MIT and all the versions Expo SDK 58 bundles. Reanimated runs a move on a phone's UI thread, so a busy chat doesn't make it stutter.
+- **What it costs.** The web app's code grows from 1,536 KB to 1,638 KB compressed, about 7 %. Expo's web build doesn't drop the parts of a library that nothing uses. `babel.config.js` leaves out the data only a phone needs, which saved 37 KB of it.
+- **One motion module.** The times and curves are `talkMotion` in `packages/design-tokens` (pop, slide, exit, fade, travel, press). The pieces that use them are in `packages/ui/src/motion` (`PopIn`, `SlideIn`, `FadeIn`, `PressScale`, `Travel`, `lightTick`). A screen uses a piece and never writes a time or a curve.
+- **Reduced motion** is a 150 ms fade and nothing else: no travel, no change of size, no bounce. The app's own setting (`useDisplay`) decides. Reanimated's own setting is switched off in `useTalkMotion`, because it drops the animation completely and the fade with it.
+- **Person colours.** Eight (coral, rose, mint, lime, sky, teal, clay, steel), worked out from the person's public id by a small hash and never stored. One person has one colour on every screen. Two people in a big group can share one, and the name tells them apart. You are always yellow with a cobalt bubble. Yellow, cobalt, violet and lilac are not in the list. The screens move to it in the next slice.
+- **Mention chips.** Solid yellow is only ever you. A person's chip is their face colour. A resident's is a pale tint of its colour with an edge (plain paper with the same edge inside your own bubble), so Tala, who is yellow, is never taken for you.
+- **Reactions.** The five kinds, their names and their order stay (D-147). Only the drawings change. Each drawing names its own colour blends, because on the web two drawings with one name would share them.
+- **The Talk gallery** (`/gallery-talk`, gallery builds only) shows the pieces without a backend. Later slices add what dev can't show, such as the call card.
+- **If we change it.** A time or a curve is one value in `talk-motion.ts`. Taking Reanimated out would mean writing the six pieces again; no screen imports it.

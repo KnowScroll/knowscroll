@@ -6,11 +6,12 @@ import expoPreset from 'jest-expo/jest-preset.js';
 const threeModule = join(dirname(createRequire(import.meta.url).resolve('three')), 'three.module.js');
 
 /*
- * jest-expo with two additions for workspace code:
+ * jest-expo with three additions for workspace code:
  * - `@knowscroll/contracts`, `@knowscroll/scroll-model` and `@knowscroll/scene-core` resolve to
  *   their TypeScript sources (tests never need a build; their `.js` import specifiers name `.ts`
  *   files), like Vitest and tsc do through `@knowscroll/source`;
- * - oRPC and three.js ship ES modules only, so they go through jest-expo's own Babel transform.
+ * - oRPC and three.js ship ES modules only, so they go through jest-expo's own Babel transform;
+ * - Reanimated's worklets resolve to their JavaScript form (`packages/ui/jest.resolver.cjs`), so it runs for real.
  */
 const babelTransform = expoPreset.transform['\\.[jt]sx?$'];
 /** jest-expo turns an asset file into a module id; its list of asset types has no `.woff2` (the picture styles' fonts). */
@@ -19,6 +20,7 @@ const [nodeModulesPattern, ...otherIgnorePatterns] = expoPreset.transformIgnoreP
 
 const shared = {
   rootDir: '.',
+  resolver: '<rootDir>/../../packages/ui/jest.resolver.cjs',
   moduleNameMapper: {
     '^@knowscroll/contracts$': '<rootDir>/../../packages/contracts/src/index.ts',
     '^@knowscroll/scroll-model$': '<rootDir>/../../packages/scroll-model/src/index.ts',
@@ -56,6 +58,7 @@ export default {
       ...shared,
       displayName: 'web',
       preset: 'jest-expo/web',
+      setupFiles: ['<rootDir>/../../packages/ui/jest.setup.web.js'],
       testMatch: ['<rootDir>/platform/**/*.web.test.{ts,tsx}'],
     },
   ],

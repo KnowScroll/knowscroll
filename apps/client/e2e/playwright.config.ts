@@ -105,6 +105,7 @@ export default defineConfig({
         'scroll-gallery.spec.ts',
         'scroll-blocks.spec.ts',
         'space-gallery.spec.ts',
+        'talk-gallery.spec.ts',
         'folio-gallery.spec.ts',
         'folio-v3-smoke.spec.ts',
         'picture-styles.spec.ts',
