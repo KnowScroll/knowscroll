@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ContentThreadState } from '@knowscroll/client-core';
-import { DisplayProvider, Text } from '@knowscroll/ui';
+import { talkThemes } from '@knowscroll/design-tokens';
+import { DisplayProvider, TalkThemeProvider, Text } from '@knowscroll/ui';
 import { InvitationView, ThreadHeader, ThreadPeople, ThreadStrip, threadEyebrow, threadTitle } from './thread-chrome';
 
 const asha = {
@@ -71,6 +72,24 @@ describe('a thread invitation', () => {
 });
 
 describe('the thread header', () => {
+  it.each(['sky', 'daylight'] as const)(
+    'strip has buttons with a focus ring that shows on its ground (%s)',
+    async (theme) => {
+      await render(
+        <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+          <TalkThemeProvider name={theme}>
+            <ThreadStrip title="Black holes" eyebrow={undefined} onBack={jest.fn()} onMenu={jest.fn()} />
+          </TalkThemeProvider>
+        </DisplayProvider>,
+      );
+      for (const name of ['Back', 'Thread options']) {
+        const button = screen.getByRole('button', { name });
+        await fireEvent(button, 'focus');
+        expect(button).toHaveStyle({ outlineColor: talkThemes[theme].focus });
+      }
+    },
+  );
+
   const header = async (onMap?: () => void) => {
     await render(
       <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>

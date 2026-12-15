@@ -176,7 +176,7 @@ function PersonPost({
       testID={`feed-post-${post.discussionId}`}
     >
       <View style={styles.head} testID="feed-post-head">
-        <PersonAvatar person={post.author.person} size={28} />
+        <PersonAvatar person={post.author.person} you={post.author.you} size={28} />
         <Text variant="ui">{name}</Text>
         <Text variant="metaS" color={content.ink2} style={styles.age}>
           {age}

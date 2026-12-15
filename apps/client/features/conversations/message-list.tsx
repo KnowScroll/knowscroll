@@ -184,6 +184,7 @@ export function MessageList({
           label="Earlier messages"
           size="sm"
           variant="space"
+          surface={theme.surface}
           busy={state.loadingOlder}
           busyLabel="Loading"
           onPress={() => void controller.loadOlder()}

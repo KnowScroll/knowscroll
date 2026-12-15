@@ -34,7 +34,7 @@ export function ReactionPill({
   hint = 'Shows who reacted',
 }: ReactionPillProps) {
   const theme = useTalkTheme();
-  const focus = useFocusRing('onDark');
+  const focus = useFocusRing(theme.focusTone);
   const people = count === 1 ? '1 person' : `${String(count)} people`;
   return (
     <Pressable

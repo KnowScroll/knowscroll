@@ -221,7 +221,7 @@ export function OutgoingBubble({
           <Text variant="metaS" color={theme.text}>
             {entry.status === 'unconfirmed' ? 'Not confirmed' : 'Not sent'}
           </Text>
-          <Button label="Retry" size="sm" icon="retry" variant="space" onPress={onRetry} />
+          <Button label="Retry" size="sm" icon="retry" variant="space" surface={theme.surface} onPress={onRetry} />
           {entry.status === 'not_sent' ? (
             <>
               {entry.replyTo === undefined ? null : (
@@ -229,11 +229,12 @@ export function OutgoingBubble({
                   label="Send without the quote"
                   size="sm"
                   variant="space"
+                  surface={theme.surface}
                   accessibilityHint="The message you answered was removed"
                   onPress={onSendWithoutQuote}
                 />
               )}
-              <Button label="Dismiss" size="sm" variant="space" onPress={onDismiss} />
+              <Button label="Dismiss" size="sm" variant="space" surface={theme.surface} onPress={onDismiss} />
             </>
           ) : null}
         </View>

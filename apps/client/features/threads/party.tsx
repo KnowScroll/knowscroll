@@ -152,7 +152,7 @@ export function PartWorlds({
                   <Face key={place.person.personId} place={place} />
                 ))}
                 {here.length > MAX_FACES ? (
-                  <View style={styles.face}>
+                  <View style={[styles.face, styles.more]} testID="more-faces">
                     <Text variant="monoXs" color={universe.ink} style={styles.faceInitial}>
                       {`+${String(here.length - MAX_FACES)}`}
                     </Text>
@@ -333,6 +333,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: universe.ink,
   },
+  more: { backgroundColor: universe.paper },
   faceFinished: { borderColor: universe.fresh, borderWidth: 2 },
   faceInitial: { lineHeight: 12, fontSize: 9 },
   partFaces: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginTop: spacing[1] },

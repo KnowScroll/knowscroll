@@ -51,6 +51,8 @@ export interface IconButtonProps {
   readonly disabled?: boolean;
   readonly busy?: boolean;
   readonly accessibilityHint?: string;
+  /** The surface the button stands on, when the variant alone does not say it: it decides the focus ring's colour. */
+  readonly surface?: 'light' | 'dark';
   /** Override the colour of the icon (for example cream on an ink surface). */
   readonly color?: string;
   readonly testID?: string;
@@ -69,13 +71,14 @@ export function IconButton({
   disabled = false,
   busy = false,
   accessibilityHint,
+  surface,
   color,
   testID,
   onFocus,
   onBlur,
 }: IconButtonProps) {
   const look = looks[variant];
-  const focus = useFocusRing(look.focus);
+  const focus = useFocusRing(surface === undefined ? look.focus : surface === 'dark' ? 'onDark' : 'onLight');
   const toggleProps = pressed === undefined ? { accessibilityRole: 'button' as const } : toggleSemantics(pressed);
   const inert = disabled || busy;
   const pressedLook = look.focus === 'onDark' ? toggle.pressedOnDark : toggle.pressedOnLight;

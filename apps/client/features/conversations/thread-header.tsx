@@ -23,7 +23,14 @@ export function ThreadHeader({ peer, fallbackName, onBack, onMenu, onStartThread
   return (
     <View style={styles.header}>
       <View style={[styles.glass, { backgroundColor: theme.bar.fill, borderColor: theme.bar.edge }]}>
-        <IconButton icon="back" label="Back to Talk" variant="onSpace" size={44} onPress={onBack} />
+        <IconButton
+          icon="back"
+          label="Back to Talk"
+          variant="onSpace"
+          surface={theme.surface}
+          size={44}
+          onPress={onBack}
+        />
         {peer === undefined ? null : <PersonAvatar person={peer} size={40} />}
         <View style={styles.title}>
           <Text variant="ui" heading={1} numberOfLines={1} color={theme.bar.text}>
@@ -31,10 +38,24 @@ export function ThreadHeader({ peer, fallbackName, onBack, onMenu, onStartThread
           </Text>
         </View>
         {onStartThread === undefined ? null : (
-          <Button label="Start a thread" variant="space" size="sm" onPress={onStartThread} testID="start-a-thread" />
+          <Button
+            label="Start a thread"
+            variant="space"
+            surface={theme.surface}
+            size="sm"
+            onPress={onStartThread}
+            testID="start-a-thread"
+          />
         )}
         {onMenu === undefined ? null : (
-          <IconButton icon="more" label="Conversation options" variant="onSpace" size={44} onPress={onMenu} />
+          <IconButton
+            icon="more"
+            label="Conversation options"
+            variant="onSpace"
+            surface={theme.surface}
+            size={44}
+            onPress={onMenu}
+          />
         )}
       </View>
     </View>
