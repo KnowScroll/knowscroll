@@ -6607,7 +6607,7 @@ Confirmed by: `geography/domain/facet-scrolls.test.ts`, `geography/application/f
 
 ## D-504 · 2026-12-16 · Talk v-3: holding a message, reactions, sending, and a message without a connection (#1020, #1025)
 
-**Third slice of Talk & Threads v-3.** Direct chats and threads change together, because they draw the same message. Rooms keep their own list and menu until slice 12, and share only the box, the swipe and the list of who reacted. Replaces the long-press menu of D-148 and the list of who in D-147.
+**Third slice of Talk & Threads v-3**, in two pull requests: first sending and the pieces, then the chats that use them. Direct chats and threads change together, because they draw the same message. Rooms keep their own list and menu until slice 12, and share only the box, the swipe and the list of who reacted. Replaces the long-press menu of D-148 and the list of who in D-147.
 
 - **Holding a message.** After 350 ms of a resting finger the message lifts out of the dimmed chat, with the five reactions over it and Reply, Copy and Report under it. From 60 ms a yellow ring fills round the finger. The same finger can slide on to a reaction and let go there; let go anywhere else and the menu stays open. It is for touch only. A mouse has ⋯ and the right click, the keyboard has E and R, and a screen reader has the actions on the message itself. On a desktop only the chat's own column dims.
 - **⋯ can be reached (#703).** The message and its button are one region for the pointer, with no gap between them. A finger never sees the button.
