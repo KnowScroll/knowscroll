@@ -5,8 +5,9 @@ import type { AccountScope } from '@knowscroll/client-core';
 import type { RoomListItem } from '@knowscroll/contracts';
 import { DisplayProvider, TalkThemeProvider } from '@knowscroll/ui';
 import { id, room } from '../rooms/room-fixtures';
-import { TalkList } from './conversations-screen';
+import { EmptyTalk } from './empty-talk-screen';
 import { StartButton, useStartSomething } from './start-something';
+import { TalkList, useTalkLists } from './talk-list';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
@@ -68,7 +69,7 @@ function Talk() {
   return (
     <>
       <StartButton start={start} />
-      <TalkList scope={scope} start={start} />
+      <TalkList scope={scope} lists={useTalkLists(scope)} empty={<EmptyTalk start={start} />} />
       {start.sheets}
     </>
   );

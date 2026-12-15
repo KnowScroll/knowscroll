@@ -24,11 +24,11 @@ jest.mock('../../platform/command-id', () => ({
   newCommandId: () => jest.requireActual<{ randomUUID: () => string }>('node:crypto').randomUUID(),
 }));
 
-async function mount(server: ReturnType<typeof talkServer>, theme?: 'sky' | 'daylight') {
+async function mount(server: ReturnType<typeof talkServer>, theme?: 'sky' | 'daylight', width = 390) {
   mockAccount = { status: 'signed_in', scope: server.scope };
   await render(
     <QueryClientProvider client={server.scope.queryClient}>
-      <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+      <DisplayProvider value={{ width, textScale: 1, reducedMotion: true }}>
         <TalkThemeProvider {...(theme === undefined ? {} : { name: theme })}>
           <ConversationsScreen />
         </TalkThemeProvider>
@@ -175,6 +175,37 @@ describe('Talk inbox (labelled in-memory server)', () => {
     await finish(server);
   });
 
+  it('is the first column of a desktop, with the rest of the window for the chat that is picked', async () => {
+    const server = talkServer();
+    server.peerSays('hello');
+    await mount(server, undefined, 1440);
+    await screen.findByText(peer.displayName);
+    expect(screen.getByRole('header', { name: 'Talk' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Start something' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Pick a conversation' })).toBeOnTheScreen();
+    expect(screen.getByText('It opens here, beside the list.')).toBeOnTheScreen();
+    await finish(server);
+  });
+
+  it('asks nobody on a desktop to pick a conversation when there is none', async () => {
+    const server = talkServer();
+    await mount(server, undefined, 1440);
+    expect(await screen.findByRole('button', { name: 'Message a friend' })).toBeOnTheScreen();
+    expect(screen.queryByText('Pick a conversation')).toBeNull();
+    expect(screen.getAllByText('No chats yet')).toHaveLength(1);
+    await finish(server);
+  });
+
+  it('says that Talk didn’t load when only the threads are missing, and not that there are none', async () => {
+    const server = talkServer();
+    server.failNext('/v1/social/threads/inbox', 'unavailable');
+    await mount(server);
+    expect(await screen.findByText('Talk didn’t load')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('No chats yet')).toBeOnTheScreen();
+    await finish(server);
+  });
+
   it('says it is offline, and keeps what it has, when a later read fails', async () => {
     const server = talkServer();
     server.peerSays('hello');
@@ -194,9 +225,7 @@ describe('Talk inbox (labelled in-memory server)', () => {
     server.failNext('/v1/social/conversations/inbox', 'unavailable');
     await mount(server);
     expect(await screen.findByText('Talk didn’t load')).toBeOnTheScreen();
-    expect(
-      screen.getByText('Check your connection, then try again. Your chats are safe.'),
-    ).toBeOnTheScreen();
+    expect(screen.getByText('Check your connection, then try again. Your chats are safe.')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('No chats yet')).toBeOnTheScreen();
     await finish(server);

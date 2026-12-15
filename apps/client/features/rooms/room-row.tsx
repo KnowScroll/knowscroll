@@ -47,11 +47,7 @@ export function RoomRow({ item }: { readonly item: RoomListItem }) {
             <Icon name="universe" size={20} color={look.tileGlyph} />
           </View>
         ) : (
-          <RoomEmblem
-            kit={item.room.identity.kit}
-            size={ROW_FACE}
-            testID={`talk-room-emblem-${item.room.roomId}`}
-          />
+          <RoomEmblem kit={item.room.identity.kit} size={ROW_FACE} testID={`talk-room-emblem-${item.room.roomId}`} />
         )
       }
       name={item.room.name}

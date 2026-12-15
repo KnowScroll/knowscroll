@@ -16,7 +16,6 @@ const summary = (patch: Partial<DirectConversationSummary> = {}): DirectConversa
   lastMessage: {
     status: 'available',
     messageId: '0199a000-0000-7000-8000-0000000000aa',
-    conversationId: conversation.conversationId,
     sequence: 1,
     author: peer,
     recordedAt,

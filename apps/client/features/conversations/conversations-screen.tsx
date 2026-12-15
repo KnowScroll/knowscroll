@@ -1,219 +1,91 @@
-import { useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
+import { setStatusBarStyle } from 'expo-status-bar';
+import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { inboxRowView, listTime, threadRowView, type AccountScope } from '@knowscroll/client-core';
-import type { DirectConversationSummary } from '@knowscroll/contracts';
-import { borderWidth, content, layout, radius, spacing } from '@knowscroll/design-tokens';
-import { Banner, Button, RowLink, Skeleton, StateBlock, TalkGround, Text, useDisplay } from '@knowscroll/ui';
+import type { AccountScope } from '@knowscroll/client-core';
+import { spacing } from '@knowscroll/design-tokens';
+import { StateBlock, TalkGround, Text, useDisplay, useTalkTheme } from '@knowscroll/ui';
+import { useDocumentTitle } from '../../platform/document-title';
 import { useAccountScopeIfPresent } from '../../providers/account-scope';
 import { ScreenFrame } from '../shell/screen-frame';
+import { PlanetDisc } from '../universe/dial/dial-art';
 import { EmptyTalk } from './empty-talk-screen';
-import { PersonAvatar } from './person-avatar';
 import { StartButton, useStartSomething, type StartSomething } from './start-something';
+import { TalkColumn } from './talk-inbox-pane';
+import { TalkList, useTalkLists, type TalkLists } from './talk-list';
 import { useTalkListLook } from './talk-list-look';
-import { conversationHref } from './conversation-links';
-import { useTalkInbox } from './use-talk-inbox';
-import { InvitationCard } from '../threads/invitation-card';
-import { ThreadRow } from '../threads/thread-row';
-import { useThreadInbox } from '../threads/use-thread-inbox';
-import { MatchInviteCard } from '../rooms/match-invite-card';
-import { RoomRow } from '../rooms/room-row';
-import { useMatchInvites } from '../rooms/use-matching';
-import { useRoomList } from '../rooms/use-room';
 
-function InboxRow({ item, current }: { readonly item: DirectConversationSummary; readonly current: boolean }) {
-  const router = useRouter();
-  const view = inboxRowView(item);
-  const href = conversationHref(item.conversation);
-  const time = view.at === undefined ? undefined : listTime(view.at, new Date());
-  const name = item.peer.displayName;
-  const preview = item.ended === true ? `${view.preview} · ${name} left` : view.preview;
+interface TalkProps {
+  readonly scope: AccountScope;
+  readonly lists: TalkLists;
+  readonly start: StartSomething;
+}
+
+/** Talk on a phone and a tablet: the list is the page. */
+function TalkPage({ scope, lists, start }: TalkProps) {
   const look = useTalkListLook();
   return (
-    <View style={[styles.rowFrame, { borderBottomColor: look.rule }]}>
-      <RowLink
-        label={`${name}${view.unread ? ', unread' : ''}, ${preview}${time === undefined ? '' : `, ${time}`}`}
-        href={href}
-        onPress={() => router.push(href)}
-        current={current}
-        tint={look.tint}
-        focusTone={look.focusTone}
-        testID={`talk-row-${item.conversation.conversationId}`}
-      >
-        <View style={styles.row}>
-          <PersonAvatar person={item.peer} />
-          <View style={styles.rowText}>
-            <Text variant={view.unread ? 'ui' : 'bodyS'} color={look.text} numberOfLines={1}>
-              {name}
-            </Text>
-            <Text variant="meta" color={look.quiet} numberOfLines={1}>
-              {preview}
-            </Text>
-          </View>
-          <View style={styles.rowEnd}>
-            {time === undefined ? null : (
-              <Text variant="monoXs" color={look.quiet}>
-                {time}
-              </Text>
-            )}
-            {view.unread ? <View style={styles.unreadDot} /> : null}
-          </View>
-        </View>
-      </RowLink>
+    <ScreenFrame
+      tone={look.tone}
+      backdrop={<TalkGround />}
+      title="Talk"
+      bodyOffset={spacing[2]}
+      trailing={<StartButton start={start} />}
+    >
+      <TalkList scope={scope} lists={lists} empty={<EmptyTalk start={start} />} />
+    </ScreenFrame>
+  );
+}
+
+/** Talk on a desktop (D03): the list is the first column, as it is beside an open chat, and the rest waits for one. */
+function TalkDesktop({ scope, lists, start }: TalkProps) {
+  const look = useTalkListLook();
+  useDocumentTitle('Talk');
+  useFocusEffect(useCallback(() => setStatusBarStyle(look.dark ? 'light' : 'dark'), [look.dark]));
+  return (
+    <View style={styles.desktop}>
+      <TalkGround />
+      <View role="main" style={styles.columns}>
+        <TalkColumn page scope={scope} lists={lists} start={start} />
+        <View style={styles.beside}>{lists.state === 'empty' ? <EmptyTalk start={start} /> : <PickOne />}</View>
+      </View>
     </View>
   );
 }
 
-/** One group's label in the list (T3: THREADS, PEOPLE, ROOMS). */
-function SectionLabel({ label }: { readonly label: string }) {
-  const look = useTalkListLook();
+function PickOne() {
+  const theme = useTalkTheme();
   return (
-    <Text variant="monoXs" heading={3} color={look.quiet} style={styles.sectionLabel}>
-      {label}
-    </Text>
-  );
-}
-
-/**
- * The person's threads, then people (direct conversations), then rooms, each group under its own label and newest
- * first (T3). `currentId` marks the conversation or thread open beside the list.
- */
-export function TalkList({
-  scope,
-  currentId,
-  start,
-}: {
-  readonly scope: AccountScope;
-  readonly currentId?: string | undefined;
-  readonly start: StartSomething;
-}) {
-  const inbox = useTalkInbox(scope);
-  const threads = useThreadInbox(scope);
-  const rooms = useRoomList(scope);
-  const matched = useMatchInvites(scope);
-  const look = useTalkListLook();
-  if (inbox.loading || threads.loading) return <Skeleton rows={4} label="Loading conversations" />;
-  if (inbox.failed && inbox.items.length === 0 && threads.items.length === 0 && rooms.items.length === 0)
-    return (
-      <StateBlock
-        tone={look.tone}
-        title="Can't load conversations"
-        body="Check your connection and try again."
-        actions={[{ label: 'Try again', onPress: inbox.retry }]}
-      />
-    );
-  if (inbox.items.length === 0 && threads.items.length === 0 && rooms.items.length === 0 && matched.items.length === 0)
-    return <EmptyTalk start={start} />;
-  // An invitation is a card above the list (C03), not a row; the rest are grouped, each newest first.
-  const invitations = threads.items.filter((item) => item.state === 'invited');
-  const threadRows = threads.items
-    .filter((item) => item.state !== 'invited')
-    .map((item) => ({ item, at: threadRowView(item).at.getTime() }))
-    .sort((first, second) => second.at - first.at);
-  const personRows = inbox.items
-    .map((item) => ({ item, at: inboxRowView(item).at?.getTime() ?? 0 }))
-    .sort((first, second) => second.at - first.at);
-  return (
-    <View style={styles.list}>
-      {inbox.failed || threads.failed ? (
-        <View style={styles.banner}>
-          <Banner kind="offline" lead="Offline." message="This list may be out of date." />
-        </View>
-      ) : null}
-      {invitations.map((item) => (
-        <InvitationCard key={item.thread.threadId} scope={scope} item={item} />
-      ))}
-      {matched.items.map((invite) => (
-        <MatchInviteCard key={invite.inviteId} scope={scope} invite={invite} />
-      ))}
-      {threadRows.length === 0 ? null : (
-        <View style={styles.section}>
-          <SectionLabel label="THREADS" />
-          <View role="list" accessibilityLabel="Threads">
-            {threadRows.map(({ item }) => (
-              <View key={item.thread.threadId} role="listitem">
-                <ThreadRow item={item} current={item.thread.threadId === currentId} />
-              </View>
-            ))}
-          </View>
-        </View>
-      )}
-      {personRows.length === 0 ? null : (
-        <View style={styles.section}>
-          <SectionLabel label="PEOPLE" />
-          <View role="list" accessibilityLabel="People">
-            {personRows.map(({ item }) => (
-              <View key={item.conversation.conversationId} role="listitem">
-                <InboxRow item={item} current={item.conversation.conversationId === currentId} />
-              </View>
-            ))}
-          </View>
-        </View>
-      )}
-      {rooms.items.length === 0 ? null : (
-        <View style={styles.section}>
-          <SectionLabel label="ROOMS" />
-          <View role="list" accessibilityLabel="Rooms">
-            {rooms.items.map((item) => (
-              <View key={item.room.roomId} role="listitem">
-                <RoomRow item={item} />
-              </View>
-            ))}
-          </View>
-        </View>
-      )}
-      {inbox.hasMore ? (
-        <View style={styles.more}>
-          <Button
-            label="Show older conversations"
-            surface={look.dark ? 'dark' : 'light'}
-            busy={inbox.loadingMore}
-            busyLabel="Loading"
-            onPress={inbox.loadMore}
-          />
-        </View>
-      ) : null}
+    <View style={styles.pick}>
+      <View aria-hidden>
+        <PlanetDisc planet={{ type: 'ocean', hueShift: 0, rings: false }} size={72} />
+      </View>
+      <Text variant="heading" heading={2} color={theme.text} align="center">
+        Pick a conversation
+      </Text>
+      <Text variant="bodyS" color={theme.textQuiet} align="center">
+        It opens here, beside the list.
+      </Text>
     </View>
   );
 }
 
 /** A signed-in person's Talk: the list, and one + for everything that begins here (D-506). */
 function SignedInTalk({ scope, desktop }: { readonly scope: AccountScope; readonly desktop: boolean }) {
-  const look = useTalkListLook();
+  const lists = useTalkLists(scope);
   const start = useStartSomething(scope);
+  const Talk = desktop ? TalkDesktop : TalkPage;
   return (
-    <ScreenFrame
-      tone={look.tone}
-      backdrop={<TalkGround />}
-      title="Talk"
-      bodyOffset={spacing[3]}
-      trailing={<StartButton start={start} />}
-    >
-      {desktop ? (
-        <View style={styles.panes}>
-          <View style={styles.listPane}>
-            <TalkList scope={scope} start={start} />
-          </View>
-          <View style={[styles.emptyPane, { borderColor: look.text }]}>
-            <Text variant="heading" heading={2} color={look.text}>
-              Pick a conversation
-            </Text>
-            <Text variant="bodyS" color={look.quiet}>
-              It opens here, beside the list.
-            </Text>
-          </View>
-        </View>
-      ) : (
-        <TalkList scope={scope} start={start} />
-      )}
+    <>
+      <Talk scope={scope} lists={lists} start={start} />
       {start.sheets}
-    </ScreenFrame>
+    </>
   );
 }
 
 /**
- * C01: Talk, the inbox of real conversations. Reading or opening it records nothing about anyone.
- * From 1024 px (D03) the list has a pane beside it, where a chosen conversation opens; until one
- * is chosen the pane says so.
+ * C01: Talk, the inbox of real conversations. Reading or opening it records nothing about anyone. From 1024 px (D03)
+ * the list has the rest of the window beside it, where a chosen conversation opens; until one is chosen it says so.
  */
 export function ConversationsScreen() {
   const { state, manager } = useAccountScopeIfPresent();
@@ -225,7 +97,7 @@ export function ConversationsScreen() {
       {state.status === 'unavailable' && manager !== undefined ? (
         <StateBlock
           tone={look.tone}
-          title="Can't reach your account"
+          title="Can’t reach your account"
           body="Reconnect to see your conversations."
           actions={[
             {
@@ -244,32 +116,9 @@ export function ConversationsScreen() {
   );
 }
 
-/** The inbox pane beside an open conversation (D03). */
-export const PANE_LIST_WIDTH = 380;
-
 const styles = StyleSheet.create({
-  /** On wide screens rows keep the reading measure. */
-  list: { width: '100%', maxWidth: layout.measureDesktop },
-  panes: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[8] },
-  listPane: { width: PANE_LIST_WIDTH },
-  emptyPane: {
-    flex: 1,
-    minHeight: 240,
-    justifyContent: 'center',
-    gap: spacing[2],
-    padding: spacing[8],
-    borderWidth: borderWidth.regular,
-    borderColor: content.ink,
-    borderStyle: 'dashed',
-    borderRadius: radius.panel,
-  },
-  rowFrame: { borderBottomWidth: borderWidth.hairline, borderBottomColor: content.rule },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
-  rowText: { flex: 1, gap: spacing['0.5'] },
-  rowEnd: { alignItems: 'flex-end', gap: spacing[2], minWidth: 44 },
-  unreadDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: content.accent },
-  banner: { marginBottom: spacing[3] },
-  section: { gap: spacing[1], paddingTop: spacing[3] },
-  sectionLabel: { paddingBottom: spacing[1] },
-  more: { paddingVertical: spacing[4] },
+  desktop: { flex: 1 },
+  columns: { flex: 1, minHeight: 0, flexDirection: 'row' },
+  beside: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', padding: spacing[8] },
+  pick: { alignItems: 'center', gap: spacing[3] },
 });
