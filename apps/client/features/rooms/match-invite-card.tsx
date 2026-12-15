@@ -114,7 +114,7 @@ export function MatchInviteCard({
       </View>
       {room.residents.length === 0 ? null : (
         <View>
-          <Text variant="monoXs" color={universe.ink2} heading={level === 2 ? 3 : 4}>
+          <Text variant="monoXs" color={universe.ink2} heading={level === 2 ? 3 : undefined}>
             Living here
           </Text>
           <View role="list" accessibilityLabel="Living here">
