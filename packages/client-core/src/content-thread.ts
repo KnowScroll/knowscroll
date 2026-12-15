@@ -12,7 +12,14 @@ import type {
 import type { AccountScope } from './account-scope';
 import { awayAfter, newestSequence, newSinceAfter } from './away-divider';
 import { mergeMessages } from './conversation-thread';
-import { outgoingFor, resendWaiting, type OutgoingBox, type OutgoingEntry, type OutgoingOwner } from './outgoing-messages';
+import {
+  outgoingFor,
+  resendWaiting,
+  type OutgoingBox,
+  type OutgoingEntry,
+  type OutgoingOwner,
+} from './outgoing-messages';
+import { createReactionWishes, type ReactionWish, type ReactionWishes } from './reaction-wishes';
 import { talkFailure } from './talk-failure';
 
 const VERSION = 'content-thread.v1' as const;
@@ -38,6 +45,8 @@ export interface ContentThreadState {
   /** Messages the server confirmed, oldest first, tombstones included. */
   readonly messages: readonly ThreadMessage[];
   readonly outgoing: readonly OutgoingThreadMessage[];
+  /** Reactions the person just chose or took back, shown until the message comes back with them. */
+  readonly wishes: readonly ReactionWish[];
   readonly hasOlder: boolean;
   readonly loadingOlder: boolean;
   /** The last read answer did not arrive; what is shown may be out of date. */
@@ -67,8 +76,8 @@ export interface ContentThreadController {
    */
   readonly send: (body: SendThreadBody, replyTo?: string) => Promise<void>;
   /**
-   * Puts one of the five reactions on a message, or takes it off, then catches up so the message comes
-   * back with the new count. The wanted state is the command, so pressing twice is harmless.
+   * Puts one of the five reactions on a message, or takes it off. It shows at once (`wishes`) until the message comes
+   * back with the new count. The wanted state is the command, so pressing twice is harmless and the last tap wins.
    */
   readonly react: (messageId: string, kind: MessageReactionKind, present: boolean) => Promise<void>;
   readonly retry: (commandId: string) => Promise<void>;
@@ -101,6 +110,7 @@ const emptyState: ContentThreadState = {
   invitedBy: undefined,
   messages: [],
   outgoing: [],
+  wishes: [],
   hasOlder: false,
   loadingOlder: false,
   offline: false,
@@ -148,6 +158,7 @@ class ContentThreadSession {
   private readonly listeners = new Set<() => void>();
   private readonly outgoing: OutgoingBox<SendThreadBody>;
   private readonly sender: OutgoingOwner<SendThreadBody>;
+  private readonly reactions: ReactionWishes;
   /** Where the next catch-up starts, and where the next page of older messages starts. */
   private lostAfter: number | undefined;
   private catchUpCursor: string | undefined;
@@ -179,6 +190,12 @@ class ContentThreadSession {
       lost: (error) => this.failed(error),
       refused: () => void this.load(),
     };
+    this.reactions = createReactionWishes({
+      send: ({ messageId, kind, present }) =>
+        this.api.react({ version: VERSION, commandId: this.newId(), thread: this.thread, messageId, kind, present }),
+      settled: () => this.catchUp(),
+      changed: (wishes) => this.publish({ wishes }),
+    });
   }
 
   private get api() {
@@ -330,7 +347,8 @@ class ContentThreadSession {
   private catchUp(): Promise<void> {
     if (this.syncing !== undefined) {
       this.syncAgain = true;
-      return this.syncing;
+      // Done once that extra round is: what was just sent may be too new for the round already running.
+      return this.syncing.then(() => this.syncing);
     }
     this.syncing = this.catchUpOnce().finally(() => {
       this.syncing = undefined;
@@ -425,21 +443,12 @@ class ContentThreadSession {
 
   async react(messageId: string, kind: MessageReactionKind, present: boolean): Promise<void> {
     try {
-      await this.api.react({
-        version: VERSION,
-        commandId: this.newId(),
-        thread: this.thread,
-        messageId,
-        kind,
-        present,
-      });
+      await this.reactions.wish({ messageId, kind, present });
     } catch (error) {
       // A refusal means the standing changed (left, removed, the message went): read again to find out.
       if (talkFailure(error) === 'unavailable') void this.load();
       else this.failed(error);
-      return;
     }
-    await this.catchUp();
   }
 
   // --- Membership ---

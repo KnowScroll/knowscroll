@@ -1,4 +1,10 @@
-import type { MessageQuote, MessageReactionKind, PublicPersonRef } from '@knowscroll/contracts';
+import {
+  MESSAGE_REACTION_KINDS,
+  type MessageQuote,
+  type MessageReactionKind,
+  type PublicPersonRef,
+} from '@knowscroll/contracts';
+import type { ReactionWish } from './reaction-wishes';
 
 /** What both a direct message and a thread message look like to the parts of Talk that quote and react to them. */
 export type QuotableMessage =
@@ -84,6 +90,35 @@ export type ReactionHolder = {
 /** The reactions the reader has put on a message (a Talk message or a room's). */
 export function heldReactions(message: ReactionHolder): ReadonlySet<MessageReactionKind> {
   return new Set((message.reactions ?? []).filter((reaction) => reaction.mine).map((reaction) => reaction.kind));
+}
+
+/** One kind of reaction on a message, as the person should see it now. */
+export interface ShownReaction {
+  readonly kind: MessageReactionKind;
+  readonly mine: boolean;
+  readonly count: number;
+  /** Everybody behind it but the reader. */
+  readonly others: readonly PublicPersonRef[];
+}
+
+/**
+ * The reactions on a message with what the reader just chose counted in, always in the order of the five. Their own
+ * tap shows at once; the server's answer takes its place when the chat has been read again.
+ */
+export function shownReactions(
+  message: Pick<Extract<QuotableMessage, { status: 'available' }>, 'messageId' | 'reactions'>,
+  wishes: readonly ReactionWish[],
+  ownPersonId: string | undefined,
+): ShownReaction[] {
+  return MESSAGE_REACTION_KINDS.flatMap((kind) => {
+    const kept = message.reactions?.find((reaction) => reaction.kind === kind);
+    const wish = wishes.find((candidate) => candidate.messageId === message.messageId && candidate.kind === kind);
+    const held = kept?.mine ?? false;
+    const mine = wish?.present ?? held;
+    const count = (kept?.people.length ?? 0) + Number(mine) - Number(held);
+    const others = (kept?.people ?? []).filter((person) => person.personId !== ownPersonId);
+    return count > 0 ? [{ kind, mine, count, others }] : [];
+  });
 }
 
 /**

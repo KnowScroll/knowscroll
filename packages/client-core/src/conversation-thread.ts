@@ -8,6 +8,7 @@ import type {
 import type { AccountScope } from './account-scope';
 import { awayAfter, newestSequence, newSinceAfter } from './away-divider';
 import { outgoingFor, resendWaiting, type OutgoingEntry, type OutgoingOwner } from './outgoing-messages';
+import { createReactionWishes, type ReactionWish } from './reaction-wishes';
 import { talkFailure } from './talk-failure';
 
 const VERSION = 'direct-conversation.v1' as const;
@@ -26,6 +27,8 @@ export interface ThreadState {
   /** Messages the server confirmed, oldest first, tombstones included. */
   readonly messages: readonly ConversationMessage[];
   readonly outgoing: readonly OutgoingMessage[];
+  /** Reactions the person just chose or took back, shown until the message comes back with them. */
+  readonly wishes: readonly ReactionWish[];
   readonly hasOlder: boolean;
   readonly loadingOlder: boolean;
   /** The other person left: the history stays, nothing more can be sent. */
@@ -69,8 +72,8 @@ export interface ThreadController {
    */
   readonly send: (body: MessageBody, replyTo?: string) => Promise<void>;
   /**
-   * Puts one of the five reactions on a message, or takes it off, then catches up so the message comes
-   * back with the new count. The wanted state is the command, so pressing twice is harmless.
+   * Puts one of the five reactions on a message, or takes it off. It shows at once (`wishes`) until the message comes
+   * back with the new count. The wanted state is the command, so pressing twice is harmless and the last tap wins.
    */
   readonly react: (messageId: string, kind: MessageReactionKind, present: boolean) => Promise<void>;
   /**
@@ -146,6 +149,7 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
     peer: undefined,
     messages: [],
     outgoing: [],
+    wishes: [],
     hasOlder: false,
     loadingOlder: false,
     ended: false,
@@ -157,6 +161,12 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
     lockingChallenge: undefined,
     challengeNotice: undefined,
   };
+  const reactions = createReactionWishes({
+    send: ({ messageId, kind, present }) =>
+      api.react({ version: VERSION, commandId: newId(), conversation, messageId, kind, present }),
+    settled: () => catchUp(),
+    changed: (wishes) => publish({ wishes }),
+  });
   let lostAfter: number | undefined;
   let catchUpCursor: string | undefined;
   let olderCursor: string | undefined;
@@ -292,7 +302,8 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
   function catchUp(): Promise<void> {
     if (syncing !== undefined) {
       syncAgain = true;
-      return syncing;
+      // Done once that extra round is: what was just sent may be too new for the round already running.
+      return syncing.then(() => syncing);
     }
     syncing = catchUpOnce().finally(() => {
       syncing = undefined;
@@ -389,15 +400,13 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
     },
     async react(messageId, kind, present) {
       try {
-        await api.react({ version: VERSION, commandId: newId(), conversation, messageId, kind, present });
+        await reactions.wish({ messageId, kind, present });
       } catch (error) {
         const failure = talkFailure(error);
         // A refusal means the standing changed (left, blocked, the message went): read again to find out.
         if (failure === 'unavailable') void load();
         else failed(error);
-        return;
       }
-      await catchUp();
     },
     async lockChallenge(messageId, option) {
       if (state.lockingChallenge !== undefined) return;

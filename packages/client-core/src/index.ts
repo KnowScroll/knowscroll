@@ -65,6 +65,7 @@ export {
   type ThreadState,
 } from './conversation-thread';
 export { resendWaiting } from './outgoing-messages';
+export type { ReactionWish } from './reaction-wishes';
 export {
   capsuleLabel,
   clockTime,
@@ -86,6 +87,8 @@ export {
   previewWords,
   quoteView,
   reactorNames,
+  shownReactions,
+  type ShownReaction,
   type QuotableMessage,
   type QuoteView,
 } from './talk-reply';
