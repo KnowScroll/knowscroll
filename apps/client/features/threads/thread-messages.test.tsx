@@ -2,7 +2,8 @@ import { createRef } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ScenarioCard, ThreadMessage } from '@knowscroll/contracts';
 import type { ContentThreadController, ContentThreadState } from '@knowscroll/client-core';
-import { DisplayProvider } from '@knowscroll/ui';
+import { personColourOf, talkThemes } from '@knowscroll/design-tokens';
+import { DisplayProvider, TalkThemeProvider } from '@knowscroll/ui';
 import { MadeToOrderContext, type MadeToOrderState } from '../../providers/made-to-order';
 import { ThreadMessages } from './thread-messages';
 
@@ -65,28 +66,30 @@ const state = {
   loadingOlder: false,
 } as unknown as ContentThreadState;
 
-async function show(value: MadeToOrderState) {
+async function show(value: MadeToOrderState, theme: 'sky' | 'daylight' = 'sky', extra: object = {}) {
   const onAsk = jest.fn();
   await render(
     <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
       <MadeToOrderContext.Provider value={value}>
-        <ThreadMessages
-          state={state}
-          controller={{} as ContentThreadController}
-          ownPersonId={asha.personId}
-          episodes={[]}
-          scrollRef={createRef()}
-          onScroll={jest.fn()}
-          onOpenSnippet={jest.fn()}
-          branches={[branch]}
-          openedBranches={[]}
-          onOpenBranch={jest.fn()}
-          onRemoveBranch={jest.fn()}
-          onContinueBranch={jest.fn()}
-          onAsk={onAsk}
-          onReply={jest.fn()}
-          onReport={jest.fn()}
-        />
+        <TalkThemeProvider name={theme}>
+          <ThreadMessages
+            state={{ ...state, ...extra }}
+            controller={{} as ContentThreadController}
+            ownPersonId={asha.personId}
+            episodes={[]}
+            scrollRef={createRef()}
+            onScroll={jest.fn()}
+            onOpenSnippet={jest.fn()}
+            branches={[branch]}
+            openedBranches={[]}
+            onOpenBranch={jest.fn()}
+            onRemoveBranch={jest.fn()}
+            onContinueBranch={jest.fn()}
+            onAsk={onAsk}
+            onReply={jest.fn()}
+            onReport={jest.fn()}
+          />
+        </TalkThemeProvider>
       </MadeToOrderContext.Provider>
     </DisplayProvider>,
   );
@@ -115,4 +118,20 @@ describe('a thread and the made-to-order switch', () => {
       expect(screen.queryByTestId('menu-what-if')).toBeNull();
       expect(screen.queryByTestId('menu-perspective')).toBeNull();
     });
+});
+
+describe('a thread in Daylight', () => {
+  it('gives a friend’s bubble their own colour, because more than one friend talks here', async () => {
+    await show('off', 'daylight');
+    expect(screen.getByTestId('bubble-1')).toHaveStyle({
+      backgroundColor: personColourOf(ravi.personId).bubbleOnLight,
+    });
+  });
+
+  it('shows the focus ring of its ground on a button that sits on the ground', async () => {
+    await show('off', 'daylight', { hasOlder: true });
+    const older = screen.getByRole('button', { name: 'Earlier messages' });
+    await fireEvent(older, 'focus');
+    expect(older).toHaveStyle({ outlineColor: talkThemes.daylight.focus });
+  });
 });

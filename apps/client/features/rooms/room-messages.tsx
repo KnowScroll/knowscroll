@@ -41,7 +41,7 @@ import { ReactorSheet } from '../conversations/reactor-sheet';
 import { useMessageJump } from '../conversations/use-message-jump';
 import { SnippetCard } from '../threads/snippet-card';
 import { residentColourOf } from './identity/room-emblem';
-import { useGroundColour, useGroundInk, useQuietButton } from './identity/room-ground';
+import { useGroundInk, useListGround, useQuietButton } from './identity/room-ground';
 import { mentionedWords } from './mention-words';
 import { PostedReelCard, ReelRequest } from './reel-cards';
 import { FoldedResident, ResidentHeader } from './resident-message';
@@ -469,10 +469,10 @@ export function RoomMessages({
   footer,
 }: RoomMessagesProps) {
   const now = new Date();
-  // On a room's ground (General) the list takes the kit's ground and the words that sit straight on it its ink; cards keep their own.
+  // On a room's ground (General) the list is clear, so the ground shows, and the words that sit straight on it its ink; cards keep their own.
   const ink = useGroundInk(content.ink2);
   const quiet = useQuietButton();
-  const ground = useGroundColour(content.paper2);
+  const ground = useListGround(content.paper2);
   const { reducedMotion } = useDisplay();
   const jumper = useMessageJump(scrollRef, reducedMotion);
   // The pill whose "who reacted" list is open, by message and kind; the list reads the message as it is now.

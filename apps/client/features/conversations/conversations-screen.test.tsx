@@ -24,7 +24,7 @@ jest.mock('../../platform/command-id', () => ({
   newCommandId: () => jest.requireActual<{ randomUUID: () => string }>('node:crypto').randomUUID(),
 }));
 
-async function mount(server: ReturnType<typeof talkServer>, theme?: 'sky' | 'paper') {
+async function mount(server: ReturnType<typeof talkServer>, theme?: 'sky' | 'daylight') {
   mockAccount = { status: 'signed_in', scope: server.scope };
   await render(
     <QueryClientProvider client={server.scope.queryClient}>
@@ -67,10 +67,10 @@ describe('Talk inbox (labelled in-memory server)', () => {
     await finish(server);
   });
 
-  it('draws the list on the dark sky under the Talk theme (cream names), and in ink on Paper', async () => {
+  it('draws the list on the dark sky under the Talk theme (cream names), and in ink in Daylight', async () => {
     for (const [theme, colour] of [
-      ['sky', '#FFFBF0'],
-      ['paper', '#111111'],
+      ['sky', '#FFFDF2'],
+      ['daylight', '#15302A'],
     ] as const) {
       const server = talkServer();
       server.peerSays('hello');

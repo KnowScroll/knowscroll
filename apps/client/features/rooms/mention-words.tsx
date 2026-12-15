@@ -1,30 +1,20 @@
 import type { ReactNode } from 'react';
-import { Text as NativeText } from 'react-native';
+import { StyleSheet, Text as NativeText } from 'react-native';
 import { mentionSpans } from '@knowscroll/client-core';
 import type { RoomMention } from '@knowscroll/contracts';
-import { content, printed } from '@knowscroll/design-tokens';
+import { mentionChipOf, type MentionChip } from '@knowscroll/design-tokens';
 import { residentColourOf } from './identity/room-emblem';
-import { contrastOf } from './identity/room-ground';
-import { personColourOf } from './person-look';
 
-/** How a chip is drawn: the colour of its words, its tint and what a screen reader says it is. */
-interface ChipLook {
-  readonly color: string;
-  readonly backgroundColor: string;
+/** How a chip is drawn, and what a screen reader says it is. */
+interface ChipLook extends MentionChip {
   readonly label: string;
   readonly words: string;
 }
 
-/** A hex colour with an alpha, for a tint of the person's or resident's own colour. */
-const tinted = (hex: string, alpha: number): string =>
-  `${hex}${Math.round(alpha * 255)
-    .toString(16)
-    .padStart(2, '0')}`;
-
 /**
- * V6 P05's chip: a person is `@DisplayName` in their colour (the text holds their handle; the chip shows who it is), a
- * resident is `@Name` in its colour, and the reader's own name is yellow. On the reader's own bubble every chip is cream
- * on a lighter wash. A screen reader hears "mentions Lena"; a resident keeps "resident, AI".
+ * A mention's chip (D-502): a person's in the colour of their face, yours in solid yellow, a resident's in a pale tint of
+ * its colour with an edge. The text holds a person's handle; the chip shows their name. A screen reader hears "mentions
+ * Lena"; a resident keeps "resident, AI".
  */
 function chipLook(
   mention: RoomMention,
@@ -33,29 +23,20 @@ function chipLook(
     readonly ownPersonId: string | undefined;
   },
 ): ChipLook {
-  const { onOwnBubble, ownPersonId } = context;
   if (mention.kind === 'person') {
-    const { person } = mention;
-    const words = `@${person.displayName}`;
-    const label = `mentions ${person.displayName}`;
-    if (onOwnBubble) return { color: content.continue, backgroundColor: tinted(printed.onAccent, 0.22), label, words };
-    if (person.personId === ownPersonId)
-      return { color: content.onContinue, backgroundColor: content.continue, label, words };
-    const colour = personColourOf(person.personId);
-    return { color: colour, backgroundColor: tinted(colour, 0.14), label, words };
+    const { personId, displayName } = mention.person;
+    const who = personId === context.ownPersonId ? ({ kind: 'you' } as const) : ({ kind: 'person', personId } as const);
+    return {
+      ...mentionChipOf(who, context.onOwnBubble),
+      label: `mentions ${displayName}`,
+      words: `@${displayName}`,
+    };
   }
   const { resident } = mention;
-  const words = `@${resident.name}`;
-  const label = `mentions ${resident.name}, resident, AI`;
-  if (onOwnBubble) return { color: content.continue, backgroundColor: tinted(printed.onAccent, 0.22), label, words };
-  const colour = residentColourOf(resident.colour);
-  // A swatch too light to read as words on the page is drawn in ink, and its colour stays in the tint.
-  const readable = contrastOf(colour, printed.onAccent) >= 4.5 ? colour : content.ink;
   return {
-    color: readable,
-    backgroundColor: tinted(colour, 0.18),
-    label,
-    words,
+    ...mentionChipOf({ kind: 'resident', colour: residentColourOf(resident.colour) }, context.onOwnBubble),
+    label: `mentions ${resident.name}, resident, AI`,
+    words: `@${resident.name}`,
   };
 }
 
@@ -79,10 +60,16 @@ export function mentionedWords(
       <NativeText
         key={`${String(index)}:${String(span.mention.start)}`}
         accessibilityLabel={look.label}
-        style={{ color: look.color, backgroundColor: look.backgroundColor, fontWeight: '700' }}
+        style={[
+          styles.chip,
+          { color: look.text, backgroundColor: look.fill },
+          look.edge === null ? null : { borderWidth: 1.5, borderColor: look.edge },
+        ]}
       >
         {look.words}
       </NativeText>
     );
   });
 }
+
+const styles = StyleSheet.create({ chip: { fontWeight: '600', borderRadius: 5, paddingHorizontal: 4 } });

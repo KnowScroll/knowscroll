@@ -104,9 +104,9 @@ export function ThreadStrip({
 }) {
   const theme = useTalkTheme();
   return (
-    <View style={[styles.stripGround, { backgroundColor: theme.ground }]} onLayout={onLayout} testID="thread-header">
+    <View style={styles.stripGround} onLayout={onLayout} testID="thread-header">
       <View style={[styles.strip, { backgroundColor: theme.bar.fill, borderColor: theme.bar.edge }]}>
-        <IconButton icon="back" label="Back" variant="onSpace" size={44} onPress={onBack} />
+        <IconButton icon="back" label="Back" variant="onSpace" surface={theme.surface} size={44} onPress={onBack} />
         <View style={styles.title}>
           {worlds !== undefined || eyebrow === undefined ? null : (
             <Text variant="monoXs" color={theme.textQuiet} numberOfLines={1}>
@@ -123,6 +123,7 @@ export function ThreadStrip({
             label="Series"
             size="sm"
             variant={series.open ? 'continue' : 'space'}
+            surface={theme.surface}
             icon={series.open ? 'chevronUp' : 'chevronDown'}
             iconPosition="trailing"
             accessibilityHint="Pulls down the parts of this thread"
@@ -131,7 +132,14 @@ export function ThreadStrip({
           />
         )}
         {onMenu === undefined ? null : (
-          <IconButton icon="more" label="Thread options" variant="onSpace" size={44} onPress={onMenu} />
+          <IconButton
+            icon="more"
+            label="Thread options"
+            variant="onSpace"
+            surface={theme.surface}
+            size={44}
+            onPress={onMenu}
+          />
         )}
       </View>
     </View>
@@ -148,7 +156,7 @@ export function ThreadPeople({ participants }: { readonly participants: readonly
       <View role="list" accessibilityLabel="People in this thread" style={styles.people}>
         {participants.map((participant) => (
           <View key={participant.person.personId} role="listitem" style={styles.person}>
-            <PersonAvatar person={participant.person} size={32} />
+            <PersonAvatar person={participant.person} you={participant.you} size={32} />
             <View style={styles.title}>
               <Text variant="uiS" numberOfLines={1}>
                 {participant.person.displayName}

@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { content, focusHalo, printed, type FocusHalo, type TalkTheme } from '@knowscroll/design-tokens';
-import { FocusHaloProvider, useTalkTheme } from '@knowscroll/ui';
+import { FocusHaloProvider, TalkGround, useTalkTheme } from '@knowscroll/ui';
 import { BandToneContext, type BandTone } from './band-tone';
 
 /** The tone of the room's ground where one is drawn; `undefined` on a page of the app that has none. */
@@ -21,9 +21,9 @@ export function useQuietButton(): 'ghost' | 'default' {
   return useContext(RoomGroundContext) === undefined ? 'ghost' : 'default';
 }
 
-/** The ground colour a list should paint where a room's ground is laid, or `fallback` on a plain page. */
-export function useGroundColour(fallback: string): string {
-  return useContext(RoomGroundContext)?.ground ?? fallback;
+/** What a list paints behind itself: nothing where a room's ground is laid, so it shows through; `fallback` on a plain page. */
+export function useListGround(fallback: string): string {
+  return useContext(RoomGroundContext) === undefined ? fallback : 'transparent';
 }
 
 /**
@@ -31,19 +31,19 @@ export function useGroundColour(fallback: string): string {
  * not (a pale swatch on paper). The colour stays whole on the edge, the mark and the chip's wash; only words fall back.
  */
 export function useResidentInk(colour: string): string {
-  const ground = useGroundColour(content.paper2);
+  const ground = useContext(RoomGroundContext)?.ground ?? content.paper2;
   const ink = useGroundInk(content.ink);
   return contrastOf(colour, ground) >= 4.5 ? colour : ink;
 }
 
 /**
  * The tone of the conversation ground in the person's Appearance (#666): the Talk theme's own ground and words, so a
- * room under its band reads like Talk does, on the sky in Dark and on Paper in Light. Concrete values, so contrast and
- * the focus halo can be judged on them.
+ * room under its band reads like Talk does, on the sky in Dark and on Daylight in Light. Concrete values, so contrast and
+ * the focus halo can be judged on them; a morning sky has several colours, so its hardest one, the top, stands for it.
  */
 export function toneOfTalkTheme(theme: TalkTheme): BandTone {
   return {
-    ground: theme.ground,
+    ground: theme.ground[0],
     ink: theme.text,
     inkSoft: theme.textQuiet,
     edge: theme.capsule.edge,
@@ -73,7 +73,8 @@ export function RoomGround({
     <RoomGroundContext.Provider value={tone}>
       <BandToneContext.Provider value={tone}>
         <FocusHaloProvider value={focusHaloFor(tone.ground, ringOn(theme))}>
-          <View style={[styles.ground, { backgroundColor: tone.ground }, style]} testID={testID}>
+          <View style={[styles.ground, style]} testID={testID}>
+            <TalkGround />
             {children}
           </View>
         </FocusHaloProvider>

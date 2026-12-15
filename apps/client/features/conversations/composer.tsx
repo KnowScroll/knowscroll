@@ -51,8 +51,8 @@ export function Composer({
     if (focusSignal !== undefined && focusSignal > 0) input.current?.focus();
   }, [focusSignal]);
   const type = useTypeStyle('bodyS');
-  const sendFocus = useFocusRing('onDark');
-  const plusFocus = useFocusRing('onDark');
+  const sendFocus = useFocusRing(theme.focusTone);
+  const plusFocus = useFocusRing(theme.focusTone);
   const [focused, setFocused] = useState(false);
   const [caret, setCaret] = useState(value.length);
   const [selection, setSelection] = useState<{ start: number; end: number }>();

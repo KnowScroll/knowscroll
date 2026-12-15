@@ -8,7 +8,7 @@ import {
   type ThreadPlacesState,
 } from '@knowscroll/client-core';
 import type { ThreadEpisode, ThreadParticipant, ThreadPlace } from '@knowscroll/contracts';
-import { content, spacing, universe } from '@knowscroll/design-tokens';
+import { content, personColourOf, spacing, universe, youColour } from '@knowscroll/design-tokens';
 import { SwitchRow, Tag, Text, useFocusRing, useTalkTheme } from '@knowscroll/ui';
 import { initialOf, PersonAvatar } from '../conversations/person-avatar';
 import { hasPartWorld, PartWorldDisc } from './part-world';
@@ -54,12 +54,16 @@ export function partPlacesWords(faces: readonly ThreadPlace[] | undefined): stri
 const worldLabel = (part: number, faces: readonly ThreadPlace[] | undefined): string =>
   [`Part ${String(part)}.`, partPlacesWords(faces)].filter(Boolean).join(' ').replace(/.$/, '');
 
-/** One member's face on a world: their initial, ringed in green once they have finished the part. */
+/** One member's face on a world: their colour and initial (yours is yellow), ringed in green once they have finished the part. */
 function Face({ place }: { readonly place: ThreadPlace }) {
   return (
     <View
       aria-hidden
-      style={[styles.face, place.state === 'finished' ? styles.faceFinished : null]}
+      style={[
+        styles.face,
+        { backgroundColor: place.you ? youColour.face : personColourOf(place.person.personId).face },
+        place.state === 'finished' ? styles.faceFinished : null,
+      ]}
       testID={`face-${place.person.personId}`}
     >
       <Text variant="monoXs" color={universe.ink} style={styles.faceInitial}>
@@ -148,7 +152,7 @@ export function PartWorlds({
                   <Face key={place.person.personId} place={place} />
                 ))}
                 {here.length > MAX_FACES ? (
-                  <View style={styles.face}>
+                  <View style={[styles.face, styles.more]} testID="more-faces">
                     <Text variant="monoXs" color={universe.ink} style={styles.faceInitial}>
                       {`+${String(here.length - MAX_FACES)}`}
                     </Text>
@@ -270,7 +274,7 @@ export function MembersSection({
           const place = byPerson.get(participant.person.personId);
           return (
             <View key={participant.person.personId} role="listitem" style={styles.member}>
-              <PersonAvatar person={participant.person} size={32} />
+              <PersonAvatar person={participant.person} you={participant.you} size={32} />
               <View style={styles.memberText}>
                 <Text variant="uiS" numberOfLines={1}>
                   {participant.person.displayName}
@@ -326,10 +330,10 @@ const styles = StyleSheet.create({
     marginLeft: -4,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: universe.paper,
     borderWidth: 1,
     borderColor: universe.ink,
   },
+  more: { backgroundColor: universe.paper },
   faceFinished: { borderColor: universe.fresh, borderWidth: 2 },
   faceInitial: { lineHeight: 12, fontSize: 9 },
   partFaces: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginTop: spacing[1] },

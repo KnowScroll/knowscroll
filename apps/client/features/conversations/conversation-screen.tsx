@@ -4,13 +4,14 @@ import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TALK_QUERY_KEY, findConversation, type AccountScope } from '@knowscroll/client-core';
 import type { DirectConversationRef } from '@knowscroll/contracts';
-import { content, layout } from '@knowscroll/design-tokens';
+import { layout } from '@knowscroll/design-tokens';
 import { Skeleton, StateBlock, useDisplay } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
 import { useAccountScope } from '../../providers/account-scope';
 import { TalkFrame } from '../shell/talk-frame';
 import { conversationRefFromParams } from './conversation-links';
 import { TalkInboxPane } from './talk-inbox-pane';
+import { useTalkListLook } from './talk-list-look';
 import { Thread } from './thread-view';
 import { ThreadHeader } from './thread-header';
 import { useConversationThread } from './use-conversation-thread';
@@ -33,6 +34,7 @@ function ResolvedThread({
   };
 }) {
   const router = useRouter();
+  const { tone } = useTalkListLook();
   const carried = conversationRefFromParams(params);
   const lookup = useQuery({
     queryKey: scope.queryKey(TALK_QUERY_KEY, 'find', params.conversationId),
@@ -50,6 +52,7 @@ function ResolvedThread({
     );
   return (
     <StateBlock
+      tone={tone}
       title="This conversation isn’t available"
       body="It may have ended, or you may no longer have access."
       actions={[
@@ -77,6 +80,7 @@ export function ConversationScreen(params: {
   const { state, manager } = useAccountScope();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { tone } = useTalkListLook();
   // From 1024 px the inbox stays beside the open conversation (D03).
   const withInbox = useDisplay().breakpoint === 'desktop' && state.status === 'signed_in';
   const screen = (
@@ -96,12 +100,14 @@ export function ConversationScreen(params: {
           />
           {state.status === 'unavailable' ? (
             <StateBlock
+              tone={tone}
               title="Can’t reach your account"
               body="Reconnect to read this conversation."
               actions={[{ label: 'Reconnect', onPress: () => void manager.refresh() }]}
             />
           ) : (
             <StateBlock
+              tone={tone}
               title="Sign in to read this conversation"
               actions={[
                 {
@@ -134,7 +140,7 @@ export function ConversationScreen(params: {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: content.paper },
+  screen: { flex: 1 },
   panes: { flex: 1, minHeight: 0, flexDirection: 'row' },
   fill: { flex: 1, minWidth: 0, minHeight: 0 },
   conversation: { flex: 1, minWidth: 340, minHeight: 0 },

@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 import type { ConversationContentProjection } from '@knowscroll/contracts';
 import type { OutgoingMessage } from '@knowscroll/client-core';
-import { borderWidth, content, radius, spacing, status, universe } from '@knowscroll/design-tokens';
+import { borderWidth, content, radius, spacing, universe } from '@knowscroll/design-tokens';
 import { Button, printedSurface, TalkBubble, Tag, Text, useDisplay, useTalkTheme } from '@knowscroll/ui';
 
 /**
@@ -109,9 +109,6 @@ export function AwayDivider() {
   );
 }
 
-/** The red of the line, readable on the sky and on paper. */
-const NEW_SINCE_ON_SKY = '#FF8573';
-
 /** The dot of the line: a still core with one ring that spreads and fades; under reduced motion the ring holds still. */
 function RippleDot({ colour }: { readonly colour: string }) {
   const { reducedMotion } = useDisplay();
@@ -153,7 +150,7 @@ function RippleDot({ colour }: { readonly colour: string }) {
  */
 export function NewSinceDivider() {
   const theme = useTalkTheme();
-  const colour = theme.name === 'sky' ? NEW_SINCE_ON_SKY : status.danger.foreground;
+  const colour = theme.newSince;
   return (
     <View style={styles.away} accessibilityLiveRegion="polite" testID="new-since-divider">
       <RippleDot colour={colour} />
@@ -224,7 +221,7 @@ export function OutgoingBubble({
           <Text variant="metaS" color={theme.text}>
             {entry.status === 'unconfirmed' ? 'Not confirmed' : 'Not sent'}
           </Text>
-          <Button label="Retry" size="sm" icon="retry" variant="space" onPress={onRetry} />
+          <Button label="Retry" size="sm" icon="retry" variant="space" surface={theme.surface} onPress={onRetry} />
           {entry.status === 'not_sent' ? (
             <>
               {entry.replyTo === undefined ? null : (
@@ -232,16 +229,17 @@ export function OutgoingBubble({
                   label="Send without the quote"
                   size="sm"
                   variant="space"
+                  surface={theme.surface}
                   accessibilityHint="The message you answered was removed"
                   onPress={onSendWithoutQuote}
                 />
               )}
-              <Button label="Dismiss" size="sm" variant="space" onPress={onDismiss} />
+              <Button label="Dismiss" size="sm" variant="space" surface={theme.surface} onPress={onDismiss} />
             </>
           ) : null}
         </View>
       ) : (
-        <Text variant="monoXs" color={theme.textQuiet}>
+        <Text variant="monoXs" color={theme.textFaint}>
           {entry.status === 'sending' ? 'Sending…' : 'Sent'}
         </Text>
       )}

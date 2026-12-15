@@ -2,6 +2,7 @@ import type * as React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { PostOutcome, RoomFeedController, RoomFeedState } from '@knowscroll/client-core';
 import type { ConversationContentProjection, RoomFeed, RoomFeedPost } from '@knowscroll/contracts';
+import { youColour } from '@knowscroll/design-tokens';
 import { DisplayProvider } from '@knowscroll/ui';
 import { RoomFeedPanel } from './feed-screen';
 import { FeedPost } from './feed-post';
@@ -188,6 +189,9 @@ describe('a member’s post in the feed (v3 R-8b)', () => {
   it('shows the reader’s own post with the count and no way to vote on it', async () => {
     await draw(memberPost({ author: { kind: 'person', person: asha, you: true }, canVote: false, votes: 2 }));
     expect(screen.getByText('You')).toBeOnTheScreen();
+    expect(screen.getByTestId('person-avatar', { includeHiddenElements: true })).toHaveStyle({
+      backgroundColor: youColour.face,
+    });
     expect(screen.getByTestId('feed-vote')).toHaveProp('accessibilityLabel', '2 votes. Your own post');
     expect(screen.getByTestId('feed-vote').props.onClick).toBeUndefined();
     expect(screen.queryByRole('button', { name: /Vote up/ })).not.toBeOnTheScreen();

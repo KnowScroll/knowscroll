@@ -20,6 +20,8 @@ import {
   motion,
   motionDuration,
   overlay,
+  personColourOf,
+  personColours,
   radius,
   resolveType,
   space,
@@ -31,6 +33,7 @@ import {
   typeScale,
   universe,
   type AppearancePalette,
+  type TalkTheme,
   type TypeRole,
 } from './index';
 
@@ -241,7 +244,13 @@ describe('icons', () => {
   });
 });
 
-describe('Talk themes (T3 kit, D-145)', () => {
+describe('Talk themes (T3 kit, D-145; Daylight, D-503)', () => {
+  /** One person for each of the eight person colours. */
+  const people = Object.keys(personColours).map((name) => {
+    for (let index = 0; ; index += 1)
+      if (personColourOf(`person-${String(index)}`).name === name) return `person-${String(index)}`;
+  });
+
   /** An rgba() colour composited over a #RRGGBB ground, as the #RRGGBB the eye sees. */
   function over(colour: string, ground: string): string {
     if (colour === 'transparent') return ground;
@@ -251,11 +260,28 @@ describe('Talk themes (T3 kit, D-145)', () => {
     return `#${hex(r)}${hex(g)}${hex(b)}`;
   }
 
-  describe.each(Object.values(talkThemes))('the $name theme', (theme) => {
+  describe.each(Object.values(talkThemes))('the $name theme', (theme: TalkTheme) => {
     const quoteGround = (strip: { fill: string }, bubble: string) => over(strip.fill, bubble);
-    const pairs: [string, string, string][] = [
-      ['text on the ground', theme.text, theme.ground],
-      ['the time under a run on the ground', theme.textQuiet, theme.ground],
+    // A chat scrolls, so every word on the ground is read against each of its colours, the darkest (the top of a morning
+    // sky) included.
+    const onTheGround: [string, string, string][] = theme.ground.flatMap((ground): [string, string, string][] => [
+      [`text on ${ground}`, theme.text, ground],
+      [`a preview on ${ground}`, theme.textQuiet, ground],
+      [`a time on ${ground}`, theme.textFaint, ground],
+      [`New since on ${ground}`, theme.newSince, ground],
+      [`Didn’t send on ${ground}`, theme.danger, ground],
+      [`a picked row on ${ground}`, theme.textQuiet, over(theme.selected, ground)],
+      [`a date capsule on ${ground}`, theme.capsule.text, over(theme.capsule.fill, ground)],
+      [`the header on ${ground}`, theme.bar.text, over(theme.bar.fill, ground)],
+      [`the field on ${ground}`, theme.input.text, over(theme.input.fill, ground)],
+      [`the placeholder on ${ground}`, theme.input.placeholder, over(theme.input.fill, ground)],
+      ...people.map((person): [string, string, string] => [
+        `${person}’s name on ${ground}`,
+        theme.nameOf(person),
+        ground,
+      ]),
+    ]);
+    const onItsOwn: [string, string, string][] = [
       ['text in another person’s bubble', theme.bubbleOther.text, theme.bubbleOther.fill],
       ['text in your own bubble', theme.bubbleOwn.text, theme.bubbleOwn.fill],
       [
@@ -264,25 +290,31 @@ describe('Talk themes (T3 kit, D-145)', () => {
         quoteGround(theme.quoteOnOther, theme.bubbleOther.fill),
       ],
       ['a quote in your own bubble', theme.quoteOnOwn.text, quoteGround(theme.quoteOnOwn, theme.bubbleOwn.fill)],
-      ['a date capsule', theme.capsule.text, over(theme.capsule.fill, theme.ground)],
-      ['the header and message bar', theme.bar.text, over(theme.bar.fill, theme.ground)],
-      ['text in the field', theme.input.text, over(theme.input.fill, theme.ground)],
-      ['the placeholder in the field', theme.input.placeholder, over(theme.input.fill, theme.ground)],
       ['the glyph on Send', theme.send.glyph, theme.send.fill],
       ['a reaction pill', theme.pill.text, theme.pill.fill],
       ['the menu', theme.menu.text, theme.menu.fill],
       ['Report in the menu', theme.menu.danger, theme.menu.fill],
+      ...people.flatMap((person): [string, string, string][] => [
+        [`${person}’s words in a group`, theme.bubbleOther.text, theme.groupBubble(person)],
+        [
+          `a quote in ${person}’s bubble`,
+          theme.quoteOnOther.text,
+          quoteGround(theme.quoteOnOther, theme.groupBubble(person)),
+        ],
+      ]),
     ];
-    it.each(pairs)('%s meets 4.5:1', (_name, foreground, background) => {
+    it.each([...onTheGround, ...onItsOwn])('%s meets 4.5:1', (_name, foreground, background) => {
       expect(contrast(foreground, background)).toBeGreaterThanOrEqual(4.5);
     });
 
     it('keeps the focus ring and the flash visible against the ground and the bubbles', () => {
-      expect(contrast(theme.focus, theme.ground)).toBeGreaterThanOrEqual(3);
+      for (const ground of theme.ground) {
+        expect(contrast(theme.focus, ground)).toBeGreaterThanOrEqual(3);
+        expect(contrast(theme.bubbleOwn.fill, ground)).toBeGreaterThanOrEqual(1.1);
+      }
       // The flash lands on the jumped-to bubble: it must stand out from the bubble, and its text stays readable.
       expect(contrast(theme.flash, theme.bubbleOther.fill)).toBeGreaterThanOrEqual(1.1);
       expect(contrast(theme.bubbleOther.text, theme.flash)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(theme.bubbleOwn.fill, theme.ground)).toBeGreaterThanOrEqual(1.1);
     });
 
     it('draws your bubble cobalt and never yellow, which means focus (T3 Q2)', () => {
@@ -291,19 +323,31 @@ describe('Talk themes (T3 kit, D-145)', () => {
     });
   });
 
+  it('colours friends’ bubbles in a Daylight group, and keeps them paper in the dark', () => {
+    for (const person of people) {
+      expect(talkThemes.sky.groupBubble(person)).toBe(talkThemes.sky.bubbleOther.fill);
+      expect(talkThemes.daylight.groupBubble(person)).toBe(personColourOf(person).bubbleOnLight);
+      expect(talkThemes.sky.nameOf(person)).toBe(personColourOf(person).nameOnDark);
+      expect(talkThemes.daylight.nameOf(person)).toBe(personColourOf(person).nameOnLight);
+    }
+    expect(talkThemes.daylight.bubbleOther.fill).toBe('#FFFFFF');
+  });
+
+  it('paints Daylight from morning blue down to warm light', () => {
+    expect(talkThemes.daylight.ground).toEqual(['#B5CFFF', '#D8E5FF', '#FFF1DC']);
+  });
+
   it('defines the same roles in both themes, so a screen never asks which one it is in', () => {
-    const roles = (value: Record<string, unknown>): string[] =>
+    const roles = (value: object): string[] =>
       Object.entries(value).flatMap(([key, inner]) =>
-        typeof inner === 'object' && inner !== null
-          ? roles(inner as Record<string, unknown>).map((role) => `${key}.${role}`)
-          : [key],
+        typeof inner === 'object' && inner !== null ? roles(inner as object).map((role) => `${key}.${role}`) : [key],
       );
-    expect(roles(talkThemes.paper)).toEqual(roles(talkThemes.sky));
+    expect(roles(talkThemes.daylight)).toEqual(roles(talkThemes.sky));
   });
 
   it('starts dark on the Universe’s own sky (T3 Q1) and shares its Paper and Ink', () => {
     expect(defaultTalkTheme).toBe('sky');
-    expect(talkThemes[defaultTalkTheme].ground).toBe(universe.sky);
+    expect(new Set(talkThemes[defaultTalkTheme].ground)).toEqual(new Set([universe.sky]));
     expect(talkThemes.sky.bubbleOther.fill).toBe(universe.paper);
     expect(talkThemes.sky.bubbleOther.text).toBe(universe.ink);
   });
@@ -368,7 +412,7 @@ describe('Appearance (#666)', () => {
 
   it('starts Dark, on the sky Talk already started on, and pairs each appearance with a Talk theme', () => {
     expect(defaultAppearance).toBe('dark');
-    expect(talkThemeForAppearance).toEqual({ light: 'paper', dark: 'sky' });
+    expect(talkThemeForAppearance).toEqual({ light: 'daylight', dark: 'sky' });
     expect(appearancePalettes.dark.paper).toBe(universe.sky);
     expect(appearancePalettes.dark.ink).toBe(universe.label);
   });

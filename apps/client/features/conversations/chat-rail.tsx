@@ -38,7 +38,7 @@ export function ChatRail({
     <View
       role="complementary"
       aria-label="In this chat"
-      style={[styles.rail, { backgroundColor: theme.ground, borderLeftColor: theme.bar.edge }]}
+      style={[styles.rail, { borderLeftColor: theme.line }]}
       testID="chat-rail"
     >
       <Text variant="monoXs" heading={2} color={theme.textQuiet}>
@@ -59,6 +59,7 @@ export function ChatRail({
         <Button
           label={`Visit ${peer.displayName}’s universe`}
           variant="space"
+          surface={theme.surface}
           size="sm"
           icon="universe"
           onPress={onVisit}
@@ -117,7 +118,7 @@ const styles = StyleSheet.create({
     width: CHAT_RAIL_WIDTH,
     padding: layout.gutter,
     gap: spacing[3],
-    borderLeftWidth: borderWidth.regular,
+    borderLeftWidth: borderWidth.hairline,
   },
   person: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   personText: { flex: 1 },

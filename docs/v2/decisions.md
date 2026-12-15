@@ -6589,3 +6589,18 @@ Confirmed by: `geography/domain/facet-scrolls.test.ts`, `geography/application/f
 - **Reactions.** The five kinds, their names and their order stay (D-147). Only the drawings change. Each drawing names its own colour blends, because on the web two drawings with one name would share them.
 - **The Talk gallery** (`/gallery-talk`, gallery builds only) shows the pieces without a backend. Later slices add what dev can't show, such as the call card.
 - **If we change it.** A time or a curve is one value in `talk-motion.ts`. Taking Reanimated out would mean writing the six pieces again; no screen imports it.
+
+## D-503 · 2026-12-16 · Talk v-3: Daylight, Talk's new light mode (#1020, #1023)
+
+**Replaces the Paper theme of Talk** (D-145, D-151) and its navigation (D-154). The rest of the app keeps its own Light (D-400).
+
+- **What it is.** In Light, everything in Talk stands on a morning sky: blue at the top, warm at the foot, with a soft sun and clouds. A friend's bubble is white in a direct chat. In a thread each friend's bubble is a pale tint of their own colour (D-502), so you can see who talks. Yours stays cobalt. In Dark, the sky has stars.
+- **One picture, drawn once.** `TalkGround` (`packages/ui/src/talk`) is the only thing that paints Talk's ground. It is the first child of a frame, and the list, the chat and the panel over it are clear or glass, so a desktop shows one sky and not three. Its edges are soft through gradients, not blur filters, so a phone can scroll a chat over it. The stars are the same every time.
+- **A screen reads roles and does not ask which theme it is in.** The roles are `text`, `line`, `selected`, `newSince`, `danger`, `focusTone`, `surface`, `groupBubble(person)`, `nameOf(person)` and the older ones, and both themes define every one. Three places still ask, because they choose a whole drawing: the ground itself, the list's look, and which navigation to show.
+- **A button on the ground says what it stands on** (`surface={theme.surface}`), so its focus ring is cobalt on the morning sky and yellow in the dark. `danger` is first used by "Didn't send" in the next slice. The themes moved to `talk-themes.ts`.
+- **Contrast is held at three places.** A sky has several colours, so `tokens.test.ts` holds every word to 4.5:1 on the top, the middle and the foot. Two reds on the boards fell under that at the top (4.2 and 3.8), so `newSince` and `danger` are a little deeper in Daylight than drawn.
+- **Navigation.** On Talk in Light the tab bar is white glass and the rail is pale, with ink words, a cobalt ring for focus and the current place still cobalt. Every other screen keeps its navigation.
+- **People.** A face, a name, a mention and a call's faces now use the one list of D-502, so a person has the same colour everywhere, rooms too. `person-look.ts` is deleted.
+- **Rooms** stand on the same ground in both modes (#666). Their own bubbles, bands and panels change in a later slice or not at all.
+- **Stored choices.** A device that kept the old `talkTheme: 'paper'` still opens in Light.
+- **If we change it.** The sky is three colours in `talk-themes.ts` and one drawing in `talk-ground.tsx`.

@@ -40,6 +40,8 @@ export interface TalkMessageProps {
   /** Every message the reader holds, so a quote reads the original as it is now. */
   readonly all: readonly QuotableMessage[];
   readonly mine: boolean;
+  /** More than one friend talks here (a thread), so in Daylight a friend's bubble has their own colour. */
+  readonly group?: boolean;
   /** The last message of a run carries the bubble's tail. */
   readonly tail: boolean;
   /** The reader's public person ID, for "You" in the list of who reacted. */
@@ -82,7 +84,21 @@ function contextMenuProps(open: () => void): object {
  * reader has seen.
  */
 export function TalkMessage(props: TalkMessageProps) {
-  const { message, all, mine, tail, ownPersonId, flash, open, body, onReply, onReact, onReport, onJump } = props;
+  const {
+    message,
+    all,
+    mine,
+    group = false,
+    tail,
+    ownPersonId,
+    flash,
+    open,
+    body,
+    onReply,
+    onReact,
+    onReport,
+    onJump,
+  } = props;
   const theme = useTalkTheme();
   const { reducedMotion } = useDisplay();
   const [menu, setMenu] = useState(false);
@@ -91,6 +107,7 @@ export function TalkMessage(props: TalkMessageProps) {
   const swipe = useSwipeToReply({ enabled: open, reducedMotion, onReply: () => onReply(message) });
   const quote = message.replyTo === undefined ? undefined : quoteView(message.replyTo, all, ownPersonId);
   const held = heldReactions(message);
+  const by = group ? message.author.personId : undefined;
   const reactions = message.reactions ?? [];
   const copyText = copyTextOf(message);
   const isText = body.kind === 'text';
@@ -157,7 +174,7 @@ export function TalkMessage(props: TalkMessageProps) {
         accessibilityActions={actions}
         onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
       >
-        <TalkBubble mine={mine} tail={tail} flash={flash} testID={`bubble-${String(message.sequence)}`}>
+        <TalkBubble mine={mine} by={by} tail={tail} flash={flash} testID={`bubble-${String(message.sequence)}`}>
           {quoted}
           <Text variant="bubble" color={mine ? theme.bubbleOwn.text : theme.bubbleOther.text} selectable>
             {body.text}
@@ -167,7 +184,7 @@ export function TalkMessage(props: TalkMessageProps) {
     ) : (
       <View style={styles.card}>
         {quoted === null ? null : (
-          <TalkBubble mine={mine} tail={false}>
+          <TalkBubble mine={mine} by={by} tail={false}>
             {quoted}
           </TalkBubble>
         )}
@@ -239,7 +256,7 @@ export function TalkMessage(props: TalkMessageProps) {
         onClose={close}
         echoAlign={mine ? 'end' : 'start'}
         echo={
-          <TalkBubble mine={mine} tail>
+          <TalkBubble mine={mine} by={by} tail>
             <Text variant="bubble" color={mine ? theme.bubbleOwn.text : theme.bubbleOther.text} numberOfLines={6}>
               {isText ? body.text : messagePreview(message) || 'A shared Reel or Scroll'}
             </Text>

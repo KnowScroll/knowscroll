@@ -109,7 +109,7 @@ function Callers({ picks }: { readonly picks: readonly ThreadCallPick[] }) {
     <View style={styles.callers} aria-hidden testID="call-callers">
       {picks.map((pick) => (
         <View key={pick.person.personId} style={pick.you ? styles.you : null}>
-          <PersonAvatar person={pick.person} size={FACE} />
+          <PersonAvatar person={pick.person} you={pick.you} size={FACE} />
         </View>
       ))}
     </View>
