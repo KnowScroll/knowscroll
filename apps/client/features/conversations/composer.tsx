@@ -50,7 +50,7 @@ export function Composer({
   focusSignal,
   mentions,
   onPlus,
-  plusOpen = false,
+  plusOpen,
   plusPlace,
   bar = false,
 }: {
@@ -66,8 +66,8 @@ export function Composer({
   readonly mentions?: readonly MentionOption[];
   /** The "+" before the box, which opens what can be added (share, a new thread). */
   readonly onPlus?: (() => void) | undefined;
-  /** What the "+" opened is still open. */
-  readonly plusOpen?: boolean;
+  /** Given when the "+" opens a menu: whether that is open. */
+  readonly plusOpen?: boolean | undefined;
   /** Where the "+" stands, for a menu that grows out of it. */
   readonly plusPlace?: RefObject<HostInstance | null> | undefined;
   /** The page behind has no ground of Talk's, as a room's own thread page: the box then stands on a bar of it. */
@@ -150,8 +150,7 @@ export function Composer({
                 {...plusFocus.props}
                 accessibilityRole="button"
                 accessibilityLabel="Share or start"
-                aria-haspopup="menu"
-                aria-expanded={plusOpen}
+                {...(plusOpen === undefined ? null : { 'aria-haspopup': 'menu' as const, 'aria-expanded': plusOpen })}
                 onPress={onPlus}
                 testID="composer-plus"
                 style={[

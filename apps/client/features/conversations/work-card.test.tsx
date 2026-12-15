@@ -44,7 +44,7 @@ describe('a shared Reel or Scroll in a chat', () => {
     expect(screen.getByRole('button', { name: 'Watch together' })).toBeOnTheScreen();
   });
 
-  it('is wider where the text is larger, so its two buttons stay side by side', async () => {
+  it('is wider on a desktop, where its two buttons need more room', async () => {
     for (const [width, card] of [
       [390, 286],
       [1440, 330],

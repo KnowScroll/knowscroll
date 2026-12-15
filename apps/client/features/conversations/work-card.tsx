@@ -6,7 +6,7 @@ import { borderWidth, content, radius, spacing, universe } from '@knowscroll/des
 import { CardButton, printedSurface, Tag, Text, useDisplay, useTalkTheme } from '@knowscroll/ui';
 import { PartWorldBand } from '../threads/part-world-band';
 
-/** Wide enough for its two buttons side by side, at each size of text. */
+/** Wide enough for its two buttons side by side. With larger text the second goes under the first. */
 const WIDTH = { phone: 286, desktop: 330 };
 
 /** "Read" a Scroll, "watch" a Reel. */
