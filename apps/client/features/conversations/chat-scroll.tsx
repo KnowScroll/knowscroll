@@ -15,6 +15,7 @@ export function ChatScroll({
   newest,
   older,
   offline,
+  under = 0,
   testID,
   children,
 }: {
@@ -23,6 +24,8 @@ export function ChatScroll({
   readonly newest: string;
   readonly older: { readonly more: boolean; readonly loading: boolean; readonly load: () => void };
   readonly offline: boolean;
+  /** How much of the top is under a see-through header: the messages scroll under it, and start below it. */
+  readonly under?: number | undefined;
   readonly testID: string;
   readonly children: ReactNode;
 }) {
@@ -42,7 +45,7 @@ export function ChatScroll({
       <ScrollView
         ref={ref}
         style={styles.frame}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingTop: Math.max(under, spacing[4]) }]}
         onScroll={onScroll}
         onContentSizeChange={onContentSizeChange}
         onLayout={end.onLayout}
@@ -64,7 +67,7 @@ export function ChatScroll({
           <View onLayout={onLayout}>{children}</View>
         </Rise>
       </ScrollView>
-      <ConnectionPill show={offline} />
+      <ConnectionPill show={offline} top={Math.max(under, spacing['2.5'])} />
     </View>
   );
 }
@@ -80,10 +83,12 @@ export function useOpenAt(
   end: FollowEnd,
   rowOf: (sequence: number) => HostInstance | undefined,
   sequence: number | undefined,
+  /** As on `ChatScroll`: the message stands below the header. */
+  under = 0,
 ) {
   const open = useEffectEvent(() => {
     const row = sequence === undefined ? undefined : rowOf(sequence);
-    if (row !== undefined) end.openAt(row);
+    if (row !== undefined) end.openAt(row, under);
   });
   // A child's effect runs before the one in `useFollowEnd` that goes to the end, so that one already knows to stay.
   useEffect(() => open(), []);
@@ -150,7 +155,6 @@ const styles = StyleSheet.create({
   /** Messages keep the reading measure, centred, on wide screens (the multi-pane layout is D01 to D05). */
   content: {
     paddingHorizontal: layout.gutter,
-    paddingTop: spacing[4],
     paddingBottom: spacing[2],
     flexGrow: 1,
     justifyContent: 'flex-end',

@@ -9,11 +9,11 @@ import { Skeleton, StateBlock, useDisplay } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
 import { useAccountScope } from '../../providers/account-scope';
 import { TalkFrame } from '../shell/talk-frame';
+import { CHAT_HEADER_ROOM, ChatHeader } from './chat-header';
 import { conversationRefFromParams } from './conversation-links';
 import { TalkInboxPane } from './talk-inbox-pane';
 import { useTalkListLook } from './talk-list-look';
 import { Thread } from './thread-view';
-import { ThreadHeader } from './thread-header';
 import { useConversationThread } from './use-conversation-thread';
 
 function OpenThread({ scope, reference }: { readonly scope: AccountScope; readonly reference: DirectConversationRef }) {
@@ -91,13 +91,8 @@ export function ConversationScreen(params: {
       {state.status === 'signed_in' ? (
         <ResolvedThread scope={state.scope} params={params} />
       ) : (
-        <>
-          <ThreadHeader
-            peer={undefined}
-            fallbackName="Conversation"
-            onBack={() => router.replace('/conversations')}
-            onMenu={undefined}
-          />
+        <View style={styles.underHeader}>
+          <ChatHeader back={{ waiting: 0, onPress: () => router.replace('/conversations') }} name="Conversation" />
           {state.status === 'unavailable' ? (
             <StateBlock
               tone={tone}
@@ -120,7 +115,7 @@ export function ConversationScreen(params: {
               ]}
             />
           )}
-        </>
+        </View>
       )}
     </KeyboardAvoidingView>
   );
@@ -145,4 +140,5 @@ const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0, minHeight: 0 },
   conversation: { flex: 1, minWidth: 340, minHeight: 0 },
   body: { padding: layout.gutter },
+  underHeader: { flex: 1, paddingTop: CHAT_HEADER_ROOM },
 });

@@ -302,10 +302,15 @@ export function OutgoingBubble({
 }
 
 /** There is no connection: a note over the top of the chat. What the person writes meanwhile waits (D-504). */
-export function ConnectionPill({ show }: { readonly show: boolean }) {
+export function ConnectionPill({ show, top }: { readonly show: boolean; readonly top: number }) {
   const theme = useTalkTheme();
   return (
-    <View style={styles.pillPlace} pointerEvents="none" accessibilityLiveRegion="polite">
+    <View
+      style={[styles.pillPlace, { top }]}
+      pointerEvents="none"
+      accessibilityLiveRegion="polite"
+      testID="connection-place"
+    >
       <SlideIn
         from="top"
         show={show}
@@ -377,7 +382,6 @@ const styles = StyleSheet.create({
   shrinks: { flexShrink: 1 },
   pillPlace: {
     position: 'absolute',
-    top: spacing['2.5'],
     left: spacing[4],
     right: spacing[4],
     alignItems: 'center',

@@ -35,21 +35,28 @@ jest.mock('expo-router', () => {
 let mockAccount: AccountScopeState = { status: 'signed_out', reason: 'none' };
 jest.mock('../../providers/account-scope', () => ({
   useAccountScope: () => ({ state: mockAccount, manager: { refresh: jest.fn() } }),
+  useAccountInitial: () => 'A',
 }));
 jest.mock('../../platform/command-id', () => ({
   newCommandId: () => jest.requireActual<{ randomUUID: () => string }>('node:crypto').randomUUID(),
 }));
 
-async function open(server: ReturnType<typeof talkServer>) {
+async function open(server: ReturnType<typeof talkServer>, width = 390) {
   mockAccount = { status: 'signed_in', scope: server.scope };
   await render(
     <QueryClientProvider client={server.scope.queryClient}>
-      <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+      <DisplayProvider value={{ width, textScale: 1, reducedMotion: true }}>
         <ConversationScreen conversationId={conversation.conversationId} m={conversation.membershipId} r="1" />
       </DisplayProvider>
     </QueryClientProvider>,
   );
 }
+
+/** Opens the card behind the friend's name. */
+const openCard = async (name: string = peer.displayName) => {
+  await fireEvent.press(await screen.findByRole('button', { name: `Open ${name}’s card` }));
+  return screen.findByTestId('name-card');
+};
 
 /** Unmount first so the query cache's own timers are cancelled, then end the scope. */
 async function finish(server: ReturnType<typeof talkServer>) {
@@ -200,11 +207,10 @@ describe('conversation thread screen (labelled in-memory server)', () => {
     await finish(server);
   });
 
-  it('turns the shared card into a thread with the other person, once, from the header', async () => {
+  it('turns the shared card into a thread with the other person, once, from their card', async () => {
     const server = talkServer();
     await open(server);
     await screen.findByText('No messages yet. Say hello.');
-    expect(screen.queryByRole('button', { name: 'Start a thread' })).toBeNull();
     const content = { assetId: id(77), assetRevision: 1 };
     await server.scope.api.conversations.send({
       version: 'direct-conversation.v1',
@@ -213,8 +219,10 @@ describe('conversation thread screen (labelled in-memory server)', () => {
       body: { kind: 'content', target: content },
     });
     await server.scope.queryClient.refetchQueries();
-    await fireEvent.press(await screen.findByRole('button', { name: 'Start a thread' }));
-    expect(screen.getByText(/is invited and joins when they answer/)).toBeOnTheScreen();
+    await screen.findByText('What one answer costs to serve');
+    await openCard();
+    await fireEvent.press(screen.getByRole('button', { name: 'Start thread' }));
+    expect(await screen.findByText(/is invited and joins when they answer/)).toBeOnTheScreen();
     await fireEvent.changeText(screen.getByLabelText('Thread name (optional)'), 'Batching');
     await fireEvent.press(screen.getByRole('button', { name: 'Start thread' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Open thread' }));
@@ -232,7 +240,8 @@ describe('conversation thread screen (labelled in-memory server)', () => {
     server.peerSays('hello');
     await open(server);
     await screen.findByText('hello');
-    expect(screen.queryByRole('button', { name: 'Start a thread' })).toBeNull();
+    await openCard();
+    expect(screen.queryByRole('button', { name: 'Start thread' })).toBeNull();
     await finish(server);
   });
 
@@ -265,7 +274,7 @@ describe('conversation thread screen (labelled in-memory server)', () => {
     ).toBeOnTheScreen();
     expect(screen.getByText('goodbye')).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Deleted account' })).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Conversation options' }));
+    await openCard('Deleted account');
     expect(screen.queryByRole('button', { name: /^Block/ })).toBeNull();
     await finish(server);
   });
@@ -538,7 +547,8 @@ describe('conversation thread screen (labelled in-memory server)', () => {
     await server.scope.queryClient.refetchQueries();
     await screen.findByText(/left this chat/);
     expect(screen.queryByRole('button', { name: 'Watch together' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Start a thread' })).toBeNull();
+    await openCard();
+    expect(screen.queryByRole('button', { name: 'Start thread' })).toBeNull();
     await finish(server);
   });
 
@@ -589,5 +599,122 @@ describe('conversation thread screen (labelled in-memory server)', () => {
       </DisplayProvider>,
     );
     expect(screen.getByText('Sign in to read this conversation')).toBeOnTheScreen();
+  });
+});
+
+describe('the header and the card behind the name', () => {
+  it('shows who it is from Talk’s list while the chat itself is still being read', async () => {
+    const server = talkServer();
+    server.peerSays('hello');
+    server.failNext('/v1/social/conversations/read', 'network');
+    await open(server);
+    expect(await screen.findByText('Can’t open this conversation')).toBeOnTheScreen();
+    expect(await screen.findByRole('header', { name: peer.displayName })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Back to Talk' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /card$/ })).toBeNull();
+    await finish(server);
+  });
+
+  it('says how many other chats have something new, and not this one', async () => {
+    const server = talkServer();
+    server.peerSays('hello');
+    server.inviteToThread('Moon & tides');
+    await open(server);
+    await screen.findByText('hello');
+    expect(await screen.findByRole('button', { name: 'Back to Talk, 1 chat waiting' })).toBeOnTheScreen();
+    await finish(server);
+  });
+
+  it('offers their universe only when they share it', async () => {
+    const closed = talkServer();
+    await open(closed);
+    await openCard();
+    await waitFor(() => expect(closed.requests.some(({ path }) => path.endsWith('/visits/read'))).toBe(true));
+    expect(screen.queryByRole('button', { name: /universe$/ })).toBeNull();
+    await finish(closed);
+    const server = talkServer();
+    server.peerSharesUniverse();
+    await open(server);
+    await openCard();
+    await fireEvent.press(await screen.findByRole('button', { name: `Visit ${peer.displayName}’s universe` }));
+    expect(mockPush).toHaveBeenCalledWith(`/visit/${peer.handle}`);
+    await finish(server);
+  });
+
+  it('lists the threads both are in, and opens one', async () => {
+    const server = talkServer();
+    server.bothInThread('Moon & tides');
+    await open(server);
+    await openCard();
+    await fireEvent.press(await screen.findByRole('link', { name: /^Moon & tides, Thread · you and / }));
+    expect(mockPush).toHaveBeenCalledWith(
+      `/threads/${createdThread.threadId}?m=${createdThread.membershipId}&r=${String(createdThread.membershipRevision)}`,
+    );
+    await finish(server);
+  });
+
+  it('mutes from the card, which says so at once', async () => {
+    const server = talkServer();
+    await open(server);
+    await openCard();
+    await fireEvent.press(screen.getByRole('button', { name: 'Mute notifications' }));
+    expect(await screen.findByRole('button', { name: 'Unmute notifications' })).toBeOnTheScreen();
+    await finish(server);
+  });
+
+  it('leaves, and blocks, after one question, and goes back to Talk', async () => {
+    const leaving = talkServer();
+    await open(leaving);
+    await openCard();
+    await fireEvent.press(screen.getByRole('button', { name: 'Leave conversation' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Leave conversation' }));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/conversations'));
+    await finish(leaving);
+    mockReplace.mockClear();
+    const blocking = talkServer();
+    await open(blocking);
+    await openCard();
+    await fireEvent.press(screen.getByRole('button', { name: `Block ${peer.displayName}` }));
+    await fireEvent.press(screen.getByRole('button', { name: `Block ${peer.displayName}` }));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/conversations'));
+    expect(blocking.requests.filter(({ path }) => path.endsWith('/friends/block'))).toHaveLength(1);
+    await finish(blocking);
+  });
+
+  it('loses what can no longer be done when the friend leaves while the card is open', async () => {
+    const server = talkServer();
+    await open(server);
+    await screen.findByText('No messages yet. Say hello.');
+    await server.scope.api.conversations.send({
+      version: 'direct-conversation.v1',
+      commandId: id(905),
+      conversation,
+      body: { kind: 'content', target: { assetId: id(77), assetRevision: 1 } },
+    });
+    await server.scope.queryClient.refetchQueries();
+    await screen.findByText('What one answer costs to serve');
+    await openCard();
+    expect(screen.getByRole('button', { name: 'Start thread' })).toBeOnTheScreen();
+    server.peerLeaves();
+    await server.scope.queryClient.refetchQueries();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Start thread' })).toBeNull());
+    expect(screen.getByRole('button', { name: 'Leave conversation' })).toBeOnTheScreen();
+    await finish(server);
+  });
+
+  it('has the list beside it on a desktop, so no way back, and opens the same card', async () => {
+    const server = talkServer();
+    await open(server, 1100);
+    await openCard();
+    expect(screen.queryByRole('button', { name: /^Back to Talk/ })).toBeNull();
+    expect(screen.queryByTestId('chat-rail')).toBeNull();
+    await finish(server);
+  });
+
+  it('has the panel beside it on a wide desktop', async () => {
+    const server = talkServer();
+    await open(server, 1440);
+    expect(await screen.findByTestId('chat-rail')).toBeOnTheScreen();
+    await finish(server);
   });
 });

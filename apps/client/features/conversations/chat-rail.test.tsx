@@ -1,7 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { DisplayProvider } from '@knowscroll/ui';
 import { ChatRail } from './chat-rail';
+import type { ChatActions } from './name-card-parts';
 import type { SharedHere } from './shared-here';
+
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
 const peer = {
   kind: 'person' as const,
@@ -10,49 +13,61 @@ const peer = {
   displayName: 'Ravi',
 };
 const card: SharedHere = {
-  messageId: '0199a000-0000-7000-8000-000000000101',
-  title: 'Why the Moon and Sun make tides',
   kind: 'scroll',
-  by: 'Ravi',
+  title: 'Why the Moon and Sun make tides',
   at: new Date('2026-10-26T08:00:00.000Z'),
+  assetId: '0199a000-0000-7000-8000-000000000101',
+  by: 'Ravi',
 };
-const inDisplay = (node: React.ReactElement) => (
-  <DisplayProvider value={{ width: 1440, textScale: 1, reducedMotion: true }}>{node}</DisplayProvider>
-);
+const act = { onMute: jest.fn(), onLeave: jest.fn(), onBlock: jest.fn(), onReport: jest.fn() };
+const rail = (props: Partial<ChatActions> = {}) =>
+  render(
+    <DisplayProvider value={{ width: 1440, textScale: 1, reducedMotion: true }}>
+      <ChatRail
+        peer={peer}
+        muted={false}
+        ended={false}
+        accountDeleted={false}
+        shared={[]}
+        complete
+        onUniverse={undefined}
+        onStartThread={undefined}
+        {...act}
+        {...props}
+      />
+    </DisplayProvider>,
+  );
 
-describe('the "In this chat" rail', () => {
-  it('names the person, lists what was shared here, and starts a thread from it', async () => {
+describe('the "In this chat" panel', () => {
+  it('holds who it is, what was shared here, and what can be done', async () => {
     const onStartThread = jest.fn();
-    const onVisit = jest.fn();
-    await render(
-      inDisplay(<ChatRail peer={peer} shared={[card]} complete onVisit={onVisit} onStartThread={onStartThread} />),
-    );
-    expect(screen.getByTestId('chat-rail')).toBeOnTheScreen();
-    expect(screen.getByText('Ravi')).toBeOnTheScreen();
-    expect(screen.getByText('SHARED HERE · 1')).toBeOnTheScreen();
+    const onUniverse = jest.fn();
+    await rail({ shared: [card], onUniverse, onStartThread });
+    expect(screen.getByRole('header', { name: 'Ravi' })).toBeOnTheScreen();
+    expect(screen.getByText('@ci.ravi')).toBeOnTheScreen();
     expect(screen.getByText('Why the Moon and Sun make tides')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Start a thread from this' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Start a thread' }));
     expect(onStartThread).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('button', { name: 'Visit Ravi’s universe' }));
-    expect(onVisit).toHaveBeenCalledTimes(1);
+    expect(onUniverse).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Mute notifications' }));
+    expect(act.onMute).toHaveBeenCalledWith(true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Report Ravi' }));
+    expect(act.onReport).toHaveBeenCalledTimes(1);
   });
 
-  it('gives no count and never says nothing was shared while older messages are still unread', async () => {
-    await render(
-      inDisplay(<ChatRail peer={peer} shared={[]} complete={false} onVisit={undefined} onStartThread={undefined} />),
-    );
-    expect(screen.getByText('SHARED HERE')).toBeOnTheScreen();
-    expect(screen.getByText('None in the recent messages.')).toBeOnTheScreen();
-    expect(screen.queryByText(/Nothing has been shared/)).toBeNull();
-    expect(screen.queryByText(/SHARED HERE ·/)).toBeNull();
+  it('offers nothing that cannot be done', async () => {
+    await rail();
+    expect(screen.queryByTestId('chat-rail-thread')).toBeNull();
+    expect(screen.queryByRole('button', { name: /universe/ })).toBeNull();
   });
 
-  it('offers no thread when nothing can be one, and says plainly that nothing was shared', async () => {
-    await render(
-      inDisplay(<ChatRail peer={peer} shared={[]} complete onVisit={undefined} onStartThread={undefined} />),
-    );
-    expect(screen.getByTestId('shared-here-empty')).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Start a thread from this' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Visit/ })).toBeNull();
+  it('asks before it blocks, and keeps the rest of the panel while it asks', async () => {
+    await rail();
+    await fireEvent.press(screen.getByRole('button', { name: 'Block Ravi' }));
+    expect(screen.getByText(/^Blocking stops new messages/)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Mute notifications' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Block Ravi' }));
+    expect(act.onBlock).toHaveBeenCalledTimes(1);
   });
 });
