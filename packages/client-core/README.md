@@ -521,7 +521,8 @@ they end with the scope. *Implemented; exercised in browsers locally, not yet on
 - `waiting-count.ts` (D-505): how many other chats, threads and rooms have something new, from Talk's own lists. Muted ones and the open one don't count.
 - `outgoing-messages.ts` (D-504) keeps what the person sent until the chat has read it back in order: one box per conversation
   in the account scope, so what waits outlives the screen. No answer makes a message `waiting`; `resendWaiting(scope)` sends
-  each of those once when any read works again. `reaction-wishes.ts` keeps what the person just tapped over what the server last
+  each of those once when any read works again. A shared Reel or Scroll waits with what it looks like (`shows`), which is never
+  sent (D-505). `reaction-wishes.ts` keeps what the person just tapped over what the server last
   said (`state.wishes`), and `shownReactions(message, wishes, ownPersonId)` gives the two together. Direct chats and threads use both.
 - `createShareSession(scope, target, origin)`: lists friends (the roster plus the inbox, to find an open
   conversation), starts a conversation if needed and sends the card for the exact asset revision, with one command

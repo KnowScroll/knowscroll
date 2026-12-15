@@ -24,7 +24,10 @@ describe('what a thread of this chat can be about', () => {
       target: { assetId: id(1), assetRevision: 1 },
       current: { assetId: id(1), assetRevision: 2, metadata: metadata('Tides, corrected') },
     } as ConversationContentProjection;
-    const gone = { status: 'unavailable', target: { assetId: id(3), assetRevision: 1 } } as ConversationContentProjection;
+    const gone = {
+      status: 'unavailable',
+      target: { assetId: id(3), assetRevision: 1 },
+    } as ConversationContentProjection;
     expect(rootOfCard(corrected)).toEqual({
       target: { assetId: id(1), assetRevision: 2 },
       metadata: metadata('Tides, corrected'),

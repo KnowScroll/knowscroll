@@ -22,7 +22,7 @@ describe('the Talk gallery', () => {
 
   it('shows Talk’s two grounds with a chat on each, and what a message can look like there', async () => {
     await render(<TalkGalleryScreen />);
-    expect(screen.getAllByTestId('talk-ground', { includeHiddenElements: true })).toHaveLength(6);
+    expect(screen.getAllByTestId('talk-ground', { includeHiddenElements: true })).toHaveLength(8);
     for (const name of ['sky', 'daylight']) {
       expect(screen.getByTestId(`talk-gallery-${name}`)).toBeOnTheScreen();
       expect(screen.getByTestId(`talk-gallery-messages-${name}`)).toBeOnTheScreen();
@@ -36,6 +36,14 @@ describe('the Talk gallery', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Open Ravi Menon’s card' }));
     expect(await screen.findByText('@gallery.ravi')).toBeOnTheScreen();
     expect(screen.getByText('Thread · you, Ravi Menon and Meera Iyer')).toBeOnTheScreen();
+  });
+
+  it('opens the menu of a message box’s +', async () => {
+    placeViews();
+    mockParams = { motion: 'reduce' };
+    await render(<TalkGalleryScreen />);
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Share or start' })[0]!);
+    expect(await screen.findByRole('menuitem', { name: 'Start a thread' })).toBeOnTheScreen();
   });
 
   it('plays a move again when asked', async () => {

@@ -931,7 +931,9 @@ Related: #242.
   finds the conversation to open, `thread-view.tsx` is the open chat: `chat-header.tsx` (the face and name over the
   chat, Back with how many other chats wait, D-505), `name-card.tsx` (the card behind them) and `message-list.tsx` (messages by day, in `chat-scroll.tsx`; `use-follow-end.ts` follows the end only for a reader who is there),
   with `use-conversation-thread.ts`, `message-views.tsx` and `composer.tsx`. `name-card-parts.tsx` has what the card and the
-  desktop panel share; `use-can-visit.ts` asks whether the friend shares their universe and keeps only yes or no. The logic is
+  desktop panel share; `use-can-visit.ts` asks whether the friend shares their universe and keeps only yes or no. The + opens
+  `PlusMenu`, then `share-into-chat-sheet.tsx` (from `features/saved/use-kept.ts`, which a room's share reads too) or
+  `start-thread-sheet.tsx`; `thread-roots.ts` says what was shared here and `work-pick.tsx` draws picking one. The logic is
   `createConversationThread` in client-core: first a snapshot, then catch-up reads from a cursor. A message the
   person sends shows at once, says "Sending…" only if it takes long, and "Waiting to send" without a connection; it then goes
   once by itself, and after that it is "Didn't send." with Try again and Remove (D-504). A retry reuses the same command ID. The
@@ -941,8 +943,8 @@ Related: #242.
   a capsule per day, bubbles in runs and the time under each run. `talk-message.tsx` is one message (the bubble,
   its quote, its reaction chips, holding it in `use-hold.ts`, the swipe in `use-swipe-reply.ts`, the menu, the right click, the keys
   R and E, ⋯ on the web); `chat-column.tsx` is the part that dims under its menu on a desktop; `use-message-jump.ts` scrolls to a quote's original and lights it; `reactor-sheet.tsx` is "who
-  reacted". The message box (`composer.tsx`) holds the "Replying to" chip, and `use-reply.ts` puts the cursor in the box and knows when that message was removed. A shared card has "Watch together", which
-  opens the same sheet as Start a thread and creates a thread for the same two people (D-149). The thread's messages
+  reacted". The message box (`composer.tsx`) holds the "Replying to" chip, and `use-reply.ts` puts the cursor in the box and knows when that message was removed. A shared card (`work-card.tsx`) has "Read together" or "Watch together", which
+  opens the same sheet as Start a thread and creates a thread for the same two people (D-149, D-505). The thread's messages
   (`features/threads/thread-messages.tsx`) use the same message, and its menu adds What if... and Another perspective.
   Not drawn yet: the Talk list in the new look, the party and places (T-D).
 - SEEN and Light (v3 T-C, D-150, D-151; *implemented, runtime-verified on the fixture stack; seen on dev, 2 Nov, fidelity-v3: SEEN under the last bubble*): under the
