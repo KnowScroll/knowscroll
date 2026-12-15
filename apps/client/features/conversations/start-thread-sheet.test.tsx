@@ -78,6 +78,8 @@ describe('Start a thread', () => {
   it('is about the newest one shared, and another can be chosen without losing the name', async () => {
     const { created } = await open({ roots: [spring, tides] });
     expect(screen.getByText('Twice a month')).toBeOnTheScreen();
+    // Without a name of its own, a thread is called after what it is about.
+    expect(screen.getByLabelText('Thread name (optional)')).toHaveProp('placeholder', 'Twice a month');
     expect(screen.queryByText('Why the Moon pulls the sea')).toBeNull();
     await fireEvent.changeText(screen.getByLabelText('Thread name (optional)'), 'Moon & tides');
     await fireEvent.press(screen.getByRole('button', { name: 'Choose another' }));

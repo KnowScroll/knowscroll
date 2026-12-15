@@ -16,6 +16,11 @@ export function useGroundInk(fallback: string): string {
   return useContext(RoomGroundContext)?.ink ?? fallback;
 }
 
+/** Whether the room has laid its ground here, or this is a plain page of paper. */
+export function useOnRoomGround(): boolean {
+  return useContext(RoomGroundContext) !== undefined;
+}
+
 /** A quiet button reads as plain words on paper; on a room's ground it needs its card, or it would vanish into a dark kit. */
 export function useQuietButton(): 'ghost' | 'default' {
   return useContext(RoomGroundContext) === undefined ? 'ghost' : 'default';

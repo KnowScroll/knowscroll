@@ -113,6 +113,7 @@ function StartThreadForm({ scope, first, roots, peer, together = false, onClose 
       <CardField
         label="Thread name (optional)"
         value={name}
+        placeholder={root.metadata.title}
         onChange={session.setName}
         maxLength={NAME_MAX}
         disabled={settled}

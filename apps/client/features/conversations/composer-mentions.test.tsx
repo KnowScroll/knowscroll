@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Platform } from 'react-native';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { talkThemes } from '@knowscroll/design-tokens';
 import { DisplayProvider } from '@knowscroll/ui';
 import { Composer } from './composer';
 import { insertMention, mentionedOption, mentionQuery, type MentionOption } from './mention-input';
@@ -189,4 +190,13 @@ it('selects by keyboard instead of sending, and Escape dismisses without deletin
   } finally {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: original });
   }
+});
+
+it('stands on the ground with no bar, and keeps one on a page that has no ground', async () => {
+  const bar = { backgroundColor: talkThemes.sky.bar.fill };
+  const box = { name: 'Ravi', value: '', onChange: jest.fn(), onSend: jest.fn() };
+  const view = await render(<Composer {...box} />);
+  expect(screen.getByTestId('composer')).not.toHaveStyle(bar);
+  await view.rerender(<Composer {...box} bar />);
+  expect(screen.getByTestId('composer')).toHaveStyle(bar);
 });

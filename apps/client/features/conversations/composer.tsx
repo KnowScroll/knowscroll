@@ -52,6 +52,7 @@ export function Composer({
   onPlus,
   plusOpen = false,
   plusPlace,
+  bar = false,
 }: {
   readonly name: string;
   readonly value: string;
@@ -69,6 +70,8 @@ export function Composer({
   readonly plusOpen?: boolean;
   /** Where the "+" stands, for a menu that grows out of it. */
   readonly plusPlace?: RefObject<HostInstance | null> | undefined;
+  /** The page behind has no ground of Talk's, as a room's own thread page: the box then stands on a bar of it. */
+  readonly bar?: boolean;
 }) {
   const theme = useTalkTheme();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
@@ -108,7 +111,13 @@ export function Composer({
     onSend(text);
   };
   return (
-    <View style={styles.box}>
+    <View
+      style={[
+        styles.box,
+        bar ? [styles.bar, { backgroundColor: theme.bar.fill, borderTopColor: theme.bar.edge }] : null,
+      ]}
+      testID="composer"
+    >
       <View style={styles.column}>
         {open ? <MentionPicker id={menuId} options={matches} active={activeIndex} onPick={pick} /> : null}
         {selected === undefined ? null : (
@@ -256,6 +265,7 @@ export function Composer({
 }
 
 const styles = StyleSheet.create({
+  bar: { paddingTop: spacing[3], paddingBottom: spacing[3], borderTopWidth: borderWidth.hairline },
   box: { paddingHorizontal: spacing[3], paddingTop: spacing[1], paddingBottom: spacing['3.5'] },
   /** On wide screens the box keeps the reading measure, centred under the messages. */
   column: { gap: spacing[2], width: '100%', maxWidth: layout.measureDesktop, alignSelf: 'center' },

@@ -3,10 +3,11 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import type { ConversationContentProjection, EncounterMetadata } from '@knowscroll/contracts';
 import { borderWidth, content, radius, spacing, universe } from '@knowscroll/design-tokens';
-import { CardButton, printedSurface, Tag, Text, useTalkTheme } from '@knowscroll/ui';
+import { CardButton, printedSurface, Tag, Text, useDisplay, useTalkTheme } from '@knowscroll/ui';
 import { PartWorldBand } from '../threads/part-world-band';
 
-const WIDTH = 286;
+/** Wide enough for its two buttons side by side, at each size of text. */
+const WIDTH = { phone: 286, desktop: 330 };
 
 /** "Read" a Scroll, "watch" a Reel. */
 export const togetherLabel = (kind: EncounterMetadata['kind']): string =>
@@ -27,9 +28,11 @@ export function WorkPaper({
   readonly children?: ReactNode;
 }) {
   const theme = useTalkTheme();
+  const { breakpoint } = useDisplay();
+  const width = breakpoint === 'desktop' ? WIDTH.desktop : WIDTH.phone;
   return (
     // Paper on either ground (D-145), so its words keep their ink (#666).
-    <View style={[styles.card, { boxShadow: theme.card.shadow }]} {...printedSurface()}>
+    <View style={[styles.card, { width, boxShadow: theme.card.shadow }]} {...printedSurface()} testID="work-card">
       <PartWorldBand assetId={assetId} height={92} />
       <View style={styles.body}>
         <View style={styles.kind}>
@@ -76,7 +79,7 @@ export function WorkCard({ card, note, challenge, onTogether }: WorkCardProps) {
   const router = useRouter();
   if (card.status === 'unavailable')
     return (
-      <View style={[styles.card, styles.gone]} {...printedSurface()}>
+      <View style={[styles.card, { width: WIDTH.phone }, styles.gone]} {...printedSurface()}>
         <Text variant="bodyS" color={universe.ink}>
           This content is no longer available.
         </Text>
@@ -119,7 +122,6 @@ export function WorkCard({ card, note, challenge, onTogether }: WorkCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    width: WIDTH,
     maxWidth: '100%',
     borderRadius: radius.panel,
     backgroundColor: universe.paper,

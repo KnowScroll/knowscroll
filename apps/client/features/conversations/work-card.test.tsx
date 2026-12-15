@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ConversationContentProjection } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
-import { WorkCard, type WorkCardProps } from './work-card';
+import { WorkCard, WorkPaper, type WorkCardProps } from './work-card';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
@@ -42,6 +42,21 @@ describe('a shared Reel or Scroll in a chat', () => {
     await draw({ card: shared('reel'), onTogether: jest.fn() });
     expect(screen.getByRole('link', { name: 'Open Reel' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Watch together' })).toBeOnTheScreen();
+  });
+
+  it('is wider where the text is larger, so its two buttons stay side by side', async () => {
+    for (const [width, card] of [
+      [390, 286],
+      [1440, 330],
+    ] as const) {
+      await render(
+        <DisplayProvider value={{ width }}>
+          <WorkPaper assetId={id(1)} metadata={metadata('scroll')} />
+        </DisplayProvider>,
+      );
+      expect(screen.getByTestId('work-card')).toHaveStyle({ width: card });
+      await screen.unmount();
+    }
   });
 
   it('offers no thread where none can be started', async () => {

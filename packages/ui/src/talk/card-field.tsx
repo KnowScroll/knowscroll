@@ -8,6 +8,8 @@ export interface CardFieldProps {
   readonly label: string;
   readonly value: string;
   readonly onChange: (text: string) => void;
+  /** What stands when nothing is written. */
+  readonly placeholder?: string | undefined;
   readonly maxLength?: number;
   readonly multiline?: boolean;
   readonly disabled?: boolean;
@@ -19,6 +21,7 @@ export function CardField({
   label,
   value,
   onChange,
+  placeholder,
   maxLength,
   multiline = false,
   disabled = false,
@@ -38,6 +41,8 @@ export function CardField({
         accessibilityLabel={label}
         value={value}
         onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={universe.ink2}
         editable={!disabled}
         aria-disabled={disabled}
         maxLength={maxLength}

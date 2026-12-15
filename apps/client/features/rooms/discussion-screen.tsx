@@ -36,6 +36,7 @@ import { ThreadEncounter } from '../threads/thread-encounter';
 import { ThreadHeader } from '../threads/thread-chrome';
 import { AiLabel } from './ai-label';
 import { DebateCard } from './debate-card';
+import { useOnRoomGround } from './identity/room-ground';
 import { topicTitleFrom } from './ask-words';
 import { RoomWorkspaceContext } from './room-workspace-context';
 import { roomMentionOptions } from './room-mentions';
@@ -214,6 +215,7 @@ function ReadyDiscussion({
   readonly onPlus: (() => void) | undefined;
 }) {
   const router = useRouter();
+  const onGround = useOnRoomGround();
   const view = state.view!;
   const workspace = useContext(RoomWorkspaceContext);
   const roomView = workspace?.state.view;
@@ -448,6 +450,7 @@ function ReadyDiscussion({
             </View>
           )}
           <Composer
+            bar={!onGround}
             mentions={mentionOptions}
             name={
               channelName ??

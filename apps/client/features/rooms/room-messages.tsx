@@ -37,12 +37,12 @@ import type {
 } from '@knowscroll/contracts';
 import { ROOM_NOT_COVERED_LINE } from '@knowscroll/contracts';
 import { borderWidth, content, layout, radius, spacing, status } from '@knowscroll/design-tokens';
-import { Button, IconButton, QuoteStrip, ReactionPill, Tag, Text, useDisplay } from '@knowscroll/ui';
+import { Button, FootBand, IconButton, QuoteStrip, ReactionPill, Tag, Text, useDisplay } from '@knowscroll/ui';
 import { ReactorSheet } from '../conversations/reactor-sheet';
 import { useMessageJump } from '../conversations/use-message-jump';
 import { SnippetCard } from '../threads/snippet-card';
 import { residentColourOf } from './identity/room-emblem';
-import { useGroundInk, useListGround, useQuietButton } from './identity/room-ground';
+import { useGroundInk, useListGround, useOnRoomGround, useQuietButton } from './identity/room-ground';
 import { mentionedWords } from './mention-words';
 import { PostedReelCard, ReelRequest } from './reel-cards';
 import { FoldedResident, ResidentHeader } from './resident-message';
@@ -474,6 +474,7 @@ export function RoomMessages({
   const ink = useGroundInk(content.ink2);
   const quiet = useQuietButton();
   const ground = useListGround(content.paper2);
+  const onGround = useOnRoomGround();
   const { reducedMotion } = useDisplay();
   const jumper = useMessageJump(scrollRef, reducedMotion);
   // The message whose "who reacted" list is open; the list reads the message as it is now.
@@ -505,247 +506,250 @@ export function RoomMessages({
   const foldedOf = (message: RoomMessage) =>
     message.status === 'available' && message.folded === true && !shown.has(message.messageId);
   return (
-    <ScrollView
-      ref={scrollRef}
-      style={[styles.list, { backgroundColor: ground }]}
-      contentContainerStyle={styles.listContent}
-      onScroll={onScroll}
-      scrollEventThrottle={100}
-      testID="room-messages"
-    >
-      {header}
-      {state.hasOlder ? (
-        <Button
-          label="Earlier messages"
-          size="sm"
-          variant={quiet}
-          busy={state.loadingOlder}
-          busyLabel="Loading"
-          onPress={() => void controller.loadOlder()}
-        />
-      ) : null}
-      {state.messages.length === 0 && state.outgoing.length === 0 ? (
-        <View style={styles.quiet}>
-          <Text variant="ui" align="center">
-            It’s quiet here right now
-          </Text>
-          <Text variant="meta" color={content.ink2} align="center">
-            Say something, or ask an AI inhabitant. They answer when asked, and may join in when a question goes
-            unanswered.
-          </Text>
-        </View>
-      ) : null}
-      <View role="list" accessibilityLabel="Messages in this discussion" style={styles.messages}>
-        {dividedByDay(state.messages).map((group) => (
-          <View key={group.key + String(group.items[0]?.sequence)} style={styles.messages}>
-            <Text variant="metaS" color={ink} align="center">
-              {dayLabel(group.at, now)}
+    <View style={styles.frame}>
+      <ScrollView
+        ref={scrollRef}
+        style={[styles.list, { backgroundColor: ground }]}
+        contentContainerStyle={styles.listContent}
+        onScroll={onScroll}
+        scrollEventThrottle={100}
+        testID="room-messages"
+      >
+        {header}
+        {state.hasOlder ? (
+          <Button
+            label="Earlier messages"
+            size="sm"
+            variant={quiet}
+            busy={state.loadingOlder}
+            busyLabel="Loading"
+            onPress={() => void controller.loadOlder()}
+          />
+        ) : null}
+        {state.messages.length === 0 && state.outgoing.length === 0 ? (
+          <View style={styles.quiet}>
+            <Text variant="ui" align="center">
+              It’s quiet here right now
             </Text>
-            {group.items.map((message) => {
-              // A resident spoke on its own and this reader's AI level is Off: nothing is drawn, not even a marker.
-              if (message.status === 'muted') return null;
-              const actions = actionsFor(message, ownPersonId);
-              const mine = mineOf(message);
-              const folded = foldedOf(message);
-              const quietWords = sceneQuietWords(state.messages, state.messages.indexOf(message));
-              return (
-                <View
-                  key={message.sequence}
-                  ref={jumper.register(message.sequence)}
-                  role="listitem"
-                  style={[
-                    styles.item,
-                    jumper.lit === message.sequence
-                      ? jumper.flash === 'fill'
-                        ? styles.litFill
-                        : styles.litOutline
-                      : null,
-                  ]}
-                >
-                  {quietWords === undefined ? null : (
-                    <Text
-                      variant="monoXs"
-                      color={ink}
-                      align="center"
-                      testID={`scene-quiet-${String(message.sequence)}`}
-                    >
-                      {quietWords}
-                    </Text>
-                  )}
-                  {message.status === 'available' && folded && message.author.kind !== 'person' ? (
-                    <FoldedResident
-                      name={feedAuthorName(message.author)}
-                      onShow={() => toggleShown(message.messageId)}
-                    />
-                  ) : message.status === 'available' ? (
-                    message.author.kind !== 'person' ? (
-                      <ResidentHeader
-                        name={feedAuthorName(message.author)}
-                        label={message.author.label}
-                        suggestion={message.suggestion}
-                        trigger={message.trigger}
-                        asksIn={asksAPersonIn(message)}
-                        ask={message.ask}
-                        ownPersonId={ownPersonId}
-                        kit={state.view?.room.identity?.kit}
-                        resident={message.author}
-                      />
-                    ) : mine ? null : (
-                      <View style={styles.nameLine}>
-                        <Text variant="metaS" color={ink}>
-                          {message.author.displayName}
-                        </Text>
-                      </View>
-                    )
-                  ) : null}
-                  {message.status === 'available' && !folded && message.mentionsYou === true ? (
-                    <Tag variant="part" label="Mentions you" />
-                  ) : null}
-                  {folded ? null : (
-                    <RowSwipe message={message} onReply={canReplyOrReact(message) ? onReply : undefined}>
-                      <MessageLine
-                        sequence={message.sequence}
-                        hasActions={
-                          actions.canStartThread ||
-                          actions.canStartTopic ||
-                          actions.canAsk ||
-                          actions.canUseful ||
-                          actions.canReport ||
-                          canReplyOrReact(message)
-                        }
-                        onActions={() => onActions(message)}
+            <Text variant="meta" color={content.ink2} align="center">
+              Say something, or ask an AI inhabitant. They answer when asked, and may join in when a question goes
+              unanswered.
+            </Text>
+          </View>
+        ) : null}
+        <View role="list" accessibilityLabel="Messages in this discussion" style={styles.messages}>
+          {dividedByDay(state.messages).map((group) => (
+            <View key={group.key + String(group.items[0]?.sequence)} style={styles.messages}>
+              <Text variant="metaS" color={ink} align="center">
+                {dayLabel(group.at, now)}
+              </Text>
+              {group.items.map((message) => {
+                // A resident spoke on its own and this reader's AI level is Off: nothing is drawn, not even a marker.
+                if (message.status === 'muted') return null;
+                const actions = actionsFor(message, ownPersonId);
+                const mine = mineOf(message);
+                const folded = foldedOf(message);
+                const quietWords = sceneQuietWords(state.messages, state.messages.indexOf(message));
+                return (
+                  <View
+                    key={message.sequence}
+                    ref={jumper.register(message.sequence)}
+                    role="listitem"
+                    style={[
+                      styles.item,
+                      jumper.lit === message.sequence
+                        ? jumper.flash === 'fill'
+                          ? styles.litFill
+                          : styles.litOutline
+                        : null,
+                    ]}
+                  >
+                    {quietWords === undefined ? null : (
+                      <Text
+                        variant="monoXs"
+                        color={ink}
+                        align="center"
+                        testID={`scene-quiet-${String(message.sequence)}`}
                       >
-                        {message.status === 'available' ? (
-                          <>
-                            <Bubble
-                              message={message}
-                              mine={mine}
-                              partOf={partOf}
-                              actions={actions}
-                              topics={topics}
-                              onOpenSnippet={onOpenSnippet}
-                              onStartThread={onStartThread}
-                              onOpenTopic={onOpenTopic}
-                              ownPersonId={ownPersonId}
-                              quote={
-                                message.replyTo === undefined
-                                  ? undefined
-                                  : roomQuoteView(message.replyTo, state.messages, ownPersonId)
-                              }
-                              onJump={jumpTo}
-                              onActions={() => onActions(message)}
-                              reel={
-                                message.reel === undefined
-                                  ? undefined
-                                  : {
-                                      state: message.reel,
-                                      ask: reelAsk?.messageId === message.messageId ? reelAsk : undefined,
-                                      onAsk:
-                                        onRequestReel === undefined
-                                          ? undefined
-                                          : () => onRequestReel(message.messageId),
-                                      onOpenReel,
-                                    }
-                              }
-                            />
-                            {message.reactions === undefined ? null : (
-                              <View
-                                style={[styles.pills, mine ? styles.mine : styles.theirs]}
-                                testID={`reactions-${String(message.sequence)}`}
-                              >
-                                {message.reactions.map((reaction) => (
-                                  <ReactionPill
-                                    key={reaction.kind}
-                                    kind={reaction.kind}
-                                    count={reaction.people.length}
-                                    mine={reaction.mine}
-                                    hint={
-                                      onReact === undefined
-                                        ? 'Reactions are off for now'
-                                        : 'Adds or takes back your reaction. Press and hold to see who'
-                                    }
-                                    onPress={() =>
-                                      onReact?.(message, reaction.kind, !heldReactions(message).has(reaction.kind))
-                                    }
-                                    onLongPress={onReact === undefined ? undefined : () => setWho(message.messageId)}
-                                  />
-                                ))}
-                              </View>
-                            )}
-                            {message.usefulByYou === true ? (
-                              <Text variant="metaS" color={ink} testID={`useful-${message.messageId}`}>
-                                You marked this useful
-                              </Text>
-                            ) : null}
-                            {message.star === undefined ? null : <StarCard star={message.star} />}
-                          </>
-                        ) : message.status === 'reel_card' ? (
-                          <PostedReelCard card={message.card} askedBy={message.askedBy} onOpenReel={onOpenReel} />
-                        ) : message.status === 'removed' ? (
-                          <Marker words="Message removed by the team" mine={false} />
-                        ) : message.status === 'blocked' ? (
-                          <Marker words="A message from someone you blocked" mine={false} />
-                        ) : (
-                          <Marker words="Message removed" mine={false} />
-                        )}
-                      </MessageLine>
-                    </RowSwipe>
-                  )}
-                  {message.status === 'available' &&
-                  message.author.kind !== 'person' &&
-                  message.suggestion !== 'conversation' &&
-                  !folded &&
-                  !isGapLine(message) ? (
-                    <View style={styles.askRow} testID={`ai-actions-${message.messageId}`}>
-                      <Button
-                        label="Challenge"
-                        size="sm"
-                        disabled={!canAsk}
-                        onPress={() => onAskAbout('challenge', message.messageId)}
-                        testID={`challenge-${message.messageId}`}
+                        {quietWords}
+                      </Text>
+                    )}
+                    {message.status === 'available' && folded && message.author.kind !== 'person' ? (
+                      <FoldedResident
+                        name={feedAuthorName(message.author)}
+                        onShow={() => toggleShown(message.messageId)}
                       />
-                      <Button
-                        label="Other side"
-                        size="sm"
-                        disabled={!canAsk}
-                        onPress={() => onAskAbout('other_side', message.messageId)}
-                        testID={`other-side-${message.messageId}`}
-                      />
-                    </View>
-                  ) : null}
-                </View>
-              );
-            })}
-          </View>
-        ))}
-        {state.outgoing.map((entry) => (
-          <View key={entry.commandId} role="listitem">
-            <OutgoingBubble
-              entry={entry}
-              onRetry={() => void controller.retry(entry.commandId)}
-              onDismiss={() => controller.dismiss(entry.commandId)}
-            />
-          </View>
-        ))}
-      </View>
-      {residentsWaiting(state.messages) && state.outgoing.length === 0 ? (
-        <Text variant="monoXs" color={ink} align="center" testID="residents-wait">
-          {RESIDENTS_WAIT_LINE}
-        </Text>
-      ) : null}
-      {footer}
-      <ReactorSheet
-        visible={whoReacted.length > 0}
-        reactions={whoReacted}
-        own={whoPeople.find((person) => person.personId === ownPersonId)}
-        onTakeBack={
-          onReact === undefined || whoMessage?.status !== 'available'
-            ? undefined
-            : (kind) => onReact(whoMessage, kind, false)
-        }
-        onClose={() => setWho(undefined)}
-      />
-    </ScrollView>
+                    ) : message.status === 'available' ? (
+                      message.author.kind !== 'person' ? (
+                        <ResidentHeader
+                          name={feedAuthorName(message.author)}
+                          label={message.author.label}
+                          suggestion={message.suggestion}
+                          trigger={message.trigger}
+                          asksIn={asksAPersonIn(message)}
+                          ask={message.ask}
+                          ownPersonId={ownPersonId}
+                          kit={state.view?.room.identity?.kit}
+                          resident={message.author}
+                        />
+                      ) : mine ? null : (
+                        <View style={styles.nameLine}>
+                          <Text variant="metaS" color={ink}>
+                            {message.author.displayName}
+                          </Text>
+                        </View>
+                      )
+                    ) : null}
+                    {message.status === 'available' && !folded && message.mentionsYou === true ? (
+                      <Tag variant="part" label="Mentions you" />
+                    ) : null}
+                    {folded ? null : (
+                      <RowSwipe message={message} onReply={canReplyOrReact(message) ? onReply : undefined}>
+                        <MessageLine
+                          sequence={message.sequence}
+                          hasActions={
+                            actions.canStartThread ||
+                            actions.canStartTopic ||
+                            actions.canAsk ||
+                            actions.canUseful ||
+                            actions.canReport ||
+                            canReplyOrReact(message)
+                          }
+                          onActions={() => onActions(message)}
+                        >
+                          {message.status === 'available' ? (
+                            <>
+                              <Bubble
+                                message={message}
+                                mine={mine}
+                                partOf={partOf}
+                                actions={actions}
+                                topics={topics}
+                                onOpenSnippet={onOpenSnippet}
+                                onStartThread={onStartThread}
+                                onOpenTopic={onOpenTopic}
+                                ownPersonId={ownPersonId}
+                                quote={
+                                  message.replyTo === undefined
+                                    ? undefined
+                                    : roomQuoteView(message.replyTo, state.messages, ownPersonId)
+                                }
+                                onJump={jumpTo}
+                                onActions={() => onActions(message)}
+                                reel={
+                                  message.reel === undefined
+                                    ? undefined
+                                    : {
+                                        state: message.reel,
+                                        ask: reelAsk?.messageId === message.messageId ? reelAsk : undefined,
+                                        onAsk:
+                                          onRequestReel === undefined
+                                            ? undefined
+                                            : () => onRequestReel(message.messageId),
+                                        onOpenReel,
+                                      }
+                                }
+                              />
+                              {message.reactions === undefined ? null : (
+                                <View
+                                  style={[styles.pills, mine ? styles.mine : styles.theirs]}
+                                  testID={`reactions-${String(message.sequence)}`}
+                                >
+                                  {message.reactions.map((reaction) => (
+                                    <ReactionPill
+                                      key={reaction.kind}
+                                      kind={reaction.kind}
+                                      count={reaction.people.length}
+                                      mine={reaction.mine}
+                                      hint={
+                                        onReact === undefined
+                                          ? 'Reactions are off for now'
+                                          : 'Adds or takes back your reaction. Press and hold to see who'
+                                      }
+                                      onPress={() =>
+                                        onReact?.(message, reaction.kind, !heldReactions(message).has(reaction.kind))
+                                      }
+                                      onLongPress={onReact === undefined ? undefined : () => setWho(message.messageId)}
+                                    />
+                                  ))}
+                                </View>
+                              )}
+                              {message.usefulByYou === true ? (
+                                <Text variant="metaS" color={ink} testID={`useful-${message.messageId}`}>
+                                  You marked this useful
+                                </Text>
+                              ) : null}
+                              {message.star === undefined ? null : <StarCard star={message.star} />}
+                            </>
+                          ) : message.status === 'reel_card' ? (
+                            <PostedReelCard card={message.card} askedBy={message.askedBy} onOpenReel={onOpenReel} />
+                          ) : message.status === 'removed' ? (
+                            <Marker words="Message removed by the team" mine={false} />
+                          ) : message.status === 'blocked' ? (
+                            <Marker words="A message from someone you blocked" mine={false} />
+                          ) : (
+                            <Marker words="Message removed" mine={false} />
+                          )}
+                        </MessageLine>
+                      </RowSwipe>
+                    )}
+                    {message.status === 'available' &&
+                    message.author.kind !== 'person' &&
+                    message.suggestion !== 'conversation' &&
+                    !folded &&
+                    !isGapLine(message) ? (
+                      <View style={styles.askRow} testID={`ai-actions-${message.messageId}`}>
+                        <Button
+                          label="Challenge"
+                          size="sm"
+                          disabled={!canAsk}
+                          onPress={() => onAskAbout('challenge', message.messageId)}
+                          testID={`challenge-${message.messageId}`}
+                        />
+                        <Button
+                          label="Other side"
+                          size="sm"
+                          disabled={!canAsk}
+                          onPress={() => onAskAbout('other_side', message.messageId)}
+                          testID={`other-side-${message.messageId}`}
+                        />
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </View>
+          ))}
+          {state.outgoing.map((entry) => (
+            <View key={entry.commandId} role="listitem">
+              <OutgoingBubble
+                entry={entry}
+                onRetry={() => void controller.retry(entry.commandId)}
+                onDismiss={() => controller.dismiss(entry.commandId)}
+              />
+            </View>
+          ))}
+        </View>
+        {residentsWaiting(state.messages) && state.outgoing.length === 0 ? (
+          <Text variant="monoXs" color={ink} align="center" testID="residents-wait">
+            {RESIDENTS_WAIT_LINE}
+          </Text>
+        ) : null}
+        {footer}
+        <ReactorSheet
+          visible={whoReacted.length > 0}
+          reactions={whoReacted}
+          own={whoPeople.find((person) => person.personId === ownPersonId)}
+          onTakeBack={
+            onReact === undefined || whoMessage?.status !== 'available'
+              ? undefined
+              : (kind) => onReact(whoMessage, kind, false)
+          }
+          onClose={() => setWho(undefined)}
+        />
+      </ScrollView>
+      {onGround ? <FootBand /> : null}
+    </View>
   );
 }
 
@@ -780,6 +784,7 @@ export function cardWords(message: RoomMessage): string | undefined {
 }
 
 const styles = StyleSheet.create({
+  frame: { flex: 1 },
   list: { flex: 1 },
   listContent: {
     padding: layout.gutter,
