@@ -25,17 +25,24 @@ import {
   FadeIn,
   PopIn,
   PressScale,
+  QuoteStrip,
+  ReactionChips,
   ReactionGlyph,
+  ReactionPicker,
   REACTION_KINDS,
   REACTION_LABELS,
+  ReplyChip,
+  ReplyGone,
   SlideIn,
   SwitchRow,
   TalkBubble,
+  TalkButton,
   TalkGround,
   TalkThemeProvider,
   Text,
   Travel,
   useTalkTheme,
+  type ReactionKind,
 } from '@knowscroll/ui';
 import { useDocumentTitle } from '../../platform/document-title';
 import { first } from './gallery-params';
@@ -97,6 +104,70 @@ function Grounds() {
       {(['sky', 'daylight'] as const).map((name) => (
         <TalkThemeProvider key={name} name={name}>
           <Chat name={name} />
+        </TalkThemeProvider>
+      ))}
+    </Section>
+  );
+}
+
+/** What a message can look like, with the pieces that stand round it (D-504). */
+function MessageStates({ name }: { readonly name: TalkThemeName }) {
+  const theme = useTalkTheme();
+  const [given, setGiven] = useState<ReadonlySet<ReactionKind>>(new Set(['heart']));
+  const toggle = (kind: ReactionKind) =>
+    setGiven((now) => new Set(now.has(kind) ? [...now].filter((one) => one !== kind) : [...now, kind]));
+  return (
+    <View style={[styles.chat, styles.states]} testID={`talk-gallery-messages-${name}`}>
+      <TalkGround />
+      <ReactionPicker held={given} onPick={toggle} size={50} nearest="spark" />
+      <View style={styles.theirs}>
+        <TalkBubble mine={false} lit>
+          <Text variant="bubble" color={theme.bubbleOther.text}>
+            just jumped to
+          </Text>
+        </TalkBubble>
+        <ReactionChips
+          reactions={REACTION_KINDS.filter((kind) => kind === 'ha' || given.has(kind)).map((kind) => ({
+            kind,
+            count: kind === 'ha' ? (given.has(kind) ? 3 : 2) : 1,
+            mine: given.has(kind),
+          }))}
+          align="start"
+          onTakeBack={toggle}
+          onWho={() => undefined}
+        />
+      </View>
+      <View style={styles.mine}>
+        <TalkBubble mine>
+          <QuoteStrip onOwnBubble author="Ravi" preview="so there are two bulges?" onJump={undefined} />
+          <Text variant="bubble" color={theme.bubbleOwn.text}>
+            two a day
+          </Text>
+        </TalkBubble>
+      </View>
+      <View style={styles.mine}>
+        <TalkBubble mine failed>
+          <Text variant="bubble" color={theme.text}>
+            this one was not sent
+          </Text>
+        </TalkBubble>
+        <View style={styles.inRow}>
+          <TalkButton label="Try again" icon="retry" onPress={() => undefined} />
+          <TalkButton label="Remove" quiet onPress={() => undefined} />
+        </View>
+      </View>
+      <ReplyChip author="Ravi" preview="so there are two bulges?" onCancel={() => undefined} />
+      <ReplyGone onSend={() => undefined} onCancel={() => undefined} />
+    </View>
+  );
+}
+
+function Messages() {
+  return (
+    <Section title="Messages">
+      {(['sky', 'daylight'] as const).map((name) => (
+        <TalkThemeProvider key={name} name={name}>
+          <MessageStates name={name} />
         </TalkThemeProvider>
       ))}
     </Section>
@@ -288,7 +359,7 @@ function Move({ name, reduced }: { readonly name: TalkMoveName; readonly reduced
 }
 
 /**
- * Talk's pieces on one page with no backend (`/gallery-talk`, only in gallery builds): its two grounds, the reaction drawings, the
+ * Talk's pieces on one page with no backend (`/gallery-talk`, only in gallery builds): its two grounds, what a message can look like, the reaction drawings, the
  * colours of people and mentions, and every move. `?motion=reduce` opens it with motion turned down.
  */
 export function TalkGalleryScreen() {
@@ -315,6 +386,7 @@ export function TalkGalleryScreen() {
           ))}
         </Section>
         <Grounds />
+        <Messages />
         <Reactions />
         <People />
         <Mentions />
@@ -343,6 +415,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.panel,
     overflow: 'hidden',
   },
+  states: { height: undefined },
   theirs: { alignItems: 'flex-start', gap: spacing[1] },
   mine: { alignItems: 'flex-end' },
   reaction: { alignItems: 'center', gap: spacing[2] },

@@ -254,7 +254,7 @@ export function OutgoingBubble({
   return (
     <View style={styles.sending} testID="outgoing-message">
       {entry.body.kind === 'text' ? (
-        <View style={status === 'waiting' ? styles.waiting : null}>
+        <View style={status !== 'waiting' ? null : theme.surface === 'dark' ? styles.waiting : styles.waitingLight}>
           <TalkBubble mine failed={failed}>
             {answered?.status !== 'available' ? null : (
               <QuoteStrip
@@ -351,6 +351,8 @@ const styles = StyleSheet.create({
   timeMine: { alignSelf: 'flex-end' },
   sending: { alignSelf: 'flex-end', alignItems: 'flex-end', marginTop: spacing[1], maxWidth: '100%' },
   waiting: { opacity: 0.62 },
+  /** Fainter than this, its words are too pale to read by day. */
+  waitingLight: { opacity: 0.82 },
   removed: {
     borderRadius: radius.pill,
     borderWidth: borderWidth.hairline,
