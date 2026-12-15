@@ -42,6 +42,8 @@ export interface OutgoingBox<Body> {
   /** The chat was closed. What waits stays. */
   readonly release: (owner: OutgoingOwner<Body>) => void;
   readonly send: (commandId: string, body: Body, replyTo?: string, shows?: EncounterMetadata) => Promise<void>;
+  /** Puts a message here for a chat that is not open yet. It goes by itself once the chat opens. */
+  readonly leave: (commandId: string, body: Body) => void;
   readonly retry: (commandId: string) => Promise<void>;
   /** Forgets one that did not go. */
   readonly dismiss: (commandId: string) => void;
@@ -118,6 +120,9 @@ function createOutgoingBox<Body>(): OutgoingBox<Body> {
       }
       set([...entries, { ...entry, status: 'sending' }]);
       await attempt({ ...entry, status: 'sending' }, false);
+    },
+    leave(commandId, body) {
+      set([...entries, { commandId, body, status: 'waiting' }]);
     },
     async retry(commandId) {
       const entry = find(commandId);
