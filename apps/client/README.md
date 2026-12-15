@@ -935,7 +935,7 @@ Related: #242.
   person sends shows as sending, sent, "not confirmed" or "not sent", and a retry reuses the same command ID. The
   draft is kept in the account scope's storage.
 - Talk in the New Universe look, with replies and reactions (v3 T-B, D-145 to D-149; *implemented, runtime-verified on the fixture stack; seen on dev, 2 Nov, fidelity-v3: bubbles, the long-press menu with five reactions and Reply*): the
-  conversation and a thread's messages stand on Talk's ground (`TalkThemeProvider`, `sky` by default; `TalkGround` is drawn once by `features/shell/talk-frame.tsx`, by the Talk list's frame and by a room's `RoomGround`, and nothing over it paints a ground, D-503) with a glass header,
+  conversation and a thread's messages stand on Talk's ground (`TalkThemeProvider`, `sky` by default; `TalkGround` is drawn once by `features/shell/talk-frame.tsx`, by the Talk list's frame and by a room's `RoomGround`, and the messages, lists and headers over it paint none, D-503) with a glass header,
   a capsule per day, bubbles in runs and the time under each run. `talk-message.tsx` is one message (the bubble,
   its quote, its reaction pills, the swipe in `use-swipe-reply.ts`, the long-press menu, the keys R and E, the options
   button on the web); `use-message-jump.ts` scrolls to a quote's original and lights it; `reactor-sheet.tsx` is "who

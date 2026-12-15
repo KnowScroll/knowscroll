@@ -157,7 +157,14 @@ function bodyOf(
           onOpen={() => onOpenSnippet(message.messageId)}
         />
         {snippet.content.status === 'unavailable' || onWhatIf === undefined ? null : (
-          <Button label="What if…" size="sm" variant="space" icon="hypothetical" onPress={() => onWhatIf(message)} />
+          <Button
+            label="What if…"
+            size="sm"
+            variant="space"
+            surface={theme.surface}
+            icon="hypothetical"
+            onPress={() => onWhatIf(message)}
+          />
         )}
       </View>
     ),
@@ -263,6 +270,7 @@ export function ThreadMessages({
           label="Earlier messages"
           size="sm"
           variant="space"
+          surface={theme.surface}
           busy={state.loadingOlder}
           busyLabel="Loading"
           onPress={() => void controller.loadOlder()}

@@ -34,7 +34,8 @@ never mixes raw hexes from both.
 | `src/talk-motion.ts` | `talkMotion`, `talkMove()`, `talkTiming`, `pressScale`, `travelDuration()`: how Talk moves, and the 150 ms fade every move becomes under reduced motion (D-502). The pieces are in `packages/ui/src/motion` |
 | `src/person-colours.ts` | `personColours`, `personColourOf()`, `youColour`, `mentionChipOf()`: the colour one person keeps everywhere in Talk, worked out from their id (D-502) |
 | `src/layers.ts` | `layer` (z-order), `focusRing`, `highlightRing` |
-| `src/universe.ts` | `universe` (the New Universe palette: sky, Paper, Ink, cobalt, focus, highlight, orange, red, glass, chunky shadows), `talkThemes` (`sky`, `paper`), `defaultTalkTheme` |
+| `src/universe.ts` | `universe` (the New Universe palette: sky, Paper, Ink, cobalt, focus, highlight, orange, red, glass, chunky shadows) |
+| `src/talk-themes.ts` | `talkThemes` (`sky`, `daylight`), `defaultTalkTheme`: the roles of Talk's two looks (D-503) |
 | `src/appearance.ts` | `Appearance` (`light`, `dark`), `defaultAppearance`, `appearancePalettes`, `talkThemeForAppearance`, `appearanceStyleSheet()`, `appearanceVariable()`, `appearanceReference()`, `appearanceAttribute` |
 | `src/adaptive.ts` / `src/adaptive.web.ts` | `adaptive(role)`: the Light value on native and in tests; `var(--ks-role, <light>)` on the web |
 | `fonts/` | Bricolage Grotesque, Instrument Sans, DM Mono with their OFL licences (byte-for-byte, see `fonts/README.md`) |
@@ -64,7 +65,7 @@ How it reaches a component, without any component reading the setting:
   re-render. An element inside may name another appearance: `printedSurface()` in `ui` pins a
   subtree to Light (the article's page, a Reel, a yellow continuation surface).
 - **Native and tests.** `adaptive(role)` is the Light value: native chrome is drawn Light, and Talk
-  and rooms follow Appearance through `talkThemes` (sky in Dark, Paper in Light).
+  and rooms follow Appearance through `talkThemes` (sky in Dark, Daylight in Light).
 - **Never compute on an adaptive value.** On the web it is a `var(...)` string. Contrast or colour
   maths (a focus halo, a WebGL colour) take a concrete value: `printed`, `appearancePalettes`,
   `talkThemes`, `space` or `universe`.

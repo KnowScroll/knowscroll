@@ -61,8 +61,10 @@ export interface TalkTheme {
   /** The flash on a jumped-to original; and the outline that replaces it under reduced motion. */
   readonly flash: string;
   readonly focus: string;
-  /** The focus ring that shows on this ground: the `surface` of `useFocusRing`. */
+  /** The focus ring that shows on this ground: the tone of `useFocusRing`. */
   readonly focusTone: 'onDark' | 'onLight';
+  /** What this ground is to a control that stands on it: the `surface` of `Button` and `IconButton`. */
+  readonly surface: 'dark' | 'light';
 }
 
 /** Cobalt's own shade, under a cobalt thing in Daylight, where a black shadow would look dirty. */
@@ -100,6 +102,7 @@ export const talkThemes: Readonly<Record<TalkThemeName, TalkTheme>> = {
     flash: universe.highlight,
     focus: universe.focus,
     focusTone: 'onDark',
+    surface: 'dark',
   },
   daylight: {
     name: 'daylight',
@@ -132,6 +135,7 @@ export const talkThemes: Readonly<Record<TalkThemeName, TalkTheme>> = {
     flash: universe.highlight,
     focus: universe.cobalt,
     focusTone: 'onLight',
+    surface: 'light',
   },
 };
 

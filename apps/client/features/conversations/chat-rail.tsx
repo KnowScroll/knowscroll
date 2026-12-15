@@ -59,6 +59,7 @@ export function ChatRail({
         <Button
           label={`Visit ${peer.displayName}’s universe`}
           variant="space"
+          surface={theme.surface}
           size="sm"
           icon="universe"
           onPress={onVisit}

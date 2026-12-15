@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ThreadEpisode, ThreadParticipant, ThreadPlace } from '@knowscroll/contracts';
+import { universe } from '@knowscroll/design-tokens';
 import { DisplayProvider } from '@knowscroll/ui';
 import { EpisodeList } from './episode-list';
 import { partWorldLook } from './part-world';
@@ -47,6 +48,16 @@ describe('the part worlds in the header', () => {
     expect(face(ravi)).toBeOnTheScreen();
     expect(face(kenji)).toBeOnTheScreen();
     expect(face(asha)).toBeOnTheScreen();
+  });
+
+  it('counts the faces that do not fit, on paper, so the number can be read on any ground', async () => {
+    const meera = person(13, 'Meera');
+    const all = [place(ravi, 1, 'on'), place(kenji, 1, 'on'), place(meera, 1, 'on'), place(asha, 1, 'on', true)];
+    await render(inDisplay(<PartWorlds episodes={episodes} places={all} selected={undefined} />));
+    expect(screen.getByText('+2', { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.getByTestId('more-faces', { includeHiddenElements: true })).toHaveStyle({
+      backgroundColor: universe.paper,
+    });
   });
 
   it('paints each part as a world from its Scroll, and only a part with no Scroll keeps its number', async () => {
