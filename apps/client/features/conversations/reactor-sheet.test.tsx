@@ -42,6 +42,9 @@ describe('who reacted', () => {
     await show(all);
     expect(names()).toEqual(['reactor-you', `reactor-${meera.personId}`, `reactor-${ravi.personId}`]);
     expect(screen.getByRole('togglebutton', { name: 'All, 5' })).toBeOnTheScreen();
+    // What somebody else gave is a picture with a name, not a button.
+    const others = within(screen.getByTestId(`reactor-${ravi.personId}`)).getAllByRole('img');
+    expect(others.map((image) => image.props.accessibilityLabel as string)).toEqual(['Spark', 'Mind blown']);
   });
 
   it('shows only the people behind one kind when it is chosen, and all of them again', async () => {
