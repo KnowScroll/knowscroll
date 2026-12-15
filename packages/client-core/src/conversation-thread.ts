@@ -139,8 +139,9 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
   const sender: OutgoingOwner<MessageBody> = {
     send: ({ commandId, body, replyTo }) =>
       api.send({ version: VERSION, commandId, conversation, body, ...(replyTo === undefined ? {} : { replyTo }) }),
-    changed: (entries) => publish({ outgoing: entries }),
-    accepted: () => catchUp(),
+    // What the chat has already read back is in the chat: it is not shown as being sent as well.
+    changed: () => publish({ outgoing: outgoing.settle(state.messages) }),
+    readOn: () => catchUp(),
     lost: (error) => failed(error),
     refused: () => void load(),
   };

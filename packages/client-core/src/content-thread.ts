@@ -185,8 +185,9 @@ class ContentThreadSession {
           body,
           ...(replyTo === undefined ? {} : { replyTo }),
         }),
-      changed: (entries) => this.publish({ outgoing: entries }),
-      accepted: () => this.catchUp(),
+      // What the chat has already read back is in the chat: it is not shown as being sent as well.
+      changed: () => this.publish({ outgoing: this.outgoing.settle(this.state.messages) }),
+      readOn: () => this.catchUp(),
       lost: (error) => this.failed(error),
       refused: () => void this.load(),
     };

@@ -45,6 +45,9 @@ export function ReactionChips({ reactions, align, onTakeBack, onWho, landing, on
   const before = new Map(drawn.map((reaction) => [reaction.kind, reaction]));
   if (reactions.some(({ kind, count }) => before.get(kind)?.count !== count))
     setDrawn(REACTION_KINDS.flatMap((kind) => now.get(kind) ?? before.get(kind) ?? []));
+  // Somebody else's chip stays in sight while yours flies to it, so it does not pop in again when yours lands.
+  if (landing !== undefined && (now.get(landing)?.count ?? 0) > 1 && !settled.has(landing))
+    setSettled(new Set([...settled, landing]));
   const gone = (kind: ReactionKind) => {
     setDrawn((all) => all.filter((reaction) => reaction.kind !== kind));
     setSettled((all) => new Set([...all].filter((each) => each !== kind)));
@@ -59,7 +62,13 @@ export function ReactionChips({ reactions, align, onTakeBack, onWho, landing, on
         if (kind === landing && shown !== undefined)
           return <KeptPlace key={`${kind}-place`} reaction={shown} onPlace={onPlace} />;
         return (
-          <PopIn key={kind} show={shown !== undefined} arrives={!settled.has(kind)} onGone={() => gone(kind)}>
+          <PopIn
+            key={kind}
+            show={shown !== undefined}
+            arrives={!settled.has(kind)}
+            onGone={() => gone(kind)}
+            testID={`reaction-pop-${kind}`}
+          >
             <Chip reaction={shown ?? reaction} leaving={shown === undefined} onTakeBack={onTakeBack} onWho={onWho} />
           </PopIn>
         );
@@ -127,8 +136,8 @@ function KeptPlace({
   useEffect(() => {
     // A frame later the list has followed its end, so the place is where the chip will be seen.
     const frame = requestAnimationFrame(() =>
-      place.current?.measureInWindow((x, y, width) =>
-        tell({ x: x + (reaction.count > 1 ? 5 : (width - ART) / 2), y: y + (CHIP - ART) / 2, size: ART }),
+      place.current?.measureInWindow((x, y, width, height) =>
+        tell({ x: x + (reaction.count > 1 ? 5 : (width - ART) / 2), y: y + (height - ART) / 2, size: ART }),
       ),
     );
     return () => cancelAnimationFrame(frame);
@@ -161,7 +170,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing[1],
-    height: CHIP,
+    // Taller when the text is: a number at 200 % needs more than 32 px.
+    minHeight: CHIP,
     minWidth: CHIP + 2,
     borderRadius: radius.pill,
   },

@@ -33,6 +33,27 @@ describe('where the hold menu goes', () => {
     expect(held.menuTop).toBe(held.message.top + held.message.maxHeight + 12);
   });
 
+  it('keeps the actions in the window when there is no room for all of it, and says how tall they can be', () => {
+    const sideways = { width: 568, height: 320 };
+    const held = place(theirs(120), { window: sideways });
+    expect(held.menuTop + held.menuHeight).toBeLessThanOrEqual(320 - 12);
+    expect(held.menuHeight).toBeLessThan(156);
+    const tall = place(theirs(300), { window: { width: 320, height: 568 }, menuHeight: 400 });
+    expect(tall.menuTop + tall.menuHeight).toBeLessThanOrEqual(568 - 12);
+    expect(tall.menuHeight).toBeGreaterThanOrEqual(200);
+    expect(place(theirs(400)).menuHeight).toBe(156);
+  });
+
+  it('keeps the actions in the window sideways, on either side', () => {
+    const narrow = { width: 320, height: 568 };
+    const beside = { x: 60, y: 300, width: 120, height: 45 };
+    expect(place(beside, { window: narrow }).menuLeft).toBe(320 - 12 - 270);
+    expect(place({ ...beside, x: 100 }, { window: narrow, align: 'end' }).menuLeft).toBe(12);
+    expect(place(theirs(400)).menuLeft).toBe(16);
+    expect(place(mine(400), { align: 'end' }).menuLeft).toBe(374 - 270);
+    expect(place(theirs(400), { window: { width: 280, height: 568 } }).menuWidth).toBe(280 - 24);
+  });
+
   it('stands on the right for your own message', () => {
     expect(place(mine(400), { align: 'end' }).picker.left).toBe(374 - 306);
   });
@@ -58,9 +79,10 @@ describe('the reaction under a finger', () => {
     expect(reactionAt({ x: middle(index), y: picker.top + 34 }, picker)).toBe(kind);
   });
 
-  it('still counts a little above it, where it lifts to, and a little below, where the finger came from', () => {
+  it('still counts a little above it, where it lifts to, and below it down to the message, never on the message', () => {
     expect(reactionAt({ x: middle(1), y: picker.top - 30 }, picker)).toBe('mind_blown');
-    expect(reactionAt({ x: middle(1), y: picker.top + 68 + 20 }, picker)).toBe('mind_blown');
+    expect(reactionAt({ x: middle(1), y: picker.top + 68 + 11 }, picker)).toBe('mind_blown');
+    expect(reactionAt({ x: middle(1), y: 400 + 5 }, picker)).toBeUndefined();
   });
 
   it('is none away from the five', () => {

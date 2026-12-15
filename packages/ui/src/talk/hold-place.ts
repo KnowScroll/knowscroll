@@ -19,6 +19,8 @@ export const pickerLook = { choice: 54, smallest: 44, between: 4, sides: 10, end
 /** The least space between the menu and the edge of the window, and between its three parts. */
 const edge = 12;
 const apart = 12;
+/** The card with the actions. */
+const menuWide = 270;
 /** What the lifted reaction and its name need above the pill. */
 const headroom = 40;
 
@@ -35,6 +37,10 @@ export interface HoldPlace {
   readonly message: { readonly top: number; readonly maxHeight: number };
   readonly picker: PickerPlace;
   readonly menuTop: number;
+  readonly menuLeft: number;
+  readonly menuWidth: number;
+  /** Less than its own height where the window is too low for all of it: then it scrolls. */
+  readonly menuHeight: number;
 }
 
 const between = (least: number, value: number, most: number): number => Math.max(least, Math.min(value, most));
@@ -66,17 +72,23 @@ export function holdPlace(options: {
 
   const wanted = align === 'start' ? message.x : message.x + message.width - width;
   const left = between(edge, wanted, Math.max(edge, window.width - edge - width));
+  const menuTop = top + maxHeight + apart;
+  const menuWidth = Math.min(menuWide, window.width - 2 * edge);
+  const menuWanted = align === 'start' ? message.x : message.x + message.width - menuWidth;
   return {
     message: { top, maxHeight },
     picker: { left, top: top - apart - height, width, height, size },
-    menuTop: top + maxHeight + apart,
+    menuTop,
+    menuLeft: between(edge, menuWanted, window.width - edge - menuWidth),
+    menuWidth,
+    menuHeight: Math.min(menuHeight, Math.max(smallest, window.height - safe.bottom - edge - menuTop)),
   };
 }
 
-/** The reaction a finger is on. It counts from where a lifted one is drawn down to the message the finger came from. */
+/** The reaction a finger is on. It counts from where a lifted one is drawn down to the message, but not on the message. */
 export function reactionAt(point: Point, picker: PickerPlace): ReactionKind | undefined {
   const { between: gap, sides } = pickerLook;
-  if (point.y < picker.top - headroom || point.y > picker.top + picker.height + 2 * apart) return undefined;
+  if (point.y < picker.top - headroom || point.y >= picker.top + picker.height + apart) return undefined;
   const along = point.x - picker.left - sides + gap / 2;
   return along < 0 ? undefined : REACTION_KINDS[Math.floor(along / (picker.size + gap))];
 }

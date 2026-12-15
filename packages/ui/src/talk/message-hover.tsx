@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, View, type PointerEvent } from 'react-native';
+import { Platform, StyleSheet, View, type PointerEvent } from 'react-native';
 import { spacing } from '@knowscroll/design-tokens';
 import { IconButton } from '../actions/icon-button';
 import { keyboardFocus } from '../display/keyboard-focus';
@@ -29,6 +29,8 @@ export function MessageHover({ side, label, hint, onOptions, menuOpen, testID, c
   const shown = over || focused || menuOpen;
   const button = (
     <View
+      // Out of sight it lets a finger through. (A phone's own screen reader presses it where it is, so there it stays.)
+      pointerEvents={shown || Platform.OS !== 'web' ? 'auto' : 'none'}
       style={[side === 'start' ? styles.after : styles.before, { opacity: shown ? 1 : 0 }]}
       testID={`${testID}-options`}
     >

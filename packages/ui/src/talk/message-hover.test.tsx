@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet, Text } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 import { getAnimatedStyle } from 'react-native-reanimated';
 import { DisplayProvider } from '../display/display';
 import { renderOn } from '../test-support/render';
@@ -38,6 +38,15 @@ describe('MessageHover', () => {
     await renderOn(row());
     await fireEvent(screen.getByTestId('row'), 'pointerEnter', pointer('touch'));
     expect(shown()).toBe(0);
+  });
+
+  it('lets a finger through while it is out of sight, in a browser', async () => {
+    const web = jest.replaceProperty(Platform, 'OS', 'web');
+    await renderOn(row());
+    expect(screen.getByTestId('row-options')).toHaveProp('pointerEvents', 'none');
+    await fireEvent(screen.getByTestId('row'), 'pointerEnter', pointer('mouse'));
+    expect(screen.getByTestId('row-options')).toHaveProp('pointerEvents', 'auto');
+    web.restore();
   });
 
   it('shows it for the keyboard, and while its menu is open', async () => {
