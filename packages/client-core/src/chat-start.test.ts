@@ -5,46 +5,70 @@ import { resendWaiting } from './outgoing-messages';
 import { conversation, peer, talkServer, type Failure } from './test-support/talk-fixture';
 
 const START = '/v1/social/conversations/start';
+const SEND = '/v1/social/conversations/send';
 let counter = 0;
 const newId = () => `0199a000-0000-7000-8000-${(++counter + 9000).toString(16).padStart(12, '0')}`;
 const servers: ReturnType<typeof talkServer>[] = [];
 function setup() {
   const server = talkServer();
   servers.push(server);
-  const start = createChatStart({ scope: server.scope, friend: { person: peer, pairRevision: 3 }, newId });
+  const changed = vi.fn();
+  const start = createChatStart({
+    scope: server.scope,
+    friend: { person: peer, pairRevision: 3 },
+    newId,
+    onTalkChanged: changed,
+  });
   const starts = () => server.requests.filter((request) => request.path === START).map(({ body }) => body['commandId']);
-  return { server, start, starts };
+  return { server, start, starts, changed };
 }
 afterEach(() => {
   for (const server of servers.splice(0)) server.scope.end();
 });
 
 describe('starting a chat with a first message', () => {
-  it('makes the chat and leaves the words for it, which send once when it opens', async () => {
+  it('makes the chat and sends the words at once, whether or not anybody opens it', async () => {
     const { server, start } = setup();
     await expect(start.start('  part 1 dekha?  ')).resolves.toEqual(conversation);
     expect(server.requests.find(({ path }) => path === START)?.body).toMatchObject({
       peerPersonId: peer.personId,
       expectedPairRevision: 3,
     });
-    expect(server.messageCount()).toBe(0);
+    await vi.waitFor(() => expect(server.storedTexts()).toEqual(['part 1 dekha?']));
+    const chat = createConversationThread({ scope: server.scope, conversation, newId });
+    await chat.load();
+    expect(chat.getState().messages).toHaveLength(1);
+    expect(chat.getState().outgoing).toEqual([]);
+  });
+
+  it('sends them once when the chat opens while they are on their way', async () => {
+    const { server, start } = setup();
+    await start.start('hello');
     const chat = createConversationThread({ scope: server.scope, conversation, newId });
     const unsubscribe = chat.subscribe(() => undefined);
     await chat.load();
-    await vi.waitFor(() => expect(server.storedTexts()).toEqual(['part 1 dekha?']));
     await vi.waitFor(() => expect(chat.getState().outgoing).toEqual([]));
+    expect(server.storedTexts()).toEqual(['hello']);
     unsubscribe();
   });
 
-  it('keeps the words while the chat is not open yet, though a read of Talk tries what waits', async () => {
+  it('keeps words that found no connection, and a read of Talk sends them though nobody opened the chat', async () => {
     const { server, start } = setup();
+    server.failNext(SEND, 'network');
     await start.start('hello');
-    const tried = resendWaiting(server.scope).then(() => 'done');
-    const late = new Promise((resolve) => setTimeout(() => resolve('still trying'), 50));
-    await expect(Promise.race([tried, late])).resolves.toBe('done');
-    const chat = createConversationThread({ scope: server.scope, conversation, newId });
-    await chat.load();
-    await vi.waitFor(() => expect(server.storedTexts()).toEqual(['hello']));
+    await vi.waitFor(() => expect(server.requests.filter(({ path }) => path === SEND)).toHaveLength(1));
+    expect(server.storedTexts()).toEqual([]);
+    await resendWaiting(server.scope);
+    expect(server.storedTexts()).toEqual(['hello']);
+    const sent = server.requests.filter(({ path }) => path === SEND).map(({ body }) => body['commandId']);
+    expect(new Set(sent).size).toBe(1);
+  });
+
+  it('says each time that Talk changed: the chat is there, and then its first message', async () => {
+    const { server, start, changed } = setup();
+    await start.start('hello');
+    await vi.waitFor(() => expect(changed).toHaveBeenCalledTimes(2));
+    expect(server.messageCount()).toBe(1);
   });
 
   it('starts one chat for two presses, and nothing for blank words', async () => {
@@ -81,6 +105,14 @@ describe('starting a chat with a first message', () => {
     expect(start.getState()).toBe(state);
     await start.start('hello');
     expect(new Set(starts()).size).toBe(failure === 'unavailable' ? 2 : 1);
+  });
+
+  it('says they can’t be messaged once the friendship is gone, and not only that it didn’t work', async () => {
+    const { server, start } = setup();
+    server.failNext(START, 'stale');
+    server.endFriendship();
+    await start.start('hello');
+    expect(start.getState()).toBe('unavailable');
   });
 
   it('says nothing once the account is gone', async () => {

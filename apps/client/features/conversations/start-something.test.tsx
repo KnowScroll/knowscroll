@@ -16,7 +16,8 @@ jest.mock('../../providers/account-scope', () => ({ useAccountInitial: () => 'A'
 jest.mock('../../platform/command-id', () => ({
   newCommandId: () => jest.requireActual<{ randomUUID: () => string }>('node:crypto').randomUUID(),
 }));
-jest.mock('../rooms/use-room', () => ({ useRoomList: () => ({ items: mockRooms, loading: false, failed: false }) }));
+let mockRoomsRead = { loading: false, failed: false };
+jest.mock('../rooms/use-room', () => ({ useRoomList: () => ({ items: mockRooms, ...mockRoomsRead }) }));
 jest.mock('../rooms/use-matching', () => ({ useMatchingOptIn: () => ({ optIn: mockOptIn, loading: false }) }));
 // The two room sheets have their own tests; here they only have to open, and say that a room was made.
 jest.mock('../rooms/matching-sheet', () => {
@@ -76,6 +77,7 @@ const row = (name: RegExp) => screen.getByRole('button', { name });
 beforeEach(() => {
   mockPush.mockClear();
   mockRooms = [];
+  mockRoomsRead = { loading: false, failed: false };
   mockOptIn = undefined;
 });
 
@@ -85,7 +87,7 @@ describe('Start something', () => {
     for (const name of [
       'Message a friend, Pick a friend and say hello',
       'Start a thread, Read a series with friends, part by part',
-      'New private room, A room only the people you invite can join',
+      'New private room, Only people who are invited can join',
       'Invite a friend to KnowScroll, Send a link to join',
     ])
       expect(screen.getByRole('button', { name })).toBeOnTheScreen();
@@ -108,6 +110,17 @@ describe('Start something', () => {
       await fireEvent.press(meet);
       expect(await screen.findByText('matching sheet')).toBeOnTheScreen();
     }
+    server.scope.end();
+  });
+
+  it.each([
+    { loading: true, failed: false },
+    { loading: false, failed: true },
+  ])('does not offer matching while the rooms are not known: %o', async (read) => {
+    mockOptIn = optIn();
+    mockRoomsRead = read;
+    const server = await open();
+    expect(screen.queryByRole('button', { name: /^Meet people/ })).toBeNull();
     server.scope.end();
   });
 

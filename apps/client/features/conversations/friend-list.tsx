@@ -47,13 +47,14 @@ export function FriendList({ friends, onPick, picked, most = Infinity, onInvite 
   return (
     <View style={styles.list}>
       <CardField icon="search" label="Search your friends" value={search} onChange={setSearch} />
-      {found.length === 0 ? (
-        <View accessibilityLiveRegion="polite" style={styles.none}>
+      <View accessibilityLiveRegion="polite" style={found.length === 0 ? styles.none : null}>
+        {found.length > 0 ? null : (
           <Text variant="bodyS" color={universe.ink2}>
             {`No friend called “${search.trim()}”.`}
           </Text>
-        </View>
-      ) : (
+        )}
+      </View>
+      {found.length === 0 ? null : (
         <View role="list" accessibilityLabel="Your friends">
           {found.map((friend, n) => {
             const { person } = friend;

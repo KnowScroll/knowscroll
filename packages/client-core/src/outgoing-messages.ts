@@ -42,8 +42,8 @@ export interface OutgoingBox<Body> {
   /** The chat was closed. What waits stays. */
   readonly release: (owner: OutgoingOwner<Body>) => void;
   readonly send: (commandId: string, body: Body, replyTo?: string, shows?: EncounterMetadata) => Promise<void>;
-  /** Puts a message here for a chat that is not open yet. It goes by itself once the chat opens. */
-  readonly leave: (commandId: string, body: Body) => void;
+  /** How this conversation sends while nobody has opened it yet. The chat that opens it brings its own way. */
+  readonly sendWith: (send: OutgoingOwner<Body>['send']) => void;
   readonly retry: (commandId: string) => Promise<void>;
   /** Forgets one that did not go. */
   readonly dismiss: (commandId: string) => void;
@@ -121,8 +121,8 @@ function createOutgoingBox<Body>(): OutgoingBox<Body> {
       set([...entries, { ...entry, status: 'sending' }]);
       await attempt({ ...entry, status: 'sending' }, false);
     },
-    leave(commandId, body) {
-      set([...entries, { commandId, body, status: 'waiting' }]);
+    sendWith(given) {
+      send ??= given;
     },
     async retry(commandId) {
       const entry = find(commandId);
@@ -144,7 +144,6 @@ function createOutgoingBox<Body>(): OutgoingBox<Body> {
       return entries;
     },
     async resendWaiting() {
-      // Nothing can go before the chat has been open once: what was left for it waits for that.
       if (resending || send === undefined) return;
       resending = true;
       try {

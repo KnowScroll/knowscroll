@@ -52,9 +52,9 @@ export function useStartSomething(scope: AccountScope): StartSomething {
   /** What comes once the menu has left. */
   const [next, setNext] = useState<Sheet>();
   // Matching is offered to somebody who has not said yes and is in no such room yet (V6_P01). Until the server has said
-  // whether they have, it is not offered: the answer is never guessed.
+  // both, it is not offered: the answer is never guessed, and no row goes away under a finger.
   const inEngineRoom = rooms.items.some((item) => item.room.kind === 'engine' && item.standing !== 'invited');
-  const canMeet = optIn !== undefined && !optIn.enabled && !inEngineRoom;
+  const canMeet = optIn !== undefined && !optIn.enabled && !rooms.loading && !rooms.failed && !inEngineRoom;
   const close = () => setSheet(undefined);
   const after = (which: Sheet) => () => {
     setNext(which);
@@ -71,7 +71,7 @@ export function useStartSomething(scope: AccountScope): StartSomething {
     {
       icon: 'house',
       label: 'New private room',
-      detail: 'A room only the people you invite can join',
+      detail: 'Only people who are invited can join',
       onPress: after('room'),
     },
     ...(canMeet
@@ -92,7 +92,10 @@ export function useStartSomething(scope: AccountScope): StartSomething {
     },
   ];
   return {
-    open: () => setSheet('menu'),
+    open: () => {
+      setNext(undefined);
+      setSheet('menu');
+    },
     messageFriend: () => setSheet('friend'),
     meet: canMeet ? () => setSheet('matching') : undefined,
     sheets: (
@@ -147,6 +150,7 @@ export function StartButton({ start }: { readonly start: StartSomething }) {
       {...focus.props}
       accessibilityRole="button"
       accessibilityLabel="Start something"
+      aria-haspopup="dialog"
       onPress={start.open}
       testID="talk-new"
       style={[styles.plus, focus.style]}

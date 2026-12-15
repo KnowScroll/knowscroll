@@ -16,8 +16,8 @@ import { useReadingWhileInView } from '../../platform/use-reading-while-in-view'
 const POLL_MS = 20_000;
 
 /**
- * Reads Talk's list again when this chat is ahead of it, as after the first message of a new one. A live hint does the
- * same, so there is mostly nothing left to do here. A list that was never read waits for its own screen.
+ * Reads Talk's list again when this chat is ahead of it, as after the first message of a new one: a live hint does the
+ * same, but it can be lost. Once for each new message at most. A list that was never read waits for its own screen.
  */
 function useListKeepsUp(scope: AccountScope, conversationId: string, newest: number): void {
   const client = useQueryClient();

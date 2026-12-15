@@ -519,6 +519,8 @@ they end with the scope. *Implemented; exercised in browsers locally, not yet on
   `undefined` otherwise; `deliveryWord(sequence, peerReadThrough)` turns it into "Sent" or "Seen" for the person's own
   latest message (D-066, D-150). Content threads carry no such state.
 - `waiting-count.ts` (D-505): how many other chats, threads and rooms have something new, from Talk's own lists. Muted ones and the open one don't count.
+- `chat-start.ts` (D-506) makes a chat with a friend from its first message: one start command until it is answered, then the words go through
+  that conversation's box below at once, whether or not a page opens it. `readShareTargets` (`friend-choices.ts`) lists the friends to pick from.
 - `outgoing-messages.ts` (D-504) keeps what the person sent until the chat has read it back in order: one box per conversation
   in the account scope, so what waits outlives the screen. No answer makes a message `waiting`; `resendWaiting(scope)` sends
   each of those once when any read works again. A shared Reel or Scroll waits with what it looks like (`shows`), which is never

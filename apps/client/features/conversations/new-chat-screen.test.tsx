@@ -1,5 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { TALK_QUERY_KEY } from '@knowscroll/client-core';
 import { conversation, id, peer, talkServer } from '@knowscroll/client-core/talk-fixture';
 import { DisplayProvider } from '@knowscroll/ui';
 import { conversationHref } from './conversation-links';
@@ -7,7 +8,11 @@ import { NewChat } from './new-chat-screen';
 
 const START = '/v1/social/conversations/start';
 const mockReplace = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), replace: mockReplace }) }));
+const mockBack = jest.fn();
+let mockCanGoBack = true;
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn(), replace: mockReplace, back: mockBack, canGoBack: () => mockCanGoBack }),
+}));
 jest.mock('../../platform/command-id', () => ({
   newCommandId: () => jest.requireActual<{ randomUUID: () => string }>('node:crypto').randomUUID(),
 }));
@@ -25,7 +30,13 @@ async function open(server = talkServer(), to = peer.personId) {
 }
 const box = () => screen.findByLabelText(`Message ${peer.displayName}`);
 const send = () => fireEvent.press(screen.getByRole('button', { name: 'Send message' }));
-beforeEach(() => mockReplace.mockClear());
+const friendsAgain = (server: ReturnType<typeof talkServer>) =>
+  act(() => server.scope.queryClient.refetchQueries({ queryKey: server.scope.queryKey(TALK_QUERY_KEY, 'friends') }));
+beforeEach(() => {
+  mockReplace.mockClear();
+  mockBack.mockClear();
+  mockCanGoBack = true;
+});
 
 describe('a chat that is not there yet', () => {
   it('says that nothing is made yet, and makes it with the first message', async () => {
@@ -75,6 +86,56 @@ describe('a chat that is not there yet', () => {
     server.peerSays('hi');
     await open(server);
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(conversationHref(conversation)));
+    server.scope.end();
+  });
+
+  it('keeps a message that is half written when the friend writes first, and says so', async () => {
+    const { server, starts } = await open();
+    await fireEvent.changeText(await box(), 'half a tho');
+    server.peerSays('you there?');
+    await friendsAgain(server);
+    expect(
+      await screen.findByText(`${peer.displayName} just wrote to you. You’ll see it when you send this.`),
+    ).toBeOnTheScreen();
+    expect(await box()).toHaveProp('value', 'half a tho');
+    expect(mockReplace).not.toHaveBeenCalled();
+    await send();
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(conversationHref(conversation, { writing: true })));
+    expect(starts()).toHaveLength(1);
+    server.scope.end();
+  });
+
+  it('opens the chat when the friend writes first and nothing is written here yet', async () => {
+    const { server } = await open();
+    await box();
+    server.peerSays('you there?');
+    await friendsAgain(server);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(conversationHref(conversation)));
+    server.scope.end();
+  });
+
+  it('says that it is sending, and stays away when the person has gone somewhere else meanwhile', async () => {
+    const { server } = await open();
+    await fireEvent.changeText(await box(), 'hello');
+    const release = server.holdNext(START);
+    await send();
+    expect(await screen.findByText('Sending…')).toBeOnTheScreen();
+    await screen.unmount();
+    release();
+    await waitFor(() => expect(server.storedTexts()).toEqual(['hello']));
+    expect(mockReplace).not.toHaveBeenCalled();
+    server.scope.end();
+  });
+
+  it('goes back to where the person came from, and to Talk when there is nothing behind it', async () => {
+    const { server } = await open();
+    await box();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to Talk' }));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalled();
+    mockCanGoBack = false;
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to Talk' }));
+    expect(mockReplace).toHaveBeenCalledWith('/conversations');
     server.scope.end();
   });
 
