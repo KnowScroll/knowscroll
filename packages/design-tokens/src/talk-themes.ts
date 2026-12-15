@@ -54,12 +54,25 @@ export interface TalkTheme {
   readonly input: { readonly fill: string; readonly text: string; readonly placeholder: string; readonly edge: string };
   readonly send: { readonly fill: string; readonly glyph: string; readonly shadow: string };
   /** Reaction pills and the long-press menu sit on paper in both themes (T3 kit). */
-  readonly pill: { readonly fill: string; readonly text: string; readonly mine: string; readonly edge: string };
-  readonly menu: { readonly fill: string; readonly text: string; readonly rule: string; readonly danger: string };
+  readonly pill: {
+    readonly fill: string;
+    readonly text: string;
+    readonly mine: string;
+    readonly edge: string;
+    readonly shadow: string;
+  };
+  readonly menu: {
+    readonly fill: string;
+    readonly text: string;
+    readonly rule: string;
+    readonly danger: string;
+    readonly shadow: string;
+  };
   /** Dims the chat while the long-press menu is open. */
   readonly dim: string;
   /** The flash on a jumped-to original; and the outline that replaces it under reduced motion. */
   readonly flash: string;
+  /** The focus ring of a text field, and what is selected. */
   readonly focus: string;
   /** The focus ring that shows on this ground: the tone of `useFocusRing`. */
   readonly focusTone: 'onDark' | 'onLight';
@@ -69,6 +82,14 @@ export interface TalkTheme {
 
 /** Cobalt's own shade, under a cobalt thing in Daylight, where a black shadow would look dirty. */
 const cobaltShadow = '0px 3px 0px 0px #1B2FB8';
+
+/** The hold menu is paper on either ground. */
+const menuPaper = {
+  fill: universe.paper,
+  text: universe.ink,
+  rule: 'rgba(21,48,42,0.14)',
+  danger: '#B23A0B',
+} as const;
 
 export const talkThemes: Readonly<Record<TalkThemeName, TalkTheme>> = {
   sky: {
@@ -96,8 +117,14 @@ export const talkThemes: Readonly<Record<TalkThemeName, TalkTheme>> = {
       edge: 'transparent',
     },
     send: { fill: universe.cobalt, glyph: universe.paper, shadow: universe.shadow.bubbleOwn },
-    pill: { fill: universe.paper, text: universe.ink, mine: universe.cobalt, edge: 'transparent' },
-    menu: { fill: universe.paper, text: universe.ink, rule: 'rgba(21,48,42,0.14)', danger: '#B23A0B' },
+    pill: {
+      fill: universe.paper,
+      text: universe.ink,
+      mine: universe.cobalt,
+      edge: 'transparent',
+      shadow: '0px 3px 0px 0px rgba(0,0,0,0.25)',
+    },
+    menu: { ...menuPaper, shadow: '0px 12px 40px 0px rgba(0,0,0,0.45), 0px 4px 0px 0px rgba(0,0,0,0.20)' },
     dim: 'rgba(2,3,8,0.72)',
     flash: universe.highlight,
     focus: universe.focus,
@@ -129,8 +156,14 @@ export const talkThemes: Readonly<Record<TalkThemeName, TalkTheme>> = {
     bar: { fill: 'rgba(255,255,255,0.72)', edge: 'rgba(255,255,255,0.95)', text: universe.ink },
     input: { fill: '#FFFFFF', text: universe.ink, placeholder: universe.ink2, edge: 'transparent' },
     send: { fill: universe.cobalt, glyph: universe.paper, shadow: cobaltShadow },
-    pill: { fill: '#FFFFFF', text: universe.ink, mine: universe.cobalt, edge: 'rgba(21,48,42,0.16)' },
-    menu: { fill: universe.paper, text: universe.ink, rule: 'rgba(21,48,42,0.14)', danger: '#B23A0B' },
+    pill: {
+      fill: '#FFFFFF',
+      text: universe.ink,
+      mine: universe.cobalt,
+      edge: 'rgba(21,48,42,0.16)',
+      shadow: '0px 2px 0px 0px rgba(21,48,42,0.12), 0px 4px 12px 0px rgba(21,48,42,0.10)',
+    },
+    menu: { ...menuPaper, shadow: '0px 12px 40px 0px rgba(21,48,42,0.22), 0px 4px 0px 0px rgba(21,48,42,0.16)' },
     dim: 'rgba(21,48,42,0.36)',
     flash: universe.highlight,
     focus: universe.cobalt,

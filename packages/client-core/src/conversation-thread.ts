@@ -7,6 +7,8 @@ import type {
 } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
 import { awayAfter, newestSequence, newSinceAfter } from './away-divider';
+import { outgoingFor, resendWaiting, type OutgoingEntry, type OutgoingOwner } from './outgoing-messages';
+import { createReactionWishes, type ReactionWish } from './reaction-wishes';
 import { talkFailure } from './talk-failure';
 
 const VERSION = 'direct-conversation.v1' as const;
@@ -15,22 +17,8 @@ const CHANGES_LIMIT = 50;
 
 export type MessageBody = SendConversationMessage['body'];
 
-/**
- * A message the person has sent that the thread has not yet read back in order.
- * - `sending`: the request is in flight.
- * - `accepted`: the server stored it; it leaves this list when its message arrives in the thread.
- * - `unconfirmed`: no answer came. It may or may not have been stored; retrying sends the identical
- *   command, so it can never appear twice.
- * - `not_sent`: the server refused it.
- */
-export interface OutgoingMessage {
-  readonly commandId: string;
-  readonly body: MessageBody;
-  /** The message this one answers, kept with the command so a retry names the same one. */
-  readonly replyTo?: string;
-  readonly status: 'sending' | 'accepted' | 'unconfirmed' | 'not_sent';
-  readonly sequence?: number;
-}
+/** A message the person has sent that the conversation has not yet read back in order. */
+export type OutgoingMessage = OutgoingEntry<MessageBody>;
 
 export interface ThreadState {
   /** `unavailable`: not a member, blocked or removed; the screen says so without saying why. */
@@ -39,6 +27,8 @@ export interface ThreadState {
   /** Messages the server confirmed, oldest first, tombstones included. */
   readonly messages: readonly ConversationMessage[];
   readonly outgoing: readonly OutgoingMessage[];
+  /** Reactions the person just chose or took back, shown until the message comes back with them. */
+  readonly wishes: readonly ReactionWish[];
   readonly hasOlder: boolean;
   readonly loadingOlder: boolean;
   /** The other person left: the history stays, nothing more can be sent. */
@@ -76,11 +66,14 @@ export interface ThreadController {
   /** Catches up from the last confirmed change, after a hint, a reconnect, a focus or a poll. */
   readonly refresh: () => Promise<void>;
   readonly loadOlder: () => Promise<void>;
-  /** Sends one message once, optionally as a reply; a failed one stays a single bubble until retried or dismissed. */
+  /**
+   * Sends one message once, optionally as a reply. Without a connection it waits and goes once more by itself
+   * (`outgoing-messages.ts`); one that did not go stays a single bubble until it is tried again or removed.
+   */
   readonly send: (body: MessageBody, replyTo?: string) => Promise<void>;
   /**
-   * Puts one of the five reactions on a message, or takes it off, then catches up so the message comes
-   * back with the new count. The wanted state is the command, so pressing twice is harmless.
+   * Puts one of the five reactions on a message, or takes it off. It shows at once (`wishes`) until the message comes
+   * back with the new count. The wanted state is the command, so pressing twice is harmless and the last tap wins.
    */
   readonly react: (messageId: string, kind: MessageReactionKind, present: boolean) => Promise<void>;
   /**
@@ -142,11 +135,22 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
   const { scope, conversation, newId } = options;
   const api = scope.api.conversations;
   const listeners = new Set<() => void>();
+  const outgoing = outgoingFor<MessageBody>(scope, conversation.conversationId);
+  const sender: OutgoingOwner<MessageBody> = {
+    send: ({ commandId, body, replyTo }) =>
+      api.send({ version: VERSION, commandId, conversation, body, ...(replyTo === undefined ? {} : { replyTo }) }),
+    // What the chat has already read back is in the chat: it is not shown as being sent as well.
+    changed: () => publish({ outgoing: outgoing.settle(state.messages) }),
+    readOn: () => catchUp(),
+    lost: (error) => failed(error),
+    refused: () => void load(),
+  };
   let state: ThreadState = {
     phase: 'loading',
     peer: undefined,
     messages: [],
     outgoing: [],
+    wishes: [],
     hasOlder: false,
     loadingOlder: false,
     ended: false,
@@ -158,6 +162,12 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
     lockingChallenge: undefined,
     challengeNotice: undefined,
   };
+  const reactions = createReactionWishes({
+    send: ({ messageId, kind, present }) =>
+      api.react({ version: VERSION, commandId: newId(), conversation, messageId, kind, present }),
+    settled: () => catchUp(),
+    changed: (wishes) => publish({ wishes }),
+  });
   let lostAfter: number | undefined;
   let catchUpCursor: string | undefined;
   let olderCursor: string | undefined;
@@ -172,12 +182,6 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
     if (!scope.active) return;
     state = { ...state, ...patch };
     for (const listener of [...listeners]) listener();
-  }
-
-  /** Drops bubbles whose message has arrived in order. */
-  function settle(messages: readonly ConversationMessage[]): readonly OutgoingMessage[] {
-    const have = new Set(messages.map((message) => message.sequence));
-    return state.outgoing.filter((entry) => entry.sequence === undefined || !have.has(entry.sequence));
   }
 
   function failed(error: unknown): void {
@@ -214,6 +218,7 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
   }
 
   async function load(): Promise<void> {
+    outgoing.own(sender);
     try {
       const snapshot = await api.read({ version: VERSION, readId: newId(), conversation, limit: SNAPSHOT_LIMIT });
       if (snapshot.status === 'unavailable') {
@@ -231,7 +236,7 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
         phase: 'ready',
         peer: snapshot.peer,
         messages: snapshot.messages,
-        outgoing: settle(snapshot.messages),
+        outgoing: outgoing.settle(snapshot.messages),
         hasOlder: olderCursor !== undefined,
         ended: snapshot.ended === true,
         muted: snapshot.own.muted,
@@ -241,6 +246,7 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
         ...newSince,
       });
       void markRead();
+      void resendWaiting(scope);
     } catch (error) {
       failed(error);
     }
@@ -272,7 +278,7 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
         const wasEnded = state.ended;
         publish({
           messages,
-          outgoing: settle(messages),
+          outgoing: outgoing.settle(messages),
           ended: page.ended === true,
           peerReadThrough: page.peerRead?.throughSequence,
           offline: false,
@@ -287,6 +293,7 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
         if (page.continuation.kind === 'caught_up') break;
       }
       void markRead();
+      void resendWaiting(scope);
     } catch (error) {
       failed(error);
     }
@@ -296,7 +303,8 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
   function catchUp(): Promise<void> {
     if (syncing !== undefined) {
       syncAgain = true;
-      return syncing;
+      // Done once that extra round is: what was just sent may be too new for the round already running.
+      return syncing.then(() => syncing);
     }
     syncing = catchUpOnce().finally(() => {
       syncing = undefined;
@@ -342,49 +350,15 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
     return answer.reason === 'recording_paused' ? 'paused' : 'stale';
   }
 
-  const setOutgoing = (commandId: string, patch: Partial<OutgoingMessage>) =>
-    publish({
-      outgoing: state.outgoing.map((entry) => (entry.commandId === commandId ? { ...entry, ...patch } : entry)),
-    });
-
-  async function attempt(commandId: string, body: MessageBody, replyTo: string | undefined): Promise<void> {
-    setOutgoing(commandId, { status: 'sending' });
-    try {
-      const accepted = await api.send({
-        version: VERSION,
-        commandId,
-        conversation,
-        body,
-        ...(replyTo === undefined ? {} : { replyTo }),
-      });
-      setOutgoing(commandId, { status: 'accepted', sequence: accepted.messageSequence });
-    } catch (error) {
-      const kind = talkFailure(error);
-      if (kind === 'ended') return;
-      setOutgoing(commandId, { status: kind === 'offline' ? 'unconfirmed' : 'not_sent' });
-      // A refusal means something changed (left, blocked, withdrawn): read again to find out what.
-      if (kind === 'unavailable') void load();
-      return;
-    }
-    await catchUp();
-  }
-
-  async function sendMessage(body: MessageBody, replyTo: string | undefined): Promise<void> {
-    const commandId = newId();
-    publish({
-      outgoing: [
-        ...state.outgoing,
-        { commandId, body, status: 'sending', ...(replyTo === undefined ? {} : { replyTo }) },
-      ],
-    });
-    await attempt(commandId, body, replyTo);
-  }
-
   return {
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);
-      return () => void listeners.delete(listener);
+      outgoing.own(sender);
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size === 0) outgoing.release(sender);
+      };
     },
     load,
     async refresh() {
@@ -417,24 +391,23 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
         failed(error);
       }
     },
-    send: sendMessage,
+    async send(body, replyTo) {
+      outgoing.own(sender);
+      await outgoing.send(newId(), body, replyTo);
+    },
     async sendWithoutQuote(commandId) {
-      const entry = state.outgoing.find((candidate) => candidate.commandId === commandId);
-      if (entry?.status !== 'not_sent' || entry.replyTo === undefined) return;
-      publish({ outgoing: state.outgoing.filter((candidate) => candidate.commandId !== commandId) });
-      await sendMessage(entry.body, undefined);
+      const body = outgoing.takeRefusedReply(commandId);
+      if (body !== undefined) await outgoing.send(newId(), body);
     },
     async react(messageId, kind, present) {
       try {
-        await api.react({ version: VERSION, commandId: newId(), conversation, messageId, kind, present });
+        await reactions.wish({ messageId, kind, present });
       } catch (error) {
         const failure = talkFailure(error);
         // A refusal means the standing changed (left, blocked, the message went): read again to find out.
         if (failure === 'unavailable') void load();
         else failed(error);
-        return;
       }
-      await catchUp();
     },
     async lockChallenge(messageId, option) {
       if (state.lockingChallenge !== undefined) return;
@@ -466,16 +439,8 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
       // thread is read afresh to show the person's own pick.
       await (outcome === 'kept' ? load() : catchUp());
     },
-    async retry(commandId) {
-      const entry = state.outgoing.find((candidate) => candidate.commandId === commandId);
-      if (entry && (entry.status === 'unconfirmed' || entry.status === 'not_sent'))
-        await attempt(commandId, entry.body, entry.replyTo);
-    },
-    dismiss(commandId) {
-      publish({
-        outgoing: state.outgoing.filter((entry) => entry.commandId !== commandId || entry.status !== 'not_sent'),
-      });
-    },
+    retry: (commandId) => outgoing.retry(commandId),
+    dismiss: (commandId) => outgoing.dismiss(commandId),
     setActive(next) {
       active = next;
       if (next) void markRead();

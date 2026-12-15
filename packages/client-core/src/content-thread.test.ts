@@ -117,10 +117,39 @@ describe('a content thread on the client', () => {
     const controller = createContentThread({ scope, thread, newId });
     await controller.load();
     await controller.send({ kind: 'text', text: 'hello' });
-    expect(controller.getState().outgoing).toMatchObject([{ status: 'unconfirmed' }]);
+    expect(controller.getState().outgoing).toMatchObject([{ status: 'waiting' }]);
     await controller.retry(controller.getState().outgoing[0]!.commandId);
     expect(seen[0]).toBe(seen[1]);
     expect(controller.getState().outgoing).toEqual([]);
+  });
+
+  it('sends a waiting message once, by itself, when a read works again', async () => {
+    const seen: string[] = [];
+    const stored: ThreadMessage[] = [];
+    const scope = scopeOf({
+      read: () => Promise.resolve(readyView(stored)),
+      send: (input: { commandId: string; body: { text: string } }) => {
+        seen.push(input.commandId);
+        if (seen.length === 1) return Promise.reject(new TypeError('fetch failed'));
+        stored.push(text(1, input.body.text));
+        return Promise.resolve({ messageSequence: 1 });
+      },
+      changes: () =>
+        Promise.resolve({
+          status: 'ready',
+          changes: stored.map((message) => ({ changeSequence: message.sequence, message })),
+          continuation: { kind: 'caught_up', cursor: cursor(stored.length) },
+        }),
+    });
+    const controller = createContentThread({ scope, thread, newId });
+    await controller.load();
+    await controller.send({ kind: 'text', text: 'on the train' });
+    expect(controller.getState()).toMatchObject({ offline: true, outgoing: [{ status: 'waiting' }] });
+    await controller.refresh();
+    await vi.waitFor(() => expect(controller.getState().outgoing).toEqual([]));
+    expect(controller.getState().messages).toHaveLength(1);
+    expect(seen).toHaveLength(2);
+    expect(new Set(seen).size).toBe(1);
   });
 
   it('shows only the invitation until the person joins, then reads the thread', async () => {
@@ -336,7 +365,7 @@ describe('a content thread on the client', () => {
     await controller.load();
     await controller.send({ kind: 'text', text: 'part 2 abhi start kiya' }, id(101));
     const [pending] = controller.getState().outgoing;
-    expect(pending).toMatchObject({ status: 'unconfirmed', replyTo: id(101) });
+    expect(pending).toMatchObject({ status: 'waiting', replyTo: id(101) });
     await controller.retry(pending!.commandId);
     const sends = scope.calls
       .filter((call) => call.name === 'send')

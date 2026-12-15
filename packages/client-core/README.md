@@ -518,6 +518,10 @@ they end with the scope. *Implemented; exercised in browsers locally, not yet on
   snapshot and every catch-up page when the server says so (SEEN: both people share it and the conversation stands) and
   `undefined` otherwise; `deliveryWord(sequence, peerReadThrough)` turns it into "Sent" or "Seen" for the person's own
   latest message (D-066, D-150). Content threads carry no such state.
+- `outgoing-messages.ts` (D-504) keeps what the person sent until the chat has read it back in order: one box per conversation
+  in the account scope, so what waits outlives the screen. No answer makes a message `waiting`; `resendWaiting(scope)` sends
+  each of those once when any read works again. `reaction-wishes.ts` keeps what the person just tapped over what the server last
+  said (`state.wishes`), and `shownReactions(message, wishes, ownPersonId)` gives the two together. Direct chats and threads use both.
 - `createShareSession(scope, target, origin)`: lists friends (the roster plus the inbox, to find an open
   conversation), starts a conversation if needed and sends the card for the exact asset revision, with one command
   ID per intent. `copyLink()` creates a public link and returns its URL once; `stopLink()` revokes it.

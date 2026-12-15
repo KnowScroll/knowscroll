@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, type PressableProps, type ViewStyle } from 'react-native';
 import {
   borderWidth,
   content,
@@ -57,7 +57,7 @@ export interface IconButtonProps {
   readonly color?: string;
   readonly testID?: string;
   /** The control gained or lost focus (for a screen that draws it only while it can be found by pointer or keyboard). */
-  readonly onFocus?: () => void;
+  readonly onFocus?: PressableProps['onFocus'];
   readonly onBlur?: () => void;
 }
 
@@ -87,9 +87,9 @@ export function IconButton({
   return (
     <Pressable
       {...focus.props}
-      onFocus={() => {
+      onFocus={(event) => {
         focus.props.onFocus();
-        onFocus?.();
+        onFocus?.(event);
       }}
       onBlur={() => {
         focus.props.onBlur();

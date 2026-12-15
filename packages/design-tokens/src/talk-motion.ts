@@ -41,6 +41,8 @@ export const talkTiming = {
   stagger: 35,
   /** How long a finger rests on a message before its menu opens. */
   hold: 350,
+  /** The yellow ring shows after this much of it: a tap and the start of a scroll are over by then. */
+  holdRing: 60,
   /** The yellow light on a message opened from search: in, stay, out. */
   lightUp: { in: 200, hold: 1000, out: 400 },
 } as const;

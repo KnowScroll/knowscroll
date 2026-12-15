@@ -13,7 +13,7 @@ describe('Talk motion', () => {
       travel: { duration: 520, easing: [0, 0, 0.58, 1] },
       press: { duration: 120, easing: [0.4, 0, 0.2, 1] },
     });
-    expect(talkTiming).toEqual({ stagger: 35, hold: 350, lightUp: { in: 200, hold: 1000, out: 400 } });
+    expect(talkTiming).toEqual({ stagger: 35, hold: 350, holdRing: 60, lightUp: { in: 200, hold: 1000, out: 400 } });
     expect(pressScale).toEqual({ control: 0.92, row: 0.97 });
   });
 

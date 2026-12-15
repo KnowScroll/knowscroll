@@ -240,7 +240,7 @@ export function OutgoingBubble({
         </View>
       ) : (
         <Text variant="monoXs" color={theme.textFaint}>
-          {entry.status === 'sending' ? 'Sending…' : 'Sent'}
+          {entry.status === 'sending' ? 'Sending…' : entry.status === 'waiting' ? 'Waiting to send' : 'Sent'}
         </Text>
       )}
     </View>

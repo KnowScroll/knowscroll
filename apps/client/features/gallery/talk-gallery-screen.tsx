@@ -25,17 +25,21 @@ import {
   FadeIn,
   PopIn,
   PressScale,
+  ReactionChips,
   ReactionGlyph,
+  ReactionPicker,
   REACTION_KINDS,
   REACTION_LABELS,
   SlideIn,
   SwitchRow,
   TalkBubble,
+  TalkButton,
   TalkGround,
   TalkThemeProvider,
   Text,
   Travel,
   useTalkTheme,
+  type ReactionKind,
 } from '@knowscroll/ui';
 import { useDocumentTitle } from '../../platform/document-title';
 import { first } from './gallery-params';
@@ -97,6 +101,45 @@ function Grounds() {
       {(['sky', 'daylight'] as const).map((name) => (
         <TalkThemeProvider key={name} name={name}>
           <Chat name={name} />
+        </TalkThemeProvider>
+      ))}
+    </Section>
+  );
+}
+
+/** The reactions on a message and the pill they are picked from (D-504). */
+function ReactionStates({ name }: { readonly name: TalkThemeName }) {
+  const [given, setGiven] = useState<ReadonlySet<ReactionKind>>(new Set(['heart']));
+  const toggle = (kind: ReactionKind) =>
+    setGiven((now) => new Set(now.has(kind) ? [...now].filter((one) => one !== kind) : [...now, kind]));
+  return (
+    <View style={[styles.chat, styles.states]} testID={`talk-gallery-messages-${name}`}>
+      <TalkGround />
+      <ReactionPicker held={given} onPick={toggle} size={50} nearest="spark" />
+      <ReactionChips
+        reactions={REACTION_KINDS.filter((kind) => kind === 'ha' || given.has(kind)).map((kind) => ({
+          kind,
+          count: kind === 'ha' ? (given.has(kind) ? 3 : 2) : 1,
+          mine: given.has(kind),
+        }))}
+        align="start"
+        onTakeBack={toggle}
+        onWho={() => undefined}
+      />
+      <View style={styles.inRow}>
+        <TalkButton label="Try again" icon="retry" onPress={() => undefined} />
+        <TalkButton label="Remove" quiet onPress={() => undefined} />
+      </View>
+    </View>
+  );
+}
+
+function Messages() {
+  return (
+    <Section title="Messages">
+      {(['sky', 'daylight'] as const).map((name) => (
+        <TalkThemeProvider key={name} name={name}>
+          <ReactionStates name={name} />
         </TalkThemeProvider>
       ))}
     </Section>
@@ -315,6 +358,7 @@ export function TalkGalleryScreen() {
           ))}
         </Section>
         <Grounds />
+        <Messages />
         <Reactions />
         <People />
         <Mentions />
@@ -343,6 +387,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.panel,
     overflow: 'hidden',
   },
+  states: { height: undefined },
   theirs: { alignItems: 'flex-start', gap: spacing[1] },
   mine: { alignItems: 'flex-end' },
   reaction: { alignItems: 'center', gap: spacing[2] },

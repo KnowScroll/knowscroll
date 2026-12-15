@@ -6604,3 +6604,12 @@ Confirmed by: `geography/domain/facet-scrolls.test.ts`, `geography/application/f
 - **Rooms** stand on the same ground in both modes (#666). Their own bubbles, bands and panels change in a later slice or not at all.
 - **Stored choices.** A device that kept the old `talkTheme: 'paper'` still opens in Light.
 - **If we change it.** The sky is three colours in `talk-themes.ts` and one drawing in `talk-ground.tsx`.
+
+## D-504 · 2026-12-16 · Talk v-3: holding a message, reactions, sending, and a message without a connection (#1020, #1025)
+
+**Third slice of Talk & Threads v-3**, in two pull requests. This one has what the messages need and changes one thing people see: what happens to a message without a connection. The next one draws the messages with it.
+
+- **A tap shows at once.** `createReactionWishes` (client-core) keeps what you just chose over what the server last said, asks the server for one thing at a time, and lets the last tap win. If the server says no, the chip goes back.
+- **Without a connection.** A message that gets no answer waits ("Waiting to send"). It goes **once by itself** when a read works again, from any chat and while the app is open (the owner's yes, 15 December). What you write after it waits behind it, so they go in the order you wrote them. If that try has no answer either, it stops and offers to try again, and each press gives it one more try by itself. Every try sends the same command, so a message can't arrive twice. A message the server refused never goes again by itself. Nothing is stored on the device, so closing the app forgets what waits.
+- **The pieces of the hold menu** are in `packages/ui/src/talk` (`HoldLayer`, `HoldRing`, `MessageHover`, `ReactionChips`, `ReactionPicker`, `TalkButton`) and in the Talk gallery. No screen uses them yet.
+- **If we change it.** The times are `talkTiming` in `talk-motion.ts`. The menu is `hold-layer.tsx` and the rule for where it stands is `hold-place.ts`.

@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
-import { useState } from 'react';
+import { createRef, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { getAnimatedStyle } from 'react-native-reanimated';
 import { DisplayProvider } from '../display/display';
 import { renderOn } from '../test-support/render';
-import { FadeIn, lightTick, PopIn, PressScale, SlideIn, Travel } from './index';
+import { FadeIn, lightTick, PopIn, PressScale, Rise, SlideIn, Travel, type RiseHandle } from './index';
 
 jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(), ImpactFeedbackStyle: { Light: 'light' } }));
 
@@ -198,6 +198,25 @@ describe('leaving', () => {
     expect(screen.getByText('hello')).toBeOnTheScreen();
   });
 
+  it.each([false, true])(
+    'is in its place at once when it was already there, and still leaves (reduced: %s)',
+    async (reducedMotion) => {
+      const at = (show: boolean) => (
+        <DisplayProvider value={{ reducedMotion }}>
+          <PopIn arrives={false} show={show} onGone={onGone} testID="piece">
+            <Text>hello</Text>
+          </PopIn>
+        </DisplayProvider>
+      );
+      const { rerender } = await render(at(true));
+      for (const now of await posesOver(48)) expect(now).toEqual(atRest);
+      await rerender(at(false));
+      await pass(600);
+      expect(screen.queryByText('hello')).toBeNull();
+      expect(onGone).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('draws nothing while it has not been shown yet', async () => {
     await renderOn(
       <PopIn show={false}>
@@ -311,6 +330,47 @@ describe('Travel', () => {
     await renderOn(trip);
     expect(screen.getByTestId('piece', { includeHiddenElements: true })).toHaveProp('pointerEvents', 'none');
     expect(screen.queryByText('R')).toBeNull();
+  });
+});
+
+describe('Rise', () => {
+  const list = async (reducedMotion: boolean) => {
+    const handle = createRef<RiseHandle>();
+    await renderOn(
+      <Rise ref={handle} testID="piece">
+        <Text>the chat</Text>
+      </Rise>,
+      { reducedMotion },
+    );
+    return (distance: number) => act(() => handle.current?.makeRoom(distance));
+  };
+
+  it('starts as far down as the new message is tall, and glides up to its place', async () => {
+    const makeRoom = await list(false);
+    expect(pose().y).toBe(0);
+    await makeRoom(48);
+    const heights = (await posesOver(480)).map(({ y }) => y);
+    expect(Math.max(...heights)).toBeGreaterThan(36);
+    expect(Math.max(...heights)).toBeLessThanOrEqual(48);
+    expect(heights.at(-1)).toBe(0);
+  });
+
+  it('adds a second message to the way still to go', async () => {
+    const makeRoom = await list(false);
+    await makeRoom(48);
+    await pass(32);
+    const before = pose().y;
+    await makeRoom(48);
+    await pass(16);
+    expect(pose().y).toBeGreaterThan(before);
+    await pass(600);
+    expect(pose().y).toBe(0);
+  });
+
+  it('does not move when motion is reduced', async () => {
+    const makeRoom = await list(true);
+    await makeRoom(48);
+    for (const { y } of await posesOver(200)) expect(y).toBe(0);
   });
 });
 

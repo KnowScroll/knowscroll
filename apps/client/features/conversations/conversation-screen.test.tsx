@@ -89,17 +89,17 @@ describe('conversation thread screen (labelled in-memory server)', () => {
     await finish(server);
   });
 
-  it('keeps one bubble through a lost answer and a retry, and sends it only once', async () => {
+  it('keeps one bubble through a lost answer, and sends it once by itself when a read works again', async () => {
     const server = talkServer();
     await open(server);
     await screen.findByText('No messages yet. Say hello.');
     server.failNext('/v1/social/conversations/send', 'lost_response');
     await fireEvent.changeText(screen.getByLabelText(`Message ${peer.displayName}`), 'did it arrive?');
     await fireEvent.press(screen.getByRole('button', { name: 'Send message' }));
-    expect(await screen.findByText('Not confirmed')).toBeOnTheScreen();
+    expect(await screen.findByText('Waiting to send')).toBeOnTheScreen();
     expect(screen.getAllByText('did it arrive?')).toHaveLength(1);
-    await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
-    await waitFor(() => expect(screen.queryByText('Not confirmed')).toBeNull());
+    await server.scope.queryClient.refetchQueries();
+    await waitFor(() => expect(screen.queryByText('Waiting to send')).toBeNull());
     expect(screen.getAllByText('did it arrive?')).toHaveLength(1);
     expect(server.storedTexts()).toEqual(['did it arrive?']);
     await finish(server);
