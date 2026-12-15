@@ -108,6 +108,12 @@ export const iconShapes = {
   // Talk (T3): answering a message, and reporting one.
   reply: [path('M9 6L4 11l5 5'), path('M4 11h9a7 7 0 0 1 7 7v1')],
   flag: [path('M5 21V4'), path('M5 4h12l-2.5 4.5L17 13H5')],
+  // Talk v-3: starting a thread, a chat's notifications, and the two ways out of it.
+  branch: [circle(6, 5.5, 2), circle(6, 18.5, 2), circle(18, 8, 2), path('M6 7.5v9M18 10c0 4-4 5-12 6.5')],
+  bell: [path('M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z'), path('M10 20.5a2 2 0 0 0 4 0')],
+  bellOff: [path('M6 16.5V11a6 6 0 0 1 9.3-5M18 10.5v6l1.5 2H8'), path('M10 20.5a2 2 0 0 0 4 0M3.5 3.5l17 17')],
+  leave: [path('M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14'), path('M10 8l-4 4 4 4M6 12h10')],
+  block: [circle(12, 12, 8.5), path('M6 6l12 12')],
   // The Feed's vote (v3 R-8b): up only.
   up: [path('M12 19V6'), path('M6 11.5l6-6 6 6')],
   // The room's channel list (Rooms v6, V5_P02): a channel (#), the Feed, Watch together, a debate and a pin.

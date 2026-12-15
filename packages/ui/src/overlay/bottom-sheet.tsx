@@ -25,7 +25,16 @@ import { useOverlayHistory } from './overlay-history';
  * The dimmed layer behind an overlay. Tapping it closes the overlay; it is not focusable, since
  * the overlay's own Close button and Back / Esc do the same.
  */
-export function Scrim({ onPress, testID }: { onPress: () => void; testID?: string }) {
+export function Scrim({
+  onPress,
+  clear = false,
+  testID,
+}: {
+  onPress: () => void;
+  /** Draws nothing: something else dims the screen. */
+  clear?: boolean;
+  testID?: string;
+}) {
   return (
     <Pressable
       testID={testID}
@@ -33,7 +42,7 @@ export function Scrim({ onPress, testID }: { onPress: () => void; testID?: strin
       accessible={false}
       importantForAccessibility="no"
       focusable={false}
-      style={styles.scrim}
+      style={[styles.scrim, clear ? styles.clear : null]}
     />
   );
 }
@@ -152,6 +161,7 @@ const styles = StyleSheet.create({
     backgroundColor: overlay.scrim,
     zIndex: layer.scrim,
   },
+  clear: { backgroundColor: 'transparent' },
   sheet: {
     zIndex: layer.sheet,
     gap: spacing['3.5'],
