@@ -64,6 +64,7 @@ export {
   type ThreadOptions,
   type ThreadState,
 } from './conversation-thread';
+export { resendWaiting } from './outgoing-messages';
 export {
   capsuleLabel,
   clockTime,

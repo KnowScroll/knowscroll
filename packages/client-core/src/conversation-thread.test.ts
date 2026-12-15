@@ -160,7 +160,7 @@ describe('conversation thread (labelled in-memory server)', () => {
     server.failNext('/v1/social/conversations/send', 'lost_response');
     await thread.send(text('did it arrive?'));
     const [pending] = thread.getState().outgoing;
-    expect(pending?.status).toBe('unconfirmed');
+    expect(pending?.status).toBe('waiting');
     expect(server.storedTexts()).toEqual(['did it arrive?']);
     await thread.retry(pending!.commandId);
     expect(thread.getState().outgoing).toEqual([]);
@@ -188,7 +188,7 @@ describe('conversation thread (labelled in-memory server)', () => {
     server.failNext('/v1/social/conversations/send', 'lost_response');
     await thread.send(text('part 2 abhi start kiya'), original);
     const [pending] = thread.getState().outgoing;
-    expect(pending).toMatchObject({ status: 'unconfirmed', replyTo: original });
+    expect(pending).toMatchObject({ status: 'waiting', replyTo: original });
     await thread.retry(pending!.commandId);
     const sends = server.requests.filter((request) => request.path.endsWith('/conversations/send'));
     expect(sends.map((request) => request.body['replyTo'])).toEqual([original, original]);

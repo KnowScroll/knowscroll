@@ -117,7 +117,7 @@ describe('a content thread on the client', () => {
     const controller = createContentThread({ scope, thread, newId });
     await controller.load();
     await controller.send({ kind: 'text', text: 'hello' });
-    expect(controller.getState().outgoing).toMatchObject([{ status: 'unconfirmed' }]);
+    expect(controller.getState().outgoing).toMatchObject([{ status: 'waiting' }]);
     await controller.retry(controller.getState().outgoing[0]!.commandId);
     expect(seen[0]).toBe(seen[1]);
     expect(controller.getState().outgoing).toEqual([]);
@@ -336,7 +336,7 @@ describe('a content thread on the client', () => {
     await controller.load();
     await controller.send({ kind: 'text', text: 'part 2 abhi start kiya' }, id(101));
     const [pending] = controller.getState().outgoing;
-    expect(pending).toMatchObject({ status: 'unconfirmed', replyTo: id(101) });
+    expect(pending).toMatchObject({ status: 'waiting', replyTo: id(101) });
     await controller.retry(pending!.commandId);
     const sends = scope.calls
       .filter((call) => call.name === 'send')
