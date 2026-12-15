@@ -82,7 +82,13 @@ function SectionLabel({ label }: { readonly label: string }) {
  * The person's threads, then people (direct conversations), then rooms, each group under its own label and newest
  * first (T3). `currentId` marks the conversation or thread open beside the list.
  */
-export function TalkList({ scope, currentId }: { readonly scope: AccountScope; readonly currentId?: string }) {
+export function TalkList({
+  scope,
+  currentId,
+}: {
+  readonly scope: AccountScope;
+  readonly currentId?: string | undefined;
+}) {
   const router = useRouter();
   const inbox = useTalkInbox(scope);
   const threads = useThreadInbox(scope);

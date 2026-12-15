@@ -10,7 +10,13 @@ import { useTalkListLook } from './talk-list-look';
  * with the open one marked. From 1024 px a conversation and a thread both keep it, so moving between them never
  * loses the list.
  */
-export function TalkInboxPane({ scope, currentId }: { readonly scope: AccountScope; readonly currentId: string }) {
+export function TalkInboxPane({
+  scope,
+  currentId,
+}: {
+  readonly scope: AccountScope;
+  readonly currentId?: string | undefined;
+}) {
   const look = useTalkListLook();
   return (
     <View role="complementary" aria-label="Conversations" style={[styles.inbox, { borderRightColor: look.rule }]}>
