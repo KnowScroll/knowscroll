@@ -84,15 +84,12 @@ function tintOnPaper(colour: string, share: number): string {
 
 /**
  * How a mention is drawn inside a message. Solid yellow is only ever you, even in a room whose resident is yellow: a
- * resident is a pale tint with an edge. Inside your own cobalt bubble that edge is paper, because cobalt on cobalt
- * would not show.
+ * resident is a pale tint with an edge in its colour. Inside your own cobalt bubble the tint is left out and the chip is
+ * plain paper, so a pale blue one doesn't look like part of the bubble.
  */
 export function mentionChipOf(who: MentionedOne, onOwnBubble: boolean): MentionChip {
   if (who.kind === 'you') return { fill: youColour.face, text: universe.ink, edge: null };
   if (who.kind === 'person') return { fill: personColourOf(who.personId).face, text: universe.ink, edge: null };
-  return {
-    fill: tintOnPaper(who.colour, residentTint),
-    text: universe.ink,
-    edge: onOwnBubble ? universe.paper : who.colour,
-  };
+  const fill = onOwnBubble ? universe.paper : tintOnPaper(who.colour, residentTint);
+  return { fill, text: universe.ink, edge: who.colour };
 }

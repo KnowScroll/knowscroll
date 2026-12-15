@@ -91,8 +91,12 @@ describe('a mention chip', () => {
     expect(mentionChipOf({ kind: 'resident', colour: '#E8452C' }, false).fill).toBe('#FBDCCE');
   });
 
-  it('has a paper edge for a resident inside your own cobalt bubble', () => {
-    expect(mentionChipOf({ kind: 'resident', colour: '#2C46E8' }, true).edge).toBe(universe.paper);
+  it('is paper with an edge for a resident inside your own cobalt bubble', () => {
+    expect(mentionChipOf({ kind: 'resident', colour: '#FFE44D' }, true)).toEqual({
+      fill: universe.paper,
+      text: universe.ink,
+      edge: '#FFE44D',
+    });
   });
 
   it('can always be read', () => {
