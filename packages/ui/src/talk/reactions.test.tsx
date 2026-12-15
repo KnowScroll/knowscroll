@@ -85,6 +85,11 @@ describe('ReactionChips', () => {
     await render(at([chip('heart', 1, true)], { landing: 'heart', onPlace }));
     expect(screen.getByTestId('reaction-place-heart', { includeHiddenElements: true })).toHaveStyle({ opacity: 0 });
   });
+
+  it('leaves a chip somebody else gave in sight while yours flies to it', async () => {
+    await render(at([chip('heart', 2, true)], { landing: 'heart', onPlace: jest.fn() }));
+    expect(screen.getByTestId('reaction-place-heart', { includeHiddenElements: true })).toHaveStyle({ opacity: 1 });
+  });
 });
 
 describe('ReactionPicker', () => {

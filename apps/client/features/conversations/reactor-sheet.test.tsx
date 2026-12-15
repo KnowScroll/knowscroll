@@ -1,0 +1,67 @@
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import type { ShownReaction } from '@knowscroll/client-core';
+import { DisplayProvider } from '@knowscroll/ui';
+import { ReactorSheet } from './reactor-sheet';
+
+const person = (n: number, displayName: string) => ({
+  kind: 'person' as const,
+  personId: `0199a000-0000-7000-8000-00000000000${String(n)}`,
+  handle: `p${String(n)}`,
+  displayName,
+});
+const elif = person(1, 'Elif');
+const ravi = person(2, 'Ravi Menon');
+const meera = person(3, 'Meera Iyer');
+const all: ShownReaction[] = [
+  { kind: 'spark', mine: false, count: 1, others: [ravi] },
+  { kind: 'mind_blown', mine: true, count: 2, others: [ravi] },
+  { kind: 'heart', mine: true, count: 2, others: [meera] },
+];
+
+const onTakeBack = jest.fn();
+const show = (reactions: ShownReaction[], takeBack: typeof onTakeBack | null = onTakeBack) =>
+  render(
+    <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+      <ReactorSheet visible reactions={reactions} own={elif} onTakeBack={takeBack ?? undefined} onClose={jest.fn()} />
+    </DisplayProvider>,
+  );
+const names = () =>
+  within(screen.getByLabelText('People who reacted'))
+    .getAllByTestId(/^reactor-/)
+    .map((row) => row.props.testID as string);
+beforeEach(() => onTakeBack.mockClear());
+
+describe('who reacted', () => {
+  it('lists each person once, you first, then by name, with everything they gave', async () => {
+    await show(all);
+    expect(names()).toEqual(['reactor-you', `reactor-${meera.personId}`, `reactor-${ravi.personId}`]);
+    expect(screen.getByRole('togglebutton', { name: 'All, 5' })).toBeOnTheScreen();
+  });
+
+  it('shows only the people behind one kind when it is chosen, and all of them again', async () => {
+    await show(all);
+    await fireEvent.press(screen.getByRole('togglebutton', { name: 'Spark, 1' }));
+    expect(names()).toEqual([`reactor-${ravi.personId}`]);
+    await fireEvent.press(screen.getByRole('togglebutton', { name: 'All, 5' }));
+    expect(names()).toHaveLength(3);
+  });
+
+  it('takes back one of your several reactions by its own button', async () => {
+    await show(all);
+    expect(screen.getByText('Tap to take back')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Take back your Heart' }));
+    expect(onTakeBack).toHaveBeenCalledWith('heart');
+  });
+
+  it('makes the whole row the button when you gave only one', async () => {
+    await show([{ kind: 'ha', mine: true, count: 1, others: [] }]);
+    await fireEvent.press(screen.getByText('You'));
+    expect(onTakeBack).toHaveBeenCalledWith('ha');
+  });
+
+  it('offers nothing to take back once the chat has ended', async () => {
+    await show(all, null);
+    expect(screen.queryByText('Tap to take back')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Take back/ })).toBeNull();
+  });
+});

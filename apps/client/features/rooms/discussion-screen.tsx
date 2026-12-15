@@ -29,7 +29,7 @@ import { afterPendingBack } from '../../platform/after-pending-back';
 import { newCommandId } from '../../platform/command-id';
 import { useDocumentTitle } from '../../platform/document-title';
 import { Composer } from '../conversations/composer';
-import { useFollowEnd } from '../conversations/message-list';
+import { useFollowEnd } from '../conversations/use-follow-end';
 import { EpisodeNavigator } from '../threads/episode-navigator';
 import { ShareMomentSheet } from '../threads/share-moment-sheet';
 import { ThreadEncounter } from '../threads/thread-encounter';

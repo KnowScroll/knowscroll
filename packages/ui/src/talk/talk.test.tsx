@@ -4,7 +4,7 @@ import { personColourOf, talkThemes, universe } from '@knowscroll/design-tokens'
 import { expectPressed, renderOn } from '../test-support/render';
 import { REACTION_KINDS, REACTION_LABELS } from './reaction-kinds';
 import { ReactionBar, ReactionPill } from './reaction-pill';
-import { DateCapsule, QuoteStrip, ReplyChip, TalkBubble } from './talk-bubble';
+import { DateCapsule, QuoteStrip, ReplyChip, ReplyGone, TalkBubble } from './talk-bubble';
 import { TalkThemeProvider } from './talk-theme';
 
 describe('TalkBubble', () => {
@@ -156,6 +156,26 @@ describe('ReplyChip', () => {
     await renderOn(<ReplyChip author="Ravi" preview="moon ka bulge" onCancel={onCancel} />);
     expect(screen.getByText('Replying to Ravi')).toBeOnTheScreen();
     expect(screen.getByText('moon ka bulge')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel reply' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ReplyGone', () => {
+  const onSend = jest.fn();
+  const onCancel = jest.fn();
+
+  it('says the message was removed, and sends the words without it', async () => {
+    await renderOn(<ReplyGone onSend={onSend} onCancel={onCancel} />);
+    expect(screen.getByText('The message you answered was removed.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Send without it' }));
+    expect(onSend).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Cancel reply' })).toBeNull();
+  });
+
+  it('can only be put away while there is nothing to send', async () => {
+    await renderOn(<ReplyGone onCancel={onCancel} />);
+    expect(screen.queryByRole('button', { name: 'Send without it' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel reply' }));
     expect(onCancel).toHaveBeenCalledTimes(1);
   });

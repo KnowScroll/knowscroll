@@ -1,24 +1,33 @@
 import { useEffect, useId, useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { layout, radius, spacing } from '@knowscroll/design-tokens';
-import { Icon, ReplyChip, Text, useFocusRing, useTalkTheme, useTypeStyle } from '@knowscroll/ui';
+import {
+  Icon,
+  lightTick,
+  PressScale,
+  ReplyChip,
+  ReplyGone,
+  SlideIn,
+  Text,
+  useFocusRing,
+  useTalkTheme,
+  useTypeStyle,
+} from '@knowscroll/ui';
 import { insertMention, mentionedOption, mentionQuery, optionMatches, type MentionOption } from './mention-input';
 import { MentionPicker } from './mention-picker';
 
 const MAX_LENGTH = 2000;
-const SEND_SIZE = 44;
+/** The box while it holds one line, and the round buttons beside it. */
+const BOX = 46;
 
-/** The message a reply answers, while its chip waits above the box. */
-export interface ReplyTarget {
-  readonly author: string;
-  readonly preview: string;
-}
+/** The message a reply answers, while its chip waits above the box, or that it was removed meanwhile. */
+export type ReplyTarget = { readonly author: string; readonly preview: string } | 'removed';
 
 /**
- * The message box and Send, in the Talk look (T3 kit): a glass bar with a paper field and a cobalt Send
- * that fades to 40 % while empty, never to a pale tint. Enter sends on the web (Shift+Enter is a new line);
+ * The message box and Send, in the Talk look: a glass bar with a paper field and a cobalt Send
+ * that fades to 45 % while empty, never to a pale tint, and shrinks with a light tick when pressed. Enter sends on the web (Shift+Enter is a new line);
  * on a phone the Send button does. A reply waits as a chip above the field, named for who it answers; its
- * ✕, Esc or sending clears it. A blank message is never sent; the text clears only after Send is pressed,
+ * ✕, Esc or sending clears it, and if that message is removed it says so and offers to send without it. A blank message is never sent; the text clears only after Send is pressed,
  * and a failed send stays a bubble in the thread, not text to retype.
  */
 export function Composer({
@@ -77,7 +86,9 @@ export function Composer({
   };
   const text = value.trim();
   const send = () => {
-    if (text !== '') onSend(text);
+    if (text === '') return;
+    lightTick();
+    onSend(text);
   };
   return (
     <View style={[styles.bar, { backgroundColor: theme.bar.fill, borderTopColor: theme.bar.edge }]}>
@@ -95,7 +106,13 @@ export function Composer({
           </View>
         )}
         {replyTo === undefined || onCancelReply === undefined ? null : (
-          <ReplyChip author={replyTo.author} preview={replyTo.preview} onCancel={onCancelReply} />
+          <SlideIn from="bottom">
+            {replyTo === 'removed' ? (
+              <ReplyGone onSend={text === '' ? undefined : send} onCancel={onCancelReply} />
+            ) : (
+              <ReplyChip author={replyTo.author} preview={replyTo.preview} onCancel={onCancelReply} />
+            )}
+          </SlideIn>
         )}
         <View style={styles.row}>
           {onPlus === undefined ? null : (
@@ -183,7 +200,7 @@ export function Composer({
               },
             ]}
           />
-          <Pressable
+          <PressScale
             {...sendFocus.props}
             accessibilityRole="button"
             accessibilityLabel="Send message"
@@ -199,7 +216,7 @@ export function Composer({
             ]}
           >
             <Icon name="send" size={22} color={theme.send.glyph} />
-          </Pressable>
+          </PressScale>
         </View>
       </View>
     </View>
@@ -221,29 +238,27 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing[2] },
   input: {
     flex: 1,
-    minHeight: 48,
+    minHeight: BOX,
     maxHeight: 140,
     borderWidth: 2,
     borderRadius: 24,
     paddingHorizontal: spacing[4],
-    paddingVertical: spacing[3],
+    paddingVertical: 11,
   },
   plus: {
-    width: SEND_SIZE,
-    height: SEND_SIZE,
-    marginBottom: spacing[1],
-    borderRadius: SEND_SIZE / 2,
+    width: BOX,
+    height: BOX,
+    borderRadius: BOX / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   send: {
-    width: SEND_SIZE,
-    height: SEND_SIZE,
-    marginBottom: spacing[1],
-    borderRadius: SEND_SIZE / 2,
+    width: BOX,
+    height: BOX,
+    borderRadius: BOX / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  /** T3 kit: disabled is 40 %, never a pale tint. */
-  sendEmpty: { opacity: 0.4 },
+  /** Disabled is the same cobalt, fainter, never a pale tint. */
+  sendEmpty: { opacity: 0.45 },
 });

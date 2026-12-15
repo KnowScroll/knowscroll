@@ -5,9 +5,11 @@ export {
   DateCapsule,
   QuoteStrip,
   ReplyChip,
+  ReplyGone,
   TalkBubble,
   type QuoteStripProps,
   type ReplyChipProps,
+  type ReplyGoneProps,
   type TalkBubbleProps,
 } from './talk-bubble';
 export { ReactionBar, ReactionPill, type ReactionBarProps, type ReactionPillProps } from './reaction-pill';
@@ -16,6 +18,7 @@ export { ReactionPicker, type ReactionPickerProps } from './reaction-picker';
 export { HoldLayer, type HoldHandle, type HoldLayerProps } from './hold-layer';
 export type { Point, WindowRect } from './hold-place';
 export { HoldRing } from './hold-ring';
+export { TalkButton, type TalkButtonProps } from './talk-button';
 export { MessageHover, type MessageHoverProps } from './message-hover';
 export { MenuList, MenuRow, type MenuRowProps } from './talk-menu';
 export { TalkGround } from './talk-ground';

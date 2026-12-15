@@ -27,7 +27,7 @@ export interface ReactionChipsProps {
   /** One tap on your own takes it off. Absent where nothing can be said any more: a tap then shows who. */
   readonly onTakeBack?: ((kind: ReactionKind) => void) | undefined;
   readonly onWho: () => void;
-  /** The reaction that is still flying here: its place is kept and told, and it is drawn once it has landed. */
+  /** The reaction that is still flying here: its place is told, and a chip nobody else gave is drawn once it has landed. */
   readonly landing?: ReactionKind | undefined;
   readonly onPlace?: ((spot: Spot) => void) | undefined;
 }
@@ -134,7 +134,12 @@ function KeptPlace({
     return () => cancelAnimationFrame(frame);
   }, [reaction.count]);
   return (
-    <View ref={place} collapsable={false} style={styles.place} testID={`reaction-place-${reaction.kind}`}>
+    <View
+      ref={place}
+      collapsable={false}
+      style={{ opacity: reaction.count > 1 ? 1 : 0 }}
+      testID={`reaction-place-${reaction.kind}`}
+    >
       <Chip reaction={reaction} leaving onTakeBack={undefined} onWho={() => undefined} />
     </View>
   );
@@ -161,5 +166,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   counted: { paddingLeft: 5, paddingRight: 10 },
-  place: { opacity: 0 },
 });

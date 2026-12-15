@@ -1,0 +1,163 @@
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, View, type HostInstance, type LayoutChangeEvent } from 'react-native';
+import type { OutgoingMessage, QuotableMessage } from '@knowscroll/client-core';
+import { layout, spacing } from '@knowscroll/design-tokens';
+import { Button, PopIn, Rise, useTalkTheme, type RiseHandle } from '@knowscroll/ui';
+import { ConnectionPill, OutgoingBubble } from './message-views';
+import type { FollowEnd } from './use-follow-end';
+
+/**
+ * The scrolling part of a chat: its messages at the foot, the way to the earlier ones at the top, and the note that there
+ * is no connection. When a message is added while the reader is at the end, the others glide up to make room.
+ */
+export function ChatScroll({
+  end,
+  newest,
+  older,
+  offline,
+  testID,
+  children,
+}: {
+  readonly end: FollowEnd;
+  /** Changes when a message is added at the end, and only then. */
+  readonly newest: string;
+  readonly older: { readonly more: boolean; readonly loading: boolean; readonly load: () => void };
+  readonly offline: boolean;
+  readonly testID: string;
+  readonly children: ReactNode;
+}) {
+  const theme = useTalkTheme();
+  const { ref, onScroll, onContentSizeChange, atEnd } = end;
+  const rise = useRef<RiseHandle>(null);
+  const before = useRef({ height: 0, newest });
+  const onLayout = (event: LayoutChangeEvent) => {
+    const { height } = event.nativeEvent.layout;
+    const last = before.current;
+    before.current = { height, newest };
+    if (last.height > 0 && height > last.height && newest !== last.newest && atEnd())
+      rise.current?.makeRoom(height - last.height);
+  };
+  return (
+    <View style={styles.frame}>
+      <ScrollView
+        ref={ref}
+        style={styles.frame}
+        contentContainerStyle={styles.content}
+        onScroll={onScroll}
+        onContentSizeChange={onContentSizeChange}
+        scrollEventThrottle={100}
+        testID={testID}
+      >
+        {older.more ? (
+          <Button
+            label="Earlier messages"
+            size="sm"
+            variant="space"
+            surface={theme.surface}
+            busy={older.loading}
+            busyLabel="Loading"
+            onPress={older.load}
+          />
+        ) : null}
+        <Rise ref={rise}>
+          <View onLayout={onLayout}>{children}</View>
+        </Rise>
+      </ScrollView>
+      <ConnectionPill show={offline} />
+    </View>
+  );
+}
+
+/** Changes when a message is added at the end: one that arrived, or one just sent. */
+export const newestKey = (
+  messages: readonly { readonly sequence: number }[],
+  outgoing: readonly { readonly commandId: string }[],
+): string => `${String(messages.at(-1)?.sequence ?? 0)}:${String(outgoing.length)}`;
+
+/** Opens the chat on this message, the first new one, if what is new does not fit the window. Once, as the chat opens. */
+export function useOpenAt(
+  end: FollowEnd,
+  rowOf: (sequence: number) => HostInstance | undefined,
+  sequence: number | undefined,
+) {
+  const open = useEffectEvent(() => {
+    const row = sequence === undefined ? undefined : rowOf(sequence);
+    if (row !== undefined) end.openAt(row);
+  });
+  // A child's effect runs before the one in `useFollowEnd` that goes to the end, so that one already knows to stay.
+  useEffect(() => open(), []);
+}
+
+/** What the chat held when it opened, so only what comes later pops in. */
+export function useArrivals(messages: readonly { readonly sequence: number }[], outgoing: readonly OutgoingMessage[]) {
+  const [opened] = useState(() => ({
+    through: messages.at(-1)?.sequence ?? 0,
+    outgoing: new Set(outgoing.map(({ commandId }) => commandId)),
+  }));
+  return {
+    /** A message that came after the chat opened. */
+    isNew: (sequence: number) => sequence > opened.through,
+    /** A message the person sent after the chat opened. */
+    isNewlySent: (commandId: string) => !opened.outgoing.has(commandId),
+  };
+}
+
+/** A friend's new message pops out of its tail. Yours does not: its bubble popped when you sent it. */
+export function Arriving({ when, children }: { readonly when: boolean; readonly children: ReactNode }) {
+  return when ? <PopIn style={styles.fromTheirTail}>{children}</PopIn> : children;
+}
+
+/** The messages that are on their way, after everything that arrived. */
+export function OutgoingList({
+  entries,
+  messages,
+  isNewlySent,
+  onRetry,
+  onDismiss,
+  onSendWithoutQuote,
+}: {
+  readonly entries: readonly OutgoingMessage[];
+  /** What the chat holds, for the words a reply quotes. */
+  readonly messages: readonly QuotableMessage[];
+  readonly isNewlySent: (commandId: string) => boolean;
+  readonly onRetry: (commandId: string) => void;
+  readonly onDismiss: (commandId: string) => void;
+  readonly onSendWithoutQuote: (commandId: string) => void;
+}) {
+  if (entries.length === 0) return null;
+  return (
+    <View role="list" accessibilityLabel="Messages being sent">
+      {entries.map((entry) => (
+        <View key={entry.commandId} role="listitem">
+          <PopIn arrives={isNewlySent(entry.commandId)} style={styles.fromTheBox}>
+            <OutgoingBubble
+              entry={entry}
+              answered={messages.find(({ messageId }) => messageId === entry.replyTo)}
+              onRetry={() => onRetry(entry.commandId)}
+              onDismiss={() => onDismiss(entry.commandId)}
+              onSendWithoutQuote={() => onSendWithoutQuote(entry.commandId)}
+            />
+          </PopIn>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  frame: { flex: 1 },
+  /** Messages keep the reading measure, centred, on wide screens (the multi-pane layout is D01 to D05). */
+  content: {
+    paddingHorizontal: layout.gutter,
+    paddingTop: spacing[4],
+    paddingBottom: spacing[2],
+    flexGrow: 1,
+    justifyContent: 'flex-end',
+    width: '100%',
+    maxWidth: layout.measureDesktop,
+    alignSelf: 'center',
+  },
+  fromTheirTail: { transformOrigin: 'left bottom' },
+  /** From where Send is. */
+  fromTheBox: { transformOrigin: 'right bottom' },
+});

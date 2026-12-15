@@ -8,12 +8,10 @@ import type { Point } from './hold-place';
 /** Wide enough to be seen round a fingertip. */
 const RING = 64;
 const THICK = 4;
-/** A tap and the start of a scroll are over before the ring shows. */
-const WAIT = 60;
 
 /**
- * The yellow ring that fills round a finger resting on a message, so it is clear that something is about to open. It is
- * full when the menu opens (`talkTiming.hold`). Two halves turn out from behind each other, first the right, then the left.
+ * The yellow ring that fills round a finger resting on a message, so it is clear that something is about to open. Drawn
+ * `talkTiming.holdRing` after the finger came down, it is full when the menu opens (`talkTiming.hold`). Two halves turn out from behind each other, first the right, then the left.
  */
 export function HoldRing({ at }: { readonly at: Point }) {
   const { reduced } = useTalkMotion();
@@ -21,7 +19,7 @@ export function HoldRing({ at }: { readonly at: Point }) {
   useEffect(() => {
     if (reduced) return;
     filled.value = withTiming(1, {
-      duration: talkTiming.hold - WAIT,
+      duration: talkTiming.hold - talkTiming.holdRing,
       easing: Easing.linear,
       reduceMotion: ReduceMotion.Never,
     });
@@ -39,7 +37,7 @@ export function HoldRing({ at }: { readonly at: Point }) {
       testID="hold-ring"
       style={[styles.ring, { left: at.x - RING / 2, top: at.y - RING / 2 }]}
     >
-      <FadeIn delay={WAIT} style={styles.whole}>
+      <FadeIn style={styles.whole}>
         <View style={[styles.window, styles.right]}>
           <Animated.View testID="hold-ring-first" style={[styles.turning, styles.fromRight, first]}>
             <View style={[styles.window, styles.left]}>

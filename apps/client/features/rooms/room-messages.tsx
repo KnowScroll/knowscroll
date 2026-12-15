@@ -18,6 +18,7 @@ import {
   roomQuoteView,
   asksAPersonIn,
   sceneQuietWords,
+  shownReactions,
   type AvailableRoomMessage,
   type OutgoingRoomMessage,
   type ReelAsk,
@@ -475,14 +476,12 @@ export function RoomMessages({
   const ground = useListGround(content.paper2);
   const { reducedMotion } = useDisplay();
   const jumper = useMessageJump(scrollRef, reducedMotion);
-  // The pill whose "who reacted" list is open, by message and kind; the list reads the message as it is now.
-  const [who, setWho] = useState<{ readonly messageId: string; readonly kind: MessageReactionKind }>();
-  const whoMessage =
-    who === undefined ? undefined : state.messages.find((message) => message.messageId === who.messageId);
-  const whoReaction =
-    whoMessage?.status === 'available'
-      ? whoMessage.reactions?.find((reaction) => reaction.kind === who?.kind)
-      : undefined;
+  // The message whose "who reacted" list is open; the list reads the message as it is now.
+  const [who, setWho] = useState<string>();
+  const whoMessage = who === undefined ? undefined : state.messages.find((message) => message.messageId === who);
+  const whoReacted = whoMessage?.status === 'available' ? shownReactions(whoMessage, [], ownPersonId) : [];
+  const whoPeople =
+    whoMessage?.status === 'available' ? (whoMessage.reactions ?? []).flatMap(({ people }) => people) : [];
   const jumpTo = (sequence: number) =>
     void jumper.jump(sequence, {
       hasOlder: () => controller.getState().hasOlder,
@@ -668,11 +667,7 @@ export function RoomMessages({
                                     onPress={() =>
                                       onReact?.(message, reaction.kind, !heldReactions(message).has(reaction.kind))
                                     }
-                                    onLongPress={
-                                      onReact === undefined
-                                        ? undefined
-                                        : () => setWho({ messageId: message.messageId, kind: reaction.kind })
-                                    }
+                                    onLongPress={onReact === undefined ? undefined : () => setWho(message.messageId)}
                                   />
                                 ))}
                               </View>
@@ -740,14 +735,14 @@ export function RoomMessages({
       ) : null}
       {footer}
       <ReactorSheet
-        kind={whoReaction === undefined ? undefined : who?.kind}
-        people={whoReaction?.people ?? []}
-        ownPersonId={ownPersonId}
-        mine={whoReaction?.mine === true}
-        onToggle={() => {
-          if (whoMessage?.status === 'available' && who !== undefined)
-            onReact?.(whoMessage, who.kind, whoReaction?.mine !== true);
-        }}
+        visible={whoReacted.length > 0}
+        reactions={whoReacted}
+        own={whoPeople.find((person) => person.personId === ownPersonId)}
+        onTakeBack={
+          onReact === undefined || whoMessage?.status !== 'available'
+            ? undefined
+            : (kind) => onReact(whoMessage, kind, false)
+        }
         onClose={() => setWho(undefined)}
       />
     </ScrollView>

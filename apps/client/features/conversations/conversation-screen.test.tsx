@@ -6,6 +6,7 @@ import { conversation, createdThread, id, peer, talkServer } from '@knowscroll/c
 import { capsuleLabel } from '@knowscroll/client-core';
 import { DisplayProvider } from '@knowscroll/ui';
 import { ConversationScreen } from './conversation-screen';
+import { openMenu, placeViews } from './talk-test-places';
 
 const mockCopy = jest.fn();
 jest.mock('expo-clipboard', () => ({
@@ -55,6 +56,7 @@ async function finish(server: ReturnType<typeof talkServer>) {
   server.scope.end();
 }
 
+beforeEach(placeViews);
 afterEach(() => {
   mockPush.mockClear();
   mockReplace.mockClear();
@@ -89,19 +91,39 @@ describe('conversation thread screen (labelled in-memory server)', () => {
     await finish(server);
   });
 
-  it('keeps one bubble through a lost answer and a retry, and sends it only once', async () => {
+  it('keeps a message that got no answer waiting, and sends it again once by itself', async () => {
     const server = talkServer();
     await open(server);
     await screen.findByText('No messages yet. Say hello.');
     server.failNext('/v1/social/conversations/send', 'lost_response');
     await fireEvent.changeText(screen.getByLabelText(`Message ${peer.displayName}`), 'did it arrive?');
     await fireEvent.press(screen.getByRole('button', { name: 'Send message' }));
-    expect(await screen.findByText('Not confirmed')).toBeOnTheScreen();
-    expect(screen.getAllByText('did it arrive?')).toHaveLength(1);
-    await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
-    await waitFor(() => expect(screen.queryByText('Not confirmed')).toBeNull());
+    expect(await screen.findByText('Waiting to send')).toBeOnTheScreen();
+    expect(screen.getByText('No connection. We’ll send when you’re back.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    // The next read works: the connection is back, and nobody has to press anything.
+    await server.scope.queryClient.refetchQueries();
+    await waitFor(() => expect(screen.queryByText('Waiting to send')).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/^No connection/)).toBeNull());
     expect(screen.getAllByText('did it arrive?')).toHaveLength(1);
     expect(server.storedTexts()).toEqual(['did it arrive?']);
+    await finish(server);
+  });
+
+  it('says it did not send when that one try fails too, and offers Try again and Remove', async () => {
+    const server = talkServer();
+    await open(server);
+    await screen.findByText('No messages yet. Say hello.');
+    for (const _ of [1, 2]) server.failNext('/v1/social/conversations/send', 'network');
+    await fireEvent.changeText(screen.getByLabelText(`Message ${peer.displayName}`), 'the sun does a third');
+    await fireEvent.press(screen.getByRole('button', { name: 'Send message' }));
+    await screen.findByText('Waiting to send');
+    await server.scope.queryClient.refetchQueries();
+    expect(await screen.findByText('Didn’t send.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByText('Didn’t send.')).toBeNull());
+    await waitFor(() => expect(server.storedTexts()).toEqual(['the sun does a third']));
     await finish(server);
   });
 
@@ -135,7 +157,7 @@ describe('conversation thread screen (labelled in-memory server)', () => {
     expect(screen.queryByTestId('away-divider')).toBeNull();
     server.failNext('/v1/social/conversations/changes', 'network');
     await server.scope.queryClient.refetchQueries();
-    expect(await screen.findByText('Reconnecting…')).toBeOnTheScreen();
+    expect(await screen.findByText('No connection. We’ll send when you’re back.')).toBeOnTheScreen();
     server.peerSays('while you were gone');
     await server.scope.queryClient.refetchQueries();
     await screen.findByText('while you were gone');
@@ -220,7 +242,11 @@ describe('conversation thread screen (labelled in-memory server)', () => {
     await screen.findByText('goodbye');
     server.peerLeaves();
     await server.scope.queryClient.refetchQueries();
-    expect(await screen.findByText(`${peer.displayName} left this conversation.`)).toBeOnTheScreen();
+    expect(
+      await screen.findByText(
+        `${peer.displayName} left this chat. You can still read it, but you can’t send anything more.`,
+      ),
+    ).toBeOnTheScreen();
     expect(screen.getByText('goodbye')).toBeOnTheScreen();
     expect(screen.queryByLabelText(`Message ${peer.displayName}`)).toBeNull();
     await finish(server);
@@ -233,7 +259,9 @@ describe('conversation thread screen (labelled in-memory server)', () => {
     await screen.findByText('goodbye');
     server.peerDeletes();
     await server.scope.queryClient.refetchQueries();
-    expect(await screen.findByText('This account was deleted.')).toBeOnTheScreen();
+    expect(
+      await screen.findByText('This account was deleted. You can read it, but you can’t send anything more.'),
+    ).toBeOnTheScreen();
     expect(screen.getByText('goodbye')).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Deleted account' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Conversation options' }));
@@ -318,14 +346,12 @@ describe('conversation thread screen (labelled in-memory server)', () => {
   });
 
   describe('replies, reactions and the message menu', () => {
-    const longPress = (text: string) => fireEvent(screen.getByText(text), 'longPress');
-
-    it('replies from the long-press menu: the chip waits above the box, the reply names its original, and the quote shows', async () => {
+    it('replies from the menu: the chip waits above the box, the reply names its original, and the quote shows', async () => {
       const server = talkServer();
       server.peerSays('who is on part 2?');
       await open(server);
       await screen.findByText('who is on part 2?');
-      await longPress('who is on part 2?');
+      await openMenu('who is on part 2?');
       await fireEvent.press(await screen.findByRole('menuitem', { name: 'Reply' }));
       expect(await screen.findByText(`Replying to ${peer.displayName}`)).toBeOnTheScreen();
       await fireEvent.changeText(screen.getByLabelText(`Message ${peer.displayName}`), 'part 2 abhi start kiya');
@@ -348,7 +374,7 @@ describe('conversation thread screen (labelled in-memory server)', () => {
       server.peerSays('hello');
       await open(server);
       await screen.findByText('hello');
-      await longPress('hello');
+      await openMenu('hello');
       await fireEvent.press(await screen.findByRole('menuitem', { name: 'Reply' }));
       await fireEvent.press(await screen.findByRole('button', { name: 'Cancel reply' }));
       expect(screen.queryByTestId('reply-chip')).toBeNull();
@@ -361,24 +387,24 @@ describe('conversation thread screen (labelled in-memory server)', () => {
       await finish(server);
     });
 
-    it('reacts from the menu, shows the pill with a count, lists who, and takes the reaction back', async () => {
+    it('reacts from the menu, shows the chip with a count, and one tap on it takes yours off (#683)', async () => {
       const server = talkServer();
       server.peerSays('the far side bulges too');
       await open(server);
       await screen.findByText('the far side bulges too');
-      await longPress('the far side bulges too');
+      await openMenu('the far side bulges too');
       await fireEvent.press(await screen.findByRole('togglebutton', { name: 'Heart' }));
       await waitFor(() => expect(server.reactionsOn(1)).toEqual([{ kind: 'heart', by: 'me' }]));
-      const pill = await screen.findByRole('button', { name: 'Heart, 1 person, including you' });
+      expect(await screen.findByRole('button', { name: 'Heart, 1 person, including you' })).toBeOnTheScreen();
       server.peerReacts(1, 'heart');
       await server.scope.queryClient.refetchQueries();
       await fireEvent.press(await screen.findByRole('button', { name: 'Heart, 2 people, including you' }));
-      const who = within(await screen.findByLabelText('People who reacted with Heart'));
-      expect(who.getByText('You')).toBeOnTheScreen();
-      expect(who.getByText(peer.displayName)).toBeOnTheScreen();
-      await fireEvent.press(screen.getByRole('button', { name: 'Take back your Heart' }));
       await waitFor(() => expect(server.reactionsOn(1)).toEqual([{ kind: 'heart', by: 'peer' }]));
-      expect(pill).toBeTruthy();
+      // A tap on somebody else's says who.
+      await fireEvent.press(await screen.findByRole('button', { name: 'Heart, 1 person' }));
+      const who = within(await screen.findByLabelText('People who reacted'));
+      expect(who.getByText(peer.displayName)).toBeOnTheScreen();
+      expect(who.queryByText('You')).toBeNull();
       await finish(server);
     });
 
@@ -387,40 +413,16 @@ describe('conversation thread screen (labelled in-memory server)', () => {
       server.peerSays('hello');
       await open(server);
       await screen.findByText('hello');
-      await longPress('hello');
+      await openMenu('hello');
       await fireEvent.press(await screen.findByRole('menuitem', { name: 'Copy' }));
       expect(mockCopy).toHaveBeenCalledWith('hello');
-      await longPress('hello');
+      // The chat comes back first.
+      await waitFor(() => expect(screen.queryByRole('menuitem', { name: 'Copy' })).toBeNull());
+      await openMenu('hello');
       expect(await screen.findByRole('menuitem', { name: 'Report' })).toBeOnTheScreen();
       await fireEvent.press(screen.getByRole('menuitem', { name: 'Report' }));
       expect(await screen.findByText('Report abuse')).toBeOnTheScreen();
       expect(screen.getByText(new RegExp(peer.displayName + '’s message'))).toBeOnTheScreen();
-      await finish(server);
-    });
-
-    it('swipes right past 60 px to reply, and not for less, or when the finger goes down', async () => {
-      const server = talkServer();
-      server.peerSays('swipe me');
-      await open(server);
-      await screen.findByText('swipe me');
-      const row = screen.getByTestId('message-1');
-      const touch = (x: number, y: number) => ({ nativeEvent: { touches: [{ pageX: x, pageY: y }] } });
-      // Short of the threshold: nothing.
-      await fireEvent(row, 'touchStart', touch(10, 100));
-      await fireEvent(row, 'touchMove', touch(50, 102));
-      await fireEvent(row, 'touchEnd', {});
-      expect(screen.queryByTestId('reply-chip')).toBeNull();
-      // Mostly down: the list scrolls, nothing replies.
-      await fireEvent(row, 'touchStart', touch(10, 100));
-      await fireEvent(row, 'touchMove', touch(80, 190));
-      await fireEvent(row, 'touchEnd', {});
-      expect(screen.queryByTestId('reply-chip')).toBeNull();
-      // Past 60 px and clearly across: the reply chip waits in the box.
-      await fireEvent(row, 'touchStart', touch(10, 100));
-      await fireEvent(row, 'touchMove', touch(40, 101));
-      await fireEvent(row, 'touchMove', touch(80, 103));
-      await fireEvent(row, 'touchEnd', {});
-      expect(await screen.findByText(`Replying to ${peer.displayName}`)).toBeOnTheScreen();
       await finish(server);
     });
 
@@ -447,50 +449,56 @@ describe('conversation thread screen (labelled in-memory server)', () => {
       await screen.findByText('goodbye');
       server.peerLeaves();
       await server.scope.queryClient.refetchQueries();
-      await screen.findByText(`${peer.displayName} left this conversation.`);
-      await longPress('goodbye');
+      await screen.findByText(/left this chat/);
+      await openMenu('goodbye');
       expect(await screen.findByRole('menuitem', { name: 'Copy' })).toBeOnTheScreen();
       expect(screen.queryByRole('menuitem', { name: 'Reply' })).toBeNull();
       expect(screen.queryByRole('togglebutton', { name: 'Heart' })).toBeNull();
       await finish(server);
     });
 
-    it('drops the reply chip when the message it answers is removed meanwhile', async () => {
+    it('says so when the message being answered is removed meanwhile, and sends the words without it', async () => {
       const server = talkServer();
       server.peerSays('soon removed');
       await open(server);
       await screen.findByText('soon removed');
-      await longPress('soon removed');
+      await openMenu('soon removed');
       await fireEvent.press(await screen.findByRole('menuitem', { name: 'Reply' }));
       expect(await screen.findByTestId('reply-chip')).toBeOnTheScreen();
       server.tombstone(1);
       await server.scope.queryClient.refetchQueries();
-      await waitFor(() => expect(screen.queryByTestId('reply-chip')).toBeNull());
+      expect(await screen.findByText('The message you answered was removed.')).toBeOnTheScreen();
+      // Nothing to send yet, so there is only a way to put the note away.
+      expect(screen.queryByRole('button', { name: 'Send without it' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Cancel reply' })).toBeOnTheScreen();
       await fireEvent.changeText(screen.getByLabelText(`Message ${peer.displayName}`), 'a plain one');
-      await fireEvent.press(screen.getByRole('button', { name: 'Send message' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Send without it' }));
       await waitFor(() => expect(server.storedTexts()).toEqual([null, 'a plain one']));
       expect(server.requests.find((request) => request.path.endsWith('/conversations/send'))?.body).not.toHaveProperty(
         'replyTo',
       );
+      await waitFor(() => expect(screen.queryByText('The message you answered was removed.')).toBeNull());
       await finish(server);
     });
 
-    it('offers to send a refused reply without the quote, once the message it answers was removed before it went', async () => {
+    it('offers to send a refused reply without it, once the message it answers was removed before it went', async () => {
       const server = talkServer();
       server.peerSays('soon removed');
       await open(server);
       await screen.findByText('soon removed');
-      await longPress('soon removed');
+      await openMenu('soon removed');
       await fireEvent.press(await screen.findByRole('menuitem', { name: 'Reply' }));
       // The removal has not reached this reader yet when the reply goes.
       server.tombstone(1);
       await fireEvent.changeText(screen.getByLabelText(`Message ${peer.displayName}`), 'part 2 abhi start kiya');
       await fireEvent.press(screen.getByRole('button', { name: 'Send message' }));
-      expect(await screen.findByText('Not sent')).toBeOnTheScreen();
-      await fireEvent.press(await screen.findByRole('button', { name: 'Send without the quote' }));
+      expect(await screen.findByText('The message you answered was removed.')).toBeOnTheScreen();
+      // The same words would be refused again, so Try again is not offered.
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Remove' })).toBeOnTheScreen();
+      await fireEvent.press(screen.getByRole('button', { name: 'Send without it' }));
       await waitFor(() => expect(server.storedTexts()).toEqual([null, 'part 2 abhi start kiya']));
-      await waitFor(() => expect(screen.queryByText('Not sent')).toBeNull());
-      expect(screen.queryByRole('button', { name: 'Send without the quote' })).toBeNull();
+      await waitFor(() => expect(screen.queryByText('The message you answered was removed.')).toBeNull());
       await finish(server);
     });
 
@@ -522,7 +530,7 @@ describe('conversation thread screen (labelled in-memory server)', () => {
     expect(await screen.findByRole('button', { name: 'Watch together' })).toBeOnTheScreen();
     server.peerLeaves();
     await server.scope.queryClient.refetchQueries();
-    await screen.findByText(`${peer.displayName} left this conversation.`);
+    await screen.findByText(/left this chat/);
     expect(screen.queryByRole('button', { name: 'Watch together' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Start a thread' })).toBeNull();
     await finish(server);

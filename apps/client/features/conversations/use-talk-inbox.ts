@@ -4,6 +4,7 @@ import {
   TALK_QUERY_KEY,
   inboxRowView,
   readInboxPage,
+  resendWaiting,
   type AccountScope,
   type InboxPage,
 } from '@knowscroll/client-core';
@@ -39,6 +40,8 @@ export function useTalkInbox(scope: AccountScope | undefined) {
       if (scope === undefined) throw new Error('no scope');
       const page = await readInboxPage(scope, newCommandId, pageParam);
       if (page === 'restart') throw new StaleInboxCursor();
+      // The connection works: whatever waits in any chat goes now, once, though that chat is not open (D-504).
+      void resendWaiting(scope);
       return page;
     },
     getNextPageParam: (last) => last.next,

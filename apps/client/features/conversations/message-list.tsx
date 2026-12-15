@@ -1,15 +1,6 @@
-import { useEffect, useRef, type RefObject } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  type ScrollViewInstance,
-} from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import {
   capsuleLabel,
-  clockTime,
   dayKey,
   deliveryWord,
   endsRun,
@@ -18,24 +9,16 @@ import {
   type ThreadState,
 } from '@knowscroll/client-core';
 import type { ConversationMessage, MessageReactionKind } from '@knowscroll/contracts';
-import { layout, spacing } from '@knowscroll/design-tokens';
-import { Button, DateCapsule, Text, useDisplay, useTalkTheme } from '@knowscroll/ui';
+import { spacing } from '@knowscroll/design-tokens';
+import { DateCapsule, Text, useDisplay, useTalkTheme } from '@knowscroll/ui';
 import { useRecordingPaused } from '../../providers/use-recording-paused';
 import { ChallengeBlock } from './challenge-block';
-import {
-  AwayDivider,
-  ContentCard,
-  firstAwayMessage,
-  NewSinceDivider,
-  OutgoingBubble,
-  RemovedMessage,
-} from './message-views';
+import { Arriving, ChatScroll, newestKey, OutgoingList, useArrivals, useOpenAt } from './chat-scroll';
+import { AwayDivider, ContentCard, firstAwayMessage, NewSinceLine, RemovedMessage, RunTime } from './message-views';
 import { rootOfCard, type ThreadRoot } from './start-thread-sheet';
 import { TalkMessage, type AvailableTalkMessage, type TalkMessageBody } from './talk-message';
+import type { FollowEnd } from './use-follow-end';
 import { useMessageJump } from './use-message-jump';
-
-/** How close to the end still counts as "reading the latest" (px). */
-const NEAR_END = 80;
 
 type Available = Extract<ConversationMessage, { status: 'available' }>;
 
@@ -53,60 +36,9 @@ function dividedByDay(messages: readonly ConversationMessage[]) {
   return groups;
 }
 
-/**
- * Keeps the newest message in view for a reader who is already at the end, and leaves a reader
- * who scrolled up where they are. `changeKey` changes whenever the list grows or first appears;
- * `onContentSizeChange` covers what grows without a new message (a reaction under the newest one, a
- * time line, the reply chip going), so the newest time is never left behind the message box. A list that opens on
- * something above its messages (the room's Now strip) starts at the top, and follows only once the reader reaches the end or sends.
- */
-export function useFollowEnd(changeKey: string, startAtTop = false) {
-  const ref = useRef<ScrollViewInstance>(null);
-  const nearEnd = useRef(!startAtTop);
-  useEffect(() => {
-    if (nearEnd.current) ref.current?.scrollToEnd({ animated: false });
-  }, [changeKey]);
-  return {
-    ref,
-    onContentSizeChange: () => {
-      if (nearEnd.current) ref.current?.scrollToEnd({ animated: false });
-    },
-    onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
-      nearEnd.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - NEAR_END;
-    },
-    /** The person just sent something: follow it to the end. */
-    follow: () => {
-      nearEnd.current = true;
-    },
-  };
-}
-
 /** A message as the grouping into runs sees it; a removed message has none and breaks the run. */
 const stepOf = (message: ConversationMessage | undefined): RunStep | undefined =>
   message?.status === 'available' ? { authorId: message.author.personId, at: new Date(message.recordedAt) } : undefined;
-
-/**
- * The time under the last message of a run, on the side its bubbles sit. Under the person's own latest it
- * adds "Sent", or "Seen" once the other person has read to it and the server says so (SEEN, D-066).
- */
-function RunTime({
-  at,
-  mine,
-  delivery,
-}: {
-  readonly at: Date;
-  readonly mine: boolean;
-  /** Set only under the person's own latest message. */
-  readonly delivery: 'Sent' | 'Seen' | undefined;
-}) {
-  const theme = useTalkTheme();
-  return (
-    <Text variant="monoXs" color={theme.textFaint} align={mine ? 'right' : 'left'} testID="message-time">
-      {delivery === undefined ? clockTime(at) : `${clockTime(at)} · ${delivery}`}
-    </Text>
-  );
-}
 
 /** The reader's own public person ID, which a direct conversation does not carry: it is the author who is not the peer. */
 function ownPersonIdOf(state: ThreadState): string | undefined {
@@ -124,14 +56,10 @@ export interface MessageListProps {
   readonly state: ThreadState;
   readonly controller: ThreadController;
   readonly name: string;
-  /** From `useFollowEnd`: the scroll view's ref and scroll handler. */
-  readonly scrollRef: RefObject<ScrollViewInstance | null>;
-  readonly onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
-  /** From `useFollowEnd`: keeps the end in view when the content grows. */
-  readonly onContentSizeChange?: (() => void) | undefined;
+  readonly end: FollowEnd;
   /** Reports another person's message. */
   readonly onReport: (message: Available) => void;
-  /** Starts a reply to a message (the chip waits in the message box). */
+  /** Starts a reply to a message (the chip waits above the message box). */
   readonly onReply: (message: AvailableTalkMessage) => void;
   /** Starts a thread about a shared card with the other person. Absent once the conversation ended. */
   readonly onWatchTogether?: ((root: ThreadRoot) => void) | undefined;
@@ -141,93 +69,69 @@ export interface MessageListProps {
  * The messages by day, in the Talk look: a capsule for every day, bubbles in runs with the time under the
  * last of each (and Sent or Seen under the person's own latest), and the ones still being sent. A reply
  * quotes its original and jumps to it; a message can be replied to, reacted to, copied and reported
- * (`TalkMessage`).
+ * (`TalkMessage`). What arrives while the chat is open pops in (D-504).
  */
-export function MessageList({
-  state,
-  controller,
-  name,
-  scrollRef,
-  onScroll,
-  onContentSizeChange,
-  onReport,
-  onReply,
-  onWatchTogether,
-}: MessageListProps) {
+export function MessageList({ state, controller, name, end, onReport, onReply, onWatchTogether }: MessageListProps) {
   const theme = useTalkTheme();
   const recordingPaused = useRecordingPaused();
   const { reducedMotion } = useDisplay();
-  const jumper = useMessageJump(scrollRef, reducedMotion);
+  const { messages, outgoing } = state;
+  const jumper = useMessageJump(end.ref, reducedMotion);
+  const { isNew, isNewlySent } = useArrivals(messages, outgoing);
   const mineOf = (message: ConversationMessage) =>
     message.status === 'available' && message.author.personId !== state.peer?.personId;
-  const lastMineSequence = [...state.messages].reverse().find(mineOf)?.sequence;
+  const lastMineSequence = [...messages].reverse().find(mineOf)?.sequence;
   const ownPersonId = ownPersonIdOf(state);
   const now = new Date();
-  const awayFrom = firstAwayMessage(state.messages, state.awayAfterSequence);
-  const newSinceFrom = firstAwayMessage(state.messages, state.newSinceSequence);
+  const awayFrom = firstAwayMessage(messages, state.awayAfterSequence);
+  const newSinceFrom = firstAwayMessage(messages, state.newSinceSequence);
+  useOpenAt(end, jumper.rowOf, newSinceFrom);
   const jump = (sequence: number) =>
     void jumper.jump(sequence, { hasOlder: () => controller.getState().hasOlder, loadOlder: controller.loadOlder });
   const react = (message: AvailableTalkMessage, kind: MessageReactionKind, present: boolean) =>
     void controller.react(message.messageId, kind, present);
   return (
-    <ScrollView
-      ref={scrollRef}
-      style={styles.list}
-      contentContainerStyle={styles.listContent}
-      onScroll={onScroll}
-      onContentSizeChange={onContentSizeChange}
-      scrollEventThrottle={100}
+    <ChatScroll
+      end={end}
+      newest={newestKey(messages, outgoing)}
+      older={{ more: state.hasOlder, loading: state.loadingOlder, load: () => void controller.loadOlder() }}
+      offline={state.offline}
       testID="conversation-messages"
     >
-      {state.hasOlder ? (
-        <Button
-          label="Earlier messages"
-          size="sm"
-          variant="space"
-          surface={theme.surface}
-          busy={state.loadingOlder}
-          busyLabel="Loading"
-          onPress={() => void controller.loadOlder()}
-        />
-      ) : null}
-      {state.messages.length === 0 && state.outgoing.length === 0 ? (
+      {messages.length === 0 && outgoing.length === 0 ? (
         <Text variant="meta" color={theme.textQuiet} align="center">
           No messages yet. Say hello.
         </Text>
       ) : null}
-      <View style={styles.messages}>
-        {dividedByDay(state.messages).map((group) => (
-          <View key={group.key + String(group.items[0]?.sequence)} style={styles.messages}>
-            <DateCapsule label={capsuleLabel(group.at, now)} />
-            <View
-              role="list"
-              accessibilityLabel={`Messages with ${name}, ${capsuleLabel(group.at, now)}`}
-              style={styles.messages}
-            >
-              {group.items.map((message, index) => {
-                const mine = mineOf(message);
-                const step = stepOf(message);
-                const lastOfRun = step !== undefined && endsRun(step, stepOf(group.items[index + 1]));
-                return (
-                  <View
-                    key={message.sequence}
-                    ref={jumper.register(message.sequence)}
-                    collapsable={false}
-                    role="listitem"
-                    style={styles.item}
-                  >
-                    {message.sequence === newSinceFrom ? <NewSinceDivider /> : null}
-                    {message.sequence === awayFrom ? <AwayDivider /> : null}
-                    {message.status === 'unavailable' ? (
-                      <RemovedMessage mine={mine} />
-                    ) : (
+      {dividedByDay(messages).map((group) => (
+        <View key={group.key + String(group.items[0]?.sequence)}>
+          <DateCapsule label={capsuleLabel(group.at, now)} />
+          <View role="list" accessibilityLabel={`Messages with ${name}, ${capsuleLabel(group.at, now)}`}>
+            {group.items.map((message, index) => {
+              const mine = mineOf(message);
+              const step = stepOf(message);
+              const lastOfRun = step !== undefined && endsRun(step, stepOf(group.items[index + 1]));
+              return (
+                <View
+                  key={message.sequence}
+                  ref={jumper.register(message.sequence)}
+                  collapsable={false}
+                  role="listitem"
+                  style={styles.item}
+                >
+                  {message.sequence === newSinceFrom ? <NewSinceLine /> : null}
+                  {message.sequence === awayFrom ? <AwayDivider /> : null}
+                  {message.status === 'unavailable' ? (
+                    <RemovedMessage mine={mine} />
+                  ) : (
+                    <Arriving when={!mine && isNew(message.sequence)}>
                       <TalkMessage
                         message={message}
-                        all={state.messages}
+                        all={messages}
+                        wishes={state.wishes}
                         mine={mine}
-                        tail={lastOfRun}
                         ownPersonId={ownPersonId}
-                        flash={jumper.lit === message.sequence ? jumper.flash : undefined}
+                        lit={jumper.lit === message.sequence}
                         open={!state.ended}
                         body={bodyOf(message, onWatchTogether, state, controller, recordingPaused)}
                         onReply={onReply}
@@ -235,40 +139,34 @@ export function MessageList({
                         onReport={mine ? undefined : () => onReport(message)}
                         onJump={jump}
                       />
-                    )}
-                    {lastOfRun && step !== undefined ? (
-                      <RunTime
-                        at={step.at}
-                        mine={mine}
-                        delivery={
-                          mine && message.sequence === lastMineSequence && state.outgoing.length === 0
-                            ? deliveryWord(message.sequence, state.peerReadThrough)
-                            : undefined
-                        }
-                      />
-                    ) : null}
-                  </View>
-                );
-              })}
-            </View>
+                    </Arriving>
+                  )}
+                  {lastOfRun && step !== undefined ? (
+                    <RunTime
+                      at={step.at}
+                      mine={mine}
+                      delivery={
+                        mine && message.sequence === lastMineSequence && outgoing.length === 0
+                          ? deliveryWord(message.sequence, state.peerReadThrough)
+                          : undefined
+                      }
+                    />
+                  ) : null}
+                </View>
+              );
+            })}
           </View>
-        ))}
-        {state.outgoing.length === 0 ? null : (
-          <View role="list" accessibilityLabel="Messages being sent" style={styles.messages}>
-            {state.outgoing.map((entry) => (
-              <View key={entry.commandId} role="listitem">
-                <OutgoingBubble
-                  entry={entry}
-                  onRetry={() => void controller.retry(entry.commandId)}
-                  onDismiss={() => controller.dismiss(entry.commandId)}
-                  onSendWithoutQuote={() => void controller.sendWithoutQuote(entry.commandId)}
-                />
-              </View>
-            ))}
-          </View>
-        )}
-      </View>
-    </ScrollView>
+        </View>
+      ))}
+      <OutgoingList
+        entries={outgoing}
+        messages={messages}
+        isNewlySent={isNewlySent}
+        onRetry={(commandId) => void controller.retry(commandId)}
+        onDismiss={controller.dismiss}
+        onSendWithoutQuote={(commandId) => void controller.sendWithoutQuote(commandId)}
+      />
+    </ChatScroll>
   );
 }
 
@@ -308,18 +206,4 @@ function bodyOf(
   };
 }
 
-const styles = StyleSheet.create({
-  list: { flex: 1 },
-  /** Messages keep the reading measure, centred, on wide screens (the multi-pane layout is D01 to D05). */
-  listContent: {
-    padding: layout.gutter,
-    gap: spacing[3],
-    flexGrow: 1,
-    justifyContent: 'flex-end',
-    width: '100%',
-    maxWidth: layout.measureDesktop,
-    alignSelf: 'center',
-  },
-  messages: { gap: spacing[3] },
-  item: { gap: spacing[1] },
-});
+const styles = StyleSheet.create({ item: { marginTop: spacing[1] } });

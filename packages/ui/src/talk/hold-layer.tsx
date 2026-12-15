@@ -19,11 +19,13 @@ const USUAL_MENU = 156;
 /** How much a held message grows. */
 const LIFT = 0.04;
 
-/** For the finger that is still down from holding the message: it never touches the layer itself. */
+/** For the message that is held: its finger is still down and never touches the layer itself. */
 export interface HoldHandle {
   readonly moveTo: (point: Point) => void;
   /** It lifted: the reaction it was on is picked. Anywhere else the menu stays open. */
   readonly letGo: () => void;
+  /** An action was done: the chat comes back, then `onClose` is called. */
+  readonly leave: () => void;
 }
 
 export interface HoldLayerProps {
@@ -43,7 +45,8 @@ export interface HoldLayerProps {
   readonly onPick?: ((kind: ReactionKind) => void) | undefined;
   /** Where the picked reaction lands, once its chip has a place. */
   readonly landing?: Spot | undefined;
-  /** Esc, Back, a tap on the dimmed chat, a reaction that has landed. An action closes it by taking `at` away. */
+  /** Esc, Back, a tap on the dimmed chat, a reaction that has landed. An action that opens
+   *  something else closes it at once by taking `at` away. */
   readonly onClose: () => void;
   /** The actions: a `MenuList`. */
   readonly children: ReactNode;
@@ -103,6 +106,7 @@ function Held({
       setOver(undefined);
       if (over !== undefined) pick(over);
     },
+    leave,
   }));
 
   /** The dimmed chat is clear again. A flight still under way closes the menu itself when it lands. */

@@ -1,60 +1,206 @@
-import { StyleSheet, View } from 'react-native';
-import { reactorNames } from '@knowscroll/client-core';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import type { ShownReaction } from '@knowscroll/client-core';
 import type { MessageReactionKind, PublicPersonRef } from '@knowscroll/contracts';
-import { content, spacing } from '@knowscroll/design-tokens';
-import { BottomSheet, Button, REACTION_LABELS, ReactionGlyph, Text } from '@knowscroll/ui';
+import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
+import { BottomSheet, REACTION_LABELS, ReactionGlyph, Text, toggleSemantics, useFocusRing } from '@knowscroll/ui';
+import { PersonAvatar } from './person-avatar';
+
+const ART = 26;
+
+/** One person and everything they gave this message. */
+interface Reactor {
+  readonly person: PublicPersonRef;
+  readonly you: boolean;
+  readonly kinds: readonly MessageReactionKind[];
+}
+
+const nameless: PublicPersonRef = { kind: 'person', personId: '', handle: '', displayName: 'You' };
+
+/** Each person once: you first, then the others by name. Kinds stay in the order of the five. */
+function reactorsOf(reactions: readonly ShownReaction[], own: PublicPersonRef | undefined): Reactor[] {
+  const kindsOf = (has: (reaction: ShownReaction) => boolean) => reactions.filter(has).map(({ kind }) => kind);
+  const others = new Map(reactions.flatMap((reaction) => reaction.others).map((person) => [person.personId, person]));
+  const mine = kindsOf((reaction) => reaction.mine);
+  return [
+    ...(mine.length === 0 ? [] : [{ person: own ?? nameless, you: true, kinds: mine }]),
+    ...[...others.values()]
+      .sort((a, b) => a.displayName.localeCompare(b.displayName))
+      .map((person) => ({
+        person,
+        you: false,
+        kinds: kindsOf((reaction) => reaction.others.some(({ personId }) => personId === person.personId)),
+      })),
+  ];
+}
 
 /**
- * "Tap to see who" (T3 kit): the people behind one reaction on one message, "You" first, and one
- * button to add yours or take it back. It names only the people the reader may see (the server left out
- * anyone they blocked) and carries no time.
+ * Who reacted to a message: everyone, or the people behind one kind. It names only the people the reader may see (the
+ * server left out anyone they blocked) and carries no time. Your own row takes yours back.
  */
 export function ReactorSheet({
-  kind,
-  people,
-  ownPersonId,
-  mine,
-  onToggle,
+  visible,
+  reactions,
+  own,
+  onTakeBack,
   onClose,
 }: {
-  readonly kind: MessageReactionKind | undefined;
-  readonly people: readonly PublicPersonRef[];
-  readonly ownPersonId: string | undefined;
-  readonly mine: boolean;
-  readonly onToggle: () => void;
+  readonly visible: boolean;
+  readonly reactions: readonly ShownReaction[];
+  /** The reader, for the letter on their face. A chat they never wrote in does not hold it yet. */
+  readonly own: PublicPersonRef | undefined;
+  /** Absent where nothing can be said any more. */
+  readonly onTakeBack: ((kind: MessageReactionKind) => void) | undefined;
   readonly onClose: () => void;
 }) {
-  const label = kind === undefined ? '' : REACTION_LABELS[kind];
+  const [picked, setPicked] = useState<MessageReactionKind | undefined>(undefined);
+  // The last one of the chosen kind may be taken back while the sheet is open.
+  const only = reactions.some(({ kind }) => kind === picked) ? picked : undefined;
+  const shown = only === undefined ? reactions : reactions.filter(({ kind }) => kind === only);
+  const total = reactions.reduce((sum, { count }) => sum + count, 0);
   return (
-    <BottomSheet visible={kind !== undefined} title={`${label} · ${String(people.length)}`} onClose={onClose}>
-      <View style={styles.body}>
-        <View role="list" accessibilityLabel={`People who reacted with ${label}`} style={styles.people}>
-          {reactorNames(people, ownPersonId).map((name, index) => (
-            <View key={`${name}-${String(index)}`} role="listitem" style={styles.person}>
-              {kind === undefined ? null : <ReactionGlyph kind={kind} size={20} />}
-              <Text variant="ui" color={content.ink}>
-                {name}
-              </Text>
-            </View>
-          ))}
-        </View>
-        <Button
-          label={mine ? `Take back your ${label}` : `Add your ${label}`}
-          variant={mine ? 'default' : 'primary'}
-          fullWidth
-          onPress={() => {
-            onToggle();
-            onClose();
-          }}
-          testID="reactor-toggle"
-        />
+    <BottomSheet visible={visible} title="Reactions" onClose={onClose}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.filters}
+        contentContainerStyle={styles.filterRow}
+      >
+        <Filter label="All" count={total} chosen={only === undefined} onPress={() => setPicked(undefined)} />
+        {reactions.map(({ kind, count }) => (
+          <Filter key={kind} kind={kind} count={count} chosen={only === kind} onPress={() => setPicked(kind)} />
+        ))}
+      </ScrollView>
+      <View role="list" accessibilityLabel="People who reacted" style={styles.people}>
+        {reactorsOf(shown, own).map((reactor, index) => (
+          <View
+            key={reactor.you ? 'you' : reactor.person.personId}
+            role="listitem"
+            testID={reactor.you ? 'reactor-you' : `reactor-${reactor.person.personId}`}
+            style={index === 0 ? null : styles.rule}
+          >
+            <ReactorRow reactor={reactor} onTakeBack={reactor.you ? onTakeBack : undefined} />
+          </View>
+        ))}
       </View>
     </BottomSheet>
   );
 }
 
+function Filter({
+  kind,
+  label,
+  count,
+  chosen,
+  onPress,
+}: {
+  readonly kind?: MessageReactionKind;
+  readonly label?: string;
+  readonly count: number;
+  readonly chosen: boolean;
+  readonly onPress: () => void;
+}) {
+  const focus = useFocusRing('onLight');
+  const ink = chosen ? content.paper : content.ink;
+  return (
+    <Pressable
+      {...focus.props}
+      {...toggleSemantics(chosen)}
+      accessibilityLabel={`${kind === undefined ? 'All' : REACTION_LABELS[kind]}, ${String(count)}`}
+      onPress={onPress}
+      style={[styles.filter, { backgroundColor: chosen ? content.ink : content.paper2 }, focus.style]}
+    >
+      {kind === undefined ? null : <ReactionGlyph kind={kind} size={ART - 2} />}
+      <Text variant="uiS" color={ink}>
+        {label === undefined ? String(count) : `${label} ${String(count)}`}
+      </Text>
+    </Pressable>
+  );
+}
+
+function ReactorRow({
+  reactor: { person, you, kinds },
+  onTakeBack,
+}: {
+  readonly reactor: Reactor;
+  readonly onTakeBack: ((kind: MessageReactionKind) => void) | undefined;
+}) {
+  const focus = useFocusRing('onLight');
+  const [first, ...more] = kinds;
+  const words = (
+    <>
+      <PersonAvatar person={person} you={you} size={40} />
+      <View style={styles.words}>
+        <Text variant="ui" color={content.ink} numberOfLines={1}>
+          {you ? 'You' : person.displayName}
+        </Text>
+        {onTakeBack === undefined ? null : (
+          <Text variant="meta" color={content.ink2}>
+            Tap to take back
+          </Text>
+        )}
+      </View>
+    </>
+  );
+  // One reaction: the whole row is its button. Several: each is its own, so it is clear which one goes.
+  if (onTakeBack !== undefined && first !== undefined && more.length === 0)
+    return (
+      <Pressable
+        {...focus.props}
+        accessibilityRole="button"
+        accessibilityLabel={`Take back your ${REACTION_LABELS[first]}`}
+        onPress={() => onTakeBack(first)}
+        style={[styles.person, focus.style]}
+      >
+        {words}
+        <ReactionGlyph kind={first} size={ART} />
+      </Pressable>
+    );
+  return (
+    <View style={styles.person}>
+      {words}
+      {kinds.map((kind) =>
+        onTakeBack === undefined ? (
+          <View key={kind} accessible accessibilityLabel={REACTION_LABELS[kind]}>
+            <ReactionGlyph kind={kind} size={ART} />
+          </View>
+        ) : (
+          <TakeBack key={kind} kind={kind} onPress={() => onTakeBack(kind)} />
+        ),
+      )}
+    </View>
+  );
+}
+
+function TakeBack({ kind, onPress }: { readonly kind: MessageReactionKind; readonly onPress: () => void }) {
+  const focus = useFocusRing('onLight');
+  return (
+    <Pressable
+      {...focus.props}
+      accessibilityRole="button"
+      accessibilityLabel={`Take back your ${REACTION_LABELS[kind]}`}
+      onPress={onPress}
+      style={[styles.takeBack, focus.style]}
+    >
+      <ReactionGlyph kind={kind} size={ART} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  body: { gap: spacing[3], paddingBottom: spacing[2] },
-  people: { gap: spacing[2] },
-  person: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], minHeight: 44 },
+  filters: { flexGrow: 0, flexShrink: 0 },
+  filterRow: { gap: spacing[2], paddingVertical: spacing[1] },
+  filter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[1],
+    height: 44,
+    paddingHorizontal: spacing[4],
+    borderRadius: radius.pill,
+  },
+  people: { paddingTop: spacing[2], paddingBottom: spacing[2] },
+  rule: { borderTopWidth: borderWidth.hairline, borderTopColor: content.rule },
+  person: { flexDirection: 'row', alignItems: 'center', gap: spacing['1.5'], minHeight: 64, borderRadius: radius.md },
+  words: { flex: 1, minWidth: 0, marginLeft: spacing['1.5'] },
+  takeBack: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
 });

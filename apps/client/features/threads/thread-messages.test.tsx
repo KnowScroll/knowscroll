@@ -1,10 +1,11 @@
-import { createRef } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ScenarioCard, ThreadMessage } from '@knowscroll/contracts';
 import type { ContentThreadController, ContentThreadState } from '@knowscroll/client-core';
 import { personColourOf, talkThemes } from '@knowscroll/design-tokens';
 import { DisplayProvider, TalkThemeProvider } from '@knowscroll/ui';
 import { MadeToOrderContext, type MadeToOrderState } from '../../providers/made-to-order';
+import { placeViews } from '../conversations/talk-test-places';
+import type { FollowEnd } from '../conversations/use-follow-end';
 import { ThreadMessages } from './thread-messages';
 
 /**
@@ -64,7 +65,19 @@ const state = {
   sequence: 'single',
   hasOlder: false,
   loadingOlder: false,
+  wishes: [],
 } as unknown as ContentThreadState;
+
+const atEnd: FollowEnd = {
+  ref: { current: null },
+  onScroll: jest.fn(),
+  onContentSizeChange: jest.fn(),
+  follow: jest.fn(),
+  atEnd: () => true,
+  openAt: jest.fn(),
+};
+
+beforeEach(placeViews);
 
 async function show(value: MadeToOrderState, theme: 'sky' | 'daylight' = 'sky', extra: object = {}) {
   const onAsk = jest.fn();
@@ -77,8 +90,7 @@ async function show(value: MadeToOrderState, theme: 'sky' | 'daylight' = 'sky', 
             controller={{} as ContentThreadController}
             ownPersonId={asha.personId}
             episodes={[]}
-            scrollRef={createRef()}
-            onScroll={jest.fn()}
+            end={atEnd}
             onOpenSnippet={jest.fn()}
             branches={[branch]}
             openedBranches={[]}
@@ -102,7 +114,7 @@ describe('a thread and the made-to-order switch', () => {
     expect(screen.getByText('What happens at ten times the traffic?')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'What if…' }));
     expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({ sequence: 2 }), 'what_if');
-    await fireEvent(screen.getByTestId('bubble-1'), 'longPress');
+    await fireEvent(screen.getByTestId('bubble-1'), 'keyDown', { key: 'e', preventDefault: jest.fn() });
     expect(screen.getByTestId('menu-what-if')).toBeOnTheScreen();
     expect(screen.getByTestId('menu-perspective')).toBeOnTheScreen();
   });
@@ -113,7 +125,7 @@ describe('a thread and the made-to-order switch', () => {
       expect(screen.queryByText('What happens at ten times the traffic?')).toBeNull();
       expect(screen.queryByRole('button', { name: 'What if…' })).toBeNull();
       expect(screen.getByText('Why does it cost so much?')).toBeOnTheScreen();
-      await fireEvent(screen.getByTestId('bubble-1'), 'longPress');
+      await fireEvent(screen.getByTestId('bubble-1'), 'keyDown', { key: 'e', preventDefault: jest.fn() });
       expect(screen.getByTestId('menu-copy')).toBeOnTheScreen();
       expect(screen.queryByTestId('menu-what-if')).toBeNull();
       expect(screen.queryByTestId('menu-perspective')).toBeNull();

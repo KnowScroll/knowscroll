@@ -1,31 +1,36 @@
 import * as Clipboard from 'expo-clipboard';
-import { useState, type ReactNode } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Platform, StyleSheet, View, type HostInstance } from 'react-native';
 import {
   capsuleLabel,
   clockTime,
-  heldReactions,
-  messagePreview,
   quoteView,
+  shownReactions,
   type QuotableMessage,
+  type ReactionWish,
 } from '@knowscroll/client-core';
-import type { MessageReactionKind } from '@knowscroll/contracts';
-import { spacing } from '@knowscroll/design-tokens';
+import type { MessageReactionKind, PublicPersonRef } from '@knowscroll/contracts';
+import { radius, spacing } from '@knowscroll/design-tokens';
 import {
+  HoldLayer,
+  HoldRing,
   Icon,
-  IconButton,
   MenuList,
   MenuRow,
+  MessageHover,
   QuoteStrip,
-  ReactionBar,
-  ReactionPill,
+  ReactionChips,
   Text,
   TalkBubble,
-  TalkMenu,
   useDisplay,
   useTalkTheme,
+  type HoldHandle,
+  type Spot,
+  type WindowRect,
 } from '@knowscroll/ui';
+import { useChatColumn } from './chat-column';
 import { ReactorSheet } from './reactor-sheet';
+import { useHold } from './use-hold';
 import { useSwipeToReply } from './use-swipe-reply';
 
 /** One message that is not removed: what the quote, the reactions and the menu are built from. */
@@ -42,11 +47,12 @@ export interface TalkMessageProps {
   readonly mine: boolean;
   /** More than one friend talks here (a thread), so in Daylight a friend's bubble has their own colour. */
   readonly group?: boolean;
-  /** The last message of a run carries the bubble's tail. */
-  readonly tail: boolean;
-  /** The reader's public person ID, for "You" in the list of who reacted. */
+  /** The reader's public person ID, for "You" in a quote and in the list of who reacted. */
   readonly ownPersonId: string | undefined;
-  readonly flash: 'fill' | 'outline' | undefined;
+  /** What the reader just chose and the server has not answered yet: it shows at once. */
+  readonly wishes: readonly ReactionWish[];
+  /** It was just jumped to: a yellow light stands round it for a moment. */
+  readonly lit: boolean;
   /** False once the conversation has ended: it can still be read, nothing more can be said or reacted. */
   readonly open: boolean;
   readonly body: TalkMessageBody;
@@ -65,63 +71,104 @@ const copyTextOf = (message: AvailableTalkMessage): string => {
   return words.trim();
 };
 
-/** A right-click on the web opens the same menu as a long press; elsewhere there is no such click. */
-function contextMenuProps(open: () => void): object {
-  if (Platform.OS !== 'web') return {};
-  return {
-    onContextMenu: (event: { preventDefault?: () => void }) => {
-      event.preventDefault?.();
-      open();
-    },
-  };
+/** Words can be selected with a mouse. Under a finger that would fight with holding the message, which has Copy. */
+const canSelect = (): boolean =>
+  Platform.OS === 'web' && typeof window.matchMedia === 'function' && window.matchMedia('(hover: hover)').matches;
+
+/** Who the reader is, from anything the chat holds of them. */
+function ownRef(all: readonly QuotableMessage[], ownPersonId: string | undefined): PublicPersonRef | undefined {
+  for (const message of all) {
+    if (message.status !== 'available') continue;
+    if (message.author.personId === ownPersonId) return message.author;
+    for (const reaction of message.reactions ?? [])
+      for (const person of reaction.people) if (person.personId === ownPersonId) return person;
+  }
+  return undefined;
+}
+
+/** A card's copy in the hold menu: it can be seen, and nothing in it can be used or is read out a second time. */
+function Still({ children }: { readonly children: ReactNode }) {
+  const view = useRef<HostInstance>(null);
+  useEffect(() => {
+    if (Platform.OS === 'web' && view.current !== null) (view.current as unknown as HTMLElement).inert = true;
+  }, []);
+  return (
+    <View ref={view} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {children}
+    </View>
+  );
+}
+
+/** The open menu: where the message was when it opened, and the chat's column if it does not fill the window. */
+interface Held {
+  readonly at: WindowRect;
+  readonly column: WindowRect | undefined;
 }
 
 /**
- * One message in Talk (T3 kit): the bubble with its quote and reactions, and every way to act on it. A
- * swipe right (touch only), the R key and the Reply row ask to reply; a long press, a right-click, the ⋯ button, the E
- * key and a screen reader's custom actions open the menu with the five reactions, Reply, Copy and Report.
- * The quote button jumps to the original. Reacting and replying never record anything about what the
- * reader has seen.
+ * One message in Talk: the bubble with its quote and reactions, and every way to act on it. Holding it, a right-click,
+ * the ⋯ button, the E key and a screen reader's custom actions open the menu with the five reactions, Reply, Copy and
+ * Report; a finger can slide on to a reaction without lifting. A swipe right (touch only), the R key and the Reply row ask
+ * to reply. One tap on your own reaction takes it off, a tap on anybody else's says who (D-504). The quote jumps to the
+ * original. Reacting and replying never record anything about what the reader has seen.
  */
 export function TalkMessage(props: TalkMessageProps) {
-  const {
-    message,
-    all,
-    mine,
-    group = false,
-    tail,
-    ownPersonId,
-    flash,
-    open,
-    body,
-    onReply,
-    onReact,
-    onReport,
-    onJump,
-  } = props;
+  const { message, all, mine, group = false, ownPersonId, wishes, lit, open, body } = props;
+  const { onReply, onReact, onReport, onJump } = props;
   const theme = useTalkTheme();
   const { reducedMotion } = useDisplay();
-  const [menu, setMenu] = useState(false);
-  const [who, setWho] = useState<MessageReactionKind | undefined>(undefined);
-  const [optionsShown, setOptionsShown] = useState(false);
+  const column = useChatColumn();
+  const place = useRef<HostInstance>(null);
+  const menu = useRef<HoldHandle>(null);
+  const [held, setHeld] = useState<Held | undefined>(undefined);
+  const [landing, setLanding] = useState<{ kind: MessageReactionKind; spot?: Spot } | undefined>(undefined);
+  const [who, setWho] = useState(false);
+
+  const openMenu = () =>
+    place.current?.measureInWindow((x, y, width, height) => {
+      const at = { x, y, width, height };
+      const chat = column?.current;
+      if (chat === undefined || chat === null) setHeld({ at, column: undefined });
+      else
+        chat.measureInWindow((left, top, wide, tall) =>
+          setHeld({ at, column: { x: left, y: top, width: wide, height: tall } }),
+        );
+    });
+  /** A right-click on the web opens the same menu as holding; elsewhere there is no such click. */
+  const rightClick: object =
+    Platform.OS !== 'web'
+      ? {}
+      : {
+          onContextMenu: (event: { preventDefault: () => void }) => {
+            event.preventDefault();
+            openMenu();
+          },
+        };
+  const closeMenu = () => {
+    setHeld(undefined);
+    setLanding(undefined);
+  };
+  const hold = useHold({ target: place, menu, onHold: openMenu });
   const swipe = useSwipeToReply({ enabled: open, reducedMotion, onReply: () => onReply(message) });
+
   const quote = message.replyTo === undefined ? undefined : quoteView(message.replyTo, all, ownPersonId);
-  const held = heldReactions(message);
+  const reactions = shownReactions(message, wishes, ownPersonId);
+  const given = new Set(reactions.filter((reaction) => reaction.mine).map(({ kind }) => kind));
+  if (who && reactions.length === 0) setWho(false);
   const by = group ? message.author.personId : undefined;
-  const reactions = message.reactions ?? [];
   const copyText = copyTextOf(message);
-  const isText = body.kind === 'text';
   const name = mine ? 'You' : message.author.displayName;
   const at = new Date(message.recordedAt);
   const spoken = `${name}, ${capsuleLabel(at, new Date())} ${clockTime(at)}`;
-  const showOptions = Platform.OS === 'web' || !isText;
 
-  const close = () => setMenu(false);
-  const jump = quote === undefined || quote.author === undefined ? undefined : () => onJump(quote.sequence);
-  const reply = () => {
-    close();
-    onReply(message);
+  const react = (kind: MessageReactionKind) => {
+    const present = !given.has(kind);
+    if (present && !reducedMotion) setLanding({ kind });
+    onReact(message, kind, present);
   };
+  const takeBack = open ? (kind: MessageReactionKind) => onReact(message, kind, false) : undefined;
+  const copy = () => void Clipboard.setStringAsync(copyText);
+  const jump = quote === undefined || quote.author === undefined ? undefined : () => onJump(quote.sequence);
   const actions = [
     ...(open ? [{ name: 'reply', label: 'Reply' }] : []),
     ...(open ? [{ name: 'react', label: 'React' }] : []),
@@ -130,9 +177,9 @@ export function TalkMessage(props: TalkMessageProps) {
     ...(jump === undefined ? [] : [{ name: 'original', label: 'Go to the original message' }]),
   ];
   const act = (action: string) => {
-    if (action === 'reply') reply();
-    else if (action === 'react') setMenu(true);
-    else if (action === 'copy') void Clipboard.setStringAsync(copyText);
+    if (action === 'reply') onReply(message);
+    else if (action === 'react') openMenu();
+    else if (action === 'copy') copy();
     else if (action === 'report') onReport?.(message);
     else if (action === 'original') jump?.();
   };
@@ -149,65 +196,80 @@ export function TalkMessage(props: TalkMessageProps) {
     const letter = key.key?.toLowerCase();
     if (letter === 'r' && open) {
       key.preventDefault?.();
-      reply();
+      onReply(message);
     } else if (letter === 'e' || key.key === 'ContextMenu' || (key.shiftKey === true && key.key === 'F10')) {
       key.preventDefault?.();
-      setMenu(true);
+      openMenu();
     }
   };
 
-  const quoted =
-    quote === undefined ? null : (
-      <QuoteStrip
-        onOwnBubble={mine}
-        author={quote.author}
-        preview={quote.preview}
-        onJump={jump}
-        onLongPress={() => setMenu(true)}
-      />
-    );
-  const content =
-    body.kind === 'text' ? (
-      <View
-        accessible={Platform.OS !== 'web'}
-        accessibilityLabel={`${spoken}: ${body.text}`}
-        accessibilityActions={actions}
-        onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
-      >
-        <TalkBubble mine={mine} by={by} tail={tail} flash={flash} testID={`bubble-${String(message.sequence)}`}>
+  /** The message itself. `copied` is the one lifted out of the chat by the menu: its quote does not jump. */
+  const draw = (copied: boolean) => {
+    const quoted =
+      quote === undefined ? null : (
+        <QuoteStrip
+          onOwnBubble={mine}
+          author={quote.author}
+          preview={quote.preview}
+          onJump={copied ? undefined : jump}
+          // Holding the quote holds the message; without this, letting go would also jump.
+          onLongPress={() => undefined}
+        />
+      );
+    if (body.kind === 'text')
+      return (
+        <TalkBubble
+          mine={mine}
+          by={by}
+          lit={lit && !copied}
+          testID={copied ? 'held-message' : `bubble-${String(message.sequence)}`}
+        >
           {quoted}
-          <Text variant="bubble" color={mine ? theme.bubbleOwn.text : theme.bubbleOther.text} selectable>
+          <Text
+            variant="bubble"
+            color={mine ? theme.bubbleOwn.text : theme.bubbleOther.text}
+            selectable={!copied && canSelect()}
+          >
             {body.text}
           </Text>
         </TalkBubble>
-      </View>
-    ) : (
+      );
+    return (
       <View style={styles.card}>
         {quoted === null ? null : (
           <TalkBubble mine={mine} by={by} tail={false}>
             {quoted}
           </TalkBubble>
         )}
-        {body.node}
+        {copied ? <Still>{body.node}</Still> : body.node}
       </View>
     );
+  };
 
-  const options = showOptions ? (
-    <View style={{ opacity: optionsShown ? 1 : 0 }}>
-      <IconButton
-        icon="more"
-        label={`Options for ${mine ? 'your' : `${message.author.displayName}’s`} message`}
-        accessibilityHint={open ? 'Reply with R, react with E' : 'React with E'}
-        variant="plain"
-        size={44}
-        color={theme.textQuiet}
-        onPress={() => setMenu(true)}
-        onFocus={() => setOptionsShown(true)}
-        onBlur={() => setOptionsShown(false)}
-        testID={`message-options-${String(message.sequence)}`}
-      />
+  const placed = (
+    <View
+      ref={place}
+      collapsable={false}
+      {...hold.handlers}
+      {...rightClick}
+      style={[styles.place, held === undefined ? null : styles.lifted]}
+      testID={`message-place-${String(message.sequence)}`}
+    >
+      {body.kind === 'text' ? (
+        <View
+          accessible={Platform.OS !== 'web'}
+          accessibilityLabel={`${spoken}: ${body.text}`}
+          accessibilityActions={actions}
+          onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
+        >
+          {draw(false)}
+        </View>
+      ) : (
+        draw(false)
+      )}
+      {hold.ring === undefined ? null : <HoldRing at={hold.ring} />}
     </View>
-  ) : null;
+  );
 
   return (
     <View
@@ -216,112 +278,127 @@ export function TalkMessage(props: TalkMessageProps) {
       {...swipe.handlers}
       onKeyDown={onKeyDown}
     >
-      <Animated.View pointerEvents="none" style={[styles.arrow, { opacity: swipe.arrow }]}>
-        <Icon name="reply" size={22} color={theme.textQuiet} />
+      <Animated.View
+        pointerEvents="none"
+        testID="reply-arrow"
+        aria-hidden
+        style={[
+          styles.arrow,
+          swipe.caught
+            ? { backgroundColor: theme.pill.fill, borderColor: theme.pill.fill }
+            : { backgroundColor: theme.bar.fill, borderColor: theme.bar.edge },
+          { opacity: swipe.arrow },
+        ]}
+      >
+        <Icon name="reply" size={18} color={swipe.caught ? theme.pill.text : theme.bar.text} />
       </Animated.View>
       <Animated.View style={[styles.slide, mine ? styles.end : styles.start, swipe.slide]}>
-        <View style={[styles.line, mine ? styles.end : styles.start]}>
-          {mine ? options : null}
-          <Pressable
-            accessible={false}
-            focusable={false}
-            onLongPress={() => setMenu(true)}
-            delayLongPress={400}
-            {...contextMenuProps(() => setMenu(true))}
-            onHoverIn={() => setOptionsShown(true)}
-            onHoverOut={() => setOptionsShown(false)}
-            style={[styles.body, mine ? styles.alignEnd : styles.alignStart]}
+        {/* A phone's screen reader has every action on the words themselves; a card has no words, so there it keeps ⋯. */}
+        {Platform.OS === 'web' || body.kind === 'card' ? (
+          <MessageHover
+            side={mine ? 'end' : 'start'}
+            label={`Options for ${mine ? 'your' : `${message.author.displayName}’s`} message`}
+            hint={open ? 'Reply with R, react with E' : undefined}
+            onOptions={openMenu}
+            menuOpen={held !== undefined}
+            testID={`message-hover-${String(message.sequence)}`}
           >
-            {content}
-            {reactions.length === 0 ? null : (
-              <View style={styles.pills} testID={`reactions-${String(message.sequence)}`}>
-                {reactions.map((reaction) => (
-                  <ReactionPill
-                    key={reaction.kind}
-                    kind={reaction.kind}
-                    count={reaction.people.length}
-                    mine={reaction.mine}
-                    onPress={() => setWho(reaction.kind)}
-                  />
-                ))}
-              </View>
-            )}
-          </Pressable>
-          {mine ? null : options}
-        </View>
+            {placed}
+          </MessageHover>
+        ) : (
+          placed
+        )}
+        <ReactionChips
+          reactions={reactions}
+          align={mine ? 'end' : 'start'}
+          onTakeBack={takeBack}
+          onWho={() => setWho(true)}
+          landing={landing?.kind}
+          onPlace={(spot) => setLanding((now) => (now === undefined ? undefined : { ...now, spot }))}
+        />
       </Animated.View>
-      <TalkMenu
-        visible={menu}
+      <HoldLayer
+        ref={menu}
+        at={held?.at}
+        column={held?.column}
         title="Message options"
-        onClose={close}
-        echoAlign={mine ? 'end' : 'start'}
-        echo={
-          <TalkBubble mine={mine} by={by} tail>
-            <Text variant="bubble" color={mine ? theme.bubbleOwn.text : theme.bubbleOther.text} numberOfLines={6}>
-              {isText ? body.text : messagePreview(message) || 'A shared Reel or Scroll'}
-            </Text>
-          </TalkBubble>
-        }
+        align={mine ? 'end' : 'start'}
+        message={draw(true)}
+        held={open ? given : undefined}
+        onPick={open ? react : undefined}
+        landing={landing?.spot}
+        onClose={closeMenu}
       >
-        {open ? (
-          <ReactionBar
-            held={held}
-            onPick={(kind) => {
-              close();
-              onReact(message, kind, !held.has(kind));
-            }}
-          />
-        ) : null}
         <MenuList>
-          {open ? <MenuRow icon="reply" label="Reply" keyHint="R" onPress={reply} testID="menu-reply" /> : null}
+          {open ? (
+            <MenuRow
+              icon="reply"
+              label="Reply"
+              keyHint="R"
+              onPress={() => {
+                menu.current?.leave();
+                onReply(message);
+              }}
+              testID="menu-reply"
+            />
+          ) : null}
           {copyText === '' ? null : (
             <MenuRow
               icon="copy"
               label="Copy"
               onPress={() => {
-                close();
-                void Clipboard.setStringAsync(copyText);
+                menu.current?.leave();
+                copy();
               }}
               testID="menu-copy"
             />
           )}
-          {props.extraRows?.(close)}
+          {props.extraRows?.(closeMenu)}
           {onReport === undefined ? null : (
             <MenuRow
               icon="flag"
               label="Report"
               danger
               onPress={() => {
-                close();
+                // At once: a phone cannot open the report while the menu is still leaving.
+                closeMenu();
                 onReport(message);
               }}
               testID="menu-report"
             />
           )}
         </MenuList>
-      </TalkMenu>
+      </HoldLayer>
       <ReactorSheet
-        kind={who}
-        people={reactions.find((reaction) => reaction.kind === who)?.people ?? []}
-        ownPersonId={ownPersonId}
-        mine={who !== undefined && held.has(who)}
-        onToggle={() => who !== undefined && onReact(message, who, !held.has(who))}
-        onClose={() => setWho(undefined)}
+        visible={who}
+        reactions={reactions}
+        own={ownRef(all, ownPersonId)}
+        onTakeBack={takeBack}
+        onClose={() => setWho(false)}
       />
     </View>
   );
 }
 
+const ARROW = 36;
+
 const styles = StyleSheet.create({
   row: { width: '100%', justifyContent: 'center' },
   slide: { width: '100%' },
-  line: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], maxWidth: '100%' },
-  body: { gap: spacing[1], flexShrink: 1, maxWidth: '100%' },
+  place: { flexShrink: 1, maxWidth: '100%' },
+  /** Its copy stands over the dimmed chat meanwhile. */
+  lifted: { opacity: 0 },
   card: { gap: spacing[1], maxWidth: '100%' },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[1], marginHorizontal: spacing[2] },
-  arrow: { position: 'absolute', left: spacing[2], top: '35%' },
-  start: { alignSelf: 'flex-start', justifyContent: 'flex-start' },
-  end: { alignSelf: 'flex-end', justifyContent: 'flex-end' },
-  alignStart: { alignItems: 'flex-start' },
-  alignEnd: { alignItems: 'flex-end' },
+  arrow: {
+    position: 'absolute',
+    left: 0,
+    width: ARROW,
+    height: ARROW,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  start: { alignItems: 'flex-start' },
+  end: { alignItems: 'flex-end' },
 });
