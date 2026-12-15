@@ -1,43 +1,14 @@
-import { useRouter } from 'expo-router';
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { createExploreWithFriends, type AccountScope, type CreateStatus } from '@knowscroll/client-core';
+import type { AccountScope } from '@knowscroll/client-core';
 import type { PublicPersonRef } from '@knowscroll/contracts';
-import { content, radius, spacing, talkThemes, universe } from '@knowscroll/design-tokens';
-import { CardButton, CardField, CardSheet, Icon, Text } from '@knowscroll/ui';
-import { closeThen } from '../../platform/close-then';
-import { newCommandId } from '../../platform/command-id';
-import { useAccountInitial } from '../../providers/account-scope';
-import { threadHref } from '../threads/thread-links';
+import { spacing, universe } from '@knowscroll/design-tokens';
+import { CardButton, CardSheet, Text } from '@knowscroll/ui';
 import { FocusHere } from './focus-here';
-import { PersonAvatar, YourAvatar } from './person-avatar';
-import { togetherLabel } from './work-card';
+import { ThreadForm } from './thread-form';
 import type { ThreadRoot } from './thread-roots';
-import { PickedWork, WorkList } from './work-pick';
-
-const NAME_MAX = 80;
-
-const troubles: Partial<Record<CreateStatus['status'], string>> = {
-  unconfirmed: 'Couldn’t confirm it was started. Trying again makes the same thread, so there can’t be two.',
-  unavailable: 'This can’t be started right now. Try again later.',
-  failed: 'Couldn’t start the thread. Nothing was made.',
-};
-
-/** What went wrong, where a screen reader hears it arrive. */
-function Trouble({ words }: { readonly words: string | undefined }) {
-  return (
-    <View accessibilityLiveRegion="polite" style={words === undefined ? styles.none : styles.trouble}>
-      {words === undefined ? null : (
-        <>
-          <Icon name="alert" size={18} color={talkThemes.sky.menu.danger} />
-          <Text variant="bodyS" color={talkThemes.sky.menu.danger} style={styles.grows}>
-            {words}
-          </Text>
-        </>
-      )}
-    </View>
-  );
-}
+import { togetherLabel } from './work-card';
+import { WorkList } from './work-pick';
 
 export interface StartThreadSheetProps {
   readonly visible: boolean;
@@ -56,38 +27,9 @@ export interface StartThreadSheetProps {
 type FormProps = Omit<StartThreadSheetProps, 'visible' | 'onGone' | 'onShareFirst'> & { readonly first: ThreadRoot };
 
 function StartThreadForm({ scope, first, roots, peer, together = false, onClose }: FormProps) {
-  const router = useRouter();
-  const yourInitial = useAccountInitial();
-  const startAbout = (root: ThreadRoot, name: string) => {
-    const session = createExploreWithFriends({ scope, root: root.target, newId: newCommandId });
-    session.toggle(peer.personId);
-    session.setName(name);
-    return { root, session };
-  };
-  const [{ root, session }, setAbout] = useState(() => startAbout(first, ''));
-  const { create, name } = useSyncExternalStore(session.subscribe, session.getState, session.getState);
+  const [root, setRoot] = useState(first);
+  const [name, setName] = useState('');
   const [view, setView] = useState<'first' | 'choosing' | 'chosen'>('first');
-  if (create.status === 'created') {
-    const { thread } = create;
-    return (
-      <FocusHere key="started" style={styles.body}>
-        <View style={styles.started} accessibilityLiveRegion="polite">
-          <Icon name="check" size={20} color={content.freshInk} />
-          <Text variant="ui" color={universe.ink} style={styles.grows}>
-            Thread started
-          </Text>
-        </View>
-        <CardButton
-          wide
-          kind="main"
-          label="Open thread"
-          onPress={() => closeThen(onClose, () => router.push(threadHref(thread)))}
-          testID="open-started-thread"
-        />
-        <CardButton wide kind="quiet" label="Done" onPress={onClose} />
-      </FocusHere>
-    );
-  }
   if (view === 'choosing')
     return (
       <FocusHere key="choosing">
@@ -95,61 +37,31 @@ function StartThreadForm({ scope, first, roots, peer, together = false, onClose 
           label="Shared in this chat"
           works={roots}
           onPick={(next) => {
-            setAbout(startAbout(next, name));
+            setRoot(next);
             setView('chosen');
           }}
         />
       </FocusHere>
     );
-  const busy = create.status === 'creating';
-  // Once it may have been made, what it is stays as it was sent.
-  const settled = busy || create.status === 'unconfirmed';
   const form = (
-    <>
-      <Text variant="bodyS" color={universe.ink2}>
-        {`${peer.displayName} joins when they answer. ${together ? 'This chat stays as it is. ' : ''}Everyone keeps their own place. Nothing plays together.`}
-      </Text>
-      <PickedWork work={root} onChange={roots.length > 1 && !settled ? () => setView('choosing') : undefined} />
-      <CardField
-        label="Thread name (optional)"
-        value={name}
-        placeholder={root.metadata.title}
-        onChange={session.setName}
-        maxLength={NAME_MAX}
-        disabled={settled}
-      />
-      <View style={styles.people}>
-        <YourAvatar initial={yourInitial} size={30} />
-        <PersonAvatar person={peer} size={30} />
-        <Text variant="meta" color={universe.ink2} style={styles.grows}>
-          {`You and ${peer.displayName}. You can invite more people later.`}
-        </Text>
-      </View>
-      <Trouble words={troubles[create.status]} />
-      <CardButton
-        wide
-        kind="main"
-        label={create.status === 'unconfirmed' ? 'Try again' : 'Start thread'}
-        busy={busy}
-        busyLabel="Starting"
-        onPress={() => void session.create()}
-        testID="start-thread"
-      />
-    </>
+    <ThreadForm
+      key={root.target.assetId}
+      scope={scope}
+      root={root}
+      people={[peer]}
+      name={name}
+      onName={setName}
+      extra={together ? 'This chat stays as it is.' : undefined}
+      onChangeWork={roots.length > 1 ? () => setView('choosing') : undefined}
+      onClose={onClose}
+    />
   );
-  return view === 'chosen' ? (
-    <FocusHere key="chosen" style={styles.body}>
-      {form}
-    </FocusHere>
-  ) : (
-    <View style={styles.body}>{form}</View>
-  );
+  return view === 'chosen' ? <FocusHere key="chosen">{form}</FocusHere> : form;
 }
 
 /**
  * Start a thread from a direct chat (D-505): something shared here becomes a thread for the same two people. It says who
- * joins and when before anything is made. One command is sent, and its ID is kept for a try after no answer; "started" is
- * said only after the server's receipt. The chat stays a chat, and nobody's place or playback is followed.
+ * joins and when before anything is made. The chat stays a chat, and nobody's place or playback is followed.
  */
 export function StartThreadSheet({ visible, onShareFirst, onGone, ...form }: StartThreadSheetProps) {
   const first = form.roots[0];
@@ -177,18 +89,4 @@ export function StartThreadSheet({ visible, onShareFirst, onGone, ...form }: Sta
   );
 }
 
-const styles = StyleSheet.create({
-  body: { gap: spacing[4] },
-  grows: { flex: 1 },
-  people: { flexDirection: 'row', alignItems: 'center', gap: spacing['2.5'] },
-  none: { position: 'absolute' },
-  trouble: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2] },
-  started: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-    padding: spacing['3.5'],
-    borderRadius: radius.lg,
-    backgroundColor: universe.paper2,
-  },
-});
+const styles = StyleSheet.create({ body: { gap: spacing[4] } });

@@ -5,6 +5,11 @@ export function conversationHref(ref: DirectConversationRef): string {
   return `/conversations/${ref.conversationId}?m=${ref.membershipId}&r=${String(ref.membershipRevision)}`;
 }
 
+/** Writing to a friend before there is a chat (D-506). */
+export function newConversationHref(personId: string): string {
+  return `/conversations/new?to=${personId}`;
+}
+
 /** The reference a conversation address carries, or undefined when it has none (a link without `m`). */
 export function conversationRefFromParams(params: {
   readonly conversationId: string;
