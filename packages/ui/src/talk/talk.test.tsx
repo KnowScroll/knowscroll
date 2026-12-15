@@ -2,7 +2,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { talkThemes, universe } from '@knowscroll/design-tokens';
 import { expectPressed, renderOn } from '../test-support/render';
-import { REACTION_KINDS, REACTION_LABELS } from './reaction-glyph';
+import { REACTION_KINDS, REACTION_LABELS } from './reaction-kinds';
 import { ReactionBar, ReactionPill } from './reaction-pill';
 import { DateCapsule, QuoteStrip, ReplyChip, TalkBubble } from './talk-bubble';
 import { MenuList, MenuRow, TalkMenu } from './talk-menu';

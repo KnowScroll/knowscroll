@@ -31,6 +31,8 @@ never mixes raw hexes from both.
 | `src/layout.ts` | `spacing`, `target`, `layout`, `dimension`, `breakpoints`, `breakpointFor()`, `frames` |
 | `src/shape.ts` | `radius`, `borderWidth`, `borderStyle`, `elevation`, `pressOffset`, `opacity`, `icon`, `iconStroke()` |
 | `src/motion.ts` | `easing`, `motion`, `sheetRise`, `motionDuration()` |
+| `src/talk-motion.ts` | `talkMotion`, `talkMove()`, `talkTiming`, `pressScale`, `travelDuration()`: how Talk moves, and the 150 ms fade every move becomes under reduced motion (D-502). The pieces are in `packages/ui/src/motion` |
+| `src/person-colours.ts` | `personColours`, `personColourOf()`, `youColour`, `mentionChipOf()`: the colour one person keeps everywhere in Talk, worked out from their id (D-502) |
 | `src/layers.ts` | `layer` (z-order), `focusRing`, `highlightRing` |
 | `src/universe.ts` | `universe` (the New Universe palette: sky, Paper, Ink, cobalt, focus, highlight, orange, red, glass, chunky shadows), `talkThemes` (`sky`, `paper`), `defaultTalkTheme` |
 | `src/appearance.ts` | `Appearance` (`light`, `dark`), `defaultAppearance`, `appearancePalettes`, `talkThemeForAppearance`, `appearanceStyleSheet()`, `appearanceVariable()`, `appearanceReference()`, `appearanceAttribute` |
@@ -40,7 +42,8 @@ never mixes raw hexes from both.
 The package exports its TypeScript sources (`"."` → `src/index.ts`, `"./fonts/*"`). Its only
 consumers are the Expo app and the UI package, whose bundler (Metro) and test runner (jest-expo)
 compile workspace sources themselves, so there is no `dist/`. `src/tokens.test.ts` (Vitest)
-checks contrast, the spacing base, breakpoints, type scaling and motion.
+checks contrast, the spacing base, breakpoints, type scaling and motion; `talk-motion.test.ts` and
+`person-colours.test.ts` check the Talk values, with the arithmetic in `src/test-support/contrast.ts`.
 
 ## Appearance (Light and Dark, #666)
 

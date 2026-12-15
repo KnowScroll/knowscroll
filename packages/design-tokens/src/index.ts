@@ -38,6 +38,26 @@ export {
   type MotionName,
   type MotionToken,
 } from './motion';
+export {
+  pressScale,
+  talkMotion,
+  talkMove,
+  talkReducedMove,
+  talkTiming,
+  travelDuration,
+  type TalkMove,
+  type TalkMoveName,
+} from './talk-motion';
+export {
+  mentionChipOf,
+  personColourOf,
+  personColours,
+  youColour,
+  type MentionChip,
+  type MentionedOne,
+  type PersonColour,
+  type PersonColourName,
+} from './person-colours';
 export { focusHalo, focusRing, highlightRing, layer, type FocusHalo, type FocusTone } from './layers';
 export { defaultTalkTheme, talkThemes, universe, type TalkTheme, type TalkThemeName } from './universe';
 export {

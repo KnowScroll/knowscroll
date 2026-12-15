@@ -1,0 +1,294 @@
+import { useLocalSearchParams } from 'expo-router';
+import { useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  content,
+  mentionChipOf,
+  personColours,
+  radius,
+  spacing,
+  talkMotion,
+  talkMove,
+  talkTiming,
+  universe,
+  youColour,
+  type MentionChip,
+  type TalkMoveName,
+} from '@knowscroll/design-tokens';
+import {
+  Button,
+  DisplayProvider,
+  FadeIn,
+  PopIn,
+  PressScale,
+  ReactionGlyph,
+  REACTION_KINDS,
+  REACTION_LABELS,
+  SlideIn,
+  SwitchRow,
+  Text,
+  Travel,
+} from '@knowscroll/ui';
+import { useDocumentTitle } from '../../platform/document-title';
+import { first } from './gallery-params';
+
+/** Marker the web smoke looks for; it is never in a production export. */
+export const talkGalleryMarker = 'ks-talk-gallery';
+
+/** The foot and the top of the Daylight sky, where a name is hardest to read. */
+const daylight = ['#FFF1DC', '#B5CFFF'] as const;
+
+function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text variant="heading" heading={2}>
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+function Reactions() {
+  const grounds = [universe.sky, universe.paper, daylight[0]] as const;
+  return (
+    <Section title="Reactions">
+      {grounds.map((ground) => (
+        <View key={ground} style={[styles.ground, { backgroundColor: ground }]}>
+          {REACTION_KINDS.map((kind) => (
+            <View key={kind} style={styles.reaction}>
+              {[44, 24, 16].map((size) => (
+                <ReactionGlyph key={size} kind={kind} size={size} />
+              ))}
+              <Text variant="uiLabel" color={ground === universe.sky ? universe.label : universe.ink}>
+                {REACTION_LABELS[kind]}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ))}
+    </Section>
+  );
+}
+
+function Face({ colour, letter }: { readonly colour: string; readonly letter: string }) {
+  return (
+    <View style={[styles.face, { backgroundColor: colour }]}>
+      <Text variant="ui" color={universe.ink}>
+        {letter}
+      </Text>
+    </View>
+  );
+}
+
+function People() {
+  return (
+    <Section title="People">
+      {Object.values(personColours).map((colour) => (
+        <View key={colour.name} style={styles.person}>
+          <Face colour={colour.face} letter={colour.name.slice(0, 1).toUpperCase()} />
+          <View style={[styles.sample, { backgroundColor: universe.sky }]}>
+            <Text variant="uiS" color={colour.nameOnDark}>
+              {colour.name}
+            </Text>
+          </View>
+          {daylight.map((ground) => (
+            <View key={ground} style={[styles.sample, { backgroundColor: ground }]}>
+              <Text variant="uiS" color={colour.nameOnLight}>
+                {colour.name}
+              </Text>
+            </View>
+          ))}
+          <View style={[styles.sample, { backgroundColor: colour.bubbleOnLight }]}>
+            <Text variant="bodyS" color={universe.ink}>
+              ohh
+            </Text>
+          </View>
+        </View>
+      ))}
+      <View style={styles.person}>
+        <Face colour={youColour.face} letter="Y" />
+        <View style={[styles.sample, { backgroundColor: youColour.bubble }]}>
+          <Text variant="bodyS" color={universe.paper}>
+            you
+          </Text>
+        </View>
+      </View>
+    </Section>
+  );
+}
+
+function Chip({ look, words }: { readonly look: MentionChip; readonly words: string }) {
+  return (
+    <View
+      style={[
+        styles.chip,
+        { backgroundColor: look.fill },
+        look.edge === null ? null : { borderColor: look.edge, borderWidth: 1.5 },
+      ]}
+    >
+      <Text variant="uiS" color={look.text}>
+        {words}
+      </Text>
+    </View>
+  );
+}
+
+/** The three residents of the boards, by the colour of their emblem. */
+const residents = [
+  ['Tala', '#FFE44D'],
+  ['Orin', '#2C46E8'],
+  ['Mira', '#E8452C'],
+] as const;
+
+function Mentions() {
+  const person = { kind: 'person', personId: '0192f0c4-0000-7000-8000-000000000001' } as const;
+  return (
+    <Section title="Mentions">
+      {[false, true].map((onOwnBubble) => (
+        <View
+          key={String(onOwnBubble)}
+          style={[styles.ground, { backgroundColor: onOwnBubble ? universe.cobalt : universe.paper }]}
+        >
+          <Chip look={mentionChipOf({ kind: 'you' }, onOwnBubble)} words="@you" />
+          <Chip look={mentionChipOf(person, onOwnBubble)} words="@a friend" />
+          {residents.map(([name, colour]) => (
+            <Chip key={name} look={mentionChipOf({ kind: 'resident', colour }, onOwnBubble)} words={`@${name}`} />
+          ))}
+        </View>
+      ))}
+    </Section>
+  );
+}
+
+const Block = () => <View style={styles.block} />;
+
+/** What each move looks like on a plain block; `testID` names the play, so a test can wait for a new one. */
+function Example({ name, testID }: { readonly name: TalkMoveName; readonly testID: string }) {
+  const [left, setLeft] = useState(false);
+  switch (name) {
+    case 'pop':
+      return (
+        <View style={styles.inRow}>
+          {[0, 1, 2, 3, 4].map((place) => (
+            <PopIn key={place} delay={place * talkTiming.stagger} testID={place === 0 ? testID : undefined}>
+              <Block />
+            </PopIn>
+          ))}
+        </View>
+      );
+    case 'slide':
+      return (
+        <SlideIn from="bottom" distance={60} testID={testID}>
+          <Block />
+        </SlideIn>
+      );
+    case 'fade':
+      return (
+        <FadeIn testID={testID}>
+          <Block />
+        </FadeIn>
+      );
+    case 'exit':
+      return (
+        <View testID={testID}>
+          <PopIn show={!left}>
+            <PressScale accessibilityRole="button" accessibilityLabel="Send it away" onPress={() => setLeft(true)}>
+              <Block />
+            </PressScale>
+          </PopIn>
+        </View>
+      );
+    case 'travel':
+      return (
+        <View testID={testID} style={styles.trip}>
+          {left ? <Text variant="uiS">There</Text> : null}
+          <Travel from={{ x: 0, y: 76, size: 44 }} to={{ x: 220, y: 48, size: 24 }} onArrive={() => setLeft(true)}>
+            <ReactionGlyph kind="spark" size={24} />
+          </Travel>
+        </View>
+      );
+    case 'press':
+      return (
+        <View testID={testID}>
+          <PressScale accessibilityRole="button" accessibilityLabel="Hold me">
+            <Block />
+          </PressScale>
+        </View>
+      );
+  }
+}
+
+function Move({ name, reduced }: { readonly name: TalkMoveName; readonly reduced: boolean }) {
+  const [plays, setPlays] = useState(0);
+  const { duration, easing } = talkMove(name, reduced);
+  return (
+    <View style={styles.move}>
+      <Text variant="uiS">{`${name} · ${String(duration)} ms · ${easing.join(', ')}`}</Text>
+      <View style={styles.stage}>
+        <Example key={plays} name={name} testID={`talk-gallery-move-${name}-${String(plays)}`} />
+      </View>
+      <Button variant="ghost" size="sm" label={`Play ${name}`} onPress={() => setPlays((count) => count + 1)} />
+    </View>
+  );
+}
+
+/**
+ * Talk's pieces on one page with no backend (`/gallery-talk`, only in gallery builds): the reaction drawings, the
+ * colours of people and mentions, and every move. `?motion=reduce` opens it with motion turned down.
+ */
+export function TalkGalleryScreen() {
+  useDocumentTitle('Talk gallery');
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams();
+  const [reduced, setReduced] = useState(first(params.motion) === 'reduce');
+  return (
+    <DisplayProvider value={{ reducedMotion: reduced }}>
+      <ScrollView
+        testID={talkGalleryMarker}
+        contentContainerStyle={[
+          styles.page,
+          { paddingTop: insets.top + spacing[4], paddingBottom: insets.bottom + spacing[8] },
+        ]}
+      >
+        <Text variant="displayL" heading={1}>
+          Talk gallery
+        </Text>
+        <SwitchRow label="Less motion" on={reduced} onChange={setReduced} />
+        <Section title="Motion">
+          {(Object.keys(talkMotion) as TalkMoveName[]).map((name) => (
+            <Move key={name} name={name} reduced={reduced} />
+          ))}
+        </Section>
+        <Reactions />
+        <People />
+        <Mentions />
+      </ScrollView>
+    </DisplayProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { backgroundColor: content.paper, paddingHorizontal: spacing[4], gap: spacing[6] },
+  section: { gap: spacing[3] },
+  ground: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    gap: spacing[3],
+    padding: spacing[4],
+    borderRadius: radius.panel,
+  },
+  reaction: { alignItems: 'center', gap: spacing[2] },
+  person: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[2] },
+  face: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  sample: { paddingHorizontal: spacing[3], paddingVertical: spacing[2], borderRadius: radius.md },
+  chip: { paddingHorizontal: spacing[2], paddingVertical: spacing[1], borderRadius: radius.md },
+  move: { gap: spacing[2] },
+  stage: { height: 120, justifyContent: 'center' },
+  inRow: { flexDirection: 'row', gap: spacing[2] },
+  trip: { height: 120 },
+  block: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: universe.cobalt },
+});
