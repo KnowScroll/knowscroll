@@ -19,10 +19,13 @@ describe('the Talk gallery', () => {
     for (const move of Object.keys(talkMotion)) expect(screen.getByText(new RegExp(`^${move}`))).toBeOnTheScreen();
   });
 
-  it('shows Talk’s two grounds with a chat on each', async () => {
+  it('shows Talk’s two grounds with a chat on each, and what a message can look like there', async () => {
     await render(<TalkGalleryScreen />);
-    expect(screen.getAllByTestId('talk-ground', { includeHiddenElements: true })).toHaveLength(2);
-    for (const name of ['sky', 'daylight']) expect(screen.getByTestId(`talk-gallery-${name}`)).toBeOnTheScreen();
+    expect(screen.getAllByTestId('talk-ground', { includeHiddenElements: true })).toHaveLength(4);
+    for (const name of ['sky', 'daylight']) {
+      expect(screen.getByTestId(`talk-gallery-${name}`)).toBeOnTheScreen();
+      expect(screen.getByTestId(`talk-gallery-messages-${name}`)).toBeOnTheScreen();
+    }
   });
 
   it('plays a move again when asked', async () => {
