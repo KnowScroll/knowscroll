@@ -128,10 +128,10 @@ export function TalkRow({
   );
 }
 
-/** The heading of a group of Talk's list. */
-export function TalkGroupLabel({ label }: { readonly label: string }) {
+/** The heading of a group of Talk's list: one level below "Talk", which is the page's own heading or a column's. */
+export function TalkGroupLabel({ label, level = 2 }: { readonly label: string; readonly level?: 2 | 3 }) {
   return (
-    <Text variant="monoXs" heading={3} color={useTalkTheme().textFaint} style={styles.label}>
+    <Text variant="monoXs" heading={level} color={useTalkTheme().textFaint} style={styles.label}>
       {label}
     </Text>
   );
@@ -180,9 +180,11 @@ function useRising(keys: readonly string[]): string | undefined {
  */
 export function TalkGroup({
   label,
+  level,
   rows,
 }: {
   readonly label: string;
+  readonly level?: 2 | 3;
   readonly rows: readonly { readonly key: string; readonly row: ReactNode }[];
 }) {
   const { group, line } = useTalkTheme();
@@ -190,7 +192,7 @@ export function TalkGroup({
   if (rows.length === 0) return null;
   return (
     <View>
-      <TalkGroupLabel label={label} />
+      <TalkGroupLabel label={label} level={level} />
       <TalkGroupCard>
         <View role="list" accessibilityLabel={label}>
           {rows.map(({ key, row }, index) => (

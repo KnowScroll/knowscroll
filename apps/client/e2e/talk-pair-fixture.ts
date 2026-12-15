@@ -483,14 +483,8 @@ export function pairWorld() {
 
 export type PairWorld = ReturnType<typeof pairWorld>;
 
-/** Signs the page in as `who`, answers its requests from the shared world, and opens their chat or another address. */
-export async function openPair(
-  page: Page,
-  world: PairWorld,
-  who: Who,
-  viewport: { width: number; height: number },
-  address = pairAddress(who),
-) {
+/** Signs the page in as `who` and answers its requests from the shared world. */
+export async function servePair(page: Page, world: PairWorld, who: Who, viewport: { width: number; height: number }) {
   await page.setViewportSize(viewport);
   await page.route('**/auth/session', (route) =>
     route.fulfill({ json: { account: accounts[who], client: 'web', expiresAt: '2099-10-24T00:00:00.000Z' } }),
@@ -501,5 +495,16 @@ export async function openPair(
     const path = new URL(request.url()).pathname;
     return route.fulfill(answer(path, (request.postDataJSON() ?? {}) as Record<string, unknown>));
   });
+}
+
+/** The same, and opens their chat or another address. */
+export async function openPair(
+  page: Page,
+  world: PairWorld,
+  who: Who,
+  viewport: { width: number; height: number },
+  address = pairAddress(who),
+) {
+  await servePair(page, world, who, viewport);
   await page.goto(address);
 }

@@ -22,13 +22,14 @@ export interface TalkListLoadingProps {
   readonly label: string;
   /** The headings that stay where they are, and how many rows stand under each. */
   readonly groups: readonly { readonly label: string; readonly rows: number }[];
+  readonly level?: 2 | 3;
 }
 
 /**
  * Talk's list while it is read for the first time (D-506): its headings are in their places, and rows without words
  * shimmer under them. Under reduced motion they hold still.
  */
-export function TalkListLoading({ label, groups }: TalkListLoadingProps) {
+export function TalkListLoading({ label, groups, level }: TalkListLoadingProps) {
   const { world, line } = useTalkTheme();
   const { reduced } = useTalkMotion();
   const strength = useSharedValue(1);
@@ -48,7 +49,7 @@ export function TalkListLoading({ label, groups }: TalkListLoadingProps) {
     <View role="progressbar" accessible accessibilityLabel={label} aria-busy>
       {groups.map((group) => (
         <View key={group.label}>
-          <TalkGroupLabel label={group.label} />
+          <TalkGroupLabel label={group.label} level={level} />
           <TalkGroupCard>
             {Array.from({ length: group.rows }, (_, index) => (
               <View

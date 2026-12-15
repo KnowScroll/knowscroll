@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { id } from './encounter-fixture';
 import { FACES } from './rooms-fixture';
-import { openPair, pairConversation, pairWorld } from './talk-pair-fixture';
+import { pairConversation, pairWorld, servePair } from './talk-pair-fixture';
 
 /**
  * Talk's list with something of every kind, over labelled HTTP fixtures (no backend): two threads, three people, three
@@ -199,8 +199,7 @@ export async function openTalkList(
         : [],
     }),
   };
-  const opened = openPair(page, world, 'asha', viewport, 'about:blank');
-  await opened;
+  await servePair(page, world, 'asha', viewport);
   await page.route(
     (url) => url.pathname in answers,
     async (route) => {

@@ -66,12 +66,15 @@ export function TalkList({
   scope,
   lists,
   currentId,
+  level = 2,
   empty,
 }: {
   readonly scope: AccountScope;
   readonly lists: TalkLists;
   /** The conversation or thread that is open beside the list. */
   readonly currentId?: string | undefined;
+  /** The level of the groups' headings. */
+  readonly level?: 2 | 3;
   /** What stands here when there is nothing to list. */
   readonly empty: ReactNode;
 }) {
@@ -81,6 +84,7 @@ export function TalkList({
     return (
       <TalkListLoading
         label="Loading your chats"
+        level={level}
         groups={[
           { label: 'Threads', rows: 2 },
           { label: 'People', rows: 3 },
@@ -116,6 +120,7 @@ export function TalkList({
       ))}
       <TalkGroup
         label="Threads"
+        level={level}
         rows={lists.threads.map((item) => ({
           key: item.thread.threadId,
           row: <ThreadRow item={item} current={item.thread.threadId === currentId} />,
@@ -123,6 +128,7 @@ export function TalkList({
       />
       <TalkGroup
         label="People"
+        level={level}
         rows={lists.people.map((item) => ({
           key: item.conversation.conversationId,
           row: <PersonRow item={item} current={item.conversation.conversationId === currentId} />,
@@ -141,6 +147,7 @@ export function TalkList({
       ) : null}
       <TalkGroup
         label="Rooms"
+        level={level}
         rows={lists.rooms.map((item) => ({ key: item.room.roomId, row: <RoomRow item={item} /> }))}
       />
     </View>

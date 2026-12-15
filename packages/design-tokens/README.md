@@ -169,7 +169,7 @@ Planet size never encodes consumption (D-006 m).
 
 *Implemented. Light is Daylight since D-503; it replaced the Paper theme.*
 
-`universe` is the Universe file's foundations by name: `sky #020308`, `paper #FFFDF2`, `ink #15302A`, `cobalt #2C46E8`, `focus #FFE44D`, `highlight #FFEC7A`, `orange #FF684C`, `red #FF3B30`, glass (a 42 % fill, a 15 % white hairline, blur 22) and the offset shadows (`0 4px 0` on bubbles, `0 5px 0` on cards and chips). `talkThemes.sky` and `talkThemes.daylight` (`src/talk-themes.ts`) give each role of the kit a value (ground, words, lines, the open row, bubbles, quote strips, capsule, bar, field, Send, pill, menu, flash, focus). `ground` is three colours from top to foot: black three times on the sky, `#B5CFFF`, `#D8E5FF` and `#FFF1DC` in Daylight. `groupBubble(personId)` and `nameOf(personId)` give a friend's bubble and name in a group. Both themes define the same roles, so a screen reads a role and never asks which theme it is in. `tokens.test.ts` holds every text pair to 4.5:1 and the focus ring to 3:1, on all three colours of the ground. `ui`'s `TalkThemeProvider` takes the theme's name. A new role in the type scale, `bubble` (Instrument Sans 500 16/22), is the words in a bubble, and `cardTitle` (display 700 19/23) is the title on a shared card.
+`universe` is the Universe file's foundations by name: `sky #020308`, `paper #FFFDF2`, `ink #15302A`, `cobalt #2C46E8`, `focus #FFE44D`, `highlight #FFEC7A`, `orange #FF684C`, `red #FF3B30`, glass (a 42 % fill, a 15 % white hairline, blur 22) and the offset shadows (`0 4px 0` on bubbles, `0 5px 0` on cards and chips). `talkThemes.sky` and `talkThemes.daylight` (`src/talk-themes.ts`) give each role of the kit a value (ground, words, lines, the groups of the list and their open row, a world nobody has painted, bubbles, quote strips, capsule, bar, field, Send, pill, menu, flash, focus). `ground` is three colours from top to foot: black three times on the sky, `#B5CFFF`, `#D8E5FF` and `#FFF1DC` in Daylight. `groupBubble(personId)` and `nameOf(personId)` give a friend's bubble and name in a group. Both themes define the same roles, so a screen reads a role and never asks which theme it is in. `tokens.test.ts` holds every text pair to 4.5:1 and the focus ring to 3:1, on all three colours of the ground. `ui`'s `TalkThemeProvider` takes the theme's name. A new role in the type scale, `bubble` (Instrument Sans 500 16/22), is the words in a bubble, and `cardTitle` (display 700 19/23) is the title on a shared card.
 
 ## Typography
 
@@ -192,6 +192,9 @@ sentence case.
 | `title` | Bricolage 700 | 22/28 | −2 % | 28/34 | Tokens |
 | `body` | Instrument 400 | 18/28 | 0 | 26/38 | Tokens ("26 px at 200 %") |
 | `bodyS` | Instrument 500 | 15/22 | 0 | 21/30 | Tokens |
+| `rowTitle` | Instrument 600 | 16/21 | 0 | 22/28 | named: a name in Talk's list (D-506) |
+| `rowLine` | Instrument 400 | 14/19 | 0 | 19/26 | named: the last words under it (D-506) |
+| `bubble` | Instrument 400 | 16/22 | 0 | 22/30 | named: the words of a message in Talk (D-504) |
 | `label` | DM Mono 500 caps | 11/14 | +6 % | Instrument 600 18/24 | Tokens |
 | `page` | Bricolage 800 | 36/40 | −2 % | 40/44 | named: tab-root titles (S01, C01) |
 | `heading` | Bricolage 800 | 26/30 | −1 % | 32/36 | named: panel h2, U01 header |

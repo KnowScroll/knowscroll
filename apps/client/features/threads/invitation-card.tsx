@@ -66,7 +66,7 @@ export function InvitationCard({ scope, item }: { readonly scope: AccountScope; 
       <View style={styles.about}>
         <WorldStrip paper root={item.root} parts={item.series?.total ?? 1} />
         <View style={styles.titles}>
-          <Text variant="title" heading={3} color={universe.ink}>
+          <Text variant="title" heading={2} color={universe.ink}>
             {view.title}
           </Text>
           {view.detail === undefined ? null : (

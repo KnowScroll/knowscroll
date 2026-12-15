@@ -153,7 +153,7 @@ test('crossing 1024 px keeps the open conversation: one read, the draft and focu
   }
 });
 
-test('a content thread keeps Talk’s list as its first column, grouped, with the thread’s own row and its part chip', async ({
+test('a content thread keeps Talk’s list as its first column, grouped, with the thread’s own row, which names its part', async ({
   page,
 }) => {
   await talkFixture(page, { width: 1440, height: 900 }, { listThread: true });
@@ -162,8 +162,8 @@ test('a content thread keeps Talk’s list as its first column, grouped, with th
   const list = page.getByRole('complementary', { name: 'Conversations' });
   await expect(list.getByText('THREADS')).toBeVisible();
   await expect(list.getByText('PEOPLE')).toBeVisible();
-  await expect(list.getByRole('link', { name: /^Thread CI series/ })).toHaveAttribute('aria-current', 'page');
-  await expect(list.getByText('Part 1 of 3')).toBeVisible();
+  const row = list.getByRole('link', { name: /^Thread CI series, part 1 of 3, / });
+  await expect(row).toHaveAttribute('aria-current', 'page');
   // The list is the first column, then the conversation, then the series panel.
   const listBox = await list.boundingBox();
   const chat = await page.getByRole('region', { name: 'Conversation' }).boundingBox();

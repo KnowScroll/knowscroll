@@ -39,6 +39,7 @@ export function TalkColumn({
           scope={scope}
           lists={lists}
           currentId={currentId}
+          level={page ? 2 : 3}
           // On Talk's own page the room beside the column says it, with the ways to begin.
           empty={
             page ? null : (

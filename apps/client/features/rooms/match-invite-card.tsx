@@ -83,7 +83,7 @@ export function MatchInviteCard({ scope, invite }: { readonly scope: AccountScop
     <InviteCard label={`A room for you: ${room.name}`} tag="New room" from={inviteHeadline(room)} testID="match-invite">
       <View style={styles.about}>
         <RoomEmblem kit={room.look} size={46} />
-        <Text variant="title" heading={3} color={universe.ink} style={styles.name}>
+        <Text variant="title" heading={2} color={universe.ink} style={styles.name}>
           {room.name}
         </Text>
       </View>
