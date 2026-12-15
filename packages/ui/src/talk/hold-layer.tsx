@@ -45,6 +45,8 @@ export interface HoldLayerProps {
   readonly onPick?: ((kind: ReactionKind) => void) | undefined;
   /** Where the picked reaction lands, once its chip has a place. */
   readonly landing?: Spot | undefined;
+  /** The chat starts to come back: the message itself can be shown again, under its copy. */
+  readonly onLeave?: (() => void) | undefined;
   /** Esc, Back, a tap on the dimmed chat, a reaction that has landed. An action that opens
    *  something else closes it at once by taking `at` away. */
   readonly onClose: () => void;
@@ -71,6 +73,7 @@ function Held({
   held,
   onPick,
   landing,
+  onLeave,
   onClose,
   children,
 }: HoldLayerProps & { readonly at: WindowRect }) {
@@ -85,7 +88,10 @@ function Held({
   const [leaving, setLeaving] = useState(false);
   const [flying, setFlying] = useState<{ readonly kind: ReactionKind; readonly from: Spot } | undefined>(undefined);
   const open = !leaving;
-  const leave = () => setLeaving(true);
+  const leave = () => {
+    setLeaving(true);
+    onLeave?.();
+  };
   useOverlayHistory(open, leave);
   usePageInert(open);
 
@@ -157,14 +163,6 @@ function Held({
         >
           {null}
         </FadeIn>
-        <Pressable
-          onPress={leave}
-          accessible={false}
-          importantForAccessibility="no"
-          focusable={false}
-          testID="hold-scrim"
-          style={styles.everywhere}
-        />
         <View
           {...dialogSemantics(title)}
           pointerEvents="box-none"
@@ -207,6 +205,16 @@ function Held({
             <View onLayout={(event) => setMenuHeight(event.nativeEvent.layout.height)}>{children}</View>
           </PopIn>
         </View>
+        <Pressable
+          onPress={leave}
+          accessible={false}
+          importantForAccessibility="no"
+          focusable={false}
+          // Not first in the window, and never a stop for the keyboard: the focus goes to the first reaction.
+          tabIndex={-1}
+          testID="hold-scrim"
+          style={styles.everywhere}
+        />
         {flying === undefined || landing === undefined ? null : (
           <Travel from={flying.from} to={landing} onArrive={onClose} testID="flying-reaction">
             <ReactionGlyph kind={flying.kind} size={landing.size} />

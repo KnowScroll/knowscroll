@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, View, type PointerEvent } from 'react-native';
 import { spacing } from '@knowscroll/design-tokens';
 import { IconButton } from '../actions/icon-button';
+import { keyboardFocus } from '../display/keyboard-focus';
 import { useTalkTheme } from './talk-theme';
 
 export interface MessageHoverProps {
@@ -39,7 +40,7 @@ export function MessageHover({ side, label, hint, onOptions, menuOpen, testID, c
         surface={theme.surface}
         size={44}
         onPress={onOptions}
-        onFocus={() => setFocused(true)}
+        onFocus={(event) => setFocused(keyboardFocus(event))}
         onBlur={() => setFocused(false)}
         testID={`${testID}-options-button`}
       />

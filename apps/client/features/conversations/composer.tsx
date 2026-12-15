@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { layout, radius, spacing } from '@knowscroll/design-tokens';
 import {
@@ -23,12 +23,23 @@ const BOX = 46;
 /** The message a reply answers, while its chip waits above the box, or that it was removed meanwhile. */
 export type ReplyTarget = { readonly author: string; readonly preview: string } | 'removed';
 
+/** A browser's text area keeps the height it was given: this makes it as tall as its words, up to its `maxHeight`. */
+function useGrowingBox(input: RefObject<ComponentRef<typeof TextInput> | null>, value: string) {
+  useLayoutEffect(() => {
+    const box = input.current as unknown as HTMLElement | null;
+    if (Platform.OS !== 'web' || box?.style === undefined) return;
+    box.style.height = 'auto';
+    box.style.height = `${String(box.scrollHeight + box.offsetHeight - box.clientHeight)}px`;
+  }, [input, value]);
+}
+
 /**
  * The message box and Send, in the Talk look: a glass bar with a paper field and a cobalt Send
- * that fades to 45 % while empty, never to a pale tint, and shrinks with a light tick when pressed. Enter sends on the web (Shift+Enter is a new line);
- * on a phone the Send button does. A reply waits as a chip above the field, named for who it answers; its
- * ✕, Esc or sending clears it, and if that message is removed it says so and offers to send without it. A blank message is never sent; the text clears only after Send is pressed,
- * and a failed send stays a bubble in the thread, not text to retype.
+ * that fades to 45 % while empty, never to a pale tint, and shrinks with a light tick when pressed. The field is one line
+ * tall and grows with what is written. Enter sends on the web (Shift+Enter is a new line); on a phone the Send button does.
+ * A reply waits as a chip above the field, named for who it answers; its ✕, Esc or sending clears it, and if that message
+ * is removed it says so and offers to send without it. A blank message is never sent; the text clears only after Send is
+ * pressed, and a failed send stays a bubble in the thread, not text to retype.
  */
 export function Composer({
   name,
@@ -59,6 +70,7 @@ export function Composer({
   useEffect(() => {
     if (focusSignal !== undefined && focusSignal > 0) input.current?.focus();
   }, [focusSignal]);
+  useGrowingBox(input, value);
   const type = useTypeStyle('bodyS');
   const sendFocus = useFocusRing(theme.focusTone);
   const plusFocus = useFocusRing(theme.focusTone);
@@ -153,6 +165,7 @@ export function Composer({
               open && matches[activeIndex] !== undefined ? `${menuId}-${matches[activeIndex].id}` : undefined
             }
             multiline
+            rows={1}
             maxLength={MAX_LENGTH}
             allowFontScaling={false}
             onFocus={() => setFocused(true)}
@@ -215,7 +228,7 @@ export function Composer({
               sendFocus.style,
             ]}
           >
-            <Icon name="send" size={22} color={theme.send.glyph} />
+            <Icon name="arrowRight" size={22} color={theme.send.glyph} />
           </PressScale>
         </View>
       </View>

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { radius, talkTiming, universe } from '@knowscroll/design-tokens';
 import { useFocusRing } from '../display/focus-ring';
+import { keyboardFocus } from '../display/keyboard-focus';
 import { toggleSemantics } from '../display/semantics';
 import { FadeIn, PopIn, useTalkMotion } from '../motion';
 import { Text } from '../text/text';
@@ -95,9 +96,9 @@ function Choice({
         onPress={onPick}
         onHoverIn={() => onPoint(true)}
         onHoverOut={() => onPoint(false)}
-        onFocus={() => {
+        onFocus={(event) => {
           focus.props.onFocus();
-          onPoint(true);
+          if (keyboardFocus(event)) onPoint(true);
         }}
         onBlur={() => {
           focus.props.onBlur();

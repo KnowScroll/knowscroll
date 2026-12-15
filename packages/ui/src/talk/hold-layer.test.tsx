@@ -69,6 +69,15 @@ describe('HoldLayer', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('says at once that the chat is coming back, so the message itself can be shown under its copy', async () => {
+    const onLeave = jest.fn();
+    await render(layer({ onLeave }, false));
+    expect(onLeave).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('togglebutton', { name: 'Spark' }));
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('dims only the chat’s own column beside a list and a panel', async () => {
     await render(layer({ column: { x: 456, y: 0, width: 596, height: 900 } }));
     expect(screen.getByTestId('hold-dim', hidden)).toHaveStyle({ left: 456, top: 0, width: 596, height: 900 });

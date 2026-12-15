@@ -16,7 +16,11 @@ export function MenuList({ children }: { readonly children: ReactNode }) {
       role="menu"
       accessibilityLabel="Message actions"
     >
-      <View style={styles.rows}>{children}</View>
+      <View>
+        {children}
+        {/* A line only ever stands between two actions: this takes the first one's out of sight. */}
+        <View pointerEvents="none" style={[styles.firstLine, { backgroundColor: theme.menu.fill }]} />
+      </View>
     </View>
   );
 }
@@ -63,8 +67,7 @@ export function MenuRow({ icon, label, keyHint, danger = false, onPress, testID 
 
 const styles = StyleSheet.create({
   list: { borderRadius: 20, paddingHorizontal: spacing[4], paddingVertical: spacing[1], overflow: 'hidden' },
-  /** Takes the line over the first row out of sight: a line only ever stands between two. */
-  rows: { marginTop: -borderWidth.hairline },
+  firstLine: { position: 'absolute', top: 0, left: 0, right: 0, height: borderWidth.hairline },
   row: {
     minHeight: 52,
     flexDirection: 'row',

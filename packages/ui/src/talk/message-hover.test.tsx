@@ -48,6 +48,9 @@ describe('MessageHover', () => {
     expect(shown()).toBe(1);
     await fireEvent(button, 'blur');
     expect(shown()).toBe(0);
+    // A click puts the focus there too, and it stays when the pointer goes.
+    await fireEvent(button, 'focus', { target: { matches: () => false } });
+    expect(shown()).toBe(0);
     await rerender(at(true));
     expect(shown()).toBe(1);
     await fireEvent.press(button);

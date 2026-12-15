@@ -71,8 +71,11 @@ const copyTextOf = (message: AvailableTalkMessage): string => {
   return words.trim();
 };
 
-/** Words can be selected with a mouse. Under a finger that would fight with holding the message, which has Copy. */
-const canSelect = (): boolean =>
+/**
+ * Whether the person has a mouse, and so a keyboard. Then words can be selected (under a finger that would fight with
+ * holding the message, which has Copy) and the menu names its keys.
+ */
+const hasMouse = (): boolean =>
   Platform.OS === 'web' && typeof window.matchMedia === 'function' && window.matchMedia('(hover: hover)').matches;
 
 /** Who the reader is, from anything the chat holds of them. */
@@ -103,6 +106,10 @@ function Still({ children }: { readonly children: ReactNode }) {
 interface Held {
   readonly at: WindowRect;
   readonly column: WindowRect | undefined;
+  /** A finger holds it. It never sees ⋯. */
+  readonly byFinger: boolean;
+  /** The menu is going, and the message itself shows again under its copy. */
+  readonly leaving: boolean;
 }
 
 /**
@@ -124,14 +131,14 @@ export function TalkMessage(props: TalkMessageProps) {
   const [landing, setLanding] = useState<{ kind: MessageReactionKind; spot?: Spot } | undefined>(undefined);
   const [who, setWho] = useState(false);
 
-  const openMenu = () =>
+  const openMenu = (byFinger = false) =>
     place.current?.measureInWindow((x, y, width, height) => {
-      const at = { x, y, width, height };
+      const opened = { at: { x, y, width, height }, byFinger, leaving: false };
       const chat = column?.current;
-      if (chat === undefined || chat === null) setHeld({ at, column: undefined });
+      if (chat === undefined || chat === null) setHeld({ ...opened, column: undefined });
       else
         chat.measureInWindow((left, top, wide, tall) =>
-          setHeld({ at, column: { x: left, y: top, width: wide, height: tall } }),
+          setHeld({ ...opened, column: { x: left, y: top, width: wide, height: tall } }),
         );
     });
   /** A right-click on the web opens the same menu as holding; elsewhere there is no such click. */
@@ -148,7 +155,7 @@ export function TalkMessage(props: TalkMessageProps) {
     setHeld(undefined);
     setLanding(undefined);
   };
-  const hold = useHold({ target: place, menu, onHold: openMenu });
+  const hold = useHold({ target: place, menu, onHold: () => openMenu(true) });
   const swipe = useSwipeToReply({ enabled: open, reducedMotion, onReply: () => onReply(message) });
 
   const quote = message.replyTo === undefined ? undefined : quoteView(message.replyTo, all, ownPersonId);
@@ -228,7 +235,7 @@ export function TalkMessage(props: TalkMessageProps) {
           <Text
             variant="bubble"
             color={mine ? theme.bubbleOwn.text : theme.bubbleOther.text}
-            selectable={!copied && canSelect()}
+            selectable={!copied && hasMouse()}
           >
             {body.text}
           </Text>
@@ -252,7 +259,7 @@ export function TalkMessage(props: TalkMessageProps) {
       collapsable={false}
       {...hold.handlers}
       {...rightClick}
-      style={[styles.place, held === undefined ? null : styles.lifted]}
+      style={[styles.place, held === undefined || held.leaving ? null : styles.lifted]}
       testID={`message-place-${String(message.sequence)}`}
     >
       {body.kind === 'text' ? (
@@ -299,8 +306,8 @@ export function TalkMessage(props: TalkMessageProps) {
             side={mine ? 'end' : 'start'}
             label={`Options for ${mine ? 'your' : `${message.author.displayName}’s`} message`}
             hint={open ? 'Reply with R, react with E' : undefined}
-            onOptions={openMenu}
-            menuOpen={held !== undefined}
+            onOptions={() => openMenu()}
+            menuOpen={held !== undefined && !held.byFinger}
             testID={`message-hover-${String(message.sequence)}`}
           >
             {placed}
@@ -327,6 +334,7 @@ export function TalkMessage(props: TalkMessageProps) {
         held={open ? given : undefined}
         onPick={open ? react : undefined}
         landing={landing?.spot}
+        onLeave={() => setHeld((now) => (now === undefined ? undefined : { ...now, leaving: true }))}
         onClose={closeMenu}
       >
         <MenuList>
@@ -334,7 +342,7 @@ export function TalkMessage(props: TalkMessageProps) {
             <MenuRow
               icon="reply"
               label="Reply"
-              keyHint="R"
+              {...(hasMouse() ? { keyHint: 'R' } : null)}
               onPress={() => {
                 menu.current?.leave();
                 onReply(message);

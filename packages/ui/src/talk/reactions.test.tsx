@@ -115,12 +115,21 @@ describe('ReactionPicker', () => {
   });
 
   it('shows a name for the pointer and for the keyboard too', async () => {
+    jest.useFakeTimers();
     await renderOn(picker());
     await fireEvent(screen.getByTestId('react-spark'), 'hoverIn');
     expect(screen.getByText('Spark', { includeHiddenElements: true })).toBeOnTheScreen();
     await fireEvent(screen.getByTestId('react-spark'), 'hoverOut');
+    await act(() => jest.advanceTimersByTime(400));
     expect(screen.queryByText('Spark', { includeHiddenElements: true })).toBeNull();
     await fireEvent(screen.getByTestId('react-question'), 'focus');
     expect(screen.getByText('Question', { includeHiddenElements: true })).toBeOnTheScreen();
+    jest.useRealTimers();
+  });
+
+  it('lifts none when the menu gives the first one the focus without a keyboard', async () => {
+    await renderOn(picker());
+    await fireEvent(screen.getByTestId('react-spark'), 'focus', { target: { matches: () => false } });
+    expect(screen.queryByText('Spark', { includeHiddenElements: true })).toBeNull();
   });
 });

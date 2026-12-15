@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import type { ReactionWish } from '@knowscroll/client-core';
 import type { MessageReactionKind } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
@@ -132,14 +132,35 @@ describe('holding a message', () => {
     expect(menu()).toBeNull();
   });
 
-  it('hides the message under its lifted copy, and shows it again when the menu has gone', async () => {
+  it('never shows ⋯ for a finger, whose menu is already open', async () => {
+    // A card keeps its ⋯ on a phone too, for a screen reader.
+    await render(at({ body: { kind: 'card', node: <Text>a card</Text> } }));
+    const options = () => screen.getByTestId('message-hover-1-options', hidden);
+    const card = () => screen.getByTestId('message-place-1', hidden);
+    await fireEvent(card(), 'touchStart', finger(120, 420));
+    await pass(360);
+    expect(menu()).toBeOnTheScreen();
+    expect(options()).toHaveStyle({ opacity: 0 });
+    await fireEvent.press(screen.getByTestId('hold-scrim', hidden));
+    await pass(600);
+    await fireEvent(card(), 'keyDown', { key: 'e', preventDefault: jest.fn() });
+    expect(options()).toHaveStyle({ opacity: 1 });
+  });
+
+  it('hides the message under its lifted copy, and shows it again as the chat comes back', async () => {
     await render(at());
     const place = () => screen.getByTestId('message-place-1', hidden);
     await fireEvent(bubble(), 'keyDown', { key: 'e', preventDefault: jest.fn() });
     expect(place()).toHaveStyle({ opacity: 0 });
     await fireEvent.press(screen.getByTestId('hold-scrim', hidden));
-    await pass(600);
+    expect(menu()).toBeOnTheScreen();
     expect(place()).not.toHaveStyle({ opacity: 0 });
+  });
+
+  it('names the R key only where there is a keyboard to press it on', async () => {
+    await render(at());
+    await fireEvent(bubble(), 'keyDown', { key: 'e', preventDefault: jest.fn() });
+    expect(screen.getByRole('menuitem', { name: 'Reply' })).not.toHaveProp('accessibilityHint', 'Key R');
   });
 });
 
