@@ -91,6 +91,7 @@ function Choice({
   return (
     <View style={round}>
       <Pressable
+        {...focus.props}
         {...toggleSemantics(held)}
         accessibilityLabel={REACTION_LABELS[kind]}
         onPress={onPick}

@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { layout, radius, spacing } from '@knowscroll/design-tokens';
 import {
@@ -24,13 +24,11 @@ const BOX = 46;
 export type ReplyTarget = { readonly author: string; readonly preview: string } | 'removed';
 
 /** A browser's text area keeps the height it was given: this makes it as tall as its words, up to its `maxHeight`. */
-function useGrowingBox(input: RefObject<ComponentRef<typeof TextInput> | null>, value: string) {
-  useLayoutEffect(() => {
-    const box = input.current as unknown as HTMLElement | null;
-    if (Platform.OS !== 'web' || box?.style === undefined) return;
-    box.style.height = 'auto';
-    box.style.height = `${String(box.scrollHeight + box.offsetHeight - box.clientHeight)}px`;
-  }, [input, value]);
+function fitToWords(input: ComponentRef<typeof TextInput> | null) {
+  const box = input as unknown as HTMLElement | null;
+  if (Platform.OS !== 'web' || box?.style === undefined) return;
+  box.style.height = 'auto';
+  box.style.height = `${String(box.scrollHeight + box.offsetHeight - box.clientHeight)}px`;
 }
 
 /**
@@ -70,7 +68,7 @@ export function Composer({
   useEffect(() => {
     if (focusSignal !== undefined && focusSignal > 0) input.current?.focus();
   }, [focusSignal]);
-  useGrowingBox(input, value);
+  useLayoutEffect(() => fitToWords(input.current), [value]);
   const type = useTypeStyle('bodyS');
   const sendFocus = useFocusRing(theme.focusTone);
   const plusFocus = useFocusRing(theme.focusTone);
@@ -256,7 +254,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderRadius: 24,
     paddingHorizontal: spacing[4],
-    paddingVertical: 11,
+    paddingVertical: 10,
   },
   plus: {
     width: BOX,

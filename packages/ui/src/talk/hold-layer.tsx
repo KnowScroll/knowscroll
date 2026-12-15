@@ -4,6 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { layer, travelDuration } from '@knowscroll/design-tokens';
 import { useDisplay } from '../display/display';
+import { FocusHaloProvider } from '../display/focus-halo';
 import { dialogHostSemantics, dialogSemantics } from '../display/semantics';
 import { FadeIn, PopIn, Travel, useTalkMotion, type Spot } from '../motion';
 import { useOverlayHistory } from '../overlay/overlay-history';
@@ -167,7 +168,9 @@ function Held({
           {...dialogSemantics(title)}
           pointerEvents="box-none"
           testID="hold-menu"
-          style={[styles.everywhere, styles.contents]}
+          // It takes the focus when it opens, so no reaction is marked before the keyboard goes to one.
+          tabIndex={-1}
+          style={[styles.everywhere, styles.contents, noOutline]}
         >
           <Animated.View
             style={[
@@ -180,37 +183,39 @@ function Held({
           >
             {message}
           </Animated.View>
-          {canReact ? (
+          {/* These stand on paper in the dark too, where the yellow ring needs its dark band. */}
+          <FocusHaloProvider value={theme.surface === 'dark' ? 'dark' : undefined}>
+            {canReact ? (
+              <PopIn
+                show={open}
+                testID="hold-picker"
+                style={[
+                  styles.piece,
+                  { left: place.picker.left, top: place.picker.top, transformOrigin: `${corner} bottom` },
+                ]}
+              >
+                <ReactionPicker
+                  held={held}
+                  onPick={pick}
+                  size={place.picker.size}
+                  over={over}
+                  nearest={align === 'start' ? 'spark' : 'question'}
+                />
+              </PopIn>
+            ) : null}
             <PopIn
               show={open}
-              testID="hold-picker"
-              style={[
-                styles.piece,
-                { left: place.picker.left, top: place.picker.top, transformOrigin: `${corner} bottom` },
-              ]}
+              style={[styles.piece, styles.menu, side, { top: place.menuTop, transformOrigin: `${corner} top` }]}
             >
-              <ReactionPicker
-                held={held}
-                onPick={pick}
-                size={place.picker.size}
-                over={over}
-                nearest={align === 'start' ? 'spark' : 'question'}
-              />
+              <View onLayout={(event) => setMenuHeight(event.nativeEvent.layout.height)}>{children}</View>
             </PopIn>
-          ) : null}
-          <PopIn
-            show={open}
-            style={[styles.piece, styles.menu, side, { top: place.menuTop, transformOrigin: `${corner} top` }]}
-          >
-            <View onLayout={(event) => setMenuHeight(event.nativeEvent.layout.height)}>{children}</View>
-          </PopIn>
+          </FocusHaloProvider>
         </View>
         <Pressable
           onPress={leave}
           accessible={false}
           importantForAccessibility="no"
           focusable={false}
-          // Not first in the window, and never a stop for the keyboard: the focus goes to the first reaction.
           tabIndex={-1}
           testID="hold-scrim"
           style={styles.everywhere}
@@ -229,6 +234,9 @@ const rectStyle = ({ x, y, width, height }: WindowRect): ViewStyle => ({ left: x
 
 /** The web blurs the chat under the dim; on a phone the dim alone is drawn. */
 const blur = Platform.OS === 'web' ? ({ backdropFilter: 'blur(5px)' } as ViewStyle) : null;
+
+/** The menu as a whole is not marked when it takes the focus; its buttons are. */
+const noOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as ViewStyle) : null;
 
 const styles = StyleSheet.create({
   window: { flex: 1 },

@@ -9,8 +9,6 @@ import {
 
 /** How close to the end still counts as "reading the latest" (px). */
 const NEAR_END = 80;
-/** What stays free over a message the chat opens on. */
-const ABOVE = 8;
 
 /** How a chat's list keeps its newest message in view. Its screen owns it, because sending moves the list too. */
 export interface FollowEnd {
@@ -57,8 +55,7 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
         if (Platform.OS === 'web') {
           // Read at once, before the first paint, so the chat is never seen at its end first.
           const list = scroll.getScrollableNode() as unknown as HTMLElement;
-          const top =
-            (row as unknown as HTMLElement).getBoundingClientRect().top - list.getBoundingClientRect().top - ABOVE;
+          const top = (row as unknown as HTMLElement).getBoundingClientRect().top - list.getBoundingClientRect().top;
           if (list.scrollTop + top >= list.scrollHeight - list.clientHeight) return;
           nearEnd.current = false;
           list.scrollTop += top;
@@ -69,7 +66,7 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
         row.measureLayout(
           inner,
           // A place past the end stops at the end, and the scroll that follows says where the reader is.
-          (_x, y) => scroll.scrollTo({ y: Math.max(0, y - ABOVE), animated: false }),
+          (_x, y) => scroll.scrollTo({ y, animated: false }),
           () => undefined,
         );
       },
