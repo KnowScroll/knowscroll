@@ -928,15 +928,16 @@ Presence, visitor visibility and contacts upload are not implied. See
 Related: #242.
 
 - `features/conversations/`: C01 (`conversations-screen.tsx`, `use-talk-inbox.ts`) and C02: `conversation-screen.tsx`
-  finds the conversation to open, `thread-view.tsx` is the open thread (composer, options menu) around
-  `thread-header.tsx` and `message-list.tsx` (messages by day, in `chat-scroll.tsx`; `use-follow-end.ts` follows the end only for a reader who is there),
-  with `use-conversation-thread.ts`, `message-views.tsx`, `composer.tsx` and `conversation-menu.tsx`. The logic is
+  finds the conversation to open, `thread-view.tsx` is the open chat: `chat-header.tsx` (the face and name over the
+  chat, Back with how many other chats wait, D-505), `name-card.tsx` (the card behind them) and `message-list.tsx` (messages by day, in `chat-scroll.tsx`; `use-follow-end.ts` follows the end only for a reader who is there),
+  with `use-conversation-thread.ts`, `message-views.tsx` and `composer.tsx`. `name-card-parts.tsx` has what the card and the
+  desktop panel share; `use-can-visit.ts` asks whether the friend shares their universe and keeps only yes or no. The logic is
   `createConversationThread` in client-core: first a snapshot, then catch-up reads from a cursor. A message the
   person sends shows at once, says "Sending…" only if it takes long, and "Waiting to send" without a connection; it then goes
   once by itself, and after that it is "Didn't send." with Try again and Remove (D-504). A retry reuses the same command ID. The
   draft is kept in the account scope's storage.
 - Talk's messages, with replies and reactions (D-145 to D-149, Talk v-3 D-504; *implemented, runtime-verified on the fixture stack*): the
-  conversation and a thread's messages stand on Talk's ground (`TalkThemeProvider`, `sky` by default; `TalkGround` is drawn once by `features/shell/talk-frame.tsx`, by the Talk list's frame and by a room's `RoomGround`, and the messages, lists and headers over it paint none, D-503) with a glass header,
+  conversation and a thread's messages stand on Talk's ground (`TalkThemeProvider`, `sky` by default; `TalkGround` is drawn once by `features/shell/talk-frame.tsx`, by the Talk list's frame and by a room's `RoomGround`, and the messages, lists and headers over it paint none, D-503),
   a capsule per day, bubbles in runs and the time under each run. `talk-message.tsx` is one message (the bubble,
   its quote, its reaction chips, holding it in `use-hold.ts`, the swipe in `use-swipe-reply.ts`, the menu, the right click, the keys
   R and E, ⋯ on the web); `chat-column.tsx` is the part that dims under its menu on a desktop; `use-message-jump.ts` scrolls to a quote's original and lights it; `reactor-sheet.tsx` is "who
@@ -1023,7 +1024,7 @@ direct conversations and threads together; a thread row shows its people, the la
 - Talk fidelity (v3, #497, D-326 to D-330; status: **implemented** (web smoke over labelled fixtures; native by unit tests only), **runtime-verified** on dev, web, 2 Nov, fidelity-v3: the T3 rows). The Talk list
   (`conversations-screen.tsx`) has THREADS, PEOPLE and ROOMS and a "Part 2 of 3" chip on a thread row. It is the first column beside a conversation from 1024 px and beside a thread from
   1280 px (`conversations/talk-inbox-pane.tsx`, `talk-columns.ts`). A conversation has the "In this chat"
-  rail from about 1210 px, while its chat keeps 400 px (`chat-rail.tsx`, `shared-here.ts`). A part is painted as a world from its Scroll's ID (`threads/part-world.tsx`) in the
+  panel from 1296 px, while its chat keeps 400 px (`chat-rail.tsx`, `shared-here.ts`, D-505). A part is painted as a world from its Scroll's ID (`threads/part-world.tsx`) in the
   header and the Series sheet. `NewSinceDivider` (`message-views.tsx`) draws "New since you were here" over what came after the
   person's own stored read position. Covered by `talk-smoke.spec.ts` and `thread-party-smoke.spec.ts` (390 and 1440, axe).
 - `features/threads/thread-screen.tsx` is C04 (T3, D-140 to D-144): `thread-chrome.tsx` (the 72 px `ThreadStrip`, people, options,

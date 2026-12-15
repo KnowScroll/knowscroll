@@ -30,7 +30,7 @@ export function ChatRail(chat: ChatActions) {
           <View style={styles.person}>
             <PersonAvatar person={peer} size={48} />
             <View style={styles.grows}>
-              <Text variant="title" heading={2} color={universe.ink}>
+              <Text variant="ui" heading={2} color={universe.ink}>
                 {peer.displayName}
               </Text>
               {accountDeleted ? null : (

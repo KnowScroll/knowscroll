@@ -54,6 +54,26 @@ describe('CardSheet', () => {
     expect(onGone).toHaveBeenCalledTimes(1);
   });
 
+  it('has left the screen when it says so, so what opens next finds the focus back where it was', async () => {
+    let there: boolean | undefined;
+    const onGone = () => {
+      there = screen.queryByText('Shared here') !== null;
+    };
+    const view = await render(sheet({ onGone }));
+    await pass(500);
+    await view.rerender(sheet({ onGone, visible: false }));
+    await pass(600);
+    expect(there).toBe(false);
+  });
+
+  it('says nothing when the whole screen goes while it is open', async () => {
+    const onGone = jest.fn();
+    const view = await render(sheet({ onGone }));
+    await pass(500);
+    await view.unmount();
+    expect(onGone).not.toHaveBeenCalled();
+  });
+
   it('comes back when it is opened again while it leaves', async () => {
     const onGone = jest.fn();
     const view = await render(sheet({ onGone }));

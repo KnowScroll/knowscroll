@@ -177,19 +177,20 @@ test('a content thread keeps Talk’s list as its first column, grouped, with th
   expect(await seriousViolations(page)).toEqual([]);
 });
 
-test('a conversation on a desktop has the "In this chat" rail: what was shared, and a thread to start from it', async ({
+test('a conversation on a desktop has the "In this chat" panel: what was shared, and a thread to start from it', async ({
   page,
 }) => {
   await talkFixture(page, { width: 1440, height: 900 }, { sharedCard: true, listThread: true });
   await page.goto(conversationAddress);
   const rail = page.getByRole('complementary', { name: 'In this chat' });
-  await expect(rail.getByText('SHARED HERE · 1')).toBeVisible();
+  await expect(rail.getByRole('heading', { name: 'Shared here' })).toBeVisible();
   await expect(rail.getByText('CI why the Moon and Sun make tides')).toBeVisible();
-  await expect(rail.getByRole('button', { name: 'Start a thread from this' })).toBeVisible();
-  await expect(rail.getByRole('button', { name: /^Visit Ravi fixture/ })).toBeVisible();
+  await expect(rail.getByRole('button', { name: 'Start a thread' })).toBeVisible();
+  // Ravi does not share his universe with this person, so nothing offers a visit.
+  await expect(rail.getByRole('button', { name: /^Visit Ravi fixture/ })).toHaveCount(0);
   await shot(page, 'dm-1440-rail');
   expect(await seriousViolations(page)).toEqual([]);
-  await rail.getByRole('button', { name: 'Start a thread from this' }).click();
+  await rail.getByRole('button', { name: 'Start a thread' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 

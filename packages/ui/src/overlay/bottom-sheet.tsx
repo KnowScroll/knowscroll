@@ -35,6 +35,9 @@ export function Scrim({
   clear?: boolean;
   testID?: string;
 }) {
+  const look = [styles.scrim, clear ? styles.clear : null];
+  // A `Pressable` can always take the focus on the web, so an opening sheet put it on this nameless layer first.
+  if (Platform.OS === 'web') return <View testID={testID} style={look} {...{ onClick: onPress }} />;
   return (
     <Pressable
       testID={testID}
@@ -42,7 +45,7 @@ export function Scrim({
       accessible={false}
       importantForAccessibility="no"
       focusable={false}
-      style={[styles.scrim, clear ? styles.clear : null]}
+      style={look}
     />
   );
 }

@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { personColours, talkMotion } from '@knowscroll/design-tokens';
 import { REACTION_LABELS } from '@knowscroll/ui';
+import { placeViews } from '../conversations/talk-test-places';
 import { TalkGalleryScreen, talkGalleryMarker } from './talk-gallery-screen';
 
 let mockParams: Record<string, string> = {};
-jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams }));
+jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams, useRouter: () => ({ push: jest.fn() }) }));
 
 beforeEach(() => {
   mockParams = {};
@@ -21,11 +22,20 @@ describe('the Talk gallery', () => {
 
   it('shows Talk’s two grounds with a chat on each, and what a message can look like there', async () => {
     await render(<TalkGalleryScreen />);
-    expect(screen.getAllByTestId('talk-ground', { includeHiddenElements: true })).toHaveLength(4);
+    expect(screen.getAllByTestId('talk-ground', { includeHiddenElements: true })).toHaveLength(6);
     for (const name of ['sky', 'daylight']) {
       expect(screen.getByTestId(`talk-gallery-${name}`)).toBeOnTheScreen();
       expect(screen.getByTestId(`talk-gallery-messages-${name}`)).toBeOnTheScreen();
     }
+  });
+
+  it('opens the card behind a name', async () => {
+    placeViews();
+    mockParams = { motion: 'reduce' };
+    await render(<TalkGalleryScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Open Ravi Menon’s card' }));
+    expect(await screen.findByText('@gallery.ravi')).toBeOnTheScreen();
+    expect(screen.getByText('Thread · you, Ravi Menon and Meera Iyer')).toBeOnTheScreen();
   });
 
   it('plays a move again when asked', async () => {

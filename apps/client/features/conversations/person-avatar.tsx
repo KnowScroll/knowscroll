@@ -8,6 +8,10 @@ export function initialOf(name: string): string {
   return (Array.from(name.trim())[0] ?? '?').toUpperCase();
 }
 
+/** A face this large and larger has a letter of its own size. */
+const LARGE = 46;
+const LETTER = 0.42;
+
 /**
  * A person's face: a circle in the colour they keep everywhere (D-502), with their initial in ink; yours is yellow.
  * Decoration only: the name is always written beside it, so it is hidden from screen readers.
@@ -30,7 +34,12 @@ export function PersonAvatar({
       style={[styles.circle, { width: size, height: size, borderRadius: size / 2, backgroundColor }]}
       testID="person-avatar"
     >
-      <Text variant="ui" color={universe.ink}>
+      <Text
+        variant="ui"
+        color={universe.ink}
+        // The letter is part of the picture: in a large face it grows with the circle, not with the text size.
+        style={size < LARGE ? null : { fontSize: size * LETTER, lineHeight: size * LETTER * 1.2 }}
+      >
         {initialOf(person.displayName)}
       </Text>
     </View>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import {
   Modal,
   Platform,
@@ -50,7 +50,7 @@ export interface CardSheetProps {
   readonly head?: ReactNode;
   /** The handle, a flick down, the veil, Esc and Back all call this; the card never enters history. */
   readonly onClose: () => void;
-  /** It has left the screen. */
+  /** It has left the screen, and on the web the focus is back where it was: another sheet can open now. */
   readonly onGone?: (() => void) | undefined;
   /** Drawn over the card and the veil. It is told where the card stands once that is known. */
   readonly over?: ((card: CardPlace | undefined) => ReactNode) | undefined;
@@ -61,22 +61,21 @@ export interface CardSheetProps {
 const pageY = (event: GestureResponderEvent): number | undefined =>
   (event.nativeEvent.touches as unknown as ArrayLike<{ pageY: number }> | undefined)?.[0]?.pageY;
 
+/** Stands in the modal and says when that has been taken away, which is after the modal gave the focus back. */
+function Departure({ leaving, onGone }: { readonly leaving: boolean; readonly onGone: (() => void) | undefined }) {
+  const gone = useEffectEvent(() => {
+    if (leaving) onGone?.();
+  });
+  useEffect(() => () => gone(), []);
+  return null;
+}
+
 /**
  * A sheet of Talk (D-505): a paper card that slides up over the chat, which dims behind it. It slides away the same way,
  * so it stays on the screen until it has left. It is an overlay and not a route, like `BottomSheet`: closing it returns
  * to exactly where the person was. A finger can pull it down by its top; what is under its head scrolls when it is long.
  */
-export function CardSheet({
-  visible,
-  label,
-  title,
-  head,
-  onClose,
-  onGone,
-  over,
-  children,
-  testID,
-}: CardSheetProps) {
+export function CardSheet({ visible, label, title, head, onClose, onGone, over, children, testID }: CardSheetProps) {
   const theme = useTalkTheme();
   const { timing } = useTalkMotion();
   const insets = useSafeAreaInsets();
@@ -92,7 +91,7 @@ export function CardSheet({
   const pulled = useSharedValue(0);
   const pull = useRef<{ from: number; at: number; by: number } | undefined>(undefined);
   useEffect(() => {
-    if (visible) pulled.value = withTiming(0, timing('slide'));
+    if (visible) pulled.set(withTiming(0, timing('slide')));
   }, [pulled, timing, visible]);
   const letGo = () => {
     const last = pull.current;
@@ -100,9 +99,9 @@ export function CardSheet({
     if (last === undefined || last.by <= 0) return;
     const quick = last.by > FLICK.distance && last.by / Math.max(1, Date.now() - last.at) > FLICK.speed;
     if (last.by > FAR || quick) onClose();
-    else pulled.value = withTiming(0, timing('slide'));
+    else pulled.set(withTiming(0, timing('slide')));
   };
-  const pulledDown = useAnimatedStyle(() => ({ transform: [{ translateY: pulled.value }] }));
+  const pulledDown = useAnimatedStyle(() => ({ transform: [{ translateY: pulled.get() }] }));
 
   const width = Math.min(windowWidth, CARD_WIDTH);
   const place =
@@ -118,6 +117,7 @@ export function CardSheet({
       {...dialogHostSemantics(label)}
     >
       <View style={styles.window} pointerEvents={visible ? 'auto' : 'none'}>
+        <Departure leaving={!visible} onGone={onGone} />
         <FadeIn show={visible} style={[styles.everywhere, { backgroundColor: theme.dim }, blur]}>
           {null}
         </FadeIn>
@@ -126,10 +126,7 @@ export function CardSheet({
           from="bottom"
           show={visible}
           distance={height ?? windowHeight}
-          onGone={() => {
-            setPresent(false);
-            onGone?.();
-          }}
+          onGone={() => setPresent(false)}
           style={[styles.place, { width }]}
         >
           <Animated.View
@@ -149,12 +146,12 @@ export function CardSheet({
                   const now = pageY(event);
                   if (pull.current === undefined || now === undefined) return;
                   pull.current.by = Math.max(0, now - pull.current.from);
-                  pulled.value = pull.current.by;
+                  pulled.set(pull.current.by);
                 }}
                 onTouchEnd={letGo}
                 onTouchCancel={() => {
                   pull.current = undefined;
-                  pulled.value = withTiming(0, timing('slide'));
+                  pulled.set(withTiming(0, timing('slide')));
                 }}
               >
                 {title === undefined ? (
@@ -206,7 +203,7 @@ export function CardSheet({
   );
 }
 
-const web = (style: object): ViewStyle | null => (Platform.OS === 'web' ? (style as ViewStyle) : null);
+const web = (style: object): ViewStyle | null => (Platform.OS === 'web' ? style : null);
 /** The web blurs the chat a little under the veil; on a phone the veil alone is drawn. */
 const blur = web({ backdropFilter: 'blur(3px)' });
 /** On the web a pull on the card's top must not pull the page. */

@@ -21,7 +21,9 @@ export const CHAT_HEADER_ROOM = 110;
 /** The see-through band behind the header, which the messages fade under. */
 const BAND = 134;
 const FACE = { phone: 54, desktop: 46 };
-const NAME_WIDTH = 220;
+const NAME_WIDTH = 186;
+/** Kept free on both sides of the name, so a long one never runs under a button. */
+const SIDE = 84;
 
 export interface ChatHeaderProps {
   /** Absent where Talk's list stands beside the chat. */
@@ -127,14 +129,14 @@ export function ChatHeader({ back, face, name, onOpen, right }: ChatHeaderProps)
 const styles = StyleSheet.create({
   header: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 5 },
   band: { position: 'absolute', left: 0, right: 0 },
-  middle: { alignItems: 'center', paddingTop: spacing[3] },
-  person: { alignItems: 'center', maxWidth: NAME_WIDTH },
+  middle: { alignItems: 'center', paddingTop: spacing[3], paddingHorizontal: SIDE },
+  person: { alignItems: 'center', maxWidth: '100%' },
   name: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 1,
     minHeight: 27,
-    maxWidth: NAME_WIDTH,
+    maxWidth: '100%',
     marginTop: -5,
     paddingLeft: spacing[3],
     paddingRight: 7,
@@ -143,7 +145,7 @@ const styles = StyleSheet.create({
   },
   /** With no face over it the name stands level with Back. */
   alone: { marginTop: 26, paddingRight: spacing[3] },
-  words: { flexShrink: 1 },
+  words: { flexShrink: 1, maxWidth: NAME_WIDTH },
   whole: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: radius.panel },
   back: {
     position: 'absolute',
