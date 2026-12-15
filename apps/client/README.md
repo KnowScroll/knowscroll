@@ -1030,7 +1030,7 @@ direct conversations and threads together; a thread row shows its people, the la
 - Talk fidelity (v3, #497, D-326 to D-330; status: **implemented** (web smoke over labelled fixtures; native by unit tests only), **runtime-verified** on dev, web, 2 Nov, fidelity-v3: the T3 rows). The Talk list
   (`conversations-screen.tsx`) has THREADS, PEOPLE and ROOMS and a "Part 2 of 3" chip on a thread row. It is the first column beside a conversation from 1024 px and beside a thread from
   1280 px (`conversations/talk-inbox-pane.tsx`, `talk-columns.ts`). A conversation has the "In this chat"
-  panel from 1296 px, while its chat keeps 400 px (`chat-rail.tsx`, `shared-here.ts`, D-505). A part is painted as a world from its Scroll's ID (`threads/part-world.tsx`) in the
+  panel from 1236 px, while its chat keeps 400 px (`chat-rail.tsx`, `shared-here.ts`, D-505). A part is painted as a world from its Scroll's ID (`threads/part-world.tsx`) in the
   header and the Series sheet. `NewSinceDivider` (`message-views.tsx`) draws "New since you were here" over what came after the
   person's own stored read position. Covered by `talk-smoke.spec.ts` and `thread-party-smoke.spec.ts` (390 and 1440, axe).
 - `features/threads/thread-screen.tsx` is C04 (T3, D-140 to D-144): `thread-chrome.tsx` (the 72 px `ThreadStrip`, people, options,
