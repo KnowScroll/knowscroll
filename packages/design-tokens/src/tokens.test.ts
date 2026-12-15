@@ -338,11 +338,9 @@ describe('Talk themes (T3 kit, D-145; Daylight, D-503)', () => {
   });
 
   it('defines the same roles in both themes, so a screen never asks which one it is in', () => {
-    const roles = (value: Record<string, unknown>): string[] =>
+    const roles = (value: object): string[] =>
       Object.entries(value).flatMap(([key, inner]) =>
-        typeof inner === 'object' && inner !== null
-          ? roles(inner as Record<string, unknown>).map((role) => `${key}.${role}`)
-          : [key],
+        typeof inner === 'object' && inner !== null ? roles(inner as object).map((role) => `${key}.${role}`) : [key],
       );
     expect(roles(talkThemes.daylight)).toEqual(roles(talkThemes.sky));
   });

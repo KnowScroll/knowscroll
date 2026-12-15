@@ -935,7 +935,7 @@ Related: #242.
   person sends shows as sending, sent, "not confirmed" or "not sent", and a retry reuses the same command ID. The
   draft is kept in the account scope's storage.
 - Talk in the New Universe look, with replies and reactions (v3 T-B, D-145 to D-149; *implemented, runtime-verified on the fixture stack; seen on dev, 2 Nov, fidelity-v3: bubbles, the long-press menu with five reactions and Reply*): the
-  conversation and a thread's messages are dark (`TalkThemeProvider`, `sky` by default) with a glass header,
+  conversation and a thread's messages stand on Talk's ground (`TalkThemeProvider`, `sky` by default; `TalkGround` is drawn once by `features/shell/talk-frame.tsx`, by the Talk list's frame and by a room's `RoomGround`, and nothing over it paints a ground, D-503) with a glass header,
   a capsule per day, bubbles in runs and the time under each run. `talk-message.tsx` is one message (the bubble,
   its quote, its reaction pills, the swipe in `use-swipe-reply.ts`, the long-press menu, the keys R and E, the options
   button on the web); `use-message-jump.ts` scrolls to a quote's original and lights it; `reactor-sheet.tsx` is "who
@@ -943,12 +943,12 @@ Related: #242.
   opens the same sheet as Start a thread and creates a thread for the same two people (D-149). The thread's messages
   (`features/threads/thread-messages.tsx`) use the same message, and its menu adds What if... and Another perspective.
   Not drawn yet: the Talk list in the new look, the party and places (T-D).
-- SEEN and the Paper theme (v3 T-C, D-150, D-151; *implemented, runtime-verified on the fixture stack; seen on dev, 2 Nov, fidelity-v3: SEEN under the last bubble*): under the
+- SEEN and Light (v3 T-C, D-150, D-151; *implemented, runtime-verified on the fixture stack; seen on dev, 2 Nov, fidelity-v3: SEEN under the last bubble*): under the
   person's own latest message `message-list.tsx` draws "13:15 · Sent", or "13:15 · Seen" once client-core's
   `peerReadThrough` (from the snapshot and every catch-up page, present only while both people share) reaches it
   (`deliveryWord`). It shows in direct conversations only, never in a thread, and there is no typing indicator. The
   switch is a row in Account, Privacy, Sharing & visibility (`features/visibility/visibility-panel.tsx`: "Show SEEN in
-  direct conversations", "If you hide yours, you won't see theirs"). Paper is now Light in Appearance, a device preference
+  direct conversations", "If you hide yours, you won't see theirs"). Light in Appearance is Talk's Daylight (D-503), a device preference
   for the whole app (`appearance`, Account → Appearance, #666, D-400), read once at the root and given to
   `TalkThemeProvider` by `PreferredAppearance` (`providers/device-preferences.tsx`), so no Talk component knows the setting.
   `e2e/talk-seen-smoke.spec.ts` runs both people over labelled HTTP fixtures that keep the server's mutual rule.

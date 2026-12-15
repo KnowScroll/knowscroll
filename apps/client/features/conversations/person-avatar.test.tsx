@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react-native';
 import { personColourOf, universe, youColour } from '@knowscroll/design-tokens';
 import { initialOf, PersonAvatar } from './person-avatar';
 
-const ravi = { personId: 'person-ravi', displayName: 'Ravi Menon', handle: 'ravi' };
+const ravi = { kind: 'person' as const, personId: 'person-ravi', displayName: 'Ravi Menon', handle: 'ravi' };
 const face = () => screen.getByTestId('person-avatar', { includeHiddenElements: true });
 
 describe('PersonAvatar', () => {

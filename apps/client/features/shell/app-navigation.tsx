@@ -136,7 +136,7 @@ export function PrimaryRail({
         { width: railWidth(breakpoint) + insets.left, paddingTop: insets.top, paddingBottom: insets.bottom },
       ]}
     >
-      {tone === 'daylight' ? <TalkGround clouds={false} /> : null}
+      {tone === 'daylight' ? <TalkGround bare /> : null}
       <NavRail
         active={active}
         onSelect={onSelect}

@@ -117,7 +117,7 @@ test('dark bubbles, a capsule for each day and the time under each run, in the T
   // Another person is paper and ink, you are cobalt; the sky is behind both.
   await expect(bubbleOf(page, 'who is on part 2?')).toHaveCSS('background-color', 'rgb(255, 253, 242)');
   await expect(bubbleOf(page, 'asking again, the far side bulge?')).toHaveCSS('background-color', 'rgb(255, 253, 242)');
-  await expect(page.getByTestId('conversation-messages')).toHaveCSS('background-color', 'rgb(2, 3, 8)');
+  await expect(page.getByTestId('talk-ground')).toHaveCSS('background-color', 'rgb(2, 3, 8)');
   // Two messages by one person within five minutes are one run: the time sits under the second only.
   const times = page.getByTestId('message-time');
   await expect(times.last()).toBeVisible();

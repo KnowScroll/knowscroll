@@ -183,7 +183,7 @@ test('Light is chosen in Account → Appearance, applies to the conversation at 
   const asha = await person(browser, world, 'asha');
   const { page } = asha;
   // The dark sky first: the ground is the sky.
-  await expect(page.getByTestId('conversation-messages')).toHaveCSS('background-color', 'rgb(2, 3, 8)');
+  await expect(page.getByTestId('talk-ground')).toHaveCSS('background-color', 'rgb(2, 3, 8)');
 
   await page.goto('/account/appearance');
   await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked();
@@ -194,20 +194,20 @@ test('Light is chosen in Account → Appearance, applies to the conversation at 
   );
 
   await page.goto(pairAddress('asha'));
-  await expect(page.getByTestId('conversation-messages')).toHaveCSS('background-color', 'rgb(244, 237, 216)');
-  await shot(page, 'dm-phone-paper');
-  // Own bubbles stay cobalt on Paper, and another person's stay paper and ink.
+  await expect(page.getByTestId('talk-ground')).toHaveCSS('background-color', 'rgb(216, 229, 255)');
+  await shot(page, 'dm-phone-daylight');
+  // Own bubbles stay cobalt in Daylight.
   await expect(
     page.locator('[data-testid^="bubble-"]').filter({ hasText: 'haan, moon ka bulge samajh aaya' }),
   ).toHaveCSS('background-color', 'rgb(44, 70, 232)');
   await closeAll(asha.context);
 });
 
-test('axe finds nothing serious with SEEN showing, on the dark sky and on Paper, at 390 x 844 and 1440 x 900', async ({
+test('axe finds nothing serious with SEEN showing, on the dark sky and in Daylight, at 390 x 844 and 1440 x 900', async ({
   browser,
 }) => {
   for (const viewport of [phone, desktop])
-    for (const theme of ['sky', 'paper'] as const) {
+    for (const theme of ['sky', 'daylight'] as const) {
       const world = conversation();
       const asha = await person(browser, world, 'asha', viewport, { appearance: theme === 'sky' ? 'dark' : 'light' });
       const ravi = await person(browser, world, 'ravi', viewport, { appearance: theme === 'sky' ? 'dark' : 'light' });

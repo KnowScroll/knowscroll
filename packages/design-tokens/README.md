@@ -166,9 +166,9 @@ Planet size never encodes consumption (D-006 m).
 
 ## The New Universe palette and the Talk themes (v3, D-145)
 
-*Implemented. The Paper theme is defined and tested; the per-person switch comes with T-C.*
+*Implemented. Light is Daylight since D-503; it replaced the Paper theme.*
 
-`universe` is the Universe file's foundations by name: `sky #020308`, `paper #FFFDF2`, `ink #15302A`, `cobalt #2C46E8`, `focus #FFE44D`, `highlight #FFEC7A`, `orange #FF684C`, `red #FF3B30`, glass (a 42 % fill, a 15 % white hairline, blur 22) and the offset shadows (`0 4px 0` on bubbles, `0 5px 0` on cards and chips). `talkThemes.sky` and `talkThemes.paper` give each role of T3's kit a value (ground, bubbles, quote strips, capsule, bar, field, Send, pill, menu, flash, focus); both define the same roles, and `tokens.test.ts` holds every text pair to 4.5:1 and the focus ring to 3:1. `ui`'s `TalkThemeProvider` takes the theme's name. A new role in the type scale, `bubble` (Instrument Sans 500 16/22), is the words in a bubble.
+`universe` is the Universe file's foundations by name: `sky #020308`, `paper #FFFDF2`, `ink #15302A`, `cobalt #2C46E8`, `focus #FFE44D`, `highlight #FFEC7A`, `orange #FF684C`, `red #FF3B30`, glass (a 42 % fill, a 15 % white hairline, blur 22) and the offset shadows (`0 4px 0` on bubbles, `0 5px 0` on cards and chips). `talkThemes.sky` and `talkThemes.daylight` (`src/talk-themes.ts`) give each role of the kit a value (ground, words, lines, the open row, bubbles, quote strips, capsule, bar, field, Send, pill, menu, flash, focus). `ground` is three colours from top to foot: black three times on the sky, `#B5CFFF`, `#D8E5FF` and `#FFF1DC` in Daylight. `groupBubble(personId)` and `nameOf(personId)` give a friend's bubble and name in a group. Both themes define the same roles, so a screen reads a role and never asks which theme it is in. `tokens.test.ts` holds every text pair to 4.5:1 and the focus ring to 3:1, on all three colours of the ground. `ui`'s `TalkThemeProvider` takes the theme's name. A new role in the type scale, `bubble` (Instrument Sans 500 16/22), is the words in a bubble.
 
 ## Typography
 

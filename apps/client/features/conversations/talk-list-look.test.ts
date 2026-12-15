@@ -29,7 +29,7 @@ describe('the Talk list look', () => {
   });
 
   it('draws text in cream on the sky and ink in Daylight', () => {
-    expect(talkListLook('sky').text).toBe(space.label);
+    expect(talkListLook('sky').text).toBe(talkThemes.sky.text);
     expect(talkListLook('daylight').text).toBe(talkThemes.daylight.text);
   });
 });

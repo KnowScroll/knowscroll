@@ -10,14 +10,17 @@ import {
   spacing,
   talkMotion,
   talkMove,
+  talkThemes,
   talkTiming,
   universe,
   youColour,
   type MentionChip,
   type TalkMoveName,
+  type TalkThemeName,
 } from '@knowscroll/design-tokens';
 import {
   Button,
+  DateCapsule,
   DisplayProvider,
   FadeIn,
   PopIn,
@@ -27,8 +30,12 @@ import {
   REACTION_LABELS,
   SlideIn,
   SwitchRow,
+  TalkBubble,
+  TalkGround,
+  TalkThemeProvider,
   Text,
   Travel,
+  useTalkTheme,
 } from '@knowscroll/ui';
 import { useDocumentTitle } from '../../platform/document-title';
 import { first } from './gallery-params';
@@ -37,7 +44,7 @@ import { first } from './gallery-params';
 export const talkGalleryMarker = 'ks-talk-gallery';
 
 /** The foot and the top of the Daylight sky, where a name is hardest to read. */
-const daylight = ['#FFF1DC', '#B5CFFF'] as const;
+const daylight = [talkThemes.daylight.ground[2], talkThemes.daylight.ground[0]] as const;
 
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
   return (
@@ -47,6 +54,52 @@ function Section({ title, children }: { readonly title: string; readonly childre
       </Text>
       {children}
     </View>
+  );
+}
+
+/** Two friends and you in a group on Talk's ground. */
+function Chat({ name }: { readonly name: TalkThemeName }) {
+  const theme = useTalkTheme();
+  const friends = [
+    ['0192f0c4-0000-7000-8000-000000000001', 'Ravi', 'so there are two bulges?'],
+    ['0192f0c4-0000-7000-8000-000000000002', 'Meera', 'starting it tonight'],
+  ] as const;
+  return (
+    <View style={styles.chat} testID={`talk-gallery-${name}`}>
+      <TalkGround />
+      <DateCapsule label={name} />
+      {friends.map(([id, friend, words]) => (
+        <View key={id} style={styles.theirs}>
+          <Text variant="metaS" color={theme.nameOf(id)}>
+            {friend}
+          </Text>
+          <TalkBubble mine={false} by={id} tail>
+            <Text variant="bubble" color={theme.bubbleOther.text}>
+              {words}
+            </Text>
+          </TalkBubble>
+        </View>
+      ))}
+      <View style={styles.mine}>
+        <TalkBubble mine tail>
+          <Text variant="bubble" color={theme.bubbleOwn.text}>
+            the far one is water left behind
+          </Text>
+        </TalkBubble>
+      </View>
+    </View>
+  );
+}
+
+function Grounds() {
+  return (
+    <Section title="Grounds">
+      {(['sky', 'daylight'] as const).map((name) => (
+        <TalkThemeProvider key={name} name={name}>
+          <Chat name={name} />
+        </TalkThemeProvider>
+      ))}
+    </Section>
   );
 }
 
@@ -235,7 +288,7 @@ function Move({ name, reduced }: { readonly name: TalkMoveName; readonly reduced
 }
 
 /**
- * Talk's pieces on one page with no backend (`/gallery-talk`, only in gallery builds): the reaction drawings, the
+ * Talk's pieces on one page with no backend (`/gallery-talk`, only in gallery builds): its two grounds, the reaction drawings, the
  * colours of people and mentions, and every move. `?motion=reduce` opens it with motion turned down.
  */
 export function TalkGalleryScreen() {
@@ -261,6 +314,7 @@ export function TalkGalleryScreen() {
             <Move key={name} name={name} reduced={reduced} />
           ))}
         </Section>
+        <Grounds />
         <Reactions />
         <People />
         <Mentions />
@@ -281,6 +335,16 @@ const styles = StyleSheet.create({
     padding: spacing[4],
     borderRadius: radius.panel,
   },
+  chat: {
+    height: 420,
+    justifyContent: 'flex-end',
+    gap: spacing[3],
+    padding: spacing[4],
+    borderRadius: radius.panel,
+    overflow: 'hidden',
+  },
+  theirs: { alignItems: 'flex-start', gap: spacing[1] },
+  mine: { alignItems: 'flex-end' },
   reaction: { alignItems: 'center', gap: spacing[2] },
   person: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[2] },
   face: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },

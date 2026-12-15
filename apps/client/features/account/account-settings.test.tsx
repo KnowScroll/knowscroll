@@ -401,7 +401,7 @@ function ThemeProbe() {
 }
 
 describe('the Talk theme follows Appearance', () => {
-  it('is the dark sky in Dark (the default) and Paper in Light, for everything below the provider', async () => {
+  it('is the dark sky in Dark (the default) and Daylight in Light, for everything below the provider', async () => {
     const tree = (preferences: DevicePreferences) => (
       <DevicePreferencesProvider initial={preferences}>
         <PreferredAppearance>
@@ -413,7 +413,7 @@ describe('the Talk theme follows Appearance', () => {
     expect(screen.getByText('theme=sky')).toBeOnTheScreen();
     await first.unmount();
     const second = await render(tree({ ...defaultDevicePreferences, appearance: 'light' }));
-    expect(screen.getByText('theme=paper')).toBeOnTheScreen();
+    expect(screen.getByText('theme=daylight')).toBeOnTheScreen();
     await second.unmount();
   });
 });

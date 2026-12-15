@@ -21,6 +21,8 @@ const desktop = { width: 1440, height: 900 };
 const KEY = 'ks.device.preferences';
 const SKY = 'rgb(2, 3, 8)';
 const PAPER = 'rgb(255, 251, 240)';
+/** The middle of the Daylight sky, flat behind the drawn one (D-503). */
+const DAYLIGHT = 'rgb(216, 229, 255)';
 /** Folio's page ground in each appearance (D-424). */
 const FOLIO_GROUND = { light: 'rgb(255, 251, 240)', dark: 'rgb(23, 21, 15)' } as const;
 
@@ -208,9 +210,10 @@ for (const viewport of [phone, desktop])
       world.say('ravi', 'part 1 dekha?', { minutesAgo: 30 });
       world.say('asha', 'haan, moon ka bulge samajh aaya', { minutesAgo: 20 });
       await openPair(page, world, 'asha', viewport);
-      await expect(page.getByTestId('conversation-messages')).toHaveCSS(
+      // The first is the page's own; a desktop's rail draws a plain strip of the same sky.
+      await expect(page.getByTestId('talk-ground').first()).toHaveCSS(
         'background-color',
-        appearance === 'dark' ? SKY : 'rgb(244, 237, 216)',
+        appearance === 'dark' ? SKY : DAYLIGHT,
       );
       expect(await seriousViolations(page)).toEqual([]);
       expect(await printedFocusables(page)).toBe(0);

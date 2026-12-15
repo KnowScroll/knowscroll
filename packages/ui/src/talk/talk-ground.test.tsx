@@ -31,13 +31,15 @@ describe('TalkGround', () => {
     });
   });
 
-  it('can leave the clouds out, for a narrow strip like the rail', async () => {
+  it('can be the sky’s colours alone, for a narrow strip like the rail', async () => {
     const view = await renderOn(
       <TalkThemeProvider name="daylight">
-        <TalkGround clouds={false} />
+        <TalkGround bare />
       </TalkThemeProvider>,
     );
     expect(view.queryAllByTestId('cloud', { includeHiddenElements: true })).toHaveLength(0);
+    expect(view.queryByTestId('sun', { includeHiddenElements: true })).toBeNull();
+    expect(await (await ground('daylight')).view.findByTestId('sun', { includeHiddenElements: true })).toBeTruthy();
   });
 
   it('spreads more clouds over a wide window than a phone', async () => {

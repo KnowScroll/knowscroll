@@ -13,10 +13,10 @@ const WIDE = 1024;
  * the chat and the panel beside it stand on one picture. Decoration only.
  */
 export const TalkGround = memo(function TalkGround({
-  clouds = true,
+  bare = false,
 }: {
-  /** Off for a narrow strip, such as the navigation rail: the sky's colours alone. */
-  readonly clouds?: boolean;
+  /** The sky's colours alone, with no sun and no clouds: for a narrow strip, such as the navigation rail. */
+  readonly bare?: boolean;
 }) {
   const theme = useTalkTheme();
   const wide = useDisplay().width >= WIDE;
@@ -33,7 +33,8 @@ export const TalkGround = memo(function TalkGround({
       ) : (
         <Morning
           colours={theme.ground}
-          clouds={!clouds ? [] : wide ? [...phoneClouds, ...wideClouds] : phoneClouds}
+          clouds={bare ? [] : wide ? [...phoneClouds, ...wideClouds] : phoneClouds}
+          sun={!bare}
           wide={wide}
         />
       )}
@@ -92,29 +93,29 @@ const wideClouds: readonly CloudPlace[] = [
 ];
 
 /**
- * A cloud is three soft ellipses. Their edges fade with a gradient and not a blur filter, which costs a phone nothing to
- * draw while a chat scrolls over it.
+ * A cloud is three ellipses. Their edges are softened with a gradient and not a blur filter, which costs a phone nothing
+ * to draw while a chat scrolls over it.
  */
 function Cloud({ place, half, fill }: { readonly place: CloudPlace; readonly half: number; readonly fill: string }) {
   const across = half * place.size;
   return (
     <G opacity={place.opacity} testID="cloud">
-      <Ellipse cx={`${String(place.x)}%`} cy={`${String(place.y)}%`} rx={across} ry={across * 0.42} fill={fill} />
+      <Ellipse cx={`${String(place.x)}%`} cy={`${String(place.y)}%`} rx={across} ry={across * 0.44} fill={fill} />
       <Ellipse
         cx={`${String(place.x)}%`}
         cy={`${String(place.y)}%`}
-        rx={across * 0.6}
-        ry={across * 0.34}
+        rx={across * 0.58}
+        ry={across * 0.35}
         fill={fill}
-        transform={`translate(${String(-across * 0.45)} ${String(across * 0.06)})`}
+        transform={`translate(${String(-across * 0.44)} ${String(across * 0.07)})`}
       />
       <Ellipse
         cx={`${String(place.x)}%`}
         cy={`${String(place.y)}%`}
-        rx={across * 0.56}
-        ry={across * 0.4}
+        rx={across * 0.55}
+        ry={across * 0.39}
         fill={fill}
-        transform={`translate(${String(across * 0.14)} ${String(-across * 0.16)})`}
+        transform={`translate(${String(across * 0.1)} ${String(-across * 0.14)})`}
       />
     </G>
   );
@@ -123,10 +124,12 @@ function Cloud({ place, half, fill }: { readonly place: CloudPlace; readonly hal
 function Morning({
   colours: [top, middle, bottom],
   clouds,
+  sun,
   wide,
 }: {
   readonly colours: readonly [string, string, string];
   readonly clouds: readonly CloudPlace[];
+  readonly sun: boolean;
   readonly wide: boolean;
 }) {
   // On the web a gradient's name is shared by the whole page, so each drawing has its own.
@@ -140,20 +143,22 @@ function Morning({
           <Stop offset="1" stopColor={bottom} />
         </LinearGradient>
         <RadialGradient id={`${id}-sun`} cx="50%" cy="50%" r="50%">
-          <Stop offset="0" stopColor="#FFE7A0" stopOpacity={0.85} />
-          <Stop offset="0.45" stopColor="#FFE7A0" stopOpacity={0.5} />
+          <Stop offset="0.36" stopColor="#FFE7A0" stopOpacity={0.85} />
+          <Stop offset="0.52" stopColor="#FFE7A0" stopOpacity={0.7} />
+          <Stop offset="0.66" stopColor="#FFE7A0" stopOpacity={0.4} />
+          <Stop offset="0.82" stopColor="#FFE7A0" stopOpacity={0.12} />
           <Stop offset="1" stopColor="#FFE7A0" stopOpacity={0} />
         </RadialGradient>
         <RadialGradient id={`${id}-cloud`} cx="50%" cy="50%" r="50%">
-          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.95} />
-          <Stop offset="0.6" stopColor="#FFFFFF" stopOpacity={0.7} />
+          <Stop offset="0.7" stopColor="#FFFFFF" stopOpacity={1} />
+          <Stop offset="0.86" stopColor="#FFFFFF" stopOpacity={0.5} />
           <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
         </RadialGradient>
       </Defs>
       <Rect width="100%" height="100%" fill={`url(#${id}-sky)`} />
-      <Circle cx="86%" cy="4%" r={wide ? 270 : 170} fill={`url(#${id}-sun)`} />
+      {sun ? <Circle cx="86%" cy="4%" r={wide ? 277 : 175} fill={`url(#${id}-sun)`} testID="sun" /> : null}
       {clouds.map((place) => (
-        <Cloud key={`${String(place.x)}`} place={place} half={wide ? 150 : 96} fill={`url(#${id}-cloud)`} />
+        <Cloud key={`${String(place.x)}`} place={place} half={wide ? 139 : 89} fill={`url(#${id}-cloud)`} />
       ))}
     </Svg>
   );
