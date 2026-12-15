@@ -5,6 +5,7 @@ import { conversation, talkFixture, thread } from './talk-fixture';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { signedInAccount } from './account-fixture';
 import { encounterFixture, readCover } from './encounter-fixture';
+import { sheetSettled } from './sheet-settled';
 
 /**
  * Automated accessibility checks (axe-core) over the main routes of the production export, at a
@@ -47,27 +48,6 @@ async function seriousViolations(page: Page, within?: string): Promise<Violation
             `${node.target.join(' ')}  ${node.html.slice(0, 100)}  ${JSON.stringify(node.any[0]?.data ?? {}).slice(0, 200)}`,
         ),
     }));
-}
-
-/** Waits until a sheet has finished fading in: axe would read half-transparent text as low contrast. */
-async function sheetSettled(page: Page) {
-  const total = () =>
-    page.evaluate(() =>
-      [...document.querySelectorAll('[role="dialog"], [role="dialog"] *')].reduce(
-        (sum, node) => sum + Number.parseFloat(getComputedStyle(node).opacity),
-        0,
-      ),
-    );
-  let last = -1;
-  await expect
-    .poll(async () => {
-      const now = await total();
-      const settled = now === last;
-      last = now;
-      await page.waitForTimeout(120);
-      return settled;
-    })
-    .toBe(true);
 }
 
 /**

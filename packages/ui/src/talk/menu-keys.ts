@@ -14,3 +14,16 @@ export function moveInMenu(menu: HTMLElement, key: string): boolean {
   actions[step(at, actions.length - 1)]?.focus();
   return true;
 }
+
+/**
+ * Space presses the action that has the focus, as Enter does: react-native-web gives that to buttons only. Says whether
+ * the key was that. A key that is held presses once.
+ */
+export function pressInMenu(
+  on: HTMLElement,
+  { key, repeat }: { readonly key: string; readonly repeat: boolean },
+): boolean {
+  const action = key === ' ' ? on.closest<HTMLElement>('[role="menuitem"]') : null;
+  if (action !== null && !repeat) action.click();
+  return action !== null;
+}

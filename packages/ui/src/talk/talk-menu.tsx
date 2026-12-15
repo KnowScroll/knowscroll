@@ -5,7 +5,7 @@ import { useFocusRing } from '../display/focus-ring';
 import { Icon } from '../icons/icon';
 import type { IconName } from '../icons/icon-paths';
 import { Text } from '../text/text';
-import { moveInMenu } from './menu-keys';
+import { moveInMenu, pressInMenu } from './menu-keys';
 import { useTalkTheme } from './talk-theme';
 
 /** A card of actions: those of a held message (`HoldLayer`), and what a + offers (`PlusMenu`). The arrows go through it. */
@@ -19,7 +19,8 @@ export function MenuList({
   const theme = useTalkTheme();
   const onKeyDown = (event: unknown) => {
     const press = event as KeyboardEvent;
-    if (moveInMenu(press.currentTarget as HTMLElement, press.key)) press.preventDefault();
+    if (moveInMenu(press.currentTarget as HTMLElement, press.key) || pressInMenu(press.target as HTMLElement, press))
+      press.preventDefault();
   };
   return (
     <View

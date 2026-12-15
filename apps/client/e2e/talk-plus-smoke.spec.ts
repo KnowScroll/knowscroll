@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { id } from './encounter-fixture';
+import { sheetSettled } from './sheet-settled';
 import { openPair, pairWorld } from './talk-pair-fixture';
 
 /**
@@ -15,6 +16,7 @@ const menu = (page: Page) => page.getByRole('menu', { name: 'Share or start' });
 const sheet = (page: Page, name: string) => page.getByRole('dialog', { name, exact: true });
 
 async function seriousViolations(page: Page) {
+  await sheetSettled(page);
   const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
   return violations
     .filter(({ impact }) => impact === 'serious' || impact === 'critical')
@@ -96,7 +98,7 @@ test('the menu works by keyboard, and a thread is about the one that was chosen'
   await expect(page.getByRole('menuitem', { name: 'Share a Reel or Scroll' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('menuitem', { name: 'Start a thread' })).toBeFocused();
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
   const start = sheet(page, 'Start a thread');
   await expect(start.getByText(turning.title)).toBeVisible();
   await start.getByRole('button', { name: 'Choose another' }).click();
