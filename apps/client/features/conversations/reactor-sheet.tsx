@@ -162,7 +162,7 @@ function ReactorRow({
       {words}
       {kinds.map((kind) =>
         onTakeBack === undefined ? (
-          <View key={kind} accessible accessibilityLabel={REACTION_LABELS[kind]}>
+          <View key={kind} role="img" accessible accessibilityLabel={REACTION_LABELS[kind]}>
             <ReactionGlyph kind={kind} size={ART} />
           </View>
         ) : (
