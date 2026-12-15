@@ -1,8 +1,11 @@
 import type { DirectConversationRef } from '@knowscroll/contracts';
 
-/** The address of a conversation: its ID, and the person's own membership reference to open it with. */
-export function conversationHref(ref: DirectConversationRef): string {
-  return `/conversations/${ref.conversationId}?m=${ref.membershipId}&r=${String(ref.membershipRevision)}`;
+/**
+ * The address of a conversation: its ID, and the person's own membership reference to open it with. `writing` puts the
+ * cursor in its box: they were in the middle of it.
+ */
+export function conversationHref(ref: DirectConversationRef, { writing = false } = {}): string {
+  return `/conversations/${ref.conversationId}?m=${ref.membershipId}&r=${String(ref.membershipRevision)}${writing ? '&write=1' : ''}`;
 }
 
 /** Writing to a friend before there is a chat (D-506). */

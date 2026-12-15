@@ -80,6 +80,8 @@ export function pairWorld() {
   let universeShared = false;
   /** What each person kept, the newest first. */
   const kept: Record<Who, readonly SharedWork[]> = { asha: [], ravi: [] };
+  /** What was asked to be made: the chat, and threads. */
+  const asked = { chats: 0, threads: [] as Record<string, unknown>[] };
 
   const contentOf = ({ kind, title, assetId }: SharedWork) => ({
     status: 'available',
@@ -129,6 +131,7 @@ export function pairWorld() {
 
   const world = {
     messages,
+    asked,
     /** A message by `who`, `minutesAgo` minutes ago, optionally answering the one with this sequence. */
     say(who: Who, text: string, options: { replyTo?: number; minutesAgo?: number; shared?: SharedWork } = {}) {
       const sequence = messages.length + 1;
@@ -293,6 +296,43 @@ export function pairWorld() {
               },
             };
           }
+          case '/v1/social/friends/page':
+            return {
+              json: {
+                version: 'friend-pages.v2',
+                requestId: body['requestId'],
+                scope,
+                filter: body['filter'],
+                snapshotRevision: 1,
+                items: [
+                  {
+                    state: 'friends',
+                    peer: people[other(who)],
+                    pairRevision: 1,
+                    availability: { state: 'unknown' },
+                  },
+                ],
+              },
+            };
+          case '/v1/social/conversations/start':
+            asked.chats += 1;
+            return {
+              json: { ...receipt(body), operation: 'conversation.start', peerPersonId: people[other(who)].personId },
+            };
+          case '/v1/social/threads/create':
+            asked.threads.push(body);
+            return {
+              json: {
+                version: 'content-thread.v1',
+                scope,
+                commandId: body['commandId'],
+                recordedAt: new Date().toISOString(),
+                replayed: false,
+                outcome: 'accepted',
+                operation: 'thread.create',
+                thread: { threadId: id(440), membershipId: id(441), membershipRevision: 1 },
+              },
+            };
           case '/v1/social/conversations/send': {
             const sent = body['body'] as
               | { kind: 'text'; text: string }
@@ -443,8 +483,14 @@ export function pairWorld() {
 
 export type PairWorld = ReturnType<typeof pairWorld>;
 
-/** Signs the page in as `who` and answers its requests from the shared world. */
-export async function openPair(page: Page, world: PairWorld, who: Who, viewport: { width: number; height: number }) {
+/** Signs the page in as `who`, answers its requests from the shared world, and opens their chat or another address. */
+export async function openPair(
+  page: Page,
+  world: PairWorld,
+  who: Who,
+  viewport: { width: number; height: number },
+  address = pairAddress(who),
+) {
   await page.setViewportSize(viewport);
   await page.route('**/auth/session', (route) =>
     route.fulfill({ json: { account: accounts[who], client: 'web', expiresAt: '2099-10-24T00:00:00.000Z' } }),
@@ -455,5 +501,5 @@ export async function openPair(page: Page, world: PairWorld, who: Who, viewport:
     const path = new URL(request.url()).pathname;
     return route.fulfill(answer(path, (request.postDataJSON() ?? {}) as Record<string, unknown>));
   });
-  await page.goto(pairAddress(who));
+  await page.goto(address);
 }

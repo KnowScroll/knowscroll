@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AccountScope } from '@knowscroll/client-core';
+import { layout, spacing } from '@knowscroll/design-tokens';
 import { StateBlock, useDisplay } from '@knowscroll/ui';
 import { useAccountScope } from '../../providers/account-scope';
 import { TalkFrame } from '../shell/talk-frame';
@@ -10,8 +11,12 @@ import { CHAT_HEADER_ROOM, ChatHeader } from './chat-header';
 import { TalkInboxPane } from './talk-inbox-pane';
 import { useTalkListLook } from './talk-list-look';
 
-/** Room for a page that has a chat's header over it and no messages to scroll under it. */
-export const underChatHeader = { flex: 1, paddingTop: CHAT_HEADER_ROOM } as const;
+/** A page that has a chat's header over it and no messages to scroll under it. */
+export const underChatHeader = {
+  flex: 1,
+  paddingTop: CHAT_HEADER_ROOM + spacing[6],
+  paddingHorizontal: layout.gutter,
+} as const;
 
 /**
  * The page of one direct chat, whether it is there already or begins with the next message: Talk's frame, the list

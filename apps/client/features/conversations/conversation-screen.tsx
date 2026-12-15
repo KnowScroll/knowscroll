@@ -12,9 +12,17 @@ import { useTalkListLook } from './talk-list-look';
 import { Thread } from './thread-view';
 import { useConversationThread } from './use-conversation-thread';
 
-function OpenThread({ scope, reference }: { readonly scope: AccountScope; readonly reference: DirectConversationRef }) {
+function OpenThread({
+  scope,
+  reference,
+  writing,
+}: {
+  readonly scope: AccountScope;
+  readonly reference: DirectConversationRef;
+  readonly writing: boolean;
+}) {
   const { controller, state } = useConversationThread(scope, reference);
-  return <Thread scope={scope} controller={controller} state={state} reference={reference} />;
+  return <Thread scope={scope} controller={controller} state={state} reference={reference} writing={writing} />;
 }
 
 /** The reference to open: carried by the address, or found in the person's own inbox by ID. */
@@ -27,6 +35,7 @@ function ResolvedThread({
     readonly conversationId: string;
     readonly m?: string | undefined;
     readonly r?: string | undefined;
+    readonly write?: string | undefined;
   };
 }) {
   const router = useRouter();
@@ -39,7 +48,10 @@ function ResolvedThread({
     staleTime: 60_000,
   });
   const reference = carried ?? lookup.data ?? undefined;
-  if (reference !== undefined) return <OpenThread key={reference.conversationId} scope={scope} reference={reference} />;
+  if (reference !== undefined)
+    return (
+      <OpenThread key={reference.conversationId} scope={scope} reference={reference} writing={params.write === '1'} />
+    );
   if (lookup.isPending)
     return (
       <View style={styles.body}>
@@ -72,6 +84,8 @@ export function ConversationScreen(params: {
   readonly conversationId: string;
   readonly m?: string | undefined;
   readonly r?: string | undefined;
+  /** `1` when the person was writing already: the chat began with the message before. */
+  readonly write?: string | undefined;
 }) {
   return (
     <ChatPage currentId={params.conversationId} reason="read this conversation">

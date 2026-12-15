@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { AccountScope, ShareTarget } from '@knowscroll/client-core';
 import { universe } from '@knowscroll/design-tokens';
@@ -49,14 +49,15 @@ export function useStartSomething(scope: AccountScope): StartSomething {
   const rooms = useRoomList(scope);
   const { optIn } = useMatchingOptIn(scope);
   const [sheet, setSheet] = useState<Sheet>();
-  const next = useRef<Sheet>(undefined);
+  /** What comes once the menu has left. */
+  const [next, setNext] = useState<Sheet>();
   // Matching is offered to somebody who has not said yes and is in no such room yet (V6_P01). Until the server has said
   // whether they have, it is not offered: the answer is never guessed.
   const inEngineRoom = rooms.items.some((item) => item.room.kind === 'engine' && item.standing !== 'invited');
   const canMeet = optIn !== undefined && !optIn.enabled && !inEngineRoom;
   const close = () => setSheet(undefined);
   const after = (which: Sheet) => () => {
-    next.current = which;
+    setNext(which);
     close();
   };
   const rows: readonly { icon: IconName; label: string; detail: string; onPress: () => void }[] = [
@@ -102,9 +103,8 @@ export function useStartSomething(scope: AccountScope): StartSomething {
           title="Start something"
           onClose={close}
           onGone={() => {
-            const which = next.current;
-            next.current = undefined;
-            if (which !== undefined) setSheet(which);
+            setSheet(next);
+            setNext(undefined);
           }}
           testID="start-something"
         >

@@ -54,6 +54,7 @@ describe('route map', () => {
         '/account/requests',
         '/conversations',
         '/conversations/[conversationId]',
+        '/conversations/new',
         '/explore',
         '/friends',
         '/friends/invite',

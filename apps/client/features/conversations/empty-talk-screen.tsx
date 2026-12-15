@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { dimension, spacing } from '@knowscroll/design-tokens';
 import { StateBlock, useDisplay } from '@knowscroll/ui';
+import { usesRail } from '../shell/app-navigation';
 import type { StartSomething } from './start-something';
 import { useTalkListLook } from './talk-list-look';
 
@@ -13,9 +14,9 @@ import { useTalkListLook } from './talk-list-look';
 export function EmptyTalk({ start }: { readonly start?: StartSomething | undefined }) {
   const router = useRouter();
   const { tone } = useTalkListLook();
-  const phone = useDisplay().breakpoint === 'phone';
+  const railed = usesRail(useDisplay().breakpoint);
   return (
-    <View style={phone ? styles.phone : null}>
+    <View style={railed ? null : styles.phone}>
       <StateBlock
         tone={tone}
         title="No chats yet"

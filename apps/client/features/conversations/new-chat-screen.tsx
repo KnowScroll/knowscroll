@@ -45,7 +45,7 @@ function FirstMessage({ scope, friend }: { readonly scope: AccountScope; readonl
     if (started === undefined) return;
     void client.invalidateQueries({ queryKey: scope.queryKey(TALK_QUERY_KEY) });
     // In place of this page, so Back goes to Talk and never to an empty chat.
-    router.replace(conversationHref(started));
+    router.replace(conversationHref(started, { writing: true }));
   };
   return (
     <View style={styles.page}>

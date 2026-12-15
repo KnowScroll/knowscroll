@@ -38,7 +38,8 @@ describe('a chat that is not there yet', () => {
     expect(starts()).toHaveLength(0);
     await send();
     await send();
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(conversationHref(conversation)));
+    // The cursor is in the box there as it was here, so the next message can be written at once.
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(conversationHref(conversation, { writing: true })));
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(starts()).toHaveLength(1);
     server.scope.end();
