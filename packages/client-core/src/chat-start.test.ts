@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createChatStart } from './chat-start';
 import { createConversationThread } from './conversation-thread';
+import { resendWaiting } from './outgoing-messages';
 import { conversation, peer, talkServer, type Failure } from './test-support/talk-fixture';
 
 const START = '/v1/social/conversations/start';
@@ -33,6 +34,17 @@ describe('starting a chat with a first message', () => {
     await vi.waitFor(() => expect(server.storedTexts()).toEqual(['part 1 dekha?']));
     await vi.waitFor(() => expect(chat.getState().outgoing).toEqual([]));
     unsubscribe();
+  });
+
+  it('keeps the words while the chat is not open yet, though a read of Talk tries what waits', async () => {
+    const { server, start } = setup();
+    await start.start('hello');
+    const tried = resendWaiting(server.scope).then(() => 'done');
+    const late = new Promise((resolve) => setTimeout(() => resolve('still trying'), 50));
+    await expect(Promise.race([tried, late])).resolves.toBe('done');
+    const chat = createConversationThread({ scope: server.scope, conversation, newId });
+    await chat.load();
+    await vi.waitFor(() => expect(server.storedTexts()).toEqual(['hello']));
   });
 
   it('starts one chat for two presses, and nothing for blank words', async () => {

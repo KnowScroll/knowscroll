@@ -144,7 +144,8 @@ function createOutgoingBox<Body>(): OutgoingBox<Body> {
       return entries;
     },
     async resendWaiting() {
-      if (resending) return;
+      // Nothing can go before the chat has been open once: what was left for it waits for that.
+      if (resending || send === undefined) return;
       resending = true;
       try {
         for (;;) {

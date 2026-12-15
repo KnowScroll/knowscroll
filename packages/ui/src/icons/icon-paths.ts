@@ -119,6 +119,10 @@ export const iconShapes = {
   // The room's channel list (Rooms v6, V5_P02): a channel (#), the Feed, Watch together, a debate and a pin.
   hash: [path('M4 9h16M4 15h16M10 3L8 21M16 3l-2 18')],
   find: [circle(12, 12, 9), path('M15.5 8.5l-2 5-5 2 2-5z')],
+  /** A private room: a house with a door. */
+  house: [path('M4 20V9l8-5 8 5v11'), path('M9.5 20v-5.5h5V20')],
+  /** Two people who read the same things. */
+  meet: [circle(8, 12, 4.5), circle(16, 12, 4.5)],
   tv: [path('M3 7h18v13H3z'), path('M8 2l4 5 4-5')],
   scales: [path('M12 3v18M7 21h10M4 7h16M4 7l-3 7a3 3 0 0 0 6 0zM20 7l-3 7a3 3 0 0 0 6 0z')],
   pin: [path('M12 17v5M9 3h6l-1 6 4 4H6l4-4z')],
