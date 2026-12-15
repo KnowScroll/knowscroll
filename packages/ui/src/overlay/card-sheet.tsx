@@ -154,22 +154,18 @@ export function CardSheet({ visible, label, title, head, onClose, onGone, over, 
                   pulled.set(withTiming(0, timing('slide')));
                 }}
               >
+                <View style={styles.grabRow} aria-hidden>
+                  <View style={styles.grab} />
+                </View>
                 {title === undefined ? (
                   <Pressable
                     {...focus.props}
                     accessibilityRole="button"
                     accessibilityLabel="Close"
                     onPress={onClose}
-                    hitSlop={{ top: 4, bottom: 12, left: 24, right: 24 }}
                     style={[styles.handle, focus.style]}
-                  >
-                    <View style={styles.grab} />
-                  </Pressable>
-                ) : (
-                  <View style={styles.handle} aria-hidden>
-                    <View style={styles.grab} />
-                  </View>
-                )}
+                  />
+                ) : null}
                 {title === undefined ? (
                   head
                 ) : (
@@ -222,7 +218,17 @@ const styles = StyleSheet.create({
   },
   inside: { flexShrink: 1 },
   drag: { paddingHorizontal: spacing[5], paddingBottom: spacing[1] },
-  handle: { alignSelf: 'center', width: 64, height: 24, paddingTop: 10, alignItems: 'center', borderRadius: radius.md },
+  grabRow: { height: 24, paddingTop: 10, alignItems: 'center' },
+  /** Over the bar and a little of the head, big enough for a finger: the web has no `hitSlop`. */
+  handle: {
+    position: 'absolute',
+    top: 0,
+    zIndex: 1,
+    alignSelf: 'center',
+    width: 96,
+    height: 44,
+    borderRadius: radius.md,
+  },
   grab: {
     width: dimension.grabHandle.width,
     height: dimension.grabHandle.height,

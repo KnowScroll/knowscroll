@@ -24,6 +24,8 @@ const FACE = { phone: 54, desktop: 46 };
 const NAME_WIDTH = 186;
 /** Kept free on both sides of the name, so a long one never runs under a button. */
 const SIDE = 84;
+/** More than this is drawn as "99+", which still fits beside the name. Its accessible name has the number. */
+const MOST = 99;
 
 export interface ChatHeaderProps {
   /** Absent where Talk's list stands beside the chat. */
@@ -61,7 +63,7 @@ function Back({ waiting, onPress }: NonNullable<ChatHeaderProps['back']>) {
       <Icon name="back" size={20} strokeWidth={2.6} color={theme.bar.text} />
       {waiting === 0 ? null : (
         <Text variant="ui" color={theme.bar.text}>
-          {String(waiting)}
+          {waiting > MOST ? `${String(MOST)}+` : String(waiting)}
         </Text>
       )}
     </PressScale>
@@ -84,6 +86,7 @@ export function ChatHeader({ back, face, name, onOpen, right }: ChatHeaderProps)
   return (
     <View style={styles.header} pointerEvents="box-none">
       <HeaderBand style={{ ...styles.band, top: -insets.top, height: BAND + insets.top }} />
+      {back === undefined ? null : <Back {...back} />}
       <View style={styles.middle} pointerEvents="box-none">
         <Animated.View style={[styles.person, press.pose]}>
           {face === undefined ? null : (
@@ -120,7 +123,6 @@ export function ChatHeader({ back, face, name, onOpen, right }: ChatHeaderProps)
           )}
         </Animated.View>
       </View>
-      {back === undefined ? null : <Back {...back} />}
       {right === undefined ? null : <View style={styles.right}>{right}</View>}
     </View>
   );

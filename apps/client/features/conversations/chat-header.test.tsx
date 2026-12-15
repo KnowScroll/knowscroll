@@ -35,6 +35,7 @@ describe('the header of a chat', () => {
     [0, 'Back to Talk', undefined],
     [1, 'Back to Talk, 1 chat waiting', '1'],
     [3, 'Back to Talk, 3 chats waiting', '3'],
+    [140, 'Back to Talk, 140 chats waiting', '99+'],
   ])('goes back, and says that %i others wait', async (waiting, name, shown) => {
     const onPress = jest.fn();
     await header({ back: { waiting, onPress } });
@@ -42,6 +43,14 @@ describe('the header of a chat', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
     if (shown === undefined) expect(screen.queryByText('0')).toBeNull();
     else expect(screen.getByText(shown)).toBeOnTheScreen();
+  });
+
+  it('is read from left to right: Back, then who it is', async () => {
+    await header({ back: { waiting: 0, onPress: jest.fn() }, onOpen: jest.fn() });
+    expect(screen.getAllByRole('button').map((button) => String(button.props['accessibilityLabel']))).toEqual([
+      'Back to Talk',
+      'Open Ravi Menon’s card',
+    ]);
   });
 
   it('draws the face at 54 px on a phone and 46 on a desktop', async () => {

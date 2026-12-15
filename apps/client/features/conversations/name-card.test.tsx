@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import { DisplayProvider } from '@knowscroll/ui';
 import { NameCard, type NameCardProps } from './name-card';
 import type { SharedHere } from './shared-here';
@@ -156,9 +157,21 @@ describe('the card behind a friend’s name', () => {
   it('shows five of what was shared, and the rest when asked', async () => {
     await render(card({ shared: Array.from({ length: 7 }, (_, n) => scroll(n)) }));
     expect(screen.getAllByRole('link')).toHaveLength(5);
-    await press('Show all 7');
+    await press('Show 2 more');
     expect(screen.getAllByRole('link')).toHaveLength(7);
-    expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /more$/ })).toBeNull();
+  });
+
+  it('lists two threads about the same Scroll with the same name as two', async () => {
+    const complaint = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const again = {
+      ...thread,
+      thread: { threadId: id(310), membershipId: id(311), membershipRevision: 1 },
+    } as SharedHere;
+    await render(card({ shared: [thread, again] }));
+    expect(screen.getAllByRole('link', { name: /^Moon & tides/ })).toHaveLength(2);
+    expect(complaint).not.toHaveBeenCalled();
+    complaint.mockRestore();
   });
 
   it('never says nothing was shared while older messages are not read', async () => {
@@ -166,5 +179,20 @@ describe('the card behind a friend’s name', () => {
     expect(screen.getByText('None in the recent messages.')).toBeOnTheScreen();
     await screen.rerender(card());
     expect(screen.getByText('Nothing has been shared in this chat yet.')).toBeOnTheScreen();
+  });
+
+  it('says its list is from the recent messages while older ones are not read', async () => {
+    await render(card({ complete: false, shared: [scroll(1)] }));
+    expect(screen.getByText('From the recent messages.')).toBeOnTheScreen();
+    await screen.rerender(card({ shared: [scroll(1)] }));
+    expect(screen.queryByText('From the recent messages.')).toBeNull();
+  });
+
+  it('reads its question out on an iPhone, where the button that asked has gone', async () => {
+    const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    await render(card());
+    await press('Block Ravi Menon');
+    expect(said).toHaveBeenCalledWith(expect.stringMatching(/^Blocking stops new messages/));
+    said.mockRestore();
   });
 });
