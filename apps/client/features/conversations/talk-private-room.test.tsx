@@ -93,7 +93,7 @@ describe('making a private room from Talk (V6_03 Q9)', () => {
   it('is behind the +, and lands in the room once it is made', async () => {
     mockRooms = [listed('engine')];
     await wrap(<Talk />);
-    expect(screen.getByText('ROOMS')).toBeOnTheScreen();
+    expect(screen.getByText('Rooms')).toBeOnTheScreen();
     await openRoomSheet();
     await fireEvent.press(screen.getByTestId('fake-new-room-sheet'));
     expect(mockPush).toHaveBeenCalledWith('/rooms/0199d000-0000-7000-8000-000000000077');
@@ -109,7 +109,7 @@ describe('making a private room from Talk (V6_03 Q9)', () => {
     // The room is made, so Talk's list is read again and the first-visit screen gives way to the list.
     mockRooms = [listed('private')];
     await view.rerender(framed(<Talk />));
-    expect(screen.getByText('ROOMS')).toBeOnTheScreen();
+    expect(screen.getByText('Rooms')).toBeOnTheScreen();
     expect(screen.getByTestId('fake-room-ready')).toBeOnTheScreen();
   });
 

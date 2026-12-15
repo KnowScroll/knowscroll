@@ -573,7 +573,7 @@ Pure controllers over `scope.api.threads`, like the Talk ones above. *Implemente
   `created`, `unavailable` or `unconfirmed` (retry sends the identical command, so it cannot make two threads).
 - `readThreadSummaries`, `findThread`, `threadRowView`, `describeThreadMessage`: Talk rows for threads.
 - `invitationCardView`, `answerThreadInvitation(scope, thread, 'join' | 'decline', commandId)`: the invitation card in
-  Talk. Ignore is the same decline the thread screen sends: it ends the invitation for this person only.
+  Talk. Not now is the same decline the thread screen sends: it ends the invitation for this person only.
 - `composerAddressees(people)`: "Ravi and Meera"; two people who share a first word get a last initial, or a handle.
 - Both conversation and content-thread state carry `awayAfterSequence`: set when a lost connection returned and
   something arrived after the last message the person had, so the screen draws "While you were away" there. It only

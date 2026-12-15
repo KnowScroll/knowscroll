@@ -26,20 +26,37 @@ const invited = (patch: Record<string, unknown> = {}) =>
   }) as Parameters<typeof invitationCardView>[0];
 
 describe('the thread invitation card in Talk', () => {
-  it('names who started the thread and what it is about, and nobody else', () => {
+  it('names who asks and what the thread is about, and nobody else', () => {
     expect(invitationCardView(invited({ name: 'Black holes' }))).toEqual({
-      heading: 'Asha started a thread · Black holes',
-      detail: 'with you · Reel',
+      inviter: 'Asha',
+      title: 'Black holes',
+      detail: 'Reel',
+      words: 'Asha invited you to watch this Reel together.',
       kind: 'reel',
     });
   });
 
-  it('falls back to the content title, and says only who asked when the content is gone', () => {
-    expect(invitationCardView(invited()).heading).toBe('Asha started a thread · The edge');
+  it('says how many parts a series has', () => {
+    const metadata = { kind: 'scroll', title: 'The edge', summary: '', language: 'en' };
+    const root = { status: 'available', target: { assetId: id(500), assetRevision: 1 }, metadata };
+    expect(invitationCardView(invited({ root, series: { part: 1, total: 3 } }))).toMatchObject({
+      detail: 'A series · 3 parts',
+      words: 'Asha invited you to read this series together.',
+    });
+  });
+
+  it('falls back to the content title, and says only who asks when the content is gone', () => {
+    expect(invitationCardView(invited()).title).toBe('The edge');
     const gone = invitationCardView(
       invited({ root: { status: 'unavailable', target: { assetId: id(500), assetRevision: 1 } } }),
     );
-    expect(gone).toEqual({ heading: 'Asha started a thread', detail: 'with you', kind: undefined });
+    expect(gone).toEqual({
+      inviter: 'Asha',
+      title: 'A thread',
+      detail: undefined,
+      words: 'Asha invited you to this thread.',
+      kind: undefined,
+    });
   });
 });
 

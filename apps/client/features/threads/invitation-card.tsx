@@ -10,10 +10,12 @@ import {
   type InvitationAnswer,
 } from '@knowscroll/client-core';
 import type { ThreadSummary } from '@knowscroll/contracts';
-import { borderWidth, content, elevation, radius, spacing } from '@knowscroll/design-tokens';
-import { Banner, Button, Icon, printedSurface, RowLink, Text } from '@knowscroll/ui';
+import { radius, spacing, universe } from '@knowscroll/design-tokens';
+import { Icon, RowLink, Text } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
+import { InviteAnswers, InviteCard } from '../conversations/invite-card';
 import { threadHref } from './thread-links';
+import { WorldStrip } from './world-strip';
 
 type InvitationResponse = 'join' | 'decline';
 
@@ -24,10 +26,10 @@ const failureNotice: Record<Exclude<InvitationAnswer, 'done' | 'ended'>, { lead:
 };
 
 /**
- * C03's new-thread card in Talk: who started the thread and what it is about, "Preview the thread"
- * (the invitation screen, read-only), Join thread and Ignore. Ignore is the same decline the
- * invitation screen sends; it ends the invitation for this person alone and tells nobody. A retry
- * after an unknown outcome reuses the command's ID, so it cannot answer twice.
+ * An invitation to a thread, above Talk's list (C03, D-506): who asks and what it is about, "Preview the thread" (the
+ * invitation screen, which joins nothing), "Join the thread" and "Not now". Not now is the same decline the invitation
+ * screen sends: it ends the invitation for this person alone and tells nobody. A retry after an unknown outcome reuses
+ * the command's ID, so it cannot answer twice.
  */
 export function InvitationCard({ scope, item }: { readonly scope: AccountScope; readonly item: ThreadSummary }) {
   const router = useRouter();
@@ -60,103 +62,56 @@ export function InvitationCard({ scope, item }: { readonly scope: AccountScope; 
 
   const place = view.kind === undefined ? 'it' : view.kind === 'reel' ? 'each Reel' : 'each Scroll';
   return (
-    // A paper card on either ground (D-154), so its words keep their ink (#666).
-    <View
-      role="region"
-      aria-label={`New thread: ${view.heading}`}
-      style={styles.card}
-      testID="thread-invitation"
-      {...printedSurface()}
-    >
-      <View style={styles.top}>
-        <View style={styles.tile} aria-hidden>
-          <Icon name={view.kind === 'scroll' ? 'scroll' : 'reel'} size={24} color={content.paper} />
-        </View>
+    <InviteCard label={`Thread: ${view.title}`} tag="Thread" from={`From ${view.inviter}`} testID="thread-invitation">
+      <View style={styles.about}>
+        <WorldStrip paper root={item.root} parts={item.series?.total ?? 1} />
         <View style={styles.titles}>
-          <Text variant="monoXs" color={content.ink2}>
-            NEW THREAD
+          <Text variant="title" heading={3} color={universe.ink}>
+            {view.title}
           </Text>
-          <Text variant="ui">{view.heading}</Text>
-          <Text variant="meta" color={content.ink2}>
-            {view.detail}
-          </Text>
+          {view.detail === undefined ? null : (
+            <Text variant="meta" color={universe.ink2}>
+              {view.detail}
+            </Text>
+          )}
         </View>
       </View>
+      <Text variant="notice" color={universe.ink}>
+        {view.words}
+      </Text>
       <View style={styles.privacy}>
-        <Icon name="lock" size={16} color={content.ink} />
-        <Text variant="meta" style={styles.privacyText}>
+        <Icon name="lock" size={18} color={universe.ink} />
+        <Text variant="meta" color={universe.ink} style={styles.privacyText}>
           Your universe and history aren’t shared. You keep your own place in {place}.
         </Text>
       </View>
       <RowLink label="Preview the thread" href={href} onPress={() => router.push(href)} testID="preview-thread">
-        <Text variant="uiS" color={content.accent} style={styles.link}>
+        <Text variant="uiS" color={universe.cobalt} style={styles.link}>
           Preview the thread
         </Text>
       </RowLink>
-      {notice === undefined ? null : (
-        <Banner kind="error" lead={failureNotice[notice].lead} message={failureNotice[notice].message} />
-      )}
-      <View style={styles.actions}>
-        <View style={styles.action}>
-          <Button
-            label="Join thread"
-            variant="primary"
-            fullWidth
-            busy={answering === 'join'}
-            busyLabel="Joining"
-            disabled={answering === 'decline'}
-            onPress={() => void answer('join')}
-            testID="join-thread"
-          />
-        </View>
-        <View style={styles.action}>
-          <Button
-            label="Ignore"
-            fullWidth
-            busy={answering === 'decline'}
-            busyLabel="Ignoring"
-            disabled={answering === 'join'}
-            onPress={() => void answer('decline')}
-            testID="ignore-thread"
-          />
-        </View>
-      </View>
-    </View>
+      <InviteAnswers
+        join={{ label: 'Join the thread', testID: 'join-thread' }}
+        notNowTestID="thread-not-now"
+        answering={answering === undefined ? undefined : answering === 'join' ? 'yes' : 'no'}
+        notice={notice === undefined ? undefined : failureNotice[notice]}
+        onAnswer={(said) => void answer(said === 'yes' ? 'join' : 'decline')}
+      />
+    </InviteCard>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: spacing[3],
-    padding: spacing[4],
-    marginBottom: spacing[4],
-    borderWidth: borderWidth.regular,
-    borderColor: content.ink,
-    borderRadius: radius.panel,
-    backgroundColor: content.paper,
-    boxShadow: elevation.hint,
-  },
-  top: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
-  tile: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
-    backgroundColor: content.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  titles: { flex: 1, gap: spacing['0.5'] },
+  about: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  titles: { flex: 1, minWidth: 0 },
   privacy: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: spacing[2],
+    gap: spacing['2.5'],
     padding: spacing[3],
-    borderWidth: borderWidth.hairline,
-    borderColor: content.rule,
-    borderRadius: radius.md,
+    borderRadius: radius.card,
+    backgroundColor: universe.paper2,
   },
   privacyText: { flex: 1 },
   link: { textDecorationLine: 'underline' },
-  actions: { flexDirection: 'row', gap: spacing[3] },
-  action: { flex: 1 },
 });

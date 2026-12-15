@@ -89,9 +89,9 @@ describe('Talk inbox (labelled in-memory server)', () => {
     server.peerSays('hello');
     await mount(server);
     await screen.findByTestId(`talk-row-${conversation.conversationId}`);
-    expect(screen.getByText('PEOPLE')).toBeOnTheScreen();
-    expect(screen.queryByText('THREADS')).toBeNull();
-    expect(screen.queryByText('ROOMS')).toBeNull();
+    expect(screen.getByText('People')).toBeOnTheScreen();
+    expect(screen.queryByText('Threads')).toBeNull();
+    expect(screen.queryByText('Rooms')).toBeNull();
     await finish(server);
   });
 
@@ -117,7 +117,7 @@ describe('Talk inbox (labelled in-memory server)', () => {
     await mount(server);
     const card = await screen.findByTestId('thread-invitation');
     expect(card).toBeOnTheScreen();
-    expect(screen.getByText(`${peer.displayName} started a thread · Black holes`)).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Black holes' })).toBeOnTheScreen();
     expect(screen.getByText(/Your universe and history aren’t shared/)).toBeOnTheScreen();
     // The invitation is a card, not a row in the list.
     expect(screen.queryByTestId(`talk-thread-${invitedThread.threadId}`)).toBeNull();
@@ -125,17 +125,17 @@ describe('Talk inbox (labelled in-memory server)', () => {
     await fireEvent.press(screen.getByRole('link', { name: 'Preview the thread' }));
     expect(mockPush).toHaveBeenCalledWith(threadPath);
     mockPush.mockClear();
-    await fireEvent.press(screen.getByRole('button', { name: 'Join thread' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Join the thread' }));
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith(threadPath));
     expect(server.invitationAnswers()).toEqual(['join']);
     await finish(server);
   });
 
-  it('ignores an invitation with one decline, and the card goes quietly', async () => {
+  it('puts an invitation away with one decline, and the card goes quietly', async () => {
     const server = talkServer();
     server.inviteToThread('Black holes');
     await mount(server);
-    await fireEvent.press(await screen.findByRole('button', { name: 'Ignore' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Not now' }));
     await waitFor(() => expect(screen.queryByTestId('thread-invitation')).toBeNull());
     expect(server.invitationAnswers()).toEqual(['decline']);
     expect(mockPush).not.toHaveBeenCalled();
@@ -147,9 +147,9 @@ describe('Talk inbox (labelled in-memory server)', () => {
     server.inviteToThread('Black holes');
     await mount(server);
     server.failNext('/v1/social/threads/respond', 'network');
-    await fireEvent.press(await screen.findByRole('button', { name: 'Ignore' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Not now' }));
     expect(await screen.findByText('Couldn’t reach KnowScroll.')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Ignore' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
     await waitFor(() => expect(screen.queryByTestId('thread-invitation')).toBeNull());
     const answers = server.requests.filter((request) => request.path.endsWith('/threads/respond'));
     expect(answers).toHaveLength(2);
@@ -193,7 +193,10 @@ describe('Talk inbox (labelled in-memory server)', () => {
     const server = talkServer();
     server.failNext('/v1/social/conversations/inbox', 'unavailable');
     await mount(server);
-    expect(await screen.findByText("Can't load conversations")).toBeOnTheScreen();
+    expect(await screen.findByText('Talk didn’t load')).toBeOnTheScreen();
+    expect(
+      screen.getByText('Check your connection, then try again. Your chats are safe.'),
+    ).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('No chats yet')).toBeOnTheScreen();
     await finish(server);

@@ -103,6 +103,10 @@ export const typeScale = {
   metaS: role('text', 600, 12, 16, { desktopScaled: true, at200: { size: 17, line: 22 } }),
   /** Banner copy (`.banner`): Instrument 14/1.4. */
   notice: role('text', 400, 14, 20, { desktopScaled: true, at200: { size: 19, line: 27 } }),
+  /** A name in Talk's list (Talk v-3: Instrument Sans 600 16). The list is a narrow column on a desktop, so it keeps its size there. */
+  rowTitle: role('text', 600, 16, 21, { at200: { size: 22, line: 28 } }),
+  /** The last words under that name (Talk v-3: Instrument Sans 400 14). */
+  rowLine: role('text', 400, 14, 19, { at200: { size: 19, line: 26 } }),
   /** The words in a Talk bubble (Talk v-3: Instrument Sans 400 16/22). */
   bubble: role('text', 400, 16, 22, { desktopScaled: true, at200: { size: 22, line: 30 } }),
   /** Reel captions over media. */
