@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
@@ -9,7 +9,21 @@ import { FadeIn, lightTick, PopIn, PressScale, SlideIn, Travel } from './index';
 
 jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(), ImpactFeedbackStyle: { Light: 'light' } }));
 
-beforeEach(() => jest.useFakeTimers());
+/**
+ * On a phone a move ends on the UI thread and the news reaches React later. `late` holds that news back, as a busy app
+ * would; left undefined, it arrives at once.
+ */
+let mockLate: (() => void)[] | undefined;
+jest.mock('react-native-worklets', () => ({
+  ...jest.requireActual<object>('react-native-worklets'),
+  scheduleOnRN: (tell: () => void) => (mockLate === undefined ? tell() : void mockLate.push(tell)),
+}));
+const deliverLate = () => act(() => mockLate?.splice(0).forEach((tell) => tell()));
+
+beforeEach(() => {
+  mockLate = undefined;
+  jest.useFakeTimers();
+});
 afterEach(() => jest.useRealTimers());
 
 interface Pose {
@@ -83,9 +97,11 @@ describe.each(Object.entries(pieces))('%s', (name, piece) => {
 
   it('ends at rest when motion is turned down half way', async () => {
     const at = (reducedMotion: boolean) => <DisplayProvider value={{ reducedMotion }}>{piece}</DisplayProvider>;
-    const { rerender } = await renderOn(at(false), { reducedMotion: false });
+    const { rerender } = await render(at(false));
     await pass(80);
     await rerender(at(true));
+    // The style follows on the next frame; from there on it only fades.
+    await pass(16);
     const { scale, x, y } = pose();
     expect({ name, scale, x, y }).toEqual({ name, scale: 1, x: 0, y: 0 });
     await pass(200);
@@ -169,6 +185,19 @@ describe('leaving', () => {
     expect(onGone).not.toHaveBeenCalled();
   });
 
+  it('is not told it has gone when it is shown again before the news arrives', async () => {
+    mockLate = [];
+    await renderOn(<Switched />, { reducedMotion: false });
+    await pass(600);
+    await toggle();
+    await pass(600);
+    expect(mockLate).toHaveLength(1);
+    await toggle();
+    await deliverLate();
+    expect(onGone).not.toHaveBeenCalled();
+    expect(screen.getByText('hello')).toBeOnTheScreen();
+  });
+
   it('draws nothing while it has not been shown yet', async () => {
     await renderOn(
       <PopIn show={false}>
@@ -237,6 +266,41 @@ describe('Travel', () => {
     expect(arrive).toHaveBeenCalledTimes(1);
   });
 
+  const to = (y: number) => (
+    <Travel from={{ x: 20, y: 300, size: 44 }} to={{ x: 180, y, size: 22 }} onArrive={arrive} testID="piece">
+      <Text>R</Text>
+    </Travel>
+  );
+
+  it('arrives on time when its place shifts a little on the way', async () => {
+    const { rerender } = await renderOn(to(60), { reducedMotion: false });
+    for (const y of [64, 68, 72, 76]) {
+      await pass(120);
+      await rerender(<DisplayProvider value={{ reducedMotion: false }}>{to(y)}</DisplayProvider>);
+    }
+    await pass(120);
+    expect(pose()).toMatchObject({ x: 180, y: 76 });
+    expect(arrive).toHaveBeenCalledTimes(1);
+  });
+
+  it('arrives once, even when motion is turned down after it landed', async () => {
+    const at = (reducedMotion: boolean) => <DisplayProvider value={{ reducedMotion }}>{trip}</DisplayProvider>;
+    const { rerender } = await render(at(false));
+    await pass(700);
+    await rerender(at(true));
+    await pass(300);
+    expect(arrive).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing after it was taken away', async () => {
+    mockLate = [];
+    const { unmount } = await renderOn(trip, { reducedMotion: false });
+    await pass(700);
+    await unmount();
+    await deliverLate();
+    expect(arrive).not.toHaveBeenCalled();
+  });
+
   it('appears at the end when motion is reduced', async () => {
     await renderOn(trip, { reducedMotion: true });
     for (const { x, y, scale } of await posesOver(176)) expect({ x, y, scale }).toEqual({ x: 180, y: 60, scale: 1 });
@@ -264,6 +328,23 @@ describe('lightTick', () => {
     expect(() => lightTick()).not.toThrow();
     await Promise.resolve();
   });
+});
+
+it('keeps a faded piece faded', async () => {
+  await renderOn(
+    <PressScale testID="piece" style={{ opacity: 0.45 }}>
+      <Text>Lock it in</Text>
+    </PressScale>,
+    { reducedMotion: false },
+  );
+  expect(pose().opacity).toBeCloseTo(0.45);
+  await screen.rerender(
+    <PopIn testID="piece" style={{ opacity: 0.6 }}>
+      <Text>Waiting to send</Text>
+    </PopIn>,
+  );
+  await pass(600);
+  expect(pose().opacity).toBeCloseTo(0.6);
 });
 
 it('keeps a piece its own style', async () => {

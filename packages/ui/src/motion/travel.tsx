@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -35,15 +35,27 @@ export function Travel({ from, to, onArrive, children, testID }: TravelProps) {
   const along = useSharedValue(0);
   const distance = Math.hypot(to.x - from.x, to.y - from.y);
   const arc = arcOf(distance);
+  // Set once, so a place that shifts a little on the way (a keyboard, a scroll) doesn't start the trip again.
+  const [duration] = useState(() => travelDuration(distance));
+  const landed = useRef(false);
   const arrive = useEffectEvent(onArrive);
 
   useEffect(() => {
-    const land = () => arrive();
-    along.value = withTiming(1, timing('travel', travelDuration(distance)), (finished) => {
+    // The news comes from the UI thread, so it can be late: after this is taken away it no longer counts.
+    let current = true;
+    const land = () => {
+      if (!current || landed.current) return;
+      landed.current = true;
+      arrive();
+    };
+    along.value = withTiming(1, timing('travel', duration), (finished) => {
       if (finished === true) scheduleOnRN(land);
     });
-    return () => cancelAnimation(along);
-  }, [along, distance, timing]);
+    return () => {
+      current = false;
+      cancelAnimation(along);
+    };
+  }, [along, duration, timing]);
 
   const start = reduced ? to : from;
   const lift = reduced ? 0 : arc;

@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { pressScale } from '@knowscroll/design-tokens';
+import { ownOpacity } from './own-opacity';
 import { useTalkMotion } from './use-talk-motion';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -17,6 +18,7 @@ const reducedDim = 0.3;
 export interface PressScaleProps extends Omit<PressableProps, 'style'> {
   /** A whole row: it is wide, so it shrinks less. */
   readonly row?: boolean | undefined;
+  /** Its own look, but not `transform`: the press sets that. */
   readonly style?: StyleProp<ViewStyle>;
 }
 
@@ -29,9 +31,10 @@ export function PressScale({ row = false, style, onPressIn, onPressOut, ...press
   const pressed = useSharedValue(0);
   const shrink = reduced ? 0 : 1 - (row ? pressScale.row : pressScale.control);
   const dim = reduced ? reducedDim : 0;
+  const opacity = ownOpacity(style);
   const pose = useAnimatedStyle(
-    () => ({ opacity: 1 - dim * pressed.value, transform: [{ scale: 1 - shrink * pressed.value }] }),
-    [dim, shrink],
+    () => ({ opacity: opacity * (1 - dim * pressed.value), transform: [{ scale: 1 - shrink * pressed.value }] }),
+    [dim, opacity, shrink],
   );
   const to = (value: 0 | 1, tell: PressableProps['onPressIn']) => (event: GestureResponderEvent) => {
     pressed.value = withTiming(value, timing('press'));
