@@ -1,16 +1,20 @@
 import type { ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
-import { borderWidth, radius, spacing, status, universe } from '@knowscroll/design-tokens';
+import { borderWidth, breakpoints, radius, spacing, talkTiming, universe } from '@knowscroll/design-tokens';
 import { IconButton } from '../actions/icon-button';
+import { useDisplay } from '../display/display';
 import { useFocusRing } from '../display/focus-ring';
+import { FadeIn } from '../motion';
 import { Text } from '../text/text';
 import { useTalkTheme } from './talk-theme';
 
-/** Radius of a bubble, and of the corner that carries the tail on the last bubble of a run (T3 kit). */
+/** Radius of a bubble, and of its tail: the corner on the side of whoever wrote it. */
 const BUBBLE_RADIUS = 20;
-const TAIL_RADIUS = 4;
-/** The widest a bubble grows (T3: max 272 px), so lines stay short on a desktop. */
-const BUBBLE_MAX_WIDTH = 272;
+const TAIL_RADIUS = 6;
+/** The widest a bubble grows on a phone and on a desktop, so lines stay short. */
+const BUBBLE_MAX_WIDTH = { phone: 286, desktop: 430 };
+/** How far the light round a lit bubble stands out. */
+const LIGHT = 3;
 
 /** Glass blurs what is behind it on the web; elsewhere the fill alone is drawn. */
 const glassBlur = (): ViewStyle =>
@@ -24,11 +28,11 @@ export interface TalkBubbleProps {
   readonly mine: boolean;
   /** In a group, the public person id of the friend whose words these are: in Daylight the bubble takes their colour. */
   readonly by?: string | undefined;
-  /** The last bubble of a run carries the tail: one corner is squared (T3 kit). */
+  /** False for words that go on into a card under them. */
   readonly tail?: boolean;
-  /** Just jumped to from a quote: the highlight fill, or a 2 px outline when motion is reduced. */
-  readonly flash?: 'fill' | 'outline' | undefined;
-  /** A message that did not go: paper with a danger edge, so it never reads as sent. */
+  /** It was just jumped to: a yellow light stands round it for a moment. */
+  readonly lit?: boolean | undefined;
+  /** A message that did not go: only an outline, so it never reads as sent. */
   readonly failed?: boolean;
   readonly children: ReactNode;
   readonly testID?: string;
@@ -36,33 +40,40 @@ export interface TalkBubbleProps {
 
 /**
  * A message bubble in the Talk theme: paper (white in Daylight) and ink for other people, cobalt for you, both with the
- * chunky offset shadow. It draws the surface only; its words and any quote are children.
+ * chunky offset shadow. It draws the surface only; its words and any quote are children. The words of one that did not go
+ * stand on the ground (`theme.text`).
  */
-export function TalkBubble({ mine, by, tail = true, flash, failed = false, children, testID }: TalkBubbleProps) {
+export function TalkBubble({ mine, by, tail = true, lit = false, failed = false, children, testID }: TalkBubbleProps) {
   const theme = useTalkTheme();
-  const look = mine && !failed ? theme.bubbleOwn : theme.bubbleOther;
-  const fill = mine || by === undefined ? look.fill : theme.groupBubble(by);
+  const { width } = useDisplay();
+  const look = mine ? theme.bubbleOwn : theme.bubbleOther;
   const squared: ViewStyle = mine ? { borderBottomRightRadius: TAIL_RADIUS } : { borderBottomLeftRadius: TAIL_RADIUS };
   return (
     <View
       testID={testID}
       style={[
         styles.bubble,
+        { maxWidth: width >= breakpoints.desktopMin ? BUBBLE_MAX_WIDTH.desktop : BUBBLE_MAX_WIDTH.phone },
         tail ? squared : null,
-        {
-          backgroundColor: flash === 'fill' ? theme.flash : fill,
-          boxShadow: look.shadow,
-          borderColor: failed ? status.danger.edge : flash === 'outline' ? theme.focus : look.edge,
-          borderWidth:
-            failed || flash === 'outline'
-              ? borderWidth.regular
-              : look.edge === 'transparent'
-                ? 0
-                : borderWidth.hairline,
-        },
+        failed
+          ? { backgroundColor: 'transparent', borderColor: theme.danger, borderWidth: borderWidth.regular }
+          : {
+              backgroundColor: mine || by === undefined ? look.fill : theme.groupBubble(by),
+              boxShadow: look.shadow,
+              borderColor: look.edge,
+              borderWidth: look.edge === 'transparent' ? 0 : borderWidth.hairline,
+            },
       ]}
     >
       {children}
+      <FadeIn
+        show={lit}
+        leaveFor={talkTiming.lightUp.out}
+        testID="bubble-light"
+        style={[styles.light, tail ? squared : null]}
+      >
+        {null}
+      </FadeIn>
     </View>
   );
 }
@@ -181,11 +192,22 @@ export function ReplyChip({ author, preview, onCancel }: ReplyChipProps) {
 
 const styles = StyleSheet.create({
   bubble: {
-    maxWidth: BUBBLE_MAX_WIDTH,
     borderRadius: BUBBLE_RADIUS,
     paddingHorizontal: spacing[4],
     paddingVertical: spacing['2.5'],
     gap: spacing[2],
+  },
+  light: {
+    position: 'absolute',
+    top: -LIGHT,
+    right: -LIGHT,
+    bottom: -LIGHT,
+    left: -LIGHT,
+    borderRadius: BUBBLE_RADIUS + LIGHT,
+    borderWidth: LIGHT,
+    borderColor: universe.focus,
+    boxShadow: '0px 0px 34px 6px rgba(255,228,77,0.38)',
+    pointerEvents: 'none',
   },
   capsule: {
     alignSelf: 'center',

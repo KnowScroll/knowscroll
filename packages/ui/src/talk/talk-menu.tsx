@@ -1,70 +1,22 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import { borderWidth, layer, radius, spacing } from '@knowscroll/design-tokens';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { borderWidth, spacing } from '@knowscroll/design-tokens';
 import { useFocusRing } from '../display/focus-ring';
-import { dialogHostSemantics, dialogSemantics } from '../display/semantics';
 import { Icon } from '../icons/icon';
 import type { IconName } from '../icons/icon-paths';
-import { useOverlayHistory } from '../overlay/overlay-history';
-import { usePageInert } from '../overlay/page-inert';
 import { Text } from '../text/text';
 import { useTalkTheme } from './talk-theme';
 
-export interface TalkMenuProps {
-  readonly visible: boolean;
-  /** The menu's accessible name ("Message options"). */
-  readonly title: string;
-  /** Esc, Back, a tap on the dimmed chat and the system back gesture all call this. */
-  readonly onClose: () => void;
-  /** Which side the echoed message sits on, so it stays where the bubble was. */
-  readonly echoAlign: 'start' | 'end';
-  /** The message the menu is about, drawn above it while the rest of the chat dims (T3 kit). */
-  readonly echo: ReactNode;
-  readonly children: ReactNode;
-}
-
-/**
- * The long-press menu (T3 kit): the chat dims, the message stays visible, and the reaction bar and the
- * actions float over it. It is an overlay and not a route, like the sheets: Esc, Back and a tap on the
- * dimmed chat close only the menu, on the web through one transient history entry.
- */
-export function TalkMenu({ visible, title, onClose, echoAlign, echo, children }: TalkMenuProps) {
-  const theme = useTalkTheme();
-  useOverlayHistory(visible, onClose);
-  usePageInert(visible);
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="none"
-      onRequestClose={onClose}
-      statusBarTranslucent
-      {...dialogHostSemantics(title)}
-    >
-      <View style={styles.host}>
-        <Pressable
-          onPress={onClose}
-          accessible={false}
-          importantForAccessibility="no"
-          focusable={false}
-          testID="talk-menu-scrim"
-          style={[styles.scrim, { backgroundColor: theme.dim }]}
-        />
-        <View {...dialogSemantics(title)} testID="talk-menu" style={styles.column}>
-          <View style={[styles.echo, echoAlign === 'end' ? styles.end : styles.start]}>{echo}</View>
-          {children}
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
-/** The actions card of the menu. */
+/** The actions of a held message, on a card under it (`HoldLayer`). */
 export function MenuList({ children }: { readonly children: ReactNode }) {
   const theme = useTalkTheme();
   return (
-    <View style={[styles.list, { backgroundColor: theme.menu.fill }]} role="menu" accessibilityLabel="Message actions">
-      {children}
+    <View
+      style={[styles.list, { backgroundColor: theme.menu.fill, boxShadow: theme.menu.shadow }]}
+      role="menu"
+      accessibilityLabel="Message actions"
+    >
+      <View style={styles.rows}>{children}</View>
     </View>
   );
 }
@@ -110,19 +62,14 @@ export function MenuRow({ icon, label, keyHint, danger = false, onPress, testID 
 }
 
 const styles = StyleSheet.create({
-  host: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing[5] },
-  column: { width: '100%', maxWidth: 336, gap: spacing['2.5'], zIndex: layer.sheet },
-  scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: layer.scrim },
-  echo: { maxWidth: '100%' },
-  start: { alignSelf: 'flex-start' },
-  end: { alignSelf: 'flex-end' },
-  list: { borderRadius: radius.panel, overflow: 'hidden' },
+  list: { borderRadius: 20, paddingHorizontal: spacing[4], paddingVertical: spacing[1], overflow: 'hidden' },
+  /** Takes the line over the first row out of sight: a line only ever stands between two. */
+  rows: { marginTop: -borderWidth.hairline },
   row: {
-    minHeight: 48,
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[3],
-    paddingHorizontal: spacing[4],
     borderTopWidth: borderWidth.hairline,
   },
   rowLabel: { flex: 1 },

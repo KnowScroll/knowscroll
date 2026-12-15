@@ -15,8 +15,12 @@ import { useTalkMotion } from './use-talk-motion';
 export interface AppearProps {
   /** Whether it is there. Turning it off makes it leave first; its children go when it has left. */
   readonly show?: boolean | undefined;
+  /** False for something that was already there when its screen opened: it is in its place at once. It still leaves. */
+  readonly arrives?: boolean | undefined;
   /** Waits before arriving, for things that arrive one after another (`talkTiming.stagger`). */
   readonly delay?: number | undefined;
+  /** How long it takes to leave, in ms, when that is not the usual time. */
+  readonly leaveFor?: number | undefined;
   /** It has left. Called once for each time it leaves, and not if it is shown again before that. */
   readonly onGone?: (() => void) | undefined;
   /** Its own look and place, but not `transform`: the move sets that. Set `transformOrigin` to grow from a corner. */
@@ -39,7 +43,9 @@ function Appear({
   move,
   away,
   show = true,
+  arrives = true,
   delay = 0,
+  leaveFor,
   onGone,
   style,
   testID,
@@ -49,7 +55,7 @@ function Appear({
   const [present, setPresent] = useState(show);
   if (show && !present) setPresent(true);
   /** 0 away, 1 in its place. A pop goes a little past 1 and comes back. */
-  const arrived = useSharedValue(0);
+  const arrived = useSharedValue(show && !arrives ? 1 : 0);
 
   const gone = useEffectEvent(() => {
     setPresent(false);
@@ -65,14 +71,14 @@ function Appear({
     };
     arrived.value = show
       ? withDelay(delay, withTiming(1, timing(move)), ReduceMotion.Never)
-      : withTiming(0, timing('exit'), (finished) => {
+      : withTiming(0, timing('exit', leaveFor), (finished) => {
           if (finished === true) scheduleOnRN(leave);
         });
     return () => {
       current = false;
       cancelAnimation(arrived);
     };
-  }, [arrived, delay, move, present, show, timing]);
+  }, [arrived, delay, leaveFor, move, present, show, timing]);
 
   const { x, y, scale } = reduced ? inPlace : away;
   const opacity = ownOpacity(style);
