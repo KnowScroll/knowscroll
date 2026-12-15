@@ -12,7 +12,7 @@ import {
 } from '@knowscroll/client-core';
 import { DELETED_ACCOUNT_LABEL, type ConversationMessage, type DirectConversationRef } from '@knowscroll/contracts';
 import { layout, spacing } from '@knowscroll/design-tokens';
-import { Banner, Skeleton, StateBlock, useDisplay, useTalkTheme } from '@knowscroll/ui';
+import { Banner, Skeleton, StateBlock, useDisplay } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
 import { useDocumentTitle } from '../../platform/document-title';
 import { FeedbackSheet } from '../feedback/feedback-sheet';
@@ -22,9 +22,13 @@ import { ConversationMenu } from './conversation-menu';
 import { MessageList, useFollowEnd } from './message-list';
 import { sharedHere } from './shared-here';
 import { conversationHasRail } from './talk-columns';
+import { useTalkListLook } from './talk-list-look';
 import { StartThreadSheet, rootOfCard, type ThreadRoot } from './start-thread-sheet';
 import type { AvailableTalkMessage } from './talk-message';
 import { ThreadHeader } from './thread-header';
+
+/** The `tone` of a state block on Talk's ground. */
+type StateTone = ReturnType<typeof useTalkListLook>['tone'];
 
 const draftKey = (conversationId: string) => `talk.draft.${conversationId}`;
 
@@ -40,7 +44,12 @@ function useDraft(scope: AccountScope, conversationId: string) {
 }
 
 /** What the screen shows before there is a thread to read, or nothing when the thread is ready. */
-function unreadyView(state: ThreadState, controller: ThreadController, leaveToTalk: () => void): ReactNode {
+function unreadyView(
+  state: ThreadState,
+  controller: ThreadController,
+  leaveToTalk: () => void,
+  tone: StateTone,
+): ReactNode {
   if (state.phase === 'loading')
     return (
       <View style={styles.body}>
@@ -50,6 +59,7 @@ function unreadyView(state: ThreadState, controller: ThreadController, leaveToTa
   if (state.phase === 'unavailable')
     return (
       <StateBlock
+        tone={tone}
         title="This conversation isn’t available"
         body="It may have ended, or you may no longer have access."
         actions={[{ label: 'Back to Talk', role: 'link', href: '/conversations', onPress: leaveToTalk }]}
@@ -58,6 +68,7 @@ function unreadyView(state: ThreadState, controller: ThreadController, leaveToTa
   if (state.phase === 'failed')
     return (
       <StateBlock
+        tone={tone}
         title="Can’t open this conversation"
         body="Check your connection and try again."
         actions={[{ label: 'Try again', onPress: () => void controller.load() }]}
@@ -182,8 +193,8 @@ export function Thread({ scope, controller, state, reference }: ThreadProps) {
   );
   const [replyTo, setReplyTo] = useState<AvailableTalkMessage | undefined>(undefined);
   const [draft, keepDraft] = useDraft(scope, reference.conversationId);
-  const theme = useTalkTheme();
   // The "In this chat" rail sits at the right of the conversation when the chat keeps its room beside it (T3, D-328).
+  const tone = useTalkListLook().tone;
   const railed = conversationHasRail(useDisplay().width);
   const {
     ref: scrollRef,
@@ -197,7 +208,7 @@ export function Thread({ scope, controller, state, reference }: ThreadProps) {
   const accountDeleted = state.peer?.displayName === DELETED_ACCOUNT_LABEL;
   useDocumentTitle(state.peer?.displayName ?? 'Conversation');
 
-  const unready = unreadyView(state, controller, leaveToTalk);
+  const unready = unreadyView(state, controller, leaveToTalk, tone);
   if (unready !== undefined) return unready;
   const root = threadRootOf(state.messages);
   const peer = state.peer;
@@ -206,7 +217,7 @@ export function Thread({ scope, controller, state, reference }: ThreadProps) {
   const waitingReply = liveReplyTarget(replyTo, state.messages);
   const peerHandle = peer?.handle;
   return (
-    <View style={[styles.ready, styles.row, { backgroundColor: theme.ground }]}>
+    <View style={[styles.ready, styles.row]}>
       <View style={styles.main}>
         <ThreadHeader
           peer={state.peer}

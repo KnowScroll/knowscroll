@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
-import { talkThemes, universe } from '@knowscroll/design-tokens';
+import { personColourOf, universe } from '@knowscroll/design-tokens';
 import { expectPressed, renderOn } from '../test-support/render';
 import { REACTION_KINDS, REACTION_LABELS } from './reaction-kinds';
 import { ReactionBar, ReactionPill } from './reaction-pill';
@@ -42,17 +42,37 @@ describe('TalkBubble', () => {
     expect(screen.getByTestId('middle')).not.toHaveStyle({ borderBottomLeftRadius: 4 });
   });
 
-  it('is a theme switch away from the Paper look, with the same roles', async () => {
-    await renderOn(
-      <TalkThemeProvider name="paper">
-        <TalkBubble mine={false} testID="theirs">
-          <Text>theirs</Text>
-        </TalkBubble>
-      </TalkThemeProvider>,
-    );
-    expect(screen.getByTestId('theirs')).toHaveStyle({
-      backgroundColor: talkThemes.paper.bubbleOther.fill,
-      borderColor: talkThemes.paper.bubbleOther.edge,
+  describe('a friend’s bubble', () => {
+    const ravi = 'person-ravi';
+    const theirs = async (theme: 'sky' | 'daylight', by?: string) => {
+      const view = await renderOn(
+        <TalkThemeProvider name={theme}>
+          <TalkBubble mine={false} by={by} testID="theirs">
+            <Text>theirs</Text>
+          </TalkBubble>
+          <TalkBubble mine by={by} testID="mine">
+            <Text>mine</Text>
+          </TalkBubble>
+        </TalkThemeProvider>,
+      );
+      return view.getByTestId('theirs');
+    };
+
+    it('is white in a Daylight chat of two', async () => {
+      expect(await theirs('daylight')).toHaveStyle({ backgroundColor: '#FFFFFF' });
+    });
+
+    it('has their own colour in a Daylight group', async () => {
+      expect(await theirs('daylight', ravi)).toHaveStyle({ backgroundColor: personColourOf(ravi).bubbleOnLight });
+    });
+
+    it('stays paper in the dark, in a group too', async () => {
+      expect(await theirs('sky', ravi)).toHaveStyle({ backgroundColor: universe.paper });
+    });
+
+    it('never gives yours a friend’s colour', async () => {
+      await theirs('daylight', ravi);
+      expect(screen.getByTestId('mine')).toHaveStyle({ backgroundColor: universe.cobalt });
     });
   });
 

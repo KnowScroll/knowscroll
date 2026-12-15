@@ -21,7 +21,7 @@ export interface ThreadHeaderProps {
 export function ThreadHeader({ peer, fallbackName, onBack, onMenu, onStartThread }: ThreadHeaderProps) {
   const theme = useTalkTheme();
   return (
-    <View style={[styles.header, { backgroundColor: theme.ground }]}>
+    <View style={styles.header}>
       <View style={[styles.glass, { backgroundColor: theme.bar.fill, borderColor: theme.bar.edge }]}>
         <IconButton icon="back" label="Back to Talk" variant="onSpace" size={44} onPress={onBack} />
         {peer === undefined ? null : <PersonAvatar person={peer} size={40} />}

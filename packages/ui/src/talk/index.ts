@@ -12,3 +12,4 @@ export {
 } from './talk-bubble';
 export { ReactionBar, ReactionPill, type ReactionBarProps, type ReactionPillProps } from './reaction-pill';
 export { MenuList, MenuRow, TalkMenu, type MenuRowProps, type TalkMenuProps } from './talk-menu';
+export { TalkGround } from './talk-ground';

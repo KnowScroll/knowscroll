@@ -110,7 +110,7 @@ function RunTime({ at, mine }: { readonly at: Date | undefined; readonly mine: b
   const theme = useTalkTheme();
   if (at === undefined) return null;
   return (
-    <Text variant="monoXs" color={theme.textQuiet} align={mine ? 'right' : 'left'} testID="message-time">
+    <Text variant="monoXs" color={theme.textFaint} align={mine ? 'right' : 'left'} testID="message-time">
       {clockTime(at)}
     </Text>
   );
@@ -145,7 +145,7 @@ function bodyOf(
     node: (
       <View style={styles.snippet}>
         {note === undefined ? null : (
-          <TalkBubble mine={mine} tail={false}>
+          <TalkBubble mine={mine} by={message.author.personId} tail={false}>
             <Text variant="bubble" color={mine ? theme.bubbleOwn.text : theme.bubbleOther.text} selectable>
               {note}
             </Text>
@@ -252,7 +252,7 @@ export function ThreadMessages({
   return (
     <ScrollView
       ref={scrollRef}
-      style={[styles.list, { backgroundColor: theme.ground }]}
+      style={styles.list}
       contentContainerStyle={styles.listContent}
       onScroll={onScroll}
       scrollEventThrottle={100}
@@ -311,7 +311,7 @@ export function ThreadMessages({
                     ) : (
                       <>
                         {mineOf(entry.message) ? null : (
-                          <Text variant="metaS" color={theme.textQuiet}>
+                          <Text variant="metaS" color={theme.nameOf(entry.message.author.personId)}>
                             {entry.message.author.displayName}
                           </Text>
                         )}
@@ -319,6 +319,7 @@ export function ThreadMessages({
                           message={entry.message}
                           all={state.messages}
                           mine={mineOf(entry.message)}
+                          group
                           tail={runEndTime(entry, group.items[index + 1]) !== undefined}
                           ownPersonId={ownPersonId}
                           flash={jumper.lit === entry.message.sequence ? jumper.flash : undefined}

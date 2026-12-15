@@ -1,10 +1,9 @@
 import type { InhabitantStatus } from '@knowscroll/client-core';
 import type { PublicPersonRef, RoomYou } from '@knowscroll/contracts';
-import { printed } from '@knowscroll/design-tokens';
+import { personColourOf, universe } from '@knowscroll/design-tokens';
 import type { MentionFace, MentionOption } from '../conversations/mention-input';
 import { initialOf } from '../conversations/person-avatar';
 import { foregroundOnColour, residentColourOf } from './identity/room-emblem';
-import { personColourOf } from './person-look';
 
 /** Off mutes ambient replies, not explicit asks. Keep-out prevents the resident reading this member's words. */
 export function residentMentionOptions(
@@ -41,8 +40,8 @@ export function residentMentionOptions(
 
 const personOption = (person: PublicPersonRef, section: 'here' | 'room'): MentionOption => {
   const face: MentionFace = {
-    colour: personColourOf(person.personId),
-    foreground: printed.onAccent,
+    colour: personColourOf(person.personId).face,
+    foreground: universe.ink,
     initial: initialOf(person.displayName),
   };
   return {

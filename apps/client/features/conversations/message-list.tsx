@@ -102,7 +102,7 @@ function RunTime({
 }) {
   const theme = useTalkTheme();
   return (
-    <Text variant="monoXs" color={theme.textQuiet} align={mine ? 'right' : 'left'} testID="message-time">
+    <Text variant="monoXs" color={theme.textFaint} align={mine ? 'right' : 'left'} testID="message-time">
       {delivery === undefined ? clockTime(at) : `${clockTime(at)} · ${delivery}`}
     </Text>
   );
@@ -172,7 +172,7 @@ export function MessageList({
   return (
     <ScrollView
       ref={scrollRef}
-      style={[styles.list, { backgroundColor: theme.ground }]}
+      style={styles.list}
       contentContainerStyle={styles.listContent}
       onScroll={onScroll}
       onContentSizeChange={onContentSizeChange}

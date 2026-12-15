@@ -266,7 +266,7 @@ export function MembersPage({
         {people.map(({ person, you, lastHere }) => (
           <View key={person.personId} role="listitem" style={styles.person} testID={`member-row-${person.personId}`}>
             <View style={styles.personLine}>
-              <PersonAvatar person={person} size={32} />
+              <PersonAvatar person={person} you={you} size={32} />
               <View style={styles.name}>
                 <Text variant="bodyS">{you ? `${person.displayName} (you)` : person.displayName}</Text>
                 {lastHere === undefined ? null : (

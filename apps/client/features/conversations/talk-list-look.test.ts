@@ -1,4 +1,4 @@
-import { content, focusRing, space, universe } from '@knowscroll/design-tokens';
+import { focusRing, space, talkThemes } from '@knowscroll/design-tokens';
 import { talkListLook } from './talk-list-look';
 
 function luminance(hex: string): number {
@@ -15,20 +15,21 @@ function contrast(foreground: string, background: string): number {
 }
 
 describe('the Talk list look', () => {
-  it('rings focus in yellow on the sky and cobalt on paper, and each ring is 3:1 on its own ground (1.4.11)', () => {
+  it('rings focus in yellow on the sky and cobalt in Daylight, and each ring is 3:1 on its own ground (1.4.11)', () => {
     const sky = talkListLook('sky');
-    const paper = talkListLook('paper');
+    const daylight = talkListLook('daylight');
     expect(sky.focusTone).toBe('onDark');
-    expect(paper.focusTone).toBe('onLight');
-    for (const ground of [space.s0, universe.sky])
+    expect(daylight.focusTone).toBe('onLight');
+    for (const ground of talkThemes.sky.ground)
       expect(contrast(focusRing[sky.focusTone].color, ground)).toBeGreaterThanOrEqual(3);
-    expect(contrast(focusRing[paper.focusTone].color, content.paper)).toBeGreaterThanOrEqual(3);
-    // The paper ring on the sky is what this replaces: it falls under 3:1.
+    for (const ground of talkThemes.daylight.ground)
+      expect(contrast(focusRing[daylight.focusTone].color, ground)).toBeGreaterThanOrEqual(3);
+    // The light ring on the sky is what this replaces: it falls under 3:1.
     expect(contrast(focusRing.onLight.color, space.s0)).toBeLessThan(3);
   });
 
-  it('draws text in cream on the sky and ink on paper', () => {
+  it('draws text in cream on the sky and ink in Daylight', () => {
     expect(talkListLook('sky').text).toBe(space.label);
-    expect(talkListLook('paper').text).toBe(content.ink);
+    expect(talkListLook('daylight').text).toBe(talkThemes.daylight.text);
   });
 });

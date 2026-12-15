@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { inboxRowView, listTime, threadRowView, type AccountScope } from '@knowscroll/client-core';
 import type { DirectConversationSummary } from '@knowscroll/contracts';
 import { borderWidth, content, dimension, layout, radius, spacing } from '@knowscroll/design-tokens';
-import { Banner, Button, RowLink, Skeleton, StateBlock, Text, useDisplay } from '@knowscroll/ui';
+import { Banner, Button, RowLink, Skeleton, StateBlock, TalkGround, Text, useDisplay } from '@knowscroll/ui';
 import { closeThen } from '../../platform/close-then';
 import { useAccountScopeIfPresent } from '../../providers/account-scope';
 import { ScreenFrame } from '../shell/screen-frame';
@@ -242,6 +242,7 @@ function SignedInTalk({ scope, desktop }: { readonly scope: AccountScope; readon
   return (
     <ScreenFrame
       tone={look.tone}
+      backdrop={<TalkGround />}
       title="Talk"
       bodyOffset={listed ? spacing[3] : dimension.stateOffsetPhone.talk}
       trailing={listed ? <NewTalkButton /> : undefined}
@@ -278,7 +279,7 @@ export function ConversationsScreen() {
   const look = useTalkListLook();
   if (state.status === 'signed_in') return <SignedInTalk scope={state.scope} desktop={desktop} />;
   return (
-    <ScreenFrame tone={look.tone} title="Talk" bodyOffset={dimension.stateOffsetPhone.talk}>
+    <ScreenFrame tone={look.tone} backdrop={<TalkGround />} title="Talk" bodyOffset={dimension.stateOffsetPhone.talk}>
       {state.status === 'unavailable' && manager !== undefined ? (
         <StateBlock
           tone={look.tone}

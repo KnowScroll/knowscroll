@@ -2,9 +2,11 @@ import { useRouter } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { StyleSheet, View } from 'react-native';
 import { content, layout, type Breakpoint } from '@knowscroll/design-tokens';
-import { NavRail, TabBar, useDisplay, useTalkTheme, type Destination } from '@knowscroll/ui';
+import { NavRail, TabBar, TalkGround, useDisplay, useTalkTheme, type Destination } from '@knowscroll/ui';
 import { useAccountInitial, useAccountScopeIfPresent } from '../../providers/account-scope';
 import { useTalkInbox } from '../conversations/use-talk-inbox';
+
+type NavigationTone = 'paper' | 'space' | 'daylight';
 
 const destinationRoutes: readonly Destination[] = ['explore', 'universe', 'conversations', 'saved'];
 
@@ -41,9 +43,9 @@ export function AppNavigation({ state, navigateToTab, insets }: BottomTabBarProp
   const unread = useTalkInbox(account.status === 'signed_in' ? account.scope : undefined).unread;
   const routeName = state.routes[state.index]?.name;
   const active = asDestination(routeName);
-  // Talk's list is on the dark sky under the Talk theme (D-154), so its navigation is too.
-  const talkSky = useTalkTheme().name === 'sky';
-  const tone = routeName === 'universe' || (routeName === 'conversations' && talkSky) ? 'space' : 'paper';
+  // Talk's navigation stands on Talk's ground: the dark sky, or Daylight (D-154, D-503).
+  const talkTone = useTalkTheme().name === 'sky' ? 'space' : 'daylight';
+  const tone = routeName === 'universe' ? 'space' : routeName === 'conversations' ? talkTone : 'paper';
   const select = (destination: Destination) => {
     const route = state.routes.find((candidate) => candidate.name === destination);
     if (route !== undefined) navigateToTab(route.key);
@@ -87,7 +89,7 @@ export function FloatingTabBar({
 }: {
   readonly active: Destination | null;
   readonly onSelect: (destination: Destination) => void;
-  readonly tone: 'paper' | 'space';
+  readonly tone: NavigationTone;
   readonly unread: boolean;
   readonly mark: 'accent' | 'glass';
   readonly insets: { readonly bottom: number };
@@ -118,7 +120,7 @@ export function PrimaryRail({
 }: {
   readonly active: Destination | null;
   readonly accountCurrent: boolean;
-  readonly tone: 'paper' | 'space';
+  readonly tone: NavigationTone;
   readonly mark?: 'accent' | 'dot';
   readonly insets: { readonly top: number; readonly bottom: number; readonly left: number };
   readonly unread: boolean;
@@ -134,6 +136,7 @@ export function PrimaryRail({
         { width: railWidth(breakpoint) + insets.left, paddingTop: insets.top, paddingBottom: insets.bottom },
       ]}
     >
+      {tone === 'daylight' ? <TalkGround clouds={false} /> : null}
       <NavRail
         active={active}
         onSelect={onSelect}

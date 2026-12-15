@@ -1,5 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react-native';
-import { content, space } from '@knowscroll/design-tokens';
+import { content, space, talkThemes } from '@knowscroll/design-tokens';
 import { renderOn } from '../test-support/render';
 import { AccountButton } from './account-button';
 import { NavRail } from './nav-rail';
@@ -70,9 +70,32 @@ describe('TabBar', () => {
     expect(screen.getByRole('tab', { name: 'Universe' })).toHaveStyle({ backgroundColor: 'rgba(255,255,255,0.13)' });
     expect(screen.getByRole('tab', { name: 'Explore' })).not.toHaveStyle({ backgroundColor: content.accent });
   });
+
+  it('is white glass with ink words in Talk’s Daylight, the current tab still cobalt (D-503)', async () => {
+    const { bar, textQuiet } = talkThemes.daylight;
+    await renderOn(<TabBar active="conversations" onSelect={() => undefined} tone="daylight" />);
+    expect(screen.getByLabelText('Primary')).toHaveStyle({ backgroundColor: bar.fill });
+    expect(screen.getByText('Explore')).toHaveStyle({ color: textQuiet });
+    expect(screen.getByRole('tab', { name: 'Talk' })).toHaveStyle({ backgroundColor: content.accent });
+    expect(screen.getByText('Talk')).toHaveStyle({ color: content.onAccent });
+  });
+
+  it('rings focus in cobalt on the light bar, where yellow can’t be seen', async () => {
+    await renderOn(<TabBar active="conversations" onSelect={() => undefined} tone="daylight" />);
+    await fireEvent(screen.getByRole('tab', { name: 'Explore' }), 'focus');
+    expect(screen.getByRole('tab', { name: 'Explore' })).toHaveStyle({ outlineColor: talkThemes.daylight.focus });
+  });
 });
 
 describe('NavRail', () => {
+  it('is pale with ink words and a cobalt K in Talk’s Daylight (D-503)', async () => {
+    await renderOn(<NavRail active="conversations" onSelect={() => undefined} size="desktop" tone="daylight" />, {
+      width: 1440,
+    });
+    expect(screen.getByText('Explore')).toHaveStyle({ color: talkThemes.daylight.textQuiet });
+    expect(screen.getByText('K', { includeHiddenElements: true })).toHaveStyle({ color: content.accent });
+  });
+
   it('can mark the current destination with a bold word and a yellow dot instead of a pill (D02)', async () => {
     await renderOn(<NavRail active="universe" onSelect={() => undefined} size="desktop" tone="space" mark="dot" />);
     expect(screen.getByRole('tab', { name: 'Universe' })).not.toHaveStyle({ backgroundColor: content.accent });

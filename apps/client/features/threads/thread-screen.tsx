@@ -27,21 +27,13 @@ import {
 } from '@knowscroll/client-core';
 import type { ContentThreadRef, ReelDocument, SendThreadBody } from '@knowscroll/contracts';
 import { borderWidth, content, layout, spacing } from '@knowscroll/design-tokens';
-import {
-  Banner,
-  PullDownSheet,
-  Skeleton,
-  StateBlock,
-  Text,
-  useDisplay,
-  useTalkTheme,
-  type ReelPositionHandle,
-} from '@knowscroll/ui';
+import { Banner, PullDownSheet, Skeleton, StateBlock, Text, useDisplay, type ReelPositionHandle } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
 import { useDocumentTitle } from '../../platform/document-title';
 import { useAccountScope } from '../../providers/account-scope';
 import { TalkFrame } from '../shell/talk-frame';
 import { TalkInboxPane } from '../conversations/talk-inbox-pane';
+import { useTalkListLook } from '../conversations/talk-list-look';
 import { threadHasList } from '../conversations/talk-columns';
 import { Composer } from '../conversations/composer';
 import { useFollowEnd } from '../conversations/message-list';
@@ -123,7 +115,6 @@ function ReadyThread({ scope, thread, controller, state, title, onBack, onLeft }
   const [moment, setMoment] = useState<ShareableMoment>();
   const [replyTo, setReplyTo] = useState<AvailableTalkMessage>();
   const [reporting, setReporting] = useState<FeedbackTarget>();
-  const theme = useTalkTheme();
   // A reply waits only while its original stands: once it is removed there is nothing to answer.
   const waitingReply = liveReplyTarget(replyTo, state.messages);
   // What if and Another perspective are a way into Scrolls made to order: every part of them is drawn, and read, only while the
@@ -258,7 +249,7 @@ function ReadyThread({ scope, thread, controller, state, title, onBack, onLeft }
   // across 1024 px (ending its recorder and opening a second exposure). The parts and the people sit
   // in fixed slots around the encounter for the same reason: the panel adds them, the phone does not.
   return (
-    <View style={[styles.ready, { backgroundColor: theme.ground }]}>
+    <View style={styles.ready}>
       <ThreadStrip
         title={title}
         eyebrow={threadEyebrow(state, sideBySide)}
@@ -457,6 +448,7 @@ function momentMessage(
 function OpenThread({ scope, thread }: { readonly scope: AccountScope; readonly thread: ContentThreadRef }) {
   const router = useRouter();
   const { controller, state } = useContentThread(scope, thread);
+  const { tone } = useTalkListLook();
   const leaveToTalk = () => router.replace('/conversations');
   const back = () => (router.canGoBack() ? router.back() : leaveToTalk());
   const title = threadTitle(state);
@@ -480,6 +472,7 @@ function OpenThread({ scope, thread }: { readonly scope: AccountScope; readonly 
   if (state.phase === 'unavailable')
     return (
       <StateBlock
+        tone={tone}
         title="This thread isn’t available"
         body="It may have ended, or you may no longer have access."
         actions={[{ label: 'Back to Talk', role: 'link', href: '/conversations', onPress: leaveToTalk }]}
@@ -488,6 +481,7 @@ function OpenThread({ scope, thread }: { readonly scope: AccountScope; readonly 
   if (state.phase === 'failed')
     return (
       <StateBlock
+        tone={tone}
         title="Can’t open this thread"
         body="Check your connection and try again."
         actions={[{ label: 'Try again', onPress: () => void controller.load() }]}
@@ -526,6 +520,7 @@ function ResolvedThread({
   readonly params: { readonly threadId: string; readonly m?: string | undefined; readonly r?: string | undefined };
 }) {
   const router = useRouter();
+  const { tone } = useTalkListLook();
   const carried = threadRefFromParams(params);
   const lookup = useQuery({
     queryKey: scope.queryKey(TALK_QUERY_KEY, 'find-thread', params.threadId),
@@ -543,6 +538,7 @@ function ResolvedThread({
     );
   return (
     <StateBlock
+      tone={tone}
       title="This thread isn’t available"
       body="It may have ended, or you may no longer have access."
       actions={[
@@ -571,6 +567,7 @@ export function ThreadScreen(params: {
   const { state, manager } = useAccountScope();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { tone } = useTalkListLook();
   // From 1280 px Talk's list is the first column, as beside a conversation (D03, T3, D-327); below it the thread keeps
   // the room it had, so the chat is never squeezed beside the series panel.
   const withInbox = threadHasList(useDisplay().width) && state.status === 'signed_in';
@@ -591,12 +588,14 @@ export function ThreadScreen(params: {
               <ResolvedThread scope={state.scope} params={params} />
             ) : state.status === 'unavailable' ? (
               <StateBlock
+                tone={tone}
                 title="Can’t reach your account"
                 body="Reconnect to read this thread."
                 actions={[{ label: 'Reconnect', onPress: () => void manager.refresh() }]}
               />
             ) : (
               <StateBlock
+                tone={tone}
                 title="Sign in to read this thread"
                 actions={[
                   {
@@ -617,7 +616,7 @@ export function ThreadScreen(params: {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: content.paper },
+  screen: { flex: 1 },
   talkPanes: { flex: 1, minHeight: 0, flexDirection: 'row' },
   thread: { flex: 1, minWidth: 0, minHeight: 0 },
   /** Beside the list the thread keeps room for its chat and the series panel, as a conversation does. */

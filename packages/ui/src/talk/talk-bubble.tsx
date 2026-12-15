@@ -22,6 +22,8 @@ const glassBlur = (): ViewStyle =>
 
 export interface TalkBubbleProps {
   readonly mine: boolean;
+  /** In a group, the public person id of the friend whose words these are: in Daylight the bubble takes their colour. */
+  readonly by?: string | undefined;
   /** The last bubble of a run carries the tail: one corner is squared (T3 kit). */
   readonly tail?: boolean;
   /** Just jumped to from a quote: the highlight fill, or a 2 px outline when motion is reduced. */
@@ -33,12 +35,13 @@ export interface TalkBubbleProps {
 }
 
 /**
- * A message bubble in the Talk theme: paper and ink for other people, cobalt for you, both with the
+ * A message bubble in the Talk theme: paper (white in Daylight) and ink for other people, cobalt for you, both with the
  * chunky offset shadow. It draws the surface only; its words and any quote are children.
  */
-export function TalkBubble({ mine, tail = true, flash, failed = false, children, testID }: TalkBubbleProps) {
+export function TalkBubble({ mine, by, tail = true, flash, failed = false, children, testID }: TalkBubbleProps) {
   const theme = useTalkTheme();
   const look = mine && !failed ? theme.bubbleOwn : theme.bubbleOther;
+  const fill = mine || by === undefined ? look.fill : theme.groupBubble(by);
   const squared: ViewStyle = mine ? { borderBottomRightRadius: TAIL_RADIUS } : { borderBottomLeftRadius: TAIL_RADIUS };
   return (
     <View
@@ -47,7 +50,7 @@ export function TalkBubble({ mine, tail = true, flash, failed = false, children,
         styles.bubble,
         tail ? squared : null,
         {
-          backgroundColor: flash === 'fill' ? theme.flash : look.fill,
+          backgroundColor: flash === 'fill' ? theme.flash : fill,
           boxShadow: look.shadow,
           borderColor: failed ? status.danger.edge : flash === 'outline' ? theme.focus : look.edge,
           borderWidth:

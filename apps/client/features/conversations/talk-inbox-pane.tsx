@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { AccountScope } from '@knowscroll/client-core';
-import { borderWidth, content, layout, spacing, universe } from '@knowscroll/design-tokens';
+import { borderWidth, layout, spacing } from '@knowscroll/design-tokens';
 import { Text } from '@knowscroll/ui';
 import { PANE_LIST_WIDTH, TalkList } from './conversations-screen';
 import { useTalkListLook } from './talk-list-look';
@@ -13,11 +13,7 @@ import { useTalkListLook } from './talk-list-look';
 export function TalkInboxPane({ scope, currentId }: { readonly scope: AccountScope; readonly currentId: string }) {
   const look = useTalkListLook();
   return (
-    <View
-      role="complementary"
-      aria-label="Conversations"
-      style={[styles.inbox, { backgroundColor: look.dark ? universe.sky : content.paper }]}
-    >
+    <View role="complementary" aria-label="Conversations" style={[styles.inbox, { borderRightColor: look.rule }]}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text variant="title" heading={2} color={look.text}>
           Talk
@@ -31,8 +27,7 @@ export function TalkInboxPane({ scope, currentId }: { readonly scope: AccountSco
 const styles = StyleSheet.create({
   inbox: {
     width: PANE_LIST_WIDTH + 2 * layout.gutter,
-    borderRightWidth: borderWidth.regular,
-    borderRightColor: content.ink,
+    borderRightWidth: borderWidth.hairline,
   },
   content: { padding: layout.gutter, gap: spacing[3] },
 });

@@ -59,7 +59,8 @@ export {
   type PersonColourName,
 } from './person-colours';
 export { focusHalo, focusRing, highlightRing, layer, type FocusHalo, type FocusTone } from './layers';
-export { defaultTalkTheme, talkThemes, universe, type TalkTheme, type TalkThemeName } from './universe';
+export { universe } from './universe';
+export { defaultTalkTheme, talkThemes, type TalkTheme, type TalkThemeName } from './talk-themes';
 export {
   appearanceAttribute,
   appearancePalettes,

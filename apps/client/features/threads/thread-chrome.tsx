@@ -104,7 +104,7 @@ export function ThreadStrip({
 }) {
   const theme = useTalkTheme();
   return (
-    <View style={[styles.stripGround, { backgroundColor: theme.ground }]} onLayout={onLayout} testID="thread-header">
+    <View style={styles.stripGround} onLayout={onLayout} testID="thread-header">
       <View style={[styles.strip, { backgroundColor: theme.bar.fill, borderColor: theme.bar.edge }]}>
         <IconButton icon="back" label="Back" variant="onSpace" size={44} onPress={onBack} />
         <View style={styles.title}>
@@ -148,7 +148,7 @@ export function ThreadPeople({ participants }: { readonly participants: readonly
       <View role="list" accessibilityLabel="People in this thread" style={styles.people}>
         {participants.map((participant) => (
           <View key={participant.person.personId} role="listitem" style={styles.person}>
-            <PersonAvatar person={participant.person} size={32} />
+            <PersonAvatar person={participant.person} you={participant.you} size={32} />
             <View style={styles.title}>
               <Text variant="uiS" numberOfLines={1}>
                 {participant.person.displayName}

@@ -74,7 +74,7 @@ export function RoomRow({ item }: { readonly item: RoomListItem }) {
                   style={[styles.badge, { backgroundColor: look.text }]}
                   testID={`talk-room-unread-${item.room.roomId}`}
                 >
-                  <Text variant="monoXs" color={look.dark ? content.ink : content.paper}>
+                  <Text variant="monoXs" color={look.tileGlyph}>
                     {marks.unread.text}
                   </Text>
                 </View>
