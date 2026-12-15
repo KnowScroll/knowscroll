@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type NativeSyntheticEvent, type TargetedEvent } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type NativeSyntheticEvent, type TargetedEvent } from 'react-native';
 import type { RoomStation } from '@knowscroll/contracts';
-import { content, fontFamily, highlightRing, space, target, universe } from '@knowscroll/design-tokens';
+import { fontFamily, highlightRing, space, target, universe } from '@knowscroll/design-tokens';
 import { Text, useFocusRing } from '@knowscroll/ui';
 import type { UniverseIndex, Size, PlacedLabel } from './universe-layout';
 import type { UniverseMapSession, UniverseViewState } from './universe-session';
@@ -107,6 +107,7 @@ export function BodyTarget({
   selected,
   plain = false,
   floor = target.comfortable,
+  tabbable = true,
   onPress,
   onLight,
   testID,
@@ -124,6 +125,11 @@ export function BodyTarget({
   readonly plain?: boolean;
   /** The smallest side, when crowded bodies make the usual 48 px impossible (see `separateTargets`). */
   readonly floor?: number;
+  /**
+   * False for a button whose place is off the stage: it stays named for a screen reader but is no tab stop, so a Tab never
+   * moves the browser's focus (and its scroll) to somewhere nobody can see (#995).
+   */
+  readonly tabbable?: boolean;
   readonly onPress: () => void;
   /**
    * Told when a finger comes down on the place, a mouse is over it, or the keyboard reaches it (`true`), and when that ends
@@ -143,6 +149,7 @@ export function BodyTarget({
       accessibilityLabel={kind ? `${label}, ${KIND_PHRASE[kind]}${hypothetical ? ', hypothetical' : ''}` : label}
       accessibilityState={{ selected: Boolean(selected) }}
       aria-current={selected ? 'true' : undefined}
+      {...(tabbable || Platform.OS !== 'web' ? {} : { focusable: false, tabIndex: -1 })}
       onPress={onPress}
       {...focus.props}
       {...(onLight === undefined
@@ -220,7 +227,7 @@ export function MapLabel({
           aria-hidden
           importantForAccessibility="no-hide-descendants"
         >
-          <Text variant="spaceLabel" color={content.ink} align="center" numberOfLines={1} style={styles.groundHalo}>
+          <Text variant="spaceLabel" color={universe.ink} align="center" numberOfLines={1} style={styles.groundHalo}>
             {text}
           </Text>
         </View>
@@ -228,8 +235,10 @@ export function MapLabel({
       <Text
         variant="spaceLabel"
         color={
+          // A name on a fixed paper, pill or halo takes the fixed ink: `content.ink` follows Appearance and goes cream in the
+          // dark one, which on cream is no text at all (#1016, and the names on land and ground).
           variant === 'selected' || variant === 'here' || variant === 'land' || variant === 'ground'
-            ? content.ink
+            ? universe.ink
             : lit
               ? LIT_NAME
               : calm

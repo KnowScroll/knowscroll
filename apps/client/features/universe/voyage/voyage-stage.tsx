@@ -74,7 +74,7 @@ import { HeartMark } from './galaxy/galaxy-heart';
 import { galaxyAtStop } from './galaxy/galaxy-moment-flow';
 import { GalaxyMomentLayer } from './galaxy/galaxy-moment-stage';
 import { STOPS, targetOf, type GalaxyAt, type GroupStop, type Stop, type VoyageTarget } from './ladder';
-import { goToStop, placeTargets, railOf, type Box, type OuterSwitch } from './rail-stops';
+import { goToStop, onStage, placeTargets, railOf, type Box, type OuterSwitch } from './rail-stops';
 import { LevelRail, railBoxes, railTargets } from './level-rail';
 import { NOWHERE, type Stands } from './ground-home';
 import { GROUND_SIZE, shipBoxOf } from './ship-ground';
@@ -1070,7 +1070,7 @@ export function placeNames(
 const writtenName = (anchor: SpaceAnchor, hereId: string | null): string =>
   anchor.id === hereId ? `${anchor.name} · you are here` : captioned(anchor);
 
-function VoyageOverlay({
+export function VoyageOverlay({
   bodies = 1,
   anchors,
   written,
@@ -1222,6 +1222,7 @@ function VoyageOverlay({
               y={box.y}
               size={box.size}
               floor={CROWDED_TARGET}
+              tabbable={onStage({ x: box.x, y: box.y, size: Math.max(box.size, CROWDED_TARGET) }, size)}
               label="Dust: something is forming"
               onPress={onDust}
               testID={`voyage-dust-${anchor.id}`}
@@ -1282,6 +1283,7 @@ function VoyageOverlay({
               y={box.y}
               size={box.size}
               floor={CROWDED_TARGET}
+              tabbable={onStage({ x: box.x, y: box.y, size: Math.max(box.size, CROWDED_TARGET) }, size)}
               label={
                 anchor.kind === 'station'
                   ? `${anchor.name}, a room`
