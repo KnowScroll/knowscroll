@@ -1,16 +1,20 @@
 import { StyleSheet } from 'react-native';
 import { radius, spacing, universe } from '@knowscroll/design-tokens';
-import { printedSurface, useTalkTheme } from '@knowscroll/ui';
+import { printedSurface, useDisplay, useTalkTheme } from '@knowscroll/ui';
 
 /** The paper of a card that stands among a room's messages: the same on either ground (D-145), so its words keep their ink. */
 export function useChatPaper() {
   const { shadow } = useTalkTheme().card;
-  return { surface: printedSurface(), style: [styles.paper, { boxShadow: shadow }] };
+  const { breakpoint } = useDisplay();
+  return {
+    surface: printedSurface(),
+    // As wide as a Reel or Scroll shared in Talk.
+    style: [styles.paper, { width: breakpoint === 'desktop' ? 330 : 286, boxShadow: shadow }],
+  };
 }
 
 const styles = StyleSheet.create({
   paper: {
-    width: 286,
     maxWidth: '100%',
     gap: spacing[2],
     paddingHorizontal: spacing[4],

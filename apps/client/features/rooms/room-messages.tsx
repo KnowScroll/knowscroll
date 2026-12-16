@@ -255,14 +255,14 @@ export function RoomMessages(props: RoomMessagesProps) {
                         <View style={styles.asks} testID={`ai-actions-${message.messageId}`}>
                           <TalkButton
                             label="Challenge"
-                            glass
+                            small
                             disabled={!canChallenge}
                             onPress={() => onAsk('challenge', message.messageId)}
                             testID={`challenge-${message.messageId}`}
                           />
                           <TalkButton
                             label="Other side"
-                            glass
+                            small
                             disabled={!canChallenge}
                             onPress={() => onAsk('other_side', message.messageId)}
                             testID={`other-side-${message.messageId}`}
@@ -406,7 +406,7 @@ const styles = StyleSheet.create({
   line: { marginVertical: spacing[2] },
   who: { marginTop: spacing[2], marginBottom: 3, marginLeft: 2 },
   under: { marginTop: spacing[1], marginLeft: 3 },
-  asks: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2], marginTop: spacing[1], marginBottom: spacing[2] },
+  asks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 6 },
   band: { paddingBottom: spacing[2] },
   rounded: { borderRadius: radius.lg },
   snippet: { gap: spacing[2], maxWidth: '100%' },

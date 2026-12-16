@@ -167,7 +167,7 @@ test('a member replies to a message, reacts, and mentions a person who is here, 
     body: { kind: 'text', text: '@ci.asha it is both, I think' },
   });
   await expect(page.getByTestId('reply-chip')).toHaveCount(0);
-  await expect(page.getByLabel('mentions Asha')).toBeVisible();
+  await expect(page.getByLabel('mentions Asha', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Reply to Asha: Huh\. Then what is it\?/u })).toBeVisible();
 
   // React: from the menu, then a tap on your own chip takes it back.
@@ -222,7 +222,7 @@ test('on a phone a member lands in General under the room’s band, sees the not
   expect(messages?.height ?? 0).toBeGreaterThanOrEqual(phone.height * 0.6);
 });
 
-test('every room has a face: its emblem and band in its own colours on a phone and a desktop, and its residents wear marks', async ({
+test('every room has a face: its emblem and band in its own colours on a phone and a desktop, and a resident’s label has its colour', async ({
   page,
 }) => {
   const { address } = await roomFixture(page, phone, {
@@ -237,9 +237,9 @@ test('every room has a face: its emblem and band in its own colours on a phone a
   await expect(page.getByTestId('channel-header')).toHaveCSS('background-color', 'rgb(4, 10, 23)');
   await expect(page.getByRole('button', { name: 'Channels and threads in this room' })).toBeVisible();
   await expect(page.getByTestId('room-motif')).toBeAttached();
-  // The mark sits in the head of the resident's own message, beside its name and its AI label.
+  // The head of a resident's message is its name and its AI label, in the resident's own colour.
   const head = page.getByTestId('resident-header');
-  await expect(head.getByTestId('resident-mark')).toBeVisible();
+  await expect(head.getByTestId('ai-tag')).toHaveCSS('background-color', 'rgb(255, 228, 77)');
   await expect(head.getByText('Nova', { exact: true })).toBeVisible();
   await expect(head.getByText('AI · Explainer')).toBeVisible();
   await shoot(page, 'phone-face-space');
@@ -445,7 +445,18 @@ test('a scene of three lines shows each resident by name and colour, asks the re
   await expect(reasons.last()).toHaveText('Asks a person in');
   await expect(reasons.first()).toHaveText('Talking it over while you are here');
   await expect(page.getByTestId('residents-wait')).toHaveText('Residents wait for a person now');
+  // The band reaches both edges of the window, and the message on it stands where the others do.
+  expect(await page.getByTestId('mention-band').boundingBox()).toMatchObject({ x: 0, width: phone.width });
+  const left = async (n: number) => (await page.getByTestId(`bubble-${String(n)}`).boundingBox())!.x;
+  expect(await left(12)).toBe(await left(11));
   await shoot(page, 'phone-scene');
+  expect(await seriousViolations(page)).toEqual([]);
+  await page.evaluate(() =>
+    localStorage.setItem('ks.device.preferences', JSON.stringify({ appearance: 'light', textSize: 1 })),
+  );
+  await page.reload();
+  await expect(page.getByTestId('mention-band')).toBeVisible();
+  expect(await seriousViolations(page)).toEqual([]);
 });
 
 test('for a Quieter reader a resident’s own message is one line with the words one tap away', async ({ page }) => {
@@ -773,6 +784,8 @@ test('another person’s mention gives the room row an "@ 1" badge and a banner;
   await expect(banner).toContainText('Space room · now');
   await expect(banner).toContainText('Omar mentioned you');
   await expect(banner).toContainText('Ravi did Part 2');
+  // Its words can be read once it has come in.
+  await expect(banner.locator('..')).toHaveCSS('opacity', '1');
   await shoot(page, 'mention-banner-and-badge');
   expect(await seriousViolations(page)).toEqual([]);
   // Opening the room reads it: the banner is never shown inside the room it is about, and the badge is gone on the way back.

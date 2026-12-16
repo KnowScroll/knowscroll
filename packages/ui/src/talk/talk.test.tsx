@@ -205,7 +205,7 @@ describe('TalkBubble with a colour round it', () => {
 describe('TalkButton', () => {
   it('does nothing while it is off', async () => {
     const onPress = jest.fn();
-    await renderOn(<TalkButton label="Challenge" glass disabled onPress={onPress} testID="challenge" />);
+    await renderOn(<TalkButton label="Challenge" small disabled onPress={onPress} testID="challenge" />);
     expect(screen.getByTestId('challenge')).toBeDisabled();
     await fireEvent.press(screen.getByTestId('challenge'));
     expect(onPress).not.toHaveBeenCalled();

@@ -91,7 +91,7 @@ export function FoldedResident({ name, onShow }: { readonly name: string; readon
       <Text variant="metaS" color={useTalkTheme().textQuiet}>
         {name} added something.
       </Text>
-      <TalkButton label="Show" glass onPress={onShow} testID="resident-show" />
+      <TalkButton label="Show" small onPress={onShow} testID="resident-show" />
     </View>
   );
 }

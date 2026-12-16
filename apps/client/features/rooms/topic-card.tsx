@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
   card: {
     gap: spacing[1],
   },
-  tags: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[2] },
   main: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   title: { flex: 1 },
 });
