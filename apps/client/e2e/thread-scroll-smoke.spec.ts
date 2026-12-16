@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { id } from './encounter-fixture';
 import { PARTY_CALL, openParty, partyWorld, type PartyWorld, type Who } from './thread-party-fixture';
-import { nextPart, openThreadCard, partOpener, threadPanel } from './thread-screen-page';
+import { nextPart, openPart, openThreadCard, threadPanel } from './thread-screen-page';
 
 /**
  * The thread's own reader of a v2 Scroll (v3 T-D, T-E; D-153, D-155) in the production export: two people in one
@@ -56,13 +56,12 @@ async function lockCall(page: Page, option: number) {
 }
 
 /** Reads a part from its row on the thread card; on a desktop the card lies beside the thread. */
-async function openPart(page: Page, part: number, viewport = phone) {
-  const card = viewport.width < 1024 ? await openThreadCard(page) : threadPanel(page);
-  await partOpener(card, part).click();
+async function readPart(page: Page, part: number, viewport = phone) {
+  await openPart(page, viewport.width < 1024 ? await openThreadCard(page) : threadPanel(page), part);
 }
 
 async function read(page: Page, part: number, viewport = phone) {
-  await openPart(page, part, viewport);
+  await readPart(page, part, viewport);
   await expect(page.getByTestId('folio-scroller')).toBeVisible();
   await expect(page.getByText('This needs an app update')).toHaveCount(0);
 }
@@ -78,9 +77,7 @@ async function toTheEnd(page: Page) {
 async function finishPart(page: Page, part: number) {
   await toTheEnd(page);
   await page.getByRole('button', { name: 'I’ve finished this part' }).click();
-  await expect(page.getByTestId('finished-part')).toContainText(
-    `The thread can see you finished Part ${String(part)}.`,
-  );
+  await expect(page.getByTestId('part-end')).toContainText(`The thread can see you finished Part ${String(part)}.`);
 }
 
 test('Read opens a v2 Scroll in the thread; finishing it tells the thread, and a locked call reveals once both have finished', async ({
@@ -159,7 +156,7 @@ test('a Read that does not open the Scroll tells the thread nothing', async ({ b
   // The Scroll will not open: the request for its document fails.
   await ravi.page.route('**/v1/experience/exposures/*/document', (route) => route.fulfill({ status: 500, json: {} }));
 
-  await openPart(ravi.page, 2);
+  await readPart(ravi.page, 2);
   await expect(ravi.page.getByRole('heading', { name: "You're offline" })).toBeVisible();
   await expect(ravi.page.getByTestId('folio-scroller')).toHaveCount(0);
   // Give a wrongly sent report time to arrive.

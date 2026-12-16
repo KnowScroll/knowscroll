@@ -47,9 +47,11 @@ export interface ThreadPlayerProps {
 
 const stateOf = (playback: ReelPlaybackView | undefined): PlayerState => {
   if (playback === undefined) return 'opening';
+  const left = playback.durationMs - playback.positionMs;
+  if (left <= 0) return 'ended';
   if (playback.playing) return 'playing';
   if (playback.status === 'loading') return 'opening';
-  return playback.positionMs >= playback.durationMs - FINISHED_MARGIN_MS ? 'ended' : 'paused';
+  return left <= FINISHED_MARGIN_MS ? 'ended' : 'paused';
 };
 
 /** Tells the player outside the picture what is playing in it. */
@@ -134,10 +136,9 @@ export function ThreadPlayer({
 
   const putAway = () => setAway(true);
   const flick = useFlickAway(putAway);
-  const [width, setWidth] = useState(0);
   const picture = pictureSize(useWindowDimensions().height);
   const updated = episode.state === 'corrected';
-  const fold = usePlayerFold({ folded, away, width, picture, failed, note: updated });
+  const fold = usePlayerFold({ folded, away, picture, failed, note: updated });
   const muted = playback?.muted === true;
   return (
     <Animated.View style={fold.room}>
@@ -148,7 +149,6 @@ export function ThreadPlayer({
             tabIndex={-1}
             role="region"
             aria-label={`Player: ${partTitle(episode)}`}
-            onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
             style={[
               styles.player,
               { backgroundColor: theme.bar.fill, borderColor: theme.bar.edge },
@@ -238,7 +238,8 @@ export function ThreadPlayer({
 }
 
 const styles = StyleSheet.create({
-  player: { overflow: 'hidden', borderRadius: 20, borderWidth: borderWidth.hairline },
+  // It cuts nothing off: the picture always fits in it, and a browser stops a Reel that is cut off for even a frame.
+  player: { borderRadius: 20, borderWidth: borderWidth.hairline },
   picture: { position: 'absolute', overflow: 'hidden' },
   tools: { position: 'absolute', gap: TOOL.gap },
   note: { position: 'absolute', left: spacing[3], right: spacing[3], bottom: spacing['1.5'] },

@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { conversation, talkFixture, thread } from './talk-fixture';
-import { nextPart, threadPanel } from './thread-screen-page';
+import { isPlaying, nextPart, playing, threadPanel } from './thread-screen-page';
 
 /**
  * D03 in the production export over labelled HTTP fixtures: a content thread and a direct
@@ -104,9 +104,7 @@ test('crossing 1024 px keeps the thread: the same player and exposure, playback 
   await expect(page.locator('video')).toHaveCount(1);
   const video = await page.locator('video').elementHandle();
   if (!video) throw new Error('The thread player mounts its video');
-  const playing = () => page.locator('video').evaluate((node) => !(node as HTMLVideoElement).paused);
-  if (!(await playing())) await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect.poll(playing).toBe(true);
+  await playing(page);
   const count = (path: string) => calls.filter((call) => call.path === path).length;
   expect([count('/v1/experience/open'), count('/v1/experience/activate')]).toEqual([1, 1]);
 
@@ -121,7 +119,7 @@ test('crossing 1024 px keeps the thread: the same player and exposure, playback 
     await expect(page.getByRole('heading', { level: 1, name: 'CI series' })).toBeVisible();
     expect(await page.locator('video').evaluate((node, original) => node === original, video)).toBe(true);
     await expect.poll(time, { message: `advancing at ${String(size.width)} px` }).toBeGreaterThan(before);
-    expect(await playing()).toBe(true);
+    expect(await isPlaying(page)).toBe(true);
     expect([count('/v1/experience/open'), count('/v1/experience/activate')]).toEqual([1, 1]);
     await expect(box).toHaveValue('a draft that must survive');
     await expect(box).toBeFocused();

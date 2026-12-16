@@ -1,10 +1,11 @@
 import { createRef, useState as mockUseState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { Keyboard } from 'react-native';
+import { Dimensions, Keyboard } from 'react-native';
 import type { AccountScope } from '@knowscroll/client-core';
 import type { ReelDocument, ThreadEpisode } from '@knowscroll/contracts';
 import { DisplayProvider, type ReelControls, type ReelPlaybackView } from '@knowscroll/ui';
 import { ThreadPlayer, type ThreadPlayerProps } from './thread-player';
+import { pictureSize } from './use-player-fold';
 import { one, part } from './thread-test-people';
 
 const mockPush = jest.fn();
@@ -159,10 +160,23 @@ describe('a Reel playing over a thread (D-509)', () => {
     expect(did.onShareMoment).toHaveBeenCalledTimes(1);
   });
 
+  it('has its picture in the middle by the layout alone, so a window that changes never puts it outside', async () => {
+    await render(player());
+    const { width } = pictureSize(Dimensions.get('window').height);
+    expect(screen.getByTestId('player-picture')).toHaveStyle({ left: '50%', marginLeft: -width / 2, width });
+    // Nothing cuts it off either: a browser stops a Reel that is out of view for a single frame.
+    expect(screen.getByTestId('thread-player')).not.toHaveStyle({ overflow: 'hidden' });
+  });
+
   it('tells its screen when it waits, has ended or could not be opened', async () => {
     mockAt = second(18, { playing: false });
     await render(player());
     expect(state()).toBe('paused');
+    // Some players still say they play on the very last frame: at its end the Reel has ended.
+    await shows(second(72));
+    expect(state()).toBe('ended');
+    await shows(second(71.5));
+    expect(state()).toBe('playing');
     await shows(second(72, { playing: false }));
     expect(state()).toBe('ended');
     expect(bar().getByRole('button', { name: 'Play' })).toBeTruthy();

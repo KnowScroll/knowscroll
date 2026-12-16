@@ -4,7 +4,7 @@ import { signedInAccount } from './account-fixture';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { encounterFixture } from './encounter-fixture';
 import { talkFixture, thread } from './talk-fixture';
-import { partOpener, threadPanel } from './thread-screen-page';
+import { partOpener, partSheet, threadPanel } from './thread-screen-page';
 
 /**
  * Keyboard-only use of the production export over labelled HTTP fixtures: every stop of the Tab
@@ -159,8 +159,10 @@ test('Talk by keyboard: Tab reaches the next part, the message box and then the 
   expect(order[0]).toBeGreaterThan(-1);
   expect(names.at(-1)).toBe('Account and settings');
 
-  // Enter on a part opens it in the thread's player.
+  // Enter on a part opens its sheet, where Enter again plays it in the thread's player.
   await partOpener(threadPanel(page), 3).focus();
+  await page.keyboard.press('Enter');
+  await partSheet(page, 3).getByRole('button', { name: 'Watch Part 3' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('thread-player')).toContainText('CI part 3');
 });

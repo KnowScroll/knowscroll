@@ -61,6 +61,7 @@ export default defineConfig({
         'appearance-smoke.spec.ts',
         'thread-phone-smoke.spec.ts',
         'thread-party-smoke.spec.ts',
+        'thread-part-smoke.spec.ts',
         'thread-whatif-smoke.spec.ts',
         'thread-calls-smoke.spec.ts',
         'thread-scroll-smoke.spec.ts',

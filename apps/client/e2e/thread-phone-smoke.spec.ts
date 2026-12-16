@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { talkFixture, thread } from './talk-fixture';
-import { nextPart, openThreadCard, partOpener, playing, threadPanel } from './thread-screen-page';
+import { isPlaying, nextPart, openPart, openThreadCard, partOpener, playing, threadPanel } from './thread-screen-page';
 
 const playableVideo = readFileSync(join(__dirname, 'fixtures', 'blue-60s.webm'));
 
@@ -56,8 +56,7 @@ test('the thread card closes with Back before the thread is left, gives the name
   await expect(card).toHaveCount(0);
   await expect(name).toBeFocused();
 
-  await openThreadCard(page);
-  await partOpener(card, 2).click();
+  await openPart(page, await openThreadCard(page), 2);
   await expect(card).toHaveCount(0);
   await expect(page.getByTestId('thread-player')).toContainText('CI part 2');
 });
@@ -91,17 +90,27 @@ test('a Reel plays under the header once Watch was pressed; it folds, opens agai
   expect(opened()).toBe(0);
   await nextPart(page).focus();
   await page.keyboard.press('Enter');
-  // There is nothing left for the round button to open, so it is gone and the focus is on what it opened.
+  // The round button is for the Reel now, and the focus is on what it opened. It plays by itself.
   await expect(player).toBeFocused();
   await expect(nextPart(page)).toHaveCount(0);
   await playing(page);
-  const paused = () => page.locator('video').evaluate((node) => (node as HTMLVideoElement).paused);
+  const time = () => page.locator('video').evaluate((node) => (node as HTMLVideoElement).currentTime);
+
+  // Folded it is one bar with a small round picture, and it plays on.
   await player.getByRole('button', { name: 'Fold the player' }).click();
-  await expect.poll(paused).toBe(true);
-  const folded = await box(page, player);
-  expect(folded.height).toBeLessThanOrEqual(72);
+  await expect.poll(async () => (await box(page, player)).height).toBeLessThanOrEqual(60);
+  await expect.poll(async () => (await box(page, page.getByTestId('player-picture'))).width).toBe(34);
+  const folded = await time();
+  await expect.poll(time).toBeGreaterThan(folded + 0.5);
+  expect(await isPlaying(page)).toBe(true);
+
+  // Both buttons do the same: the one in the bar, and the round one.
+  await player.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect.poll(() => isPlaying(page)).toBe(false);
+  await page.getByRole('button', { name: 'Play Part 2', exact: true }).click();
+  await playing(page);
   await player.getByRole('button', { name: 'Open the player' }).click();
-  await expect(page.locator('video')).toBeVisible();
+  await expect.poll(async () => (await box(page, page.getByTestId('player-picture'))).height).toBeGreaterThan(150);
   await player.getByRole('button', { name: 'Put the player away' }).click();
   await expect(player).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Conversation' })).toBeFocused();

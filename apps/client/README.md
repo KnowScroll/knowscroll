@@ -1038,8 +1038,13 @@ direct conversations and threads together; a thread row shows its people, the la
 - `features/threads/thread-screen.tsx` is C04 (D-509): it loads the thread and shows the invitation, what went wrong, or
   `thread-view.tsx`, the open thread. `world-cluster.tsx` draws the worlds of the header from `threadStanding` (client-core), and
   `world.tsx` one of them: ring, check, faces, or a plain disc for a part that is gone. `next-part-button.tsx` is the round button.
-  `thread-card.tsx` is the card behind the name and the panel of a desktop, one content from `thread-card-parts.tsx`. `thread-player.tsx`
-  plays a Reel under the header once Watch was pressed. `thread-messages.tsx` has the day capsules and a time under each run (another
+  `thread-card.tsx` is the card behind the name and the panel of a desktop, one content from `thread-card-parts.tsx`; a row of it opens
+  that part's own sheet (`part-sheet.tsx`). `thread-plus.tsx` is the thread's +: the call before a part, and a moment.
+  `thread-player.tsx` plays a Reel under the header at once when Watch was pressed, over `use-thread-player.ts` (which part plays, and its
+  controls). It folds to one bar (`player-bar.tsx`, `use-player-fold.ts`) and plays on; a sheet over it makes it wait. `live-line.tsx`
+  says for three seconds that a friend moved on, while `world-cluster.tsx` carries their face to the next world; it is kept nowhere.
+  `part-end.tsx` is the card at the end of a Scroll read in a thread: finished or not, and the next part; a Reel as the next part is asked
+  for with `watch-next.ts` and plays in the thread underneath. `thread-messages.tsx` has the day capsules and a time under each run (another
   author, five minutes or a new day starts one). Which part is selected is kept in the account scope's storage on this device only.
   `ThreadHeader` (`thread-chrome.tsx`), `episode-navigator.tsx` and `thread-encounter.tsx` are what a room's own thread page still uses.
 - **Where everybody is (v3 T-D, D-065, D-152, D-153, D-509).** The worlds carry the faces of the members who share a place, a row of
@@ -1048,8 +1053,8 @@ direct conversations and threads together; a thread row shows its people, the la
   that tells the thread where this person is: `on` when a Reel was opened with Watch (`ThreadPlayer`), and the
   Scroll reader tells `on` once the Scroll has opened (`StartedPart`; pressing Read tells nothing, D-235), `finished` when a Reel plays to its last second (`ReelEncounter.onFinished`) and when the
   Scroll reader's "I've finished this part" is pressed (the address carries the part as `p`). The automatic ones send
-  nothing while recording is paused or not known (D-153); the button is a deliberate share and still sends. Opening the thread or its
-  card, folding the player and the snippet viewer tell nothing. Single-item threads have none of it. No clock time is
+  nothing while recording is paused or not known (D-153); the button is a deliberate share and still sends. Opening the thread, its
+  card or a part's sheet, folding the player and the snippet viewer tell nothing. Single-item threads have none of it. No clock time is
   drawn: a place carries a day. Covered by `world-cluster.test.tsx`, `thread-card.test.tsx` and `e2e/thread-party-smoke.spec.ts` (two people in two browser
   contexts; axe at 390 × 844 and 1440 × 900). _Implemented; the places **runtime-verified** on dev (1 Nov, journeys-v3 and dev-check-3), the screens of D-509 not yet._
 - **Call it together (v3 T-E, D-155 to D-157).** `call-together.tsx` draws `CallCard` (T3 frames 4 and 5: a yellow band "CALL IT
@@ -1066,8 +1071,9 @@ direct conversations and threads together; a thread row shows its people, the la
   A call whose Scroll was updated after the thread began calling keeps the question the thread called on and says so on the card (`updated`, `callUpdateWords`, D-233).
   `call-together.test.tsx` and `e2e/thread-calls-smoke.spec.ts` (two people in two browser contexts and a third member; the
   reveal, a member who hides, paused recording; axe at 390 × 844 and 1440 × 900). _Implemented; **runtime-verified** on dev (1 and 2 Nov, journeys-v3, dev-check-3 and journeys-final: the reveal, together, at 390 and 1440)._
-- `reel-encounter.tsx` plays a Reel inside the thread. It starts with a poster and an explicit Watch; only that opens and
-  activates an exposure and mounts the ordinary `ReelPlayer`. The full-screen `snippet-viewer.tsx` does the same for a
+- `reel-encounter.tsx` plays a Reel inside a thread. Only an explicit Watch opens and activates an exposure and mounts the ordinary
+  `ReelPlayer`: the thread's player mounts it after Watch was pressed and it plays at once (`startNow`), with the buttons of `own` drawn by
+  that player; a room's thread page shows the poster with its own Watch. The full-screen `snippet-viewer.tsx` does the same for a
   moment ("Watch from here") and always has a Back to thread button that returns to the same message.
 - `share-moment-sheet.tsx` (H03 for a Reel) picks a range in whole seconds with steps and "Here". `share-from-scroll-sheet.tsx`
   (H03 for a Scroll) picks sentences or a block, and says "Include how I set it" and, if the block holds the person's own
@@ -1079,7 +1085,7 @@ direct conversations and threads together; a thread row shows its people, the la
 - `thread-scroll-reader.tsx` and `scroll-open.tsx` read a Scroll in the thread; "Open as set" applies the sender's settings
   through an in-memory overlay (`overlayBlockState`), never to the reader's own saved block state.
   A v2 Scroll opens when the caller passes `v2` and is drawn by `ThreadScrollV2`, the same `ScrollReaderSurface` as `/scroll/<id>`,
-  with "I've finished this part" on its end plate and a Back to thread control (D-234); Parts and related moves are not offered
+  with the card of `part-end.tsx` ("I've finished this part", then the next part) on its end plate and a Back to thread control (D-234); Parts and related moves are not offered
   there. _Implemented; covered by `e2e/thread-scroll-smoke.spec.ts`, which also checks that it reports its reading to the recorder exactly as `/scroll/<id>` does, and nothing while recording is paused; not runtime-verified on dev._
 - For the screens owned by the Explore, Reel and Scroll work: a Reel screen mounts `ShareSheetBody`, which now offers
   "Explore with friends" (`features/sharing/explore-with-friends.tsx`: pick friends, name, "Create thread · N friends").

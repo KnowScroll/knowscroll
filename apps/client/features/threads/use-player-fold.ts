@@ -24,8 +24,6 @@ export interface PlayerFoldOptions {
   readonly folded: boolean;
   /** It is on its way out: the conversation takes its room back. */
   readonly away: boolean;
-  /** How wide the player is. */
-  readonly width: number;
   readonly picture: { readonly width: number; readonly height: number };
   readonly failed: boolean;
   /** One line stands under the picture. */
@@ -35,8 +33,10 @@ export interface PlayerFoldOptions {
 /**
  * How the player makes room for itself and folds (D-509): the conversation steps down for it and up again, and the picture
  * goes from under the bar to its round place in the bar. Under reduced motion each is in its new place at once.
+ * Open, the picture stands in the middle by the layout itself and never by a measured width: that is a frame late when the
+ * window changes, and a browser stops a Reel whose picture is outside the player for that frame.
  */
-export function usePlayerFold({ folded, away, width, picture, failed, note }: PlayerFoldOptions) {
+export function usePlayerFold({ folded, away, picture, failed, note }: PlayerFoldOptions) {
   const { reduced, timing } = useTalkMotion();
   const open = useSharedValue(1);
   const room = useSharedValue(0);
@@ -49,28 +49,28 @@ export function usePlayerFold({ folded, away, width, picture, failed, note }: Pl
     room.set(away && !reduced ? withTiming(0, timing('exit')) : to(away ? 0 : card));
   }, [away, card, folded, height, open, reduced, room, timing]);
 
-  const middle = (width - picture.width) / 2;
-  const tools = { top: BAR + (picture.height - 2 * TOOL.size - TOOL.gap) / 2, beside: TOOL.gap + TOOL.size };
   const roomStyle = useAnimatedStyle(() => ({ height: room.value }));
   const cardStyle = useAnimatedStyle(() => ({ height: height.value }));
   const pictureStyle = useAnimatedStyle(() => {
     const up = open.value;
     const between = (small: number, big: number) => small + (big - small) * up;
     return {
-      left: between(SLOT.left, middle),
+      left: `${String(50 * up)}%`,
+      marginLeft: between(SLOT.left, -picture.width / 2),
       top: between(SLOT.top, BAR),
       width: between(SLOT.size, picture.width),
       height: between(SLOT.size, picture.height),
       borderRadius: between(SLOT.size / 2, PICTURE.corner),
     };
-  }, [middle, picture.width, picture.height]);
-  const left = useAnimatedStyle(
-    () => ({ opacity: open.value, left: middle - tools.beside, top: tools.top }),
-    [middle, tools.beside, tools.top],
-  );
-  const right = useAnimatedStyle(
-    () => ({ opacity: open.value, right: middle - tools.beside, top: tools.top }),
-    [middle, tools.beside, tools.top],
-  );
-  return { room: roomStyle, card: cardStyle, picture: pictureStyle, left, right };
+  }, [picture.width, picture.height]);
+  const shown = useAnimatedStyle(() => ({ opacity: open.value }));
+  const top = BAR + (picture.height - 2 * TOOL.size - TOOL.gap) / 2;
+  const beside = picture.width / 2 + TOOL.gap;
+  return {
+    room: roomStyle,
+    card: cardStyle,
+    picture: pictureStyle,
+    left: [shown, { top, right: '50%', marginRight: beside }],
+    right: [shown, { top, left: '50%', marginLeft: beside }],
+  } as const;
 }
