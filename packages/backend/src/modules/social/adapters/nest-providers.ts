@@ -49,6 +49,8 @@ import type {
 } from '../../identity/public.js';
 import { FENCE_ACCOUNT_PAIR, FENCE_OWN_ACCOUNT, FENCE_PERSONAL_RECORDING } from '../../identity/public.js';
 import { uuidv7 } from '../../../infrastructure/ids/index.js';
+import { notifyFriendTyping } from '../../../infrastructure/notices/index.js';
+import { sharedTransactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import { requestHash, type CanonicalJson } from '../../../infrastructure/receipts/index.js';
 import { makeReadProfile, makeSetProfile } from '../application/profiles.js';
 import {
@@ -58,6 +60,7 @@ import {
   makeSetVisibility,
 } from '../application/visibility-settings.js';
 import { makeReadOwnReadReceipts, makeSetReadReceipts } from '../application/read-receipts.js';
+import { makeReadOwnTyping, makeSetTyping, makeTellTyping } from '../application/typing.js';
 import { makeReadVisit, makeRefreshVisit } from '../application/visit.js';
 import type { RefreshPorts, VisibilityPorts } from '../application/visibility-ports.js';
 import { READ_GEOGRAPHY_SCENE_INPUT, type ReadGeographySceneInput } from '../../geography/public.js';
@@ -84,6 +87,7 @@ import {
   READ_PUBLIC_PEOPLE,
   READ_THREAD_STANDING,
   RECORD_HEARTBEAT,
+  TELL_TYPING,
   REFRESH_VISIT_PUBLICATION,
   SOCIAL_USE_CASES,
   TELL_INBOXES,
@@ -95,6 +99,7 @@ import {
   type ConversationUseCases,
   type ReadInboxRevision,
   type RecordHeartbeat,
+  type TellTyping,
   type RefreshVisitPublication,
   type SocialUseCases,
   type VisibilityUseCases,
@@ -150,7 +155,7 @@ export function conversationUseCases(
     readContent: ReadShareableContent;
     readPublicContent: ReadPublicContent;
   } & ThreadCallDeps,
-): ConversationUseCases {
+): ConversationUseCases & { readonly tellTyping: TellTyping } {
   const ports: ConversationPorts = {
     ...socialPorts(deps),
     conversations: conversationStore(deps.readContent),
@@ -158,8 +163,10 @@ export function conversationUseCases(
     fenceRecording: deps.fenceRecording,
     shares: shareStore(deps.db, deps.readContent, deps.readPublicContent),
     shareToken: () => `kssh_${randomBytes(32).toString('base64url')}`,
+    tellTyping: (lock, signal) => notifyFriendTyping(sharedTransactionOf(lock.shared), signal),
   };
   return {
+    tellTyping: makeTellTyping(ports),
     conversations: { ...makeConversationCommands(ports), ...makeConversationReads(ports) },
     shares: makeContentShares(ports),
   };
@@ -182,6 +189,8 @@ export function visibilityUseCases(
     setPresencePreference: makeSetPresencePreference(ports),
     readOwnReadReceipts: makeReadOwnReadReceipts(ports),
     setReadReceipts: makeSetReadReceipts(ports),
+    readOwnTyping: makeReadOwnTyping(ports),
+    setTyping: makeSetTyping(ports),
     readVisit: makeReadVisit(ports),
   };
 }
@@ -404,6 +413,11 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
           readCallFacts,
           fenceRecording,
         }),
+    },
+    {
+      provide: TELL_TYPING,
+      inject: [CONVERSATION_USE_CASES],
+      useFactory: (useCases: ReturnType<typeof conversationUseCases>) => useCases.tellTyping,
     },
     {
       provide: THREAD_USE_CASES,

@@ -79,6 +79,8 @@ describe('mounted Social serialization boundary before authentication and parsin
       ['GET', '/v1/social/invites'],
       ['GET', '/v1/social/read-receipts'],
       ['POST', '/v1/social/read-receipts'],
+      ['GET', '/v1/social/typing'],
+      ['POST', '/v1/social/typing'],
       ...[
         'profile',
         'friends/page',

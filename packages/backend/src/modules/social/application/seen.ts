@@ -1,22 +1,27 @@
 import { planReadMove, visiblePeerRead } from '../domain/conversations.js';
 import type { EnteredConversation } from './conversation-gate.js';
 import type { ConversationPorts } from './conversation-ports.js';
+import type { StoredVisibility } from './visibility-store.js';
 
 type SeenPorts = Pick<ConversationPorts, 'visibility'>;
 
-/** Both people's SEEN switches, read under the conversation's pair lock; undefined when there is no other person to ask. */
-async function switchesOf(
+const sharesSeen = (settings: StoredVisibility) => settings.shareReadState;
+
+/** One two-way switch of both people, read under the conversation's pair lock; undefined when there is no other person to ask. */
+export async function switchesOf(
   p: SeenPorts,
   entered: EnteredConversation,
+  shares: (settings: StoredVisibility) => boolean,
 ): Promise<{ readonly readerShares: boolean; readonly peerShares: boolean } | undefined> {
   const { lock, peer, peerAccess } = entered;
   if (lock === undefined || peer === undefined || peerAccess === undefined) return undefined;
   const reader = await p.visibility.settings(lock.shared, entered.owner.accountId);
   const theirs = await p.visibility.settings(lock.shared, peerAccess.accountId);
-  return { readerShares: reader.shareReadState, peerShares: theirs.shareReadState };
+  return { readerShares: shares(reader), peerShares: shares(theirs) };
 }
 
-const stands = (entered: EnteredConversation): boolean =>
+/** Both people are still in the conversation, and it has not ended. */
+export const stands = (entered: EnteredConversation): boolean =>
   entered.peer !== undefined && !entered.peer.left && !entered.conversation.closed;
 
 /**
@@ -34,7 +39,7 @@ export async function sharedPeerRead(
   p: SeenPorts,
   entered: EnteredConversation,
 ): Promise<{ readonly throughSequence: number } | undefined> {
-  const switches = await switchesOf(p, entered);
+  const switches = await switchesOf(p, entered, sharesSeen);
   if (switches === undefined || entered.peer === undefined) return undefined;
   const throughSequence = visiblePeerRead({
     ...switches,
@@ -55,7 +60,7 @@ export async function planSharedRead(
   entered: EnteredConversation,
   moved: boolean,
 ): Promise<{ readonly recordShared: boolean; readonly tellPeer: boolean }> {
-  const switches = await switchesOf(p, entered);
+  const switches = await switchesOf(p, entered, sharesSeen);
   if (switches === undefined) return { recordShared: false, tellPeer: false };
   return planReadMove({ moved, ...switches, standing: stands(entered) });
 }

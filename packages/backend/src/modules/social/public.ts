@@ -48,9 +48,12 @@ import type {
   SharingVisibilityAcceptanceSchema,
   OwnPresencePreferenceSchema,
   OwnReadReceiptsSchema,
+  OwnTypingSchema,
   PresencePreferenceAcceptanceSchema,
   ReadReceiptsAcceptanceSchema,
+  TypingAcceptanceSchema,
   VisitorWorldSnapshotSchema,
+  DirectConversationRef,
   PublicPersonRef,
 } from '@knowscroll/contracts';
 import type { AccountAccess, PersonalAuthority, PersonalScopeTx, ReadOn } from '../identity/public.js';
@@ -215,8 +218,8 @@ export const READ_INBOX_REVISION = Symbol('social.readInboxRevision');
 
 /**
  * What a person lets friends see (D-047): who may visit their universe and which systems, whether
- * they show as available, whether the people they talk with see how far they have read (SEEN, D-066),
- * and a friend's visit. Every method takes the caller's claimed authority and
+ * they show as available, whether the people they talk with see how far they have read (SEEN, D-066)
+ * and when they are typing (D-507), and a friend's visit. Every method takes the caller's claimed authority and
  * an unparsed body and rechecks authority itself. Reads create no evidence, and no method tells
  * anyone that a setting changed or that someone visited.
  */
@@ -232,6 +235,8 @@ export interface VisibilityUseCases {
     input: unknown,
   ): Promise<Result<z.infer<typeof PresencePreferenceAcceptanceSchema>>>;
   readOwnReadReceipts(authority: PersonalAuthority): Promise<Result<z.infer<typeof OwnReadReceiptsSchema>>>;
+  readOwnTyping(authority: PersonalAuthority): Promise<Result<z.infer<typeof OwnTypingSchema>>>;
+  setTyping(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof TypingAcceptanceSchema>>>;
   setReadReceipts(
     authority: PersonalAuthority,
     input: unknown,
@@ -248,6 +253,14 @@ export const VISIBILITY_USE_CASES = Symbol('social.visibilityUseCases');
  */
 export type RecordHeartbeat = (accountId: string) => Promise<void>;
 export const RECORD_HEARTBEAT = Symbol('social.recordHeartbeat');
+
+/**
+ * The caller is writing in a direct conversation: the other person gets a live signal if both show when they type and the
+ * conversation stands (D-507). It answers nothing, whatever happened, and stores nothing. The caller (the socket gateway)
+ * has already checked the session and how often it may ask.
+ */
+export type TellTyping = (authority: PersonalAuthority, conversation: DirectConversationRef) => Promise<void>;
+export const TELL_TYPING = Symbol('social.tellTyping');
 
 /**
  * Redraws one universe's published copy from the owner's current Geography. The worker runs it after

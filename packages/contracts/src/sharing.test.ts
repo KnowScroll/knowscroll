@@ -14,6 +14,7 @@ import {
   OwnFriendInvitesSchema,
   OwnSharingProfileSchema,
   OwnReadReceiptsSchema,
+  OwnTypingSchema,
   PresenceHeartbeatAckSchema,
   PublicPersonRefSchema,
   ReadFriendRequestsSchema,
@@ -26,6 +27,8 @@ import {
   RevokeFriendInviteSchema,
   SetPresencePreferenceSchema,
   SetReadReceiptsSchema,
+  SetTypingSchema,
+  TypingAcceptanceSchema,
   SetSharingProfileSchema,
   SetSharingVisibilitySchema,
   SharingHandleSchema,
@@ -374,6 +377,22 @@ describe('bounded Friends and visibility declarations', () => {
       false,
     );
     expect(OwnReadReceiptsSchema.safeParse({ ...own, peerShared: true }).success).toBe(false);
+  });
+
+  it('makes typing a second switch with its own revision, which says nothing of who types or where', () => {
+    const own = { ...envelope, typingRevision: 1, shared: true };
+    expect(OwnTypingSchema.parse(own)).toEqual(own);
+    expect(OwnTypingSchema.safeParse({ ...own, typing: true }).success).toBe(false);
+    expect(SetTypingSchema.parse({ ...command, expectedTypingRevision: 1, shared: false })).toBeDefined();
+    for (const changed of [
+      { ...command, expectedTypingRevision: 0, shared: true },
+      { ...command, expectedReadReceiptsRevision: 1, shared: true },
+      { ...command, expectedTypingRevision: 1, shared: true, conversationId: id(9) },
+    ])
+      expect(SetTypingSchema.safeParse(changed).success).toBe(false);
+    const acceptance = { ...accepted, operation: 'typing.set', baseTypingRevision: 1, acceptedTypingRevision: 2 };
+    expect(TypingAcceptanceSchema.parse(acceptance)).toEqual(acceptance);
+    expect(TypingAcceptanceSchema.safeParse({ ...acceptance, acceptedTypingRevision: 0 }).success).toBe(false);
   });
 
   it('collapses expired, hidden and unknown availability without exact timestamps or playback', () => {

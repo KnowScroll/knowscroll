@@ -6,10 +6,12 @@ import {
   apiContract,
   OwnPresencePreferenceSchema,
   OwnReadReceiptsSchema,
+  OwnTypingSchema,
   PresencePreferenceAcceptanceSchema,
   ReadReceiptsAcceptanceSchema,
   SharingVisibilityAcceptanceSchema,
   SharingVisibilitySchema,
+  TypingAcceptanceSchema,
   VisitorWorldSnapshotSchema,
 } from '@knowscroll/contracts';
 import { VISIBILITY_USE_CASES, type SocialResult, type VisibilityUseCases } from '@knowscroll/backend/modules/social';
@@ -129,6 +131,31 @@ export class VisibilityController {
         accepted.commandId !== input.commandId ||
         accepted.baseReadReceiptsRevision !== input.expectedReadReceiptsRevision
       )
+        throw socialProblem('INTERNAL');
+      return accepted;
+    });
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.sharing.typing)
+  typingRoute(@Req() request: Request) {
+    return implement(apiContract.sharing.typing).handler(async () => {
+      const caller = admittedCaller(request);
+      return answer(caller, OwnTypingSchema, await this.useCases.readOwnTyping(authorityOf(caller)));
+    });
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.sharing.setTyping)
+  setTypingRoute(@Req() request: Request) {
+    return implement(apiContract.sharing.setTyping).handler(async ({ input }) => {
+      const caller = admittedCaller(request);
+      const accepted = answer(
+        caller,
+        TypingAcceptanceSchema,
+        await this.useCases.setTyping(authorityOf(caller), input),
+      );
+      if (accepted.commandId !== input.commandId || accepted.baseTypingRevision !== input.expectedTypingRevision)
         throw socialProblem('INTERNAL');
       return accepted;
     });
