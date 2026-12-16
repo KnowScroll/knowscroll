@@ -209,13 +209,14 @@ const Participants = z
 
 /**
  * A friend who was invited after the thread began (D-510), for the line that says so in the conversation: whom, by whom, and
- * after which message. It is worked out from who is in the thread, so it goes when they say no or leave. It is not a
- * message. `by` is absent once the person who invited them is no longer in the thread.
+ * after which message, and when. It is worked out from who is in the thread, so it goes when they say no or leave. It is
+ * not a message. `by` is absent once the person who invited them is no longer in the thread.
  */
 export const ThreadInviteSchema = z.strictObject({
   person: PublicPersonRefSchema,
   by: PublicPersonRefSchema.optional(),
   afterSequence: Counter,
+  invitedAt: z.iso.datetime(),
 });
 export type ThreadInvite = z.infer<typeof ThreadInviteSchema>;
 const Invites = z.array(ThreadInviteSchema).max(MAX_THREAD_FRIENDS);

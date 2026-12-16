@@ -13,6 +13,7 @@ import { declareSeries, seedReel } from '../support/thread-fixtures.js';
 const version = 'content-thread.v1' as const;
 const text = (value: string) => ({ kind: 'text' as const, text: value });
 const unavailable = { kind: 'refused', code: 'unavailable' };
+const morning = '2026-10-24T08:00:00.000Z';
 
 function unwrap<T>(result: { kind: 'ok'; value: T } | { kind: 'refused'; code: string }): T {
   if (result.kind !== 'ok') throw new Error(`refused: ${result.code}`);
@@ -22,7 +23,7 @@ function unwrap<T>(result: { kind: 'ok'; value: T } | { kind: 'refused'; code: s
 describe('inviting a friend into a thread that has started (real PostgreSQL)', () => {
   let database: TestDatabase<Database>;
   let cases: ReturnType<typeof talkCases>;
-  const clock = { now: new Date('2026-10-24T08:00:00Z') };
+  const clock = { now: new Date(morning) };
 
   beforeAll(async () => {
     database = await createTestDatabase<Database>('social_thread_invites');
@@ -123,7 +124,7 @@ describe('inviting a friend into a thread that has started (real PostgreSQL)', (
       const evidence = await consumptionRows(database.db);
       clock.now = new Date('2026-10-26T09:30:00Z');
       const accepted = unwrap(await invite(ravi, refs.ravi, kenji));
-      clock.now = new Date('2026-10-24T08:00:00Z');
+      clock.now = new Date(morning);
       expect(accepted).toMatchObject({
         operation: 'thread.invite',
         thread: refs.ravi,
@@ -153,7 +154,7 @@ describe('inviting a friend into a thread that has started (real PostgreSQL)', (
         joined: false,
         you: false,
       });
-      const line = { person: kenji.person, by: ravi.person, afterSequence: 1 };
+      const line = { person: kenji.person, by: ravi.person, afterSequence: 1, invitedAt: '2026-10-26T09:30:00.000Z' };
       expect(open.invites).toEqual([line]);
       expect(open.latestMessageSequence, 'the line is not a message').toBe(1);
       // A thread that is open learns it without a new message.
@@ -200,7 +201,7 @@ describe('inviting a friend into a thread that has started (real PostgreSQL)', (
         text('two'),
         text('three'),
       ]);
-      expect(view.invites).toEqual([{ person: kenji.person, by: ravi.person, afterSequence: 2 }]);
+      expect(view.invites).toEqual([{ person: kenji.person, by: ravi.person, afterSequence: 2, invitedAt: morning }]);
       expect(view.participants.every((one) => one.joined)).toBe(true);
       // He takes part like anybody: he can write, and invite a friend of his own.
       await send(kenji, thread, 'four');
@@ -324,7 +325,7 @@ describe('inviting a friend into a thread that has started (real PostgreSQL)', (
       const second = await invitationOf(kenji, threadId);
       expect(second.membershipRevision).toBe(first.membershipRevision + 1);
       expect((await ready(ravi, refs.ravi)).invites).toEqual([
-        { person: kenji.person, by: asha.person, afterSequence: 1 },
+        { person: kenji.person, by: asha.person, afterSequence: 1, invitedAt: morning },
       ]);
       // The old reference opens nothing.
       expect(await read(kenji, first)).toMatchObject({ status: 'unavailable' });
@@ -363,7 +364,9 @@ describe('inviting a friend into a thread that has started (real PostgreSQL)', (
       const thread = await invitationOf(kenji, threadId);
       unwrap(await answer(kenji, thread, 'join'));
       await leave(ravi, refs.ravi);
-      expect((await ready(asha, refs.asha)).invites).toEqual([{ person: kenji.person, afterSequence: 0 }]);
+      expect((await ready(asha, refs.asha)).invites).toEqual([
+        { person: kenji.person, afterSequence: 0, invitedAt: morning },
+      ]);
       // He stands on his own now: losing the friendship with Ravi changes nothing.
       unwrap(await friendCommand(cases.friends, ravi, kenji, 'remove'));
       await send(kenji, thread, 'still here');
@@ -395,7 +398,7 @@ describe('inviting a friend into a thread that has started (real PostgreSQL)', (
       await deleteAccount(ravi);
       const view = await ready(kenji, thread);
       expect(names(view)).toEqual([asha.person.handle, kenji.person.handle].sort());
-      expect(view.invites).toEqual([{ person: kenji.person, afterSequence: 0 }]);
+      expect(view.invites).toEqual([{ person: kenji.person, afterSequence: 0, invitedAt: morning }]);
       expect(await read(waiting, unanswered)).toMatchObject({ status: 'unavailable' });
     });
   });

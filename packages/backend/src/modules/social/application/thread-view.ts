@@ -129,7 +129,12 @@ export function invitesOf(loaded: LoadedThread): ThreadInvite[] {
     .sort((one, two) => one.later.at.getTime() - two.later.at.getTime())
     .map(({ member, later }) => {
       const by = there.find((candidate) => candidate.accountId === member.inviterAccountId)?.person;
-      return { person: member.person, ...(by === undefined ? {} : { by }), afterSequence: later.afterSequence };
+      return {
+        person: member.person,
+        ...(by === undefined ? {} : { by }),
+        afterSequence: later.afterSequence,
+        invitedAt: later.at.toISOString(),
+      };
     });
 }
 

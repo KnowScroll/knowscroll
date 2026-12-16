@@ -180,7 +180,8 @@ describe('what a thread answer can carry', () => {
 describe('inviting a friend later (D-510)', () => {
   const version = 'content-thread.v1';
   const invite = { version, commandId: id(90), thread: ref, personId: id(91) };
-  const line = { person, by: { ...person, personId: id(92) }, afterSequence: 4 };
+  const invitedAt = '2026-10-24T08:00:00.000Z';
+  const line = { person, by: { ...person, personId: id(92) }, afterSequence: 4, invitedAt };
 
   it('names one person and nothing else', () => {
     expect(InviteToThreadSchema.safeParse(invite).success).toBe(true);
@@ -188,11 +189,11 @@ describe('inviting a friend later (D-510)', () => {
     expect(InviteToThreadSchema.safeParse({ ...invite, message: 'come' }).success).toBe(false);
   });
 
-  it('says whom, by whom and after which message, with no time', () => {
+  it('says whom, by whom, after which message and when, and nothing about the answer', () => {
     expect(ThreadInviteSchema.safeParse(line).success).toBe(true);
     // The person who invited them may have left.
-    expect(ThreadInviteSchema.safeParse({ person, afterSequence: 0 }).success).toBe(true);
-    for (const extra of [{ at: '2026-10-24T08:00:00.000Z' }, { accepted: true }, { afterSequence: -1 }])
+    expect(ThreadInviteSchema.safeParse({ person, afterSequence: 0, invitedAt }).success).toBe(true);
+    for (const extra of [{ accepted: true }, { answeredAt: invitedAt }, { afterSequence: -1 }])
       expect(ThreadInviteSchema.safeParse({ ...line, ...extra }).success).toBe(false);
   });
 

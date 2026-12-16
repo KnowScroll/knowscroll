@@ -109,6 +109,7 @@ export {
   type MovedOn,
   type ThreadStanding,
 } from './thread-standing';
+export { inviteNote, invitesAfter, inviteWords, threadIsFull, waitingWords } from './thread-invites';
 export { createThreadCalls, type ThreadCallsController, type ThreadCallsState } from './thread-calls';
 export {
   callChipWords,

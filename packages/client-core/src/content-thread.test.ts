@@ -32,15 +32,20 @@ type AvailableThreadMessage = Extract<ThreadMessage, { status: 'available' }>;
 const available = (sequence: number, value: string, author = asha) =>
   text(sequence, value, author) as AvailableThreadMessage;
 
+/** Who is in the thread, as a page of changes says it too. */
+const people = {
+  participants: [{ person: asha, role: 'starter', joined: true, you: true }],
+  invites: [],
+  own: { readThroughSequence: 0, muted: false },
+};
 function readyView(messages: ThreadMessage[], extra: Record<string, unknown> = {}) {
   return {
     status: 'ready',
     thread,
     root,
-    participants: [{ person: asha, role: 'starter', joined: true, you: true }],
+    ...people,
     sequence: { kind: 'single' },
     episodes: [{ ...target, kind: 'reel', title: 'The edge', state: 'ready', visited: false }],
-    own: { readThroughSequence: 0, muted: false },
     latestMessageSequence: messages.at(-1)?.sequence ?? 0,
     messages,
     limit: 30,
@@ -81,6 +86,7 @@ describe('a content thread on the client', () => {
       changes: () =>
         Promise.resolve({
           status: 'ready',
+          ...people,
           changes: stored.map((message) => ({ changeSequence: message.sequence, message })),
           continuation: { kind: 'caught_up', cursor: cursor(stored.length) },
         }),
@@ -110,6 +116,7 @@ describe('a content thread on the client', () => {
       changes: () =>
         Promise.resolve({
           status: 'ready',
+          ...people,
           changes: [{ changeSequence: 1, message: text(1, 'hello') }],
           continuation: { kind: 'caught_up', cursor: cursor(1) },
         }),
@@ -137,6 +144,7 @@ describe('a content thread on the client', () => {
       changes: () =>
         Promise.resolve({
           status: 'ready',
+          ...people,
           changes: stored.map((message) => ({ changeSequence: message.sequence, message })),
           continuation: { kind: 'caught_up', cursor: cursor(stored.length) },
         }),
@@ -159,7 +167,7 @@ describe('a content thread on the client', () => {
         Promise.resolve(
           joined
             ? readyView([text(1, 'welcome')])
-            : { status: 'invitation', thread, root, name: 'The edge', invitedBy: asha, participantCount: 2 },
+            : { status: 'invitation', thread, root, name: 'The edge', invitedBy: asha },
         ),
       respond: () => {
         joined = true;
@@ -180,7 +188,7 @@ describe('a content thread on the client', () => {
     const commandIds: string[] = [];
     let call = 0;
     const scope = scopeOf({
-      read: () => Promise.resolve({ status: 'invitation', thread, root, invitedBy: asha, participantCount: 2 }),
+      read: () => Promise.resolve({ status: 'invitation', thread, root, invitedBy: asha }),
       respond: (input: { commandId: string }) => {
         commandIds.push(input.commandId);
         call++;
@@ -256,6 +264,7 @@ describe('a content thread on the client', () => {
           ? Promise.reject(new Error('network'))
           : Promise.resolve({
               status: 'ready',
+              ...people,
               changes: stored.map((message) => ({ changeSequence: message.sequence, message })),
               continuation: { kind: 'caught_up', cursor: cursor(stored.length) },
             }),
@@ -339,6 +348,7 @@ describe('a content thread on the client', () => {
           ? Promise.reject(new Error('network'))
           : Promise.resolve({
               status: 'ready',
+              ...people,
               changes: stored.map((message) => ({ changeSequence: message.sequence, message })),
               continuation: { kind: 'caught_up', cursor: cursor(stored.length) },
             }),
@@ -373,6 +383,7 @@ describe('a content thread on the client', () => {
       changes: () =>
         Promise.resolve({
           status: 'ready',
+          ...people,
           changes: stored.map((message) => ({ changeSequence: message.sequence, message })),
           continuation: { kind: 'caught_up', cursor: cursor(stored.length) },
         }),
@@ -404,6 +415,7 @@ describe('a content thread on the client', () => {
       changes: () =>
         Promise.resolve({
           status: 'ready',
+          ...people,
           changes: stored.map((message) => ({ changeSequence: message.sequence, message })),
           continuation: { kind: 'caught_up', cursor: cursor(stored.length) },
         }),
@@ -441,6 +453,7 @@ describe('a content thread on the client', () => {
       changes: () =>
         Promise.resolve({
           status: 'ready',
+          ...people,
           changes: stored.map((message, index) => ({ changeSequence: index + 2, message })),
           continuation: { kind: 'caught_up', cursor: cursor(stored.length + 1) },
         }),
@@ -470,5 +483,108 @@ describe('a content thread on the client', () => {
     await controller.load();
     await controller.react(id(101), 'spark', true);
     await vi.waitFor(() => expect(scope.calls.filter((call) => call.name === 'read')).toHaveLength(2));
+  });
+});
+
+describe('who is in a thread that is open', () => {
+  const kenji = { kind: 'person' as const, personId: id(12), handle: 'ci.kenji', displayName: 'Kenji fixture' };
+  const you = { person: asha, role: 'starter', joined: true, you: true };
+  const waiting = { person: kenji, role: 'member', joined: false, you: false };
+  const line = { person: kenji, by: asha, afterSequence: 1, invitedAt: '2026-10-24T09:00:00.000Z' };
+  const page = (extra: Record<string, unknown> = {}) => ({
+    status: 'ready',
+    changes: [],
+    participants: [you],
+    invites: [],
+    own: { readThroughSequence: 0, muted: false },
+    continuation: { kind: 'caught_up', cursor: cursor(1) },
+    ...extra,
+  });
+
+  it('follows the people, the lines about invitations and the own mute without a new message', async () => {
+    let next = page();
+    const scope = scopeOf({ read: () => Promise.resolve(readyView([])), changes: () => Promise.resolve(next) });
+    const controller = createContentThread({ scope, thread, newId });
+    await controller.load();
+    expect(controller.getState()).toMatchObject({ invites: [], muted: false });
+    next = page({ participants: [you, waiting], invites: [line], own: { readThroughSequence: 0, muted: true } });
+    await controller.refresh();
+    expect(controller.getState()).toMatchObject({ participants: [you, waiting], invites: [line], muted: true });
+    // They said no: both go.
+    next = page();
+    await controller.refresh();
+    expect(controller.getState()).toMatchObject({ participants: [you], invites: [] });
+  });
+
+  it('keeps a mute that was just chosen when an older answer comes in after it', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const scope = scopeOf({
+      read: () => Promise.resolve(readyView([])),
+      changes: () => new Promise((resolve) => (answer = resolve)),
+      mute: () => Promise.resolve({ muted: true }),
+    });
+    const controller = createContentThread({ scope, thread, newId });
+    await controller.load();
+    const reading = controller.refresh();
+    await controller.mute(true);
+    answer(page());
+    await reading;
+    expect(controller.getState().muted).toBe(true);
+  });
+
+  it('invites a friend and shows them once the server has them', async () => {
+    let invited = false;
+    const scope = scopeOf({
+      read: () => Promise.resolve(readyView([])),
+      invite: () => {
+        invited = true;
+        return Promise.resolve({ operation: 'thread.invite' });
+      },
+      changes: () => Promise.resolve(invited ? page({ participants: [you, waiting], invites: [line] }) : page()),
+    });
+    const controller = createContentThread({ scope, thread, newId });
+    await controller.load();
+    expect(await controller.invite(kenji.personId)).toBe('invited');
+    expect(scope.calls.find(({ name }) => name === 'invite')?.input).toMatchObject({
+      thread,
+      personId: kenji.personId,
+    });
+    expect(controller.getState()).toMatchObject({ participants: [you, waiting], invites: [line] });
+  });
+
+  it('sends the same command again after no answer, and another one for another friend', async () => {
+    const commands: string[] = [];
+    const scope = scopeOf({
+      read: () => Promise.resolve(readyView([])),
+      invite: (input: { commandId: string }) => {
+        commands.push(input.commandId);
+        return Promise.reject(new TypeError('fetch failed'));
+      },
+    });
+    const controller = createContentThread({ scope, thread, newId });
+    await controller.load();
+    expect(await controller.invite(kenji.personId)).toBe('unconfirmed');
+    expect(await controller.invite(kenji.personId)).toBe('unconfirmed');
+    expect(await controller.invite(ravi.personId)).toBe('unconfirmed');
+    expect(commands[0]).toBe(commands[1]);
+    expect(commands[2]).not.toBe(commands[0]);
+    expect(controller.getState().phase).toBe('ready');
+  });
+
+  it('reads the thread again when the friend can’t be invited, and starts over with a new command', async () => {
+    const commands: string[] = [];
+    const scope = scopeOf({
+      read: () => Promise.resolve(readyView([])),
+      invite: (input: { commandId: string }) => {
+        commands.push(input.commandId);
+        return Promise.reject(unavailable());
+      },
+    });
+    const controller = createContentThread({ scope, thread, newId });
+    await controller.load();
+    expect(await controller.invite(kenji.personId)).toBe('refused');
+    expect(scope.calls.filter(({ name }) => name === 'read')).toHaveLength(2);
+    expect(await controller.invite(kenji.personId)).toBe('refused');
+    expect(commands[0]).not.toBe(commands[1]);
   });
 });

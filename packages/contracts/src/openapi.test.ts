@@ -407,6 +407,7 @@ describe('the API contract', () => {
       '/v1/social/threads/changes': ['post'],
       '/v1/social/threads/send': ['post'],
       '/v1/social/threads/react': ['post'],
+      '/v1/social/threads/invite': ['post'],
       '/v1/social/threads/respond': ['post'],
       '/v1/social/threads/mark-read': ['post'],
       '/v1/social/threads/mute': ['post'],
