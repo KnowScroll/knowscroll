@@ -4,16 +4,14 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ROOM_SWATCHES } from '@knowscroll/contracts';
 import { focusHalo, focusRing, talkThemes } from '@knowscroll/design-tokens';
 import { Button, DisplayProvider, TalkThemeProvider } from '@knowscroll/ui';
-import { RoomGround, contrastOf, focusHaloFor, useGroundInk, useListGround } from './room-ground';
+import { RoomGround, contrastOf, focusHaloFor, useGroundInk } from './room-ground';
 
 const wrap = (node: ReactNode) =>
   render(<DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>{node}</DisplayProvider>);
 
 describe('the room’s ground', () => {
   function Probe() {
-    return (
-      <NativeText testID="probe">{`${useListGround('fallback-ground')}|${useGroundInk('fallback-ink')}`}</NativeText>
-    );
+    return <NativeText testID="probe">{useGroundInk('fallback-ink')}</NativeText>;
   }
 
   it.each([
@@ -32,14 +30,13 @@ describe('the room’s ground', () => {
       expect(screen.getByTestId('talk-ground', { includeHiddenElements: true })).toHaveStyle({
         backgroundColor: talkThemes[theme].ground[1],
       });
-      // A list over it paints nothing, so the sky shows through it.
-      expect(screen.getByTestId('probe').props.children).toBe(`transparent|${talkThemes[theme].text}`);
+      expect(screen.getByTestId('probe').props.children).toBe(talkThemes[theme].text);
     },
   );
 
   it('draws no ground off a room’s page: a plain page keeps its own colours', async () => {
     await wrap(<Probe />);
-    expect(screen.getByTestId('probe').props.children).toBe('fallback-ground|fallback-ink');
+    expect(screen.getByTestId('probe').props.children).toBe('fallback-ink');
   });
 
   it('gives the cobalt focus ring a halo on every ground it cannot be seen on alone, so no ground leaves it under 3:1', () => {

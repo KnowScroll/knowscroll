@@ -145,7 +145,7 @@ test('a member replies to a message, reacts, and mentions a person who is here, 
   // Reply: from the menu, with the bar above the box naming whom it answers.
   await openOptions(page, 3);
   await expect(page.getByRole('button', { name: 'Spark', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Reply', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Reply', exact: true }).click();
   await expect(page.getByTestId('reply-chip')).toContainText('Replying to Asha');
   const input = page.getByRole('textbox', { name: 'Message # general' });
 
@@ -170,19 +170,19 @@ test('a member replies to a message, reacts, and mentions a person who is here, 
   await expect(page.getByLabel('mentions Asha')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Reply to Asha: Huh\. Then what is it\?/u })).toBeVisible();
 
-  // React: from the menu, then a tap on the pill takes it back.
+  // React: from the menu, then a tap on your own chip takes it back.
   await openOptions(page, 3);
   await page.getByRole('button', { name: 'Spark', exact: true }).click();
-  const pill = page.getByRole('button', { name: 'Spark, 1 person, including you' });
-  await expect(pill).toBeVisible();
+  const chip = page.getByRole('button', { name: 'Spark, 1 person, including you' });
+  await expect(chip).toBeVisible();
   expect(callsTo(calls, '/v1/rooms/discussions/react')[0]?.body).toMatchObject({
     messageId: messageIds(3),
     kind: 'spark',
     present: true,
   });
   await shoot(page, 'reply-reaction-mention-desktop');
-  await pill.click();
-  await expect(pill).toHaveCount(0);
+  await chip.click();
+  await expect(chip).toHaveCount(0);
   expect(callsTo(calls, '/v1/rooms/discussions/react')[1]?.body).toMatchObject({ kind: 'spark', present: false });
 });
 
@@ -426,19 +426,20 @@ test('a scene of three lines shows each resident by name and colour, asks the re
 }) => {
   await roomFixture(page, phone, { others: 1, lastMessageMinutesAgo: 20, noticeSeen: true, scene: true });
   await page.goto(`/rooms/${room.roomId}`);
-  const lines = page.getByTestId('ai-message');
-  await expect(lines).toHaveCount(3);
+  await expect(page.getByTestId('resident-header')).toHaveCount(3);
   await expect(page.getByText('Quiet for 6 minutes')).toBeVisible();
   const names = page.getByTestId('resident-name');
   await expect(names).toHaveText(['Nova', 'Halley', 'Halley']);
-  // Each line wears its resident's colour on its edge (sun for Nova, lilac for Halley), and each name keeps "resident, AI".
-  const edgeOf = (line: ReturnType<typeof page.getByTestId>) =>
-    line.evaluate((node) => getComputedStyle(node).borderLeftColor);
-  expect(await edgeOf(lines.nth(0))).toBe('rgb(255, 228, 77)');
-  expect(await edgeOf(lines.nth(1))).toBe('rgb(165, 139, 255)');
-  expect(await edgeOf(lines.nth(2))).toBe('rgb(165, 139, 255)');
+  // Each bubble has its resident's colour round it (sun for Nova, lilac for Halley), and each name keeps "resident, AI".
+  for (const [words, colour] of [
+    ['Found this in the library', 'rgb(255, 228, 77)'],
+    ['A halo, yes.', 'rgb(165, 139, 255)'],
+    ['you read How Stars Age', 'rgb(165, 139, 255)'],
+  ] as const)
+    await expect(page.getByTestId(/^bubble-/u).filter({ hasText: words })).toHaveCSS('border-top-color', colour);
   await expect(page.getByRole('img', { name: 'resident, AI' })).toHaveCount(3);
-  // The last line names the reader: it is tinted "Mentions you" and says it asks a person in.
+  // The last line names the reader: it is on the yellow band and says it asks a person in.
+  await expect(page.getByTestId('mention-band')).toHaveCount(1);
   await expect(page.getByText('Mentions you')).toHaveCount(1);
   const reasons = page.getByTestId('resident-why');
   await expect(reasons.last()).toHaveText('Asks a person in');
@@ -471,14 +472,14 @@ test('for a reader whose AI is Off nothing a resident said on its own is drawn',
 const messageIds = (n: number) => id(600 + n);
 const topicIds = (n: number) => id(500 + n);
 
-/** Opens a message's options the way a pointer does: the line first, then its ⋯. */
+/** Opens a message's menu the way a pointer does: the message first, then its ⋯. */
 async function openOptions(page: Page, sequence: number) {
   await page.getByTestId(`message-${String(sequence)}`).hover();
   await page
-    .getByTestId(`message-options-${String(sequence)}`)
-    .getByRole('button', { name: 'Message options' })
+    .getByTestId(`message-hover-${String(sequence)}`)
+    .getByRole('button', { name: /^Options for /u })
     .click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Message options' })).toBeVisible();
 }
 
 test('from any message a member can ask a resident about it, challenge it, hear the other side, mark it useful and start a topic', async ({
@@ -495,21 +496,20 @@ test('from any message a member can ask a resident about it, challenge it, hear 
 
   await openOptions(page, 3);
   for (const testID of [
-    'option-start-topic',
-    'option-ask-about',
-    'option-ask-other_side',
-    'option-ask-challenge',
-    'option-useful',
+    'menu-start-topic',
+    'menu-ask-about',
+    'menu-ask-other_side',
+    'menu-ask-challenge',
+    'menu-useful',
   ])
     await expect(page.getByTestId(testID)).toBeVisible();
-  await expect(page.getByTestId('option-ask-about')).toContainText('Ask Nova about this');
-  await expect(page.getByRole('dialog')).toContainText('Halley argues the opposite.');
+  await expect(page.getByTestId('menu-ask-about')).toContainText('Ask Nova about this');
   await page.waitForTimeout(400);
   await shoot(page, 'phone-9-message-options');
   expect(await seriousViolations(page, '[role="dialog"]')).toEqual([]);
 
   // Challenge: Halley tests that message; the ask names the message and the kind.
-  await page.getByTestId('option-ask-challenge').click();
+  await page.getByTestId('menu-ask-challenge').click();
   await expect.poll(() => callsTo(calls, '/v1/rooms/inhabitants/ask').length).toBe(1);
   expect(callsTo(calls, '/v1/rooms/inhabitants/ask')[0]?.body).toMatchObject({
     about: { kind: 'challenge', messageId: messageIds(3) },
@@ -518,7 +518,7 @@ test('from any message a member can ask a resident about it, challenge it, hear 
 
   // Useful: one tap marks it, and the message says so to the person who marked it.
   await openOptions(page, 3);
-  await page.getByTestId('option-useful').click();
+  await page.getByTestId('menu-useful').click();
   await expect.poll(() => callsTo(calls, '/v1/rooms/discussions/useful').length).toBe(1);
   expect(callsTo(calls, '/v1/rooms/discussions/useful')[0]?.body).toMatchObject({
     messageId: messageIds(3),
@@ -528,7 +528,7 @@ test('from any message a member can ask a resident about it, challenge it, hear 
 
   // A topic from the message: its first words are the title to edit, the tag is one of four.
   await openOptions(page, 3);
-  await page.getByTestId('option-start-topic').click();
+  await page.getByTestId('menu-start-topic').click();
   await expect(page.getByTestId('start-topic-sheet')).toBeVisible();
   await expect(page.getByTestId('start-topic-title')).toHaveValue('Huh. Then what is it?');
   await page.getByTestId('start-topic-tag-question').click();
@@ -569,8 +569,8 @@ for (const [name, size] of [
     expect(await seriousViolations(page)).toEqual([]);
     // The menu of that message still reports and marks Useful, but asks nothing.
     await openOptions(page, 5);
-    await expect(page.getByTestId('option-useful')).toBeVisible();
-    for (const testID of ['option-ask-about', 'option-ask-other_side', 'option-ask-challenge'])
+    await expect(page.getByTestId('menu-useful')).toBeVisible();
+    for (const testID of ['menu-ask-about', 'menu-ask-other_side', 'menu-ask-challenge'])
       await expect(page.getByTestId(testID)).toHaveCount(0);
   });
 

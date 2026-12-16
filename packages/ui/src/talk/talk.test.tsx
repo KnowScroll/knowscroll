@@ -1,10 +1,10 @@
 import { fireEvent, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { personColourOf, talkThemes, universe } from '@knowscroll/design-tokens';
-import { expectPressed, renderOn } from '../test-support/render';
+import { renderOn } from '../test-support/render';
 import { REACTION_KINDS, REACTION_LABELS } from './reaction-kinds';
-import { ReactionBar, ReactionPill } from './reaction-pill';
 import { DateCapsule, QuoteStrip, ReplyChip, ReplyGone, TalkBubble } from './talk-bubble';
+import { TalkButton } from './talk-button';
 import { TalkThemeProvider } from './talk-theme';
 
 describe('TalkBubble', () => {
@@ -181,31 +181,40 @@ describe('ReplyGone', () => {
   });
 });
 
+describe('TalkBubble with a colour round it', () => {
+  it('has that edge and is as big as one without', async () => {
+    const sizes = (id: string) => {
+      const style = StyleSheet.flatten(screen.getByTestId(id).props.style as object) as Record<string, number>;
+      return ['paddingHorizontal', 'paddingTop', 'paddingBottom'].map((side) => style[side]! + style['borderWidth']!);
+    };
+    await renderOn(
+      <>
+        <TalkBubble mine={false} testID="person">
+          <Text>theirs</Text>
+        </TalkBubble>
+        <TalkBubble mine={false} edge="#AD7BFF" testID="resident">
+          <Text>an AI’s</Text>
+        </TalkBubble>
+      </>,
+    );
+    expect(screen.getByTestId('resident')).toHaveStyle({ borderColor: '#AD7BFF', borderWidth: 2.5 });
+    expect(sizes('resident')).toEqual(sizes('person'));
+  });
+});
+
+describe('TalkButton', () => {
+  it('does nothing while it is off', async () => {
+    const onPress = jest.fn();
+    await renderOn(<TalkButton label="Challenge" glass disabled onPress={onPress} testID="challenge" />);
+    expect(screen.getByTestId('challenge')).toBeDisabled();
+    await fireEvent.press(screen.getByTestId('challenge'));
+    expect(onPress).not.toHaveBeenCalled();
+  });
+});
+
 describe('reactions', () => {
   it('has five, each with a word that names it', () => {
     expect(REACTION_KINDS).toEqual(['spark', 'mind_blown', 'ha', 'heart', 'question']);
     expect(Object.values(REACTION_LABELS)).toEqual(['Spark', 'Mind blown', 'Ha', 'Heart', 'Question']);
-  });
-
-  it('draws a pill that says how many people and whether the reader is one, and lists who when pressed', async () => {
-    const onPress = jest.fn();
-    await renderOn(<ReactionPill kind="spark" count={3} mine onPress={onPress} />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Spark, 3 people, including you' }));
-    expect(onPress).toHaveBeenCalledTimes(1);
-  });
-
-  it('says one person, not one people', async () => {
-    await renderOn(<ReactionPill kind="ha" count={1} mine={false} onPress={() => undefined} />);
-    expect(screen.getByRole('button', { name: 'Ha, 1 person' })).toBeOnTheScreen();
-  });
-
-  it('shows the five in a bar as toggles, the held ones pressed, and reports the one picked', async () => {
-    const onPick = jest.fn();
-    await renderOn(<ReactionBar held={new Set(['heart'])} onPick={onPick} />);
-    expect(screen.getAllByRole('togglebutton')).toHaveLength(5);
-    expectPressed(screen.getByRole('togglebutton', { name: 'Heart' }), true);
-    expectPressed(screen.getByRole('togglebutton', { name: 'Spark' }), false);
-    await fireEvent.press(screen.getByRole('togglebutton', { name: 'Mind blown' }));
-    expect(onPick).toHaveBeenCalledWith('mind_blown');
   });
 });

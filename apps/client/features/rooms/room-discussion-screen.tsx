@@ -6,6 +6,7 @@ import type { AccountScope } from '@knowscroll/client-core';
 import { content, layout } from '@knowscroll/design-tokens';
 import { Skeleton, StateBlock } from '@knowscroll/ui';
 import { useAccountScope } from '../../providers/account-scope';
+import { ChatColumn } from '../conversations/chat-column';
 import { OpenDiscussion } from './discussion-screen';
 import { MemberRoom } from './member-room';
 import { isRoomId } from './room-links';
@@ -48,9 +49,9 @@ function DiscussionOrChannel({
       </View>
     );
   return (
-    <View style={[styles.thread, { paddingTop: insets.top }]}>
+    <ChatColumn style={[styles.thread, { paddingTop: insets.top }]}>
       <OpenDiscussion key={discussionId} scope={scope} roomId={roomId} discussionId={discussionId} />
-    </View>
+    </ChatColumn>
   );
 }
 

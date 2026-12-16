@@ -34,6 +34,8 @@ describe('HoldLayer', () => {
         <MenuList>
           <MenuRow icon="reply" label="Reply" keyHint="R" onPress={onReply} />
           <MenuRow icon="flag" label="Report" danger onPress={() => undefined} />
+          <MenuRow icon="question" label="Challenge" detail="Rook is resting for now" disabled onPress={onReply} />
+          <MenuRow icon="mention" label="Ask Vega about this" hint="Vega explains it." onPress={() => undefined} />
         </MenuList>
       </HoldLayer>
     </DisplayProvider>
@@ -48,6 +50,20 @@ describe('HoldLayer', () => {
     await fireEvent.press(screen.getByRole('menuitem', { name: 'Reply' }));
     expect(onReply).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('menuitem', { name: 'Reply' })).toHaveProp('accessibilityHint', 'Key R');
+  });
+
+  it('has rows that say more to a screen reader, and rows that are off and say why', async () => {
+    await render(layer());
+    expect(screen.getByRole('menuitem', { name: 'Ask Vega about this' })).toHaveProp(
+      'accessibilityHint',
+      'Vega explains it.',
+    );
+    expect(screen.queryByText('Vega explains it.')).toBeNull();
+    const off = screen.getByRole('menuitem', { name: 'Challenge, Rook is resting for now' });
+    expect(off).toBeDisabled();
+    expect(screen.getByText('Rook is resting for now')).toBeOnTheScreen();
+    await fireEvent.press(off);
+    expect(onReply).not.toHaveBeenCalled();
   });
 
   it('is nothing while no message is held', async () => {

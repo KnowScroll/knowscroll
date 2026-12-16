@@ -43,24 +43,41 @@ export interface MenuRowProps {
   readonly label: string;
   /** The key that does the same on a keyboard, shown at the end of the row ("R"). */
   readonly keyHint?: string;
-  /** One short line under it, on what it does. */
+  /** One short line under it, on what it does, or why it is off. */
   readonly detail?: string;
+  /** What it does, only for a screen reader. */
+  readonly hint?: string | undefined;
+  /** It stands there and can't be used now. */
+  readonly disabled?: boolean;
   readonly danger?: boolean;
   readonly onPress: () => void;
   readonly testID?: string;
 }
 
 /** One action of the menu: a 48 px row with its icon and, on a keyboard, its key. */
-export function MenuRow({ icon, label, keyHint, detail, danger = false, onPress, testID }: MenuRowProps) {
+export function MenuRow({
+  icon,
+  label,
+  keyHint,
+  detail,
+  hint,
+  disabled = false,
+  danger = false,
+  onPress,
+  testID,
+}: MenuRowProps) {
   const theme = useTalkTheme();
   const focus = useFocusRing('onLight');
-  const color = danger ? theme.menu.danger : theme.menu.text;
+  const color = disabled ? theme.menu.quiet : danger ? theme.menu.danger : theme.menu.text;
   return (
     <Pressable
       {...focus.props}
       role="menuitem"
-      accessibilityLabel={label}
-      accessibilityHint={keyHint === undefined ? detail : `Key ${keyHint}`}
+      // A browser reads no hints, and why a row is off has to be heard everywhere.
+      accessibilityLabel={disabled && detail !== undefined ? `${label}, ${detail}` : label}
+      accessibilityHint={keyHint === undefined ? (disabled ? undefined : (detail ?? hint)) : `Key ${keyHint}`}
+      aria-disabled={disabled}
+      disabled={disabled}
       onPress={onPress}
       testID={testID}
       style={[styles.row, detail === undefined ? null : styles.tall, { borderTopColor: theme.menu.rule }, focus.style]}

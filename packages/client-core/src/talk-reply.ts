@@ -82,14 +82,16 @@ export function quoteView(replyTo: MessageQuote, loaded: readonly QuotableMessag
     : { messageId: replyTo.messageId, sequence: replyTo.sequence, author: undefined, preview: '' };
 }
 
-/** What `heldReactions` reads of a message, so a Talk message and a room's both fit: only the reactions. */
-export type ReactionHolder = {
-  readonly reactions?: readonly { readonly kind: MessageReactionKind; readonly mine: boolean }[] | undefined;
-} & Readonly<Record<string, unknown>>;
-
-/** The reactions the reader has put on a message (a Talk message or a room's). */
-export function heldReactions(message: ReactionHolder): ReadonlySet<MessageReactionKind> {
-  return new Set((message.reactions ?? []).filter((reaction) => reaction.mine).map((reaction) => reaction.kind));
+/** The quote of a reply that is still on its way, from the reader's copy of what it answers. Nothing while that is not loaded. */
+export function answeredView(
+  messageId: string,
+  loaded: readonly QuotableMessage[],
+  ownPersonId?: string,
+): QuoteView | undefined {
+  const original = loaded.find((candidate) => candidate.messageId === messageId);
+  if (original === undefined) return undefined;
+  const { sequence } = original;
+  return quoteView({ messageId, sequence, original: { status: 'unavailable' } }, [original], ownPersonId);
 }
 
 /** One kind of reaction on a message, as the person should see it now. */
@@ -119,19 +121,6 @@ export function shownReactions(
     const others = (kept?.people ?? []).filter((person) => person.personId !== ownPersonId);
     return count > 0 ? [{ kind, mine, count, others }] : [];
   });
-}
-
-/**
- * Who reacted, for the list a pill opens: "You" first, then the others by name. `ownPersonId` is the
- * reader's own public person ID; without it nobody is called "You".
- */
-export function reactorNames(people: readonly PublicPersonRef[], ownPersonId: string | undefined): string[] {
-  const own = people.filter((person) => person.personId === ownPersonId).map(() => 'You');
-  const others = people
-    .filter((person) => person.personId !== ownPersonId)
-    .map((person) => person.displayName)
-    .sort((a, b) => a.localeCompare(b));
-  return [...own, ...others];
 }
 
 /**

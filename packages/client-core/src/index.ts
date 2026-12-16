@@ -87,12 +87,11 @@ export {
   type RunStep,
 } from './talk-format';
 export {
-  heldReactions,
+  answeredView,
   liveReplyTarget,
   messagePreview,
   previewWords,
   quoteView,
-  reactorNames,
   shownReactions,
   type ShownReaction,
   type QuotableMessage,
@@ -347,6 +346,7 @@ export {
   mentionSpans,
   roomAuthorName,
   roomMessagePreview,
+  roomAnsweredView,
   roomQuoteView,
   roomReplyBar,
   withReaction,

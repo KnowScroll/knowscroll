@@ -17,11 +17,15 @@ const TAIL_RADIUS = 6;
 const BUBBLE_MAX_WIDTH = { phone: 286, desktop: 430 };
 /** How far the light round a lit bubble stands out. */
 const LIGHT = 3;
+/** How thick a resident's colour is round its bubble. */
+const EDGE = 2.5;
 
 export interface TalkBubbleProps {
   readonly mine: boolean;
   /** In a group, the public person id of the friend whose words these are: in Daylight the bubble takes their colour. */
   readonly by?: string | undefined;
+  /** A colour round it: a resident's, whose words are never a person's (D-513). */
+  readonly edge?: string | undefined;
   /** False for words that go on into a card under them. */
   readonly tail?: boolean;
   /** It was just jumped to: a yellow light stands round it for a moment. */
@@ -37,7 +41,16 @@ export interface TalkBubbleProps {
  * chunky offset shadow. It draws the surface only; its words and any quote are children. The words of one that did not go
  * stand on the ground (`theme.text`).
  */
-export function TalkBubble({ mine, by, tail = true, lit = false, failed = false, children, testID }: TalkBubbleProps) {
+export function TalkBubble({
+  mine,
+  by,
+  edge,
+  tail = true,
+  lit = false,
+  failed = false,
+  children,
+  testID,
+}: TalkBubbleProps) {
   const theme = useTalkTheme();
   const { width } = useDisplay();
   const look = mine ? theme.bubbleOwn : theme.bubbleOther;
@@ -54,8 +67,9 @@ export function TalkBubble({ mine, by, tail = true, lit = false, failed = false,
           : {
               backgroundColor: mine || by === undefined ? look.fill : theme.groupBubble(by),
               boxShadow: look.shadow,
-              borderColor: look.edge,
+              borderColor: edge ?? look.edge,
             },
+        edge === undefined ? null : styles.edged,
       ]}
     >
       {children}
@@ -63,7 +77,7 @@ export function TalkBubble({ mine, by, tail = true, lit = false, failed = false,
         show={lit}
         leaveFor={talkTiming.lightUp.out}
         testID="bubble-light"
-        style={[styles.light, tail ? squared : null]}
+        style={[styles.light, edge === undefined ? null : styles.lightOnEdge, tail ? squared : null]}
       >
         {null}
       </FadeIn>
@@ -256,6 +270,13 @@ const styles = StyleSheet.create({
     paddingTop: 9,
     paddingBottom: 10,
   },
+  /** As big as a bubble without the edge. */
+  edged: {
+    borderWidth: EDGE,
+    paddingHorizontal: 15 + borderWidth.hairline - EDGE,
+    paddingTop: 10 + borderWidth.hairline - EDGE,
+    paddingBottom: 11 + borderWidth.hairline - EDGE,
+  },
   light: {
     position: 'absolute',
     top: -LIGHT - borderWidth.hairline,
@@ -268,6 +289,7 @@ const styles = StyleSheet.create({
     boxShadow: '0px 0px 34px 6px rgba(255,228,77,0.38)',
     pointerEvents: 'none',
   },
+  lightOnEdge: { top: -LIGHT - EDGE, right: -LIGHT - EDGE, bottom: -LIGHT - EDGE, left: -LIGHT - EDGE },
   capsule: {
     alignSelf: 'center',
     borderRadius: radius.pill,

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 import type { ConversationContentProjection } from '@knowscroll/contracts';
-import { clockTime, messagePreview, type OutgoingMessage, type QuotableMessage } from '@knowscroll/client-core';
+import { clockTime, type OutgoingMessage, type QuoteView } from '@knowscroll/client-core';
 import { borderWidth, content, layout, radius, spacing, universe } from '@knowscroll/design-tokens';
 import {
   Button,
@@ -168,7 +168,13 @@ export function MissingMessages({ busy, onShow }: { readonly busy: boolean; read
 }
 
 /** A message that was removed keeps its place as a quiet note: nothing of what it said, and nothing of who. */
-export function RemovedMessage({ mine }: { readonly mine: boolean }) {
+export function RemovedMessage({
+  mine = false,
+  words = 'Message removed',
+}: {
+  readonly mine?: boolean;
+  readonly words?: string;
+}) {
   const theme = useTalkTheme();
   return (
     <View
@@ -179,7 +185,7 @@ export function RemovedMessage({ mine }: { readonly mine: boolean }) {
       ]}
     >
       <Text variant="meta" color={theme.capsule.text}>
-        Message removed
+        {words}
       </Text>
     </View>
   );
@@ -222,7 +228,7 @@ export function OutgoingBubble({
 }: {
   readonly entry: OutgoingMessage;
   /** The message this one answers, as the chat holds it now. */
-  readonly answered: QuotableMessage | undefined;
+  readonly answered: QuoteView | undefined;
   readonly onRetry: () => void;
   readonly onDismiss: () => void;
   /** Sends a refused reply as a plain message: its original was removed, so it can never be sent with the quote. */
@@ -231,19 +237,15 @@ export function OutgoingBubble({
   const theme = useTalkTheme();
   const { status, replyTo } = entry;
   const failed = status === 'unconfirmed' || status === 'not_sent';
-  const answerGone = status === 'not_sent' && replyTo !== undefined && answered?.status === 'unavailable';
+  const answerGone =
+    status === 'not_sent' && replyTo !== undefined && answered !== undefined && answered.author === undefined;
   return (
     <View style={styles.sending} testID="outgoing-message">
       {entry.body.kind === 'text' ? (
         <View style={status === 'waiting' ? styles.waiting : null} testID="outgoing-words">
           <TalkBubble mine failed={failed}>
-            {answered?.status !== 'available' ? null : (
-              <QuoteStrip
-                onOwnBubble
-                author={answered.author.displayName}
-                preview={messagePreview(answered)}
-                onJump={undefined}
-              />
+            {answered?.author === undefined ? null : (
+              <QuoteStrip onOwnBubble author={answered.author} preview={answered.preview} onJump={undefined} />
             )}
             <Text variant="bubble" color={failed ? theme.text : theme.bubbleOwn.text}>
               {entry.body.text}

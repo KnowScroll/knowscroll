@@ -117,6 +117,14 @@ export const iconShapes = {
   flag: [path('M5 21V4'), path('M5 4h12l-2.5 4.5L17 13H5')],
   // Talk v-3: starting a thread, a chat's notifications, and the two ways out of it.
   branch: [circle(6, 5.5, 2), circle(6, 18.5, 2), circle(18, 8, 2), path('M6 7.5v9M18 10c0 4-4 5-12 6.5')],
+  // What a room adds to a message's menu: ask a resident about it, the other side, a challenge, and Useful.
+  mention: [circle(12, 12, 3.8), path('M15.8 8.5v5a2.6 2.6 0 0 0 5.2 0V12a9 9 0 1 0-3.6 7.2')],
+  swap: [path('M7 7h12l-3.5-3.5M17 17H5l3.5 3.5')],
+  question: [circle(12, 12, 8.5), path('M9.6 9.6a2.5 2.5 0 1 1 4 2c-.9.6-1.6 1.1-1.6 2.2M12 16.6v.1')],
+  thumb: [
+    path('M7.5 11v9H4.5v-9z'),
+    path('M7.5 11l3.5-7c1.6 0 2.5 1 2.2 2.6L12.6 10H18a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 16.8 20H7.5'),
+  ],
   bell: [path('M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z'), path('M10 20.5a2 2 0 0 0 4 0')],
   bellOff: [path('M6 16.5V11a6 6 0 0 1 9.3-5M18 10.5v6l1.5 2H8'), path('M10 20.5a2 2 0 0 0 4 0M3.5 3.5l17 17')],
   leave: [path('M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14'), path('M10 8l-4 4 4 4M6 12h10')],

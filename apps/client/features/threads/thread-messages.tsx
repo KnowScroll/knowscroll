@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
+  answeredView,
   capsuleLabel,
   endsRun,
   firstAfter,
@@ -26,7 +27,8 @@ import { spacing } from '@knowscroll/design-tokens';
 import { Button, DateCapsule, MenuRow, TalkBubble, Text, useDisplay, useTalkTheme } from '@knowscroll/ui';
 import { Arriving, ChatScroll, newestKey, OutgoingList, useArrivals, useOpenAt } from '../conversations/chat-scroll';
 import { AwayDivider, MissingMessages, NewSinceLine, RemovedMessage, RunTime } from '../conversations/message-views';
-import { hasMouse, TalkMessage, type AvailableTalkMessage, type TalkMessageBody } from '../conversations/talk-message';
+import { hasMouse, type ChatMessageBody } from '../conversations/chat-message';
+import { TalkMessage, type AvailableTalkMessage } from '../conversations/talk-message';
 import type { FollowEnd } from '../conversations/use-follow-end';
 import { useMessageJump } from '../conversations/use-message-jump';
 import { useMadeToOrder } from '../../providers/made-to-order';
@@ -121,7 +123,7 @@ function bodyOf(
   /** Absent while the made-to-order Scrolls are off (D-436): a shared moment then has no What if… under it. */
   onWhatIf: ((message: AvailableMessage) => void) | undefined,
   theme: ReturnType<typeof useTalkTheme>,
-): TalkMessageBody {
+): ChatMessageBody {
   if (message.body.kind === 'text') return { kind: 'text', text: message.body.text };
   const { snippet, note } = message.body;
   return {
@@ -380,7 +382,7 @@ export function ThreadMessages({
       ))}
       <OutgoingList
         entries={outgoing}
-        messages={state.messages}
+        answered={(messageId) => answeredView(messageId, state.messages, ownPersonId)}
         isNewlySent={isNewlySent}
         onRetry={(commandId) => void controller.retry(commandId)}
         onDismiss={controller.dismiss}

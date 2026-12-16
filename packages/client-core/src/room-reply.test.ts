@@ -3,6 +3,7 @@ import type { RoomMention, RoomMessage, RoomMessageQuote } from '@knowscroll/con
 import {
   liveRoomReply,
   mentionSpans,
+  roomAnsweredView,
   roomAuthorName,
   roomMessagePreview,
   roomQuoteView,
@@ -85,6 +86,19 @@ describe('the quote of a reply', () => {
     expect(
       roomQuoteView(quote(1, { status: 'available', author: lena, preview: 'x' }), loaded, asha.personId),
     ).toMatchObject({ author: undefined, preview: '' });
+  });
+});
+
+describe('the quote of a reply on its way in a room', () => {
+  it('is the reader’s copy of what it answers, and has no author once that is gone', () => {
+    const asked = message(1, vega, 'About two and a half times wider.');
+    expect(roomAnsweredView(asked.messageId, [asked], undefined)).toMatchObject({
+      author: 'Vega',
+      sequence: asked.sequence,
+    });
+    const gone: RoomMessage = { messageId: asked.messageId, sequence: asked.sequence, status: 'removed' };
+    expect(roomAnsweredView(asked.messageId, [gone], undefined)).toMatchObject({ author: undefined, preview: '' });
+    expect(roomAnsweredView(asked.messageId, [], undefined)).toBeUndefined();
   });
 });
 

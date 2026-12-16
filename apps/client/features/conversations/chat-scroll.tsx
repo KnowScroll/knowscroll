@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, type HostInstance } from 'react-native';
-import type { OutgoingMessage, QuotableMessage } from '@knowscroll/client-core';
+import type { OutgoingMessage, QuoteView } from '@knowscroll/client-core';
 import { spacing } from '@knowscroll/design-tokens';
 import { Button, FootBand, PopIn, Rise, TypingDots, useHeight, useTalkTheme, type RiseHandle } from '@knowscroll/ui';
 import { ConnectionPill, OutgoingBubble } from './message-views';
@@ -18,6 +18,7 @@ export function ChatScroll({
   older,
   offline,
   under = 0,
+  first,
   foot,
   last,
   testID,
@@ -30,6 +31,8 @@ export function ChatScroll({
   readonly offline: boolean;
   /** How much of the top is under a see-through header: the messages scroll under it, and start below it. */
   readonly under?: number | undefined;
+  /** What stands above the first message and is none: what a room's discussion is about. */
+  readonly first?: ReactNode;
   /** What stands over the foot of the messages: the way back to the newest one. */
   readonly foot?: ReactNode;
   /** What stands after every message and is none (D-512). It is told how much of the chat can be seen, in px. */
@@ -66,6 +69,7 @@ export function ChatScroll({
         scrollEventThrottle={100}
         testID={testID}
       >
+        {first}
         {older.more ? (
           <Button
             label="Earlier messages"
@@ -124,7 +128,10 @@ export function useOpenAt(
 }
 
 /** What the chat held when it opened, so only what comes later pops in. */
-export function useArrivals(messages: readonly { readonly sequence: number }[], outgoing: readonly OutgoingMessage[]) {
+export function useArrivals(
+  messages: readonly { readonly sequence: number }[],
+  outgoing: readonly { readonly commandId: string }[],
+) {
   const [opened] = useState(() => ({
     through: messages.at(-1)?.sequence ?? 0,
     outgoing: new Set(outgoing.map(({ commandId }) => commandId)),
@@ -169,15 +176,15 @@ export function FriendTypingRow({
 /** The messages that are on their way, after everything that arrived. */
 export function OutgoingList({
   entries,
-  messages,
+  answered,
   isNewlySent,
   onRetry,
   onDismiss,
   onSendWithoutQuote,
 }: {
   readonly entries: readonly OutgoingMessage[];
-  /** What the chat holds, for the words a reply quotes. */
-  readonly messages: readonly QuotableMessage[];
+  /** The message a reply answers, as the chat holds it now. */
+  readonly answered: (messageId: string) => QuoteView | undefined;
   readonly isNewlySent: (commandId: string) => boolean;
   readonly onRetry: (commandId: string) => void;
   readonly onDismiss: (commandId: string) => void;
@@ -191,7 +198,7 @@ export function OutgoingList({
           <PopIn arrives={isNewlySent(entry.commandId)} style={styles.fromTheBox}>
             <OutgoingBubble
               entry={entry}
-              answered={messages.find(({ messageId }) => messageId === entry.replyTo)}
+              answered={entry.replyTo === undefined ? undefined : answered(entry.replyTo)}
               onRetry={() => onRetry(entry.commandId)}
               onDismiss={() => onDismiss(entry.commandId)}
               onSendWithoutQuote={() => onSendWithoutQuote(entry.commandId)}

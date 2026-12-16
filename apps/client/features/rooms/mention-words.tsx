@@ -11,6 +11,12 @@ interface ChipLook extends MentionChip {
   readonly words: string;
 }
 
+/** "mentions Lena"; a resident keeps "resident, AI". */
+const spokenMention = (mention: RoomMention): string =>
+  mention.kind === 'person'
+    ? `mentions ${mention.person.displayName}`
+    : `mentions ${mention.resident.name}, resident, AI`;
+
 /**
  * A mention's chip (D-502): a person's in the colour of their face, yours in solid yellow, a resident's in a pale tint of
  * its colour with an edge. The text holds a person's handle; the chip shows their name. A screen reader hears "mentions
@@ -28,17 +34,25 @@ function chipLook(
     const who = personId === context.ownPersonId ? ({ kind: 'you' } as const) : ({ kind: 'person', personId } as const);
     return {
       ...mentionChipOf(who, context.onOwnBubble),
-      label: `mentions ${displayName}`,
+      label: spokenMention(mention),
       words: `@${displayName}`,
     };
   }
   const { resident } = mention;
   return {
     ...mentionChipOf({ kind: 'resident', colour: residentColourOf(resident.colour) }, context.onOwnBubble),
-    label: `mentions ${resident.name}, resident, AI`,
+    label: spokenMention(mention),
     words: `@${resident.name}`,
   };
 }
+
+/** The same words as a screen reader says them where the whole message is read at once: "mentions Lena" for a chip. */
+export const spokenWords = (text: string, mentions: readonly RoomMention[] | undefined): string =>
+  mentions === undefined
+    ? text
+    : mentionSpans(text, mentions)
+        .map((span) => (span.kind === 'words' ? span.text : spokenMention(span.mention)))
+        .join('');
 
 /**
  * A message's words with each stored mention drawn as a chip. With nothing mentioned it is the text itself, so a plain

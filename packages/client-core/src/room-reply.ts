@@ -68,6 +68,18 @@ export function roomQuoteView(
     : gone;
 }
 
+/** The quote of a reply that is still on its way, from the reader's copy of what it answers. Nothing while that is not loaded. */
+export function roomAnsweredView(
+  messageId: string,
+  loaded: readonly RoomMessage[],
+  ownPersonId: string | undefined,
+): RoomQuoteView | undefined {
+  const original = loaded.find((candidate) => candidate.messageId === messageId);
+  if (original === undefined) return undefined;
+  const { sequence } = original;
+  return roomQuoteView({ messageId, sequence, original: { status: 'unavailable' } }, [original], ownPersonId);
+}
+
 /** One run of a message's text: plain words, or the span the server stored as naming someone. */
 export type MentionSpan =
   { readonly kind: 'words'; readonly text: string } | { readonly kind: 'mention'; readonly mention: RoomMention };
