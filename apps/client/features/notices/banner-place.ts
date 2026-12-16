@@ -25,7 +25,7 @@ export function bannerPlace(
       ? /^\/conversations\/?$/i.test(pathname) || (breakpoint === 'desktop' && TALK.test(pathname))
       : threadHasList(width);
   return {
-    open: thread ?? CHAT.exec(pathname)?.[1] ?? ROOM.exec(pathname)?.[1],
+    open: (thread ?? CHAT.exec(pathname)?.[1] ?? ROOM.exec(pathname)?.[1])?.toLowerCase(),
     list,
     reading,
   };

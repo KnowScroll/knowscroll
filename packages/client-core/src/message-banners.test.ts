@@ -60,10 +60,16 @@ const elsewhere: BannerPlace = { open: undefined, list: false, reading: false };
 
 /** The banners of somebody whose Talk had `chats` and `threads` when the app opened. */
 function opened(chats: readonly DirectConversationSummary[] = [], threads: readonly ThreadSummary[] = []) {
-  const banners = createMessageBanners();
+  let time = 0;
+  const banners = createMessageBanners(() => time);
   let now = { chats, threads, place: elsewhere, on: true };
-  const observe = (next: Partial<typeof now> = {}) => {
+  /** What the app reads now, `late` minutes after the last message was said. */
+  const observe = (next: Partial<typeof now> = {}, late = 0) => {
     now = { ...now, ...next };
+    const said = [...now.chats, ...now.threads].flatMap(({ lastMessage: last }) =>
+      last?.status === 'available' ? [Date.parse(last.recordedAt)] : [],
+    );
+    time = Math.max(0, ...said) + late * 60_000;
     return banners.observe(now);
   };
   expect(observe()).toEqual([]);
@@ -72,6 +78,19 @@ function opened(chats: readonly DirectConversationSummary[] = [], threads: reado
 const chatsOf = (waiting: readonly MessageBanner[]) => waiting.map((banner) => banner.chatId);
 
 describe('a banner for a message', () => {
+  it('is not for what was said long ago, when the app comes back after a sleep or without a connection', () => {
+    const { observe } = opened([chat(20, 4)], [thread(40, 4)]);
+    expect(observe({ chats: [chat(20, 5)], threads: [thread(40, 5)] }, 3)).toEqual([]);
+    // And it does not come later, with other news.
+    expect(chatsOf(observe({ threads: [thread(40, 6, { minute: 9 })] }))).toEqual([id(40)]);
+  });
+
+  it('is gone when it has waited until its message is old', () => {
+    const { observe } = opened([chat(20, 4)]);
+    expect(chatsOf(observe({ chats: [chat(20, 5)] }, 1))).toEqual([id(20)]);
+    expect(observe({}, 3)).toEqual([]);
+  });
+
   it('comes for a message that arrives, and never for what was waiting when the app opened', () => {
     const { observe } = opened([chat(20, 4)]);
     expect(observe()).toEqual([]);

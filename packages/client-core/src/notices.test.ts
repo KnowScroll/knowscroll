@@ -14,6 +14,7 @@ import {
   roomRowView,
 } from './notices';
 import { roomListKey } from './room';
+import { listTime } from './talk-format';
 
 const id = (n: number) => `0199c000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const roomA = id(1);
@@ -238,7 +239,8 @@ describe('the banner for a match invitation', () => {
       words: undefined,
       action: 'You were matched into Black Hole Hours. Open Talk to answer the invitation to Black Hole Hours',
     });
-    expect(noticeBannerWords(notice(1))).toEqual({
+    const then = new Date(notice(1).createdAt);
+    expect(noticeBannerWords(notice(1), then)).toEqual({
       label: 'Black Hole Hours · now',
       lead: 'Omar mentioned you',
       words: '“@Mira did Part 2 say how big the ring would look?”',
@@ -248,6 +250,12 @@ describe('the banner for a match invitation', () => {
     expect(noticeBannerWords(notice(1, { preview: undefined })).action).toBe(
       'Omar mentioned you. Open Black Hole Hours at the message',
     );
+  });
+
+  it('says when a mention was made, once that is not now any more', () => {
+    const made = new Date(notice(1).createdAt);
+    const later = new Date(made.getTime() + 5 * 60_000);
+    expect(noticeBannerWords(notice(1), later).label).toBe(`Black Hole Hours · ${listTime(made, later)}`);
   });
 
   it('marks an invitation read in the cache when its banner is closed', async () => {

@@ -12,6 +12,7 @@ import type { Notice, NoticeKind } from '@knowscroll/contracts';
 import { useDevicePreferences } from '../../providers/device-preferences';
 import { useTalkInbox } from '../conversations/use-talk-inbox';
 import { useThreadInbox } from '../threads/use-thread-inbox';
+import { useAppInFront } from './use-banner-clock';
 import { useNotices } from './use-notices';
 
 /** What a list has, once it has been read. A read that failed says nothing, and an empty list is not what it means. */
@@ -37,6 +38,8 @@ export function useBanners(
   const threads = heard(useThreadInbox(scope));
   const notices = useNotices(scope).data;
   const [queue] = useState(() => ({ notices: createNoticeBanner(), messages: createMessageBanners() }));
+  // Coming back to the app looks again: a message that was new when the person went away may not be new any more.
+  useAppInFront();
   // Both queues are outside React's state: this counts what is taken out of them, so that they are read again.
   const [, setTaken] = useState(0);
   const kinds = useMemo(

@@ -19,8 +19,8 @@ export function useFlickAway(onAway: () => void) {
   const { reducedMotion } = useDisplay();
   const [shift] = useState(() => new Animated.Value(0));
   const touch = useRef<{ readonly from: number; readonly at: number; up: number } | undefined>(undefined);
-  /** When a finger that had moved up was lifted. */
-  const lifted = useRef(0);
+  /** When a finger last moved up. A phone tells of the press before the finger is lifted, a browser after it. */
+  const moved = useRef(0);
   const latest = useRef(onAway);
   useEffect(() => {
     latest.current = onAway;
@@ -45,12 +45,13 @@ export function useFlickAway(onAway: () => void) {
           const point = touchPoint(event);
           if (touch.current === undefined || point === undefined) return;
           touch.current.up = Math.max(0, touch.current.from - point.y);
+          if (touch.current.up >= FLICK.far) moved.current = Date.now();
           if (!reducedMotion) shift.setValue(-touch.current.up);
         },
         onTouchEnd: () => {
           const { up = 0, at = 0 } = touch.current ?? {};
           touch.current = undefined;
-          if (up >= FLICK.far) lifted.current = Date.now();
+          if (up >= FLICK.far) moved.current = Date.now();
           const speed = up / Math.max(1, Date.now() - at);
           if (up >= FAR || (up >= FLICK.far && speed >= FLICK.speed)) latest.current();
           else if (up > 0) back();
@@ -62,7 +63,7 @@ export function useFlickAway(onAway: () => void) {
       },
       follow: { transform: [{ translateY: shift }] },
       /** The press that comes now is the end of a flick, and no tap. */
-      justFlicked: () => Date.now() - lifted.current < CLICK_AFTER_MS,
+      justFlicked: () => Date.now() - moved.current < CLICK_AFTER_MS,
     };
   }, [reducedMotion, shift]);
 }

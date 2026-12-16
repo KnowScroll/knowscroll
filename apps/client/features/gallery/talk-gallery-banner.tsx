@@ -36,7 +36,7 @@ const banners: readonly Banner[] = [
       room: { roomId: id(41), name: 'Moon and tides' },
       actor: meera,
       preview: '@Asha can you pin the reading list for Thursday?',
-      createdAt: '2026-12-16T08:00:00.000Z',
+      createdAt: new Date().toISOString(),
     },
   },
   { kind: 'many', key: 'many', messages: [message(20, ravi, 'look', 2), message(30, meera, 'done')] },

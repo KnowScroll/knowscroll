@@ -13,6 +13,10 @@ describe('where the person is, for a banner (D-508)', () => {
       expect(bannerPlace(path, phone)).toEqual({ open: id, list: false, reading: false });
   });
 
+  it('knows an address in capitals for the chat it is', () => {
+    expect(bannerPlace(`/conversations/${id.toUpperCase()}`, phone).open).toBe(id);
+  });
+
   it('does not count a thread as open while something is read over it', () => {
     const over = { ...phone, reading: true };
     expect(bannerPlace(`/threads/${id}/read/${other}`, over)).toEqual({ open: undefined, list: false, reading: true });

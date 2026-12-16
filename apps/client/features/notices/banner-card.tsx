@@ -1,5 +1,14 @@
-import { useRef, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, View, type HostInstance, type ViewStyle } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Animated,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+  type HostInstance,
+  type ViewStyle,
+} from 'react-native';
 import { manyBannerWords, messageBannerWords, noticeBannerWords, type Banner } from '@knowscroll/client-core';
 import { radius, space, spacing } from '@knowscroll/design-tokens';
 import { Icon, IconButton, Text, useFocusRing } from '@knowscroll/ui';
@@ -49,6 +58,7 @@ export function BannerCard({
   readonly onOver: () => void;
 }) {
   const words = wordsOf(banner);
+  useToldToVoiceOver(words.action);
   const focus = useFocusRing('onDark');
   const faceRef = useRef<HostInstance>(null);
   const [touched, setTouched] = useState(false);
@@ -109,6 +119,13 @@ export function BannerCard({
       <IconButton icon="close" label="Close" variant="onSpaceDark" size={44} onPress={onAway} testID="banner-close" />
     </Animated.View>
   );
+}
+
+/** The host is a live region, which iOS does not have: there the words are told when they come and when they change. */
+function useToldToVoiceOver(words: string) {
+  useEffect(() => {
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(words);
+  }, [words]);
 }
 
 /** What is behind it, out of focus, where a browser can do that. */

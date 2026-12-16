@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AccessibilityInfo, AppState, Platform, type AppStateStatus } from 'react-native';
 import type { AccountScope, AccountScopeState } from '@knowscroll/client-core';
 import type { DirectConversationSummary, Notice, ThreadSummary } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
@@ -71,7 +71,7 @@ const mention = (n: number, patch: Partial<Notice> = {}): Notice => ({
   messageSequence: n,
   actor: omar,
   preview: '@Mira did Part 2 say how big the ring would look?',
-  createdAt: '2026-12-12T08:00:00.000Z',
+  createdAt: '2026-12-16T08:05:00.000Z',
   ...patch,
 });
 const invite = (n: number, patch: Partial<Notice> = {}): Notice =>
@@ -154,14 +154,17 @@ async function opened(
   };
 }
 
-let appState: (state: AppStateStatus) => void;
+const listeners = new Set<(state: AppStateStatus) => void>();
+const appState = (state: AppStateStatus) => listeners.forEach((listener) => listener(state));
 beforeEach(() => {
-  jest.useFakeTimers();
+  // A little before the first message that comes: its words are "now".
+  jest.useFakeTimers({ now: Date.UTC(2026, 11, 16, 8, 5) });
+  listeners.clear();
   mockPathname = '/explore';
   mockPush.mockClear();
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
-    appState = listener;
-    return { remove: jest.fn() };
+    listeners.add(listener);
+    return { remove: () => void listeners.delete(listener) };
   });
 });
 afterEach(() => {
@@ -257,6 +260,40 @@ describe('a banner for a message (D-508)', () => {
     expect(banner()).not.toBeNull();
     await act(() => appState('active'));
     await pass(4300);
+    expect(banner()).toBeNull();
+  });
+
+  it('is gone when the app comes back long after it', async () => {
+    const app = await opened({ chats: [chat(20, ravi, 4)] });
+    await app.hear({ chats: [chat(20, ravi, 5)] });
+    await act(() => appState('background'));
+    jest.setSystemTime(Date.UTC(2026, 11, 16, 11, 0));
+    await act(() => appState('active'));
+    await pass(400);
+    expect(banner()).toBeNull();
+  });
+
+  it('is told to VoiceOver, which has no live regions: once, and again with new words', async () => {
+    const told = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    told.mockClear();
+    const app = await opened({ chats: [chat(20, ravi, 4)] });
+    await app.hear({ chats: [chat(20, ravi, 5, 'one')] });
+    await pass(400);
+    await app.hear({ chats: [chat(20, ravi, 6, 'two')] });
+    expect(Platform.OS).toBe('ios');
+    expect(told.mock.calls).toEqual([['Ravi: one. Open the chat'], ['Ravi: two. Open the chat']]);
+  });
+
+  it('is put away by a quick flick on a phone, where the press is heard before the finger is lifted', async () => {
+    const app = await opened({ chats: [chat(20, ravi, 4)] });
+    await app.hear({ chats: [chat(20, ravi, 5)] });
+    await pass(400);
+    await fireEvent(banner()!, 'touchStart', touch(60));
+    await fireEvent(banner()!, 'touchMove', touch(46));
+    await fireEvent.press(screen.getByTestId('banner-open', hidden));
+    await fireEvent(banner()!, 'touchEnd', touch(46));
+    expect(mockPush).not.toHaveBeenCalled();
+    await pass(300);
     expect(banner()).toBeNull();
   });
 

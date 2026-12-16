@@ -1,8 +1,9 @@
 import type { Notice, NoticeKind, RoomListItem, RoomNotify } from '@knowscroll/contracts';
 import { TALK_QUERY_KEY } from './account-scope-socket';
 import type { AccountScope } from './account-scope';
-import type { BannerWords } from './message-banners';
+import { NOW_MS, type BannerWords } from './message-banners';
 import { roomListKey } from './room';
+import { listTime } from './talk-format';
 
 const VERSION = 'notices.v1' as const;
 
@@ -89,9 +90,9 @@ export function noticeActorName(notice: Notice): string {
 
 /**
  * The words of one banner. A mention gives the first words of its message, in quotes, while they can still be read. An
- * invitation says the room's name and nothing of why the person was matched.
+ * invitation says the room's name and nothing of why the person was matched. A mention that comes late says when it was made.
  */
-export function noticeBannerWords(notice: Notice): BannerWords {
+export function noticeBannerWords(notice: Notice, now: Date = new Date()): BannerWords {
   if (notice.kind === 'match_invite') {
     const lead = `You were matched into ${notice.room.name}`;
     return {
@@ -103,8 +104,10 @@ export function noticeBannerWords(notice: Notice): BannerWords {
   }
   const lead = `${noticeActorName(notice)} mentioned you`;
   const words = notice.preview === undefined ? undefined : `“${notice.preview}”`;
+  const made = new Date(notice.createdAt);
+  const when = now.getTime() - made.getTime() > NOW_MS ? listTime(made, now) : 'now';
   return {
-    label: `${notice.room.name} · now`,
+    label: `${notice.room.name} · ${when}`,
     lead,
     words,
     action: `${words === undefined ? `${lead}.` : `${lead}: ${words}`} Open ${notice.room.name} at the message`,

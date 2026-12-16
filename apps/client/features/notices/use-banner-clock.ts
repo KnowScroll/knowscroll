@@ -4,7 +4,8 @@ import { AppState } from 'react-native';
 /** How long a banner stays by itself. */
 export const BANNER_STAYS_MS = 4000;
 
-function useAppInFront(): boolean {
+/** Whether the app is what the person looks at. */
+export function useAppInFront(): boolean {
   const [front, setFront] = useState(AppState.currentState !== 'background');
   useEffect(() => {
     const listener = AppState.addEventListener('change', (state) => setFront(state !== 'background'));

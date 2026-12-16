@@ -25,6 +25,9 @@ export interface MessageBanner {
   readonly count: number;
 }
 
+/** A banner says "now": what was said longer ago than this is no news, as after a sleep or a lost connection. */
+export const NOW_MS = 2 * 60_000;
+
 /** Where the person is, as far as a banner needs to know. */
 export interface BannerPlace {
   /** The chat, thread or room that is on the screen. Its own words are never a banner. */
@@ -130,7 +133,7 @@ function createEar(
   };
 }
 
-export function createMessageBanners(): MessageBanners {
+export function createMessageBanners(time: () => number = Date.now): MessageBanners {
   // A thread is in the list from when the person joined or started it, so its first sight is never news.
   const ears = { chats: createEar(true), threads: createEar(false) };
   /** By chat, in the order they came, with the last message before them. */
@@ -151,7 +154,8 @@ export function createMessageBanners(): MessageBanners {
       const now = new Map([...chats, ...threads].map((chat) => [chat.chatId, chat]));
       return [...waiting].flatMap(([chatId, after]) => {
         const chat = now.get(chatId);
-        if (!on || place.list || chatId === place.open || chat?.says === undefined) {
+        const told = !on || place.list || chatId === place.open || chat?.says === undefined;
+        if (told || time() - chat.at > NOW_MS) {
           waiting.delete(chatId);
           return [];
         }
