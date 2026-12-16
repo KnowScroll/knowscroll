@@ -78,17 +78,22 @@ test('messages glide up for the dots and for the message after them, and are nev
   await expect(page.getByTestId('conversation-messages')).toBeVisible();
   await expect.poll(() => live.connected('asha')).toBe(true);
   await page.waitForTimeout(800);
-  // Where the first message stands in every picture the person sees: read just after each one is drawn.
+  // Where the first message stands in every picture the person sees. A browser tells its observers when everything is in its
+  // place and just before it draws, the oldest observer first, so this one reads after the chat has put itself right. Any other
+  // moment can be between a message that was added and the chat that makes room for it, which nobody sees.
   await page.evaluate(() => {
     const places: number[] = [];
     Object.assign(window, { places });
-    const drawn = new MessageChannel();
-    drawn.port1.onmessage = () => {
+    const ticker = document.body.appendChild(document.createElement('i'));
+    Object.assign(ticker.style, { position: 'fixed', display: 'block', height: '1px', width: '1px', opacity: '0' });
+    new ResizeObserver(() => {
       const first = document.querySelector('[data-testid="message-time"]');
       if (first !== null) places.push(first.getBoundingClientRect().top);
-    };
+    }).observe(ticker);
+    let wide = false;
     const next = () => {
-      drawn.port2.postMessage(0);
+      wide = !wide;
+      ticker.style.width = wide ? '2px' : '1px';
       requestAnimationFrame(next);
     };
     next();
