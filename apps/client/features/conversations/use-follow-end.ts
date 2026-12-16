@@ -66,6 +66,8 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
   const [away, setAway] = useState(startAtTop);
   /** How high the list and its content are, as an app is told. */
   const size = useRef({ list: 0, content: 0 });
+  /** A row that goes to the middle as soon as both are known. */
+  const waiting = useRef<() => void>(undefined);
   const reads = useCallback((latest: boolean) => {
     nearEnd.current = latest;
     setAway(!latest);
@@ -83,10 +85,12 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
       ref,
       onContentSizeChange: (_width, height) => {
         size.current.content = height ?? size.current.content;
+        waiting.current?.();
         toEnd();
       },
       onLayout: (event) => {
         size.current.list = event?.nativeEvent.layout.height ?? size.current.list;
+        waiting.current?.();
         toEnd();
       },
       onScroll: (event) => {
@@ -138,13 +142,22 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
         row.measureLayout(
           inner,
           (_x, y, _width, height) => {
-            const { list, content } = size.current;
-            const to = middleOf({ y, height }, list, under);
-            scroll.scrollTo({ y: to, animated: false });
-            reads(to + list >= content - NEAR_END);
+            waiting.current = () => {
+              const { list, content } = size.current;
+              if (list === 0 || content === 0) return;
+              waiting.current = undefined;
+              const to = middleOf({ y, height }, list, under);
+              scroll.scrollTo({ y: to, animated: false });
+              reads(to + list >= content - NEAR_END);
+              placed();
+            };
+            waiting.current();
+          },
+          // It is not in the list any more: the reader is at the newest message.
+          () => {
+            reads(true);
             placed();
           },
-          placed,
         );
       },
       toLatest: (glide) => {

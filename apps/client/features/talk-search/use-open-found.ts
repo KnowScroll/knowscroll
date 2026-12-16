@@ -1,10 +1,12 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useFoundHere, type FoundMessage } from './found-message';
 
 /** How a chat that a search opened at one of its messages gets there. */
 export interface OpenFound {
   /** The message, once the chat has it. */
   readonly found: FoundMessage | undefined;
+  /** The page was opened for it. Otherwise the result was pressed beside a chat that was open already. */
+  readonly fresh: boolean;
   /** The page was opened for it and does not have it yet: nothing else is shown, so that the chat is never seen at its end first. */
   readonly waits: boolean;
   readonly failed: boolean;
@@ -27,15 +29,11 @@ export function useOpenFound({
   const found = here?.found;
   const [opened] = useState(found);
   const [answer, setAnswer] = useState<{ readonly found: FoundMessage; readonly there: boolean }>();
-  /** The chat stands at its end then, so what is new there can be read. */
-  const staysAtTheEnd = useEffectEvent(() => here?.sawLatest());
   useEffect(() => {
     if (found === undefined || !ready) return;
     let wanted = true;
     void openAt(found.sequence, found.around).then((there) => {
-      if (!wanted) return;
-      setAnswer({ found, there });
-      if (!there) staysAtTheEnd();
+      if (wanted) setAnswer({ found, there });
     });
     return () => {
       wanted = false;
@@ -44,6 +42,7 @@ export function useOpenFound({
   const answered = found !== undefined && answer?.found === found ? answer : undefined;
   return {
     found: answered?.there === true ? found : undefined,
+    fresh: found !== undefined && found === opened,
     waits: found !== undefined && found === opened && answered === undefined,
     failed: answered?.there === false,
     again: () => {

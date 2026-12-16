@@ -5,6 +5,7 @@ import type { AccountScopeState } from '@knowscroll/client-core';
 import { conversation, createdThread, id, peer, talkServer } from '@knowscroll/client-core/talk-fixture';
 import { DisplayProvider } from '@knowscroll/ui';
 import { ConversationsScreen } from '../conversations/conversations-screen';
+import { FoundInChat, useFoundHere } from './found-message';
 import { SearchScreen } from './search-screen';
 import { useStartSearch } from './use-start-search';
 
@@ -71,6 +72,63 @@ describe('searching Talk on a phone (labelled in-memory server)', () => {
     await fireEvent.press(hit);
     // What was searched for is in no address.
     expect(mockRouter.push).toHaveBeenCalledWith(expect.stringMatching(/^\/conversations\/0199a000[^t]*$/));
+    // A second press before the page is there opens no second page.
+    await fireEvent.press(hit);
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    // The page of that chat opens at the message.
+    let there: ReturnType<typeof useFoundHere>;
+    const Chat = () => {
+      there = useFoundHere();
+      return null;
+    };
+    await screen.unmount();
+    await mount(
+      server,
+      <FoundInChat chatId={conversation.conversationId}>
+        <Chat />
+      </FoundInChat>,
+    );
+    expect(there!.found).toMatchObject({ messageId: id(1001), sequence: 1, words: 'tide' });
+    expect(there!.found?.around).toMatch(/^kch1_/);
+    await finish(server);
+  });
+
+  it('asks nothing more once the search is left, also not for what was just typed', async () => {
+    const server = talkServer();
+    server.peerSays('high tide at six');
+    await mount(server, <SearchScreen />);
+    await fireEvent.changeText(await field(), 'tide');
+    await screen.unmount();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+    expect(asked(server)).toEqual([]);
+    server.scope.end();
+  });
+
+  it('says that there is nothing only once the names were looked through too', async () => {
+    const server = talkServer();
+    server.peerSays('hello');
+    const letGo = server.holdNext('/v1/social/conversations/inbox');
+    await mount(server, <SearchScreen />);
+    await fireEvent.changeText(await field(), 'ravi');
+    await waitFor(() => expect(asked(server)).toHaveLength(1));
+    expect(await screen.findByText('No messages with “ravi”.')).toBeOnTheScreen();
+    expect(screen.queryByText(/^Nothing for/)).toBeNull();
+    await act(() => letGo());
+    expect(await screen.findByTestId(`talk-row-${conversation.conversationId}`)).toBeOnTheScreen();
+    await finish(server);
+  });
+
+  it('says when the chats could not be looked through, and asks again', async () => {
+    const server = talkServer();
+    server.peerSays('hello');
+    // A refusal isn't tried again by itself, as a server's fault is.
+    server.failNext('/v1/social/conversations/inbox', 'unavailable');
+    await mount(server, <SearchScreen />);
+    await fireEvent.changeText(await field(), 'ravi');
+    expect(await screen.findByText('Couldn’t look through all your chats')).toBeOnTheScreen();
+    expect(screen.queryByText(/^Nothing for/)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId(`talk-row-${conversation.conversationId}`)).toBeOnTheScreen();
     await finish(server);
   });
 
@@ -134,6 +192,18 @@ describe('searching in Talk’s column on a desktop', () => {
     await fireEvent.changeText(await field(), 'tide');
     expect(await screen.findByTestId(`found-${id(1001)}`)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Close search' }));
+    expect(await screen.findByTestId(`talk-row-${conversation.conversationId}`)).toBeOnTheScreen();
+    await finish(server);
+  });
+
+  it('is closed with Escape from its results too', async () => {
+    const server = talkServer();
+    server.peerSays('hello');
+    await mount(server, <ConversationsScreen />, 1440);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Search Talk' }));
+    await fireEvent(screen.getByTestId('search-results'), 'keyDown', { nativeEvent: { key: 'a' } });
+    expect(await field()).toBeOnTheScreen();
+    await fireEvent(screen.getByTestId('search-results'), 'keyDown', { nativeEvent: { key: 'Escape' } });
     expect(await screen.findByTestId(`talk-row-${conversation.conversationId}`)).toBeOnTheScreen();
     await finish(server);
   });

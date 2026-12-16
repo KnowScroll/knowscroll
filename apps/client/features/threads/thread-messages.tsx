@@ -40,7 +40,9 @@ import { SnippetCard } from './snippet-card';
 type Entry =
   | { readonly kind: 'message'; readonly message: ThreadMessage }
   | { readonly kind: 'branch'; readonly card: ScenarioCard }
-  | { readonly kind: 'invite'; readonly invite: ThreadInvite };
+  | { readonly kind: 'invite'; readonly invite: ThreadInvite }
+  /** Messages are missing here (D-511). */
+  | { readonly kind: 'missing' };
 
 /**
  * The messages with the branch cards among them, in the order they happened. A card goes where its
@@ -65,6 +67,7 @@ export function timeline(
       entries.push({ kind: 'branch', card: waiting.shift()! });
   };
   for (const message of messages) {
+    if (message.sequence === gap?.before) entries.push({ kind: 'missing' });
     if (message.status === 'available') placeBefore(message.recordedAt);
     entries.push({ kind: 'message', message }, ...linesUnder(message.sequence));
   }
@@ -75,6 +78,7 @@ export function timeline(
 function timeOf(entry: Entry): Date | undefined {
   if (entry.kind === 'branch') return new Date(entry.card.createdAt);
   if (entry.kind === 'invite') return new Date(entry.invite.invitedAt);
+  if (entry.kind === 'missing') return undefined;
   return entry.message.status === 'available' ? new Date(entry.message.recordedAt) : undefined;
 }
 
@@ -246,10 +250,6 @@ export function ThreadMessages({
   useOpenAt(end, jumper.rowOf, opening.found === undefined ? newSinceFrom : undefined, under);
   const { wordsIn, foot } = useFoundInList({ opening, end, jumper, under });
   const jump = (sequence: number) => void jumper.jump(sequence, towards(controller, sequence));
-  /** The first message after the ones that are missing. */
-  const afterHole = (entry: Entry | undefined) =>
-    gap !== undefined && entry?.kind === 'message' && entry.message.sequence === gap.before;
-  const hole = <MissingMessages busy={state.loadingBetween} onShow={() => void controller.loadBetween()} />;
   const react = (message: AvailableTalkMessage, kind: MessageReactionKind, present: boolean) =>
     void controller.react(message.messageId, kind, present);
   return (
@@ -272,7 +272,6 @@ export function ThreadMessages({
         timeOf,
       ).map((group) => (
         <View key={group.key}>
-          {afterHole(group.items[0]) ? hole : null}
           <DateCapsule label={capsuleLabel(group.at, now)} />
           <View role="list" accessibilityLabel={`Messages in this thread, ${capsuleLabel(group.at, now)}`}>
             {group.items.map((entry, index) => {
@@ -299,26 +298,31 @@ export function ThreadMessages({
                     ownPersonId={ownPersonId}
                   />
                 );
+              if (entry.kind === 'missing')
+                return (
+                  <View key="missing" role="listitem">
+                    <MissingMessages busy={state.loadingBetween} onShow={() => void controller.loadBetween()} />
+                  </View>
+                );
               const { message } = entry;
               const mine = mineOf(message);
-              const next = group.items[index + 1];
-              const endTime = runEndTime(entry, afterHole(next) ? undefined : next);
+              const endTime = runEndTime(entry, group.items[index + 1]);
               return (
                 <View
                   key={message.sequence}
                   ref={jumper.register(message.sequence)}
+                  tabIndex={opening.found?.sequence === message.sequence ? -1 : undefined}
                   collapsable={false}
                   role="listitem"
                   style={styles.item}
                 >
-                  {index > 0 && afterHole(entry) ? hole : null}
                   {message.sequence === newSinceFrom ? <NewSinceLine /> : null}
                   {message.sequence === awayFrom ? <AwayDivider /> : null}
                   {message.status === 'unavailable' ? (
                     <RemovedMessage mine={mine} />
                   ) : (
                     <Arriving when={!mine && isNew(message.sequence)}>
-                      {mine || !(afterHole(entry) || startsRun(group.items[index - 1], entry)) ? null : (
+                      {mine || !startsRun(group.items[index - 1], entry) ? null : (
                         <View style={styles.who}>
                           <Text variant="metaS" color={theme.nameOf(message.author.personId)}>
                             {message.author.displayName}

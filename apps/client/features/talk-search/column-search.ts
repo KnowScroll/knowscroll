@@ -21,6 +21,7 @@ function createColumnSearch(): ColumnSearch {
   let scrolled = 0;
   let current: TalkSearch | undefined;
   const set = (next: TalkSearch | undefined) => {
+    if (next === current) return;
     current?.stop();
     current = next;
     scrolled = 0;
@@ -54,6 +55,6 @@ function columnSearchOf(scope: AccountScope): ColumnSearch {
 export function useColumnSearch(scope: AccountScope) {
   const column = columnSearchOf(scope);
   const search = useSyncExternalStore(column.subscribe, column.get, column.get);
-  const { open, close, scrolledTo, noteScrolled } = column;
-  return { search, open, close, scrolledTo, noteScrolled };
+  const { open, close, scrolledTo, noteScrolled, get } = column;
+  return { search, open, close, scrolledTo, noteScrolled, get };
 }

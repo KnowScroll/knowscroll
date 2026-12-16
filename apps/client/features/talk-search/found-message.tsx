@@ -11,13 +11,19 @@ export interface FoundMessage {
   readonly words: string;
 }
 
-/** A page that shows this long after the press was opened by something else. */
-const FRESH_MS = 1500;
+/** A page that shows this long after the press was opened by something else. On a slow connection a page takes its time. */
+const FRESH_MS = 10_000;
 let pressed: { readonly found: FoundMessage; readonly at: number } | undefined;
 
-/** Call it as a result opens the page of its chat: that page opens at the message. */
-export function opensAtFound(found: FoundMessage): void {
-  pressed = { found, at: Date.now() };
+/**
+ * Call it as a result opens the page of its chat: that page opens at the message. False when that page is on its way already,
+ * because the result was pressed twice.
+ */
+export function opensAtFound(found: FoundMessage): boolean {
+  const now = Date.now();
+  if (pressed?.found.messageId === found.messageId && now - pressed.at < FRESH_MS) return false;
+  pressed = { found, at: now };
+  return true;
 }
 
 interface FoundHere {

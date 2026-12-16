@@ -73,6 +73,14 @@ function ToColumn({ scope, search }: { readonly scope: AccountScope; readonly se
 function Search({ scope, within }: { readonly scope: AccountScope; readonly within: string | undefined }) {
   const [search] = useState(() => newSearch(scope, within));
   const desktop = useDisplay().breakpoint === 'desktop';
+  const { get } = useColumnSearch(scope);
+  // Once the page is left nothing more is asked, unless the search went on in Talk's column.
+  useEffect(
+    () => () => {
+      if (get() !== search) search.stop();
+    },
+    [get, search],
+  );
   return desktop ? <ToColumn scope={scope} search={search} /> : <SearchPage scope={scope} search={search} />;
 }
 

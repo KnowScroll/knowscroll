@@ -79,7 +79,7 @@ function Hit({ hit, words, now, oneChat }: { hit: TalkSearchHit; words: string; 
       here.show(found);
       return;
     }
-    opensAtFound(found);
+    if (!opensAtFound(found)) return;
     chatOpens(chatId);
     router.push(href);
   };
@@ -140,7 +140,7 @@ function Words({
   );
 }
 
-/** The messages didn't come, with the way to ask again. */
+/** Something didn't come, with the way to ask again. */
 function Trouble({ title, line, onAgain }: { title: string; line: string; onAgain: () => void }) {
   const theme = useTalkTheme();
   return (
@@ -204,7 +204,11 @@ export function SearchResults({
     );
   const { phase, hits, hasMore } = state;
   const now = new Date();
-  const nothing = phase === 'ready' && hits.length === 0 && names.length === 0;
+  /** More chats are being read, so a name can still turn up. */
+  const { older } = lists;
+  const reading = !oneChat && (lists.state === 'loading' || older.loadingMore || (older.hasMore && !older.failed));
+  const unread = !oneChat && !reading && (lists.failed || older.failed);
+  const nothing = phase === 'ready' && hits.length === 0 && names.length === 0 && !reading && !unread;
   const shown = all === words ? names : names.slice(0, NAMES_FIRST);
   const below = (level + 1) as 2 | 3;
   return (
@@ -241,6 +245,21 @@ export function SearchResults({
               <TalkButton label={`Show all ${String(names.length)}`} quiet onPress={() => setAll(words)} />
             </View>
           )}
+          {reading ? (
+            <View style={styles.quiet}>
+              <FadeIn delay={SLOW_MS}>
+                <Text variant="notice" color={theme.textQuiet}>
+                  Looking through your chats…
+                </Text>
+              </FadeIn>
+            </View>
+          ) : unread ? (
+            <Trouble
+              title="Couldn’t look through all your chats"
+              line="A name can be missing. Check your connection, then try again."
+              onAgain={lists.again}
+            />
+          ) : null}
           {phase === 'too_slow' ? (
             <Trouble
               title="That took too long"

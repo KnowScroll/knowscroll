@@ -124,4 +124,42 @@ describe('a message in the middle, in the app', () => {
     expect(placed).toHaveBeenCalledTimes(1);
     expect(result.current.away).toBe(true);
   });
+
+  const setup = async () => {
+    const scroll = { getInnerViewRef: () => ({}), scrollToEnd: jest.fn(), scrollTo: jest.fn() };
+    const { result } = await renderHook(() => useFollowEnd('one'));
+    result.current.ref.current = scroll as unknown as ScrollViewInstance;
+    scroll.scrollToEnd.mockClear();
+    return { scroll, result };
+  };
+
+  it('waits until the app has said how high the chat is, when the message is there before that', async () => {
+    const { scroll, result } = await setup();
+    const row = {
+      measureLayout: (_to: unknown, done: (x: number, y: number, width: number, height: number) => void) =>
+        done(0, 700, 390, 80),
+    } as unknown as HostInstance;
+    const placed = jest.fn();
+    await act(() => result.current.centre(row, 100, placed));
+    expect(placed).not.toHaveBeenCalled();
+    await act(() => result.current.onLayout({ nativeEvent: { layout: { height: 600 } } } as LayoutChangeEvent));
+    await act(() => result.current.onContentSizeChange(390, 2000));
+    expect(scroll.scrollTo).toHaveBeenCalledWith({ y: 390, animated: false });
+    expect(scroll.scrollToEnd).not.toHaveBeenCalled();
+    expect(placed).toHaveBeenCalledTimes(1);
+    expect(result.current.away).toBe(true);
+    await act(() => result.current.onContentSizeChange(390, 2100));
+    expect(placed).toHaveBeenCalledTimes(1);
+  });
+
+  it('follows the newest message when the app can’t say where the other one is', async () => {
+    const { scroll, result } = await setup();
+    const row = {
+      measureLayout: (_to: unknown, _done: unknown, fail: () => void) => fail(),
+    } as unknown as HostInstance;
+    await act(() => result.current.centre(row, 100, jest.fn()));
+    expect(result.current.away).toBe(false);
+    await act(() => result.current.onContentSizeChange(390, 2000));
+    expect(scroll.scrollToEnd).toHaveBeenCalled();
+  });
 });

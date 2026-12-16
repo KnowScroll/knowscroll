@@ -910,7 +910,8 @@ describe('a chat that a search opened at an old message (D-511)', () => {
     opensAtFound(oldOne);
     await open(server);
     await screen.findByText('the tide was low');
-    await server.scope.queryClient.refetchQueries();
+    // Long enough for a read mark to have been sent.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
     expect(server.readThrough()).toBe(0);
     await finish(server);
     const plain = long();

@@ -82,7 +82,7 @@ const atEnd: FollowEnd = {
   centre: jest.fn((_row, _under, placed: () => void) => placed()),
   toLatest: jest.fn(),
 };
-const notSearched: OpenFound = { found: undefined, waits: false, failed: false, again: jest.fn() };
+const notSearched: OpenFound = { found: undefined, fresh: false, waits: false, failed: false, again: jest.fn() };
 
 beforeEach(placeViews);
 
@@ -259,6 +259,14 @@ describe('a message that a search opened the thread at (D-511)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Show the messages in between' }));
     expect(loadBetween).toHaveBeenCalledTimes(1);
     await screen.unmount();
+    // Also where a new day begins, and beside a message that was removed.
+    const nextDay = { ...said(40, 'a new one'), recordedAt: '2026-12-20T08:00:00.000Z' };
+    const removed = { messageId: id(41), sequence: 40, status: 'unavailable' } as ThreadMessage;
+    for (const after of [nextDay, removed]) {
+      await show('off', 'sky', { ...holed, messages: [said(1, 'an old one'), after] }, { controller });
+      expect(screen.getAllByRole('button', { name: 'Show the messages in between' })).toHaveLength(1);
+      await screen.unmount();
+    }
     await show('off', 'sky', { ...holed, loadingBetween: true }, { controller });
     expect(screen.getByRole('button', { name: 'Loading' })).toBeBusy();
   });

@@ -32,6 +32,9 @@ export function SearchColumn({
     const y = scrolledTo();
     if (y > 0) results.current?.scrollTo({ y, animated: false });
   }, [scrolledTo]);
+  const onKeyDown = (event: { nativeEvent?: { key?: string } }) => {
+    if (event.nativeEvent?.key === 'Escape') onClose();
+  };
   return (
     <>
       <View style={styles.top}>
@@ -42,6 +45,8 @@ export function SearchColumn({
         contentContainerStyle={styles.results}
         onScroll={(event) => noteScrolled(event.nativeEvent.contentOffset.y)}
         scrollEventThrottle={100}
+        // As in the field: Escape closes the search from its results too.
+        {...{ onKeyDown }}
         testID="search-results"
       >
         <SearchResults lists={lists} search={search} level={page ? 1 : 2} />

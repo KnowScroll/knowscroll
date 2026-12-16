@@ -143,6 +143,7 @@ export function MessageList({
                 <View
                   key={message.sequence}
                   ref={jumper.register(message.sequence)}
+                  tabIndex={opening.found?.sequence === message.sequence ? -1 : undefined}
                   collapsable={false}
                   role="listitem"
                   style={styles.item}

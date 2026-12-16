@@ -84,6 +84,8 @@ for (const [appearance, viewport] of [
     const words = 'the tide was so low that we walked to the island';
     await expect(inChat(page, words)).toBeInViewport({ ratio: 1 });
     expect(await offMiddle(page, words)).toBeLessThan(3);
+    // A screen reader goes on from the message.
+    await expect(chat(page).getByRole('listitem').filter({ hasText: words })).toBeFocused();
     await expect(chat(page).getByTestId('found-words')).toHaveText('tide');
     expect(page.url()).not.toContain('tide');
     // The light goes first, and then there is a way back.
@@ -164,13 +166,18 @@ for (const appearance of ['dark', 'light'] as const)
     expect(await seriousViolations(page)).toEqual([]);
     await hit(page, 290).click();
     await expect(inChat(page, 'high tide is at six')).toBeInViewport({ ratio: 1 });
+    // The focus stays in the results, so a screen reader is told.
+    await expect(page.getByText('The chat is at that message now.')).toBeAttached();
+    await expect(hit(page, 290)).toBeFocused();
     await expect(hit(page, 20)).not.toHaveAttribute('aria-current', 'page');
 
     // From the panel beside the chat the same column searches only this one.
     await page.getByRole('button', { name: 'Search this chat' }).filter({ visible: true }).click();
     const one = page.getByRole('textbox', { name: 'Search in Ravi fixture' }).filter({ visible: true });
     await expect(one).toBeFocused();
-    await one.press('Escape');
+    await one.pressSequentially('six');
+    await hit(page, 290).focus();
+    await page.keyboard.press('Escape');
     await expect(field).toHaveCount(0);
     await expect(open).toBeFocused();
     await expect(page.getByRole('link', { name: /^Thread CI Moon and tides/ })).toBeVisible();

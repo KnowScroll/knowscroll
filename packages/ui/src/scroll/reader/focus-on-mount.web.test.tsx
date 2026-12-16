@@ -5,8 +5,16 @@ import { useFocusOnMount } from './focus-on-mount';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 /** Web: an element that appears takes focus from a script, and only when it is asked to. */
-function Probe({ target, enabled }: { target: { current: { focus: () => void } }; enabled?: boolean }) {
-  useFocusOnMount(target as never, enabled);
+function Probe({
+  target,
+  enabled,
+  scrolls,
+}: {
+  target: { current: { focus: () => void } };
+  enabled?: boolean;
+  scrolls?: boolean;
+}) {
+  useFocusOnMount(target as never, enabled, scrolls);
   return null;
 }
 
@@ -27,5 +35,14 @@ describe('focusing what replaces a pressed button (web)', () => {
       root.render(<Probe target={target} enabled />);
     });
     expect(focus).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the page where it is when that is asked', () => {
+    const focus = jest.fn();
+    const root = createRoot();
+    act(() => {
+      root.render(<Probe target={{ current: { focus } }} scrolls={false} />);
+    });
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   });
 });
