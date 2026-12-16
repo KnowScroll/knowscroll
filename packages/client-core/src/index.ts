@@ -55,6 +55,7 @@ export {
 export { TALK_QUERY_KEY, connectScopeSocket, type SocketContext } from './account-scope-socket';
 export { talkFailure, type TalkFailure } from './talk-failure';
 export { blockFriend, findConversation, readInboxPage, type InboxPage } from './talk-inbox';
+export { waitingCount } from './waiting-count';
 export {
   createConversationThread,
   mergeMessages,

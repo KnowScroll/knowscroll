@@ -1,10 +1,4 @@
-import {
-  Pressable,
-  type GestureResponderEvent,
-  type PressableProps,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { pressScale } from '@knowscroll/design-tokens';
 import { ownOpacity } from './own-opacity';
@@ -23,29 +17,42 @@ export interface PressScaleProps extends Omit<PressableProps, 'style'> {
 }
 
 /**
- * A `Pressable` that shrinks under the finger and comes back (Press). Under reduced motion it dims instead. Role,
- * name, focus and everything else are the caller's, exactly as on a `Pressable`.
+ * The same press for something that is not the `Pressable` itself: put `onPressIn` and `onPressOut` on the control and
+ * `pose` on the piece that shrinks.
  */
-export function PressScale({ row = false, style, onPressIn, onPressOut, ...pressable }: PressScaleProps) {
+export function usePress({ row = false, opacity = 1 }: { readonly row?: boolean; readonly opacity?: number } = {}) {
   const { reduced, timing } = useTalkMotion();
   const pressed = useSharedValue(0);
   const shrink = reduced ? 0 : 1 - (row ? pressScale.row : pressScale.control);
   const dim = reduced ? reducedDim : 0;
-  const opacity = ownOpacity(style);
   const pose = useAnimatedStyle(
     () => ({ opacity: opacity * (1 - dim * pressed.value), transform: [{ scale: 1 - shrink * pressed.value }] }),
     [dim, opacity, shrink],
   );
-  const to = (value: 0 | 1, tell: PressableProps['onPressIn']) => (event: GestureResponderEvent) => {
+  const to = (value: 0 | 1) => () => {
     pressed.value = withTiming(value, timing('press'));
-    tell?.(event);
   };
+  return { pose, onPressIn: to(1), onPressOut: to(0) };
+}
+
+/**
+ * A `Pressable` that shrinks under the finger and comes back (Press). Under reduced motion it dims instead. Role,
+ * name, focus and everything else are the caller's, exactly as on a `Pressable`.
+ */
+export function PressScale({ row = false, style, onPressIn, onPressOut, ...pressable }: PressScaleProps) {
+  const press = usePress({ row, opacity: ownOpacity(style) });
   return (
     <AnimatedPressable
       {...pressable}
-      onPressIn={to(1, onPressIn)}
-      onPressOut={to(0, onPressOut)}
-      style={[style, pose]}
+      onPressIn={(event) => {
+        press.onPressIn();
+        onPressIn?.(event);
+      }}
+      onPressOut={(event) => {
+        press.onPressOut();
+        onPressOut?.(event);
+      }}
+      style={[style, press.pose]}
     />
   );
 }

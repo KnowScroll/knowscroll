@@ -13,6 +13,7 @@ import { spacing } from '@knowscroll/design-tokens';
 import { DateCapsule, Text, useDisplay, useTalkTheme } from '@knowscroll/ui';
 import { useRecordingPaused } from '../../providers/use-recording-paused';
 import { ChallengeBlock } from './challenge-block';
+import { CHAT_HEADER_ROOM } from './chat-header';
 import { Arriving, ChatScroll, newestKey, OutgoingList, useArrivals, useOpenAt } from './chat-scroll';
 import { AwayDivider, ContentCard, firstAwayMessage, NewSinceLine, RemovedMessage, RunTime } from './message-views';
 import { rootOfCard, type ThreadRoot } from './start-thread-sheet';
@@ -75,7 +76,7 @@ export function MessageList({ state, controller, name, end, onReport, onReply, o
   const now = new Date();
   const awayFrom = firstAwayMessage(messages, state.awayAfterSequence);
   const newSinceFrom = firstAwayMessage(messages, state.newSinceSequence);
-  useOpenAt(end, jumper.rowOf, newSinceFrom);
+  useOpenAt(end, jumper.rowOf, newSinceFrom, CHAT_HEADER_ROOM);
   const jump = (sequence: number) =>
     void jumper.jump(sequence, { hasOlder: () => controller.getState().hasOlder, loadOlder: controller.loadOlder });
   const react = (message: AvailableTalkMessage, kind: MessageReactionKind, present: boolean) =>
@@ -86,6 +87,7 @@ export function MessageList({ state, controller, name, end, onReport, onReply, o
       newest={newestKey(messages, outgoing)}
       older={{ more: state.hasOlder, loading: state.loadingOlder, load: () => void controller.loadOlder() }}
       offline={state.offline}
+      under={CHAT_HEADER_ROOM}
       testID="conversation-messages"
     >
       {messages.length === 0 && outgoing.length === 0 ? (

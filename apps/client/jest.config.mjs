@@ -50,6 +50,7 @@ export default {
         '<rootDir>/platform/**/*.test.{ts,tsx}',
         '<rootDir>/providers/**/*.test.{ts,tsx}',
         '<rootDir>/theme/**/*.test.ts',
+        '<rootDir>/e2e/*.test.ts',
       ],
       testPathIgnorePatterns: ['/node_modules/', '\\.web\\.test\\.tsx?$'],
       setupFiles: ['<rootDir>/jest.setup.js'],

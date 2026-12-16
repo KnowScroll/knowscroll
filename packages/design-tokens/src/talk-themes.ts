@@ -13,7 +13,7 @@ export interface TalkTheme {
   readonly name: TalkThemeName;
   /**
    * Behind everything, from the top of the window to the bottom: one black in the dark, a morning sky in Daylight. Only
-   * `TalkGround` paints it. The first is the hardest to read on, so a contrast is judged against that one.
+   * `TalkGround` paints it, and `HeaderBand` fades to the first. The first is the hardest to read on, so a contrast is judged against that one.
    */
   readonly ground: readonly [top: string, middle: string, bottom: string];
   /** Text on the ground: titles, the last words of an unread chat. */
@@ -50,6 +50,8 @@ export interface TalkTheme {
   readonly capsule: { readonly fill: string; readonly edge: string; readonly text: string };
   /** The header, the message bar and the navigation: dark glass on the sky, white glass in Daylight. */
   readonly bar: { readonly fill: string; readonly edge: string; readonly text: string };
+  /** The panel beside a chat on a desktop. */
+  readonly panel: string;
   /** The text field, and Send. */
   readonly input: { readonly fill: string; readonly text: string; readonly placeholder: string; readonly edge: string };
   readonly send: { readonly fill: string; readonly glyph: string; readonly shadow: string };
@@ -108,6 +110,7 @@ export const talkThemes: Readonly<Record<TalkThemeName, TalkTheme>> = {
     quoteOnOwn: { bar: universe.paper, fill: 'rgba(2,3,8,0.28)', text: universe.paper },
     capsule: { fill: 'rgba(10,20,28,0.55)', edge: universe.glass.edge, text: 'rgba(255,253,242,0.85)' },
     bar: { fill: 'rgba(10,20,28,0.55)', edge: universe.glass.edge, text: universe.label },
+    panel: universe.paper,
     input: {
       fill: 'rgba(255,253,242,0.94)',
       text: universe.ink,
@@ -151,6 +154,7 @@ export const talkThemes: Readonly<Record<TalkThemeName, TalkTheme>> = {
     quoteOnOwn: { bar: universe.paper, fill: 'rgba(2,3,8,0.28)', text: universe.paper },
     capsule: { fill: 'rgba(255,255,255,0.7)', edge: '#FFFFFF', text: '#33459E' },
     bar: { fill: 'rgba(255,255,255,0.72)', edge: 'rgba(255,255,255,0.95)', text: universe.ink },
+    panel: 'rgba(255,255,255,0.9)',
     input: { fill: '#FFFFFF', text: universe.ink, placeholder: universe.ink2, edge: 'transparent' },
     send: { fill: universe.cobalt, glyph: universe.paper, shadow: cobaltShadow },
     pill: {

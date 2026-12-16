@@ -1,19 +1,20 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { ScrollView, Text } from 'react-native';
+import { ScrollView, StyleSheet, Text, type ViewStyle } from 'react-native';
 import { DisplayProvider } from '@knowscroll/ui';
 import { ChatScroll } from './chat-scroll';
 import { useFollowEnd } from './use-follow-end';
 
 const { scrollToEnd } = (ScrollView as unknown as { prototype: { scrollToEnd: jest.Mock } }).prototype;
 
-function Chat() {
+function Chat({ under }: { readonly under?: number }) {
   const end = useFollowEnd('one');
   return (
     <ChatScroll
       end={end}
       newest="1"
       older={{ more: false, loading: false, load: jest.fn() }}
-      offline={false}
+      offline
+      under={under}
       testID="chat"
     >
       <Text>hello</Text>
@@ -46,5 +47,28 @@ describe('the window of a chat', () => {
     await fireEvent.scroll(screen.getByTestId('chat'), scrolledTo(300));
     await lower();
     expect(scrollToEnd).not.toHaveBeenCalled();
+  });
+});
+
+describe('a chat under a see-through header', () => {
+  const draw = (under?: number) =>
+    render(
+      <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+        <Chat under={under} />
+      </DisplayProvider>,
+    );
+  /** Where the first message and the note about the connection start. */
+  const tops = () => ({
+    words: (StyleSheet.flatten(screen.getByTestId('chat').props['contentContainerStyle']) as ViewStyle).paddingTop,
+    note: (StyleSheet.flatten(screen.getByTestId('connection-place').props['style']) as ViewStyle).top,
+  });
+
+  it('starts its messages and the note about the connection below the header', async () => {
+    await draw();
+    const plain = tops();
+    await screen.unmount();
+    await draw(110);
+    expect(tops()).toEqual({ words: 110, note: 110 });
+    expect(plain).toEqual({ words: 16, note: 10 });
   });
 });

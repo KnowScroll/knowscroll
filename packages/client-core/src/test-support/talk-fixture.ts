@@ -50,6 +50,8 @@ export function talkServer() {
   let availability: Body = { state: 'unknown' };
   let tokenCounter = 0;
   let invitation: { readonly name: string } | undefined;
+  let universeShared = false;
+  let joined: { readonly name: string } | undefined;
   const invitationAnswers: unknown[] = [];
   const token = () => `kssh_${String(++tokenCounter).padStart(43, 'T')}`;
 
@@ -329,8 +331,23 @@ export function talkServer() {
           status: 'ready',
           limit: body['limit'],
           viewRevision: 1,
-          items:
-            invitation === undefined
+          items: [
+            ...(joined === undefined
+              ? []
+              : [
+                  {
+                    thread: createdThread,
+                    name: joined.name,
+                    root: { status: 'unavailable', target: { assetId: id(501), assetRevision: 1 } },
+                    state: 'joined',
+                    ownPersonId: me.personId,
+                    people: [peer],
+                    latestMessageSequence: 0,
+                    own: { readThroughSequence: 0, muted: false },
+                    lastActivityAt: '2026-10-25T08:00:00.000Z',
+                  },
+                ]),
+            ...(invitation === undefined
               ? []
               : [
                   {
@@ -348,7 +365,8 @@ export function talkServer() {
                     own: { readThroughSequence: 0, muted: false },
                     lastActivityAt: '2026-10-24T08:00:00.000Z',
                   },
-                ],
+                ]),
+          ],
         };
       case '/v1/social/threads/respond':
         invitationAnswers.push(body['response']);
@@ -412,6 +430,22 @@ export function talkServer() {
           status: 'available',
           pair: { state: 'friends', peer, pairRevision: 3, availability: { state: 'unknown' } },
         };
+      case '/v1/social/visits/read': {
+        const answer = {
+          version: 'sharing.v1',
+          scope: scopeEnvelope,
+          target: body['target'],
+          capabilities: body['capabilities'],
+        };
+        if (!universeShared) return { ...answer, status: 'unavailable' };
+        return {
+          ...answer,
+          status: 'available',
+          owner: peer,
+          authority: { pairRevision: 3, publishedProjectionRevision: 1 },
+          projection: { presentation: 'list.v1', systems: [] },
+        };
+      }
       case '/v1/social/friends/block':
         closed = true;
         return {
@@ -522,6 +556,14 @@ export function talkServer() {
     /** The peer invites the person to a thread; Talk lists it as a card until it is answered. */
     inviteToThread(name: string) {
       invitation = { name };
+    },
+    /** Both are in this thread already; Talk lists it. */
+    bothInThread(name: string) {
+      joined = { name };
+    },
+    /** The peer lets this person visit their universe; without it a visit is refused. */
+    peerSharesUniverse() {
+      universeShared = true;
     },
     /** What the person answered to invitations, in order. */
     invitationAnswers: () => [...invitationAnswers],

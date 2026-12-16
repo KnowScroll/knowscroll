@@ -21,8 +21,11 @@ export interface FollowEnd {
   readonly follow: () => void;
   /** Whether the person is reading the latest now. */
   readonly atEnd: () => boolean;
-  /** Opens the chat on this row when it and what follows do not fit the window; otherwise the chat opens at its end. */
-  readonly openAt: (row: HostInstance) => void;
+  /**
+   * Opens the chat on this row when it and what follows do not fit the window; otherwise the chat opens at its end.
+   * `under` is how much of the top a see-through header covers.
+   */
+  readonly openAt: (row: HostInstance, under: number) => void;
 }
 
 /**
@@ -52,13 +55,14 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
         nearEnd.current = true;
       },
       atEnd: () => nearEnd.current,
-      openAt: (row) => {
+      openAt: (row, under) => {
         const scroll = ref.current;
         if (scroll === null) return;
         if (Platform.OS === 'web') {
           // Read at once, before the first paint, so the chat is never seen at its end first.
           const list = scroll.getScrollableNode() as unknown as HTMLElement;
-          const top = (row as unknown as HTMLElement).getBoundingClientRect().top - list.getBoundingClientRect().top;
+          const at = (row as unknown as HTMLElement).getBoundingClientRect().top - list.getBoundingClientRect().top;
+          const top = at - under;
           if (list.scrollTop + top >= list.scrollHeight - list.clientHeight) return;
           nearEnd.current = false;
           list.scrollTop += top;
@@ -69,7 +73,7 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
         row.measureLayout(
           inner,
           // A place past the end stops at the end, and the scroll that follows says where the reader is.
-          (_x, y) => scroll.scrollTo({ y, animated: false }),
+          (_x, y) => scroll.scrollTo({ y: Math.max(0, y - under), animated: false }),
           () => undefined,
         );
       },

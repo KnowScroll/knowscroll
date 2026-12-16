@@ -42,8 +42,16 @@ interface Stored {
   author: Who;
   recordedAt: string;
   text: string;
+  /** A shared Reel or Scroll; its words are then the note. */
+  shared?: SharedWork;
   replyTo: number | null;
   reactions: { kind: string; by: Who }[];
+}
+
+export interface SharedWork {
+  readonly kind: 'reel' | 'scroll';
+  readonly title: string;
+  readonly assetId: string;
 }
 
 const KINDS = ['spark', 'mind_blown', 'ha', 'heart', 'question'];
@@ -67,6 +75,15 @@ export function pairWorld() {
     sharing.asha.shared && sharing.ravi.shared ? { peerRead: { throughSequence: sharedThrough[other(who)] } } : {};
   const find = (sequence: number) => messages.find((message) => message.sequence === sequence)!;
 
+  /** Threads both are in, for Talk's list and "Shared here". */
+  const threads: { name: string; root: SharedWork; unread: number }[] = [];
+  let universeShared = false;
+
+  const contentOf = ({ kind, title, assetId }: SharedWork) => ({
+    status: 'available',
+    target: { assetId, assetRevision: 1 },
+    metadata: { kind, title, summary: 'An authored summary.', language: 'en' },
+  });
   const quoteOf = (sequence: number) => {
     const original = find(sequence);
     return {
@@ -98,13 +115,20 @@ export function pairWorld() {
                 ];
           }),
         }),
-    body: { kind: 'text', text: message.text },
+    body:
+      message.shared === undefined
+        ? { kind: 'text', text: message.text }
+        : {
+            kind: 'content',
+            content: contentOf(message.shared),
+            ...(message.text === '' ? {} : { note: message.text }),
+          },
   });
 
   const world = {
     messages,
     /** A message by `who`, `minutesAgo` minutes ago, optionally answering the one with this sequence. */
-    say(who: Who, text: string, options: { replyTo?: number; minutesAgo?: number } = {}) {
+    say(who: Who, text: string, options: { replyTo?: number; minutesAgo?: number; shared?: SharedWork } = {}) {
       const sequence = messages.length + 1;
       messages.push({
         sequence,
@@ -113,6 +137,7 @@ export function pairWorld() {
         author: who,
         recordedAt: new Date(Date.now() - (options.minutesAgo ?? 0) * 60_000).toISOString(),
         text,
+        ...(options.shared === undefined ? {} : { shared: options.shared }),
         replyTo: options.replyTo ?? null,
         reactions: [],
       });
@@ -127,6 +152,14 @@ export function pairWorld() {
         : message.reactions.filter((reaction) => !(reaction.kind === kind && reaction.by === who));
       message.changeSequence = ++changes;
       return true;
+    },
+    /** Both are in this thread, about this work. */
+    inThread(name: string, root: SharedWork, unread = 0) {
+      threads.push({ name, root, unread });
+    },
+    /** Each lets the other visit their universe; without it a visit is refused. */
+    shareUniverses() {
+      universeShared = true;
     },
     /** Turns a person's own SEEN switch on or off, as their Account page would. */
     setSeen(who: Who, shared: boolean) {
@@ -316,7 +349,34 @@ export function pairWorld() {
                 status: 'ready',
                 limit: body['limit'],
                 viewRevision: 1,
-                items: [],
+                items: threads.map(({ name, root, unread }, n) => ({
+                  thread: { threadId: id(400 + n), membershipId: id(420 + n), membershipRevision: 1 },
+                  name,
+                  root: contentOf(root),
+                  state: 'joined',
+                  ownPersonId: people[who].personId,
+                  people: [people[other(who)]],
+                  latestMessageSequence: unread,
+                  own: { readThroughSequence: 0, muted: false },
+                  lastActivityAt: new Date(Date.now() - 86_400_000).toISOString(),
+                })),
+              },
+            };
+          case '/v1/social/visits/read':
+            return {
+              json: {
+                version: 'sharing.v1',
+                scope,
+                target: body['target'],
+                capabilities: body['capabilities'],
+                ...(universeShared
+                  ? {
+                      status: 'available',
+                      owner: people[other(who)],
+                      authority: { pairRevision: 3, publishedProjectionRevision: 1 },
+                      projection: { presentation: 'list.v1', systems: [] },
+                    }
+                  : { status: 'unavailable' }),
               },
             };
           case '/v1/privacy/recording/read':

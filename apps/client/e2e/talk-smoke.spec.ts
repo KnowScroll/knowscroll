@@ -177,19 +177,20 @@ test('a content thread keeps Talk’s list as its first column, grouped, with th
   expect(await seriousViolations(page)).toEqual([]);
 });
 
-test('a conversation on a desktop has the "In this chat" rail: what was shared, and a thread to start from it', async ({
+test('a conversation on a desktop has the "In this chat" panel: what was shared, and a thread to start from it', async ({
   page,
 }) => {
   await talkFixture(page, { width: 1440, height: 900 }, { sharedCard: true, listThread: true });
   await page.goto(conversationAddress);
   const rail = page.getByRole('complementary', { name: 'In this chat' });
-  await expect(rail.getByText('SHARED HERE · 1')).toBeVisible();
+  await expect(rail.getByRole('heading', { name: 'Shared here' })).toBeVisible();
   await expect(rail.getByText('CI why the Moon and Sun make tides')).toBeVisible();
-  await expect(rail.getByRole('button', { name: 'Start a thread from this' })).toBeVisible();
-  await expect(rail.getByRole('button', { name: /^Visit Ravi fixture/ })).toBeVisible();
+  await expect(rail.getByRole('button', { name: 'Start a thread' })).toBeVisible();
+  // Ravi does not share his universe with this person, so nothing offers a visit.
+  await expect(rail.getByRole('button', { name: /^Visit Ravi fixture/ })).toHaveCount(0);
   await shot(page, 'dm-1440-rail');
   expect(await seriousViolations(page)).toEqual([]);
-  await rail.getByRole('button', { name: 'Start a thread from this' }).click();
+  await rail.getByRole('button', { name: 'Start a thread' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 
@@ -239,7 +240,7 @@ test('at 1024 px the chat keeps its room: a thread has no list column and a conv
   await shot(page, 'dm-1024-no-rail');
 });
 
-test('at 1280 px a thread has the list column and a conversation the rail, each chat wide enough to read', async ({
+test('a thread has the list column from 1280 px and a conversation the panel from 1296, each chat wide enough to read', async ({
   page,
 }) => {
   await talkFixture(page, { width: 1280, height: 800 }, { sharedCard: true, listThread: true });
@@ -247,6 +248,8 @@ test('at 1280 px a thread has the list column and a conversation the rail, each 
   await expect(page.getByRole('complementary', { name: 'Conversations' })).toBeVisible();
   const threadChat = await page.getByRole('region', { name: 'Conversation' }).boundingBox();
   expect(threadChat!.width).toBeGreaterThanOrEqual(360);
+  // The panel beside a conversation is wider than it was, so it stands there from 1296 px (D-505).
+  await page.setViewportSize({ width: 1320, height: 800 });
   await page.goto(conversationAddress);
   await expect(page.getByRole('complementary', { name: 'In this chat' })).toBeVisible();
   const rail = await page.getByRole('complementary', { name: 'In this chat' }).boundingBox();

@@ -46,6 +46,7 @@ import {
 } from '@knowscroll/ui';
 import { useDocumentTitle } from '../../platform/document-title';
 import { first } from './gallery-params';
+import { HeaderAndCard } from './talk-gallery-chat';
 
 /** Marker the web smoke looks for; it is never in a production export. */
 export const talkGalleryMarker = 'ks-talk-gallery';
@@ -368,7 +369,7 @@ export function TalkGalleryScreen() {
   const params = useLocalSearchParams();
   const [reduced, setReduced] = useState(first(params.motion) === 'reduce');
   return (
-    <DisplayProvider value={{ reducedMotion: reduced }}>
+    <DisplayProvider value={{ reducedMotion: reduced, ...(first(params.scale) === '2' ? { textScale: 2 } : {}) }}>
       <ScrollView
         testID={talkGalleryMarker}
         contentContainerStyle={[
@@ -386,6 +387,9 @@ export function TalkGalleryScreen() {
           ))}
         </Section>
         <Grounds />
+        <Section title="Header and name card">
+          <HeaderAndCard />
+        </Section>
         <Messages />
         <Reactions />
         <People />

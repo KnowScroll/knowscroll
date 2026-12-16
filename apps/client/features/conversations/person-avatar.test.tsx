@@ -22,6 +22,14 @@ describe('PersonAvatar', () => {
     expect(screen.queryByText('R')).toBeNull();
   });
 
+  it('has a letter that grows with a large face, and the usual one in a small face', async () => {
+    const letter = () => screen.getByText('R', { includeHiddenElements: true });
+    const view = await render(<PersonAvatar person={ravi} size={100} />);
+    expect(letter()).toHaveStyle({ fontSize: 42 });
+    await view.rerender(<PersonAvatar person={ravi} size={44} />);
+    expect(letter()).toHaveStyle({ fontSize: 15 });
+  });
+
   it('takes the first letter as a person reads it', () => {
     expect(initialOf('  éva')).toBe('É');
     expect(initialOf('')).toBe('?');
