@@ -98,14 +98,27 @@ describe('the search of Talk', () => {
     expect(search.getState()).toMatchObject({ phase: 'ready', words: 'tides', hits: [] });
   });
 
-  it('never shows an answer to older words', async () => {
+  it('asks one thing at a time, and never shows an answer to older words', async () => {
     const { asked, search, type } = setup();
     await type('tide');
+    await type('mo');
     await type('moon');
-    await asked[1]!.answer({ items: [hit(2, 'the moon')] });
+    expect(asked.map((one) => one.words)).toEqual(['tide']);
     await asked[0]!.answer({ items: [hit(1, 'the tide')] });
+    expect(search.getState()).toMatchObject({ phase: 'searching', hits: [] });
+    // What was typed in between is not asked for any more.
+    expect(asked.map((one) => one.words)).toEqual(['tide', 'moon']);
+    await asked[1]!.answer({ items: [hit(2, 'the moon')] });
     expect(search.getState()).toMatchObject({ words: 'moon' });
     expect(search.getState().hits.map((one) => one.excerpt)).toEqual(['the moon']);
+  });
+
+  it('doesn’t wait forever for an answer that got lost', async () => {
+    const { asked, type } = setup();
+    await type('tide');
+    await type('moon');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(asked.map((one) => one.words)).toEqual(['tide', 'moon']);
   });
 
   it('is empty again when the field is, whatever is still on its way', async () => {

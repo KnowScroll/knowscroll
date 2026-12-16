@@ -66,10 +66,12 @@ export const talkSearchStore: TalkSearchStore = {
   find(scope, query) {
     const { accountId, patterns, within, after } = query;
     const inPlace = within === undefined ? sql`true` : sql`own.conversation_id = ${within}::uuid`;
+    // The cursor has the moment in milliseconds, so messages are put in order by that, and by their id within one.
+    const moment = sql`date_trunc('milliseconds', message.recorded_at)`;
     const older =
       after === undefined
         ? sql`true`
-        : sql`(message.recorded_at, message.message_id) < (${new Date(after.recordedMs)}::timestamptz, ${after.messageId}::uuid)`;
+        : sql`(${moment}, message.message_id) < (${new Date(after.recordedMs)}::timestamptz, ${after.messageId}::uuid)`;
     return withTimeLimit(scope, query.limitMs, async () => {
       const found = await sql<HitColumns>`
         with own as materialized (
@@ -120,7 +122,7 @@ export const talkSearchStore: TalkSearchStore = {
         join social.messages message on message.conversation_id = open_place.conversation_id
         join social.profiles author on author.account_id = message.author_account_id
         where coalesce(message.body_text, message.note) ilike all (${[...patterns]}::text[]) and ${older}
-        order by message.recorded_at desc, message.message_id desc
+        order by ${moment} desc, message.message_id desc
         limit ${query.limit}`.execute(transactionOf(scope));
       return found.rows.map(rowOf);
     });

@@ -246,16 +246,21 @@ describe('direct conversations (real PostgreSQL)', () => {
       }
       expect(older).toEqual(Array.from({ length: 12 }, (_, index) => index + 1));
 
-      // And back towards now from the oldest page, without a hole, until the page that has the newest message.
-      const oldest = historyCursorOf(aRef, 9);
+      // And back towards now from the oldest page, without a hole, until the page that has the newest message. That one is a
+      // full page as well, so it can begin with messages of the page before it.
+      const pageAt = async (cursor: string) => unwrap(await history(a, aRef, cursor, 8));
       const up: number[] = [];
-      for (let cursor: string | undefined = oldest; cursor !== undefined;) {
-        const page = unwrap(await history(a, aRef, cursor, 8));
+      let cursor: string | undefined = historyCursorOf(aRef, 9);
+      while (cursor !== undefined) {
+        const page = await pageAt(cursor);
         if (page.status !== 'ready') throw new Error('CI history');
         up.push(...page.messages.map((message) => message.sequence));
         cursor = page.newer;
       }
-      expect(up).toEqual(Array.from({ length: 20 }, (_, index) => index + 1));
+      expect(up).toEqual([
+        ...Array.from({ length: 16 }, (_, n) => n + 1),
+        ...Array.from({ length: 8 }, (_, n) => n + 13),
+      ]);
 
       // Catch up from the snapshot's cursor, in pages of three.
       unwrap(await send(b, bRef, text('after snapshot 1')));
