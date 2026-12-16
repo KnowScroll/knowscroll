@@ -49,6 +49,7 @@ import { first } from './gallery-params';
 import { Banners } from './talk-gallery-banner';
 import { CardBoxAndMenu, HeaderAndCard } from './talk-gallery-chat';
 import { ListRows } from './talk-gallery-list';
+import { Threads } from './talk-gallery-thread';
 import { FriendTypes } from './talk-gallery-typing';
 
 /** Marker the web smoke looks for; it is never in a production export. */
@@ -401,6 +402,9 @@ export function TalkGalleryScreen() {
         </Section>
         <Section title="Header and name card">
           <HeaderAndCard />
+        </Section>
+        <Section title="A thread’s header and card">
+          <Threads />
         </Section>
         <Section title="Shared card, message box and its +">
           <CardBoxAndMenu />

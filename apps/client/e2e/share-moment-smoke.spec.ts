@@ -6,6 +6,7 @@ import seasons from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
 import { anchorIsMoment, momentOf, type ScrollDocumentV2 } from '@knowscroll/scroll-model';
 import { encounterFixture, id, readCover } from './encounter-fixture';
 import { openParty, partyWorld } from './thread-party-fixture';
+import { nextPart } from './thread-screen-page';
 
 /**
  * Share a moment (V3 G5, D-292, D-293) in the production export over labelled HTTP fixtures (no backend): the dock's Share of a
@@ -152,20 +153,8 @@ for (const viewport of viewports) {
         },
       });
     });
-    if (viewport.width < 768) {
-      await page.getByTestId('thread-series-button').click();
-      const sheet = page.getByRole('dialog', { name: 'A SERIES · 3 PARTS' });
-      await expect(sheet).toBeVisible();
-      await page.waitForTimeout(450);
-      await sheet.getByRole('button', { name: /^Part 1, CI part 1/ }).click();
-      await page.getByRole('button', { name: 'Read', exact: true }).click();
-    } else {
-      await page
-        .getByRole('region', { name: 'Thread' })
-        .getByRole('button', { name: /^Part 1, CI part 1/ })
-        .click();
-      await page.getByRole('button', { name: 'Read this Scroll' }).click();
-    }
+    await expect(nextPart(page)).toHaveAccessibleName('Read Part 1');
+    await nextPart(page).click();
     await expect(page.getByTestId('folio-scroller')).toBeVisible();
     const share = dockShare(page);
     await expect(share).toBeEnabled();

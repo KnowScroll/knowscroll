@@ -2,13 +2,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { talkFixture, thread } from './talk-fixture';
+import { nextPart, openThreadCard, partOpener, playing, threadPanel } from './thread-screen-page';
 
 const playableVideo = readFileSync(join(__dirname, 'fixtures', 'blue-60s.webm'));
 
 /**
- * T3 on a phone (#481): over labelled HTTP fixtures a content thread keeps most of the screen for the
- * conversation, pulls its parts down from a 72 px header as a sheet that Back closes first, and dates
- * and times the messages. No backend.
+ * A thread on a phone (#481, D-509): over labelled HTTP fixtures the messages keep nearly the whole screen under the worlds
+ * and the name, the card behind them closes with Back before the thread is left, a Reel plays under the header, and the
+ * messages are dated and timed. No backend.
  */
 const threadAddress = `/threads/${thread.threadId}?m=${thread.membershipId}&r=1`;
 const PHONE = { width: 390, height: 844 };
@@ -19,117 +20,90 @@ async function box(page: Page, locator: ReturnType<Page['locator']>) {
   return found;
 }
 
-test('on a phone the conversation keeps at least 60 percent of the screen beside the header and the docked player', async ({
-  page,
-}) => {
+test('on a phone the messages keep the screen: they run from the top of it to the message box', async ({ page }) => {
   await talkFixture(page, PHONE);
   await page.goto(threadAddress);
   await expect(page.getByRole('heading', { level: 1, name: 'CI series' })).toBeVisible();
-  const dock = page.getByTestId('thread-dock');
-  await expect(dock).toBeVisible();
-
-  const header = await box(page, page.getByTestId('thread-header'));
-  const dockBox = await box(page, dock);
+  const header = await box(page, page.getByTestId('chat-name'));
   const messages = await box(page, page.getByTestId('thread-messages'));
-  const conversation = await box(page, page.getByRole('region', { name: 'Conversation' }));
-
-  expect(header.height).toBeLessThanOrEqual(72 + 1);
-  expect(dockBox.height).toBeGreaterThanOrEqual(56);
-  expect(dockBox.height).toBeLessThanOrEqual(57 + 1);
-  // The messages alone, and the whole conversation (messages, asks, message box), as shares of the screen.
-  const messagesShare = messages.height / PHONE.height;
-  const conversationShare = conversation.height / PHONE.height;
-  // eslint-disable-next-line no-console -- the measurement is the evidence the slice reports
-  console.log(
-    `thread at 390x844: header ${String(header.height)} px, dock ${String(dockBox.height)} px, messages ${String(messages.height)} px (${(messagesShare * 100).toFixed(1)} %), conversation region ${String(conversation.height)} px (${(conversationShare * 100).toFixed(1)} %)`,
-  );
-  expect(messagesShare).toBeGreaterThanOrEqual(0.6);
-  expect(conversationShare).toBeGreaterThanOrEqual(0.6);
+  expect(messages.y).toBeLessThanOrEqual(1);
+  expect(messages.height / PHONE.height).toBeGreaterThanOrEqual(0.8);
+  // The worlds and the name stand over them, in the middle and within the header's room.
+  expect(header.y + header.height).toBeLessThanOrEqual(110);
+  expect(Math.abs(header.x + header.width / 2 - PHONE.width / 2)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: process.env['KS_SHOTS'] ? `${process.env['KS_SHOTS']}/thread-390.png` : undefined });
 });
 
-test('the Series sheet hangs from the header, closes with Back before the thread is left, and picking a part closes it', async ({
+test('the thread card closes with Back before the thread is left, gives the name its focus again, and a part closes it', async ({
   page,
 }) => {
   await talkFixture(page, PHONE);
   await page.goto(threadAddress);
-  await expect(page.getByRole('heading', { level: 1, name: 'CI series' })).toBeVisible();
-  const series = page.getByTestId('thread-series-button');
-  await series.click();
-  const sheet = page.getByRole('dialog', { name: 'A SERIES · 3 PARTS' });
-  await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole('button', { name: /^Part 1, CI part 1/ })).toBeVisible();
-  await expect(sheet.getByRole('button', { name: /^Part 3, CI part 3/ })).toBeVisible();
-  if (process.env['KS_SHOTS']) {
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: `${process.env['KS_SHOTS']}/thread-390-series.png` });
-  }
+  const name = page.getByRole('button', { name: 'Open the thread card' });
+  const card = await openThreadCard(page);
+  await expect(partOpener(card, 1)).toHaveAccessibleName(/^Part 1 · CI part 1\. /);
+  await expect(partOpener(card, 3)).toBeAttached();
 
-  // Browser Back closes the sheet and leaves the thread where it was.
+  // Browser Back closes the card and leaves the thread where it was.
   await page.goBack();
-  await expect(sheet).toHaveCount(0);
+  await expect(card).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'CI series' })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(`/threads/${thread.threadId}`);
 
-  // Esc and Close do the same; choosing a part moves this device's own place and closes the sheet.
-  await series.click();
-  await expect(sheet).toBeVisible();
+  // Esc does the same, and the name has the focus again.
+  await openThreadCard(page);
   await page.keyboard.press('Escape');
-  await expect(sheet).toHaveCount(0);
-  await series.click();
-  await sheet.getByRole('button', { name: /^Part 2, CI part 2/ }).click();
-  await expect(sheet).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Open Part 2 of 3, CI part 2/ })).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await expect(name).toBeFocused();
+
+  await openThreadCard(page);
+  await partOpener(card, 2).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByTestId('thread-player')).toContainText('CI part 2');
 });
 
-test('arrow keys in the Series sheet move the selection and leave the sheet open', async ({ page }) => {
-  await talkFixture(page, PHONE);
-  await page.goto(threadAddress);
-  await page.getByTestId('thread-series-button').click();
-  const sheet = page.getByRole('dialog', { name: 'A SERIES · 3 PARTS' });
-  const part = (number: number) => sheet.getByRole('button', { name: new RegExp(`^Part ${String(number)},`) });
-  await part(1).focus();
-  await page.keyboard.press('ArrowDown');
-  await expect(sheet).toBeVisible();
-  await expect(part(2)).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('ArrowUp');
-  await expect(sheet).toBeVisible();
-  await expect(part(1)).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('ArrowDown');
-  await part(2).press('Enter');
-  await expect(sheet).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Open Part 2 of 3, CI part 2/ })).toBeVisible();
-});
-
-test('resizing to a desktop with the Series sheet open does not leave the player paused', async ({ page }) => {
+test('a window that grows to a desktop with the card open closes it, and the player plays', async ({ page }) => {
   await talkFixture(page, PHONE);
   await page.route('**/media/talk-fixture', (route) =>
     route.fulfill({ status: 200, contentType: 'video/webm', body: playableVideo }),
   );
   await page.goto(threadAddress);
-  await page.getByTestId('thread-series-button').click();
-  await expect(page.getByRole('dialog', { name: 'A SERIES · 3 PARTS' })).toBeVisible();
+  await openThreadCard(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Watch', exact: true }).click();
-  await expect(page.locator('video')).toHaveCount(1);
-  const playing = () => page.locator('video').evaluate((node) => !(node as HTMLVideoElement).paused);
-  if (!(await playing())) await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect.poll(playing).toBe(true);
+  await expect(threadPanel(page)).toBeVisible();
+  await nextPart(page).click();
+  await playing(page);
 });
 
-test('pressing the dock opens the player in place, and folding docks it again', async ({ page }) => {
-  await talkFixture(page, PHONE);
+test('a Reel plays under the header once Watch was pressed; it folds, opens again and is put away', async ({
+  page,
+}) => {
+  const { calls } = await talkFixture(page, PHONE);
+  await page.route('**/media/talk-fixture', (route) =>
+    route.fulfill({ status: 200, contentType: 'video/webm', body: playableVideo }),
+  );
   await page.goto(threadAddress);
-  const dock = page.getByTestId('thread-dock');
-  await expect(dock).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Watch', exact: true })).toBeHidden();
-  await page.getByRole('button', { name: /^Open Part 1 of 3, CI part 1/ }).click();
-  await expect(dock).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Watch', exact: true })).toBeVisible();
-  if (process.env['KS_SHOTS']) await page.screenshot({ path: `${process.env['KS_SHOTS']}/thread-390-open.png` });
-  await page.getByRole('button', { name: 'Fold the player' }).click();
-  await expect(dock).toBeVisible();
+  const opened = () => calls.filter((call) => call.path === '/v1/experience/open').length;
+  const player = page.getByTestId('thread-player');
+  await expect(nextPart(page)).toBeVisible();
+  await expect(player).toHaveCount(0);
+  expect(opened()).toBe(0);
+  await nextPart(page).click();
+  await playing(page);
+  // While it plays there is nothing for the round button to open.
+  await expect(nextPart(page)).toHaveCount(0);
+  const paused = () => page.locator('video').evaluate((node) => (node as HTMLVideoElement).paused);
+  await player.getByRole('button', { name: 'Fold the player' }).click();
+  await expect.poll(paused).toBe(true);
+  const folded = await box(page, player);
+  expect(folded.height).toBeLessThanOrEqual(72);
+  await player.getByRole('button', { name: 'Open the player' }).click();
+  await expect(page.locator('video')).toBeVisible();
+  await player.getByRole('button', { name: 'Put the player away' }).click();
+  await expect(player).toHaveCount(0);
+  await expect(nextPart(page)).toBeVisible();
+  expect(opened()).toBe(1);
 });
 
 test('messages are dated by day and timed by run, and nobody is shown watching or on a part', async ({ page }) => {
@@ -141,27 +115,24 @@ test('messages are dated by day and timed by run, and nobody is shown watching o
   for (const time of await times.allTextContents()) expect(time).toMatch(/\d{1,2}:\d{2}/);
   // One capsule for the day, in words with the weekday (T3: "Sat 24 Oct"; the fixture's messages are all of one October day, long past).
   await expect(page.getByRole('heading', { name: /^[A-Za-z]{3},? \d{1,2} Oct( 2026)?$/ })).toHaveCount(1);
-  // Nothing in the page says where anyone else is; the Series sheet, too, only names the parts and the people.
+  // Nobody in this fixture shares a place: neither the page nor the card says where anyone is.
   const nobodyPlaced = /watching|(?:is|are) on part/i;
   expect(await page.locator('body').innerText()).not.toMatch(nobodyPlaced);
-  await page.getByTestId('thread-series-button').click();
-  await expect(page.getByRole('dialog', { name: 'A SERIES · 3 PARTS' })).toBeVisible();
-  expect(await page.getByRole('dialog', { name: 'A SERIES · 3 PARTS' }).innerText()).not.toMatch(nobodyPlaced);
+  const card = await openThreadCard(page);
+  expect(await card.innerText()).not.toMatch(nobodyPlaced);
 });
 
-test('on a desktop the series panel sits beside the conversation with the parts, the player and the people', async ({
-  page,
-}) => {
+test('on a desktop the card lies beside the conversation with the parts and the people', async ({ page }) => {
   await talkFixture(page, { width: 1440, height: 900 });
   await page.goto(threadAddress);
-  const panel = page.getByRole('region', { name: 'Thread' });
+  const panel = threadPanel(page);
   const talk = page.getByRole('region', { name: 'Conversation' });
   await expect(page.getByRole('heading', { level: 1, name: 'CI series' })).toBeVisible();
-  await expect(panel.getByRole('button', { name: /^Part 1, CI part 1/ })).toBeVisible();
-  await expect(panel.getByRole('button', { name: /^Part 3, CI part 3/ })).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Watch', exact: true })).toBeVisible();
+  await expect(partOpener(panel, 1)).toBeVisible();
+  await expect(partOpener(panel, 3)).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Watch Part 2', exact: true })).toBeVisible();
   await expect(panel.getByText('Ravi fixture')).toBeVisible();
-  await expect(page.getByTestId('thread-series-button')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Open the thread card' })).toHaveCount(0);
   const left = await box(page, talk);
   const right = await box(page, panel);
   expect(left.x + left.width).toBeLessThanOrEqual(right.x + 1);

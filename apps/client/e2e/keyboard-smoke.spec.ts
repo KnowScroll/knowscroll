@@ -4,6 +4,7 @@ import { signedInAccount } from './account-fixture';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { encounterFixture } from './encounter-fixture';
 import { talkFixture, thread } from './talk-fixture';
+import { partOpener, threadPanel } from './thread-screen-page';
 
 /**
  * Keyboard-only use of the production export over labelled HTTP fixtures: every stop of the Tab
@@ -142,7 +143,7 @@ test('the Universe by keyboard: every stop draws focus, Enter on a place opens i
   await expect(page.getByRole('heading', { level: 1, name: 'CI system 0', exact: true })).toHaveCount(0);
 });
 
-test('Talk by keyboard: Tab reaches the episodes, the arrows move between them, the message box is last before the rail', async ({
+test('Talk by keyboard: Tab reaches the next part, the message box and then the thread card with its parts', async ({
   page,
 }) => {
   await talkFixture(page, { width: 1440, height: 900 });
@@ -151,22 +152,17 @@ test('Talk by keyboard: Tab reaches the episodes, the arrows move between them, 
   const stops = await focusStops(page, 40);
   expect(unseen(stops), 'Thread: stops that draw no focus').toEqual([]);
   const names = stops.map((stop) => stop.name);
-  expect(names.indexOf('Thread options')).toBeGreaterThan(-1);
-  expect(names.indexOf('Thread options')).toBeLessThan(names.findIndex((name) => /^Message/.test(name)));
+  const order = [/^Watch Part 2$/, /^Message/, /^Mute this thread$/, /^Part 1 · /, /^Part 3 · /, /^Leave thread$/].map(
+    (name) => names.findIndex((stop) => name.test(stop)),
+  );
+  expect(order, names.join(' | ')).toEqual(order.toSorted((a, b) => a - b));
+  expect(order[0]).toBeGreaterThan(-1);
   expect(names.at(-1)).toBe('Account and settings');
 
-  // Part 1 is open to begin with; the right arrow in the episode list opens Part 2 and the left arrow Part 1 again.
-  const part = (number: number) =>
-    page.getByTestId('episode-navigator').getByRole('button', { name: new RegExp(`part ${String(number)}`, 'i') });
-  await expect(part(1)).toHaveAttribute('aria-pressed', 'true');
-  await expect(part(2)).toHaveAttribute('aria-pressed', 'false');
-  await part(1).focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(part(2)).toHaveAttribute('aria-pressed', 'true');
-  await expect(part(1)).toHaveAttribute('aria-pressed', 'false');
-  await page.keyboard.press('ArrowLeft');
-  await expect(part(1)).toHaveAttribute('aria-pressed', 'true');
-  await expect(part(2)).toHaveAttribute('aria-pressed', 'false');
+  // Enter on a part opens it in the thread's player.
+  await partOpener(threadPanel(page), 3).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('thread-player')).toContainText('CI part 3');
 });
 
 test('Privacy by keyboard on a desktop: the recording switch is a switch, and the destructive step asks for an acknowledgement first', async ({

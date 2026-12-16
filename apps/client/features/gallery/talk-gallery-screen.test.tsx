@@ -22,7 +22,7 @@ describe('the Talk gallery', () => {
 
   it('shows Talk’s two grounds with a chat on each, and what a message can look like there', async () => {
     await render(<TalkGalleryScreen />);
-    expect(screen.getAllByTestId('talk-ground', { includeHiddenElements: true })).toHaveLength(13);
+    expect(screen.getAllByTestId('talk-ground', { includeHiddenElements: true })).toHaveLength(17);
     for (const name of ['sky', 'daylight']) {
       expect(screen.getByTestId(`talk-gallery-${name}`)).toBeOnTheScreen();
       expect(screen.getByTestId(`talk-gallery-messages-${name}`)).toBeOnTheScreen();
@@ -74,6 +74,18 @@ describe('the Talk gallery', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Open Ravi Menon’s card' }));
     expect(await screen.findByText('@gallery.ravi')).toBeOnTheScreen();
     expect(screen.getByText('Thread · you, Ravi Menon and Meera Iyer')).toBeOnTheScreen();
+  });
+
+  it('has a thread’s header on both grounds, with the card behind it', async () => {
+    placeViews();
+    mockParams = { motion: 'reduce' };
+    await render(<TalkGalleryScreen />);
+    for (const ground of ['sky', 'daylight'])
+      for (const kind of ['series', 'long'])
+        expect(screen.getByTestId(`talk-gallery-thread-${kind}-${ground}`)).toBeOnTheScreen();
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Open the thread card' })[0]!);
+    expect(await screen.findByText('Next for you · Ravi Menon is on it')).toBeOnTheScreen();
+    for (const words of ['Call it', 'Called', 'Revealed']) expect(screen.getByText(words)).toBeOnTheScreen();
   });
 
   it('opens the menu of a message box’s +', async () => {

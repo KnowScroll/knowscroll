@@ -1,4 +1,6 @@
 import { useRouter } from 'expo-router';
+import { useRef } from 'react';
+import { View, type HostInstance } from 'react-native';
 import { listTime, threadRowView } from '@knowscroll/client-core';
 import type { ThreadSummary } from '@knowscroll/contracts';
 import { TalkRow } from '@knowscroll/ui';
@@ -13,6 +15,7 @@ import { WorldStrip } from './world-strip';
  */
 export function ThreadRow({ item, current = false }: { readonly item: ThreadSummary; readonly current?: boolean }) {
   const router = useRouter();
+  const worlds = useRef<HostInstance>(null);
   const view = threadRowView(item);
   const href = threadHref(item.thread);
   const time = listTime(view.at, new Date());
@@ -29,10 +32,14 @@ export function ThreadRow({ item, current = false }: { readonly item: ThreadSumm
       )}
       href={href}
       onPress={() => {
-        chatOpens(item.thread.threadId);
+        chatOpens(item.thread.threadId, worlds.current);
         router.push(href);
       }}
-      leading={<WorldStrip root={item.root} parts={series?.total ?? 1} />}
+      leading={
+        <View ref={worlds} collapsable={false}>
+          <WorldStrip root={item.root} parts={series?.total ?? 1} />
+        </View>
+      }
       name={view.title}
       line={view.subtitle}
       time={time}
