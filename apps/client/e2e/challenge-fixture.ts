@@ -296,6 +296,8 @@ export function challengeWorld(options: { readonly recordingPaused?: Record<Who,
             };
           case '/v1/social/read-receipts':
             return { json: { version: 'sharing.v1', scope, readReceiptsRevision: 1, shared: false } };
+          case '/v1/social/typing':
+            return { json: { version: 'sharing.v1', scope, typingRevision: 1, shared: false } };
           case '/v1/social/threads/inbox':
             return {
               json: {

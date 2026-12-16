@@ -423,6 +423,8 @@ export function pairWorld() {
                 shared: sharing[who].shared,
               },
             };
+          case '/v1/social/typing':
+            return { json: { version: 'sharing.v1', scope, typingRevision: 1, shared: true } };
           case '/v1/social/threads/inbox':
             return {
               json: {

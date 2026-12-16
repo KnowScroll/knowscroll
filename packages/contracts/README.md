@@ -475,7 +475,7 @@ Lookup and invite resolve are authenticated **POST** bodies with one coarse
 unavailable answer for absent/hidden/blocked/inactive identities.
 
 `apiContract.sharing` declares GET own profile, invites, visibility, presence
-preference and read receipts (SEEN); POST updates on profile/visibility/presence preference/read receipts; POST
+preference, read receipts (SEEN) and typing (D-507); POST updates on profile/visibility/presence preference/read receipts/typing; POST
 `/v1/social/people/lookup`, `/pairs/read`, `/friends/read`, `/requests/read`,
 `/friends/request|accept|decline|cancel|remove|block|unblock`,
 `/invites/resolve|create|revoke` and `/visits/read`, all with `/v1/social` prefix.
@@ -1418,6 +1418,8 @@ Related: #242.
 The declarations above are now served. Changes made with that slice:
 
 - `socket.ts`: `SCOPE_KINDS` is `universe` and `inbox`. The inbox scope is named by the caller's own universe ID.
+  `conversation_typing` (a client writes in a direct conversation) and `friend_typing` (the other person's apps hear it) with
+  their two times, D-507.
 - `conversations.ts`: the inbox, history and changes cursor patterns accept 22 to 1024 characters, because the
   server's cursors are short keyset tokens. The inbox summary, the snapshot and the changes page carry an optional
   `ended: true` when the conversation is closed.
