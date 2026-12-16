@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import seasons from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
 import { id } from './encounter-fixture';
 import { talkFixture } from './talk-fixture';
+import { nextPart } from './thread-screen-page';
 
 /**
  * The Share sheet on a Scroll's own address (`/scroll/<id>`), in the production export over labelled HTTP fixtures (no
@@ -343,16 +344,9 @@ for (const viewport of [phone, { width: 1440, height: 900 }]) {
         friendPersonIds: [ravi.personId],
       });
       expect(calls.filter((call) => call.path === '/v1/social/threads/read').at(-1)?.body).toMatchObject({ thread });
-      await expect(page.getByRole('textbox', { name: 'Message Ravi', exact: true })).toBeVisible();
-      await expect(
-        page.getByRole('button', {
-          name:
-            viewport.width === phone.width
-              ? 'Open Scroll, CI why the Moon and Sun make tides'
-              : 'Scroll, CI why the Moon and Sun make tides, selected',
-          exact: true,
-        }),
-      ).toBeVisible();
+      await expect(page.getByRole('textbox', { name: 'Message the thread', exact: true })).toBeVisible();
+      // One Scroll, so there is no part to name.
+      await expect(nextPart(page)).toHaveAccessibleName('Read it');
       await page.reload();
       await expect(page.getByRole('heading', { level: 1, name: 'CI created thread' })).toBeVisible();
       await page.goto(`/threads/${thread.threadId}`);
