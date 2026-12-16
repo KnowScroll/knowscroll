@@ -282,7 +282,6 @@ async function conversationWithCreate(page: Page, viewport: { width: number; hei
             assetId: id(320),
             assetRevision: 1,
             kind: 'scroll',
-            part: 1,
             title: 'CI why the Moon and Sun make tides',
             state: 'ready',
             visited: false,
