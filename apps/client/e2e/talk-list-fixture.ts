@@ -33,26 +33,25 @@ interface Line {
   readonly words: string;
   readonly at: string;
   readonly unread: boolean;
+  /** Its place in its chat: a line that is said later has a higher one. */
+  readonly sequence?: number;
+}
+const FIRST = 20;
+
+interface TalkList {
+  /** Kenji's invitation to a thread stands above the list. */
+  readonly invitedBy?: boolean;
+  /** A room the person was matched into stands above the list. */
+  readonly matched?: boolean;
+  readonly reads?: 'answered' | 'held' | 'failed';
 }
 
-export async function openTalkList(
+/** Answers what Talk's list reads, and only that: another fixture answers the rest of the app. */
+export async function serveTalkList(
   page: Page,
-  viewport: { width: number; height: number },
-  {
-    invitedBy = false,
-    matched = false,
-    reads = 'answered',
-    address = '/conversations',
-  }: {
-    /** Kenji's invitation to a thread stands above the list. */
-    readonly invitedBy?: boolean;
-    /** A room the person was matched into stands above the list. */
-    readonly matched?: boolean;
-    readonly reads?: 'answered' | 'held' | 'failed';
-    readonly address?: string;
-  } = {},
+  { invitedBy = false, matched = false, reads = 'answered' }: TalkList = {},
+  world = pairWorld(),
 ) {
-  const world = pairWorld();
   world.say('ravi', 'Did you see the second part?', { minutesAgo: 20 });
   const state = {
     /** `held`: the reads of Talk's list get no answer until this is `answered`. */
@@ -66,8 +65,7 @@ export async function openTalkList(
       { peer: meera, line: { by: asha, words: 'see you in the thread', at: minutesAgo(3 * DAY), unread: false } },
     ] as { readonly peer: typeof asha; line: Line }[],
   };
-  let sequence = 20;
-  const message = (line: Line) => ({
+  const message = (line: Line, sequence: number) => ({
     messageId: id(600 + sequence),
     sequence,
     status: 'available',
@@ -75,10 +73,10 @@ export async function openTalkList(
     recordedAt: line.at,
     body: { kind: 'text', text: line.words },
   });
-  const summary = (line: Line) => ({
+  const summary = ({ sequence = FIRST, ...line }: Line) => ({
     latestMessageSequence: sequence,
     own: { readThroughSequence: line.unread ? sequence - 1 : sequence, muted: false },
-    lastMessage: message(line),
+    lastMessage: message(line, sequence),
   });
   const thread = (n: number, patch: Record<string, unknown>) => ({
     thread: { threadId: id(400 + n), membershipId: id(420 + n), membershipRevision: 1 },
@@ -199,7 +197,6 @@ export async function openTalkList(
         : [],
     }),
   };
-  await servePair(page, world, 'asha', viewport);
   await page.route(
     (url) => url.pathname in answers,
     async (route) => {
@@ -222,23 +219,32 @@ export async function openTalkList(
       });
     },
   );
-  await page.goto(address);
   return {
     world,
     /** Lets the held or failing reads through from now on. */
     answer: () => {
       state.reads = 'answered';
     },
-    /** Somebody writes: their row has a new line, is unread and is the newest. */
-    says: (who: 'meera' | 'kenji', words: string) => {
-      const peer = who === 'meera' ? meera : kenji;
-      sequence += 1;
-      state.people.find((row) => row.peer === peer)!.line = {
-        by: peer,
-        words,
-        at: new Date().toISOString(),
-        unread: true,
-      };
+    /** Somebody writes: their row has a new line, is unread and is the newest. Ravi's words are in his chat too. */
+    says: (who: 'ravi' | 'meera' | 'kenji', words: string) => {
+      const peer = { ravi, meera, kenji }[who];
+      const row = state.people.find((one) => one.peer === peer)!;
+      const sequence = (row.line.sequence ?? FIRST) + 1;
+      row.line = { by: peer, words, at: new Date().toISOString(), unread: true, sequence };
+      if (who === 'ravi') world.say('ravi', words);
     },
   };
+}
+
+/** The whole of Talk for Asha, opened at its list or at another address. */
+export async function openTalkList(
+  page: Page,
+  viewport: { width: number; height: number },
+  { address = '/conversations', ...list }: TalkList & { readonly address?: string } = {},
+) {
+  const world = pairWorld();
+  await servePair(page, world, 'asha', viewport);
+  const talk = await serveTalkList(page, list, world);
+  await page.goto(address);
+  return talk;
 }

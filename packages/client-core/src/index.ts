@@ -181,6 +181,7 @@ export {
   findThread,
   invitationCardView,
   readThreadSummaries,
+  threadMessageWords,
   threadsHolding,
   type ThreadsHolding,
   threadRowView,
@@ -189,18 +190,26 @@ export {
   type ThreadRowView,
 } from './thread-inbox';
 export {
+  createMessageBanners,
+  messageBannerWords,
+  type BannerPlace,
+  type BannerWords,
+  type MessageBanner,
+  type MessageBanners,
+} from './message-banners';
+export { bannerFor, manyBannerWords, type Banner } from './banner-line';
+export {
   BANNER_KINDS,
   NOTIFY_CHOICES,
   createNoticeBanner,
   markNoticesRead,
   noticeActorName,
-  noticeBannerView,
+  noticeBannerWords,
   noticesKey,
   notifyWords,
   readNotices,
   roomRowView,
   type NoticeBanner,
-  type NoticeBannerView,
   type NoticeTarget,
   type NotifyChoice,
   type RoomRowView,

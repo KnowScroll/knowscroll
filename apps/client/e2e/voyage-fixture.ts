@@ -24,8 +24,10 @@ export const VOYAGE_READS: ReadonlySet<string> = new Set([
   // The moment a star becomes a galaxy: what waits (a read). Its claim and finish are the person's one deliberate writes.
   '/v1/universe/galaxy-moments/read',
   '/v1/rooms/stations',
-  // The app's own notices: the banner reads them on every screen (D-494).
+  // The banner reads the app's own notices (D-494) and Talk's two lists (D-508) on every screen.
   '/v1/notices/read',
+  '/v1/social/conversations/inbox',
+  '/v1/social/threads/inbox',
   ...COLLECTION_READS,
 ]);
 

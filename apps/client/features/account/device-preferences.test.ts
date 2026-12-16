@@ -8,7 +8,7 @@ describe('device preferences', () => {
       textSize: 'device',
       reelSound: true,
       readyNotices: true,
-      mentionBanners: true,
+      chatBanners: true,
       inviteBanners: true,
       appearance: 'dark',
       universeTrial: false,
@@ -24,7 +24,7 @@ describe('device preferences', () => {
           textSize: 'largest',
           reelSound: false,
           readyNotices: false,
-          mentionBanners: false,
+          chatBanners: false,
           inviteBanners: false,
           appearance: 'light',
           universeTrial: true,
@@ -39,7 +39,7 @@ describe('device preferences', () => {
       textSize: 'largest',
       reelSound: false,
       readyNotices: false,
-      mentionBanners: false,
+      chatBanners: false,
       inviteBanners: false,
       appearance: 'light',
       universeTrial: true,
@@ -75,17 +75,24 @@ describe('device preferences', () => {
     expect(needsRewrite(JSON.stringify(before))).toBe(false);
   });
 
-  it('start the room mention banner on, for a value stored before it existed or damaged', () => {
-    expect(parseDevicePreferences(JSON.stringify({ reelSound: false })).mentionBanners).toBe(true);
-    expect(parseDevicePreferences(JSON.stringify({ mentionBanners: 'no' })).mentionBanners).toBe(true);
-    expect(parseDevicePreferences(JSON.stringify({ mentionBanners: false })).mentionBanners).toBe(false);
+  it('start the chat banners on, for a value stored before they existed or damaged', () => {
+    expect(parseDevicePreferences(JSON.stringify({ reelSound: false })).chatBanners).toBe(true);
+    expect(parseDevicePreferences(JSON.stringify({ chatBanners: 'no' })).chatBanners).toBe(true);
+    expect(parseDevicePreferences(JSON.stringify({ chatBanners: false })).chatBanners).toBe(false);
   });
 
-  it('start the room invitation banner on, apart from the mention banner, for a value stored before it existed or damaged', () => {
-    expect(parseDevicePreferences(JSON.stringify({ mentionBanners: false })).inviteBanners).toBe(true);
+  it('start the chat banners off for somebody who had room mentions off (D-508), until they choose again', () => {
+    expect(parseDevicePreferences(JSON.stringify({ mentionBanners: false })).chatBanners).toBe(false);
+    expect(parseDevicePreferences(JSON.stringify({ mentionBanners: true })).chatBanners).toBe(true);
+    expect(parseDevicePreferences(JSON.stringify({ mentionBanners: false, chatBanners: true })).chatBanners).toBe(true);
+    expect(parseDevicePreferences(JSON.stringify({ mentionBanners: false }))).not.toHaveProperty('mentionBanners');
+  });
+
+  it('start the room invitation banner on, apart from the chat banners, for a value stored before it existed or damaged', () => {
+    expect(parseDevicePreferences(JSON.stringify({ chatBanners: false })).inviteBanners).toBe(true);
     expect(parseDevicePreferences(JSON.stringify({ inviteBanners: 'no' })).inviteBanners).toBe(true);
     const off = parseDevicePreferences(JSON.stringify({ inviteBanners: false }));
-    expect(off).toMatchObject({ inviteBanners: false, mentionBanners: true });
+    expect(off).toMatchObject({ inviteBanners: false, chatBanners: true });
   });
 
   it('read a Universe switch that is not a true or false as off', () => {
@@ -98,7 +105,7 @@ describe('device preferences', () => {
 
   describe('carrying the Talk theme (D-151) over to Appearance (#666)', () => {
     const before = { motion: 'reduce', textSize: 'larger', reelSound: false, readyNotices: true };
-    const universe = { mentionBanners: true, inviteBanners: true, universeTrial: false, universeFrameRate: false };
+    const universe = { chatBanners: true, inviteBanners: true, universeTrial: false, universeFrameRate: false };
 
     it('turns Paper into Light and keeps every other choice', () => {
       expect(parseDevicePreferences(JSON.stringify({ ...before, talkTheme: 'paper' }))).toEqual({

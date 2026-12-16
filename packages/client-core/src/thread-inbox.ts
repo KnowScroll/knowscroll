@@ -88,6 +88,11 @@ export function describeThreadMessage(message: ThreadMessage, ownPersonId: strin
   return `${who} shared ${describeSnippet(message)}`;
 }
 
+/** The words of a thread message where its author is named beside them, as in a banner. */
+export function threadMessageWords(message: Extract<ThreadMessage, { status: 'available' }>): string {
+  return message.body.kind === 'text' ? message.body.text : `Shared ${describeSnippet(message)}`;
+}
+
 /** What a Talk row for a thread shows: plain words only, never a count of people or a score. */
 export interface ThreadRowView {
   readonly title: string;

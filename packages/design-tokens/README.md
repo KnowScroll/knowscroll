@@ -149,7 +149,7 @@ primary (cobalt) button when pressed.
 `s0 #040A17` ground · `s1 #0B1A2E` raised / space nav pill · `s2 #14273F` pressed ·
 `control #FFFBF0` with `onControl #111111` · `label #FFFBF0` · `label2` cream 72 % (9.9:1) ·
 `orbit` cream 18 % · `edge` cream 22 % · `route` cream 40 % · `star #FFE9A8` · `focus #FFE44D` ·
-`labelChip rgba(4,10,23,.86)` · `regionPin` fill `#E7F7E9` / selected `#FFE44D` / stroke ink.
+`labelChip rgba(4,10,23,.86)` · `banner rgba(16,26,44,.94)` (a message's banner over any page, D-508) · `regionPin` fill `#E7F7E9` / selected `#FFE44D` / stroke ink.
 Decorative opacities: star glow .16 / .08, background stars .3–.7, dormant orbit .10.
 
 ### Topic families (`family`) — hue plus pattern, never hue alone

@@ -24,7 +24,7 @@ render values and report semantic actions; backend authority remains on the serv
 | Threads | [thread-screen.tsx](threads/thread-screen.tsx) | Member-only discussion, coarse shared places and per-person reading |
 | What if | [branch-screen.tsx](scenarios/branch-screen.tsx) | Open a thread branch; choosing a direction is separate from proposing one. Off in every world (D-436): [the switch](../providers/made-to-order.tsx) decides whether any of it is drawn |
 | Rooms | [room-workspace.tsx](rooms/room-workspace.tsx) | The room's layout: one room, its channel list and its people for every screen in it; three panes from 1024 px (D-499) |
-| Notices | [notice-banner.tsx](notices/notice-banner.tsx) | The in-app banner for a mention (D-494) or a match invitation (D-498) and the reads behind it; the room's Notifications sheet is in `rooms/notify-sheet.tsx` and the row badges in `rooms/room-row.tsx` |
+| Notices | [banner-host.tsx](notices/banner-host.tsx) | The in-app banner for a message (D-508), a mention (D-494) or a match invitation (D-498) and the reads behind it; the room's Notifications sheet is in `rooms/notify-sheet.tsx` and the row badges in `rooms/room-row.tsx` |
 | Sharing | [shared-links-screen.tsx](sharing/shared-links-screen.tsx) | List/revoke the person's links; API serves the public `/s` landing |
 | Privacy | [guide](privacy/README.md) | Recording, export, Clear and deletion |
 | Visibility | [guide](visibility/README.md) | Choose what friends may see; current server revisions govern writes |
@@ -88,16 +88,23 @@ Private rooms (D-497 and D-495, #963): Talk's Rooms section has a "New private r
 
 In-app notices (D-494, #962): the room menu has a "Notifications" row that opens a sheet with three choices (All messages, Only when
 someone mentions me, Off) for that room only. Talk's room row shows "@ N" for unread mentions, a count for All messages ("99+"
-at the cap) and a muted mark for Off; the same words are in the row's accessible name. `notices/notice-banner.tsx` mounts once
-in the root layout, signed in only: one banner at a time for a mention that arrives after the app opened, never for the room the
-person has open, with the room, "now", who mentioned them and the first words. A tap opens the discussion (it does not scroll to the
-message) and marks the notice read; the close button only marks it read. Opening a room as a member marks its mentions read
-(`useReadRoomNotices`). "Room mentions" under Account, Notifications is a device switch for the banner alone, on by default;
-the badge stays when it is off. The same banner shows a match invitation (Rooms v6, #965): "Matched by KnowScroll", "You were matched
-into <room>", and a tap opens Talk, where the invitation card is, never the room, which is invisible until it opens. Its own device switch,
-"Room invites" (on by default), is apart from mentions; the card stays when it is off. Whether a person is told at all is "Tell me when
-I'm matched", kept on the server. Notices are read by `useNotices` under Talk's key, so a hint, a focus or a reconnect reads them again,
-with a 30 second read as a backup.
+at the cap) and a muted mark for Off; the same words are in the row's accessible name. Opening a room as a member marks its mentions
+read (`useReadRoomNotices`). Notices are read by `useNotices` under Talk's key, so a hint, a focus or a reconnect reads them again, with
+a 30 second read as a backup.
+
+Banners (D-508, #1036; status: **implemented**, unit-tested, and browser-tested over labelled fixtures with a stand-in for the live
+connection; not seen on dev yet): `notices/banner-host.tsx` mounts once in the root layout, signed in only, and shows one banner at a
+time. It is for what arrives after the app opened: a message in a direct chat or a thread, a mention in a room (D-494), or an invitation
+to a room KnowScroll matched the person into (D-498; a tap opens Talk, where the invitation card is, never the room, which is invisible
+until it opens). There is none for the chat or room that is open, and none for a message where Talk's list is on the screen
+(`notices/banner-place.ts`). Which banner is next is client-core's `bannerFor`; `notices/use-banners.ts` reads Talk's inbox, the threads
+and the notices. `notices/banner-card.tsx` draws it: the face, where and "now", who, the first words. It goes after 4 seconds
+(`use-banner-clock.ts`; the time stands still while it is touched, pointed at, focused, or while the app is in the background), by ×, or by
+a flick up (`use-flick-away.ts`). A tap opens the chat, the thread, or the room at the message. While a Scroll is read, two chats already
+share one banner; the reader says so itself (`scroll/reading-now.ts`), because a Scroll read in Explore keeps Explore's address. "Chat
+banners" under Account, Notifications is the device switch for messages and mentions (on by default; it took over from "Room mentions",
+and who had that off has this off); badges stay when it is off. "Room invites" is its own switch, and the invitation card stays when it is
+off. Whether a person is told about matches at all is "Tell me when I'm matched", kept on the server.
 
 Matching and engine rooms (Rooms v6, #965): Talk offers "Meet people who read what you read" (`rooms/matching-sheet.tsx`, V6_P01) to a person who has not said yes and is in no engine room, and only after the server has said whether they have a public profile (`rooms/use-matching.ts` reads the opt-in; nothing is guessed). A room KnowScroll matched the person into is a card above Talk's list (`rooms/match-invite-card.tsx`, V6_P02): the room's own name and sentence, "Matched by KnowScroll · 5 readers", who is in (never anyone the person blocked or who blocked them), the residents, Join the room and Not now. An open room with no place says "This room is full now.", and one that someone in a block with the person is in says "This room is no longer open to you." (never who, never which way), each in place of Join; a yes that finds this out says it too, and a "not now" changed to a yes at the limit says "You are in as many matched rooms as you can be. Leave one to join this one."... It carries nothing of why anyone was matched. Join opens the room's # general, whose first line is "Room opened · made for 5 readers" (the room's own `madeFor`). A resting engine room says "This room is resting. Write to wake it." and keeps its composer. In an engine room's people (`rooms/people-panel.tsx`, V6_P07) each person who is here says "joined Tuesday" (a weekday within six days, else a date) and "Add friend" (`rooms/add-friend.tsx`) sends Social's friend request to someone who is not a friend and not blocked. The "Tell me when I'm matched" switch is under a room's Notifications and in Settings › Matching (`account/matching-screen.tsx`).
 

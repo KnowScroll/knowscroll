@@ -23,10 +23,10 @@ export function NotificationsScreen() {
         onChange={(readyNotices) => update({ readyNotices })}
       />
       <SwitchRow
-        label="Room mentions"
-        description="Someone mentions you in a room you are not in. The badge in Talk stays if you turn this off."
-        on={preferences.mentionBanners}
-        onChange={(mentionBanners) => update({ mentionBanners })}
+        label="Chat banners"
+        description="A banner when someone writes to you or mentions you while you’re elsewhere in the app. Muted chats never show one."
+        on={preferences.chatBanners}
+        onChange={(chatBanners) => update({ chatBanners })}
       />
       <SwitchRow
         label="Room invites"
@@ -36,7 +36,7 @@ export function NotificationsScreen() {
       />
       <View style={{ paddingTop: spacing[4], gap: spacing[2] }}>
         <Text variant="meta" color={content.ink2}>
-          Messages follow each conversation: mute one from its menu in Talk. A room has its own Notifications choice in
+          Messages follow each conversation: mute one from its card in Talk. A room has its own Notifications choice in
           its menu.
         </Text>
         <Text variant="meta" color={content.ink2}>

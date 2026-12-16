@@ -46,6 +46,7 @@ import {
 } from '@knowscroll/ui';
 import { useDocumentTitle } from '../../platform/document-title';
 import { first } from './gallery-params';
+import { Banners } from './talk-gallery-banner';
 import { CardBoxAndMenu, HeaderAndCard } from './talk-gallery-chat';
 import { ListRows } from './talk-gallery-list';
 import { FriendTypes } from './talk-gallery-typing';
@@ -394,6 +395,9 @@ export function TalkGalleryScreen() {
         </Section>
         <Section title="A friend who types">
           <FriendTypes />
+        </Section>
+        <Section title="Banners">
+          <Banners />
         </Section>
         <Section title="Header and name card">
           <HeaderAndCard />

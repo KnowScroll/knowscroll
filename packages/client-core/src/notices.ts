@@ -1,7 +1,9 @@
 import type { Notice, NoticeKind, RoomListItem, RoomNotify } from '@knowscroll/contracts';
 import { TALK_QUERY_KEY } from './account-scope-socket';
 import type { AccountScope } from './account-scope';
+import { NOW_MS, type BannerWords } from './message-banners';
 import { roomListKey } from './room';
+import { listTime } from './talk-format';
 
 const VERSION = 'notices.v1' as const;
 
@@ -86,36 +88,29 @@ export function noticeActorName(notice: Notice): string {
   return notice.actor.kind === 'person' ? notice.actor.displayName : notice.actor.name;
 }
 
-/** What a banner says and where it goes. */
-export interface NoticeBannerView {
-  /** The small line above: the room and "now" for a mention, "Matched by KnowScroll" for an invitation. */
-  readonly label: string;
-  /** The main line: who mentioned the person, or the room they were matched into. */
-  readonly lead: string;
-  /** The first words of the mentioning message, in quotes; none for an invitation, which holds no message and no reason. */
-  readonly quote: string | undefined;
-  /** `message`: the room, at the message. `talk`: Talk, where the invitation card is; never the room, which is invisible until it opens. */
-  readonly opens: 'message' | 'talk';
-  /** What the tap does, for a screen reader. */
-  readonly action: string;
-}
-
-/** The words of one banner. An invitation says the room's name and nothing of why the person was matched. */
-export function noticeBannerView(notice: Notice): NoticeBannerView {
-  if (notice.kind === 'match_invite')
+/**
+ * The words of one banner. A mention gives the first words of its message, in quotes, while they can still be read. An
+ * invitation says the room's name and nothing of why the person was matched. A mention that comes late says when it was made.
+ */
+export function noticeBannerWords(notice: Notice, now: Date = new Date()): BannerWords {
+  if (notice.kind === 'match_invite') {
+    const lead = `You were matched into ${notice.room.name}`;
     return {
       label: 'Matched by KnowScroll',
-      lead: `You were matched into ${notice.room.name}`,
-      quote: undefined,
-      opens: 'talk',
-      action: `Open Talk to answer the invitation to ${notice.room.name}`,
+      lead,
+      words: undefined,
+      action: `${lead}. Open Talk to answer the invitation to ${notice.room.name}`,
     };
+  }
+  const lead = `${noticeActorName(notice)} mentioned you`;
+  const words = notice.preview === undefined ? undefined : `“${notice.preview}”`;
+  const made = new Date(notice.createdAt);
+  const when = now.getTime() - made.getTime() > NOW_MS ? listTime(made, now) : 'now';
   return {
-    label: `${notice.room.name} · now`,
-    lead: `${noticeActorName(notice)} mentioned you`,
-    quote: notice.preview === undefined ? undefined : `“${notice.preview}”`,
-    opens: 'message',
-    action: `Open ${notice.room.name} at the message`,
+    label: `${notice.room.name} · ${when}`,
+    lead,
+    words,
+    action: `${words === undefined ? `${lead}.` : `${lead}: ${words}`} Open ${notice.room.name} at the message`,
   };
 }
 

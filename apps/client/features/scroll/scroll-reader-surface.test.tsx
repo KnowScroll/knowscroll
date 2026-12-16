@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import pictureDocument from '@knowscroll/scroll-model/fixtures/seasons-v3-ci.json';
 import stopsDocument from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
-import { DisplayProvider } from '@knowscroll/ui';
+import { DisplayProvider, Text } from '@knowscroll/ui';
 import { MadeToOrderContext, type MadeToOrderState } from '../../providers/made-to-order';
+import { useIsReading } from './reading-now';
 import { ScrollReaderSurface, type ReaderMoves } from './scroll-reader-surface';
 import type { OpenedScrollFolio } from './scroll-session';
 
@@ -37,6 +38,33 @@ async function show(document: unknown, state: MadeToOrderState, over: Partial<Re
   await fireEvent.press(screen.getByTestId('dock-more'));
   return given;
 }
+
+it('tells the rest of the app that somebody is reading, and not while something else is over it', async () => {
+  const Told = () => <Text variant="meta">{useIsReading() ? 'reading' : 'not reading'}</Text>;
+  const tree = (shown: boolean, paused: boolean) => (
+    <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+      <MadeToOrderContext.Provider value="off">
+        <Told />
+        {shown ? (
+          <ScrollReaderSurface
+            scroll={opened(stopsDocument)}
+            moves={moves()}
+            topInset={0}
+            bottomInset={0}
+            paused={paused}
+          />
+        ) : null}
+      </MadeToOrderContext.Provider>
+    </DisplayProvider>
+  );
+  await render(tree(true, false));
+  expect(screen.getByText('reading')).toBeOnTheScreen();
+  await screen.rerender(tree(true, true));
+  expect(screen.getByText('not reading')).toBeOnTheScreen();
+  await screen.rerender(tree(true, false));
+  await screen.rerender(tree(false, false));
+  expect(screen.getByText('not reading')).toBeOnTheScreen();
+});
 
 const documents = [
   ['a v2 Scroll', stopsDocument],

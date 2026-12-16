@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MAX_THREAD_FRIENDS, problemDetails } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
 import { createExploreWithFriends } from './explore-with-friends';
-import { describeThreadMessage, threadRowView } from './thread-inbox';
+import { describeThreadMessage, threadMessageWords, threadRowView } from './thread-inbox';
 
 const id = (n: number) => `0199a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const person = (n: number) => ({
@@ -217,6 +217,16 @@ describe('Talk rows for threads', () => {
     ).toBe('Friend 1 shared a part of a Scroll, as they set it');
     expect(describeThreadMessage({ messageId: id(1), sequence: 2, status: 'unavailable' }, id(99))).toBe(
       'Message removed',
+    );
+  });
+
+  it('gives the words alone where the author is named beside them', () => {
+    const said = (message: ReturnType<typeof text>) => threadMessageWords(message);
+    expect(said(text(person(1), 'look'))).toBe('look');
+    const content = { status: 'unavailable', target: root };
+    const snippet = { kind: 'scroll_passage', blockId: 'a', content };
+    expect(said({ ...text(person(1), ''), body: { kind: 'snippet', snippet } } as never)).toBe(
+      'Shared a passage of a Scroll',
     );
   });
 });

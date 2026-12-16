@@ -763,16 +763,18 @@ test('another person’s mention gives the room row an "@ 1" badge and a banner;
   const row = page.getByTestId(`talk-room-${room.roomId}`);
   await expect(row).toBeVisible();
   await expect(page.getByTestId(`talk-room-${room.roomId}-mentions`)).toHaveCount(0);
-  await expect(page.getByTestId('notice-banner')).toHaveCount(0);
+  await expect(page.getByTestId('chat-banner')).toHaveCount(0);
   // Omar mentions the person; the app reads Talk again when the page comes back into view (a hint does the same).
   fixture.mentionArrives();
   await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
   await expect(page.getByTestId(`talk-room-${room.roomId}-mentions`)).toHaveText('@ 1');
   await expect(row).toHaveAccessibleName(/1 mention/u);
-  const banner = page.getByTestId('notice-banner');
+  const banner = page.getByTestId('chat-banner');
   await expect(banner).toContainText('Space room · now');
   await expect(banner).toContainText('Omar mentioned you');
   await expect(banner).toContainText('Ravi did Part 2');
+  // Its words can be read once it has come in.
+  await expect(banner.locator('..')).toHaveCSS('opacity', '1');
   await shoot(page, 'mention-banner-and-badge');
   expect(await seriousViolations(page)).toEqual([]);
   // Opening the room reads it: the banner is never shown inside the room it is about, and the badge is gone on the way back.
