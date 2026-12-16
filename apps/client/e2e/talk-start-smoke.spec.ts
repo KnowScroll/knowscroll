@@ -50,7 +50,7 @@ for (const [appearance, viewport] of [
     await page.getByLabel('Message Ravi fixture').fill('what did you read today?');
     await page.getByRole('button', { name: 'Send message' }).click();
     await expect(page).toHaveURL(new RegExp(`/conversations/${id(20)}`));
-    await expect(page.getByText('what did you read today?')).toBeVisible();
+    await expect(page.getByTestId('conversation-messages').getByText('what did you read today?')).toBeVisible();
     await expect.poll(() => world.messages.length).toBe(1);
     expect(world.asked.chats).toBe(1);
     // The next one can be written at once.
