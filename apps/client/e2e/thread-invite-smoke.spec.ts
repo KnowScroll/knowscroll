@@ -52,56 +52,57 @@ const violations = async (page: Page) =>
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Invite to CI series' });
 const inviteSent = (world: PartyWorld) => world.calls.filter(({ path }) => path === '/v1/social/threads/invite');
 
-test('a friend who is invited later sees who asks and nothing that was said, joins, and reads everything', async ({
-  browser,
-}) => {
-  const world = partyWorld();
-  const ravi = await person(browser, world, 'ravi');
-  const asha = await person(browser, world, 'asha');
-  await openThreadCard(ravi);
-  await shot(ravi, 'card-390-dark');
-  await ravi.getByRole('button', { name: 'Invite a friend to this thread' }).click();
+for (const appearance of ['dark', 'light'] as const)
+  test(`a friend who is invited later sees who asks and nothing that was said, joins, and reads everything, in ${appearance}`, async ({
+    browser,
+  }) => {
+    const world = partyWorld();
+    const ravi = await person(browser, world, 'ravi', { appearance });
+    const asha = await person(browser, world, 'asha', { appearance });
+    await openThreadCard(ravi);
+    await shot(ravi, `card-390-${appearance}`);
+    await ravi.getByRole('button', { name: 'Invite a friend to this thread' }).click();
 
-  // What it says first, and who can be picked.
-  await expect(sheet(ravi).getByTestId('reads-everything')).toContainText(LINE);
-  await expect(sheet(ravi).getByRole('radio')).toHaveCount(1);
-  await expect(sheet(ravi).getByText('In the thread')).toHaveCount(2);
-  await expect(sheet(ravi).getByTestId('invite-to-thread')).toBeDisabled();
-  await sheet(ravi).getByRole('radio', { name: 'Kenji fixture, @ci.kenji' }).click();
-  await shot(ravi, 'sheet-390-dark');
-  expect(await violations(ravi)).toEqual([]);
-  await sheet(ravi).getByRole('button', { name: 'Invite Kenji fixture' }).click();
-  await expect(sheet(ravi)).toHaveCount(0);
-  expect(inviteSent(world)).toHaveLength(1);
+    // What it says first, and who can be picked.
+    await expect(sheet(ravi).getByTestId('reads-everything')).toContainText(LINE);
+    await expect(sheet(ravi).getByRole('radio')).toHaveCount(1);
+    await expect(sheet(ravi).getByText('In the thread')).toHaveCount(2);
+    await expect(sheet(ravi).getByTestId('invite-to-thread')).toBeDisabled();
+    await sheet(ravi).getByRole('radio', { name: 'Kenji fixture, @ci.kenji' }).click();
+    await shot(ravi, `sheet-390-${appearance}`);
+    expect(await violations(ravi)).toEqual([]);
+    await sheet(ravi).getByRole('button', { name: 'Invite Kenji fixture' }).click();
+    await expect(sheet(ravi)).toHaveCount(0);
+    expect(inviteSent(world)).toHaveLength(1);
 
-  // The line is under the messages for the one who invited and, without a new message, for everybody else.
-  await expect(ravi.getByTestId('invite-line')).toHaveText(`You invited Kenji fixture. ${LINE}`);
-  await expect(asha.getByTestId('invite-line')).toHaveText(`Ravi fixture invited Kenji fixture. ${LINE}`, {
-    timeout: 20_000,
+    // The line is under the messages for the one who invited and, without a new message, for everybody else.
+    await expect(ravi.getByTestId('invite-line')).toHaveText(`You invited Kenji fixture. ${LINE}`);
+    await expect(asha.getByTestId('invite-line')).toHaveText(`Ravi fixture invited Kenji fixture. ${LINE}`, {
+      timeout: 20_000,
+    });
+    await shot(asha, `line-390-${appearance}`);
+    await openThreadCard(asha);
+    const waiting = asha.getByText('Ravi fixture invited them · waiting for an answer');
+    await waiting.scrollIntoViewIfNeeded();
+    await expect(waiting).toBeVisible();
+    await shot(asha, `people-390-${appearance}`);
+
+    // Kenji: an invitation in Talk, with nothing that was said and nobody's name but Ravi's.
+    const kenji = await person(browser, world, 'kenji', { appearance });
+    await expect(kenji.getByText('Ravi fixture invited you to explore this')).toBeVisible();
+    await kenji.goto('/conversations');
+    const card = kenji.getByTestId('thread-invitation');
+    await expect(card).toContainText('You can read everything already said in this thread.');
+    for (const hidden of ['Part 1 was better than I thought.', 'Asha fixture', 'Meera fixture'])
+      await expect(kenji.getByText(hidden)).toHaveCount(0);
+    await shot(kenji, `invitation-390-${appearance}`);
+    expect(await violations(kenji)).toEqual([]);
+    await card.getByTestId('join-thread').click();
+    await expect(kenji.getByText('Part 1 was better than I thought.')).toBeVisible();
+    await expect(kenji.getByTestId('invite-line')).toHaveText(
+      'Ravi fixture invited you. You can read everything already said here.',
+    );
   });
-  await shot(asha, 'line-390-dark');
-  await openThreadCard(asha);
-  const waiting = asha.getByText('Ravi fixture invited them · waiting for an answer');
-  await waiting.scrollIntoViewIfNeeded();
-  await expect(waiting).toBeVisible();
-  await shot(asha, 'people-390-dark');
-
-  // Kenji: an invitation in Talk, with nothing that was said and nobody's name but Ravi's.
-  const kenji = await person(browser, world, 'kenji');
-  await expect(kenji.getByText('Ravi fixture invited you to explore this')).toBeVisible();
-  await kenji.goto('/conversations');
-  const card = kenji.getByTestId('thread-invitation');
-  await expect(card).toContainText('You can read everything already said in this thread.');
-  for (const hidden of ['Part 1 was better than I thought.', 'Asha fixture', 'Meera fixture'])
-    await expect(kenji.getByText(hidden)).toHaveCount(0);
-  await shot(kenji, 'invitation-390-dark');
-  expect(await violations(kenji)).toEqual([]);
-  await card.getByTestId('join-thread').click();
-  await expect(kenji.getByText('Part 1 was better than I thought.')).toBeVisible();
-  await expect(kenji.getByTestId('invite-line')).toHaveText(
-    'Ravi fixture invited you. You can read everything already said here.',
-  );
-});
 
 test('somebody who says no goes from the thread again, with the line', async ({ browser }) => {
   const world = partyWorld();
