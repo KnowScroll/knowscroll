@@ -51,6 +51,8 @@ export interface QuoteView {
   /** Undefined when the original was removed: the strip says so and does not jump. */
   readonly author: string | undefined;
   readonly preview: string;
+  /** The original is still there, but the reader blocked who wrote it. Only said of a reply on its way in a room. */
+  readonly blocked?: boolean;
 }
 
 /**

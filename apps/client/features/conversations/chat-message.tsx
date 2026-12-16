@@ -6,6 +6,7 @@ import type { MessageReactionKind, PublicPersonRef } from '@knowscroll/contracts
 import { radius, spacing } from '@knowscroll/design-tokens';
 import {
   HoldLayer,
+  CardLight,
   HoldRing,
   Icon,
   MenuList,
@@ -274,6 +275,7 @@ export function ChatMessage(props: ChatMessageProps) {
           </TalkBubble>
         )}
         {copied ? <Still>{body.node}</Still> : body.node}
+        <CardLight lit={lit && !copied} />
       </View>
     );
   };

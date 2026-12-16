@@ -63,6 +63,20 @@ const pass = (time: number) => act(() => jest.advanceTimersByTime(time));
 const menu = () => screen.queryByLabelText('Message options');
 const bubble = () => screen.getByTestId('bubble-1', hidden);
 
+describe('a message that was jumped to', () => {
+  it('has the yellow light round it, also when it is a card, and its copy in the menu has none', async () => {
+    const light = () => screen.queryAllByTestId('bubble-light', hidden);
+    const card = { kind: 'card' as const, node: <Text>a shared Scroll</Text> };
+    const { rerender } = await render(at({ body: card }));
+    expect(light()).toHaveLength(0);
+    await rerender(at({ body: card, lit: true }));
+    expect(light()).toHaveLength(1);
+    await fireEvent(screen.getByText('a shared Scroll'), 'keyDown', { key: 'e', preventDefault: jest.fn() });
+    expect(menu()).toBeOnTheScreen();
+    expect(light()).toHaveLength(1);
+  });
+});
+
 describe('holding a message', () => {
   it('fills a ring round the finger and opens the menu after 350 ms', async () => {
     await render(at());

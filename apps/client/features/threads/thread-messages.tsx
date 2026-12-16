@@ -359,16 +359,18 @@ export function ThreadMessages({
                         onReact={react}
                         onReport={mine ? undefined : onReport}
                         onJump={jump}
-                        extraRows={(close) =>
-                          madeToOrder ? (
-                            <AskRows
-                              message={message}
-                              onAsk={(asked, kind) => {
-                                close();
-                                onAsk(asked, kind);
-                              }}
-                            />
-                          ) : null
+                        extraRows={
+                          madeToOrder
+                            ? (close) => (
+                                <AskRows
+                                  message={message}
+                                  onAsk={(asked, kind) => {
+                                    close();
+                                    onAsk(asked, kind);
+                                  }}
+                                />
+                              )
+                            : undefined
                         }
                       />
                     </Arriving>

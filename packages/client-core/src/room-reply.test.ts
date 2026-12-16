@@ -100,6 +100,16 @@ describe('the quote of a reply on its way in a room', () => {
     expect(roomAnsweredView(asked.messageId, [gone], undefined)).toMatchObject({ author: undefined, preview: '' });
     expect(roomAnsweredView(asked.messageId, [], undefined)).toBeUndefined();
   });
+
+  it('says when the reader blocked who wrote it, and nothing at all of a resident’s message they keep away', () => {
+    const { messageId, sequence } = message(1, vega, 'About two and a half times wider.');
+    const of = (status: 'blocked' | 'muted' | 'removed') =>
+      roomAnsweredView(messageId, [{ messageId, sequence, status }], undefined);
+    expect(of('blocked')).toMatchObject({ author: undefined, preview: '', blocked: true });
+    expect(of('removed')?.blocked).toBeUndefined();
+    // A resident's message can still be answered: the reply is only refused for another reason, so it can be tried again.
+    expect(of('muted')).toBeUndefined();
+  });
 });
 
 describe('a message cut into plain words and mentions', () => {

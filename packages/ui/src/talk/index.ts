@@ -6,6 +6,7 @@ export {
   QuoteStrip,
   ReplyChip,
   ReplyGone,
+  CardLight,
   TalkBubble,
   type QuoteStripProps,
   type ReplyChipProps,

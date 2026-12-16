@@ -305,6 +305,13 @@ describe('room messages', () => {
     expect(onStartThread).toHaveBeenLastCalledWith(card.messageId);
   });
 
+  it('offers no thread from a shared card in a room that is closed, where none can be started', async () => {
+    await show([card], { canPost: false });
+    expect(screen.queryByTestId('start-thread')).toBeNull();
+    await openMenu('What one answer costs');
+    expect(screen.queryByTestId('menu-start-thread')).toBeNull();
+  });
+
   it('asks for the other side of a resident’s answer, and for a challenge, with the buttons under it', async () => {
     const { onAsk } = await show([skeptic]);
     await fireEvent.press(screen.getByTestId(`challenge-${skeptic.messageId}`));

@@ -85,6 +85,20 @@ export function TalkBubble({
   );
 }
 
+/** The same yellow light round a card in the chat. It stands in the card's own view and takes no presses. */
+export function CardLight({ lit }: { readonly lit: boolean }) {
+  return (
+    <FadeIn
+      show={lit}
+      leaveFor={talkTiming.lightUp.out}
+      testID="bubble-light"
+      style={[styles.light, styles.lightOnCard]}
+    >
+      {null}
+    </FadeIn>
+  );
+}
+
 /**
  * A day's capsule: glass over the sky, one per day ("TODAY", "YESTERDAY", "SUN 26 OCT"). A heading, so
  * a screen reader can move between days.
@@ -289,6 +303,7 @@ const styles = StyleSheet.create({
     boxShadow: '0px 0px 34px 6px rgba(255,228,77,0.38)',
     pointerEvents: 'none',
   },
+  lightOnCard: { top: -LIGHT, right: -LIGHT, bottom: -LIGHT, left: -LIGHT, borderRadius: radius.panel + LIGHT },
   lightOnEdge: { top: -LIGHT - EDGE, right: -LIGHT - EDGE, bottom: -LIGHT - EDGE, left: -LIGHT - EDGE },
   capsule: {
     alignSelf: 'center',

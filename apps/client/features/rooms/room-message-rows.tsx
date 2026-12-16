@@ -116,7 +116,7 @@ function rowsOf(message: RoomMessage, context: RoomRowsContext): readonly Row[] 
     act: () => context.onUseful(messageId, !marked),
   };
   return [
-    ...(can.canStartThread ? [thread] : []),
+    ...(can.canStartThread && canPost ? [thread] : []),
     ...(can.canStartTopic && canPost ? [topic] : []),
     ...(can.canAsk && canPost ? asks : []),
     ...(can.canUseful && canPost ? [useful] : []),

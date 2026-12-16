@@ -358,7 +358,7 @@ function bodyOf(
         <SharedCard
           card={body.content}
           note={body.note}
-          onStartThread={() => props.onStartThread(messageId)}
+          onStartThread={props.canPost ? () => props.onStartThread(messageId) : undefined}
           reel={
             reel === undefined
               ? undefined

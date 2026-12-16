@@ -231,7 +231,7 @@ export function OutgoingBubble({
   readonly answered: QuoteView | undefined;
   readonly onRetry: () => void;
   readonly onDismiss: () => void;
-  /** Sends a refused reply as a plain message: its original was removed, so it can never be sent with the quote. */
+  /** Sends a refused reply as a plain message: its original is gone for the reader, so it can never be sent with the quote. */
   readonly onSendWithoutQuote: () => void;
 }) {
   const theme = useTalkTheme();
@@ -267,7 +267,11 @@ export function OutgoingBubble({
           <>
             <Icon name="alert" size={17} color={theme.danger} />
             <Text variant="uiS" color={theme.danger} style={styles.shrinks}>
-              {answerGone ? 'The message you answered was removed.' : 'Didn’t send.'}
+              {!answerGone
+                ? 'Didn’t send.'
+                : answered.blocked === true
+                  ? 'You blocked the person you answered.'
+                  : 'The message you answered was removed.'}
             </Text>
             {answerGone ? (
               <TalkButton label="Send without it" onPress={onSendWithoutQuote} />

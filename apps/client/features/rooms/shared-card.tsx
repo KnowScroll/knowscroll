@@ -26,7 +26,8 @@ export function SharedCard({
 }: {
   readonly card: ConversationContentProjection;
   readonly note: string | undefined;
-  readonly onStartThread: () => void;
+  /** Absent in a room that is closed: nothing can be started there. */
+  readonly onStartThread: (() => void) | undefined;
   /** What the room can do about a Reel of this Scroll, and how an ask stands (v6 5.7); absent for a card no Reel can be made of. */
   readonly reel: ReelOnCard | undefined;
 }) {
@@ -56,7 +57,7 @@ export function SharedCard({
         </Text>
       )}
       <View style={styles.actions}>
-        {metadata === undefined ? null : (
+        {metadata === undefined || onStartThread === undefined ? null : (
           <CardButton label="Start a thread" small inMessage onPress={onStartThread} testID="start-thread" />
         )}
         {reel === undefined ? null : (
