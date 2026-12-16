@@ -1,6 +1,7 @@
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { content } from '@knowscroll/design-tokens';
 import { DisplayRoot } from '@knowscroll/ui';
 import { AccountScopeProvider } from '../providers/account-scope';
 import { BannerHost } from '../features/notices/banner-host';
@@ -16,6 +17,12 @@ import { registerPictureFonts } from '../theme/picture-fonts';
 paintAppearance(parseDevicePreferences(devicePreferencesStore.read()).appearance);
 // The picture styles' fonts are loaded by the picture engine when a style needs them, not here: this only says how.
 registerPictureFonts();
+
+/**
+ * What the navigator draws under a page. On the web a page's code is asked for the first time the page is opened, and until it
+ * is there this is all a person sees: the app's own page colour, and not the navigator's light grey (in Dark it was a flash).
+ */
+const navigation = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: content.paper } };
 
 /**
  * Root layout: nothing renders until the bundled fonts are loaded, so text never reflows. The
@@ -40,7 +47,9 @@ export default function RootLayout() {
             <PreferredAppearance>
               <AccountScopeProvider>
                 <StatusBar style="auto" />
-                <Stack screenOptions={{ headerShown: false }} />
+                <ThemeProvider value={navigation}>
+                  <Stack screenOptions={{ headerShown: false }} />
+                </ThemeProvider>
                 <BannerHost />
               </AccountScopeProvider>
             </PreferredAppearance>
