@@ -267,13 +267,20 @@ describe('a part on its own sheet, and its end (D-509)', () => {
   });
 
   it('says who else is there, and what the thread can see', () => {
-    const line = (others: string[], hidden = false) => partEndWords({ part: 2, others, hidden, last: false });
+    const line = (others: string[], thread: 'sees' | 'hidden' | 'unknown' = 'sees') =>
+      partEndWords({ part: 2, others, thread, last: false });
     expect(line(['Ravi'])).toBe('Ravi is here too. The thread can see you finished Part 2.');
     expect(line(['Ravi', 'Meera'])).toBe('Ravi and Meera are here too. The thread can see you finished Part 2.');
     expect(line([])).toBe('The thread can see you finished Part 2.');
-    expect(line(['Ravi'], true)).toBe('You hide where you are, so the thread isn’t told you finished Part 2.');
-    expect(partEndWords({ part: 3, others: [], hidden: false, last: true })).toBe(
+    expect(line(['Ravi'], 'hidden')).toBe('You hide where you are, so the thread isn’t told you finished Part 2.');
+    expect(partEndWords({ part: 3, others: [], thread: 'sees', last: true })).toBe(
       'The thread can see you finished Part 3. That was the last part.',
     );
+  });
+
+  it('claims nothing about the thread until it was told', () => {
+    expect(partEndWords({ part: 2, others: ['Ravi'], thread: 'unknown', last: false })).toBe('Ravi is here too.');
+    expect(partEndWords({ part: 2, others: [], thread: 'unknown', last: false })).toBe('');
+    expect(partEndWords({ part: 3, others: [], thread: 'unknown', last: true })).toBe('That was the last part.');
   });
 });

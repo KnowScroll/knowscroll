@@ -60,7 +60,7 @@ function EndOfPart({
       hidden={state.hidden}
       hrefOf={hrefOf}
       // A deliberate share: sent even while recording is paused, but never while the person hides (D-153).
-      onFinished={() => void places.report(part, 'finished', 'explicit')}
+      onFinished={(finished) => places.report(finished, 'finished', 'explicit')}
       onNext={(episode) => {
         const href = hrefOf(episode);
         // In the place of this part, so Back still goes to the thread.

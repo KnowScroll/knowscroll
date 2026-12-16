@@ -60,9 +60,11 @@ describe('the Reel of an open thread', () => {
 
   it('shares the moment it is at, and nothing before it is open', async () => {
     const result = await opened();
+    expect(result.current.opened).toBe(false);
     await act(() => result.current.share());
     expect(result.current.moment).toBeUndefined();
     await act(() => result.current.onOpened(document));
+    expect(result.current.opened).toBe(true);
     stands(result, true);
     await act(() => result.current.share());
     expect(result.current.moment).toEqual({ document, positionMs: 18_000 });
@@ -75,6 +77,7 @@ describe('the Reel of an open thread', () => {
     expect(result.current.putAway).toBe(false);
     await act(() => result.current.onClose());
     expect(result.current).toMatchObject({ reel: undefined, putAway: true });
+    expect(result.current.opened).toBe(false);
     await act(() => result.current.watch('part-3'));
     expect(result.current.putAway).toBe(false);
   });

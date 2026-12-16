@@ -12,3 +12,11 @@ it('forgets it when another thread is opened first', () => {
   expect(takeAskedReel('b')).toBeUndefined();
   expect(takeAskedReel('a')).toBeUndefined();
 });
+
+it('forgets it after a few seconds, so nothing starts to play long after the press', () => {
+  const now = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+  askToWatch('a', 'reel');
+  now.mockReturnValue(1_000 + 10_001);
+  expect(takeAskedReel('a')).toBeUndefined();
+  now.mockRestore();
+});

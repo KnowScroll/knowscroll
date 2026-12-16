@@ -1,15 +1,24 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react';
-import { Animated as Moved, Keyboard, StyleSheet, useWindowDimensions, type HostInstance } from 'react-native';
+import {
+  Animated as Moved,
+  Keyboard,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type HostInstance,
+  type ViewProps,
+} from 'react-native';
 import Animated from 'react-native-reanimated';
 import { partTitle, type AccountScope } from '@knowscroll/client-core';
 import type { ReelDocument, ThreadEpisode } from '@knowscroll/contracts';
-import { borderWidth, spacing } from '@knowscroll/design-tokens';
+import { borderWidth, spacing, talkMotion } from '@knowscroll/design-tokens';
 import {
   glassBlur,
   SlideIn,
   Text,
   useFocusOnMount,
+  useHeight,
   useTalkTheme,
   type ReelControls,
   type ReelPlaybackView,
@@ -19,7 +28,7 @@ import { useChatSides } from '../conversations/use-chat-sides';
 import { useFlickAway } from '../conversations/use-flick-away';
 import { PlayerBar, PlayerTool } from './player-bar';
 import { FINISHED_MARGIN_MS, ReelEncounter } from './reel-encounter';
-import { pictureSize, TOOL, usePlayerFold } from './use-player-fold';
+import { BAR, pictureSize, TOOL, usePlayerFold } from './use-player-fold';
 import type { PlayerState } from './use-thread-player';
 
 export interface ThreadPlayerProps {
@@ -43,6 +52,9 @@ export interface ThreadPlayerProps {
   readonly onClose: () => void;
 }
 
+/** A sheet has gone by then, and another one that it opens is there. */
+const UNCOVERED_MS = talkMotion.exit.duration + talkMotion.fade.duration;
+
 const stateOf = (playback: ReelPlaybackView | undefined): PlayerState => {
   if (playback === undefined) return 'opening';
   const left = playback.durationMs - playback.positionMs;
@@ -64,6 +76,11 @@ function Tells({
   const { positionMs, durationMs, playing, status, muted } = playback;
   useEffect(() => tell(), [positionMs, durationMs, playing, status, muted]);
   return null;
+}
+
+/** The words under the picture, or in its place. */
+function Foot({ onHeight, ...view }: ViewProps & { readonly onHeight: (height: number) => void }) {
+  return <View {...view} {...useHeight(onHeight)} testID="player-foot" />;
 }
 
 /**
@@ -105,16 +122,22 @@ export function ThreadPlayer({
   const tell = useEffectEvent(onState);
   useEffect(() => tell(state), [state]);
 
-  // Closing a sheet gives back what it stopped (D-006 k), and never starts what stood still (D-287).
+  // Closing a sheet gives back what it stopped (D-006 k), and never starts what stood still (D-287). One sheet often makes way
+  // for another, so the Reel waits until nothing has been on top of it for a moment.
   const stopped = useRef(false);
-  const underSheet = useEffectEvent((under: boolean) => {
-    if (under) stopped.current = playback?.playing === true;
-    else if (stopped.current) {
-      stopped.current = false;
-      controlsRef.current?.toggle();
-    }
+  const stops = useEffectEvent(() => {
+    stopped.current ||= state === 'playing' || state === 'opening';
   });
-  useEffect(() => underSheet(paused), [paused]);
+  const goesOn = useEffectEvent(() => {
+    const plays = positionRef.current?.capture()?.playing === true;
+    if (stopped.current && !plays) controlsRef.current?.toggle();
+    stopped.current = false;
+  });
+  useEffect(() => {
+    if (paused) return void stops();
+    const uncovered = setTimeout(() => goesOn(), UNCOVERED_MS);
+    return () => clearTimeout(uncovered);
+  }, [paused]);
 
   const handleOpened = useCallback(
     (document: ReelDocument) => {
@@ -136,7 +159,9 @@ export function ThreadPlayer({
   const flick = useFlickAway(putAway);
   const picture = pictureSize(useWindowDimensions().height);
   const updated = episode.state === 'corrected';
-  const fold = usePlayerFold({ folded, away, picture, failed, note: updated });
+  const [bar, setBar] = useState(BAR);
+  const [foot, setFoot] = useState(0);
+  const fold = usePlayerFold({ folded, away, picture, failed, bar, foot: failed || updated ? foot : 0 });
   const muted = playback?.muted === true;
   return (
     <Animated.View style={fold.room}>
@@ -168,11 +193,14 @@ export function ThreadPlayer({
                 if (state !== 'opening') controlsRef.current?.toggle();
               }}
               onAway={putAway}
+              onHeight={setBar}
             />
             {failed ? (
-              <Text variant="notice" color={theme.bar.text} align="center" style={styles.failed}>
-                This Reel isn’t available. Check your connection, then try again.
-              </Text>
+              <Foot accessible role="alert" style={styles.failed} onHeight={setFoot}>
+                <Text variant="notice" color={theme.bar.text} align="center">
+                  This Reel isn’t available. Check your connection, then try again.
+                </Text>
+              </Foot>
             ) : (
               // One place for the picture, open and folded: it is one viewing that never starts over.
               <Animated.View
@@ -222,9 +250,11 @@ export function ThreadPlayer({
                   />
                 </Animated.View>
                 {updated ? (
-                  <Text variant="meta" color={theme.bar.text} align="center" style={styles.note}>
-                    Updated. You will see the current version.
-                  </Text>
+                  <Foot style={styles.note} onHeight={setFoot}>
+                    <Text variant="meta" color={theme.bar.text} align="center">
+                      Updated. You will see the current version.
+                    </Text>
+                  </Foot>
                 ) : null}
               </>
             )}
@@ -241,5 +271,5 @@ const styles = StyleSheet.create({
   picture: { position: 'absolute', overflow: 'hidden' },
   tools: { position: 'absolute', gap: TOOL.gap },
   note: { position: 'absolute', left: spacing[3], right: spacing[3], bottom: spacing['1.5'] },
-  failed: { paddingHorizontal: spacing[4] },
+  failed: { marginHorizontal: spacing[4] },
 });

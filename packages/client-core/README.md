@@ -551,7 +551,7 @@ Pure controllers over `scope.api.threads`, like the Talk ones above. *Implemente
   ID per intent; `leave`; `setActive` marks read while the thread is on screen. It never holds a position, a selected
   episode or anything of another member.
 - `createThreadPlaces({scope, thread, newId})` (`thread-places.ts`, party places, D-065, D-152, D-153): `load` reads who shares
-  where and this person's own "hide where I am"; `report(part, 'on' | 'finished', how)` is called only by the thread's own
+  where and this person's own "hide where I am"; `report(part, 'on' | 'finished', how)` answers whether the thread has it, and is called only by the thread's own
   player. It waits for the first read, sends nothing while the person hides or when the thread already has them there or
   further on, never throws at the player, and retries a lost report at the next `load`. What the player concludes from the
   person's own playing (`automatic`, the default) follows Pause recording (D-057, D-083): unless the recording session says

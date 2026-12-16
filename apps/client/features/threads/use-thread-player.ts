@@ -6,7 +6,7 @@ import type { ReelControls, ReelPositionHandle } from '@knowscroll/ui';
 export type PlayerState = 'opening' | 'playing' | 'paused' | 'ended' | 'failed';
 
 /** A Reel moment the person is about to share: the revision actually playing and where it was. */
-export interface ShareableMoment {
+interface ShareableMoment {
   readonly document: ReelDocument;
   readonly positionMs: number;
 }
@@ -26,6 +26,8 @@ export function useThreadPlayer() {
   const positionMs = () => positionRef.current?.capture()?.positionMs;
   return {
     reel,
+    /** It is open, so a moment of it can be shared. */
+    opened: document !== undefined,
     state,
     putAway,
     moment,
@@ -51,6 +53,7 @@ export function useThreadPlayer() {
     onOpened: setDocument,
     onClose: () => {
       setReel(undefined);
+      setDocument(undefined);
       setPutAway(true);
     },
     /** Asks which moment of it to share. Nothing happens before it is open. */

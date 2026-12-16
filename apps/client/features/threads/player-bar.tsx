@@ -10,6 +10,7 @@ import {
   PressScale,
   Text,
   useFocusRing,
+  useHeight,
   useTalkTheme,
   type IconName,
   type ReelPlaybackView,
@@ -35,6 +36,7 @@ export function PlayerBar({
   onFold,
   onToggle,
   onAway,
+  onHeight,
   ...handlers
 }: ViewProps & {
   readonly episode: ThreadEpisode;
@@ -44,9 +46,12 @@ export function PlayerBar({
   readonly onFold: () => void;
   readonly onToggle: () => void;
   readonly onAway: () => void;
+  /** How high its words make it. */
+  readonly onHeight: (height: number) => void;
 }) {
   const theme = useTalkTheme();
   const focus = useFocusRing(theme.focusTone);
+  const height = useHeight(onHeight);
   const { part, title, assetId } = episode;
   const failed = state === 'failed';
   const interrupted = folded && playback?.status === 'error';
@@ -76,7 +81,7 @@ export function PlayerBar({
     </>
   );
   return (
-    <View style={styles.bar} {...handlers} testID="player-bar">
+    <View style={styles.bar} {...handlers} {...height} testID="player-bar">
       <View style={styles.slot} aria-hidden>
         {hasPartWorld(episode) ? <PaintedWorld assetId={assetId} size={SLOT.size} /> : null}
       </View>
@@ -132,14 +137,15 @@ export function PlayerTool({
 }
 
 const styles = StyleSheet.create({
-  bar: { height: BAR, flexDirection: 'row', alignItems: 'center', paddingLeft: SLOT.left, paddingRight: spacing[1] },
+  bar: { minHeight: BAR, flexDirection: 'row', alignItems: 'center', paddingLeft: SLOT.left, paddingRight: spacing[1] },
   /** The small round picture comes over it. */
   slot: { width: SLOT.size, height: SLOT.size },
   words: {
     flex: 1,
     minWidth: 0,
-    height: 44,
+    minHeight: 44,
     justifyContent: 'center',
+    marginVertical: 7,
     marginLeft: spacing['2.5'],
     borderRadius: radius.card,
   },

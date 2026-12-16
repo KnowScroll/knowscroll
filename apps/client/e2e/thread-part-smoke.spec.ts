@@ -15,10 +15,16 @@ const playableVideo = readFileSync(join(__dirname, 'fixtures', 'blue-60s.webm'))
 const phone = { width: 390, height: 844 };
 const desktop = { width: 1440, height: 900 };
 
-async function open(page: Page, world: PartyWorld, viewport = phone, appearance: 'light' | 'dark' = 'dark') {
+async function open(
+  page: Page,
+  world: PartyWorld,
+  viewport = phone,
+  appearance: 'light' | 'dark' = 'dark',
+  textSize?: 'largest',
+) {
   await page.addInitScript(
     (value) => window.localStorage.setItem('ks.device.preferences', value),
-    JSON.stringify({ appearance }),
+    JSON.stringify({ appearance, ...(textSize === undefined ? {} : { textSize }) }),
   );
   await page.route('**/media/talk-fixture', (route) =>
     route.fulfill({ status: 200, contentType: 'video/webm', body: playableVideo }),
@@ -168,6 +174,57 @@ for (const look of ['dark', 'light'] as const)
     await context.close();
   });
 
+test('a playing Reel stays silent while the card makes way for a part’s sheet, and plays on after it', async ({
+  page,
+}) => {
+  await open(page, started());
+  await nextPart(page).click();
+  await playing(page);
+  const card = await openThreadCard(page);
+  await expect.poll(() => isPlaying(page)).toBe(false);
+  const starts = await page.locator('video').evaluateHandle((node) => {
+    const seen = { times: 0 };
+    node.addEventListener('play', () => (seen.times += 1));
+    return seen;
+  });
+  await partOpener(card, 1).click();
+  await expect(partSheet(page, 1)).toBeVisible();
+  await page.waitForTimeout(700);
+  expect(await starts.evaluate((seen) => seen.times)).toBe(0);
+  await page.keyboard.press('Escape');
+  await playing(page);
+  expect(await starts.evaluate((seen) => seen.times)).toBe(1);
+});
+
+test('the player makes room for bigger letters, and for the words when a Reel could not be opened', async ({
+  page,
+}) => {
+  await open(page, started(), { width: 320, height: 700 }, 'light', 'largest');
+  await nextPart(page).click();
+  await playing(page);
+  const box = async (testID: string) => {
+    const found = await page.getByTestId(testID).boundingBox();
+    if (found === null) throw new Error(`${testID} is drawn`);
+    return found;
+  };
+  const words = page.getByRole('button', { name: 'Fold the player' });
+  const inner = await words.evaluate((node) => ({ needs: node.scrollHeight, has: node.clientHeight }));
+  expect(inner.needs).toBeLessThanOrEqual(inner.has);
+  const bar = await box('player-bar');
+  expect((await box('player-picture')).y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
+  await shot(page, 'player-320-largest');
+  await page.getByRole('button', { name: 'Put the player away' }).click();
+
+  await page.route('**/v1/experience/open', (route) => route.abort());
+  await nextPart(page).click();
+  await expect(page.getByRole('alert')).toContainText('This Reel isn’t available.');
+  await page.waitForTimeout(700);
+  const [foot, player] = [await box('player-foot'), await box('thread-player')];
+  expect(foot.y + foot.height).toBeLessThanOrEqual(player.y + player.height);
+  expect(await seriousViolations(page)).toEqual([]);
+  await shot(page, 'player-failed-320-largest');
+});
+
 test('the worlds are drawn once it is known where you are, and not moved there from a guess', async ({ page }) => {
   const world = started();
   let answer = () => {};
@@ -241,6 +298,27 @@ for (const look of ['dark', 'light'] as const)
     await playing(page);
     await expect(page.getByRole('button', { name: 'Pause Part 3', exact: true })).toBeVisible();
   });
+
+test('the end of a part says when the thread could not be told, and tells it on another try', async ({ page }) => {
+  const world = started({ scrolls: true });
+  await open(page, world);
+  await nextPart(page).click();
+  await expect(page.getByTestId('folio-scroller')).toBeVisible();
+  await page.getByRole('group', { name: 'Scroll reader' }).focus();
+  await page.keyboard.press('End');
+  const end = page.getByTestId('part-end');
+  await expect(end).toBeInViewport();
+  const told = '**/v1/social/threads/places/set';
+  await page.route(told, (route) => route.abort());
+  await end.getByRole('button', { name: 'I’ve finished this part' }).click();
+  await expect(end).toContainText('The thread couldn’t be told. Check your connection, then try again.');
+  await expect(end).not.toContainText('can see');
+  await shot(page, 'end-untold-390');
+  await page.unroute(told);
+  await end.getByRole('button', { name: 'Try again' }).click();
+  await expect(end).toContainText('The thread can see you finished Part 2.');
+  await expect.poll(() => world.placeOf('asha')).toMatchObject({ part: 2, state: 'finished' });
+});
 
 test('the next Scroll takes the place of this one, so Back goes to the thread', async ({ page }) => {
   const world = started({ scrolls: true });

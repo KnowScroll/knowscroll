@@ -181,9 +181,9 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
           playing: player.state === 'playing' || player.state === 'opening',
           onToggle: player.toggle,
         };
-  /** A moment of the Reel that is open here is shared at once. Any other part is opened first: it has a Share of its own. */
-  const shareMoment = (episode: ThreadEpisode) =>
-    episode === reel && player.state !== 'failed' ? player.share() : openPart(episode);
+  /** The Reel a moment can be shared of at once. Any other part is opened first: it has a Share of its own. */
+  const watching = player.opened && player.state !== 'failed' ? reel : undefined;
+  const shareMoment = (episode: ThreadEpisode) => (episode === watching ? player.share() : openPart(episode));
   const actions: ThreadActions | undefined =
     standing === undefined
       ? undefined
@@ -341,7 +341,7 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
           from={menu.from}
           calls={calls.state.calls}
           part={momentPart}
-          playing={player.state === 'failed' ? undefined : reel}
+          playing={watching}
           onClose={() => setMenu({ ...menu, open: false })}
           onCall={setCallPart}
           onMoment={shareMoment}
@@ -354,7 +354,7 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
             standing={standing}
             places={places}
             others={others}
-            playing={sheetPart === reel && player.state !== 'failed'}
+            playing={sheetPart === watching}
             call={calls.state.calls.find(({ part }) => part === sheetPart.part)}
             hrefOf={hrefOf}
             onClose={() => setSheet({ open: false, assetId: sheetPart.assetId })}

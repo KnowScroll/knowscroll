@@ -19,6 +19,7 @@ const WORLD = 42;
 
 export interface PartEndProps {
   readonly assetId: string;
+  /** The part its address says it is. Once the thread's parts are read, what they say counts. */
   readonly part: number;
   /** The thread's parts. Nothing until they are read, or when they could not be. */
   readonly episodes: readonly ThreadEpisode[] | undefined;
@@ -27,23 +28,30 @@ export interface PartEndProps {
   readonly hidden: boolean;
   /** Where a part is read. Nothing for a Reel, which plays in the thread. */
   readonly hrefOf: (episode: ThreadEpisode) => string | undefined;
-  /** The person says that they finished it. */
-  readonly onFinished: () => void;
+  /** The person says that they finished it. Answers whether the thread was told. */
+  readonly onFinished: (part: number) => Promise<boolean>;
   readonly onNext: (episode: ThreadEpisode) => void;
   readonly onBack: () => void;
 }
 
 /**
  * The end of a Scroll that is a part of a thread (D-509). A Scroll cannot tell that it was read to the end, so the person
- * says so (D-153, D-235). Then it says who else is here and what the thread can see, and offers the next part and the way
- * back. It is the same dark card on a light and on a dark page.
+ * says so (D-153, D-235). Then it says who else is here and, once the thread was told, what it can see, and offers the next
+ * part and the way back. It is the same dark card on a light and on a dark page.
  */
 export function PartEnd(end: PartEndProps) {
-  const { assetId, part, episodes, places, hidden, hrefOf, onFinished, onNext, onBack } = end;
+  const { assetId, episodes, places, hidden, hrefOf, onFinished, onNext, onBack } = end;
+  const listed = episodes?.find((each) => each.assetId === assetId);
+  const part = listed?.part ?? end.part;
   const own = places.find(({ you }) => you);
-  const [told, setTold] = useState(false);
-  const finished = told || (own?.part === part && own.state === 'finished');
-  const episode = episodes?.find((each) => each.assetId === assetId) ?? {
+  const [said, setSaid] = useState<'telling' | 'told' | 'failed'>();
+  const known = own?.part === part && own.state === 'finished';
+  const finished = said !== undefined || known;
+  const tell = () => {
+    setSaid('telling');
+    void onFinished(part).then((told) => setSaid(told ? 'told' : 'failed'));
+  };
+  const episode = listed ?? {
     assetId,
     assetRevision: 1,
     kind: 'scroll' as const,
@@ -55,6 +63,12 @@ export function PartEnd(end: PartEndProps) {
   const next = episodes?.find((each) => (each.part ?? 0) > part && each.state !== 'unavailable');
   const others = places.filter((place) => !place.you && place.part === part && place.state === 'on');
   const { title } = episode;
+  const words = partEndWords({
+    part,
+    others: others.map(({ person }) => person.displayName),
+    thread: hidden ? 'hidden' : said === 'told' || known ? 'sees' : 'unknown',
+    last: episodes !== undefined && next === undefined,
+  });
   return (
     <View style={styles.card} testID="part-end">
       <View style={styles.head}>
@@ -69,15 +83,20 @@ export function PartEnd(end: PartEndProps) {
         </View>
       </View>
       {finished ? (
-        <Told fresh={told}>
-          <Text variant="notice" color={QUIET}>
-            {partEndWords({
-              part,
-              others: others.map(({ person }) => person.displayName),
-              hidden,
-              last: episodes !== undefined && next === undefined,
-            })}
-          </Text>
+        <Told fresh={said !== undefined}>
+          {words === '' ? null : (
+            <Text variant="notice" color={QUIET}>
+              {words}
+            </Text>
+          )}
+          {said !== 'failed' || hidden || known ? null : (
+            <>
+              <Text variant="notice" color={universe.paper}>
+                The thread couldn’t be told. Check your connection, then try again.
+              </Text>
+              <EndButton icon="retry" label="Try again" onPress={tell} />
+            </>
+          )}
           {next === undefined ? null : (
             <EndButton
               main
@@ -89,15 +108,7 @@ export function PartEnd(end: PartEndProps) {
           )}
         </Told>
       ) : (
-        <EndButton
-          main
-          icon="check"
-          label="I’ve finished this part"
-          onPress={() => {
-            setTold(true);
-            onFinished();
-          }}
-        />
+        <EndButton main icon="check" label="I’ve finished this part" onPress={tell} />
       )}
       <EndButton label="Back to the thread" onPress={onBack} />
     </View>

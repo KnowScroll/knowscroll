@@ -1,6 +1,7 @@
 import { createRef, useState as mockUseState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Dimensions, Keyboard } from 'react-native';
+import { getAnimatedStyle } from 'react-native-reanimated';
 import type { AccountScope } from '@knowscroll/client-core';
 import type { ReelDocument, ThreadEpisode } from '@knowscroll/contracts';
 import { DisplayProvider, type ReelControls, type ReelPlaybackView } from '@knowscroll/ui';
@@ -71,6 +72,8 @@ const second = (seconds: number, over: Partial<ReelPlaybackView> = {}): ReelPlay
 });
 const state = () => (did.onState.mock.calls.at(-1) as [string] | undefined)?.[0];
 const bar = () => within(screen.getByTestId('player-bar'));
+const styleNow = (testID: string) =>
+  (getAnimatedStyle as unknown as (piece: unknown) => Record<string, number>)(screen.getByTestId(testID));
 
 beforeEach(() => {
   mockAt = undefined;
@@ -130,18 +133,69 @@ describe('a Reel playing over a thread (D-509)', () => {
     expect(playing()).toMatchObject({ active: true, small: true });
   });
 
-  it('pauses under a sheet and plays on after it, but only what was playing', async () => {
-    mockAt = second(18);
-    const view = await render(player());
-    await view.rerender(player(reel, { paused: true }));
-    expect(playing().active).toBe(false);
-    await shows(second(18, { playing: false }));
-    await view.rerender(player());
-    expect(controls.toggle).toHaveBeenCalledTimes(1);
+  describe('under a sheet', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+    const passes = (ms: number) => act(() => jest.advanceTimersByTime(ms));
+    /** The picture says that it stands still, as it does soon after it is paused. */
+    const under = async (view: Awaited<ReturnType<typeof render>>) => {
+      await view.rerender(player(reel, { paused: true }));
+      await shows(second(18, { playing: false }));
+    };
 
-    await view.rerender(player(reel, { paused: true }));
-    await view.rerender(player());
-    expect(controls.toggle).toHaveBeenCalledTimes(1);
+    it('pauses, and plays on once the sheet is away', async () => {
+      mockAt = second(18);
+      const view = await render(player());
+      await under(view);
+      expect(playing().active).toBe(false);
+      await view.rerender(player());
+      expect(controls.toggle).not.toHaveBeenCalled();
+      await passes(500);
+      expect(controls.toggle).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays silent while one sheet makes way for another, and plays on after the last', async () => {
+      mockAt = second(18);
+      const view = await render(player());
+      await under(view);
+      await view.rerender(player());
+      await passes(300);
+      await under(view);
+      await passes(5000);
+      expect(controls.toggle).not.toHaveBeenCalled();
+      await view.rerender(player());
+      await passes(500);
+      expect(controls.toggle).toHaveBeenCalledTimes(1);
+    });
+
+    it('never starts what stood still before it', async () => {
+      mockAt = second(18, { playing: false });
+      const view = await render(player());
+      await under(view);
+      await view.rerender(player());
+      await passes(500);
+      expect(controls.toggle).not.toHaveBeenCalled();
+    });
+
+    it('leaves alone what the person already plays again', async () => {
+      mockAt = second(18);
+      const positionRef = {
+        current: { capture: () => ({ positionMs: 18_000, playing: true, muted: false }), pause: jest.fn() },
+      };
+      const view = await render(player(reel, { positionRef }));
+      await view.rerender(player(reel, { positionRef, paused: true }));
+      await view.rerender(player(reel, { positionRef }));
+      await passes(500);
+      expect(controls.toggle).not.toHaveBeenCalled();
+    });
+
+    it('starts a Reel that was still opening when the sheet came', async () => {
+      const view = await render(player());
+      await view.rerender(player(reel, { paused: true }));
+      await view.rerender(player());
+      await passes(500);
+      expect(controls.toggle).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('goes back ten seconds, has its sound, the full screen and a moment under its picture', async () => {
@@ -168,6 +222,43 @@ describe('a Reel playing over a thread (D-509)', () => {
     expect(screen.getByTestId('thread-player')).not.toHaveStyle({ overflow: 'hidden' });
   });
 
+  describe('its height', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+    const drawn = () => act(() => jest.advanceTimersByTime(50));
+    const high = async (testID: string, height: number) => {
+      await fireEvent(screen.getByTestId(testID), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 360, height } },
+      });
+      await drawn();
+    };
+
+    it('is what its words need, so big letters are not cut or over the picture', async () => {
+      const { height } = pictureSize(Dimensions.get('window').height);
+      await render(player(part(2, { kind: 'reel', state: 'corrected' })));
+      await drawn();
+      expect(styleNow('thread-player')).toMatchObject({ height: 58 + height + 14 });
+      await high('player-bar', 96);
+      await high('player-foot', 40);
+      expect(styleNow('thread-player')).toMatchObject({ height: 96 + height + 14 + 40 + 6 });
+      expect(styleNow('player-picture')).toMatchObject({ top: 96 });
+      await act(() => playing().onFailed());
+      await high('player-foot', 80);
+      expect(styleNow('thread-player')).toMatchObject({ height: 96 + 80 + 22 });
+    });
+
+    it('is its bar alone once it is folded, with the picture in the middle of that', async () => {
+      await render(player());
+      await fireEvent.press(screen.getByRole('button', { name: 'Fold the player' }));
+      await drawn();
+      expect(styleNow('player-picture')).toMatchObject({ top: 11, height: 34 });
+      expect(styleNow('thread-player')).toMatchObject({ height: 58 });
+      await high('player-bar', 96);
+      expect(styleNow('player-picture')).toMatchObject({ top: 30, height: 34 });
+      expect(styleNow('thread-player')).toMatchObject({ height: 96 });
+    });
+  });
+
   it('tells its screen when it waits, has ended or could not be opened', async () => {
     mockAt = second(18, { playing: false });
     await render(player());
@@ -182,7 +273,10 @@ describe('a Reel playing over a thread (D-509)', () => {
     expect(bar().getByRole('button', { name: 'Play' })).toBeTruthy();
     await act(() => playing().onFailed());
     expect(state()).toBe('failed');
-    expect(screen.getByText('This Reel isn’t available. Check your connection, then try again.')).toBeTruthy();
+    // Said at once by a screen reader: the focus is on the player, whose name does not change.
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'This Reel isn’t available. Check your connection, then try again.',
+    );
     expect(screen.queryByRole('button', { name: 'Fold the player' })).toBeNull();
   });
 
