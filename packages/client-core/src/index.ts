@@ -59,7 +59,6 @@ export { blockFriend, findConversation, readInboxPage, type InboxPage } from './
 export { waitingCount } from './waiting-count';
 export {
   createConversationThread,
-  mergeMessages,
   type MessageBody,
   type OutgoingMessage,
   type ThreadController,

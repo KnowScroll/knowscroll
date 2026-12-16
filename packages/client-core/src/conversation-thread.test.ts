@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ConversationMessage } from '@knowscroll/contracts';
-import { createConversationThread, mergeMessages } from './conversation-thread';
+import { createConversationThread } from './conversation-thread';
 import { conversation, me, peer, talkServer } from './test-support/talk-fixture';
 
 let counter = 0;
@@ -143,6 +142,43 @@ describe('conversation thread (labelled in-memory server)', () => {
     const sequences = thread.getState().messages.map((message) => message.sequence);
     expect(sequences).toEqual(Array.from({ length: 70 }, (_, index) => index + 1));
     expect(thread.getState().hasOlder).toBe(false);
+  });
+
+  it('opens at a message far back that a search found, keeps up with both ends, and fills the hole between', async () => {
+    const { server, thread } = setup();
+    for (let index = 1; index <= 200; index++) server.peerSays(`m${String(index)}`);
+    await thread.load();
+    const shown = () => thread.getState().messages.map((message) => message.sequence);
+    expect(await thread.openAt(100, `kch1_${'A'.repeat(25)}116`)).toBe(true);
+    expect(thread.getState().gap).toEqual({ after: 115, before: 171 });
+    expect([shown()[0], shown().at(-1), shown().length]).toEqual([86, 200, 60]);
+    // New words arrive at the end, an old message there is removed, and so is one in the hole that nobody has read yet.
+    server.peerSays('new');
+    server.tombstone(90);
+    server.tombstone(130);
+    await thread.refresh();
+    expect(shown().at(-1)).toBe(201);
+    expect(shown()).not.toContain(130);
+    // A fresh read of the chat doesn't send the person away from the place they opened.
+    await thread.load();
+    expect(shown()).toContain(100);
+    await thread.loadBetween();
+    await thread.loadBetween();
+    expect(thread.getState().gap).toBeUndefined();
+    expect(shown()).toEqual(Array.from({ length: 116 }, (_, index) => index + 86));
+    const removed = thread.getState().messages.filter((message) => message.status === 'unavailable');
+    expect(removed.map((message) => message.sequence)).toEqual([90, 130]);
+  });
+
+  it('hears of a change further back that happened just before it was read afresh', async () => {
+    const { server, thread } = setup();
+    for (let index = 1; index <= 70; index++) server.peerSays(`m${String(index)}`);
+    await thread.load();
+    await thread.loadOlder();
+    server.tombstone(20);
+    await thread.load();
+    await thread.refresh();
+    expect(thread.getState().messages.find((message) => message.sequence === 20)?.status).toBe('unavailable');
   });
 
   it('sends once, shows the bubble until it arrives in order, and reads it back', async () => {
@@ -336,34 +372,5 @@ describe('conversation thread after the other account is deleted', () => {
     await thread.refresh();
     expect(thread.getState()).toMatchObject({ ended: true, peer: { displayName: 'Deleted account' } });
     expect(thread.getState().messages).toHaveLength(1);
-  });
-});
-
-describe('mergeMessages', () => {
-  const messageId = '0199a000-0000-7000-8000-0000000000aa';
-  const available = (sequence: number, body: string): ConversationMessage => ({
-    messageId,
-    sequence,
-    status: 'available',
-    author: peer,
-    recordedAt: '2026-10-24T08:00:00.000Z',
-    body: { kind: 'text', text: body },
-  });
-  const tombstone = (sequence: number): ConversationMessage => ({ messageId, sequence, status: 'unavailable' });
-
-  it('puts a tombstone in place of the message it replaces', () => {
-    expect(mergeMessages([available(1, 'delete me')], [tombstone(1)])).toEqual([tombstone(1)]);
-  });
-
-  it('never brings deleted text back from an older page that was fetched before the deletion', () => {
-    expect(mergeMessages([tombstone(1), available(2, 'stays')], [available(1, 'delete me')])).toEqual([
-      tombstone(1),
-      available(2, 'stays'),
-    ]);
-  });
-
-  it('orders by sequence and keeps one copy of a repeated message', () => {
-    const merged = mergeMessages([available(3, 'c'), available(1, 'a')], [available(2, 'b'), available(3, 'c')]);
-    expect(merged.map((message) => message.sequence)).toEqual([1, 2, 3]);
   });
 });

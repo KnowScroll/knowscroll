@@ -7,6 +7,7 @@ import type {
   SendConversationMessage,
 } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
+import { createChatHistory, type ChatHistoryState } from './chat-history';
 import { awayAfter, newestSequence, newSinceAfter } from './away-divider';
 import { outgoingFor, resendWaiting, type OutgoingEntry, type OutgoingOwner } from './outgoing-messages';
 import { createReactionWishes, type ReactionWish } from './reaction-wishes';
@@ -21,17 +22,13 @@ export type MessageBody = SendConversationMessage['body'];
 /** A message the person has sent that the conversation has not yet read back in order. */
 export type OutgoingMessage = OutgoingEntry<MessageBody>;
 
-export interface ThreadState {
+export interface ThreadState extends ChatHistoryState<ConversationMessage> {
   /** `unavailable`: not a member, blocked or removed; the screen says so without saying why. */
   readonly phase: 'loading' | 'ready' | 'unavailable' | 'failed';
   readonly peer: PublicPersonRef | undefined;
-  /** Messages the server confirmed, oldest first, tombstones included. */
-  readonly messages: readonly ConversationMessage[];
   readonly outgoing: readonly OutgoingMessage[];
   /** Reactions the person just chose or took back, shown until the message comes back with them. */
   readonly wishes: readonly ReactionWish[];
-  readonly hasOlder: boolean;
-  readonly loadingOlder: boolean;
   /** The other person left: the history stays, nothing more can be sent. */
   readonly ended: boolean;
   readonly muted: boolean;
@@ -68,6 +65,12 @@ export interface ThreadController {
   readonly refresh: () => Promise<void>;
   readonly loadOlder: () => Promise<void>;
   /**
+   * Reads the messages around one that a search found (`around` comes with it), unless it is there already. Says whether it
+   * is there now. What is missing between it and the newest messages is `gap`, and `loadBetween` reads that.
+   */
+  readonly openAt: (sequence: number, around: string) => Promise<boolean>;
+  readonly loadBetween: () => Promise<void>;
+  /**
    * Sends one message once, optionally as a reply. Without a connection it waits and goes once more by itself
    * (`outgoing-messages.ts`); one that did not go stays a single bubble until it is tried again or removed. A shared
    * Reel or Scroll says how it looks (`shows`), for while it is on its way.
@@ -103,27 +106,6 @@ export interface ThreadOptions {
   readonly newId: () => string;
 }
 
-const sortedBySequence = <M extends { readonly sequence: number }>(messages: Iterable<M>) =>
-  [...messages].sort((a, b) => a.sequence - b.sequence);
-
-/**
- * Messages by sequence. A tombstone is final: an older page fetched before a deletion must never
- * bring the deleted text back, so an `available` copy never replaces an `unavailable` one. Any
- * other later version replaces the earlier. Works for direct and thread messages alike.
- */
-export function mergeMessages<M extends { readonly sequence: number; readonly status: 'available' | 'unavailable' }>(
-  existing: readonly M[],
-  incoming: readonly M[],
-): readonly M[] {
-  const bySequence = new Map<number, M>();
-  for (const message of existing) bySequence.set(message.sequence, message);
-  for (const message of incoming) {
-    if (bySequence.get(message.sequence)?.status === 'unavailable' && message.status === 'available') continue;
-    bySequence.set(message.sequence, message);
-  }
-  return sortedBySequence(bySequence.values());
-}
-
 /**
  * One conversation's client state (blueprint §4 "durable conversation delivery"). The server owns
  * the messages and their order; this keeps what the person has read so far, asks for what is
@@ -155,6 +137,8 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
     wishes: [],
     hasOlder: false,
     loadingOlder: false,
+    gap: undefined,
+    loadingBetween: false,
     ended: false,
     muted: false,
     peerReadThrough: undefined,
@@ -172,7 +156,6 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
   });
   let lostAfter: number | undefined;
   let catchUpCursor: string | undefined;
-  let olderCursor: string | undefined;
   let readThrough = 0;
   let readOnce = false;
   let active = false;
@@ -197,6 +180,13 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
     }
   }
 
+  const history = createChatHistory<ConversationMessage>({
+    page: (cursor) => api.history({ version: VERSION, readId: newId(), conversation, limit: SNAPSHOT_LIMIT, cursor }),
+    changed: (held) => publish({ ...held, outgoing: outgoing.settle(held.messages) }),
+    unavailable: () => publish({ phase: 'unavailable' }),
+    failed,
+  });
+
   /** The divider patch for messages read right after a lost connection came back. */
   function returned(messages: readonly ConversationMessage[]): Partial<ThreadState> {
     const peerId = state.peer?.personId;
@@ -219,7 +209,8 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
     return after === undefined ? {} : { newSinceSequence: after };
   }
 
-  async function load(): Promise<void> {
+  /** Reads the chat afresh. What was read further back stays, unless the server said that this device is too far behind. */
+  async function load(behind = false): Promise<void> {
     outgoing.own(sender);
     try {
       const snapshot = await api.read({ version: VERSION, readId: newId(), conversation, limit: SNAPSHOT_LIMIT });
@@ -227,8 +218,10 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
         publish({ phase: 'unavailable' });
         return;
       }
-      catchUpCursor = snapshot.catchUpCursor;
-      olderCursor = snapshot.history.kind === 'more' ? snapshot.history.cursor : undefined;
+      if (behind) history.startOver(snapshot);
+      // Older messages may have changed since the last catch-up, and only that tells: it goes on from where it was.
+      const heldMore = !behind && history.read(snapshot);
+      if (!heldMore || catchUpCursor === undefined) catchUpCursor = snapshot.catchUpCursor;
       readThrough = snapshot.own.readThroughSequence;
       const newSince = readOnce
         ? {}
@@ -237,9 +230,6 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
       publish({
         phase: 'ready',
         peer: snapshot.peer,
-        messages: snapshot.messages,
-        outgoing: outgoing.settle(snapshot.messages),
-        hasOlder: olderCursor !== undefined,
         ended: snapshot.ended === true,
         muted: snapshot.own.muted,
         peerReadThrough: snapshot.peerRead?.throughSequence,
@@ -269,22 +259,17 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
           return;
         }
         if (page.status === 'refresh_required') {
-          await load();
+          await load(true);
           return;
         }
-        const messages = mergeMessages(
-          state.messages,
-          page.changes.map((change) => change.message),
-        );
+        history.changes(page.changes.map((change) => change.message));
         catchUpCursor = page.continuation.cursor;
         const wasEnded = state.ended;
         publish({
-          messages,
-          outgoing: outgoing.settle(messages),
           ended: page.ended === true,
           peerReadThrough: page.peerRead?.throughSequence,
           offline: false,
-          ...returned(messages),
+          ...returned(state.messages),
         });
         // The conversation just ended (someone left, or an account was deleted): read it afresh,
         // because who the other person is shown as may have changed with it.
@@ -352,6 +337,15 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
     return answer.reason === 'recording_paused' ? 'paused' : 'stale';
   }
 
+  /**
+   * A pick made before the friend has called moves nothing in the changes feed (that would tell the friend), so the card is
+   * read again to show the person's own pick: with the page it came on, or with the chat when it is one of the newest.
+   */
+  async function showPick(messageId: string): Promise<void> {
+    const card = state.messages.find((message) => message.messageId === messageId);
+    if (card === undefined || !(await history.again(card.sequence))) await load();
+  }
+
   return {
     getState: () => state,
     subscribe(listener) {
@@ -362,37 +356,15 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
         if (listeners.size === 0) outgoing.release(sender);
       };
     },
-    load,
+    load: () => load(),
     async refresh() {
       if (state.phase === 'unavailable') return;
       if (catchUpCursor === undefined) await load();
       else await catchUp();
     },
-    async loadOlder() {
-      const cursor = olderCursor;
-      if (cursor === undefined || state.loadingOlder) return;
-      publish({ loadingOlder: true });
-      try {
-        const page = await api.history({
-          version: VERSION,
-          readId: newId(),
-          conversation,
-          limit: SNAPSHOT_LIMIT,
-          cursor,
-        });
-        if (page.status !== 'ready') {
-          publish({ loadingOlder: false });
-          if (page.status === 'unavailable') publish({ phase: 'unavailable' });
-          return;
-        }
-        olderCursor = page.continuation.kind === 'more' ? page.continuation.cursor : undefined;
-        const messages = mergeMessages(state.messages, page.messages);
-        publish({ messages, hasOlder: olderCursor !== undefined, loadingOlder: false });
-      } catch (error) {
-        publish({ loadingOlder: false });
-        failed(error);
-      }
-    },
+    loadOlder: () => history.older(),
+    openAt: (sequence, around) => history.openAt(sequence, around),
+    loadBetween: () => history.between(),
     async send(body, replyTo, shows) {
       outgoing.own(sender);
       await outgoing.send(newId(), body, replyTo, shows);
@@ -437,9 +409,7 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
         challengeNotice:
           outcome === 'kept' ? undefined : { messageId, reason: outcome === 'paused' ? 'paused' : 'failed' },
       });
-      // A pick made before the friend has called moves nothing in the changes feed (that would tell the friend), so the
-      // thread is read afresh to show the person's own pick.
-      await (outcome === 'kept' ? load() : catchUp());
+      await (outcome === 'kept' ? showPick(messageId) : catchUp());
     },
     retry: (commandId) => outgoing.retry(commandId),
     dismiss: (commandId) => outgoing.dismiss(commandId),
