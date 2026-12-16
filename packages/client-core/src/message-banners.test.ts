@@ -115,7 +115,7 @@ describe('a banner for a message', () => {
   });
 
   it('waits for each list to be read once, whichever is read last', () => {
-    const banners = createMessageBanners();
+    const banners = createMessageBanners(() => Date.parse(at(10)));
     const place = elsewhere;
     expect(banners.observe({ chats: undefined, threads: undefined, place, on: true })).toEqual([]);
     expect(banners.observe({ chats: [chat(20, 4)], threads: undefined, place, on: true })).toEqual([]);
