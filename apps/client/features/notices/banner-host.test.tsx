@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import type { AccountScope, AccountScopeState } from '@knowscroll/client-core';
 import type { DirectConversationSummary, Notice, ThreadSummary } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { defaultDevicePreferences, type DevicePreferences } from '../account/device-preferences';
 import { DevicePreferencesProvider } from '../../providers/device-preferences';
+import { useReadingNow } from '../scroll/reading-now';
 import { BannerHost } from './banner-host';
 
 const mockPush = jest.fn();
@@ -97,7 +99,11 @@ const banner = () => screen.queryByTestId('chat-banner', hidden);
 /** The app, signed in, with Talk as it was when it opened; what comes after that arrives with `hear`. */
 async function opened(
   first: Partial<Talk> = {},
-  { preferences = {}, broken = false }: { preferences?: Partial<DevicePreferences>; broken?: boolean } = {},
+  {
+    preferences = {},
+    broken = false,
+    beside = null,
+  }: { preferences?: Partial<DevicePreferences>; broken?: boolean; beside?: ReactNode } = {},
 ) {
   let talk: Talk = { chats: [], threads: [], notices: [], ...first };
   let fails = broken;
@@ -123,6 +129,7 @@ async function opened(
     <QueryClientProvider client={queryClient}>
       <DevicePreferencesProvider initial={{ ...defaultDevicePreferences, ...preferences }}>
         <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: false }}>
+          {beside}
           <BannerHost />
         </DisplayProvider>
       </DevicePreferencesProvider>
@@ -306,8 +313,11 @@ describe('a banner for a message (D-508)', () => {
   });
 
   it('is one banner for several chats over a Scroll, and opens Talk', async () => {
-    mockPathname = `/scroll/${id(7)}`;
-    const app = await opened({ chats: [chat(20, ravi, 4), chat(30, meera, 4)] });
+    const Reader = () => {
+      useReadingNow(true);
+      return null;
+    };
+    const app = await opened({ chats: [chat(20, ravi, 4), chat(30, meera, 4)] }, { beside: <Reader /> });
     await app.hear({ chats: [chat(20, ravi, 6), chat(30, meera, 5)] });
     expect(screen.getByText('3 new messages')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: /^3 new messages: .*Open Talk$/ }));

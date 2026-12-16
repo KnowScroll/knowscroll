@@ -18,6 +18,7 @@ import { chatOpens } from '../conversations/chat-opening';
 import { conversationHref } from '../conversations/conversation-links';
 import { PersonAvatar } from '../conversations/person-avatar';
 import { discussionHref, roomHref } from '../rooms/room-links';
+import { useIsReading } from '../scroll/reading-now';
 import { threadHref } from '../threads/thread-links';
 import { BannerCard, BANNER_FACE } from './banner-card';
 import { bannerPlace } from './banner-place';
@@ -66,7 +67,7 @@ function SignedInBanners({ scope }: { readonly scope: AccountScope }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { breakpoint, width } = useDisplay();
-  const place = bannerPlace(usePathname(), { breakpoint, width });
+  const place = bannerPlace(usePathname(), { breakpoint, width, reading: useIsReading() });
   const { notice, messages, over } = useBanners(scope, place);
   const [stage, setStage] = useState<Stage>({ at: 'empty' });
 

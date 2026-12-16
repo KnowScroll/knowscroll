@@ -2,8 +2,8 @@ import { bannerPlace } from './banner-place';
 
 const id = '0199c000-0000-7000-8000-000000000001';
 const other = '0199c000-0000-7000-8000-000000000002';
-const phone = { breakpoint: 'phone', width: 390 } as const;
-const desktop = { breakpoint: 'desktop', width: 1440 } as const;
+const phone = { breakpoint: 'phone', width: 390, reading: false } as const;
+const desktop = { breakpoint: 'desktop', width: 1440, reading: false } as const;
 
 describe('where the person is, for a banner (D-508)', () => {
   it('knows the chat, the thread or the room that is open', () => {
@@ -14,20 +14,20 @@ describe('where the person is, for a banner (D-508)', () => {
   });
 
   it('does not count a thread as open while something is read over it', () => {
-    expect(bannerPlace(`/threads/${id}/read/${other}`, phone)).toEqual({ open: undefined, list: false, reading: true });
+    const over = { ...phone, reading: true };
+    expect(bannerPlace(`/threads/${id}/read/${other}`, over)).toEqual({ open: undefined, list: false, reading: true });
     expect(bannerPlace(`/threads/${id}/snippet/${other}`, phone).open).toBeUndefined();
   });
 
-  it('knows Talk’s own list, and a Scroll that is being read', () => {
+  it('knows Talk’s own list', () => {
     expect(bannerPlace('/conversations', phone)).toEqual({ open: undefined, list: true, reading: false });
-    expect(bannerPlace(`/scroll/${id}`, phone)).toEqual({ open: undefined, list: false, reading: true });
   });
 
   it('knows that the list stands beside a chat on a desktop, and beside a thread where there is room', () => {
     expect(bannerPlace(`/conversations/${id}`, desktop)).toEqual({ open: id, list: true, reading: false });
     expect(bannerPlace('/conversations/new', desktop).list).toBe(true);
     expect(bannerPlace(`/threads/${id}`, desktop).list).toBe(true);
-    expect(bannerPlace(`/threads/${id}`, { breakpoint: 'desktop', width: 1100 }).list).toBe(false);
+    expect(bannerPlace(`/threads/${id}`, { ...desktop, width: 1100 }).list).toBe(false);
     expect(bannerPlace(`/threads/${id}/read/${other}`, desktop).list).toBe(false);
     expect(bannerPlace(`/rooms/${id}`, desktop).list).toBe(false);
   });

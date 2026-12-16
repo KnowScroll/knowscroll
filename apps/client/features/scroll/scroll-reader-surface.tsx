@@ -31,6 +31,7 @@ import { reportTargetOf } from './report-target';
 import { whyNoMomentAt } from './scroll-moment';
 import { isScrollV2, type OpenedScrollFolio } from './scroll-session';
 import { quickAnswerViewOf } from './quick-answer-copy';
+import { useReadingNow } from './reading-now';
 import { useQuickAnswers } from './use-quick-answers';
 
 /** Save as a screen offers it: whether this Scroll is kept, whether a save is in flight, and what pressing does. */
@@ -144,6 +145,7 @@ export function ScrollReaderSurface({
   readonly topInset: number;
   readonly bottomInset: number;
 }) {
+  useReadingNow(paused !== true);
   // Ask from here makes a Scroll for the person's question: a way in is drawn only while the API says that is on (D-436). The
   // Ask row, the A and ? keys and "Make it a full Scroll" all go with it, and the ••• sheet closes up without a gap.
   const madeToOrder = useMadeToOrder();

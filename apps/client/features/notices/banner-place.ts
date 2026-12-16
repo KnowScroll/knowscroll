@@ -7,13 +7,16 @@ const ID = '([0-9a-f-]{36})';
 const CHAT = new RegExp(`^/conversations/${ID}/?$`, 'i');
 const THREAD = new RegExp(`^/threads/${ID}/?$`, 'i');
 const ROOM = new RegExp(`^/rooms/${ID}(?:/|$)`, 'i');
-const READING = new RegExp(`^/(?:scroll/|threads/${ID}/read/)`, 'i');
 const TALK = /^\/conversations(?:\/|$)/i;
 
-/** Where the person is, from the page's address and how wide the window is (D-508). */
+/** Where the person is, from the page's address, how wide the window is, and whether a Scroll is being read (D-508). */
 export function bannerPlace(
   pathname: string,
-  { breakpoint, width }: { readonly breakpoint: Breakpoint; readonly width: number },
+  {
+    breakpoint,
+    width,
+    reading,
+  }: { readonly breakpoint: Breakpoint; readonly width: number; readonly reading: boolean },
 ): BannerPlace {
   const thread = THREAD.exec(pathname)?.[1];
   // Talk's list is the page, or stands beside the chat.
@@ -24,6 +27,6 @@ export function bannerPlace(
   return {
     open: thread ?? CHAT.exec(pathname)?.[1] ?? ROOM.exec(pathname)?.[1],
     list,
-    reading: READING.test(pathname),
+    reading,
   };
 }
