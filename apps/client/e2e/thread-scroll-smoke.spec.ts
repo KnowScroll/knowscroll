@@ -204,7 +204,7 @@ test('while recording is paused opening a part tells nothing, and the button sti
   await closeAll(ravi.context);
 });
 
-/** A person's page with the clock held, so the recorder's periodic report is fired by the test and never by chance. */
+/** A person's page whose clock the test can move and stop, so the recorder's periodic report comes when the test wants it. */
 async function readerPage(browser: Browser, world: PartyWorld, who: Who) {
   const context = await browser.newContext({ viewport: phone, hasTouch: false });
   const page = await context.newPage();
@@ -234,9 +234,10 @@ async function settled(page: Page) {
 /** Reads the open Scroll the way a person does: some time on its first stop, then on to its end, then the report is due. */
 async function readAndReport(page: Page) {
   await page.clock.fastForward(4_000);
+  // Time stands still while the page scrolls, and moves again only once it has stopped. So a stop that only passes by is seen
+  // for no time at all, and the two readers compared below cover the same stops whatever the machine's speed.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
   await toTheEnd(page);
-  // Only once the scroll has stopped does the clock move, so the stops it passed on its way are not read by chance: the two
-  // readers compared below then cover the same stops whatever the machine's speed.
   await settled(page);
   await page.clock.fastForward(3_000);
   // The recorder reports every 15 s while it has something to say.
