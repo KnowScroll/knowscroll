@@ -2,7 +2,7 @@ import { ORPCError } from '@orpc/client';
 import { describe, expect, it } from 'vitest';
 import { problemDetails } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
-import { answerThreadInvitation, composerAddressees, invitationCardView } from './thread-inbox';
+import { answerThreadInvitation, invitationCardView } from './thread-inbox';
 
 const id = (n: number) => `0199a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const thread = { threadId: id(1), membershipId: id(2), membershipRevision: 1 };
@@ -92,23 +92,5 @@ describe('answering an invitation from Talk', () => {
         id(7),
       ),
     ).toBe('offline');
-  });
-});
-
-describe('who the thread composer addresses', () => {
-  const named = (displayName: string, handle: string) => ({ displayName, handle });
-  it('uses first words, a last initial when two share one, and the handle when that is shared too', () => {
-    expect(composerAddressees([named('Ravi Kumar', 'ci.ravi'), named('Meera', 'ci.meera')])).toBe('Ravi and Meera');
-    expect(composerAddressees([named('J222 Alpha', 'ci.j222a'), named('J222 Beta', 'ci.j222b')])).toBe(
-      'J222 A. and J222 B.',
-    );
-    expect(composerAddressees([named('J222', 'ci.j222a'), named('J222 Test', 'ci.j222b')])).toBe('J222 and J222 T.');
-    expect(composerAddressees([named('J222 Test', 'ci.j222a'), named('J222 Tester', 'ci.j222b')])).toBe(
-      '@ci.j222a and @ci.j222b',
-    );
-    expect(composerAddressees([named('Asha', 'a'), named('Ravi', 'r'), named('Meera', 'm')])).toBe(
-      'Asha, Ravi and Meera',
-    );
-    expect(composerAddressees([])).toBe('everyone');
   });
 });

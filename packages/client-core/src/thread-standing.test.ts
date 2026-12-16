@@ -150,6 +150,14 @@ describe('the line under a part on the thread card (D-509)', () => {
     ]);
   });
 
+  it('does not say "nobody yet" of a part that somebody is already past', () => {
+    expect(lines(three, [place(ravi, 3, 'on')])).toEqual([
+      'Next for you',
+      'Nobody is on it now',
+      'Ravi Menon is on it',
+    ]);
+  });
+
   it('says that a part is gone, and nothing about who was there', () => {
     const gone = [part(1), part(2, { state: 'unavailable' }), part(3)];
     expect(lines(gone, [place(ravi, 2, 'on')])[1]).toBe('This isn’t available any more');

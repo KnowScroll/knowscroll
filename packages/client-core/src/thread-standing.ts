@@ -54,7 +54,8 @@ const namesOf = (entries: readonly Pick<ThreadPlace, 'you' | 'person'>[]): strin
 
 /**
  * The line under a part: whether it comes next for the person, who is on it and who finished it, from what each of them
- * shares (D-065). It never says "watching". A check is said in words too: a part they opened and are past.
+ * shares (D-065). It never says "watching". A check is said in words too: a part they opened and are past. A shared place
+ * is only the furthest one, so of a part that somebody is past it says that nobody is on it now, and not "nobody yet".
  */
 export function partLine(episode: ThreadEpisode, standing: ThreadStanding, places: readonly ThreadPlace[]): string {
   if (!open(episode)) return 'This isn’t available any more';
@@ -70,7 +71,8 @@ export function partLine(episode: ThreadEpisode, standing: ThreadStanding, place
     on.length === 0 ? undefined : `${joinNames(namesOf(on))} ${one ? 'is' : 'are'} on it`,
     finished.length === 0 ? undefined : `${joinNames(namesOf(finished))} finished`,
   ].filter((words) => words !== undefined);
-  return said.length === 0 ? 'Nobody yet' : said.join(' · ');
+  if (said.length > 0) return said.join(' · ');
+  return places.some((place) => place.part > (episode.part ?? 0)) ? 'Nobody is on it now' : 'Nobody yet';
 }
 
 /** "A series · 3 parts", "A Scroll" or "A Reel". */

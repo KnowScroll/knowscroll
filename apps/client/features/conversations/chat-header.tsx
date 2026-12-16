@@ -42,6 +42,8 @@ export interface ChatHeaderProps {
   readonly name: string;
   /** Opens the card behind the face and the name. It is told where the face stands in the window. */
   readonly onOpen?: ((from: Spot) => void) | undefined;
+  /** What that button is called, where it isn't a person's card. */
+  readonly opens?: string | undefined;
   /** One round button at the right, where a chat has one. */
   readonly right?: ReactNode;
 }
@@ -76,7 +78,7 @@ function Back({ waiting, onPress }: NonNullable<ChatHeaderProps['back']>) {
  * chats wait. It has no bar: it stands over the messages, which scroll under it. Everything else about the chat is
  * behind the face and the name, which are one button.
  */
-export function ChatHeader({ back, face, name, onOpen, right }: ChatHeaderProps) {
+export function ChatHeader({ back, face, name, onOpen, opens, right }: ChatHeaderProps) {
   const theme = useTalkTheme();
   const insets = useSafeAreaInsets();
   const size = useDisplay().breakpoint === 'desktop' ? FACE.desktop : FACE.phone;
@@ -108,6 +110,7 @@ export function ChatHeader({ back, face, name, onOpen, right }: ChatHeaderProps)
               { backgroundColor: theme.bar.fill, borderColor: theme.bar.edge },
               glassBlur(),
               face === undefined ? styles.alone : null,
+              onOpen === undefined ? styles.still : null,
             ]}
           >
             <Text variant="uiS" heading={1} numberOfLines={1} color={theme.bar.text} style={styles.words}>
@@ -120,7 +123,7 @@ export function ChatHeader({ back, face, name, onOpen, right }: ChatHeaderProps)
             <Pressable
               {...focus.props}
               accessibilityRole="button"
-              accessibilityLabel={`Open ${name}’s card`}
+              accessibilityLabel={opens ?? `Open ${name}’s card`}
               aria-haspopup="dialog"
               onPress={open}
               onPressIn={press.onPressIn}
@@ -156,7 +159,9 @@ const styles = StyleSheet.create({
     borderWidth: borderWidth.hairline,
   },
   /** With no face over it the name stands level with Back. */
-  alone: { marginTop: 26, paddingRight: spacing[3] },
+  alone: { marginTop: 26 },
+  /** Nothing behind it to open, so no arrow. */
+  still: { paddingRight: spacing[3] },
   words: { flexShrink: 1, maxWidth: NAME_WIDTH },
   whole: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: radius.panel },
   back: {

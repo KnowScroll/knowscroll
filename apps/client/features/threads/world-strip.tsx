@@ -2,13 +2,11 @@ import { StyleSheet, View } from 'react-native';
 import type { ThreadSummary } from '@knowscroll/contracts';
 import { universe } from '@knowscroll/design-tokens';
 import { useTalkTheme } from '@knowscroll/ui';
-import { PartWorldDisc } from './part-world';
+import { PaintedWorld } from './part-world';
 
 /** How wide a world looks: alone, and in a group. */
 const ONE = 40;
 const WORLD = 28;
-/** The painted ball fills this much of its picture (`PlanetDisc`), so the picture is drawn larger for the same ball. */
-const BALL = 0.78;
 /** Where each world stands, from the front one to the last. */
 const PLACES = {
   2: [
@@ -54,9 +52,7 @@ export function WorldStrip({
     root.status === 'unavailable' ? (
       <PlainWorld size={size} paper={paper} />
     ) : (
-      <View style={[styles.painted, { width: size, height: size }]}>
-        <PartWorldDisc assetId={root.target.assetId} size={size / BALL} />
-      </View>
+      <PaintedWorld assetId={root.target.assetId} size={size} />
     );
   if (parts < 2)
     return (
@@ -79,5 +75,4 @@ const styles = StyleSheet.create({
   strip: { width: 52, height: 46 },
   one: { alignItems: 'center', justifyContent: 'center' },
   world: { position: 'absolute' },
-  painted: { alignItems: 'center', justifyContent: 'center' },
 });

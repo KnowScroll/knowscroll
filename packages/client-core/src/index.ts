@@ -95,7 +95,7 @@ export {
   type QuotableMessage,
   type QuoteView,
 } from './talk-reply';
-export { allFinished, facesByPart, joinNames, partyLine, placeDay, placeWords } from './party-lines';
+export { joinNames, placeDay, placeWords } from './party-lines';
 export {
   aboutThread,
   openPartWords,
@@ -114,6 +114,7 @@ export {
   callKey,
   callPartLabel,
   callSummaryWords,
+  callTagWords,
   callUpdateWords,
   optionLetter,
   revealWords,
@@ -185,7 +186,6 @@ export {
 } from './scenarios';
 export {
   answerThreadInvitation,
-  composerAddressees,
   describeThreadMessage,
   findThread,
   invitationCardView,

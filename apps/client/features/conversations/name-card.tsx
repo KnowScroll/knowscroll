@@ -1,61 +1,15 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { radius, spacing, universe } from '@knowscroll/design-tokens';
-import {
-  CardSheet,
-  Icon,
-  PressScale,
-  Text,
-  Travel,
-  useDisplay,
-  useFocusRing,
-  type CardPlace,
-  type IconName,
-  type Spot,
-} from '@knowscroll/ui';
+import { spacing, universe } from '@knowscroll/design-tokens';
+import { CardSheet, Text, Travel, useDisplay, type CardPlace, type Spot } from '@knowscroll/ui';
 import { closeThen } from '../../platform/close-then';
+import { CardTile } from './card-tile';
 import { SharedList, WaysOut, type Asking, type ChatActions } from './name-card-parts';
 import { PersonAvatar } from './person-avatar';
 
 const FACE = 84;
 /** From the top of the card to the top of the face: the card's handle, and a little air. */
 const FACE_TOP = 31;
-/** A tile is this wide at least, so its words fit; with larger text fewer stand in a row. */
-const TILE = 78;
-
-function Tile({
-  icon,
-  words,
-  label,
-  main = false,
-  onPress,
-}: {
-  readonly icon: IconName;
-  readonly words: string;
-  /** Its name, where the words on it are short for more. */
-  readonly label: string;
-  readonly main?: boolean;
-  readonly onPress: () => void;
-}) {
-  const focus = useFocusRing('onLight');
-  const { textScale } = useDisplay();
-  const ink = main ? universe.paper : universe.ink;
-  return (
-    <PressScale
-      {...focus.props}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={[styles.tile, { minWidth: TILE * textScale }, main ? styles.main : null, focus.style]}
-    >
-      <Icon name={icon} size={22} color={ink} />
-      <Text variant="metaS" color={ink} align="center">
-        {words}
-      </Text>
-    </PressScale>
-  );
-}
-
 export interface NameCardProps extends ChatActions {
   readonly visible: boolean;
   readonly onClose: () => void;
@@ -122,7 +76,7 @@ export function NameCard({ visible, onClose, from, ...chat }: NameCardProps) {
         <>
           <View style={styles.tiles}>
             {onUniverse === undefined ? null : (
-              <Tile
+              <CardTile
                 icon="universe"
                 words="Universe"
                 label={`Visit ${peer.displayName}’s universe`}
@@ -130,7 +84,7 @@ export function NameCard({ visible, onClose, from, ...chat }: NameCardProps) {
               />
             )}
             {onStartThread === undefined ? null : (
-              <Tile
+              <CardTile
                 main
                 icon="branch"
                 words="Start thread"
@@ -138,7 +92,7 @@ export function NameCard({ visible, onClose, from, ...chat }: NameCardProps) {
                 onPress={() => thenSheet(onStartThread)}
               />
             )}
-            <Tile
+            <CardTile
               icon={muted ? 'bell' : 'bellOff'}
               words={muted ? 'Unmute' : 'Mute'}
               label={muted ? 'Unmute notifications' : 'Mute notifications'}
@@ -160,16 +114,5 @@ const styles = StyleSheet.create({
   onItsWay: { opacity: 0 },
   name: { marginTop: 10 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2], marginTop: spacing[3], marginBottom: spacing[4] },
-  tile: {
-    flex: 1,
-    minHeight: 70,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: spacing[2],
-    borderRadius: radius.edgeTab,
-    backgroundColor: universe.paper2,
-  },
-  main: { backgroundColor: universe.cobalt, boxShadow: '0px 3px 0px 0px #1B2FB8' },
   out: { paddingTop: 6 },
 });

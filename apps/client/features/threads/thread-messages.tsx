@@ -156,6 +156,8 @@ export interface ThreadMessagesProps {
   readonly ownPersonId: string | undefined;
   readonly episodes: readonly ThreadEpisode[];
   readonly end: FollowEnd;
+  /** How much of the top is under a see-through header: the messages scroll under it, and start below it. */
+  readonly under?: number;
   readonly onOpenSnippet: (messageId: string) => void;
   /** The thread's branches, shown as cards among the messages (X02). */
   readonly branches: readonly ScenarioCard[];
@@ -185,6 +187,7 @@ export function ThreadMessages({
   ownPersonId,
   episodes,
   end,
+  under = 0,
   onOpenSnippet,
   branches,
   openedBranches,
@@ -212,7 +215,7 @@ export function ThreadMessages({
   const mineOf = (message: ThreadMessage) => message.status === 'available' && message.author.personId === ownPersonId;
   const awayFrom = firstAwayMessage(state.messages, state.awayAfterSequence);
   const newSinceFrom = firstAwayMessage(state.messages, state.newSinceSequence);
-  useOpenAt(end, jumper.rowOf, newSinceFrom);
+  useOpenAt(end, jumper.rowOf, newSinceFrom, under);
   const jump = (sequence: number) =>
     void jumper.jump(sequence, { hasOlder: () => controller.getState().hasOlder, loadOlder: controller.loadOlder });
   const react = (message: AvailableTalkMessage, kind: MessageReactionKind, present: boolean) =>
@@ -223,6 +226,7 @@ export function ThreadMessages({
       newest={newestKey(state.messages, outgoing)}
       older={{ more: state.hasOlder, loading: state.loadingOlder, load: () => void controller.loadOlder() }}
       offline={state.offline}
+      under={under}
       testID="thread-messages"
     >
       {state.messages.length === 0 && outgoing.length === 0 ? (

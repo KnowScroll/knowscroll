@@ -579,7 +579,6 @@ Pure controllers over `scope.api.threads`, like the Talk ones above. *Implemente
 - `readThreadSummaries`, `findThread`, `threadRowView`, `describeThreadMessage`: Talk rows for threads.
 - `invitationCardView`, `answerThreadInvitation(scope, thread, 'join' | 'decline', commandId)`: the invitation card in
   Talk. Not now is the same decline the thread screen sends: it ends the invitation for this person only.
-- `composerAddressees(people)`: "Ravi and Meera"; two people who share a first word get a last initial, or a handle.
 - Both conversation and content-thread state carry `awayAfterSequence`: set when a lost connection returned and
   something arrived after the last message the person had, so the screen draws "While you were away" there. It only
   places the divider and never moves the scroll.

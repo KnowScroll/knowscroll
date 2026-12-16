@@ -55,6 +55,9 @@ const id = (n: number) => `0199a000-0000-7000-8000-${String(n).padStart(12, '0')
 const json = (body: unknown) =>
   new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 
+/** How often a Reel was opened on the server: each one is an exposure. */
+let opens = 0;
+
 function fixtureScope(): AccountScope {
   return createAccountScope({
     account: { accountId: id(3), universeId: id(4), privacyEpoch: 1, email: 'fixture@threads.test' },
@@ -74,7 +77,8 @@ function fixtureScope(): AccountScope {
           policy: { on: true, generation: 1 },
         });
       }
-      if (path === '/v1/experience/open')
+      if (path === '/v1/experience/open') {
+        opens += 1;
         return json({
           commandId: body['commandId'],
           exposureId: id(5),
@@ -84,6 +88,7 @@ function fixtureScope(): AccountScope {
           revision: 1,
           replayed: false,
         });
+      }
       if (path === '/v1/media/grants')
         return json({
           document: {
@@ -133,6 +138,7 @@ const lastActive = () => mockViewProps.mock.calls.at(-1)?.[0].active;
 
 beforeEach(() => {
   mockFocused = true;
+  opens = 0;
   mockViewProps.mockClear();
   mockRecorder.discontinuity.mockClear();
 });
@@ -145,6 +151,20 @@ describe('a Reel played inside a thread or a snippet viewer', () => {
     expect(screen.getByRole('button', { name: 'Watch' })).toBeOnTheScreen();
     expect(mockViewProps).not.toHaveBeenCalled();
     expect(fetched).not.toHaveBeenCalled();
+  });
+
+  it('plays at once where Watch was pressed before it was on the screen, and only once', async () => {
+    const scope = fixtureScope();
+    const now = (
+      <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+        <ReelEncounter scope={scope} assetId={id(6)} title="The edge" active startNow />
+      </DisplayProvider>
+    );
+    const view = await render(now);
+    await waitFor(() => expect(lastActive()).toBe(true));
+    expect(screen.queryByRole('button', { name: 'Watch' })).toBeNull();
+    await act(() => view.rerender(now));
+    expect(opens).toBe(1);
   });
 
   it('opens with sound by default, and muted when "Start Reels with sound" is off', async () => {

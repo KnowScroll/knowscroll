@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AccountScope } from '@knowscroll/client-core';
-import { layout, spacing } from '@knowscroll/design-tokens';
+import { layout, spacing, type Breakpoint } from '@knowscroll/design-tokens';
 import { StateBlock, useDisplay } from '@knowscroll/ui';
 import { useAccountScope } from '../../providers/account-scope';
 import { TalkFrame } from '../shell/talk-frame';
@@ -20,16 +20,22 @@ export const underChatHeader = {
 } as const;
 
 /**
- * The page of one direct chat, whether it is there already or begins with the next message: Talk's frame, the list
- * beside it from 1024 px (D03), and what a person without an account sees.
+ * The page of one chat or thread, whether it is there already or begins with the next message: Talk's frame, the list
+ * beside it where there is room (D03), and what a person without an account sees.
  */
 export function ChatPage({
   currentId,
+  name = 'Conversation',
   reason,
+  hasList = (_width, breakpoint) => breakpoint === 'desktop',
   children,
 }: {
   /** The row of Talk's list that this is. */
   readonly currentId?: string | undefined;
+  /** What stands in the header until the person is signed in. */
+  readonly name?: string;
+  /** Whether a window this wide has room for Talk's list beside it: from 1024 px, unless the page needs more for itself. */
+  readonly hasList?: (width: number, breakpoint: Breakpoint) => boolean;
   /** What an account is needed for: "Sign in to …". */
   readonly reason: string;
   readonly children: (scope: AccountScope) => ReactNode;
@@ -38,9 +44,10 @@ export function ChatPage({
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { tone } = useTalkListLook();
-  const withInbox = useDisplay().breakpoint === 'desktop' && state.status === 'signed_in';
-  // The inbox is a sibling before a chat wrapper that is always there, so a resize across 1024 px adds or removes only
-  // the inbox: the open chat keeps its controller, its reads, its socket and any message still being sent.
+  const { width, breakpoint } = useDisplay();
+  const withInbox = hasList(width, breakpoint) && state.status === 'signed_in';
+  // The inbox is a sibling before a chat wrapper that is always there, so a resize adds or removes only the inbox: the
+  // open chat keeps its controller, its reads, its socket, its player and any message still being sent.
   return (
     <TalkFrame>
       <View style={styles.panes}>
@@ -55,10 +62,7 @@ export function ChatPage({
                 children(state.scope)
               ) : (
                 <View style={underChatHeader}>
-                  <ChatHeader
-                    back={{ waiting: 0, onPress: () => router.replace('/conversations') }}
-                    name="Conversation"
-                  />
+                  <ChatHeader back={{ waiting: 0, onPress: () => router.replace('/conversations') }} name={name} />
                   {state.status === 'unavailable' ? (
                     <StateBlock
                       tone={tone}

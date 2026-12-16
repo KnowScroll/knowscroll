@@ -68,6 +68,10 @@ export const iconShapes = {
   volumeOff: [path('M4 9.5v5h4l5 4v-13l-5 4z'), path('M17 9.5l4.5 5M21.5 9.5l-4.5 5')],
   reel: [path('M7 4l13 8-13 8z', true)],
   scroll: [path('M5 6h14M5 12h14M5 18h9')],
+  // The call before a part of a thread: a target.
+  callIt: [circle(12, 12, 8.5), circle(12, 12, 4), circle(12, 12, 1, true)],
+  // To read the next part of a thread.
+  book: [path('M3.5 5.5c3-1 6-1 8.5 1v13c-2.5-2-5.5-2-8.5-1z'), path('M20.5 5.5c-3-1-6-1-8.5 1v13c2.5-2 5.5-2 8.5-1z')],
   // Status.
   check: [path('M5 12.5l4.5 4.5L19 7')],
   spinner: [path('M12 3a9 9 0 0 1 9 9')],

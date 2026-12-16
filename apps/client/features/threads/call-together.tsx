@@ -4,6 +4,7 @@ import {
   callChipWords,
   callPartLabel,
   callSummaryWords,
+  callTagWords,
   callUpdateWords,
   joinNames,
   optionLetter,
@@ -340,8 +341,7 @@ export function CallCard({
 }
 
 /**
- * The bar above the composer that says a call is waiting (T3 "Call it first · 2 of 4 in"): the same yellow pill as the
- * chip on a part's row. Pressing it opens the card. It carries counts only.
+ * The bar above the composer that says a call is waiting (T3 "Call it first · 2 of 4 in"). Pressing it opens the card. It carries counts only.
  */
 export function CallBar({ call, onOpen }: { readonly call: ThreadCall; readonly onOpen: () => void }) {
   const focus = useFocusRing('onLight');
@@ -365,10 +365,10 @@ export function CallBar({ call, onOpen }: { readonly call: ThreadCall; readonly 
   );
 }
 
-/** The chip on a part's row in the Series sheet and panel: only on a part that has a call and only while it has something to say. */
+/** The small chip on a part's row of the thread card, while its call has something to say. It takes a full touch around it. */
 export function CallChip({ call, onOpen }: { readonly call: ThreadCall; readonly onOpen: () => void }) {
   const focus = useFocusRing('onLight');
-  const words = callChipWords(call);
+  const words = callTagWords(call);
   if (words === undefined) return null;
   return (
     <Pressable
@@ -376,12 +376,15 @@ export function CallChip({ call, onOpen }: { readonly call: ThreadCall; readonly
       role="button"
       accessibilityLabel={`${words}. Open the call before Part ${String(call.part)}`}
       onPress={onOpen}
-      style={[styles.chip, focus.style]}
+      style={[styles.tagTouch, focus.style]}
       testID={`call-chip-${String(call.part)}`}
     >
-      <Text variant="uiS" color={universe.ink}>
-        {`★ ${words}`}
-      </Text>
+      <View style={styles.tag}>
+        <Icon name="callIt" size={14} color={universe.ink} />
+        <Text variant="metaS" color={universe.ink}>
+          {words}
+        </Text>
+      </View>
     </Pressable>
   );
 }
@@ -450,6 +453,17 @@ const styles = StyleSheet.create({
     backgroundColor: universe.ink,
     borderWidth: 2,
     borderColor: universe.paper,
+  },
+  tagTouch: { minHeight: target.minimum, justifyContent: 'center', borderRadius: radius.pill },
+  tag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[1],
+    minHeight: 26,
+    paddingHorizontal: 9,
+    borderRadius: radius.pill,
+    backgroundColor: universe.focus,
+    boxShadow: `inset 0px 0px 0px 1.3px ${universe.ink}`,
   },
   barGround: { paddingHorizontal: spacing[3], paddingBottom: spacing[1] },
   chip: {

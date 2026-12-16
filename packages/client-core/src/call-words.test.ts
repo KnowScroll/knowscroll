@@ -6,6 +6,7 @@ import {
   callKey,
   callPartLabel,
   callSummaryWords,
+  callTagWords,
   callUpdateWords,
   optionLetter,
   revealToOpen,
@@ -75,6 +76,13 @@ describe('the words of a call', () => {
     expect(callChipWords({ ...base, stage: 'locked', option: 0 })).toBe('Called · waiting for the party');
     expect(callChipWords(revealed())).toBe('Revealed');
     expect(callChipWords({ ...base, stage: 'closed', reason: 'started' })).toBeUndefined();
+  });
+
+  it('says the stage in a word or two on a part’s row, and nothing for a call that is closed', () => {
+    expect(callTagWords({ ...base, stage: 'open' })).toBe('Call it');
+    expect(callTagWords({ ...base, stage: 'locked', option: 0 })).toBe('Called');
+    expect(callTagWords(revealed())).toBe('Revealed');
+    expect(callTagWords({ ...base, stage: 'closed', reason: 'started' })).toBeUndefined();
   });
 
   it('calls a right pick "Called it!" with a spark, and a wrong one a plot twist with none, never a loss', () => {
