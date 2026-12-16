@@ -307,14 +307,11 @@ describe('Talk themes (T3 kit, D-145; Daylight, D-503)', () => {
       expect(contrast(foreground, background)).toBeGreaterThanOrEqual(4.5);
     });
 
-    it('keeps the focus ring and the flash visible against the ground and the bubbles', () => {
+    it('keeps the focus ring and your bubble visible against the ground', () => {
       for (const ground of theme.ground) {
         expect(contrast(theme.focus, ground)).toBeGreaterThanOrEqual(3);
         expect(contrast(theme.bubbleOwn.fill, ground)).toBeGreaterThanOrEqual(1.1);
       }
-      // The flash lands on the jumped-to bubble: it must stand out from the bubble, and its text stays readable.
-      expect(contrast(theme.flash, theme.bubbleOther.fill)).toBeGreaterThanOrEqual(1.1);
-      expect(contrast(theme.bubbleOther.text, theme.flash)).toBeGreaterThanOrEqual(4.5);
     });
 
     it('draws your bubble cobalt and never yellow, which means focus (T3 Q2)', () => {

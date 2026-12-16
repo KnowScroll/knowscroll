@@ -70,8 +70,6 @@ export interface TalkTheme {
   };
   /** Dims the chat while the long-press menu is open. */
   readonly dim: string;
-  /** The flash on a jumped-to original; and the outline that replaces it under reduced motion. */
-  readonly flash: string;
   /** The focus ring of a text field, and what is selected. */
   readonly focus: string;
   /** The focus ring that shows on this ground: the tone of `useFocusRing`. */
@@ -126,7 +124,6 @@ export const talkThemes: Readonly<Record<TalkThemeName, TalkTheme>> = {
     },
     menu: { ...menuPaper, shadow: '0px 12px 40px 0px rgba(0,0,0,0.45), 0px 4px 0px 0px rgba(0,0,0,0.20)' },
     dim: 'rgba(2,3,8,0.72)',
-    flash: universe.highlight,
     focus: universe.focus,
     focusTone: 'onDark',
     surface: 'dark',
@@ -165,7 +162,6 @@ export const talkThemes: Readonly<Record<TalkThemeName, TalkTheme>> = {
     },
     menu: { ...menuPaper, shadow: '0px 12px 40px 0px rgba(21,48,42,0.22), 0px 4px 0px 0px rgba(21,48,42,0.16)' },
     dim: 'rgba(21,48,42,0.36)',
-    flash: universe.highlight,
     focus: universe.cobalt,
     focusTone: 'onLight',
     surface: 'light',

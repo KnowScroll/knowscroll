@@ -1,16 +1,21 @@
 import type { ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
-import { borderWidth, radius, spacing, status, universe } from '@knowscroll/design-tokens';
+import { borderWidth, breakpoints, radius, spacing, talkTiming, universe } from '@knowscroll/design-tokens';
 import { IconButton } from '../actions/icon-button';
+import { useDisplay } from '../display/display';
 import { useFocusRing } from '../display/focus-ring';
+import { FadeIn } from '../motion';
 import { Text } from '../text/text';
+import { TalkButton } from './talk-button';
 import { useTalkTheme } from './talk-theme';
 
-/** Radius of a bubble, and of the corner that carries the tail on the last bubble of a run (T3 kit). */
+/** Radius of a bubble, and of its tail: the corner on the side of whoever wrote it. */
 const BUBBLE_RADIUS = 20;
-const TAIL_RADIUS = 4;
-/** The widest a bubble grows (T3: max 272 px), so lines stay short on a desktop. */
-const BUBBLE_MAX_WIDTH = 272;
+const TAIL_RADIUS = 6;
+/** The widest a bubble grows on a phone and on a desktop, so lines stay short. */
+const BUBBLE_MAX_WIDTH = { phone: 286, desktop: 430 };
+/** How far the light round a lit bubble stands out. */
+const LIGHT = 3;
 
 /** Glass blurs what is behind it on the web; elsewhere the fill alone is drawn. */
 const glassBlur = (): ViewStyle =>
@@ -24,11 +29,11 @@ export interface TalkBubbleProps {
   readonly mine: boolean;
   /** In a group, the public person id of the friend whose words these are: in Daylight the bubble takes their colour. */
   readonly by?: string | undefined;
-  /** The last bubble of a run carries the tail: one corner is squared (T3 kit). */
+  /** False for words that go on into a card under them. */
   readonly tail?: boolean;
-  /** Just jumped to from a quote: the highlight fill, or a 2 px outline when motion is reduced. */
-  readonly flash?: 'fill' | 'outline' | undefined;
-  /** A message that did not go: paper with a danger edge, so it never reads as sent. */
+  /** It was just jumped to: a yellow light stands round it for a moment. */
+  readonly lit?: boolean | undefined;
+  /** A message that did not go: only an outline, so it never reads as sent. */
   readonly failed?: boolean;
   readonly children: ReactNode;
   readonly testID?: string;
@@ -36,33 +41,39 @@ export interface TalkBubbleProps {
 
 /**
  * A message bubble in the Talk theme: paper (white in Daylight) and ink for other people, cobalt for you, both with the
- * chunky offset shadow. It draws the surface only; its words and any quote are children.
+ * chunky offset shadow. It draws the surface only; its words and any quote are children. The words of one that did not go
+ * stand on the ground (`theme.text`).
  */
-export function TalkBubble({ mine, by, tail = true, flash, failed = false, children, testID }: TalkBubbleProps) {
+export function TalkBubble({ mine, by, tail = true, lit = false, failed = false, children, testID }: TalkBubbleProps) {
   const theme = useTalkTheme();
-  const look = mine && !failed ? theme.bubbleOwn : theme.bubbleOther;
-  const fill = mine || by === undefined ? look.fill : theme.groupBubble(by);
+  const { width } = useDisplay();
+  const look = mine ? theme.bubbleOwn : theme.bubbleOther;
   const squared: ViewStyle = mine ? { borderBottomRightRadius: TAIL_RADIUS } : { borderBottomLeftRadius: TAIL_RADIUS };
   return (
     <View
       testID={testID}
       style={[
         styles.bubble,
+        { maxWidth: width >= breakpoints.desktopMin ? BUBBLE_MAX_WIDTH.desktop : BUBBLE_MAX_WIDTH.phone },
         tail ? squared : null,
-        {
-          backgroundColor: flash === 'fill' ? theme.flash : fill,
-          boxShadow: look.shadow,
-          borderColor: failed ? status.danger.edge : flash === 'outline' ? theme.focus : look.edge,
-          borderWidth:
-            failed || flash === 'outline'
-              ? borderWidth.regular
-              : look.edge === 'transparent'
-                ? 0
-                : borderWidth.hairline,
-        },
+        failed
+          ? [styles.outline, { borderColor: theme.danger }]
+          : {
+              backgroundColor: mine || by === undefined ? look.fill : theme.groupBubble(by),
+              boxShadow: look.shadow,
+              borderColor: look.edge,
+            },
       ]}
     >
       {children}
+      <FadeIn
+        show={lit}
+        leaveFor={talkTiming.lightUp.out}
+        testID="bubble-light"
+        style={[styles.light, tail ? squared : null]}
+      >
+        {null}
+      </FadeIn>
     </View>
   );
 }
@@ -90,7 +101,7 @@ export interface QuoteStripProps {
   /** Who wrote the original, or nothing once it was removed. */
   readonly author: string | undefined;
   readonly preview: string;
-  /** Jumps to the original and flashes it. Absent when the original is gone: the strip says so and does not jump. */
+  /** Jumps to the original and lights it. Absent when there is nowhere to go: it was removed, or this is only a copy. */
   readonly onJump: (() => void) | undefined;
   /** A long press on the strip is a long press on the bubble: it opens the message menu. */
   readonly onLongPress?: (() => void) | undefined;
@@ -107,7 +118,7 @@ export function QuoteStrip({ onOwnBubble, author, preview, onJump, onLongPress }
   const removed = author === undefined;
   const label = removed
     ? 'Reply to a message that was removed'
-    : `Reply to ${author}: ${preview}. Go to the original message`;
+    : `Reply to ${author}: ${preview}.${onJump === undefined ? '' : ' Go to the original message'}`;
   const body = (
     <>
       <View style={[styles.quoteBar, { backgroundColor: look.bar }]} />
@@ -141,7 +152,7 @@ export function QuoteStrip({ onOwnBubble, author, preview, onJump, onLongPress }
       accessibilityLabel={label}
       onPress={onJump}
       onLongPress={onLongPress}
-      delayLongPress={400}
+      delayLongPress={talkTiming.hold}
       style={[styles.quote, { backgroundColor: look.fill }, focus.style]}
       testID="quote-strip"
     >
@@ -156,36 +167,113 @@ export interface ReplyChipProps {
   readonly onCancel: () => void;
 }
 
-/** "Replying to Ravi" above the message box: a cobalt bar, the sender and one line; ✕ or Esc cancels (T3 kit). */
+/** "Replying to Ravi Menon" above the message box: a cobalt bar, the sender and one line; ✕ or Esc cancels. */
 export function ReplyChip({ author, preview, onCancel }: ReplyChipProps) {
   const theme = useTalkTheme();
   return (
-    <View
-      style={[styles.chip, { backgroundColor: theme.input.fill }]}
-      accessibilityLiveRegion="polite"
-      testID="reply-chip"
-    >
-      <View style={[styles.quoteBar, { backgroundColor: theme.quoteOnOther.bar }]} />
+    <ReplyBar bar={theme.quoteOnOther.bar} testID="reply-chip">
       <View style={styles.quoteWords}>
-        <Text variant="metaS" color={theme.input.text} numberOfLines={1}>
+        <Text variant="metaS" color={theme.bar.text} numberOfLines={1}>
           {`Replying to ${author}`}
         </Text>
-        <Text variant="meta" color={theme.input.placeholder} numberOfLines={1}>
+        <Text variant="meta" color={theme.bar.text} numberOfLines={1}>
           {preview === '' ? 'A shared Reel or Scroll' : preview}
         </Text>
       </View>
-      <IconButton icon="close" label="Cancel reply" variant="plain" size={44} onPress={onCancel} />
+      <CancelReply onCancel={onCancel} />
+    </ReplyBar>
+  );
+}
+
+export interface ReplyGoneProps {
+  /** Sends what is in the box as a message of its own. Absent while the box is empty. */
+  readonly onSend?: (() => void) | undefined;
+  readonly onCancel: () => void;
+}
+
+/** Above the message box when the message being answered was removed meanwhile. What the person wrote stays in the box. */
+export function ReplyGone({ onSend, onCancel }: ReplyGoneProps) {
+  const theme = useTalkTheme();
+  return (
+    <ReplyBar bar={theme.danger} testID="reply-gone">
+      <View style={styles.quoteWords}>
+        <Text variant="meta" color={theme.bar.text}>
+          The message you answered was removed.
+        </Text>
+      </View>
+      {onSend === undefined ? (
+        <CancelReply onCancel={onCancel} />
+      ) : (
+        <TalkButton label="Send without it" onPress={onSend} />
+      )}
+    </ReplyBar>
+  );
+}
+
+function ReplyBar({
+  bar,
+  testID,
+  children,
+}: {
+  readonly bar: string;
+  readonly testID: string;
+  readonly children: ReactNode;
+}) {
+  const theme = useTalkTheme();
+  return (
+    <View
+      style={[styles.reply, { backgroundColor: theme.bar.fill, borderColor: theme.bar.edge }, glassBlur()]}
+      testID={testID}
+    >
+      <View style={[styles.replyBar, { backgroundColor: bar }]} />
+      {children}
     </View>
+  );
+}
+
+function CancelReply({ onCancel }: { readonly onCancel: () => void }) {
+  const theme = useTalkTheme();
+  return (
+    <IconButton
+      icon="close"
+      label="Cancel reply"
+      variant="plain"
+      surface={theme.surface}
+      color={theme.bar.text}
+      size={44}
+      onPress={onCancel}
+    />
   );
 }
 
 const styles = StyleSheet.create({
   bubble: {
-    maxWidth: BUBBLE_MAX_WIDTH,
     borderRadius: BUBBLE_RADIUS,
-    paddingHorizontal: spacing[4],
-    paddingVertical: spacing['2.5'],
+    borderWidth: borderWidth.hairline,
+    paddingHorizontal: 15,
+    paddingTop: 10,
+    paddingBottom: 11,
     gap: spacing[2],
+  },
+  /** As big as a bubble with its thinner edge. */
+  outline: {
+    backgroundColor: 'transparent',
+    borderWidth: borderWidth.regular,
+    paddingHorizontal: 14,
+    paddingTop: 9,
+    paddingBottom: 10,
+  },
+  light: {
+    position: 'absolute',
+    top: -LIGHT - borderWidth.hairline,
+    right: -LIGHT - borderWidth.hairline,
+    bottom: -LIGHT - borderWidth.hairline,
+    left: -LIGHT - borderWidth.hairline,
+    borderRadius: BUBBLE_RADIUS + LIGHT,
+    borderWidth: LIGHT,
+    borderColor: universe.focus,
+    boxShadow: '0px 0px 34px 6px rgba(255,228,77,0.38)',
+    pointerEvents: 'none',
   },
   capsule: {
     alignSelf: 'center',
@@ -205,13 +293,16 @@ const styles = StyleSheet.create({
   },
   quoteBar: { width: 4, borderRadius: 2 },
   quoteWords: { flexShrink: 1, flexGrow: 1, paddingVertical: spacing[1], gap: 1 },
-  chip: {
+  reply: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing[2],
-    borderRadius: radius.lg,
-    paddingLeft: spacing[3],
-    paddingVertical: spacing[1],
-    minHeight: 52,
+    gap: spacing['2.5'],
+    borderRadius: 18,
+    borderWidth: borderWidth.hairline,
+    paddingLeft: 14,
+    paddingRight: 6,
+    paddingVertical: 8,
+    minHeight: 62,
   },
+  replyBar: { width: 3, borderRadius: 2, alignSelf: 'stretch' },
 });

@@ -1,25 +1,43 @@
-import { useEffect, useId, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { layout, radius, spacing } from '@knowscroll/design-tokens';
-import { Icon, ReplyChip, Text, useFocusRing, useTalkTheme, useTypeStyle } from '@knowscroll/ui';
+import {
+  Icon,
+  lightTick,
+  PressScale,
+  ReplyChip,
+  ReplyGone,
+  SlideIn,
+  Text,
+  useFocusRing,
+  useTalkTheme,
+  useTypeStyle,
+} from '@knowscroll/ui';
 import { insertMention, mentionedOption, mentionQuery, optionMatches, type MentionOption } from './mention-input';
 import { MentionPicker } from './mention-picker';
 
 const MAX_LENGTH = 2000;
-const SEND_SIZE = 44;
+/** The box while it holds one line, and the round buttons beside it. */
+const BOX = 46;
 
-/** The message a reply answers, while its chip waits above the box. */
-export interface ReplyTarget {
-  readonly author: string;
-  readonly preview: string;
+/** The message a reply answers, while its chip waits above the box, or that it was removed meanwhile. */
+export type ReplyTarget = { readonly author: string; readonly preview: string } | 'removed';
+
+/** A browser's text area keeps the height it was given: this makes it as tall as its words, up to its `maxHeight`. */
+function fitToWords(input: ComponentRef<typeof TextInput> | null) {
+  const box = input as unknown as HTMLElement | null;
+  if (Platform.OS !== 'web' || box?.style === undefined) return;
+  box.style.height = 'auto';
+  box.style.height = `${String(box.scrollHeight + box.offsetHeight - box.clientHeight)}px`;
 }
 
 /**
- * The message box and Send, in the Talk look (T3 kit): a glass bar with a paper field and a cobalt Send
- * that fades to 40 % while empty, never to a pale tint. Enter sends on the web (Shift+Enter is a new line);
- * on a phone the Send button does. A reply waits as a chip above the field, named for who it answers; its
- * ✕, Esc or sending clears it. A blank message is never sent; the text clears only after Send is pressed,
- * and a failed send stays a bubble in the thread, not text to retype.
+ * The message box and Send, in the Talk look: a glass bar with a paper field and a cobalt Send
+ * that fades to 45 % while empty, never to a pale tint, and shrinks with a light tick when pressed. The field is one line
+ * tall and grows with what is written. Enter sends on the web (Shift+Enter is a new line); on a phone the Send button does.
+ * A reply waits as a chip above the field, named for who it answers; its ✕, Esc or sending clears it, and if that message
+ * is removed it says so and offers to send without it. A blank message is never sent; the text clears only after Send is
+ * pressed, and a failed send stays a bubble in the thread, not text to retype.
  */
 export function Composer({
   name,
@@ -50,6 +68,7 @@ export function Composer({
   useEffect(() => {
     if (focusSignal !== undefined && focusSignal > 0) input.current?.focus();
   }, [focusSignal]);
+  useLayoutEffect(() => fitToWords(input.current), [value]);
   const type = useTypeStyle('bodyS');
   const sendFocus = useFocusRing(theme.focusTone);
   const plusFocus = useFocusRing(theme.focusTone);
@@ -77,7 +96,9 @@ export function Composer({
   };
   const text = value.trim();
   const send = () => {
-    if (text !== '') onSend(text);
+    if (text === '') return;
+    lightTick();
+    onSend(text);
   };
   return (
     <View style={[styles.bar, { backgroundColor: theme.bar.fill, borderTopColor: theme.bar.edge }]}>
@@ -94,9 +115,18 @@ export function Composer({
             >{`To ${selected.name} · ${selected.label}${selected.status === undefined ? '' : ` · ${selected.status}`}`}</Text>
           </View>
         )}
-        {replyTo === undefined || onCancelReply === undefined ? null : (
-          <ReplyChip author={replyTo.author} preview={replyTo.preview} onCancel={onCancelReply} />
-        )}
+        {/* It stays while there is no reply, so a screen reader hears one arrive. */}
+        <View accessibilityLiveRegion="polite" style={replyTo === undefined ? styles.noReply : null}>
+          {replyTo === undefined || onCancelReply === undefined ? null : (
+            <SlideIn from="bottom">
+              {replyTo === 'removed' ? (
+                <ReplyGone onSend={text === '' ? undefined : send} onCancel={onCancelReply} />
+              ) : (
+                <ReplyChip author={replyTo.author} preview={replyTo.preview} onCancel={onCancelReply} />
+              )}
+            </SlideIn>
+          )}
+        </View>
         <View style={styles.row}>
           {onPlus === undefined ? null : (
             <Pressable
@@ -136,6 +166,7 @@ export function Composer({
               open && matches[activeIndex] !== undefined ? `${menuId}-${matches[activeIndex].id}` : undefined
             }
             multiline
+            rows={1}
             maxLength={MAX_LENGTH}
             allowFontScaling={false}
             onFocus={() => setFocused(true)}
@@ -183,7 +214,7 @@ export function Composer({
               },
             ]}
           />
-          <Pressable
+          <PressScale
             {...sendFocus.props}
             accessibilityRole="button"
             accessibilityLabel="Send message"
@@ -198,8 +229,8 @@ export function Composer({
               sendFocus.style,
             ]}
           >
-            <Icon name="send" size={22} color={theme.send.glyph} />
-          </Pressable>
+            <Icon name="arrowRight" size={22} color={theme.send.glyph} />
+          </PressScale>
         </View>
       </View>
     </View>
@@ -210,6 +241,8 @@ const styles = StyleSheet.create({
   bar: { padding: spacing[3], borderTopWidth: 1 },
   /** On wide screens the box keeps the reading measure, centred under the messages. */
   column: { gap: spacing[2], width: '100%', maxWidth: layout.measureDesktop, alignSelf: 'center' },
+  /** Out of the column, which would leave a gap for it. */
+  noReply: { position: 'absolute' },
   recipient: {
     alignSelf: 'flex-start',
     maxWidth: '100%',
@@ -221,29 +254,27 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing[2] },
   input: {
     flex: 1,
-    minHeight: 48,
+    minHeight: BOX,
     maxHeight: 140,
     borderWidth: 2,
     borderRadius: 24,
     paddingHorizontal: spacing[4],
-    paddingVertical: spacing[3],
+    paddingVertical: 10,
   },
   plus: {
-    width: SEND_SIZE,
-    height: SEND_SIZE,
-    marginBottom: spacing[1],
-    borderRadius: SEND_SIZE / 2,
+    width: BOX,
+    height: BOX,
+    borderRadius: BOX / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   send: {
-    width: SEND_SIZE,
-    height: SEND_SIZE,
-    marginBottom: spacing[1],
-    borderRadius: SEND_SIZE / 2,
+    width: BOX,
+    height: BOX,
+    borderRadius: BOX / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  /** T3 kit: disabled is 40 %, never a pale tint. */
-  sendEmpty: { opacity: 0.4 },
+  /** Disabled is the same cobalt, fainter, never a pale tint. */
+  sendEmpty: { opacity: 0.45 },
 });

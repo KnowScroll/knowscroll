@@ -27,8 +27,8 @@ const vega = {
   label: 'AI · Explainer',
 };
 const at = '2026-10-24T08:00:00.000Z';
-const wrap = (node: React.ReactNode) =>
-  render(<DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>{node}</DisplayProvider>);
+const wrap = (node: React.ReactNode, reducedMotion = true) =>
+  render(<DisplayProvider value={{ width: 390, textScale: 1, reducedMotion }}>{node}</DisplayProvider>);
 
 type Available = Extract<RoomMessage, { status: 'available' }>;
 const say = (
@@ -61,7 +61,11 @@ const controller = {
   dismiss: jest.fn(),
 } as unknown as RoomDiscussionController;
 
-async function show(messages: RoomMessage[], props: Partial<React.ComponentProps<typeof RoomMessages>> = {}) {
+async function show(
+  messages: RoomMessage[],
+  props: Partial<React.ComponentProps<typeof RoomMessages>> = {},
+  reducedMotion = true,
+) {
   const onReact = jest.fn();
   const onReply = jest.fn();
   await wrap(
@@ -80,6 +84,7 @@ async function show(messages: RoomMessage[], props: Partial<React.ComponentProps
       onReply={onReply}
       {...props}
     />,
+    reducedMotion,
   );
   return { onReact, onReply };
 }
@@ -170,8 +175,8 @@ describe('a reply in a room', () => {
     expect(screen.getByLabelText('Reply to a message that was removed')).toBeOnTheScreen();
   });
 
-  it('asks to reply when the bubble is dragged right past 60 px, and not on a short drag or a drag down', async () => {
-    const { onReply } = await show([say(1, lena, 'is it dark, then?')]);
+  it('asks to reply when the bubble is dragged right past 56 px, and not on a short drag or a drag down', async () => {
+    const { onReply } = await show([say(1, lena, 'is it dark, then?')], {}, false);
     const row = screen.getByTestId('swipe-1');
     const touch = (x: number, y: number) => ({ nativeEvent: { touches: [{ pageX: x, pageY: y }] } });
     await fireEvent(row, 'touchStart', touch(10, 10));
@@ -220,12 +225,12 @@ describe('reactions under a message', () => {
     expect(onReact).toHaveBeenLastCalledWith(reacted, 'heart', true);
   });
 
-  it('lists who reacted on a long press, "You" first, with a button that adds or takes back the reader’s own', async () => {
+  it('lists who reacted on a long press, "You" first, and your row takes yours back', async () => {
     const { onReact } = await show([reacted]);
     await fireEvent(screen.getByTestId('reaction-pill-spark'), 'longPress');
-    expect(screen.getByLabelText('People who reacted with Spark')).toBeOnTheScreen();
+    expect(screen.getByLabelText('People who reacted')).toBeOnTheScreen();
     expect(screen.getByText('You')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByTestId('reactor-toggle'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Take back your Spark' }));
     expect(onReact).toHaveBeenLastCalledWith(reacted, 'spark', false);
   });
 

@@ -1,20 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Platform, Vibration, type GestureResponderEvent } from 'react-native';
+import { Animated, Easing, Platform, type GestureResponderEvent } from 'react-native';
+import { talkMotion } from '@knowscroll/design-tokens';
+import { lightTick, type Point } from '@knowscroll/ui';
 
-/** How far a bubble must be dragged right to count as a reply (T3 kit: 60 px, with a haptic tick). */
-export const SWIPE_REPLY_DISTANCE = 60;
-/** The bubble stops following the finger a little past the threshold. */
-const SWIPE_LIMIT = 84;
+/** How far a message must be dragged right to count as a reply. */
+const SWIPE_REPLY_DISTANCE = 56;
+/** It stops following the finger a little past that. */
+const SWIPE_LIMIT = 72;
 /** A drag counts as a swipe only while it is clearly more across than down, so scrolling stays scrolling. */
 const SWIPE_LOCK = 12;
 
-interface Point {
-  readonly x: number;
-  readonly y: number;
-}
-
 /** The touch point of an event, on the web (a DOM TouchEvent) and on a phone alike. */
-function pointOf(event: GestureResponderEvent): Point | undefined {
+export function touchPoint(event: GestureResponderEvent): Point | undefined {
   const native = event.nativeEvent as unknown as {
     touches?: ArrayLike<{ pageX: number; pageY: number }>;
     pageX?: number;
@@ -26,11 +23,10 @@ function pointOf(event: GestureResponderEvent): Point | undefined {
 }
 
 /**
- * Swipe right to reply (T3 kit). It listens to touch events only, so a mouse never drags a bubble: a
- * desktop has the menu, the ⋯ button and the R key instead (D-053). The bubble follows the finger to
- * a limit, a reply arrow appears behind it, a tick marks 60 px, and letting go past that asks to
- * reply; either way the bubble returns. Under reduced motion nothing slides: the reply is asked for
- * when the finger lifts past 60 px.
+ * Swipe right to reply. It listens to touch events only, so a mouse never drags a message: a
+ * desktop has the menu, the ⋯ button and the R key instead (D-053). The message follows the finger to
+ * a limit, a reply arrow appears behind it and fills with a tick at 56 px, and letting go past that asks to
+ * reply; either way the message springs back. Under reduced motion there is no swipe: Reply is in the menu (D-504).
  */
 export function useSwipeToReply(options: {
   readonly enabled: boolean;
@@ -39,27 +35,35 @@ export function useSwipeToReply(options: {
 }) {
   const { enabled, reducedMotion, onReply } = options;
   const [shift] = useState(() => new Animated.Value(0));
+  const [caught, setCaught] = useState(false);
   const gesture = useRef<{ start: Point; swiping: boolean; ticked: boolean; across: number } | undefined>(undefined);
-  const latest = useRef({ onReply, reducedMotion });
+  const latest = useRef(onReply);
   useEffect(() => {
-    latest.current = { onReply, reducedMotion };
-  }, [onReply, reducedMotion]);
+    latest.current = onReply;
+  }, [onReply]);
+  const listens = enabled && !reducedMotion;
 
-  return useMemo(() => {
+  const parts = useMemo(() => {
     const settle = () => {
       gesture.current = undefined;
-      if (latest.current.reducedMotion) shift.setValue(0);
-      else Animated.spring(shift, { toValue: 0, useNativeDriver: Platform.OS !== 'web', bounciness: 6 }).start();
+      setCaught(false);
+      const { duration, easing } = talkMotion.pop;
+      Animated.timing(shift, {
+        toValue: 0,
+        duration,
+        easing: Easing.bezier(...easing),
+        useNativeDriver: Platform.OS !== 'web',
+      }).start();
     };
-    const handlers = enabled
+    const handlers = listens
       ? {
           onTouchStart: (event: GestureResponderEvent) => {
-            const start = pointOf(event);
+            const start = touchPoint(event);
             gesture.current = start === undefined ? undefined : { start, swiping: false, ticked: false, across: 0 };
           },
           onTouchMove: (event: GestureResponderEvent) => {
             const current = gesture.current;
-            const point = pointOf(event);
+            const point = touchPoint(event);
             if (current === undefined || point === undefined) return;
             const across = point.x - current.start.x;
             const down = Math.abs(point.y - current.start.y);
@@ -70,18 +74,20 @@ export function useSwipeToReply(options: {
             }
             const moved = Math.min(Math.max(across, 0), SWIPE_LIMIT);
             current.across = moved;
-            if (!latest.current.reducedMotion) shift.setValue(moved);
-            if (moved >= SWIPE_REPLY_DISTANCE && !current.ticked) {
-              current.ticked = true;
-              if (Platform.OS !== 'web') Vibration.vibrate(8);
+            shift.setValue(moved);
+            const reached = moved >= SWIPE_REPLY_DISTANCE;
+            if (reached !== current.ticked) {
+              current.ticked = reached;
+              setCaught(reached);
+              if (reached) lightTick();
             }
           },
           onTouchEnd: () => {
             const current = gesture.current;
-            // Where the finger lifted, not how far it once went: pulling back under 60 px cancels.
+            // Where the finger lifted, not how far it once went: pulling back cancels.
             const reached = current?.swiping === true && current.across >= SWIPE_REPLY_DISTANCE;
-            settle();
-            if (reached) latest.current.onReply();
+            if (current !== undefined) settle();
+            if (reached) latest.current();
           },
           onTouchCancel: settle,
         }
@@ -93,5 +99,7 @@ export function useSwipeToReply(options: {
       /** 0 to 1 while the arrow shows. */
       arrow: shift.interpolate({ inputRange: [0, SWIPE_REPLY_DISTANCE], outputRange: [0, 1], extrapolate: 'clamp' }),
     };
-  }, [enabled, shift]);
+  }, [listens, shift]);
+  /** The finger is past the point where letting go asks to reply: the arrow is filled. */
+  return { ...parts, caught };
 }

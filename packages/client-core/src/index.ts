@@ -74,6 +74,7 @@ export {
   deliveryWord,
   describeMessage,
   endsRun,
+  groupByDay,
   inboxRowView,
   listTime,
   RUN_GAP_MS,

@@ -18,8 +18,6 @@ import {
   revealToOpen,
   composerAddressees,
   findThread,
-  liveReplyTarget,
-  messagePreview,
   type AccountScope,
   type ContentThreadController,
   type ContentThreadState,
@@ -27,7 +25,7 @@ import {
 } from '@knowscroll/client-core';
 import type { ContentThreadRef, ReelDocument, SendThreadBody } from '@knowscroll/contracts';
 import { borderWidth, content, layout, spacing } from '@knowscroll/design-tokens';
-import { Banner, PullDownSheet, Skeleton, StateBlock, Text, useDisplay, type ReelPositionHandle } from '@knowscroll/ui';
+import { PullDownSheet, Skeleton, StateBlock, Text, useDisplay, type ReelPositionHandle } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
 import { useDocumentTitle } from '../../platform/document-title';
 import { useAccountScope } from '../../providers/account-scope';
@@ -35,9 +33,10 @@ import { TalkFrame } from '../shell/talk-frame';
 import { TalkInboxPane } from '../conversations/talk-inbox-pane';
 import { useTalkListLook } from '../conversations/talk-list-look';
 import { threadHasList } from '../conversations/talk-columns';
+import { ChatColumn } from '../conversations/chat-column';
 import { Composer } from '../conversations/composer';
-import { useFollowEnd } from '../conversations/message-list';
-import type { AvailableTalkMessage } from '../conversations/talk-message';
+import { useFollowEnd } from '../conversations/use-follow-end';
+import { useReply } from '../conversations/use-reply';
 import { FeedbackSheet } from '../feedback/feedback-sheet';
 import { useMadeToOrder } from '../../providers/made-to-order';
 import { AsksBar } from '../scenarios/asks-bar';
@@ -113,20 +112,14 @@ function ReadyThread({ scope, thread, controller, state, title, onBack, onLeft }
   const [headerHeight, setHeaderHeight] = useState(HEADER_HEIGHT_GUESS);
   const [menu, setMenu] = useState(false);
   const [moment, setMoment] = useState<ShareableMoment>();
-  const [replyTo, setReplyTo] = useState<AvailableTalkMessage>();
+  const reply = useReply(state.messages);
   const [reporting, setReporting] = useState<FeedbackTarget>();
-  // A reply waits only while its original stands: once it is removed there is nothing to answer.
-  const waitingReply = liveReplyTarget(replyTo, state.messages);
   // What if and Another perspective are a way into Scrolls made to order: every part of them is drawn, and read, only while the
   // API says those are on (D-436).
   const madeToOrder = useMadeToOrder();
   const board = useScenarioBoard(scope, thread, madeToOrder);
   const positionRef = useRef<ReelPositionHandle>(null);
-  const {
-    ref: scrollRef,
-    onScroll,
-    follow,
-  } = useFollowEnd(
+  const end = useFollowEnd(
     `${String(state.messages.length)}:${String(board.state.cards.length)}:${answersKey(board.state.cards)}`,
   );
   // The keyboard opening folds the player, and folding pauses it (C04).
@@ -167,9 +160,9 @@ function ReadyThread({ scope, thread, controller, state, title, onBack, onLeft }
     board,
     selectedAssetId: place.selected,
     onBranchStarted: () => {
-      follow();
+      end.follow();
       // The new card is below the fold: show it once the branches are read and laid out.
-      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 150);
+      setTimeout(() => end.ref.current?.scrollToEnd({ animated: false }), 150);
     },
   });
   const rootSummary =
@@ -275,11 +268,6 @@ function ReadyThread({ scope, thread, controller, state, title, onBack, onLeft }
         onLayout={(event: LayoutChangeEvent) => setHeaderHeight(event.nativeEvent.layout.height)}
       />
       {series ? <PartyLine places={parties.state.places} total={episodes.length} /> : null}
-      {state.offline ? (
-        <View style={styles.banner}>
-          <Banner kind="reconnecting" lead="Reconnecting…" message="Missing messages will appear in order." />
-        </View>
-      ) : null}
       <View style={sideBySide ? styles.panes : styles.stack}>
         <View role="region" aria-label="Thread" style={sideBySide ? styles.panel : styles.fitContent}>
           <ScrollView
@@ -301,14 +289,13 @@ function ReadyThread({ scope, thread, controller, state, title, onBack, onLeft }
             ) : null}
           </ScrollView>
         </View>
-        <View role="region" aria-label="Conversation" style={styles.stack}>
+        <ChatColumn role="region" aria-label="Conversation" style={styles.stack}>
           <ThreadMessages
             state={state}
             controller={controller}
             ownPersonId={ownPersonId}
             episodes={episodes}
-            scrollRef={scrollRef}
-            onScroll={onScroll}
+            end={end}
             onOpenSnippet={(messageId) => router.push(snippetHref(thread, messageId))}
             branches={board.state.cards}
             openedBranches={board.state.opened}
@@ -316,7 +303,7 @@ function ReadyThread({ scope, thread, controller, state, title, onBack, onLeft }
             onContinueBranch={branches.scenarios.continueBranch}
             onRemoveBranch={branches.scenarios.removeBranch}
             onAsk={branches.scenarios.askFromMessage}
-            onReply={setReplyTo}
+            onReply={reply.start}
             onReport={(message) =>
               setReporting({
                 kind: 'message',
@@ -350,20 +337,17 @@ function ReadyThread({ scope, thread, controller, state, title, onBack, onLeft }
             )}
             value={draft}
             onChange={keepDraft}
-            replyTo={
-              waitingReply === undefined
-                ? undefined
-                : { author: waitingReply.author.displayName, preview: messagePreview(waitingReply) }
-            }
-            onCancelReply={() => setReplyTo(undefined)}
+            focusSignal={reply.asked}
+            replyTo={reply.target}
+            onCancelReply={reply.clear}
             onSend={(text) => {
               keepDraft('');
-              follow();
-              void controller.send({ kind: 'text', text }, waitingReply?.messageId);
-              setReplyTo(undefined);
+              end.follow();
+              void controller.send({ kind: 'text', text }, reply.messageId);
+              reply.clear();
             }}
           />
-        </View>
+        </ChatColumn>
       </View>
       {moment === undefined ? null : (
         <ShareMomentSheet
@@ -376,7 +360,7 @@ function ReadyThread({ scope, thread, controller, state, title, onBack, onLeft }
           onClose={() => setMoment(undefined)}
           onShare={(range, note) => {
             setMoment(undefined);
-            follow();
+            end.follow();
             void controller.send(momentMessage(moment.document, range, note));
           }}
         />
@@ -623,7 +607,6 @@ const styles = StyleSheet.create({
   threadBeside: { minWidth: 340 },
   ready: { flex: 1 },
   body: { padding: layout.gutter },
-  banner: { paddingHorizontal: layout.gutter, paddingTop: spacing[2] },
   /** T3 desktop: the series panel on the right, the conversation filling the rest (the DOM order stays panel first). */
   panes: { flex: 1, minHeight: 0, flexDirection: 'row-reverse' },
   stack: { flex: 1, minHeight: 0 },
