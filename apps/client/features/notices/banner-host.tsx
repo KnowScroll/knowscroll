@@ -2,25 +2,16 @@ import { usePathname, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View, type HostInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  bannerFor,
-  manyBannerWords,
-  markNoticesRead,
-  messageBannerWords,
-  noticeBannerWords,
-  type AccountScope,
-  type Banner,
-} from '@knowscroll/client-core';
-import { content, layer, layout, spacing } from '@knowscroll/design-tokens';
-import { Icon, SlideIn, useDisplay } from '@knowscroll/ui';
+import { bannerFor, markNoticesRead, type AccountScope, type Banner } from '@knowscroll/client-core';
+import { layer, layout, spacing } from '@knowscroll/design-tokens';
+import { SlideIn, useDisplay } from '@knowscroll/ui';
 import { useAccountScopeIfPresent } from '../../providers/account-scope';
 import { chatOpens } from '../conversations/chat-opening';
 import { conversationHref } from '../conversations/conversation-links';
-import { PersonAvatar } from '../conversations/person-avatar';
 import { discussionHref, roomHref } from '../rooms/room-links';
 import { useIsReading } from '../scroll/reading-now';
 import { threadHref } from '../threads/thread-links';
-import { BannerCard, BANNER_FACE } from './banner-card';
+import { BannerCard } from './banner-card';
 import { bannerPlace } from './banner-place';
 import { useBanners } from './use-banners';
 
@@ -37,23 +28,6 @@ function aboutOf(banner: Banner): string {
   if (banner.kind === 'notice') return banner.key;
   const messages = banner.kind === 'message' ? [banner.message] : banner.messages;
   return [banner.key, ...messages.map(({ chatId, sequence }) => `${chatId}/${String(sequence)}`)].join(' ');
-}
-
-function wordsOf(banner: Banner) {
-  if (banner.kind === 'notice') return noticeBannerWords(banner.notice);
-  return banner.kind === 'message' ? messageBannerWords(banner.message) : manyBannerWords(banner.messages);
-}
-
-function BannerFace({ banner }: { readonly banner: Banner }) {
-  const person =
-    banner.kind === 'message' ? banner.message.from : banner.kind === 'notice' ? banner.notice.actor : null;
-  if (person?.kind === 'person') return <PersonAvatar person={person} size={BANNER_FACE} />;
-  // A resident, a room that KnowScroll made, or several chats: no face of one person.
-  return (
-    <View style={styles.mark} aria-hidden>
-      <Icon name={person?.kind === 'resident' ? 'spark' : 'talk'} size={20} color={content.ink} />
-    </View>
-  );
 }
 
 /** What is on the screen: nothing, a banner, one on its way out, or the moment before the next. */
@@ -129,8 +103,7 @@ function SignedInBanners({ scope }: { readonly scope: AccountScope }) {
         >
           <BannerCard
             about={stage.about}
-            words={wordsOf(stage.banner)}
-            face={<BannerFace banner={stage.banner} />}
+            banner={stage.banner}
             leaving={stage.at === 'leaving'}
             onOpen={(face) => open(stage.banner, face)}
             onAway={() => {
@@ -164,12 +137,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   place: { width: '100%', maxWidth: layout.measureDesktop },
-  mark: {
-    width: BANNER_FACE,
-    height: BANNER_FACE,
-    borderRadius: BANNER_FACE / 2,
-    backgroundColor: content.paper,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });

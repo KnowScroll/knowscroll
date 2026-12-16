@@ -21,6 +21,12 @@ async function wears(page: Page, preferences: Record<string, unknown>) {
     JSON.stringify(preferences),
   );
 }
+/** The banner is in its place, and stays while the mouse is on it: a slow machine takes longer over a scan than it has. */
+async function holds(page: Page) {
+  await banner(page).hover();
+  await expect.poll(async () => (await banner(page).boundingBox())?.y).toBe(12);
+  await expect(banner(page).locator('..')).toHaveCSS('opacity', '1');
+}
 async function seriousViolations(page: Page) {
   const { violations } = await new AxeBuilder({ page }).analyze();
   return violations
@@ -61,7 +67,7 @@ test('a friend writes while you are elsewhere: the banner says who and what, and
   await expect(banner(page)).toContainText('The Sun bit is wild.');
   // It reads itself out without taking the focus, and lies inside the window.
   await expect(page.locator('[aria-live="polite"]').filter({ has: banner(page) })).toHaveCount(1);
-  await expect.poll(async () => (await banner(page).boundingBox())?.y).toBe(12);
+  await holds(page);
   expect(await banner(page).boundingBox()).toMatchObject({ x: 10, width: 370 });
   expect(await seriousViolations(page)).toEqual([]);
 
@@ -132,7 +138,9 @@ test('over a Scroll that is being read, several chats are one banner, and it ope
   talk.says('kenji', 'Saving it for the train');
   live.refresh('asha');
   await expect(banner(page)).toContainText('2 new messages');
-  await expect(banner(page)).toContainText('Meera fixture and Kenji fixture');
+  // They wrote in the same moment, so either can be named first.
+  await expect(banner(page)).toContainText(/(Meera fixture and Kenji|Kenji fixture and Meera) fixture/);
+  await holds(page);
   expect(await seriousViolations(page)).toEqual([]);
   await page.getByRole('button', { name: /^2 new messages: .*Open Talk$/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Talk' })).toBeVisible();

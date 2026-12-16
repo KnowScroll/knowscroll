@@ -1,31 +1,46 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, View, type HostInstance, type ViewStyle } from 'react-native';
-import type { BannerWords } from '@knowscroll/client-core';
-import { radius, space, spacing } from '@knowscroll/design-tokens';
-import { IconButton, Text, useFocusRing } from '@knowscroll/ui';
+import { manyBannerWords, messageBannerWords, noticeBannerWords, type Banner } from '@knowscroll/client-core';
+import { content, radius, space, spacing } from '@knowscroll/design-tokens';
+import { Icon, IconButton, Text, useFocusRing } from '@knowscroll/ui';
+import { PersonAvatar } from '../conversations/person-avatar';
 import { useBannerClock } from './use-banner-clock';
 import { useFlickAway } from './use-flick-away';
 
-/** How wide a banner's face is. */
-export const BANNER_FACE = 40;
+const FACE = 40;
+
+function wordsOf(banner: Banner) {
+  if (banner.kind === 'notice') return noticeBannerWords(banner.notice);
+  return banner.kind === 'message' ? messageBannerWords(banner.message) : manyBannerWords(banner.messages);
+}
+
+function BannerFace({ banner }: { readonly banner: Banner }) {
+  const person =
+    banner.kind === 'message' ? banner.message.from : banner.kind === 'notice' ? banner.notice.actor : null;
+  if (person?.kind === 'person') return <PersonAvatar person={person} size={FACE} />;
+  // A resident, a room that KnowScroll made, or several chats: no face of one person.
+  return (
+    <View style={styles.mark} aria-hidden>
+      <Icon name={person?.kind === 'resident' ? 'spark' : 'talk'} size={20} color={content.ink} />
+    </View>
+  );
+}
 
 /**
  * One banner (D-508): where and that it is now, who, and the words. A tap opens it, × or a flick up puts it away, and left
  * alone it goes after 4 seconds; not while it is touched, pointed at or has the focus. It is dark on every page, also in Light.
  */
 export function BannerCard({
+  banner,
   about,
-  words,
-  face,
   leaving = false,
   onOpen,
   onAway,
   onOver,
 }: {
+  readonly banner: Banner;
   /** What it shows now: with other words in it, its time starts again. */
   readonly about: string;
-  readonly words: BannerWords;
-  readonly face: ReactNode;
   /** It is on its way out: nothing in it can be pressed. */
   readonly leaving?: boolean;
   /** With the place of its face, from where the face goes to the chat. */
@@ -33,6 +48,7 @@ export function BannerCard({
   readonly onAway: () => void;
   readonly onOver: () => void;
 }) {
+  const words = wordsOf(banner);
   const focus = useFocusRing('onDark');
   const faceRef = useRef<HostInstance>(null);
   const [touched, setTouched] = useState(false);
@@ -74,7 +90,7 @@ export function BannerCard({
         testID="banner-open"
       >
         <View ref={faceRef} collapsable={false} aria-hidden>
-          {face}
+          <BannerFace banner={banner} />
         </View>
         <View style={styles.text}>
           <Text variant="monoXs" color={space.label2} numberOfLines={1} style={styles.where}>
@@ -111,6 +127,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: space.edge,
     backgroundColor: space.banner,
+  },
+  mark: {
+    width: FACE,
+    height: FACE,
+    borderRadius: FACE / 2,
+    backgroundColor: content.paper,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   press: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[3], minHeight: 44 },
   text: { flex: 1, gap: spacing['0.5'] },

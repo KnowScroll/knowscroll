@@ -22,7 +22,7 @@ describe('the Talk gallery', () => {
 
   it('shows Talk’s two grounds with a chat on each, and what a message can look like there', async () => {
     await render(<TalkGalleryScreen />);
-    expect(screen.getAllByTestId('talk-ground', { includeHiddenElements: true })).toHaveLength(12);
+    expect(screen.getAllByTestId('talk-ground', { includeHiddenElements: true })).toHaveLength(13);
     for (const name of ['sky', 'daylight']) {
       expect(screen.getByTestId(`talk-gallery-${name}`)).toBeOnTheScreen();
       expect(screen.getByTestId(`talk-gallery-messages-${name}`)).toBeOnTheScreen();
@@ -55,6 +55,16 @@ describe('the Talk gallery', () => {
     await press('Ravi stops');
     await waitFor(() => expect(dots()).toHaveLength(0));
     expect(screen.getAllByText('ohh. that’s the second bulge')).toHaveLength(2);
+  });
+
+  it('has the banners of a message, a mention and several chats', async () => {
+    await render(<TalkGalleryScreen />);
+    const names = screen.getAllByTestId('banner-open').map((one) => one.props['accessibilityLabel'] as string);
+    expect(names).toEqual([
+      'Ravi Menon: Did you see the second part? The Sun bit is wild. Open the chat',
+      expect.stringMatching(/^Meera Iyer mentioned you: .* Open Moon and tides at the message$/),
+      expect.stringMatching(/^3 new messages: .* Open Talk$/),
+    ]);
   });
 
   it('opens the card behind a name', async () => {
