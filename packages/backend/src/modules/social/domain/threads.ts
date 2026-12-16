@@ -1,3 +1,5 @@
+import { MAX_THREAD_FRIENDS } from '@knowscroll/contracts';
+
 /** Rules of content threads that need no database, clock or crypto. */
 
 /** What a thread knows about one member's place in it. */
@@ -29,3 +31,16 @@ export function invitable(friend: { readonly lineage: string | null; readonly ac
  * ended, who left or who declined is not listed, and nothing says why.
  */
 export const isParticipant = (member: MemberStanding): boolean => !member.left && member.stands;
+
+/**
+ * Whether one more person can be invited into a thread that has started (D-510). A seat is taken by everybody whose place can
+ * still stand: joined or invited, and also while their account is suspended, because they can come back. Whoever declined,
+ * left or lost the friendship that carried them has none, so they can be invited again.
+ */
+export function hasSeatFor(
+  members: readonly { readonly accountId: string; readonly seated: boolean }[],
+  accountId: string,
+): boolean {
+  const seated = members.filter((member) => member.seated);
+  return seated.length <= MAX_THREAD_FRIENDS && !seated.some((member) => member.accountId === accountId);
+}

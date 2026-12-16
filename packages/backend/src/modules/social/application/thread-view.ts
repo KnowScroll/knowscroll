@@ -2,6 +2,7 @@ import type {
   ConversationContentProjectionSchema,
   SnippetCard,
   ThreadEpisode,
+  ThreadInvite,
   ThreadMessage,
   ThreadParticipant,
 } from '@knowscroll/contracts';
@@ -115,6 +116,21 @@ export function participantsOf(loaded: LoadedThread): ThreadParticipant[] {
     joined: !member.pending,
     you: member.accountId === loaded.own.accountId,
   }));
+}
+
+/**
+ * The lines about friends who were invited after the thread began (D-510), in the order they were. Each is there while the
+ * person has a place: it goes when they say no or leave, like their name among the people.
+ */
+export function invitesOf(loaded: LoadedThread): ThreadInvite[] {
+  const there = loaded.members.filter(isParticipant);
+  return there
+    .flatMap((member) => (member.invitedLater === null ? [] : [{ member, later: member.invitedLater }]))
+    .sort((one, two) => one.later.at.getTime() - two.later.at.getTime())
+    .map(({ member, later }) => {
+      const by = there.find((candidate) => candidate.accountId === member.inviterAccountId)?.person;
+      return { person: member.person, ...(by === undefined ? {} : { by }), afterSequence: later.afterSequence };
+    });
 }
 
 function episodeOf(
