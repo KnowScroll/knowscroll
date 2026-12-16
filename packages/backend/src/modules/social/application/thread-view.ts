@@ -126,7 +126,10 @@ export function invitesOf(loaded: LoadedThread): ThreadInvite[] {
   const there = loaded.members.filter(isParticipant);
   return there
     .flatMap((member) => (member.invitedLater === null ? [] : [{ member, later: member.invitedLater }]))
-    .sort((one, two) => one.later.at.getTime() - two.later.at.getTime())
+    .sort(
+      (one, two) =>
+        one.later.afterSequence - two.later.afterSequence || one.later.at.getTime() - two.later.at.getTime(),
+    )
     .map(({ member, later }) => {
       const by = there.find((candidate) => candidate.accountId === member.inviterAccountId)?.person;
       return {

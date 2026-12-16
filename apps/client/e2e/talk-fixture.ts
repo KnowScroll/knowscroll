@@ -59,6 +59,17 @@ const messages = [
   },
 ];
 
+/** Who is in the thread, as a read of it and a page of its changes both say it. Nobody was invited after it began. */
+const whoIsThere = {
+  participants: [
+    { person: asha, role: 'starter', joined: true, you: true },
+    { person: ravi, role: 'member', joined: true, you: false },
+    { person: meera, role: 'member', joined: true, you: false },
+  ],
+  invites: [],
+  own: { readThroughSequence: 3, muted: false },
+};
+
 /** Every request the fixture answered, in order, so a test can count a read or an open. */
 export interface TalkCall {
   readonly path: string;
@@ -235,14 +246,9 @@ export async function talkFixture(
             target: { assetId: episodes[0]!.assetId, assetRevision: 1 },
             metadata: { kind: 'reel', title: 'CI part 1', summary: 'Fixture summary.', language: 'en' },
           },
-          participants: [
-            { person: asha, role: 'starter', joined: true, you: true },
-            { person: ravi, role: 'member', joined: true, you: false },
-            { person: meera, role: 'member', joined: true, you: false },
-          ],
+          ...whoIsThere,
           sequence: { kind: 'series', total: 3 },
           episodes,
-          own: { readThroughSequence: 3, muted: false },
           latestMessageSequence: messages.length,
           messages,
           limit: 30,
@@ -267,6 +273,7 @@ export async function talkFixture(
           fromChangeSequence: messages.length,
           throughChangeSequence: messages.length,
           changes: [],
+          ...whoIsThere,
           continuation: { kind: 'caught_up', cursor: cursor(messages.length) },
         },
       });

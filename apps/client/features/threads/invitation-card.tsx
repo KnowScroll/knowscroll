@@ -10,10 +10,11 @@ import {
   type InvitationAnswer,
 } from '@knowscroll/client-core';
 import type { ThreadSummary } from '@knowscroll/contracts';
-import { radius, spacing, universe } from '@knowscroll/design-tokens';
-import { Icon, RowLink, Text } from '@knowscroll/ui';
+import { spacing, universe } from '@knowscroll/design-tokens';
+import { RowLink, Text } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
 import { InviteAnswers, InviteCard } from '../conversations/invite-card';
+import { ReadsEverything } from './reads-everything';
 import { threadHref } from './thread-links';
 import { WorldStrip } from './world-strip';
 
@@ -69,7 +70,6 @@ export function InvitationCard({
       void client.invalidateQueries({ queryKey: scope.queryKey(TALK_QUERY_KEY) });
   };
 
-  const place = view.kind === undefined ? 'it' : view.kind === 'reel' ? 'each Reel' : 'each Scroll';
   return (
     <InviteCard label={`Thread: ${view.title}`} tag="Thread" from={`From ${view.inviter}`} testID="thread-invitation">
       <View style={styles.about}>
@@ -88,12 +88,7 @@ export function InvitationCard({
       <Text variant="notice" color={universe.ink}>
         {view.words}
       </Text>
-      <View style={styles.privacy}>
-        <Icon name="lock" size={18} color={universe.ink} />
-        <Text variant="meta" color={universe.ink} style={styles.privacyText}>
-          Your universe and history aren’t shared. You keep your own place in {place}.
-        </Text>
-      </View>
+      <ReadsEverything words="You can read everything already said in this thread." />
       <RowLink label="Preview the thread" href={href} onPress={() => router.push(href)} testID="preview-thread">
         <Text variant="uiS" color={universe.cobalt} style={styles.link}>
           Preview the thread
@@ -113,14 +108,5 @@ export function InvitationCard({
 const styles = StyleSheet.create({
   about: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   titles: { flex: 1, minWidth: 0 },
-  privacy: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing['2.5'],
-    padding: spacing[3],
-    borderRadius: radius.card,
-    backgroundColor: universe.paper2,
-  },
-  privacyText: { flex: 1 },
   link: { textDecorationLine: 'underline' },
 });

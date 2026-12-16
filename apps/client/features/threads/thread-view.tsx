@@ -21,12 +21,15 @@ import type {
   ThreadEpisode,
 } from '@knowscroll/contracts';
 import { spacing } from '@knowscroll/design-tokens';
-import { useDisplay, type Spot } from '@knowscroll/ui';
+import { ScreenReaderOnly, Text, useDisplay, type Spot } from '@knowscroll/ui';
+import { closeThen } from '../../platform/close-then';
+import { useToldToVoiceOver } from '../../platform/told-to-voice-over';
 import { useMadeToOrder } from '../../providers/made-to-order';
 import { ChatColumn } from '../conversations/chat-column';
 import { CHAT_HEADER_ROOM, ChatHeader, type ChatHeaderProps } from '../conversations/chat-header';
 import { Composer } from '../conversations/composer';
 import { useFollowEnd } from '../conversations/use-follow-end';
+import { useFriends } from '../conversations/use-friends';
 import { useReply } from '../conversations/use-reply';
 import { FeedbackSheet } from '../feedback/feedback-sheet';
 import { AsksBar } from '../scenarios/asks-bar';
@@ -35,6 +38,7 @@ import { useMarkHere } from '../scenarios/use-mark-here';
 import { useScenarioBoard } from '../scenarios/use-scenarios';
 import { useThreadBranches } from '../scenarios/use-thread-branches';
 import { CallBar, CallCard } from './call-together';
+import { InviteSheet } from './invite-sheet';
 import { LiveLine, useMovedOn } from './live-line';
 import { NextPartButton, PlayingPartButton } from './next-part-button';
 import { useOwnPlace } from './own-place';
@@ -120,6 +124,11 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
   const player = useThreadPlayer();
   /** The sheet of one part. It keeps its part while it leaves. */
   const [sheet, setSheet] = useState<{ readonly open: boolean; readonly assetId: string }>();
+  const [inviting, setInviting] = useState(false);
+  const friends = useFriends(scope, inviting);
+  /** Who was just invited, for a screen reader: the line in the conversation is not read out by itself. */
+  const [invited, setInvited] = useState<string>();
+  useToldToVoiceOver(invited);
   const plus = useRef<HostInstance>(null);
   const [menu, setMenu] = useState<{ readonly open: boolean; readonly from?: Spot }>({ open: false });
   const reply = useReply(state.messages);
@@ -129,7 +138,7 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
   const madeToOrder = useMadeToOrder();
   const board = useScenarioBoard(scope, thread, madeToOrder);
   const end = useFollowEnd(
-    `${String(state.messages.length)}:${String(board.state.cards.length)}:${answersKey(board.state.cards)}`,
+    [state.messages.length, state.invites.length, board.state.cards.length, answersKey(board.state.cards)].join(':'),
   );
 
   const ownPersonId = participants.find((participant) => participant.you)?.person.personId;
@@ -194,6 +203,7 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
           standing,
           episodes,
           participants,
+          invites: state.invites,
           places,
           calls: calls.state.calls,
           muted: state.muted,
@@ -210,6 +220,11 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
           onCall: setCallPart,
           onMap: madeToOrder && branches.mapOffered ? branches.map.show : undefined,
           onMute: (muted) => void controller.mute(muted),
+          onInvite: () => {
+            // So the same words are said again for the same friend.
+            setInvited(undefined);
+            setInviting(true);
+          },
           onLeave: () => {
             setCard(false);
             void controller.leave().then((left) => left && onLeft());
@@ -228,7 +243,7 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
   const sheetPart = episodes.find((episode) => episode.assetId === sheet?.assetId);
   const momentPart = standing?.here.state === 'unavailable' ? undefined : standing?.here;
   const canCall = calls.state.calls.some(({ stage }) => stage === 'open');
-  const sheets = card || reporting !== undefined || player.moment !== undefined || sheet?.open === true;
+  const sheets = card || inviting || reporting !== undefined || player.moment !== undefined || sheet?.open === true;
   return (
     <View style={styles.ready}>
       <ChatColumn role="region" aria-label="Conversation" takesFocus={player.putAway} style={styles.main}>
@@ -346,6 +361,29 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
           onCall={setCallPart}
           onMoment={shareMoment}
         />
+        <InviteSheet
+          visible={inviting}
+          title={title}
+          friends={friends}
+          participants={participants}
+          onInvite={controller.invite}
+          onInvited={({ displayName }) => {
+            setInvited(`${displayName} is invited.`);
+            end.follow();
+          }}
+          onNoFriends={() =>
+            closeThen(
+              () => setInviting(false),
+              () => router.push('/friends'),
+            )
+          }
+          onClose={() => setInviting(false)}
+        />
+        <ScreenReaderOnly>
+          <View role="status" accessibilityLiveRegion="polite">
+            <Text variant="meta">{invited ?? ''}</Text>
+          </View>
+        </ScreenReaderOnly>
         {sheetPart === undefined || standing === undefined ? null : (
           <PartSheet
             visible={sheet?.open === true}

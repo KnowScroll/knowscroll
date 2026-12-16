@@ -5,6 +5,7 @@ import type { ThreadCall, ThreadEpisode, ThreadParticipant, ThreadPlace } from '
 import { radius, spacing, type TalkThemeName } from '@knowscroll/design-tokens';
 import { CardButton, TalkGround, TalkThemeProvider } from '@knowscroll/ui';
 import { CHAT_HEADER_ROOM, ChatHeader } from '../conversations/chat-header';
+import { InviteSheet } from '../threads/invite-sheet';
 import { LiveLine, useMovedOn } from '../threads/live-line';
 import { NextPartButton } from '../threads/next-part-button';
 import { PartSheet } from '../threads/part-sheet';
@@ -72,6 +73,11 @@ const threads = {
 } as const;
 
 const nothing = () => undefined;
+const friends = {
+  status: 'ready' as const,
+  items: people.slice(1).map((person) => ({ person, conversation: undefined, pairRevision: 1 })),
+  again: nothing,
+};
 /** The button's words show every time here, and not only the first. */
 const forgets = { get: nothing, set: nothing, remove: nothing };
 
@@ -83,9 +89,24 @@ function Thread({ kind, ground }: { readonly kind: keyof typeof threads; readonl
   const [open, setOpen] = useState(false);
   const [muted, setMuted] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  const [asked, setAsked] = useState<readonly string[]>([]);
   const participants: readonly ThreadParticipant[] = people
-    .slice(0, members)
-    .map((person, n) => ({ person, role: n === 1 ? 'starter' : 'member', joined: n !== 4, you: n === 0 }));
+    .filter(({ personId }, n) => n < members || asked.includes(personId))
+    .map((person, n) => ({
+      person,
+      role: n === 1 ? 'starter' : 'member',
+      joined: n < Math.min(members, 4),
+      you: n === 0,
+    }));
+  const invites = participants
+    .filter(({ joined }) => !joined)
+    .map(({ person }) => ({
+      person,
+      by: people[asked.includes(person.personId) ? 0 : 1]!,
+      afterSequence: 0,
+      invitedAt: '2026-12-12T18:00:00.000Z',
+    }));
   const standing = threadStanding(episodes, places[0]);
   if (standing === undefined) return null;
   const others = othersIn(participants);
@@ -117,6 +138,7 @@ function Thread({ kind, ground }: { readonly kind: keyof typeof threads; readonl
         standing={standing}
         episodes={episodes}
         participants={participants}
+        invites={invites}
         places={places}
         calls={calls}
         muted={muted}
@@ -126,8 +148,22 @@ function Thread({ kind, ground }: { readonly kind: keyof typeof threads; readonl
         onCall={nothing}
         onMap={undefined}
         onMute={setMuted}
+        onInvite={() => setInviting(true)}
         onLeave={nothing}
         onReport={nothing}
+      />
+      <InviteSheet
+        visible={inviting}
+        title={title}
+        friends={friends}
+        participants={participants}
+        onInvite={(personId) => {
+          setAsked([...asked, personId]);
+          return Promise.resolve('invited');
+        }}
+        onInvited={nothing}
+        onNoFriends={nothing}
+        onClose={() => setInviting(false)}
       />
       {sheet === undefined ? null : (
         <PartSheet

@@ -134,6 +134,7 @@ export {
 export {
   createContentThread,
   type ContentThreadController,
+  type InviteOutcome,
   type ContentThreadOptions,
   type ContentThreadState,
   type OutgoingThreadMessage,

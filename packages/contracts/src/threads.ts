@@ -219,7 +219,8 @@ export const ThreadInviteSchema = z.strictObject({
   invitedAt: z.iso.datetime(),
 });
 export type ThreadInvite = z.infer<typeof ThreadInviteSchema>;
-const Invites = z.array(ThreadInviteSchema).max(MAX_THREAD_FRIENDS);
+// The people who began the thread may have left, so each of the nine may have been invited later.
+const Invites = z.array(ThreadInviteSchema).max(MAX_THREAD_FRIENDS + 1);
 
 const Read = { version: Version, readId: UuidSchema };
 const ScopedRead = { ...Read, scope: ConversationScopeSchema };

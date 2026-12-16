@@ -55,4 +55,12 @@ describe('CardButton', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
     jest.useRealTimers();
   });
+
+  it('is round with only its icon when its words are not drawn, and keeps its name', async () => {
+    await renderOn(
+      <CardButton round icon="alert" label="Mute" accessibilityLabel="Mute this thread" onPress={jest.fn()} />,
+    );
+    expect(screen.getByRole('button', { name: 'Mute this thread' })).toHaveStyle({ width: 44, minHeight: 44 });
+    expect(screen.queryByText('Mute')).toBeNull();
+  });
 });

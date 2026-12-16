@@ -307,6 +307,17 @@ export const threadStore: ThreadStore = {
       .execute();
   },
 
+  async authors(lock) {
+    const rows = await sharedTransactionOf(lock.shared)
+      .selectFrom('social.messages')
+      .select('author_account_id')
+      .distinct()
+      .where('conversation_id', '=', lock.threadId)
+      .where('author_account_id', 'is not', null)
+      .execute();
+    return rows.map((row) => row.author_account_id!);
+  },
+
   async invite(lock, invited) {
     const place = {
       pending: true,

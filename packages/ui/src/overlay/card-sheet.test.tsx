@@ -107,6 +107,12 @@ describe('CardSheet', () => {
     expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1);
   });
 
+  it('has a foot that stays while what is above it scrolls', async () => {
+    await render(sheet({ foot: <Text>Invite Kenji Mori</Text> }));
+    expect(screen.getByTestId('card-foot')).toHaveTextContent('Invite Kenji Mori');
+    expect(screen.getByTestId('card-rest')).not.toHaveTextContent(/Invite Kenji Mori/);
+  });
+
   it('follows the finger down, and closes when it is pulled far enough', async () => {
     const onClose = jest.fn();
     await render(sheet({ onClose }));

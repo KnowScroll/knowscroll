@@ -114,6 +114,8 @@ export interface ThreadStore {
   ): Promise<ThreadLock | undefined>;
   load(lock: ThreadLock, ownAccountId: string): Promise<LoadedThread | undefined>;
   create(lock: ThreadLock, thread: NewThread): Promise<void>;
+  /** Everybody whose words can still be read in the thread, also those who have left it. */
+  authors(lock: ThreadLock): Promise<readonly string[]>;
   /**
    * Invites a friend who has no seat in the thread. Somebody who was in it before gets their own row again, with a new
    * membership revision, so nothing they or their device still hold opens it.

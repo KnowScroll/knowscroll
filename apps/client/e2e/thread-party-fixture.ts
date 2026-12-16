@@ -11,9 +11,10 @@ import { knowsTheButton } from './thread-screen-page';
  * a place is a part, `on` or `finished`, and a day; only the member's own command writes it; it only moves
  * forward; hiding deletes it and writes nothing while it is on; a read lists only members who share, and
  * carries nothing finer than a day. Meera is a third member with no browser, whose place a test sets
- * directly. Authored names, never product data.
+ * directly. Kenji is Ravi's friend and not in the thread until somebody invites him (D-510); then he has a browser of his
+ * own too. Authored names, never product data.
  */
-export type Who = 'asha' | 'ravi';
+export type Who = 'asha' | 'ravi' | 'kenji';
 type Member = Who | 'meera';
 type PlaceState = 'on' | 'finished';
 
@@ -27,14 +28,16 @@ const people: Record<Member, ReturnType<typeof person>> = {
   asha: person(0, 'Asha'),
   ravi: person(1, 'Ravi'),
   meera: person(2, 'Meera'),
+  kenji: person(3, 'Kenji'),
 };
 const accounts = {
   asha: { accountId: id(1), universeId: id(2), privacyEpoch: 1, email: 'asha@fixture.test' },
   ravi: { accountId: id(3), universeId: id(4), privacyEpoch: 1, email: 'ravi@fixture.test' },
+  kenji: { accountId: id(5), universeId: id(6), privacyEpoch: 1, email: 'kenji@fixture.test' },
 };
 const membership = (who: Who) => ({
   threadId: id(60),
-  membershipId: id(who === 'asha' ? 61 : 62),
+  membershipId: id({ asha: 61, ravi: 62, kenji: 63 }[who]),
   membershipRevision: 1,
 });
 export const partyAddress = (who: Who) => {
@@ -111,6 +114,7 @@ export const PARTY_CALL = {
  * `reels`: of those Scrolls, the parts that are Reels after all.
  * `listed`: Talk's list (beside the thread on a desktop) holds this thread, started on Part 1 of 3.
  * `firstThread`: nobody has opened a thread on this device before, so the round button says what it does (D-509).
+ * `cantInvite`: the server refuses every invitation, as it does when somebody in the thread has blocked the friend.
  * `readThrough`: where the opening person had read to (their own stored position); omitted, they have read it all.
  */
 export function partyWorld(
@@ -122,19 +126,50 @@ export function partyWorld(
     readonly listed?: boolean;
     readonly firstThread?: boolean;
     readonly readThrough?: number;
+    readonly cantInvite?: boolean;
   } = {},
 ) {
   const episodes = episodesOf((part) =>
     options.scrolls === true && options.reels?.includes(part) !== true ? 'scroll' : 'reel',
   );
   const places = new Map<Member, StoredPlace>();
-  const hidden: Record<Member, boolean> = { asha: false, ravi: false, meera: false };
+  const hidden: Record<Member, boolean> = { asha: false, ravi: false, meera: false, kenji: false };
   /** Whose recording is paused (D-057): the policy the device reads says so. */
-  const paused: Record<Who, boolean> = { asha: false, ravi: false };
+  const paused: Record<Who, boolean> = { asha: false, ravi: false, kenji: false };
   const calls: { who: Who; path: string; body: Record<string, unknown> }[] = [];
   /** What each reader has opened, which the server tells them alone, and whether they muted the thread. */
-  const opened: Record<Who, Set<string>> = { asha: new Set(), ravi: new Set() };
-  const muted: Record<Who, boolean> = { asha: false, ravi: false };
+  const opened: Record<Who, Set<string>> = { asha: new Set(), ravi: new Set(), kenji: new Set() };
+  const muted: Record<Who, boolean> = { asha: false, ravi: false, kenji: false };
+  /** Kenji's invitation, while he has one or has joined: by whom, and after which message. */
+  let invited: { readonly by: Who; readonly after: number; joined: boolean } | undefined;
+  const isIn = (who: Who) => who !== 'kenji' || invited?.joined === true;
+  const listedPeople = (): readonly Member[] => [
+    'asha',
+    'ravi',
+    'meera',
+    ...(invited === undefined ? [] : ['kenji' as const]),
+  ];
+  /** Who is in the thread, the line about Kenji, and the reader's own settings, as a read and a page of changes both say it. */
+  const whoIsThere = (who: Who) => ({
+    participants: listedPeople().map((member) => ({
+      person: people[member],
+      role: member === 'asha' ? 'starter' : 'member',
+      joined: member !== 'kenji' || invited?.joined === true,
+      you: member === who,
+    })),
+    invites:
+      invited === undefined
+        ? []
+        : [
+            {
+              person: people.kenji,
+              by: people[invited.by],
+              afterSequence: invited.after,
+              invitedAt: '2026-10-24T09:00:00.000Z',
+            },
+          ],
+    own: { readThroughSequence: options.readThrough ?? messages.length, muted: muted[who] },
+  });
   /** What each member locked on the call before Part 2: an option, and nothing else (D-156). */
   const locks = new Map<Member, number>();
   const everyone = ['asha', 'ravi', 'meera'] as const;
@@ -242,6 +277,29 @@ export function partyWorld(
         calls.push({ who, path, body });
         switch (path) {
           case '/v1/social/threads/read':
+            if (!isIn(who))
+              return {
+                json:
+                  invited === undefined
+                    ? { ...base(body), status: 'unavailable' }
+                    : {
+                        ...base(body),
+                        status: 'invitation',
+                        thread: membership(who),
+                        name: 'CI series',
+                        root: {
+                          status: 'available',
+                          target: { assetId: episodes[0]!.assetId, assetRevision: 1 },
+                          metadata: {
+                            kind: episodes[0]!.kind,
+                            title: 'CI part 1',
+                            summary: 'Fixture summary.',
+                            language: 'en',
+                          },
+                        },
+                        invitedBy: people[invited.by],
+                      },
+              };
             return {
               json: {
                 ...base(body),
@@ -258,15 +316,9 @@ export function partyWorld(
                     language: 'en',
                   },
                 },
-                participants: (['asha', 'ravi', 'meera'] as const).map((member) => ({
-                  person: people[member],
-                  role: member === 'asha' ? 'starter' : 'member',
-                  joined: true,
-                  you: member === who,
-                })),
+                ...whoIsThere(who),
                 sequence: { kind: 'series', total: 3 },
                 episodes: episodes.map((episode) => ({ ...episode, visited: opened[who].has(episode.assetId) })),
-                own: { readThroughSequence: options.readThrough ?? messages.length, muted: muted[who] },
                 latestMessageSequence: messages.length,
                 messages,
                 limit: 30,
@@ -275,6 +327,7 @@ export function partyWorld(
               },
             };
           case '/v1/social/threads/changes':
+            if (!isIn(who)) return { json: { ...base(body), status: 'unavailable' } };
             return {
               json: {
                 ...base(body),
@@ -285,6 +338,7 @@ export function partyWorld(
                 fromChangeSequence: messages.length,
                 throughChangeSequence: messages.length,
                 changes: [],
+                ...whoIsThere(who),
                 continuation: { kind: 'caught_up', cursor: cursor(messages.length) },
               },
             };
@@ -302,6 +356,37 @@ export function partyWorld(
             muted[who] = wanted;
             return { json: { ...receipt(body, 'thread.mute'), muted: wanted, changed } };
           }
+          case '/v1/social/threads/invite':
+            // Kenji is the only friend who isn't in it yet.
+            if (options.cantInvite === true || invited !== undefined || body['personId'] !== people.kenji.personId)
+              return {
+                status: 403,
+                json: { type: 'about:blank', title: 'Unavailable', status: 403, code: 'SHARING_UNAVAILABLE' },
+              };
+            invited = { by: who, after: messages.length, joined: false };
+            return { json: { ...receipt(body, 'thread.invite'), personId: body['personId'] } };
+          case '/v1/social/threads/respond':
+            if (invited !== undefined && body['response'] === 'join') invited.joined = true;
+            else invited = undefined;
+            return { json: { ...receipt(body, 'thread.respond'), response: body['response'] } };
+          case '/v1/social/friends/page':
+            return {
+              json: {
+                version: 'friend-pages.v2',
+                requestId: body['requestId'],
+                scope,
+                filter: body['filter'],
+                snapshotRevision: 1,
+                items: (['asha', 'ravi', 'meera', 'kenji'] as const)
+                  .filter((friend) => friend !== who)
+                  .map((friend) => ({
+                    state: 'friends',
+                    peer: people[friend],
+                    pairRevision: 1,
+                    availability: { state: 'unknown' },
+                  })),
+              },
+            };
           case '/v1/social/threads/leave':
             return { json: receipt(body, 'thread.leave') };
           case '/v1/social/threads/inbox':
@@ -312,7 +397,7 @@ export function partyWorld(
                 limit: body['limit'],
                 viewRevision: 1,
                 items:
-                  options.listed === true
+                  who === 'kenji' && invited?.joined === false
                     ? [
                         {
                           thread: membership(who),
@@ -323,16 +408,35 @@ export function partyWorld(
                             metadata: { kind: episodes[0]!.kind, title: 'CI part 1', summary: '', language: 'en' },
                           },
                           series: { part: 1, total: 3 },
-                          state: 'joined',
-                          ownPersonId: people[who].personId,
-                          people: [people[who === 'asha' ? 'ravi' : 'asha']],
-                          latestMessageSequence: messages.length,
-                          own: { readThroughSequence: messages.length, muted: false },
-                          lastActivityAt: '2026-10-24T08:00:00.000Z',
-                          lastMessage: messages.at(-1),
+                          state: 'invited',
+                          ownPersonId: people.kenji.personId,
+                          people: [people[invited.by]],
+                          latestMessageSequence: 0,
+                          own: { readThroughSequence: 0, muted: false },
+                          lastActivityAt: '2026-10-24T09:00:00.000Z',
                         },
                       ]
-                    : [],
+                    : options.listed === true
+                      ? [
+                          {
+                            thread: membership(who),
+                            name: 'CI series',
+                            root: {
+                              status: 'available',
+                              target: { assetId: episodes[0]!.assetId, assetRevision: 1 },
+                              metadata: { kind: episodes[0]!.kind, title: 'CI part 1', summary: '', language: 'en' },
+                            },
+                            series: { part: 1, total: 3 },
+                            state: 'joined',
+                            ownPersonId: people[who].personId,
+                            people: [people[who === 'asha' ? 'ravi' : 'asha']],
+                            latestMessageSequence: messages.length,
+                            own: { readThroughSequence: messages.length, muted: false },
+                            lastActivityAt: '2026-10-24T08:00:00.000Z',
+                            lastMessage: messages.at(-1),
+                          },
+                        ]
+                      : [],
               },
             };
           case '/v1/social/threads/places/read':

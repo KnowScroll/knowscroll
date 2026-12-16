@@ -56,6 +56,8 @@ export interface CardSheetProps {
   /** Drawn over the card and the veil. It is told where the card stands once that is known. */
   readonly over?: ((card: CardPlace | undefined) => ReactNode) | undefined;
   readonly children?: ReactNode;
+  /** Stays under what scrolls: the one button of a card with a long list. */
+  readonly foot?: ReactNode;
   readonly testID: string;
 }
 
@@ -67,7 +69,18 @@ const pageY = (event: GestureResponderEvent): number | undefined =>
  * so it stays on the screen until it has left. It is an overlay and not a route, like `BottomSheet`: closing it returns
  * to exactly where the person was. A finger can pull it down by its top; what is under its head scrolls when it is long.
  */
-export function CardSheet({ visible, label, title, head, onClose, onGone, over, children, testID }: CardSheetProps) {
+export function CardSheet({
+  visible,
+  label,
+  title,
+  head,
+  onClose,
+  onGone,
+  over,
+  children,
+  foot,
+  testID,
+}: CardSheetProps) {
   const theme = useTalkTheme();
   const { timing } = useTalkMotion();
   const insets = useSafeAreaInsets();
@@ -95,6 +108,7 @@ export function CardSheet({ visible, label, title, head, onClose, onGone, over, 
   };
   const pulledDown = useAnimatedStyle(() => ({ transform: [{ translateY: pulled.get() }] }));
 
+  const bottom = 26 + insets.bottom;
   const width = Math.min(windowWidth, CARD_WIDTH);
   const place =
     height === undefined ? undefined : { x: (windowWidth - width) / 2, y: windowHeight - height, width, height };
@@ -173,11 +187,17 @@ export function CardSheet({ visible, label, title, head, onClose, onGone, over, 
               </View>
               <ScrollView
                 style={styles.rest}
-                contentContainerStyle={{ paddingBottom: 26 + insets.bottom }}
+                contentContainerStyle={{ paddingBottom: foot === undefined ? bottom : spacing[2] }}
                 keyboardShouldPersistTaps="handled"
+                testID={`${testID}-rest`}
               >
                 {children}
               </ScrollView>
+              {foot === undefined ? null : (
+                <View style={[styles.foot, { paddingBottom: bottom }]} testID={`${testID}-foot`}>
+                  {foot}
+                </View>
+              )}
             </View>
           </Animated.View>
         </SlideIn>
@@ -230,4 +250,5 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], marginTop: 5 },
   title: { flex: 1 },
   rest: { flexGrow: 0, flexShrink: 1, paddingHorizontal: spacing[5] },
+  foot: { paddingTop: spacing[2], paddingHorizontal: spacing[5] },
 });

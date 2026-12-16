@@ -587,4 +587,61 @@ describe('who is in a thread that is open', () => {
     expect(await controller.invite(kenji.personId)).toBe('refused');
     expect(commands[0]).not.toBe(commands[1]);
   });
+
+  it('starts a new invitation once the thread was read again after no answer: the old one may be over by now', async () => {
+    const commands: string[] = [];
+    const scope = scopeOf({
+      read: () => Promise.resolve(readyView([])),
+      invite: (input: { commandId: string }) => {
+        commands.push(input.commandId);
+        return Promise.reject(new TypeError('fetch failed'));
+      },
+      changes: () => Promise.resolve(page()),
+    });
+    const controller = createContentThread({ scope, thread, newId });
+    await controller.load();
+    await controller.invite(kenji.personId);
+    await controller.refresh();
+    await controller.invite(kenji.personId);
+    expect(commands[0]).not.toBe(commands[1]);
+  });
+
+  it('counts as invited when it is refused because this person’s own earlier try did arrive', async () => {
+    let reads = 0;
+    const scope = scopeOf({
+      read: () =>
+        Promise.resolve(
+          reads++ === 0
+            ? readyView([])
+            : { ...readyView([]), participants: [you, waiting], invites: [{ ...line, by: asha }] },
+        ),
+      invite: () => Promise.reject(unavailable()),
+    });
+    const controller = createContentThread({ scope, thread, newId });
+    await controller.load();
+    expect(await controller.invite(kenji.personId)).toBe('invited');
+  });
+
+  it('does not let a page that was asked for before a fresh read undo what that read says', async () => {
+    let reads = 0;
+    let answer: (value: unknown) => void = () => undefined;
+    const scope = scopeOf({
+      read: () =>
+        Promise.resolve(
+          reads++ === 0 ? readyView([]) : { ...readyView([]), participants: [you, waiting], invites: [line] },
+        ),
+      changes: () =>
+        reads === 1
+          ? new Promise((resolve) => (answer = resolve))
+          : Promise.resolve(page({ participants: [you, waiting], invites: [line] })),
+    });
+    const controller = createContentThread({ scope, thread, newId });
+    await controller.load();
+    const reading = controller.refresh();
+    await controller.load();
+    answer(page());
+    await reading;
+    expect(controller.getState()).toMatchObject({ participants: [you, waiting], invites: [line] });
+    expect(scope.calls.filter(({ name }) => name === 'changes')).toHaveLength(2);
+  });
 });

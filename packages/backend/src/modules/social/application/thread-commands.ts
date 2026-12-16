@@ -269,8 +269,9 @@ export function makeThreadCommands(p: ThreadPorts) {
     /**
      * Invites one current friend into a thread that has started (D-510). Everybody who takes part sees the line and the name
      * at once; the friend gets the invitation. Each thing that stands in the way gets the same refusal: not a friend, in the
-     * thread already, no room left, or a block between the friend and somebody who has a place. The last one is looked at
-     * here and not when a thread starts (D-046), because a friend who comes later can read what that person already wrote.
+     * thread already, no room left, or a block between the friend and somebody who has a place or whose words are
+     * still there. The last one is looked at here and not when a thread starts (D-046), because a friend who comes later can
+     * read what that person already wrote.
      */
     invite(
       authority: PersonalAuthority,
@@ -290,7 +291,8 @@ export function makeThreadCommands(p: ThreadPorts) {
           if (friend === undefined || !invitable(friend) || !hasSeatFor(entered.members, friend.accountId))
             return refuse('unavailable');
           const seated = entered.members.filter((member) => member.seated).map((member) => member.accountId);
-          const blocked = await p.places.blockedWith(entered.lock, friend.accountId, seated);
+          const others = new Set([...seated, ...(await p.threads.authors(entered.lock))]);
+          const blocked = await p.places.blockedWith(entered.lock, friend.accountId, [...others]);
           if (blocked.size > 0) return refuse('unavailable');
           return ok({
             write: async () => {

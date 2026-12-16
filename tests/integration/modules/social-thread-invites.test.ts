@@ -270,6 +270,19 @@ describe('inviting a friend into a thread that has started (real PostgreSQL)', (
       expect((await invite(ravi, refs.ravi, kenji)).kind).toBe('ok');
     });
 
+    it('still looks at a block by somebody who left, when what they wrote is there to be read', async () => {
+      const wrote = await begun();
+      await send(wrote.asha, wrote.refs.asha, 'Only for us');
+      unwrap(await friendCommand(cases.friends, wrote.asha, wrote.kenji, 'block'));
+      await leave(wrote.asha, wrote.refs.asha);
+      expect(await invite(wrote.ravi, wrote.refs.ravi, wrote.kenji)).toEqual(unavailable);
+
+      const silent = await begun();
+      unwrap(await friendCommand(cases.friends, silent.asha, silent.kenji, 'block'));
+      await leave(silent.asha, silent.refs.asha);
+      expect((await invite(silent.ravi, silent.refs.ravi, silent.kenji)).kind).toBe('ok');
+    });
+
     it('refuses somebody who is invited already, and a person who is not in the thread can invite nobody', async () => {
       const { asha, ravi, kenji, refs, threadId } = await begun();
       unwrap(await invite(ravi, refs.ravi, kenji));
@@ -305,6 +318,23 @@ describe('inviting a friend into a thread that has started (real PostgreSQL)', (
       await friendsWith(asha, late);
       unwrap(await invite(asha, refs.asha, late));
       expect((await ready(asha, refs.asha)).participants).toHaveLength(9);
+    });
+
+    it('can be read when all nine were invited later, because those who began it have left', async () => {
+      const { asha, ravi, kenji, refs, threadId } = await begun();
+      unwrap(await invite(ravi, refs.ravi, kenji));
+      const thread = await invitationOf(kenji, threadId);
+      unwrap(await answer(kenji, thread, 'join'));
+      await leave(asha, refs.asha);
+      await leave(ravi, refs.ravi);
+      for (let seat = 0; seat < 8; seat++) {
+        const friend = await person();
+        await friendsWith(kenji, friend);
+        unwrap(await invite(kenji, thread, friend));
+      }
+      const view = await ready(kenji, thread);
+      expect([view.participants.length, view.invites.length]).toEqual([9, 9]);
+      expect(await changes(kenji, thread, view.catchUpCursor)).toMatchObject({ status: 'ready' });
     });
   });
 
@@ -379,8 +409,9 @@ describe('inviting a friend into a thread that has started (real PostgreSQL)', (
       unwrap(await friendCommand(cases.friends, ravi, kenji, 'remove'));
       expect(await read(kenji, thread)).toMatchObject({ status: 'unavailable' });
       expect((await ready(asha, refs.asha)).invites).toEqual([]);
-      // Friends again: the old invitation stays ended, and a new one can be sent.
-      await friendsWith(ravi, kenji);
+      // Friends again (Kenji asks: Ravi asked a moment ago, and can't again so soon). The old invitation stays ended, and a new
+      // one can be sent.
+      await friendsWith(kenji, ravi);
       expect(await read(kenji, thread)).toMatchObject({ status: 'unavailable' });
       unwrap(await invite(ravi, refs.ravi, kenji));
       expect((await answer(kenji, await invitationOf(kenji, threadId), 'join')).kind).toBe('ok');

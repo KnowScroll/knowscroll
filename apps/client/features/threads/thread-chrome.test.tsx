@@ -19,6 +19,7 @@ const state = (patch: Partial<ContentThreadState>): ContentThreadState => ({
   name: undefined,
   root,
   participants: [],
+  invites: [],
   sequence: 'single',
   episodes: [],
   invitedBy: asha,
@@ -52,6 +53,7 @@ describe('a thread invitation', () => {
     expect(screen.getByText('Asha invited you to explore this')).toBeOnTheScreen();
     expect(screen.getByText('The edge')).toBeOnTheScreen();
     expect(screen.getByText(/Joining does not tell anyone what you have seen/)).toBeOnTheScreen();
+    expect(screen.getByText('Once you join, you can read everything already said in this thread.')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Join this thread' }));
     expect(onJoin).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('button', { name: 'Not now' }));

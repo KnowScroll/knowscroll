@@ -14,10 +14,12 @@ type Person = { kind: 'person'; personId: string; handle: string; displayName: s
 const people: Record<Who, Person> = {
   asha: { kind: 'person', personId: id(10), handle: 'ci.asha', displayName: 'Asha fixture' },
   ravi: { kind: 'person', personId: id(11), handle: 'ci.ravi', displayName: 'Ravi fixture' },
+  kenji: { kind: 'person', personId: id(13), handle: 'ci.kenji', displayName: 'Kenji fixture' },
 };
 const accounts: Record<Who, { accountId: string; privacyEpoch: number }> = {
   asha: { accountId: id(1), privacyEpoch: 1 },
   ravi: { accountId: id(3), privacyEpoch: 1 },
+  kenji: { accountId: id(5), privacyEpoch: 1 },
 };
 
 /** What a short answer says once written: authored words that pass the card's own rules in spirit, not provider output. */

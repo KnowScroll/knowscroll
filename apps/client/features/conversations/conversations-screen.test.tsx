@@ -118,7 +118,7 @@ describe('Talk inbox (labelled in-memory server)', () => {
     const card = await screen.findByTestId('thread-invitation');
     expect(card).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Black holes' })).toBeOnTheScreen();
-    expect(screen.getByText(/Your universe and history aren’t shared/)).toBeOnTheScreen();
+    expect(screen.getByText('You can read everything already said in this thread.')).toBeOnTheScreen();
     // The invitation is a card, not a row in the list.
     expect(screen.queryByTestId(`talk-thread-${invitedThread.threadId}`)).toBeNull();
     const threadPath = `/threads/${invitedThread.threadId}?m=${invitedThread.membershipId}&r=1`;

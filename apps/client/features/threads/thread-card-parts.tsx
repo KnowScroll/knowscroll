@@ -1,8 +1,15 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { partLine, partTitle, placeDay, placeWords, type ThreadStanding } from '@knowscroll/client-core';
-import type { PublicPersonRef, ThreadCall, ThreadEpisode, ThreadParticipant, ThreadPlace } from '@knowscroll/contracts';
-import { radius, spacing, universe, youColour } from '@knowscroll/design-tokens';
+import { partLine, partTitle, placeDay, placeWords, waitingWords, type ThreadStanding } from '@knowscroll/client-core';
+import type {
+  PublicPersonRef,
+  ThreadCall,
+  ThreadEpisode,
+  ThreadInvite,
+  ThreadParticipant,
+  ThreadPlace,
+} from '@knowscroll/contracts';
+import { opacity, radius, spacing, universe, youColour } from '@knowscroll/design-tokens';
 import { CardButton, SwitchRow, Tag, Text, useFocusRing } from '@knowscroll/ui';
 import { CardLabel, cardStyles, Question, WayOut } from '../conversations/name-card-parts';
 import { PersonAvatar } from '../conversations/person-avatar';
@@ -20,6 +27,8 @@ export interface ThreadActions {
   readonly standing: ThreadStanding;
   readonly episodes: readonly ThreadEpisode[];
   readonly participants: readonly ThreadParticipant[];
+  /** Friends who were invited after the thread began, and by whom (D-510). */
+  readonly invites: readonly ThreadInvite[];
   readonly places: readonly ThreadPlace[];
   readonly calls: readonly ThreadCall[];
   readonly muted: boolean;
@@ -37,6 +46,8 @@ export interface ThreadActions {
   /** Offered once the thread has several branches (X04). */
   readonly onMap: (() => void) | undefined;
   readonly onMute: (muted: boolean) => void;
+  /** Opens the sheet that invites a friend. */
+  readonly onInvite: () => void;
   readonly onLeave: () => void;
   readonly onReport: (person: PublicPersonRef) => void;
 }
@@ -154,24 +165,29 @@ export function PartList({
 /** Everyone in the thread and where each of them says they are: a part and a day, never a time (D-065). */
 export function PeopleList({
   participants,
+  invites,
   places,
   total,
   size,
   now,
-}: Pick<ThreadActions, 'participants' | 'places'> & {
+}: Pick<ThreadActions, 'participants' | 'invites' | 'places'> & {
   readonly total: number;
   readonly size: number;
   readonly now: Date;
 }) {
+  const own = participants.find(({ you }) => you)?.person.personId;
   return (
     <View>
       <CardLabel>People</CardLabel>
       <View role="list" accessibilityLabel="People in this thread" testID="thread-people">
-        {participants.map(({ person, you, role, joined }) => {
+        {participants.map((participant) => {
+          const { person, you, role, joined } = participant;
           const place = places.find((entry) => entry.person.personId === person.personId);
           return (
             <View key={person.personId} role="listitem" style={[styles.row, styles.person, cardStyles.ruled]}>
-              <PersonAvatar person={person} you={you} size={size} />
+              <View style={joined ? null : styles.waiting}>
+                <PersonAvatar person={person} you={you} size={size} />
+              </View>
               <View style={cardStyles.grows}>
                 <View style={styles.named}>
                   <Text variant="ui" color={universe.ink} numberOfLines={1} style={cardStyles.grows}>
@@ -185,7 +201,7 @@ export function PeopleList({
                 </View>
                 <Text variant="meta" color={universe.ink2} testID="person-place">
                   {place === undefined
-                    ? `@${person.handle}`
+                    ? (waitingWords(participant, invites, own) ?? `@${person.handle}`)
                     : `${placeWords(place, total)} · ${placeDay(place.day, now)}`}
                 </Text>
               </View>
@@ -255,6 +271,8 @@ const styles = StyleSheet.create({
   press: { minHeight: 52, paddingVertical: spacing[3] },
   pressed: { backgroundColor: universe.paper2 },
   person: { minHeight: 52, paddingVertical: spacing[3] },
+  /** Somebody who has not answered yet is not quite there. */
+  waiting: { opacity: opacity.disabled },
   /** The tag is beside the name, so where the person is has the whole width under it. */
   named: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   /** The part that comes next for you. Its line says so too. */

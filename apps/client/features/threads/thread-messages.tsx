@@ -3,6 +3,8 @@ import {
   capsuleLabel,
   endsRun,
   groupByDay,
+  invitesAfter,
+  inviteWords,
   type ContentThreadController,
   type ContentThreadState,
   type OutgoingMessage,
@@ -14,6 +16,7 @@ import type {
   ScenarioCard,
   ScenarioKind,
   ThreadEpisode,
+  ThreadInvite,
   ThreadMessage,
 } from '@knowscroll/contracts';
 import { spacing } from '@knowscroll/design-tokens';
@@ -28,39 +31,48 @@ import { BranchCard } from '../scenarios/branch-card';
 import type { AvailableMessage } from '../scenarios/message-step';
 import { SnippetCard } from './snippet-card';
 
-/** One thing in the thread's timeline: a message, or a branch card at the moment it was made. */
+/** One thing in the thread's timeline: a message, a branch card at the moment it was made, or a friend who was invited. */
 type Entry =
   | { readonly kind: 'message'; readonly message: ThreadMessage }
-  | { readonly kind: 'branch'; readonly card: ScenarioCard };
+  | { readonly kind: 'branch'; readonly card: ScenarioCard }
+  | { readonly kind: 'invite'; readonly invite: ThreadInvite };
 
 /**
  * The messages with the branch cards among them, in the order they happened. A card goes where its
  * time falls; a tombstone has no time and stays after the message before it. A removed branch stays
- * where it was as a quiet note, so the conversation around it still reads in order.
+ * where it was as a quiet note, so the conversation around it still reads in order. The line about a friend who was invited
+ * stands under the message that was the newest then (D-510).
  */
-export function timeline(messages: readonly ThreadMessage[], cards: readonly ScenarioCard[]): Entry[] {
+export function timeline(
+  messages: readonly ThreadMessage[],
+  cards: readonly ScenarioCard[],
+  invites: readonly ThreadInvite[] = [],
+  hasOlder = false,
+): Entry[] {
+  const lines = invitesAfter(invites, messages, hasOlder);
+  const linesUnder = (sequence: number): Entry[] =>
+    (lines.get(sequence) ?? []).map((invite) => ({ kind: 'invite', invite }));
   const waiting = [...cards].sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
-  const entries: Entry[] = [];
+  const entries: Entry[] = linesUnder(0);
   const placeBefore = (time: string | undefined) => {
     while (waiting[0] !== undefined && (time === undefined || waiting[0].createdAt <= time))
       entries.push({ kind: 'branch', card: waiting.shift()! });
   };
   for (const message of messages) {
     if (message.status === 'available') placeBefore(message.recordedAt);
-    entries.push({ kind: 'message', message });
+    entries.push({ kind: 'message', message }, ...linesUnder(message.sequence));
   }
   placeBefore(undefined);
   return entries;
 }
 
-const timeOf = (entry: Entry): Date | undefined =>
-  entry.kind === 'branch'
-    ? new Date(entry.card.createdAt)
-    : entry.message.status === 'available'
-      ? new Date(entry.message.recordedAt)
-      : undefined;
+function timeOf(entry: Entry): Date | undefined {
+  if (entry.kind === 'branch') return new Date(entry.card.createdAt);
+  if (entry.kind === 'invite') return new Date(entry.invite.invitedAt);
+  return entry.message.status === 'available' ? new Date(entry.message.recordedAt) : undefined;
+}
 
-/** A message as the grouping into runs sees it; a branch card or a removed message has none and breaks the run. */
+/** A message as the grouping into runs sees it; a branch card, an invitation or a removed message has none and breaks the run. */
 function runStepOf(entry: Entry | undefined): RunStep | undefined {
   return entry?.kind === 'message' && entry.message.status === 'available'
     ? { authorId: entry.message.author.personId, at: new Date(entry.message.recordedAt) }
@@ -223,7 +235,7 @@ export function ThreadMessages({
   return (
     <ChatScroll
       end={end}
-      newest={newestKey(state.messages, outgoing)}
+      newest={`${newestKey(state.messages, outgoing)}:${String(state.invites.length)}`}
       older={{ more: state.hasOlder, loading: state.loadingOlder, load: () => void controller.loadOlder() }}
       offline={state.offline}
       under={under}
@@ -234,92 +246,102 @@ export function ThreadMessages({
           Nothing said yet. Say why you’re sharing it, or let it speak.
         </Text>
       ) : null}
-      {groupByDay(timeline(state.messages, madeToOrder ? branches : []), timeOf).map((group) => (
-        <View key={group.key}>
-          <DateCapsule label={capsuleLabel(group.at, now)} />
-          <View role="list" accessibilityLabel={`Messages in this thread, ${capsuleLabel(group.at, now)}`}>
-            {group.items.map((entry, index) => {
-              if (entry.kind === 'branch')
-                return (
-                  <View key={entry.card.nodeId} role="listitem" style={styles.branch}>
-                    <BranchCard
-                      card={entry.card}
-                      starterIsYou={entry.card.startedBy?.personId === ownPersonId}
-                      openedByYou={openedBranches.includes(entry.card.nodeId)}
-                      startedLine={startedLine(entry.card, state.messages)}
-                      now={now}
-                      onOpen={onOpenBranch}
-                      onRemove={onRemoveBranch}
-                      onContinue={onContinueBranch}
+      {groupByDay(timeline(state.messages, madeToOrder ? branches : [], state.invites, state.hasOlder), timeOf).map(
+        (group) => (
+          <View key={group.key}>
+            <DateCapsule label={capsuleLabel(group.at, now)} />
+            <View role="list" accessibilityLabel={`Messages in this thread, ${capsuleLabel(group.at, now)}`}>
+              {group.items.map((entry, index) => {
+                if (entry.kind === 'branch')
+                  return (
+                    <View key={entry.card.nodeId} role="listitem" style={styles.branch}>
+                      <BranchCard
+                        card={entry.card}
+                        starterIsYou={entry.card.startedBy?.personId === ownPersonId}
+                        openedByYou={openedBranches.includes(entry.card.nodeId)}
+                        startedLine={startedLine(entry.card, state.messages)}
+                        now={now}
+                        onOpen={onOpenBranch}
+                        onRemove={onRemoveBranch}
+                        onContinue={onContinueBranch}
+                      />
+                    </View>
+                  );
+                if (entry.kind === 'invite')
+                  return (
+                    <InviteLine
+                      key={`invite-${entry.invite.person.personId}`}
+                      invite={entry.invite}
+                      ownPersonId={ownPersonId}
                     />
+                  );
+                const { message } = entry;
+                const mine = mineOf(message);
+                const endTime = runEndTime(entry, group.items[index + 1]);
+                return (
+                  <View
+                    key={message.sequence}
+                    ref={jumper.register(message.sequence)}
+                    collapsable={false}
+                    role="listitem"
+                    style={styles.item}
+                  >
+                    {message.sequence === newSinceFrom ? <NewSinceLine /> : null}
+                    {message.sequence === awayFrom ? <AwayDivider /> : null}
+                    {message.status === 'unavailable' ? (
+                      <RemovedMessage mine={mine} />
+                    ) : (
+                      <Arriving when={!mine && isNew(message.sequence)}>
+                        {mine || !startsRun(group.items[index - 1], entry) ? null : (
+                          <View style={styles.who}>
+                            <Text variant="metaS" color={theme.nameOf(message.author.personId)}>
+                              {message.author.displayName}
+                            </Text>
+                          </View>
+                        )}
+                        <TalkMessage
+                          message={message}
+                          all={state.messages}
+                          wishes={state.wishes}
+                          mine={mine}
+                          group
+                          ownPersonId={ownPersonId}
+                          lit={jumper.lit === message.sequence}
+                          open
+                          body={bodyOf(
+                            message,
+                            mine,
+                            partOf,
+                            onOpenSnippet,
+                            madeToOrder ? (asked) => onAsk(asked, 'what_if') : undefined,
+                            theme,
+                          )}
+                          onReply={onReply}
+                          onReact={react}
+                          onReport={mine ? undefined : onReport}
+                          onJump={jump}
+                          extraRows={(close) =>
+                            madeToOrder ? (
+                              <AskRows
+                                message={message}
+                                onAsk={(asked, kind) => {
+                                  close();
+                                  onAsk(asked, kind);
+                                }}
+                              />
+                            ) : null
+                          }
+                        />
+                      </Arriving>
+                    )}
+                    {endTime === undefined ? null : <RunTime at={endTime} mine={mine} />}
                   </View>
                 );
-              const { message } = entry;
-              const mine = mineOf(message);
-              const endTime = runEndTime(entry, group.items[index + 1]);
-              return (
-                <View
-                  key={message.sequence}
-                  ref={jumper.register(message.sequence)}
-                  collapsable={false}
-                  role="listitem"
-                  style={styles.item}
-                >
-                  {message.sequence === newSinceFrom ? <NewSinceLine /> : null}
-                  {message.sequence === awayFrom ? <AwayDivider /> : null}
-                  {message.status === 'unavailable' ? (
-                    <RemovedMessage mine={mine} />
-                  ) : (
-                    <Arriving when={!mine && isNew(message.sequence)}>
-                      {mine || !startsRun(group.items[index - 1], entry) ? null : (
-                        <View style={styles.who}>
-                          <Text variant="metaS" color={theme.nameOf(message.author.personId)}>
-                            {message.author.displayName}
-                          </Text>
-                        </View>
-                      )}
-                      <TalkMessage
-                        message={message}
-                        all={state.messages}
-                        wishes={state.wishes}
-                        mine={mine}
-                        group
-                        ownPersonId={ownPersonId}
-                        lit={jumper.lit === message.sequence}
-                        open
-                        body={bodyOf(
-                          message,
-                          mine,
-                          partOf,
-                          onOpenSnippet,
-                          madeToOrder ? (asked) => onAsk(asked, 'what_if') : undefined,
-                          theme,
-                        )}
-                        onReply={onReply}
-                        onReact={react}
-                        onReport={mine ? undefined : onReport}
-                        onJump={jump}
-                        extraRows={(close) =>
-                          madeToOrder ? (
-                            <AskRows
-                              message={message}
-                              onAsk={(asked, kind) => {
-                                close();
-                                onAsk(asked, kind);
-                              }}
-                            />
-                          ) : null
-                        }
-                      />
-                    </Arriving>
-                  )}
-                  {endTime === undefined ? null : <RunTime at={endTime} mine={mine} />}
-                </View>
-              );
-            })}
+              })}
+            </View>
           </View>
-        </View>
-      ))}
+        ),
+      )}
       <OutgoingList
         entries={outgoing}
         messages={state.messages}
@@ -329,6 +351,32 @@ export function ThreadMessages({
         onSendWithoutQuote={(commandId) => void controller.sendWithoutQuote(commandId)}
       />
     </ChatScroll>
+  );
+}
+
+/** "Ravi Menon invited Kenji Mori. They can read everything already said here." Everybody sees it, and it is no message. */
+function InviteLine({
+  invite,
+  ownPersonId,
+}: {
+  readonly invite: ThreadInvite;
+  readonly ownPersonId: string | undefined;
+}) {
+  const theme = useTalkTheme();
+  return (
+    <View role="listitem" style={styles.invite} testID="invite-line">
+      <Text variant="notice" color={theme.textQuiet} align="center">
+        {inviteWords(invite, ownPersonId).map(({ words, name }, n) =>
+          name ? (
+            <Text key={n} variant="uiS" color={theme.text}>
+              {words}
+            </Text>
+          ) : (
+            words
+          ),
+        )}
+      </Text>
+    </View>
   );
 }
 
@@ -357,5 +405,6 @@ const styles = StyleSheet.create({
   item: { marginTop: spacing[1] },
   who: { marginTop: spacing[2], marginBottom: 3, marginLeft: 2 },
   branch: { alignItems: 'center', marginVertical: spacing[2] },
+  invite: { alignSelf: 'center', maxWidth: 320, marginVertical: spacing[4], paddingHorizontal: spacing[3] },
   snippet: { gap: spacing[2], maxWidth: '100%' },
 });

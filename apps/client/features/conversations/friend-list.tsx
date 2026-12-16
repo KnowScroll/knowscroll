@@ -13,12 +13,27 @@ export interface FriendListProps {
   readonly picked?: readonly string[] | undefined;
   /** How many can be picked. */
   readonly most?: number | undefined;
+  /** Only one can be picked: picking another takes its place. */
+  readonly one?: boolean | undefined;
+  /** The choice can't change now. */
+  readonly locked?: boolean | undefined;
+  /** Why a friend can't be picked, if so. They are last in the list. */
+  readonly noteOf?: ((personId: string) => string | undefined) | undefined;
   /** Where somebody without friends here goes. */
   readonly onInvite: () => void;
 }
 
 /** The reader's friends on a paper card, to pick from (D-506). Picking tells nobody anything. */
-export function FriendList({ friends, onPick, picked, most = Infinity, onInvite }: FriendListProps) {
+export function FriendList({
+  friends,
+  onPick,
+  picked,
+  most = Infinity,
+  one = false,
+  locked = false,
+  noteOf = () => undefined,
+  onInvite,
+}: FriendListProps) {
   const [search, setSearch] = useState('');
   if (friends.status === 'loading') return <Skeleton rows={3} label="Loading your friends" />;
   if (friends.status === 'failed')
@@ -43,6 +58,8 @@ export function FriendList({ friends, onPick, picked, most = Infinity, onInvite 
   const found = friends.items.filter(({ person }) =>
     `${person.displayName} @${person.handle}`.toLowerCase().includes(wanted),
   );
+  const free = found.filter(({ person }) => noteOf(person.personId) === undefined);
+  const others = found.filter(({ person }) => noteOf(person.personId) !== undefined);
   const full = picked !== undefined && picked.length >= most;
   return (
     <View style={styles.list}>
@@ -54,26 +71,39 @@ export function FriendList({ friends, onPick, picked, most = Infinity, onInvite 
           </Text>
         )}
       </View>
-      {found.length === 0 ? null : (
-        <View role="list" accessibilityLabel="Your friends">
-          {found.map((friend, n) => {
-            const { person } = friend;
-            const checked = picked?.includes(person.personId);
-            return (
-              <View key={person.personId} role="listitem" style={n === 0 ? null : cardRule}>
-                <CardRow
-                  leading={<PersonAvatar person={person} size={40} />}
-                  label={person.displayName}
-                  detail={`@${person.handle}`}
-                  checked={checked}
-                  disabled={full && checked !== true}
-                  onPress={() => onPick(friend)}
-                />
-              </View>
-            );
-          })}
-        </View>
-      )}
+      <View>
+        {free.length === 0 ? null : (
+          <View role={one ? 'radiogroup' : 'list'} accessibilityLabel="Your friends">
+            {free.map((friend, n) => {
+              const { person } = friend;
+              const checked = picked?.includes(person.personId);
+              return (
+                <View key={person.personId} role={one ? undefined : 'listitem'} style={n === 0 ? null : cardRule}>
+                  <CardRow
+                    leading={<PersonAvatar person={person} size={40} />}
+                    label={person.displayName}
+                    detail={`@${person.handle}`}
+                    checked={checked}
+                    one={one}
+                    disabled={locked || (full && checked !== true)}
+                    onPress={() => onPick(friend)}
+                  />
+                </View>
+              );
+            })}
+          </View>
+        )}
+        {others.map(({ person }, n) => (
+          <View key={person.personId} style={n === 0 && free.length === 0 ? null : cardRule}>
+            <CardRow
+              leading={<PersonAvatar person={person} size={40} />}
+              label={person.displayName}
+              detail={`@${person.handle}`}
+              note={noteOf(person.personId)}
+            />
+          </View>
+        ))}
+      </View>
     </View>
   );
 }

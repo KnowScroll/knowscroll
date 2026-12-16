@@ -24,6 +24,7 @@ const did = {
   onPart: jest.fn(),
   onCall: jest.fn(),
   onMute: jest.fn(),
+  onInvite: jest.fn(),
   onLeave: jest.fn(),
   onReport: jest.fn(),
   onHide: jest.fn(),
@@ -37,6 +38,7 @@ const chat = (over: Partial<ThreadActions> = {}): ThreadActions => ({
   standing: standingOf(three, places),
   episodes: three,
   participants,
+  invites: [],
   places,
   calls: [],
   muted: false,
@@ -46,6 +48,7 @@ const chat = (over: Partial<ThreadActions> = {}): ThreadActions => ({
   onCall: did.onCall,
   onMap: undefined,
   onMute: did.onMute,
+  onInvite: did.onInvite,
   onLeave: did.onLeave,
   onReport: did.onReport,
   ...over,
@@ -98,11 +101,27 @@ describe.each([
       'On Part 2 · Sat 12 Dec',
       'Finished Part 1 · Sat 12 Dec',
       '@meera',
-      '@kenji',
+      'Waiting for an answer',
     ]);
     expect(people.getByText('You')).toBeTruthy();
     expect(people.getAllByLabelText('Started it')).toHaveLength(1);
     expect(people.getAllByLabelText('Invited')).toHaveLength(1);
+  });
+
+  it('says who invited somebody who has not answered yet', async () => {
+    const waiting = [inIt(ravi, { role: 'starter' }), inIt(asha), inIt(kenji, { joined: false })];
+    const line = { person: kenji, by: ravi, afterSequence: 1, invitedAt: '2026-12-12T18:00:00.000Z' };
+    const view = await render(show({ participants: waiting, invites: [line] }));
+    expect(screen.getByText('Ravi Menon invited them · waiting for an answer')).toBeOnTheScreen();
+    await view.rerender(show({ participants: waiting, invites: [{ ...line, by: asha }] }));
+    expect(screen.getByText('You invited them · waiting for an answer')).toBeOnTheScreen();
+  });
+
+  it('invites a friend into the thread', async () => {
+    const view = await render(show());
+    await fireEvent.press(screen.getByRole('button', { name: 'Invite a friend to this thread' }));
+    if (show === card) await view.rerender(card(undefined, false));
+    await waitFor(() => expect(did.onInvite).toHaveBeenCalledTimes(1));
   });
 
   it('opens the sheet of any part, and has no button for a part that is gone', async () => {

@@ -549,7 +549,11 @@ Pure controllers over `scope.api.threads`, like the Talk ones above. *Implemente
   cursor (a lost hint only delays an update, and a stale cursor starts over); `send` shows one bubble that becomes
   `accepted`, `unconfirmed` (the retry reuses the command ID) or `not_sent`; `respond('join' | 'decline')` keeps one command
   ID per intent; `leave`; `setActive` marks read while the thread is on screen. It never holds a position, a selected
-  episode or anything of another member.
+  episode or anything of another member. `invite(personId)` asks one more friend in (D-510) and answers `invited`, `refused`,
+  `unconfirmed` (the next try sends the same command) or `failed`. Each page of changes also brings who is in the thread.
+- `thread-invites.ts` (D-510) has what a thread says about a friend who was invited later: `inviteWords` (the line, in pieces so
+  the names can be bold), `invitesAfter` (under which message it stands; not before that message is read), `waitingWords` (among
+  the people), `inviteNote` (why a friend can't be picked) and `threadIsFull`.
 - `createThreadPlaces({scope, thread, newId})` (`thread-places.ts`, party places, D-065, D-152, D-153): `load` reads who shares
   where and this person's own "hide where I am"; `report(part, 'on' | 'finished', how)` answers whether the thread has it, and is called only by the thread's own
   player. It waits for the first read, sends nothing while the person hides or when the thread already has them there or
