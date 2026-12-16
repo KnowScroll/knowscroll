@@ -303,7 +303,9 @@ describe('searching the messages of Talk (real PostgreSQL)', () => {
       const { asha, ravi } = await friends();
       const direct = await chat(asha, ravi);
       await fill(direct.conversationId, asha.accountId, 7);
-      await sql`update social.messages set recorded_at = ${new Date(morning)}::timestamptz
+      // Within one millisecond, as a message can be that came here in another way than by being sent.
+      await sql`update social.messages
+        set recorded_at = ${new Date(morning)}::timestamptz + (8 - sequence) * interval '100 microseconds'
         where conversation_id = ${direct.conversationId}::uuid and sequence between 2 and 6`.execute(database.db);
       const seen: number[] = [];
       let cursor: string | undefined;

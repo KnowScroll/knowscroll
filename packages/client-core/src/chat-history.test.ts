@@ -29,6 +29,7 @@ function chat(count: number) {
     broken: false,
     put,
     release: () => waiting.splice(0).forEach((go) => go()),
+    releaseFirst: () => waiting.shift()?.(),
     page: async (cursor: string) => {
       server.asked.push(cursor);
       const messages = before(Number(cursor)).slice(-LIMIT);
@@ -139,6 +140,46 @@ describe('reading a chat’s history', () => {
     expect(state().gap).toBeUndefined();
   });
 
+  it('goes to the message that was asked for last, whichever answer comes first', async () => {
+    const { server, held, ranges } = chat(400);
+    held.read(server.newest());
+    server.slow = true;
+    const first = held.openAt(100, around(100));
+    const second = held.openAt(250, around(250));
+    server.releaseFirst();
+    await first;
+    server.release();
+    expect(await second).toBe(true);
+    expect(ranges()[0]).toEqual([236, 265]);
+  });
+
+  it('asks once more when the chat started over while the message was on its way', async () => {
+    const { server, held, ranges } = chat(400);
+    held.read(server.newest());
+    server.slow = true;
+    const opening = held.openAt(100, around(100));
+    held.startOver(server.newest());
+    server.slow = false;
+    server.release();
+    expect(await opening).toBe(true);
+    expect(ranges()[0]).toEqual([86, 115]);
+    expect(server.asked).toHaveLength(2);
+  });
+
+  it('keeps what was read meanwhile when that has the message already', async () => {
+    const { server, held, state, ranges } = chat(80);
+    held.read(server.newest());
+    server.slow = true;
+    const opening = held.openAt(40, around(40));
+    server.slow = false;
+    await held.older();
+    await held.older();
+    server.release();
+    expect(await opening).toBe(true);
+    expect(ranges()).toEqual([[1, 80]]);
+    expect(state().hasOlder).toBe(false);
+  });
+
   it('is told when a message can’t be found, and when the chat can’t be read', async () => {
     const gone = chat(200);
     gone.held.read(gone.server.newest());
@@ -173,6 +214,8 @@ describe('reading a chat’s history', () => {
     expect(server.asked.at(-1)).toBe('86');
     // One of the newest came with the chat itself, so there is no page to read again.
     expect(await held.again(190)).toBe(false);
+    server.broken = true;
+    expect(await held.again(70)).toBe(false);
   });
 
   it('says whether it holds more than the answer it was just given', () => {

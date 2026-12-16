@@ -7,6 +7,8 @@ const VERSION = 'talk-search.v1' as const;
 const LIMIT = 30;
 /** How long a person has to pause before what they typed is searched for. */
 export const SEARCH_WAIT_MS = 250;
+/** The server looks for at most a second. After this long an answer is lost on the way, and the next question may go. */
+const TURN_MS = 2000;
 
 export interface TalkSearchState {
   /**
@@ -70,6 +72,23 @@ export function createTalkSearch(options: {
     for (const listener of [...listeners]) listener();
   }
 
+  let turn: Promise<void> | undefined;
+  /**
+   * One question at a time: the server answers one person's questions one after another, so a second one would only keep
+   * their messages waiting.
+   */
+  function inTurn(work: () => Promise<void>): Promise<void> {
+    const done = turn === undefined ? work() : turn.then(work);
+    const free = new Promise<void>((go) => {
+      const late = setTimeout(go, TURN_MS);
+      void done.then(() => (clearTimeout(late), go()));
+    }).then(() => {
+      if (turn === free) turn = undefined;
+    });
+    turn = free;
+    return done;
+  }
+
   const ask = (words: string, after?: string) =>
     scope.api.talkSearch.search({
       version: VERSION,
@@ -81,6 +100,7 @@ export function createTalkSearch(options: {
     });
 
   async function search(words: string): Promise<void> {
+    if (stopped || wanted !== words) return;
     const found = { words, hits: [], hasMore: false, loadingMore: false, moreFailed: false };
     try {
       const page = await ask(words);
@@ -96,10 +116,33 @@ export function createTalkSearch(options: {
     }
   }
 
+  /** The messages after the ones that are there. */
+  async function next(words: string, from: string): Promise<void> {
+    const left = () => stopped || cursor !== from || wanted !== words;
+    if (left()) return;
+    try {
+      const page = await ask(words, from);
+      if (left()) return;
+      if (page.status !== 'ready') {
+        publish({ loadingMore: false, moreFailed: true });
+        return;
+      }
+      cursor = page.continuation.kind === 'more' ? page.continuation.cursor : undefined;
+      const known = new Set(state.hits.map((hit) => hit.messageId));
+      publish({
+        hits: [...state.hits, ...page.items.filter((hit) => !known.has(hit.messageId))],
+        hasMore: cursor !== undefined,
+        loadingMore: false,
+      });
+    } catch {
+      if (!left()) publish({ loadingMore: false, moreFailed: true });
+    }
+  }
+
   function after(wait: number, words: string): void {
     clearTimeout(timer);
     publish({ phase: 'searching' });
-    timer = setTimeout(() => void search(words), wait);
+    timer = setTimeout(() => void inTurn(() => search(words)), wait);
   }
 
   return {
@@ -128,23 +171,7 @@ export function createTalkSearch(options: {
       const from = cursor;
       if (words === undefined || from === undefined || words !== wanted || state.loadingMore) return;
       publish({ loadingMore: true, moreFailed: false });
-      try {
-        const page = await ask(words, from);
-        if (cursor !== from || wanted !== words) return;
-        if (page.status !== 'ready') {
-          publish({ loadingMore: false, moreFailed: true });
-          return;
-        }
-        cursor = page.continuation.kind === 'more' ? page.continuation.cursor : undefined;
-        const known = new Set(state.hits.map((hit) => hit.messageId));
-        publish({
-          hits: [...state.hits, ...page.items.filter((hit) => !known.has(hit.messageId))],
-          hasMore: cursor !== undefined,
-          loadingMore: false,
-        });
-      } catch {
-        if (cursor === from && wanted === words) publish({ loadingMore: false, moreFailed: true });
-      }
+      await inTurn(() => next(words, from));
     },
     stop() {
       stopped = true;

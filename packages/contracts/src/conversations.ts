@@ -336,8 +336,9 @@ export const ConversationHistoryPageSchema = z.discriminatedUnion('status', [
       messages: Messages,
       continuation: continuation(ConversationHistoryCursorSchema),
       /**
-       * How to read on towards now (D-511): the page that comes right after this one, when it is asked for with the same
-       * `limit`. Left out when there is nothing newer than this page.
+       * How to read on towards now (D-511): the page that goes on after this one, when it is asked for with the same `limit`.
+       * The last page before now is a full one, so it can have messages of this page again. Left out when there is nothing
+       * newer than this page.
        */
       newer: ConversationHistoryCursorSchema.optional(),
     })

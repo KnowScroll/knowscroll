@@ -65,8 +65,8 @@ export interface ChatHistory<M extends Placed> {
   readonly openAt: (sequence: number, around: string) => Promise<boolean>;
   readonly between: () => Promise<void>;
   /**
-   * Reads one held message again, with the page it came on. False when it came with the chat itself: then reading the chat
-   * afresh brings it.
+   * Reads one held message again, with the page it came on. False when that page didn't come, and when the message came with
+   * the chat itself: then reading the chat afresh brings it.
    */
   readonly again: (sequence: number) => Promise<boolean>;
 }
@@ -81,6 +81,8 @@ export function createChatHistory<M extends Placed>(options: ChatHistoryOptions<
   let loadingBetween = false;
   /** Counts the times the held messages were replaced by others, so that a page asked for before can be told apart. */
   let moves = 0;
+  /** Counts the places that were asked for: the last one is where the person wants to be. */
+  let openings = 0;
   /** Where each page that was read by its cursor begins and ends. */
   let pages: { readonly first: number; readonly last: number; readonly cursor: string }[] = [];
 
@@ -122,7 +124,10 @@ export function createChatHistory<M extends Placed>(options: ChatHistoryOptions<
         pages = [];
       }
       changed(next);
-      return next.messages.length > snapshot.messages.length;
+      return (
+        next.messages.length > snapshot.messages.length ||
+        next.messages[0]?.sequence !== snapshot.messages[0]?.sequence
+      );
     },
     startOver(snapshot) {
       moves++;
@@ -139,11 +144,20 @@ export function createChatHistory<M extends Placed>(options: ChatHistoryOptions<
       changed(page === undefined ? held : holdOlder(held, page));
     },
     async openAt(sequence, around) {
-      if (holds(held, sequence)) return true;
-      const page = await read(around);
-      if (page === undefined) return holds(held, sequence);
-      moves++;
-      changed(holdFarBack(held, page));
+      const opening = ++openings;
+      while (!holds(held, sequence)) {
+        const asked = moves;
+        const page = await read(around);
+        if (opening !== openings) break;
+        // The chat started over meanwhile, and the page went with what was held before: it is asked for once more.
+        if (page === undefined && asked !== moves) continue;
+        if (page === undefined) break;
+        // Reading further back can have brought the message in the meantime.
+        if (holds(held, sequence)) break;
+        moves++;
+        changed(holdFarBack(held, page));
+        break;
+      }
       return holds(held, sequence);
     },
     async between() {
@@ -158,7 +172,8 @@ export function createChatHistory<M extends Placed>(options: ChatHistoryOptions<
       const from = pages.findLast((page) => page.first <= sequence && page.last >= sequence);
       if (from === undefined) return false;
       const page = await read(from.cursor);
-      if (page !== undefined) changed(holdChanges(held, page.messages));
+      if (page === undefined) return false;
+      changed(holdChanges(held, page.messages));
       return true;
     },
   };

@@ -132,6 +132,20 @@ describe('what changes while a chat is open', () => {
     expect(unavailable.map((message) => message.sequence)).toEqual([20, 40, 100]);
   });
 
+  it('never brings back a removed message when another place is opened over the one it was in', () => {
+    const removed = holdChanges(farBack, [gone(60)]);
+    const next = holdFarBack(removed, { messages: run(55, 84), continuation: more('before 55'), newer: 'after 84' });
+    expect(next.messages.find((message) => message.sequence === 60)?.status).toBe('unavailable');
+    // Also when the place in between was somewhere else.
+    const elsewhere = holdFarBack(removed, {
+      messages: run(90, 119),
+      continuation: more('before 90'),
+      newer: 'after 119',
+    });
+    const back = holdFarBack(elsewhere, { messages: run(36, 65), continuation: more('before 36'), newer: 'after 65' });
+    expect(back.messages.find((message) => message.sequence === 60)?.status).toBe('unavailable');
+  });
+
   it('takes the first messages of an empty chat', () => {
     const empty = holdNewest<Message>(nothingHeld, { messages: [], history: end });
     expect(ranges(holdChanges(empty, [at(1), at(2)]))).toEqual([[1, 2]]);
@@ -147,6 +161,11 @@ describe('reading a chat afresh', () => {
     ]);
     expect(again.gap).toEqual({ after: 65, before: 171, cursor: 'after 65' });
     expect(again.older).toBe('before 36');
+  });
+
+  it('leaves what is held alone when an older answer comes late', () => {
+    const newer = holdNewest(opened, { messages: run(271, 300), history: more('before 271') });
+    expect(holdNewest(newer, { messages: run(171, 200), history: more('before 171') })).toEqual(newer);
   });
 
   it('starts over when so much was said meanwhile that there would be a second hole', () => {

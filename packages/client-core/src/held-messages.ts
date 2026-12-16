@@ -81,8 +81,14 @@ function withPage<M extends Placed>(
   };
 }
 
+/** Removed messages of places that are let go, kept so that a page that was asked for before can't bring them back. */
+function letGo<M extends Placed>(held: HeldMessages<M>, stays: (message: M) => boolean): readonly M[] {
+  const removed = held.messages.filter((message) => message.status === 'unavailable' && !stays(message));
+  return removed.length === 0 ? held.aside : mergeMessages(held.aside, removed);
+}
+
 /**
- * The chat was read afresh. What is held stays when the new answer follows on from it; otherwise there would be a second
+ * The chat was read afresh. An answer that is older than what is held changes nothing. What is held stays when the new answer follows on from it; otherwise there would be a second
  * hole, and the chat starts over from the answer.
  */
 export function holdNewest<M extends Placed>(
@@ -93,6 +99,8 @@ export function holdNewest<M extends Placed>(
   const first = snapshot.messages[0]?.sequence;
   const last = held.messages.at(-1)?.sequence;
   const from = first === undefined || older === undefined ? 1 : first;
+  const end = snapshot.messages.at(-1)?.sequence;
+  if (held.messages.length > 0 && (end === undefined || end < held.newestFrom - 1)) return held;
   if (last === undefined || last < from - 1)
     return { messages: snapshot.messages, newestFrom: from, older, gap: undefined, aside: [] };
   const added = withPage(held, snapshot.messages);
@@ -124,10 +132,12 @@ export function holdOlder<M extends Placed>(held: HeldMessages<M>, page: History
 export function holdFarBack<M extends Placed>(held: HeldMessages<M>, page: HistoryPage<M>): HeldMessages<M> {
   const last = page.messages.at(-1)?.sequence;
   if (last === undefined) return held;
+  const stays = (message: M) => message.sequence >= held.newestFrom;
   const newest: HeldMessages<M> = {
     ...held,
-    messages: held.messages.filter((message) => message.sequence >= held.newestFrom),
+    messages: held.messages.filter(stays),
     gap: undefined,
+    aside: letGo(held, stays),
   };
   const older = cursorOf(page.continuation);
   const added = withPage(newest, page.messages);
