@@ -137,9 +137,10 @@ export function ThreadPanel(chat: ThreadActions) {
               </Text>
             </View>
           </View>
-          <View style={styles.actions}>
+          <View style={styles.ways}>
             {player !== undefined ? (
               <CardButton
+                wide
                 kind="main"
                 icon={player.playing ? 'pause' : 'play'}
                 label={playingPartWords(player)}
@@ -147,21 +148,35 @@ export function ThreadPanel(chat: ThreadActions) {
               />
             ) : standing.next === undefined ? null : (
               <CardButton
+                wide
                 kind="main"
                 icon={standing.next.kind === 'reel' ? 'play' : 'book'}
                 label={openPartWords(standing.next)}
                 onPress={() => onOpen(standing.next!)}
               />
             )}
-            <CardButton icon={INVITE.icon} label={INVITE.words} accessibilityLabel={INVITE.label} onPress={onInvite} />
-            <CardButton round icon="search" label="Search" accessibilityLabel="Search this thread" onPress={onSearch} />
-            <CardButton
-              round
-              icon={mute.icon}
-              label={mute.words}
-              accessibilityLabel={mute.label}
-              onPress={() => onMute(!muted)}
-            />
+            <View style={styles.actions}>
+              <CardButton
+                icon={INVITE.icon}
+                label={INVITE.words}
+                accessibilityLabel={INVITE.label}
+                onPress={onInvite}
+              />
+              <CardButton
+                round
+                icon="search"
+                label="Search"
+                accessibilityLabel="Search this thread"
+                onPress={onSearch}
+              />
+              <CardButton
+                round
+                icon={mute.icon}
+                label={mute.words}
+                accessibilityLabel={mute.label}
+                onPress={() => onMute(!muted)}
+              />
+            </View>
           </View>
           <PartList {...chat} size={36} leaving={(then) => then()} />
           <PeopleList
@@ -198,5 +213,6 @@ const styles = StyleSheet.create({
   sections: { gap: spacing[5] },
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing['3.5'] },
   grows: { flex: 1 },
+  ways: { gap: spacing[3] },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
 });

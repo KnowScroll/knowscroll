@@ -4,7 +4,7 @@ import type { PublicPersonRef, ThreadCall, ThreadEpisode, ThreadPlace } from '@k
 import { spacing, universe } from '@knowscroll/design-tokens';
 import { Banner, CardButton, CardSheet, Text } from '@knowscroll/ui';
 import { closeThen } from '../../platform/close-then';
-import { CallChip } from './call-together';
+import { CallChip } from './call-chip';
 import { World } from './world';
 
 const WORLD = 116;

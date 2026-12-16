@@ -95,11 +95,13 @@ never writes a time of its own.
 | `PressScale` (`row`), `usePress` | A `Pressable` that shrinks under the finger; the hook is for a button whose picture is beside it | Dims, keeps its size |
 | `Travel` (`from`, `to`, `onArrive`) | Carries a face, a world or a reaction to another place on an arc. Hidden from screen readers and not touchable | Fades in at the end |
 | `Glide` (`at`) | A thing that keeps being itself and glides to a new place and size: a world of a thread's header | Is in its place at once |
+| `Unfold` (`above`) | Makes its own room in a column: opens to the height of what is in it, follows that height, and closes again when it leaves | Fades; its height is there at once |
+| `Wipe` (`color`) | A colour that covers what it lies on, from left to right | Fades in |
 | `Step` | A row of a column that glides to its new place when the order changes | Is in its place at once |
 | `useHeight(onHeight)` | Spread on a view, it tells that view's height in time to move things in the same picture. On the web `onLayout` is one picture late | The same |
 | `lightTick()` | A phone's light tick. Nothing on the web, and no error on a phone that has none | The same |
 
-`PopIn`, `SlideIn` and `FadeIn` take `show`: turning it off makes the piece leave (Exit), then takes its children away and
+`PopIn`, `SlideIn`, `FadeIn` and `Unfold` take `show`: turning it off makes the piece leave (Exit), then takes its children away and
 calls `onGone` once. Shown again before it has gone, it stays. `useTalkMotion()` gives the same moves to a component that
 needs a shared value of its own. Reanimated's own reduced-motion setting is off, because it would drop our fade too.
 

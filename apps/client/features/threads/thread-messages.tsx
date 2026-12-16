@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
   capsuleLabel,
@@ -188,6 +189,8 @@ export interface ThreadMessagesProps {
   readonly opening: OpenFound;
   /** How much of the top is under a see-through header: the messages scroll under it, and start below it. */
   readonly under?: number;
+  /** The call, which is always the last thing in the chat. */
+  readonly last?: ((room: number) => ReactNode) | undefined;
   readonly onOpenSnippet: (messageId: string) => void;
   /** The thread's branches, shown as cards among the messages (X02). */
   readonly branches: readonly ScenarioCard[];
@@ -219,6 +222,7 @@ export function ThreadMessages({
   end,
   opening,
   under = 0,
+  last,
   onOpenSnippet,
   branches,
   openedBranches,
@@ -260,6 +264,7 @@ export function ThreadMessages({
       offline={state.offline}
       under={under}
       foot={foot}
+      last={last}
       testID="thread-messages"
     >
       {state.messages.length === 0 && outgoing.length === 0 ? (

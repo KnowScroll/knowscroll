@@ -115,18 +115,18 @@ export {
 export { inviteNote, invitesAfter, inviteWords, threadIsFull, waitingWords } from './thread-invites';
 export { createThreadCalls, type ThreadCallsController, type ThreadCallsState } from './thread-calls';
 export {
-  callChipWords,
-  callForBar,
-  unseenReveal,
-  revealToOpen,
+  callBandWords,
+  callClosedWords,
+  callCountWords,
   callKey,
   callPartLabel,
-  callSummaryWords,
   callTagWords,
   callUpdateWords,
+  callWaitWords,
   optionLetter,
-  revealWords,
+  type OwnPlace,
 } from './call-words';
+export { callInChat, type CallInChat, type CallMemory, type CallThere } from './call-in-chat';
 export { challengeNoticeWords, challengeRevealWords, challengeStatusWords } from './challenge-words';
 export {
   createThreadPlaces,

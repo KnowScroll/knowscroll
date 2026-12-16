@@ -14,16 +14,33 @@ import { newCommandId } from '../../platform/command-id';
 /** How often an open thread asks for its calls again, in case a live hint was lost. */
 const POLL_MS = 20_000;
 
-const seenKey = (threadId: string) => `thread.calls.seen.${threadId}`;
-
-/** The reveals this person opened on this device. Never sent: only a part and an exact revision, never a pick. */
-function readSeen(scope: AccountScope, threadId: string): ReadonlySet<string> {
-  try {
-    const stored: unknown = JSON.parse(scope.storage.get(seenKey(threadId)) ?? '[]');
-    return new Set(Array.isArray(stored) ? stored.filter((entry): entry is string => typeof entry === 'string') : []);
-  } catch {
-    return new Set();
-  }
+/**
+ * A set of calls this device keeps for one thread, in the account scope's storage. Never sent: only a part and an exact
+ * revision, never a pick.
+ */
+function useKept(scope: AccountScope, name: string): [ReadonlySet<string>, (call: ThreadCall, kept: boolean) => void] {
+  const [kept, setKept] = useState<ReadonlySet<string>>(() => {
+    try {
+      const stored: unknown = JSON.parse(scope.storage.get(name) ?? '[]');
+      return new Set(Array.isArray(stored) ? stored.filter((entry): entry is string => typeof entry === 'string') : []);
+    } catch {
+      return new Set();
+    }
+  });
+  const keep = useCallback(
+    (call: ThreadCall, wanted: boolean) =>
+      setKept((before) => {
+        const key = callKey(call);
+        if (before.has(key) === wanted) return before;
+        const next = new Set(before);
+        if (wanted) next.add(key);
+        else next.delete(key);
+        scope.storage.set(name, JSON.stringify([...next]));
+        return next;
+      }),
+    [name, scope],
+  );
+  return [kept, keep];
 }
 
 /**
@@ -38,12 +55,17 @@ export function useThreadCalls(
 ): {
   readonly controller: ThreadCallsController;
   readonly state: ThreadCallsState;
+  /** The reveals this person saw on this device. */
   readonly seen: ReadonlySet<string>;
   readonly markSeen: (call: ThreadCall) => void;
+  /** The calls they put away here (D-512). */
+  readonly away: ReadonlySet<string>;
+  readonly setAway: (call: ThreadCall, away: boolean) => void;
 } {
   const [controller] = useState(() => createThreadCalls({ scope, thread, newId: newCommandId }));
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
-  const [seen, setSeen] = useState(() => readSeen(scope, thread.threadId));
+  const [seen, setSeen] = useKept(scope, `thread.calls.seen.${thread.threadId}`);
+  const [away, setAway] = useKept(scope, `thread.calls.away.${thread.threadId}`);
   useQuery({
     queryKey: scope.queryKey(TALK_QUERY_KEY, 'thread-calls', thread.threadId),
     queryFn: async () => {
@@ -56,17 +78,6 @@ export function useThreadCalls(
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });
-  const markSeen = useCallback(
-    (call: ThreadCall) => {
-      setSeen((before) => {
-        const key = callKey(call);
-        if (before.has(key)) return before;
-        const next = new Set(before).add(key);
-        scope.storage.set(seenKey(thread.threadId), JSON.stringify([...next]));
-        return next;
-      });
-    },
-    [scope, thread.threadId],
-  );
-  return { controller, state, seen, markSeen };
+  const markSeen = useCallback((call: ThreadCall) => setSeen(call, true), [setSeen]);
+  return { controller, state, seen, markSeen, away, setAway };
 }

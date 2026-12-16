@@ -22,7 +22,7 @@ describe('the Talk gallery', () => {
 
   it('shows Talk’s two grounds with a chat on each, and what a message can look like there', async () => {
     await render(<TalkGalleryScreen />);
-    expect(screen.getAllByTestId('talk-ground', { includeHiddenElements: true })).toHaveLength(19);
+    expect(screen.getAllByTestId('talk-ground', { includeHiddenElements: true })).toHaveLength(21);
     for (const name of ['sky', 'daylight']) {
       expect(screen.getByTestId(`talk-gallery-${name}`)).toBeOnTheScreen();
       expect(screen.getByTestId(`talk-gallery-messages-${name}`)).toBeOnTheScreen();
@@ -103,6 +103,16 @@ describe('the Talk gallery', () => {
     await render(<TalkGalleryScreen />);
     await fireEvent.press(screen.getAllByRole('button', { name: 'Ravi moves on' })[0]!);
     expect(await screen.findByText('Ravi Menon moved on to Part 3')).toBeOnTheScreen();
+  });
+
+  it('has a call to play, from its first look to the reveal', async () => {
+    mockParams = { motion: 'reduce' };
+    await render(<TalkGalleryScreen />);
+    const played = within(screen.getByTestId('talk-gallery-call-sky'));
+    await fireEvent.press(played.getAllByRole('radio', { name: 'Option B. At half moon' })[0]!);
+    await fireEvent.press(played.getAllByRole('button', { name: 'Lock it in' })[0]!);
+    await fireEvent.press(await played.findByRole('button', { name: 'Reveal' }));
+    expect(played.getAllByText('At half moon the two pulls work against each other.')).toHaveLength(2);
   });
 
   it('opens the menu of a message box’s +', async () => {
