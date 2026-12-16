@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'rea
 import { ScrollView, StyleSheet, View, type HostInstance, type LayoutChangeEvent } from 'react-native';
 import type { OutgoingMessage, QuotableMessage } from '@knowscroll/client-core';
 import { layout, spacing } from '@knowscroll/design-tokens';
-import { Button, PopIn, Rise, useTalkTheme, type RiseHandle } from '@knowscroll/ui';
+import { Button, FootBand, PopIn, Rise, useTalkTheme, type RiseHandle } from '@knowscroll/ui';
 import { ConnectionPill, OutgoingBubble } from './message-views';
 import type { FollowEnd } from './use-follow-end';
 
@@ -67,6 +67,7 @@ export function ChatScroll({
           <View onLayout={onLayout}>{children}</View>
         </Rise>
       </ScrollView>
+      <FootBand />
       <ConnectionPill show={offline} top={Math.max(under, spacing['2.5'])} />
     </View>
   );
@@ -155,7 +156,8 @@ const styles = StyleSheet.create({
   /** Messages keep the reading measure, centred, on wide screens (the multi-pane layout is D01 to D05). */
   content: {
     paddingHorizontal: layout.gutter,
-    paddingBottom: spacing[2],
+    // Clear of the fade at the foot.
+    paddingBottom: spacing[5],
     flexGrow: 1,
     justifyContent: 'flex-end',
     width: '100%',

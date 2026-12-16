@@ -46,7 +46,7 @@ import {
 } from '@knowscroll/ui';
 import { useDocumentTitle } from '../../platform/document-title';
 import { first } from './gallery-params';
-import { HeaderAndCard } from './talk-gallery-chat';
+import { CardBoxAndMenu, HeaderAndCard } from './talk-gallery-chat';
 
 /** Marker the web smoke looks for; it is never in a production export. */
 export const talkGalleryMarker = 'ks-talk-gallery';
@@ -389,6 +389,9 @@ export function TalkGalleryScreen() {
         <Grounds />
         <Section title="Header and name card">
           <HeaderAndCard />
+        </Section>
+        <Section title="Shared card, message box and its +">
+          <CardBoxAndMenu />
         </Section>
         <Messages />
         <Reactions />

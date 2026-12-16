@@ -31,7 +31,7 @@ jest.mock('./use-room', () => ({
   useRoomSky: () => ({ controller: {}, state: {} }),
 }));
 const mockKept: { current: unknown } = { current: { status: 'ready', items: [] } };
-jest.mock('./use-kept', () => ({ useKept: () => mockKept.current }));
+jest.mock('../saved/use-kept', () => ({ useKept: () => mockKept.current }));
 jest.mock('../../providers/account-scope', () => ({
   useAccountScope: () => ({ state: { status: 'signed_in', scope: { active: true } } }),
 }));

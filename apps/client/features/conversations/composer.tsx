@@ -1,7 +1,8 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { layout, radius, spacing } from '@knowscroll/design-tokens';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { Platform, StyleSheet, TextInput, View, type HostInstance } from 'react-native';
+import { borderWidth, layout, radius, spacing, universe } from '@knowscroll/design-tokens';
 import {
+  glassBlur,
   Icon,
   lightTick,
   PressScale,
@@ -32,8 +33,8 @@ function fitToWords(input: ComponentRef<typeof TextInput> | null) {
 }
 
 /**
- * The message box and Send, in the Talk look: a glass bar with a paper field and a cobalt Send
- * that fades to 45 % while empty, never to a pale tint, and shrinks with a light tick when pressed. The field is one line
+ * The message box and Send, in the Talk look (D-505): a paper field on the chat's own ground, with no bar, a round glass +
+ * before it where something can be added, and a cobalt Send that fades to 45 % while empty, never to a pale tint, and shrinks with a light tick when pressed. The field is one line
  * tall and grows with what is written. Enter sends on the web (Shift+Enter is a new line); on a phone the Send button does.
  * A reply waits as a chip above the field, named for who it answers; its ✕, Esc or sending clears it, and if that message
  * is removed it says so and offers to send without it. A blank message is never sent; the text clears only after Send is
@@ -49,6 +50,9 @@ export function Composer({
   focusSignal,
   mentions,
   onPlus,
+  plusOpen,
+  plusPlace,
+  bar = false,
 }: {
   readonly name: string;
   readonly value: string;
@@ -60,8 +64,14 @@ export function Composer({
   readonly focusSignal?: number | undefined;
   /** Only rooms supply this roster (people and residents, in the order the menu draws them). Other conversation composers retain their existing behavior. */
   readonly mentions?: readonly MentionOption[];
-  /** Only a room's channel supplies this: the "+" before the box, which opens what can be added (share, a new thread). */
+  /** The "+" before the box, which opens what can be added (share, a new thread). */
   readonly onPlus?: (() => void) | undefined;
+  /** Given when the "+" opens a menu: whether that is open. */
+  readonly plusOpen?: boolean | undefined;
+  /** Where the "+" stands, for a menu that grows out of it. */
+  readonly plusPlace?: RefObject<HostInstance | null> | undefined;
+  /** The page behind has no ground of Talk's, as a room's own thread page: the box then stands on a bar of it. */
+  readonly bar?: boolean;
 }) {
   const theme = useTalkTheme();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
@@ -101,7 +111,13 @@ export function Composer({
     onSend(text);
   };
   return (
-    <View style={[styles.bar, { backgroundColor: theme.bar.fill, borderTopColor: theme.bar.edge }]}>
+    <View
+      style={[
+        styles.box,
+        bar ? [styles.bar, { backgroundColor: theme.bar.fill, borderTopColor: theme.bar.edge }] : null,
+      ]}
+      testID="composer"
+    >
       <View style={styles.column}>
         {open ? <MentionPicker id={menuId} options={matches} active={activeIndex} onPick={pick} /> : null}
         {selected === undefined ? null : (
@@ -129,16 +145,26 @@ export function Composer({
         </View>
         <View style={styles.row}>
           {onPlus === undefined ? null : (
-            <Pressable
-              {...plusFocus.props}
-              accessibilityRole="button"
-              accessibilityLabel="Share or start a thread"
-              onPress={onPlus}
-              testID="composer-plus"
-              style={[styles.plus, { backgroundColor: theme.input.fill }, plusFocus.style]}
-            >
-              <Icon name="plus" size={22} color={theme.input.text} />
-            </Pressable>
+            <View ref={plusPlace} collapsable={false}>
+              <PressScale
+                {...plusFocus.props}
+                accessibilityRole="button"
+                accessibilityLabel="Share or start"
+                {...(plusOpen === undefined ? null : { 'aria-haspopup': 'menu' as const, 'aria-expanded': plusOpen })}
+                onPress={onPlus}
+                testID="composer-plus"
+                style={[
+                  styles.plus,
+                  plusOpen
+                    ? { backgroundColor: universe.paper, borderColor: universe.paper }
+                    : { backgroundColor: theme.bar.fill, borderColor: theme.bar.edge },
+                  glassBlur(),
+                  plusFocus.style,
+                ]}
+              >
+                <Icon name="plus" size={22} color={plusOpen ? universe.ink : theme.bar.text} />
+              </PressScale>
+            </View>
           )}
           <TextInput
             ref={input}
@@ -238,7 +264,8 @@ export function Composer({
 }
 
 const styles = StyleSheet.create({
-  bar: { padding: spacing[3], borderTopWidth: 1 },
+  bar: { paddingTop: spacing[3], paddingBottom: spacing[3], borderTopWidth: borderWidth.hairline },
+  box: { paddingHorizontal: spacing[3], paddingTop: spacing[1], paddingBottom: spacing['3.5'] },
   /** On wide screens the box keeps the reading measure, centred under the messages. */
   column: { gap: spacing[2], width: '100%', maxWidth: layout.measureDesktop, alignSelf: 'center' },
   /** Out of the column, which would leave a gap for it. */
@@ -265,6 +292,7 @@ const styles = StyleSheet.create({
     width: BOX,
     height: BOX,
     borderRadius: BOX / 2,
+    borderWidth: borderWidth.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },

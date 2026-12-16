@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { InhabitantStatus, RoomDiscussionController, RoomDiscussionState } from '@knowscroll/client-core';
 import type { RoomMessage, RoomMention } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
+import { RoomGround } from './identity/room-ground';
 import { MessageOptionsSheet } from './message-options-sheet';
 import { RoomMessages } from './room-messages';
 import { roomMentionOptions } from './room-mentions';
@@ -373,5 +374,30 @@ describe('who the @ menu offers', () => {
     expect(none).toEqual([]);
     const people = roomMentionOptions({ hereNow: [lena], others: [], inhabitants: [], you: undefined });
     expect(people.map((option) => option.section)).toEqual(['here']);
+  });
+});
+
+describe('the foot of a room’s messages', () => {
+  it('fades into the room’s ground, and is left alone on a page of paper', async () => {
+    await show([say(1, lena, 'hello')]);
+    expect(screen.queryByTestId('foot-band', { includeHiddenElements: true })).toBeNull();
+    await screen.unmount();
+    await wrap(
+      <RoomGround>
+        <RoomMessages
+          state={state([say(1, lena, 'hello')])}
+          controller={controller}
+          ownPersonId={mira.personId}
+          episodes={[]}
+          series={false}
+          scrollRef={{ current: null }}
+          onScroll={jest.fn()}
+          onOpenSnippet={jest.fn()}
+          onStartThread={jest.fn()}
+          onActions={jest.fn()}
+        />
+      </RoomGround>,
+    );
+    expect(screen.getByTestId('foot-band', { includeHiddenElements: true })).toBeTruthy();
   });
 });

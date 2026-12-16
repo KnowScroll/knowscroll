@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { TextInput } from 'react-native';
 import type { AccountScopeState } from '@knowscroll/client-core';
 import { conversation, createdThread, id, peer, talkServer } from '@knowscroll/client-core/talk-fixture';
@@ -222,7 +222,7 @@ describe('conversation thread screen (labelled in-memory server)', () => {
     await screen.findByText('What one answer costs to serve');
     await openCard();
     await fireEvent.press(screen.getByRole('button', { name: 'Start thread' }));
-    expect(await screen.findByText(/is invited and joins when they answer/)).toBeOnTheScreen();
+    expect(await screen.findByText(/joins when they answer/)).toBeOnTheScreen();
     await fireEvent.changeText(screen.getByLabelText('Thread name (optional)'), 'Batching');
     await fireEvent.press(screen.getByRole('button', { name: 'Start thread' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Open thread' }));
@@ -235,13 +235,59 @@ describe('conversation thread screen (labelled in-memory server)', () => {
     await finish(server);
   });
 
-  it('offers no thread while the conversation has no shared card', async () => {
+  it('asks to share something first while the conversation has no shared card, and then does', async () => {
     const server = talkServer();
     server.peerSays('hello');
+    server.keeps([{ assetId: id(78), kind: 'scroll', title: 'Twice a month' }]);
     await open(server);
     await screen.findByText('hello');
     await openCard();
-    expect(screen.queryByRole('button', { name: 'Start thread' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Start thread' }));
+    expect(await screen.findByText(/^Share a Reel or Scroll first/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Share a Reel or Scroll' }));
+    // One sheet at a time: the second opens when the first has gone.
+    await fireEvent.press(await screen.findByRole('button', { name: 'Twice a month, Scroll' }));
+    expect(screen.queryByText(/^Share a Reel or Scroll first/)).toBeNull();
+    await finish(server);
+  });
+
+  it('shares a kept Scroll from the +, shows it at once, and keeps it when there is no answer', async () => {
+    const server = talkServer();
+    server.peerSays('what did you read?');
+    server.keeps([{ assetId: id(78), kind: 'scroll', title: 'Twice a month' }]);
+    await open(server);
+    await screen.findByText('what did you read?');
+    await fireEvent.press(screen.getByRole('button', { name: 'Share or start' }));
+    await fireEvent.press(await screen.findByRole('menuitem', { name: 'Share a Reel or Scroll' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Twice a month, Scroll' }));
+    await fireEvent.changeText(screen.getByLabelText('Add a note (optional)'), 'this one explains it');
+    server.failNext('/v1/social/conversations/send', 'lost_response');
+    await fireEvent.press(screen.getByRole('button', { name: `Share with ${peer.displayName}` }));
+    const waiting = await screen.findByTestId('outgoing-card');
+    expect(within(waiting).getByText('Twice a month')).toBeOnTheScreen();
+    expect(within(waiting).getByText('this one explains it')).toBeOnTheScreen();
+    expect(await screen.findByText('Waiting to send')).toBeOnTheScreen();
+    const sent = server.requests.filter((request) => request.path.endsWith('/conversations/send'));
+    expect(sent[0]?.body['body']).toEqual({
+      kind: 'content',
+      target: { assetId: id(78), assetRevision: 1 },
+      note: 'this one explains it',
+    });
+    await finish(server);
+  });
+
+  it('closes what is being shared when the friend leaves meanwhile', async () => {
+    const server = talkServer();
+    server.peerSays('hello');
+    server.keeps([{ assetId: id(78), kind: 'scroll', title: 'Twice a month' }]);
+    await open(server);
+    await screen.findByText('hello');
+    await fireEvent.press(screen.getByRole('button', { name: 'Share or start' }));
+    await fireEvent.press(await screen.findByRole('menuitem', { name: 'Share a Reel or Scroll' }));
+    await screen.findByRole('button', { name: 'Twice a month, Scroll' });
+    server.peerLeaves();
+    await act(() => server.scope.queryClient.refetchQueries());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Twice a month, Scroll' })).toBeNull());
     await finish(server);
   });
 
@@ -566,9 +612,7 @@ describe('conversation thread screen (labelled in-memory server)', () => {
     await server.scope.queryClient.refetchQueries();
     await fireEvent.press(await screen.findByRole('button', { name: 'Watch together' }));
     expect(await screen.findByText(/This chat stays as it is/)).toBeOnTheScreen();
-    // Two buttons share the words now: the card's and the sheet's. The sheet's is the last.
-    const buttons = screen.getAllByRole('button', { name: 'Watch together' });
-    await fireEvent.press(buttons[buttons.length - 1]!);
+    await fireEvent.press(screen.getByRole('button', { name: 'Start thread' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Open thread' }));
     const created = server.requests.filter((request) => request.path.endsWith('/threads/create'));
     expect(created).toHaveLength(1);

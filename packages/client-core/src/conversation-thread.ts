@@ -1,6 +1,7 @@
 import type {
   ConversationMessage,
   DirectConversationRef,
+  EncounterMetadata,
   MessageReactionKind,
   PublicPersonRef,
   SendConversationMessage,
@@ -68,9 +69,10 @@ export interface ThreadController {
   readonly loadOlder: () => Promise<void>;
   /**
    * Sends one message once, optionally as a reply. Without a connection it waits and goes once more by itself
-   * (`outgoing-messages.ts`); one that did not go stays a single bubble until it is tried again or removed.
+   * (`outgoing-messages.ts`); one that did not go stays a single bubble until it is tried again or removed. A shared
+   * Reel or Scroll says how it looks (`shows`), for while it is on its way.
    */
-  readonly send: (body: MessageBody, replyTo?: string) => Promise<void>;
+  readonly send: (body: MessageBody, replyTo?: string, shows?: EncounterMetadata) => Promise<void>;
   /**
    * Puts one of the five reactions on a message, or takes it off. It shows at once (`wishes`) until the message comes
    * back with the new count. The wanted state is the command, so pressing twice is harmless and the last tap wins.
@@ -391,9 +393,9 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
         failed(error);
       }
     },
-    async send(body, replyTo) {
+    async send(body, replyTo, shows) {
       outgoing.own(sender);
-      await outgoing.send(newId(), body, replyTo);
+      await outgoing.send(newId(), body, replyTo, shows);
     },
     async sendWithoutQuote(commandId) {
       const body = outgoing.takeRefusedReply(commandId);

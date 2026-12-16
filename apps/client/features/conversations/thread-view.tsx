@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { StyleSheet, View, type HostInstance } from 'react-native';
 import {
   blockFriend,
   type AccountScope,
@@ -8,9 +8,9 @@ import {
   type ThreadController,
   type ThreadState,
 } from '@knowscroll/client-core';
-import { DELETED_ACCOUNT_LABEL, type ConversationMessage, type DirectConversationRef } from '@knowscroll/contracts';
+import { DELETED_ACCOUNT_LABEL, type DirectConversationRef } from '@knowscroll/contracts';
 import { layout } from '@knowscroll/design-tokens';
-import { Skeleton, StateBlock, useDisplay, type Spot } from '@knowscroll/ui';
+import { PlusMenu, Skeleton, StateBlock, useDisplay, type Spot } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
 import { useDocumentTitle } from '../../platform/document-title';
 import { FeedbackSheet } from '../feedback/feedback-sheet';
@@ -23,10 +23,12 @@ import { EndedNote } from './message-views';
 import { NameCard } from './name-card';
 import type { ChatActions } from './name-card-parts';
 import { PersonAvatar } from './person-avatar';
+import { ShareIntoChatSheet } from './share-into-chat-sheet';
 import { sharedHere } from './shared-here';
+import { StartThreadSheet } from './start-thread-sheet';
 import { conversationHasRail } from './talk-columns';
 import { useTalkListLook } from './talk-list-look';
-import { StartThreadSheet, rootOfCard, type ThreadRoot } from './start-thread-sheet';
+import { sharedRoots, type ThreadRoot } from './thread-roots';
 import { useCanVisit } from './use-can-visit';
 import { useFollowEnd } from './use-follow-end';
 import { useReply } from './use-reply';
@@ -83,16 +85,6 @@ function Unready({
   );
 }
 
-/** The newest card shared in the conversation that is still there: what "Start a thread" would be about. */
-export function threadRootOf(messages: readonly ConversationMessage[]): ThreadRoot | undefined {
-  for (const message of [...messages].reverse()) {
-    if (message.status !== 'available' || message.body.kind !== 'content') continue;
-    const root = rootOfCard(message.body.content);
-    if (root !== undefined) return root;
-  }
-  return undefined;
-}
-
 export interface ThreadProps {
   readonly scope: AccountScope;
   readonly controller: ThreadController;
@@ -112,9 +104,18 @@ export function Thread({ scope, controller, state, reference }: ThreadProps) {
   const rest = useRestOfTalk(scope, reference.conversationId);
   const [card, setCard] = useState<{ readonly open: boolean; readonly from?: Spot }>({ open: false });
   const [reporting, setReporting] = useState<FeedbackTarget>();
-  const [starting, setStarting] = useState<{ readonly root: ThreadRoot; readonly watch: boolean } | undefined>(
-    undefined,
-  );
+  const plus = useRef<HostInstance>(null);
+  const [menu, setMenu] = useState<{ readonly open: boolean; readonly from?: Spot }>({ open: false });
+  const [sharing, setSharing] = useState(false);
+  /** Starting a thread: about the card it came from, or about whatever is shared here. */
+  const [starting, setStarting] = useState<{ readonly open: boolean; readonly about?: ThreadRoot }>({ open: false });
+  /** What to open once the sheet before it has gone: a phone shows only one at a time. */
+  const next = useRef<() => void>(undefined);
+  const openNext = () => {
+    const open = next.current;
+    next.current = undefined;
+    open?.();
+  };
   const reply = useReply(state.messages);
   const [draft, keepDraft] = useDraft(scope, reference.conversationId);
   const tone = useTalkListLook().tone;
@@ -130,8 +131,11 @@ export function Thread({ scope, controller, state, reference }: ThreadProps) {
   const canVisit = useCanVisit(scope, state.ended || accountDeleted ? undefined : state.peer?.personId);
   useDocumentTitle(peer?.displayName ?? 'Conversation');
 
-  const root = threadRootOf(state.messages);
-  const canStartThread = root !== undefined && !state.ended && !accountDeleted;
+  const roots = sharedRoots(state.messages);
+  // Nothing more can be said in a chat that has ended, so nothing can be added to it either.
+  const open = ready && peer !== undefined && !state.ended && !accountDeleted;
+  const share = () => setSharing(true);
+  const startThread = () => setStarting({ open: true });
   const actions: ChatActions | undefined =
     !ready || peer === undefined
       ? undefined
@@ -143,7 +147,7 @@ export function Thread({ scope, controller, state, reference }: ThreadProps) {
           shared: sharedHere(state.messages, peer, rest.threads),
           complete: !state.hasOlder,
           onUniverse: canVisit ? () => router.push(`/visit/${encodeURIComponent(peer.handle)}`) : undefined,
-          onStartThread: canStartThread ? () => setStarting({ root, watch: false }) : undefined,
+          onStartThread: open ? startThread : undefined,
           onMute: (muted) => void controller.mute(muted),
           onLeave: () => {
             setCard({ open: false });
@@ -185,11 +189,7 @@ export function Thread({ scope, controller, state, reference }: ThreadProps) {
                 setReporting({ kind: 'message', messageId: message.messageId, author: reportedPerson(message.author) })
               }
               onReply={reply.start}
-              onWatchTogether={
-                peer === undefined || accountDeleted || state.ended
-                  ? undefined
-                  : (target) => setStarting({ root: target, watch: true })
-              }
+              onTogether={open ? (about) => setStarting({ open: true, about }) : undefined}
             />
             <EndedNote>
               {!state.ended
@@ -206,6 +206,13 @@ export function Thread({ scope, controller, state, reference }: ThreadProps) {
                 focusSignal={reply.asked}
                 replyTo={reply.target}
                 onCancelReply={reply.clear}
+                plusPlace={plus}
+                plusOpen={menu.open}
+                onPlus={
+                  open
+                    ? () => plus.current?.measureInWindow((x, y, size) => setMenu({ open: true, from: { x, y, size } }))
+                    : undefined
+                }
                 onSend={(text) => {
                   keepDraft('');
                   end.follow();
@@ -226,16 +233,60 @@ export function Thread({ scope, controller, state, reference }: ThreadProps) {
             onClose={() => setCard({ ...card, open: false })}
           />
         )}
-        {starting !== undefined && peer !== undefined ? (
-          <StartThreadSheet
-            visible
-            scope={scope}
-            root={starting.root}
-            peer={peer}
-            purpose={starting.watch ? 'watch' : 'start'}
-            onClose={() => setStarting(undefined)}
-          />
-        ) : null}
+        {peer === undefined ? null : (
+          <>
+            <PlusMenu
+              visible={menu.open && open}
+              label="Share or start"
+              from={menu.from}
+              onClose={() => setMenu({ ...menu, open: false })}
+              rows={[
+                {
+                  icon: 'share',
+                  label: 'Share a Reel or Scroll',
+                  detail: 'Send something from Keep or Explore',
+                  onPress: share,
+                  testID: 'plus-share',
+                },
+                {
+                  icon: 'branch',
+                  label: 'Start a thread',
+                  detail: `Read a series with ${name}, part by part`,
+                  onPress: startThread,
+                  testID: 'plus-thread',
+                },
+              ]}
+              testID="chat-plus-menu"
+            />
+            <ShareIntoChatSheet
+              visible={sharing && open}
+              scope={scope}
+              name={name}
+              onClose={() => setSharing(false)}
+              onShare={({ target, metadata }, note) => {
+                end.follow();
+                void controller.send(
+                  { kind: 'content', target, ...(note === undefined ? {} : { note }) },
+                  undefined,
+                  metadata,
+                );
+              }}
+            />
+            <StartThreadSheet
+              visible={starting.open && open}
+              scope={scope}
+              roots={starting.about === undefined ? roots : [starting.about]}
+              peer={peer}
+              together={starting.about !== undefined}
+              onShareFirst={() => {
+                next.current = share;
+                setStarting({ open: false });
+              }}
+              onClose={() => setStarting({ ...starting, open: false })}
+              onGone={openNext}
+            />
+          </>
+        )}
         <FeedbackSheet target={reporting} onClose={() => setReporting(undefined)} />
       </ChatColumn>
       {/* The panel stands beside the chat when the chat keeps its room (D-328). */}

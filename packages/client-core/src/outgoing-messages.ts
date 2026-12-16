@@ -1,3 +1,4 @@
+import type { EncounterMetadata } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
 import { talkFailure } from './talk-failure';
 
@@ -15,6 +16,8 @@ export interface OutgoingEntry<Body> {
   readonly body: Body;
   /** The message this one answers, kept with the command so a retry names the same one. */
   readonly replyTo?: string;
+  /** How a shared Reel or Scroll looks while it is on its way. It stays on the device: the server has its own. */
+  readonly shows?: EncounterMetadata;
   readonly status: 'sending' | 'accepted' | 'waiting' | 'unconfirmed' | 'not_sent';
   readonly sequence?: number;
 }
@@ -38,7 +41,7 @@ export interface OutgoingBox<Body> {
   readonly own: (owner: OutgoingOwner<Body>) => void;
   /** The chat was closed. What waits stays. */
   readonly release: (owner: OutgoingOwner<Body>) => void;
-  readonly send: (commandId: string, body: Body, replyTo?: string) => Promise<void>;
+  readonly send: (commandId: string, body: Body, replyTo?: string, shows?: EncounterMetadata) => Promise<void>;
   readonly retry: (commandId: string) => Promise<void>;
   /** Forgets one that did not go. */
   readonly dismiss: (commandId: string) => void;
@@ -100,8 +103,13 @@ function createOutgoingBox<Body>(): OutgoingBox<Body> {
       // Nothing waits, so nothing needs the way to send, which would keep the whole chat in memory.
       if (entries.length === 0) send = undefined;
     },
-    async send(commandId, body, replyTo) {
-      const entry = { commandId, body, ...(replyTo === undefined ? {} : { replyTo }) };
+    async send(commandId, body, replyTo, shows) {
+      const entry = {
+        commandId,
+        body,
+        ...(replyTo === undefined ? {} : { replyTo }),
+        ...(shows === undefined ? {} : { shows }),
+      };
       // It never goes past one that waits. It joins them, and reading on now finds out whether they can go.
       if (entries.some(({ status }) => status === 'waiting')) {
         set([...entries, { ...entry, status: 'waiting' }]);

@@ -89,6 +89,8 @@ export const typeScale = {
   page: role('display', 800, 36, 40, { tracking: -0.02, desktopScaled: true, at200: { size: 40, line: 44 } }),
   /** Panel and card heading ("Your universe" header, settings cards): Bricolage 800 26. */
   heading: role('display', 800, 26, 30, { tracking: -0.01, desktopScaled: true, at200: { size: 32, line: 36 } }),
+  /** What a card is about: a Reel, a Scroll, a thread (Talk v-3: Bricolage 700 19). */
+  cardTitle: role('display', 700, 19, 23, { tracking: -0.015, desktopScaled: true, at200: { size: 25, line: 30 } }),
   /** Medium controls (`.btn`). */
   ui: role('text', 600, 15, 20, { desktopScaled: true, at200: { size: 20, line: 26 } }),
   /** Small controls (`.btn.sm`, segment, chip). */

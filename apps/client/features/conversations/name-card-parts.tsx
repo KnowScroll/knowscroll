@@ -1,19 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import {
-  AccessibilityInfo,
-  Platform,
-  Pressable,
-  StyleSheet,
-  View,
-  type HostInstance,
-  type ViewStyle,
-} from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { PublicPersonRef } from '@knowscroll/contracts';
 import { borderWidth, spacing, talkThemes, universe } from '@knowscroll/design-tokens';
 import { CardButton, Icon, RowLink, Text, useFocusRing, type IconName } from '@knowscroll/ui';
 import { PartWorldDisc } from '../threads/part-world';
 import { threadHref } from '../threads/thread-links';
+import { FocusHere } from './focus-here';
 import { sharedLine, type SharedHere } from './shared-here';
 
 /** Cards are paper on either ground, so what stands on them has one colour. */
@@ -158,23 +151,20 @@ function WayOut({
  * asked is gone, so a screen reader is told the question: a live region does that on the web and on Android, not on iOS.
  */
 function Question({ words, children }: { readonly words: string; readonly children: ReactNode }) {
-  const place = useRef<HostInstance>(null);
   useEffect(() => {
-    if (Platform.OS === 'web') place.current?.focus();
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(words);
   }, [words]);
   return (
-    <View ref={place} tabIndex={-1} style={[styles.question, noOutline]} testID="way-out-question">
+    <FocusHere style={styles.question} testID="way-out-question">
       <View accessibilityLiveRegion="polite">
         <Text variant="bodyS" color={universe.ink}>
           {words}
         </Text>
       </View>
       {children}
-    </View>
+    </FocusHere>
   );
 }
-const noOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as ViewStyle) : null;
 
 export type Asking = 'leave' | 'block' | undefined;
 

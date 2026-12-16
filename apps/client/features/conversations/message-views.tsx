@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 import type { ConversationContentProjection } from '@knowscroll/contracts';
@@ -18,27 +18,15 @@ import {
   useDisplay,
   useTalkTheme,
 } from '@knowscroll/ui';
+import { WorkPaper } from './work-card';
 
 /**
- * A shared Reel or Scroll as a card (T3 kit: paper, a chunky shadow). It shows only public metadata and
- * is never playback or proof that anyone watched: opening it takes the reader to the content's own page,
- * where their own encounter begins. "Watch together" turns the conversation into a thread with the same
- * two people; it too starts nothing for either of them. A corrected card says so and opens the updated
- * version; a withdrawn one stays in the thread as a quiet note.
+ * A Reel or Scroll in a room's feed (T3 kit: paper, a chunky shadow). It shows only public metadata and is never playback
+ * or proof that anyone watched: opening it takes the reader to the content's own page, where their own encounter begins.
+ * A corrected card says so and opens the updated version; a withdrawn one stays as a quiet note. A chat's own shared card
+ * is `WorkCard`.
  */
-export function ContentCard({
-  card,
-  note,
-  challenge,
-  onWatchTogether,
-}: {
-  readonly card: ConversationContentProjection;
-  readonly note?: string | undefined;
-  /** The challenge this card carries, drawn under the card's body (D-245). */
-  readonly challenge?: ReactNode;
-  /** Starts a thread about this card with the other person; absent when none can be started. */
-  readonly onWatchTogether?: (() => void) | undefined;
-}) {
+export function ContentCard({ card }: { readonly card: ConversationContentProjection }) {
   const router = useRouter();
   if (card.status === 'unavailable')
     return (
@@ -72,11 +60,6 @@ export function ContentCard({
             {metadata.summary}
           </Text>
         )}
-        {note === undefined ? null : (
-          <Text variant="bodyS" color={universe.ink}>
-            {note}
-          </Text>
-        )}
         <View style={styles.cardActions}>
           <Button
             label={open}
@@ -89,18 +72,8 @@ export function ContentCard({
               card.status === 'corrected' ? 'Opens the revised version, not the one first shared' : undefined
             }
           />
-          {onWatchTogether === undefined ? null : (
-            <Button
-              label="Watch together"
-              size="sm"
-              accessibilityHint="Starts a thread about this with the same person"
-              onPress={onWatchTogether}
-              testID="watch-together"
-            />
-          )}
         </View>
       </View>
-      {challenge}
     </View>
   );
 }
@@ -269,7 +242,11 @@ export function OutgoingBubble({
             </Text>
           </TalkBubble>
         </View>
-      ) : null}
+      ) : entry.shows === undefined ? null : (
+        <View style={status === 'waiting' ? styles.waiting : null} testID="outgoing-card">
+          <WorkPaper assetId={entry.body.target.assetId} metadata={entry.shows} note={entry.body.note} />
+        </View>
+      )}
       {/* One place for every state: a screen reader only hears what changes in a place it already knows. */}
       <View
         style={failed ? styles.failure : [styles.time, styles.timeMine]}

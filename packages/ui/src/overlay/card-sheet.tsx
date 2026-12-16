@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Modal,
   Platform,
@@ -21,6 +21,7 @@ import { FadeIn, SlideIn, useTalkMotion } from '../motion';
 import { useTalkTheme } from '../talk/talk-theme';
 import { Text } from '../text/text';
 import { Scrim } from './bottom-sheet';
+import { Departure } from './departure';
 import { useOverlayHistory } from './overlay-history';
 import { usePageInert } from './page-inert';
 
@@ -60,15 +61,6 @@ export interface CardSheetProps {
 
 const pageY = (event: GestureResponderEvent): number | undefined =>
   (event.nativeEvent.touches as unknown as ArrayLike<{ pageY: number }> | undefined)?.[0]?.pageY;
-
-/** Stands in the modal and says when that has been taken away, which is after the modal gave the focus back. */
-function Departure({ leaving, onGone }: { readonly leaving: boolean; readonly onGone: (() => void) | undefined }) {
-  const gone = useEffectEvent(() => {
-    if (leaving) onGone?.();
-  });
-  useEffect(() => () => gone(), []);
-  return null;
-}
 
 /**
  * A sheet of Talk (D-505): a paper card that slides up over the chat, which dims behind it. It slides away the same way,
