@@ -21,6 +21,7 @@ interface HitColumns {
   sequence: string;
   recorded_at: Date | string;
   words: string;
+  mine: boolean;
   person_id: string;
   handle: string;
   display_name: string;
@@ -50,6 +51,7 @@ const rowOf = (row: HitColumns): TalkSearchRow => ({
   messageId: row.message_id,
   sequence: Number(row.sequence),
   author: personOf(row.person_id, row.handle, row.display_name),
+  mine: row.mine,
   recordedAt: new Date(row.recorded_at),
   words: row.words,
 });
@@ -112,7 +114,8 @@ export const talkSearchStore: TalkSearchStore = {
           from open_thread
         )
         select open_place.*, message.message_id, message.sequence, message.recorded_at,
-          coalesce(message.body_text, message.note) as words, author.person_id, author.handle, author.display_name
+          coalesce(message.body_text, message.note) as words,
+          message.author_account_id = ${accountId}::uuid as mine, author.person_id, author.handle, author.display_name
         from open_place
         join social.messages message on message.conversation_id = open_place.conversation_id
         join social.profiles author on author.account_id = message.author_account_id

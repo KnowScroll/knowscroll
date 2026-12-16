@@ -188,11 +188,15 @@ describe('searching the messages of Talk (real PostgreSQL)', () => {
         place: { conversation: direct, peer: { handle: ravi.person.handle } },
         sequence: 1,
         author: { handle: asha.person.handle },
+        mine: true,
       });
       // The other person finds the same words from their own side.
       const theirs = await find(ravi, 'FAR');
       expect(theirs.items).toHaveLength(1);
-      expect(theirs.items[0]!.place).toMatchObject({ kind: 'direct', peer: { handle: asha.person.handle } });
+      expect(theirs.items[0]).toMatchObject({
+        place: { kind: 'direct', peer: { handle: asha.person.handle } },
+        mine: false,
+      });
       expect(excerpts(await find(asha, 'tide nowhere'))).toEqual([]);
     });
 

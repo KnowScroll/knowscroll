@@ -34,6 +34,7 @@ means used on a running dev system. Dev marks name the day and the run folder of
 | Profiles and friendship                          | `profiles`, `pairs`, `pair_sides`, `requests`, `command_bindings`                                                                                                      | `SOCIAL_USE_CASES`: profile, lookup, pair read, request, accept, decline, cancel, remove, block, unblock                                             | Implemented                              |
 | Rosters and invitations                          | `roster_entries`, `roster_heads`, `invites`                                                                                                                            | `SOCIAL_USE_CASES`: friend and request pages, invite create, revoke, status, resolve                                                                 | Implemented                              |
 | Conversations                                    | `conversations`, `conversation_members`, `messages`, `inbox_heads`                                                                                                     | `CONVERSATION_USE_CASES.conversations`: start, inbox, read, history, changes, send, read of a send, mark read, mute, leave                           | Implemented                              |
+| Search in Talk                                   | reads `messages` and the rows behind the two inboxes                                                                                                                   | `SEARCH_TALK`: the caller’s own messages by their words (D-511)                                                                                      | Implemented                              |
 | Share links                                      | `content_shares`                                                                                                                                                       | `CONVERSATION_USE_CASES.shares`: create, revoke, read own, list own, resolve, public preview                                                         | Implemented                              |
 | Content threads                                  | `content_threads`, `message_snippets` (and `conversations`, `conversation_members`, `messages`, `inbox_heads` with `kind = 'thread'`)                                  | `THREAD_USE_CASES`: create, read, history, changes, send, react, invite, respond, mark read, leave, inbox, open snippet                                      | Implemented; runtime-verified (dev, 1 Nov, journeys-v3: one thread per create, joining from Talk) |
 | Replies and reactions (T-B, D-146, D-147)        | `messages.reply_to_sequence`, `message_reactions` (one row per person, kind and message); rules in the `messages` module (D-489)                                                                               | `conversations.send` and `threads.send` with `replyTo`; `conversations.react` and `threads.react`                                                    | Implemented; the long-press menu with five reactions and Reply was seen on dev (2 Nov, fidelity-v3); a reaction or a reply being sent was not checked |
@@ -172,6 +173,15 @@ while SEEN is mutual, the other person (a person who hides theirs tells nobody).
 revision, eventId }`. The socket subscribes with the caller's own universe ID and its ack carries the current
 head. A hint is disposable: the client then reads `conversations/changes` from its cursor, so a missed or
 late hint loses nothing. Talk also polls every 30 seconds and on focus.
+
+### Search (`/v1/social/search`, D-511; implemented)
+
+`SEARCH_TALK` finds the caller's own messages by their words. `postgres-talk-search.ts` looks only in chats the two inboxes would
+list now: its `open_direct` and `open_thread` repeat the conditions of `selectInboxRows` and `threadStore.inbox`, so **a change to
+who may open a chat has to be made there too**. An invitation is not searched. A hit has the chat as the caller's reference to it, who wrote
+it, the words around (`excerptOf`) and `around`, a `kch1_` cursor a little after the message. Nothing is written, and the words
+are never logged. The query runs under `withTimeLimit` (one second); after that the answer is `too_slow`. The pages are by time
+and message (`kts1_`). Both `history` reads say with `newer` how to read on towards now, with the same `limit`.
 
 ## Share links
 

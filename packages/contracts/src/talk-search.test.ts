@@ -15,6 +15,7 @@ const hit = (n: number, recordedAt = '2026-10-24T08:00:00.000Z') => ({
   messageId: id(100 + n),
   sequence: n,
   author: person,
+  mine: false,
   recordedAt,
   excerpt: 'the far tide',
   around,

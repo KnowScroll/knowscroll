@@ -66,6 +66,8 @@ const Hit = z.strictObject({
   messageId: UuidSchema,
   sequence: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
   author: PublicPersonRefSchema,
+  /** The caller wrote it. */
+  mine: z.boolean(),
   recordedAt: z.iso.datetime(),
   /** The part of the message that has the words, cut to about two lines. "…" stands where something was left out. */
   excerpt: z.string().min(1).max(400),

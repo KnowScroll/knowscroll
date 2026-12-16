@@ -34,6 +34,8 @@ export interface TalkSearchRow {
   readonly messageId: string;
   readonly sequence: number;
   readonly author: TalkPerson;
+  /** The caller wrote it. */
+  readonly mine: boolean;
   readonly recordedAt: Date;
   /** The text of the message, or the note on what was shared. */
   readonly words: string;
@@ -111,6 +113,7 @@ export function makeSearchTalk(p: TalkSearchPorts) {
             messageId: row.messageId,
             sequence: row.sequence,
             author: row.author,
+            mine: row.mine,
             recordedAt: row.recordedAt.toISOString(),
             excerpt: excerptOf(row.words, words),
             around: historyCursor.encode({
