@@ -41,8 +41,8 @@ const revealed = (patch: Partial<Revealed> = {}): Revealed => ({
   ...patch,
 });
 
-const inDisplay = (node: React.ReactElement) => (
-  <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>{node}</DisplayProvider>
+const inDisplay = (node: React.ReactElement, width = 390) => (
+  <DisplayProvider value={{ width, textScale: 1, reducedMotion: true }}>{node}</DisplayProvider>
 );
 const card = (call: ThreadCall, props: Partial<Parameters<typeof CallCard>[0]> = {}) => {
   const onLock = jest.fn();
@@ -232,6 +232,23 @@ describe('the bar and the chip', () => {
     await render(inDisplay(<CallBar call={open} onOpen={onOpen} />));
     await fireEvent.press(screen.getByRole('button', { name: /Call it first · 2 of 4 in/ }));
     expect(onOpen).toHaveBeenCalled();
+  });
+
+  it.each([
+    [390, 12],
+    [1440, 32],
+  ])('starts where the message box starts, at %i px', async (width, side) => {
+    await render(
+      inDisplay(
+        <>
+          <CallBar call={open} onOpen={jest.fn()} />
+          <CallCard call={open} notice={undefined} locking={false} onLock={jest.fn()} onClose={jest.fn()} />
+        </>,
+        width,
+      ),
+    );
+    expect(screen.getByTestId('call-bar-ground')).toHaveStyle({ paddingHorizontal: side });
+    expect(screen.getByTestId('call-card')).toHaveStyle({ marginHorizontal: side });
   });
 
   it('offers no bar for a call that is closed', async () => {

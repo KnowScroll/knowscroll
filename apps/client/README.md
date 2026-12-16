@@ -110,13 +110,12 @@ exclude Reels, even though this controller has a working Reel player.
 - `features/shell/`: also `talk-frame.tsx` (the one `main` and, on tablets and desktops, the navigation rail with
   Talk current, around a conversation or a thread, which are not tabs) and `keyboard-map.tsx` (every key the app
   listens to, as a sheet from Account and from the desktop Explore footer; add a row there with any new key).
-- Talk by size (D03, T3, D-140 to D-144): below 1024 px a conversation or a thread is one column. A thread there is a 72 px header
-  strip (Back, "A THREAD · n PARTS" or, in a series, the part worlds with the faces of members on them, the title, Series, options), a one-line party line when others share where they are, the docked player (a 56 px bar) and the conversation,
-  which keeps over 60 % of a 390 x 844 screen. "Series" pulls the parts and the people down from the header as a sheet
-  that Back, Esc and Close close first. From 1024 px a thread has the conversation with a 400 px series panel on its
-  right (parts, the player, the people); a direct conversation has the inbox beside it, with its row current; the Talk
-  tab itself shows the list beside a pane that says "Pick a conversation". The rail is drawn from 768 px, also on a
-  thread or a conversation. Presence ("Online") is not drawn: no availability is read here.
+- Talk by size (D-505, D-506, D-509): below 1024 px a conversation or a thread is one column. The face or the thread's worlds
+  stand over the messages with the name under them, and the messages keep the whole screen down to the message box. What else there
+  is about the chat is on one card behind the name. From 1024 px a thread has that card beside the messages (388 px), and from
+  1280 px Talk's list on the left; a direct conversation has the list beside it, with its row current, and "In this chat" from
+  1236 px. The Talk tab itself shows the list beside a pane that says "Pick a conversation". The navigation rail is drawn from
+  768 px, also on a thread or a conversation. Presence ("Online") is not drawn: no availability is read here.
 - Accessibility: `@axe-core/playwright` runs in the web smoke (`a11y-smoke.spec.ts`) over the main routes at 390, 834 and
   1440 px; serious and critical violations fail it, and every route has one `main`. `keyboard-smoke.spec.ts` tabs
   through screens and requires every stop to draw focus, and walks Explore, a sheet, the Universe, Talk and Privacy
@@ -1031,40 +1030,35 @@ Routes: `/threads/<id>` (C04, `?m=<membership>&r=<revision>` from Talk or the sh
 direct conversations and threads together; a thread row shows its people, the last message and an invitation badge.
 
 - Talk fidelity (v3, #497, D-326 to D-330; status: **implemented** (web smoke over labelled fixtures; native by unit tests only), **runtime-verified** on dev, web, 2 Nov, fidelity-v3: the T3 rows). The Talk list
-  (`conversations-screen.tsx`) has THREADS, PEOPLE and ROOMS and a "Part 2 of 3" chip on a thread row. It is the first column beside a conversation from 1024 px and beside a thread from
+  (`conversations-screen.tsx`) has THREADS, PEOPLE and ROOMS. It is the first column beside a conversation from 1024 px and beside a thread from
   1280 px (`conversations/talk-inbox-pane.tsx`, `talk-columns.ts`). A conversation has the "In this chat"
   panel from 1236 px, while its chat keeps 400 px (`chat-rail.tsx`, `shared-here.ts`, D-505). A part is painted as a world from its Scroll's ID (`threads/part-world.tsx`) in the
-  header and the Series sheet. `NewSinceDivider` (`message-views.tsx`) draws "New since you were here" over what came after the
+  header, the thread card and Talk's list. `NewSinceDivider` (`message-views.tsx`) draws "New since you were here" over what came after the
   person's own stored read position. Covered by `talk-smoke.spec.ts` and `thread-party-smoke.spec.ts` (390 and 1440, axe).
-- `features/threads/thread-screen.tsx` is C04 (T3, D-140 to D-144): `thread-chrome.tsx` (the 72 px `ThreadStrip`, people, options,
-  invitation; `ThreadHeader` stays for rooms), `series-sections.tsx` and `episode-list.tsx` (the parts as rows, in the
-  Series sheet on a phone and in the panel on a desktop; the arrow keys step between rows), `episode-navigator.tsx` (the
-  horizontal strip rooms still use, and the shared labels and keys), `thread-encounter.tsx` (the docked bar, or the open
-  encounter area), `thread-messages.tsx` (day capsules and a time under each run: another author, five minutes or a new
-  day starts one) and the composer. Which episode is selected, and whether the player is docked, are kept in the account
-  scope's storage on this device only; nothing about them is sent. A phone starts docked until the person unfolds the
-  player themselves; watching unfolds it for good, so a resize never docks a playing Reel. Painted worlds (art) are not
-  built: a world is a numbered coloured tile.
-- **A thread as a party (v3 T-D, D-065, D-152, D-153).** `party.tsx` draws the header's `PartWorlds` (a numbered tile per
-  part, the member faces on the part they are on, ringed in green once finished, the selected part ringed in yellow; named
-  for a screen reader with who is on it), `PartyLine` ("Ravi is on Part 2 · Asha and Kenji on Part 1", "All finished"; absent
-  when no one else shows a place), `SeriesTabs` (Parts · Members), `PartFaces` on each part row, and `MembersSection` (each
-  member with "On Part 2 · Sat 24 Oct" or their handle, and the person's own "Hide where I am" switch, off by default).
+- `features/threads/thread-screen.tsx` is C04 (D-509): it loads the thread and shows the invitation, what went wrong, or
+  `thread-view.tsx`, the open thread. `world-cluster.tsx` draws the worlds of the header from `threadStanding` (client-core), and
+  `world.tsx` one of them: ring, check, faces, or a plain disc for a part that is gone. `next-part-button.tsx` is the round button.
+  `thread-card.tsx` is the card behind the name and the panel of a desktop, one content from `thread-card-parts.tsx`. `thread-player.tsx`
+  plays a Reel under the header once Watch was pressed. `thread-messages.tsx` has the day capsules and a time under each run (another
+  author, five minutes or a new day starts one). Which part is selected is kept in the account scope's storage on this device only.
+  `ThreadHeader` (`thread-chrome.tsx`), `episode-navigator.tsx` and `thread-encounter.tsx` are what a room's own thread page still uses.
+- **Where everybody is (v3 T-D, D-065, D-152, D-153, D-509).** The worlds carry the faces of the members who share a place, a row of
+  the card says it in words, and the people have "On Part 2 · Sat 24 Oct" or their handle. "Hide where I am" is off by default.
   `use-thread-places.ts` reads the places (first read, hints, focus, a 20 s poll). The thread's own player is the only thing
-  that tells the thread where this person is: `ThreadEncounter.onPlace` fires `on` when a Reel is opened with Watch, and the
+  that tells the thread where this person is: `on` when a Reel was opened with Watch (`ThreadPlayer`), and the
   Scroll reader tells `on` once the Scroll has opened (`StartedPart`; pressing Read tells nothing, D-235), `finished` when a Reel plays to its last second (`ReelEncounter.onFinished`) and when the
   Scroll reader's "I've finished this part" is pressed (the address carries the part as `p`). The automatic ones send
-  nothing while recording is paused or not known (D-153); the button is a deliberate share and still sends. Choosing a part, the Series
-  sheet, docking, Full screen and the snippet viewer tell nothing. Single-item threads have none of it. No clock time is
-  drawn: a place carries a day. Covered by `party.test.tsx` and `e2e/thread-party-smoke.spec.ts` (two people in two browser
-  contexts; axe at 390 × 844 and 1440 × 900). _Implemented; **runtime-verified** on dev (1 Nov, journeys-v3 and dev-check-3)._
+  nothing while recording is paused or not known (D-153); the button is a deliberate share and still sends. Opening the thread or its
+  card, folding the player and the snippet viewer tell nothing. Single-item threads have none of it. No clock time is
+  drawn: a place carries a day. Covered by `world-cluster.test.tsx`, `thread-card.test.tsx` and `e2e/thread-party-smoke.spec.ts` (two people in two browser
+  contexts; axe at 390 × 844 and 1440 × 900). _Implemented; the places **runtime-verified** on dev (1 Nov, journeys-v3 and dev-check-3), the screens of D-509 not yet._
 - **Call it together (v3 T-E, D-155 to D-157).** `call-together.tsx` draws `CallCard` (T3 frames 4 and 5: a yellow band "CALL IT
   TOGETHER · BEFORE PART 2", the question, options as a radio group, "n of m have called · answers stay hidden until you call",
   and Lock it in; keys 1 to 3 choose and Enter locks), the same card locked (the person's own call, and what it waits for) and
   revealed (a green "CALLED IT!" band with the spark, or an orange "PLOT TWIST!" band with the warm second look and no spark;
   each option with the initials of who called it, a tick on the right answer, "PLOT TWIST" on the person's own miss, why, and
   the Scroll's reviewed "The common guess. Source: …" note when the server sends it, never a figure), `CallBar` (a yellow pill above the composer for the first call the person can make,
-  then the first they wait on, then a reveal not yet opened here) and `CallChip` (on a part's row in the Series sheet and panel).
+  then the first they wait on, then a reveal not yet opened here) and `CallChip` (on a part's row of the thread card).
   `use-thread-calls.ts` reads the calls (first read, hints, focus, a 20 s poll) only for a series thread and keeps which reveals
   were opened in the account scope's storage on this device; nothing about that is sent. A pick is sent only while recording is
   on: paused, the card says so and nothing is sent (D-156). The card shows counts and the person's own pick until the reveal, and

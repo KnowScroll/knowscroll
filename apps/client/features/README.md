@@ -21,7 +21,7 @@ render values and report semantic actions; backend authority remains on the serv
 | Universe | [universe-screen.tsx](universe/universe-screen.tsx) | Read geography/scenes, browse and claim formation presentation |
 | Friends | [guide](friends/README.md) | Exact handle lookup, invitations, rosters and leased availability |
 | Talk | [conversations-screen.tsx](conversations/conversations-screen.tsx) | Talk's list of threads, people and rooms, what begins there, and the direct chats (D-505, D-506) |
-| Threads | [thread-screen.tsx](threads/thread-screen.tsx) | Member-only discussion, coarse shared places and per-person reading |
+| Threads | [thread-screen.tsx](threads/thread-screen.tsx) | Member-only discussion under the worlds of its parts, one card with the parts and the people, coarse shared places and per-person reading (D-509) |
 | What if | [branch-screen.tsx](scenarios/branch-screen.tsx) | Open a thread branch; choosing a direction is separate from proposing one. Off in every world (D-436): [the switch](../providers/made-to-order.tsx) decides whether any of it is drawn |
 | Rooms | [room-workspace.tsx](rooms/room-workspace.tsx) | The room's layout: one room, its channel list and its people for every screen in it; three panes from 1024 px (D-499) |
 | Notices | [banner-host.tsx](notices/banner-host.tsx) | The in-app banner for a message (D-508), a mention (D-494) or a match invitation (D-498) and the reads behind it; the room's Notifications sheet is in `rooms/notify-sheet.tsx` and the row badges in `rooms/room-row.tsx` |

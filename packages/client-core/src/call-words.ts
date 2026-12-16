@@ -44,7 +44,7 @@ export function callUpdateWords(call: Pick<ThreadCall, 'part' | 'updated'>): str
 }
 
 /** The small chip on a part's row of the thread card (D-509). How many are in is on the call's own card. */
-export function callTagWords({ stage }: Pick<ThreadCall, 'stage'>): string | undefined {
+export function callTagWords({ stage }: ThreadCall): string | undefined {
   return { open: 'Call it', locked: 'Called', revealed: 'Revealed', closed: undefined }[stage];
 }
 

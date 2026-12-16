@@ -198,24 +198,22 @@ export function PeopleList({
             <View key={person.personId} role="listitem" style={[styles.row, styles.person, cardStyles.ruled]}>
               <PersonAvatar person={person} you={you} size={size} />
               <View style={cardStyles.grows}>
-                <Text variant="ui" color={universe.ink} numberOfLines={1}>
-                  {you ? 'You' : person.displayName}
-                </Text>
+                <View style={styles.named}>
+                  <Text variant="ui" color={universe.ink} numberOfLines={1} style={cardStyles.grows}>
+                    {you ? 'You' : person.displayName}
+                  </Text>
+                  {role === 'starter' ? (
+                    <Tag label="Started it" />
+                  ) : joined ? null : (
+                    <Tag variant="part" label="Invited" />
+                  )}
+                </View>
                 <Text variant="meta" color={universe.ink2} testID="person-place">
                   {place === undefined
                     ? `@${person.handle}`
                     : `${placeWords(place, total)} · ${placeDay(place.day, now)}`}
                 </Text>
               </View>
-              {role === 'starter' ? (
-                <View>
-                  <Tag label="Started it" />
-                </View>
-              ) : joined ? null : (
-                <View>
-                  <Tag variant="part" label="Invited" />
-                </View>
-              )}
             </View>
           );
         })}
@@ -282,6 +280,8 @@ const styles = StyleSheet.create({
   press: { minHeight: 52, paddingVertical: spacing[3] },
   pressed: { backgroundColor: universe.paper2 },
   person: { minHeight: 52, paddingVertical: spacing[3] },
+  /** The tag is beside the name, so where the person is has the whole width under it. */
+  named: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   /** The part that comes next for you. Its line says so too. */
   dot: {
     width: 8,
