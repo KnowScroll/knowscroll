@@ -16,6 +16,9 @@ jest.mock('../../platform/command-id', () => {
 beforeEach(() => {
   Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
 });
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 function Word({ scope }: { readonly scope: ReturnType<typeof visitServer>['scope'] }) {
   const availabilityOf = useAvailability(scope);
@@ -24,6 +27,8 @@ function Word({ scope }: { readonly scope: ReturnType<typeof visitServer>['scope
 
 describe('friends’ availability on a screen (labelled in-memory server)', () => {
   it('shows the word while it is fresh and nothing once its lease has run out', async () => {
+    // The test holds the clock, so on a slow machine the lease can't run out before the word was looked for.
+    jest.useFakeTimers();
     const server = visitServer();
     server.setAvailability(friend.personId, { state: 'online', expiryRevision: 1, validForMs: 300 });
     const rendered = await render(<Word scope={server.scope} />);
