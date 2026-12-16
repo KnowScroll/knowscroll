@@ -60,6 +60,7 @@ import {
   makeSetVisibility,
 } from '../application/visibility-settings.js';
 import { makeReadOwnReadReceipts, makeSetReadReceipts } from '../application/read-receipts.js';
+import { makeSearchTalk, TALK_SEARCH_LIMIT_MS } from '../application/talk-search.js';
 import { makeReadOwnTyping, makeSetTyping, makeTellTyping } from '../application/typing.js';
 import { makeReadVisit, makeRefreshVisit } from '../application/visit.js';
 import type { RefreshPorts, VisibilityPorts } from '../application/visibility-ports.js';
@@ -97,6 +98,8 @@ import {
   THREAD_USE_CASES,
   type ThreadGuest,
   type ConversationUseCases,
+  SEARCH_TALK,
+  type SearchTalk,
   type ReadInboxRevision,
   type RecordHeartbeat,
   type TellTyping,
@@ -106,6 +109,7 @@ import {
   type ThreadUseCases,
 } from '../public.js';
 import { socialStore } from './postgres-store.js';
+import { talkSearchStore } from './postgres-talk-search.js';
 import type { SocialPorts } from '../application/ports.js';
 interface SocialDeps {
   withScope: WithPersonalScope;
@@ -250,6 +254,23 @@ export function threadUseCases(deps: ThreadDeps & ThreadCallDeps): ThreadUseCase
     fenceRecording: deps.fenceRecording,
   };
   return { ...makeThreadCommands(ports), ...makeThreadReads(ports), ...makePlaces(ports), ...makeThreadCalls(ports) };
+}
+
+/** Finding one's own messages by their words (D-511). `limitMs` is how long the database may look. */
+export function searchTalk(deps: {
+  withScope: WithPersonalScope;
+  fenceOwn: FenceOwnAccount;
+  readContent: ReadShareableContent;
+  limitMs?: number;
+}): SearchTalk {
+  const conversations = conversationStore(deps.readContent);
+  return makeSearchTalk({
+    withScope: deps.withScope,
+    fenceOwn: deps.fenceOwn,
+    search: talkSearchStore,
+    cards: (scope, refs) => conversations.cards(scope, refs),
+    limitMs: deps.limitMs ?? TALK_SEARCH_LIMIT_MS,
+  });
 }
 
 /** What other modules may do inside a thread, over the same ports (see `ThreadGuest`). */
@@ -423,6 +444,12 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
       provide: THREAD_USE_CASES,
       inject: THREAD_INJECTIONS(tokens),
       useFactory: (...args: Parameters<typeof threadDepsOf>) => threadUseCases(threadDepsOf(...args)),
+    },
+    {
+      provide: SEARCH_TALK,
+      inject: [tokens.withPersonalScope, FENCE_OWN_ACCOUNT, READ_SHAREABLE_CONTENT],
+      useFactory: (withScope: WithPersonalScope, fenceOwn: FenceOwnAccount, readContent: ReadShareableContent) =>
+        searchTalk({ withScope, fenceOwn, readContent }),
     },
     ...socialPeopleProviders(),
     ...threadGuestProviders(tokens),

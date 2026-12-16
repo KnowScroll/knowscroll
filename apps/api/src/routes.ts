@@ -4,6 +4,7 @@ import { ExportDownloadController } from './http/export-download.controller.js';
 import { SocialController } from './http/social.controller.js';
 import { VisibilityController } from './http/visibility.controller.js';
 import { ConversationsController } from './http/conversations.controller.js';
+import { TalkSearchController } from './http/talk-search.controller.js';
 import { ThreadsController } from './http/threads.controller.js';
 import { RoomsController } from './http/rooms.controller.js';
 import { NoticesController } from './http/notices.controller.js';
@@ -55,6 +56,7 @@ export const apiControllers = [
   VisibilityController,
   ConversationsController,
   ThreadsController,
+  TalkSearchController,
   RoomsController,
   NoticesController,
   MatchmakerController,

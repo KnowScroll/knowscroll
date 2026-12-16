@@ -207,6 +207,8 @@ describe('direct conversation wire prerequisite (authored fixtures, no social ru
       [message(1), message(1)],
     ])
       expect(ConversationHistoryPageSchema.safeParse({ ...page, messages }).success).toBe(false);
+    expect(ConversationHistoryPageSchema.safeParse({ ...page, newer: cursor('kch1') }).success).toBe(true);
+    expect(ConversationHistoryPageSchema.safeParse({ ...page, newer: cursor('kcc1') }).success).toBe(false);
     const snapshot = {
       ...read,
       status: 'ready',

@@ -331,6 +331,11 @@ export const ThreadHistoryPageSchema = z.discriminatedUnion('status', [
       requestCursor: ConversationHistoryCursorSchema,
       messages: Messages,
       continuation: continuation(ConversationHistoryCursorSchema),
+      /**
+       * How to read on towards now (D-511): the page that comes right after this one, when it is asked for with the same
+       * `limit`. Left out when there is nothing newer than this page.
+       */
+      newer: ConversationHistoryCursorSchema.optional(),
     })
     .refine(
       (page) =>

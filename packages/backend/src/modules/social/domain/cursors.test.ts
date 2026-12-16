@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changesCursor, historyCursor, inboxCursor } from './cursors.js';
+import { changesCursor, historyCursor, inboxCursor, newerThan } from './cursors.js';
 
 const conversationId = '0199a000-0000-7000-8000-000000000001';
 /** The latest time a JavaScript Date can hold, in milliseconds. */
@@ -31,5 +31,17 @@ describe('conversation cursors', () => {
     });
     for (const activityMs of [LATEST_DATE_MS + 1, Number.MAX_SAFE_INTEGER])
       expect(inboxCursor.decode(inboxCursor.encode({ activityMs, conversationId }))).toBeUndefined();
+  });
+
+  it('says how to read on towards now, until a page has the newest message', () => {
+    const page = { position: { conversationId, beforeSequence: 41 }, limit: 30 };
+    expect(historyCursor.decode(newerThan({ ...page, lastSequence: 90 }).newer!)).toEqual({
+      conversationId,
+      beforeSequence: 71,
+    });
+    expect(newerThan({ ...page, lastSequence: 41 }).newer).toBeDefined();
+    // The page held everything up to message 40, and there is no 41.
+    expect(newerThan({ ...page, lastSequence: 40 })).toEqual({});
+    expect(newerThan({ ...page, lastSequence: 12 })).toEqual({});
   });
 });

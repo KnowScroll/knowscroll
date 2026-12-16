@@ -13,7 +13,7 @@ import {
 } from '@knowscroll/contracts';
 import type { z } from 'zod';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
-import { changesCursor, historyCursor, inboxCursor } from '../domain/cursors.js';
+import { changesCursor, historyCursor, inboxCursor, newerThan } from '../domain/cursors.js';
 import { DELETED_PERSON } from './deleted-person.js';
 import { enterConversation, refOf, type EnteredConversation } from './conversation-gate.js';
 import type { ConversationPorts, InboxRow, MessageRow } from './conversation-ports.js';
@@ -175,6 +175,7 @@ export function makeConversationReads(p: ConversationPorts) {
             requestCursor: query.cursor,
             messages: await viewMessages(p, entered.reader, rows, extrasContext(entered)),
             continuation: olderThan(rows, position.conversationId),
+            ...newerThan({ position, limit: query.limit, lastSequence: entered.conversation.lastSequence }),
           }),
         );
       });

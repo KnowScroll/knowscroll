@@ -401,6 +401,7 @@ describe('the API contract', () => {
       '/v1/social/conversations/mark-read': ['post'],
       '/v1/social/conversations/mute': ['post'],
       '/v1/social/conversations/leave': ['post'],
+      '/v1/social/search': ['post'],
       '/v1/social/threads/create': ['post'],
       '/v1/social/threads/read': ['post'],
       '/v1/social/threads/history': ['post'],

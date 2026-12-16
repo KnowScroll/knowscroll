@@ -53,6 +53,7 @@ import type {
   OwnTypingSchema,
   PresencePreferenceAcceptanceSchema,
   ReadReceiptsAcceptanceSchema,
+  TalkSearchPage,
   TypingAcceptanceSchema,
   VisitorWorldSnapshotSchema,
   DirectConversationRef,
@@ -210,6 +211,14 @@ export interface ThreadUseCases {
   ): Promise<Result<z.infer<typeof ThreadCallLockAcceptanceSchema>>>;
 }
 export const THREAD_USE_CASES = Symbol('social.threadUseCases');
+
+/**
+ * Finds the caller's own messages by their words (D-511): in the direct chats and joined threads they can open right now, and
+ * nowhere else. It takes the caller's claimed authority and an unparsed body, writes nothing and creates no evidence, and the
+ * words are never logged.
+ */
+export type SearchTalk = (authority: PersonalAuthority, input: unknown) => Promise<Result<TalkSearchPage>>;
+export const SEARCH_TALK = Symbol('social.searchTalk');
 
 /**
  * A stored snippet anchor as the card every thread surface shows (friend threads and idea rooms): the
