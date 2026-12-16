@@ -120,6 +120,11 @@ export function Thread({ scope, controller, state, reference, writing = false }:
   };
   const reply = useReply(state.messages);
   const [draft, keepDraft] = useDraft(scope, reference.conversationId);
+  /** What the person writes is kept, and the server hears that they write: the friend may see dots (D-507). */
+  const write = (text: string) => {
+    keepDraft(text);
+    if (text.trim() !== '') scope.noteWriting(reference);
+  };
   const tone = useTalkListLook().tone;
   const { width, breakpoint } = useDisplay();
   const end = useFollowEnd(`${state.phase}:${String(state.messages.length)}:${String(state.outgoing.length)}`);
@@ -186,6 +191,8 @@ export function Thread({ scope, controller, state, reference, writing = false }:
               state={state}
               controller={controller}
               name={name}
+              typing={scope.friendTyping}
+              conversationId={reference.conversationId}
               end={end}
               onReport={(message) =>
                 setReporting({ kind: 'message', messageId: message.messageId, author: reportedPerson(message.author) })
@@ -204,7 +211,7 @@ export function Thread({ scope, controller, state, reference, writing = false }:
               <Composer
                 name={name}
                 value={draft}
-                onChange={keepDraft}
+                onChange={write}
                 focusSignal={reply.asked + (writing ? 1 : 0)}
                 replyTo={reply.target}
                 onCancelReply={reply.clear}

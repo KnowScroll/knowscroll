@@ -102,25 +102,44 @@ describe('sharing and visibility settings (labelled in-memory server)', () => {
     server.scope.end();
   });
 
-  it('starts with SEEN on, turns it off with its own command, and says it works both ways', async () => {
+  it('starts with Seen on, turns it off with its own command, and says it works both ways', async () => {
     const server = visitServer();
     const rendered = await render(panel(server));
-    await screen.findByRole('switch', { name: 'Show SEEN in direct conversations' });
-    expect(checked('Show SEEN in direct conversations', 'switch')).toBe(true);
-    expect(screen.getByText(/If you hide yours, you won’t see theirs/)).toBeOnTheScreen();
-    expect(screen.getByText(/never in threads or rooms/)).toBeOnTheScreen();
+    await screen.findByRole('switch', { name: 'Seen' });
+    expect(checked('Seen', 'switch')).toBe(true);
+    expect(screen.getByText(/when you’ve read their messages. Turn it off and you won’t see theirs/)).toBeOnTheScreen();
+    expect(screen.getByText('Threads and rooms never show Seen or typing.')).toBeOnTheScreen();
     expect(commandsTo(server, '/v1/social/read-receipts')).toHaveLength(0);
-    await fireEvent.press(screen.getByRole('switch', { name: 'Show SEEN in direct conversations' }));
-    await waitFor(() => expect(checked('Show SEEN in direct conversations', 'switch')).toBe(false));
+    await fireEvent.press(screen.getByRole('switch', { name: 'Seen' }));
+    await waitFor(() => expect(checked('Seen', 'switch')).toBe(false));
     expect(server.readReceipts).toEqual({ shared: false, revision: 2 });
     expect(
       screen.getByText(/What you read while it’s off stays unseen, even if you turn it on later/),
     ).toBeOnTheScreen();
-    // The audience and the availability choice were not touched.
+    // The audience, the availability choice and typing were not touched.
     expect(commandsTo(server, '/v1/social/visibility')).toHaveLength(0);
     expect(commandsTo(server, '/v1/social/presence/preference')).toHaveLength(0);
-    await fireEvent.press(screen.getByRole('switch', { name: 'Show SEEN in direct conversations' }));
+    expect(commandsTo(server, '/v1/social/typing')).toHaveLength(0);
+    await fireEvent.press(screen.getByRole('switch', { name: 'Seen' }));
     await waitFor(() => expect(server.readReceipts).toEqual({ shared: true, revision: 3 }));
+    await rendered.unmount();
+    server.scope.end();
+  });
+
+  it('starts with showing that the person types on, and turns it off apart from Seen', async () => {
+    const server = visitServer();
+    const rendered = await render(panel(server));
+    const name = 'Show when I’m typing';
+    await screen.findByRole('switch', { name });
+    expect(checked(name, 'switch')).toBe(true);
+    expect(
+      screen.getByText('Friends see dots while you write. Turn it off and you won’t see theirs.'),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('switch', { name }));
+    await waitFor(() => expect(checked(name, 'switch')).toBe(false));
+    expect(server.typing).toEqual({ shared: false, revision: 2 });
+    expect(checked('Seen', 'switch')).toBe(true);
+    expect(server.readReceipts.revision).toBe(1);
     await rendered.unmount();
     server.scope.end();
   });

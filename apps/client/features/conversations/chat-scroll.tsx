@@ -2,14 +2,15 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'rea
 import { ScrollView, StyleSheet, View, type HostInstance, type LayoutChangeEvent } from 'react-native';
 import type { OutgoingMessage, QuotableMessage } from '@knowscroll/client-core';
 import { spacing } from '@knowscroll/design-tokens';
-import { Button, FootBand, PopIn, Rise, useTalkTheme, type RiseHandle } from '@knowscroll/ui';
+import { Button, FootBand, PopIn, Rise, TypingDots, useTalkTheme, type RiseHandle } from '@knowscroll/ui';
 import { ConnectionPill, OutgoingBubble } from './message-views';
 import { useChatSides } from './use-chat-sides';
 import type { FollowEnd } from './use-follow-end';
 
 /**
  * The scrolling part of a chat: its messages at the foot, the way to the earlier ones at the top, and the note that there
- * is no connection. When a message is added while the reader is at the end, the others glide up to make room.
+ * is no connection. When something is added at the end or leaves it while the reader is there, the others glide to their
+ * new places.
  */
 export function ChatScroll({
   end,
@@ -21,7 +22,7 @@ export function ChatScroll({
   children,
 }: {
   readonly end: FollowEnd;
-  /** Changes when a message is added at the end, and only then. */
+  /** Changes when something is added at the end or leaves it (a message, the dots of a friend who types), and only then. */
   readonly newest: string;
   readonly older: { readonly more: boolean; readonly loading: boolean; readonly load: () => void };
   readonly offline: boolean;
@@ -39,7 +40,7 @@ export function ChatScroll({
     const { height } = event.nativeEvent.layout;
     const last = before.current;
     before.current = { height, newest };
-    if (last.height > 0 && height > last.height && newest !== last.newest && atEnd())
+    if (last.height > 0 && height !== last.height && newest !== last.newest && atEnd())
       rise.current?.makeRoom(height - last.height);
   };
   return (
@@ -75,11 +76,12 @@ export function ChatScroll({
   );
 }
 
-/** Changes when a message is added at the end: one that arrived, or one just sent. */
+/** Changes when a message is added at the end (one that arrived, or one just sent), and when a friend's dots come or go. */
 export const newestKey = (
   messages: readonly { readonly sequence: number }[],
   outgoing: readonly { readonly commandId: string }[],
-): string => `${String(messages.at(-1)?.sequence ?? 0)}:${String(outgoing.length)}`;
+  typing = false,
+): string => `${String(messages.at(-1)?.sequence ?? 0)}:${String(outgoing.length)}${typing ? ':typing' : ''}`;
 
 /** Opens the chat on this message, the first new one, if what is new does not fit the window. Once, as the chat opens. */
 export function useOpenAt(
@@ -114,6 +116,30 @@ export function useArrivals(messages: readonly { readonly sequence: number }[], 
 /** A friend's new message pops out of its tail. Yours does not: its bubble popped when you sent it. */
 export function Arriving({ when, children }: { readonly when: boolean; readonly children: ReactNode }) {
   return when ? <PopIn style={styles.fromTheirTail}>{children}</PopIn> : children;
+}
+
+/**
+ * The friend is writing: dots at the foot of the chat, where their message will be. They fade when nothing more comes.
+ * When the message comes (`newest` changes) they are gone at once, and it pops out of the same place.
+ */
+export function FriendTypingRow({
+  show,
+  name,
+  newest,
+}: {
+  readonly show: boolean;
+  readonly name: string;
+  /** The friend's newest message. */
+  readonly newest: number;
+}) {
+  return (
+    // Always there: a screen reader only hears what changes in a place it already knows.
+    <View accessibilityLiveRegion="polite" testID="friend-typing">
+      <PopIn key={newest} show={show} style={[styles.typing, styles.fromTheirTail]}>
+        <TypingDots label={`${name} is typing`} />
+      </PopIn>
+    </View>
+  );
 }
 
 /** The messages that are on their way, after everything that arrived. */
@@ -164,6 +190,7 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
+  typing: { marginTop: spacing[1], alignSelf: 'flex-start' },
   fromTheirTail: { transformOrigin: 'left bottom' },
   /** From where Send is. */
   fromTheBox: { transformOrigin: 'right bottom' },

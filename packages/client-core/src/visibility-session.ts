@@ -1,4 +1,10 @@
-import type { OwnPresencePreference, OwnReadReceipts, PublicPersonRef, SharingVisibility } from '@knowscroll/contracts';
+import type {
+  OwnPresencePreference,
+  OwnReadReceipts,
+  OwnTyping,
+  PublicPersonRef,
+  SharingVisibility,
+} from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
 import { talkFailure } from './talk-failure';
 
@@ -34,6 +40,8 @@ export interface VisibilityState {
   readonly presence: OwnPresencePreference | undefined;
   /** SEEN (D-066): whether the people the person talks with see how far they have read. */
   readonly readReceipts: OwnReadReceipts | undefined;
+  /** Typing (D-507): whether the people the person talks with see dots while they write. */
+  readonly typing: OwnTyping | undefined;
   readonly draft: VisibilityDraft | undefined;
   readonly friends: {
     readonly status: 'idle' | 'loading' | 'ready' | 'failed';
@@ -45,7 +53,7 @@ export interface VisibilityState {
 export interface VisibilitySession {
   readonly getState: () => VisibilityState;
   readonly subscribe: (listener: () => void) => () => void;
-  /** Reads the settings, the availability choice, the SEEN switch and the friends the person can choose from. */
+  /** Reads the settings, the availability choice, the SEEN and typing switches and the friends the person can choose from. */
   readonly load: () => Promise<void>;
   /** Choosing "Friends I choose" with no one chosen yet shares with nobody until a friend is ticked. */
   readonly setAudience: (mode: AudienceMode) => Promise<void>;
@@ -57,6 +65,8 @@ export interface VisibilitySession {
    * you do not see theirs.
    */
   readonly setReadReceipts: (shared: boolean) => Promise<void>;
+  /** Turns showing that the person types on or off. Like SEEN: its own command, and it works both ways. */
+  readonly setTyping: (shared: boolean) => Promise<void>;
   /** After a failed save: sends what is on the page again, from the server's current revision. */
   readonly retry: () => Promise<void>;
 }
@@ -140,7 +150,7 @@ interface SettingSpec<Value, Setting> {
 }
 
 /**
- * Saving one setting that has its own command and revision (the availability choice, SEEN). It keeps the
+ * Saving one setting that has its own command and revision (the availability choice, SEEN, typing). It keeps the
  * one choice that failed for want of a connection so Retry can send it again, from the server's current
  * revision.
  */
@@ -188,7 +198,7 @@ function createSettingSaver<Value, Setting>(host: SessionHost, spec: SettingSpec
 
 /**
  * The state behind F02 "Sharing & visibility": who may visit, which systems they see, whether
- * friends see "Online" or "Recently active", and whether the people the person talks with see SEEN. Every
+ * friends see "Online" or "Recently active", and whether the people the person talks with see SEEN and typing. Every
  * change is one command that carries the whole page, so there is no half-saved audience. Changes made while a save is in flight are folded into one
  * following save. A save that fails keeps the page as the person left it and offers Retry; a revision
  * the server has moved on from rereads the settings first, so a change made on another device is
@@ -204,6 +214,7 @@ export function createVisibilitySession(options: VisibilitySessionOptions): Visi
     confirmed: undefined,
     presence: undefined,
     readReceipts: undefined,
+    typing: undefined,
     draft: undefined,
     friends: { status: 'idle', items: [] },
     save: { status: 'idle' },
@@ -237,6 +248,19 @@ export function createVisibilitySession(options: VisibilitySessionOptions): Visi
     valueOf: (setting) => setting.shared,
     patch: (setting) => ({ readReceipts: setting }),
   });
+  const typing = createSettingSaver<boolean, OwnTyping>(host, {
+    read: () => scope.api.sharing.typing({}),
+    write: (shared, current) =>
+      scope.api.sharing.setTyping({
+        version: VERSION,
+        commandId: newId(),
+        expectedTypingRevision: current.typingRevision,
+        shared,
+      }),
+    held: (held) => held.typing,
+    valueOf: (setting) => setting.shared,
+    patch: (setting) => ({ typing: setting }),
+  });
 
   function publish(patch: Partial<VisibilityState>): void {
     if (!scope.active) return;
@@ -250,7 +274,8 @@ export function createVisibilitySession(options: VisibilitySessionOptions): Visi
       const confirmed = await scope.api.sharing.visibility({});
       const presence = await scope.api.sharing.presencePreference({});
       const readReceipts = await scope.api.sharing.readReceipts({});
-      publish({ load: 'ready', confirmed, presence, readReceipts, draft: state.draft ?? draftOf(confirmed) });
+      const typing = await scope.api.sharing.typing({});
+      publish({ load: 'ready', confirmed, presence, readReceipts, typing, draft: state.draft ?? draftOf(confirmed) });
     } catch (error) {
       if (talkFailure(error) !== 'ended') publish({ load: state.confirmed === undefined ? 'unavailable' : 'ready' });
       return;
@@ -342,8 +367,9 @@ export function createVisibilitySession(options: VisibilitySessionOptions): Visi
     },
     setPresence: presence.set,
     setReadReceipts: readReceipts.set,
+    setTyping: typing.set,
     async retry() {
-      if ((await presence.retry()) || (await readReceipts.retry())) return;
+      if ((await presence.retry()) || (await readReceipts.retry()) || (await typing.retry())) return;
       // Start from what the server has now, with the page as the person left it.
       try {
         publish({ confirmed: await scope.api.sharing.visibility({}) });

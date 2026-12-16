@@ -446,6 +446,7 @@ export type FriendCommandAcceptance = z.infer<typeof FriendCommandAcceptanceSche
 export type SharingVisibility = z.infer<typeof SharingVisibilitySchema>;
 export type OwnPresencePreference = z.infer<typeof OwnPresencePreferenceSchema>;
 export type OwnReadReceipts = z.infer<typeof OwnReadReceiptsSchema>;
+export type OwnTyping = z.infer<typeof OwnTypingSchema>;
 export type VisitorWorldSnapshot = z.infer<typeof VisitorWorldSnapshotSchema>;
 
 function post<I extends z.ZodType, O extends z.ZodType>(path: `/v1/social/${string}`, input: I, output: O) {

@@ -4,6 +4,7 @@ import {
   deliveryWord,
   endsRun,
   groupByDay,
+  type FriendTyping,
   type RunStep,
   type ThreadController,
   type ThreadState,
@@ -14,11 +15,12 @@ import { DateCapsule, Text, useDisplay, useTalkTheme } from '@knowscroll/ui';
 import { useRecordingPaused } from '../../providers/use-recording-paused';
 import { ChallengeBlock } from './challenge-block';
 import { CHAT_HEADER_ROOM } from './chat-header';
-import { Arriving, ChatScroll, newestKey, OutgoingList, useArrivals, useOpenAt } from './chat-scroll';
+import { Arriving, ChatScroll, FriendTypingRow, newestKey, OutgoingList, useArrivals, useOpenAt } from './chat-scroll';
 import { AwayDivider, firstAwayMessage, NewSinceLine, RemovedMessage, RunTime } from './message-views';
 import { TalkMessage, type AvailableTalkMessage, type TalkMessageBody } from './talk-message';
 import { rootOfCard, type ThreadRoot } from './thread-roots';
 import type { FollowEnd } from './use-follow-end';
+import { useFriendTyping } from './use-friend-typing';
 import { useMessageJump } from './use-message-jump';
 import { WorkCard } from './work-card';
 
@@ -31,6 +33,9 @@ const timeOf = (message: ConversationMessage): Date | undefined =>
 /** A message as the grouping into runs sees it; a removed message has none and breaks the run. */
 const stepOf = (message: ConversationMessage | undefined): RunStep | undefined =>
   message?.status === 'available' ? { authorId: message.author.personId, at: new Date(message.recordedAt) } : undefined;
+
+const isTheirs = (peer: string | undefined) => (message: ConversationMessage) =>
+  message.status === 'available' && message.author.personId === peer;
 
 /** The reader's own public person ID, which a direct conversation does not carry: it is the author who is not the peer. */
 function ownPersonIdOf(state: ThreadState): string | undefined {
@@ -48,6 +53,9 @@ export interface MessageListProps {
   readonly state: ThreadState;
   readonly controller: ThreadController;
   readonly name: string;
+  /** The signals of friends who are writing, and which conversation this is. */
+  readonly typing: FriendTyping;
+  readonly conversationId: string;
   readonly end: FollowEnd;
   /** Reports another person's message. */
   readonly onReport: (message: Available) => void;
@@ -61,9 +69,20 @@ export interface MessageListProps {
  * The messages by day, in the Talk look: a capsule for every day, bubbles in runs with the time under the
  * last of each (and Sent or Seen under the person's own latest), and the ones still being sent. A reply
  * quotes its original and jumps to it; a message can be replied to, reacted to, copied and reported
- * (`TalkMessage`). What arrives while the chat is open pops in (D-504).
+ * (`TalkMessage`). What arrives while the chat is open pops in (D-504). While the friend writes, dots stand at the end
+ * (D-507).
  */
-export function MessageList({ state, controller, name, end, onReport, onReply, onTogether }: MessageListProps) {
+export function MessageList({
+  state,
+  controller,
+  name,
+  typing,
+  conversationId,
+  end,
+  onReport,
+  onReply,
+  onTogether,
+}: MessageListProps) {
   const theme = useTalkTheme();
   const recordingPaused = useRecordingPaused();
   const { reducedMotion } = useDisplay();
@@ -73,6 +92,8 @@ export function MessageList({ state, controller, name, end, onReport, onReply, o
   const mineOf = (message: ConversationMessage) =>
     message.status === 'available' && message.author.personId !== state.peer?.personId;
   const lastMineSequence = [...messages].reverse().find(mineOf)?.sequence;
+  const newestOfTheirs = messages.findLast(isTheirs(state.peer?.personId))?.sequence ?? 0;
+  const friendTypes = useFriendTyping(typing, conversationId, newestOfTheirs) && !state.ended;
   const ownPersonId = ownPersonIdOf(state);
   const now = new Date();
   const awayFrom = firstAwayMessage(messages, state.awayAfterSequence);
@@ -85,7 +106,7 @@ export function MessageList({ state, controller, name, end, onReport, onReply, o
   return (
     <ChatScroll
       end={end}
-      newest={newestKey(messages, outgoing)}
+      newest={newestKey(messages, outgoing, friendTypes)}
       older={{ more: state.hasOlder, loading: state.loadingOlder, load: () => void controller.loadOlder() }}
       offline={state.offline}
       under={CHAT_HEADER_ROOM}
@@ -159,6 +180,7 @@ export function MessageList({ state, controller, name, end, onReport, onReply, o
         onDismiss={controller.dismiss}
         onSendWithoutQuote={(commandId) => void controller.sendWithoutQuote(commandId)}
       />
+      <FriendTypingRow show={friendTypes} name={name} newest={newestOfTheirs} />
     </ChatScroll>
   );
 }

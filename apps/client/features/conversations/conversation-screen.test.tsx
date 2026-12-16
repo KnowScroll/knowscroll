@@ -412,6 +412,94 @@ describe('conversation thread screen (labelled in-memory server)', () => {
     });
   });
 
+  describe('a friend who is typing (D-507)', () => {
+    const dots = () => screen.queryByRole('img', { name: `${peer.displayName} is typing` });
+    const hear = (server: ReturnType<typeof talkServer>, conversationId: string = conversation.conversationId) =>
+      act(() => server.scope.friendTyping.heard(conversationId));
+
+    it('shows three dots after the last message, and lets them go when nothing more comes', async () => {
+      const server = talkServer();
+      server.peerSays('who is on part 2?');
+      await open(server);
+      await screen.findByText('who is on part 2?');
+      expect(dots()).toBeNull();
+      await hear(server);
+      expect(dots()).toBeOnTheScreen();
+      await act(() => server.scope.friendTyping.clear());
+      await waitFor(() => expect(dots()).toBeNull());
+      await finish(server);
+    });
+
+    it('is shown in the chat it is about and in no other', async () => {
+      const server = talkServer();
+      server.peerSays('hello');
+      await open(server);
+      await screen.findByText('hello');
+      await hear(server, id(777));
+      expect(dots()).toBeNull();
+      await finish(server);
+    });
+
+    it('gives its place to their message at once, and comes back with the next signal only', async () => {
+      const server = talkServer();
+      server.peerSays('hello');
+      await open(server);
+      await screen.findByText('hello');
+      await hear(server);
+      server.peerSays('are you there?');
+      await server.scope.queryClient.refetchQueries();
+      await screen.findByText('are you there?');
+      // The signal was about this message, although it would stand for some seconds more.
+      expect(server.scope.friendTyping.signalOf(conversation.conversationId)).toBeDefined();
+      expect(dots()).toBeNull();
+      await hear(server);
+      expect(dots()).toBeOnTheScreen();
+      await finish(server);
+    });
+
+    it('stays while the person’s own message goes out', async () => {
+      const server = talkServer();
+      server.peerSays('hello');
+      await open(server);
+      await screen.findByText('hello');
+      await hear(server);
+      await fireEvent.changeText(screen.getByLabelText(`Message ${peer.displayName}`), 'one second');
+      await fireEvent.press(screen.getByRole('button', { name: 'Send message' }));
+      await screen.findByText('one second');
+      expect(dots()).toBeOnTheScreen();
+      await finish(server);
+    });
+
+    it('is not shown once the chat has ended', async () => {
+      const server = talkServer();
+      server.peerSays('bye');
+      server.peerLeaves();
+      await open(server);
+      await screen.findByText('bye');
+      await hear(server);
+      expect(dots()).toBeNull();
+      await finish(server);
+    });
+
+    it('says the person is writing while they write words, not when the box is emptied or a message goes', async () => {
+      const server = talkServer();
+      server.peerSays('hello');
+      const said = jest.spyOn(server.scope, 'noteWriting');
+      await open(server);
+      const box = await screen.findByLabelText(`Message ${peer.displayName}`);
+      await fireEvent.changeText(box, '   ');
+      expect(said).not.toHaveBeenCalled();
+      await fireEvent.changeText(box, 'on my way');
+      expect(said.mock.calls).toEqual([[conversation]]);
+      await fireEvent.changeText(box, '');
+      await fireEvent.changeText(box, 'on my way');
+      said.mockClear();
+      await fireEvent.press(screen.getByRole('button', { name: 'Send message' }));
+      expect(said).not.toHaveBeenCalled();
+      await finish(server);
+    });
+  });
+
   describe('replies, reactions and the message menu', () => {
     it('replies from the menu: the chip waits above the box, the reply names its original, and the quote shows', async () => {
       const server = talkServer();

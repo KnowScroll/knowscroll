@@ -85,7 +85,7 @@ export function VisibilityPanel({
     if (wasClearing.current && !clearing) void session.load();
     wasClearing.current = clearing;
   }, [clearing, session]);
-  const { draft, confirmed, presence, readReceipts } = state;
+  const { draft, confirmed, presence, readReceipts, typing } = state;
   const busy = state.save.status === 'saving';
   return (
     <View style={styles.panel}>
@@ -210,26 +210,31 @@ export function VisibilityPanel({
               </Text>
             </View>
           ) : null}
-          {readReceipts ? (
+          {readReceipts && typing ? (
             <View style={styles.group}>
               <Text variant="label" color={content.ink2} heading={3}>
-                Read receipts
+                In direct chats
               </Text>
               <SwitchRow
                 testID="read-receipts"
-                label="Show SEEN in direct conversations"
-                description={
-                  readReceipts.shared
-                    ? 'On: people you talk with see SEEN once you’ve read their message, and you see theirs.'
-                    : 'Off: they won’t see when you’ve read their messages, and you won’t see theirs. What you read while it’s off stays unseen, even if you turn it on later.'
-                }
+                label="Seen"
+                description={`Friends see when you’ve read their messages. Turn it off and you won’t see theirs.${
+                  readReceipts.shared ? '' : ' What you read while it’s off stays unseen, even if you turn it on later.'
+                }`}
                 checked={readReceipts.shared}
                 disabled={busy}
                 onPress={() => void session.setReadReceipts(!readReceipts.shared)}
               />
+              <SwitchRow
+                testID="typing"
+                label="Show when I’m typing"
+                description="Friends see dots while you write. Turn it off and you won’t see theirs."
+                checked={typing.shared}
+                disabled={busy}
+                onPress={() => void session.setTyping(!typing.shared)}
+              />
               <Text variant="meta" color={content.ink2}>
-                If you hide yours, you won’t see theirs. It shows only in direct conversations, never in threads or
-                rooms, and never says what you’ve watched or read.
+                Threads and rooms never show Seen or typing.
               </Text>
             </View>
           ) : null}

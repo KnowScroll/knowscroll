@@ -149,6 +149,23 @@ describe('sharing settings session (labelled in-memory server)', () => {
     expect(server.readReceipts).toEqual({ shared: false, revision: 2 });
   });
 
+  it('turns typing on or off apart from SEEN, and keeps a choice lost offline for Retry', async () => {
+    const { server, session } = await loaded();
+    expect(session.getState().typing).toMatchObject({ shared: true, typingRevision: 1 });
+    await session.setTyping(false);
+    expect(session.getState().typing).toMatchObject({ shared: false, typingRevision: 2 });
+    expect(session.getState().save).toEqual({ status: 'saved' });
+    expect(session.getState().readReceipts).toMatchObject({ shared: true, readReceiptsRevision: 1 });
+    server.failNext('/v1/social/typing', 'network');
+    await session.setTyping(true);
+    expect(session.getState().save).toEqual({ status: 'failed', reason: 'offline' });
+    expect(session.getState().typing).toMatchObject({ shared: false });
+    await session.retry();
+    expect(server.typing).toEqual({ shared: true, revision: 3 });
+    expect(session.getState().typing).toMatchObject({ shared: true });
+    expect(session.getState().save).toEqual({ status: 'saved' });
+  });
+
   it('does nothing once the account scope has ended', async () => {
     const { server, session } = await loaded();
     server.scope.end();

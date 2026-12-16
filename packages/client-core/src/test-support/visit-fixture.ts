@@ -45,6 +45,8 @@ export function visitServer() {
   const presence = { preference: 'hidden', revision: 1 };
   /** SEEN is on until the person turns it off (D-066). */
   const readReceipts = { shared: true, revision: 1 };
+  /** So is showing when they type (D-507). */
+  const typing = { shared: true, revision: 1 };
   let allowed = true;
   let world: FixtureSystem[] = [
     {
@@ -119,6 +121,15 @@ export function visitServer() {
           acceptedReadReceiptsRevision: readReceipts.revision,
         });
       }
+      case 'GET /v1/social/typing':
+        return { ...base, typingRevision: typing.revision, shared: typing.shared };
+      case 'POST /v1/social/typing': {
+        if (body['expectedTypingRevision'] !== typing.revision) return problem(409, 'SHARING_REVISION_STALE');
+        const before = typing.revision;
+        if (typing.shared !== body['shared']) typing.revision += 1;
+        typing.shared = body['shared'] === true;
+        return accepted(body, 'typing.set', { baseTypingRevision: before, acceptedTypingRevision: typing.revision });
+      }
       case 'POST /v1/social/visits/read': {
         const answer = { ...base, target: body['target'], capabilities: body['capabilities'] };
         if (!allowed) return { ...answer, status: 'unavailable' };
@@ -172,6 +183,7 @@ export function visitServer() {
     own,
     presence,
     readReceipts,
+    typing,
     /** The next request to `path` fails this way. */
     failNext(path: string, ...kinds: Failure[]) {
       failures.set(path, [...(failures.get(path) ?? []), ...kinds]);
