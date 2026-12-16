@@ -7,7 +7,7 @@ import {
   createNoticeBanner,
   markNoticesRead,
   noticeActorName,
-  noticeBannerView,
+  noticeBannerWords,
   noticesKey,
   notifyWords,
   readNotices,
@@ -232,20 +232,22 @@ describe('the banner for a match invitation', () => {
   });
 
   it('says the invitation in its own words, and opens Talk where the invitation card is, never the forming room', () => {
-    expect(noticeBannerView(invite(1))).toEqual({
+    expect(noticeBannerWords(invite(1))).toEqual({
       label: 'Matched by KnowScroll',
       lead: 'You were matched into Black Hole Hours',
-      quote: undefined,
-      opens: 'talk',
-      action: 'Open Talk to answer the invitation to Black Hole Hours',
+      words: undefined,
+      action: 'You were matched into Black Hole Hours. Open Talk to answer the invitation to Black Hole Hours',
     });
-    expect(noticeBannerView(notice(1))).toEqual({
+    expect(noticeBannerWords(notice(1))).toEqual({
       label: 'Black Hole Hours · now',
       lead: 'Omar mentioned you',
-      quote: '“@Mira did Part 2 say how big the ring would look?”',
-      opens: 'message',
-      action: 'Open Black Hole Hours at the message',
+      words: '“@Mira did Part 2 say how big the ring would look?”',
+      action:
+        'Omar mentioned you: “@Mira did Part 2 say how big the ring would look?” Open Black Hole Hours at the message',
     });
+    expect(noticeBannerWords(notice(1, { preview: undefined })).action).toBe(
+      'Omar mentioned you. Open Black Hole Hours at the message',
+    );
   });
 
   it('marks an invitation read in the cache when its banner is closed', async () => {

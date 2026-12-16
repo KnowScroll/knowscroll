@@ -261,27 +261,28 @@ describe('P01 Notifications', () => {
     await f.app.unmount();
   });
 
-  it('turns the room-invitation banner off on this device without touching the mention banner, and says the card in Talk stays', async () => {
+  it('turns the room-invitation banner off on this device without touching the chat banners, and says the card in Talk stays', async () => {
     const f = await mount('/account/notifications');
     const banner = await screen.findByRole('switch', { name: 'Room invites', checked: true });
     expect(screen.getByText(/The invitation in Talk stays/)).toBeOnTheScreen();
     await fireEvent.press(banner);
     expect(screen.getByRole('switch', { name: 'Room invites', checked: false })).toBeOnTheScreen();
-    expect(screen.getByRole('switch', { name: 'Room mentions', checked: true })).toBeOnTheScreen();
+    expect(screen.getByRole('switch', { name: 'Chat banners', checked: true })).toBeOnTheScreen();
     expect(JSON.parse(mockWrite.mock.calls.at(-1)?.[0] ?? '{}')).toMatchObject({
       inviteBanners: false,
-      mentionBanners: true,
+      chatBanners: true,
     });
     await f.app.unmount();
   });
 
-  it('turns the room-mention banner off on this device, and says the badge in Talk stays', async () => {
+  it('turns the chat banners off on this device, and says where one chat or one room is made quiet', async () => {
     const f = await mount('/account/notifications');
-    const banner = await screen.findByRole('switch', { name: 'Room mentions', checked: true });
-    expect(screen.getByText(/The badge in Talk stays/)).toBeOnTheScreen();
+    const banner = await screen.findByRole('switch', { name: 'Chat banners', checked: true });
+    expect(screen.getByText(/Muted chats never show one/)).toBeOnTheScreen();
+    expect(screen.getByText(/mute one from its card in Talk/)).toBeOnTheScreen();
     await fireEvent.press(banner);
-    expect(screen.getByRole('switch', { name: 'Room mentions', checked: false })).toBeOnTheScreen();
-    expect(JSON.parse(mockWrite.mock.calls.at(-1)?.[0] ?? '{}')).toMatchObject({ mentionBanners: false });
+    expect(screen.getByRole('switch', { name: 'Chat banners', checked: false })).toBeOnTheScreen();
+    expect(JSON.parse(mockWrite.mock.calls.at(-1)?.[0] ?? '{}')).toMatchObject({ chatBanners: false });
     await f.app.unmount();
   });
 });
@@ -311,7 +312,7 @@ describe('P01 Accessibility & playback', () => {
       textSize: 'larger',
       reelSound: false,
       readyNotices: true,
-      mentionBanners: true,
+      chatBanners: true,
       inviteBanners: true,
       appearance: 'dark',
       universeTrial: false,

@@ -14,9 +14,12 @@ export interface DevicePreferences {
   readonly reelSound: boolean;
   /** Show the "Ready" notice over the encounter where a request was made. */
   readonly readyNotices: boolean;
-  /** Show a banner when someone mentions the person in a room they are not in. The badge in Talk stays either way. */
-  readonly mentionBanners: boolean;
-  /** Show a banner when KnowScroll matches the person into a new room. The invitation in Talk stays either way. A switch apart from mentions. */
+  /**
+   * Show a banner when someone writes to the person or mentions them while they are elsewhere in the app (D-508). Talk's own
+   * marks stay either way. It replaces `mentionBanners`, which was about mentions in rooms alone: off there is off here.
+   */
+  readonly chatBanners: boolean;
+  /** Show a banner when KnowScroll matches the person into a new room. The invitation in Talk stays either way. A switch apart from the chat banners. */
   readonly inviteBanners: boolean;
   /**
    * Light or Dark for the whole app: the shell, Settings, Talk, rooms, sheets and the reader's
@@ -35,7 +38,7 @@ export const defaultDevicePreferences: DevicePreferences = {
   textSize: 'device',
   reelSound: true,
   readyNotices: true,
-  mentionBanners: true,
+  chatBanners: true,
   inviteBanners: true,
   appearance: defaultAppearance,
   universeTrial: false,
@@ -88,7 +91,9 @@ export function parseDevicePreferences(stored: string | null | undefined): Devic
     textSize: textSizeChoices.find((choice) => choice === record.textSize) ?? defaults.textSize,
     reelSound: typeof record.reelSound === 'boolean' ? record.reelSound : defaults.reelSound,
     readyNotices: typeof record.readyNotices === 'boolean' ? record.readyNotices : defaults.readyNotices,
-    mentionBanners: typeof record.mentionBanners === 'boolean' ? record.mentionBanners : defaults.mentionBanners,
+    chatBanners: [record.chatBanners, record.mentionBanners, defaults.chatBanners].find(
+      (choice) => typeof choice === 'boolean',
+    )!,
     inviteBanners: typeof record.inviteBanners === 'boolean' ? record.inviteBanners : defaults.inviteBanners,
     appearance: readAppearance(record),
     universeTrial: typeof record.universeTrial === 'boolean' ? record.universeTrial : defaults.universeTrial,

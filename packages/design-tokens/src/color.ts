@@ -156,6 +156,8 @@ export const space = {
   star: '#FFE9A8',
   /** Focus ring and ship trail. */
   focus: '#FFE44D',
+  /** A banner over any page, in Dark and in Light (D-508). What is under it must not be read through it. */
+  banner: 'rgba(16,26,44,0.94)',
   /** Label chip on close-ups. */
   labelChip: 'rgba(4,10,23,0.86)',
   regionPin: { fill: '#E7F7E9', selected: '#FFE44D', stroke: '#111111' },

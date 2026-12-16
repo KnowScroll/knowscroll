@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { DisplayRoot } from '@knowscroll/ui';
 import { AccountScopeProvider } from '../providers/account-scope';
-import { NoticeBannerHost } from '../features/notices/notice-banner';
+import { BannerHost } from '../features/notices/banner-host';
 import { parseDevicePreferences } from '../features/account/device-preferences';
 import { paintAppearance } from '../platform/appearance-page';
 import { PageSafeArea } from '../platform/page-safe-area';
@@ -41,7 +41,7 @@ export default function RootLayout() {
               <AccountScopeProvider>
                 <StatusBar style="auto" />
                 <Stack screenOptions={{ headerShown: false }} />
-                <NoticeBannerHost />
+                <BannerHost />
               </AccountScopeProvider>
             </PreferredAppearance>
           </PreferredDisplay>
