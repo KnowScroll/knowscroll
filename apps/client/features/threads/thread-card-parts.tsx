@@ -7,6 +7,7 @@ import { CardButton, SwitchRow, Tag, Text, useFocusRing } from '@knowscroll/ui';
 import { CardLabel, cardStyles, Question, WayOut } from '../conversations/name-card-parts';
 import { PersonAvatar } from '../conversations/person-avatar';
 import { CallChip } from './call-together';
+import type { PlayingPart } from './next-part-button';
 import { World } from './world';
 
 /** What a thread's card shows and can do, for the card and the panel beside a desktop thread alike. */
@@ -25,6 +26,8 @@ export interface ThreadActions {
   /** The person's own "Hide where I am", and whether it can be changed now. Absent where nobody has a place. */
   readonly hiding:
     { readonly on: boolean; readonly busy: boolean; readonly onChange: (on: boolean) => void } | undefined;
+  /** The Reel in the thread's player, while there is one. */
+  readonly player?: PlayingPart | undefined;
   /** Reads or watches a part. */
   readonly onOpen: (episode: ThreadEpisode) => void;
   /** Opens the sheet of a part. */

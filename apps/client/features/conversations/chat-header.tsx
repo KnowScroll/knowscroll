@@ -86,7 +86,10 @@ export function ChatHeader({ back, face, name, onOpen, opens, right }: ChatHeade
   const press = usePress();
   const place = useRef<HostInstance>(null);
   const flight = useFaceFlight();
-  const open = () => place.current?.measureInWindow((x, y, width) => onOpen?.({ x, y, size: width }));
+  const button = useRef<HostInstance>(null);
+  // A thread has no face before it is known which part the person is on. Its card opens from the name then.
+  const open = () =>
+    (place.current ?? button.current)?.measureInWindow((x, y, width) => onOpen?.({ x, y, size: width }));
   return (
     <View style={styles.header} pointerEvents="box-none">
       <HeaderBand style={{ ...styles.band, top: -insets.top, height: BAND + insets.top }} />
@@ -121,6 +124,7 @@ export function ChatHeader({ back, face, name, onOpen, opens, right }: ChatHeade
           {onOpen === undefined ? null : (
             // Beside the name and not around it, so a screen reader still has the name as the page's heading.
             <Pressable
+              ref={button}
               {...focus.props}
               accessibilityRole="button"
               accessibilityLabel={opens ?? `Open ${name}’s card`}

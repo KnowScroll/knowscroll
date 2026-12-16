@@ -101,9 +101,10 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
   const moved = useMovedOn(places, front && parties.state.phase === 'ready');
   const ownPlace = places.find((place) => place.you);
   const known = threadStanding(episodes, ownPlace);
-  // Until the places are read, the next part could be the wrong one, so nothing names one.
-  const standing =
-    known !== undefined && series && parties.state.phase === 'loading' ? { ...known, next: undefined } : known;
+  // Until the places are read, the person's part is a guess: no button names one, and the header draws no worlds, which would
+  // glide to the right ones as if the person had just moved.
+  const guessed = series && parties.state.phase === 'loading';
+  const standing = known !== undefined && guessed ? { ...known, next: undefined } : known;
   const reportPlace = useCallback(
     (part: number, at: 'on' | 'finished') => {
       void parties.controller.report(part, at);
@@ -170,6 +171,16 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
     else router.push(href);
   };
   const reel = episodes.find((episode) => episode.assetId === player.reel?.assetId);
+  // While a Reel is in the player the round button is for that. Once it has ended, or could not be opened, it is your next part.
+  const next = standing?.next;
+  const playing =
+    reel === undefined || player.state === 'failed' || (player.state === 'ended' && next !== undefined && next !== reel)
+      ? undefined
+      : {
+          episode: reel,
+          playing: player.state === 'playing' || player.state === 'opening',
+          onToggle: player.toggle,
+        };
   /** A moment of the Reel that is open here is shared at once. Any other part is opened first: it has a Share of its own. */
   const shareMoment = (episode: ThreadEpisode) =>
     episode === reel && player.state !== 'failed' ? player.share() : openPart(episode);
@@ -186,6 +197,7 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
           places,
           calls: calls.state.calls,
           muted: state.muted,
+          player: playing,
           hiding: series
             ? {
                 on: parties.state.hidden,
@@ -214,12 +226,6 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
   }, [front]);
   const others = othersIn(participants);
   const sheetPart = episodes.find((episode) => episode.assetId === sheet?.assetId);
-  // While a Reel is in the player the round button is for that. Once it has ended, or could not be opened, it is your next part.
-  const next = standing?.next;
-  const playing =
-    reel !== undefined &&
-    player.state !== 'failed' &&
-    (player.state !== 'ended' || next === undefined || next === reel);
   const momentPart = standing?.here.state === 'unavailable' ? undefined : standing?.here;
   const canCall = calls.state.calls.some(({ stage }) => stage === 'open');
   const sheets = card || reporting !== undefined || player.moment !== undefined || sheet?.open === true;
@@ -229,7 +235,7 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
         <ChatHeader
           back={back}
           face={
-            standing === undefined
+            standing === undefined || guessed
               ? undefined
               : () => (
                   <View style={styles.cluster}>
@@ -241,12 +247,8 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
           opens="Open the thread card"
           onOpen={actions === undefined || wide ? undefined : () => setCard(true)}
           right={
-            playing ? (
-              <PlayingPartButton
-                episode={reel}
-                playing={player.state === 'playing' || player.state === 'opening'}
-                onToggle={player.toggle}
-              />
+            playing !== undefined ? (
+              <PlayingPartButton {...playing} />
             ) : next === undefined ? undefined : (
               <NextPartButton episode={next} storage={scope.storage} onOpen={() => openPart(next)} />
             )
@@ -392,7 +394,7 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
         <FeedbackSheet target={reporting} onClose={() => setReporting(undefined)} />
       </ChatColumn>
       {/* After the messages, so a resize across 1024 px adds or takes away only this: a playing Reel goes on. */}
-      {wide && actions !== undefined ? <ThreadPanel {...actions} /> : null}
+      {wide && actions !== undefined ? <ThreadPanel key={guessed ? 'guessed' : 'known'} {...actions} /> : null}
     </View>
   );
 }

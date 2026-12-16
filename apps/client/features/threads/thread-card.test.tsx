@@ -236,6 +236,22 @@ describe('the card on a phone', () => {
   });
 });
 
+it('the panel pauses your next part while that plays beside it, and opens it when another one plays', async () => {
+  const onToggle = jest.fn();
+  const next = three[1]!;
+  const plays = (episode: (typeof three)[number], playing: boolean) =>
+    panel({ player: { episode, playing, onToggle } });
+  const view = await render(plays(next, true));
+  await fireEvent.press(screen.getByRole('button', { name: 'Pause Part 2' }));
+  expect(onToggle).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('button', { name: 'Read Part 2' })).toBeNull();
+  await view.rerender(plays(next, false));
+  expect(screen.getByRole('button', { name: 'Play Part 2' })).toBeTruthy();
+  await view.rerender(plays(three[2]!, true));
+  await fireEvent.press(screen.getByRole('button', { name: 'Read Part 2' }));
+  expect(did.onOpen).toHaveBeenCalledWith(next);
+});
+
 it('the panel goes back to its ways out once a person to report was chosen', async () => {
   await render(panel());
   await fireEvent.press(screen.getByRole('button', { name: 'Report' }));

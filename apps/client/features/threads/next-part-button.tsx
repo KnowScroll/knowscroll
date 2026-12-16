@@ -49,22 +49,24 @@ function RoundButton({
   );
 }
 
-/** The same button while a Reel of the thread is in its player: it plays and pauses it. */
-export function PlayingPartButton({
-  episode: { part },
-  playing,
-  onToggle,
-}: {
+/** The Reel that is in the thread's player. */
+export interface PlayingPart {
   readonly episode: ThreadEpisode;
   readonly playing: boolean;
   readonly onToggle: () => void;
-}) {
-  const what = part === undefined ? 'it' : `Part ${String(part)}`;
+}
+
+/** "Pause Part 2", "Play Part 2". A thread about one Reel has no parts. */
+export const playingPartWords = ({ episode: { part }, playing }: PlayingPart): string =>
+  `${playing ? 'Pause' : 'Play'} ${part === undefined ? 'it' : `Part ${String(part)}`}`;
+
+/** The same button while a Reel of the thread is in its player: it plays and pauses it. */
+export function PlayingPartButton(player: PlayingPart) {
   return (
     <RoundButton
-      icon={playing ? 'pause' : 'play'}
-      label={`${playing ? 'Pause' : 'Play'} ${what}`}
-      onPress={onToggle}
+      icon={player.playing ? 'pause' : 'play'}
+      label={playingPartWords(player)}
+      onPress={player.onToggle}
       testID="playing-part"
     />
   );

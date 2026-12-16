@@ -168,6 +168,27 @@ for (const look of ['dark', 'light'] as const)
     await context.close();
   });
 
+test('the worlds are drawn once it is known where you are, and not moved there from a guess', async ({ page }) => {
+  const world = started();
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => (answer = resolve));
+  await openParty(page, world, 'asha', phone);
+  await page.route('**/v1/social/threads/places/read', async (route) => {
+    await asked;
+    await route.fallback();
+  });
+  await page.reload();
+  // The thread is there, and where its people are is still being read.
+  await expect(page.getByText('Starting it tonight.')).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId('world-cluster')).toHaveCount(0);
+  await expect(nextPart(page)).toHaveCount(0);
+  answer();
+  const cluster = page.getByTestId('chat-face');
+  await expect(cluster.getByTestId('world-middle').getByTestId(`face-${id(11)}`)).toBeAttached();
+  await expect(cluster.getByTestId('world-before').getByTestId('world-done')).toBeAttached();
+});
+
 test('a friend who moves on is said for a moment while their face goes there, and it is nowhere later', async ({
   page,
 }) => {

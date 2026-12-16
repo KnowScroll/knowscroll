@@ -15,8 +15,8 @@ import {
   type ReelPlaybackView,
 } from '@knowscroll/ui';
 import { hasPartWorld, PaintedWorld } from './part-world';
-import type { PlayerState } from './thread-player';
 import { BAR, SLOT, TOOL } from './use-player-fold';
+import type { PlayerState } from './use-thread-player';
 
 /** What the button of the bar does. A Reel that is still opening will play, so it shows what the button does then. */
 const pressOf = (state: PlayerState, status: ReelPlaybackView['status'] | undefined) =>

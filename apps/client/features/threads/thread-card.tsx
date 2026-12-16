@@ -7,6 +7,7 @@ import { CardButton, CardSheet, printedSurface, Text, useTalkTheme } from '@know
 import { closeThen } from '../../platform/close-then';
 import { CardTile } from '../conversations/card-tile';
 import { CHAT_RAIL_WIDTH } from '../conversations/chat-rail';
+import { playingPartWords } from './next-part-button';
 import { othersIn, PartList, PeopleList, ThreadWaysOut, useAsking, type ThreadActions } from './thread-card-parts';
 import { WorldCluster } from './world-cluster';
 
@@ -100,6 +101,8 @@ export function ThreadPanel(chat: ThreadActions) {
   const theme = useTalkTheme();
   const [asking, setAsking] = useAsking();
   const mute = muteWords(muted);
+  // Beside the thread its player is in view, so while your next part plays there this button is for that.
+  const player = chat.player?.episode === standing.next ? chat.player : undefined;
   return (
     <View
       role="complementary"
@@ -122,7 +125,14 @@ export function ThreadPanel(chat: ThreadActions) {
             </View>
           </View>
           <View style={styles.actions}>
-            {standing.next === undefined ? null : (
+            {player !== undefined ? (
+              <CardButton
+                kind="main"
+                icon={player.playing ? 'pause' : 'play'}
+                label={playingPartWords(player)}
+                onPress={player.onToggle}
+              />
+            ) : standing.next === undefined ? null : (
               <CardButton
                 kind="main"
                 icon={standing.next.kind === 'reel' ? 'play' : 'book'}

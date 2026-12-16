@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
 import type { ReelDocument } from '@knowscroll/contracts';
 import type { ReelControls, ReelPositionHandle } from '@knowscroll/ui';
-import type { PlayerState } from './thread-player';
+
+/** What the Reel does, for the round button in the header. `opening` is before its first picture is there. */
+export type PlayerState = 'opening' | 'playing' | 'paused' | 'ended' | 'failed';
 
 /** A Reel moment the person is about to share: the revision actually playing and where it was. */
 export interface ShareableMoment {

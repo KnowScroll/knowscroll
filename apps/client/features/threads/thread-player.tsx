@@ -20,9 +20,7 @@ import { useFlickAway } from '../conversations/use-flick-away';
 import { PlayerBar, PlayerTool } from './player-bar';
 import { FINISHED_MARGIN_MS, ReelEncounter } from './reel-encounter';
 import { pictureSize, TOOL, usePlayerFold } from './use-player-fold';
-
-/** What the Reel does, for the round button in the header. `opening` is before its first picture is there. */
-export type PlayerState = 'opening' | 'playing' | 'paused' | 'ended' | 'failed';
+import type { PlayerState } from './use-thread-player';
 
 export interface ThreadPlayerProps {
   readonly scope: AccountScope;
