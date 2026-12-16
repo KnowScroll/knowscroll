@@ -423,6 +423,15 @@ export const ThreadReadAcceptanceSchema = z
   })
   .refine((acceptance) => acceptance.acceptedThroughSequence >= acceptance.requestedThroughSequence);
 
+/** Mutes or unmutes the thread for the caller alone (D-509): no banner of it, and a quieter row. Nobody else is told. */
+export const MuteThreadSchema = z.strictObject({ ...Command, thread: ContentThreadRefSchema, muted: z.boolean() });
+export const ThreadMuteAcceptanceSchema = z.strictObject({
+  ...Receipt,
+  operation: z.literal('thread.mute'),
+  thread: ContentThreadRefSchema,
+  muted: z.boolean(),
+});
+
 export const LeaveThreadSchema = z.strictObject({ ...Command, thread: ContentThreadRefSchema });
 export const ThreadLeaveAcceptanceSchema = z.strictObject({
   ...Receipt,
@@ -747,6 +756,7 @@ export const threadsContract = {
     ThreadInvitationResponseAcceptanceSchema,
   ),
   markRead: socialPost('/v1/social/threads/mark-read', MarkThreadReadSchema, ThreadReadAcceptanceSchema),
+  mute: socialPost('/v1/social/threads/mute', MuteThreadSchema, ThreadMuteAcceptanceSchema),
   leave: socialPost('/v1/social/threads/leave', LeaveThreadSchema, ThreadLeaveAcceptanceSchema),
   inbox: socialPost('/v1/social/threads/inbox', ReadThreadInboxSchema, ThreadInboxSchema),
   openSnippet: socialPost('/v1/social/threads/snippets/open', OpenThreadSnippetSchema, ThreadSnippetOpeningSchema),

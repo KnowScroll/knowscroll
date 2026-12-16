@@ -18,6 +18,7 @@ import type {
   ThreadInboxSchema,
   ThreadInvitationResponseAcceptanceSchema,
   ThreadLeaveAcceptanceSchema,
+  ThreadMuteAcceptanceSchema,
   ThreadMessageAcceptanceSchema,
   ThreadPlaceAcceptanceSchema,
   ThreadPlaceHiddenAcceptanceSchema,
@@ -177,6 +178,8 @@ export interface ThreadUseCases {
     input: unknown,
   ): Promise<Result<z.infer<typeof ThreadInvitationResponseAcceptanceSchema>>>;
   markRead(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ThreadReadAcceptanceSchema>>>;
+  /** Mutes or unmutes the thread for the caller only. */
+  mute(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ThreadMuteAcceptanceSchema>>>;
   leave(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ThreadLeaveAcceptanceSchema>>>;
   read(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ContentThreadViewSchema>>>;
   history(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ThreadHistoryPageSchema>>>;

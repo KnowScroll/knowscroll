@@ -115,6 +115,7 @@ describe('mounted Social serialization boundary before authentication and parsin
         'content-shares/read',
         'content-shares/list',
         'content-shares/resolve',
+        'threads/mute',
         'threads/places/read',
         'threads/places/set',
         'threads/places/hide',

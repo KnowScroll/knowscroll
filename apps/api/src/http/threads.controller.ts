@@ -91,6 +91,14 @@ export class ThreadsController {
   }
 
   @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.threads.mute)
+  muteRoute(@Req() request: Request) {
+    return implement(apiContract.threads.mute).handler(async ({ input }) =>
+      value(await this.useCases.mute(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
   @Implement(apiContract.threads.leave)
   leaveRoute(@Req() request: Request) {
     return implement(apiContract.threads.leave).handler(async ({ input }) =>

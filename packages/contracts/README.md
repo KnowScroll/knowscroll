@@ -1430,8 +1430,8 @@ The declarations above are now served. Changes made with that slice:
 
 ## Content threads and snippets (#243, D-046)
 
-`threads.ts` declares `content-thread.v1`: `apiContract.threads` has thirteen private JSON POSTs under `/v1/social/threads/`
-(`create`, `read`, `history`, `changes`, `send`, `respond`, `mark-read`, `leave`, `inbox`, `snippets/open`, and for party
+`threads.ts` declares `content-thread.v1`: `apiContract.threads` has seventeen private JSON POSTs under `/v1/social/threads/`
+(`create`, `read`, `history`, `changes`, `send`, `react`, `respond`, `mark-read`, `mute`, `leave`, `inbox`, `snippets/open`, and for party
 places `places/read`, `places/set`, `places/hide`, and for Call it together `calls/read`, `calls/lock`).
 
 - A thread is named by `ContentThreadRef` (thread ID, membership ID, membership revision), like a conversation.
