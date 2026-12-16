@@ -88,6 +88,13 @@ describe('the Talk gallery', () => {
     for (const words of ['Call it', 'Called', 'Revealed']) expect(screen.getByText(words)).toBeOnTheScreen();
   });
 
+  it('has a friend who moves on in a thread, which is said for a moment', async () => {
+    mockParams = { motion: 'reduce' };
+    await render(<TalkGalleryScreen />);
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Ravi moves on' })[0]!);
+    expect(await screen.findByText('Ravi Menon moved on to Part 3')).toBeOnTheScreen();
+  });
+
   it('opens the menu of a message box’s +', async () => {
     placeViews();
     mockParams = { motion: 'reduce' };

@@ -26,16 +26,18 @@ export function ThreadCard({
   onClose,
   ...chat
 }: ThreadActions & { readonly visible: boolean; readonly onClose: () => void }) {
-  const { title, about, people, standing, participants, places, episodes, muted, onOpen, onMute, onReport } = chat;
+  const { title, about, people, standing, participants, places, episodes, muted, onOpen, onPart, onMute, onReport } =
+    chat;
   const [asking, setAsking] = useAsking();
   /** A sheet to open once this one has gone: a phone shows only one at a time. */
   const next = useRef<() => void>(undefined);
   const mute = muteWords(muted);
   const leaving = (then: () => void) => closeThen(onClose, then);
-  const report = (person: PublicPersonRef) => {
-    next.current = () => onReport(person);
+  const after = (then: () => void) => {
+    next.current = then;
     onClose();
   };
+  const report = (person: PublicPersonRef) => after(() => onReport(person));
   return (
     <CardSheet
       visible={visible}
@@ -73,7 +75,7 @@ export function ThreadCard({
             )}
             <CardTile {...mute} onPress={() => onMute(!muted)} />
           </View>
-          <PartList {...chat} size={40} leaving={leaving} />
+          <PartList {...chat} size={40} leaving={leaving} onPart={(episode) => after(() => onPart(episode))} />
           <View style={styles.section}>
             <PeopleList
               participants={participants}

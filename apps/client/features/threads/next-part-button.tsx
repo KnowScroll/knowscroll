@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { openPartWords, type AccountScope } from '@knowscroll/client-core';
 import type { ThreadEpisode } from '@knowscroll/contracts';
 import { radius, spacing, universe } from '@knowscroll/design-tokens';
-import { Icon, PressScale, SlideIn, Text, useFocusRing, useTalkTheme } from '@knowscroll/ui';
+import { Icon, PressScale, SlideIn, Text, useFocusRing, useTalkTheme, type IconName } from '@knowscroll/ui';
 
 const SEEN = 'talk.threadButtonSeen';
 /** The one time the words stand under the button: a little after the thread has opened, and for this long. */
@@ -22,6 +22,54 @@ function useFirstTime(storage: AccountScope['storage']): boolean {
   return first;
 }
 
+function RoundButton({
+  icon,
+  label,
+  onPress,
+  testID,
+}: {
+  readonly icon: IconName;
+  readonly label: string;
+  readonly onPress: () => void;
+  readonly testID: string;
+}) {
+  const theme = useTalkTheme();
+  const focus = useFocusRing(theme.focusTone);
+  return (
+    <PressScale
+      {...focus.props}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={[styles.button, { boxShadow: theme.send.shadow }, focus.style]}
+      testID={testID}
+    >
+      <Icon name={icon} size={21} strokeWidth={2} color={universe.paper} />
+    </PressScale>
+  );
+}
+
+/** The same button while a Reel of the thread is in its player: it plays and pauses it. */
+export function PlayingPartButton({
+  episode: { part },
+  playing,
+  onToggle,
+}: {
+  readonly episode: ThreadEpisode;
+  readonly playing: boolean;
+  readonly onToggle: () => void;
+}) {
+  const what = part === undefined ? 'it' : `Part ${String(part)}`;
+  return (
+    <RoundButton
+      icon={playing ? 'pause' : 'play'}
+      label={`${playing ? 'Pause' : 'Play'} ${what}`}
+      onPress={onToggle}
+      testID="playing-part"
+    />
+  );
+}
+
 /**
  * The round button of a thread (D-509): your next part, a book for a Scroll and a play mark for a Reel. The very first time
  * its words stand under it. They are only for the eye: they are the button's name.
@@ -35,22 +83,11 @@ export function NextPartButton({
   readonly storage: AccountScope['storage'];
   readonly onOpen: () => void;
 }) {
-  const theme = useTalkTheme();
-  const focus = useFocusRing(theme.focusTone);
   const first = useFirstTime(storage);
   const words = openPartWords(episode);
   return (
     <View>
-      <PressScale
-        {...focus.props}
-        accessibilityRole="button"
-        accessibilityLabel={words}
-        onPress={onOpen}
-        style={[styles.button, { boxShadow: theme.send.shadow }, focus.style]}
-        testID="next-part"
-      >
-        <Icon name={episode.kind === 'reel' ? 'play' : 'book'} size={21} strokeWidth={2} color={universe.paper} />
-      </PressScale>
+      <RoundButton icon={episode.kind === 'reel' ? 'play' : 'book'} label={words} onPress={onOpen} testID="next-part" />
       <SlideIn from="top" distance={10} delay={WORDS_COME_MS} show={first} style={styles.place}>
         <View aria-hidden pointerEvents="none" style={styles.words} testID="next-part-words">
           <View style={styles.arrow} />

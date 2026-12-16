@@ -1,56 +1,100 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { Keyboard, StyleSheet, View, type HostInstance } from 'react-native';
-import type { AccountScope } from '@knowscroll/client-core';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react';
+import { Animated as Moved, Keyboard, StyleSheet, useWindowDimensions, type HostInstance } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { partTitle, type AccountScope } from '@knowscroll/client-core';
 import type { ReelDocument, ThreadEpisode } from '@knowscroll/contracts';
-import { radius, spacing, universe } from '@knowscroll/design-tokens';
+import { borderWidth, spacing } from '@knowscroll/design-tokens';
 import {
-  Banner,
-  CardButton,
-  IconButton,
-  printedSurface,
+  glassBlur,
+  SlideIn,
   Text,
   useFocusOnMount,
+  useTalkTheme,
+  type ReelControls,
+  type ReelPlaybackView,
   type ReelPositionHandle,
 } from '@knowscroll/ui';
-import { ReelEncounter } from './reel-encounter';
+import { useChatSides } from '../conversations/use-chat-sides';
+import { useFlickAway } from '../conversations/use-flick-away';
+import { PlayerBar, PlayerTool } from './player-bar';
+import { FINISHED_MARGIN_MS, ReelEncounter } from './reel-encounter';
+import { pictureSize, TOOL, usePlayerFold } from './use-player-fold';
 
-/** The picture takes at most this much, so the conversation stays in view. */
-const STAGE_HEIGHT = 200;
+/** What the Reel does, for the round button in the header. `opening` is before its first picture is there. */
+export type PlayerState = 'opening' | 'playing' | 'paused' | 'ended' | 'failed';
 
 export interface ThreadPlayerProps {
   readonly scope: AccountScope;
   /** The Reel the person chose to watch. */
   readonly episode: ThreadEpisode;
-  /** Another thing is on top (a sheet): the player pauses. */
+  /** Another thing is on top (a sheet): the player pauses, and plays on after it. */
   readonly paused: boolean;
   /** The screen's handle on the playing Reel, to read where it is when a moment is shared. */
   readonly positionRef: RefObject<ReelPositionHandle | null>;
+  /** The screen's handle to play and pause it with a button of its own. */
+  readonly controlsRef: RefObject<ReelControls | null>;
+  readonly onState: (state: PlayerState) => void;
   /** Tells the thread that this person is on the part, or finished it. Absent where a thread has no places. */
   readonly onPlace: ((part: number, state: 'on' | 'finished') => void) | undefined;
+  /** It is open: the revision that is playing, and how long it is. */
+  readonly onOpened: (document: ReelDocument) => void;
   /** Opens H03's "Share a moment" for the Reel that is playing. */
-  readonly onShareMoment: (opened: { readonly document: ReelDocument; readonly positionMs: number }) => void;
+  readonly onShareMoment: () => void;
+  /** It has gone. */
   readonly onClose: () => void;
+}
+
+const stateOf = (playback: ReelPlaybackView | undefined): PlayerState => {
+  if (playback === undefined) return 'opening';
+  if (playback.playing) return 'playing';
+  if (playback.status === 'loading') return 'opening';
+  return playback.positionMs >= playback.durationMs - FINISHED_MARGIN_MS ? 'ended' : 'paused';
+};
+
+/** Tells the player outside the picture what is playing in it. */
+function Tells({
+  playback,
+  to,
+}: {
+  readonly playback: ReelPlaybackView;
+  readonly to: (now: ReelPlaybackView) => void;
+}) {
+  const tell = useEffectEvent(() => to(playback));
+  const { positionMs, durationMs, playing, status, muted } = playback;
+  useEffect(() => tell(), [positionMs, durationMs, playing, status, muted]);
+  return null;
 }
 
 /**
  * A Reel of the thread, playing over its messages (D-509). It is there only after the person pressed Watch, so it plays at
- * once. Its part is told to the thread once it is open, and once it has played to its last second. Like and Save are on the
- * full screen. In the app it makes room when the keyboard comes up: it pauses and folds to one line, and keeps its place.
+ * once. It comes with its picture under one bar. A press on the bar folds it to that bar alone, where the picture plays on,
+ * small and round; × or a flick up puts it away. The keyboard folds it too. Its part is told to the thread once it is open,
+ * and once it has played to its last second. Like and Save are on the full screen.
  */
 export function ThreadPlayer({
   scope,
   episode,
   paused,
   positionRef,
+  controlsRef,
+  onState,
   onPlace,
+  onOpened,
   onShareMoment,
   onClose,
 }: ThreadPlayerProps) {
   const router = useRouter();
-  const { part } = episode;
-  const [opened, setOpened] = useState<ReelDocument>();
-  const [folded, setFolded] = useState(false);
+  const theme = useTalkTheme();
+  const sides = useChatSides().box;
+  const { part, assetId } = episode;
+  const [opened, setOpened] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [wantsFolded, setFolded] = useState(false);
+  const [away, setAway] = useState(false);
+  const [playback, setPlayback] = useState<ReelPlaybackView>();
+  const folded = wantsFolded && !failed;
+  const state = failed ? 'failed' : stateOf(playback);
   // The button that opened it may be gone now, so the player has the focus itself.
   const region = useRef<HostInstance>(null);
   useFocusOnMount(region);
@@ -58,96 +102,145 @@ export function ThreadPlayer({
     const keyboard = Keyboard.addListener('keyboardDidShow', () => setFolded(true));
     return () => keyboard.remove();
   }, []);
+  const tell = useEffectEvent(onState);
+  useEffect(() => tell(state), [state]);
+
+  // Closing a sheet gives back what it stopped (D-006 k), and never starts what stood still (D-287).
+  const stopped = useRef(false);
+  const underSheet = useEffectEvent((under: boolean) => {
+    if (under) stopped.current = playback?.playing === true;
+    else if (stopped.current) {
+      stopped.current = false;
+      controlsRef.current?.toggle();
+    }
+  });
+  useEffect(() => underSheet(paused), [paused]);
+
   const handleOpened = useCallback(
     (document: ReelDocument) => {
-      setOpened(document);
+      setOpened(true);
+      onOpened(document);
       if (part !== undefined) onPlace?.(part, 'on');
     },
-    [onPlace, part],
+    [onOpened, onPlace, part],
   );
   const handleFinished = useCallback(() => {
     if (part !== undefined) onPlace?.(part, 'finished');
   }, [onPlace, part]);
+  const own = useMemo(
+    () => ({ controlsRef, draw: (now: ReelPlaybackView) => <Tells playback={now} to={setPlayback} /> }),
+    [controlsRef],
+  );
+
+  const putAway = () => setAway(true);
+  const flick = useFlickAway(putAway);
+  const [width, setWidth] = useState(0);
+  const picture = pictureSize(useWindowDimensions().height);
+  const updated = episode.state === 'corrected';
+  const fold = usePlayerFold({ folded, away, width, picture, failed, note: updated });
+  const muted = playback?.muted === true;
   return (
-    <View
-      ref={region}
-      tabIndex={-1}
-      role="region"
-      aria-label="Player"
-      style={styles.player}
-      testID="thread-player"
-      {...printedSurface()}
-    >
-      <View style={styles.top}>
-        <View style={styles.grows}>
-          <Text variant="monoXs" color={universe.ink2}>
-            {part === undefined ? 'Reel' : `Part ${String(part)} · Reel`}
-          </Text>
-          <Text variant="uiS" color={universe.ink} numberOfLines={1}>
-            {episode.title}
-          </Text>
-        </View>
-        <IconButton
-          icon={folded ? 'chevronDown' : 'chevronUp'}
-          label={folded ? 'Open the player' : 'Fold the player'}
-          size={44}
-          onPress={() => setFolded(!folded)}
-        />
-        <IconButton icon="close" label="Put the player away" size={44} onPress={onClose} />
-      </View>
-      {/* Folded, the player stays mounted, hidden and paused: it keeps its place, and no second one starts. */}
-      <View style={folded ? styles.hidden : styles.open}>
-        {episode.state === 'corrected' ? (
-          <Banner kind="corrected" lead="Updated." message="You will see the current version." />
-        ) : null}
-        <ReelEncounter
-          scope={scope}
-          assetId={episode.assetId}
-          title={episode.title}
-          active={!folded && !paused}
-          startNow
-          positionRef={positionRef}
-          onOpened={handleOpened}
-          onFinished={part === undefined ? undefined : handleFinished}
-          stageMaxHeight={STAGE_HEIGHT}
-        />
-        <View style={styles.actions}>
-          {opened === undefined ? null : (
-            <CardButton
-              small
-              icon="share"
-              label="Share a moment"
-              onPress={() =>
-                onShareMoment({ document: opened, positionMs: positionRef.current?.capture()?.positionMs ?? 0 })
-              }
-              testID="share-a-moment"
+    <Animated.View style={fold.room}>
+      <SlideIn from="top" distance={36} show={!away} onGone={onClose}>
+        <Moved.View style={[{ marginHorizontal: sides }, flick.follow]}>
+          <Animated.View
+            ref={region}
+            tabIndex={-1}
+            role="region"
+            aria-label={`Player: ${partTitle(episode)}`}
+            onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+            style={[
+              styles.player,
+              { backgroundColor: theme.bar.fill, borderColor: theme.bar.edge },
+              glassBlur(),
+              fold.card,
+            ]}
+            testID="thread-player"
+          >
+            <PlayerBar
+              {...flick.handlers}
+              episode={episode}
+              playback={playback}
+              state={state}
+              folded={folded}
+              onFold={() => {
+                if (!flick.justFlicked()) setFolded(!folded);
+              }}
+              onToggle={() => {
+                if (state !== 'opening') controlsRef.current?.toggle();
+              }}
+              onAway={putAway}
             />
-          )}
-          <CardButton
-            small
-            kind="quiet"
-            label="Full screen"
-            href={`/reel/${episode.assetId}`}
-            onPress={() => router.push(`/reel/${episode.assetId}`)}
-          />
-        </View>
-      </View>
-    </View>
+            {failed ? (
+              <Text variant="notice" color={theme.bar.text} align="center" style={styles.failed}>
+                This Reel isn’t available. Check your connection, then try again.
+              </Text>
+            ) : (
+              // One place for the picture, open and folded: it is one viewing that never starts over.
+              <Animated.View
+                style={[styles.picture, fold.picture]}
+                pointerEvents={folded ? 'none' : 'auto'}
+                testID="player-picture"
+              >
+                <ReelEncounter
+                  scope={scope}
+                  assetId={assetId}
+                  title={episode.title}
+                  active={!paused && !away}
+                  startNow
+                  small={folded}
+                  own={own}
+                  positionRef={positionRef}
+                  onOpened={handleOpened}
+                  onFailed={() => setFailed(true)}
+                  onFinished={part === undefined ? undefined : handleFinished}
+                />
+              </Animated.View>
+            )}
+            {folded || failed ? null : (
+              <>
+                <Animated.View style={[styles.tools, fold.left]}>
+                  <PlayerTool icon="rewind" label="Back 10s" onPress={() => controlsRef.current?.seekBy(-10)} />
+                  {opened ? (
+                    <PlayerTool
+                      icon="shareMoment"
+                      label="Share a moment"
+                      onPress={onShareMoment}
+                      testID="share-a-moment"
+                    />
+                  ) : null}
+                </Animated.View>
+                <Animated.View style={[styles.tools, fold.right]}>
+                  <PlayerTool
+                    icon={muted ? 'volumeOff' : 'volume'}
+                    label={muted ? 'Sound on' : 'Sound off'}
+                    onPress={() => playback?.toggleMuted()}
+                  />
+                  <PlayerTool
+                    icon="fullScreen"
+                    label="Full screen"
+                    href={`/reel/${assetId}`}
+                    onPress={() => router.push(`/reel/${assetId}`)}
+                  />
+                </Animated.View>
+                {updated ? (
+                  <Text variant="meta" color={theme.bar.text} align="center" style={styles.note}>
+                    Updated. You will see the current version.
+                  </Text>
+                ) : null}
+              </>
+            )}
+          </Animated.View>
+        </Moved.View>
+      </SlideIn>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  player: {
-    marginHorizontal: spacing[3],
-    paddingLeft: spacing['3.5'],
-    paddingRight: spacing['1.5'],
-    paddingVertical: spacing['1.5'],
-    borderRadius: radius.panel,
-    backgroundColor: universe.paper,
-  },
-  top: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
-  grows: { flex: 1 },
-  open: { gap: spacing[2], paddingRight: spacing[2], paddingBottom: spacing['1.5'] },
-  hidden: { display: 'none' },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
+  player: { overflow: 'hidden', borderRadius: 20, borderWidth: borderWidth.hairline },
+  picture: { position: 'absolute', overflow: 'hidden' },
+  tools: { position: 'absolute', gap: TOOL.gap },
+  note: { position: 'absolute', left: spacing[3], right: spacing[3], bottom: spacing['1.5'] },
+  failed: { paddingHorizontal: spacing[4] },
 });

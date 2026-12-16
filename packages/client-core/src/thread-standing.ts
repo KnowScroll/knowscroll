@@ -115,17 +115,23 @@ export function partAbout({ part, kind }: Pick<ThreadEpisode, 'part' | 'kind'>, 
   return part === undefined ? `A ${what}` : `Part ${String(part)} of ${String(total)} · ${what}`;
 }
 
-/** What stands under "You finished" (D-153): who else is on the part, and whether the thread is told. */
+/** What stands under "You finished" (D-153): who else is on the part, whether the thread is told, and that no part is left. */
 export function partEndWords({
   part,
   others,
   hidden,
+  last,
 }: {
   readonly part: number;
   readonly others: readonly string[];
   readonly hidden: boolean;
+  readonly last: boolean;
 }): string {
-  if (hidden) return `You hide where you are, so the thread isn’t told you finished Part ${String(part)}.`;
-  const here = others.length === 0 ? [] : [`${joinNames(others)} ${others.length === 1 ? 'is' : 'are'} here too.`];
-  return [...here, `The thread can see you finished Part ${String(part)}.`].join(' ');
+  const said = hidden
+    ? [`You hide where you are, so the thread isn’t told you finished Part ${String(part)}.`]
+    : [
+        ...(others.length === 0 ? [] : [`${joinNames(others)} ${others.length === 1 ? 'is' : 'are'} here too.`]),
+        `The thread can see you finished Part ${String(part)}.`,
+      ];
+  return [...said, ...(last ? ['That was the last part.'] : [])].join(' ');
 }

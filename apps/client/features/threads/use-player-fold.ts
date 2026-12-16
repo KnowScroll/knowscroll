@@ -1,0 +1,76 @@
+import { useEffect } from 'react';
+import { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useTalkMotion } from '@knowscroll/ui';
+
+/** The bar of a thread's player, which is all of it once it is folded. */
+export const BAR = 58;
+/** Where the picture stands in the bar then: as big and as round as a part's world, which is under it. */
+export const SLOT = { left: 11, top: 11, size: 34 } as const;
+/** The picture when it is open: a Reel is upright, and the conversation stays in view under it. */
+const PICTURE = { least: 120, most: 220, share: 0.26, ratio: 9 / 16, corner: 14 };
+const UNDER = 14;
+const NOTE = 24;
+const FAILED = 62;
+/** A round button beside the picture, two on each side. */
+export const TOOL = { size: 44, gap: 12 } as const;
+
+/** How big the picture is in a window of this height. */
+export function pictureSize(windowHeight: number): { readonly width: number; readonly height: number } {
+  const height = Math.round(Math.min(PICTURE.most, Math.max(PICTURE.least, windowHeight * PICTURE.share)));
+  return { height, width: Math.round(height * PICTURE.ratio) };
+}
+
+export interface PlayerFoldOptions {
+  readonly folded: boolean;
+  /** It is on its way out: the conversation takes its room back. */
+  readonly away: boolean;
+  /** How wide the player is. */
+  readonly width: number;
+  readonly picture: { readonly width: number; readonly height: number };
+  readonly failed: boolean;
+  /** One line stands under the picture. */
+  readonly note: boolean;
+}
+
+/**
+ * How the player makes room for itself and folds (D-509): the conversation steps down for it and up again, and the picture
+ * goes from under the bar to its round place in the bar. Under reduced motion each is in its new place at once.
+ */
+export function usePlayerFold({ folded, away, width, picture, failed, note }: PlayerFoldOptions) {
+  const { reduced, timing } = useTalkMotion();
+  const open = useSharedValue(1);
+  const room = useSharedValue(0);
+  const card = folded ? BAR : failed ? BAR + FAILED : BAR + picture.height + UNDER + (note ? NOTE : 0);
+  const height = useSharedValue(card);
+  useEffect(() => {
+    const to = (value: number) => (reduced ? value : withTiming(value, timing('slide')));
+    open.set(to(folded ? 0 : 1));
+    height.set(to(card));
+    room.set(away && !reduced ? withTiming(0, timing('exit')) : to(away ? 0 : card));
+  }, [away, card, folded, height, open, reduced, room, timing]);
+
+  const middle = (width - picture.width) / 2;
+  const tools = { top: BAR + (picture.height - 2 * TOOL.size - TOOL.gap) / 2, beside: TOOL.gap + TOOL.size };
+  const roomStyle = useAnimatedStyle(() => ({ height: room.value }));
+  const cardStyle = useAnimatedStyle(() => ({ height: height.value }));
+  const pictureStyle = useAnimatedStyle(() => {
+    const up = open.value;
+    const between = (small: number, big: number) => small + (big - small) * up;
+    return {
+      left: between(SLOT.left, middle),
+      top: between(SLOT.top, BAR),
+      width: between(SLOT.size, picture.width),
+      height: between(SLOT.size, picture.height),
+      borderRadius: between(SLOT.size / 2, PICTURE.corner),
+    };
+  }, [middle, picture.width, picture.height]);
+  const left = useAnimatedStyle(
+    () => ({ opacity: open.value, left: middle - tools.beside, top: tools.top }),
+    [middle, tools.beside, tools.top],
+  );
+  const right = useAnimatedStyle(
+    () => ({ opacity: open.value, right: middle - tools.beside, top: tools.top }),
+    [middle, tools.beside, tools.top],
+  );
+  return { room: roomStyle, card: cardStyle, picture: pictureStyle, left, right };
+}

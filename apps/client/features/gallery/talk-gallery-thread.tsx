@@ -3,9 +3,11 @@ import { StyleSheet, View } from 'react-native';
 import { aboutThread, peopleInThread, threadStanding } from '@knowscroll/client-core';
 import type { ThreadCall, ThreadEpisode, ThreadParticipant, ThreadPlace } from '@knowscroll/contracts';
 import { radius, spacing, type TalkThemeName } from '@knowscroll/design-tokens';
-import { TalkGround, TalkThemeProvider } from '@knowscroll/ui';
-import { ChatHeader } from '../conversations/chat-header';
+import { CardButton, TalkGround, TalkThemeProvider } from '@knowscroll/ui';
+import { CHAT_HEADER_ROOM, ChatHeader } from '../conversations/chat-header';
+import { LiveLine, useMovedOn } from '../threads/live-line';
 import { NextPartButton } from '../threads/next-part-button';
+import { PartSheet } from '../threads/part-sheet';
 import { ThreadCard } from '../threads/thread-card';
 import { othersIn } from '../threads/thread-card-parts';
 import { WorldCluster } from '../threads/world-cluster';
@@ -74,7 +76,10 @@ const nothing = () => undefined;
 const forgets = { get: nothing, set: nothing, remove: nothing };
 
 function Thread({ kind, ground }: { readonly kind: keyof typeof threads; readonly ground: TalkThemeName }) {
-  const { title, episodes, places, calls, members } = threads[kind];
+  const { title, episodes, calls, members } = threads[kind];
+  const [places, setPlaces] = useState<readonly ThreadPlace[]>(threads[kind].places);
+  const moved = useMovedOn(places, true);
+  const [sheet, setSheet] = useState<{ readonly open: boolean; readonly episode: ThreadEpisode }>();
   const [open, setOpen] = useState(false);
   const [muted, setMuted] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -116,19 +121,49 @@ function Thread({ kind, ground }: { readonly kind: keyof typeof threads; readonl
         calls={calls}
         muted={muted}
         hiding={{ on: hidden, busy: false, onChange: setHidden }}
-        hrefOf={() => undefined}
         onOpen={nothing}
+        onPart={(episode) => setSheet({ open: true, episode })}
         onCall={nothing}
         onMap={undefined}
         onMute={setMuted}
         onLeave={nothing}
         onReport={nothing}
       />
+      {sheet === undefined ? null : (
+        <PartSheet
+          visible={sheet.open}
+          episode={sheet.episode}
+          total={episodes.length}
+          standing={standing}
+          places={places}
+          others={others}
+          call={calls.find(({ part }) => part === sheet.episode.part)}
+          hrefOf={nothing}
+          onClose={() => setSheet({ ...sheet, open: false })}
+          onOpen={nothing}
+          onMoment={nothing}
+          onCall={nothing}
+        />
+      )}
+      <LiveLine moved={moved} top={CHAT_HEADER_ROOM} />
+      <View style={styles.moves}>
+        <CardButton
+          small
+          label="Ravi moves on"
+          onPress={() =>
+            setPlaces(
+              places.map((place, n) =>
+                n === 1 ? { ...place, part: Math.min(place.part + 1, episodes.length) } : place,
+              ),
+            )
+          }
+        />
+      </View>
     </View>
   );
 }
 
-/** A thread's header with its worlds and round button, and the card behind it (D-509): a short series and a long one. */
+/** A thread's header with its worlds and round button, the card behind it, and a friend who moves on (D-509): a short series and a long one. */
 export function Threads() {
   return (
     <>
@@ -146,6 +181,7 @@ export function Threads() {
 
 const styles = StyleSheet.create({
   pair: { gap: spacing[4] },
-  stage: { height: 180, borderRadius: radius.panel, overflow: 'hidden' },
+  moves: { position: 'absolute', left: spacing[3], bottom: spacing[3] },
+  stage: { height: 220, borderRadius: radius.panel, overflow: 'hidden' },
   cluster: { paddingBottom: 5 },
 });

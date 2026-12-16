@@ -1,6 +1,6 @@
-import { render, screen, within } from '@testing-library/react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet, type ViewStyle } from 'react-native';
-import { TalkThemeProvider } from '@knowscroll/ui';
+import { DisplayProvider, TalkThemeProvider } from '@knowscroll/ui';
 import { asha, at, devi, kenji, meera, one, part, places, ravi, standingOf, three } from './thread-test-people';
 import { WorldCluster, type WorldClusterProps } from './world-cluster';
 
@@ -80,5 +80,60 @@ describe('the worlds over a thread’s name (D-509)', () => {
   it('is a picture only: a screen reader passes over it', async () => {
     await render(cluster());
     expect(screen.queryByTestId('world-cluster')).toBeNull();
+  });
+});
+
+describe('what moves when somebody’s part changes (D-509)', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+  const moving = (props: Partial<WorldClusterProps>, reducedMotion = false) => (
+    <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion }}>{cluster(props)}</DisplayProvider>
+  );
+  const pass = async (time: number) => {
+    for (let spent = 0; spent < time; spent += 50) await act(() => jest.advanceTimersByTime(50));
+  };
+  const hop = () => screen.queryByTestId(`hop-${ravi.personId}`, hidden);
+  const moved = [places[0]!, at(ravi, 3), places[2]!];
+
+  it('lets the face of a friend hop from their old world to the new one, and lands it there', async () => {
+    const view = await render(moving({}));
+    expect(hop()).toBeNull();
+    await view.rerender(moving({ places: moved }));
+    expect(hop()).toBeTruthy();
+    expect([facesOn('middle'), facesOn('after')]).toEqual([[], []]);
+    await pass(700);
+    expect(hop()).toBeNull();
+    expect(facesOn('after')).toEqual([ravi.personId]);
+  });
+
+  it('is calm about places that were only read again', async () => {
+    const view = await render(moving({}));
+    await view.rerender(moving({ places: places.map((place) => ({ ...place })) }));
+    expect(hop()).toBeNull();
+    expect(facesOn('middle')).toEqual([ravi.personId]);
+  });
+
+  it('has a friend who is on no world here simply there, or gone', async () => {
+    const first = [at(asha, 1), at(ravi, 3)];
+    const view = await render(moving({ standing: standingOf(three, first), places: first }));
+    const now = [at(asha, 1), at(ravi, 2)];
+    await view.rerender(moving({ standing: standingOf(three, now), places: now }));
+    expect(hop()).toBeNull();
+    expect(facesOn('after')).toEqual([ravi.personId]);
+  });
+
+  it('keeps every world the same one when your part changes, and the faces on them', async () => {
+    const view = await render(moving({}));
+    const second = side('middle');
+    const now = [at(asha, 2, 'finished'), ...places.slice(1)];
+    await view.rerender(moving({ standing: standingOf(three, now), places: now }));
+    await pass(700);
+    expect(within(side('before')!).getByTestId(`world-${three[1]!.assetId}`, hidden)).toBeTruthy();
+    expect(second).not.toBeNull();
+    expect(within(side('middle')!).getByTestId(`world-${three[2]!.assetId}`, hidden)).toBeTruthy();
+    expect(within(side('middle')!).getByTestId('world-here', hidden)).toBeTruthy();
+    expect(within(side('before')!).getByTestId('world-done', hidden)).toBeTruthy();
+    expect(facesOn('before')).toEqual([ravi.personId]);
+    expect(hop()).toBeNull();
   });
 });

@@ -21,6 +21,7 @@ import {
 const did = {
   onClose: jest.fn(),
   onOpen: jest.fn(),
+  onPart: jest.fn(),
   onCall: jest.fn(),
   onMute: jest.fn(),
   onLeave: jest.fn(),
@@ -40,8 +41,8 @@ const chat = (over: Partial<ThreadActions> = {}): ThreadActions => ({
   calls: [],
   muted: false,
   hiding: { on: false, busy: false, onChange: did.onHide },
-  hrefOf: (episode) => (episode.kind === 'reel' ? undefined : `/read/${episode.assetId}`),
   onOpen: did.onOpen,
+  onPart: did.onPart,
   onCall: did.onCall,
   onMap: undefined,
   onMute: did.onMute,
@@ -104,22 +105,26 @@ describe.each([
     expect(people.getAllByLabelText('Invited')).toHaveLength(1);
   });
 
-  it('opens any part, and has no button for a part that is gone', async () => {
+  it('opens the sheet of any part, and has no button for a part that is gone', async () => {
     const episodes = [part(1), part(2), part(3, { state: 'unavailable' })];
-    await render(show({ episodes, standing: standingOf(episodes, places) }));
+    const chosen = { episodes, standing: standingOf(episodes, places) };
+    const view = await render(show(chosen));
     await fireEvent.press(
-      screen.getByRole('link', { name: 'Part 1 · The Moon and the Sun. You and Meera Iyer finished' }),
+      screen.getByRole('button', { name: 'Part 1 · The Moon and the Sun. You and Meera Iyer finished' }),
     );
-    await waitFor(() => expect(did.onOpen).toHaveBeenCalledWith(episodes[0]));
+    if (show === card) await view.rerender(card(chosen, false));
+    await waitFor(() => expect(did.onPart).toHaveBeenCalledWith(episodes[0]));
+    expect(did.onOpen).not.toHaveBeenCalled();
+    await view.rerender(show(chosen));
     expect(rowOf(3).getByText('This isn’t available any more')).toBeTruthy();
-    expect(rowOf(3).queryByRole('link')).toBeNull();
+    expect(rowOf(3).queryByRole('button')).toBeNull();
   });
 
   it('says that a part was updated', async () => {
     const episodes = [part(1), part(2, { state: 'corrected' }), part(3)];
     await render(show({ episodes, standing: standingOf(episodes, places) }));
     expect(rowOf(2).getByLabelText('Updated')).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Twice a month.*Updated$/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Twice a month.*Updated$/ })).toBeTruthy();
   });
 
   it('opens the next part, and has no button for it once nothing is left', async () => {
@@ -149,7 +154,7 @@ describe.each([
       show({ episodes: alone, standing: standingOf(alone), places: [], about: 'A Scroll', hiding: undefined }),
     );
     expect(screen.queryByRole('switch')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Black holes. A Scroll' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Black holes. A Scroll' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Read it' })).toBeTruthy();
   });
 
@@ -160,7 +165,7 @@ describe.each([
     await waitFor(() => expect(did.onCall).toHaveBeenCalledWith(2));
     expect(did.onOpen).not.toHaveBeenCalled();
     await view.rerender(show({ calls: [call('closed')] }));
-    expect(rowOf(2).queryByRole('button')).toBeNull();
+    expect(rowOf(2).queryByRole('button', { name: /^Call it/ })).toBeNull();
   });
 
   it('has the branch map only when it is offered', async () => {
@@ -221,11 +226,13 @@ describe('the card on a phone', () => {
     await waitFor(() => expect(order).toEqual(['close', 'open']));
   });
 
-  it('plays a Reel with a button: it has no address of its own here', async () => {
-    const episodes = [part(1), part(2, { kind: 'reel' }), part(3)];
-    await render(card({ episodes, standing: standingOf(episodes, places) }));
-    expect(screen.getByRole('button', { name: 'Watch Part 2' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Part 2 · Twice a month/ })).toBeTruthy();
+  it('is gone before the sheet of a part comes: a phone shows only one at a time', async () => {
+    const view = await render(card());
+    await fireEvent.press(screen.getByRole('button', { name: /^Part 2 · Twice a month/ }));
+    expect(did.onClose).toHaveBeenCalledTimes(1);
+    expect(did.onPart).not.toHaveBeenCalled();
+    await view.rerender(card(undefined, false));
+    await waitFor(() => expect(did.onPart).toHaveBeenCalledWith(three[1]));
   });
 });
 

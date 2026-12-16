@@ -51,6 +51,7 @@ export function Composer({
   focusSignal,
   mentions,
   onPlus,
+  plusName = 'Share or start',
   plusOpen,
   plusPlace,
   bar = false,
@@ -67,6 +68,8 @@ export function Composer({
   readonly mentions?: readonly MentionOption[];
   /** The "+" before the box, which opens what can be added (share, a new thread). */
   readonly onPlus?: (() => void) | undefined;
+  /** What the "+" is called: the name of its menu. */
+  readonly plusName?: string;
   /** Given when the "+" opens a menu: whether that is open. */
   readonly plusOpen?: boolean | undefined;
   /** Where the "+" stands, for a menu that grows out of it. */
@@ -152,7 +155,7 @@ export function Composer({
               <PressScale
                 {...plusFocus.props}
                 accessibilityRole="button"
-                accessibilityLabel="Share or start"
+                accessibilityLabel={plusName}
                 {...(plusOpen === undefined ? null : { 'aria-haspopup': 'menu' as const, 'aria-expanded': plusOpen })}
                 onPress={onPlus}
                 testID="composer-plus"

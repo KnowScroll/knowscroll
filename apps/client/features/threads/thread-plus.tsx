@@ -36,7 +36,7 @@ export function ThreadPlus({ visible, from, calls, part, playing, onClose, onCal
     rows.push({
       icon: 'shareMoment',
       label: 'Share a moment',
-      detail: playing === undefined ? momentWords(about) : 'Post the bit you’re watching',
+      detail: momentWords(about, playing !== undefined),
       onPress: () => onMoment(about),
       testID: 'plus-moment',
     });

@@ -9,9 +9,11 @@ import { World } from './world';
 
 const WORLD = 116;
 
-/** "Open Part 2 and pick a bit to post": what Share a moment does for a part that is not playing. */
-export const momentWords = ({ part }: Pick<ThreadEpisode, 'part'>): string =>
-  `Open ${part === undefined ? 'it' : `Part ${String(part)}`} and pick a bit to post`;
+/** What Share a moment does: of the Reel that is open it is the bit it is at; any other part is opened first. */
+export const momentWords = ({ part }: Pick<ThreadEpisode, 'part'>, open: boolean): string =>
+  open
+    ? 'Post the bit you’re watching'
+    : `Open ${part === undefined ? 'it' : `Part ${String(part)}`} and pick a bit to post`;
 
 export interface PartSheetProps {
   readonly visible: boolean;
@@ -22,6 +24,8 @@ export interface PartSheetProps {
   readonly places: readonly ThreadPlace[];
   /** The others in the thread: in a thread about one thing they are all on its world. */
   readonly others: readonly PublicPersonRef[];
+  /** It is the Reel in the thread's player. */
+  readonly playing?: boolean;
   /** The call before this part, when it has one. */
   readonly call: ThreadCall | undefined;
   /** Where a part is read. Nothing for a Reel, which plays in the thread. */
@@ -40,6 +44,7 @@ export function PartSheet({
   standing,
   places,
   others,
+  playing = false,
   call,
   hrefOf,
   onClose,
@@ -102,7 +107,7 @@ export function PartSheet({
             onPress={() => leaving(() => onMoment(episode))}
           />
           <Text variant="meta" color={universe.ink2} align="center">
-            {`${momentWords(episode)}.`}
+            {`${momentWords(episode, playing)}.`}
           </Text>
         </View>
       </View>
